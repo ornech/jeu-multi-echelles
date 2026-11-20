@@ -37,3 +37,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée |
 | 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |
 | 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée |
+| 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée |

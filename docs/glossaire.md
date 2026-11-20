@@ -109,3 +109,24 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | session | `Session` |
 | clé d'appareil | `DeviceKey` |
 | preuve de possession | `ProofOfPossession` |
+
+## Établissements
+
+| Français | Anglais |
+| --- | --- |
+| établissement | `Settlement` |
+| colonie | `Colony` |
+| quartier | `District` |
+| section (de station) | `StationSection` |
+| lieu | `Place` |
+| archétype de lieu | `PlaceArchetype` |
+| fiche d'établissement | `SettlementProfile` |
+| fiche de quartier | `DistrictProfile` |
+| droit écrit / droit appliqué | `WrittenLaw` / `EnforcedLaw` |
+| capacité de répression | `EnforcementCapacity` |
+| point chaud | `Hotspot` |
+| contrebande | `Smuggling` |
+| support vie | `LifeSupport` |
+| quai d'amarrage | `DockingBerth` |
+| sas | `Airlock` |
+| réabsorption (dans une cohorte) | `Reabsorption` |
