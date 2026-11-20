@@ -18,3 +18,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |
 | 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
+| 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée |

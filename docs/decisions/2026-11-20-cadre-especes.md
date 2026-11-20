@@ -26,3 +26,15 @@ Option B (espèce extraterrestre rare, en grande partie incompréhensible, dont 
 
 - Linguistique des créoles et des contacts de langues.
 - Histoire des colonies et des communautés isolées (évolution linguistique et culturelle).
+
+## Précisions (décidées le 2026-11-20)
+
+- **Vie extraterrestre** : elle peut exister, mais seulement sous des formes peu élaborées (organismes simples, faune non intelligente). Aucune société extraterrestre à simuler.
+- **Si l'option B était un jour retenue**, les êtres concernés seraient soumis, comme tout acteur, aux lois de leur faction ou aux statuts de leur organisation (`2026-11-20-gouvernance-statuts.md`). Aucun statut d'exception.
+- Sources à rechercher : astrobiologie (environnements candidats à une vie simple dans le système solaire).
+
+## Précisions (décidées le 2026-11-20)
+
+- **Vie extraterrestre** : elle peut exister, mais seulement sous des formes peu élaborées (organismes simples, faune non intelligente). Aucune société extraterrestre à simuler.
+- **Si l'option B était un jour retenue**, les êtres concernés seraient soumis, comme tout acteur, aux lois de leur faction ou aux statuts de leur organisation (`2026-11-20-gouvernance-statuts.md`). Aucun statut d'exception.
+- Sources à rechercher : astrobiologie (environnements candidats à une vie simple dans le système solaire).
