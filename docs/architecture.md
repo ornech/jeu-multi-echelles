@@ -137,7 +137,7 @@ Durées de référence (0,1 g, poussée continue, t = 2 √(d / a)) :
 
 ### Provenance (A9)
 
-- Toute valeur porte un attribut de provenance ; règle de propagation des fonds mélangés à trancher [@clayton1816], [@moser2014towards].
+- Toute valeur porte une provenance : liste de fractions étiquetées par affaire, propagée au prorata dans le moteur ; les enquêteurs appliquent la méthode de traçage de leur juridiction [@clayton1816], [@moser2014towards].
 - Blanchiment en trois étapes : placement, empilement, intégration [@gafi2026blanchiment].
 
 ### Journal de bord
@@ -207,7 +207,7 @@ Propriétés communes : visibilité, coût, légalité par juridiction, gravité
 
 | # | Exigence | Problème évité | Références |
 | --- | --- | --- | --- |
-| A1 | Hasard à compteur : tirage = f(graine, entité, tick, type de tirage) | parties non rejouables | [@salmon2011parallel] |
+| A1 | Hasard à compteur : tirage = f(graine, entité, région ou bulle, tick local, type de tirage) | parties non rejouables | [@salmon2011parallel] |
 | A2 | Entiers ou virgule fixe pour ce qui se compte ; invariants de conservation testés | création ou perte par arrondi | [@kahan1965further] |
 | A3 | Multi-résolution : cohortes loin des joueurs, individus à proximité | coût, incohérence entre échelles | [@davis1998multiresolution] |
 | A4 | Évaluation paresseuse des régimes temporels | mises à jour inutiles | — |
@@ -284,7 +284,6 @@ Détail : `docs/experience-joueur.md`.
 ## 15. Décisions ouvertes
 
 - Interaction : point de vue (3.1), dialogue avec les PNJ (3.6), déroulement d'une bulle tactique (3.8).
-- Règle de propagation de la provenance des fonds mélangés.
 - Prix d'un robot de base ; calibrage des obligations périodiques au rythme k = 24.
 - Frontière de sécurité de la tromperie entre joueurs ; représentation des actes graves (PEGI).
 - Extraction des chaînes C# pour gettext.

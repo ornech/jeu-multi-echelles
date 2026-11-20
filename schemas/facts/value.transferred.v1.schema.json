@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/value.transferred.v1.schema.json",
   "title": "value.transferred v1 (payload)",
-  "description": "A value moved from one account to another, with or without the owner's consent. Requirements A2 (integers) and A9 (provenance).",
+  "description": "A value moved from one account to another, with or without the owner's consent. Requirements A2 (integers) and A9 (provenance). See docs/decisions/2026-11-20-arbitrages-cas-usage.md.",
   "x-kinds": ["world"],
   "x-emitters": ["intent-validator", "world-engine", "bubble"],
   "type": "object",
@@ -24,13 +24,29 @@
     "provenance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["tainted_fraction_ppm"],
+      "required": ["shares"],
       "properties": {
-        "tainted_fraction_ppm": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 1000000,
-          "description": "Share of the transferred value considered tainted, in parts per million. Propagation rule still to be decided."
+        "shares": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "description": "Provenance shares of the transferred value, propagated pro rata by the engine (truth). Shares must sum to 1000000 ppm (checked by tests, not by this schema). Beyond the maximum, the smallest shares are merged into a share with affair null. Maximum is a design parameter to be confirmed by the load test.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["affair", "ppm"],
+            "properties": {
+              "affair": {
+                "type": ["string", "null"],
+                "description": "Correlation id of the affair the share comes from; null when no illicit origin is recorded."
+              },
+              "ppm": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000
+              }
+            }
+          }
         }
       }
     }

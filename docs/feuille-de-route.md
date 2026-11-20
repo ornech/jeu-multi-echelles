@@ -43,7 +43,7 @@ flowchart LR
 
 - **Objectif** : un monde vide mais rigoureux, sans interface.
 - **Livrables** : boucle de ticks logiques ; hasard à compteur ; entités = identifiants ; journal de faits et instantanés ; régimes temporels ; règles « jouets » sans prétention de réalisme.
-- **Exigences couvertes** : A1, A2, A4, A6, A7.
+- **Exigences couvertes** : A1, A2, A4, A6, A7, A12 (noyau : aucune chaîne affichable).
 - **Porte G1** :
   - même graine = même journal ;
   - le rejeu depuis un instantané donne le même état que le rejeu complet ;
@@ -63,8 +63,8 @@ flowchart LR
 
 - **Objectif** : rendre possibles l'enquête, le secret et le blanchiment.
 - **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs ; les dix primitives d'action.
-- **Exigences couvertes** : A8, A9, A10.
-- **Porte G3** : C2 (argent du braquage) et C3 (grève financée) passent comme scénarios rejoués en lot, sans interface.
+- **Exigences couvertes** : A8, A9, A10, A11, A13, A14.
+- **Porte G3** : C2 (argent du braquage), C3 (grève financée) et C5 (mission confiée à l'équipage) passent comme scénarios rejoués en lot, sans interface.
 
 ### Phase 4 — Tactique et synchronisation
 
@@ -79,7 +79,7 @@ flowchart LR
 
 - **Objectif** : jouer, à plusieurs.
 - **Livrables** : serveur faisant autorité ; client Godot minimal ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
-- **Exigences couvertes** : B4 si les performances l'exigent.
+- **Exigences couvertes** : A12 (client) ; B4 si les performances l'exigent.
 - **Porte G5** :
   - C1 à C4 sont jouables de bout en bout par quelques joueurs, C4 compris (enquêter sur son propre raid) ;
   - les retours d'une session de test sont consignés.

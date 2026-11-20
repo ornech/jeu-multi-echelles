@@ -8,7 +8,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | --- | --- | --- |
 | 2026-11-20-delegation-ordres.md | Ordres et délégation (A11, C5) | acceptée |
 | 2026-11-20-internationalisation.md | Multilingue, gettext (A12) | acceptée |
-| 2026-11-20-langue-et-conventions.md | Langue du code, glossaire | acceptée |
+| 2026-11-20-langue-et-conventions.md | Langue du code, glossaire | acceptée, modifiée par 2026-11-20-glossaire.md |
 | 2026-11-20-licence.md | Licence | acceptée, provisoire |
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
 | 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
@@ -20,7 +20,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée |
-| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée |
+| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md |
 | 2026-11-20-authentification.md | Authentification et sessions | acceptée |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
 | 2026-11-20-moral-loyaute-remuneration.md | Moral, loyauté, rémunération | acceptée |
@@ -34,3 +34,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-deconnexion.md | Personnage déconnecté (1.7) | acceptée |
 | 2026-11-20-liberte-d-action.md | Liberté d'action, objectifs (1.4), A13 | acceptée, modifiée par 2026-11-20-journal-de-bord.md |
 | 2026-11-20-assistant-personnel.md | Robot assistant personnel, A14 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md |
+| 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée |
+| 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |

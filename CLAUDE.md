@@ -13,7 +13,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - Aucune règle de jeu sans source. Une règle vit dans `regles/` (données), avec `source` et `cas_historique_de_validation`.
 - Ne jamais inventer une référence. Une source non vérifiée est marquée « à vérifier ».
 - Le canal transporte des faits horodatés, jamais des coefficients. Seul le moteur du monde calcule les conséquences.
-- Le noyau est déterministe : hasard à compteur (graine, entité, tick, type de tirage), jamais de générateur à état global.
+- Le noyau est déterministe : hasard à compteur (graine, entité, région ou bulle, tick local, type de tirage), jamais de générateur à état global.
 - Ce qui se compte (monnaie, effectifs, stocks) est en entiers ou virgule fixe ; les lois de conservation sont testées.
 - La logique est séparée de l'affichage ; le noyau tourne sans interface.
 - Les actions sont des combinaisons de primitives (voir l'architecture), jamais des actions scriptées.
@@ -45,7 +45,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - Code (identifiants, fichiers sources, commentaires, commits) : anglais.
 - Documents (`docs/`, `specs/`, `regles/`) et échanges avec JF : français.
 - C# : conventions de nommage .NET standard.
-- Termes du domaine : toujours selon le glossaire de `docs/decisions/2026-11-20-langue-et-conventions.md`. Ajouter un terme au glossaire avant de l utiliser dans le code.
+- Termes du domaine : toujours selon le glossaire de `docs/glossaire.md`. Ajouter un terme au glossaire avant de l utiliser dans le code.
 
 ## Sources
 - Bibliographie unique : `docs/sources.bib`. Ajouter une entrée avec le statut a-verifier avant toute nouvelle citation.

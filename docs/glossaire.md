@@ -1,0 +1,111 @@
+# Glossaire du domaine
+
+Français (documents) → anglais (code). Règles : `docs/decisions/2026-11-20-glossaire.md`.
+Un terme est ajouté ici avant d'être utilisé dans le code.
+
+## Faits, temps, synchronisation
+
+| Français | Anglais |
+| --- | --- |
+| fait | `Fact` |
+| fait du monde / de perception / système / d'administration | `WorldFact` / `PerceptionFact` / `SystemFact` / `AdminFact` |
+| fait de compensation | `CompensatingFact` |
+| canal de faits | `FactChannel` |
+| journal de faits | `FactLog` |
+| instantané | `Snapshot` |
+| émetteur | `Emitter` |
+| intention (requête d'un acteur) | `Intent` |
+| validateur d'intentions | `IntentValidator` |
+| tick | `Tick` |
+| temps du monde | `WorldTime` |
+| région | `Region` |
+| zone de réseau | `NetworkZone` |
+| bulle (scène jouée à vitesse humaine) | `Bubble` |
+| bulle tactique | `TacticalBubble` |
+| lookahead | `Lookahead` |
+| projection (vue de lecture) | `Projection` |
+
+## Simulation et connaissance
+
+| Français | Anglais |
+| --- | --- |
+| régime temporel | `TemporalRegime` |
+| dissipation / accumulation / amplification | `Decay` / `Accumulation` / `Amplification` |
+| cohorte | `Cohort` |
+| matérialisation (d'un individu) | `Materialization` |
+| croyance | `Belief` |
+| perception | `Perception` |
+| assertion | `Assertion` |
+| graphe d'assertions | `AssertionGraph` |
+| attribution | `Attribution` |
+| provenance | `Provenance` |
+| fraction de provenance | `ProvenanceShare` |
+| affaire | `Affair` |
+| norme | `Norm` |
+| réputation | `Reputation` |
+
+## Actions et ordres
+
+| Français | Anglais |
+| --- | --- |
+| primitive d'action | `ActionPrimitive` |
+| signal | `Signal` |
+| ordre | `Order` |
+| ordre permanent | `StandingOrder` |
+| intention du commandement | `CommanderIntent` |
+| compte rendu | `Report` |
+| compte rendu de compréhension | `ConfirmationBrief` |
+| arbitre | `Arbiter` |
+
+## Acteurs et organisations
+
+| Français | Anglais |
+| --- | --- |
+| personnage | `Character` |
+| joueur | `Player` |
+| PNJ | `Npc` |
+| équipage | `Crew` |
+| robot assistant | `CompanionRobot` |
+| journal de bord | `Logbook` |
+| transmission du journal | `LogbookTransfer` |
+| organisation | `Organization` |
+| statuts | `Charter` |
+| fiche d'organisation | `OrganizationProfile` |
+| faction | `Faction` |
+| juridiction | `Jurisdiction` |
+| poste | `Post` |
+| fonction (à bord) | `ShipFunction` |
+| compétence | `Competence` |
+| qualification | `Qualification` |
+| offre (de recrutement) | `JobOffer` |
+| grève | `Strike` |
+| recel | `Fencing` |
+| règle de jeu | `GameRule` |
+| source (référence) | `SourceReference` |
+
+## Vaisseau
+
+| Français | Anglais |
+| --- | --- |
+| vaisseau | `Vessel` |
+| système / composant | `VesselSystem` / `Component` |
+| avant-poste | `Outpost` |
+| station | `Station` |
+| signature | `Signature` |
+| transpondeur | `Transponder` |
+| pavillon | `Flag` |
+| registre | `Registry` |
+| identité permanente | `PermanentId` |
+| liste minimale d'équipements | `MinimumEquipmentList` |
+| alarme / précaution / information | `Warning` / `Caution` / `Advisory` |
+| réparation de fortune | `TemporaryRepair` |
+| compte rendu de départ | `DepartureReport` |
+
+## Compte et sécurité
+
+| Français | Anglais |
+| --- | --- |
+| compte | `Account` |
+| session | `Session` |
+| clé d'appareil | `DeviceKey` |
+| preuve de possession | `ProofOfPossession` |
