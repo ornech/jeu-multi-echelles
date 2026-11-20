@@ -14,7 +14,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Options** : un personnage incarné ; une organisation directement.
 - **Recommandation** : un personnage incarné. Cohérent avec le modèle vérité / croyances : le joueur ne sait que ce que son personnage sait. C'est ce qui rend l'enquête, le secret et la trahison jouables.
-- **Statut** : à décider.
+- **Statut** : décidé : personnage incarné (`docs/decisions/2026-11-20-role-du-joueur.md`).
 
 ### 1.2 Comment accède-t-on aux échelles supérieures ?
 
