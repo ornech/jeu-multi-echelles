@@ -38,7 +38,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Tension** : délais d'information réalistes, enquêtes de plusieurs semaines, voyages de plusieurs jours.
 - **Principe proposé** : le réalisme contraint les règles, pas le rythme. Pendant les attentes, le joueur agit en parallèle (ordres différés, autres affaires, délégation).
-- **Statut** : décidé, k ouvert (`docs/decisions/2026-11-20-rythme-et-temps.md`).
+- **Statut** : décidé, k = 24 selon `docs/decisions/2026-11-20-valeur-de-k.md` (`docs/decisions/2026-11-20-rythme-et-temps.md`).
 
 ### 1.6 Gouvernance entre joueurs
 

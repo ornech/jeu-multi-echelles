@@ -1,7 +1,7 @@
 # Décision : rythme et rapport temps du monde / temps réel
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée (valeur de k ouverte jusqu'au choix du cadre)
+- **Statut** : acceptée, modifiée par `2026-11-20-valeur-de-k.md` (k fixé)
 - **Concerne** : `docs/experience-joueur.md` (question 1.5) ; architecture (temps et synchronisation)
 
 ## Décision

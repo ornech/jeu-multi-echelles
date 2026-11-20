@@ -1,7 +1,7 @@
 # Décision : cadre — étendue, propulsion, époque
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-20-valeur-de-k.md`
 - **Concerne** : cadre du jeu ; `2026-11-20-rythme-et-temps.md` (valeur de k) ; `2026-11-20-reseaux-portee-limitee.md`
 
 ## Décision

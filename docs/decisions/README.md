@@ -14,8 +14,9 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
 | 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée, modifiée par 2026-11-20-journal-de-bord.md |
 | 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée |
-| 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, k ouvert |
+| 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |
 | 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
-| 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée |
+| 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
+| 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée |
