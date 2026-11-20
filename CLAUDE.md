@@ -35,3 +35,8 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 ## Feuille de route
 - Phase en cours et critères de passage : `docs/feuille-de-route.md`.
 - Ne jamais commencer une phase avant que la porte précédente soit franchie.
+
+## Décisions complémentaires
+- Expérience du joueur : `docs/experience-joueur.md`.
+- Délégation : `docs/decisions/2026-11-20-delegation-ordres.md` (exigence A11, cas C5).
+- Internationalisation : `docs/decisions/2026-11-20-internationalisation.md` (exigence A12). Aucune chaîne affichable dans le noyau ni le serveur.
