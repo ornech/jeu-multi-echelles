@@ -15,3 +15,4 @@ paths:
 - Tout type de fait déclare ses émetteurs (`x-emitters`) et ses kinds (`x-kinds`) dans son schéma ; l'écriture vérifie ces autorisations.
 - Un fait enregistré n'est jamais modifié ; une correction passe par un fait de compensation.
 - Identifiants de faits déterministes ; aucune génération aléatoire.
+- Le serveur n'envoie au client que les croyances du personnage du joueur, jamais la vérité du moteur (A15).

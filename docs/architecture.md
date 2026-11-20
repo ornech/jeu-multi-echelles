@@ -221,6 +221,7 @@ Propriétés communes : visibilité, coût, légalité par juridiction, gravité
 | A12 | Internationalisation | traduction impossible après coup | [@godot2026gettext] |
 | A13 | Normes et valeurs des acteurs en données | jugement unique et artificiel | [@axelrod1984evolution] |
 | A14 | Langues du monde : perception ≠ compréhension | communication universelle irréaliste | — |
+| A15 | Le client ne reçoit que les croyances du personnage, jamais la vérité | triche par lecture de la mémoire du client | — |
 
 PNJ exécutant un ordre d'un joueur : toujours simulés individuellement (budget B2).
 
@@ -254,21 +255,27 @@ Tests d'acceptation de l'architecture. Rédaction détaillée : `specs/cas-usage
 | Primitive ou mécanisme | C1 | C2 | C3 | C4 | C5 |
 | --- | --- | --- | --- | --- | --- |
 | Se déplacer | oui | oui | | oui | oui |
-| Observer | oui | | | oui | oui |
-| Transmettre | | | oui | oui | oui |
+| Observer | oui | oui | oui | oui | oui |
+| Transmettre | oui | oui | oui | oui | oui |
 | Transférer une valeur | oui | oui | oui | | oui |
 | Transformer | | oui | | | oui |
 | Contracter | | oui | oui | oui | oui |
-| Contraindre | oui | | | | oui (subi) |
-| Dissimuler | oui | oui | oui | oui | |
+| Contraindre | oui | var. | var. | | var. (subi) |
+| Dissimuler | oui | oui | oui | oui | oui |
 | Mobiliser | | | oui | | |
-| Signaler | oui | | | oui | |
+| Signaler | oui | | var. | oui | |
 | Bulle | oui | | | | |
 | Vérité / croyances (A8) | oui | oui | oui | oui | oui |
 | Provenance (A9) | oui | oui | oui | | oui |
-| Ordres et délégation (A11) | | | oui | | oui |
-| Régime amplification | oui | | oui | | |
+| Ordres et délégation (A11) | var. | var. | oui | var. | oui |
+| Régime amplification | oui | | oui | oui | |
 | Multi-résolution (A3) | oui | | oui | | oui |
+| Tirages de cohorte (A5) | | | oui | | |
+| Normes et valeurs (A13) | oui | | var. | oui | var. |
+| PNJ exécutants simulés individuellement (B2) | | | | | oui |
+| Arbitre (B6, réservé) | | | | var. | var. |
+
+« oui » : employé dans le déroulement nominal du cas (y compris ses issues probabilistes) ; « var. » : employé seulement dans une variante ; « (subi) » : la primitive est subie par le personnage ou l'équipage du joueur. Les exigences A1, A6, A7 et A12 sont éprouvées par les critères communs des cinq cas ; A2 par C1, C2, C3 et C5 ; A10 par C1, C2 et C4. Détail : `specs/cas-usage/`, sections 10 de chaque cas.
 
 ## 14. Rôle du joueur (résumé)
 
@@ -283,7 +290,7 @@ Détail : `docs/experience-joueur.md`.
 
 ## 15. Décisions ouvertes
 
-- Interaction : point de vue (3.1), dialogue avec les PNJ (3.6), déroulement d'une bulle tactique (3.8).
+- Interaction : dialogue avec les PNJ (3.6), déroulement d'une bulle tactique (3.8) ; direction artistique, 2D ou 3D orthographique (prototypes en phase 5).
 - Prix d'un robot de base ; calibrage des obligations périodiques au rythme k = 24.
 - Représentation des actes graves (PEGI). La frontière de sécurité de la tromperie entre joueurs est décidée (`docs/decisions/2026-11-20-authentification.md`).
 - Extraction des chaînes C# pour gettext.
