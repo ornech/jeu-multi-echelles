@@ -1,0 +1,33 @@
+# Jeu de stratégie multi-échelles
+
+## Contexte
+Jeu de stratégie géopolitique avec dimension tactique, multijoueur massif.
+Les échelles (individu, équipage, station, faction, géopolitique) agissent les unes sur les autres.
+Les règles de jeu viennent de sources réelles.
+Architecture complète : `docs/architecture.md`. La lire avant toute proposition de conception.
+
+## Statut
+Phase de spécification. AUCUN code sans spécification validée par JF dans `specs/`.
+
+## Règles non négociables
+- Aucune règle de jeu sans source. Une règle vit dans `regles/` (données), avec `source` et `cas_historique_de_validation`.
+- Ne jamais inventer une référence. Une source non vérifiée est marquée « à vérifier ».
+- Le canal transporte des faits horodatés, jamais des coefficients. Seul le moteur du monde calcule les conséquences.
+- Le noyau est déterministe : hasard à compteur (graine, entité, tick, type de tirage), jamais de générateur à état global.
+- Ce qui se compte (monnaie, effectifs, stocks) est en entiers ou virgule fixe ; les lois de conservation sont testées.
+- La logique est séparée de l'affichage ; le noyau tourne sans interface.
+- Les actions sont des combinaisons de primitives (voir l'architecture), jamais des actions scriptées.
+- Chaque exigence devient un test.
+- Ambiguïté dans une spécification : poser la question, ne pas supposer.
+
+## Organisation du dépôt
+- `docs/` : architecture ; `docs/decisions/` : une décision par fichier
+- `specs/regles/` : une spécification par règle, selon `specs/_gabarit-regle.md`
+- `specs/cas-usage/` : cas d'usage de référence (tests d'acceptation)
+- `regles/` : données des règles sourcées
+- `src/`, `tests/` : code et tests
+
+## Façon de travailler
+- Proposer un plan et attendre la validation de JF avant d'écrire du code.
+- Commandes explicites à copier-coller, pas de scripts opaques.
+- Réponses en français, ton sérieux.
