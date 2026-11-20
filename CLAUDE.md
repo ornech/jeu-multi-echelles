@@ -46,3 +46,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - Documents (`docs/`, `specs/`, `regles/`) et échanges avec JF : français.
 - C# : conventions de nommage .NET standard.
 - Termes du domaine : toujours selon le glossaire de `docs/decisions/2026-11-20-langue-et-conventions.md`. Ajouter un terme au glossaire avant de l utiliser dans le code.
+
+## Sources
+- Bibliographie unique : `docs/sources.bib`. Ajouter une entrée avec le statut a-verifier avant toute nouvelle citation.
+- Ne jamais attribuer le statut verifiee : seul JF le fait.

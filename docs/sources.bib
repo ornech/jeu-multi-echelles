@@ -1,0 +1,551 @@
+% =====================================================================
+% Bibliographie du projet jeu-multi-echelles
+% Mise à jour : 2026-11-20
+%
+% Chaque règle de jeu cite une clé de ce fichier (avec la page), jamais
+% un titre en texte libre.
+%
+% Champ status (obligatoire) :
+%   a-verifier  citée de mémoire par l'assistant IA ; métadonnées à contrôler
+%   consultee   page ou document ouvert en ligne ; métadonnées partiellement
+%               confirmées, ouvrage non relu
+%   verifiee    contrôlée par JF sur l'ouvrage lui-même (auteur, titre,
+%               année, passage utilisé). Seul JF attribue ce statut.
+%
+% Une règle ne peut être validée qu'avec des sources au statut verifiee.
+% =====================================================================
+
+% ---------------------------------------------------------------------
+% Simulation distribuée, temps et synchronisation
+% ---------------------------------------------------------------------
+
+@book{fujimoto2000parallel,
+  author    = {Fujimoto, Richard M.},
+  title     = {Parallel and Distributed Simulation Systems},
+  publisher = {Wiley},
+  year      = {2000},
+  status    = {a-verifier}
+}
+
+@article{jefferson1985virtual,
+  author  = {Jefferson, David R.},
+  title   = {Virtual Time},
+  journal = {ACM Transactions on Programming Languages and Systems},
+  volume  = {7},
+  number  = {3},
+  year    = {1985},
+  status  = {a-verifier}
+}
+
+@article{chandy1979distributed,
+  author  = {Chandy, K. Mani and Misra, Jayadev},
+  title   = {Distributed Simulation: A Case Study in Design and Verification of Distributed Programs},
+  journal = {IEEE Transactions on Software Engineering},
+  volume  = {5},
+  number  = {5},
+  year    = {1979},
+  status  = {a-verifier}
+}
+
+@inproceedings{fujimoto1996hlatm,
+  author = {Fujimoto, Richard M. and Weatherly, Richard M.},
+  title  = {Time Management in the DoD High Level Architecture},
+  year   = {1996},
+  url    = {https://typeset.io/pdf/time-management-in-the-dod-high-level-architecture-2xn1b9yz9q.pdf},
+  note   = {Document consulté ; année et actes de publication à confirmer},
+  status = {consultee}
+}
+
+@misc{fujimoto1996hladis,
+  author = {Fujimoto, Richard M. and Weatherly, Richard M.},
+  title  = {HLA Time Management and DIS},
+  year   = {1996},
+  url    = {https://sites.cc.gatech.edu/computing/pads/PAPERS/HLA_Time_Mgmt_DIS.pdf},
+  note   = {Document consulté ; année à confirmer},
+  status = {consultee}
+}
+
+@misc{wikipedia2026alsp,
+  title  = {Aggregate Level Simulation Protocol},
+  howpublished = {Wikipédia (anglais)},
+  year   = {2026},
+  url    = {https://en.wikipedia.org/wiki/Aggregate_Level_Simulation_Protocol},
+  note   = {Source secondaire ; remonter aux publications MITRE pour toute règle},
+  status = {consultee}
+}
+
+@inproceedings{weatherly1996alsp,
+  author = {Weatherly, Richard M. and Wilson, Annette L. and Canova, Bradford S. and Page, Ernest H. and Zabek, Anita A.},
+  title  = {Advanced Distributed Simulation through the Aggregate Level Simulation Protocol},
+  year   = {1996},
+  url    = {https://typeset.io/pdf/advanced-distributed-simulation-through-the-aggregate-level-1tzs4f3f6u.pdf},
+  note   = {Auteurs et titre vus dans le document ; année et actes à confirmer},
+  status = {consultee}
+}
+
+@techreport{davis1998multiresolution,
+  author      = {Davis, Paul K. and Bigelow, James H.},
+  title       = {Experiments in Multiresolution Modeling (MRM)},
+  institution = {RAND Corporation},
+  year        = {1998},
+  status      = {a-verifier}
+}
+
+@misc{ccp2011tidi,
+  author = {{CCP Veritas}},
+  title  = {Introducing Time Dilation (TiDi)},
+  howpublished = {EVE Online, blog des développeurs},
+  year   = {2011},
+  date   = {2011-04-22},
+  url    = {https://eveonline.com/article/introducing-time-dilation-tidi},
+  status = {consultee}
+}
+
+% ---------------------------------------------------------------------
+% Calcul stochastique, numérique, calibration
+% ---------------------------------------------------------------------
+
+@inproceedings{salmon2011parallel,
+  author    = {Salmon, John K. and Moraes, Mark A. and Dror, Ron O. and Shaw, David E.},
+  title     = {Parallel Random Numbers: As Easy as 1, 2, 3},
+  booktitle = {Proceedings of the International Conference for High Performance Computing, Networking, Storage and Analysis (SC11)},
+  year      = {2011},
+  status    = {a-verifier}
+}
+
+@article{gillespie1977exact,
+  author  = {Gillespie, Daniel T.},
+  title   = {Exact Stochastic Simulation of Coupled Chemical Reactions},
+  journal = {The Journal of Physical Chemistry},
+  volume  = {81},
+  number  = {25},
+  year    = {1977},
+  status  = {a-verifier}
+}
+
+@article{gillespie2001approximate,
+  author  = {Gillespie, Daniel T.},
+  title   = {Approximate Accelerated Stochastic Simulation of Chemically Reacting Systems},
+  journal = {The Journal of Chemical Physics},
+  volume  = {115},
+  number  = {4},
+  year    = {2001},
+  status  = {a-verifier}
+}
+
+@article{gibson2000efficient,
+  author  = {Gibson, Michael A. and Bruck, Jehoshua},
+  title   = {Efficient Exact Stochastic Simulation of Chemical Systems with Many Species and Many Channels},
+  journal = {The Journal of Physical Chemistry A},
+  volume  = {104},
+  number  = {9},
+  year    = {2000},
+  status  = {a-verifier}
+}
+
+@article{kahan1965further,
+  author  = {Kahan, William},
+  title   = {Further Remarks on Reducing Truncation Errors},
+  journal = {Communications of the ACM},
+  volume  = {8},
+  number  = {1},
+  year    = {1965},
+  status  = {a-verifier}
+}
+
+@article{kennedy2001bayesian,
+  author  = {Kennedy, Marc C. and O'Hagan, Anthony},
+  title   = {Bayesian Calibration of Computer Models},
+  journal = {Journal of the Royal Statistical Society: Series B},
+  volume  = {63},
+  number  = {3},
+  year    = {2001},
+  status  = {a-verifier}
+}
+
+@article{morris1991factorial,
+  author  = {Morris, Max D.},
+  title   = {Factorial Sampling Plans for Preliminary Computational Experiments},
+  journal = {Technometrics},
+  volume  = {33},
+  number  = {2},
+  year    = {1991},
+  status  = {a-verifier}
+}
+
+@article{sobol2001global,
+  author  = {Sobol', Ilya M.},
+  title   = {Global Sensitivity Indices for Nonlinear Mathematical Models and Their Monte Carlo Estimates},
+  journal = {Mathematics and Computers in Simulation},
+  volume  = {55},
+  year    = {2001},
+  status  = {a-verifier}
+}
+
+% ---------------------------------------------------------------------
+% Modélisation multi-agents, dynamique des systèmes, temps long
+% ---------------------------------------------------------------------
+
+@article{grimm2006standard,
+  author  = {Grimm, Volker and others},
+  title   = {A Standard Protocol for Describing Individual-Based and Agent-Based Models},
+  journal = {Ecological Modelling},
+  volume  = {198},
+  year    = {2006},
+  note    = {Protocole ODD},
+  status  = {a-verifier}
+}
+
+@article{grimm2005pattern,
+  author  = {Grimm, Volker and others},
+  title   = {Pattern-Oriented Modeling of Agent-Based Complex Systems: Lessons from Ecology},
+  journal = {Science},
+  volume  = {310},
+  year    = {2005},
+  status  = {a-verifier}
+}
+
+@article{epstein2002modeling,
+  author  = {Epstein, Joshua M.},
+  title   = {Modeling Civil Violence: An Agent-Based Computational Approach},
+  journal = {Proceedings of the National Academy of Sciences},
+  volume  = {99},
+  year    = {2002},
+  status  = {a-verifier}
+}
+
+@book{tesfatsion2006handbook,
+  editor    = {Tesfatsion, Leigh and Judd, Kenneth L.},
+  title     = {Handbook of Computational Economics, Vol. 2: Agent-Based Computational Economics},
+  publisher = {North-Holland},
+  year      = {2006},
+  status    = {a-verifier}
+}
+
+@book{sterman2000business,
+  author    = {Sterman, John D.},
+  title     = {Business Dynamics: Systems Thinking and Modeling for a Complex World},
+  publisher = {Irwin/McGraw-Hill},
+  year      = {2000},
+  status    = {a-verifier}
+}
+
+@book{braudel1949mediterranee,
+  author    = {Braudel, Fernand},
+  title     = {La Méditerranée et le monde méditerranéen à l'époque de Philippe II},
+  publisher = {Armand Colin},
+  year      = {1949},
+  status    = {a-verifier}
+}
+
+@article{nunn2008long,
+  author  = {Nunn, Nathan},
+  title   = {The Long-Term Effects of Africa's Slave Trades},
+  journal = {The Quarterly Journal of Economics},
+  volume  = {123},
+  number  = {1},
+  year    = {2008},
+  status  = {a-verifier}
+}
+
+% ---------------------------------------------------------------------
+% Militaire et conflit
+% ---------------------------------------------------------------------
+
+@book{lanchester1916aircraft,
+  author    = {Lanchester, Frederick W.},
+  title     = {Aircraft in Warfare: The Dawn of the Fourth Arm},
+  publisher = {Constable},
+  year      = {1916},
+  status    = {a-verifier}
+}
+
+@book{dupuy1979numbers,
+  author    = {Dupuy, Trevor N.},
+  title     = {Numbers, Predictions and War},
+  publisher = {Bobbs-Merrill},
+  year      = {1979},
+  note      = {Quantified Judgment Model (QJM)},
+  status    = {a-verifier}
+}
+
+@book{hughes1986fleet,
+  author    = {Hughes, Wayne P.},
+  title     = {Fleet Tactics: Theory and Practice},
+  publisher = {Naval Institute Press},
+  year      = {1986},
+  status    = {a-verifier}
+}
+
+@book{clausewitz1832vomkriege,
+  author = {Clausewitz, Carl von},
+  title  = {Vom Kriege},
+  year   = {1832},
+  note   = {Préciser l'édition et la traduction utilisées},
+  status = {a-verifier}
+}
+
+@book{kalyvas2006logic,
+  author    = {Kalyvas, Stathis N.},
+  title     = {The Logic of Violence in Civil War},
+  publisher = {Cambridge University Press},
+  year      = {2006},
+  status    = {a-verifier}
+}
+
+@article{jervis1978cooperation,
+  author  = {Jervis, Robert},
+  title   = {Cooperation Under the Security Dilemma},
+  journal = {World Politics},
+  volume  = {30},
+  number  = {2},
+  year    = {1978},
+  status  = {a-verifier}
+}
+
+@manual{usarmy2019adp60,
+  organization = {Headquarters, Department of the Army},
+  title        = {ADP 6-0: Mission Command: Command and Control of Army Forces},
+  year         = {2019},
+  status       = {a-verifier}
+}
+
+% ---------------------------------------------------------------------
+% Politique, action collective, conflits du travail
+% ---------------------------------------------------------------------
+
+@book{bueno2003logic,
+  author    = {Bueno de Mesquita, Bruce and Smith, Alastair and Siverson, Randolph M. and Morrow, James D.},
+  title     = {The Logic of Political Survival},
+  publisher = {MIT Press},
+  year      = {2003},
+  status    = {a-verifier}
+}
+
+@book{olson1965logic,
+  author    = {Olson, Mancur},
+  title     = {The Logic of Collective Action},
+  publisher = {Harvard University Press},
+  year      = {1965},
+  status    = {a-verifier}
+}
+
+@article{granovetter1978threshold,
+  author  = {Granovetter, Mark},
+  title   = {Threshold Models of Collective Behavior},
+  journal = {American Journal of Sociology},
+  volume  = {83},
+  number  = {6},
+  year    = {1978},
+  status  = {a-verifier}
+}
+
+@article{mccarthy1977resource,
+  author  = {McCarthy, John D. and Zald, Mayer N.},
+  title   = {Resource Mobilization and Social Movements: A Partial Theory},
+  journal = {American Journal of Sociology},
+  volume  = {82},
+  number  = {6},
+  year    = {1977},
+  status  = {a-verifier}
+}
+
+@book{hicks1932theory,
+  author    = {Hicks, John R.},
+  title     = {The Theory of Wages},
+  publisher = {Macmillan},
+  year      = {1932},
+  status    = {a-verifier}
+}
+
+@article{ashenfelter1969bargaining,
+  author  = {Ashenfelter, Orley and Johnson, George E.},
+  title   = {Bargaining Theory, Trade Unions, and Industrial Strike Activity},
+  journal = {The American Economic Review},
+  volume  = {59},
+  number  = {1},
+  year    = {1969},
+  status  = {a-verifier}
+}
+
+@misc{frus1969v21d339,
+  author = {{Office of the Historian, U.S. Department of State}},
+  title  = {Foreign Relations of the United States, 1969--1976, Volume XXI, Chile, Document 339: Editorial Note},
+  url    = {https://history.state.gov/historicaldocuments/frus1969-76v21/d339},
+  note   = {Financement et grève des camionneurs chiliens (1973)},
+  status = {consultee}
+}
+
+% ---------------------------------------------------------------------
+% Économie, agence, crime organisé, argent
+% ---------------------------------------------------------------------
+
+@article{jensen1976theory,
+  author  = {Jensen, Michael C. and Meckling, William H.},
+  title   = {Theory of the Firm: Managerial Behavior, Agency Costs and Ownership Structure},
+  journal = {Journal of Financial Economics},
+  volume  = {3},
+  number  = {4},
+  year    = {1976},
+  status  = {a-verifier}
+}
+
+@book{ostrom1990governing,
+  author    = {Ostrom, Elinor},
+  title     = {Governing the Commons},
+  publisher = {Cambridge University Press},
+  year      = {1990},
+  status    = {a-verifier}
+}
+
+@book{gambetta1993sicilian,
+  author    = {Gambetta, Diego},
+  title     = {The Sicilian Mafia: The Business of Private Protection},
+  publisher = {Harvard University Press},
+  year      = {1993},
+  status    = {a-verifier}
+}
+
+@book{gambetta2009codes,
+  author    = {Gambetta, Diego},
+  title     = {Codes of the Underworld: How Criminals Communicate},
+  publisher = {Princeton University Press},
+  year      = {2009},
+  status    = {a-verifier}
+}
+
+@book{leeson2009invisible,
+  author    = {Leeson, Peter T.},
+  title     = {The Invisible Hook: The Hidden Economics of Pirates},
+  publisher = {Princeton University Press},
+  year      = {2009},
+  status    = {a-verifier}
+}
+
+@misc{gafi2026blanchiment,
+  author = {{Groupe d'action financière (GAFI / FATF)}},
+  title  = {Définition et étapes du blanchiment de capitaux (placement, empilement, intégration)},
+  note   = {Retrouver la page ou la publication officielle exacte},
+  status = {a-verifier}
+}
+
+@misc{clayton1816,
+  title  = {Devaynes v Noble (Clayton's Case)},
+  year   = {1816},
+  note   = {Droit anglais ; règle du premier entré-premier sorti pour les fonds mélangés},
+  status = {a-verifier}
+}
+
+@inproceedings{moser2014towards,
+  author = {Möser, Malte and Böhme, Rainer and Breuker, Dominic},
+  title  = {Towards Risk Scoring of Bitcoin Transactions},
+  year   = {2014},
+  note   = {Atelier Financial Cryptography 2014},
+  status = {a-verifier}
+}
+
+@techreport{usfa2003firefighter,
+  author      = {Stambaugh, Hollis and Styron, Hilary},
+  title       = {Special Report: Firefighter Arson},
+  institution = {U.S. Fire Administration},
+  number      = {USFA-TR-141},
+  year        = {2003},
+  url         = {https://firedoc.nist.gov/article/uXgzXYQBWEcjUZEYKAnk},
+  status      = {consultee}
+}
+
+% ---------------------------------------------------------------------
+% Attribution, signaux
+% ---------------------------------------------------------------------
+
+@article{rid2015attributing,
+  author  = {Rid, Thomas and Buchanan, Ben},
+  title   = {Attributing Cyber Attacks},
+  journal = {Journal of Strategic Studies},
+  volume  = {38},
+  number  = {1-2},
+  year    = {2015},
+  status  = {a-verifier}
+}
+
+@article{spence1973job,
+  author  = {Spence, Michael},
+  title   = {Job Market Signaling},
+  journal = {The Quarterly Journal of Economics},
+  volume  = {87},
+  number  = {3},
+  year    = {1973},
+  status  = {a-verifier}
+}
+
+% ---------------------------------------------------------------------
+% Conception de jeu, IA de jeu, interfaces
+% ---------------------------------------------------------------------
+
+@book{salen2003rules,
+  author    = {Salen, Katie and Zimmerman, Eric},
+  title     = {Rules of Play: Game Design Fundamentals},
+  publisher = {MIT Press},
+  year      = {2003},
+  status    = {a-verifier}
+}
+
+@misc{gdc2017zelda,
+  author = {Fujibayashi, Hidemaro and Dohta, Takuhiro and Takizawa, Satoru},
+  title  = {Breaking Conventions with The Legend of Zelda: Breath of the Wild},
+  howpublished = {Game Developers Conference},
+  year   = {2017},
+  status = {a-verifier}
+}
+
+@misc{orkin2006three,
+  author = {Orkin, Jeff},
+  title  = {Three States and a Plan: The A.I. of F.E.A.R.},
+  howpublished = {Game Developers Conference},
+  year   = {2006},
+  status = {a-verifier}
+}
+
+@inproceedings{erol1994htn,
+  author = {Erol, Kutluhan and Hendler, James and Nau, Dana S.},
+  title  = {HTN Planning: Complexity and Expressivity},
+  booktitle = {Proceedings of AAAI-94},
+  year   = {1994},
+  status = {a-verifier}
+}
+
+@mastersthesis{fagerholt2009beyond,
+  author = {Fagerholt, Erik and Lorentzon, Magnus},
+  title  = {Beyond the HUD: User Interfaces for Increased Player Immersion in FPS Games},
+  school = {Chalmers University of Technology},
+  year   = {2009},
+  status = {a-verifier}
+}
+
+@misc{meier2012interesting,
+  author = {Meier, Sid},
+  title  = {Interesting Decisions},
+  howpublished = {Game Developers Conference},
+  year   = {2012},
+  status = {a-verifier}
+}
+
+% ---------------------------------------------------------------------
+% Outillage
+% ---------------------------------------------------------------------
+
+@misc{github2025speckit,
+  author = {{GitHub}},
+  title  = {Spec-driven development with AI: Get started with a new open source toolkit},
+  howpublished = {GitHub Blog},
+  url    = {https://github.blog/ai-and-ml/github-copilot/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/},
+  status = {consultee}
+}
+
+@misc{godot2026gettext,
+  author = {{Godot Engine}},
+  title  = {Localization using gettext (PO files)},
+  howpublished = {Documentation Godot 4.5},
+  url    = {https://docs.godotengine.org/en/4.5/tutorials/i18n/localization_using_gettext.html},
+  status = {consultee}
+}
