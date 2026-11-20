@@ -62,7 +62,7 @@ flowchart LR
 ### Phase 3 — Croyances, provenance, actions
 
 - **Objectif** : rendre possibles l'enquête, le secret et le blanchiment.
-- **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs ; les dix primitives d'action.
+- **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs ; les dix primitives d'action ; générateur de fiches de lieux et schéma des fiches.
 - **Exigences couvertes** : A8, A9, A10, A11, A13, A14.
 - **Porte G3** : C2 (argent du braquage), C3 (grève financée) et C5 (mission confiée à l'équipage) passent comme scénarios rejoués en lot, sans interface.
 
@@ -78,7 +78,7 @@ flowchart LR
 ### Phase 5 — Tranche verticale jouable
 
 - **Objectif** : jouer, à plusieurs.
-- **Livrables** : serveur faisant autorité ; client Godot minimal ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
+- **Livrables** : serveur faisant autorité ; client minimal, moteur choisi par prototypes (Godot 4 ou client web) ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
 - **Exigences couvertes** : A12 (client) ; B4 si les performances l'exigent.
 - **Porte G5** :
   - C1 à C5 sont jouables de bout en bout par quelques joueurs, C4 (enquêter sur son propre raid) et C5 (mission confiée à l'équipage) compris ;

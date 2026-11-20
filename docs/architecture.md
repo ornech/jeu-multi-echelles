@@ -64,7 +64,7 @@ Principes :
 
 ```mermaid
 flowchart TB
-    C["Clients Godot 4 (.NET)<br/>affichage, saisie des intentions"]
+    C["Clients (moteur choisi en phase 5)<br/>affichage, saisie des intentions"]
     subgraph S["Serveur faisant autorité"]
         B["Bulles<br/>(scènes jouées à vitesse humaine)"]
         F["Canal de faits<br/>faits horodatés, format versionné"]
@@ -87,8 +87,8 @@ flowchart TB
 
 - **Noyau** : bibliothèque C#/.NET déterministe, sans interface, testable seule.
 - **Serveur** : exécute le noyau ; monde découpé en régions.
-- **Client** : Godot 4 en version .NET.
-- **Écartés** : Phaser ; Unity et Unreal.
+- **Client** : client mince ; ne consomme que des projections et des fiches définies par des schémas JSON ; moteur choisi en phase 5 entre Godot 4 (.NET) et un client web (`docs/decisions/2026-11-20-frontiere-client.md`).
+- **Écartés** : Unreal, Unity, Stride, Bevy (voir la décision ci-dessus).
 
 ## 5. Canal de faits et journal
 
@@ -194,11 +194,12 @@ Propriétés communes : visibilité, coût, légalité par juridiction, gravité
 - **Organisations gouvernées par des statuts en données** : décision, désignation et destitution du chef, intérim, partage des gains, admission, révision. Modèles historiques paramétrables [@leeson2009invisible], [@ostrom1990governing]. Les statuts peuvent être enfreints ; leur respect dépend de la reconnaissance légale, de la légitimité [@weber1922wirtschaft] et du rapport de force [@gambetta1993sicilian].
 - **Pouvoir** : s'acquiert par nomination, sélection, fondation, achat ou force [@bueno2003logic], [@mousnier1945venalite].
 - **Établissements** (avant-postes, colonies, villes, stations orbitales) : droit écrit et droit appliqué, délinquance située, prix locaux, contrebande émergente, persistance des PNJ matérialisés [@cohen1979social], [@weisburd2015law], [@bhagwati1973theory]. Voir `docs/decisions/2026-11-20-etablissements.md`.
+- **Génération des lieux** : un lieu jamais vu reste une simple statistique ; sa fiche est générée au premier besoin de détail, de façon déterministe, sous contrainte des faits établis, par assemblage de modules faits main ; elle est enregistrée comme un fait et le lieu reste ensuite fixe, sans jamais être régénéré. Voir `docs/decisions/2026-11-20-generation-des-lieux.md`.
 
 ## 11. Internationalisation (A12)
 
 - Le noyau et le serveur ne produisent jamais de texte affichable : identifiant de message et paramètres typés.
-- Format gettext (`.pot`, `.po`), dossier `locale/` du projet Godot [@godot2026gettext].
+- Format gettext (`.pot`, `.po`), dossier `locale/` du client retenu [@godot2026gettext].
 - Pluriels gettext, `msgctxt`, genre grammatical des entités en données, formats régionaux.
 - Chaînes sources (`msgid`) en anglais ; français en première traduction.
 
@@ -275,9 +276,9 @@ Tests d'acceptation de l'architecture. Rédaction détaillée : `specs/cas-usage
 | Plusieurs bulles simultanées, synchronisation conservatrice | | | | | | | | | oui | | |
 | Vérité / croyances (A8) | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui |
 | Provenance (A9) | oui | oui | oui | | oui | | oui | | | | |
-| Ordres et délégation (A11) | var. | var. | oui | var. | oui | oui | var. | var. | oui | | oui |
+| Ordres et délégation (A11) | var. | var. | oui | var. | oui | oui | var. | var. | oui | oui | oui |
 | Régime amplification | oui | | oui | oui | | | var. | var. | | oui | |
-| Multi-résolution (A3) | oui | | oui | | oui | | oui | | oui | oui | |
+| Multi-résolution (A3) | oui | | oui | | oui | | oui | | oui | oui | oui |
 | Tirages de cohorte (A5) | | | oui | | | | oui | | oui | oui | |
 | Normes et valeurs (A13) | oui | | var. | oui | var. | oui | oui | oui | oui | oui | oui |
 | Le client ne reçoit que des croyances (A15) | | | | | | oui | | oui | oui | | oui |
@@ -312,6 +313,7 @@ Détail : `docs/experience-joueur.md`.
 - Prix d'un robot de base ; calibrage des obligations périodiques au rythme k = 24.
 - Représentation des actes graves (PEGI). La frontière de sécurité de la tromperie entre joueurs est décidée (`docs/decisions/2026-11-20-authentification.md`).
 - Extraction des chaînes C# pour gettext.
+- Moteur du client : Godot 4 (.NET) ou client web, par prototypes en phase 5 ; accès par navigateur souhaitable, non obligatoire.
 - Cibles du banc d'essai de charge (porte G1).
 - Nombre maximal d'étiquettes de provenance (paramètre de conception, 8 proposé).
 

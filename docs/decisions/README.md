@@ -7,7 +7,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | Fichier | Sujet | Statut |
 | --- | --- | --- |
 | 2026-11-20-delegation-ordres.md | Ordres et délégation (A11, C5) | acceptée |
-| 2026-11-20-internationalisation.md | Multilingue, gettext (A12) | acceptée |
+| 2026-11-20-internationalisation.md | Multilingue, gettext (A12) | acceptée, modifiée par 2026-11-20-frontiere-client.md |
 | 2026-11-20-langue-et-conventions.md | Langue du code, glossaire | acceptée, modifiée par 2026-11-20-glossaire.md |
 | 2026-11-20-licence.md | Licence | acceptée, provisoire |
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
@@ -38,3 +38,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |
 | 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée |
 | 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée |
+| 2026-11-20-generation-des-lieux.md | Génération des lieux à la demande | acceptée |
+| 2026-11-20-frontiere-client.md | Frontière du client, moteur choisi en phase 5 | acceptée |

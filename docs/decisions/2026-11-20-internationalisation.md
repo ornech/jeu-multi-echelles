@@ -1,7 +1,7 @@
 # Décision : internationalisation dès le départ (gettext)
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée (langue des msgid : anglais, voir 2026-11-20-langue-et-conventions.md)
+- **Statut** : acceptée, modifiée par `2026-11-20-frontiere-client.md` (langue des msgid : anglais, voir 2026-11-20-langue-et-conventions.md)
 - **Concerne** : `docs/architecture.md` (exigences de calcul) ; noyau ; client Godot
 
 ## Contexte
