@@ -31,3 +31,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - Proposer un plan et attendre la validation de JF avant d'écrire du code.
 - Commandes explicites à copier-coller, pas de scripts opaques.
 - Réponses en français, ton sérieux.
+
+## Feuille de route
+- Phase en cours et critères de passage : `docs/feuille-de-route.md`.
+- Ne jamais commencer une phase avant que la porte précédente soit franchie.

@@ -1,0 +1,114 @@
+    # Feuille de route — jeu de stratégie multi-échelles
+
+Mise à jour : 2026-11-20 · Phase en cours : **0. Fondations**
+
+Le projet avance en six phases. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
+
+Les références A1 à A10 et B1 à B6 renvoient aux exigences de calcul de `docs/architecture.md`.
+
+## Vue d'ensemble
+
+```mermaid
+flowchart LR
+    P0["0. Fondations"] --> G0{{"G0"}}
+    G0 --> P1["1. Noyau minimal"] --> G1{{"G1"}}
+    G1 --> P2["2. Première règle sourcée"] --> G2{{"G2"}}
+    G2 --> P3["3. Croyances, provenance, actions"] --> G3{{"G3"}}
+    G3 --> P4["4. Tactique et synchronisation"] --> G4{{"G4"}}
+    G4 --> P5["5. Tranche verticale jouable"] --> G5{{"G5"}}
+    G5 --> P6["6. Extension"]
+```
+
+## Principes
+
+- **Les décisions impossibles à corriger plus tard d'abord.** Le noyau déterministe, le journal de faits et les invariants précèdent tout contenu de jeu.
+- **Chaque phase se termine par quelque chose de démontrable** : un test qui passe, une simulation qui tourne, un scénario rejoué.
+- **Les quatre cas d'usage (C1 à C4) sont les jalons fonctionnels.** Ils deviennent jouables l'un après l'autre, d'abord sans interface.
+- **Pas de dates tant que la vélocité n'est pas mesurée.** Le rythme réel (temps disponible, efficacité de l'agent IA) se mesure sur la phase 1 ; les estimations des phases suivantes viendront après.
+- **Si une phase s'étire, on réduit son périmètre, jamais les critères de sa porte.**
+- **Le jeu massif et les mécanismes de catégorie B viennent en dernier.** L'architecture leur réserve la place dès le départ.
+
+## Phases
+
+### Phase 0 — Fondations
+
+- **Objectif** : tout décider avant de coder.
+- **Livrables** : dépôt structuré ; dossier d'architecture ; cadre choisi ; format des faits v1 ; C1 à C4 spécifiés.
+- **Porte G0** :
+  - le cadre est choisi et enregistré dans `docs/decisions/` ;
+  - le format v1 des faits est validé ;
+  - les quatre cas d'usage sont écrits dans `specs/cas-usage/`.
+
+### Phase 1 — Noyau minimal
+
+- **Objectif** : un monde vide mais rigoureux, sans interface.
+- **Livrables** : boucle de ticks logiques ; hasard à compteur ; entités = identifiants ; journal de faits et instantanés ; régimes temporels ; règles « jouets » sans prétention de réalisme.
+- **Exigences couvertes** : A1, A2, A4, A6, A7.
+- **Porte G1** :
+  - même graine = même journal ;
+  - le rejeu depuis un instantané donne le même état que le rejeu complet ;
+  - les invariants de conservation tiennent sur une longue exécution (durée à fixer en phase 0).
+
+### Phase 2 — Première règle sourcée
+
+- **Objectif** : prouver la chaîne source → règle → validation.
+- **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes).
+- **Exigences couvertes** : A3, A5, A7.
+- **Porte G2** :
+  - la règle reproduit au moins deux motifs de son cas historique ;
+  - le sous-agent `verificateur-sources` ne signale rien de bloquant.
+
+### Phase 3 — Croyances, provenance, actions
+
+- **Objectif** : rendre possibles l'enquête, le secret et le blanchiment.
+- **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs ; les dix primitives d'action.
+- **Exigences couvertes** : A8, A9, A10.
+- **Porte G3** : C2 (argent du braquage) et C3 (grève financée) passent comme scénarios rejoués en lot, sans interface.
+
+### Phase 4 — Tactique et synchronisation
+
+- **Objectif** : coupler le temps du monde et le temps tactique.
+- **Livrables** : bulles tactiques ; propriété des entités ; lookahead ; intégration des faits de fin de bulle.
+- **Porte G4** :
+  - C1 (raid sur l'avant-poste) passe ;
+  - une bulle ne modifie jamais une entité qu'elle ne possède pas ;
+  - le rejeu reste déterministe.
+
+### Phase 5 — Tranche verticale jouable
+
+- **Objectif** : jouer, à plusieurs.
+- **Livrables** : serveur faisant autorité ; client Godot minimal ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
+- **Exigences couvertes** : B4 si les performances l'exigent.
+- **Porte G5** :
+  - C1 à C4 sont jouables de bout en bout par quelques joueurs, C4 compris (enquêter sur son propre raid) ;
+  - les retours d'une session de test sont consignés.
+
+### Phase 6 — Extension
+
+- **Objectif** : grandir sans tout refaire.
+- **Livrables** : modèles de substitution ; budget de calcul ; zone d'intérêt ; découpage en régions ; arbitre des actions non couvertes ; nouveaux contenus.
+- **Exigences couvertes** : B1 à B6.
+- **Porte** : à définir après G5.
+
+## Phase 0 — tâches en cours
+
+- [x] Structurer le dépôt pour l'agent (`CLAUDE.md`, `.claude/`, dossiers)
+- [x] Rédiger le dossier d'architecture
+- [ ] Exporter le dossier d'architecture dans `docs/architecture.md`
+- [ ] Choisir le cadre (époque, lieu) et l'enregistrer dans `docs/decisions/`
+- [ ] Trancher les autres décisions ouvertes : langage du noyau, règle de propagation de la provenance, rapport temps du monde / temps réel
+- [ ] Définir le format v1 des faits du canal (champs communs, horodatage, version)
+- [ ] Fixer la durée de la « longue exécution » du critère G1
+- [ ] Faire écrire par l'agent les quatre cas d'usage dans `specs/cas-usage/`, puis les relire
+- [ ] Vérifier les sources « à vérifier » dont dépend la phase 2
+
+## Risques et parades
+
+| Risque                                 | Signe d'alerte                                                      | Parade                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Ampleur hors de portée                 | une phase s'étire sans franchir sa porte                            | réduire le périmètre de la phase, jamais les critères de la porte                                  |
+| Dérive de l'agent IA                   | code sans spécification, règle sans source, raccourcis non demandés | plan validé avant code ; sous-agent vérificateur de sources ; hooks bloquants quand le code arrive |
+| Sources introuvables ou inexploitables | aucun cas historique ne permet de valider une règle                 | choisir une autre source ou simplifier la règle, et le documenter dans `docs/decisions/`           |
+| Non-déterminisme                       | deux exécutions de même graine divergent                            | test de reproductibilité obligatoire dès la phase 1                                                |
+| Démotivation faute de visuel           | phases 1 à 4 sans interface de jeu                                  | outil d'observation dès la phase 2 (courbes, journal lisible)                                      |
+| Couplage entre échelles incohérent     | résultats agrégés et détaillés qui se contredisent                  | invariants de conservation ; modèles de substitution calibrés sur le moteur détaillé (B1)          |
