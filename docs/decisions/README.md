@@ -20,7 +20,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée |
-| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md |
+| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md |
 | 2026-11-20-authentification.md | Authentification et sessions | acceptée |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
 | 2026-11-20-moral-loyaute-remuneration.md | Moral, loyauté, rémunération | acceptée |
@@ -34,12 +34,12 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-deconnexion.md | Personnage déconnecté (1.7) | acceptée |
 | 2026-11-20-liberte-d-action.md | Liberté d'action, objectifs (1.4), A13 | acceptée, modifiée par 2026-11-20-journal-de-bord.md |
 | 2026-11-20-assistant-personnel.md | Robot assistant personnel, A14 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md |
-| 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée |
+| 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée, modifiée par 2026-11-20-provenance-etiquetage.md |
 | 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |
 | 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée |
 | 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée |
 | 2026-11-20-generation-des-lieux.md | Génération des lieux à la demande | acceptée |
 | 2026-11-20-frontiere-client.md | Frontière du client, moteur choisi en phase 5 | acceptée |
-| 2026-11-20-provenance-etiquetage.md | Provenance : étiquetage, arrondi, usage de la vérité | proposée |
-| 2026-11-20-faits-systeme-et-securite.md | Faits système, administratifs, rejets de sécurité | proposée |
-| 2026-11-20-regions-et-bulles.md | Régions sans couverture et bulles | proposée |
+| 2026-11-20-provenance-etiquetage.md | Provenance : étiquetage, arrondi, usage de la vérité | acceptée |
+| 2026-11-20-faits-systeme-et-securite.md | Faits système, administratifs, rejets de sécurité | acceptée |
+| 2026-11-20-regions-et-bulles.md | Régions sans couverture et bulles | acceptée |

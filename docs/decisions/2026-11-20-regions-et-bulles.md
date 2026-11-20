@@ -1,8 +1,8 @@
 # Décision : régions sans couverture et bulles
 
 - **Date** : 2026-11-20
-- **Statut** : proposée
-- **Modifierait** : `2026-11-20-format-des-faits.md` (section sur les régions)
+- **Statut** : acceptée
+- **Modifie** : `2026-11-20-format-des-faits.md` (section sur les régions)
 - **Concerne** : exigences A1, A4, A6 ; cas C1 (Q1, Q5), C5 (Q7), C9 (Q4)
 - **Origine** : revue des cas C1 à C11
 

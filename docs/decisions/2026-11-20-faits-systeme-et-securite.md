@@ -1,8 +1,8 @@
 # Décision : faits système, administratifs et rejets de sécurité
 
 - **Date** : 2026-11-20
-- **Statut** : proposée
-- **Modifierait** : `2026-11-20-format-des-faits.md` (kinds, émetteurs)
+- **Statut** : acceptée
+- **Modifie** : `2026-11-20-format-des-faits.md` (kinds, émetteurs)
 - **Concerne** : exigence A6 ; `2026-11-20-authentification.md` ; `2026-11-20-deconnexion.md` ; cas C1 (Q2), C8 (Q3), C9, C10 (Q2), C11 (Q1, Q7)
 - **Origine** : revue des cas C1 à C11
 

@@ -1,7 +1,7 @@
 # Décision : arbitrages issus de la rédaction des cas d'usage
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-20-provenance-etiquetage.md`
 - **Modifie** : `2026-11-20-format-des-faits.md` (provenance, émetteurs de `assertion.learned`, clé de tirage) ; `2026-11-20-langue-et-conventions.md` (glossaire déplacé, voir `2026-11-20-glossaire.md`)
 - **Origine** : points soulevés par l'agent lors de la rédaction de C1 à C5
 
