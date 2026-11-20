@@ -125,9 +125,9 @@ Principe directeur : **toute information présentée au joueur est une croyance 
 
 L'information passe autant que possible par des objets du monde : terminaux du vaisseau, communications, cartes de navigation, rapports écrits. La limitation de l'information devient naturelle : un terminal ne montre que ce que ses capteurs ou ses sources lui ont transmis. Référence (à vérifier) : Fagerholt et Lorentzon, *Beyond the HUD* (2009).
 
-### 3.3 Le carnet du joueur
+### 3.3 Le journal de bord
 
-Le joueur tient son propre graphe d'assertions : faits observés, rumeurs, comptes rendus, hypothèses, avec leurs sources et leur niveau de confiance. C'est le même modèle que les graphes d'enquête des organisations. Exemples de jeux qui outillent ainsi la déduction (à vérifier) : *Outer Wilds* (journal de bord), *Return of the Obra Dinn* (carnet de déduction).
+Décidé : voir `docs/decisions/2026-11-20-journal-de-bord.md`. Document du monde rempli par le joueur ou, à défaut, par son robot selon un protocole de consignation qui dépend du modèle de robot et de ses mises à jour. Transmis au successeur.
 
 ### 3.4 Les vues des échelles supérieures
 
