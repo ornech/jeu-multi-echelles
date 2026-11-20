@@ -137,7 +137,7 @@ Durées de référence (0,1 g, poussée continue, t = 2 √(d / a)) :
 
 ### Provenance (A9)
 
-- Toute valeur porte une provenance : liste de fractions étiquetées par affaire, propagée au prorata dans le moteur ; les enquêteurs appliquent la méthode de traçage de leur juridiction [@clayton1816], [@moser2014towards].
+- Toute valeur porte une provenance : pour chaque solde ou stock, des montants entiers par affaire dont la somme égale le solde (au plus N_max entrées, le reste regroupé dans l'affaire nulle). Le moteur appose l'étiquette d'une affaire d'après une table de données ; un transfert prélève sur chaque affaire la part x·a/b par la méthode du plus fort reste, et l'étiquette reste attachée à l'objet qui la porte. Cette vérité n'est lue que par les tests et par les règles d'instruments (audit, analyse d'une marchandise) ; les enquêteurs appliquent la méthode de traçage de leur juridiction [@clayton1816], [@moser2014towards]. Détail : `docs/decisions/2026-11-20-provenance-etiquetage.md`.
 - Blanchiment en trois étapes : placement, empilement, intégration [@gafi2026blanchiment].
 
 ### Journal de bord

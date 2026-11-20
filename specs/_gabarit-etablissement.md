@@ -9,7 +9,7 @@
 - Fonctions économiques :
 - Population (ordre de grandeur, cohortes principales) :
 - Fondation (temps du monde) et histoire résumée :
-- Raccordement au réseau : zone, délai de communication avec les voisins
+- Raccordement au réseau : zone, délai de communication avec les voisins ; couverture : couvert / sans couverture (une zone sans couverture est une région au journal propre, créée à la demande : `docs/decisions/2026-11-20-regions-et-bulles.md`)
 - Dépendance aux approvisionnements extérieurs : air, eau, énergie, vivres, pièces
 
 ## Autorité et droit

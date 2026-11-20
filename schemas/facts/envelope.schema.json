@@ -76,7 +76,7 @@
       "required": ["component", "version"],
       "properties": {
         "component": {
-          "enum": ["intent-validator", "world-engine", "bubble", "system", "admin"]
+          "enum": ["intent-validator", "world-engine", "bubble", "system", "admin", "session-gateway", "test-bench"]
         },
         "version": { "type": "string" }
       }

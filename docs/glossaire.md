@@ -40,6 +40,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | attribution | `Attribution` |
 | provenance | `Provenance` |
 | fraction de provenance | `ProvenanceShare` |
+| montant par affaire | `AffairAmount` |
+| instrument d'audit | `AuditInstrument` |
 | affaire | `Affair` |
 | norme | `Norm` |
 | réputation | `Reputation` |
@@ -109,6 +111,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | session | `Session` |
 | clé d'appareil | `DeviceKey` |
 | preuve de possession | `ProofOfPossession` |
+| journal de sécurité | `SecurityLog` |
+| passerelle de sessions | `SessionGateway` |
 
 ## Établissements
 
@@ -130,3 +134,20 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | quai d'amarrage | `DockingBerth` |
 | sas | `Airlock` |
 | réabsorption (dans une cohorte) | `Reabsorption` |
+
+## Génération des lieux et client
+
+| Français | Anglais |
+| --- | --- |
+| fiche de lieu | `PlaceProfile` |
+| générateur de fiches de lieux | `PlaceGenerator` |
+| matérialisation d'un lieu | `PlaceMaterialization` |
+| contrainte de génération | `GenerationConstraint` |
+| validateur de lieu | `PlaceValidator` |
+| version du générateur | `GeneratorVersion` |
+| générateur de décor | `SceneAssembler` |
+| module (de lieu) | `PlaceModule` |
+| repère | `Landmark` |
+| signature d'établissement | `SettlementStyle` |
+| trace | `Trace` |
+| étendue des sorties d'un générateur | `ExpressiveRange` |
