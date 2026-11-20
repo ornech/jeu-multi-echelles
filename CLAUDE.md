@@ -45,7 +45,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - Code (identifiants, fichiers sources, commentaires, commits) : anglais.
 - Documents (`docs/`, `specs/`, `regles/`) et échanges avec JF : français.
 - C# : conventions de nommage .NET standard.
-- Termes du domaine : toujours selon le glossaire de `docs/glossaire.md`. Ajouter un terme au glossaire avant de l utiliser dans le code.
+- Termes du domaine : toujours selon le glossaire de `docs/glossaire.md`. Ajouter un terme au glossaire avant de l'utiliser dans le code.
 
 ## Sources
 - Bibliographie unique : `docs/sources.bib`. Ajouter une entrée avec le statut a-verifier avant toute nouvelle citation.
@@ -58,3 +58,4 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 ## Portée du réalisme
 - Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
 - La physique du cadre peut comporter des exceptions fictives, uniquement celles consignées dans `docs/decisions/`. Ne jamais en introduire d'autre.
+- Les hypothèses technologiques consignées (propulsion par fusion, longévité, matériaux durables) ne sont pas des exceptions à la physique ; elles se limitent à ce que leurs décisions décrivent.

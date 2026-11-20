@@ -285,8 +285,10 @@ Détail : `docs/experience-joueur.md`.
 
 - Interaction : point de vue (3.1), dialogue avec les PNJ (3.6), déroulement d'une bulle tactique (3.8).
 - Prix d'un robot de base ; calibrage des obligations périodiques au rythme k = 24.
-- Frontière de sécurité de la tromperie entre joueurs ; représentation des actes graves (PEGI).
+- Représentation des actes graves (PEGI). La frontière de sécurité de la tromperie entre joueurs est décidée (`docs/decisions/2026-11-20-authentification.md`).
 - Extraction des chaînes C# pour gettext.
+- Cibles du banc d'essai de charge (porte G1).
+- Nombre maximal d'étiquettes de provenance (paramètre de conception, 8 proposé).
 
 ## 16. Format des faits, émission, authentification
 

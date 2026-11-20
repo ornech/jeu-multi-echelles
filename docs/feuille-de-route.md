@@ -23,7 +23,7 @@ flowchart LR
 
 - **Les décisions impossibles à corriger plus tard d'abord.** Le noyau déterministe, le journal de faits et les invariants précèdent tout contenu de jeu.
 - **Chaque phase se termine par quelque chose de démontrable** : un test qui passe, une simulation qui tourne, un scénario rejoué.
-- **Les quatre cas d'usage (C1 à C4) sont les jalons fonctionnels.** Ils deviennent jouables l'un après l'autre, d'abord sans interface.
+- **Les cinq cas d'usage (C1 à C5) sont les jalons fonctionnels.** Ils deviennent jouables l'un après l'autre, d'abord sans interface.
 - **Pas de dates tant que la vélocité n'est pas mesurée.** Le rythme réel (temps disponible, efficacité de l'agent IA) se mesure sur la phase 1 ; les estimations des phases suivantes viendront après.
 - **Si une phase s'étire, on réduit son périmètre, jamais les critères de sa porte.**
 - **Le jeu massif et les mécanismes de catégorie B viennent en dernier.** L'architecture leur réserve la place dès le départ.
@@ -33,11 +33,11 @@ flowchart LR
 ### Phase 0 — Fondations
 
 - **Objectif** : tout décider avant de coder.
-- **Livrables** : dépôt structuré ; dossier d'architecture ; cadre choisi ; format des faits v1 ; C1 à C4 spécifiés.
+- **Livrables** : dépôt structuré ; dossier d'architecture ; cadre choisi ; format des faits v1 ; C1 à C5 spécifiés.
 - **Porte G0** :
   - le cadre est choisi et enregistré dans `docs/decisions/` ;
   - le format v1 des faits est validé ;
-  - les quatre cas d'usage sont écrits dans `specs/cas-usage/`.
+  - les cinq cas d'usage (C1 à C5) sont écrits dans `specs/cas-usage/`.
 
 ### Phase 1 — Noyau minimal
 
@@ -81,7 +81,7 @@ flowchart LR
 - **Livrables** : serveur faisant autorité ; client Godot minimal ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
 - **Exigences couvertes** : A12 (client) ; B4 si les performances l'exigent.
 - **Porte G5** :
-  - C1 à C4 sont jouables de bout en bout par quelques joueurs, C4 compris (enquêter sur son propre raid) ;
+  - C1 à C5 sont jouables de bout en bout par quelques joueurs, C4 (enquêter sur son propre raid) et C5 (mission confiée à l'équipage) compris ;
   - les retours d'une session de test sont consignés.
 
 ### Phase 6 — Extension
