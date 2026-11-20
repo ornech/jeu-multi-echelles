@@ -41,6 +41,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | provenance | `Provenance` |
 | fraction de provenance | `ProvenanceShare` |
 | montant par affaire | `AffairAmount` |
+| compte de crédits | `CreditAccount` |
 | instrument d'audit | `AuditInstrument` |
 | affaire | `Affair` |
 | norme | `Norm` |

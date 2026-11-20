@@ -1,6 +1,6 @@
 # C9 — Engagement de flottes
 
-- Statut : brouillon, à valider par JF
+- Statut : retenu comme cas de conception (à valider à l'approche de sa porte)
 - Date : 2026-11-20
 - Porte proposée (non inscrite dans la feuille de route) : G4 (bulles, propriété des entités, lookahead, rejeu déterministe) ; le jeu à plusieurs de ce cas se joue à G5
 - Exigences éprouvées : A1, A2, A3, A5, A6, A7, A8, A11, A12, A13, A15

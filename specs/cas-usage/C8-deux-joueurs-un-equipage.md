@@ -1,6 +1,6 @@
 # C8 — Deux joueurs, un équipage
 
-- Statut : brouillon, à valider par JF
+- Statut : retenu comme cas de conception (à valider à l'approche de sa porte)
 - Date : 2026-11-20
 - Porte proposée (non inscrite dans la feuille de route) : G5 (multijoueur ; l'authentification est mise en œuvre en phase 5)
 - Exigences éprouvées : A1, A6, A7, A8, A12, A13, A15 ; variante A11

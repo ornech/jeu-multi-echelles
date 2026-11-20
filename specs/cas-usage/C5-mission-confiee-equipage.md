@@ -1,13 +1,13 @@
 # C5 — Mission confiée à l'équipage
 
-- Statut : brouillon, à valider par JF
+- Statut : validé par JF (logique ; sources non vérifiées)
 - Date : 2026-11-20
 - Porte visée : G3 (feuille de route, phase 3, avec C2 et C3 ; décision `2026-11-20-arbitrages-cas-usage.md`, §5)
 - Exigences éprouvées : A1, A2, A3, A6, A7, A8, A9, A11, A12 ; variante A13 ; budget B2 pour les PNJ exécutants ; variante B6 (arbitre, réservé)
 - Décision de référence : `docs/decisions/2026-11-20-delegation-ordres.md` ; tableau des situations de `docs/experience-joueur.md`, section 2.5
 - Cas liés : C1 (le renseignement recueilli prépare un coup que C1 réalise), C2 (l'amélioration du moteur est de même nature que celle de C2). Aucune dépendance d'exécution : C5 part de sa propre fixture.
 
-Conventions de lecture : les noms de types de faits marqués « à définir » sont provisoires ; les émetteurs proposés suivent la table d'émission de `docs/decisions/2026-11-20-format-des-faits.md`. Aucune clé de `docs/sources.bib` n'a le statut `verifiee` : aucune règle citée n'est validable en l'état. Un paramètre sans source est noté « paramètre à sourcer ». Aucune page n'est citée dans ce document : chaque clé devra l'être avec sa page (ou « page à préciser ») dans la spécification de la règle correspondante ; les rôles attribués aux clés viennent de l'architecture et des décisions, qui les marquent « à vérifier », et n'ont pas été contrôlés sur les ouvrages. Termes conformes à `docs/glossaire.md` : « intention » désigne une requête d'acteur (`Intent`), « intention du commandement » (`CommanderIntent`) le but d'un ordre (`Order`) ; « compte rendu » : `Report` ; « compte rendu de compréhension » : `ConfirmationBrief` ; « robot » désigne le robot assistant (`CompanionRobot`) ; une affaire (`Affair`) est identifiée par un `correlation_id`. Décisions d'arbitrage appliquées : `docs/decisions/2026-11-20-arbitrages-cas-usage.md`. L'accélération de 0,1 g est une hypothèse de travail (décision `2026-11-20-valeur-de-k.md`). N_max désigne le nombre maximal d'entrées par solde ou par stock dans la provenance par montants entiers par affaire (décision `2026-11-20-provenance-etiquetage.md`) : paramètre de conception, 8 proposé, à confirmer par le banc d'essai.
+Conventions de lecture : les noms de types de faits marqués « à définir » sont provisoires ; les émetteurs proposés suivent la table d'émission de `docs/decisions/2026-11-20-format-des-faits.md`. Aucune clé de `docs/sources.bib` n'a le statut `verifiee` : aucune règle citée n'est validable en l'état. Un paramètre sans source est noté « paramètre à sourcer ». Aucune page n'est citée dans ce document : chaque clé devra l'être avec sa page (ou « page à préciser ») dans la spécification de la règle correspondante ; les rôles attribués aux clés n'ont pas été contrôlés sur les ouvrages ; aucune clé citée n'a le statut `verifiee` dans `docs/sources.bib`. Termes conformes à `docs/glossaire.md` : « intention » désigne une requête d'acteur (`Intent`), « intention du commandement » (`CommanderIntent`) le but d'un ordre (`Order`) ; « compte rendu » : `Report` ; « compte rendu de compréhension » : `ConfirmationBrief` ; « robot » désigne le robot assistant (`CompanionRobot`) ; « compte de crédits » désigne un compte de crédits (`CreditAccount`) et « compte utilisateur » le compte d'un joueur (`Account`) ; une affaire (`Affair`) est identifiée par un `correlation_id`. Décisions d'arbitrage appliquées : `docs/decisions/2026-11-20-arbitrages-cas-usage.md`. L'accélération de 0,1 g est une hypothèse de travail (décision `2026-11-20-valeur-de-k.md`). N_max désigne le nombre maximal d'entrées par solde ou par stock dans la provenance par montants entiers par affaire (décision `2026-11-20-provenance-etiquetage.md`) : paramètre de conception, 8 proposé, à confirmer par le banc d'essai.
 
 ## 1. Résumé
 
@@ -36,7 +36,7 @@ Le capitaine J confie à deux membres d'équipage, par deux ordres de nature dif
 
 ### Avoirs et état initial
 
-- Un compte de mission alimenté par J, avec des crédits de frais pour A et des crédits de départ pour B ; somme cible S* au-delà de laquelle B doit acheter (paramètre de fixture).
+- Un compte de crédits de mission alimenté par J, avec des crédits de frais pour A et des crédits de départ pour B ; somme cible S* au-delà de laquelle B doit acheter (paramètre de fixture).
 - Une pièce de moteur de référence X, dont la conformité est définie en données (Q5).
 - Le robot R reste avec V.
 
@@ -54,7 +54,7 @@ Le capitaine J confie à deux membres d'équipage, par deux ordres de nature dif
 
 1. **E1 — Rédaction des ordres.** J compose deux ordres dans l'éditeur structuré.
    - **Ordre de mission à A** : intention du commandement (`CommanderIntent` : recueillir des informations sur les possibilités d'un coup contre T), contraintes (discrétion, budget de frais, aucun acte violent), moyens (crédits de frais, équipement d'observation), comptes rendus (fréquence, canal, ce qui doit être signalé immédiatement).
-   - **Ordre détaillé à B** : étapes (mener une série de tâches ; quand le solde du compte de mission atteint S*, acheter l'amélioration X chez Y ; la rapporter), contraintes (aucun vol, budget, échéance), moyens (crédits de départ), comptes rendus.
+   - **Ordre détaillé à B** : étapes (mener une série de tâches ; quand le solde du compte de crédits de mission atteint S*, acheter l'amélioration X chez Y ; la rapporter), contraintes (aucun vol, budget, échéance), moyens (crédits de départ), comptes rendus.
 2. **E2 — Compte rendu de compréhension.** Avant d'agir, A et B reformulent leur ordre à J (compte rendu de compréhension, `ConfirmationBrief`). J voit les malentendus et corrige. Nominal : aucun écart.
 3. **E3 — Départ de J.** V quitte P pour S (Se déplacer). Les comptes rendus ne parviendront plus qu'à travers les canaux, avec délais.
 4. **E4 — Exécution de A.** A gagne P2 (Se déplacer), observe T discrètement (Observer, sous une couverture : Dissimuler) selon un plan que son planificateur construit à partir de ses croyances, et rend compte quand il retrouve une couverture ou par un messager ; les faits de P2 ne rejoignent les autres régions que par ces canaux physiques.
@@ -74,7 +74,7 @@ Le capitaine J confie à deux membres d'équipage, par deux ordres de nature dif
 - **V6 — Situation changée.** Après le départ, le prix de X change ou Y ferme. B, qui a un ordre détaillé, applique ses étapes tant qu'aucune n'est impossible, avec le risque d'un mauvais achat ; A, qui a un ordre de mission, adapte son plan à l'intention et peut improviser (nouvelle occasion). J approuve ou sanctionne l'improvisation (C5-T06).
 - **V7 — Joueur hors ligne.** J se déconnecte pendant l'exécution. Selon la décision `2026-11-20-deconnexion.md`, son personnage reste dans le monde, ne peut être ni arrêté ni tué avant d'avoir pu réagir, et la situation est résolue après un délai long selon les ordres permanents de l'équipage et du robot. Le cas suppose, d'après la piste de `docs/experience-joueur.md` 1.7, que les ordres en cours de A et de B continuent de s'exécuter (Q3). À son retour, J lit les comptes rendus arrivés (C5-T23).
 - **V8 — Abandon d'un capturé.** J renonce à sauver A. Les autres membres perçoivent le traitement réservé à A ; leur loyauté évolue en conséquence (C5-T16).
-- **V9 — Ordre en texte libre (arbitre, réservé).** J écrit l'ordre en texte libre ; l'arbitre le traduit en plan structuré, montré à J avant exécution. À exécuter quand l'arbitre existera, en phase 6 ; le nominal passe par l'éditeur structuré (décision `2026-11-20-delegation-ordres.md`, `docs/experience-joueur.md` §3.5) ; l'arbitre reste en phase 6 (décision `2026-11-20-arbitrages-cas-usage.md`, §4).
+- **V9 — Ordre en texte libre (arbitre, réservé).** J écrit l'ordre en texte libre ; l'arbitre le traduit en plan structuré, montré à J avant exécution. À exécuter quand l'arbitre existera, en phase 6 ; le nominal passe par l'éditeur structuré (décision `2026-11-20-delegation-ordres.md`, `docs/experience-joueur.md` §3.5) ; l'arbitre reste en phase 6 (décision `2026-11-20-arbitrages-cas-usage.md`, §4). Critère réservé : C5-T25.
 
 ## 5. Faits produits
 
@@ -102,7 +102,7 @@ Aucun acteur n'émet de fait ; joueurs et PNJ émettent des intentions, validée
 | V3 apport au graphe adverse | `assertion.learned` (observateur SFT, canal interrogatoire) | existant | perception | moteur du monde |
 | V3 demande de rançon | `message.sent` | à définir | world | validateur d'intentions |
 | V4 détournement | `value.transferred` (consent = false ; la totalité de la valeur détournée est étiquetée de l'affaire du détournement par la table de données) | existant | world | validateur d'intentions (intention de PNJ B hors ordre : Q1) |
-| V7 déconnexion, reconnexion de J | `character.connection_changed` | à définir | system | passerelle de sessions, seule habilitée à émettre ce type ; aucun identifiant de compte, de session ni d'appareil |
+| V7 déconnexion, reconnexion de J | `character.connection_changed` | à définir | system | passerelle de sessions, seule habilitée à émettre ce type ; aucun identifiant de compte utilisateur, de session ni d'appareil |
 | V6 improvisation | `order.status_changed` ; `report.sent` | à définir | world | moteur du monde ; validateur d'intentions |
 | V8 abandon d'un capturé | `assertion.learned` (observateurs : les autres membres) | existant | perception | moteur du monde |
 
@@ -117,7 +117,7 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 | SFT | Une présence inhabituelle à P2 | Témoin, capteurs | Quasi instantané dans la zone ; délai organisationnel d'analyse (paramètre à sourcer) | Organisation |
 | SFT (après capture) | Ce que A sait et accepte de dire | Interrogatoire | Selon la durée de l'interrogatoire (paramètre à sourcer) | Organisation ; individu pour l'interrogateur qui exécute un ordre |
 | Y | Montant, identité et solvabilité de B | Écritures comptables | Nul | Organisation |
-| PP | Rumeur d'étrangers actifs | Rumeur | Délai social (paramètre à sourcer) | Cohorte, au-delà du seuil de notoriété seulement |
+| PP | Rumeur d'étrangers actifs | Rumeur | Délai social (paramètre à sourcer) | Cohorte, pour les seuls faits notables (seuil défini en données ; `2026-11-20-format-des-faits.md` §4, point 2) |
 | Équipage restant | Le sort de A ou B ; la décision de J | Rapport, rumeur | Selon le canal | Individu (PNJ proches d'un joueur) |
 
 ## 7. Échelles touchées et conséquences
@@ -147,7 +147,7 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 
 | Règle (nom provisoire) | Rôle dans le cas | Clé `sources.bib` (statut) |
 | --- | --- | --- |
-| Théorie de l'agence : aléa moral, compte rendu déformé, incompétence | V1, V4 | `jensen1976theory` (a-verifier ; page à préciser) |
+| Théorie de l'agence : aléa moral, compte rendu déformé, incompétence | V1, V4 | `jensen1976theory` (a-verifier ; page à préciser ; pertinence à confirmer par JF pour « aléa moral, compte rendu déformé, incompétence ») |
 | Ordre détaillé et ordre de mission ; intention du commandement ; compte rendu de compréhension | E1, E2, V6 | `usarmy2019adp60` (a-verifier ; page à préciser) ; le contenu attribué vient de la décision `2026-11-20-delegation-ordres.md`, qui le marque « à vérifier » |
 | Planification hiérarchique de tâches (HTN) | Planificateur du PNJ ; choix HTN ou GOAP non fait | `erol1994htn` (a-verifier) |
 | Planification par objectifs (GOAP) | Idem | `orkin2006three` (a-verifier) |
@@ -191,17 +191,17 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 | A12 | Messages en identifiants |
 | A13 normes et valeurs en données | V8 (loyauté des membres), V4 (décision de fuir) |
 | B2 budget de calcul | PNJ exécutants toujours simulés individuellement |
-| B6 arbitre (variante, réservé) | V9 |
+| B6 arbitre (variante, réservé) | V9 ; C5-T25 |
 
 ## 11. Critères d'acceptation
 
-Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N graines (N à fixer par JF).
+Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N graines (N à fixer par JF). Les intentions de J sont rejouées depuis un jeu d'intentions enregistré (donnée de la fixture) ; les PNJ émettent les leurs par leurs propres règles.
 
 | Identifiant | Exigence | Critère vérifiable |
 | --- | --- | --- |
 | C5-T01 | A1, A6, A7 | Deux exécutions de même graine produisent des journaux identiques (mêmes identifiants, même empreinte de fin par région). |
 | C5-T02 | A6 | L'état reconstruit depuis un instantané pris après le départ de J, puis rejoué, est identique à celui du rejeu complet. |
-| C5-T03 | A2 | Les crédits et les biens sont conservés : le solde du compte de mission, les gains, le prix payé et le stock de Y varient seulement par des faits de transfert. La conservation exacte porte sur ces soldes totaux ; la répartition par affaire ne change que par la pose d'étiquette dans les circonstances de la décision `2026-11-20-provenance-etiquetage.md` (transfert sans consentement, finalité déclarée illégale par la juridiction) et par la propagation au prorata. |
+| C5-T03 | A2 | Les crédits et les biens sont conservés séparément, par monnaie et par bien, jamais additionnés : le solde du compte de crédits de mission, les gains, le prix payé et le stock de Y varient seulement par des faits de transfert. La conservation exacte par affaire n'a que trois causes de variation de la répartition d'un solde ou d'un stock : (a) la pose d'étiquette dans les circonstances de la décision `2026-11-20-provenance-etiquetage.md` (transfert sans consentement, finalité déclarée illégale par la juridiction) ; (b) la propagation au prorata lors d'un transfert ; (c) le regroupement au-delà de N_max, transformation explicite qui fusionne les entrées les plus faibles dans l'affaire nulle (C5-T19). Pour chaque monnaie et chaque bien, la somme d'une affaire sur l'ensemble des comptes de crédits et des stocks ne varie que par (a) ou (c), jamais par (b). |
 | C5-T04 | A11 | Tout fait produit par A ou B porte le PNJ comme exécutant et J comme ordonnateur ; toute intention de PNJ référençant un ordre inexistant ou non destiné à ce PNJ est refusée (test négatif). |
 | C5-T05 | A8 | Test métamorphique : modifier la vérité (prix réel, conformité de la pièce, position de T) sans modifier les faits de perception de A ou B ne change aucune de leurs intentions ; modifier leurs croyances les change. |
 | C5-T06 | A11, types d'ordres | Face à la même perturbation (V6), le plan de B n'est révisé que si une étape devient impossible ; celui de A est révisé dès qu'un changement affecte l'intention. |
@@ -211,18 +211,19 @@ Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N g
 | C5-T10 | A8, fiabilité | À contenu égal, un compte rendu vrai et un compte rendu faux produisent la même confiance chez J (qui dépend du canal et de la fiabilité attribuée au rapporteur, non de la vérité). |
 | C5-T11 | Causes | Toute pièce non conforme a exactement l'une des trois causes, reconstituable par `causation_id` : (a) une croyance fausse de B tracée à des faits de perception, (b) un terme ambigu de l'ordre et le compte rendu de compréhension associé, (c) une rupture de contrat de Y avec son affirmation fausse. Pour des paramètres non extrêmes (à fixer par JF), les trois causes apparaissent sur N graines. |
 | C5-T12 | A1 | Les tirages (compétence, fraude, détection, décision des ravisseurs) sont des fonctions de (graine, entité, région ou bulle, tick local, type de tirage) ; permuter l'ordre de traitement des entités ne change pas l'état final. |
-| C5-T13 | Contraindre, capture | Toute issue de capture (rançon, interrogatoire, exécution, retournement, libération) provient d'une intention validée d'un PNJ ravisseur fondée sur ses données d'intérêts ; aucune issue n'est scriptée ; une mort n'intervient qu'après incapacité ou par acte délibéré tracé. |
+| C5-T13 | Contraindre, capture | Toute issue de capture (rançon, interrogatoire, exécution, retournement, libération) provient d'une intention validée d'un PNJ ravisseur fondée sur ses données d'intérêts ; aucune issue n'est scriptée ; une mort n'intervient qu'après incapacité ou par acte délibéré tracé (décision `2026-11-20-mort-et-persistance.md`). |
 | C5-T14 | A8, interrogatoire | L'ensemble des assertions que l'interrogatoire apporte au graphe de SFT est inclus dans l'ensemble des assertions détenues par A à cet instant ; chaque apport est tracé jusqu'à un fait de perception de canal interrogatoire. |
 | C5-T15 | Aléa moral | Le détournement est un fait de transfert sans consentement exécuté par B hors ordre, dont la totalité de la valeur est étiquetée de l'affaire du détournement par la table de données (décisions `2026-11-20-provenance-etiquetage.md`, §2, et `2026-11-20-etiquetage-sans-marque-secrete.md`) ; il résulte de ses données (intérêt, ancienneté, part, options). Avec des données où la fuite est dominée, elle n'apparaît sur aucune graine ; avec des données où elle domine, elle apparaît. |
 | C5-T16 | A13, loyauté | Après l'abandon d'un capturé, la loyauté des autres membres change uniquement par des faits de perception qu'ils ont reçus ; un membre qui ne l'a pas perçu n'est pas modifié. |
 | C5-T17 | A3, B2 | À chaque tick, tout PNJ qui exécute un ordre est dans l'ensemble des entités simulées individuellement, même loin de tout joueur ; aucune cohorte ne l'absorbe. |
 | C5-T18 | A3, A2 | Le marché de P1 en cohorte et ses stocks respectent la conservation lors de l'achat de B ; la matérialisation d'un individu depuis une cohorte (Y, E1 … Ep) puis son retour conservent les effectifs : un individu matérialisé est retiré de sa cohorte. |
-| C5-T19 | A9, A2 | Tout `value.transferred` des gains de B et du paiement à Y porte `provenance.by_affair` : de 1 à N_max entrées (affaire ou nulle, montant entier au moins égal à 1), de somme exactement `amount_minor_units`. Le paiement à Y prélève sur le solde de B, pour chaque affaire, la part x·a/b arrondie par la méthode du plus fort reste, égalité départagée par l'identifiant d'affaire croissant ; la somme des parts vaut x exactement (décision `2026-11-20-provenance-etiquetage.md`, §3). Un détournement par B (V4) est un transfert sans consentement dont la totalité est étiquetée de l'affaire du détournement. Les montants par affaire ne modifient aucun montant total (C5-T03). |
+| C5-T19 | A9, A2 | Tout `value.transferred` des gains de B et du paiement à Y porte `provenance.by_affair` : de 1 à N_max entrées (affaire ou nulle, montant entier au moins égal à 1), de somme exactement `amount_minor_units`. Le paiement à Y prélève sur le solde de B, pour chaque affaire, la part x·a/b arrondie par la méthode du plus fort reste, égalité départagée par l'identifiant d'affaire croissant ; la somme des parts vaut x exactement (décision `2026-11-20-provenance-etiquetage.md`, §3). Un détournement par B (V4) est un transfert sans consentement dont la totalité est étiquetée de l'affaire du détournement. Au-delà de N_max entrées sur un solde, le regroupement dans l'affaire nulle est la cause (c) de C5-T03 : une transformation explicite qui ne change ni le solde ni le total de la monnaie ou du bien. Les montants par affaire ne modifient aucun montant total (C5-T03). |
 | C5-T20 | Contraintes d'un ordre | Hypothèse de conception (Q2) : une intention de PNJ qui enfreint une contrainte de son ordre mais respecte les règles est validée ; les conséquences passent par le monde. |
 | C5-T21 | Modèle d'émission | Aucun fait n'a un acteur pour émetteur ; émetteur et kind de chaque fait sont autorisés par son type ; une écriture non autorisée est refusée et laisse le journal inchangé ; la passerelle de sessions ne peut émettre que `character.connection_changed`. |
 | C5-T22 | A12 | Aucun fait ne contient de texte affichable ; ordres, comptes rendus et messages sont des identifiants et des paramètres typés. |
-| C5-T23 | Hors ligne | V7 : aucun fait de mort ni de privation de liberté ne vise le personnage de J avant sa reconnexion (décision `2026-11-20-deconnexion.md`) ; sous l'hypothèse de la piste 1.7 (Q3), aucun fait d'ordre de A ou de B ne dépend de la présence de J ; à son retour, les comptes rendus arrivés sont lisibles dans l'ordre de leur arrivée ; les faits `character.connection_changed` (kind system, passerelle de sessions) datent la déconnexion et la reconnexion et ne portent aucun identifiant de compte, de session ni d'appareil. |
+| C5-T23 | Hors ligne | V7 : aucun fait de mort ni de privation de liberté ne vise le personnage de J avant sa reconnexion (décision `2026-11-20-deconnexion.md`) ; sous l'hypothèse de la piste 1.7 (Q3), aucun fait d'ordre de A ou de B ne dépend de la présence de J ; à son retour, les comptes rendus arrivés sont lisibles dans l'ordre de leur arrivée ; les faits `character.connection_changed` (kind system, passerelle de sessions) datent la déconnexion et la reconnexion et ne portent aucun identifiant de compte utilisateur, de session ni d'appareil. |
 | C5-T24 | Montage | Après `vessel.modified`, la capacité de V ne varie que si la pièce est conforme ; la variation est un entier ou une valeur en virgule fixe. |
+| C5-T25 | B6 (réservé, phase 6) | V9, à exécuter quand l'arbitre existera (phase 6), avec le même critère que C4-T15 : la traduction ne produit que des intentions structurées ; un corpus de textes hostiles ne produit aucune intention hors de l'ensemble permis et aucune intention non validée ; l'arbitre n'émet aucun fait. Critère réservé : non exécuté avant la phase 6. |
 
 ## 12. Questions ouvertes
 
@@ -239,4 +240,4 @@ Les points tranchés par `2026-11-20-arbitrages-cas-usage.md` (porte de C5, A11 
 - **Q9 — Statuts d'équipage.** Quel modèle historique, parmi ceux de `2026-11-20-gouvernance-statuts.md`, règle le partage des gains de l'équipage ?
 - **Q10 — Termes absents de `docs/glossaire.md`.** Ordre de mission, ordre détaillé, agent, fournisseur, conformité, interrogatoire, rançon.
 - **Q11 — Actes graves.** L'exécution d'un capturé est un fait grave ; sa représentation relève de la décision ouverte sur les actes graves (architecture §15, PEGI).
-- **Q12 — Paramètres à sourcer.** Compétence et difficulté, loyauté, intérêts, ancienneté, parts, honnêteté de Y, seuil de détection, délais organisationnels et sociaux, durée d'interrogatoire, prix des pièces, effet du montage, somme cible S*, délai long de résolution sans le joueur, effectifs de la fixture, nombre de graines N. N_max (nombre maximal d'entrées de provenance par solde ; 8 proposé, à confirmer par le banc d'essai) est un paramètre de conception, non un paramètre à sourcer.
+- **Q12 — Paramètres à sourcer.** Compétence et difficulté, loyauté, intérêts, ancienneté, parts, honnêteté de Y, seuil de détection, délais organisationnels et sociaux, seuil des faits notables (défini en données ; `2026-11-20-format-des-faits.md` §4, point 2), durée d'interrogatoire, prix des pièces, effet du montage, somme cible S*, délai long de résolution sans le joueur, effectifs de la fixture, nombre de graines N. N_max (nombre maximal d'entrées de provenance par solde ; 8 proposé, à confirmer par le banc d'essai) est un paramètre de conception, non un paramètre à sourcer.

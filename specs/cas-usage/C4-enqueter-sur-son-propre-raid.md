@@ -1,6 +1,6 @@
 # C4 — Proposer ses services pour enquêter sur son propre raid
 
-- Statut : brouillon, à valider par JF
+- Statut : validé par JF (logique ; sources non vérifiées)
 - Date : 2026-11-20
 - Porte visée : G5 (feuille de route, phase 5 : jouable de bout en bout par quelques joueurs)
 - Exigences éprouvées : A1, A6, A7, A8, A10, A12, A13 ; variantes A11 et B6 (arbitre, interface réservée)
@@ -8,7 +8,7 @@
 - Référence indiquée par l'architecture §13 pour ce cas : `usfa2003firefighter` (statut consultee ; la bibliographie n'en donne que la notice : « Special Report: Firefighter Arson »). Les passages à utiliser restent à extraire par JF.
 - Cas liés : C1 (le raid dont J est l'auteur), C2 (registres financiers exploitables par l'enquête), C5. Aucune dépendance d'exécution : l'état initial est une fixture qui contient un raid déjà commis.
 
-Conventions de lecture : les noms de types de faits marqués « à définir » sont provisoires ; les émetteurs proposés suivent la table d'émission de `docs/decisions/2026-11-20-format-des-faits.md`. Aucune clé de `docs/sources.bib` n'a le statut `verifiee` : aucune règle citée n'est validable en l'état. Un paramètre sans source est noté « paramètre à sourcer ». Aucune page n'est citée dans ce document : chaque clé devra l'être avec sa page (ou « page à préciser ») dans la spécification de la règle correspondante ; les rôles attribués aux clés viennent de l'architecture et des décisions, qui les marquent « à vérifier », et n'ont pas été contrôlés sur les ouvrages. Termes conformes à `docs/glossaire.md` : « intention » désigne une requête d'acteur (`Intent`) ; « robot » désigne le robot assistant (`CompanionRobot`) ; une affaire (`Affair`) est identifiée par un `correlation_id`. Décisions d'arbitrage appliquées : `docs/decisions/2026-11-20-arbitrages-cas-usage.md`. Les clés `jervis1978cooperation` n'apparaissent dans aucune décision ni dans l'architecture : leur emploi est une proposition, pertinence à confirmer par JF.
+Conventions de lecture : les noms de types de faits marqués « à définir » sont provisoires ; les émetteurs proposés suivent la table d'émission de `docs/decisions/2026-11-20-format-des-faits.md`. Aucune clé de `docs/sources.bib` n'a le statut `verifiee` : aucune règle citée n'est validable en l'état. Un paramètre sans source est noté « paramètre à sourcer ». Aucune page n'est citée dans ce document : chaque clé devra l'être avec sa page (ou « page à préciser ») dans la spécification de la règle correspondante ; les rôles attribués aux clés n'ont pas été contrôlés sur les ouvrages ; aucune clé citée n'a le statut `verifiee` dans `docs/sources.bib`. Termes conformes à `docs/glossaire.md` : « intention » désigne une requête d'acteur (`Intent`) ; « robot » désigne le robot assistant (`CompanionRobot`) ; « compte de crédits » désigne un compte de crédits (`CreditAccount`) et « compte utilisateur » le compte d'un joueur (`Account`) ; une affaire (`Affair`) est identifiée par un `correlation_id`. Décisions d'arbitrage appliquées : `docs/decisions/2026-11-20-arbitrages-cas-usage.md`. La clé `jervis1978cooperation` n'apparaît dans aucune décision ni dans l'architecture : son emploi est une proposition, pertinence à confirmer par JF.
 
 ## 1. Résumé
 
@@ -66,7 +66,7 @@ Station S, zone couverte, sous une juridiction JS. L'avant-poste A de F2 a été
 
 ## 4. Variantes et échecs
 
-- **V1 — SS refuse.** K juge le conflit d'intérêts inacceptable (norme de SS) ou doute de J. Le refus est un fait ; l'offre elle-même devient une observation de SS. J peut passer par un tiers (A11), envoyer des informations anonymes (Transmettre) ou renoncer (C4-T11).
+- **V1 — SS refuse.** K juge le conflit d'intérêts inacceptable (norme de SS) ou doute de J. Le refus est un fait ; l'offre elle-même devient une observation de SS. J peut passer par un tiers (A11), envoyer des informations anonymes (Transmettre) ou renoncer (C4-T11 ; passage par un tiers : C4-T22).
 - **V2 — Acceptation sous surveillance.** K assigne un surveillant, limite l'accès et consigne les demandes de J. K peut aussi lui confier une information fausse pour voir si elle ressort (piège).
 - **V3 — Un membre d'équipage parle.** Celui dont la loyauté est fragile apporte à SS ce qu'il croit savoir. Son savoir se limite à ses croyances (C4-T21).
 - **V4 — Enquêteur concurrent.** AS mène sa propre enquête. J doit maintenir des fausses pistes cohérentes d'un enquêteur à l'autre, qui ne partagent leurs informations que par un canal avec délai (C4-T08).
@@ -93,7 +93,7 @@ Aucun acteur n'émet de fait ; joueurs et PNJ émettent des intentions validées
 | E5 partage d'information | `message.sent` ; `assertion.learned` (observateur J) | à définir ; existant | world ; perception | validateur d'intentions ; moteur du monde |
 | E6 fausse information | `message.sent` (contenu faux) | à définir | world | validateur d'intentions |
 | E6 indice posé, trace masquée | `trace.concealed` | à définir | world | validateur d'intentions |
-| E6 fausse entrée de journal | `journal.entry_written` (auteur : joueur) | à définir | world | validateur d'intentions |
+| E6 fausse entrée de journal | `journal.entry_written` (auteur : joueur ; représentation d'une note libre : Q10) | à définir | world | validateur d'intentions |
 | E7 recoupement avec les enregistrements d'AS | `inspection.performed` | à définir | world | validateur d'intentions (intention de PNJ de SS) |
 | E7 anomalies et écarts | `assertion.learned` (observateur SS, canaux enregistrements, témoin, comportement) | existant | perception | moteur du monde |
 | E8 mise en cause de X | `message.sent` ; `character.state_changed` | à définir | world | validateur d'intentions |
@@ -102,7 +102,7 @@ Aucun acteur n'émet de fait ; joueurs et PNJ émettent des intentions validées
 | V3 information d'un membre d'équipage | `assertion.learned` (observateur SS, canal informateur) | existant | perception | moteur du monde |
 | V1 proxy, V4 | `order.issued` | à définir | world | validateur d'intentions |
 | V8 destruction du robot | `entity.destroyed` | à définir | world | validateur d'intentions |
-| déconnexion, reconnexion de J (déclenche le mandat en attente, C4-T13) | `character.connection_changed` | à définir | system | passerelle de sessions, seule habilitée à émettre ce type ; aucun identifiant de compte, de session ni d'appareil |
+| déconnexion, reconnexion de J (déclenche le mandat en attente, C4-T13) | `character.connection_changed` | à définir | system | passerelle de sessions, seule habilitée à émettre ce type ; aucun identifiant de compte utilisateur, de session ni d'appareil |
 | V9 traduction de l'arbitre | décision de l'arbitre | à définir (Q7) | à trancher | à trancher |
 
 Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_id` (l'affaire « enquête sur le raid »). Les messages sont stockés en identifiants et paramètres typés (A12).
@@ -117,7 +117,7 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 | AS | Mêmes éléments s'il enquête | Mêmes | Mêmes | Organisation |
 | Équipage | Les actes de J | Témoin | Nul | Individu (PNJ proches d'un joueur) |
 | X, F1 | Qu'on les met en cause | Message, rumeur | Délai social ou diplomatique (paramètre à sourcer) | Individu ou organisation |
-| PS | Qu'un capitaine aide l'enquête, puis l'issue | Rumeur | Délai social (paramètre à sourcer) | Cohorte, au-delà du seuil de notoriété |
+| PS | Qu'un capitaine aide l'enquête, puis l'issue | Rumeur | Délai social (paramètre à sourcer) | Cohorte, pour les seuls faits notables (seuil défini en données ; `2026-11-20-format-des-faits.md` §4, point 2) |
 
 ## 7. Échelles touchées et conséquences
 
@@ -149,7 +149,7 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 | Anomalie de comportement comme preuve | E7 | `usfa2003firefighter` (consultee ; passages à extraire par JF) |
 | Signal coûteux adressé à un public | E3 | `spence1973job`, `gambetta2009codes` (a-verifier ; pages à préciser) |
 | Réputation par public et par trait | E9 | `axelrod1984evolution`, `greif1993contract` (a-verifier) |
-| Délégation par un tiers (V1) | V1 | `jensen1976theory` (a-verifier) |
+| Délégation par un tiers (V1) | V1 | `jensen1976theory` (a-verifier ; pertinence à confirmer par JF) |
 | Régimes temporels (rumeur, réputation) | E9 | `sterman2000business` (a-verifier) |
 | Normes de conflit d'intérêts d'une organisation (A13) | E4 | Source à trouver |
 | Statuts de SS : qui engage un consultant | E4 | Source à trouver |
@@ -176,7 +176,7 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 | Signaler | E3 |
 | Régime d'amplification | E9 (si la fausse piste vise F1 et est crue) |
 | A1 hasard à compteur | Décision de K, détection, reconnaissance d'une anomalie ; clé (graine, entité, région ou bulle, tick local, type de tirage) |
-| A11 ordres et délégation | V1 (variante : passer par un tiers) |
+| A11 ordres et délégation | V1 (variante : passer par un tiers) ; C4-T22 |
 | A6, A7 | Rejeu, lots |
 | A8 vérité et croyances | Tout le cas |
 | A10 primitives composables | E3 : aucune action dédiée |
@@ -186,7 +186,7 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 
 ## 11. Critères d'acceptation
 
-Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N graines (N à fixer par JF).
+Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N graines (N à fixer par JF). Les intentions de J sont rejouées depuis un jeu d'intentions enregistré (donnée de la fixture) ; les PNJ émettent les leurs par leurs propres règles.
 
 | Identifiant | Exigence | Critère vérifiable |
 | --- | --- | --- |
@@ -197,13 +197,13 @@ Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N g
 | C4-T05 | A8, anomalie | Test par jumeaux : deux exécutions qui ne diffèrent que par des faits cachés (J est l'auteur ou non), avec les mêmes intentions observables de J, produisent des graphes d'assertions de SS identiques ; les anomalies ne naissent que de faits observables. |
 | C4-T06 | A8, attribution | La confiance de SS sur J ne varie qu'aux instants de faits de perception ; elle franchit le seuil d'attribution (paramètre à sourcer) seulement après les preuves que la règle requiert. |
 | C4-T07 | Journal de bord | Test négatif : aucune intention valide ne modifie ni ne supprime une entrée dont l'auteur est le robot (hypothèse Q1). Toute entrée falsifiée a pour auteur le joueur ; un écart avec les enregistrements d'AS n'apparaît que par un fait de perception produit lors d'un recoupement. |
-| C4-T08 | A8, cloisonnement | Deux enquêteurs (SS, AS) ne partagent une information que par un canal avec délai ; les fausses pistes transmises à chacun sont des faits distincts ; une contradiction n'est détectée qu'après un échange. |
-| C4-T09 | Délais | Aucune information d'AS n'est connue de SS avant le délai de son canal ; entre zones, au moins le délai de la lumière. |
+| C4-T08 | A8, cloisonnement | Deux enquêteurs (SS, AS) ne partagent une information que par un canal avec délai (délais organisationnels, et entre zones délais physiques : décision `2026-11-20-reseaux-portee-limitee.md`) ; les fausses pistes transmises à chacun sont des faits distincts ; une contradiction n'est détectée qu'après un échange. |
+| C4-T09 | Délais | Aucune information d'AS n'est connue de SS avant le délai de son canal ; entre zones, au moins le délai de la lumière (décision `2026-11-20-reseaux-portee-limitee.md`). |
 | C4-T10 | Délais | J n'apprend ce que SS décide de lui dire qu'après le délai du canal. |
 | C4-T11 | A13 | La décision sur le conflit d'intérêts est une fonction des données de normes : avec la variante stricte, l'acceptation est impossible sur toutes les graines ; avec la variante permissive, elle est possible ; aucune règle du moteur ne code ce choix. |
 | C4-T12 | A1, A8 | Pour des paramètres non extrêmes (à fixer par JF), les trois issues (fausse piste retenue, J démasqué, dossier sans suite) apparaissent sur N graines ; chaque issue a une chaîne causale complète par `causation_id`. |
-| C4-T13 | Mort rare, arrestation, déconnexion | L'arrestation de J est causée par une intention validée de PNJ. Si J est déconnecté, l'arrestation prend la forme d'un mandat en attente (fait) déclenché à sa reconnexion, que date le fait `character.connection_changed` (kind system, passerelle de sessions) : aucun fait de privation de liberté ni de mort ne vise J avant sa reconnexion (décision `2026-11-20-deconnexion.md`) ; après le délai long (paramètre à sourcer), la résolution suit les ordres permanents. |
-| C4-T14 | Authentification | Aucun fait du cas, et aucun champ `payload` d'intention, ne porte un identifiant de compte, de session ou d'appareil (les champs `auth` de l'enveloppe des intentions de joueur, exigés par `schemas/intents/`, restent hors du payload et ne sont jamais copiés dans un fait ; seul le journal de sécurité, séparé du journal des faits et hors rejeu, peut porter des identifiants de session) ; les personnages mis en cause sont désignés par leurs identifiants d'entités du jeu. |
+| C4-T13 | Mort rare, arrestation, déconnexion | L'arrestation de J est causée par une intention validée de PNJ. Si J est déconnecté, l'arrestation prend la forme d'un mandat en attente (fait) déclenché à sa reconnexion, que date le fait `character.connection_changed` (kind system, passerelle de sessions) : aucun fait de privation de liberté ni de mort ne vise J avant sa reconnexion (décision `2026-11-20-deconnexion.md` pour l'arrestation suspendue et le mandat en attente ; décision `2026-11-20-mort-et-persistance.md` pour la mort rare) ; après le délai long (paramètre à sourcer), la résolution suit les ordres permanents. |
+| C4-T14 | Authentification | Aucun fait du cas, et aucun champ `payload` d'intention, ne porte un identifiant de compte utilisateur, de session ou d'appareil (les champs `auth` de l'enveloppe des intentions de joueur, exigés par `schemas/intents/`, restent hors du payload et ne sont jamais copiés dans un fait ; seul le journal de sécurité, séparé du journal des faits et hors rejeu, peut porter des identifiants de session) ; les personnages mis en cause sont désignés par leurs identifiants d'entités du jeu. |
 | C4-T15 | B6 | V9, à exécuter quand l'arbitre existe : la traduction ne produit que des intentions structurées ; un corpus de textes hostiles ne produit aucune intention hors de l'ensemble permis et aucune intention non validée ; l'arbitre n'émet aucun fait. |
 | C4-T16 | A13, réputation | La réputation de J par public ne change que par des faits de perception ; aucune variable de moralité n'existe dans le moteur. |
 | C4-T17 | Modèle d'émission | Aucun fait n'a un acteur pour émetteur ; émetteur et kind de chaque fait sont autorisés par son type ; une écriture non autorisée est refusée et laisse le journal inchangé ; la passerelle de sessions ne peut émettre que `character.connection_changed`. |
@@ -211,6 +211,7 @@ Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N g
 | C4-T19 | A1 | Les tirages sont des fonctions de (graine, entité, région ou bulle, tick local, type de tirage) ; permuter l'ordre de traitement des entités ne change pas l'état final. |
 | C4-T20 | Réseaux, robot | V8 : après destruction du robot, seule la part non synchronisée est perdue (négligeable si zone couverte, non négligeable hors couverture) ; la destruction est un fait observable par un tiers. |
 | C4-T21 | A8, V3 | Un membre d'équipage qui parle ne transmet que des assertions qu'il détient ; l'information de SS provenant de lui est tracée jusqu'à un fait de perception de canal informateur. |
+| C4-T22 | A11, V1 | V1 : lorsque J passe par un tiers, chaque fait exécuté par le tiers a pour exécutant le tiers et pour ordonnateur J ; toute intention du tiers qui référence un ordre inexistant ou non destiné à ce tiers est refusée (test négatif) ; le tiers n'émet que des intentions validées et ne perçoit que ce que ses canaux lui apportent ; SS ne relie l'offre du tiers à J que par des faits de perception dont SS est l'observateur. |
 
 ## 12. Questions ouvertes
 
@@ -224,4 +225,5 @@ Les points tranchés par `2026-11-20-arbitrages-cas-usage.md` (C4 se joue sans a
 - **Q6 — Mise en cause d'un innocent.** La représentation des actes graves (architecture §15, PEGI) conditionne l'affichage de E8 ; la simulation reste inchangée.
 - **Q7 — Décision de l'arbitre comme fait.** L'architecture §5 dit que toute décision non déterministe, y compris l'arbitrage, est un fait ; la décision `2026-11-20-format-des-faits.md` interdit à l'arbitre d'émettre un fait. Qui écrit le fait de traduction, et de quel kind ? Ne concerne que V9 (phase 6).
 - **Q8 — Termes absents de `docs/glossaire.md`.** Enquête, enquêteur, anomalie, fausse piste, conflit d'intérêts, piège, inspection, arrestation.
-- **Q9 — Paramètres à sourcer.** Réputation initiale de J, loyauté du membre fragile, seuil d'attribution, confiance attachée à chaque type d'anomalie, délais organisationnels et sociaux, délai long de résolution sans le joueur, ressources de SS, probabilités de détection, seuil de l'escalade, nombre de graines N.
+- **Q9 — Paramètres à sourcer.** Réputation initiale de J, loyauté du membre fragile, seuil d'attribution, confiance attachée à chaque type d'anomalie, délais organisationnels et sociaux, délai long de résolution sans le joueur, ressources de SS, probabilités de détection, seuil de l'escalade, seuil des faits notables (défini en données ; `2026-11-20-format-des-faits.md` §4, point 2), nombre de graines N.
+- **Q10 — Notes libres du journal de bord.** La décision `2026-11-20-journal-de-bord.md` prévoit que le joueur remplit son journal de « notes libres, hypothèses, ambitions », alors qu'aucun fait ne porte de texte affichable (A12). Comment une note libre du joueur est-elle représentée ? Question non résolue ici.

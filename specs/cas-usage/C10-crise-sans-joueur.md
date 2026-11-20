@@ -1,6 +1,6 @@
 # C10 — Crise sans joueur
 
-- Statut : brouillon, à valider par JF
+- Statut : retenu comme cas de conception (à valider à l'approche de sa porte)
 - Date : 2026-11-20
 - Porte proposée (non inscrite dans la feuille de route) : G3 (cohortes statistiques de la phase 2, régime d'amplification, graphes d'assertions et décisions des PNJ de la phase 3) ; voir Q1
 - Exigences éprouvées : A1, A2, A3, A4, A5, A6, A7, A8, A11, A12, A13 ; interface réservée B5 (analyse de sensibilité) pour le calibrage

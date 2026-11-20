@@ -1,6 +1,6 @@
 # C7 — Embargo
 
-- Statut : brouillon, à valider par JF
+- Statut : retenu comme cas de conception (à valider à l'approche de sa porte)
 - Date : 2026-11-20
 - Porte proposée (non inscrite dans la feuille de route) : G3, après G2 (marché d'une station, cohortes statistiques) ; voir Q1
 - Exigences éprouvées : A1, A2, A3, A4, A5, A6, A7, A8, A9, A12, A13 ; variante A11
