@@ -44,7 +44,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Question** : quand plusieurs joueurs appartiennent à la même faction, qui commande, et comment perd-on ce commandement ?
 - **Piste** : les mêmes règles politiques que pour les PNJ (soutiens, légitimité, contestation).
-- **Statut** : à décider.
+- **Statut** : décidé (`docs/decisions/2026-11-20-gouvernance-statuts.md`).
 
 ### 1.7 Le personnage quand le joueur est déconnecté
 

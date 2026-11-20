@@ -16,3 +16,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée |
 | 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, k ouvert |
 | 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |
+| 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
