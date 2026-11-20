@@ -1,7 +1,7 @@
 # Décision : internationalisation dès le départ (gettext)
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée (la langue de base des chaînes reste à décider)
+- **Statut** : acceptée (langue des msgid : anglais, voir 2026-11-20-langue-et-conventions.md)
 - **Concerne** : `docs/architecture.md` (exigences de calcul) ; noyau ; client Godot
 
 ## Contexte

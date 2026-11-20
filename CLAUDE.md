@@ -40,3 +40,9 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - Expérience du joueur : `docs/experience-joueur.md`.
 - Délégation : `docs/decisions/2026-11-20-delegation-ordres.md` (exigence A11, cas C5).
 - Internationalisation : `docs/decisions/2026-11-20-internationalisation.md` (exigence A12). Aucune chaîne affichable dans le noyau ni le serveur.
+
+## Langue et conventions
+- Code (identifiants, fichiers sources, commentaires, commits) : anglais.
+- Documents (`docs/`, `specs/`, `regles/`) et échanges avec JF : français.
+- C# : conventions de nommage .NET standard.
+- Termes du domaine : toujours selon le glossaire de `docs/decisions/2026-11-20-langue-et-conventions.md`. Ajouter un terme au glossaire avant de l utiliser dans le code.
