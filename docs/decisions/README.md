@@ -12,3 +12,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · remplacé
 | 2026-11-20-licence.md | Licence | acceptée, provisoire |
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée |
 | 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
+| 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée |

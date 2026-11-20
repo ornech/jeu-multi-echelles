@@ -26,7 +26,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Options** : mort définitive ; succession par un héritier (modèle *Crusader Kings*) ; réapparition.
 - **Recommandation** : à trancher selon l'enjeu voulu pour chaque risque. La succession conserve les conséquences (réputation, dettes, ennemis) sans effacer le joueur.
-- **Statut** : à décider.
+- **Statut** : décidé : mort rare et jamais instantanée, succession (`docs/decisions/2026-11-20-mort-et-persistance.md`).
 
 ### 1.4 Objectifs
 
