@@ -1,0 +1,14 @@
+# Index des décisions
+
+Seules les décisions au statut **acceptée** font foi. Une décision n'est jamais effacée : elle est remplacée par une nouvelle, et son statut devient « remplacée par … ».
+
+Statuts possibles : proposée · acceptée · acceptée, provisoire · remplacée par <fichier> · abandonnée.
+
+| Fichier | Sujet | Statut |
+| --- | --- | --- |
+| 2026-11-20-delegation-ordres.md | Ordres et délégation (A11, C5) | acceptée |
+| 2026-11-20-internationalisation.md | Multilingue, gettext (A12) | acceptée |
+| 2026-11-20-langue-et-conventions.md | Langue du code, glossaire | acceptée |
+| 2026-11-20-licence.md | Licence | acceptée, provisoire |
+| 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée |
+| 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |

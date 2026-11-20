@@ -20,7 +20,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Options** : par la position acquise dans le monde (capitaine, élu, chef de gang, dirigeant de faction) ; par un mode stratégique accessible depuis un menu.
 - **Recommandation** : par la position acquise. Un dirigeant de faction est un joueur qui a gravi les échelons et qui reste exposé à ceux qui le soutiennent (Bueno de Mesquita et al., théorie du *selectorate*, à vérifier).
-- **Statut** : à décider.
+- **Statut** : décidé : position acquise et point de départ choisi (`docs/decisions/2026-11-20-acces-aux-echelles.md`).
 
 ### 1.3 Mort et persistance
 

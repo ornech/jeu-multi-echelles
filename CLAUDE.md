@@ -50,3 +50,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 ## Sources
 - Bibliographie unique : `docs/sources.bib`. Ajouter une entrée avec le statut a-verifier avant toute nouvelle citation.
 - Ne jamais attribuer le statut verifiee : seul JF le fait.
+
+## Décisions
+- Seules les décisions au statut acceptée font foi : voir `docs/decisions/README.md`.
+- Pour changer une décision : commande `/changer-decision <fichier>`. Ne jamais effacer ni réécrire une ancienne décision.
