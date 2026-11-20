@@ -25,3 +25,7 @@
 - Cas historique de validation :
 - Motifs à reproduire (au moins deux) :
 - Tests d'acceptation :
+
+## Décisions du joueur (si la règle concerne une activité du joueur)
+- Décision(s) intéressante(s) : arbitrage, incertitude, conséquences durables
+- Si aucune : l'activité est déléguée ou automatisée

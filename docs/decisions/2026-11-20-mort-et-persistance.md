@@ -1,7 +1,7 @@
 # Décision : mort rare, jamais instantanée, avec succession
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-20-journal-de-bord.md`
+- **Statut** : acceptée, modifiée par `2026-11-20-journal-de-bord.md`, `2026-11-20-transmission-journal.md`
 - **Concerne** : `docs/experience-joueur.md` (question 1.3)
 
 ## Décision

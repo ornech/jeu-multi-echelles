@@ -1,7 +1,7 @@
 # Décision : le joueur contrôle un personnage incarné
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-20-transmission-journal.md`
 - **Concerne** : `docs/experience-joueur.md` (question 1.1)
 
 ## Décision

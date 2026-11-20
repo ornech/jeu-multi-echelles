@@ -36,8 +36,9 @@ Un jeu de stratégie géopolitique avec une dimension tactique, massivement mult
 | Peuples et langues | populations humaines divergentes (autochtones, créoles), langages de machines | idem |
 | Communications | réseaux de données à portée limitée ; entre zones, délai de la lumière ; zones sans couverture | `2026-11-20-reseaux-portee-limitee.md` |
 | Longévité | traitements de longévité coûteux et inégalement accessibles (hypothèse technologique) | `2026-11-20-valeur-de-k.md` |
+| Matériaux | durables : usure négligeable sauf réacteur à fusion (flux de neutrons) ; dégradations par dommages externes et erreurs humaines | `2026-11-20-materiaux-et-reparations.md` |
 
-**Portée du réalisme** : les comportements sont sourcés. La physique ne comporte aucune exception ; les seules hypothèses technologiques admises sont celles consignées (propulsion par fusion, longévité).
+**Portée du réalisme** : les comportements sont sourcés. La physique ne comporte aucune exception ; les seules hypothèses technologiques admises sont celles consignées (propulsion par fusion, longévité, matériaux durables).
 
 Point de départ historique des juridictions : traité de 1967 sur l'espace extra-atmosphérique [@onu1967traite].
 

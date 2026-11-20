@@ -1,7 +1,7 @@
 # Décision : le journal de bord
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-20-transmission-journal.md`
 - **Remplace** : la notion de « carnet du joueur » (`docs/experience-joueur.md`, section 3.3)
 - **Modifie** : `2026-11-20-mort-et-persistance.md`, `2026-11-20-liberte-d-action.md`, `2026-11-20-assistant-personnel.md` (mentions du carnet)
 

@@ -14,7 +14,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Options** : un personnage incarné ; une organisation directement.
 - **Recommandation** : un personnage incarné. Cohérent avec le modèle vérité / croyances : le joueur ne sait que ce que son personnage sait. C'est ce qui rend l'enquête, le secret et la trahison jouables.
-- **Statut** : décidé : personnage incarné (`docs/decisions/2026-11-20-role-du-joueur.md`).
+- **Statut** : décidé : personnage incarné (`docs/decisions/2026-11-20-role-du-joueur.md`) ; un seul personnage, changement uniquement par transmission du journal (`docs/decisions/2026-11-20-transmission-journal.md`).
 
 ### 1.2 Comment accède-t-on aux échelles supérieures ?
 
@@ -32,7 +32,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Constat** : un monde persistant n'a pas de victoire globale.
 - **Options** : ambitions fixées par le joueur ; ambitions proposées par le jeu selon la situation du personnage ; les deux.
-- **Statut** : à décider.
+- **Statut** : décidé et élargi (`docs/decisions/2026-11-20-liberte-d-action.md`).
 
 ### 1.5 Rythme d'une séance de jeu
 
@@ -50,7 +50,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Question** : dans un monde persistant, le personnage reste-t-il présent et vulnérable hors connexion ?
 - **Piste** : le personnage continue d'exister ; il est en sécurité s'il est à quai ou dans un lieu protégé ; les ordres donnés à l'équipage continuent de s'exécuter.
-- **Statut** : à décider.
+- **Statut** : décidé (`docs/decisions/2026-11-20-deconnexion.md`).
 
 ---
 
@@ -167,3 +167,9 @@ La bulle possède son propre temps : elle peut donc fonctionner autrement que le
 2. Accès aux échelles (1.2) et point de vue (3.1).
 3. Le cadre (époque, lieu), une fois le rôle posé.
 4. Les autres questions, au fil des spécifications.
+
+---
+
+## 4. L'assistant personnel
+
+Décidé : voir `docs/decisions/2026-11-20-assistant-personnel.md`. Robot fidèle, personnage du monde (pas l'interface) : accompagnateur, guide, interprète, informateur, tâches simples en autonomie. Respecte la loi locale sans gêner le joueur (lecture A). Modifiable, y compris illégalement. Sa mémoire est liée au journal de bord.
