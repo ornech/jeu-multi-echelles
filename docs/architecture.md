@@ -275,7 +275,7 @@ Tests d'acceptation de l'architecture. Rédaction détaillée : `specs/cas-usage
 | Bulle | oui | | | | | | | var. | oui | | var. |
 | Plusieurs bulles simultanées, synchronisation conservatrice | | | | | | | | | oui | | |
 | Vérité / croyances (A8) | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui |
-| Provenance (A9) | oui | oui | oui | | oui | | oui | | | | |
+| Provenance (A9) | oui | oui | | | oui | | oui | | | | |
 | Ordres et délégation (A11) | var. | var. | oui | var. | oui | oui | var. | var. | oui | oui | oui |
 | Régime amplification | oui | | oui | oui | | | var. | var. | | oui | |
 | Multi-résolution (A3) | oui | | oui | | oui | | oui | | oui | oui | oui |

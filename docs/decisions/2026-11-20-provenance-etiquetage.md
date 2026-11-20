@@ -1,7 +1,7 @@
 # Décision : provenance, étiquetage, arrondi et usage de la vérité
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-20-etiquetage-sans-marque-secrete.md`
 - **Modifie** : `2026-11-20-arbitrages-cas-usage.md` (section 1)
 - **Concerne** : architecture §8 (A9) ; exigences A2, A8 ; cas C1 (Q7), C2 (Q2, Q3, Q7), C3 (Q2), C5, C6 (Q9), C7 (Q5)
 - **Origine** : revue des cas C1 à C11 : sept cas posent des variantes des mêmes questions
