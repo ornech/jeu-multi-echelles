@@ -22,8 +22,8 @@
 - Bases réelles possibles (à vérifier) : journal de bord maritime ; carnet de route et compte rendu matériel en aéronautique.
 - Les entrées du robot sont stockées sous forme d'identifiant de message et de paramètres (exigence A12), jamais en texte.
 
-## Points à confirmer
+## Points complémentaires (décidés le 2026-11-20)
 
-1. Inspection et saisie par les autorités : perte du journal sauf copie ; la copie comme choix risqué.
-2. Falsification : le robot de base tient un journal fidèle (lecture A) ; le joueur peut écrire de fausses entrées ou tenir un second journal secret.
-3. Ce qui n'est pas consigné n'existe que dans la mémoire du joueur ; une mise à jour du robot pourrait étendre ce qu'il consigne.
+1. **Inspection et saisie** : le journal peut être exigé ou saisi par les autorités là où la loi locale le prévoit. Une copie est possible ; la faire, et la garder, est un choix avec ses propres risques.
+2. **Falsification** : le robot de base tient un journal fidèle (lecture A). Le joueur peut écrire de fausses entrées ou tenir un second journal secret ; ce sont des faits, avec le risque d'être découverts.
+3. **Ce qui n'est pas consigné** n'existe que dans la mémoire du joueur. Une mise à jour du robot peut étendre ce qu'il consigne.
