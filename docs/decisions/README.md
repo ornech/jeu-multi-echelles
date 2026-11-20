@@ -40,3 +40,6 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée |
 | 2026-11-20-generation-des-lieux.md | Génération des lieux à la demande | acceptée |
 | 2026-11-20-frontiere-client.md | Frontière du client, moteur choisi en phase 5 | acceptée |
+| 2026-11-20-provenance-etiquetage.md | Provenance : étiquetage, arrondi, usage de la vérité | proposée |
+| 2026-11-20-faits-systeme-et-securite.md | Faits système, administratifs, rejets de sécurité | proposée |
+| 2026-11-20-regions-et-bulles.md | Régions sans couverture et bulles | proposée |
