@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Vérifications de cohérence documentaire du dépôt jeu-multi-echelles.
+
+Lancement depuis la racine du dépôt :
+    python3 tools/check_docs.py
+
+Code de sortie : 0 si aucune erreur, 1 sinon.
+Les avertissements n'échouent pas la vérification.
+
+Chaque vérification est une fonction indépendante, lisible séparément.
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DECISIONS = ROOT / "docs" / "decisions"
+INDEX = DECISIONS / "README.md"
+BIB = ROOT / "docs" / "sources.bib"
+SCHEMAS = ROOT / "schemas"
+
+ALLOWED_STATUSES = ("acceptée", "proposée", "remplacée par", "abandonnée")
+ALLOWED_SOURCE_STATUSES = {"a-verifier", "consultee", "verifiee"}
+CHECKED_EXTENSIONS = (".md", ".json", ".bib", ".pot", ".po")
+
+errors = []
+warnings = []
+
+
+def error(message):
+    errors.append(message)
+
+
+def warn(message):
+    warnings.append(message)
+
+
+def markdown_files():
+    return [p for p in ROOT.rglob("*.md") if ".git" not in p.parts]
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+# 1. Index des décisions : chaque fichier est indexé, chaque ligne de l'index a son fichier.
+def check_decision_index():
+    files = {p.name for p in DECISIONS.glob("2026-*.md")}
+    files |= {p.name for p in DECISIONS.glob("20[2-9][0-9]-*.md")}
+    indexed = set(re.findall(r"^\| (\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md)", read(INDEX), re.M))
+    for name in sorted(files - indexed):
+        error(f"Décision absente de l'index : {name}")
+    for name in sorted(indexed - files):
+        error(f"Ligne de l'index sans fichier : {name}")
+
+
+# 2. Chaque décision a une ligne de statut, avec un statut connu.
+def check_decision_statuses():
+    for path in sorted(DECISIONS.glob("20[2-9][0-9]-*.md")):
+        match = re.search(r"^- \*\*Statut\*\* : (.+)$", read(path), re.M)
+        if not match:
+            error(f"Décision sans ligne de statut : {path.name}")
+        elif not match.group(1).startswith(ALLOWED_STATUSES):
+            error(f"Statut inconnu dans {path.name} : {match.group(1)}")
+
+
+# 3. Les décisions citées existent.
+def check_cited_decisions():
+    for path in markdown_files():
+        for name in set(re.findall(r"\b(\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md)", read(path))):
+            if not (DECISIONS / name).exists():
+                error(f"{path.relative_to(ROOT)} cite une décision introuvable : {name}")
+
+
+# 4. Les chemins de fichiers cités entre accents graves existent.
+def check_cited_paths():
+    pattern = re.compile(r"`((?:docs|specs|schemas|regles|tools)/[^`\s<>$*{}]+)`")
+    for path in markdown_files():
+        for cited in set(pattern.findall(read(path))):
+            cited = cited.rstrip(".,;:)")
+            if cited.endswith(CHECKED_EXTENSIONS) and not (ROOT / cited).exists():
+                error(f"{path.relative_to(ROOT)} cite un fichier introuvable : {cited}")
+
+
+# 5. Bibliographie : pas de doublon, un statut connu pour chaque entrée, accolades équilibrées.
+def parse_bib():
+    text = read(BIB)
+    if text.count("{") != text.count("}"):
+        error("docs/sources.bib : accolades déséquilibrées")
+    entries = {}
+    for chunk in re.split(r"\n(?=@)", text):
+        match = re.match(r"\s*@(\w+)\{([^,\s]+),", chunk)
+        if not match:
+            continue
+        key = match.group(2)
+        if key in entries:
+            error(f"docs/sources.bib : clé en double : {key}")
+        status = re.search(r"\bstatus\s*=\s*\{([^}]*)\}", chunk)
+        entries[key] = status.group(1).strip() if status else None
+    return entries
+
+
+def check_bibliography(entries):
+    for key, status in entries.items():
+        if status is None:
+            error(f"docs/sources.bib : entrée sans statut : {key}")
+        elif status not in ALLOWED_SOURCE_STATUSES:
+            error(f"docs/sources.bib : statut inconnu pour {key} : {status}")
+
+
+# 6. Clés citées sous la forme [@clé] : elles doivent exister.
+#    Clés probables citées en texte libre : simple avertissement.
+def check_cited_keys(entries):
+    strict = re.compile(r"\[@([^\]\s]+)\]")
+    loose = re.compile(r"\b([a-z][a-z0-9-]*(?:19|20)\d{2}[a-z0-9-]*)\b")
+    for path in markdown_files():
+        text = read(path)
+        for key in set(strict.findall(text)):
+            if key not in entries:
+                error(f"{path.relative_to(ROOT)} cite une clé absente de sources.bib : {key}")
+        if path.is_relative_to(DECISIONS) or "specs" in path.parts:
+            for key in set(loose.findall(text)):
+                if key not in entries and not re.match(r"\d{4}-\d{2}-\d{2}", key):
+                    warn(f"{path.relative_to(ROOT)} : « {key} » ressemble à une clé absente de sources.bib")
+
+
+# 7. JSON valides ; schémas conformes à JSON Schema ; émetteurs et kinds connus de l'enveloppe.
+def check_json_and_schemas():
+    try:
+        from jsonschema import Draft202012Validator
+    except ImportError:
+        Draft202012Validator = None
+        warn("Module jsonschema absent : validation des schémas limitée à la syntaxe JSON")
+
+    documents = {}
+    for path in sorted(p for p in ROOT.rglob("*.json") if ".git" not in p.parts):
+        try:
+            documents[path] = json.loads(read(path))
+        except json.JSONDecodeError as exc:
+            error(f"JSON invalide : {path.relative_to(ROOT)} ({exc})")
+
+    envelope_path = SCHEMAS / "facts" / "envelope.schema.json"
+    envelope = documents.get(envelope_path)
+    emitters = kinds = set()
+    if envelope:
+        emitters = set(envelope["properties"]["emitter"]["properties"]["component"]["enum"])
+        kinds = set(envelope["properties"]["kind"]["enum"])
+
+    for path, document in documents.items():
+        if not path.is_relative_to(SCHEMAS):
+            continue
+        if Draft202012Validator:
+            try:
+                Draft202012Validator.check_schema(document)
+            except Exception as exc:
+                error(f"Schéma non conforme : {path.relative_to(ROOT)} ({exc})")
+        for value in set(document.get("x-emitters", [])) - emitters:
+            error(f"{path.relative_to(ROOT)} : émetteur inconnu de l'enveloppe : {value}")
+        for value in set(document.get("x-kinds", [])) - kinds:
+            error(f"{path.relative_to(ROOT)} : kind inconnu de l'enveloppe : {value}")
+
+
+def main():
+    check_decision_index()
+    check_decision_statuses()
+    check_cited_decisions()
+    check_cited_paths()
+    entries = parse_bib()
+    check_bibliography(entries)
+    check_cited_keys(entries)
+    check_json_and_schemas()
+
+    for message in warnings:
+        print(f"AVERTISSEMENT : {message}")
+    for message in errors:
+        print(f"ERREUR : {message}")
+    print(f"\n{len(errors)} erreur(s), {len(warnings)} avertissement(s).")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

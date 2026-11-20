@@ -59,3 +59,6 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
 - La physique du cadre peut comporter des exceptions fictives, uniquement celles consignées dans `docs/decisions/`. Ne jamais en introduire d'autre.
 - Les hypothèses technologiques consignées (propulsion par fusion, longévité, matériaux durables) ne sont pas des exceptions à la physique ; elles se limitent à ce que leurs décisions décrivent.
+
+## Vérification
+- Après toute modification de `docs/`, `specs/` ou `schemas/`, lancer `python3 tools/check_docs.py` et corriger les erreurs avant de rendre la main.
