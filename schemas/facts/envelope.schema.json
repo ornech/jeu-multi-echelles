@@ -36,6 +36,11 @@
     },
     "type_version": { "type": "integer", "minimum": 1 },
     "kind": { "enum": ["world", "perception", "system", "admin"] },
+    "admin_identity": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the signing identity of an administrative fact. Required when kind is admin. The cryptographic form of the signature is not defined here (phase 3)."
+    },
     "world_time": {
       "type": "integer",
       "minimum": 0,
@@ -87,5 +92,11 @@
       "description": "SHA-256 of the canonical JSON of the previous fact in the same region; null for the first fact."
     },
     "payload": { "type": "object" }
-  }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "admin" } }, "required": ["kind"] },
+      "then": { "required": ["admin_identity"] }
+    }
+  ]
 }

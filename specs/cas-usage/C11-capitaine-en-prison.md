@@ -147,7 +147,7 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 | --- | --- | --- |
 | Mandat en attente et reconnexion | E1, E2 | Décision `2026-11-20-deconnexion.md` (choix de conception) |
 | Mort rare, incapacité, fenêtre de secours | V2, V11 | `dupuy1990attrition`, `goldenhour` (a-verifier ; pertinence de la première à confirmer par JF) |
-| Transmission du journal : conditions et effets | E6, E7 | Décision `2026-11-20-transmission-journal.md` (acceptée) |
+| Transmission du journal : conditions et effets | E6, E7 | Décision `2026-11-20-transmission-journal.md` (acceptée ; choix de conception) |
 | Statuts : intérim, succession, autorité | E7, V10 | Décision `2026-11-20-gouvernance-statuts.md` ; légitimité : `weber1922wirtschaft` (a-verifier) |
 | Option successorale en cas de mort | V11 | `codecivil-option-successorale` (a-verifier ; pertinence à confirmer par JF) |
 | Attribution et preuve, pièce du dossier | E4, E5, V6 | `rid2015attributing` (a-verifier ; page à préciser ; le rôle judiciaire est à confirmer par JF) |
@@ -160,7 +160,8 @@ Tous les faits portent exécutant, ordonnateur, `causation_id` et `correlation_i
 | Procédure judiciaire par juridiction : charges, preuve, jugement, peine | E4, E5 | Source à trouver |
 | Gel, saisie et sort des avoirs d'un détenu | E3 | Source à trouver |
 | Vie en prison : actions disponibles, communications, sécurité | E4 | Source à trouver |
-| Corruption d'un agent public, marchandage de peine | E4, V7 | Source à trouver |
+| Corruption d'un agent public | E4, V7 | Pertinence de `becker1968crime`, `pound1910law` et `ti-cpi` (a-verifier), citées par la décision `2026-11-20-etablissements.md`, à confirmer par JF |
+| Marchandage de peine | V7 | Source à trouver |
 | Évasion : préparation, probabilité, conséquences | E8 | Source à trouver |
 | Procuration et transfert d'un vaisseau par acte légal | V5 | Source à trouver |
 | Normes des juges et des gardiens (A13) | E5, E8 | Source à trouver |
