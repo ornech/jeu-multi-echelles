@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/assertion.learned.v1.schema.json",
+  "title": "assertion.learned v1 (payload)",
+  "description": "An actor learned a claim through a channel, with a confidence level. The claim may be false. Requirement A8 (truth / beliefs separation).",
+  "x-kinds": ["perception"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["observer", "channel", "confidence_ppm", "claim"],
+  "properties": {
+    "observer": {
+      "type": "string",
+      "description": "Individual, organisation or cohort that learned the claim."
+    },
+    "channel": {
+      "type": "string",
+      "description": "Information channel (accounting-records, rumour, report, network, witness, ...)."
+    },
+    "confidence_ppm": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "share_of_cohort_ppm": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "description": "Only when the observer is a cohort: share of the cohort that learned the claim."
+    },
+    "claim": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Fact type the claim is about (for example value.transferred)."
+        }
+      },
+      "description": "What the observer believes. Not checked against the truth."
+    }
+  }
+}

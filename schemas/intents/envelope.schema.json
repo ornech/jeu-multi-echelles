@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/envelope.schema.json",
+  "title": "Intent envelope v1",
+  "description": "A request from a player, an NPC or the arbiter. Not a fact: validated by the intent validator, whose result is a fact. See docs/decisions/2026-11-20-format-des-faits.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["envelope_version", "intent_id", "origin", "character", "type", "type_version", "payload"],
+  "properties": {
+    "envelope_version": { "const": 1 },
+    "intent_id": {
+      "type": "string",
+      "description": "Unique per intent, used for idempotency. Intents are not in the deterministic fact log."
+    },
+    "origin": { "enum": ["player", "npc", "arbiter"] },
+    "character": {
+      "type": "string",
+      "description": "Character on whose behalf the intent is made. For players, must match the character bound to the authenticated session."
+    },
+    "type": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
+    "type_version": { "type": "integer", "minimum": 1 },
+    "order": {
+      "type": ["string", "null"],
+      "description": "Order this intent executes, when the character acts on someone else's order (A11)."
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session", "proof"],
+      "properties": {
+        "session": { "type": "string" },
+        "proof": {
+          "type": "string",
+          "description": "Proof of possession of the device private key, per request (DPoP principle). See docs/decisions/2026-11-20-authentification.md."
+        }
+      }
+    },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "origin": { "const": "player" } } },
+      "then": { "required": ["auth"] }
+    }
+  ]
+}

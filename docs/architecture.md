@@ -283,8 +283,14 @@ Détail : `docs/experience-joueur.md`.
 ## 15. Décisions ouvertes
 
 - Interaction : point de vue (3.1), dialogue avec les PNJ (3.6), déroulement d'une bulle tactique (3.8).
-- Format v1 des faits du canal.
 - Règle de propagation de la provenance des fonds mélangés.
 - Prix d'un robot de base ; calibrage des obligations périodiques au rythme k = 24.
 - Frontière de sécurité de la tromperie entre joueurs ; représentation des actes graves (PEGI).
 - Extraction des chaînes C# pour gettext.
+
+## 16. Format des faits, émission, authentification
+
+- Format v1 des faits : `docs/decisions/2026-11-20-format-des-faits.md` ; schémas dans `schemas/facts/` et `schemas/intents/`.
+- Aucun acteur du jeu n'émet de faits : joueurs, PNJ et arbitre émettent des intentions ; seuls des composants serveur émettent des faits, selon les émetteurs autorisés par type (`x-emitters`).
+- Journal par région, calé sur les zones de réseau ; chaînage par empreintes ; perceptions individuelles limitées ; lectures par projections ; archivage.
+- Authentification : `docs/decisions/2026-11-20-authentification.md` (clé d'appareil, WebAuthn, sessions liées à la clé, TLS 1.3).

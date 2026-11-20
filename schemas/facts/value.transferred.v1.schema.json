@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/value.transferred.v1.schema.json",
+  "title": "value.transferred v1 (payload)",
+  "description": "A value moved from one account to another, with or without the owner's consent. Requirements A2 (integers) and A9 (provenance).",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator", "world-engine", "bubble"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["from", "to", "amount_minor_units", "currency", "consent", "provenance"],
+  "properties": {
+    "from": { "type": "string" },
+    "to": { "type": "string" },
+    "amount_minor_units": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Amount in the currency's smallest unit (integer only)."
+    },
+    "currency": { "type": "string" },
+    "consent": {
+      "type": "boolean",
+      "description": "Whether the owner of the source account agreed to the transfer."
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tainted_fraction_ppm"],
+      "properties": {
+        "tainted_fraction_ppm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000,
+          "description": "Share of the transferred value considered tainted, in parts per million. Propagation rule still to be decided."
+        }
+      }
+    }
+  }
+}

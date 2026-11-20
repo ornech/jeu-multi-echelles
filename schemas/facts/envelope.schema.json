@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/envelope.schema.json",
+  "title": "Fact envelope v1",
+  "description": "Common envelope of every fact in the fact log. See docs/decisions/2026-11-20-format-des-faits.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "envelope_version",
+    "id",
+    "type",
+    "type_version",
+    "kind",
+    "world_time",
+    "region",
+    "place",
+    "executor",
+    "orderer",
+    "causation_id",
+    "correlation_id",
+    "produced_by",
+    "emitter",
+    "prev_hash",
+    "payload"
+  ],
+  "properties": {
+    "envelope_version": { "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+-t[0-9]{15}-[0-9]{4}$",
+      "description": "Deterministic: <region>-t<tick>-<sequence>. Never random."
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-z_]+)+$"
+    },
+    "type_version": { "type": "integer", "minimum": 1 },
+    "kind": { "enum": ["world", "perception", "system", "admin"] },
+    "world_time": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "World milliseconds since the world epoch (64-bit integer)."
+    },
+    "region": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "place": { "type": ["string", "null"] },
+    "executor": { "type": ["string", "null"] },
+    "orderer": { "type": ["string", "null"] },
+    "causation_id": { "type": ["string", "null"] },
+    "correlation_id": { "type": ["string", "null"] },
+    "produced_by": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "key", "version"],
+          "properties": {
+            "kind": { "const": "rule" },
+            "key": { "type": "string" },
+            "version": { "type": "integer", "minimum": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["player_intent", "npc_intent", "system", "admin"] },
+            "intent_id": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "emitter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["component", "version"],
+      "properties": {
+        "component": {
+          "enum": ["intent-validator", "world-engine", "bubble", "system", "admin"]
+        },
+        "version": { "type": "string" }
+      }
+    },
+    "prev_hash": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the canonical JSON of the previous fact in the same region; null for the first fact."
+    },
+    "payload": { "type": "object" }
+  }
+}

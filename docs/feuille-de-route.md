@@ -48,6 +48,7 @@ flowchart LR
   - même graine = même journal ;
   - le rejeu depuis un instantané donne le même état que le rejeu complet ;
   - les invariants de conservation tiennent sur une longue exécution (durée à fixer en phase 0).
+  - le banc d'essai de charge atteint les cibles fixées par JF (entités, débit, durée de rejeu).
 
 ### Phase 2 — Première règle sourcée
 
@@ -94,10 +95,10 @@ flowchart LR
 
 - [x] Structurer le dépôt pour l'agent (`CLAUDE.md`, `.claude/`, dossiers)
 - [x] Rédiger le dossier d'architecture
-- [ ] Exporter le dossier d'architecture dans `docs/architecture.md`
-- [ ] Choisir le cadre (époque, lieu) et l'enregistrer dans `docs/decisions/`
+- [x] Mettre à jour `docs/architecture.md` (référence unique)
+- [x] Choisir le cadre (`docs/decisions/2026-11-20-cadre-etendue-epoque.md`)
 - [ ] Trancher les autres décisions ouvertes : langage du noyau, règle de propagation de la provenance, rapport temps du monde / temps réel
-- [ ] Définir le format v1 des faits du canal (champs communs, horodatage, version)
+- [x] Définir le format v1 des faits du canal (`docs/decisions/2026-11-20-format-des-faits.md`)
 - [ ] Fixer la durée de la « longue exécution » du critère G1
 - [ ] Faire écrire par l'agent les quatre cas d'usage dans `specs/cas-usage/`, puis les relire
 - [ ] Vérifier les sources « à vérifier » dont dépend la phase 2
@@ -111,4 +112,4 @@ flowchart LR
 | Sources introuvables ou inexploitables | aucun cas historique ne permet de valider une règle                 | choisir une autre source ou simplifier la règle, et le documenter dans `docs/decisions/`           |
 | Non-déterminisme                       | deux exécutions de même graine divergent                            | test de reproductibilité obligatoire dès la phase 1                                                |
 | Démotivation faute de visuel           | phases 1 à 4 sans interface de jeu                                  | outil d'observation dès la phase 2 (courbes, journal lisible)                                      |
-| Couplage entre échelles incohérent     | résultats agrégés et détaillés qui se contredisent                  | invariants de conservation ; modèles de substitution calibrés sur le moteur détaillé (B1)          |
+| Couplage entre échelles incohérent     | résultats agrégés et détaillés qui se contredisent                  | invariants de conservation ; modèles de substitution calibrés sur le moteur détaillé (B1)          |- [ ] Fixer les cibles du banc d'essai de charge (entités, débit soutenu, durée de rejeu)

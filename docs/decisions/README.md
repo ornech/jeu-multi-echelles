@@ -20,3 +20,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée |
+| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée |
+| 2026-11-20-authentification.md | Authentification et sessions | acceptée |
