@@ -15,3 +15,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée, modifiée par 2026-11-20-journal-de-bord.md |
 | 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée |
 | 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, k ouvert |
+| 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |

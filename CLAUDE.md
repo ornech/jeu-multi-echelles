@@ -54,3 +54,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 ## Décisions
 - Seules les décisions au statut acceptée font foi : voir `docs/decisions/README.md`.
 - Pour changer une décision : commande `/changer-decision <fichier>`. Ne jamais effacer ni réécrire une ancienne décision.
+
+## Portée du réalisme
+- Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
+- La physique du cadre peut comporter des exceptions fictives, uniquement celles consignées dans `docs/decisions/`. Ne jamais en introduire d'autre.
