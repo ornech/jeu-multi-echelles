@@ -26,6 +26,7 @@ Cet outil ne couvre aucune exigence A ou B de `docs/architecture.md`. Ses propre
 | ET-R10 | Tout texte lu dans un fichier est échappé avant d'entrer dans le HTML. | — |
 | ET-R11 | Statut inconnu, fichier absent ou format illisible : message d'erreur précis (fichier, ligne, cause), code de sortie non nul, aucune page écrite ni modifiée. | — |
 | ET-R12 | Page autonome : un seul élément `<script>` intégré, sans attribut `src`, au texte constant, sans donnée lue ; aucun attribut `on…=` ; aucune URL ni ressource externe (pas de CDN, pas de police distante). Page entièrement lisible avec JavaScript désactivé : le script ne fait que filtrer et déplier. | — |
+| ET-R13 | Hook Git local de régénération : `.githooks/post-commit`, versionné, activé par la commande explicite `git config core.hooksPath .githooks`, qui lance `python3 tools/etat.py` (Git n'offre pas de hook après un push). Le hook ne bloque jamais un commit : il sort toujours avec le code 0, même si l'outil échoue ; une erreur de l'outil va sur la sortie d'erreur ; le hook ne contient que l'appel, aucune logique. | — |
 
 Le filtre de ET-R4 et le dépliage de ET-R1 sont des améliorations par JavaScript : sans lui, toutes les décisions et tous les contenus de phase restent visibles. Le comportement du script n'est pas testé automatiquement (ET-T23, réserve en section 10).
 
@@ -153,6 +154,11 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 | `ET-T31` | ET-R5, 3.4 | « fermée par » commençant au-delà du 150e caractère de la ligne n'est pas un marqueur : la question est ouverte ; commençant dans les 150 premiers caractères, elle est fermée (cas des bornes 149, 150, 151). | négatif |
 | `ET-T32` | ET-R5, 3.4 | Pour chacun des marqueurs « fermée par », « validée par JF », une ligne de forme A et une ligne de forme B donnent le même classement. | métamorphique |
 | `ET-T33` | ET-R5, 3.4 | Une question fermée qui garde un reste ouvert (« Restent ouverts : … ») est classée fermée ; une question ouverte contenant « sera fermée par une décision » dans ses 150 premiers caractères est classée fermée : le test consigne ces deux limites. | négatif |
+| `ET-T34` | ET-R13 | Le hook, exécuté dans un dépôt d'exemple où l'outil échoue (statut inconnu), sort avec le code 0 et le commit n'est pas bloqué. | négatif |
+| `ET-T35` | ET-R13, ET-R11 | Dans le même cas, le message d'erreur de l'outil est écrit sur la sortie d'erreur et rien sur la sortie standard. | négatif |
+| `ET-T36` | ET-R13 | Le hook, dans un dépôt d'exemple valide, sort avec le code 0 et `docs/etat.html` est régénéré. | propriété |
+| `ET-T37` | ET-R13 | Le fichier `.githooks/post-commit` ne contient que l'appel à `python3 tools/etat.py` (et l'interpréteur, la sortie 0) : aucune condition, aucune boucle, aucune lecture de fichier ; contrôle textuel. | négatif |
+| `ET-T38` | ET-R13 | Le hook est exécutable et, tant que `core.hooksPath` n'est pas configuré, aucun hook ne tourne : l'activation est la seule commande `git config core.hooksPath .githooks` (test manuel, par JF). | manuel |
 
 ## 6. Cas limites
 
@@ -172,7 +178,7 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 - **Q2** (fermée par décision de JF le 2026-11-21) `docs/etat.html` versionné ou ignoré par git. Réponse : ignoré (`.gitignore`), généré localement. Proposition d'origine : fichier dérivé, bruit dans chaque commit, conflit avec ET-R9 si la feuille de route change sans régénération.
 - **Q3** (validée par JF le 2026-11-21, en bloc) Format de la section courante de la feuille de route (3.3) : tableau Ordre / Étape / Fichier / État, avec état déduit quand un fichier est cité. Proposition : celle de 3.3. Bloque : toute modification de `docs/feuille-de-route.md` et ET-T03, ET-T04, ET-T16. C'est la seule donnée nouvelle à maintenir à la main.
 - **Q4** (fermée par décision de JF le 2026-11-21, par conséquence de Q2) Vérification par `tools/check_docs.py` d'une page périmée. Réponse : rien n'est ajouté à `check_docs.py`, la page n'étant pas dans le dépôt. Proposition d'origine : un avertissement, jamais une erreur, seulement si la page était versionnée.
-- **Q5** (fermée par décision de JF le 2026-11-21) Régénération automatique par un hook git. Réponse : non ; régénération à la main par la commande explicite `python3 tools/etat.py`.
+- **Q5** (fermée par décision de JF le 2026-11-21, après réouverture) Régénération de la page. Réponse actuelle : hook Git local `post-commit`, versionné dans `.githooks/`, activé par la commande explicite `git config core.hooksPath .githooks`, qui lance `python3 tools/etat.py` (ET-R13). Réponse précédente, remplacée : non, régénération à la main. Texte reçu tronqué après « Ajouter des tests (hook sortant 0 même » : seules les exigences et tests explicites sont posés (ET-R13, ET-T34 à ET-T38) ; le reste est à confirmer par JF.
 - **Q6** (fermée par décision de JF le 2026-11-21) Interactions de la page. Réponse : JavaScript intégré dans la page, oui, avec les contraintes de ET-R12 et ET-I8 (un seul `<script>` constant, sans donnée, page lisible sans JavaScript). Proposition d'origine, écartée : vues pré-générées sans script.
 - **Q7** (validée par JF le 2026-11-21, en bloc) Vocabulaire de statut des spécifications : il n'existe pas de liste fermée dans `CLAUDE.md` ni dans un gabarit. Proposition : fixer les trois formes observées (3.2) et ajouter « proposée » seulement si JF la crée. Bloque : ET-T14, ET-T21.
 - **Q8** (validée par JF le 2026-11-21, en bloc) Chemin du dépôt d'exemple et option de racine (`--root`). Proposition : `python3 tools/etat.py [--root DOSSIER]` ; sortie par défaut `docs/etat.html` sous la racine. Bloque : ET-T10 et suivants.
@@ -191,6 +197,7 @@ Aucune règle de jeu ; aucune source bibliographique requise. Les exigences déc
 - `CLAUDE.md`, section « Organisation du dépôt » : ajouter `specs/outils/` (spécifications des outils de pilotage).
 - `.gitignore` : ajouter `docs/etat.html`.
 - `docs/feuille-de-route.md` : ajouter la section « Étape en cours » au format de 3.3 (modification à faire par JF ou sur sa demande).
+- `.githooks/post-commit` : créer le hook (code, après validation de ET-R13 par JF) ; rien n'est créé tant que la modification n'est pas validée.
 - `docs/glossaire.md` : ajouter, s'ils sont absents, porte, jalon, phase, réserve à la validation.
 
 ## 10. Réserves à la validation
@@ -217,3 +224,5 @@ Ajoutées à l'étape 2 bis (présentation), à valider par JF.
 - **Bandeau et détail des phases.** Une pastille par phase (numéro, titre court, état en toutes lettres : « franchie », « en cours », « à venir », « à définir » pour la porte de la phase 6 ; « non franchie » pour la porte non franchie d'une phase antérieure à la phase en cours). Chaque pastille est un lien `<a href="#phase-N">` vers le `<details id="phase-N">` de la phase. Seul le détail de la phase en cours porte l'attribut `open`. Le script constant ouvre le `<details>` ciblé au clic sur une pastille et quand le fragment de l'URL change ; il ne contient aucune donnée (ET-I8).
 - **Couleurs.** Vert : franchie ; orange : en cours ; gris neutre : à venir ou non franchie ; bleu-gris : à définir. Aucun rouge n'est utilisé : les décisions « remplacée » et « abandonnée » passent aussi au gris. Le libellé en toutes lettres reste toujours présent (ET-R6).
 - **Accents graves.** Dans les textes lus (objectifs, livrables, critères de porte, étapes, sujets, questions, réserves, titres de sources), un segment entre accents graves devient `<code>…</code>`, après échappement de son contenu et du reste du texte. Aucun autre rendu Markdown n'est fait. Un accent grave sans fermeture reste tel quel.
+
+Modification du 2026-11-21 (hook Git, ET-R13, ET-T34 à ET-T38, Q5), à valider par JF. Le statut du document n'est pas modifié ; JF dit s'il doit repasser en brouillon.

@@ -46,7 +46,7 @@ flowchart LR
 | 7 | Noyau no_std | docs/decisions/2026-11-21-noyau-no-std.md |  |
 | 8 | Structure du dépôt | specs/noyau/structure-du-depot.md |  |
 | 9 | État du projet (outil) | specs/outils/etat-du-projet.md |  |
-| 10 | Entités (identifiants) | - | à écrire |
+| 10 | Entités (identifiants) | specs/noyau/entites.md |  |
 | 11 | Monde jouet | - | à écrire |
 | 12 | Banc d'essai G1 | - | à écrire |
 | 13 | Plan de code validé par JF | - | à faire |
