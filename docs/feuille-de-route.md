@@ -1,6 +1,6 @@
     # Feuille de route — jeu de stratégie multi-échelles
 
-Mise à jour : 2026-11-20 · Phase en cours : **0. Fondations**
+Mise à jour : 2026-11-21 · Phase en cours : **1. Noyau minimal**
 
 Le projet avance en six phases. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
