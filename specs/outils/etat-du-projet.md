@@ -1,6 +1,6 @@
 # Composant d'outillage : état du projet (`docs/etat.html`)
 
-- Statut : brouillon, à valider par JF
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation)
 - Date : 2026-11-21
 - Porte visée : aucune (outil de pilotage, hors noyau ; voir Q1)
 
@@ -85,21 +85,23 @@ Règles de lecture :
 
 ### 3.4 Reconnaissance des questions ouvertes et fermées
 
-Règle générale proposée par JF : une question est une ligne commençant par `- **Q<n>**` ; elle est fermée si son texte porte « fermée par décision » ou « validée par JF » ; sinon elle est ouverte. Vérification sur les fichiers lus au 2026-11-21 :
+Règle unique, retenue par JF le 2026-11-21 (Q12, Q13), sans modification des fichiers existants :
 
-| Format | Fichiers | Ligne de question | Marqueur de fermeture | Règle générale |
-| --- | --- | --- | --- | --- |
-| A, noyau | `specs/noyau/*.md`, section « Questions ouvertes » | `- **Q6** (ouverte, réserve) …` ; `- **Q1** … : fermée par décision de JF …` ; `- **Q1** (validée par JF le 2026-11-21, en bloc) …` | « fermée par décision », « validée par JF » | s'applique, avec deux écarts (ci-dessous) |
-| B, cas d'usage | `specs/cas-usage/C*.md`, section « Questions ouvertes » (numéro de section variable : 12 dans C1 et C6) | `- **Q1 — titre.** texte` ou `- **Q1 — fermée par \`fichier\`.** texte` : le titre est dans le gras, `**Q<n>**` n'apparaît pas | « fermée par » suivi d'un fichier, dans le gras ; jamais « fermée par décision » ni « validée par JF » | **ne s'applique pas** |
+- une question est une ligne de liste commençant par `- **Q<n>`, suivie d'un espace, de `**` ou de ` —` ;
+- elle est fermée si ses 150 premiers caractères contiennent « fermée par » (majuscule initiale admise : comparaison insensible à la casse) ou « validée par JF » ; sinon elle est ouverte ; « (ouverte, réserve) » et l'absence de marqueur donnent donc le même classement : ouverte ;
+- une ligne de liste de la section qui ne correspond à aucune des formes ci-dessous n'est pas une question ; une section qui contient des lignes de liste dont aucune ne correspond est une erreur de format (ET-R11).
 
-Règle par format, retenue à titre de travail (à valider, Q12) :
+Formes reconnues, vérifiées sur les fichiers lus au 2026-11-21 :
 
-- format A : ligne `- **Q<n>**` ; fermée si « fermée par décision » ou « validée par JF » figure dans la ligne ;
-- format B : ligne `- **Q<n> — `; fermée si « fermée par » figure dans le texte en gras de la ligne ; sinon ouverte ;
-- toute ligne de la section qui ne correspond à aucun format n'est pas une question ; une section dont aucune ligne ne correspond, alors qu'elle contient des lignes de liste, est une erreur de format (ET-R11) ;
-- une question ouverte porte « (ouverte, réserve) » ou aucun marqueur : les deux sont ouvertes.
+| Forme | Fichiers | Ligne de question | Marqueur de fermeture |
+| --- | --- | --- | --- |
+| A, noyau | `specs/noyau/*.md`, section « Questions ouvertes » | `- **Q6** (ouverte, réserve) …` ; `- **Q1** … : fermée par décision de JF …` ; `- **Q1** (validée par JF le 2026-11-21, en bloc) …` ; `- **Q12** Fermée par D1 …` | « fermée par décision », « validée par JF », « Fermée par D1 » |
+| B, cas d'usage | `specs/cas-usage/C*.md`, section « Questions ouvertes » (numéro de section variable : 12 dans C1 et C6) | `- **Q1 — titre.** texte` ou `- **Q2 — fermée par \`fichier\`.** texte` | « fermée par `fichier` », dans le gras |
 
-Écarts relevés dans le format A (Q13) : « Fermée par D1 » (`structure-du-depot.md`, Q12, majuscule et renvoi à une décision numérotée) ne porte aucun des deux marqueurs, donc serait classée ouverte ; une question fermée « pour la méthode » mais avec « Restent ouverts : … » (`hasard-a-compteur.md`, Q3) serait classée fermée.
+Limites connues de la règle (réserves, section 10) :
+
+- une question fermée qui garde un reste ouvert (par exemple Q3 de `specs/noyau/hasard-a-compteur.md` : « Restent ouverts : … ») est classée fermée ; son reste n'est visible que dans les réserves à la validation de sa spécification (ET-R5) ;
+- « fermée par » dans les 150 premiers caractères d'une question ouverte (par exemple « sera fermée par une décision ») la fait classer fermée à tort.
 
 ## 4. Invariants
 
@@ -143,11 +145,14 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 | `ET-T23` | ET-R1, ET-R4, ET-R7 | **Manuel, par JF** : ouvrir `docs/etat.html` par double-clic, filtrer les décisions, cliquer une phase, parcourir toute la page au clavier seul (Tab, Entrée, Espace, flèches du `select`), puis désactiver JavaScript et vérifier que tout le contenu reste lisible. Le comportement du JavaScript n'est pas testé automatiquement (bibliothèque standard seule) : c'est une réserve (section 10). | manuel |
 | `ET-T24` | ET-I8 | Le texte de l'élément `<script>` est identique octet pour octet sur deux exemples différents et sur l'exemple contenant du HTML hostile, et égal à la constante du module. | métamorphique |
 | `ET-T25` | ET-I8, ET-I3 | Aucun texte lu dans les fichiers d'exemple (identifiants de décision, sujets, titres, questions) n'apparaît dans le texte du `<script>` ; ces données sont dans des attributs échappés. | négatif |
-| `ET-T26` | ET-R5, 3.4 | Une question de format A portant « (ouverte, réserve) » est classée ouverte. | propriété |
-| `ET-T27` | ET-R5, 3.4 | Une question de format A portant « fermée par décision de JF » est classée fermée ; de même pour « (fermée par décision de JF le … ) ». | propriété |
-| `ET-T28` | ET-R5, 3.4 | Une question de format A portant « (validée par JF le 2026-11-21, en bloc) » est classée fermée. | propriété |
-| `ET-T29` | ET-R5, 3.4 | Une question de format A sans aucun marqueur est classée ouverte ; « Fermée par D1 » est classée ouverte et le test consigne l'écart (Q13). | négatif |
-| `ET-T30` | ET-R5, 3.4 | Une question de format B `- **Q1 — titre.** …` est ouverte ; `- **Q2 — fermée par \`fichier.md\`.** …` est fermée ; l'identifiant, le titre et la section sont retrouvés malgré le numéro de section différent. | propriété |
+| `ET-T26` | ET-R5, 3.4 | Une ligne `- **Q6** (ouverte, réserve) …` est classée ouverte. | propriété |
+| `ET-T27` | ET-R5, 3.4 | Une ligne portant « fermée par décision de JF » est classée fermée ; de même pour « (fermée par décision de JF le … ) ». | propriété |
+| `ET-T28` | ET-R5, 3.4 | Une ligne portant « (validée par JF le 2026-11-21, en bloc) » est classée fermée. | propriété |
+| `ET-T29` | ET-R5, 3.4 | Une ligne sans aucun marqueur est classée ouverte ; « Fermée par D1 » (majuscule initiale) est classée fermée. | propriété |
+| `ET-T30` | ET-R5, 3.4 | Une ligne de la forme B `- **Q1 — titre.** …` est ouverte ; `- **Q2 — fermée par \`fichier.md\`.** …` est fermée ; l'identifiant, le titre et la section sont retrouvés malgré le numéro de section différent. | propriété |
+| `ET-T31` | ET-R5, 3.4 | « fermée par » commençant au-delà du 150e caractère de la ligne n'est pas un marqueur : la question est ouverte ; commençant dans les 150 premiers caractères, elle est fermée (cas des bornes 149, 150, 151). | négatif |
+| `ET-T32` | ET-R5, 3.4 | Pour chacun des marqueurs « fermée par », « validée par JF », une ligne de forme A et une ligne de forme B donnent le même classement. | métamorphique |
+| `ET-T33` | ET-R5, 3.4 | Une question fermée qui garde un reste ouvert (« Restent ouverts : … ») est classée fermée ; une question ouverte contenant « sera fermée par une décision » dans ses 150 premiers caractères est classée fermée : le test consigne ces deux limites. | négatif |
 
 ## 6. Cas limites
 
@@ -157,7 +162,7 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 - Une porte sans critères (phase 6) : affichée « à définir ».
 - Fichiers `_gabarit-*.md` : exclus des compteurs ; fichiers de `specs/outils/` : inclus.
 - L'outil lit tous les fichiers `specs/**/*.md` qui existent, sans dossier obligatoire.
-- Deux formats de questions coexistent (3.4) ; une question fermée « pour la méthode » avec un reste ouvert est classée fermée (Q13).
+- Règle unique de reconnaissance des questions (3.4), avec deux limites : une question fermée qui garde un reste ouvert est classée fermée (son reste n'est visible que dans les réserves de sa spécification) ; « fermée par » dans les 150 premiers caractères d'une question ouverte la fait classer fermée à tort.
 - Page très longue (une centaine de décisions) : la page reste lisible avec JavaScript désactivé (tableau complet, pas de pagination).
 - Caractères non ASCII (accents, `×`, `≥`) : page en UTF-8 avec déclaration de jeu de caractères.
 
@@ -174,8 +179,8 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 - **Q9** (fermée par décision de JF le 2026-11-21) Première ligne de la feuille de route indentée de quatre espaces. Réponse : JF a corrigé le fichier ; une première ligne indentée est désormais rejetée avec un message précis (ET-T16).
 - **Q10** (validée par JF le 2026-11-21, en bloc) Ce qu'une question ou une réserve « bloque » : le texte actuel des spécifications le dit en prose libre. Proposition : extraction de la phrase après « Bloque : » ou « Bloquant : » quand elle existe, sinon « blocage non précisé » (ET-T07) ; pas de balisage nouveau. Bloque : ET-T07.
 - **Q11** (validée par JF le 2026-11-21, en bloc) Glossaire : les termes « porte », « jalon », « phase », « réserve à la validation » sont utilisés ; vérifier leur présence dans `docs/glossaire.md` avant tout code. Bloque : écriture du script.
-- **Q12** (ouverte) Format des questions des cas d'usage : `- **Q<n> — titre.**`, avec fermeture marquée « fermée par `<fichier>` » dans le gras, alors que la règle de JF vise `- **Q<n>**` et « fermée par décision » / « validée par JF ». Règle par format écrite en 3.4 à titre de travail, sans trancher : (a) garder deux règles ; (b) harmoniser les cas d'usage sur le format A (modifie des fichiers validés) ; (c) autre. Bloque : ET-T30 et la lecture de `specs/cas-usage/`.
-- **Q13** (ouverte) Deux écarts du format A à la règle de JF : « Fermée par D1 » (`structure-du-depot.md`, Q12), classée ouverte ; Q3 de `hasard-a-compteur.md`, fermée pour la méthode mais avec « Restent ouverts : … », classée fermée. Options : élargir les marqueurs (« fermée par D<n> », insensible à la casse), ajouter un marqueur de reste ouvert, ou corriger les deux lignes. Bloque : ET-T29 et l'exactitude des questions ouvertes affichées.
+- **Q12** (fermée par décision de JF le 2026-11-21) Format des questions des cas d'usage. Réponse : une seule règle de reconnaissance (3.4), fichiers existants inchangés. Options d'origine, écartées : (a) garder deux règles ; (b) harmoniser les cas d'usage sur le format A (modifie des fichiers validés) ; (c) autre.
+- **Q13** (fermée par décision de JF le 2026-11-21) Écarts du format A à la règle de JF (« Fermée par D1 » ; Q3 de `hasard-a-compteur.md` avec « Restent ouverts »). Réponse : même règle unique, fichiers inchangés ; « Fermée par D1 » est classée fermée ; le reste ouvert de Q3 reste une limite connue. Options d'origine, écartées : élargir les marqueurs, ajouter un marqueur de reste ouvert, corriger les deux lignes.
 
 ## 8. Sources
 
@@ -191,7 +196,8 @@ Aucune règle de jeu ; aucune source bibliographique requise. Les exigences déc
 ## 10. Réserves à la validation
 
 - **JavaScript non testé automatiquement.** Les tests de la bibliothèque standard vérifient la structure de la page, pas le comportement du script (filtre, dépliage) : seul ET-T23, manuel, par JF, le couvre. Bloque : rien, mais la garantie est partielle.
-- **Formats réels des spécifications possiblement divergents.** Deux formats de questions sont déjà relevés (Q12, Q13) ; d'autres peuvent apparaître. ET-T22, sur le dépôt réel, les révélera. Bloque : ET-T22.
+- **Formats réels des spécifications possiblement divergents.** Les deux formes de questions de 3.4 sont connues ; d'autres peuvent apparaître. ET-T22, sur le dépôt réel, les révélera. Bloque : ET-T22.
+- **Règle des 150 caractères : faux classements possibles.** Une question fermée qui garde un reste ouvert est classée fermée ; une question ouverte contenant « fermée par » dans ses 150 premiers caractères est classée fermée à tort. ET-T22 sur le dépôt réel les révélera, ainsi que la relecture des réserves de chaque spécification. Bloque : l'exactitude de la liste des questions ouvertes affichée (ET-R5).
 - **Termes de glossaire à ajouter avant le code** (Q11). Bloque : l'écriture de `tools/etat.py`.
 
 Rien dans cette spécification n'est marqué vérifié.
