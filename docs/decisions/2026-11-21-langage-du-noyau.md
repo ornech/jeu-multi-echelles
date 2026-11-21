@@ -1,7 +1,7 @@
 # Décision : langage du noyau
 
 - **Date** : 2026-11-21
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Concerne** : `docs/architecture.md` §4 (noyau décrit comme C#/.NET) ; `docs/feuille-de-route.md` (première décision de la phase 1) ; `CLAUDE.md` (conventions C#) ; `docs/decisions/2026-11-20-langue-et-conventions.md`
 - **Origine** : décision de JF du 2026-11-21
 
