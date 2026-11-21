@@ -20,7 +20,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée |
-| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md |
+| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md |
 | 2026-11-20-authentification.md | Authentification et sessions | acceptée |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
 | 2026-11-20-moral-loyaute-remuneration.md | Moral, loyauté, rémunération | acceptée |
@@ -44,5 +44,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-faits-systeme-et-securite.md | Faits système, administratifs, rejets de sécurité | acceptée |
 | 2026-11-20-regions-et-bulles.md | Régions sans couverture et bulles | acceptée |
 | 2026-11-20-etiquetage-sans-marque-secrete.md | Étiquetage de la provenance sans marque de secret | acceptée |
-| 2026-11-21-journal-en-tete-et-numero-d-ordre.md | En-tête de journal et numéro d'ordre sur 8 chiffres | acceptée |
-| 2026-11-21-hasard-ordre-et-identifiants.md | Philox 4×64, ordre de traitement par clé tirée, tick de l'identifiant, empreinte d'état | proposée |
+| 2026-11-21-journal-en-tete-et-numero-d-ordre.md | En-tête de journal et numéro d'ordre sur 8 chiffres | acceptée, modifiée par 2026-11-21-hasard-ordre-et-identifiants.md |
+| 2026-11-21-hasard-ordre-et-identifiants.md | Philox 4×64, ordre de traitement par clé tirée, tick de l'identifiant, empreinte d'état | acceptée |

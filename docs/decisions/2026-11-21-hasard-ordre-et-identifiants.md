@@ -1,7 +1,7 @@
 # Décision : Philox 4×64, ordre de traitement, tick de l'identifiant, empreinte d'état
 
 - **Date** : 2026-11-21
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Modifie** : `2026-11-20-format-des-faits.md` (identifiant des faits de bulle, D3) ; `2026-11-21-journal-en-tete-et-numero-d-ordre.md` (point de contrôle et empreinte d'état, D4)
 - **Concerne** : exigences A1, A6 ; `specs/noyau/hasard-a-compteur.md`, `specs/noyau/journal-et-instantanes.md`, `specs/noyau/temps-logique-et-ticks.md` ; `docs/precedents-noyau.md` (a, b, e)
 - **Origine** : décisions de JF du 2026-11-21 lors de la revue des spécifications du noyau
