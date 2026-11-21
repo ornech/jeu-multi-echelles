@@ -6,7 +6,7 @@
 
 ## 1. Objet
 
-Une page HTML autonome, `docs/etat.html`, générée par `python3 tools/etat.py`, montre à JF où en est le projet sans passer par un agent : phase en cours, portes franchies, étapes, compteurs, décisions, questions ouvertes. La page s'ouvre hors ligne (double-clic ou `xdg-open`) ; elle ne contient aucun script ni ressource externe. Le script n'utilise que la bibliothèque standard de Python, comme `tools/check_docs.py`, et ne maintient aucune donnée propre, à l'exception de la section décrite en 3.3.
+Une page HTML autonome, `docs/etat.html`, générée par `python3 tools/etat.py`, montre à JF où en est le projet sans passer par un agent : phase en cours, portes franchies, étapes, compteurs, décisions, questions ouvertes. La page s'ouvre hors ligne (double-clic ou `xdg-open`) ; elle ne contient aucune ressource externe et un seul élément `<script>` intégré, sans attribut `src`, dont le texte est constant (identique quelles que soient les entrées) et qui ne contient aucune donnée lue dans un fichier : les données sont portées par le HTML (attributs échappés). Tout le contenu est présent dans le HTML ; le script ne fait que filtrer et déplier, et la page reste entièrement lisible avec JavaScript désactivé. Le script n'utilise que la bibliothèque standard de Python, comme `tools/check_docs.py`, et ne maintient aucune donnée propre, à l'exception de la section décrite en 3.3.
 
 ## 2. Exigences couvertes
 
@@ -18,16 +18,16 @@ Cet outil ne couvre aucune exigence A ou B de `docs/architecture.md`. Ses propre
 | ET-R2 | Étapes de la phase en cours, avec l'état de chacune : acceptée, validée avec réserves, proposée, brouillon, à écrire, à faire. | section courante de la feuille de route (3.3) ; statuts des fichiers cités |
 | ET-R3 | Compteurs : décisions par statut ; spécifications par statut ; cas d'usage validés ou retenus ; sources par statut (a-verifier, consultee, verifiee). | `docs/decisions/README.md` ; lignes « Statut » de `specs/**/*.md` ; `docs/sources.bib` |
 | ET-R4 | Tableau des décisions, filtrable par statut. | `docs/decisions/README.md` |
-| ET-R5 | Questions ouvertes et réserves à la validation, avec ce qu'elles bloquent. | sections « Questions ouvertes » et « Réserves à la validation » de `specs/**/*.md` |
+| ET-R5 | Questions ouvertes et réserves à la validation, avec ce qu'elles bloquent. Une question est reconnue et classée ouverte ou fermée selon les règles de 3.4. | sections « Questions ouvertes » et « Réserves à la validation » de `specs/**/*.md` |
 | ET-R6 | Chaque état est dit en toutes lettres, jamais par la seule couleur. | — |
-| ET-R7 | Navigation complète au clavier ; aucune action réservée à la souris. | — |
+| ET-R7 | Navigation complète au clavier ; aucune action réservée à la souris ; commandes natives focalisables (`button`, `select`, `summary`, `a href`). | — |
 | ET-R8 | Aucune donnée nouvelle à maintenir, sauf la section de 3.3. | — |
 | ET-R9 | Même entrées, même sortie, octet pour octet ; aucune date de génération (la date affichée est « Mise à jour » de la feuille de route). | — |
 | ET-R10 | Tout texte lu dans un fichier est échappé avant d'entrer dans le HTML. | — |
 | ET-R11 | Statut inconnu, fichier absent ou format illisible : message d'erreur précis (fichier, ligne, cause), code de sortie non nul, aucune page écrite ni modifiée. | — |
-| ET-R12 | Page autonome : aucun `<script>` ni ressource externe (pas de CDN, pas de police distante, pas d'URL `http`). Les interactions reposent sur des éléments HTML natifs (`<details>`, ancres, formulaires, CSS). | — |
+| ET-R12 | Page autonome : un seul élément `<script>` intégré, sans attribut `src`, au texte constant, sans donnée lue ; aucun attribut `on…=` ; aucune URL ni ressource externe (pas de CDN, pas de police distante). Page entièrement lisible avec JavaScript désactivé : le script ne fait que filtrer et déplier. | — |
 
-Le filtre de ET-R4 et l'affichage de ET-R1 doivent donc fonctionner sans script (voir Q6 sur ce compromis).
+Le filtre de ET-R4 et le dépliage de ET-R1 sont des améliorations par JavaScript : sans lui, toutes les décisions et tous les contenus de phase restent visibles. Le comportement du script n'est pas testé automatiquement (ET-T23, réserve en section 10).
 
 ## 3. Entrées et sorties
 
@@ -36,10 +36,10 @@ Le filtre de ET-R4 et l'affichage de ET-R1 doivent donc fonctionner sans script 
 | Sens | Nom | Contenu |
 | --- | --- | --- |
 | entrée | index des décisions | tableau Fichier / Sujet / Statut de `docs/decisions/README.md` |
-| entrée | spécifications | ligne `- Statut : …` (3e ligne) de chaque `specs/**/*.md`, hors fichiers `_gabarit-*.md` ; sections « Questions ouvertes » et « Réserves à la validation » |
+| entrée | spécifications | ligne `- Statut : …` (3e ligne) de chaque fichier `specs/**/*.md` existant, hors `_gabarit-*.md` ; sections « Questions ouvertes » et « Réserves à la validation » |
 | entrée | bibliographie | champ `status` de chaque entrée de `docs/sources.bib` |
 | entrée | feuille de route | date « Mise à jour », phase en cours, sections « Phase N » (objectif, livrables, porte), section courante (3.3) |
-| sortie | page | `docs/etat.html`, UTF-8, un seul fichier |
+| sortie | page | `docs/etat.html`, UTF-8, un seul fichier, ignoré par git (Q2) |
 | sortie | diagnostic | messages sur l'erreur standard ; code de sortie 0 ou non nul |
 
 ### 3.2 Correspondance des statuts
@@ -83,15 +83,34 @@ Règles de lecture :
 - quand « Fichier » est renseigné, une valeur non vide en « État » est une erreur (double saisie) ;
 - « Phase » doit être un entier de 0 à 6 et coïncider avec la phase de l'en-tête (« Phase en cours : **1. …** ») ; sinon erreur.
 
+### 3.4 Reconnaissance des questions ouvertes et fermées
+
+Règle générale proposée par JF : une question est une ligne commençant par `- **Q<n>**` ; elle est fermée si son texte porte « fermée par décision » ou « validée par JF » ; sinon elle est ouverte. Vérification sur les fichiers lus au 2026-11-21 :
+
+| Format | Fichiers | Ligne de question | Marqueur de fermeture | Règle générale |
+| --- | --- | --- | --- | --- |
+| A, noyau | `specs/noyau/*.md`, section « Questions ouvertes » | `- **Q6** (ouverte, réserve) …` ; `- **Q1** … : fermée par décision de JF …` ; `- **Q1** (validée par JF le 2026-11-21, en bloc) …` | « fermée par décision », « validée par JF » | s'applique, avec deux écarts (ci-dessous) |
+| B, cas d'usage | `specs/cas-usage/C*.md`, section « Questions ouvertes » (numéro de section variable : 12 dans C1 et C6) | `- **Q1 — titre.** texte` ou `- **Q1 — fermée par \`fichier\`.** texte` : le titre est dans le gras, `**Q<n>**` n'apparaît pas | « fermée par » suivi d'un fichier, dans le gras ; jamais « fermée par décision » ni « validée par JF » | **ne s'applique pas** |
+
+Règle par format, retenue à titre de travail (à valider, Q12) :
+
+- format A : ligne `- **Q<n>**` ; fermée si « fermée par décision » ou « validée par JF » figure dans la ligne ;
+- format B : ligne `- **Q<n> — `; fermée si « fermée par » figure dans le texte en gras de la ligne ; sinon ouverte ;
+- toute ligne de la section qui ne correspond à aucun format n'est pas une question ; une section dont aucune ligne ne correspond, alors qu'elle contient des lignes de liste, est une erreur de format (ET-R11) ;
+- une question ouverte porte « (ouverte, réserve) » ou aucun marqueur : les deux sont ouvertes.
+
+Écarts relevés dans le format A (Q13) : « Fermée par D1 » (`structure-du-depot.md`, Q12, majuscule et renvoi à une décision numérotée) ne porte aucun des deux marqueurs, donc serait classée ouverte ; une question fermée « pour la méthode » mais avec « Restent ouverts : … » (`hasard-a-compteur.md`, Q3) serait classée fermée.
+
 ## 4. Invariants
 
-- **ET-I1** : la page ne contient ni balise `<script>`, ni attribut `on…=`, ni URL absolue, ni `<link>` ou `<img>` à source externe.
+- **ET-I1** : la page contient exactement un élément `<script>`, sans attribut `src`, aucun attribut `on…=`, aucune URL absolue, aucun `<link>`, `<img>`, `<iframe>` ou `<script>` à source externe.
 - **ET-I2** : deux exécutions sur les mêmes fichiers produisent des octets identiques ; la sortie ne dépend ni de l'heure, ni de l'ordre de lecture du système de fichiers (tri explicite), ni de la machine.
 - **ET-I3** : tout texte issu d'un fichier est échappé (`&`, `<`, `>`, `"`, `'`) avant insertion ; aucune insertion brute.
 - **ET-I4** : tout état affiché porte son libellé en toutes lettres dans le texte de la page ; la couleur est redondante.
 - **ET-I5** : en cas d'erreur, `docs/etat.html` n'est ni créé ni modifié (écriture seulement après construction complète en mémoire).
 - **ET-I6** : la somme des compteurs par statut est égale au nombre d'objets lus (décisions, spécifications, sources) ; aucun objet n'est compté deux fois ni omis.
 - **ET-I7** : l'outil ne modifie aucun fichier source (lecture seule hors `docs/etat.html`).
+- **ET-I8** : le texte de l'élément `<script>` est constant : identique octet pour octet quelles que soient les entrées, et ne contient aucun texte lu dans un fichier. Les données (statut de chaque décision, état de chaque phase) sont portées par des attributs HTML échappés.
 
 ## 5. Critères d'acceptation
 
@@ -104,52 +123,75 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 | `ET-T03` | ET-R2 | La section courante d'exemple produit les six états possibles, chacun écrit en toutes lettres, dans l'ordre de la colonne « Ordre ». | propriété |
 | `ET-T04` | ET-R2, 3.3 | Un état déduit du statut du fichier cité est égal à celui de la famille attendue (spécification validée avec réserves ; décision acceptée ; brouillon). | propriété |
 | `ET-T05` | ET-R3, ET-I6 | Les compteurs de l'exemple (décisions, spécifications, cas d'usage, sources) sont égaux aux valeurs attendues, et leur somme égale le nombre d'objets. | propriété |
-| `ET-T06` | ET-R4 | Le tableau des décisions contient une ligne par décision de l'index, avec son statut en toutes lettres, et un filtre par statut qui fonctionne sans script (voir Q6). | propriété |
-| `ET-T07` | ET-R5 | Les questions ouvertes et les réserves d'une spécification d'exemple apparaissent, rattachées à leur spécification, avec la mention de ce qu'elles bloquent quand le texte la donne ; une réserve sans mention de blocage est affichée « blocage non précisé ». | propriété |
+| `ET-T06` | ET-R4 | Le tableau des décisions contient une ligne par décision de l'index, avec son statut en toutes lettres et dans un attribut `data-statut` ; le filtre est un `select` ou un ensemble de `button` natifs, dont les valeurs couvrent exactement les familles présentes ; sans JavaScript, toutes les lignes sont visibles. | propriété |
+| `ET-T07` | ET-R5 | Les questions ouvertes et les réserves d'une spécification d'exemple apparaissent, rattachées à leur spécification, avec la mention de ce qu'elles bloquent quand le texte la donne ; une réserve sans mention de blocage est affichée « blocage non précisé » ; une question fermée n'est pas listée comme ouverte. | propriété |
 | `ET-T08` | ET-R6, ET-I4 | Dans la page d'exemple, chaque élément portant une classe de couleur d'état contient aussi le libellé de cet état dans son texte. | propriété |
-| `ET-T09` | ET-R7 | Tout élément interactif de la page est focalisable nativement (`<a href>`, `<summary>`, `<select>`, `<button>`) ; aucun `tabindex` positif ; aucun gestionnaire de souris seule. | propriété |
+| `ET-T09` | ET-R7 | Tout élément interactif de la page est un `<a href>`, `<summary>`, `<select>` ou `<button>` natif ; aucun `tabindex` positif ; aucun `div` ou `span` porteur de rôle `button` ; aucun attribut `on…=`. | propriété |
 | `ET-T10` | ET-R9, ET-I2 | Deux appels de `build` sur le même exemple sont identiques octet pour octet ; l'ordre des fichiers fourni par un système de fichiers simulé (inversé) ne change pas la sortie. | métamorphique |
 | `ET-T11` | ET-R9 | La page ne contient aucune date autre que celles lues dans les fichiers ; changer la date de la machine ne change pas la sortie (horloge neutralisée dans le test). | négatif |
 | `ET-T12` | ET-R10, ET-I3 | Un exemple dont une décision, un sujet, une question et un titre de source contiennent `<script>alert(1)</script>` et `"&'` produit une page où ces textes sont échappés et où la balise n'apparaît pas. | négatif |
 | `ET-T13` | ET-R11 | Un exemple avec un statut de décision inconnu (« approuvée ») donne un code non nul et un message contenant le fichier, la ligne et le statut fautif. | négatif |
 | `ET-T14` | ET-R11 | Même contrat pour un statut de spécification inconnu et pour un statut de source inconnu (`verified`). | négatif |
 | `ET-T15` | ET-R11 | Même contrat pour un fichier absent (`docs/sources.bib`, `docs/decisions/README.md`, `docs/feuille-de-route.md`), pour chacun des trois. | négatif |
-| `ET-T16` | ET-R11 | Même contrat pour un format illisible : tableau de décisions sans colonne Statut ; section courante absente ; « Phase » hors de 0 à 6 ou différente de l'en-tête ; fichier cité en 3.3 inexistant ; « État » renseigné avec un fichier ; fichier non UTF-8. | négatif |
+| `ET-T16` | ET-R11 | Même contrat pour un format illisible : tableau de décisions sans colonne Statut ; section courante absente ; « Phase » hors de 0 à 6 ou différente de l'en-tête ; fichier cité en 3.3 inexistant ; « État » renseigné avec un fichier ; fichier non UTF-8 ; première ligne de la feuille de route indentée (message : numéro de ligne 1 et mention de l'indentation) ; section de questions dont les lignes de liste ne correspondent à aucun format (3.4). | négatif |
 | `ET-T17` | ET-I5 | Sur chaque cas de ET-T13 à ET-T16, `docs/etat.html` préexistant reste inchangé (octets et date de modification), et absent il n'est pas créé. | négatif |
-| `ET-T18` | ET-R12, ET-I1 | La page d'exemple ne contient ni `<script`, ni `on[a-z]+=`, ni `http://`, `https://`, `//cdn`, ni `src=` ou `href=` vers l'extérieur du document. | propriété |
+| `ET-T18` | ET-R12, ET-I1 | La page d'exemple contient exactement un `<script>` sans `src`, aucun attribut `on[a-z]+=`, aucun `http://`, `https://` ni `//` en début d'URL, et aucun `src=`, `href=` ou `url(` vers l'extérieur du document (seules les ancres `#…` sont admises). | propriété |
 | `ET-T19` | ET-R8, ET-I7 | Après exécution, l'arborescence d'exemple est identique à l'entrée, hors `docs/etat.html`. | propriété |
 | `ET-T20` | ET-R8 | Le script n'importe que des modules de la bibliothèque standard (analyse de ses instructions `import`). | propriété |
 | `ET-T21` | 3.2 | Chaque texte brut de la table 3.2 est classé dans la famille indiquée ; un texte voisin (casse, accent manquant) est rejeté. | propriété |
 | `ET-T22` | ET-R1 à R5 | Sur le dépôt réel, `python3 tools/etat.py` se termine par le code 0 (test d'intégration, exécuté à part des exemples). | porte |
+| `ET-T23` | ET-R1, ET-R4, ET-R7 | **Manuel, par JF** : ouvrir `docs/etat.html` par double-clic, filtrer les décisions, cliquer une phase, parcourir toute la page au clavier seul (Tab, Entrée, Espace, flèches du `select`), puis désactiver JavaScript et vérifier que tout le contenu reste lisible. Le comportement du JavaScript n'est pas testé automatiquement (bibliothèque standard seule) : c'est une réserve (section 10). | manuel |
+| `ET-T24` | ET-I8 | Le texte de l'élément `<script>` est identique octet pour octet sur deux exemples différents et sur l'exemple contenant du HTML hostile, et égal à la constante du module. | métamorphique |
+| `ET-T25` | ET-I8, ET-I3 | Aucun texte lu dans les fichiers d'exemple (identifiants de décision, sujets, titres, questions) n'apparaît dans le texte du `<script>` ; ces données sont dans des attributs échappés. | négatif |
+| `ET-T26` | ET-R5, 3.4 | Une question de format A portant « (ouverte, réserve) » est classée ouverte. | propriété |
+| `ET-T27` | ET-R5, 3.4 | Une question de format A portant « fermée par décision de JF » est classée fermée ; de même pour « (fermée par décision de JF le … ) ». | propriété |
+| `ET-T28` | ET-R5, 3.4 | Une question de format A portant « (validée par JF le 2026-11-21, en bloc) » est classée fermée. | propriété |
+| `ET-T29` | ET-R5, 3.4 | Une question de format A sans aucun marqueur est classée ouverte ; « Fermée par D1 » est classée ouverte et le test consigne l'écart (Q13). | négatif |
+| `ET-T30` | ET-R5, 3.4 | Une question de format B `- **Q1 — titre.** …` est ouverte ; `- **Q2 — fermée par \`fichier.md\`.** …` est fermée ; l'identifiant, le titre et la section sont retrouvés malgré le numéro de section différent. | propriété |
 
 ## 6. Cas limites
 
-- La première ligne de `docs/feuille-de-route.md` commence aujourd'hui par quatre espaces (`    # Feuille de route…`) : le script doit tolérer ou signaler ce format ; à couvrir par ET-T16 (voir Q9).
 - Le statut d'une décision peut citer plusieurs fichiers (`modifiée par A, B`) : tous doivent exister dans l'index.
 - Un statut de spécification qui contient « avec réserves » mais sans section « Réserves à la validation » : erreur de cohérence (ET-T16).
 - Une spécification sans section « Questions ouvertes » : zéro question, pas une erreur.
 - Une porte sans critères (phase 6) : affichée « à définir ».
 - Fichiers `_gabarit-*.md` : exclus des compteurs ; fichiers de `specs/outils/` : inclus.
-- Dossier `specs/outils/` créé ; chemin absent de `specs/` (futur dépôt) : spécification lue seulement si le dossier existe, sauf `specs/noyau`, `specs/cas-usage`, `specs/regles` (voir Q1).
-- Page très longue (une centaine de décisions) : la page reste lisible sans script (tableau, pas de pagination).
+- L'outil lit tous les fichiers `specs/**/*.md` qui existent, sans dossier obligatoire.
+- Deux formats de questions coexistent (3.4) ; une question fermée « pour la méthode » avec un reste ouvert est classée fermée (Q13).
+- Page très longue (une centaine de décisions) : la page reste lisible avec JavaScript désactivé (tableau complet, pas de pagination).
 - Caractères non ASCII (accents, `×`, `≥`) : page en UTF-8 avec déclaration de jeu de caractères.
 
 ## 7. Questions ouvertes
 
-Chacune porte une proposition, **à valider par JF**.
-
-- **Q1** Dossier `specs/outils/` (nouveau, pour les spécifications d'outils de pilotage, distincts du noyau). Proposition : créer `specs/outils/` et l'ajouter à `CLAUDE.md` (organisation du dépôt) et au gabarit de contrôle de `tools/check_docs.py`. Bloque : l'emplacement final de ce fichier et la lecture de ses statuts par l'outil.
-- **Q2** `docs/etat.html` versionné ou ignoré par git. Proposition : ignoré (`.gitignore`), regénéré localement ; raisons : fichier dérivé, bruit dans chaque commit, conflit avec ET-R9 si la feuille de route change sans régénération. Bloque : l'écriture de `.gitignore`.
-- **Q3** Format de la section courante de la feuille de route (3.3) : tableau Ordre / Étape / Fichier / État, avec état déduit quand un fichier est cité. Proposition : celle de 3.3. Bloque : toute modification de `docs/feuille-de-route.md` et ET-T03, ET-T04, ET-T16. C'est la seule donnée nouvelle à maintenir à la main.
-- **Q4** Vérification par `tools/check_docs.py` : signaler une page périmée (par exemple si `docs/etat.html` existe et que son contenu diffère de `build(root)`, ou si sa date de modification précède celle d'un fichier source). Proposition : ne rien ajouter à `check_docs.py` si Q2 retient « ignoré » (la page n'est pas dans le dépôt), sinon un avertissement, jamais une erreur. Bloque : la spécification d'une éventuelle évolution de `check_docs.py`.
-- **Q5** Régénération automatique par un hook git. Proposition : non ; commande explicite `python3 tools/etat.py`, conformément à la règle « commandes explicites, pas de scripts opaques ». Bloque : rien d'immédiat.
-- **Q6** Interactions sans script (ET-R12) : `<details>` pour l'affichage des phases ; filtre des décisions par ancres et `:target` ou par formulaire GET sans script. Le filtre sans script impose de pré-générer une vue par statut. Proposition : un jeu de liens « Tous · acceptée · proposée · … » vers des vues pré-générées dans la même page. Alternative à écarter ou retenir : autoriser un script en ligne minimal (contredit « aucun script »). Bloque : ET-T06 et ET-T09.
-- **Q7** Vocabulaire de statut des spécifications : il n'existe pas de liste fermée dans `CLAUDE.md` ni dans un gabarit. Proposition : fixer les trois formes observées (3.2) et ajouter « proposée » seulement si JF la crée. Bloque : ET-T14, ET-T21.
-- **Q8** Chemin du dépôt d'exemple et option de racine (`--root`). Proposition : `python3 tools/etat.py [--root DOSSIER]` ; sortie par défaut `docs/etat.html` sous la racine. Bloque : ET-T10 et suivants.
-- **Q9** Première ligne de la feuille de route indentée de quatre espaces : corriger le fichier (proposition) ou tolérer. Bloque : ET-T16.
-- **Q10** Ce qu'une question ou une réserve « bloque » : le texte actuel des spécifications le dit en prose libre. Proposition : extraction de la phrase après « Bloque : » ou « Bloquant : » quand elle existe, sinon « blocage non précisé » (ET-T07) ; pas de balisage nouveau. Bloque : ET-T07.
-- **Q11** Glossaire : les termes « porte », « jalon », « phase », « réserve à la validation » sont utilisés ; vérifier leur présence dans `docs/glossaire.md` avant tout code. Bloque : écriture du script.
+- **Q1** (validée par JF le 2026-11-21, en bloc) Dossier `specs/outils/` (nouveau, pour les spécifications d'outils de pilotage, distincts du noyau). Proposition : créer `specs/outils/` et l'ajouter à `CLAUDE.md` (organisation du dépôt) et au gabarit de contrôle de `tools/check_docs.py`. Bloque : l'emplacement final de ce fichier et la lecture de ses statuts par l'outil.
+- **Q2** (fermée par décision de JF le 2026-11-21) `docs/etat.html` versionné ou ignoré par git. Réponse : ignoré (`.gitignore`), généré localement. Proposition d'origine : fichier dérivé, bruit dans chaque commit, conflit avec ET-R9 si la feuille de route change sans régénération.
+- **Q3** (validée par JF le 2026-11-21, en bloc) Format de la section courante de la feuille de route (3.3) : tableau Ordre / Étape / Fichier / État, avec état déduit quand un fichier est cité. Proposition : celle de 3.3. Bloque : toute modification de `docs/feuille-de-route.md` et ET-T03, ET-T04, ET-T16. C'est la seule donnée nouvelle à maintenir à la main.
+- **Q4** (fermée par décision de JF le 2026-11-21, par conséquence de Q2) Vérification par `tools/check_docs.py` d'une page périmée. Réponse : rien n'est ajouté à `check_docs.py`, la page n'étant pas dans le dépôt. Proposition d'origine : un avertissement, jamais une erreur, seulement si la page était versionnée.
+- **Q5** (fermée par décision de JF le 2026-11-21) Régénération automatique par un hook git. Réponse : non ; régénération à la main par la commande explicite `python3 tools/etat.py`.
+- **Q6** (fermée par décision de JF le 2026-11-21) Interactions de la page. Réponse : JavaScript intégré dans la page, oui, avec les contraintes de ET-R12 et ET-I8 (un seul `<script>` constant, sans donnée, page lisible sans JavaScript). Proposition d'origine, écartée : vues pré-générées sans script.
+- **Q7** (validée par JF le 2026-11-21, en bloc) Vocabulaire de statut des spécifications : il n'existe pas de liste fermée dans `CLAUDE.md` ni dans un gabarit. Proposition : fixer les trois formes observées (3.2) et ajouter « proposée » seulement si JF la crée. Bloque : ET-T14, ET-T21.
+- **Q8** (validée par JF le 2026-11-21, en bloc) Chemin du dépôt d'exemple et option de racine (`--root`). Proposition : `python3 tools/etat.py [--root DOSSIER]` ; sortie par défaut `docs/etat.html` sous la racine. Bloque : ET-T10 et suivants.
+- **Q9** (fermée par décision de JF le 2026-11-21) Première ligne de la feuille de route indentée de quatre espaces. Réponse : JF a corrigé le fichier ; une première ligne indentée est désormais rejetée avec un message précis (ET-T16).
+- **Q10** (validée par JF le 2026-11-21, en bloc) Ce qu'une question ou une réserve « bloque » : le texte actuel des spécifications le dit en prose libre. Proposition : extraction de la phrase après « Bloque : » ou « Bloquant : » quand elle existe, sinon « blocage non précisé » (ET-T07) ; pas de balisage nouveau. Bloque : ET-T07.
+- **Q11** (validée par JF le 2026-11-21, en bloc) Glossaire : les termes « porte », « jalon », « phase », « réserve à la validation » sont utilisés ; vérifier leur présence dans `docs/glossaire.md` avant tout code. Bloque : écriture du script.
+- **Q12** (ouverte) Format des questions des cas d'usage : `- **Q<n> — titre.**`, avec fermeture marquée « fermée par `<fichier>` » dans le gras, alors que la règle de JF vise `- **Q<n>**` et « fermée par décision » / « validée par JF ». Règle par format écrite en 3.4 à titre de travail, sans trancher : (a) garder deux règles ; (b) harmoniser les cas d'usage sur le format A (modifie des fichiers validés) ; (c) autre. Bloque : ET-T30 et la lecture de `specs/cas-usage/`.
+- **Q13** (ouverte) Deux écarts du format A à la règle de JF : « Fermée par D1 » (`structure-du-depot.md`, Q12), classée ouverte ; Q3 de `hasard-a-compteur.md`, fermée pour la méthode mais avec « Restent ouverts : … », classée fermée. Options : élargir les marqueurs (« fermée par D<n> », insensible à la casse), ajouter un marqueur de reste ouvert, ou corriger les deux lignes. Bloque : ET-T29 et l'exactitude des questions ouvertes affichées.
 
 ## 8. Sources
 
 Aucune règle de jeu ; aucune source bibliographique requise. Les exigences découlent de `CLAUDE.md` (statuts, vérification) et de `docs/feuille-de-route.md`.
+
+## 9. À reporter après validation
+
+- `CLAUDE.md`, section « Organisation du dépôt » : ajouter `specs/outils/` (spécifications des outils de pilotage).
+- `.gitignore` : ajouter `docs/etat.html`.
+- `docs/feuille-de-route.md` : ajouter la section « Étape en cours » au format de 3.3 (modification à faire par JF ou sur sa demande).
+- `docs/glossaire.md` : ajouter, s'ils sont absents, porte, jalon, phase, réserve à la validation.
+
+## 10. Réserves à la validation
+
+- **JavaScript non testé automatiquement.** Les tests de la bibliothèque standard vérifient la structure de la page, pas le comportement du script (filtre, dépliage) : seul ET-T23, manuel, par JF, le couvre. Bloque : rien, mais la garantie est partielle.
+- **Formats réels des spécifications possiblement divergents.** Deux formats de questions sont déjà relevés (Q12, Q13) ; d'autres peuvent apparaître. ET-T22, sur le dépôt réel, les révélera. Bloque : ET-T22.
+- **Termes de glossaire à ajouter avant le code** (Q11). Bloque : l'écriture de `tools/etat.py`.
+
+Rien dans cette spécification n'est marqué vérifié.
