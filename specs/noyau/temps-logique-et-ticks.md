@@ -1,6 +1,6 @@
 # Composant du noyau : temps logique et ticks
 
-- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation)
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; modifications du 2026-11-21 (TL-I2, questions Q9 et Q10) : à valider par JF
 - Date : 2026-11-21
 - Porte visée : G1
 
@@ -35,7 +35,7 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 ## 4. Invariants
 
 - **TL-I1** Le temps du monde d'une région ne décroît jamais.
-- **TL-I2** Le tick local d'une bulle commence à 0 à l'ouverture, ne dépend que du nombre de ticks exécutés par cette bulle, et n'est pas réutilisé après sa fermeture pour un même identifiant de bulle.
+- **TL-I2** (reformulé le 2026-11-21 d'après la décision de JF de la même date ; à valider par JF) Chaque ouverture de bulle reçoit un identifiant de bulle nouveau, jamais réutilisé, même après la fermeture de la bulle. Le tick local d'une bulle commence à 0 à chaque ouverture et ne dépend que du nombre de ticks exécutés par cette bulle. Une scène fermée puis une scène rouverte au même lieu avec les mêmes participants sont deux scènes distinctes (`entites.md`, EN-E19, Q9).
 - **TL-I3** Le tick de région est la division entière du temps du monde par la durée du tick, sans compteur séparé. Le temps du monde et les ticks sont entiers ; aucune conversion ne passe par un flottant.
 - **TL-I4** La valeur d'une dissipation à un instant ne dépend pas de la fréquence à laquelle elle a été lue (évaluation paresseuse exacte).
 - **TL-I5** Une accumulation ne change que par un fait.
@@ -48,7 +48,7 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 | --- | --- | --- | --- |
 | TL-T01 | TL-I1 | Pour N graines et des séquences aléatoires d'avances, le temps du monde de chaque région est croissant au sens large après chaque avance. | propriété |
 | TL-T02 | TL-I3, A7 | Le noyau, exécuté sans interface avec une horloge système falsifiée (avance, recul, gel), produit le même journal que sans falsification. | métamorphique |
-| TL-T03 | TL-I2, A1 | Une bulle ouverte à deux moments différents du monde, avec le même contenu et la même graine, produit les mêmes ticks locaux et le même journal local. | métamorphique |
+| TL-T03 | TL-I2, A1 | Une bulle ouverte à deux moments différents du monde, avec le même contenu et la même graine, produit les mêmes ticks locaux et le même journal local. **Portée en question depuis la décision du 2026-11-21 : voir Q9 ; le texte validé est conservé tel quel jusqu'à la décision de JF.** | métamorphique |
 | TL-T04 | TL-I4, A4 | Pour N graines, lire une dissipation à chaque tick ou une seule fois à la fin donne la même valeur, au même entier ; la lecture n'écrit rien. | métamorphique |
 | TL-T13 | TL-I7 | Pour N graines, une région sans autre fait depuis son dernier point de contrôle retrouve au rejeu le temps du monde et le tick de son arrêt, identiques à ceux de la génération. | propriété |
 | TL-T12 | TL-I4, Q4 | Pour des valeurs initiales et des instants tirés, la demi-vie lue par la table entière diffère d'au plus une unité d'une référence en précision arbitraire. | propriété |
@@ -78,6 +78,17 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 - **Q6** Dilatation locale du temps en surcharge : fermée par décision de JF du 2026-11-21 : en surcharge, hors phase 1 (citée en architecture §7 [@ccp2011tidi]).
 - **Q7** Délai entre deux régions du banc d'essai (lookahead) : fermée par décision de JF du 2026-11-21. Valeur de fixture = 60 ticks de région (1 h du monde) ; valeur de test, non une règle de jeu ; utilisée par TL-T08.
 - **Q8** Valeur de N (nombre de graines) des tests métamorphiques : fermée par décision de JF du 2026-11-21. N = 20 en intégration continue longue (G1) ; pour les tests unitaires rapides, une valeur plus petite, à fixer.
+- **Q9** (ouverte) Portée de TL-T03 depuis que l'identifiant de bulle n'est jamais réutilisé. Effet visible pour le joueur : non (propriété de rejeu et de test). Bloque : TL-T03 (la reformulation de TL-I2 ne dépend pas de cette question).
+  - Analyse. Selon `hasard-a-compteur.md`, tant qu'une bulle possède une entité, le contexte de hasard est (bulle, identifiant de bulle) : 8 bits de genre et 56 bits d'identifiant. Deux ouvertures ont deux identifiants (TL-I2), donc deux contextes, donc deux suites de tirages différentes pour le même contenu et la même graine (HC-T07 et HC-T14 vont dans le même sens). Les ticks locaux, eux, sont identiques (tous deux à 0 à l'ouverture). TL-T03 (« mêmes ticks locaux et même journal local ») tient donc pour les ticks locaux, mais pas pour le journal local dès qu'un tirage y laisse une trace : il ne tient plus tel quel.
+  - Option (a) : réduire TL-T03 aux ticks locaux et à la structure du journal local. Même contenu et même graine donnent les mêmes ticks locaux ; le journal local est identique « au renommage près » de l'identifiant de bulle et des valeurs tirées, ou seulement jusqu'au premier tirage. Déterminisme : inchangé (même graine et mêmes identifiants donnent le même journal). Rejeu : inchangé. Tests : TL-T03 affaibli ; l'égalité stricte du journal local passe à un nouveau test à graine et identifiant imposés (voir (c)). Risque : un test plus faible laisse passer une dérive de la logique de bulle cachée derrière le renommage.
+  - Option (b) : rattacher le contexte de hasard à autre chose que l'identifiant de bulle, par exemple (région, identifiant de région) plus un rang d'ouverture propre à la scène, ou une clé de scène stable. Le tirage ne dépend alors pas de l'identifiant de bulle ; selon le choix, TL-T03 peut tenir en entier. Mais : cela remet en cause la règle de clé acceptée (`docs/decisions/2026-11-20-regions-et-bulles.md`, « Clé de tirage »), HC-T07, HC-T14 et HC-I3, donc plusieurs spécifications validées et une décision acceptée (à changer par `/changer-decision`, jamais en la réécrivant) ; et deux scènes distinctes, au même lieu avec les mêmes participants, pourraient tirer les mêmes nombres, ce que la décision du 2026-11-21 (deux scènes distinctes) fait précisément douter d'accepter.
+  - Option (c) : conserver la règle de clé et TL-T03 tel quel, en le vérifiant avec une fixture qui impose l'identifiant de bulle (deux exécutions indépendantes, chacune ouvrant sa bulle avec le même identifiant imposé). Déterminisme et rejeu : inchangés. Tests : TL-T03 conserve sa force mais ne porte plus sur « deux moments du monde » dans une même exécution ; un test distinct (EN-T33) établit que, dans une même exécution, deux ouvertures ont deux identifiants. Risque : la fixture contourne l'attribution réelle de l'identifiant (Q10) ; l'imposer revient à tester un cas qui n'arrive pas dans le jeu.
+  - Proposition, à valider par JF : option (a) pour la partie « ticks locaux et structure » de TL-T03 (même contenu, même graine : mêmes ticks locaux, mêmes faits aux ticks locaux près, tirages exclus), complétée par l'option (c) pour l'égalité stricte du journal avec identifiant imposé. Motif : elle ne touche ni la règle de clé acceptée ni HC-T07/HC-T14, garde un test fort de reproductibilité et reflète fidèlement la décision du 2026-11-21 (deux ouvertures, deux scènes).
+- **Q10** (ouverte) Attribution de l'identifiant d'une bulle. Effet visible pour le joueur : non. Bloque : `entites.md` EN-E19 (le principe est décidé, pas le mécanisme), EN-T33, le fait `bubble.opened` (contenu), TL-I2 en code. Contraintes : déterministe, jamais tiré au hasard (`.claude/rules/noyau.md`), au plus 56 bits (contexte de hasard), compatible avec le rejeu d'une région seule (l'identifiant se déduit du journal de cette région, sans clé externe, ni horloge, ni état d'une autre région), jamais réutilisé (EN-E19, EN-T33).
+  - Option (a) : compteur d'ouvertures par région. L'identifiant est une fonction de l'identifiant de région et du rang d'ouverture dans cette région (compté par les faits `bubble.opened` du journal de la région), par exemple un champ de bits de région suivi du rang, dans 56 bits ; dépassement de capacité : refus (D2), jamais troncature ni rebouclage. Déterminisme et rejeu d'une région seule : oui, le compteur se reconstruit du journal et l'instantané le contient. Unicité : entre régions par le champ de région, dans une région par le rang. Coût : la largeur du champ de région et celle du rang se partagent les 56 bits ; compteur à ajouter à l'état d'instantané (`journal-et-instantanes.md`, JI-T15).
+  - Option (b) : compteur global de bulles du monde. Plus simple, mais il fait dépendre une région de l'ordre d'ouverture dans les autres : le rejeu d'une région seule devient impossible sans le journal des autres. Écartée par la contrainte de rejeu.
+  - Option (c) : identifiant dérivé par empreinte de (région, tick d'ouverture, rang dans le tick), tronquée à 56 bits. Déterministe et sans état supplémentaire, mais risque de collision (donc de réutilisation) à traiter et, par construction, des identifiants non ordonnés ; la troncature heurte la règle D2 « refuser, ne jamais tronquer ».
+  - Proposition, à valider par JF : option (a), avec une répartition des 56 bits (largeur du champ de région et du rang) à fixer en donnée après le premier banc d'essai, en cohérence avec la largeur de `<région>` de l'identifiant de fait, et le compteur d'ouvertures inscrit dans l'instantané de région. L'identifiant est écrit dans le fait `bubble.opened`, que le rejeu relit sans le recalculer.
 
 ## 8. Sources
 
@@ -88,5 +99,6 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 
 ## 9. Réserves à la validation
 
+- **Portée de TL-T03 et attribution de l'identifiant de bulle** : ouvertes depuis la décision de JF du 2026-11-21 (Q9, Q10). Bloquent TL-T03 ; la reformulation de TL-I2 est à valider par JF.
 - **Contenu et pas de la table de demi-vie** : ouverts (Q4). Bloquent TL-T12.
 - **Valeur de N des tests unitaires rapides** : à fixer (Q8). Ne bloque pas la CI longue (N = 20), seulement la configuration rapide des tests métamorphiques.

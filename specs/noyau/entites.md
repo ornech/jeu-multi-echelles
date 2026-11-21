@@ -37,6 +37,8 @@ Exigences propres au composant (numérotées EN-E, à valider) :
 - **EN-E07** La création, la disparition et le transfert de propriété sont des faits journalisés (noms et contenu : Q6).
 - **EN-E08** À tout instant, une entité a un propriétaire et un seul (une région ou une bulle).
 - **EN-E09** Une bulle ne modifie jamais une entité qu'elle ne possède pas.
+- **EN-E19** (Q9, fermée) Chaque ouverture de bulle reçoit un identifiant de bulle nouveau, jamais réutilisé, même après la fermeture de la bulle : une scène qui se termine puis une scène rouverte au même endroit avec les mêmes participants sont deux scènes distinctes. Le tick local repart de 0 à chaque ouverture (`temps-logique-et-ticks.md`, TL-I2). Comment l'identifiant est attribué : question ouverte, `temps-logique-et-ticks.md`, Q10.
+- **EN-E20** (Q9, fermée) À la fermeture d'une bulle, chaque entité qu'elle possède revient à sa région par un fait explicite `bubble.ownership_changed`, inscrit avant le fait `bubble.closed` ; à la clôture, la bulle ne possède plus aucune entité. Aucun identifiant de bulle n'est « libéré » : il n'est jamais réutilisé (EN-E19).
 - **EN-E10** L'ensemble des entités actives d'un tick est une fonction de l'état seul : tables de composants, index des échéances, faits reçus à ce tick (Q5). En G1, l'échéance de réveil est la seule définition obligatoire.
 - **EN-E11** La structure d'allocation et l'index des échéances sont reconstruits à l'identique depuis un instantané.
 - **EN-E12** Aucune donnée affichable dans l'état des entités.
@@ -94,10 +96,10 @@ N (nombre de graines pour les tests métamorphiques) : Q11. Les seuils numériqu
 | `EN-T08` | EN-E06, EN-I8 | Le parcours de chaque table de composants est en ordre d'identifiant croissant, quel que soit l'ordre d'insertion. | propriété |
 | `EN-T09` | EN-E07 | Chaque création, disparition et transfert produit exactement un fait du type convenu, valide contre son schéma, avec `x-emitters` et `x-kinds` déclarés. | propriété |
 | `EN-T10` | EN-E07 | Un fait de création émis par un acteur autre que l'émetteur déclaré est refusé. | négatif |
-| `EN-T11` | EN-E08, EN-I4 | Après toute suite de créations, transferts et disparitions, chaque entité vivante a un propriétaire et un seul. | métamorphique |
-| `EN-T12` | EN-E08 | Un transfert d'une entité vers deux propriétaires dans le même tick est refusé (le second), état du premier intact. | négatif |
-| `EN-T13` | EN-E09, EN-I5 | Une bulle qui tente de modifier une entité de la région ou d'une autre bulle est refusée ; l'état est inchangé. | négatif |
-| `EN-T14` | EN-E09 | Le changement de bulle dans la même région est un fait de changement de propriété (C9, E8) et non une modification directe. | propriété |
+| `EN-T11` | EN-E08, EN-I4, EN-E20 | Après toute suite de créations, transferts, ouvertures et fermetures de bulles et disparitions, chaque entité vivante a un propriétaire et un seul ; après la fermeture d'une bulle, aucune entité n'a cette bulle pour propriétaire. | métamorphique |
+| `EN-T12` | EN-E08 | Un transfert d'une entité vers deux propriétaires dans le même tick est refusé (le second), état du premier intact ; y compris deux bulles réclamant la même entité, ou une bulle et sa région au moment de la fermeture. | négatif |
+| `EN-T13` | EN-E09, EN-I5 | Une bulle qui tente de modifier une entité de la région ou d'une autre bulle est refusée ; l'état est inchangé ; une bulle fermée n'a plus aucun pouvoir de modification sur les entités qu'elle a possédées. | négatif |
+| `EN-T14` | EN-E09, EN-E20 | Le changement de bulle dans la même région est un fait de changement de propriété (C9, E8) et non une modification directe ; à la fermeture d'une bulle, le retour de chaque entité possédée à sa région est un fait `bubble.ownership_changed` inscrit avant `bubble.closed`, jamais une modification directe. | propriété |
 | `EN-T15` | EN-E10, EN-I6 | Deux états de même empreinte (tables et échéances) au même tick, avec les mêmes faits reçus à ce tick, produisent le même ensemble actif, quel que soit l'historique. | métamorphique |
 | `EN-T16` | EN-E10 | La définition de l'entité active n'appelle ni horloge ni générateur (contrôle statique et test de reproductibilité). | propriété |
 | `EN-T17` | EN-I7, HC-I6 | L'ajout d'une entité inactive à un tick ne change ni l'ensemble actif ni l'ordre relatif des autres (voir HC-T13). | métamorphique |
@@ -116,13 +118,15 @@ N (nombre de graines pour les tests métamorphiques) : Q11. Les seuils numériqu
 | `EN-T30` | EN-E15, EN-I9 | Le compteur global de blocs est dans l'instantané ; restaurer puis rejouer attribue les mêmes blocs que le rejeu complet. | porte |
 | `EN-T31` | EN-E16 | L'épuisement d'un bloc, puis celui du compteur global, est refusé : état inchangé, refus au journal de sécurité, aucun fait au journal rejoué. | négatif |
 | `EN-T32` | EN-E17, EN-E18, EN-I13 | Après une transmission du journal de bord (fait `control.reassigned`, identifiants de personnages seulement), l'identifiant d'entité de l'ancien personnage est inchangé et il reste une entité vivante (PNJ) ; seul le lien compte–personnage diffère ; ses composants (mémoire, intérêts) sont inchangés. | propriété |
+| `EN-T33` | EN-E19, EN-E20 | Deux ouvertures successives de bulle dans une même région, au même lieu et avec les mêmes participants, donnent deux identifiants de bulle différents ; après la fermeture de la première, son identifiant n'est attribué à aucune bulle ouverte ensuite, quel que soit le nombre d'ouvertures et de fermetures ; le tick local de la seconde repart de 0 ; les entités de la première ont toutes rejoint leur région avant sa fermeture. | propriété |
 
 ## 6. Cas limites
 
 - Bloc d'identifiants épuisé dans une région, ou compteur global de blocs épuisé : refus, jamais rebouclage (EN-T06, EN-T31).
 - Création et disparition de la même entité dans le même tick : ordre d'inscription des faits = ordre « ordre-tick ». L'entité n'a pas existé avant la création ni après la disparition ; à préciser (Q5, Q6).
-- Entité qui change de région pendant qu'elle appartient à une bulle : le propriétaire est la bulle ; le transfert vers une autre région est une suite de faits à ordonner (Q9).
-- Fermeture d'une bulle dont des entités sont encore possédées : leur retour à la région est un fait de transfert (Q9).
+- Entité qui change de région pendant qu'elle appartient à une bulle : une bulle appartient à une seule région (`docs/decisions/2026-11-20-regions-et-bulles.md`) ; l'entité revient d'abord à sa région par `bubble.ownership_changed` (EN-E20), puis se déplace comme toute entité de région ; il n'y a pas de transfert direct d'une bulle vers une autre région (Q9).
+- Fermeture d'une bulle dont des entités sont encore possédées : leur retour à la région est un fait `bubble.ownership_changed` par entité, inscrit avant `bubble.closed` (EN-E20, EN-T14) ; l'identifiant de la bulle n'est pas libéré (EN-E19, EN-T33) (Q9).
+- Bulle ouverte puis fermée, puis nouvelle bulle au même lieu avec les mêmes participants : deux scènes distinctes, deux identifiants, tick local à 0 à chaque ouverture (EN-E19, EN-T33) ; l'attribution de l'identifiant est la question ouverte Q10 de `temps-logique-et-ticks.md`.
 - Entité sans aucun composant : vivante, propriétaire défini, jamais active par elle-même (Q12).
 - Deux entités actives à clé « ordre-tick » égale : voir EN-T18.
 - Instantané pris à un tick où une entité vient d'être créée ou supprimée : l'état d'allocation (blocs et compteurs) est celui d'après le tick (à vérifier avec le composant « journal et instantanés »).
@@ -153,10 +157,7 @@ Pour chaque question : l'effet visible pour le joueur (oui/non et lequel), la pr
   - (b) Compteur global de blocs : état du monde, entré dans l'instantané (EN-E15, EN-T30).
   - (c) Épuisement d'un bloc ou du compteur global : refus D2 (EN-E16, EN-T31).
   - (d) Taille du bloc : donnée, valeur ouverte (question à JF ; à fixer après le premier banc d'essai, avec Q7).
-- **Q9** (ouverte) Propriété pendant une scène et tick local d'une bulle. Effet visible pour le joueur : oui, indirect : une scène met temporairement des entités sous le contrôle d'une bulle. Bloque : EN-E08, EN-E09, EN-T11 à T14.
-  - TL-I2, mot pour mot : « Le tick local d'une bulle commence à 0 à l'ouverture, ne dépend que du nombre de ticks exécutés par cette bulle, et n'est pas réutilisé après sa fermeture pour un même identifiant de bulle. » TL-I2 porte sur le tick local, non sur un identifiant réutilisable ; la mention du brouillon était erronée et est corrigée.
-  - Ambiguïté entre TL-I2 et TL-T03 : TL-T03 (« Une bulle ouverte à deux moments différents du monde, avec le même contenu et la même graine, produit les mêmes ticks locaux et le même journal local ») semble faire repartir à 0 les ticks d'une bulle rouverte, alors que TL-I2 interdit de réutiliser le tick local pour un même identifiant de bulle. Question à JF : une bulle rouverte a-t-elle le même identifiant (et alors quel tick local), ou un nouvel identifiant ?
-  - Proposition à valider par JF, inchangée : à la fermeture, tout transfert de retour est un fait explicite (`bubble.ownership_changed`) avant la fin de la bulle.
+- **Q9** (fermée par décision de JF du 2026-11-21) Propriété pendant une scène et tick local d'une bulle. Une scène qui se termine puis une nouvelle scène ouverte plus tard au même endroit, avec les mêmes participants, sont deux scènes distinctes : chaque ouverture reçoit un nouvel identifiant de bulle, jamais réutilisé ; le tick local repart de 0 à chaque ouverture. À la fermeture d'une bulle, chaque entité qu'elle possède revient à sa région par un fait explicite (`bubble.ownership_changed`) avant la clôture ; la notion de « libération de l'identifiant de bulle » disparaît puisqu'un identifiant n'est jamais réutilisé. Effet visible pour le joueur : oui, indirect : une scène met temporairement des entités sous le contrôle d'une bulle. Débloque : EN-E08, EN-E09, EN-E19, EN-E20, EN-T11 à T14, EN-T33. Reste ouvert, dans `temps-logique-et-ticks.md` : l'attribution de l'identifiant (Q10) et la portée de TL-T03 (Q9).
 - **Q10** (ouverte) Termes de glossaire à créer (non créés) : « entité » / `Entity` ; « identifiant d'entité » / `EntityId` ; « propriétaire d'une entité » / `Owner` ; « entité active » / `ActiveEntity` ; « pierre tombale » / `Tombstone` ; « bloc d'identifiants » / `IdBlock`. Effet visible pour le joueur : non. Bloque : tout code. Proposition à valider par JF : ajouter ces termes au glossaire après validation de la spécification.
 - **Q11** (fermée par décision de JF du 2026-11-21) Valeur de N et seuils des tests chiffrés : même N que les autres composants du noyau (à reprendre de `specs/noyau/hasard-a-compteur.md`).
 - **Q12** (fermée par décision de JF du 2026-11-21) Entité sans composant : autorisée, jamais active d'elle-même ; sa disparition est un fait comme les autres.
@@ -171,7 +172,7 @@ Pour chaque question : l'effet visible pour le joueur (oui/non et lequel), la pr
 - **« Création »** : création d'entité contre création de quantité (CO).
 - **« Propriété »** : propriété d'une entité par une bulle ou une région contre propriété d'un bien (propriétaire d'un vaisseau, identité modifiable) (Q3, Q6).
 - **« Actif »** : entité active d'un tick contre « suivi actif » du régime d'amplification (A4) (Q5).
-- **Tick local non réutilisé (TL-I2)** contre réouverture d'une bulle de même identifiant (TL-T03) (Q9).
+- **Identifiant de bulle jamais réutilisé (TL-I2, EN-E19)** contre TL-T03 (« même contenu, même graine, même journal local ») : l'identifiant de bulle entre dans le contexte de hasard (`hasard-a-compteur.md`) ; deux ouvertures ne tirent pas les mêmes nombres (`temps-logique-et-ticks.md`, Q9, ouverte).
 
 ## 8. Sources
 
