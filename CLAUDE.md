@@ -7,7 +7,7 @@ Les règles de jeu viennent de sources réelles.
 Architecture complète : `docs/architecture.md`. La lire avant toute proposition de conception.
 
 ## Statut
-Phase de spécification. AUCUN code sans spécification validée par JF dans `specs/`.
+Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `specs/`.
 
 ## Règles non négociables
 - Aucune règle de jeu sans source. Une règle vit dans `regles/` (données), avec `source` et `cas_historique_de_validation`.
@@ -24,6 +24,7 @@ Phase de spécification. AUCUN code sans spécification validée par JF dans `sp
 - `docs/` : architecture ; `docs/decisions/` : une décision par fichier
 - `specs/regles/` : une spécification par règle, selon `specs/_gabarit-regle.md`
 - `specs/cas-usage/` : cas d'usage de référence (tests d'acceptation)
+- `specs/noyau/` : une spécification par composant du noyau
 - `regles/` : données des règles sourcées
 - `src/`, `tests/` : code et tests
 

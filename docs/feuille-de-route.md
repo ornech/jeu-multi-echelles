@@ -34,10 +34,10 @@ flowchart LR
 
 - **Objectif** : tout décider avant de coder.
 - **Livrables** : dépôt structuré ; dossier d'architecture ; cadre choisi ; format des faits v1 ; C1 à C5 spécifiés.
-- **Porte G0** :
-  - le cadre est choisi et enregistré dans `docs/decisions/` ;
-  - le format v1 des faits est validé ;
-  - les cinq cas d'usage (C1 à C5) sont écrits dans `specs/cas-usage/`.
+- **Porte G0 : franchie le 2026-11-21.**
+  - le cadre est choisi et enregistré dans `docs/decisions/` ; preuve : `docs/decisions/2026-11-20-cadre-etendue-epoque.md` ;
+  - le format v1 des faits est validé ; preuve : `docs/decisions/2026-11-20-format-des-faits.md` ;
+  - les cinq cas d'usage (C1 à C5) sont écrits dans `specs/cas-usage/` ; preuve : C1 à C5 validés, commit `f551400`.
 
 ### Phase 1 — Noyau minimal
 
@@ -47,8 +47,9 @@ flowchart LR
 - **Porte G1** :
   - même graine = même journal ;
   - le rejeu depuis un instantané donne le même état que le rejeu complet ;
-  - les invariants de conservation tiennent sur une longue exécution (durée à fixer en phase 0).
-  - le banc d'essai de charge atteint les cibles fixées par JF (entités, débit, durée de rejeu).
+  - les invariants de conservation tiennent sur une longue exécution : 10 ans du monde sur 20 graines, avec une version d'un an du monde en intégration continue ;
+  - le banc d'essai de charge atteint les cibles suivantes : 100 000 entités ; 10 ans du monde en une heure au plus sur la machine de référence (à nommer) ; rejeu complet au moins aussi rapide que la génération ; rejeu depuis un instantané d'un mois du monde en une minute au plus.
+  - Ces valeurs sont des hypothèses de travail, révisables une seule fois par une décision enregistrée à la fin du premier banc d'essai.
 
 ### Phase 2 — Première règle sourcée
 
@@ -105,13 +106,13 @@ flowchart LR
 - [x] Trancher la règle de propagation de la provenance (`docs/decisions/2026-11-20-arbitrages-cas-usage.md`, `docs/decisions/2026-11-20-provenance-etiquetage.md`)
 - [x] Trancher le rapport temps du monde / temps réel (`docs/decisions/2026-11-20-valeur-de-k.md`)
 
-### Restent ouvertes
+- [x] Faire écrire par l'agent les cas d'usage dans `specs/cas-usage/` (C1 à C5 validés, commit `f551400` ; C6 à C11 retenus comme cas de conception)
+- [x] Fixer la durée de la « longue exécution » et les cibles du banc d'essai : remplacé par les hypothèses de travail de la porte G1
 
-- [ ] Trancher le langage du noyau (aucune décision acceptée ne le fixe ; `docs/architecture.md` §4 le décrit comme C#/.NET)
-- [ ] Fixer la durée de la « longue exécution » du critère G1
-- [ ] Faire écrire par l'agent les onze cas d'usage dans `specs/cas-usage/`, puis les relire (C1 à C11 sont écrits ; la relecture reste à faire)
-- [ ] Vérifier les sources « à vérifier » dont dépend la phase 2
-- [ ] Fixer les cibles du banc d'essai de charge (entités, débit soutenu, durée de rejeu)
+### Reportées après la porte G0
+
+- [ ] Première décision de la phase 1, à prendre avant le premier code : trancher le langage du noyau (statut : ouvert ; aucune décision acceptée ne le fixe ; `docs/architecture.md` §4 le décrit comme C#/.NET)
+- [ ] Avant le début de la phase 2 : vérifier les sources « à vérifier » dont dépend la phase 2
 
 ## Risques et parades
 
