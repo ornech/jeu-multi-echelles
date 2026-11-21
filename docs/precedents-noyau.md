@@ -51,6 +51,8 @@ Proposition de largeurs de champ, **proposition, à valider par JF** (aucune sp�
 
 Injectivité : garantie par construction, les largeurs étant fixes et leur somme égale à la taille du compteur. Limites de 4×32 : au plus 2^15 identifiants de région ou de bulle par genre, 2^32 entités, 2^12 types de tirage, 2^18 tirages par clé ; ces plafonds sont à confronter à la porte G1 et à la réutilisation des identifiants de bulle (TL-I2). 4×64 supprime ces plafonds au prix de blocs deux fois plus larges ; aucun surcoût mesuré n'est établi ici. Le choix entre 4×32 et 4×64 relève de JF (`hasard-a-compteur.md`, Q1 et Q7).
 
+Décision de JF du 2026-11-21 : 4×64 / tri par clé tirée (`docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md`, proposée). Les grilles ci-dessus ne sont pas modifiées.
+
 Point non établi : l'article parle de bijection à clé fixée ; la documentation dit seulement que le couple (compteur, clé) doit être unique. L'injectivité de la correspondance reste donc à la charge du projet (largeurs de champ).
 
 ## (b) Départage des événements simultanés par valeurs tirées
@@ -69,6 +71,8 @@ Faits relevés : les règles de départage classiques (identifiant de l'émetteu
 | Logique séparée de l'affichage | COMPATIBLE |
 | Actions = combinaisons de primitives | NON VÉRIFIÉ (sans objet apparent) |
 | Une exigence = un test | NON VÉRIFIÉ (l'article ne fournit pas de critères transposables) |
+
+Décision de JF du 2026-11-21 : 4×64 / tri par clé tirée (`docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md`, proposée). Les grilles ci-dessus ne sont pas modifiées.
 
 Remarque factuelle : la proposition de Q7(b) départage les égalités de clé tirée par identifiant d'entité ; l'article critique ce départage comme biaisé, mais pour des égalités de temps, non pour des égalités de valeurs tirées, dont il juge la probabilité négligeable.
 

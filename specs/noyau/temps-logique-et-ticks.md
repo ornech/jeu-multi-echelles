@@ -28,7 +28,7 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 | entrée | faits | seuls moyens de modifier une accumulation |
 | sortie | temps du monde | entier signé 64 bits, millisecondes du monde ; 0 = création du monde ; une année vaut 365 jours par convention, le calendrier est en données et le cadre ne fixe aucune année |
 | entrée | durée du tick | donnée du contexte, en millisecondes du monde : 60 000 pour une région, 1 000 par défaut pour une bulle (fixée à l'ouverture) |
-| sortie | fait `system` « point de contrôle » | type unique `region.checkpointed` (nom provisoire, dans le style de `bubble.opened`), émis par le moteur du monde à chaque instantané et à l'arrêt ; porte le temps du monde et le tick de la région ; voir `docs/decisions/2026-11-20-format-des-faits.md` §3 (« horloges, instantanés ») et `docs/decisions/2026-11-21-journal-en-tete-et-numero-d-ordre.md` |
+| sortie | fait `system` « point de contrôle » | type unique `region.checkpointed` (nom provisoire, dans le style de `bubble.opened`), émis par le moteur du monde à chaque instantané et à l'arrêt ; inscrit en dernier du tick ; porte le temps du monde, le tick de la région et, pour un instantané, l'empreinte d'état ; voir `docs/decisions/2026-11-20-format-des-faits.md` §3 (« horloges, instantanés ») et `docs/decisions/2026-11-21-journal-en-tete-et-numero-d-ordre.md` |
 | sortie | tick local | entier non signé : pour une région, temps du monde ÷ durée du tick (division entière) ; pour une bulle, nombre de ticks exécutés depuis 0 |
 | sortie | valeur d'une variable à un instant | calculée à la lecture (dissipation) ou entretenue (amplification) |
 
@@ -39,7 +39,7 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 - **TL-I3** Le tick de région est la division entière du temps du monde par la durée du tick, sans compteur séparé. Le temps du monde et les ticks sont entiers ; aucune conversion ne passe par un flottant.
 - **TL-I4** La valeur d'une dissipation à un instant ne dépend pas de la fréquence à laquelle elle a été lue (évaluation paresseuse exacte).
 - **TL-I5** Une accumulation ne change que par un fait.
-- **TL-I7** Chaque instantané et chaque arrêt donnent lieu à un fait `region.checkpointed` portant le temps du monde et le tick de la région ; une région restée silencieuse retrouve, au rejeu, son instant final par son dernier point de contrôle.
+- **TL-I7** Chaque instantané et chaque arrêt donnent lieu à un fait `region.checkpointed` portant le temps du monde et le tick de la région, inscrit en dernier du tick (`journal-et-instantanes.md`, JI-I10) ; une région restée silencieuse retrouve, au rejeu, son instant final par son dernier point de contrôle.
 - **TL-I6** Une région ne reçoit aucune information d'une autre avant le délai physique entre elles (lookahead).
 
 ## 5. Critères d'acceptation

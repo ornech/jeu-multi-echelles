@@ -26,9 +26,9 @@ Conserver l'histoire du monde sous forme de faits immuables, horodatés, chaîn�
 | entrée | demande d'instantané | région, tick ; aussi un instantané automatique par mois du monde |
 | sortie | fait inscrit | identifiant `<région>-t<tick>-<ordre sur 8 chiffres>`, empreinte du précédent (`prev_hash`) ; pour le premier fait, l'empreinte de l'en-tête |
 | sortie | lecture | faits d'une région dans un intervalle, après montée de version (upcasting) |
-| sortie | instantané | état complet de la région à un tick : variables paresseuses sous la forme (valeur, instant), compteurs de ticks des bulles, aucun état de hasard ; avec l'empreinte du dernier fait pris en compte et l'empreinte d'état |
-| sortie | rejeu | état reconstruit, comparable par empreinte d'état (SHA-256 de la sérialisation canonique triée) |
-| sortie | point de contrôle | fait `system` `region.checkpointed` inscrit à chaque instantané, portant l'empreinte d'état de l'instantané, le temps du monde et le tick de la région |
+| sortie | instantané | état complet de la région à un tick : variables paresseuses sous la forme (valeur, instant), compteurs de ticks des bulles, aucun état de hasard ; avec l'empreinte d'état (SHA-256 de l'état seul, sans la tête de chaîne) ; le fait `region.checkpointed` qui le désigne porte cette empreinte |
+| sortie | rejeu | état reconstruit, comparable par empreinte d'état (SHA-256 de la sérialisation canonique triée de l'état seul, sans tête de chaîne) |
+| sortie | point de contrôle | fait `system` `region.checkpointed` inscrit à chaque instantané, en dernier du tick ; il porte l'empreinte d'état de l'instantané, le temps du monde et le tick de la région ; son `prev_hash` le lie à la chaîne |
 
 Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seulement), SHA-256, faits immuables, une correction est un fait de compensation.
 
@@ -41,7 +41,8 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 - **JI-I5** Seul l'émetteur autorisé par le genre d'un fait peut l'inscrire (`system` : moteur du monde, passerelle de sessions ou validateur selon le fait ; `admin` : signé).
 - **JI-I6** Les faits de sécurité ne sont pas dans le journal rejoué.
 - **JI-I8** L'en-tête d'un journal contient la graine, la version de schéma, l'empreinte des données de règles et la version de l'algorithme de tirage ; il n'est pas un fait.
-- **JI-I9** Tout instantané a un point de contrôle correspondant dans le journal, qui porte son empreinte d'état : l'instantané entre dans la chaîne.
+- **JI-I9** Tout instantané a un point de contrôle correspondant dans le journal, qui porte son empreinte d'état : l'instantané entre dans la chaîne par le `prev_hash` du point de contrôle. L'empreinte d'état porte sur l'état seul, jamais sur la tête de chaîne : pas de circularité (D4 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée)).
+- **JI-I10** Le fait `region.checkpointed` est le dernier fait inscrit de son tick ; aucun fait du même tick ne le suit, et il est exclu de l'ordre de traitement.
 - **JI-I7** Un fait d'une version ancienne est lu sans réécriture du stockage.
 
 ## 5. Critères d'acceptation
@@ -58,13 +59,14 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 | JI-T08 | JI-I7 | Un journal écrit en version v1 est lu après ajout d'une version v2 du schéma, et le rejeu donne le même état qu'avant. | propriété |
 | JI-T09 | JI-I5 | Un fait `system` de genre bulle proposé par un émetteur non autorisé est refusé et inscrit au journal de sécurité. | négatif |
 | JI-T10 | JI-I6 | Le rejeu d'un monde avec ou sans journal de sécurité donne le même état. | métamorphique |
-| JI-T11 | format | L'identifiant d'un fait respecte `<région>-t<tick 15 chiffres>-<ordre 8 chiffres>`, le tick étant celui de la région, et les identifiants d'une région sont strictement croissants. | propriété |
-| JI-T19 | Q11 | Un fait de bulle porte le tick de la région dans son identifiant et le tick de la bulle dans l'enveloppe ; l'ordre strict de JI-T11 tient avec des faits de bulle intercalés (réponse proposée, à valider par JF). | propriété |
+| JI-T11 | format, D3 | L'identifiant d'un fait respecte `<région>-t<tick 15 chiffres>-<ordre 8 chiffres>`, le tick étant celui de la région pour tout fait, y compris un fait de bulle, et les identifiants d'une région sont strictement croissants. | propriété |
+| JI-T19 | D3 | Un fait de bulle porte le tick de la région dans son identifiant et le tick de la bulle dans l'enveloppe ; l'ordre strict de JI-T11 tient avec des faits de bulle intercalés. | propriété |
 | JI-T14 | JI-I8 | Le premier fait d'un journal a pour `prev_hash` l'empreinte de l'en-tête ; altérer la graine de l'en-tête rompt la chaîne ; une région créée plus tard a son en-tête à sa création. | propriété |
 | JI-T15 | Q2 | Un instantané contient les variables paresseuses en (valeur, instant), les compteurs de ticks des bulles et aucun état de hasard ; deux instantanés du même état donnent la même empreinte d'état. | propriété |
-| JI-T16 | ordre | L'ordre d'inscription des faits d'un tick suit la permutation « ordre-tick » de `hasard-a-compteur.md` ; un ordre d'évaluation perturbé donne le même journal. | métamorphique |
-| JI-T17 | JI-I9 | Un instantané sans fait `region.checkpointed` correspondant est refusé au chargement. | négatif |
-| JI-T18 | JI-I9 | Altérer un octet de l'état d'un instantané est détecté par comparaison avec l'empreinte d'état du point de contrôle. | propriété |
+| JI-T16 | ordre | L'ordre d'inscription des faits d'un tick suit l'ordre de traitement « ordre-tick » (tri des entités actives par clé tirée) de `hasard-a-compteur.md`, `region.checkpointed` excepté, qui vient en dernier ; un ordre d'évaluation perturbé donne le même journal. | métamorphique |
+| JI-T17 | JI-I9, JI-I10 | Un instantané sans fait `region.checkpointed` correspondant est refusé au chargement ; un `region.checkpointed` dont le `prev_hash` ne désigne pas le fait précédent de la chaîne est refusé. | négatif |
+| JI-T18 | JI-I9, D4 | Altérer un octet de l'état d'un instantané est détecté par comparaison avec l'empreinte d'état du point de contrôle ; l'empreinte d'état d'un même état est identique quelle que soit la tête de chaîne au moment de l'instantané. | propriété |
+| JI-T20 | JI-I10 | Pour N graines, dans chaque tick qui contient un fait `region.checkpointed`, celui-ci a le numéro d'ordre le plus élevé du tick ; tenter d'inscrire un autre fait après lui dans le même tick est refusé. | propriété, négatif |
 | JI-T12 | rejeu et bulles | Le rejeu d'un journal contenant ouverture, vie et fermeture d'une bulle reproduit l'état, sans émettre de nouveau fait `system`. | propriété |
 | JI-T13 | banc G1 | Le rejeu complet de 100 000 entités sur 10 ans du monde ne dépasse pas la durée de génération, et le rejeu depuis un instantané d'un mois ne dépasse pas 1 minute, sur la machine de référence (Q5). | porte, performance |
 
@@ -78,8 +80,8 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 
 ## 7. Questions ouvertes
 
-- **Q1** Ordre à l'intérieur d'un tick : fermée par décision de JF du 2026-11-21. L'ordre d'inscription des faits suit l'ordre de traitement des entités, permutation tirée par tick (`hasard-a-compteur.md`, Q2).
-- **Q2** Contenu d'un instantané et empreinte : fermée par décision de JF du 2026-11-21. État complet de la région, variables paresseuses en (valeur, instant), compteurs de ticks des bulles, aucun état de hasard ; empreinte d'état = SHA-256 de la sérialisation canonique triée. Entrée de l'instantané dans la chaîne : fermée par décision de JF du 2026-11-21 ; le point de contrôle `region.checkpointed` porte l'empreinte d'état (voir `temps-logique-et-ticks.md`, TL-I7). Voir `docs/precedents-noyau.md` (e).
+- **Q1** Ordre à l'intérieur d'un tick : fermée par décision de JF du 2026-11-21. L'ordre d'inscription des faits suit l'ordre de traitement des entités, tri des entités actives par clé tirée par tick (`hasard-a-compteur.md`, Q2 ; D2 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée)).
+- **Q2** Contenu d'un instantané et empreinte : fermée par décision de JF du 2026-11-21. État complet de la région, variables paresseuses en (valeur, instant), compteurs de ticks des bulles, aucun état de hasard ; empreinte d'état = SHA-256 de la sérialisation canonique triée de l'état seul, sans tête de chaîne (D4, `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée)). Entrée de l'instantané dans la chaîne : fermée par décision de JF du 2026-11-21 ; le point de contrôle `region.checkpointed` porte l'empreinte d'état (voir `temps-logique-et-ticks.md`, TL-I7). Voir `docs/precedents-noyau.md` (e).
 - **Q3** Consignation de la graine : fermée par décision de JF du 2026-11-21. La graine est dans l'en-tête de chaque journal de région (graine, version de schéma, empreinte des données de règles, version de l'algorithme de tirage) ; l'empreinte de l'en-tête est le `prev_hash` du premier fait ; une région créée plus tard reçoit son en-tête à sa création ; aucun nouveau type de fait. Amendement : `docs/decisions/2026-11-21-journal-en-tete-et-numero-d-ordre.md` (proposée).
 - **Q4** Fréquence des instantanés : fermée par décision de JF du 2026-11-21. Un par mois du monde et à la demande.
 - **Q5** Machine de référence du banc (G1) : à nommer par JF. Les seuils de 1 h, de 1 minute et du rapport rejeu/génération sont des hypothèses de travail. Reste ouverte, sans proposition.
@@ -87,8 +89,8 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 - **Q7** Dépassement de l'ordre : fermée par décision de JF du 2026-11-21 (numéro d'ordre sur 8 chiffres) ; le dépassement de 8 chiffres est refusé (cas limite).
 - **Q8** Archivage : réponse proposée, à valider par JF : hors phase 1.
 - **Q9** Resynchronisation d'un compte local hors couverture (cas C1, question 4) : réponse proposée, à valider par JF : hors phase 1.
-- **Q11** Tick dans l'identifiant d'un fait de bulle : réponse proposée, à valider par JF ; non tranché. L'identifiant porte le tick de la région ; le tick de la bulle reste dans l'enveloppe (sinon JI-T11 serait faux pour les faits de bulle). Bloque JI-T11, JI-T19. Voir `docs/precedents-noyau.md` (e).
-- **Q12** Circularité du point de contrôle : à trancher par JF. L'empreinte d'état inclut-elle l'empreinte du dernier fait ? Si oui, elle ne peut inclure le fait `region.checkpointed` lui-même ; réponse proposée : l'empreinte d'état porte sur l'état après le dernier fait précédant le point de contrôle, sans l'empreinte de ce fait. Rang de `region.checkpointed` dans le tick : proposition, dernier fait du tick. Bloque JI-I9, JI-T17, JI-T18. Voir `docs/precedents-noyau.md` (e).
+- **Q11** Tick dans l'identifiant d'un fait de bulle : fermée par décision de JF du 2026-11-21 (D3, `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée)). L'identifiant porte le tick de la région ; le tick de la bulle reste dans l'enveloppe. Débloque JI-T11, JI-T19.
+- **Q12** Circularité du point de contrôle : fermée par décision de JF du 2026-11-21 (D4, `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée)). L'empreinte d'état = SHA-256 de l'état seul, sans la tête de chaîne ; `region.checkpointed` est inscrit en dernier du tick, porte l'empreinte d'état, et son `prev_hash` le lie à la chaîne. Débloque JI-I9, JI-I10, JI-T17, JI-T18, JI-T20.
 - **Q10** Journal par région avec chaînage simple : réponse proposée, à valider par JF ; pas d'arbre d'empreintes en phase 1 ([@rfc6962] en évoque un).
 
 ## 8. Sources
