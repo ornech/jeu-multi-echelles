@@ -23,7 +23,7 @@ flowchart LR
 
 - **Les décisions impossibles à corriger plus tard d'abord.** Le noyau déterministe, le journal de faits et les invariants précèdent tout contenu de jeu.
 - **Chaque phase se termine par quelque chose de démontrable** : un test qui passe, une simulation qui tourne, un scénario rejoué.
-- **Les cinq cas d'usage (C1 à C5) sont les jalons fonctionnels.** Ils deviennent jouables l'un après l'autre, d'abord sans interface.
+- **Les onze cas d'usage (C1 à C11) sont les jalons fonctionnels.** Ils deviennent jouables l'un après l'autre, d'abord sans interface.
 - **Pas de dates tant que la vélocité n'est pas mesurée.** Le rythme réel (temps disponible, efficacité de l'agent IA) se mesure sur la phase 1 ; les estimations des phases suivantes viendront après.
 - **Si une phase s'étire, on réduit son périmètre, jamais les critères de sa porte.**
 - **Le jeu massif et les mécanismes de catégorie B viennent en dernier.** L'architecture leur réserve la place dès le départ.
@@ -64,7 +64,7 @@ flowchart LR
 - **Objectif** : rendre possibles l'enquête, le secret et le blanchiment.
 - **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs ; les dix primitives d'action ; générateur de fiches de lieux et schéma des fiches.
 - **Exigences couvertes** : A8, A9, A10, A11, A13, A14.
-- **Porte G3** : C2 (argent du braquage), C3 (grève financée) et C5 (mission confiée à l'équipage) passent comme scénarios rejoués en lot, sans interface.
+- **Porte G3** : C2 (argent du braquage), C3 (grève financée) et C5 (mission confiée à l'équipage) passent comme scénarios rejoués en lot, sans interface. C6, C7 et C10 passent aussi à cette porte, dans les mêmes conditions.
 
 ### Phase 4 — Tactique et synchronisation
 
@@ -72,6 +72,7 @@ flowchart LR
 - **Livrables** : bulles tactiques ; propriété des entités ; lookahead ; intégration des faits de fin de bulle.
 - **Porte G4** :
   - C1 (raid sur l'avant-poste) passe ;
+  - C9 passe ;
   - une bulle ne modifie jamais une entité qu'elle ne possède pas ;
   - le rejeu reste déterministe.
 
@@ -82,6 +83,7 @@ flowchart LR
 - **Exigences couvertes** : A12 (client) ; B4 si les performances l'exigent.
 - **Porte G5** :
   - C1 à C5 sont jouables de bout en bout par quelques joueurs, C4 (enquêter sur son propre raid) et C5 (mission confiée à l'équipage) compris ;
+  - C8 et C11 sont jouables de bout en bout ;
   - les retours d'une session de test sont consignés.
 
 ### Phase 6 — Extension
