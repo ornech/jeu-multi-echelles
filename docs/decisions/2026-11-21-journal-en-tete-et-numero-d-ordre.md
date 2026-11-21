@@ -1,7 +1,7 @@
 # Décision : en-tête de journal et numéro d'ordre sur 8 chiffres
 
 - **Date** : 2026-11-21
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Modifie** : `2026-11-20-format-des-faits.md` (identifiant des faits, chaînage)
 - **Concerne** : exigence A6 ; architecture §5 et §16 ; `specs/noyau/journal-et-instantanes.md`
 - **Origine** : décisions de JF du 2026-11-21 lors de la revue des spécifications du noyau
