@@ -61,6 +61,8 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 | TL-T11 | TL-I3 | Pour 10 000 temps du monde tirés, le tick de région vaut la division entière par 60 000, et une durée de tick lue en données différente change le résultat en conséquence. | propriété |
 | TL-T10 | valeur de k | Une conversion durée réelle vers avance du monde avec k = 24 donne exactement 24 s du monde par seconde réelle pour 1 000 durées tirées ; k est un paramètre lu en données, non une constante dans le noyau. | propriété |
 
+**Définition de « journal local »** (TL-T03a, TL-T03b ; à valider par JF) : les faits de la bulle, classés par tick local croissant, puis par ordre d'inscription au sein d'un même tick local. Le journal local ne contient, pour chaque fait, ni identifiant de fait, ni tick de région, ni empreinte de chaînage (`prev_hash`), ni empreinte d'état : ces éléments dépendent du moment du monde où la bulle est ouverte, donc de la région et de son journal (identifiant de fait `<région>-t<tick>-<ordre>`, JI-T11, JI-T19). Il contient le type du fait, ses paramètres typés, ses entités concernées, son tick local, et ses références de causalité exprimées en position dans le journal local et non en identifiant de fait. La comparaison de TL-T03a porte sur cette projection, jamais sur les octets du journal de la région.
+
 ## 6. Cas limites
 
 - Avance de 0 tick ; avance très grande en une fois (accumulation sur 10 ans du monde, porte G1).
