@@ -489,15 +489,67 @@ class TestPhases(PageTestCase):
     def phases(self):
         return {int(n.attrs["data-phase"]): n for n in find(self.dom, data_phase=True)}
 
+    def pills(self):
+        return {int(n.attrs["data-pastille"]): n for n in find(self.dom, "a", data_pastille=True)}
+
     def test_ET_T01_seven_phase_elements(self):
         phases = self.phases()
         self.assertEqual(sorted(phases), [0, 1, 2, 3, 4, 5, 6])
         self.assertEqual(len(find(self.dom, data_phase=True)), 7)
-        for n, node in phases.items():
-            self.assertEqual("phase en cours" in node.text(), n == 1, n)
+        # banner: seven pills, each a link to its detail, state in words
+        pills = self.pills()
+        self.assertEqual(sorted(pills), [0, 1, 2, 3, 4, 5, 6])
+        expected = {0: "franchie", 1: "en cours", 2: "à venir", 3: "à venir",
+                    4: "à venir", 5: "à venir", 6: "à définir"}
+        for n, pill in pills.items():
+            self.assertEqual(pill.attrs["href"], f"#phase-{n}")
+            self.assertEqual(phases[n].attrs["id"], f"phase-{n}")
+            self.assertIn(expected[n], pill.text(), n)
+        # current phase announced in words, gate of G0 dated in its detail
+        self.assertIn("Phase en cours", self.page)
         self.assertIn("franchie le 2026-11-21", phases[0].text())
         for n in range(1, 6):
             self.assertNotIn("franchie le", phases[n].text().replace("non franchie", ""), n)
+
+    def test_only_current_phase_detail_is_open(self):
+        opened = [n for n, node in self.phases().items() if "open" in node.attrs]
+        self.assertEqual(opened, [1])
+        for node in self.phases().values():
+            self.assertEqual(node.tag, "details")
+
+    def test_page_order(self):
+        ids = ["phases", "etapes", "compteurs", "detail-phases", "decisions", "questions", "sources"]
+        positions = [self.page.index(f'id="{i}"') for i in ids]
+        self.assertEqual(positions, sorted(positions))
+        self.assertLess(self.page.index("Phase en cours :"), positions[0])
+        anchors = [n.attrs["href"] for n in find(self.dom, "nav")[0].iter() if n.tag == "a"]
+        self.assertEqual(anchors, [f"#{i}" for i in ids])
+
+    def test_no_red_for_phase_states(self):
+        css = self.page[self.page.index("<style>"):self.page.index("</style>")]
+        self.assertNotIn("--non", css)
+        self.assertNotRegex(css.lower(), r"\bred\b|#(?:9b2c2c|e68a8a)")
+        for n in self.dom.iter():
+            for c in n.classes():
+                self.assertNotIn("rouge", c)
+                self.assertNotIn("red", c)
+        for state in ("franchie", "en cours", "à venir", "non franchie", "à définir"):
+            self.assertIn(etat.STATE_CLASS[state], css)
+        grey = {c for c in css.split("\n") if "etat-a-venir" in c}
+        self.assertTrue(all("var(--gris)" in c for c in grey))
+
+    def test_code_rendering(self):
+        self.assertEqual(etat.inline("a `<b>` & c"), "a <code>&lt;b&gt;</code> &amp; c")
+        self.assertEqual(etat.inline("<b>x</b> `y`"), "&lt;b&gt;x&lt;/b&gt; <code>y</code>")
+        self.assertEqual(etat.inline("pas de `fermeture"), "pas de `fermeture")
+        self.assertEqual(etat.inline("**gras** _it_"), "**gras** _it_")   # no other Markdown
+        with tempfile.TemporaryDirectory() as tmp:
+            root = copy_example(tmp, None)
+            edit(root, "docs/feuille-de-route.md", "livrable deux", "livrable `<b>deux</b>`")
+            page = etat.build(root)
+        self.assertIn("<code>&lt;b&gt;deux&lt;/b&gt;</code>", page)
+        self.assertNotIn("<b>deux", page)
+        self.assertNotIn("`", page.replace(etat.STYLE, ""))
 
     def test_ET_T02_deliverables_and_gate_criteria(self):
         phases = self.phases()
@@ -639,8 +691,8 @@ class TestAccessibility(PageTestCase):
         "etat-brouillon": "brouillon", "etat-validee-reserves": "validée avec réserves",
         "etat-validee": "validée", "etat-retenu": "retenu", "etat-a-ecrire": "à écrire",
         "etat-a-faire": "à faire", "etat-a-verifier": "a-verifier", "etat-consultee": "consultee",
-        "etat-verifiee": "verifiee", "etat-en-cours": "phase en cours",
-        "etat-franchie": "franchie le", "etat-non-franchie": "non franchie",
+        "etat-verifiee": "verifiee", "etat-en-cours": "en cours",
+        "etat-franchie": "franchie", "etat-a-venir": "à venir", "etat-non-franchie": "non franchie",
         "etat-a-definir": "à définir",
     }
 

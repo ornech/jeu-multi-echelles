@@ -210,3 +210,10 @@ Ajoutées à l'étape 2 du plan de code, à valider par JF.
 - **Une seule erreur par exécution.** L'outil signale la première erreur rencontrée et s'arrête ; la page n'est pas écrite.
 - **Numéro de ligne.** Il n'est donné que lorsque la ligne existe (par exemple, une section « Phase N » absente n'a pas de ligne).
 - **Statuts des cas d'usage.** Ceux de `specs/cas-usage/` sont : « retenu comme cas de conception », en plus des statuts de spécification de 3.2.
+
+Ajoutées à l'étape 2 bis (présentation), à valider par JF.
+
+- **Ordre de la page.** En-tête (titre, date de mise à jour), encadré « Phase en cours » et « Étape en cours », bandeau des phases 0 à 6, tableau « De la décision au code », compteurs, détail des phases, tableau des décisions avec filtre, questions et réserves, sources. Le menu d'ancres suit cet ordre.
+- **Bandeau et détail des phases.** Une pastille par phase (numéro, titre court, état en toutes lettres : « franchie », « en cours », « à venir », « à définir » pour la porte de la phase 6 ; « non franchie » pour la porte non franchie d'une phase antérieure à la phase en cours). Chaque pastille est un lien `<a href="#phase-N">` vers le `<details id="phase-N">` de la phase. Seul le détail de la phase en cours porte l'attribut `open`. Le script constant ouvre le `<details>` ciblé au clic sur une pastille et quand le fragment de l'URL change ; il ne contient aucune donnée (ET-I8).
+- **Couleurs.** Vert : franchie ; orange : en cours ; gris neutre : à venir ou non franchie ; bleu-gris : à définir. Aucun rouge n'est utilisé : les décisions « remplacée » et « abandonnée » passent aussi au gris. Le libellé en toutes lettres reste toujours présent (ET-R6).
+- **Accents graves.** Dans les textes lus (objectifs, livrables, critères de porte, étapes, sujets, questions, réserves, titres de sources), un segment entre accents graves devient `<code>…</code>`, après échappement de son contenu et du reste du texte. Aucun autre rendu Markdown n'est fait. Un accent grave sans fermeture reste tel quel.

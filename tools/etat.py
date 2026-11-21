@@ -641,8 +641,9 @@ STATE_CLASS = {
     "a-verifier": "etat-a-verifier",
     "consultee": "etat-consultee",
     "verifiee": "etat-verifiee",
-    "phase en cours": "etat-en-cours",
+    "en cours": "etat-en-cours",
     "franchie": "etat-franchie",
+    "à venir": "etat-a-venir",
     "non franchie": "etat-non-franchie",
     "à définir": "etat-a-definir",
 }
@@ -650,6 +651,19 @@ STATE_CLASS = {
 # The only script: constant text, no data. Rows are filtered by comparing the
 # select value with the data-statut attribute carried by the HTML.
 SCRIPT = """(function () {
+  function openTarget(id) {
+    var el = id ? document.getElementById(id) : null;
+    if (el && el.tagName === "DETAILS") { el.open = true; }
+  }
+  function openFromHash() { openTarget(window.location.hash.slice(1)); }
+  window.addEventListener("hashchange", openFromHash);
+  openFromHash();
+  var pills = document.querySelectorAll("a[data-pastille]");
+  for (var j = 0; j < pills.length; j++) {
+    pills[j].addEventListener("click", function () {
+      openTarget(this.getAttribute("href").slice(1));
+    });
+  }
   var select = document.getElementById("filtre-statut");
   if (!select) { return; }
   select.addEventListener("change", function () {
@@ -661,10 +675,10 @@ SCRIPT = """(function () {
 })();"""
 
 STYLE = """:root { color-scheme: light dark; --fond: #fbfbfa; --texte: #1d1d1b; --discret: #5c5c57;
-  --bord: #cfcfc8; --carte: #ffffff; --ok: #1b6e3c; --attention: #8a5a00; --non: #9b2c2c; --neutre: #3b4a63; }
+  --bord: #cfcfc8; --carte: #ffffff; --ok: #1b6e3c; --attention: #8a5a00; --gris: #5c5c57; --neutre: #3b4a63; }
 @media (prefers-color-scheme: dark) {
   :root { --fond: #17181a; --texte: #e8e8e4; --discret: #a2a29a; --bord: #3b3d40;
-    --carte: #202225; --ok: #6cc28a; --attention: #e0b45c; --non: #e68a8a; --neutre: #9db3d6; }
+    --carte: #202225; --ok: #6cc28a; --attention: #e0b45c; --gris: #a2a29a; --neutre: #9db3d6; }
 }
 body { font: 16px/1.5 system-ui, sans-serif; background: var(--fond); color: var(--texte);
   max-width: 62rem; margin: 0 auto; padding: 1rem; }
@@ -677,10 +691,15 @@ th, td { border: 1px solid var(--bord); padding: .3rem .5rem; text-align: left; 
 .badge { display: inline-block; padding: 0 .4rem; border: 1px solid currentColor; border-radius: 3px; font-weight: 600; }
 .etat-acceptee, .etat-acceptee-provisoire, .etat-acceptee-modifiee, .etat-validee, .etat-verifiee, .etat-franchie { color: var(--ok); }
 .etat-validee-reserves, .etat-brouillon, .etat-proposee, .etat-a-verifier, .etat-en-cours, .etat-a-faire { color: var(--attention); }
-.etat-remplacee, .etat-abandonnee, .etat-non-franchie { color: var(--non); }
+.etat-remplacee, .etat-abandonnee, .etat-a-venir, .etat-non-franchie { color: var(--gris); }
 .etat-retenu, .etat-consultee, .etat-a-ecrire, .etat-a-definir { color: var(--neutre); }
 details { border: 1px solid var(--bord); background: var(--carte); border-radius: 4px; margin: .4rem 0; padding: .3rem .7rem; }
 summary { cursor: pointer; } li { margin: .3rem 0; }
+code { font: .9em ui-monospace, monospace; background: var(--fond); padding: 0 .2rem; border-radius: 3px; }
+.pastilles { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 0; }
+.pastilles li { margin: 0; }
+.pastille { display: block; border: 1px solid var(--bord); background: var(--carte); border-radius: 4px;
+  padding: .3rem .6rem; text-decoration: none; color: var(--texte); }
 .bloque { color: var(--discret); font-style: italic; }
 [hidden]{display:none}"""
 
@@ -696,6 +715,23 @@ def esc(value):
     return html.escape(str(value), quote=True)
 
 
+CODE_RE = re.compile(r"`([^`\n]+)`")
+
+
+def inline(text):
+    """Escape a text read from a file; `x` segments become <code>x</code>.
+
+    This is the only Markdown rendering done: the rest is escaped as is.
+    """
+    out, pos = [], 0
+    for m in CODE_RE.finditer(text):
+        out.append(esc(text[pos:m.start()]))
+        out.append(f"<code>{esc(m.group(1))}</code>")
+        pos = m.end()
+    out.append(esc(text[pos:]))
+    return "".join(out)
+
+
 def badge(label, state=None):
     """A state written in words, with a colour class (never colour alone)."""
     cls = STATE_CLASS[state if state is not None else label]
@@ -706,23 +742,39 @@ def plural(n, word, plural_word=None):
     return f"{n} {word if n < 2 else (plural_word or word + 's')}"
 
 
-def render_phase(phase, current):
-    parts = [f'<section data-phase="{phase.number}">',
-             f"<h3>Phase {phase.number} — {esc(phase.name)}</h3>"]
+def phase_state(phase, current):
+    """Progress state of a phase, in words: en cours, franchie, à définir,
+    non franchie (gate of a past phase not passed) or à venir."""
     if phase.number == current:
-        parts.append(badge("phase en cours") + "\n")
+        return "en cours"
     if phase.gate_state == "franchie":
-        parts.append(badge(f"franchie le {phase.gate_date}", "franchie"))
-    else:
-        parts.append(badge(phase.gate_state))
-    parts.append(f"<p>Objectif : {esc(phase.objective)}</p>")
-    parts.append("<p>Livrables :</p>\n<ul>\n"
-                 + "\n".join(f"<li>{esc(d)}</li>" for d in phase.deliverables) + "\n</ul>")
-    parts.append(f"<p>{esc(phase.gate_label)} :</p>\n<ul>\n"
-                 + "\n".join(f"<li>{esc(c)}</li>" for c in phase.criteria)
-                 + ("" if phase.criteria else f"<li>{esc(phase.gate_state)}</li>")
-                 + "\n</ul>")
-    parts.append("</section>")
+        return "franchie"
+    if phase.gate_state == "à définir":
+        return "à définir"
+    return "non franchie" if phase.number < current else "à venir"
+
+
+def render_pill(phase, current):
+    state = phase_state(phase, current)
+    return (f'<li><a class="pastille" href="#phase-{phase.number}" data-pastille="{phase.number}">'
+            f"<strong>{phase.number}</strong> {esc(phase.name)}\n{badge(state)}</a></li>")
+
+
+def render_phase(phase, current):
+    state = phase_state(phase, current)
+    gate = (badge(f"franchie le {phase.gate_date}", "franchie")
+            if phase.gate_state == "franchie" else badge(phase.gate_state))
+    is_open = " open" if phase.number == current else ""
+    parts = [f'<details id="phase-{phase.number}" data-phase="{phase.number}"{is_open}>',
+             f"<summary>Phase {phase.number} — {esc(phase.name)} {badge(state)}</summary>",
+             f"<p>Objectif : {inline(phase.objective)}</p>",
+             "<p>Livrables :</p>\n<ul>\n"
+             + "\n".join(f"<li>{inline(d)}</li>" for d in phase.deliverables) + "\n</ul>",
+             f"<p>{esc(phase.gate_label)} : {gate}</p>\n<ul>\n"
+             + "\n".join(f"<li>{inline(c)}</li>" for c in phase.criteria)
+             + ("" if phase.criteria else f"<li>{esc(phase.gate_state)}</li>")
+             + "\n</ul>",
+             "</details>"]
     return "\n".join(parts)
 
 
@@ -731,7 +783,7 @@ def render_step(step):
     if step.file:
         attrs += f' data-fichier="{esc(step.file)}"'
     where = esc(step.file) if step.file else "aucun fichier"
-    return (f"<tr{attrs}>\n<td>{step.order}</td>\n<td>{esc(step.title)}</td>\n"
+    return (f"<tr{attrs}>\n<td>{step.order}</td>\n<td>{inline(step.title)}</td>\n"
             f'<td class="discret">{where}</td>\n<td>{badge(step.state)}</td>\n</tr>')
 
 
@@ -748,7 +800,7 @@ def counter_rows(group, label, families, counts, total):
 
 def render_decision(d):
     return (f'<tr data-statut="{esc(d.family)}">\n<td>{esc(d.file)}</td>\n'
-            f"<td>{esc(d.subject)}</td>\n"
+            f"<td>{inline(d.subject)}</td>\n"
             f"<td>{badge(d.raw_status, d.family)}</td>\n</tr>")
 
 
@@ -770,15 +822,15 @@ def render_spec_block(spec):
         parts.append("<h4>Questions ouvertes</h4>\n<ul>")
         for q in open_q:
             parts.append(f'<li data-question="{esc(q.id)}"><strong>{esc(q.id)}</strong> '
-                         f"{esc(without_bloque(q.text))} "
-                         f'<span class="bloque">{esc(bloque_label(q.text))}</span> '
+                         f"{inline(without_bloque(q.text))} "
+                         f'<span class="bloque">{inline(bloque_label(q.text))}</span> '
                          f'<span class="discret">(ligne {q.line})</span></li>')
         parts.append("</ul>")
     if spec.reserves:
         parts.append("<h4>Réserves à la validation</h4>\n<ul>")
         for line, text in spec.reserves:
-            parts.append(f"<li data-reserve>{esc(without_bloque(text))} "
-                         f'<span class="bloque">{esc(bloque_label(text))}</span> '
+            parts.append(f"<li data-reserve>{inline(without_bloque(text))} "
+                         f'<span class="bloque">{inline(bloque_label(text))}</span> '
                          f'<span class="discret">(ligne {line})</span></li>')
         parts.append("</ul>")
     parts.append("</details>")
@@ -813,18 +865,21 @@ def render_page(decisions, specs, sources, roadmap):
 <p class="discret">Mise à jour de la feuille de route : {esc(roadmap.updated)}</p>
 <nav>
 <a href="#phases">Phases</a>
-<a href="#etapes">Étapes</a>
+<a href="#etapes">De la décision au code</a>
 <a href="#compteurs">Compteurs</a>
+<a href="#detail-phases">Détail des phases</a>
 <a href="#decisions">Décisions</a>
 <a href="#questions">Questions et réserves</a>
 <a href="#sources">Sources</a>
 </nav>
 <div class="bandeau">
 <p>Phase en cours : <strong>{roadmap.phase}. {current_name}</strong></p>
-<p>Étape en cours : {esc(roadmap.step_label)}</p>
+<p>Étape en cours : {inline(roadmap.step_label)}</p>
 </div>
 <h2 id="phases">Phases</h2>
-{chr(10).join(render_phase(ph, roadmap.phase) for ph in roadmap.phases)}
+<ol class="pastilles">
+{chr(10).join(render_pill(ph, roadmap.phase) for ph in roadmap.phases)}
+</ol>
 <h2 id="etapes">De la décision au code</h2>
 <table>
 <thead><tr><th>Ordre</th><th>Étape</th><th>Fichier</th><th>État</th></tr></thead>
@@ -839,6 +894,8 @@ def render_page(decisions, specs, sources, roadmap):
 {count_rows}
 </tbody>
 </table>
+<h2 id="detail-phases">Détail des phases</h2>
+{chr(10).join(render_phase(ph, roadmap.phase) for ph in roadmap.phases)}
 <h2 id="decisions">Décisions</h2>
 <p><label for="filtre-statut">Filtrer par statut : </label>
 <select id="filtre-statut">
@@ -857,7 +914,7 @@ def render_page(decisions, specs, sources, roadmap):
 <table>
 <thead><tr><th>Clé</th><th>Titre</th><th>Statut</th></tr></thead>
 <tbody>
-{chr(10).join(f'<tr><td>{esc(s.key)}</td>{chr(10)}<td>{esc(s.title)}</td>{chr(10)}<td>{badge(s.family)}</td></tr>' for s in sources)}
+{chr(10).join(f'<tr><td>{esc(s.key)}</td>{chr(10)}<td>{inline(s.title)}</td>{chr(10)}<td>{badge(s.family)}</td></tr>' for s in sources)}
 </tbody>
 </table>
 <script>{SCRIPT}</script>"""
