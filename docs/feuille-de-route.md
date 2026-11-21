@@ -28,6 +28,30 @@ flowchart LR
 - **Si une phase s'étire, on réduit son périmètre, jamais les critères de sa porte.**
 - **Le jeu massif et les mécanismes de catégorie B viennent en dernier.** L'architecture leur réserve la place dès le départ.
 
+## Étape en cours
+
+- Phase : 1
+- Étape : spécifier le noyau minimal avant tout code
+
+### De la décision au code
+
+| Ordre | Étape | Fichier | État |
+| --- | --- | --- | --- |
+| 1 | Langage du noyau | docs/decisions/2026-11-21-langage-du-noyau.md |  |
+| 2 | Conventions Rust | docs/decisions/2026-11-21-conventions-rust.md |  |
+| 3 | Hasard à compteur | specs/noyau/hasard-a-compteur.md |  |
+| 4 | Temps logique et ticks | specs/noyau/temps-logique-et-ticks.md |  |
+| 5 | Journal et instantanés | specs/noyau/journal-et-instantanes.md |  |
+| 6 | Conservation | specs/noyau/conservation.md |  |
+| 7 | Noyau no_std | docs/decisions/2026-11-21-noyau-no-std.md |  |
+| 8 | Structure du dépôt | specs/noyau/structure-du-depot.md |  |
+| 9 | État du projet (outil) | specs/outils/etat-du-projet.md |  |
+| 10 | Entités (identifiants) | - | à écrire |
+| 11 | Monde jouet | - | à écrire |
+| 12 | Banc d'essai G1 | - | à écrire |
+| 13 | Plan de code validé par JF | - | à faire |
+| 14 | Code et tests | - | à faire |
+
 ## Phases
 
 ### Phase 0 — Fondations

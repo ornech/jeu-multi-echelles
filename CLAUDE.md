@@ -25,6 +25,7 @@ Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `sp
 - `specs/regles/` : une spécification par règle, selon `specs/_gabarit-regle.md`
 - `specs/cas-usage/` : cas d'usage de référence (tests d'acceptation)
 - `specs/noyau/` : une spécification par composant du noyau
+- `specs/outils/` : spécifications des outils de pilotage
 - `regles/` : données des règles sourcées
 - `src/`, `tests/` : code et tests
 

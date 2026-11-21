@@ -160,3 +160,18 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | signature d'établissement | `SettlementStyle` |
 | trace | `Trace` |
 | étendue des sorties d'un générateur | `ExpressiveRange` |
+
+## Pilotage du projet et structure du dépôt
+
+| Français | Anglais |
+| --- | --- |
+| porte (critère de passage en fin de phase, G0 à G5 ; `docs/feuille-de-route.md`) | à préciser par JF |
+| jalon (les cas d'usage C1 à C11 sont les « jalons fonctionnels », `docs/feuille-de-route.md` ; autre sens éventuel : à préciser par JF) | à préciser par JF |
+| phase (étape majeure numérotée de 0 à 6, terminée par une porte ; `docs/feuille-de-route.md`) | à préciser par JF |
+| réserve à la validation (point d'une spécification validée qui reste à lever ou à vérifier ; section « Réserves à la validation ») | à préciser par JF |
+| noyau | `kernel` (nom du crate, `specs/noyau/structure-du-depot.md`) |
+| temps du monde (module) | `world_time` |
+| hasard à compteur (module) | `counter_random` |
+| journal de faits et instantanés (module) | `journal` |
+| conservation (lois de conservation ; module) | `conservation` |
+| port (interface vers l'extérieur, trait défini par le noyau ; module) | `ports` |
