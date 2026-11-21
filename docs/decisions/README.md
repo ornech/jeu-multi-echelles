@@ -8,7 +8,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | --- | --- | --- |
 | 2026-11-20-delegation-ordres.md | Ordres et délégation (A11, C5) | acceptée |
 | 2026-11-20-internationalisation.md | Multilingue, gettext (A12) | acceptée, modifiée par 2026-11-20-frontiere-client.md |
-| 2026-11-20-langue-et-conventions.md | Langue du code, glossaire | acceptée, modifiée par 2026-11-20-glossaire.md |
+| 2026-11-20-langue-et-conventions.md | Langue du code, glossaire | remplacée par 2026-11-21-conventions-rust.md |
 | 2026-11-20-licence.md | Licence | acceptée, provisoire |
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
 | 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
@@ -47,3 +47,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-journal-en-tete-et-numero-d-ordre.md | En-tête de journal et numéro d'ordre sur 8 chiffres | acceptée, modifiée par 2026-11-21-hasard-ordre-et-identifiants.md |
 | 2026-11-21-hasard-ordre-et-identifiants.md | Philox 4×64, ordre de traitement par clé tirée, tick de l'identifiant, empreinte d'état | acceptée |
 | 2026-11-21-langage-du-noyau.md | Langage du noyau : Rust | acceptée |
+| 2026-11-21-conventions-rust.md | Langue et conventions de nommage, noyau Rust | acceptée |

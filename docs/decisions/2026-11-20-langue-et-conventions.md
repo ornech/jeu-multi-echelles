@@ -1,7 +1,7 @@
 # Décision : langue et conventions de nommage
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-20-glossaire.md`
+- **Statut** : remplacée par `2026-11-21-conventions-rust.md` (auparavant : acceptée, modifiée par 2026-11-20-glossaire.md)
 - **Concerne** : tout le dépôt ; `CLAUDE.md`
 
 ## Contexte
