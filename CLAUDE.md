@@ -10,7 +10,7 @@ Architecture complète : `docs/architecture.md`. La lire avant toute proposition
 Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `specs/`.
 
 ## Règles non négociables
-- Aucune règle de jeu sans source. Une règle vit dans `regles/` (données), avec `source` et `cas_historique_de_validation`.
+- Aucune règle de jeu sans source. Une règle vit dans `regles/` (données), avec `source` et `cas_historique_de_validation`. Seule exception : la fiction documentée, provisoire (voir « Portée du réalisme »).
 - Ne jamais inventer une référence. Une source non vérifiée est marquée « à vérifier ».
 - Le canal transporte des faits horodatés, jamais des coefficients. Seul le moteur du monde calcule les conséquences.
 - Le noyau est déterministe : hasard à compteur (graine, entité, région ou bulle, tick local, type de tirage), jamais de générateur à état global.
@@ -61,6 +61,7 @@ Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `sp
 - Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
 - La physique du cadre peut comporter des exceptions fictives, uniquement celles consignées dans `docs/decisions/`. Ne jamais en introduire d'autre.
 - Les hypothèses technologiques consignées (propulsion par fusion, longévité, matériaux durables) ne sont pas des exceptions à la physique ; elles se limitent à ce que leurs décisions décrivent.
+- Exception encadrée : une règle juridique dont aucune source n'est disponible peut être consignée comme *fiction documentée, provisoire*. Elle est marquée comme telle dans sa fiche et dans `regles/`, liste ce qui manque pour la sourcer, et est remplacée par `/changer-decision` dès qu'une source est trouvée. Cette exception ne s'étend ni aux comportements sociaux, économiques, militaires ou politiques, ni à la physique du cadre.
 
 ## Vérification
 - Après toute modification de `docs/`, `specs/` ou `schemas/`, lancer `python3 tools/check_docs.py` et corriger les erreurs avant de rendre la main.
