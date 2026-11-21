@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Project status tool (specs/outils/etat-du-projet.md).
 
-Step 1: reads the four sources, classifies statuses, applies the question rule
-and reads the current section of the roadmap. It reports every format error on
-standard error and writes nothing. Building the page is a later step.
+Reads the four sources, classifies statuses, applies the question rule, builds
+the whole page in memory and only then writes docs/etat.html. The first source
+error found stops the run: a single error is reported on standard error (file,
+line when it exists, cause), the exit code is 1 and no page is written.
 
 Usage: python3 tools/etat.py [--root DIRECTORY]
 Standard library only.
 """
 
 import argparse
+import html
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -219,6 +221,7 @@ class Question:
     closed: bool
     line: int
     section: str
+    text: str = ""
 
 
 def classify_question(text, line=0, section=""):
@@ -238,7 +241,8 @@ def classify_question(text, line=0, section=""):
     else:
         a = FORM_A_RE.match(text)
         title = a.group(1) if a else ""
-    return Question(f"Q{m.group(1)}", title, closed, line, section)
+    body = re.sub(r"\*\*", "", text[2:]).strip()
+    return Question(f"Q{m.group(1)}", title, closed, line, section, body)
 
 
 @dataclass
@@ -326,17 +330,19 @@ class Source:
     raw_status: str
     family: str
     line: int
+    title: str = ""
 
 
 def read_sources(root):
     lines = read_lines(root, BIB_REL)
     sources = []
-    current = None  # (key, line_of_entry, status_raw, status_line)
+    current = None  # [key, line_of_entry, status_raw, status_line, title]
+    title_re = re.compile(r"^\s*title\s*=\s*\{(.*)\}\s*,?\s*$")
     entry_re = re.compile(r"^@\w+\{([^,\s]+),")
     status_re = re.compile(r"^\s*status\s*=\s*\{([^}]*)\}")
 
     def close(entry):
-        key, entry_line, raw, status_line = entry
+        key, entry_line, raw, status_line, title = entry
         if raw is None:
             raise EtatError(BIB_REL, entry_line,
                             f"entrée « {key} » sans champ status")
@@ -344,18 +350,21 @@ def read_sources(root):
             family = classify_source_status(raw)
         except ValueError as exc:
             raise EtatError(BIB_REL, status_line, str(exc)) from None
-        sources.append(Source(key, raw, family, status_line))
+        sources.append(Source(key, raw, family, status_line, title))
 
     for i, line in enumerate(lines):
         m = entry_re.match(line)
         if m:
             if current:
                 close(current)
-            current = (m.group(1), i + 1, None, None)
+            current = [m.group(1), i + 1, None, None, ""]
             continue
         s = status_re.match(line)
         if s and current:
-            current = (current[0], current[1], s.group(1).strip(), i + 1)
+            current[2], current[3] = s.group(1).strip(), i + 1
+        tm = title_re.match(line)
+        if tm and current:
+            current[4] = tm.group(1).strip()
     if current:
         close(current)
     return sources
@@ -384,6 +393,7 @@ class Roadmap:
     phase: int
     step_label: str
     steps: list
+    phases: list = field(default_factory=list)
 
 
 def read_roadmap_header(lines):
@@ -482,11 +492,110 @@ def resolve_steps(root, roadmap, decisions, specs):
     return resolved
 
 
+@dataclass
+class Phase:
+    number: int
+    name: str
+    objective: str
+    deliverables: list
+    gate_label: str  # "Porte G1", or "Porte"
+    gate_state: str  # "franchie", "non franchie" or "à définir"
+    gate_date: str  # date when franchie, else ""
+    criteria: list
+    line: int = 0
+
+
+PHASE_HEADING_RE = re.compile(r"^### Phase (\d+) — (.+?)\s*$")
+FIELD_RE = re.compile(r"^- \*\*([^*]+)\*\* : (.*)$")
+GATE_RE = re.compile(r"^- \*\*(Porte(?: G\d+)?)([^*]*)\*\*(.*)$")
+BLOQUE_RE = re.compile(r"Bloqu(?:e|ant) : (.+?)(?:\.(?:\s|$)|$)")
+
+
+def bloque_of(text):
+    """Sentence after « Bloque : » or « Bloquant : », else None."""
+    m = BLOQUE_RE.search(text)
+    return m.group(1).strip() if m else None
+
+
+def split_items(text):
+    items = [s.strip() for s in text.split(" ; ")]
+    items = [s for s in items if s]
+    if items:
+        items[-1] = items[-1].rstrip(".").rstrip()
+    return items
+
+
+def read_phase(lines, first, end, number, name):
+    """Read the body of one `### Phase N` section (lines[first:end])."""
+    fields = {}
+    gate = None
+    criteria = []
+    i = first
+    while i < end:
+        line = lines[i]
+        g = GATE_RE.match(line)
+        if g:
+            gate = g
+            i += 1
+            while i < end and re.match(r"^\s+- ", lines[i]):
+                criteria.append(re.sub(r"^\s+- ", "", lines[i]).replace("**", "").strip())
+                i += 1
+            continue
+        f = FIELD_RE.match(line)
+        if f:
+            fields[f.group(1)] = f.group(2).strip()
+        i += 1
+    for needed in ("Objectif", "Livrables"):
+        if needed not in fields:
+            raise EtatError(ROADMAP_REL, first,
+                            f"« {needed} » absent de la phase {number}")
+    if gate is None:
+        raise EtatError(ROADMAP_REL, first,
+                        f"ligne « - **Porte …** » absente de la phase {number}")
+    whole = gate.group(2) + " " + gate.group(3)
+    inline = re.sub(r"^[\s:]+", "", gate.group(3)).replace("**", "").strip()
+    dm = re.search(r"franchie le (\d{4}-\d{2}-\d{2})", whole)
+    if dm:
+        state, date = "franchie", dm.group(1)
+    elif "à définir" in whole:
+        state, date = "à définir", ""
+    else:
+        state, date = "non franchie", ""
+    if inline:
+        criteria.insert(0, inline)
+    return Phase(number, name, fields["Objectif"].replace("**", ""),
+                 split_items(fields["Livrables"].replace("**", "")),
+                 gate.group(1), state, date, criteria, first)
+
+
+def read_phases(lines):
+    found = find_section(lines, "Phases")
+    if found is None:
+        raise EtatError(ROADMAP_REL, None, "section « Phases » absente")
+    _, start, end = found
+    heads = []
+    for i in range(start, end):
+        m = PHASE_HEADING_RE.match(lines[i])
+        if m:
+            heads.append((i, int(m.group(1)), m.group(2)))
+    phases = {}
+    for k, (i, number, name) in enumerate(heads):
+        stop = heads[k + 1][0] if k + 1 < len(heads) else end
+        if number in phases:
+            raise EtatError(ROADMAP_REL, i + 1, f"section « Phase {number} » en double")
+        phases[number] = read_phase(lines, i + 1, stop, number, name)
+    for n in range(7):
+        if n not in phases:
+            raise EtatError(ROADMAP_REL, None, f"section « Phase {n} » absente")
+    return [phases[n] for n in range(7)]
+
+
 def read_roadmap(root, decisions, specs):
     lines = read_lines(root, ROADMAP_REL)
     updated, phase = read_roadmap_header(lines)
     roadmap = read_current_section(lines, phase)
     roadmap.updated = updated
+    roadmap.phases = read_phases(lines)
     roadmap.steps = resolve_steps(root, roadmap, decisions, specs)
     return roadmap
 
@@ -503,24 +612,290 @@ def load_all(root):
     return decisions, specs, sources, roadmap
 
 
+# ---------------------------------------------------------------------------
+# Page rendering (ET-R1 to ET-R12): pure functions, no clock, no randomness
+# ---------------------------------------------------------------------------
+
+OUT_REL = "docs/etat.html"
+
+DECISION_FAMILIES = ("acceptée", "acceptée, provisoire", "acceptée, modifiée",
+                     "proposée", "remplacée", "abandonnée")
+SPEC_FAMILIES = ("brouillon", "validée avec réserves", "validée")
+CASE_FAMILIES = ("retenu", "brouillon", "validée avec réserves", "validée")
+SOURCE_FAMILIES = ("a-verifier", "consultee", "verifiee")
+
+# State word -> CSS class. Every state is also written in full words.
+STATE_CLASS = {
+    "acceptée": "etat-acceptee",
+    "acceptée, provisoire": "etat-acceptee-provisoire",
+    "acceptée, modifiée": "etat-acceptee-modifiee",
+    "proposée": "etat-proposee",
+    "remplacée": "etat-remplacee",
+    "abandonnée": "etat-abandonnee",
+    "brouillon": "etat-brouillon",
+    "validée avec réserves": "etat-validee-reserves",
+    "validée": "etat-validee",
+    "retenu": "etat-retenu",
+    "à écrire": "etat-a-ecrire",
+    "à faire": "etat-a-faire",
+    "a-verifier": "etat-a-verifier",
+    "consultee": "etat-consultee",
+    "verifiee": "etat-verifiee",
+    "phase en cours": "etat-en-cours",
+    "franchie": "etat-franchie",
+    "non franchie": "etat-non-franchie",
+    "à définir": "etat-a-definir",
+}
+
+# The only script: constant text, no data. Rows are filtered by comparing the
+# select value with the data-statut attribute carried by the HTML.
+SCRIPT = """(function () {
+  var select = document.getElementById("filtre-statut");
+  if (!select) { return; }
+  select.addEventListener("change", function () {
+    var rows = document.querySelectorAll("tr[data-statut]");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].hidden = select.value !== "" && rows[i].getAttribute("data-statut") !== select.value;
+    }
+  });
+})();"""
+
+STYLE = """:root { color-scheme: light dark; --fond: #fbfbfa; --texte: #1d1d1b; --discret: #5c5c57;
+  --bord: #cfcfc8; --carte: #ffffff; --ok: #1b6e3c; --attention: #8a5a00; --non: #9b2c2c; --neutre: #3b4a63; }
+@media (prefers-color-scheme: dark) {
+  :root { --fond: #17181a; --texte: #e8e8e4; --discret: #a2a29a; --bord: #3b3d40;
+    --carte: #202225; --ok: #6cc28a; --attention: #e0b45c; --non: #e68a8a; --neutre: #9db3d6; }
+}
+body { font: 16px/1.5 system-ui, sans-serif; background: var(--fond); color: var(--texte);
+  max-width: 62rem; margin: 0 auto; padding: 1rem; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; } h2 { font-size: 1.2rem; margin: 2rem 0 .5rem; }
+nav a { margin-right: 1rem; } a { color: var(--neutre); }
+.discret { color: var(--discret); }
+.bandeau { border: 1px solid var(--bord); background: var(--carte); padding: .75rem 1rem; border-radius: 4px; }
+table { border-collapse: collapse; width: 100%; background: var(--carte); }
+th, td { border: 1px solid var(--bord); padding: .3rem .5rem; text-align: left; vertical-align: top; }
+.badge { display: inline-block; padding: 0 .4rem; border: 1px solid currentColor; border-radius: 3px; font-weight: 600; }
+.etat-acceptee, .etat-acceptee-provisoire, .etat-acceptee-modifiee, .etat-validee, .etat-verifiee, .etat-franchie { color: var(--ok); }
+.etat-validee-reserves, .etat-brouillon, .etat-proposee, .etat-a-verifier, .etat-en-cours, .etat-a-faire { color: var(--attention); }
+.etat-remplacee, .etat-abandonnee, .etat-non-franchie { color: var(--non); }
+.etat-retenu, .etat-consultee, .etat-a-ecrire, .etat-a-definir { color: var(--neutre); }
+details { border: 1px solid var(--bord); background: var(--carte); border-radius: 4px; margin: .4rem 0; padding: .3rem .7rem; }
+summary { cursor: pointer; } li { margin: .3rem 0; }
+.bloque { color: var(--discret); font-style: italic; }
+[hidden]{display:none}"""
+
+COUNT_GROUPS = (
+    ("decisions", "Décisions", DECISION_FAMILIES),
+    ("specifications", "Spécifications", SPEC_FAMILIES),
+    ("cas-usage", "Cas d'usage", CASE_FAMILIES),
+    ("sources", "Sources", SOURCE_FAMILIES),
+)
+
+
+def esc(value):
+    return html.escape(str(value), quote=True)
+
+
+def badge(label, state=None):
+    """A state written in words, with a colour class (never colour alone)."""
+    cls = STATE_CLASS[state if state is not None else label]
+    return f'<span class="badge {cls}">{esc(label)}</span>'
+
+
+def plural(n, word, plural_word=None):
+    return f"{n} {word if n < 2 else (plural_word or word + 's')}"
+
+
+def render_phase(phase, current):
+    parts = [f'<section data-phase="{phase.number}">',
+             f"<h3>Phase {phase.number} — {esc(phase.name)}</h3>"]
+    if phase.number == current:
+        parts.append(badge("phase en cours") + "\n")
+    if phase.gate_state == "franchie":
+        parts.append(badge(f"franchie le {phase.gate_date}", "franchie"))
+    else:
+        parts.append(badge(phase.gate_state))
+    parts.append(f"<p>Objectif : {esc(phase.objective)}</p>")
+    parts.append("<p>Livrables :</p>\n<ul>\n"
+                 + "\n".join(f"<li>{esc(d)}</li>" for d in phase.deliverables) + "\n</ul>")
+    parts.append(f"<p>{esc(phase.gate_label)} :</p>\n<ul>\n"
+                 + "\n".join(f"<li>{esc(c)}</li>" for c in phase.criteria)
+                 + ("" if phase.criteria else f"<li>{esc(phase.gate_state)}</li>")
+                 + "\n</ul>")
+    parts.append("</section>")
+    return "\n".join(parts)
+
+
+def render_step(step):
+    attrs = f' data-etape="{step.order}"'
+    if step.file:
+        attrs += f' data-fichier="{esc(step.file)}"'
+    where = esc(step.file) if step.file else "aucun fichier"
+    return (f"<tr{attrs}>\n<td>{step.order}</td>\n<td>{esc(step.title)}</td>\n"
+            f'<td class="discret">{where}</td>\n<td>{badge(step.state)}</td>\n</tr>')
+
+
+def counter_rows(group, label, families, counts, total):
+    rows = []
+    for fam in families:
+        rows.append(f'<tr><td>{label} : {badge(fam)}</td>\n'
+                    f'<td data-compteur data-groupe="{group}" data-famille="{esc(fam)}">'
+                    f'{counts.get(fam, 0)}</td></tr>')
+    rows.append(f'<tr><th>{label} : total</th>\n'
+                f'<th data-compteur data-groupe="{group}" data-famille="total">{total}</th></tr>')
+    return "\n".join(rows)
+
+
+def render_decision(d):
+    return (f'<tr data-statut="{esc(d.family)}">\n<td>{esc(d.file)}</td>\n'
+            f"<td>{esc(d.subject)}</td>\n"
+            f"<td>{badge(d.raw_status, d.family)}</td>\n</tr>")
+
+
+def without_bloque(text):
+    return BLOQUE_RE.sub("", text, count=1).strip()
+
+
+def bloque_label(text):
+    b = bloque_of(text)
+    return f"Bloque : {b}" if b else "blocage non précisé"
+
+
+def render_spec_block(spec):
+    open_q = [q for q in spec.questions if not q.closed]
+    summary = (f"{esc(spec.path)} — {plural(len(open_q), 'question ouverte')}, "
+               f"{plural(len(spec.reserves), 'réserve')}")
+    parts = [f'<details data-spec="{esc(spec.path)}">\n<summary>{summary}</summary>']
+    if open_q:
+        parts.append("<h4>Questions ouvertes</h4>\n<ul>")
+        for q in open_q:
+            parts.append(f'<li data-question="{esc(q.id)}"><strong>{esc(q.id)}</strong> '
+                         f"{esc(without_bloque(q.text))} "
+                         f'<span class="bloque">{esc(bloque_label(q.text))}</span> '
+                         f'<span class="discret">(ligne {q.line})</span></li>')
+        parts.append("</ul>")
+    if spec.reserves:
+        parts.append("<h4>Réserves à la validation</h4>\n<ul>")
+        for line, text in spec.reserves:
+            parts.append(f"<li data-reserve>{esc(without_bloque(text))} "
+                         f'<span class="bloque">{esc(bloque_label(text))}</span> '
+                         f'<span class="discret">(ligne {line})</span></li>')
+        parts.append("</ul>")
+    parts.append("</details>")
+    return "\n".join(parts)
+
+
+def render_page(decisions, specs, sources, roadmap):
+    def tally(items, key):
+        counts = {}
+        for it in items:
+            counts[key(it)] = counts.get(key(it), 0) + 1
+        return counts
+
+    plain = [s for s in specs if not s.path.startswith("specs/cas-usage/")]
+    cases = [s for s in specs if s.path.startswith("specs/cas-usage/")]
+    groups = {
+        "decisions": decisions, "specifications": plain,
+        "cas-usage": cases, "sources": sources,
+    }
+    count_rows = "\n".join(
+        counter_rows(g, label, fams, tally(groups[g], lambda o: o.family), len(groups[g]))
+        for g, label, fams in COUNT_GROUPS)
+    families_present = [f for f in DECISION_FAMILIES if any(d.family == f for d in decisions)]
+    options = '<option value="">Tous les statuts</option>\n' + "\n".join(
+        f'<option value="{esc(f)}">{esc(f)}</option>' for f in families_present)
+    listed = [s for s in specs if [q for q in s.questions if not q.closed] or s.reserves]
+    n_open = sum(len([q for q in s.questions if not q.closed]) for s in specs)
+    n_res = sum(len(s.reserves) for s in specs)
+    current = next((ph for ph in roadmap.phases if ph.number == roadmap.phase), None)
+    current_name = esc(current.name) if current else ""
+    body = f"""<h1>État du projet</h1>
+<p class="discret">Mise à jour de la feuille de route : {esc(roadmap.updated)}</p>
+<nav>
+<a href="#phases">Phases</a>
+<a href="#etapes">Étapes</a>
+<a href="#compteurs">Compteurs</a>
+<a href="#decisions">Décisions</a>
+<a href="#questions">Questions et réserves</a>
+<a href="#sources">Sources</a>
+</nav>
+<div class="bandeau">
+<p>Phase en cours : <strong>{roadmap.phase}. {current_name}</strong></p>
+<p>Étape en cours : {esc(roadmap.step_label)}</p>
+</div>
+<h2 id="phases">Phases</h2>
+{chr(10).join(render_phase(ph, roadmap.phase) for ph in roadmap.phases)}
+<h2 id="etapes">De la décision au code</h2>
+<table>
+<thead><tr><th>Ordre</th><th>Étape</th><th>Fichier</th><th>État</th></tr></thead>
+<tbody>
+{chr(10).join(render_step(s) for s in roadmap.steps)}
+</tbody>
+</table>
+<h2 id="compteurs">Compteurs</h2>
+<table>
+<thead><tr><th>Famille</th><th>Nombre</th></tr></thead>
+<tbody>
+{count_rows}
+</tbody>
+</table>
+<h2 id="decisions">Décisions</h2>
+<p><label for="filtre-statut">Filtrer par statut : </label>
+<select id="filtre-statut">
+{options}
+</select></p>
+<table>
+<thead><tr><th>Fichier</th><th>Sujet</th><th>Statut</th></tr></thead>
+<tbody>
+{chr(10).join(render_decision(d) for d in decisions)}
+</tbody>
+</table>
+<h2 id="questions">Questions ouvertes et réserves</h2>
+<p>{plural(n_open, 'question ouverte')} et {plural(n_res, 'réserve')}, groupées par spécification.</p>
+{chr(10).join(render_spec_block(s) for s in listed)}
+<h2 id="sources">Sources</h2>
+<table>
+<thead><tr><th>Clé</th><th>Titre</th><th>Statut</th></tr></thead>
+<tbody>
+{chr(10).join(f'<tr><td>{esc(s.key)}</td>{chr(10)}<td>{esc(s.title)}</td>{chr(10)}<td>{badge(s.family)}</td></tr>' for s in sources)}
+</tbody>
+</table>
+<script>{SCRIPT}</script>"""
+    return f"""<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>État du projet</title>
+<style>
+{STYLE}
+</style>
+</head>
+<body>
+{body}
+</body>
+</html>
+"""
+
+
 def build(root):
-    """Step 1: read everything (raising EtatError); the page is not built yet."""
-    load_all(root)
-    return ""
+    """Read every source (raising EtatError) and return the whole page."""
+    return render_page(*load_all(root))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="etat.py", description="État du projet (lecture seule à l'étape 1).")
+        prog="etat.py", description="État du projet : écrit docs/etat.html.")
     parser.add_argument("--root", default=None,
                         help="racine du dépôt (défaut : parent de tools/)")
     args = parser.parse_args(argv)
     root = Path(args.root) if args.root else Path(__file__).resolve().parent.parent
     try:
-        build(root)
+        page = build(root)  # the file is written only after the full build
     except EtatError as exc:
         print(f"ERREUR : {exc}", file=sys.stderr)
         return 1
+    (root / OUT_REL).write_text(page, encoding="utf-8", newline="\n")
     return 0
 
 

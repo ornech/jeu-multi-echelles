@@ -1,4 +1,4 @@
-"""Tests of tools/etat.py, step 1 (reading, classification, errors).
+"""Tests of tools/etat.py (steps 1 and 2: reading, classification, errors, page).
 
 Run: python3 -m unittest discover -s tests/tools -v
 Each test carries its ET-Txx identifier (specs/outils/etat-du-projet.md, 5).
@@ -9,13 +9,18 @@ temporary copy; the nominal example itself lives in tests/tools/exemples/.
 import ast
 import contextlib
 import hashlib
+import html
 import io
 import os
+import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
+from html.parser import HTMLParser
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -223,8 +228,13 @@ class TestErrors(ErrorCaseMixin, unittest.TestCase):
 
 class TestNominal(unittest.TestCase):
     def test_nominal_reads_without_error(self):
-        code, err = run_main(NOMINAL)
-        self.assertEqual((code, err), (0, ""))
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            shutil.copytree(NOMINAL, root)
+            code, err = run_main(root)
+            self.assertEqual((code, err), (0, ""))
+            written = (root / "docs" / "etat.html").read_text(encoding="utf-8")
+            self.assertEqual(written, etat.build(root))
 
     def test_ET_T19_tree_unchanged(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -369,6 +379,432 @@ class TestQuestions(unittest.TestCase):
         for text in ("- Une ligne de liste", "- **Question** texte", "  - **Q1** indentée",
                      "- **Q** sans numéro", "- **Q1x** collé"):
             self.assertIsNone(etat.classify_question(text), text)
+
+
+# --- page tests (step 2) ------------------------------------------------------
+
+class Node:
+    def __init__(self, tag, attrs, parent):
+        self.tag, self.attrs, self.parent = tag, dict(attrs), parent
+        self.children = []   # Node or str
+
+    def iter(self):
+        yield self
+        for c in self.children:
+            if isinstance(c, Node):
+                yield from c.iter()
+
+    def raw_text(self):
+        return "".join(c if isinstance(c, str) else c.raw_text() for c in self.children)
+
+    def text(self):
+        return " ".join(self.raw_text().split())
+
+    def classes(self):
+        return self.attrs.get("class", "").split()
+
+
+class DomParser(HTMLParser):
+    VOID = {"meta", "br", "hr", "img", "link", "input", "col"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = Node("#root", {}, None)
+        self.cur = self.root
+
+    def handle_starttag(self, tag, attrs):
+        node = Node(tag, [(k, v if v is not None else "") for k, v in attrs], self.cur)
+        self.cur.children.append(node)
+        if tag not in self.VOID:
+            self.cur = node
+
+    def handle_endtag(self, tag):
+        n = self.cur
+        while n is not None and n.tag != tag:
+            n = n.parent
+        if n is not None and n.parent is not None:
+            self.cur = n.parent
+
+    def handle_data(self, data):
+        self.cur.children.append(data)
+
+
+def parse(page):
+    p = DomParser()
+    p.feed(page)
+    p.close()
+    return p.root
+
+
+def find(root, tag=None, **attrs):
+    out = []
+    for n in root.iter():
+        if tag and n.tag != tag:
+            continue
+        if all(k.replace("_", "-") in n.attrs and (v is True or n.attrs[k.replace("_", "-")] == v)
+               for k, v in attrs.items()):
+            out.append(n)
+    return out
+
+
+def copy_example(tmp, mutate=None):
+    root = Path(tmp) / "repo"
+    shutil.copytree(NOMINAL, root)
+    if mutate:
+        mutate(root)
+    return root
+
+
+HOSTILE = "<script>alert(1)</script> \"&'"
+
+
+def _hostile(r):
+    edit(r, "docs/decisions/README.md", "| e.md | Décision remplacée |",
+         f"| <script>alert(1)</script>\"&'.md | {HOSTILE} |")
+    edit(r, "specs/noyau/alpha.md", "Question ouverte. Bloque : rien.", f"{HOSTILE} Bloque : rien.")
+    edit(r, "docs/sources.bib", "{Un livre}", "{" + HOSTILE + "}")
+
+
+def _second_example(r):
+    edit(r, "docs/decisions/README.md", "| g.md | Décision abandonnée | abandonnée |",
+         "| g.md | Décision abandonnée | abandonnée |\n| h.md | Autre décision | proposée |")
+    edit(r, "docs/sources.bib", "{Un article}", "{Un autre article}")
+    edit(r, "docs/feuille-de-route.md", "objectif deux", "objectif deux modifié")
+
+
+class PageTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = etat.build(NOMINAL)
+        cls.dom = parse(cls.page)
+
+    def badge(self, node):
+        for n in node.iter():
+            if any(c.startswith("etat-") for c in n.classes()):
+                return n
+        return None
+
+
+class TestPhases(PageTestCase):
+    def phases(self):
+        return {int(n.attrs["data-phase"]): n for n in find(self.dom, data_phase=True)}
+
+    def test_ET_T01_seven_phase_elements(self):
+        phases = self.phases()
+        self.assertEqual(sorted(phases), [0, 1, 2, 3, 4, 5, 6])
+        self.assertEqual(len(find(self.dom, data_phase=True)), 7)
+        for n, node in phases.items():
+            self.assertEqual("phase en cours" in node.text(), n == 1, n)
+        self.assertIn("franchie le 2026-11-21", phases[0].text())
+        for n in range(1, 6):
+            self.assertNotIn("franchie le", phases[n].text().replace("non franchie", ""), n)
+
+    def test_ET_T02_deliverables_and_gate_criteria(self):
+        phases = self.phases()
+        expected = {
+            0: (["livrable zéro", "livrable zéro bis"], ["critère G0-a", "preuve-zéro", "critère G0-b"]),
+            1: (["livrable un", "livrable un bis"], ["critère G1-a", "critère G1-b"]),
+            2: (["livrable deux"], ["critère G2-a"]),
+            3: (["livrable trois"], ["critère G3 donné sur la ligne de la porte"]),
+            4: (["livrable quatre"], ["critère G4-a"]),
+            5: (["livrable cinq"], ["critère G5-a"]),
+            6: (["livrable six"], ["à définir après G5"]),
+        }
+        for n, (deliverables, criteria) in expected.items():
+            text = phases[n].text()
+            for s in deliverables + criteria:
+                self.assertIn(s, text, f"phase {n}: {s}")
+        self.assertIn("à définir", phases[6].text())
+        # the separate "Phase 0 — tâches en cours" section is not a phase
+        self.assertNotIn("tâches en cours", self.page)
+        self.assertNotIn("Section distincte", self.page)
+
+
+class TestSteps(PageTestCase):
+    def steps(self):
+        return find(self.dom, data_etape=True)
+
+    def test_ET_T03_six_states_in_order(self):
+        steps = self.steps()
+        self.assertEqual([s.attrs["data-etape"] for s in steps], ["1", "2", "3", "4", "5", "6"])
+        labels = [self.badge(s).text() for s in steps]
+        self.assertEqual(labels, ["acceptée", "validée avec réserves", "brouillon",
+                                  "proposée", "à écrire", "à faire"])
+
+    def test_ET_T04_state_deduced_from_cited_file(self):
+        by_file = {s.attrs.get("data-fichier"): self.badge(s).text() for s in self.steps()}
+        self.assertEqual(by_file["specs/noyau/alpha.md"], "validée avec réserves")
+        self.assertEqual(by_file["docs/decisions/a.md"], "acceptée")
+        self.assertEqual(by_file["specs/noyau/beta.md"], "brouillon")
+        self.assertEqual(by_file["docs/decisions/f.md"], "proposée")
+
+
+class TestCounters(PageTestCase):
+    def test_ET_T05_counters_and_sum(self):
+        cells = {(n.attrs["data-groupe"], n.attrs["data-famille"]): int(n.text())
+                 for n in find(self.dom, data_compteur=True)}
+        expected = {
+            "decisions": {"acceptée": 2, "acceptée, provisoire": 1, "acceptée, modifiée": 1,
+                          "proposée": 1, "remplacée": 1, "abandonnée": 1},
+            "specifications": {"brouillon": 1, "validée avec réserves": 1, "validée": 1},
+            "cas-usage": {"retenu": 1},
+            "sources": {"a-verifier": 1, "consultee": 1, "verifiee": 1},
+        }
+        objects = {"decisions": 7, "specifications": 3, "cas-usage": 1, "sources": 3}
+        for group, counts in expected.items():
+            for family, n in counts.items():
+                self.assertEqual(cells[(group, family)], n, (group, family))
+            parts = [v for (g, f), v in cells.items() if g == group and f != "total"]
+            self.assertEqual(sum(parts), objects[group], group)
+            self.assertEqual(cells[(group, "total")], objects[group], group)
+
+
+class TestDecisionsTable(PageTestCase):
+    def test_ET_T06_table_and_filter(self):
+        rows = find(self.dom, "tr", data_statut=True)
+        self.assertEqual(len(rows), 7)
+        families = {"a.md": "acceptée", "b.md": "acceptée, provisoire", "c.md": "acceptée, modifiée",
+                    "d.md": "acceptée", "e.md": "remplacée", "f.md": "proposée", "g.md": "abandonnée"}
+        for row in rows:
+            fname = next(f for f in families if row.text().startswith(f + " "))
+            self.assertEqual(row.attrs["data-statut"], families[fname])
+            self.assertIn(families[fname], row.text())
+        self.assertIn("modifiée par a.md, d.md", rows[2].text())
+        selects = find(self.dom, "select")
+        self.assertEqual(len(selects), 1)
+        values = [o.attrs.get("value") for o in find(selects[0], "option")]
+        self.assertEqual(values[0], "")
+        self.assertEqual(sorted(values[1:]), sorted(set(families.values())))
+        self.assertEqual(len(values), len(set(values)))
+        # without JavaScript every row is visible
+        for row in rows:
+            self.assertNotIn("hidden", row.attrs)
+            self.assertNotIn("display", row.attrs.get("style", ""))
+        self.assertNotIn("display:none", self.page.replace(" ", "").replace(
+            "[hidden]{display:none", ""))
+
+    def test_filter_values_follow_families_present(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = copy_example(tmp, lambda r: edit(
+                r, "docs/decisions/README.md", "| g.md | Décision abandonnée | abandonnée |", ""))
+            dom = parse(etat.build(root))
+            values = [o.attrs["value"] for o in find(find(dom, "select")[0], "option")]
+            self.assertNotIn("abandonnée", values)
+            self.assertEqual(len(find(dom, "tr", data_statut=True)), 6)
+
+
+class TestQuestionsAndReserves(PageTestCase):
+    def spec_block(self, path):
+        blocks = [n for n in find(self.dom, "details", data_spec=True) if n.attrs["data-spec"] == path]
+        self.assertEqual(len(blocks), 1, path)
+        return blocks[0]
+
+    def test_ET_T07_questions_and_reserves_per_spec(self):
+        alpha = self.spec_block("specs/noyau/alpha.md")
+        self.assertIn("1 question ouverte", alpha.find_summary_text() if hasattr(alpha, "find_summary_text")
+                      else find(alpha, "summary")[0].text())
+        self.assertIn("3 réserves", find(alpha, "summary")[0].text())
+        questions = find(alpha, "li", data_question=True)
+        self.assertEqual([q.attrs["data-question"] for q in questions], ["Q1"])
+        self.assertIn("Bloque : rien", questions[0].text())
+        reserves = find(alpha, "li", data_reserve=True)
+        self.assertEqual(len(reserves), 3)
+        self.assertIn("Bloque : T1", reserves[0].text())
+        self.assertIn("Bloque : T2, T3", reserves[1].text())
+        self.assertNotIn("Suite de la réserve", [n for n in reserves[1].iter() if n.tag == "span" and "bloque" in n.classes()][0].text())
+        self.assertIn("blocage non précisé", reserves[2].text())
+        # a question without "Bloque :" says so
+        cas = self.spec_block("specs/cas-usage/C1-exemple.md")
+        qs = find(cas, "li", data_question=True)
+        self.assertEqual([q.attrs["data-question"] for q in qs], ["Q1"])
+        self.assertIn("blocage non précisé", qs[0].text())
+        self.assertIn("1 question ouverte", find(cas, "summary")[0].text())
+        self.assertIn("0 réserve", find(cas, "summary")[0].text())
+
+    def test_closed_question_not_listed_as_open(self):
+        self.assertNotIn("Question fermée", self.page)
+        self.assertNotIn("fermée par `d.md`", self.page)
+        self.assertNotIn('data-question="Q2"', self.page)
+
+    def test_spec_without_questions_or_reserves_not_listed(self):
+        paths = [n.attrs["data-spec"] for n in find(self.dom, "details", data_spec=True)]
+        self.assertEqual(paths, ["specs/cas-usage/C1-exemple.md", "specs/noyau/alpha.md"])
+
+
+class TestAccessibility(PageTestCase):
+    LABELS = {
+        "etat-acceptee": "acceptée", "etat-acceptee-provisoire": "acceptée, provisoire",
+        "etat-acceptee-modifiee": "acceptée, modifiée", "etat-proposee": "proposée",
+        "etat-remplacee": "remplacée", "etat-abandonnee": "abandonnée",
+        "etat-brouillon": "brouillon", "etat-validee-reserves": "validée avec réserves",
+        "etat-validee": "validée", "etat-retenu": "retenu", "etat-a-ecrire": "à écrire",
+        "etat-a-faire": "à faire", "etat-a-verifier": "a-verifier", "etat-consultee": "consultee",
+        "etat-verifiee": "verifiee", "etat-en-cours": "phase en cours",
+        "etat-franchie": "franchie le", "etat-non-franchie": "non franchie",
+        "etat-a-definir": "à définir",
+    }
+
+    def test_ET_T08_colour_classes_carry_their_label(self):
+        seen = set()
+        for n in self.dom.iter():
+            for c in n.classes():
+                if c.startswith("etat-"):
+                    self.assertIn(c, self.LABELS, c)
+                    self.assertIn(self.LABELS[c], n.text(), c)
+                    seen.add(c)
+        self.assertGreaterEqual(len(seen), 15)
+
+    def test_ET_T09_native_interactive_elements(self):
+        for n in self.dom.iter():
+            for attr in n.attrs:
+                self.assertFalse(attr.startswith("on"), (n.tag, attr))
+            if "tabindex" in n.attrs:
+                self.assertLessEqual(int(n.attrs["tabindex"]), 0)
+            if n.attrs.get("role") == "button":
+                self.assertEqual(n.tag, "button")
+            if n.tag == "a":
+                self.assertIn("href", n.attrs)
+            self.assertNotIn(n.tag, ("input", "textarea"))
+            if n.tag in ("div", "span"):
+                self.assertNotIn("role", n.attrs)
+                self.assertNotIn("tabindex", n.attrs)
+        self.assertTrue(find(self.dom, "summary"))
+        self.assertTrue(find(self.dom, "select"))
+        self.assertTrue(find(self.dom, "a", href=True))
+
+
+class TestDeterminism(PageTestCase):
+    def test_ET_T10_identical_builds(self):
+        self.assertEqual(etat.build(NOMINAL), self.page)
+        self.assertEqual(etat.build(NOMINAL).encode("utf-8"), self.page.encode("utf-8"))
+
+    def test_ET_T10_reversed_file_system_order(self):
+        # Two specs carry open questions, so the order of the spec blocks in
+        # the page depends on the reading order unless spec_files sorts.
+        real = Path.rglob
+
+        def forward(path, pattern):
+            return iter(sorted(real(path, pattern)))
+
+        def backward(path, pattern):
+            return iter(sorted(real(path, pattern))[::-1])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            shutil.copytree(NOMINAL, root)
+            alpha = root / "specs/noyau/alpha.md"
+            (root / "specs/noyau/aaa.md").write_text(
+                alpha.read_text(encoding="utf-8").replace("alpha", "aaa"),
+                encoding="utf-8")
+            listing = [p.name for p in backward(root / "specs", "*.md")]
+            self.assertNotEqual(listing, [p.name for p in forward(root / "specs", "*.md")])
+            with mock.patch.object(Path, "rglob", forward):
+                page_forward = etat.build(root)
+            with mock.patch.object(Path, "rglob", backward):
+                page_backward = etat.build(root)
+        self.assertIn('data-spec="specs/noyau/aaa.md"', page_forward)
+        self.assertEqual(page_backward, page_forward)
+
+    def test_ET_T11_no_date_other_than_those_read(self):
+        def redate(r):
+            for p in Path(r).rglob("*"):
+                if p.is_file():
+                    p.write_text(re.sub(r"\d{4}-\d{2}-\d{2}", "2020-01-02",
+                                        p.read_text(encoding="utf-8")), encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = copy_example(tmp, redate)
+            with mock.patch.object(time, "time", return_value=1_000_000_000.0):
+                first = etat.build(root)
+            with mock.patch.object(time, "time", return_value=4_000_000_000.0):
+                second = etat.build(root)
+        self.assertEqual(first, second)
+        dates = set(re.findall(r"\d{4}-\d{2}-\d{2}", first))
+        self.assertEqual(dates, {"2020-01-02"})
+        self.assertNotIn("2026", first)
+
+
+class TestSecurity(unittest.TestCase):
+    def test_ET_T12_hostile_text_is_escaped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = etat.build(copy_example(tmp, _hostile))
+        escaped = html.escape(HOSTILE, quote=True)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
+        self.assertIn("&quot;&amp;&#x27;", page)
+        self.assertNotIn("alert(1)</script>", page)
+        self.assertEqual(page.count("<script"), 1)
+        self.assertEqual(len(find(parse(page), "script")), 1)
+        dom = parse(page)
+        # decision subject, decision file, question, source title: each shown escaped
+        row = [r for r in find(dom, "tr", data_statut=True) if "remplacée" in r.attrs["data-statut"]][0]
+        self.assertIn(HOSTILE, row.text())                     # text node = original characters
+        self.assertGreaterEqual(page.count(escaped), 3)        # subject, question, source title
+        self.assertIn(html.escape("<script>alert(1)</script>\"&'.md", quote=True), page)
+        self.assertEqual(page.count(escaped), len(re.findall(re.escape(escaped), page)))
+
+    def test_ET_T18_self_contained_page(self):
+        page = etat.build(NOMINAL)
+        dom = parse(page)
+        scripts = find(dom, "script")
+        self.assertEqual(len(scripts), 1)
+        self.assertNotIn("src", scripts[0].attrs)
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", page))
+        for needle in ("http://", "https://", "url(", "@import"):
+            self.assertNotIn(needle, page)
+        for n in dom.iter():
+            self.assertNotIn(n.tag, ("link", "img", "iframe", "object", "embed", "video", "audio"))
+            self.assertFalse(any(k.startswith("on") for k in n.attrs))
+            for attr in ("src", "href", "action", "srcset", "poster"):
+                if attr in n.attrs:
+                    self.assertTrue(n.attrs[attr].startswith("#"), (n.tag, attr, n.attrs[attr]))
+        self.assertIsNone(re.search(r"""["'(]\s*//""", page))
+        self.assertTrue(page.startswith("<!DOCTYPE html>"))
+        self.assertIn('<meta charset="utf-8">', page)
+        self.assertIn("prefers-color-scheme: dark", page)
+
+    def test_ET_T24_script_text_is_constant(self):
+        texts = []
+        for mutate in (None, _hostile, _second_example):
+            with tempfile.TemporaryDirectory() as tmp:
+                dom = parse(etat.build(copy_example(tmp, mutate)))
+            texts.append(find(dom, "script")[0].raw_text())
+        self.assertEqual(texts[0], texts[1])
+        self.assertEqual(texts[0], texts[2])
+        self.assertEqual(texts[0], etat.SCRIPT)
+        self.assertTrue(etat.SCRIPT.strip())
+        with tempfile.TemporaryDirectory() as tmp:
+            other = etat.build(copy_example(tmp, _second_example))
+        self.assertNotEqual(other, etat.build(NOMINAL))
+
+    def test_ET_T25_no_file_text_in_script(self):
+        decisions, specs, sources, roadmap = etat.load_all(NOMINAL)
+        words = ["Décision acceptée", "Décision proposée", "alpha2000", "Un livre", "Un article",
+                 "Question ouverte", "Une réserve", "a.md", "alpha.md", "objectif un", "livrable un",
+                 "noyau", "Noyau minimal"]
+        words += [d.file for d in decisions] + [d.subject for d in decisions]
+        words += [s.key for s in sources] + [s.path for s in specs]
+        words += [s.title for s in roadmap.steps if s.title]
+        for w in words:
+            self.assertNotIn(w, etat.SCRIPT, w)
+        # data are carried by attributes of the HTML, not by the script
+        page = etat.build(NOMINAL)
+        self.assertIn('data-statut="acceptée, provisoire"', page)
+        self.assertIn('data-phase="1"', page)
+
+
+class TestPhaseErrors(ErrorCaseMixin, unittest.TestCase):
+    def test_phase_section_missing(self):
+        def drop_phase_3(r):
+            path = Path(r) / "docs/feuille-de-route.md"
+            text = path.read_text(encoding="utf-8")
+            a, b = text.index("### Phase 3"), text.index("### Phase 4")
+            path.write_text(text[:a] + text[b:], encoding="utf-8")
+        self.check_case(("phase_3_absente", drop_phase_3, "docs/feuille-de-route.md", None, "Phase 3"))
+
+    def test_phase_without_objective(self):
+        self.check_case((
+            "sans_objectif", lambda r: edit(r, "docs/feuille-de-route.md", "- **Objectif** : objectif deux.\n", ""),
+            "docs/feuille-de-route.md",
+            lambda r: line_of(r, "docs/feuille-de-route.md", "### Phase 2"), "Objectif"))
 
 
 if __name__ == "__main__":

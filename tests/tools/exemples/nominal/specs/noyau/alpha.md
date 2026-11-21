@@ -11,3 +11,5 @@
 ## 9. Réserves à la validation
 
 - **Une réserve** : texte. Bloque : T1.
+- **Réserve au verbe bloquant** : texte. Bloquant : T2, T3. Suite de la réserve.
+- **Réserve sans mention** : texte sans indication de ce qu'elle bloque.

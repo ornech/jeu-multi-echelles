@@ -201,3 +201,12 @@ Aucune règle de jeu ; aucune source bibliographique requise. Les exigences déc
 - **Termes de glossaire à ajouter avant le code** (Q11). Bloque : l'écriture de `tools/etat.py`.
 
 Rien dans cette spécification n'est marqué vérifié.
+
+## 11. Précisions de mise en œuvre
+
+Ajoutées à l'étape 2 du plan de code, à valider par JF.
+
+- **Fenêtre de 150 caractères, lecture littérale.** Le marqueur (« fermée par » ou « validée par jf ») doit tenir entièrement dans les 150 premiers caractères de la ligne de la question. ET-T31 est lu ainsi.
+- **Une seule erreur par exécution.** L'outil signale la première erreur rencontrée et s'arrête ; la page n'est pas écrite.
+- **Numéro de ligne.** Il n'est donné que lorsque la ligne existe (par exemple, une section « Phase N » absente n'a pas de ligne).
+- **Statuts des cas d'usage.** Ceux de `specs/cas-usage/` sont : « retenu comme cas de conception », en plus des statuts de spécification de 3.2.
