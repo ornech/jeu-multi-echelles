@@ -10,7 +10,7 @@ Une page HTML autonome, `docs/etat.html`, générée par `python3 tools/etat.py`
 
 ## 2. Exigences couvertes
 
-Cet outil ne couvre aucune exigence A ou B de `docs/architecture.md`. Ses propres exigences sont numérotées `ET-R1` à `ET-R12` ; elles précisent le principe de `CLAUDE.md` « Vérification » et la feuille de route (`docs/feuille-de-route.md`).
+Cet outil ne couvre aucune exigence A ou B de `docs/architecture.md`. Ses propres exigences sont numérotées `ET-R1` à `ET-R21` ; elles précisent le principe de `CLAUDE.md` « Vérification » et la feuille de route (`docs/feuille-de-route.md`).
 
 | Exigence | Énoncé | Source de données |
 | --- | --- | --- |
@@ -27,6 +27,16 @@ Cet outil ne couvre aucune exigence A ou B de `docs/architecture.md`. Ses propre
 | ET-R11 | Statut inconnu, fichier absent ou format illisible : message d'erreur précis (fichier, ligne, cause), code de sortie non nul, aucune page écrite ni modifiée. | — |
 | ET-R12 | Page autonome : un seul élément `<script>` intégré, sans attribut `src`, au texte constant, sans donnée lue ; aucun attribut `on…=` ; aucune URL ni ressource externe (pas de CDN, pas de police distante). Page entièrement lisible avec JavaScript désactivé : le script ne fait que filtrer et déplier. | — |
 | ET-R13 | Hook Git local de régénération : `.githooks/post-commit`, versionné, activé par la commande explicite `git config core.hooksPath .githooks`, qui lance `python3 tools/etat.py` (Git n'offre pas de hook après un push). Le hook ne bloque jamais un commit : il sort toujours avec le code 0, même si l'outil échoue ; une erreur de l'outil va sur la sortie d'erreur ; le hook ne contient que l'appel, aucune logique. | — |
+| ET-R14 | **À valider par JF.** Structure de la page : en-tête (titre, date de mise à jour), puis une section « Vue d'ensemble » (`id="vue-ensemble"`), puis une section « Détail » (`id="detail"`) qui reprend sans aucun changement de contenu la page actuelle (encadré de la phase et de l'étape en cours, bandeau, tableau « De la décision au code », compteurs, détail des phases, décisions, questions et réserves, sources). | `docs/feuille-de-route.md` ; fichiers lus par ailleurs |
+| ET-R15 | **À valider par JF.** Bandeau des phases de la Vue d'ensemble : une case par phase, de 0 à 6 ; l'état de chaque case est écrit en toutes lettres (franchie, en cours, à venir, à définir, non franchie) ; la phase en cours est repérée par son libellé et par une forme (contour épais), non par la couleur seule ; chaque case est un lien vers le `<details id="phase-N">` du Détail. | `docs/feuille-de-route.md`, en-tête et sections « Phase N » |
+| ET-R16 | **À valider par JF.** Progression de la phase en cours : une barre segmentée, un segment par ligne du tableau « De la décision au code », dans l'ordre de la colonne « Ordre », colorée et dessinée selon l'état de l'étape (3.5) ; sous la barre, une phrase de synthèse chiffrée (étapes spécifiées, dont avec réserves ; en brouillon ; à venir). Aucun pourcentage n'est affiché, et la page le dit pour la porte de la phase en cours : ses critères ne se vérifient qu'après l'écriture du code. | section courante de la feuille de route (3.3) ; statuts des fichiers cités |
+| ET-R17 | **À valider par JF.** Graphe des dépendances : un nœud par étape du tableau ; un arc plein A → B quand le fichier de B cite le chemin du fichier de A ; un arc en pointillés pour l'ordre prévu d'une étape sans fichier ; colonnes calculées sur les arcs, de façon déterministe (3.5). Un couple de citations réciproques donne un seul arc (règle en 3.5, Q15). La page dit que les arcs sont des citations entre fichiers, non des dépendances prouvées. | section courante de la feuille de route (3.3) ; texte des fichiers cités |
+| ET-R18 | **À valider par JF.** Interaction du graphe : un clic, ou Entrée, sur un nœud met en évidence ses arcs et affiche son détail (état, fichier, réserves ouvertes) ; sans JavaScript, le détail de chaque nœud reste lisible dans une liste placée sous le graphe, et les nœuds restent des liens vers ces détails. | statuts et réserves des fichiers cités |
+| ET-R19 | **À valider par JF.** Rythme : nombre de commits par jour, lu dans l'historique Git du dépôt par un sous-processus en lecture seule. Git est optionnel : Git absent, racine qui n'est pas la racine d'un dépôt, dépôt sans historique ou commande en échec : la section est omise et remplacée par une phrase, sans erreur ni code de sortie non nul. La sortie ne dépend que de l'état du dépôt (fichiers et historique), ni de l'heure ni du fuseau de la machine. La page dit que la courbe n'a de sens qu'après plusieurs semaines, la feuille de route interdisant les dates tant que la vélocité n'est pas mesurée. | historique Git (3.1) |
+| ET-R20 | **À valider par JF.** Schémas de la Vue d'ensemble : SVG statique, produit par Python et inséré dans le HTML ; le seul `<script>` reste constant et sans donnée (la mise en évidence ne lit que des attributs) ; tout texte lu dans un fichier, noms de fichiers compris, est échappé ; les identifiants SVG sont uniques sur la page et construits sans texte lu (numéros seulement) ; chaque schéma porte un `<title>` et un `<desc>` ; un état n'est jamais porté par la couleur seule (tirets pour « brouillon » et « à écrire », libellé en toutes lettres) ; aucun rouge ; contraste lisible (Q23). | — |
+| ET-R21 | **À valider par JF.** Navigation de la Vue d'ensemble : une ancre vers chaque bloc (bandeau, progression, dépendances, rythme, Détail) dans le menu d'ancres ; toutes les commandes sont des éléments natifs focalisables (`a href`, `button`, `summary`) ; navigation complète au clavier. | — |
+
+ET-R14 à ET-R21, ET-I9, ET-I10, §3.5, ET-T39 à ET-T64 et Q14 à Q26 sont **à valider par JF** : la modification du 2026-11-21 (Vue d'ensemble) n'est ni validée ni codée.
 
 Le filtre de ET-R4 et le dépliage de ET-R1 sont des améliorations par JavaScript : sans lui, toutes les décisions et tous les contenus de phase restent visibles. Le comportement du script n'est pas testé automatiquement (ET-T23, réserve en section 10).
 
@@ -40,6 +50,7 @@ Le filtre de ET-R4 et le dépliage de ET-R1 sont des améliorations par JavaScri
 | entrée | spécifications | ligne `- Statut : …` (3e ligne) de chaque fichier `specs/**/*.md` existant, hors `_gabarit-*.md` ; sections « Questions ouvertes » et « Réserves à la validation » |
 | entrée | bibliographie | champ `status` de chaque entrée de `docs/sources.bib` |
 | entrée | feuille de route | date « Mise à jour », phase en cours, sections « Phase N » (objectif, livrables, porte), section courante (3.3) |
+| entrée (optionnelle) | historique Git | date de l'auteur de chaque commit de `HEAD` (3.5, Q20) ; absent ou inutilisable : voir ET-R19 |
 | sortie | page | `docs/etat.html`, UTF-8, un seul fichier, ignoré par git (Q2) |
 | sortie | diagnostic | messages sur l'erreur standard ; code de sortie 0 ou non nul |
 
@@ -104,6 +115,33 @@ Limites connues de la règle (réserves, section 10) :
 - une question fermée qui garde un reste ouvert (par exemple Q3 de `specs/noyau/hasard-a-compteur.md` : « Restent ouverts : … ») est classée fermée ; son reste n'est visible que dans les réserves à la validation de sa spécification (ET-R5) ;
 - « fermée par » dans les 150 premiers caractères d'une question ouverte (par exemple « sera fermée par une décision ») la fait classer fermée à tort.
 
+### 3.5 Vue d'ensemble (à valider par JF)
+
+Toute cette section est à valider par JF. Rien n'y est tranché par JF : les choix sont des propositions, posées en questions ouvertes (Q14 à Q26).
+
+**Blocs et ancres.** Dans l'ordre : `#vue-ensemble` (titre de niveau 2) contenant `#vue-phases` (bandeau), `#vue-progression` (barre), `#vue-dependances` (graphe et liste des détails), `#vue-rythme` (commits par jour) ; puis `#detail` (titre de niveau 2) contenant la page actuelle inchangée (Q14).
+
+**Étapes.** Les étapes sont les lignes du tableau « De la décision au code » (3.3) ; leur numéro est la colonne « Ordre ». L'état d'une étape vient de la colonne « État » ou du statut du fichier (3.2, 3.3) ; il appartient à l'une des familles : acceptée, validée, retenue (regroupées sous « spécifiée »), validée avec réserves, proposée, brouillon, à écrire, à faire.
+
+**Arcs pleins (citations).** Pour deux étapes A et B distinctes dont les colonnes « Fichier » sont renseignées, l'arc A → B existe quand le texte du fichier de B contient, comme sous-chaîne exacte et sensible à la casse, le chemin de A tel qu'il est écrit dans la colonne « Fichier ». Seuls les fichiers du tableau sont considérés. Le sens va du fichier cité vers le fichier qui cite. Cette détection est nouvelle : l'outil ne lit aujourd'hui que les cibles de « modifiée par » et « remplacée par » (3.2) ; voir Q18.
+
+**Citations réciproques.** Quand A cite B et B cite A, un seul arc est tracé, de l'étape d'ordre le plus bas vers l'étape d'ordre le plus haut, marqué « citation réciproque » dans son `<title>` (proposition, Q15). Exemple du dépôt réel : étapes 7 et 8, un seul arc 7 → 8.
+
+**Arcs en pointillés.** Une étape sans fichier est reliée par un arc en pointillés à l'étape qui la précède dans l'ordre du tableau (Q17). Un arc en pointillés exprime l'ordre prévu, pas une citation.
+
+**Couches (colonnes).** Calcul déterministe, indépendant de l'ordre de lecture des fichiers (proposition, Q16) : on ne retient pour le calcul que les arcs allant d'un ordre plus bas vers un ordre plus haut (pleins après règle de la citation réciproque, et pointillés) ; ils ne peuvent former de cycle. Couche d'une étape = 0 sans arc entrant retenu, sinon 1 + la plus grande couche de ses prédécesseurs. Un arc plein vers l'arrière non réciproque (le fichier cité a un ordre plus haut que le fichier qui cite) est tracé mais ne compte pas pour les couches. À l'intérieur d'une couche, les nœuds sont placés de haut en bas par ordre croissant de la colonne « Ordre ».
+
+**Mise en évidence.** Chaque nœud est un lien natif vers son détail ; un script constant, sans donnée, ajoute une classe aux arcs dont `data-de` ou `data-vers` désigne le nœud activé et affiche son détail (Q19).
+
+**Rythme.** Commits par jour : `git rev-parse --show-toplevel` doit désigner la racine passée à l'outil, puis `git log --format=%ad --date=short HEAD` (date de l'auteur, dans le fuseau enregistré dans le commit, donc indépendante de la machine ; environnement `LC_ALL=C`). Le rythme se compte des jours à partir du dernier commit, sans jamais lire l'horloge. Plage, jours sans commit et présentation : Q21. Toute autre situation (Git absent, racine différente, aucun commit, code de sortie non nul, sortie illisible) omet la section (ET-R19).
+
+**Textes imposés sur la page** (comparés littéralement par les tests) :
+
+- sous le graphe : « Les arcs sont des citations entre fichiers, pas des dépendances prouvées. » ;
+- sous la barre : « La porte G1 n'a pas de pourcentage : ses critères ne se vérifient qu'après l'écriture du code. » (le nom de la porte est celui de la phase en cours ; « G1 » pour la phase 1) ;
+- sous la courbe : « Cette courbe n'a de sens qu'après plusieurs semaines : la feuille de route interdit toute date tant que la vélocité n'est pas mesurée. » ;
+- à la place de la section rythme : « Historique Git indisponible : le rythme n'est pas affiché. »
+
 ## 4. Invariants
 
 - **ET-I1** : la page contient exactement un élément `<script>`, sans attribut `src`, aucun attribut `on…=`, aucune URL absolue, aucun `<link>`, `<img>`, `<iframe>` ou `<script>` à source externe.
@@ -114,6 +152,8 @@ Limites connues de la règle (réserves, section 10) :
 - **ET-I6** : la somme des compteurs par statut est égale au nombre d'objets lus (décisions, spécifications, sources) ; aucun objet n'est compté deux fois ni omis.
 - **ET-I7** : l'outil ne modifie aucun fichier source (lecture seule hors `docs/etat.html`).
 - **ET-I8** : le texte de l'élément `<script>` est constant : identique octet pour octet quelles que soient les entrées, et ne contient aucun texte lu dans un fichier. Les données (statut de chaque décision, état de chaque phase) sont portées par des attributs HTML échappés.
+- **ET-I9** (à valider par JF) : la sortie ne dépend que de l'état du dépôt, c'est-à-dire de ses fichiers et de son historique Git ; ni de l'heure, ni du fuseau, ni de la machine, ni de l'ordre de lecture des fichiers. Une réécriture de l'historique change légitimement la section rythme.
+- **ET-I10** (à valider par JF) : les schémas sont du SVG statique ; leurs identifiants sont uniques sur la page et construits sans texte lu ; chacun porte `<title>` et `<desc>` ; aucun ne contient de script ni de donnée lue autrement qu'échappée.
 
 ## 5. Critères d'acceptation
 
@@ -157,8 +197,34 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 | `ET-T34` | ET-R13 | Le hook, exécuté dans un dépôt d'exemple où l'outil échoue (statut inconnu), sort avec le code 0 et le commit n'est pas bloqué. | négatif |
 | `ET-T35` | ET-R13, ET-R11 | Dans le même cas, le message d'erreur de l'outil est écrit sur la sortie d'erreur et rien sur la sortie standard. | négatif |
 | `ET-T36` | ET-R13 | Le hook, dans un dépôt d'exemple valide, sort avec le code 0 et `docs/etat.html` est régénéré. | propriété |
-| `ET-T37` | ET-R13 | Le fichier `.githooks/post-commit` ne contient que l'appel à `python3 tools/etat.py` (et l'interpréteur, la sortie 0) : aucune condition, aucune boucle, aucune lecture de fichier ; contrôle textuel. | négatif |
+| `ET-T37` | ET-R13 | Le fichier `.githooks/post-commit` ne contient que l'appel à `python3 tools/etat.py`, éventuellement suivi de la construction `\|\| true` (qui rend la sortie 0 exigée par ET-T34 même si l'outil échoue) ; toute autre condition, toute boucle, toute lecture de fichier est interdite ; contrôle textuel : le fichier, hors ligne d'interpréteur et commentaires, est exactement l'appel avec ou sans `\|\| true`. | négatif |
 | `ET-T38` | ET-R13 | Le hook est exécutable et, tant que `core.hooksPath` n'est pas configuré, aucun hook ne tourne : l'activation est la seule commande `git config core.hooksPath .githooks` (test manuel, par JF). | manuel |
+| `ET-T39` | ET-R14 | **À valider par JF.** La page contient, dans cet ordre, l'en-tête, le titre de niveau 2 « Vue d'ensemble » (`id="vue-ensemble"`), puis « Détail » (`id="detail"`) ; le fragment HTML de « Détail » est égal, octet pour octet, au corps de la page d'avant la modification, enregistré en fichier de référence dans `tests/tools/exemples/` (aucun contenu existant n'est changé). | propriété |
+| `ET-T40` | ET-R15 | Sur l'exemple nominal, le bandeau de la Vue d'ensemble contient sept cases (0 à 6) ; chacune porte son état en toutes lettres ; celle de la phase en cours porte « en cours » et une classe de contour épais ; chaque case est un `<a href="#phase-N">` dont la cible existe dans le Détail. | propriété |
+| `ET-T41` | ET-R16 | La barre contient autant de segments que de lignes du tableau d'exemple, dans l'ordre de « Ordre » ; chaque segment porte son numéro et, dans son `<title>`, son état en toutes lettres ; la phrase de synthèse donne les effectifs attendus de l'exemple (spécifiées, dont avec réserves ; brouillon ; à venir) et leur somme égale le nombre de segments. | propriété |
+| `ET-T42` | ET-R16 | Aucun nombre suivi de `%` n'apparaît dans le texte visible de la Vue d'ensemble ; la phrase imposée sur la porte G1 (3.5) est présente. | négatif |
+| `ET-T43` | ET-R17 | Dans un exemple où le fichier de l'étape 3 cite le chemin du fichier de l'étape 2, la page contient un arc plein 2 → 3 ; elle ne contient aucun arc plein sans citation correspondante ; la citation de son propre fichier et celle d'un fichier absent du tableau ne créent aucun arc. | propriété |
+| `ET-T44` | ET-R17 | Les couches de l'exemple sont égales aux valeurs attendues, et la page est identique octet pour octet quand l'ordre de lecture des fichiers fourni par un système de fichiers simulé est inversé. | métamorphique |
+| `ET-T45` | ET-R17, Q15 | Deux étapes qui se citent réciproquement (cas des étapes 7 et 8 du dépôt réel) donnent un seul arc, dans le sens fixé en 3.5 ; le sens inverse est absent ; l'arc porte la mention « citation réciproque » dans son `<title>`. | propriété |
+| `ET-T46` | ET-R17, Q16 | Un arc vers l'arrière non réciproque est tracé mais exclu du calcul des couches ; un cycle de trois étapes (A cite B, B cite C, C cite A) se termine, sans erreur, avec des couches définies. | négatif |
+| `ET-T47` | ET-R17, Q17 | Une étape sans fichier (« à écrire », « à faire ») est un nœud portant son état en toutes lettres, relié à l'étape précédente du tableau par un arc en pointillés ; aucun arc plein ne la touche ; deux étapes sans fichier consécutives forment une chaîne en pointillés. | propriété |
+| `ET-T48` | ET-R20, ET-R10 | Un exemple dont un chemin de fichier du tableau contient `<`, `&`, `"`, `'`, une espace et un accent (le fichier existe et est cité par une autre étape) produit une page où ce texte est échappé, un arc correct, et des identifiants SVG limités aux caractères `a-z`, `0-9` et `-`. | négatif |
+| `ET-T49` | ET-R20, ET-I10 | Les attributs `id` de toute la page (Vue d'ensemble et Détail) sont uniques ; chaque `<svg>` commence par un `<title>` puis un `<desc>` non vides, référencés par `aria-labelledby`. | propriété |
+| `ET-T50` | ET-R20, ET-R6 | Chaque segment et chaque nœud d'état « brouillon » ou « à écrire » porte un attribut ou une classe de tirets ; chacun contient son état en toutes lettres ; les couleurs de la feuille de style et des SVG appartiennent à la liste fermée de Q23 (aucun rouge) ; le contraste calculé de chaque paire texte/fond de la liste atteint le seuil de Q23. | propriété |
+| `ET-T51` | ET-R18 | La page, après suppression de l'élément `<script>`, contient encore pour chaque nœud un détail (état, fichier, réserves ouvertes, ou « aucune réserve ouverte ») dans la liste sous le graphe ; chaque nœud est un `<a href="#…">` dont la cible existe. | propriété |
+| `ET-T52` | ET-R18, ET-I8 | Les arcs portent des attributs `data-de` et `data-vers` (numéros d'étapes) ; la page contient toujours exactement un `<script>`, constant, sans donnée lue ; ET-T24 et ET-T25 passent sur la page complète. | négatif |
+| `ET-T53` | ET-R19, ET-I9 | Un dépôt Git d'exemple, créé dans un dossier temporaire, avec des commits aux dates fixées par `GIT_AUTHOR_DATE` et `GIT_COMMITTER_DATE` (dont deux le même jour et un jour sans commit), produit les comptes attendus par jour, jour sans commit à zéro. | propriété |
+| `ET-T54` | ET-R19, ET-I9 | Le même dépôt, avec les variables d'environnement `TZ` et la date de la machine modifiées, produit la même page, octet pour octet. | métamorphique |
+| `ET-T55` | ET-R19 | Racine sans Git (dossier sans `.git`), Git absent du `PATH`, dépôt initialisé sans commit : la section est omise, remplacée par la phrase imposée (3.5), le code de sortie est 0, le reste de la page est identique. | négatif |
+| `ET-T56` | ET-R19, Q20 | Une racine d'exemple située dans un sous-dossier d'un autre dépôt Git (cas de `tests/tools/exemples/` dans le dépôt réel) n'utilise pas l'historique de ce dépôt : la section est omise. | négatif |
+| `ET-T57` | ET-R19 | Un `git` factice dans le `PATH` qui sort avec un code non nul, ou écrit du texte inattendu, donne la section omise, le code 0, aucune erreur ; il n'est appelé qu'avec les sous-commandes `rev-parse` et `log`, jamais avec une commande qui écrit (ET-I7). | négatif |
+| `ET-T58` | ET-R19 | Quand la section est affichée, la phrase imposée sur le sens de la courbe (3.5) est présente ; la page ne contient aucune date autre que celles lues dans les fichiers ou dans l'historique (ET-T11 étendu). | propriété |
+| `ET-T59` | ET-R21, ET-R7 | Chaque bloc de la Vue d'ensemble a un `id` et un lien dans le menu d'ancres ; toute ancre `#…` de la page a une cible ; ET-T09 passe sur la page complète. | propriété |
+| `ET-T60` | ET-R9, ET-I2 | Deux appels de `build` sur l'exemple nominal, et deux sur le dépôt Git d'exemple, sont identiques octet pour octet. | métamorphique |
+| `ET-T61` | ET-R11, ET-I5 | Un fichier cité dans le tableau 3.3 qui n'est pas en UTF-8 donne une seule erreur (fichier, cause), un code non nul, et `docs/etat.html` préexistant est inchangé. | négatif |
+| `ET-T62` | ET-R14 à ET-R19 | Dans `tests/tools/test_etat_depot_reel.py`, sur le dépôt réel : code 0 ; autant de segments et de nœuds que de lignes du tableau lu ; un seul arc entre les étapes 7 et 8 ; identifiants uniques ; l'arborescence n'est pas modifiée hors `docs/etat.html`. | porte |
+| `ET-T63` | ET-R19, ET-T20 | Les importations restent dans la bibliothèque standard ; `subprocess` n'est utilisé que pour appeler `git` (liste d'arguments, sans interpréteur de commandes). | propriété |
+| `ET-T64` | ET-R17, ET-R18, ET-R21 | **Manuel, par JF** : ouvrir la page, parcourir la Vue d'ensemble au clavier seul, activer un nœud par Entrée et vérifier la mise en évidence et le détail, désactiver JavaScript et vérifier que tout reste lisible, lire les schémas en niveaux de gris. Le script de mise en évidence n'est pas testé automatiquement (réserve en section 10). | manuel |
 
 ## 6. Cas limites
 
@@ -170,6 +236,10 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 - L'outil lit tous les fichiers `specs/**/*.md` qui existent, sans dossier obligatoire.
 - Règle unique de reconnaissance des questions (3.4), avec deux limites : une question fermée qui garde un reste ouvert est classée fermée (son reste n'est visible que dans les réserves de sa spécification) ; « fermée par » dans les 150 premiers caractères d'une question ouverte la fait classer fermée à tort.
 - Page très longue (une centaine de décisions) : la page reste lisible avec JavaScript désactivé (tableau complet, pas de pagination).
+- Vue d'ensemble, tableau sans aucune citation entre fichiers : graphe sans arc plein, pas une erreur.
+- Vue d'ensemble, tableau d'une seule étape : une couche, aucun arc.
+- Vue d'ensemble, deux étapes qui citent le même fichier : voir Q18.
+- Vue d'ensemble, fichier cité du tableau illisible (non UTF-8) : erreur (ET-R11), car sa lecture est nécessaire aux arcs.
 - Caractères non ASCII (accents, `×`, `≥`) : page en UTF-8 avec déclaration de jeu de caractères.
 
 ## 7. Questions ouvertes
@@ -187,6 +257,19 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 - **Q11** (validée par JF le 2026-11-21, en bloc) Glossaire : les termes « porte », « jalon », « phase », « réserve à la validation » sont utilisés ; vérifier leur présence dans `docs/glossaire.md` avant tout code. Bloque : écriture du script.
 - **Q12** (fermée par décision de JF le 2026-11-21) Format des questions des cas d'usage. Réponse : une seule règle de reconnaissance (3.4), fichiers existants inchangés. Options d'origine, écartées : (a) garder deux règles ; (b) harmoniser les cas d'usage sur le format A (modifie des fichiers validés) ; (c) autre.
 - **Q13** (fermée par décision de JF le 2026-11-21) Écarts du format A à la règle de JF (« Fermée par D1 » ; Q3 de `hasard-a-compteur.md` avec « Restent ouverts »). Réponse : même règle unique, fichiers inchangés ; « Fermée par D1 » est classée fermée ; le reste ouvert de Q3 reste une limite connue. Options d'origine, écartées : élargir les marqueurs, ajouter un marqueur de reste ouvert, corriger les deux lignes.
+- **Q14** (ouverte, à valider par JF) Place de l'existant et doublon du bandeau. Proposition : l'en-tête (titre, date) reste en haut ; tout le reste de la page actuelle, encadré « Phase en cours » et bandeau compris, descend sans changement sous « Détail » ; le bandeau de la Vue d'ensemble est donc un second bandeau, plus compact, dont les cases renvoient au Détail. Le doublon est accepté pour ne rien modifier de l'existant. Bloque : ET-R14, ET-R15, ET-T39, ET-T40.
+- **Q15** (ouverte, à valider par JF) Règle de la citation réciproque. Proposition : un seul arc, de l'étape d'ordre le plus bas vers l'étape d'ordre le plus haut, marqué « citation réciproque » ; l'autre sens est omis. Variante écartée : arc à deux pointes (plus lisible mais change la géométrie des flèches). Bloque : ET-R17, ET-T45. JF a parlé des « cas 7 et 8 » : lus comme les étapes 7 et 8 du tableau (noyau `no_std`, structure du dépôt), qui se citent réciproquement dans le dépôt réel ; à confirmer.
+- **Q16** (ouverte, à valider par JF) Calcul des couches et cycles. Proposition : 3.5 (longest-path sur les arcs allant d'un ordre bas vers un ordre haut ; arcs vers l'arrière tracés, hors calcul ; ordre dans une couche = ordre du tableau). Bloque : ET-R17, ET-T44, ET-T46.
+- **Q17** (ouverte, à valider par JF) Étapes sans fichier. Proposition : un arc en pointillés depuis l'étape précédente du tableau ; l'étape se place une couche après elle. Variante : relier toutes les étapes sans fichier à la dernière étape avec fichier. Bloque : ET-T47.
+- **Q18** (ouverte, à valider par JF) Détection des citations. Constat : l'outil ne détecte pas aujourd'hui les chemins cités dans le texte des fichiers (il lit seulement les cibles de « modifiée par » et « remplacée par ») ; la détection est donc nouvelle, non réutilisée. Proposition : sous-chaîne exacte du chemin (tel qu'écrit dans la feuille de route) dans le texte du fichier citant, sensible à la casse, fichiers du tableau seulement ; deux étapes citant le même fichier : erreur de format (ET-R11), car les citations deviendraient ambiguës. Bloque : ET-R17, ET-T43.
+- **Q19** (ouverte, à valider par JF) Interaction du graphe avec un script constant. Proposition : nœuds = `<a href="#detail-etape-N">` dans le SVG ; arcs portant `data-de` et `data-vers` ; le script constant lit seulement ces attributs pour mettre en évidence (classe ajoutée aux arcs) et ouvrir le détail ; sans script, le lien mène au détail de la liste. Bloque : ET-R18, ET-T51, ET-T52.
+- **Q20** (ouverte, à valider par JF) Lecture de Git. Proposition : sous-processus `git` (liste d'arguments, sans interpréteur de commandes) ; `rev-parse --show-toplevel` doit égaler la racine, sinon Git est ignoré (les dépôts d'exemple de `tests/tools/exemples/` sont dans le dépôt réel : sans cette règle, ils liraient son historique) ; `log --format=%ad --date=short HEAD`, date de l'auteur, tous les commits de `HEAD` (fusions comprises) ; tout échec omet la section. Bloque : ET-R19, ET-T53 à ET-T57.
+- **Q21** (ouverte, à valider par JF) Plage et présentation du rythme. Proposition : les 60 derniers jours calendaires se terminant au jour du dernier commit (pas de lecture de l'horloge) ; les jours sans commit comptent zéro ; histogramme SVG accompagné d'un tableau texte replié (`<details>`) des mêmes valeurs, pour la lisibilité sans graphique. Bloque : ET-R19, ET-T53.
+- **Q22** (ouverte, à valider par JF) Sens de « chronologie » dans la demande. Proposition : pas de second schéma ; la chronologie est la lecture du graphe de gauche à droite (ordre de travail) et la courbe du rythme. Variante : ajouter au détail d'un nœud la date du premier commit de son fichier (`git log --diff-filter=A`), affichée seulement avec Git. Bloque : ET-R17, ET-R19.
+- **Q23** (ouverte, à valider par JF) Couleurs, motifs et contraste des schémas. Proposition : spécifiée (acceptée, validée, retenue) : vert plein ; validée avec réserves : vert plein avec libellé « avec réserves » ; brouillon : contour en tirets, fond orange clair ; à écrire : contour en tirets, fond gris clair ; à faire : contour plein, fond blanc. Liste fermée de couleurs fixée dans le script, aucun rouge ; contraste texte/fond de 4,5 : 1 au moins, contours et arcs de 3 : 1 au moins (calcul WCAG fait dans le test ET-T50). Bloque : ET-R20, ET-T50.
+- **Q24** (ouverte, à valider par JF) Phrase de synthèse. Proposition : « N étapes spécifiées (dont M avec réserves), K en brouillon, L à venir sur T » ; « spécifiée » regroupe acceptée, validée, retenue et validée avec réserves ; « brouillon » regroupe brouillon et proposée ; « à venir » regroupe à écrire et à faire. Bloque : ET-R16, ET-T41.
+- **Q25** (ouverte, à valider par JF) Statut du document après cette modification. Proposition : ne pas le modifier ici (comme pour le hook) ; JF dit s'il doit repasser en brouillon tant que ET-R14 à ET-R21 ne sont pas validées. Bloque : rien.
+- **Q26** (ouverte, à valider par JF) Glossaire. Proposition : ajouter avant tout code « Vue d'ensemble », « étape » (de la feuille de route), « arc » et « citation » à `docs/glossaire.md`. Bloque : l'écriture du code de la Vue d'ensemble.
 
 ## 8. Sources
 
@@ -198,7 +281,9 @@ Aucune règle de jeu ; aucune source bibliographique requise. Les exigences déc
 - `.gitignore` : ajouter `docs/etat.html`.
 - `docs/feuille-de-route.md` : ajouter la section « Étape en cours » au format de 3.3 (modification à faire par JF ou sur sa demande).
 - `.githooks/post-commit` : créer le hook (code, après validation de ET-R13 par JF) ; rien n'est créé tant que la modification n'est pas validée.
-- `docs/glossaire.md` : ajouter, s'ils sont absents, porte, jalon, phase, réserve à la validation.
+- `docs/glossaire.md` : ajouter, s'ils sont absents, porte, jalon, phase, réserve à la validation ; et, pour la Vue d'ensemble, les termes de Q26 (après validation).
+- Exécution sur GitHub Actions (régénération et tests de l'outil à chaque push, qui compléterait le hook local, Git n'offrant pas de hook après un push) : **non décidée**. Liée à la réserve Q7 de `specs/noyau/structure-du-depot.md` (systèmes d'exploitation et service d'intégration continue), qui doit être tranchée d'abord ; rien n'est créé en attendant.
+- `tools/etat.py` et `tests/tools/` : code de la Vue d'ensemble (ET-R14 à ET-R21) et tests ET-T39 à ET-T64, y compris le fichier de référence de ET-T39 ; rien n'est écrit avant validation par JF d'un plan de code.
 
 ## 10. Réserves à la validation
 
@@ -206,6 +291,11 @@ Aucune règle de jeu ; aucune source bibliographique requise. Les exigences déc
 - **Formats réels des spécifications possiblement divergents.** Les deux formes de questions de 3.4 sont connues ; d'autres peuvent apparaître. ET-T22, sur le dépôt réel, les révélera. Bloque : ET-T22.
 - **Règle des 150 caractères : faux classements possibles.** Une question fermée qui garde un reste ouvert est classée fermée ; une question ouverte contenant « fermée par » dans ses 150 premiers caractères est classée fermée à tort. ET-T22 sur le dépôt réel les révélera, ainsi que la relecture des réserves de chaque spécification. Bloque : l'exactitude de la liste des questions ouvertes affichée (ET-R5).
 - **Termes de glossaire à ajouter avant le code** (Q11). Bloque : l'écriture de `tools/etat.py`.
+
+- **Vue d'ensemble non validée** (ET-R14 à ET-R21, 3.5, Q14 à Q26). Bloque : tout code de la Vue d'ensemble.
+- **Détection des citations nouvelle** (Q18) : un chemin cité sous une autre forme (nom seul, lien relatif) n'est pas vu ; les arcs peuvent être incomplets. Bloque : l'exactitude du graphe, non son affichage.
+- **Mise en évidence du graphe non testée automatiquement** : ET-T64, manuel, par JF, la couvre.
+- **Rythme sans valeur avant plusieurs semaines** : la page le dit (3.5) ; aucune date n'en est tirée.
 
 Rien dans cette spécification n'est marqué vérifié.
 
@@ -226,3 +316,5 @@ Ajoutées à l'étape 2 bis (présentation), à valider par JF.
 - **Accents graves.** Dans les textes lus (objectifs, livrables, critères de porte, étapes, sujets, questions, réserves, titres de sources), un segment entre accents graves devient `<code>…</code>`, après échappement de son contenu et du reste du texte. Aucun autre rendu Markdown n'est fait. Un accent grave sans fermeture reste tel quel.
 
 Modification du 2026-11-21 (hook Git, ET-R13, ET-T34 à ET-T38, Q5), à valider par JF. Le statut du document n'est pas modifié ; JF dit s'il doit repasser en brouillon.
+
+Modification du 2026-11-21 (Vue d'ensemble : ET-R14 à ET-R21, ET-I9, ET-I10, 3.5, ET-T39 à ET-T64, Q14 à Q26 ; correction de ET-T37 pour `|| true` ; ligne GitHub Actions en section 9), à valider par JF. Le contenu existant de la page n'est pas modifié (il descend sous « Détail », ET-R14). Le statut du document n'est pas modifié (Q25).
