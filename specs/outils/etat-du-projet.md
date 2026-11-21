@@ -1,6 +1,6 @@
 # Composant d'outillage : état du projet (`docs/etat.html`)
 
-- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; Vue d'ensemble (ET-R14 à ET-R21) validée en bloc par JF le 2026-11-21 ; ET-R22, Q27 et le plan de code (section 12) restent à valider par JF
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; Vue d'ensemble (ET-R14 à ET-R22), ET-T39 à ET-T70, Q14 à Q27 et plan de code (section 12) validés par JF le 2026-11-21
 - Date : 2026-11-21
 - Porte visée : aucune (outil de pilotage, hors noyau ; voir Q1)
 
@@ -35,9 +35,9 @@ Cet outil ne couvre aucune exigence A ou B de `docs/architecture.md`. Ses propre
 | ET-R19 | Rythme : nombre de commits par jour, lu dans l'historique Git du dépôt par un sous-processus en lecture seule. Git est optionnel : Git absent, racine qui n'est pas la racine d'un dépôt, dépôt sans historique ou commande en échec : la section est omise et remplacée par une phrase, sans erreur ni code de sortie non nul. La sortie ne dépend que de l'état du dépôt (fichiers et historique), ni de l'heure ni du fuseau de la machine. La page dit que la courbe n'a de sens qu'après plusieurs semaines, la feuille de route interdisant les dates tant que la vélocité n'est pas mesurée. | historique Git (3.1) |
 | ET-R20 | Schémas de la Vue d'ensemble : SVG statique, produit par Python et inséré dans le HTML ; le seul `<script>` reste constant et sans donnée (la mise en évidence ne lit que des attributs) ; tout texte lu dans un fichier, noms de fichiers compris, est échappé ; les identifiants SVG sont uniques sur la page et construits sans texte lu (numéros seulement) ; chaque schéma porte un `<title>` et un `<desc>` ; un état n'est jamais porté par la couleur seule (tirets pour « brouillon » et « à écrire », libellé en toutes lettres) ; aucun rouge ; contraste lisible (Q23). | — |
 | ET-R21 | Navigation de la Vue d'ensemble : une ancre vers chaque bloc (bandeau, progression, dépendances, rythme, Détail) dans le menu d'ancres ; toutes les commandes sont des éléments natifs focalisables (`a href`, `button`, `summary`) ; navigation complète au clavier. | — |
-| ET-R22 | **À valider par JF.** Date du premier commit de l'étape : le détail de chaque étape dont la colonne « Fichier » est renseignée (liste sous le graphe, ET-R18) affiche la date du premier commit qui a ajouté son fichier, lue dans l'historique Git par un sous-processus en lecture seule (liste d'arguments, sans interpréteur de commandes), au plus un appel par étape ayant un fichier. Même règle que ET-R19 : Git absent, racine qui n'est pas la racine d'un dépôt, fichier sans historique (non suivi, non commité), commande en échec : la ligne est omise, sans erreur ni code de sortie non nul. Date de l'auteur ; la sortie ne dépend que de l'état du dépôt. Pas d'axe temps ni de second schéma. Fichier renommé : Q27. | historique Git (3.1) |
+| ET-R22 | Date d'ajout du fichier de l'étape à son chemin actuel : le détail de chaque étape dont la colonne « Fichier » est renseignée (liste sous le graphe, ET-R18) affiche, avec le libellé « Ajouté à ce chemin le <date> », la date du commit où son chemin actuel est apparu (un fichier renommé ou déplacé affiche la date du renommage, sans suivre l'historique sous l'ancien nom), lue dans l'historique Git par un sous-processus en lecture seule (liste d'arguments, sans interpréteur de commandes), au plus un appel par étape ayant un fichier. Même règle que ET-R19 : Git absent, racine qui n'est pas la racine d'un dépôt, fichier sans historique (non suivi, non commité), commande en échec : la ligne est omise, sans erreur ni code de sortie non nul. Date de l'auteur ; la sortie ne dépend que de l'état du dépôt. Pas d'axe temps ni de second schéma. Fichier renommé : Q27 (fermée, `--no-renames`, sans `--follow`). | historique Git (3.1) |
 
-ET-R14 à ET-R21, ET-I9, ET-I10, §3.5 (hors date du premier commit), ET-T39 à ET-T64 et Q14 à Q26 ont été **validés en bloc par JF le 2026-11-21** (Vue d'ensemble) ; ils ne sont pas encore codés. ET-R22, ET-T65 à ET-T70, Q27 et le plan de code (section 12) sont **à valider par JF**.
+ET-R14 à ET-R22, ET-I9, ET-I10, §3.5, ET-T39 à ET-T70, Q14 à Q27 et le plan de code (section 12) ont été **validés par JF le 2026-11-21** (Vue d'ensemble) ; ils ne sont pas encore codés.
 
 Le filtre de ET-R4 et le dépliage de ET-R1 sont des améliorations par JavaScript : sans lui, toutes les décisions et tous les contenus de phase restent visibles. Le comportement du script n'est pas testé automatiquement (ET-T23, réserve en section 10).
 
@@ -52,7 +52,7 @@ Le filtre de ET-R4 et le dépliage de ET-R1 sont des améliorations par JavaScri
 | entrée | bibliographie | champ `status` de chaque entrée de `docs/sources.bib` |
 | entrée | feuille de route | date « Mise à jour », phase en cours, sections « Phase N » (objectif, livrables, porte), section courante (3.3) |
 | entrée (optionnelle) | historique Git | date de l'auteur de chaque commit de `HEAD` (3.5, Q20) ; absent ou inutilisable : voir ET-R19 |
-| entrée (optionnelle) | premier commit d'un fichier | date de l'auteur du commit qui a ajouté le fichier d'une étape (3.5, ET-R22, Q27) ; absente ou inutilisable : ligne omise |
+| entrée (optionnelle) | ajout d'un fichier | date de l'auteur du commit où le chemin actuel du fichier d'une étape est apparu (3.5, ET-R22, Q27) ; absente ou inutilisable : ligne omise |
 | sortie | page | `docs/etat.html`, UTF-8, un seul fichier, ignoré par git (Q2) |
 | sortie | diagnostic | messages sur l'erreur standard ; code de sortie 0 ou non nul |
 
@@ -119,7 +119,7 @@ Limites connues de la règle (réserves, section 10) :
 
 ### 3.5 Vue d'ensemble
 
-Section validée en bloc par JF le 2026-11-21 (Q14 à Q26 fermées), à l'exception du paragraphe « Date du premier commit de l'étape » (ET-R22, Q27), à valider par JF.
+Section validée par JF le 2026-11-21 (Q14 à Q27 fermées).
 
 **Blocs et ancres.** Dans l'ordre : `#vue-ensemble` (titre de niveau 2) contenant `#vue-phases` (bandeau), `#vue-progression` (barre), `#vue-dependances` (graphe et liste des détails), `#vue-rythme` (commits par jour) ; puis `#detail` (titre de niveau 2) contenant la page actuelle inchangée (Q14).
 
@@ -137,7 +137,7 @@ Section validée en bloc par JF le 2026-11-21 (Q14 à Q26 fermées), à l'except
 
 **Rythme.** Commits par jour : `git rev-parse --show-toplevel` doit désigner la racine passée à l'outil, puis `git log --format=%ad --date=short HEAD` (date de l'auteur, dans le fuseau enregistré dans le commit, donc indépendante de la machine ; environnement `LC_ALL=C`). Le rythme se compte des jours à partir du dernier commit, sans jamais lire l'horloge. Plage, jours sans commit et présentation : Q21. Toute autre situation (Git absent, racine différente, aucun commit, code de sortie non nul, sortie illisible) omet la section (ET-R19).
 
-**Date du premier commit de l'étape (à valider par JF, ET-R22).** Pour chaque étape dont la colonne « Fichier » est renseignée, une seule commande, en lecture seule, liste d'arguments sans interpréteur, environnement `LC_ALL=C`, exécutée seulement si la vérification de la racine du rythme a réussi : `git -C <racine> --literal-pathspecs log --diff-filter=A --no-renames --format=%ad --date=short HEAD -- <chemin>` (`--no-renames` : voir Q27). La date retenue est la plus petite des dates renvoyées (format AAAA-MM-JJ, comparaison de chaînes), car un fichier supprimé puis rajouté en renvoie plusieurs. C'est la date de l'auteur, dans le fuseau enregistré dans le commit : la sortie ne dépend que de l'état du dépôt. Aucune commande pour une étape sans fichier. Sortie vide (fichier non suivi, ajouté mais non commité), code non nul, sortie illisible, Git absent ou racine différente : la ligne est omise, sans erreur. Affichage, dans le détail de l'étape : « Premier commit du fichier : AAAA-MM-JJ » ; aucun axe temps. Les sous-commandes autorisées restent `rev-parse` et `log` (ET-T57).
+**Date d'ajout du fichier de l'étape (ET-R22).** Pour chaque étape dont la colonne « Fichier » est renseignée, une seule commande, en lecture seule, liste d'arguments sans interpréteur, environnement `LC_ALL=C`, exécutée seulement si la vérification de la racine du rythme a réussi : `git -C <racine> --literal-pathspecs log --diff-filter=A --no-renames --format=%ad --date=short HEAD -- <chemin>` (`--no-renames`, sans `--follow` : Q27). La date retenue est celle du commit où le chemin actuel est apparu : un fichier renommé ou déplacé affiche la date du renommage. Si la commande renvoie plusieurs dates, la plus petite est retenue des dates renvoyées (format AAAA-MM-JJ, comparaison de chaînes), car un fichier supprimé puis rajouté en renvoie plusieurs. C'est la date de l'auteur, dans le fuseau enregistré dans le commit : la sortie ne dépend que de l'état du dépôt. Aucune commande pour une étape sans fichier. Sortie vide (fichier non suivi, ajouté mais non commité), code non nul, sortie illisible, Git absent ou racine différente : la ligne est omise, sans erreur. Affichage, dans le détail de l'étape : « Ajouté à ce chemin le AAAA-MM-JJ » ; aucun axe temps. Les sous-commandes autorisées restent `rev-parse` et `log` (ET-T57).
 
 **Textes imposés sur la page** (comparés littéralement par les tests) :
 
@@ -229,12 +229,12 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 | `ET-T62` | ET-R14 à ET-R22 | Dans `tests/tools/test_etat_depot_reel.py`, sur le dépôt réel : code 0 ; autant de segments et de nœuds que de lignes du tableau lu ; un seul arc entre les étapes 7 et 8 ; identifiants uniques ; l'arborescence n'est pas modifiée hors `docs/etat.html`. | porte |
 | `ET-T63` | ET-R19, ET-T20 | Les importations restent dans la bibliothèque standard ; `subprocess` n'est utilisé que pour appeler `git` (liste d'arguments, sans interpréteur de commandes). | propriété |
 | `ET-T64` | ET-R17, ET-R18, ET-R21 | **Manuel, par JF** : ouvrir la page, parcourir la Vue d'ensemble au clavier seul, activer un nœud par Entrée et vérifier la mise en évidence et le détail, désactiver JavaScript et vérifier que tout reste lisible, lire les schémas en niveaux de gris. Le script de mise en évidence n'est pas testé automatiquement (réserve en section 10). | manuel |
-| `ET-T65` | ET-R22, ET-I9 | **À valider par JF.** Dépôt Git d'exemple à dates fixées (`GIT_AUTHOR_DATE`, `GIT_COMMITTER_DATE`), fichier d'une étape ajouté le jour D1 puis modifié le jour D2 : le détail de l'étape affiche « Premier commit du fichier : D1 » ; une étape dont le fichier est ajouté un autre jour affiche sa propre date. | propriété |
-| `ET-T66` | ET-R22 | **À valider par JF.** Fichier d'une étape présent dans l'arborescence mais non suivi, ou ajouté à l'index sans commit : la ligne de date est omise, code 0, le reste de la page est identique. | négatif |
-| `ET-T67` | ET-R22, ET-R19 | **À valider par JF.** Git absent du `PATH`, racine sans `.git`, racine dans un sous-dossier d'un autre dépôt, dépôt sans commit, `git` factice en échec : aucune ligne de date, code 0, aucune erreur. | négatif |
-| `ET-T68` | ET-R22, Q27 | **À valider par JF.** Fichier d'une étape renommé (`git mv` puis commit) : la date affichée est celle fixée par la réponse à Q27 (proposition : date du commit de renommage) ; fichier supprimé puis rajouté : la date la plus ancienne. Le test consigne le choix de Q27. | négatif |
-| `ET-T69` | ET-R22, ET-R19 | **À valider par JF.** Avec un `git` factice qui enregistre ses appels : au plus un appel `log` par étape ayant un fichier, aucun pour une étape sans fichier ; les arguments sont exactement la liste de 3.5, sans interpréteur de commandes ; aucune autre sous-commande que `rev-parse` et `log` (ET-T57, ET-T63). | propriété |
-| `ET-T70` | ET-R22, ET-I9 | **À valider par JF.** Même dépôt avec `TZ` et la date de la machine modifiées : page identique octet pour octet ; un commit dont la date de l'auteur diffère de celle du validateur (`committer`) affiche la date de l'auteur. | métamorphique |
+| `ET-T65` | ET-R22, ET-I9 | Dépôt Git d'exemple à dates fixées (`GIT_AUTHOR_DATE`, `GIT_COMMITTER_DATE`), fichier d'une étape ajouté le jour D1 puis modifié le jour D2 : le détail de l'étape affiche « Ajouté à ce chemin le D1 » ; une étape dont le fichier est ajouté un autre jour affiche sa propre date. | propriété |
+| `ET-T66` | ET-R22 | Fichier d'une étape présent dans l'arborescence mais non suivi, ou ajouté à l'index sans commit : la ligne « Ajouté à ce chemin le … » est omise, code 0, le reste de la page est identique. | négatif |
+| `ET-T67` | ET-R22, ET-R19 | Git absent du `PATH`, racine sans `.git`, racine dans un sous-dossier d'un autre dépôt, dépôt sans commit, `git` factice en échec : aucune ligne de date, code 0, aucune erreur. | négatif |
+| `ET-T68` | ET-R22, Q27 | Fichier d'une étape renommé (`git mv` puis commit) : la date affichée est celle du commit de renommage, où le chemin actuel est apparu (Q27, option (a) : `--no-renames`, sans `--follow` ; le test consigne ce choix et vérifie que la commande ne contient pas `--follow`) ; fichier supprimé puis rajouté : la date la plus ancienne. | négatif |
+| `ET-T69` | ET-R22, ET-R19 | Avec un `git` factice qui enregistre ses appels : au plus un appel `log` par étape ayant un fichier, aucun pour une étape sans fichier ; les arguments sont exactement la liste de 3.5, sans interpréteur de commandes ; aucune autre sous-commande que `rev-parse` et `log` (ET-T57, ET-T63). | propriété |
+| `ET-T70` | ET-R22, ET-I9 | Même dépôt avec `TZ` et la date de la machine modifiées : page identique octet pour octet ; un commit dont la date de l'auteur diffère de celle du validateur (`committer`) affiche la date de l'auteur. | métamorphique |
 
 ## 6. Cas limites
 
@@ -251,7 +251,7 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 - Vue d'ensemble, deux étapes qui citent le même fichier : voir Q18.
 - Vue d'ensemble, fichier cité du tableau illisible (non UTF-8) : erreur (ET-R11), car sa lecture est nécessaire aux arcs.
 - Date du premier commit, fichier non suivi, ajouté sans commit, ou dépôt sans historique : la ligne est omise (ET-T66, ET-T67).
-- Date du premier commit, fichier renommé : tranché par Q27 (ET-T68) ; fichier supprimé puis rajouté : date la plus ancienne.
+- Date d'ajout, fichier renommé : date du renommage (Q27, ET-T68) ; fichier supprimé puis rajouté : date la plus ancienne.
 - Caractères non ASCII (accents, `×`, `≥`) : page en UTF-8 avec déclaration de jeu de caractères.
 
 ## 7. Questions ouvertes
@@ -282,7 +282,7 @@ Les tests utilisent `unittest` (bibliothèque standard) et des dépôts d'exempl
 - **Q24** (fermée par décision de JF du 2026-11-21) Phrase de synthèse. Proposition : « N étapes spécifiées (dont M avec réserves), K en brouillon, L à venir sur T » ; « spécifiée » regroupe acceptée, validée, retenue et validée avec réserves ; « brouillon » regroupe brouillon et proposée ; « à venir » regroupe à écrire et à faire. Bloque : ET-R16, ET-T41. Réponse : proposition retenue.
 - **Q25** (fermée par décision de JF du 2026-11-21) Statut du document après cette modification. Réponse : le statut reste « validée avec réserves » ; il ne repasse pas en brouillon. Proposition d'origine : ne pas le modifier, JF disant s'il doit repasser en brouillon.
 - **Q26** (fermée par décision de JF du 2026-11-21) Glossaire. Proposition : ajouter avant tout code « Vue d'ensemble », « étape » (de la feuille de route), « arc » et « citation » à `docs/glossaire.md`. Bloque : l'écriture du code de la Vue d'ensemble. Réponse : proposition retenue.
-- **Q27** (ouverte, à valider par JF) Fichier renommé : date du premier commit d'un fichier déplacé. Constat : par défaut `git log` détecte les renommages ; avec `--diff-filter=A`, un fichier renommé n'apparaît donc pas comme ajouté sous son nom actuel et la ligne serait omise. Proposition (a) : `--no-renames`, sans `--follow` : la date est celle du commit où le chemin actuel est apparu (renommage compris) ; simple, déterministe, un appel. Variante (b) : `--follow` : date de l'ajout initial sous l'ancien nom, plus fidèle à l'âge de l'étape, mais dépendante de l'heuristique de détection de renommage (seuil de similarité) et limitée à un chemin. Effet visible pour JF : la date affichée d'une étape dont le fichier a été déplacé. Bloque : ET-R22, ET-T68.
+- **Q27** (fermée par décision de JF du 2026-11-21, option (a)) Fichier renommé : date affichée pour un fichier déplacé. Constat : par défaut `git log` détecte les renommages ; avec `--diff-filter=A`, un fichier renommé n'apparaît donc pas comme ajouté sous son nom actuel et la ligne serait omise. Réponse de JF : option (a) retenue, libellé « Ajouté à ce chemin le <date> ». Option (a) : `--no-renames`, sans `--follow` : la date est celle du commit où le chemin actuel est apparu (renommage compris) ; simple, déterministe, un appel. Option (b), écartée : `--follow` : date de l'ajout initial sous l'ancien nom, plus fidèle à l'âge de l'étape, mais dépendante de l'heuristique de détection de renommage (seuil de similarité) et limitée à un chemin. Effet visible : la date affichée d'une étape dont le fichier a été déplacé est celle du renommage.
 
 ## 8. Sources
 
@@ -293,21 +293,19 @@ Aucune règle de jeu ; aucune source bibliographique requise. Les exigences déc
 - `CLAUDE.md`, section « Organisation du dépôt » : ajouter `specs/outils/` (spécifications des outils de pilotage).
 - `.gitignore` : ajouter `docs/etat.html`.
 - `docs/feuille-de-route.md` : ajouter la section « Étape en cours » au format de 3.3 (modification à faire par JF ou sur sa demande).
-- `.githooks/post-commit` : créer le hook (ET-R13 et ET-T34 à ET-T38 validés par JF le 2026-11-21) ; création à l'étape (d) du plan de code (section 12), après validation de ce plan.
-- `docs/glossaire.md` : ajouter, s'ils sont absents, porte, jalon, phase, réserve à la validation ; et, pour la Vue d'ensemble, les termes de Q26 : ajoutés le 2026-11-21 (« Vue d'ensemble », « étape », « arc », « citation » ; équivalents anglais `overview`, `step`, `edge`, `citation` à valider par JF).
+- `.githooks/post-commit` : créer le hook (ET-R13 et ET-T34 à ET-T38 validés par JF le 2026-11-21) ; création à l'étape 1 du plan de code (section 12), indépendante de la Vue d'ensemble.
+- `docs/glossaire.md` : ajouter, s'ils sont absents, porte, jalon, phase, réserve à la validation ; et, pour la Vue d'ensemble, les termes de Q26 : ajoutés le 2026-11-21 (« Vue d'ensemble », « étape », « arc », « citation » ; équivalents anglais `overview`, `step`, `edge`, `citation` validés par JF le 2026-11-21).
 - Exécution sur GitHub Actions (régénération et tests de l'outil à chaque push, qui compléterait le hook local, Git n'offrant pas de hook après un push) : **non décidée**. Liée à la réserve Q7 de `specs/noyau/structure-du-depot.md` (systèmes d'exploitation et service d'intégration continue), qui doit être tranchée d'abord ; rien n'est créé en attendant.
-- `tools/etat.py` et `tests/tools/` : code de la Vue d'ensemble (ET-R14 à ET-R21) et tests ET-T39 à ET-T64, y compris le fichier de référence de ET-T39 ; et ET-T65 à ET-T70 ; rien n'est écrit avant validation par JF du plan de la section 12.
+- `tools/etat.py` et `tests/tools/` : code de la Vue d'ensemble (ET-R14 à ET-R21) et tests ET-T39 à ET-T64, y compris le fichier de référence de ET-T39 ; et ET-T65 à ET-T70 ; plan de la section 12 validé par JF le 2026-11-21 (étape 0 d'abord).
 
 ## 10. Réserves à la validation
 
 - **JavaScript non testé automatiquement.** Les tests de la bibliothèque standard vérifient la structure de la page, pas le comportement du script (filtre, dépliage) : seul ET-T23, manuel, par JF, le couvre. Bloque : rien, mais la garantie est partielle.
 - **Formats réels des spécifications possiblement divergents.** Les deux formes de questions de 3.4 sont connues ; d'autres peuvent apparaître. ET-T22, sur le dépôt réel, les révélera. Bloque : ET-T22.
 - **Règle des 150 caractères : faux classements possibles.** Une question fermée qui garde un reste ouvert est classée fermée ; une question ouverte contenant « fermée par » dans ses 150 premiers caractères est classée fermée à tort. ET-T22 sur le dépôt réel les révélera, ainsi que la relecture des réserves de chaque spécification. Bloque : l'exactitude de la liste des questions ouvertes affichée (ET-R5).
-- **Termes de glossaire à ajouter avant le code** (Q11). Bloque : l'écriture de `tools/etat.py`.
 
-- **Vue d'ensemble validée en bloc par JF le 2026-11-21** (ET-R14 à ET-R21, 3.5, Q14 à Q26 fermées) ; restent à valider : ET-R22, ET-T65 à ET-T70, Q27 et le plan de code de la section 12. Bloque : tout code de la Vue d'ensemble, tant que le plan n'est pas validé.
-- **Fichier renommé** (Q27) : la date du premier commit dépend du choix. Bloque : ET-T68.
-- **Glossaire** : équivalents anglais des quatre termes de la Vue d'ensemble à valider par JF. Bloque : leur emploi dans le code.
+- **Vue d'ensemble validée par JF le 2026-11-21** (ET-R14 à ET-R22, 3.5, ET-T39 à ET-T70, Q14 à Q27 fermées, plan de code de la section 12) : aucune réserve propre à la Vue d'ensemble ne subsiste, hors celles ci-dessous.
+- **Fichier renommé** (Q27, fermée) : un fichier déplacé affiche la date du renommage, non celle de son ajout sous l'ancien nom ; c'est un choix assumé, consigné par ET-T68.
 - **Détection des citations nouvelle** (Q18) : un chemin cité sous une autre forme (nom seul, lien relatif) n'est pas vu ; les arcs peuvent être incomplets. Bloque : l'exactitude du graphe, non son affichage.
 - **Mise en évidence du graphe non testée automatiquement** : ET-T64, manuel, par JF, la couvre.
 - **Rythme sans valeur avant plusieurs semaines** : la page le dit (3.5) ; aucune date n'en est tirée.
@@ -336,31 +334,43 @@ Modification du 2026-11-21 (Vue d'ensemble : ET-R14 à ET-R21, ET-I9, ET-I10, 3.
 
 Modification du 2026-11-21 (décision de JF : validation en bloc de la Vue d'ensemble ; fermeture de Q14 à Q26 ; ET-R22, ET-T65 à ET-T70, Q22 fermée et Q27 ouverte ; section 12 ; termes ajoutés à `docs/glossaire.md`), sans code. ET-R22, ET-T65 à ET-T70, Q27 et la section 12 sont à valider par JF.
 
-## 12. Plan de code de la Vue d'ensemble (à valider par JF)
+Modification du 2026-11-21 (décision de JF : ET-R22, ET-T65 à ET-T70, Q27 et plan de code validés ; Q27 fermée, option (a), libellé « Ajouté à ce chemin le <date> » ; gris confirmé pour les décisions « remplacée » et « abandonnée », ce qui ne modifie pas la ligne « Couleurs » ci-dessus ; plan de code réécrit en six étapes ; termes de glossaire validés), sans code.
 
-Aucun code n'est écrit avant la validation de ce plan par JF. Règles communes à chaque étape :
+## 12. Plan de code de la Vue d'ensemble
 
-- les tests de l'étape sont écrits d'abord et vus échouer (sortie de `python3 -m unittest` conservée dans le compte rendu) avant le code ; le code est ensuite écrit jusqu'à ce qu'ils passent ;
-- l'étape est livrée seule, avec tous les tests précédents toujours verts, et un compte rendu ; l'étape suivante ne commence qu'après la validation de JF ;
+Plan validé par JF le 2026-11-21. Règles communes à chaque étape :
+
+- les tests de l'étape sont écrits d'abord et vus échouer avant le code ; le code est ensuite écrit jusqu'à ce qu'ils passent ;
+- l'étape est livrée seule, avec tous les tests précédents toujours verts ; l'étape suivante ne commence qu'après la validation de JF ;
+- `tests/tools/test_etat_depot_reel.py` est étendu, sur le dépôt réel, pour ce que l'étape ajoute (ET-T62 par parties) ; ET-T62 est complet à la fin de l'étape 4 ;
+- compte rendu de chaque étape : la sortie des tests vue échouer puis verte, la liste des fichiers modifiés, et un `git status --short` ;
 - aucun commit sans demande de JF ; commandes explicites : `python3 -m unittest discover -s tests/tools` puis `python3 tools/check_docs.py` ;
-- le glossaire est complété avant le code (fait le 2026-11-21 ; équivalents anglais à valider par JF).
+- le glossaire est complété avant le code (fait le 2026-11-21, équivalents anglais validés).
 
-**Étape 0 — fichier de référence (préalable à l'étape a).** Avant toute modification de `tools/etat.py`, enregistrer le corps actuel de la page dans `tests/tools/exemples/` (référence de ET-T39). Livrable : le fichier de référence ; tests : le test ET-T39 écrit et vu échouer sur la structure à venir.
+**Étape 0 — fichier de référence.** Avant toute modification de `tools/etat.py`, enregistrer le corps actuel de la page dans `tests/tools/exemples/` (référence de ET-T39). Livrable : le fichier de référence ; tests : ET-T39 écrit et vu échouer sur la structure à venir.
 
-**Étape (a) — structure, bandeau, barre, textes imposés.**
+**Étape 1 — hook (indépendante de la Vue d'ensemble).**
+- Livrables : `.githooks/post-commit` (ET-R13) ; ligne `docs/etat.html` dans `.gitignore` si absente.
+- Tests : ET-T34 à ET-T37 ; ET-T38 manuel, par JF.
+
+**Étape 2 — structure, bandeau, barre, textes imposés.**
 - Livrables : en-tête, « Vue d'ensemble » (`#vue-ensemble`), « Détail » (`#detail`) ; bandeau des phases ; barre segmentée et phrase de synthèse ; menu d'ancres étendu ; textes imposés sur la porte et sur l'indisponibilité de Git.
-- Tests : ET-T39, ET-T40, ET-T41, ET-T42, ET-T59 (pour les blocs déjà présents), ET-T49 (unicité des `id`) ; non-régression : ET-T01 à ET-T25 inchangés.
+- Tests : ET-T39 à ET-T42, ET-T18, ET-T24, ET-T25, ET-T49 (unicité des `id`, en partie), ET-T59 (en partie) ; non-régression des tests existants.
 
-**Étape (b) — graphe, citations, couches, SVG.**
-- Livrables : détection des citations (nouvelle, Q18, avec erreur de format pour deux étapes citant le même fichier), arcs pleins et en pointillés, citation réciproque, couches, SVG statique avec `<title>` et `<desc>`, liste des détails sous le graphe, script constant de mise en évidence, liste fermée de couleurs et contraste.
-- Tests : ET-T43 à ET-T52, ET-T24 et ET-T25 sur la page complète ; ET-T64 (manuel, par JF) préparé.
+**Étape 3a — calculs du graphe, sans dessin.**
+- Livrables : détection des citations (avec l'erreur de format pour deux étapes citant le même fichier), arcs pleins et en pointillés, citation réciproque (un seul arc), couches, ordre des nœuds, coordonnées calculées exposées en données.
+- Tests : ET-T43 à ET-T47.
 
-**Étape (c) — Git : rythme et date du premier commit.**
-- Livrables : vérification de la racine, rythme sur 60 jours (histogramme SVG et tableau replié), date du premier commit dans le détail des étapes, phrase d'indisponibilité, journal d'appels du `git` factice.
-- Tests : ET-T53 à ET-T58, ET-T65 à ET-T70, ET-T60, ET-T63 ; la réponse de JF à Q27 est nécessaire pour ET-T68.
+**Étape 3b — dessin.**
+- Livrables : SVG statique avec `<title>` et `<desc>`, liste des détails sous le graphe, script constant de mise en évidence, liste fermée de couleurs et contraste.
+- Tests : ET-T48 à ET-T52, ET-T24 et ET-T25 sur la page complète.
 
-**Étape (d) — hook, documentation, intégration.**
-- Livrables : `.githooks/post-commit` (ET-R13), ligne `docs/etat.html` dans `.gitignore` si absente, `CLAUDE.md` (organisation du dépôt, `specs/outils/`), mise à jour de la feuille de route sur demande de JF, `tests/tools/test_etat_depot_reel.py`.
-- Tests : ET-T34 à ET-T37, ET-T38 et ET-T23 et ET-T64 (manuels, par JF), ET-T61, ET-T62.
+**Étape 4 — Git : rythme et date d'ajout du fichier.**
+- Livrables : vérification de la racine, rythme sur 60 jours, ligne « Ajouté à ce chemin le <date> » dans le détail des étapes, phrase d'indisponibilité, journal d'appels du `git` factice.
+- Tests : ET-T53 à ET-T58, ET-T65 à ET-T70, ET-T60, ET-T63 ; ET-T62 complet.
 
-Questions ouvertes pour ce plan : réponse de JF à Q27 (avant l'étape c) ; rouge ou gris pour les décisions « remplacée » et « abandonnée » (§11 dit gris) ; exécution sur GitHub Actions (section 9, non décidée).
+**Étape 5 — documentation et vérifications manuelles.**
+- Livrables : `CLAUDE.md` (organisation du dépôt, `specs/outils/`) ; mise à jour de `docs/feuille-de-route.md` sur demande de JF ; documentation de l'outil.
+- Tests : ET-T23 et ET-T64, manuels, par JF ; ET-T61.
+
+Question ouverte du plan : exécution sur GitHub Actions (section 9, non décidée ; réserve Q7 de `specs/noyau/structure-du-depot.md`).

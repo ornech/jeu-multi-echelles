@@ -175,7 +175,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | journal de faits et instantanés (module) | `journal` |
 | conservation (lois de conservation ; module) | `conservation` |
 | port (interface vers l'extérieur, trait défini par le noyau ; module) | `ports` |
-| Vue d'ensemble (première section de la page `docs/etat.html` : bandeau des phases, progression, graphe des étapes, rythme ; `specs/outils/etat-du-projet.md`, 3.5) — anglais proposé, à valider par JF | `overview` |
-| étape (ligne du tableau « De la décision au code » de la feuille de route ; à ne pas confondre avec phase) — anglais proposé, à valider par JF | `step` |
-| arc (lien orienté entre deux étapes du graphe de la Vue d'ensemble : plein pour une citation, en pointillés pour l'ordre prévu) — anglais proposé, à valider par JF | `edge` |
-| citation (présence du chemin du fichier d'une étape dans le texte du fichier d'une autre ; ce n'est pas une dépendance prouvée) — anglais proposé, à valider par JF | `citation` |
+| Vue d'ensemble (première section de la page `docs/etat.html` : bandeau des phases, progression, graphe des étapes, rythme ; `specs/outils/etat-du-projet.md`, 3.5) ; équivalent anglais validé par JF le 2026-11-21 | `overview` |
+| étape (ligne du tableau « De la décision au code » de la feuille de route ; à ne pas confondre avec phase) ; équivalent anglais validé par JF le 2026-11-21 | `step` |
+| arc (lien orienté entre deux étapes du graphe de la Vue d'ensemble : plein pour une citation, en pointillés pour l'ordre prévu) ; équivalent anglais validé par JF le 2026-11-21 | `edge` |
+| citation (présence du chemin du fichier d'une étape dans le texte du fichier d'une autre ; ce n'est pas une dépendance prouvée) ; équivalent anglais validé par JF le 2026-11-21 | `citation` |
