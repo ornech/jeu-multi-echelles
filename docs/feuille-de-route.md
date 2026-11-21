@@ -2,7 +2,7 @@
 
 Mise à jour : 2026-11-21 · Phase en cours : **1. Noyau minimal**
 
-Le projet avance en six phases. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
+Le projet avance en sept phases, numérotées de 0 à 6. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
 Les références A1 à A10 et B1 à B6 renvoient aux exigences de calcul de `docs/architecture.md`.
 

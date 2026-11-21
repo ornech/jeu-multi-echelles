@@ -165,10 +165,10 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 
 | Français | Anglais |
 | --- | --- |
-| porte (critère de passage en fin de phase, G0 à G5 ; `docs/feuille-de-route.md`) | à préciser par JF |
-| jalon (les cas d'usage C1 à C11 sont les « jalons fonctionnels », `docs/feuille-de-route.md` ; autre sens éventuel : à préciser par JF) | à préciser par JF |
-| phase (étape majeure numérotée de 0 à 6, terminée par une porte ; `docs/feuille-de-route.md`) | à préciser par JF |
-| réserve à la validation (point d'une spécification validée qui reste à lever ou à vérifier ; section « Réserves à la validation ») | à préciser par JF |
+| porte (critère de passage en fin de phase, G0 à G5 ; `docs/feuille-de-route.md`) | `gate` |
+| jalon (les cas d'usage C1 à C11 sont les « jalons fonctionnels », `docs/feuille-de-route.md` ; autre sens éventuel : à préciser par JF) | `milestone` |
+| phase (étape majeure numérotée de 0 à 6, terminée par une porte ; `docs/feuille-de-route.md`) | `phase` |
+| réserve à la validation (point d'une spécification validée qui reste à lever ou à vérifier ; section « Réserves à la validation ») | `validation_reserve` |
 | noyau | `kernel` (nom du crate, `specs/noyau/structure-du-depot.md`) |
 | temps du monde (module) | `world_time` |
 | hasard à compteur (module) | `counter_random` |
