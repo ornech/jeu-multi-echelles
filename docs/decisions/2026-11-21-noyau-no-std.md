@@ -16,7 +16,7 @@ Le noyau doit être déterministe et tourner sans interface (`CLAUDE.md`). Dans 
 **D2. Dépassement arithmétique.**
 - Tout dépassement dont la cause est une action d'un joueur ou une valeur de règle, y compris en combinaison avec l'état (par exemple un montant ordinaire vers un compte presque plein) : l'opération est **refusée** et l'état est inchangé.
 - Tout dépassement dont la cause est une erreur de logique interne : **arrêt du traitement (panique)**, car c'est un bug.
-- Cette définition de la frontière est proposée, à valider par JF (Q16 de `specs/noyau/structure-du-depot.md`).
+- Cette définition de la frontière est validée par JF le 2026-11-21 (Q16 de `specs/noyau/structure-du-depot.md`) : l'ordre est refusé, rien ne bouge ; la panique reste réservée à une erreur de logique interne.
 
 ## Garde-fou ajouté à `2026-11-21-langage-du-noyau.md`
 
@@ -26,7 +26,7 @@ Le noyau doit être déterministe et tourner sans interface (`CLAUDE.md`). Dans 
 
 - Les dépendances du noyau doivent être compatibles `no_std` (y compris les dépendances transitives), déclarées avec `default-features = false`, et activer au besoin uniquement des fonctionnalités `alloc`.
 - Les structures ordonnées (`BTreeMap`, `BTreeSet`) de `alloc` remplacent toute structure à hachage.
-- Le refus aux frontières suppose des opérations vérifiées (erreur renvoyée) à ces endroits ; le lieu de consignation du refus reste ouvert (`specs/noyau/structure-du-depot.md`).
+- Le refus aux frontières suppose des opérations vérifiées (erreur renvoyée) à ces endroits ; le refus est consigné dans le journal de sécurité, à part, non rejoué (JI-I6), et le joueur est informé du refus dans tous les cas (validé par JF le 2026-11-21, Q13 de `specs/noyau/structure-du-depot.md`).
 - Ferme Q10 de `specs/noyau/structure-du-depot.md`.
 
 ## À vérifier
