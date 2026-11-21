@@ -1353,3 +1353,57 @@
   note      = {Non consulté. Candidat de source primaire pour la méthode du plus fort reste (Hamilton) et ses paradoxes ; cité par le document du Census rr92-6. Pages à préciser.},
   status    = {a-verifier}
 }
+
+@misc{clippy2026lints,
+  author = {{Rust Clippy contributors}},
+  title  = {Clippy lints (index): float_arithmetic, disallowed_types, iter_over_hash_type},
+  year   = {2026},
+  url    = {https://clippy.rust-lang.org/master/index.html},
+  note   = {Consulté le 2026-11-21 : float_arithmetic (groupe restriction, désactivé par défaut) et disallowed_types (groupe style) lus ; iter_over_hash_type non vérifié en texte exact. Version de Clippy et date de la page à préciser.},
+  status = {a-verifier}
+}
+
+@misc{clippy2026config,
+  author = {{Rust Clippy contributors}},
+  title  = {Clippy: Lint Configuration (disallowed-types)},
+  year   = {2026},
+  url    = {https://doc.rust-lang.org/clippy/lint_configuration.html},
+  note   = {Consulté le 2026-11-21 : la clé disallowed-types est décrite (« fully qualified paths »). Un exemple avec std::collections::HashMap n'a pas été trouvé : non vérifié.},
+  status = {a-verifier}
+}
+
+@misc{cargo2026profiles,
+  author = {{Cargo contributors}},
+  title  = {The Cargo Book: Profiles (overflow-checks)},
+  year   = {2026},
+  url    = {https://doc.rust-lang.org/cargo/reference/profiles.html},
+  note   = {Consulté le 2026-11-21 : overflow-checks, défaut true en dev et false en release ; test hérite de dev et bench de release.},
+  status = {a-verifier}
+}
+
+@misc{rustup2026overrides,
+  author = {{rustup contributors}},
+  title  = {The rustup book: Overrides (the toolchain file)},
+  year   = {2026},
+  url    = {https://rust-lang.github.io/rustup/overrides.html},
+  note   = {Consulté le 2026-11-21 : rust-toolchain.toml, table [toolchain], clés channel, components, targets, profile. Épinglage d'une version exacte couvert par la grammaire de channel, sans exemple explicite.},
+  status = {a-verifier}
+}
+
+@misc{rustc2026lintlevels,
+  author = {{Rust project}},
+  title  = {The rustc book: Lint levels (forbid) et lints allowed-by-default (unsafe_code)},
+  year   = {2026},
+  url    = {https://doc.rust-lang.org/rustc/lints/levels.html},
+  note   = {Consulté le 2026-11-21 : niveau forbid. Liste des lints par défaut en allow : https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html#unsafe-code (description de unsafe_code non lue en texte exact). La forme #![forbid(unsafe_code)] découle de la règle de syntaxe, sans exemple littéral.},
+  status = {a-verifier}
+}
+
+@misc{cargo2026lints,
+  author = {{Cargo contributors}},
+  title  = {The Cargo Book: The lints section et workspaces (workspace.lints)},
+  year   = {2026},
+  url    = {https://doc.rust-lang.org/cargo/reference/workspaces.html},
+  note   = {Consulté le 2026-11-21 : [workspace.lints.rust] unsafe_code = "forbid" et [lints] workspace = true (page workspaces) ; [lints.rust] documenté dans https://doc.rust-lang.org/cargo/reference/manifest.html#the-lints-section. Pris en charge depuis Rust 1.74 selon la page.},
+  status = {a-verifier}
+}
