@@ -142,6 +142,19 @@ class TestLayers(unittest.TestCase):
 
 
 class TestReciprocal(unittest.TestCase):
+    def test_ET_T45_edges_in_explicit_order_not_set_order(self):
+        # every step cites all the earlier ones: 36 non-reciprocal pairs
+        steps = [mk(n) for n in range(1, 10)]
+        texts = {f"docs/s{b}.md": " ".join(f"docs/s{a}.md" for a in range(1, b))
+                 for b in range(2, 10)}
+        found = etat.find_citations(steps, lambda p: texts.get(p, ""))
+        self.assertEqual(len(found), 36)
+        # precondition: the raw set order differs from the sorted order
+        self.assertNotEqual(list(found), sorted(found))
+        g, _ = graph(steps, texts)
+        self.assertEqual(solid(g), sorted(solid(g)))
+        self.assertEqual(len(solid(g)), 36)
+
     def test_ET_T45_one_arc_from_lowest_to_highest_order(self):
         steps = [mk(7), mk(8)]
         g, _ = graph(steps, {"docs/s7.md": "docs/s8.md", "docs/s8.md": "docs/s7.md"})

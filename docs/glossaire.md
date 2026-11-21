@@ -182,3 +182,5 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | graphe (ensemble des étapes et des arcs de la Vue d'ensemble) ; équivalent anglais proposé, à valider par JF | `graph` |
 | nœud (une étape dans le graphe) ; équivalent anglais proposé, à valider par JF | `node` |
 | couche (colonne du graphe : 0 sans arc entrant retenu, sinon 1 + la plus grande couche des prédécesseurs ; `specs/outils/etat-du-projet.md`, 3.5) ; équivalent anglais proposé, à valider par JF | `layer` |
+| détail (d'une étape) (bloc de la Vue d'ensemble listant l'état, le fichier et les réserves ouvertes d'une étape) ; équivalent anglais proposé, à valider par JF | `detail` |
+| mise en évidence (des arcs d'une étape à l'activation de son nœud) ; équivalent anglais proposé, à valider par JF | `highlight` |

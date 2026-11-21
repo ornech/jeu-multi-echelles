@@ -800,8 +800,10 @@ class TestSecurity(unittest.TestCase):
         self.assertEqual(len(scripts), 1)
         self.assertNotIn("src", scripts[0].attrs)
         self.assertIsNone(re.search(r"\son[a-z]+\s*=", page))
-        for needle in ("http://", "https://", "url(", "@import"):
+        for needle in ("http://", "https://", "@import"):
             self.assertNotIn(needle, page)
+        # url() only as a fragment reference inside the page (SVG marker)
+        self.assertIsNone(re.search(r"url\((?!#)", page))
         for n in dom.iter():
             self.assertNotIn(n.tag, ("link", "img", "iframe", "object", "embed", "video", "audio"))
             self.assertFalse(any(k.startswith("on") for k in n.attrs))

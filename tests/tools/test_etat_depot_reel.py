@@ -47,6 +47,24 @@ class TestRealRepository(unittest.TestCase):
         self.assertEqual([(e.source, e.target) for e in g.edges if e.kind == "dotted"],
                          [(10, 11), (11, 12), (12, 13), (13, 14)])
 
+    def test_ET_T45_T47_drawing_on_real_repository(self):
+        page = etat.build(REPO)
+        svg = page.split('id="svg-dependances"', 1)[1].split("</svg>", 1)[0]
+        nodes = re.findall(r'<a href="#detail-etape-(\d+)"', svg)
+        self.assertEqual(len(nodes), 14)
+        arcs = re.findall(r'<g class="arc[^"]*" data-de="(\d+)" data-vers="(\d+)">(.*?)</g>',
+                          svg, flags=re.S)
+        dotted = [a for a in arcs if "stroke-dasharray" in a[2]]
+        self.assertEqual(len(arcs), 18)
+        self.assertEqual(len(arcs) - len(dotted), 14)
+        self.assertEqual(len(dotted), 4)
+        self.assertEqual([a for a in arcs if {a[0], a[1]} == {"7", "8"}][0][:2], ("7", "8"))
+        self.assertEqual(len([a for a in arcs if {a[0], a[1]} == {"7", "8"}]), 1)
+        ids = re.findall(r'\sid="([^"]+)"', page)
+        self.assertEqual(len(ids), len(set(ids)))
+        for n in nodes:  # each node leads to an existing detail
+            self.assertEqual(ids.count(f"detail-etape-{n}"), 1, n)
+
 
 if __name__ == "__main__":
     unittest.main()

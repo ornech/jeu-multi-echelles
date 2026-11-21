@@ -613,8 +613,8 @@ def read_roadmap(root, decisions, specs):
 # Step graph (ET-R17, 3.5): pure calculations, no HTML, no SVG
 # ---------------------------------------------------------------------------
 
-GRAPH_COL_W = 240   # abstract grid units, not pixels: horizontal pitch of a layer
-GRAPH_ROW_H = 72    # vertical pitch of a row inside a layer
+GRAPH_COL_W = 166   # drawing units (viewBox): horizontal pitch of a layer
+GRAPH_ROW_H = 94    # vertical pitch of a row inside a layer
 RECIPROCAL_LABEL = "citation réciproque"
 
 
@@ -774,6 +774,21 @@ SCRIPT = """(function () {
     pills[j].addEventListener("click", function () {
       openTarget(this.getAttribute("href").slice(1));
     });
+  }
+  function highlight(step) {
+    var arcs = document.querySelectorAll("[data-de]");
+    for (var k = 0; k < arcs.length; k++) {
+      if (arcs[k].getAttribute("data-de") === step || arcs[k].getAttribute("data-vers") === step) {
+        arcs[k].classList.add("arc-actif");
+      } else {
+        arcs[k].classList.remove("arc-actif");
+      }
+    }
+  }
+  var nodes = document.querySelectorAll("a[data-noeud]");
+  for (var m = 0; m < nodes.length; m++) {
+    nodes[m].addEventListener("click", function () { highlight(this.getAttribute("data-noeud")); });
+    nodes[m].addEventListener("focus", function () { highlight(this.getAttribute("data-noeud")); });
   }
   var select = document.getElementById("filtre-statut");
   if (!select) { return; }
@@ -977,6 +992,47 @@ STATE_GROUP = {
 SEG_W, SEG_H, SEG_GAP = 60, 52, 4
 DASH = "5 3"
 
+# Drawing of the step graph (3b). Presentation choices, validated by JF:
+# the text is 14 units high in a viewBox that is 1,148 units wide for the real
+# repository (7 layers), so it is 14 * 1000 / 1148 = 12.2 px at 1,000 px width.
+GRAPH_FONT = 14
+NODE_W, NODE_H = 136, 78
+GRAPH_MARGIN = 8
+NODE_LINE_CHARS = 17     # characters per line inside a node
+NODE_LINE_H = 17
+
+
+def wrap_label(text, width, max_lines):
+    """Wrap `text` on at most `max_lines` lines of `width` characters; "…" if cut."""
+    words = []
+    for word in text.split():
+        while len(word) > width:
+            words.append(word[:width])
+            word = word[width:]
+        words.append(word)
+    lines, current = [], ""
+    for word in words:
+        if current and len(current) + 1 + len(word) > width:
+            lines.append(current)
+            current = word
+        else:
+            current = f"{current} {word}" if current else word
+    if current:
+        lines.append(current)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        last = lines[-1]
+        lines[-1] = (last[:width - 1] if len(last) >= width else last) + "…"
+    return lines
+
+
+def graph_view_box(graph):
+    """(width, height) of the viewBox of the graph drawing."""
+    layers = max((n.layer for n in graph.nodes), default=0)
+    rows = max((n.row for n in graph.nodes), default=0)
+    return (layers * GRAPH_COL_W + NODE_W + 2 * GRAPH_MARGIN,
+            rows * GRAPH_ROW_H + NODE_H + 2 * GRAPH_MARGIN)
+
 
 def overview_style():
     rules = [
@@ -992,6 +1048,14 @@ def overview_style():
         ".echantillon { display: inline-block; min-width: 1.4rem; height: .9rem; vertical-align: middle;"
         " margin-right: .3rem; border: 2px solid; font-size: .7rem; line-height: .9rem; padding: 0 .25rem;"
         " color: " + PALETTE["blanc"] + "; }",
+        ".vue-graphe { overflow-x: auto; }",
+        ".vue-graphe svg { display: block; width: 100%; min-width: 1000px; height: auto; }",
+        ".noeud { cursor: pointer; }",
+        ".noeud:focus rect, .noeud:hover rect { stroke-width: 4; }",
+        ".noeud:focus { outline: none; }",
+        ".arc-actif line { stroke: " + PALETTE["encre"] + "; stroke-width: 3.5; }",
+        ".detail-etape { border-top: 1px solid var(--bord); padding: .2rem 0; }",
+        ".detail-etape p { margin: .25rem 0; }",
     ]
     for key, (_, fill, _, stroke, dashed) in STEP_GROUPS.items():
         rules.append(f".echantillon.g-{key} {{ background: {PALETTE[fill]}; border-color: {PALETTE[stroke]};"
@@ -1004,6 +1068,7 @@ def render_menu():
             '<a href="#vue-ensemble">Vue d\'ensemble</a>\n'
             '<a href="#vue-phases">Phases</a>\n'
             '<a href="#vue-progression">Progression</a>\n'
+            '<a href="#vue-dependances">Dépendances</a>\n'
             '<a href="#detail">Détail</a>\n'
             '</p>')
 
@@ -1085,7 +1150,112 @@ def render_progress(roadmap, current):
     return f'{head}\n{svg}\n<ul class="legende">\n{legend}\n</ul>\n{tail}'
 
 
-def render_page(decisions, specs, sources, roadmap):
+def node_center(node):
+    return (node.x + GRAPH_MARGIN + NODE_W / 2, node.y + GRAPH_MARGIN + NODE_H / 2)
+
+
+def arc_endpoints(source, target):
+    """Segment between two node borders, along the line joining the centres."""
+    (x1, y1), (x2, y2) = node_center(source), node_center(target)
+    dx, dy = x2 - x1, y2 - y1
+    hw, hh = NODE_W / 2, NODE_H / 2
+    t = min(hw / abs(dx) if dx else float("inf"), hh / abs(dy) if dy else float("inf"))
+    t = min(t, 0.45)
+    return (x1 + dx * t, y1 + dy * t, x2 - dx * t, y2 - dy * t)
+
+
+def plain_title(title):
+    return esc(title.replace("`", ""))
+
+
+def render_node(node):
+    group = STATE_GROUP[node.state]
+    _, fill, ink, stroke, dashed = STEP_GROUPS[group]
+    dash = f' stroke-dasharray="{DASH}"' if dashed else ""
+    x, y = node.x + GRAPH_MARGIN, node.y + GRAPH_MARGIN
+    lines = (wrap_label(f"{node.order}. {node.title.replace(chr(96), '')}", NODE_LINE_CHARS, 2)
+             + wrap_label(node.state, NODE_LINE_CHARS, 2))
+    texts = "".join(
+        f'<text x="{x + NODE_W // 2}" y="{y + 18 + i * NODE_LINE_H}" text-anchor="middle" '
+        f'font-size="{GRAPH_FONT}" fill="{PALETTE[ink]}"'
+        f'{"" if i < len(lines) - len(wrap_label(node.state, NODE_LINE_CHARS, 2)) else " font-style=" + chr(34) + "italic" + chr(34)}'
+        f">{esc(line)}</text>"
+        for i, line in enumerate(lines))
+    return (f'<a href="#detail-etape-{node.order}" data-noeud="{node.order}" class="noeud g-{group}">'
+            f"<title>Étape {node.order} : {plain_title(node.title)} — {esc(node.state)}</title>"
+            f'<rect x="{x}" y="{y}" width="{NODE_W}" height="{NODE_H}" rx="6" '
+            f'fill="{PALETTE[fill]}" stroke="{PALETTE[stroke]}" stroke-width="2"{dash}/>'
+            f"{texts}</a>")
+
+
+def render_arc(edge, by_order):
+    x1, y1, x2, y2 = arc_endpoints(by_order[edge.source], by_order[edge.target])
+    if edge.kind == "dotted":
+        title = f"Ordre prévu : étape {edge.source}, puis étape {edge.target}"
+    else:
+        title = f"Étape {edge.target} cite le fichier de l'étape {edge.source}"
+        if edge.reciprocal:
+            title += f" — {RECIPROCAL_LABEL}"
+    dash = f' stroke-dasharray="{DASH}"' if edge.kind == "dotted" else ""
+    return (f'<g class="arc" data-de="{edge.source}" data-vers="{edge.target}">'
+            f"<title>{esc(title)}</title>"
+            f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
+            f'stroke="{PALETTE["trait"]}" stroke-width="2"{dash} marker-end="url(#fleche)"/></g>')
+
+
+def render_step_detail(step, spec):
+    """Detail of one step: state, file, open reserves and open questions."""
+    where = f"<code>{esc(step.file)}</code>" if step.file else "aucun fichier"
+    parts = [f'<section class="detail-etape" id="detail-etape-{step.order}">',
+             f"<p><strong>Étape {step.order} : {inline(step.title)}</strong></p>",
+             f"<p>État : {esc(step.state)}. Fichier : {where}.</p>"]
+    open_q = [q for q in spec.questions if not q.closed] if spec else []
+    reserves = spec.reserves if spec else []
+    if reserves:
+        parts.append("<h4>Réserves à la validation</h4>\n<ul>")
+        parts += [f'<li data-reserve-etape="{step.order}">{inline(without_bloque(text))}</li>'
+                  for _, text in reserves]
+        parts.append("</ul>")
+    if open_q:
+        parts.append("<h4>Questions ouvertes</h4>\n<ul>")
+        parts += [f'<li data-question-etape="{esc(q.id)}"><strong>{esc(q.id)}</strong> '
+                  f"{inline(without_bloque(q.text))}</li>" for q in open_q]
+        parts.append("</ul>")
+    if not reserves and not open_q:
+        parts.append("<p>aucune réserve ouverte</p>")
+    parts.append("</section>")
+    return "\n".join(parts)
+
+
+def render_dependencies(graph, steps, specs):
+    by_order = {n.order: n for n in graph.nodes}
+    by_path = {s.path: s for s in specs}
+    head = '<div id="vue-dependances" class="vue-graphe">\n<h3>Dépendances entre étapes</h3>'
+    sentence = "<p>Les arcs sont des citations entre fichiers, pas des dépendances prouvées.</p>"
+    details = "\n".join(render_step_detail(st, by_path.get(st.file))
+                        for st in sorted(steps, key=lambda s: s.order))
+    tail = f"{sentence}\n<h3>Détail des étapes</h3>\n{details}\n</div>"
+    if not graph.nodes:
+        return f"{head}\n{tail}"
+    width, height = graph_view_box(graph)
+    arcs = "\n".join(render_arc(e, by_order) for e in graph.edges)
+    nodes = "\n".join(render_node(n) for n in graph.nodes)
+    svg = (f'<svg id="svg-dependances" role="img" viewBox="0 0 {width} {height}" '
+           'aria-labelledby="dependances-titre dependances-desc">\n'
+           '<title id="dependances-titre">Dépendances entre étapes</title>\n'
+           f'<desc id="dependances-desc">Graphe de {len(graph.nodes)} étapes rangées en colonnes. '
+           "Un arc plein va du fichier cité vers le fichier qui le cite ; un arc en pointillés "
+           "relie une étape à la suivante quand celle-ci n'a pas de fichier. Chaque étape mène "
+           "à son détail, listé sous le graphe.</desc>\n"
+           '<defs><marker id="fleche" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" '
+           'markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">'
+           f'<path d="M0,0 L10,5 L0,10 z" fill="{PALETTE["trait"]}"/></marker></defs>\n'
+           f'<rect x="0" y="0" width="{width}" height="{height}" fill="{PALETTE["blanc"]}"/>\n'
+           f"{arcs}\n{nodes}\n</svg>")
+    return f"{head}\n{svg}\n{tail}"
+
+
+def render_page(decisions, specs, sources, roadmap, graph=None):
     def tally(items, key):
         counts = {}
         for it in items:
@@ -1109,6 +1279,8 @@ def render_page(decisions, specs, sources, roadmap):
     n_res = sum(len(s.reserves) for s in specs)
     current = next((ph for ph in roadmap.phases if ph.number == roadmap.phase), None)
     current_name = esc(current.name) if current else ""
+    if graph is None:
+        graph = compute_graph(roadmap.steps, lambda path: "")
     detail = f"""<nav>
 <a href="#phases">Phases</a>
 <a href="#etapes">De la décision au code</a>
@@ -1170,6 +1342,7 @@ def render_page(decisions, specs, sources, roadmap):
 <h2 id="vue-ensemble">Vue d'ensemble</h2>
 {render_banner(roadmap)}
 {render_progress(roadmap, current)}
+{render_dependencies(graph, roadmap.steps, specs)}
 <h2 id="detail">Détail</h2>
 {detail}"""
     return f"""<!DOCTYPE html>
@@ -1192,7 +1365,9 @@ def render_page(decisions, specs, sources, roadmap):
 
 def build(root):
     """Read every source (raising EtatError) and return the whole page."""
-    return render_page(*load_all(root))
+    decisions, specs, sources, roadmap = load_all(root)
+    graph = compute_graph(roadmap.steps, file_reader(root))
+    return render_page(decisions, specs, sources, roadmap, graph)
 
 
 def main(argv=None):

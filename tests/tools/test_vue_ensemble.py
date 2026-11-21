@@ -50,6 +50,11 @@ class TestStructure(unittest.TestCase):
         marker = '<h2 id="detail">Détail</h2>\n'
         fragment = body.split(marker, 1)[1]
         reference = BODY_BEFORE.read_text(encoding="utf-8")
+        # the script grew in step 3b (highlight); it is verified by ET-T24 and
+        # ET-T25, so it is stripped from both sides of the comparison
+        strip = re.compile(r"<script>.*?</script>", re.S)
+        fragment = strip.sub("<script></script>", fragment)
+        reference = strip.sub("<script></script>", reference)
         self.assertEqual(fragment.encode("utf-8"), reference.encode("utf-8"))
 
 
@@ -190,7 +195,8 @@ class TestPageWide(OverviewCase):
         menu = find(self.dom, None, id="menu-ancres")
         self.assertEqual(len(menu), 1)
         links = {a.attrs["href"] for a in find(menu[0], "a")}
-        for ident in ("vue-ensemble", "vue-phases", "vue-progression", "detail"):
+        for ident in ("vue-ensemble", "vue-phases", "vue-progression",
+                      "vue-dependances", "detail"):
             self.one(ident)
             self.assertIn(f"#{ident}", links, ident)
         ids = {n.attrs["id"] for n in self.dom.iter() if "id" in n.attrs}
