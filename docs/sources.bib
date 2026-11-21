@@ -1407,3 +1407,21 @@
   note   = {Consulté le 2026-11-21 : [workspace.lints.rust] unsafe_code = "forbid" et [lints] workspace = true (page workspaces) ; [lints.rust] documenté dans https://doc.rust-lang.org/cargo/reference/manifest.html#the-lints-section. Pris en charge depuis Rust 1.74 selon la page.},
   status = {a-verifier}
 }
+
+@misc{rustdoc2026alloccollections,
+  author = {{Rust project}},
+  title  = {Crate alloc: module collections},
+  year   = {2026},
+  url    = {https://doc.rust-lang.org/alloc/collections/index.html},
+  note   = {Consulté le 2026-11-21 par l'assistant, par extraction de page, non par JF. Modules listés : binary_heap, btree_map, btree_set, linked_list, vec_deque ; ni HashMap ni HashSet. L'emplacement de HashMap dans std vient de la connaissance générale de Rust, non de cette page (à vérifier).},
+  status = {a-verifier}
+}
+
+@misc{rustdoc2026core,
+  author = {{Rust project}},
+  title  = {Crate core},
+  year   = {2026},
+  url    = {https://doc.rust-lang.org/core/index.html},
+  note   = {Consulté le 2026-11-21 par l'assistant, par extraction de page, non par JF. Pas de module fs ; SystemTime et Instant non mentionnés ; la page décrit core comme ignorant l'allocation sur le tas et les entrées-sorties ; modules expérimentaux (nightly) : io, os, process, random. L'emplacement de SystemTime et Instant dans std vient de la connaissance générale de Rust, non de cette page (à vérifier).},
+  status = {a-verifier}
+}

@@ -52,19 +52,19 @@ Le noyau lit les données de règles par l'intermédiaire d'une interface de `po
 
 ### 2.2 Règle de dépendance
 
-Le noyau (`kernel`) est `no_std` (`core` + `alloc`) : il n'a donc accès ni à `std::fs`, ni à `std::time`, ni à `std::collections::HashMap` / `HashSet` (D1 de `docs/decisions/2026-11-21-noyau-no-std.md`, proposée). Il n'a aucune dépendance vers une liste fixée de crates interdits (interface graphique ou de terminal, réseau). Ses dépendances, y compris transitives, doivent être compatibles `no_std` et déclarées avec `default-features = false`. Ce qui doit venir de l'extérieur (données de règles, stockage du journal et des instantanés, avance du temps) entre par des traits de `ports/` ; l'implémentation est fournie par l'appelant (banc G1, serveur, tests), qui gardent `std`. Le banc G1 peut lire l'horloge pour mesurer ; le noyau, jamais.
+Le noyau (`kernel`) est `no_std` (`core` + `alloc`) : il n'a donc pas accès par importation directe (`use std::...`) à `std::fs`, `std::time`, `std::collections::HashMap` / `HashSet` (D1 de `docs/decisions/2026-11-21-noyau-no-std.md`, proposée). Il n'a aucune dépendance vers une liste fixée de crates interdits (interface graphique ou de terminal, réseau). Ses dépendances, y compris transitives, doivent être compatibles `no_std` et déclarées avec `default-features = false`. Ce qui doit venir de l'extérieur (données de règles, stockage du journal et des instantanés, avance du temps) entre par des traits de `ports/` ; l'implémentation est fournie par l'appelant (banc G1, serveur, tests), qui gardent `std`. Le banc G1 peut lire l'horloge pour mesurer ; le noyau, jamais.
 
 ### 2.3 Outillage
 
 - `rust-toolchain.toml` : version exacte de la chaîne d'outils (valeur : Q6), composants `rustfmt` et `clippy`.
 - `rustfmt.toml` : options standard, sans réglage non nécessaire.
-- Lints dans `[workspace.lints]`, hérités par chaque crate (`[lints] workspace = true`) : `unsafe_code = "forbid"` ; `clippy::float_arithmetic = "deny"`. Les interdictions d'horloge, de fichier, de réseau et de `HashMap` ne reposent pas sur des lints : elles résultent de `no_std`.
+- Lints dans `[workspace.lints]`, hérités par chaque crate (`[lints] workspace = true`) : `unsafe_code = "forbid"` ; `clippy::float_arithmetic = "deny"`. Les interdictions d'horloge, de fichier, de réseau et de `HashMap` ne reposent pas sur des lints : elles résultent de `no_std` pour l'importation directe, et de SD-T17 pour `extern crate std;` (à vérifier).
 - Profils : `overflow-checks = true` explicite dans `[profile.release]`, et dans `[profile.bench]` (qui hérite de release) ; le profil `dev` l'active par défaut, sa valeur est aussi écrite explicitement.
 - Commandes de vérification (à copier-coller) :
   - `cargo fmt --all --check`
   - `cargo clippy --workspace --all-targets --locked -- -D warnings`
   - `cargo test --workspace --locked` puis `cargo test --workspace --release --locked` (profils dev et release : Q14)
-  - `cargo build -p kernel --locked --target <cible sans std>` (nom de la cible : à vérifier, Q15)
+  - `cargo build -p kernel --locked --target <cible sans std>` (nom de la cible : à vérifier, Q15). Avec `-p kernel` seul, jamais `--workspace` : les autres crates utilisent `std` (unification des fonctionnalités, voir section 6).
 
 ### 2.4 Dépendances externes
 
@@ -83,7 +83,7 @@ Règle générale : toute dépendance externe est justifiée par écrit (besoin,
 
 ## 4. Invariants
 
-- **SD-I1** `kernel` ne dépend d'aucun crate d'une liste de crates interdits (interface, réseau). Il est `no_std` : il est donc sans `std::fs`, `std::time` ni `std::collections::HashMap`, et ses dépendances transitives sont compatibles `no_std`. Ce que les lints ne vérifient pas n'est pas promis : l'absence de dépendance cachée à `std` est prouvée par SD-T17, non par un lint.
+- **SD-I1** `kernel` ne dépend d'aucun crate d'une liste de crates interdits (interface, réseau). Il est `no_std` : l'importation directe de `std::fs`, `std::time` ou `std::collections::HashMap` y échoue, et ses dépendances transitives sont compatibles `no_std`. `no_std` n'interdit pas à lui seul `extern crate std;` (comportement de Rust connu de l'assistant, à vérifier) : la garantie d'absence de `std` est portée par SD-T17, non par `no_std` seul ni par un lint.
 - **SD-I2** Chaque crate du noyau hérite des lints de l'espace de travail ; aucun ne les redéfinit à un niveau plus faible.
 - **SD-I3** Aucune arithmétique flottante dans le noyau.
 - **SD-I4** La vérification des dépassements d'entiers est activée dans tous les profils de compilation, y compris optimisés.
@@ -104,19 +104,19 @@ Les tests « négatifs » utilisent les fichiers de `tests/negative/` : copiés 
 | `SD-T02` | garde-fou 1 (SD-I3) | Le produit de deux `u64` de valeur maximale, calculé en `u128`, est exact et ne déborde pas (valeur comparée à une référence écrite en entiers). | propriété |
 | `SD-T03` | garde-fou 2 (SD-I4) | Un fichier de test fautif dont l'addition entière déborde à l'exécution (valeur non évaluable à la compilation) fait échouer `cargo test --release --locked` par une panique de dépassement (D2 : un dépassement dans un calcul interne est un bug et arrête le traitement). | négatif |
 | `SD-T04` | garde-fou 2 (SD-I4) | Le `Cargo.toml` racine porte `overflow-checks = true` explicitement dans les profils `dev`, `release`, `test` et `bench`. | propriété |
-| `SD-T05` | garde-fou 4 (SD-I5) | Un fichier fautif important `std::collections::HashMap`, puis un autre `HashSet`, font chacun échouer la compilation du noyau `no_std`. | négatif |
+| `SD-T05` | garde-fou 4 (SD-I5) | Un fichier fautif important directement `use std::collections::HashMap`, puis un autre `HashSet`, font chacun échouer la compilation du noyau `no_std`. Cas négatif distinct : un fichier avec `extern crate std;` puis l'usage de `HashMap` compile avec `no_std` seul (à vérifier) ; il n'est détecté que par SD-T17. | négatif |
 | `SD-T06` | garde-fou 5 (SD-I6) | Un fichier fautif contenant un bloc `unsafe` fait échouer la compilation ; un second, qui ajoute `#![allow(unsafe_code)]`, échoue aussi. | négatif |
 | `SD-T07` | garde-fou 6 (SD-I7) | `rust-toolchain.toml` existe et fixe une version exacte ; `Cargo.lock` est suivi par git ; `cargo build --workspace --locked` réussit ; avec une dépendance modifiée sans mise à jour du verrou, il échoue. | propriété / négatif |
 | `SD-T08` | garde-fou 7 | L'intégration continue exécute la suite de tests sur au moins deux systèmes d'exploitation (Q7) et l'empreinte du journal d'une exécution de référence (graine fixe) est identique entre eux. | métamorphique |
 | `SD-T09` | garde-fou 8, SD-I10 | Le banc G1 est un crate distinct ; `cargo tree -p kernel` ne contient pas `g1_bench`. | propriété |
 | `SD-T10` | règle de dépendance (SD-I1) | `cargo tree -p kernel` ne contient aucun crate de la liste interdite (interface, réseau) ; liste à fixer avec Q5. | propriété |
-| `SD-T11` | règle de dépendance (SD-I1) | Un fichier fautif appelant l'horloge système, un autre ouvrant un fichier, un troisième ouvrant une connexion réseau font chacun échouer la compilation du noyau `no_std`. | négatif |
+| `SD-T11` | règle de dépendance (SD-I1) | Un fichier fautif important directement (`use std::...`) l'horloge système, un autre ouvrant un fichier, un troisième ouvrant une connexion réseau font chacun échouer la compilation du noyau `no_std`. Le contournement par `extern crate std;` n'est pas couvert ici mais par SD-T17. | négatif |
 | `SD-T12` | conventions Rust (SD-I2) | Un fichier fautif mal formaté fait échouer `cargo fmt --all --check` ; chaque `Cargo.toml` de crate du noyau contient `[lints]` avec `workspace = true`. | négatif / propriété |
 | `SD-T13` | SD-I9 | Tous les chemins sous `crates/` et `tests/` correspondent à `^[a-z0-9_.]+$` (hors `Cargo.toml`, `Cargo.lock`). | propriété |
 | `SD-T14` | SD-I8 | Aucun fichier de `regles/` n'est référencé par un `Cargo.toml` ou par `include!` / `include_str!` ; `tests/negative/` n'est membre d'aucun crate de l'espace de travail. | propriété |
 | `SD-T15` | langue du code | Aucun caractère accentué dans les fichiers `.rs` de `crates/` (indicateur de commentaires ou d'identifiants en français ; limites : Q8). Les données de test non ASCII (JSON canonique, chaînes non normalisées) sont écrites par échappement `\u{...}`, jamais en clair. | propriété |
-| `SD-T16` | A12 (aucune chaîne affichable dans le noyau) | Toute chaîne littérale du code non-test de `crates/kernel/src/` correspond à un identifiant (motif `^[a-z0-9_.:-]+$`). Limites : heuristique ; une phrase en minuscules sans espace passe ; un identifiant peut être affiché par l'appelant ; les chaînes construites à l'exécution ne sont pas vues. | propriété (heuristique) |
-| `SD-T17` | garde-fou « noyau `no_std` » (SD-I1) | Le noyau se compile pour une cible sans bibliothèque standard (nom de la cible : à vérifier, Q15), ce qui prouve l'absence de dépendance cachée à `std`, directe ou transitive. | propriété |
+| `SD-T16` | A12 (aucune chaîne affichable dans le noyau) | Toute chaîne littérale du code non-test de `crates/kernel/src/`, y compris les messages de panique (`expect`, `panic!`, `unreachable!`), correspond à un identifiant (motif `^[a-z0-9_.:-]+$`, par exemple `conservation.overflow`). Limites : heuristique ; un message de panique est un identifiant, non une phrase pour l'utilisateur, et n'est pas traduit ; une phrase en minuscules sans espace passe ; un identifiant peut être affiché par l'appelant ; les chaînes construites à l'exécution ne sont pas vues. | propriété (heuristique) |
+| `SD-T17` | garde-fou « noyau `no_std` » (SD-I1) | Le noyau se compile pour une cible sans bibliothèque standard (nom de la cible : à vérifier, Q15), avec `cargo build -p kernel` seul (pas `--workspace`), ce qui prouve l'absence de dépendance à `std`, y compris `extern crate std;`, directe ou transitive. | propriété |
 | `SD-T18` | D2 (refus aux frontières) | Pour une valeur venue d'un joueur ou d'une règle qui ferait déborder une opération (par exemple un montant maximal ajouté à un solde), le noyau renvoie un refus et l'état (empreinte d'état) est identique avant et après. | propriété |
 
 ## 6. Cas limites
@@ -126,7 +126,9 @@ Les tests « négatifs » utilisent les fichiers de `tests/negative/` : copiés 
 - Le banc G1 mesure du temps réel et peut utiliser des flottants pour ses statistiques : il ne peut pas partager sans exception les lints du noyau (Q4).
 - Les tests d'intégration (`crates/kernel/tests/`) sont compilés comme des crates distincts : ils doivent hériter des mêmes lints (SD-T12).
 - Une dépendance transitive peut introduire `unsafe` ou des flottants : l'interdiction vaut pour le code du dépôt, non pour le code des dépendances (Q5 : critères d'admission). Une dépendance qui requiert `std` ne se compile pas dans le noyau (SD-T17).
-- Dépassement d'entier (D2, proposée) : refusé aux frontières du noyau (valeur venue d'un joueur ou d'une règle ; état inchangé, SD-T18) ; panique pour un calcul interne (SD-T03). Où consigner le refus : Q13.
+- Dépassement d'entier (D2, proposée) : refusé si la cause est une action d'un joueur ou une valeur de règle, y compris en combinaison avec l'état (montant ordinaire vers un compte presque plein ; état inchangé, SD-T18) ; panique si la cause est une erreur de logique interne (SD-T03). Définition de la frontière : Q16. Où consigner le refus : Q13.
+- Unification des fonctionnalités de Cargo : en compilant tout l'espace de travail, une fonctionnalité `std` activée par un autre crate peut être activée aussi pour une dépendance du noyau ; la compilation sans `std` se fait donc avec `-p kernel` seul. À vérifier : documentation non consultée.
+- Le champ `resolver` doit être explicite dans le `Cargo.toml` racine (un espace de travail virtuel n'en déduit pas de l'édition) : à vérifier, documentation non consultée (Q15).
 - Une panique est possible dans un noyau `no_std` : la stratégie de panique (arrêt ou déroulement) n'est pas fixée ici.
 
 ## 7. Questions ouvertes
@@ -141,17 +143,18 @@ Chaque proposition est marquée « à valider par JF ».
 - **Q6** Version exacte de la chaîne d'outils, édition Rust, version minimale supportée. Proposition : dernière version stable au jour de création, fixée par une décision. Bloque : `rust-toolchain.toml`, SD-T07.
 - **Q7** Systèmes d'exploitation de SD-T08 et service d'intégration continue. Proposition : Linux et un second système (Windows ou macOS) ; service à choisir. Bloque : SD-T08.
 - **Q8** Test de la langue du code (SD-T15) : l'absence d'accents est un indicateur grossier. Proposition : le conserver comme garde-fou minimal, sans prétendre vérifier l'anglais ; les données de test non ASCII sont écrites par échappement `\u{...}`, ce qui évite l'exception (adopté dans SD-T15, à valider par JF). Bloque : SD-T15.
-- **Q9** Niveau de chaque lint (`deny` ou `forbid`). Proposition : `forbid` pour `unsafe_code` ; `deny` pour `float_arithmetic` et les types interdits. Bloque : SD-T06.
+- **Q9** Niveau de chaque lint (`deny` ou `forbid`). Proposition : `forbid` pour `unsafe_code` ; `deny` pour `float_arithmetic`. Bloque : SD-T06.
 - **Q10** Conduite en cas de dépassement : fermée par décision de JF du 2026-11-21 (D2, `docs/decisions/2026-11-21-noyau-no-std.md`, proposée). Refus aux frontières du noyau, état inchangé ; panique pour un dépassement dans un calcul interne (bug).
 - **Q11** Interdiction des types flottants `f32` / `f64` en tant que valeurs : `float_arithmetic` vise l'arithmétique, pas la présence du type, et `core` contient ces types. Proposition : accepter cette limite (SD-T01 ne couvre que l'arithmétique), sauf mécanisme vérifié. Bloque : couverture complète de SD-I3.
 - **Q12** Fermée par D1 : sans `HashMap` ni `HashSet` dans un noyau `no_std`, un lint d'itération sur types à hachage est sans objet.
 - **Q13** Où consigner un refus aux frontières (D2) ? Proposition : journal de sécurité, non rejoué (JI-I6). À valider par JF. Bloque : SD-T18 (ce qu'il observe en dehors de l'état inchangé).
 - **Q14** La suite de tests s'exécute-t-elle en profil dev et en profil release ? Proposition : les deux (le comportement des dépassements est identique par SD-I4, mais le code optimisé peut différer). À valider par JF. Bloque : commandes de la section 2.3.
-- **Q15** Nom de la cible de compilation sans `std` pour SD-T17 : à vérifier (documentation de `rustup` et de la plateforme de cibles de Rust, non consultée). Bloque : SD-T17.
+- **Q15** Nom de la cible de compilation sans `std` pour SD-T17 : à vérifier (documentation de `rustup` et de la plateforme de cibles de Rust, non consultée). Ajouter : valeur du champ `resolver` du `Cargo.toml` racine (proposition : explicite, version moderne ; à vérifier, documentation non consultée). Bloque : SD-T17.
+- **Q16** Frontière du refus et de la panique (D2). Proposition : tout dépassement dont la cause est une action d'un joueur ou une valeur de règle, y compris en combinaison avec l'état (montant ordinaire vers un compte presque plein), est un refus (état inchangé) ; la panique est réservée aux dépassements dont la cause est une erreur de logique interne. À valider par JF. Bloque : SD-T03, SD-T18.
 
 ## 8. Sources
 
-Sources techniques : elles justifient une technique, jamais une règle de jeu. Toutes au statut a-verifier ; consultation par lecture de la page, le 2026-11-21.
+Sources techniques : elles justifient une technique, jamais une règle de jeu. Toutes au statut a-verifier ; consultation le 2026-11-21 par lecture de la page ; pour la ligne (f), par l'assistant, par extraction de page, non par JF.
 
 | Point | Clé | Statut de lecture | Adresse |
 | --- | --- | --- | --- |
@@ -160,7 +163,9 @@ Sources techniques : elles justifient une technique, jamais une règle de jeu. T
 | (c) chaîne d'outils par fichier : `rust-toolchain.toml`, table `[toolchain]` (`channel`, `components`, `targets`, `profile`) | [@rustup2026overrides] | consulté ; version exacte couverte par la grammaire de `channel`, sans exemple explicite | https://rust-lang.github.io/rustup/overrides.html |
 | (d) interdiction de `unsafe` : lint `unsafe_code`, niveau `forbid` | [@rustc2026lintlevels] | consulté pour `forbid` ; description de `unsafe_code` non lue en texte exact ; forme `#![forbid(unsafe_code)]` non vue littéralement | https://doc.rust-lang.org/rustc/lints/levels.html ; https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html#unsafe-code |
 | (d) idem par Cargo : `[lints.rust] unsafe_code = "forbid"`, héritage `[workspace.lints]` et `[lints] workspace = true` (depuis Rust 1.74) | [@cargo2026lints] | consulté | https://doc.rust-lang.org/cargo/reference/workspaces.html ; https://doc.rust-lang.org/cargo/reference/manifest.html#the-lints-section |
-| (e) interdiction de `HashMap` / `HashSet` : lint `disallowed_types` (groupe style) et clé `disallowed-types` de `clippy.toml` | [@clippy2026lints], [@clippy2026config] | consulté pour le lint et la clé ; **non vérifié** : un exemple avec `std::collections::HashMap` (la page donne `BTreeMap`) ; **non vérifié** : `disallowed_methods` ; `iter_over_hash_type` non vérifié en texte exact | https://clippy.rust-lang.org/master/index.html ; https://doc.rust-lang.org/clippy/lint_configuration.html |
+| (f) `no_std` : contenu de `alloc::collections` (ni `HashMap` ni `HashSet`) et de `core` (ni `fs`, ni `SystemTime`, ni `Instant`) | [@rustdoc2026alloccollections], [@rustdoc2026core] | consulté (extraction), par l'assistant, non par JF ; **limites** : l'emplacement de `HashMap`, `SystemTime`, `Instant` dans `std` et le comportement de `extern crate std;` viennent de la connaissance générale de Rust (à vérifier) ; modules `io`, `os`, `process`, `random` de `core` expérimentaux (nightly) | https://doc.rust-lang.org/alloc/collections/index.html ; https://doc.rust-lang.org/core/index.html |
+
+Ligne (e) (`disallowed_types` pour `HashMap` / `HashSet`) : sans objet depuis D1 (proposée). Les entrées `clippy2026lints` et `clippy2026config` restent dans `docs/sources.bib`.
 
 ## 9. À reporter après validation
 
