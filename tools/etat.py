@@ -879,7 +879,8 @@ def overview_style():
         ".legende { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: 0; margin: .4rem 0; }",
         ".legende li { margin: 0; }",
         ".echantillon { display: inline-block; width: 1.4rem; height: .9rem; vertical-align: middle;"
-        " margin-right: .3rem; border: 2px solid; }",
+        " margin-right: .3rem; border: 2px solid; font-size: .7rem; line-height: .9rem; padding: 0 .25rem;"
+        " color: " + PALETTE["blanc"] + "; }",
     ]
     for key, (_, fill, _, stroke, dashed) in STEP_GROUPS.items():
         rules.append(f".echantillon.g-{key} {{ background: {PALETTE[fill]}; border-color: {PALETTE[stroke]};"
@@ -967,7 +968,8 @@ def render_progress(roadmap, current):
            f'<rect x="0" y="0" width="{width}" height="{height}" fill="{PALETTE["blanc"]}"/>\n'
            + "\n".join(segs) + "\n</svg>")
     legend = "\n".join(
-        f'<li><span class="echantillon g-{g}"></span>{esc(STEP_GROUPS[g][0])}</li>'
+        f'<li><span class="echantillon g-{g}">{"réserves" if g == "reserves" else ""}</span>'
+        f"{esc(STEP_GROUPS[g][0])}</li>"
         for g in STEP_GROUPS if g in used)
     return f'{head}\n{svg}\n<ul class="legende">\n{legend}\n</ul>\n{tail}'
 

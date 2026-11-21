@@ -114,6 +114,47 @@ class TestProgress(OverviewCase):
         self.assertEqual(len(counts), 3)
         self.assertEqual(sum(counts), len(segments))
 
+    ROWS = [(1, "Décision acceptée", "acceptée"),
+            (2, "Spécification validée", "validée avec réserves"),
+            (3, "Spécification brouillon", "brouillon"),
+            (4, "Décision proposée", "proposée"),
+            (5, "Spécification à écrire", "à écrire"),
+            (6, "Travail à faire", "à faire")]
+
+    def test_ET_T41_title_is_exact_and_number_matches_order(self):
+        segments = find(self.one("vue-progression"), None, data_segment=True)
+        self.assertEqual(len(segments), len(self.ROWS))
+        for seg, (order, title, state) in zip(segments, self.ROWS):
+            label = [n for n in seg.iter() if n.tag == "title"][0].text()
+            self.assertEqual(label, f"Étape {order} : {title} — {state}")
+            texts = [n.text().strip() for n in seg.iter()
+                     if n.tag == "text" and n.text().strip().isdigit()]
+            self.assertEqual(texts, [str(order)])
+
+    def test_ET_T41_summary_sentence_with_replaced_and_abandoned(self):
+        def mk(*states):
+            return [etat.Step(i + 1, f"t{i}", None, st) for i, st in enumerate(states)]
+        steps = mk("acceptée", "validée avec réserves", "brouillon", "proposée",
+                   "à écrire", "à faire", "remplacée", "abandonnée", "abandonnée")
+        text = etat.progress_sentence(steps)
+        self.assertEqual(
+            text, "2 étapes spécifiées (dont 1 avec réserves), 2 en brouillon, "
+                  "2 à venir, 3 remplacées ou abandonnées sur 9")
+        counts = [int(x) for x in re.findall(r"(\d+) (?:étapes? spécifiées?|en brouillon|à venir|remplacées)", text)]
+        self.assertEqual(sum(counts), len(steps))
+        self.assertNotIn("remplacées", etat.progress_sentence(mk("acceptée", "à faire")))
+
+    def test_legend_reserves_swatch_carries_the_word(self):
+        items = find(self.one("vue-progression"), "li")
+        reserves = [li for li in items if "validée avec réserves" in visible_text(li)]
+        self.assertEqual(len(reserves), 1)
+        swatch = find(reserves[0], "span")[0]
+        self.assertIn("echantillon", swatch.classes())
+        self.assertIn("réserves", swatch.text())
+        plain = [li for li in items if visible_text(li).endswith("spécifiée")]
+        self.assertEqual(len(plain), 1)
+        self.assertNotIn("réserves", visible_text(plain[0]))
+
     def test_ET_T42_no_percentage_and_gate_sentence(self):
         text = self.overview_text()
         self.assertTrue(text)
