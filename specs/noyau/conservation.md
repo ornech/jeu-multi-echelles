@@ -79,9 +79,9 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 
 - **Q1** Valeur de N_max : fermée par décision de JF du 2026-11-21 : 8, provisoire jusqu'au premier banc d'essai.
 - **Q2** Représentation de la virgule fixe : fermée par décision de JF du 2026-11-21. Entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau ; ppm seulement pour taux et vues dérivées.
-- **Q3** Arrondi du prélèvement : réponse proposée, à valider par JF. Prélèvement total = partie entière de x·a/b ; le reliquat reste à la source.
+- **Q3** Arrondi du prélèvement : réponse proposée, à valider par JF. Prélèvement total = partie entière de x·a/b ; le reliquat reste à la source. Voir `docs/precedents-noyau.md` (d).
 - **Q4** Motifs de création et de destruction : réponse proposée, à valider par JF. Registre de motifs en données ; motif inconnu refusé ; deux motifs de test pour G1.
-- **Q5** Regroupement au-delà de N_max : réponse proposée, à valider par JF. Garder les N_max − 1 plus gros montants (égalité : identifiant d'affaire croissant) ; le reste va à l'affaire nulle.
+- **Q5** Regroupement au-delà de N_max : réponse proposée, à valider par JF. Garder les N_max − 1 plus gros montants (égalité : identifiant d'affaire croissant) ; le reste va à l'affaire nulle. Voir `docs/precedents-noyau.md` (d bis).
 - **Q6** Dette : fermée par décision de JF du 2026-11-21. Aucun solde négatif (CO-I6 absolue) ; nouvel objet « obligation » (débiteur, créancier, montant, unité, échéance, statut, bénéficiaire du paiement). Plainte, opposabilité, réputation du débiteur et enquête sur le créancier : phase 2, source à trouver ; aucune règle de jeu dans cette spécification.
 - **Q7** Détenteurs ventilés : réponse proposée, à valider par JF. Ventilation pour tous les détenteurs d'un compte de crédits.
 - **Q8** Compensation de sommation : sans objet, tout est entier ; [@kahan1965further] n'est utile que pour un cas flottant, exclu ici. Reste à confirmer par JF.
