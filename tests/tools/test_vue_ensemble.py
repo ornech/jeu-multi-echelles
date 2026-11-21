@@ -155,6 +155,16 @@ class TestProgress(OverviewCase):
         self.assertEqual(len(plain), 1)
         self.assertNotIn("réserves", visible_text(plain[0]))
 
+    def test_legend_swatch_css_does_not_fix_a_width(self):
+        style = re.search(r"<style>(.*?)</style>", self.page, re.S).group(1)
+        rules = re.findall(r"(\.echantillon[^{]*)\{([^}]*)\}", style)
+        self.assertTrue(rules)
+        for selector, body in rules:
+            # a fixed width cuts the word "réserves"; min-width lets the box grow
+            self.assertIsNone(re.search(r"(?<![-\w])width\s*:", body), selector)
+            self.assertIsNone(re.search(r"(?<![\w])max-width\s*:", body), selector)
+            self.assertIsNone(re.search(r"overflow\s*:\s*hidden", body), selector)
+
     def test_ET_T42_no_percentage_and_gate_sentence(self):
         text = self.overview_text()
         self.assertTrue(text)

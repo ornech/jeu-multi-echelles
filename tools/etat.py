@@ -463,7 +463,16 @@ def resolve_steps(root, roadmap, decisions, specs):
     by_decision = {f"docs/decisions/{d.file}": d for d in decisions}
     by_spec = {s.path: s for s in specs}
     resolved = []
+    first_line_of = {}
     for line_no, step in roadmap.steps:
+        if step.file != "-":
+            if step.file in first_line_of:
+                raise EtatError(
+                    ROADMAP_REL, line_no,
+                    f"deux étapes citent le même fichier ({step.file}, déjà "
+                    f"ligne {first_line_of[step.file]}) : les citations "
+                    "deviendraient ambiguës")
+            first_line_of[step.file] = line_no
         if step.file == "-":
             if step.state not in ("à écrire", "à faire"):
                 raise EtatError(
@@ -598,6 +607,108 @@ def read_roadmap(root, decisions, specs):
     roadmap.phases = read_phases(lines)
     roadmap.steps = resolve_steps(root, roadmap, decisions, specs)
     return roadmap
+
+
+# ---------------------------------------------------------------------------
+# Step graph (ET-R17, 3.5): pure calculations, no HTML, no SVG
+# ---------------------------------------------------------------------------
+
+GRAPH_COL_W = 240   # abstract grid units, not pixels: horizontal pitch of a layer
+GRAPH_ROW_H = 72    # vertical pitch of a row inside a layer
+RECIPROCAL_LABEL = "citation réciproque"
+
+
+@dataclass(frozen=True)
+class Edge:
+    source: int            # order of the cited step (solid) or previous step (dotted)
+    target: int            # order of the citing step (solid) or following step
+    kind: str              # "solid" (citation) or "dotted" (planned order)
+    reciprocal: bool = False
+    counts_for_layers: bool = True   # False for a non reciprocal backward arc
+    label: str = ""
+
+
+@dataclass(frozen=True)
+class Node:
+    order: int
+    title: str
+    file: str              # None without file
+    state: str
+    layer: int
+    row: int
+    x: int
+    y: int
+
+
+@dataclass(frozen=True)
+class Graph:
+    nodes: list            # by layer, then by table order
+    edges: list            # solid arcs then dotted arcs, by (source, target)
+    width: int
+    height: int
+
+
+def file_reader(root):
+    """Return read_text(path) reading root/path (UTF-8, via read_lines)."""
+    return lambda rel: "\n".join(read_lines(root, rel))
+
+
+def find_citations(steps, read_text):
+    """Return the set of (cited, citing) orders; each file is read once.
+
+    A step cites another when the text of its file contains, as an exact
+    case-sensitive substring, the path written in the other step's file
+    column. A step never cites itself; steps without file are ignored.
+    """
+    with_file = [s for s in steps if s.file]
+    texts = {s.order: read_text(s.file) for s in with_file}
+    found = set()
+    for citing in with_file:
+        for cited in with_file:
+            if cited.order != citing.order and cited.file in texts[citing.order]:
+                found.add((cited.order, citing.order))
+    return found
+
+
+def compute_graph(steps, read_text):
+    """Nodes, edges, layers and coordinates of the step graph (3.5).
+
+    The result does not depend on the order of `steps` nor on the order in
+    which files are read: everything is sorted by the "Ordre" column.
+    """
+    ordered = sorted(steps, key=lambda s: s.order)
+    cites = find_citations(steps, read_text)  # reads in the order given
+    edges = []
+    for cited, citing in sorted(cites):
+        if (citing, cited) in cites:           # reciprocal: one arc, low -> high
+            if cited < citing:
+                edges.append(Edge(cited, citing, "solid", True, True,
+                                  RECIPROCAL_LABEL))
+        else:
+            edges.append(Edge(cited, citing, "solid", False, cited < citing))
+    for previous, step in zip(ordered, ordered[1:]):
+        if step.file is None:
+            edges.append(Edge(previous.order, step.order, "dotted"))
+    # Longest path over the retained arcs, which all go from a lower to a
+    # higher order: processing by increasing order terminates, even on cycles.
+    layer = {}
+    for step in ordered:
+        incoming = [layer[e.source] for e in edges
+                    if e.target == step.order and e.counts_for_layers]
+        layer[step.order] = 1 + max(incoming) if incoming else 0
+    row = {}
+    taken = {}
+    for step in ordered:
+        row[step.order] = taken.get(layer[step.order], 0)
+        taken[layer[step.order]] = row[step.order] + 1
+    nodes = sorted(
+        (Node(s.order, s.title, s.file, s.state, layer[s.order], row[s.order],
+              layer[s.order] * GRAPH_COL_W, row[s.order] * GRAPH_ROW_H)
+         for s in ordered),
+        key=lambda n: (n.layer, n.row))
+    return Graph(nodes, edges,
+                 (max(layer.values(), default=-1) + 1) * GRAPH_COL_W,
+                 (max(taken.values(), default=0)) * GRAPH_ROW_H)
 
 
 # ---------------------------------------------------------------------------
@@ -878,7 +989,7 @@ def overview_style():
         ".vue-barre svg { display: block; width: 100%; height: auto; max-height: 5rem; }",
         ".legende { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: 0; margin: .4rem 0; }",
         ".legende li { margin: 0; }",
-        ".echantillon { display: inline-block; width: 1.4rem; height: .9rem; vertical-align: middle;"
+        ".echantillon { display: inline-block; min-width: 1.4rem; height: .9rem; vertical-align: middle;"
         " margin-right: .3rem; border: 2px solid; font-size: .7rem; line-height: .9rem; padding: 0 .25rem;"
         " color: " + PALETTE["blanc"] + "; }",
     ]

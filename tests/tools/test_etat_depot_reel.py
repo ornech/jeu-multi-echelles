@@ -28,6 +28,25 @@ class TestRealRepository(unittest.TestCase):
         ids = re.findall(r'\sid="([^"]+)"', page)
         self.assertEqual(len(ids), len(set(ids)))
 
+    def test_ET_T45_graph_on_real_repository(self):
+        *_, roadmap = etat.load_all(REPO)
+        g = etat.compute_graph(roadmap.steps, etat.file_reader(REPO))
+        orders = [s.order for s in roadmap.steps]
+        self.assertEqual(sorted(n.order for n in g.nodes), sorted(orders))
+        between = [e for e in g.edges
+                   if e.kind == "solid" and {e.source, e.target} == {7, 8}]
+        self.assertEqual([(e.source, e.target, e.reciprocal) for e in between],
+                         [(7, 8, True)])
+        self.assertFalse([e for e in g.edges if e.source == e.target])
+        self.assertTrue(all(isinstance(n.layer, int) and n.layer >= 0 for n in g.nodes))
+        self.assertEqual(len(g.nodes), len(orders))
+
+    def test_ET_T47_dotted_chain_on_real_repository(self):
+        *_, roadmap = etat.load_all(REPO)
+        g = etat.compute_graph(roadmap.steps, etat.file_reader(REPO))
+        self.assertEqual([(e.source, e.target) for e in g.edges if e.kind == "dotted"],
+                         [(10, 11), (11, 12), (12, 13), (13, 14)])
+
 
 if __name__ == "__main__":
     unittest.main()
