@@ -837,6 +837,141 @@ def render_spec_block(spec):
     return "\n".join(parts)
 
 
+# --- overview (3.5) ---------------------------------------------------------------
+
+# Closed list of the colours used by the overview drawings (Q23): no red.
+PALETTE = {
+    "vert": "#1b6e3c", "orange-clair": "#fde8c8", "gris-clair": "#e4e4e0",
+    "blanc": "#ffffff", "encre": "#1d1d1b", "trait": "#5c5c57",
+}
+
+# group -> (legend label, fill, text colour, stroke, dashed)
+STEP_GROUPS = {
+    "specifiee": ("spécifiée", "vert", "blanc", "vert", False),
+    "reserves": ("validée avec réserves", "vert", "blanc", "vert", False),
+    "brouillon": ("brouillon ou proposée", "orange-clair", "encre", "trait", True),
+    "a-ecrire": ("à écrire", "gris-clair", "encre", "trait", True),
+    "a-faire": ("à faire", "blanc", "encre", "trait", False),
+    "ecartee": ("remplacée ou abandonnée", "gris-clair", "encre", "trait", False),
+}
+STATE_GROUP = {
+    "acceptée": "specifiee", "acceptée, provisoire": "specifiee",
+    "acceptée, modifiée": "specifiee", "validée": "specifiee", "retenu": "specifiee",
+    "validée avec réserves": "reserves",
+    "brouillon": "brouillon", "proposée": "brouillon",
+    "à écrire": "a-ecrire", "à faire": "a-faire",
+    "remplacée": "ecartee", "abandonnée": "ecartee",
+}
+
+SEG_W, SEG_H, SEG_GAP = 60, 52, 4
+DASH = "5 3"
+
+
+def overview_style():
+    rules = [
+        ".menu-ancres a { margin-right: 1rem; }",
+        ".vue-bandeau { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: 0; }",
+        ".vue-bandeau li { margin: 0; }",
+        ".phase-case { display: block; border: 1px solid var(--bord); background: var(--carte);"
+        " border-radius: 4px; padding: .3rem .6rem; text-decoration: none; color: var(--texte); }",
+        ".phase-courante { border: 4px solid var(--texte); padding: calc(.3rem - 3px) calc(.6rem - 3px); }",
+        ".vue-barre svg { display: block; width: 100%; height: auto; max-height: 5rem; }",
+        ".legende { list-style: none; display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: 0; margin: .4rem 0; }",
+        ".legende li { margin: 0; }",
+        ".echantillon { display: inline-block; width: 1.4rem; height: .9rem; vertical-align: middle;"
+        " margin-right: .3rem; border: 2px solid; }",
+    ]
+    for key, (_, fill, _, stroke, dashed) in STEP_GROUPS.items():
+        rules.append(f".echantillon.g-{key} {{ background: {PALETTE[fill]}; border-color: {PALETTE[stroke]};"
+                     f" border-style: {'dashed' if dashed else 'solid'}; }}")
+    return "\n".join(rules)
+
+
+def render_menu():
+    return ('<p id="menu-ancres" class="menu-ancres">\n'
+            '<a href="#vue-ensemble">Vue d\'ensemble</a>\n'
+            '<a href="#vue-phases">Phases</a>\n'
+            '<a href="#vue-progression">Progression</a>\n'
+            '<a href="#detail">Détail</a>\n'
+            '</p>')
+
+
+def render_banner(roadmap):
+    cases = []
+    for ph in roadmap.phases:
+        state = phase_state(ph, roadmap.phase)
+        cls = "phase-case phase-courante" if ph.number == roadmap.phase else "phase-case"
+        mark = "<br>phase en cours" if ph.number == roadmap.phase else ""
+        cases.append(f'<li><a class="{cls}" href="#phase-{ph.number}" data-pastille="{ph.number}">'
+                     f"<strong>{ph.number}</strong> {esc(ph.name)}{mark}\n{badge(state)}</a></li>")
+    return ('<div id="vue-phases">\n<h3>Phases</h3>\n<ol class="vue-bandeau">\n'
+            + "\n".join(cases) + "\n</ol>\n</div>")
+
+
+def progress_sentence(steps):
+    """Q24 summary sentence; every step falls in exactly one group."""
+    n = {k: 0 for k in STEP_GROUPS}
+    for st in steps:
+        n[STATE_GROUP[st.state]] += 1
+    specified = n["specifiee"] + n["reserves"]
+    out = (f"{plural(specified, 'étape spécifiée', 'étapes spécifiées')} "
+           f"(dont {n['reserves']} avec réserves), {n['brouillon']} en brouillon, "
+           f"{n['a-ecrire'] + n['a-faire']} à venir")
+    if n["ecartee"]:
+        out += f", {n['ecartee']} remplacées ou abandonnées"
+    return f"{out} sur {len(steps)}"
+
+
+def gate_sentence(current):
+    label = current.gate_label if current else "Porte"
+    name = label[len("Porte"):].strip() if label.startswith("Porte") else label
+    gate = f"La porte {esc(name)}" if name else "La porte"
+    return (f"{gate} n'a pas de pourcentage : ses critères ne se vérifient "
+            "qu'après l'écriture du code.")
+
+
+def render_progress(roadmap, current):
+    steps = roadmap.steps
+    sentence = progress_sentence(steps)
+    head = '<div id="vue-progression" class="vue-barre">\n<h3>Progression de la phase en cours</h3>'
+    tail = f"<p>{sentence}</p>\n<p>{gate_sentence(current)}</p>\n</div>"
+    if not steps:
+        return f"{head}\n{tail}"
+    segs, used = [], []
+    for i, st in enumerate(steps):
+        group = STATE_GROUP[st.state]
+        if group not in used:
+            used.append(group)
+        _, fill, ink, stroke, dashed = STEP_GROUPS[group]
+        x = i * (SEG_W + SEG_GAP) + 2
+        dash = f' stroke-dasharray="{DASH}"' if dashed else ""
+        extra = ""
+        if group == "reserves":
+            extra = (f'<text x="{x + SEG_W // 2}" y="{SEG_H - 8}" text-anchor="middle" font-size="10" '
+                     f'fill="{PALETTE[ink]}">réserves</text>')
+        segs.append(
+            f'<g data-segment="{st.order}" class="g-{group}">'
+            f"<title>Étape {st.order} : {inline(st.title)} — {esc(st.state)}</title>"
+            f'<rect x="{x}" y="4" width="{SEG_W}" height="{SEG_H}" rx="4" fill="{PALETTE[fill]}" '
+            f'stroke="{PALETTE[stroke]}" stroke-width="2"{dash}/>'
+            f'<text x="{x + SEG_W // 2}" y="{SEG_H // 2 + 2}" text-anchor="middle" font-size="16" '
+            f'font-weight="700" fill="{PALETTE[ink]}">{st.order}</text>{extra}</g>')
+    width = len(steps) * (SEG_W + SEG_GAP) + 2
+    height = SEG_H + 8
+    svg = (f'<svg id="svg-progression" role="img" viewBox="0 0 {width} {height}" '
+           'aria-labelledby="progression-titre progression-desc">\n'
+           '<title id="progression-titre">Progression de la phase en cours</title>\n'
+           f'<desc id="progression-desc">Barre de {len(steps)} segments, un par étape du tableau '
+           "« De la décision au code », dans l'ordre. Le détail de chaque étape est dans son "
+           "infobulle ; la légende donne les états.</desc>\n"
+           f'<rect x="0" y="0" width="{width}" height="{height}" fill="{PALETTE["blanc"]}"/>\n'
+           + "\n".join(segs) + "\n</svg>")
+    legend = "\n".join(
+        f'<li><span class="echantillon g-{g}"></span>{esc(STEP_GROUPS[g][0])}</li>'
+        for g in STEP_GROUPS if g in used)
+    return f'{head}\n{svg}\n<ul class="legende">\n{legend}\n</ul>\n{tail}'
+
+
 def render_page(decisions, specs, sources, roadmap):
     def tally(items, key):
         counts = {}
@@ -861,9 +996,7 @@ def render_page(decisions, specs, sources, roadmap):
     n_res = sum(len(s.reserves) for s in specs)
     current = next((ph for ph in roadmap.phases if ph.number == roadmap.phase), None)
     current_name = esc(current.name) if current else ""
-    body = f"""<h1>État du projet</h1>
-<p class="discret">Mise à jour de la feuille de route : {esc(roadmap.updated)}</p>
-<nav>
+    detail = f"""<nav>
 <a href="#phases">Phases</a>
 <a href="#etapes">De la décision au code</a>
 <a href="#compteurs">Compteurs</a>
@@ -918,6 +1051,14 @@ def render_page(decisions, specs, sources, roadmap):
 </tbody>
 </table>
 <script>{SCRIPT}</script>"""
+    body = f"""<h1>État du projet</h1>
+<p class="discret">Mise à jour de la feuille de route : {esc(roadmap.updated)}</p>
+{render_menu()}
+<h2 id="vue-ensemble">Vue d'ensemble</h2>
+{render_banner(roadmap)}
+{render_progress(roadmap, current)}
+<h2 id="detail">Détail</h2>
+{detail}"""
     return f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -926,6 +1067,7 @@ def render_page(decisions, specs, sources, roadmap):
 <title>État du projet</title>
 <style>
 {STYLE}
+{overview_style()}
 </style>
 </head>
 <body>

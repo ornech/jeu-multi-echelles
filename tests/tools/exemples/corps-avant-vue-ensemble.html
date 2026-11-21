@@ -1,0 +1,318 @@
+<nav>
+<a href="#phases">Phases</a>
+<a href="#etapes">De la décision au code</a>
+<a href="#compteurs">Compteurs</a>
+<a href="#detail-phases">Détail des phases</a>
+<a href="#decisions">Décisions</a>
+<a href="#questions">Questions et réserves</a>
+<a href="#sources">Sources</a>
+</nav>
+<div class="bandeau">
+<p>Phase en cours : <strong>1. Noyau minimal</strong></p>
+<p>Étape en cours : spécifier le noyau</p>
+</div>
+<h2 id="phases">Phases</h2>
+<ol class="pastilles">
+<li><a class="pastille" href="#phase-0" data-pastille="0"><strong>0</strong> Fondations
+<span class="badge etat-franchie">franchie</span></a></li>
+<li><a class="pastille" href="#phase-1" data-pastille="1"><strong>1</strong> Noyau minimal
+<span class="badge etat-en-cours">en cours</span></a></li>
+<li><a class="pastille" href="#phase-2" data-pastille="2"><strong>2</strong> Première règle
+<span class="badge etat-a-venir">à venir</span></a></li>
+<li><a class="pastille" href="#phase-3" data-pastille="3"><strong>3</strong> Croyances
+<span class="badge etat-a-venir">à venir</span></a></li>
+<li><a class="pastille" href="#phase-4" data-pastille="4"><strong>4</strong> Tactique
+<span class="badge etat-a-venir">à venir</span></a></li>
+<li><a class="pastille" href="#phase-5" data-pastille="5"><strong>5</strong> Tranche
+<span class="badge etat-a-venir">à venir</span></a></li>
+<li><a class="pastille" href="#phase-6" data-pastille="6"><strong>6</strong> Extension
+<span class="badge etat-a-definir">à définir</span></a></li>
+</ol>
+<h2 id="etapes">De la décision au code</h2>
+<table>
+<thead><tr><th>Ordre</th><th>Étape</th><th>Fichier</th><th>État</th></tr></thead>
+<tbody>
+<tr data-etape="1" data-fichier="docs/decisions/a.md">
+<td>1</td>
+<td>Décision acceptée</td>
+<td class="discret">docs/decisions/a.md</td>
+<td><span class="badge etat-acceptee">acceptée</span></td>
+</tr>
+<tr data-etape="2" data-fichier="specs/noyau/alpha.md">
+<td>2</td>
+<td>Spécification validée</td>
+<td class="discret">specs/noyau/alpha.md</td>
+<td><span class="badge etat-validee-reserves">validée avec réserves</span></td>
+</tr>
+<tr data-etape="3" data-fichier="specs/noyau/beta.md">
+<td>3</td>
+<td>Spécification brouillon</td>
+<td class="discret">specs/noyau/beta.md</td>
+<td><span class="badge etat-brouillon">brouillon</span></td>
+</tr>
+<tr data-etape="4" data-fichier="docs/decisions/f.md">
+<td>4</td>
+<td>Décision proposée</td>
+<td class="discret">docs/decisions/f.md</td>
+<td><span class="badge etat-proposee">proposée</span></td>
+</tr>
+<tr data-etape="5">
+<td>5</td>
+<td>Spécification à écrire</td>
+<td class="discret">aucun fichier</td>
+<td><span class="badge etat-a-ecrire">à écrire</span></td>
+</tr>
+<tr data-etape="6">
+<td>6</td>
+<td>Travail à faire</td>
+<td class="discret">aucun fichier</td>
+<td><span class="badge etat-a-faire">à faire</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="compteurs">Compteurs</h2>
+<table>
+<thead><tr><th>Famille</th><th>Nombre</th></tr></thead>
+<tbody>
+<tr><td>Décisions : <span class="badge etat-acceptee">acceptée</span></td>
+<td data-compteur data-groupe="decisions" data-famille="acceptée">2</td></tr>
+<tr><td>Décisions : <span class="badge etat-acceptee-provisoire">acceptée, provisoire</span></td>
+<td data-compteur data-groupe="decisions" data-famille="acceptée, provisoire">1</td></tr>
+<tr><td>Décisions : <span class="badge etat-acceptee-modifiee">acceptée, modifiée</span></td>
+<td data-compteur data-groupe="decisions" data-famille="acceptée, modifiée">1</td></tr>
+<tr><td>Décisions : <span class="badge etat-proposee">proposée</span></td>
+<td data-compteur data-groupe="decisions" data-famille="proposée">1</td></tr>
+<tr><td>Décisions : <span class="badge etat-remplacee">remplacée</span></td>
+<td data-compteur data-groupe="decisions" data-famille="remplacée">1</td></tr>
+<tr><td>Décisions : <span class="badge etat-abandonnee">abandonnée</span></td>
+<td data-compteur data-groupe="decisions" data-famille="abandonnée">1</td></tr>
+<tr><th>Décisions : total</th>
+<th data-compteur data-groupe="decisions" data-famille="total">7</th></tr>
+<tr><td>Spécifications : <span class="badge etat-brouillon">brouillon</span></td>
+<td data-compteur data-groupe="specifications" data-famille="brouillon">1</td></tr>
+<tr><td>Spécifications : <span class="badge etat-validee-reserves">validée avec réserves</span></td>
+<td data-compteur data-groupe="specifications" data-famille="validée avec réserves">1</td></tr>
+<tr><td>Spécifications : <span class="badge etat-validee">validée</span></td>
+<td data-compteur data-groupe="specifications" data-famille="validée">1</td></tr>
+<tr><th>Spécifications : total</th>
+<th data-compteur data-groupe="specifications" data-famille="total">3</th></tr>
+<tr><td>Cas d'usage : <span class="badge etat-retenu">retenu</span></td>
+<td data-compteur data-groupe="cas-usage" data-famille="retenu">1</td></tr>
+<tr><td>Cas d'usage : <span class="badge etat-brouillon">brouillon</span></td>
+<td data-compteur data-groupe="cas-usage" data-famille="brouillon">0</td></tr>
+<tr><td>Cas d'usage : <span class="badge etat-validee-reserves">validée avec réserves</span></td>
+<td data-compteur data-groupe="cas-usage" data-famille="validée avec réserves">0</td></tr>
+<tr><td>Cas d'usage : <span class="badge etat-validee">validée</span></td>
+<td data-compteur data-groupe="cas-usage" data-famille="validée">0</td></tr>
+<tr><th>Cas d'usage : total</th>
+<th data-compteur data-groupe="cas-usage" data-famille="total">1</th></tr>
+<tr><td>Sources : <span class="badge etat-a-verifier">a-verifier</span></td>
+<td data-compteur data-groupe="sources" data-famille="a-verifier">1</td></tr>
+<tr><td>Sources : <span class="badge etat-consultee">consultee</span></td>
+<td data-compteur data-groupe="sources" data-famille="consultee">1</td></tr>
+<tr><td>Sources : <span class="badge etat-verifiee">verifiee</span></td>
+<td data-compteur data-groupe="sources" data-famille="verifiee">1</td></tr>
+<tr><th>Sources : total</th>
+<th data-compteur data-groupe="sources" data-famille="total">3</th></tr>
+</tbody>
+</table>
+<h2 id="detail-phases">Détail des phases</h2>
+<details id="phase-0" data-phase="0">
+<summary>Phase 0 — Fondations <span class="badge etat-franchie">franchie</span></summary>
+<p>Objectif : objectif zéro.</p>
+<p>Livrables :</p>
+<ul>
+<li>livrable zéro</li>
+<li>livrable zéro bis</li>
+</ul>
+<p>Porte G0 : <span class="badge etat-franchie">franchie le 2026-11-21</span></p>
+<ul>
+<li>critère G0-a ; preuve : preuve-zéro ;</li>
+<li>critère G0-b.</li>
+</ul>
+</details>
+<details id="phase-1" data-phase="1" open>
+<summary>Phase 1 — Noyau minimal <span class="badge etat-en-cours">en cours</span></summary>
+<p>Objectif : objectif un.</p>
+<p>Livrables :</p>
+<ul>
+<li>livrable un</li>
+<li>livrable un bis</li>
+</ul>
+<p>Porte G1 : <span class="badge etat-non-franchie">non franchie</span></p>
+<ul>
+<li>critère G1-a ;</li>
+<li>critère G1-b.</li>
+</ul>
+</details>
+<details id="phase-2" data-phase="2">
+<summary>Phase 2 — Première règle <span class="badge etat-a-venir">à venir</span></summary>
+<p>Objectif : objectif deux.</p>
+<p>Livrables :</p>
+<ul>
+<li>livrable deux</li>
+</ul>
+<p>Porte G2 : <span class="badge etat-non-franchie">non franchie</span></p>
+<ul>
+<li>critère G2-a.</li>
+</ul>
+</details>
+<details id="phase-3" data-phase="3">
+<summary>Phase 3 — Croyances <span class="badge etat-a-venir">à venir</span></summary>
+<p>Objectif : objectif trois.</p>
+<p>Livrables :</p>
+<ul>
+<li>livrable trois</li>
+</ul>
+<p>Porte G3 : <span class="badge etat-non-franchie">non franchie</span></p>
+<ul>
+<li>critère G3 donné sur la ligne de la porte.</li>
+</ul>
+</details>
+<details id="phase-4" data-phase="4">
+<summary>Phase 4 — Tactique <span class="badge etat-a-venir">à venir</span></summary>
+<p>Objectif : objectif quatre.</p>
+<p>Livrables :</p>
+<ul>
+<li>livrable quatre</li>
+</ul>
+<p>Porte G4 : <span class="badge etat-non-franchie">non franchie</span></p>
+<ul>
+<li>critère G4-a.</li>
+</ul>
+</details>
+<details id="phase-5" data-phase="5">
+<summary>Phase 5 — Tranche <span class="badge etat-a-venir">à venir</span></summary>
+<p>Objectif : objectif cinq.</p>
+<p>Livrables :</p>
+<ul>
+<li>livrable cinq</li>
+</ul>
+<p>Porte G5 : <span class="badge etat-non-franchie">non franchie</span></p>
+<ul>
+<li>critère G5-a.</li>
+</ul>
+</details>
+<details id="phase-6" data-phase="6">
+<summary>Phase 6 — Extension <span class="badge etat-a-definir">à définir</span></summary>
+<p>Objectif : objectif six.</p>
+<p>Livrables :</p>
+<ul>
+<li>livrable six</li>
+</ul>
+<p>Porte : <span class="badge etat-a-definir">à définir</span></p>
+<ul>
+<li>à définir après G5.</li>
+</ul>
+</details>
+<h2 id="decisions">Décisions</h2>
+<p><label for="filtre-statut">Filtrer par statut : </label>
+<select id="filtre-statut">
+<option value="">Tous les statuts</option>
+<option value="acceptée">acceptée</option>
+<option value="acceptée, provisoire">acceptée, provisoire</option>
+<option value="acceptée, modifiée">acceptée, modifiée</option>
+<option value="proposée">proposée</option>
+<option value="remplacée">remplacée</option>
+<option value="abandonnée">abandonnée</option>
+</select></p>
+<table>
+<thead><tr><th>Fichier</th><th>Sujet</th><th>Statut</th></tr></thead>
+<tbody>
+<tr data-statut="acceptée">
+<td>a.md</td>
+<td>Décision acceptée</td>
+<td><span class="badge etat-acceptee">acceptée</span></td>
+</tr>
+<tr data-statut="acceptée, provisoire">
+<td>b.md</td>
+<td>Décision provisoire</td>
+<td><span class="badge etat-acceptee-provisoire">acceptée, provisoire</span></td>
+</tr>
+<tr data-statut="acceptée, modifiée">
+<td>c.md</td>
+<td>Décision modifiée</td>
+<td><span class="badge etat-acceptee-modifiee">acceptée, modifiée par a.md, d.md</span></td>
+</tr>
+<tr data-statut="acceptée">
+<td>d.md</td>
+<td>Décision modificatrice</td>
+<td><span class="badge etat-acceptee">acceptée</span></td>
+</tr>
+<tr data-statut="remplacée">
+<td>e.md</td>
+<td>Décision remplacée</td>
+<td><span class="badge etat-remplacee">remplacée par d.md</span></td>
+</tr>
+<tr data-statut="proposée">
+<td>f.md</td>
+<td>Décision proposée</td>
+<td><span class="badge etat-proposee">proposée</span></td>
+</tr>
+<tr data-statut="abandonnée">
+<td>g.md</td>
+<td>Décision abandonnée</td>
+<td><span class="badge etat-abandonnee">abandonnée</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="questions">Questions ouvertes et réserves</h2>
+<p>2 question ouvertes et 3 réserves, groupées par spécification.</p>
+<details data-spec="specs/cas-usage/C1-exemple.md">
+<summary>specs/cas-usage/C1-exemple.md — 1 question ouverte, 0 réserve</summary>
+<h4>Questions ouvertes</h4>
+<ul>
+<li data-question="Q1"><strong>Q1</strong> Q1 — Titre ouvert. Texte de la question. <span class="bloque">blocage non précisé</span> <span class="discret">(ligne 8)</span></li>
+</ul>
+</details>
+<details data-spec="specs/noyau/alpha.md">
+<summary>specs/noyau/alpha.md — 1 question ouverte, 3 réserves</summary>
+<h4>Questions ouvertes</h4>
+<ul>
+<li data-question="Q1"><strong>Q1</strong> Q1 (ouverte, réserve) Question ouverte. <span class="bloque">Bloque : rien</span> <span class="discret">(ligne 8)</span></li>
+</ul>
+<h4>Réserves à la validation</h4>
+<ul>
+<li data-reserve>**Une réserve** : texte. <span class="bloque">Bloque : T1</span> <span class="discret">(ligne 13)</span></li>
+<li data-reserve>**Réserve au verbe bloquant** : texte. Suite de la réserve. <span class="bloque">Bloque : T2, T3</span> <span class="discret">(ligne 14)</span></li>
+<li data-reserve>**Réserve sans mention** : texte sans indication de ce qu&#x27;elle bloque. <span class="bloque">blocage non précisé</span> <span class="discret">(ligne 15)</span></li>
+</ul>
+</details>
+<h2 id="sources">Sources</h2>
+<table>
+<thead><tr><th>Clé</th><th>Titre</th><th>Statut</th></tr></thead>
+<tbody>
+<tr><td>alpha2000</td>
+<td>Un livre</td>
+<td><span class="badge etat-a-verifier">a-verifier</span></td></tr>
+<tr><td>beta2001</td>
+<td>Un article</td>
+<td><span class="badge etat-consultee">consultee</span></td></tr>
+<tr><td>gamma2002</td>
+<td>Un autre livre</td>
+<td><span class="badge etat-verifiee">verifiee</span></td></tr>
+</tbody>
+</table>
+<script>(function () {
+  function openTarget(id) {
+    var el = id ? document.getElementById(id) : null;
+    if (el && el.tagName === "DETAILS") { el.open = true; }
+  }
+  function openFromHash() { openTarget(window.location.hash.slice(1)); }
+  window.addEventListener("hashchange", openFromHash);
+  openFromHash();
+  var pills = document.querySelectorAll("a[data-pastille]");
+  for (var j = 0; j < pills.length; j++) {
+    pills[j].addEventListener("click", function () {
+      openTarget(this.getAttribute("href").slice(1));
+    });
+  }
+  var select = document.getElementById("filtre-statut");
+  if (!select) { return; }
+  select.addEventListener("change", function () {
+    var rows = document.querySelectorAll("tr[data-statut]");
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].hidden = select.value !== "" && rows[i].getAttribute("data-statut") !== select.value;
+    }
+  });
+})();</script>
