@@ -73,11 +73,11 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 - **Q1** Durée d'un tick : fermée par décision de JF du 2026-11-21. Tick de région = 60 000 ms du monde ; tick de bulle = 1 000 ms par défaut, fixé à l'ouverture ; la durée du tick est une donnée du contexte.
 - **Q2** Tick commun ou propre à chaque région : fermée par décision de JF du 2026-11-21 (durées de tick distinctes pour région et bulle, lues en données ; le tick de bulle est compté depuis 0).
 - **Q3** Tick de région dérivé ou compté : fermée par décision de JF du 2026-11-21. Tick de région = temps du monde ÷ durée du tick (division entière), sans compteur séparé ; tick de bulle compté depuis 0.
-- **Q4** Arithmétique de demi-vie : réponse proposée, à valider par JF. La demi-vie est une fonction pure de (valeur initiale, instant initial, instant de lecture) par table entière ; la lecture n'écrit rien ; test TL-T12 : erreur d'au plus une unité face à une référence en précision arbitraire. Contenu et pas de la table : à préciser. Voir `docs/precedents-noyau.md` (c).
+- **Q4** Arithmétique de demi-vie : fermée par décision de JF du 2026-11-21. La demi-vie est une fonction pure de (valeur initiale, instant initial, instant de lecture) par table entière ; la lecture n'écrit rien ; test TL-T12 : erreur d'au plus une unité face à une référence en précision arbitraire. Reste ouvert : contenu et pas de la table. Voir `docs/precedents-noyau.md` (c).
 - **Q5** Origine du temps du monde : fermée par décision de JF du 2026-11-21. 0 = création du monde ; année = 365 jours par convention ; calendrier en données (le cadre ne fixe pas d'année).
 - **Q6** Dilatation locale du temps en surcharge : fermée par décision de JF du 2026-11-21 : en surcharge, hors phase 1 (citée en architecture §7 [@ccp2011tidi]).
-- **Q7** Délai entre deux régions du banc d'essai (lookahead) en l'absence de règles de transport : une valeur de fixture est nécessaire pour TL-T08. Reste ouverte.
-- **Q8** Valeur de N (nombre de graines) des tests métamorphiques : G1 cite 20 graines pour la longue exécution ; qu'en est-il des tests rapides ? Proposition à valider : N = 20 en intégration continue longue, valeur plus petite pour les tests unitaires. Reste ouverte.
+- **Q7** Délai entre deux régions du banc d'essai (lookahead) : fermée par décision de JF du 2026-11-21. Valeur de fixture = 60 ticks de région (1 h du monde) ; valeur de test, non une règle de jeu ; utilisée par TL-T08.
+- **Q8** Valeur de N (nombre de graines) des tests métamorphiques : fermée par décision de JF du 2026-11-21. N = 20 en intégration continue longue (G1) ; pour les tests unitaires rapides, une valeur plus petite, à fixer.
 
 ## 8. Sources
 

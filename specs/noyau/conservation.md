@@ -16,7 +16,7 @@ Représenter tout ce qui se compte (monnaie, effectifs, stocks) en entiers ou en
 | Étiquetage restreint (transfert sans consentement ; finalité déclarée illégale par la juridiction) | architecture §8 | `docs/decisions/2026-11-20-etiquetage-sans-marque-secrete.md` |
 | Règle noyau : pas de flottant pour monnaie, effectifs, stocks | `.claude/rules/noyau.md` | — |
 
-Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau. Les ppm ne servent que pour les taux et les vues dérivées, jamais pour un stock.
+Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau. Pour le crédit, l'unité indivisible est 1/1000 de crédit : 1,587 crédit s'écrit 1587 en interne. Le nombre de décimales de chaque type est une donnée (échelle d'affichage), à valider par JF ; la conversion n'a lieu qu'à l'affichage. Les ppm ne servent que pour les taux et les vues dérivées, jamais pour un stock.
 
 ## 3. Entrées et sorties
 
@@ -36,7 +36,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 - **CO-I2** Pour une unité donnée, somme des soldes = création cumulée − destruction cumulée.
 - **CO-I3** Pour tout détenteur, la somme des montants par affaire égale le solde.
 - **CO-I4** Un prélèvement x·a/b est exact en entier : somme des parts = prélèvement ; l'arrondi suit la règle du plus fort reste ; en cas d'égalité, identifiant d'affaire croissant. Voir `docs/precedents-noyau.md` (d).
-- **CO-I5** Le regroupement au-delà de N_max affaires est déterministe et conserve la somme (affaire nulle).
+- **CO-I5** Le regroupement au-delà de N_max affaires est déterministe et conserve la somme (affaire nulle) : les N_max − 1 origines les plus récentes sont gardées, les plus anciennes vont à l'affaire nulle. Ancienneté d'une origine = temps du monde de son dernier crédit reçu par ce détenteur ; égalité : identifiant d'affaire croissant (proposition, à valider par JF). Cet instant est un état supplémentaire, à inscrire dans l'instantané.
 - **CO-I6** Aucun solde ne passe sous zéro (invariant absolu) ; une dette est une obligation, jamais un solde négatif.
 - **CO-I7** Le calcul intermédiaire ne déborde pas : arithmétique large (plus de 64 bits) pour x·a.
 - **CO-I9** Une obligation ne modifie aucun solde ; son paiement est un transfert conservé ; pour chaque unité, somme des créances = somme des dettes.
@@ -51,7 +51,8 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 | CO-T02 | CO-I3 | Après chaque opération d'une suite aléatoire, la somme des montants par affaire de chaque détenteur égale son solde. | propriété |
 | CO-T03 | CO-I4 | Pour x, a, b tirés au hasard, la somme des parts prélevées égale exactement l'arrondi entier prescrit de x·a/b. | propriété |
 | CO-T04 | CO-I4 | Une égalité de restes entre deux affaires est résolue en faveur de l'identifiant d'affaire croissant, sur N permutations de l'ordre d'entrée. | métamorphique |
-| CO-T05 | CO-I5 | Un détenteur reçu avec N_max + 1 affaires est regroupé en N_max entrées ; la somme est conservée et le résultat ne dépend pas de l'ordre d'arrivée. | métamorphique |
+| CO-T05 | CO-I5 | Un détenteur reçu avec N_max + 1 affaires est regroupé en N_max entrées ; la somme est conservée et le résultat ne dépend pas de l'ordre d'arrivée, y compris pour des origines dont le dernier crédit date du même instant (égalité : identifiant d'affaire croissant). | métamorphique |
+| CO-T19 | CO-I5 | L'origine dont le dernier crédit est le plus récent est conservée au regroupement, les plus anciennes vont à l'affaire nulle ; recevoir un nouveau crédit d'une origine ancienne la rend la plus récente ; l'instant de dernier crédit de chaque origine figure dans l'instantané et le rejeu depuis instantané donne le même regroupement. | propriété |
 | CO-T06 | CO-I7 | Le prélèvement de la valeur maximale d'un entier de 64 bits fois une fraction quelconque ne déborde pas et donne le résultat exact d'une référence en précision arbitraire. | propriété |
 | CO-T07 | CO-I6 | Un transfert supérieur au solde est refusé, et l'état est inchangé ; aucun solde négatif n'apparaît sur une suite aléatoire. | négatif |
 | CO-T08 | CO-I1 | Le noyau ne contient aucun type flottant dans le chemin des quantités comptées (vérification statique ou balayage des schémas). | négatif |
@@ -62,7 +63,8 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 | CO-T14 | CO-I9 | Créer, échoir et solder des obligations aléatoires ne modifie aucun solde ; seul le paiement, un transfert, en modifie. | propriété |
 | CO-T15 | CO-I9 | Les créances et les dettes étant stockées séparément (sinon le test est tautologique), pour chaque unité, après toute suite aléatoire d'opérations, somme des créances = somme des dettes. | propriété |
 | CO-T16 | CO-I10 | Une obligation dont l'accord n'est pas un fait inscrit est refusée ; le bénéficiaire du paiement est lu dans une fixture de juridiction (phase 1) ; la règle réelle de bénéficiaire est « phase 2, source à trouver ». | négatif |
-| CO-T17 | CO-I1, unité | Une quantité hors de l'unité indivisible déclarée (décimale) est refusée. | négatif |
+| CO-T17 | CO-I1, unité | Une quantité hors de l'unité indivisible déclarée est refusée. | négatif |
+| CO-T20 | Q2 | La conversion entre l'unité indivisible et l'affichage (échelle d'affichage lue en données) est exacte dans les deux sens : 1587 ↔ « 1,587 » pour le crédit, sur des quantités tirées au hasard, sans flottant. | propriété |
 | CO-T18 | Q4 | Un motif de création ou de destruction absent du registre est refusé ; deux motifs de test existent pour G1. | négatif |
 | CO-T13 | CO-I2 | Ajouter dans un monde jouet des transferts internes à somme nulle ne modifie aucune somme par unité. | métamorphique |
 
@@ -70,7 +72,8 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 
 - Montant 0 ; fraction a/b = 0 ou 1 ; b = 0 (refusé).
 - Détenteur à solde nul avec affaires résiduelles : elles doivent disparaître.
-- Solde réparti sur un grand nombre d'affaires juste au seuil N_max.
+- Solde réparti sur un grand nombre d'affaires juste au seuil N_max ; plusieurs origines dont le dernier crédit date du même instant.
+- Fraction de prélèvement inférieure à l'unité indivisible (Q3).
 - Transfert d'un détenteur vers lui-même.
 - Montants maximaux (débordement à l'addition, pas seulement à la multiplication).
 - Obligation échue non payée ; obligation dont créancier et débiteur sont le même détenteur ; plainte reconnue (phase 2).
@@ -78,12 +81,12 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 ## 7. Questions ouvertes
 
 - **Q1** Valeur de N_max : fermée par décision de JF du 2026-11-21 : 8, provisoire jusqu'au premier banc d'essai.
-- **Q2** Représentation de la virgule fixe : fermée par décision de JF du 2026-11-21. Entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau ; ppm seulement pour taux et vues dérivées.
-- **Q3** Arrondi du prélèvement : réponse proposée, à valider par JF. Prélèvement total = partie entière de x·a/b ; le reliquat reste à la source.
-- **Q4** Motifs de création et de destruction : réponse proposée, à valider par JF. Registre de motifs en données ; motif inconnu refusé ; deux motifs de test pour G1.
-- **Q5** Regroupement au-delà de N_max : réponse proposée, à valider par JF. Garder les N_max − 1 plus gros montants (égalité : identifiant d'affaire croissant) ; le reste va à l'affaire nulle. Voir `docs/precedents-noyau.md` (d bis).
+- **Q2** Représentation de la virgule fixe : fermée par décision de JF du 2026-11-21. Entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau ; ppm seulement pour taux et vues dérivées. Précision : l'unité indivisible du crédit est 1/1000 de crédit (1,587 crédit = 1587 en interne). Reste à valider par JF : le nombre de décimales de chaque type, donnée d'affichage (échelle d'affichage).
+- **Q3** Arrondi du prélèvement : réponse proposée, à valider par JF. Une fraction sous l'unité indivisible est arrondie vers le bas, le reliquat reste à la source (prélèvement total = partie entière de x·a/b). Une juridiction pourra définir sa propre règle d'arrondi en phase 2, avec source.
+- **Q4** Motifs de création et de destruction : fermée par décision de JF du 2026-11-21. Registre de motifs en données ; motif inconnu refusé ; deux motifs de test pour G1.
+- **Q5** Regroupement au-delà de N_max : réponse proposée, à valider par JF. Garder les N_max − 1 origines les plus récentes ; les plus anciennes vont à l'affaire nulle. Ancienneté = temps du monde du dernier crédit reçu par le détenteur ; égalité : identifiant d'affaire croissant. Conséquence : cet instant est un état supplémentaire à inscrire dans l'instantané. Remplace « garder les N_max − 1 plus gros montants ». Aucun conflit avec `2026-11-20-provenance-etiquetage.md`, qui ne fixe pas la règle de conservation. La durée de conservation de la traçabilité est une règle de jeu : à sourcer en phase 2. Voir `docs/precedents-noyau.md` (d bis).
 - **Q6** Dette : fermée par décision de JF du 2026-11-21. Aucun solde négatif (CO-I6 absolue) ; nouvel objet « obligation » (débiteur, créancier, montant, unité, échéance, statut, bénéficiaire du paiement). Plainte, opposabilité, réputation du débiteur et enquête sur le créancier : phase 2, source à trouver ; aucune règle de jeu dans cette spécification.
-- **Q7** Détenteurs ventilés : réponse proposée, à valider par JF. Ventilation pour tous les détenteurs d'un compte de crédits.
+- **Q7** Détenteurs ventilés : fermée par décision de JF du 2026-11-21. Suivi d'origine pour tous les comptes de crédits (personnages, factions, stations).
 - **Q8** Compensation de sommation : sans objet, tout est entier ; [@kahan1965further] n'est utile que pour un cas flottant, exclu ici. Reste à confirmer par JF.
 - **Q9** Glossaire : « graine », « tirage », « empreinte », « obligation » et « en-tête de journal » sont ajoutés au glossaire (`docs/glossaire.md`).
 

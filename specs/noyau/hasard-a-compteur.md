@@ -16,7 +16,7 @@ Fournir un tirage pseudo-aléatoire qui est une fonction pure de sa clé : (grai
 | A5 (consommateur : tirages binomiaux, de Poisson, événements à la demande) | architecture §12 | — (phase 2) |
 | A6 (le rejeu doit retrouver les mêmes tirages) | architecture §5 | `docs/decisions/2026-11-20-format-des-faits.md` |
 
-Algorithme : Philox 4×64-10 (clé 128 bits, compteur 256 bits), de la famille décrite par [@salmon2011parallel], en entiers seulement, avec des vecteurs de référence versionnés ; décision de JF du 2026-11-21, consignée dans `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée). Ses garanties statistiques (période, résultats de batterie) sont à vérifier dans l'article.
+Algorithme : Philox 4×64-10 (clé 128 bits, compteur 256 bits), de la famille décrite par [@salmon2011parallel], en entiers seulement, avec des vecteurs de référence versionnés ; décision de JF du 2026-11-21, consignée dans `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée). Ses garanties statistiques (période, résultats de batterie) sont à vérifier dans l'article.
 
 Correspondance clé → (clé Philox, compteur) : largeurs de champ de `docs/precedents-noyau.md` (a), tableau « 4×64 », conservées comme **proposition, à valider par JF** : graine 64 bits (clé Philox : 64 bits restants à zéro), entité 64, contexte 8 (genre) + 56 (identifiant), tick local 64, type de tirage 32, indice du tirage 32, soit 256 bits de compteur. Valeur hors de la largeur de son champ : refusée, jamais tronquée.
 
@@ -39,7 +39,7 @@ Le registre de types de tirage est une donnée du moteur. Il n'est pas écrit da
 
 ## Ordre de traitement
 
-Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée)). Dans un tick, seules les entités actives du tick sont triées par la clé « ordre-tick » (64 bits, contexte région, une clé par entité) ; les égalités sont départagées par identifiant d'entité croissant. Coût O(k log k) pour k entités actives ; aucune permutation de toutes les entités. L'ajout ou le retrait d'une entité absente du tick ne change pas l'ordre relatif des autres. L'ordre d'inscription des faits suit cet ordre de traitement (voir `journal-et-instantanes.md`, Q1) ; le fait `region.checkpointed` en est exclu et vient en dernier.
+Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée)). Dans un tick, seules les entités actives du tick sont triées par la clé « ordre-tick » (64 bits, contexte région, une clé par entité) ; les égalités sont départagées par identifiant d'entité croissant. Coût O(k log k) pour k entités actives ; aucune permutation de toutes les entités. L'ajout ou le retrait d'une entité absente du tick ne change pas l'ordre relatif des autres. L'ordre d'inscription des faits suit cet ordre de traitement (voir `journal-et-instantanes.md`, Q1) ; le fait `region.checkpointed` en est exclu et vient en dernier.
 
 ## 4. Invariants
 
@@ -87,11 +87,11 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 
 - **Q1** Algorithme et largeur : fermée par décision de JF du 2026-11-21. Philox 4×64-10 (clé 128 bits, compteur 256 bits ; remplace 4×32-10), entiers seulement, vecteurs de référence versionnés. Les garanties statistiques sont à vérifier dans l'article (non vérifiées). Débloque HC-T11.
 - **Q2** Plusieurs tirages du même type par entité et par tick : réponse proposée, à valider par JF. Pas de sixième champ de clé : l'indice du tirage dans une même clé est un argument explicite de la fonction (valeur = f(clé, indice)) ; l'indice occupe un champ de 32 bits du compteur (largeur proposée, à valider par JF). Ordre de traitement des entités : fermée par décision de JF du 2026-11-21 (tri des seules entités actives par clé tirée « ordre-tick », voir section « Ordre de traitement »).
-- **Q3** Seuils des tests statistiques et valeur de N : réponse proposée, à valider par JF : batterie existante (TestU01, [@lecuyer2007testu01]) avec liste de graines fixée et versionnée ; une graine par exécution. Seuils numériques propres aux tests de fréquence (HC-T10) et valeur de N : restent ouverts.
+- **Q3** Seuils des tests statistiques et valeur de N : fermée par décision de JF du 2026-11-21 pour la méthode : batterie existante (TestU01, [@lecuyer2007testu01]), liste de graines fixée et versionnée, une graine par exécution. Restent ouverts : les seuils numériques des tests de fréquence (HC-T10) et la valeur de N.
 - **Q4** Représentation de la graine : fermée par décision de JF du 2026-11-21 : la graine est consignée dans l'en-tête de chaque journal de région (`journal-et-instantanes.md`, Q3). Une graine par exécution : réponse proposée, à valider par JF (voir Q3).
 - **Q5** Espace d'identifiants région/bulle : fermée par décision de JF du 2026-11-21. Le champ « contexte » est le couple (genre, identifiant), genre = région ou bulle.
-- **Q6** Tirages dérivés pour cohortes (binomial, Poisson, A5) : reste ouverte. Proposition : l'interface est réservée ici, l'algorithme est spécifié en phase 2.
-- **Q7** Clé de tirage et entrée de Philox, ordre de traitement : fermée par décision de JF du 2026-11-21 (D1 et D2 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (proposée)). Philox 4×64-10 ; tri des entités actives par clé « ordre-tick », départage par identifiant d'entité ; plus de permutation complète. Reste ouverte, comme proposition à valider par JF : les largeurs de champ (section 2). Débloque HC-T04, HC-T11, HC-T13, HC-T15, JI-T16.
+- **Q6** Tirages dérivés pour cohortes (binomial, Poisson, A5) : fermée par décision de JF du 2026-11-21. L'interface est réservée ici ; l'algorithme est spécifié en phase 2.
+- **Q7** Clé de tirage et entrée de Philox, ordre de traitement : fermée par décision de JF du 2026-11-21 (D1 et D2 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée)). Philox 4×64-10 ; tri des entités actives par clé « ordre-tick », départage par identifiant d'entité ; plus de permutation complète. Reste ouverte, comme proposition à valider par JF : les largeurs de champ (section 2). Débloque HC-T04, HC-T11, HC-T13, HC-T15, JI-T16.
 
 ## 8. Sources
 

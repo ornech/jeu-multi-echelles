@@ -48,6 +48,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | montant par affaire | `AffairAmount` |
 | compte de crédits | `CreditAccount` |
 | obligation (créance et dette) | `Obligation` |
+| unité indivisible | `IndivisibleUnit` |
+| échelle d'affichage | `DisplayScale` |
 | instrument d'audit | `AuditInstrument` |
 | affaire | `Affair` |
 | norme | `Norm` |
