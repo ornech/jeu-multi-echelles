@@ -1,7 +1,7 @@
 # Décision : noyau no_std et dépassement arithmétique
 
 - **Date** : 2026-11-21
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Concerne** : `docs/decisions/2026-11-21-langage-du-noyau.md` (acceptée ; ajoute un garde-fou, sans modifier les garde-fous 1 à 8) ; `specs/noyau/structure-du-depot.md` (SD-I1, Q10)
 - **Origine** : décisions de JF du 2026-11-21 (D1, D2)
 

@@ -1,18 +1,18 @@
 # Composant du noyau : structure du dépôt
 
-- Statut : brouillon, à valider par JF
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation)
 - Date : 2026-11-21
 - Porte visée : G1
 
 ## 1. Objet
 
-Fixer l'organisation du code Rust du noyau (espace de travail Cargo, crates, modules, tests), la règle de dépendance qui isole le noyau, l'outillage de vérification et la politique des dépendances externes. Rendre chacun des huit garde-fous de `docs/decisions/2026-11-21-langage-du-noyau.md` (acceptée), et le garde-fou « noyau `no_std` » de `docs/decisions/2026-11-21-noyau-no-std.md` (proposée), vérifiable par un test. Aucun code n'est écrit par cette spécification ; aucune valeur non décidée n'est tranchée (voir section 7).
+Fixer l'organisation du code Rust du noyau (espace de travail Cargo, crates, modules, tests), la règle de dépendance qui isole le noyau, l'outillage de vérification et la politique des dépendances externes. Rendre chacun des huit garde-fous de `docs/decisions/2026-11-21-langage-du-noyau.md` (acceptée), et le garde-fou « noyau `no_std` » de `docs/decisions/2026-11-21-noyau-no-std.md` (acceptée), vérifiable par un test. Aucun code n'est écrit par cette spécification ; aucune valeur non décidée n'est tranchée (voir section 7).
 
 ## 2. Exigences couvertes
 
 | Exigence | Renvoi à l'architecture | Décision(s) qui la précisent |
 | --- | --- | --- |
-| A1, A2, A6 (noyau déterministe, entiers, journal) : rendues vérifiables par l'outillage | `docs/architecture.md` §5, §8, §12 | `docs/decisions/2026-11-21-langage-du-noyau.md` (garde-fous 1 à 7) ; `docs/decisions/2026-11-21-noyau-no-std.md` (proposée) |
+| A1, A2, A6 (noyau déterministe, entiers, journal) : rendues vérifiables par l'outillage | `docs/architecture.md` §5, §8, §12 | `docs/decisions/2026-11-21-langage-du-noyau.md` (garde-fous 1 à 7) ; `docs/decisions/2026-11-21-noyau-no-std.md` (acceptée) |
 | Logique séparée de l'affichage ; le noyau tourne sans interface | `CLAUDE.md` (règles non négociables) | `docs/decisions/2026-11-21-langage-du-noyau.md` |
 | A12 (noyau : aucune chaîne affichable) : la structure ne place aucune chaîne affichable dans le noyau | `docs/architecture.md` §15 | `docs/decisions/2026-11-20-internationalisation.md` |
 | Langue du code, conventions Rust (rustfmt, clippy) | `CLAUDE.md` | `docs/decisions/2026-11-21-conventions-rust.md` |
@@ -52,7 +52,7 @@ Le noyau lit les données de règles par l'intermédiaire d'une interface de `po
 
 ### 2.2 Règle de dépendance
 
-Le noyau (`kernel`) est `no_std` (`core` + `alloc`) : il n'a donc pas accès par importation directe (`use std::...`) à `std::fs`, `std::time`, `std::collections::HashMap` / `HashSet` (D1 de `docs/decisions/2026-11-21-noyau-no-std.md`, proposée). Il n'a aucune dépendance vers une liste fixée de crates interdits (interface graphique ou de terminal, réseau). Ses dépendances, y compris transitives, doivent être compatibles `no_std` et déclarées avec `default-features = false`. Ce qui doit venir de l'extérieur (données de règles, stockage du journal et des instantanés, avance du temps) entre par des traits de `ports/` ; l'implémentation est fournie par l'appelant (banc G1, serveur, tests), qui gardent `std`. Le banc G1 peut lire l'horloge pour mesurer ; le noyau, jamais.
+Le noyau (`kernel`) est `no_std` (`core` + `alloc`) : il n'a donc pas accès par importation directe (`use std::...`) à `std::fs`, `std::time`, `std::collections::HashMap` / `HashSet` (D1 de `docs/decisions/2026-11-21-noyau-no-std.md`, acceptée). Il n'a aucune dépendance vers une liste fixée de crates interdits (interface graphique ou de terminal, réseau). Ses dépendances, y compris transitives, doivent être compatibles `no_std` et déclarées avec `default-features = false`. Ce qui doit venir de l'extérieur (données de règles, stockage du journal et des instantanés, avance du temps) entre par des traits de `ports/` ; l'implémentation est fournie par l'appelant (banc G1, serveur, tests), qui gardent `std`. Le banc G1 peut lire l'horloge pour mesurer ; le noyau, jamais.
 
 ### 2.3 Outillage
 
@@ -133,7 +133,7 @@ Les tests « négatifs » utilisent les fichiers de `tests/negative/` : copiés 
 
 ## 7. Questions ouvertes
 
-Chaque question porte son état : validée par JF (en bloc), fermée par décision de JF, ou ouverte (Q6, Q7, Q15, reprises en section 8 bis).
+Chaque question porte son état : validée par JF (en bloc), fermée par décision de JF, ou ouverte (Q6, Q7, Q15, reprises en section 10).
 
 - **Q1** (validée par JF le 2026-11-21, en bloc) Noms des crates. Proposition : `kernel` (noyau), `g1_bench` (banc). Le terme « noyau » est dans le glossaire ; l'équivalent anglais « kernel » doit y être ajouté avant usage dans le code. Bloque : création de `Cargo.toml`.
 - **Q2** (validée par JF le 2026-11-21, en bloc) Noms des quatre modules. Proposition : `world_time`, `counter_random`, `journal`, `conservation`, plus `ports`. Chaque terme est à ajouter au glossaire. Bloque : le nom des fichiers de test.
@@ -144,7 +144,7 @@ Chaque question porte son état : validée par JF (en bloc), fermée par décisi
 - **Q7** (ouverte, réserve) Systèmes d'exploitation de SD-T08 et service d'intégration continue. Proposition : Linux et un second système (Windows ou macOS) ; service à choisir. Bloque : SD-T08.
 - **Q8** (validée par JF le 2026-11-21, en bloc) Test de la langue du code (SD-T15) : l'absence d'accents est un indicateur grossier. Proposition : le conserver comme garde-fou minimal, sans prétendre vérifier l'anglais ; les données de test non ASCII sont écrites par échappement `\u{...}`, ce qui évite l'exception (adopté dans SD-T15). Bloque : SD-T15.
 - **Q9** (validée par JF le 2026-11-21, en bloc) Niveau de chaque lint (`deny` ou `forbid`). Proposition : `forbid` pour `unsafe_code` ; `deny` pour `float_arithmetic`. Bloque : SD-T06.
-- **Q10** Conduite en cas de dépassement : fermée par décision de JF du 2026-11-21 (D2, `docs/decisions/2026-11-21-noyau-no-std.md`, proposée). Refus aux frontières du noyau, état inchangé ; panique pour un dépassement dans un calcul interne (bug).
+- **Q10** Conduite en cas de dépassement : fermée par décision de JF du 2026-11-21 (D2, `docs/decisions/2026-11-21-noyau-no-std.md`, acceptée). Refus aux frontières du noyau, état inchangé ; panique pour un dépassement dans un calcul interne (bug).
 - **Q11** (validée par JF le 2026-11-21, en bloc) Interdiction des types flottants `f32` / `f64` en tant que valeurs : `float_arithmetic` vise l'arithmétique, pas la présence du type, et `core` contient ces types. Proposition : accepter cette limite (SD-T01 ne couvre que l'arithmétique), sauf mécanisme vérifié. Bloque : couverture complète de SD-I3.
 - **Q12** Fermée par D1 : sans `HashMap` ni `HashSet` dans un noyau `no_std`, un lint d'itération sur types à hachage est sans objet.
 - **Q13** (fermée par décision de JF le 2026-11-21) Où consigner un refus aux frontières (D2) ? Réponse : le refus est consigné dans le journal de sécurité, à part, non rejoué (JI-I6) ; le joueur est informé du refus dans tous les cas. Précise SD-T18.
@@ -169,7 +169,7 @@ Ligne (e) (`disallowed_types` pour `HashMap` / `HashSet`) : sans objet depuis D1
 
 ## 9. À reporter après validation
 
-- L'acceptation de la décision `docs/decisions/2026-11-21-noyau-no-std.md` (statut actuel : proposée) précède la validation de cette spécification.
+- L'acceptation de la décision `docs/decisions/2026-11-21-noyau-no-std.md` (statut : acceptée) précède la validation de cette spécification.
 Aucune de ces lignes n'est modifiée avant validation par JF.
 
 - Cette structure remplacera la ligne 25 de `docs/decisions/2026-11-21-conventions-rust.md` (« Dossiers de code : noms anglais (par exemple `src/Core`, `src/Server`, `client/` )… ») : à traiter par `/changer-decision`, après validation, par JF. La consigne mentionnait la ligne 22 ; dans le fichier actuel, c'est la ligne 25 qui contient `src/Core` et `src/Server` (la ligne 22 porte sur les échanges avec JF).
