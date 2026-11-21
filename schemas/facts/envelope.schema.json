@@ -27,7 +27,7 @@
     "envelope_version": { "const": 1 },
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9-]+-t[0-9]{15}-[0-9]{4}$",
+      "pattern": "^[a-z0-9-]+-t[0-9]{15}-[0-9]{8}$",
       "description": "Deterministic: <region>-t<tick>-<sequence>. Never random."
     },
     "type": {

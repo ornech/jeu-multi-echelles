@@ -40,7 +40,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 - **CO-I6** Aucun solde ne passe sous zéro (invariant absolu) ; une dette est une obligation, jamais un solde négatif.
 - **CO-I7** Le calcul intermédiaire ne déborde pas : arithmétique large (plus de 64 bits) pour x·a.
 - **CO-I9** Une obligation ne modifie aucun solde ; son paiement est un transfert conservé ; pour chaque unité, somme des créances = somme des dettes.
-- **CO-I10** L'accord de paiement différé est un fait du monde ; la reconnaissance juridique est décidée par une juridiction ; le bénéficiaire du paiement et le reversement au créancier après une plainte reconnue dépendent de la juridiction, en données.
+- **CO-I10** L'accord de paiement différé est un fait du monde ; la reconnaissance juridique est décidée par une juridiction ; le bénéficiaire du paiement et le reversement au créancier après une plainte reconnue dépendent de la juridiction, en données. En phase 1, une fixture de juridiction est nécessaire pour les tests ; la règle de bénéficiaire reste « phase 2, source à trouver ».
 - **CO-I8** Seuls les deux étiquettes décidées existent ; toute autre est refusée.
 
 ## 5. Critères d'acceptation
@@ -60,8 +60,8 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 | CO-T11 | G1 « conservation sur la longue exécution » | Sur 10 ans du monde × 20 graines (version d'un an en intégration continue), le bilan de conservation de chaque unité est nul à chaque tick. | porte |
 | CO-T12 | G1 + rejeu | Le bilan reconstruit par rejeu complet et par rejeu depuis un instantané est identique au bilan de génération. | porte, métamorphique |
 | CO-T14 | CO-I9 | Créer, échoir et solder des obligations aléatoires ne modifie aucun solde ; seul le paiement, un transfert, en modifie. | propriété |
-| CO-T15 | CO-I9 | Pour chaque unité, après toute suite aléatoire d'opérations, somme des créances = somme des dettes. | propriété |
-| CO-T16 | CO-I10 | Une obligation dont l'accord n'est pas un fait inscrit est refusée ; le bénéficiaire du paiement est lu en données de juridiction. | négatif |
+| CO-T15 | CO-I9 | Les créances et les dettes étant stockées séparément (sinon le test est tautologique), pour chaque unité, après toute suite aléatoire d'opérations, somme des créances = somme des dettes. | propriété |
+| CO-T16 | CO-I10 | Une obligation dont l'accord n'est pas un fait inscrit est refusée ; le bénéficiaire du paiement est lu dans une fixture de juridiction (phase 1) ; la règle réelle de bénéficiaire est « phase 2, source à trouver ». | négatif |
 | CO-T17 | CO-I1, unité | Une quantité hors de l'unité indivisible déclarée (décimale) est refusée. | négatif |
 | CO-T18 | Q4 | Un motif de création ou de destruction absent du registre est refusé ; deux motifs de test existent pour G1. | négatif |
 | CO-T13 | CO-I2 | Ajouter dans un monde jouet des transferts internes à somme nulle ne modifie aucune somme par unité. | métamorphique |
