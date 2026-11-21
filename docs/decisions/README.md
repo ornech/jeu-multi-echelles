@@ -12,8 +12,8 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-licence.md | Licence | acceptée, provisoire |
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
 | 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
-| 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md |
-| 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
+| 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-succession-et-captivite.md |
+| 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée, modifiée par 2026-11-20-transmission-journal.md, 2026-11-21-journal-original-copie-acces.md |
 | 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |
 | 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
@@ -30,10 +30,10 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-materiaux-et-reparations.md | Matériaux durables, réparations de fortune | acceptée |
 | 2026-11-20-mel-et-depart.md | MEL et décision de départ | acceptée |
 | 2026-11-20-identite-vaisseau.md | Identité du vaisseau | acceptée |
-| 2026-11-20-transmission-journal.md | Un seul personnage, transmission du journal, mémoire du robot | acceptée |
-| 2026-11-20-deconnexion.md | Personnage déconnecté (1.7) | acceptée |
+| 2026-11-20-transmission-journal.md | Un seul personnage, transmission du journal, mémoire du robot | acceptée, modifiée par 2026-11-21-succession-et-captivite.md, 2026-11-21-journal-original-copie-acces.md |
+| 2026-11-20-deconnexion.md | Personnage déconnecté (1.7) | acceptée, modifiée par 2026-11-21-complement-robot-assistant.md |
 | 2026-11-20-liberte-d-action.md | Liberté d'action, objectifs (1.4), A13 | acceptée, modifiée par 2026-11-20-journal-de-bord.md |
-| 2026-11-20-assistant-personnel.md | Robot assistant personnel, A14 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md |
+| 2026-11-20-assistant-personnel.md | Robot assistant personnel, A14 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-complement-robot-assistant.md |
 | 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée, modifiée par 2026-11-20-provenance-etiquetage.md |
 | 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |
 | 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée |
@@ -49,3 +49,11 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-langage-du-noyau.md | Langage du noyau : Rust | acceptée, modifiée par 2026-11-21-noyau-no-std.md |
 | 2026-11-21-conventions-rust.md | Langue et conventions de nommage, noyau Rust | acceptée |
 | 2026-11-21-noyau-no-std.md | Noyau no_std ; dépassement arithmétique (refus aux frontières, panique en interne) | acceptée |
+| 2026-11-21-complement-robot-assistant.md | Robot assistant : rôle, langues, mémoire inviolable, déconnexion | acceptée |
+| 2026-11-21-protocole-commun-robots.md | Protocole commun aux robots | acceptée |
+| 2026-11-21-journal-original-copie-acces.md | Journal : original, copie du robot, annotations | acceptée |
+| 2026-11-21-succession-et-captivite.md | Succession par l'équipage, captivité | acceptée |
+| 2026-11-21-acces-interfaces-topologie.md | Accès par chemin d'interfaces reliées | acceptée |
+| 2026-11-21-dialogues-generes.md | Dialogues générés par un petit modèle | proposée |
+| 2026-11-21-securite-dialogues-generes.md | Sécurité des dialogues générés (R1 à R7) | proposée |
+| 2026-11-21-modele-des-connaissances.md | Modèle des connaissances (3 couches, 5 invariants) | proposée |

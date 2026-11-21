@@ -1,7 +1,7 @@
 # Décision : robot assistant personnel
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-20-journal-de-bord.md`, `2026-11-20-transmission-journal.md`
+- **Statut** : acceptée, modifiée par `2026-11-20-journal-de-bord.md`, `2026-11-20-transmission-journal.md`, `2026-11-21-complement-robot-assistant.md`
 - **Concerne** : `docs/experience-joueur.md` (section 4) ; architecture (A11, A14)
 
 ## Décision

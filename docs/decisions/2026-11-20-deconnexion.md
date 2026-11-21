@@ -1,7 +1,7 @@
 # Décision : le personnage quand le joueur est déconnecté
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-21-complement-robot-assistant.md`
 - **Concerne** : `docs/experience-joueur.md` (question 1.7)
 
 ## Décision
