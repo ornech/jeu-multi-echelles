@@ -18,7 +18,7 @@ Légende des cases : COMPATIBLE / COMPATIBLE SOUS CONDITION (condition) / INCOMP
 | (d) regroupement au-delà de N_max | aucune méthode trouvée | — |
 | (e) rejeu avec empreinte d'état | somme de contrôle d'état [@boxerman2017osmos], [@breitner2017lockstep] | COMPATIBLE SOUS CONDITION |
 
-[@kempe2003maximizing] et [@lysenko2008megascale] : cités à la demande de JF, **non consultés** ; leur pertinence et leur conformité sont NON VÉRIFIÉ. Aucune grille n'est établie pour eux.
+[@kempe2003maximizing] et [@lysenko2008megascale] : références issues de la recherche web de l'assistant (Claude), 2026-11-21. Textes consultés le 2026-11-21 en partie seulement (en-tête et résumé) ; leur pertinence et leur conformité restent NON VÉRIFIÉ. Aucune grille n'est établie pour eux.
 
 ## (a) Philox : correspondance clé de tirage → (clé, compteur)
 
@@ -55,14 +55,14 @@ Point non établi : l'article parle de bijection à clé fixée ; la documentati
 
 ## (b) Départage des événements simultanés par valeurs tirées
 
-Consulté : [@mcglohon2021simultaneous], arXiv 2105.00069v1 (texte). La publication à la Winter Simulation Conference 2021 [@mcglohon2021toward] (titre fourni par JF : « Toward Unbiased Deterministic Total Orderings… ») n'a pas été consultée et n'est confirmée ni par la page arXiv ni par le texte ; les constats ci-dessous portent sur la préimpression.
+Consulté : [@mcglohon2021simultaneous], arXiv 2105.00069v1 (texte), et [@mcglohon2021toward], texte de la Winter Simulation Conference 2021 (https://www.informs-sim.org/wsc21papers/005.pdf), consulté le 2026-11-21 par balayage ciblé, non par lecture intégrale ; références issues de la recherche web de l'assistant (Claude), 2026-11-21. Comparaison avec la préimpression : aucune différence relevée sur les deux questions posées. (1) Les valeurs de départage sont des valeurs uniformes sur (0,1) tirées de flux PRNG à état, un par processus logique, supposés sûrs au retour arrière (hypothèse 5). (2) ROSS alloue un flux indépendant par processus logique et garantit cette hypothèse ; le texte exige que l'état du flux soit restauré au retour arrière ; le mot « réversible » n'est pas établi par le texte lu. Les constats ci-dessous portent sur les deux textes.
 
 Faits relevés : les règles de départage classiques (identifiant de l'émetteur puis de l'événement) sont biaisées ; l'article ajoute au temps virtuel des valeurs de départage tirées de flux de PRNG par processus logique, sûrs au retour arrière (hypothèse 5) ; les valeurs sont des réels uniformes dans (0,1) ; les événements à décalage nul se départagent par suites de valeurs comparées lexicographiquement ; les collisions sont jugées négligeables. Le coût mesuré (PHOLD) n'est pas vérifié.
 
 | Règle de CLAUDE.md | Case |
 | --- | --- |
 | Aucune règle de jeu sans source | COMPATIBLE (technique) |
-| Ne jamais inventer une référence | COMPATIBLE SOUS CONDITION (entrée `a-verifier` ; titre à confirmer ; venue non confirmée) |
+| Ne jamais inventer une référence | COMPATIBLE SOUS CONDITION (entrées `a-verifier` ; titre confirmé par le texte WSC lu le 2026-11-21 ; pages, DOI et éditeur non lus) |
 | Canal = faits, jamais coefficients | NON VÉRIFIÉ |
 | Noyau déterministe, hasard à compteur sans état global | INCOMPATIBLE (tel que publié : flux de PRNG à état par processus logique, avec retour arrière ; ce n'est pas un hasard à compteur indexé par (graine, entité, contexte, tick, type)) |
 | Entiers pour ce qui se compte | COMPATIBLE (les valeurs de départage ne se comptent pas) ; mais contraire à HC-I4 et HC-I6 de `hasard-a-compteur.md` (réels, pas entiers) |
@@ -74,7 +74,7 @@ Remarque factuelle : la proposition de Q7(b) départage les égalités de clé t
 
 ## (c) Demi-vie exacte en arithmétique entière
 
-Aucune méthode trouvée. Une recherche (1 requête) n'a donné que des approches flottantes ou des tables de sinus pour moteurs à virgule fixe, sans méthode publiée de demi-vie entière à erreur bornée consultée. Aucune grille.
+Aucune méthode publiée trouvée. Recherche refaite le 2026-11-21 : 5 requêtes distinctes (WebSearch, mode standard), dont une antérieure. Termes : (1) « half-life integer arithmetic table » (requête antérieure, libellé approximatif) ; (2) « fixed-point exponential function lookup table linear interpolation bounded error integer » ; (3) « deterministic integer exponential decay half-life fixed-point lockstep simulation » ; (4) « computing 2^-x integer arithmetic table lookup error bound fixed-point » ; (5) « table-driven exp2 fixed-point algorithm maximum error ulp paper ». Résultat : seuls des extraits de résultats ont été vus ; aucune source n'a été consultée en texte intégral, aucune méthode d'exponentielle ou de demi-vie entière à erreur bornée n'est présentée comme publiée, aucune entrée n'est ajoutée à `docs/sources.bib`. Pistes à consulter si JF le demande, NON VÉRIFIÉ : documentation MathWorks sur l'erreur maximale d'une table d'interpolation ; Tang, table-driven exp (TOMS 1989) ; Muller et al., méthode quadratique à tables (IEEE TC) ; article sur les tables multipartites (IEEE TC 2005). Aucune grille.
 
 ## (d) Prélèvement proportionnel : plus fort reste
 

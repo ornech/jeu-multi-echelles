@@ -35,7 +35,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 - **CO-I1** Aucune quantité comptée n'est un flottant.
 - **CO-I2** Pour une unité donnée, somme des soldes = création cumulée − destruction cumulée.
 - **CO-I3** Pour tout détenteur, la somme des montants par affaire égale le solde.
-- **CO-I4** Un prélèvement x·a/b est exact en entier : somme des parts = prélèvement ; l'arrondi suit la règle du plus fort reste ; en cas d'égalité, identifiant d'affaire croissant.
+- **CO-I4** Un prélèvement x·a/b est exact en entier : somme des parts = prélèvement ; l'arrondi suit la règle du plus fort reste ; en cas d'égalité, identifiant d'affaire croissant. Voir `docs/precedents-noyau.md` (d).
 - **CO-I5** Le regroupement au-delà de N_max affaires est déterministe et conserve la somme (affaire nulle).
 - **CO-I6** Aucun solde ne passe sous zéro (invariant absolu) ; une dette est une obligation, jamais un solde négatif.
 - **CO-I7** Le calcul intermédiaire ne déborde pas : arithmétique large (plus de 64 bits) pour x·a.
@@ -79,7 +79,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 
 - **Q1** Valeur de N_max : fermée par décision de JF du 2026-11-21 : 8, provisoire jusqu'au premier banc d'essai.
 - **Q2** Représentation de la virgule fixe : fermée par décision de JF du 2026-11-21. Entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau ; ppm seulement pour taux et vues dérivées.
-- **Q3** Arrondi du prélèvement : réponse proposée, à valider par JF. Prélèvement total = partie entière de x·a/b ; le reliquat reste à la source. Voir `docs/precedents-noyau.md` (d).
+- **Q3** Arrondi du prélèvement : réponse proposée, à valider par JF. Prélèvement total = partie entière de x·a/b ; le reliquat reste à la source.
 - **Q4** Motifs de création et de destruction : réponse proposée, à valider par JF. Registre de motifs en données ; motif inconnu refusé ; deux motifs de test pour G1.
 - **Q5** Regroupement au-delà de N_max : réponse proposée, à valider par JF. Garder les N_max − 1 plus gros montants (égalité : identifiant d'affaire croissant) ; le reste va à l'affaire nulle. Voir `docs/precedents-noyau.md` (d bis).
 - **Q6** Dette : fermée par décision de JF du 2026-11-21. Aucun solde négatif (CO-I6 absolue) ; nouvel objet « obligation » (débiteur, créancier, montant, unité, échéance, statut, bénéficiaire du paiement). Plainte, opposabilité, réputation du débiteur et enquête sur le créancier : phase 2, source à trouver ; aucune règle de jeu dans cette spécification.
