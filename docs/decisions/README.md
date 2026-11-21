@@ -48,3 +48,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-hasard-ordre-et-identifiants.md | Philox 4×64, ordre de traitement par clé tirée, tick de l'identifiant, empreinte d'état | acceptée |
 | 2026-11-21-langage-du-noyau.md | Langage du noyau : Rust | acceptée |
 | 2026-11-21-conventions-rust.md | Langue et conventions de nommage, noyau Rust | acceptée |
+| 2026-11-21-noyau-no-std.md | Noyau no_std ; dépassement arithmétique (refus aux frontières, panique en interne) | proposée |
