@@ -78,6 +78,13 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | équipage | `Crew` |
 | robot assistant | `CompanionRobot` |
 | journal de bord | `Logbook` |
+| copie du journal (détenue par le robot) | `LogbookCopy` |
+| prise d'interface | `InterfacePort` |
+| protocole commun aux robots | `RobotCommonProtocol` |
+| fonction de protocole | `ProtocolFunction` |
+| traits de rôle | `RoleTraits` |
+| base « guide » | `GuideBase` |
+| fiction documentée (règle provisoire) | `DocumentedFiction` |
 | transmission du journal | `LogbookTransfer` |
 | organisation | `Organization` |
 | statuts | `Charter` |

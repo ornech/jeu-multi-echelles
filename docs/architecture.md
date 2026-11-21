@@ -150,6 +150,7 @@ Durées de référence (0,1 g, poussée continue, t = 2 √(d / a)) :
 ### Langues du monde (A14)
 
 - Percevoir un message n'implique pas de le comprendre. Une traduction est une croyance de qualité variable.
+- Exception : la traduction fournie par le robot assistant est fidèle et de qualité constante (`docs/decisions/2026-11-21-complement-robot-assistant.md`) ; elle reste une croyance de son destinataire, étiquetée par le protocole de communication, et le robot peut refuser de traduire.
 - Distinct de A12 (traduction de l'interface).
 
 ## 9. Système d'actions

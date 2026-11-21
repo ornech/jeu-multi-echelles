@@ -14,7 +14,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Options** : un personnage incarné ; une organisation directement.
 - **Recommandation** : un personnage incarné. Cohérent avec le modèle vérité / croyances : le joueur ne sait que ce que son personnage sait. C'est ce qui rend l'enquête, le secret et la trahison jouables.
-- **Statut** : décidé : personnage incarné (`docs/decisions/2026-11-20-role-du-joueur.md`) ; un seul personnage, changement uniquement par transmission du journal (`docs/decisions/2026-11-20-transmission-journal.md`).
+- **Statut** : décidé : personnage incarné (`docs/decisions/2026-11-20-role-du-joueur.md`) ; un seul personnage, changement uniquement par transmission du journal (`docs/decisions/2026-11-20-transmission-journal.md`, modifiée par `docs/decisions/2026-11-21-succession-et-captivite.md` : successeur limité à l'équipage).
 
 ### 1.2 Comment accède-t-on aux échelles supérieures ?
 
@@ -26,7 +26,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Options** : mort définitive ; succession par un héritier (modèle *Crusader Kings*) ; réapparition.
 - **Recommandation** : à trancher selon l'enjeu voulu pour chaque risque. La succession conserve les conséquences (réputation, dettes, ennemis) sans effacer le joueur.
-- **Statut** : décidé : mort rare et jamais instantanée, succession (`docs/decisions/2026-11-20-mort-et-persistance.md`).
+- **Statut** : décidé : mort rare et jamais instantanée, succession (`docs/decisions/2026-11-20-mort-et-persistance.md`, modifiée par `docs/decisions/2026-11-21-succession-et-captivite.md` : succession par l'équipage, fin de partie sans équipage).
 
 ### 1.4 Objectifs
 
@@ -50,7 +50,7 @@ Références : celles marquées « à vérifier » viennent de la littérature c
 
 - **Question** : dans un monde persistant, le personnage reste-t-il présent et vulnérable hors connexion ?
 - **Piste** : le personnage continue d'exister ; il est en sécurité s'il est à quai ou dans un lieu protégé ; les ordres donnés à l'équipage continuent de s'exécuter.
-- **Statut** : décidé (`docs/decisions/2026-11-20-deconnexion.md`).
+- **Statut** : décidé (`docs/decisions/2026-11-20-deconnexion.md`, modifiée par `docs/decisions/2026-11-21-complement-robot-assistant.md`).
 
 ---
 
@@ -127,7 +127,7 @@ L'information passe autant que possible par des objets du monde : terminaux du v
 
 ### 3.3 Le journal de bord
 
-Décidé : voir `docs/decisions/2026-11-20-journal-de-bord.md`. Document du monde rempli par le joueur ou, à défaut, par son robot selon un protocole de consignation qui dépend du modèle de robot et de ses mises à jour. Transmis au successeur.
+Décidé : voir `docs/decisions/2026-11-20-journal-de-bord.md`. Document du monde rempli par le joueur ou, à défaut, par son robot selon un protocole de consignation qui dépend du modèle de robot et de ses mises à jour. Transmis au successeur. Complété le 2026-11-21 : original dans le vaisseau, copie dans le robot, annotations séparées, ni modifiable par le joueur ni par le robot (`docs/decisions/2026-11-21-journal-original-copie-acces.md`).
 
 ### 3.4 Les vues des échelles supérieures
 
@@ -172,4 +172,4 @@ La bulle possède son propre temps : elle peut donc fonctionner autrement que le
 
 ## 4. L'assistant personnel
 
-Décidé : voir `docs/decisions/2026-11-20-assistant-personnel.md`. Robot fidèle, personnage du monde (pas l'interface) : accompagnateur, guide, interprète, informateur, tâches simples en autonomie. Respecte la loi locale sans gêner le joueur (lecture A). Modifiable, y compris illégalement. Sa mémoire est liée au journal de bord.
+Décidé : voir `docs/decisions/2026-11-20-assistant-personnel.md`. Robot fidèle, personnage du monde (pas l'interface) : accompagnateur, guide, interprète, informateur, tâches simples en autonomie. Respecte la loi locale sans gêner le joueur (lecture A). Modifiable, y compris illégalement. Sa mémoire est liée au journal de bord. Complété le 2026-11-21 : `docs/decisions/2026-11-21-complement-robot-assistant.md`, `docs/decisions/2026-11-21-protocole-commun-robots.md`, `docs/decisions/2026-11-21-acces-interfaces-topologie.md`.
