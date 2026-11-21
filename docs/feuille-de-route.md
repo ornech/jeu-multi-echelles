@@ -111,7 +111,7 @@ flowchart LR
 
 ### Reportées après la porte G0
 
-- [ ] Première décision de la phase 1, à prendre avant le premier code : trancher le langage du noyau (statut : ouvert ; aucune décision acceptée ne le fixe ; `docs/architecture.md` §4 le décrit comme C#/.NET)
+- [x] Première décision de la phase 1, à prendre avant le premier code : trancher le langage du noyau (statut : acceptée, Rust ; `docs/decisions/2026-11-21-langage-du-noyau.md`)
 - [ ] Avant le début de la phase 2 : vérifier les sources « à vérifier » dont dépend la phase 2
 
 ## Risques et parades

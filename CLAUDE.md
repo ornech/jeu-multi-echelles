@@ -45,7 +45,7 @@ Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `sp
 ## Langue et conventions
 - Code (identifiants, fichiers sources, commentaires, commits) : anglais.
 - Documents (`docs/`, `specs/`, `regles/`) et échanges avec JF : français.
-- C# : conventions de nommage .NET standard.
+- Rust : conventions standard (rustfmt, clippy).
 - Termes du domaine : toujours selon le glossaire de `docs/glossaire.md`. Ajouter un terme au glossaire avant de l'utiliser dans le code.
 
 ## Sources

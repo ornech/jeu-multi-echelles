@@ -69,7 +69,7 @@ flowchart TB
         B["Bulles<br/>(scènes jouées à vitesse humaine)"]
         F["Canal de faits<br/>faits horodatés, format versionné"]
         A["Arbitre<br/>(réservé, propose sans décider)"]
-        M["Moteur du monde (noyau C#, déterministe)<br/>temps logique · régimes temporels · cohortes et individus<br/>vérité et croyances · provenance · normes"]
+        M["Moteur du monde (noyau Rust, déterministe)<br/>temps logique · régimes temporels · cohortes et individus<br/>vérité et croyances · provenance · normes"]
         R["Règles sourcées<br/>(données)"]
         J["Journal de faits<br/>+ instantanés"]
         L["Lots Monte-Carlo<br/>sans interface"]
@@ -85,7 +85,7 @@ flowchart TB
     L --> M
 ```
 
-- **Noyau** : bibliothèque C#/.NET déterministe, sans interface, testable seule.
+- **Noyau** : bibliothèque Rust déterministe, sans interface, testable seule (`docs/decisions/2026-11-21-langage-du-noyau.md`).
 - **Serveur** : exécute le noyau ; monde découpé en régions.
 - **Client** : client mince ; ne consomme que des projections et des fiches définies par des schémas JSON ; moteur choisi en phase 5 entre Godot 4 (.NET) et un client web (`docs/decisions/2026-11-20-frontiere-client.md`).
 - **Écartés** : Unreal, Unity, Stride, Bevy (voir la décision ci-dessus).

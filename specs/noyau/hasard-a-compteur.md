@@ -18,7 +18,7 @@ Fournir un tirage pseudo-aléatoire qui est une fonction pure de sa clé : (grai
 
 Algorithme : Philox 4×64-10 (clé 128 bits, compteur 256 bits), de la famille décrite par [@salmon2011parallel], en entiers seulement, avec des vecteurs de référence versionnés ; décision de JF du 2026-11-21, consignée dans `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée). Ses garanties statistiques (période, résultats de batterie) sont à vérifier dans l'article.
 
-Correspondance clé → (clé Philox, compteur) : largeurs de champ de `docs/precedents-noyau.md` (a), tableau « 4×64 », conservées comme **proposition, à valider par JF** : graine 64 bits (clé Philox : 64 bits restants à zéro), entité 64, contexte 8 (genre) + 56 (identifiant), tick local 64, type de tirage 32, indice du tirage 32, soit 256 bits de compteur. Valeur hors de la largeur de son champ : refusée, jamais tronquée.
+Correspondance clé → (clé Philox, compteur) : largeurs de champ de `docs/precedents-noyau.md` (a), tableau « 4×64 », **acceptées** avec la décision 2026-11-21-hasard-ordre-et-identifiants.md : graine 64 bits (clé Philox : 64 bits restants à zéro), entité 64, contexte 8 (genre) + 56 (identifiant), tick local 64, type de tirage 32, indice du tirage 32, soit 256 bits de compteur. Valeur hors de la largeur de son champ : refusée, jamais tronquée.
 
 Règle de clé : tant qu'une entité est possédée par une bulle, le champ « contexte » est le couple (bulle, identifiant de la bulle) ; à la sortie, le couple (région, identifiant de sa région) (`2026-11-20-regions-et-bulles.md` §2).
 
@@ -43,7 +43,7 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 
 ## 4. Invariants
 
-- **HC-I1** Fonction pure : la valeur ne dépend que de la clé complète et de l'indice du tirage dans cette clé (argument explicite : valeur = f(clé, indice), l'indice valant 0 pour le premier tirage). L'indice n'est pas un champ de la clé ; il occupe un champ de 32 bits du compteur (proposition de largeur, à valider par JF). Un indice hors de sa largeur est refusé, jamais tronqué.
+- **HC-I1** Fonction pure : la valeur ne dépend que de la clé complète et de l'indice du tirage dans cette clé (argument explicite : valeur = f(clé, indice), l'indice valant 0 pour le premier tirage). L'indice n'est pas un champ de la clé ; il occupe un champ de 32 bits du compteur (largeur acceptée). Un indice hors de sa largeur est refusé, jamais tronqué.
 - **HC-I2** Aucun état partagé entre appels ; l'ordre et le nombre d'appels des autres clés n'influent pas.
 - **HC-I3** Chaque champ de la clé influe sur la valeur ; deux clés qui diffèrent d'un seul champ (le genre du contexte compte comme un champ) donnent des valeurs distinctes.
 - **HC-I4** Une probabilité s'exprime en entier (ppm) ; aucun tirage ne passe par un flottant.
@@ -86,12 +86,12 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 ## 7. Questions ouvertes
 
 - **Q1** Algorithme et largeur : fermée par décision de JF du 2026-11-21. Philox 4×64-10 (clé 128 bits, compteur 256 bits ; remplace 4×32-10), entiers seulement, vecteurs de référence versionnés. Les garanties statistiques sont à vérifier dans l'article (non vérifiées). Débloque HC-T11.
-- **Q2** Plusieurs tirages du même type par entité et par tick : réponse proposée, à valider par JF. Pas de sixième champ de clé : l'indice du tirage dans une même clé est un argument explicite de la fonction (valeur = f(clé, indice)) ; l'indice occupe un champ de 32 bits du compteur (largeur proposée, à valider par JF). Ordre de traitement des entités : fermée par décision de JF du 2026-11-21 (tri des seules entités actives par clé tirée « ordre-tick », voir section « Ordre de traitement »).
+- **Q2** Plusieurs tirages du même type par entité et par tick : fermée par décision de JF du 2026-11-21. Pas de sixième champ de clé : l'indice du tirage dans une même clé est un argument explicite de la fonction (valeur = f(clé, indice)) ; l'indice occupe un champ de 32 bits du compteur (largeur acceptée avec `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md`). Ordre de traitement des entités : fermée par décision de JF du 2026-11-21 (tri des seules entités actives par clé tirée « ordre-tick », voir section « Ordre de traitement »).
 - **Q3** Seuils des tests statistiques et valeur de N : fermée par décision de JF du 2026-11-21 pour la méthode : batterie existante (TestU01, [@lecuyer2007testu01]), liste de graines fixée et versionnée, une graine par exécution. Restent ouverts : les seuils numériques des tests de fréquence (HC-T10) et la valeur de N.
-- **Q4** Représentation de la graine : fermée par décision de JF du 2026-11-21 : la graine est consignée dans l'en-tête de chaque journal de région (`journal-et-instantanes.md`, Q3). Une graine par exécution : réponse proposée, à valider par JF (voir Q3).
+- **Q4** Représentation de la graine : fermée par décision de JF du 2026-11-21 : la graine est consignée dans l'en-tête de chaque journal de région (`journal-et-instantanes.md`, Q3). Une graine par exécution : validée avec Q3.
 - **Q5** Espace d'identifiants région/bulle : fermée par décision de JF du 2026-11-21. Le champ « contexte » est le couple (genre, identifiant), genre = région ou bulle.
 - **Q6** Tirages dérivés pour cohortes (binomial, Poisson, A5) : fermée par décision de JF du 2026-11-21. L'interface est réservée ici ; l'algorithme est spécifié en phase 2.
-- **Q7** Clé de tirage et entrée de Philox, ordre de traitement : fermée par décision de JF du 2026-11-21 (D1 et D2 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée)). Philox 4×64-10 ; tri des entités actives par clé « ordre-tick », départage par identifiant d'entité ; plus de permutation complète. Reste ouverte, comme proposition à valider par JF : les largeurs de champ (section 2). Débloque HC-T04, HC-T11, HC-T13, HC-T15, JI-T16.
+- **Q7** Clé de tirage et entrée de Philox, ordre de traitement : fermée par décision de JF du 2026-11-21 (D1 et D2 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée)). Philox 4×64-10 ; tri des entités actives par clé « ordre-tick », départage par identifiant d'entité ; plus de permutation complète. Largeurs de champ (section 2) : acceptées avec cette décision. Débloque HC-T04, HC-T11, HC-T13, HC-T15, JI-T16.
 
 ## 8. Sources
 
