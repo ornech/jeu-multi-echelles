@@ -1,6 +1,6 @@
 # Composant du noyau : hasard à compteur
 
-- Statut : brouillon, à valider par JF
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation)
 - Date : 2026-11-21
 - Porte visée : G1
 
