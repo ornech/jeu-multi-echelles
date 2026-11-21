@@ -44,3 +44,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-faits-systeme-et-securite.md | Faits système, administratifs, rejets de sécurité | acceptée |
 | 2026-11-20-regions-et-bulles.md | Régions sans couverture et bulles | acceptée |
 | 2026-11-20-etiquetage-sans-marque-secrete.md | Étiquetage de la provenance sans marque de secret | acceptée |
+| 2026-11-21-journal-en-tete-et-numero-d-ordre.md | En-tête de journal et numéro d'ordre sur 8 chiffres | proposée |

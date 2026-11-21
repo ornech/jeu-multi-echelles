@@ -13,6 +13,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | canal de faits | `FactChannel` |
 | journal de faits | `FactLog` |
 | instantané | `Snapshot` |
+| en-tête de journal | `JournalHeader` |
+| point de contrôle | `Checkpoint` |
+| empreinte (SHA-256 d'une sérialisation canonique) | `Digest` |
 | émetteur | `Emitter` |
 | intention (requête d'un acteur) | `Intent` |
 | validateur d'intentions | `IntentValidator` |
@@ -31,6 +34,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | --- | --- |
 | régime temporel | `TemporalRegime` |
 | dissipation / accumulation / amplification | `Decay` / `Accumulation` / `Amplification` |
+| graine | `Seed` |
+| tirage (hasard à compteur) | `Draw` |
 | cohorte | `Cohort` |
 | matérialisation (d'un individu) | `Materialization` |
 | croyance | `Belief` |
@@ -42,6 +47,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | fraction de provenance | `ProvenanceShare` |
 | montant par affaire | `AffairAmount` |
 | compte de crédits | `CreditAccount` |
+| obligation (créance et dette) | `Obligation` |
 | instrument d'audit | `AuditInstrument` |
 | affaire | `Affair` |
 | norme | `Norm` |
