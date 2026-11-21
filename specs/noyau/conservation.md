@@ -16,7 +16,7 @@ Représenter tout ce qui se compte (monnaie, effectifs, stocks) en entiers ou en
 | Étiquetage restreint (transfert sans consentement ; finalité déclarée illégale par la juridiction) | architecture §8 | `docs/decisions/2026-11-20-etiquetage-sans-marque-secrete.md` |
 | Règle noyau : pas de flottant pour monnaie, effectifs, stocks | `.claude/rules/noyau.md` | — |
 
-Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau. Pour le crédit, l'unité indivisible est 1/1000 de crédit : 1,587 crédit s'écrit 1587 en interne. Le nombre de décimales de chaque type est une donnée (échelle d'affichage), à valider par JF ; la conversion n'a lieu qu'à l'affichage. Les ppm ne servent que pour les taux et les vues dérivées, jamais pour un stock.
+Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau. Pour le crédit, l'unité indivisible est 1/1000 de crédit : 1,587 crédit s'écrit 1587 en interne. Le nombre de décimales de chaque type est une donnée (échelle d'affichage) : 3 pour le crédit ; les autres types sont déclarés dans les données de règles, avec leur source ; la conversion n'a lieu qu'à l'affichage. Les ppm ne servent que pour les taux et les vues dérivées, jamais pour un stock.
 
 ## 3. Entrées et sorties
 
@@ -36,7 +36,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 - **CO-I2** Pour une unité donnée, somme des soldes = création cumulée − destruction cumulée.
 - **CO-I3** Pour tout détenteur, la somme des montants par affaire égale le solde.
 - **CO-I4** Un prélèvement x·a/b est exact en entier : somme des parts = prélèvement ; l'arrondi suit la règle du plus fort reste ; en cas d'égalité, identifiant d'affaire croissant. Voir `docs/precedents-noyau.md` (d).
-- **CO-I5** Le regroupement au-delà de N_max affaires est déterministe et conserve la somme (affaire nulle) : les N_max − 1 origines les plus récentes sont gardées, les plus anciennes vont à l'affaire nulle. Ancienneté d'une origine = temps du monde de son dernier crédit reçu par ce détenteur ; égalité : identifiant d'affaire croissant (proposition, à valider par JF). Cet instant est un état supplémentaire, à inscrire dans l'instantané.
+- **CO-I5** Le regroupement au-delà de N_max affaires est déterministe et conserve la somme (affaire nulle) : les N_max − 1 origines les plus récentes sont gardées, les plus anciennes vont à l'affaire nulle. Ancienneté d'une origine = temps du monde de son dernier crédit reçu par ce détenteur ; égalité : identifiant d'affaire croissant gardé en premier. Cet instant est conservé dans l'instantané.
 - **CO-I6** Aucun solde ne passe sous zéro (invariant absolu) ; une dette est une obligation, jamais un solde négatif.
 - **CO-I7** Le calcul intermédiaire ne déborde pas : arithmétique large (plus de 64 bits) pour x·a.
 - **CO-I9** Une obligation ne modifie aucun solde ; son paiement est un transfert conservé ; pour chaque unité, somme des créances = somme des dettes.
@@ -81,16 +81,23 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 ## 7. Questions ouvertes
 
 - **Q1** Valeur de N_max : fermée par décision de JF du 2026-11-21 : 8, provisoire jusqu'au premier banc d'essai.
-- **Q2** Représentation de la virgule fixe : fermée par décision de JF du 2026-11-21. Entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau ; ppm seulement pour taux et vues dérivées. Précision : l'unité indivisible du crédit est 1/1000 de crédit (1,587 crédit = 1587 en interne). Reste à valider par JF : le nombre de décimales de chaque type, donnée d'affichage (échelle d'affichage).
-- **Q3** Arrondi du prélèvement : réponse proposée, à valider par JF. Une fraction sous l'unité indivisible est arrondie vers le bas, le reliquat reste à la source (prélèvement total = partie entière de x·a/b). Une juridiction pourra définir sa propre règle d'arrondi en phase 2, avec source.
+- **Q2** Représentation de la virgule fixe : fermée par décision de JF du 2026-11-21. Entiers dans l'unité indivisible de chaque type, déclarée en données ; aucune décimale dans le noyau ; ppm seulement pour taux et vues dérivées. Précision : l'unité indivisible du crédit est 1/1000 de crédit (1,587 crédit = 1587 en interne). Décimales fermées : 3 pour le crédit ; les autres types sont déclarés dans les données de règles, avec leur source (échelle d'affichage).
+- **Q3** Arrondi du prélèvement : fermée par décision de JF du 2026-11-21. Une fraction sous l'unité indivisible est arrondie vers le bas, le reliquat reste à la source (prélèvement total = partie entière de x·a/b). Une juridiction pourra définir sa propre règle d'arrondi en phase 2, avec source.
 - **Q4** Motifs de création et de destruction : fermée par décision de JF du 2026-11-21. Registre de motifs en données ; motif inconnu refusé ; deux motifs de test pour G1.
-- **Q5** Regroupement au-delà de N_max : réponse proposée, à valider par JF. Garder les N_max − 1 origines les plus récentes ; les plus anciennes vont à l'affaire nulle. Ancienneté = temps du monde du dernier crédit reçu par le détenteur ; égalité : identifiant d'affaire croissant. Conséquence : cet instant est un état supplémentaire à inscrire dans l'instantané. Remplace « garder les N_max − 1 plus gros montants ». Aucun conflit avec `2026-11-20-provenance-etiquetage.md`, qui ne fixe pas la règle de conservation. La durée de conservation de la traçabilité est une règle de jeu : à sourcer en phase 2. Voir `docs/precedents-noyau.md` (d bis).
+- **Q5** Regroupement au-delà de N_max : fermée par décision de JF du 2026-11-21. Garder les N_max − 1 origines les plus récentes ; les plus anciennes vont à l'affaire nulle. Ancienneté = temps du monde du dernier crédit reçu par ce détenteur au titre de cette origine ; égalité : identifiant d'affaire croissant gardé en premier. Cet instant est conservé dans l'instantané. Remplace « garder les N_max − 1 plus gros montants ». Aucun conflit avec `2026-11-20-provenance-etiquetage.md`, qui ne fixe pas la règle de conservation. La durée de conservation de la traçabilité est une règle de jeu : à sourcer en phase 2. Voir `docs/precedents-noyau.md` (d bis).
 - **Q6** Dette : fermée par décision de JF du 2026-11-21. Aucun solde négatif (CO-I6 absolue) ; nouvel objet « obligation » (débiteur, créancier, montant, unité, échéance, statut, bénéficiaire du paiement). Plainte, opposabilité, réputation du débiteur et enquête sur le créancier : phase 2, source à trouver ; aucune règle de jeu dans cette spécification.
 - **Q7** Détenteurs ventilés : fermée par décision de JF du 2026-11-21. Suivi d'origine pour tous les comptes de crédits (personnages, factions, stations).
-- **Q8** Compensation de sommation : sans objet, tout est entier ; [@kahan1965further] n'est utile que pour un cas flottant, exclu ici. Reste à confirmer par JF.
+- **Q8** Compensation de sommation : sans objet, tout est entier ; [@kahan1965further] n'est utile que pour un cas flottant, exclu ici. À confirmer par la validation de la spécification.
 - **Q9** Glossaire : « graine », « tirage », « empreinte », « obligation » et « en-tête de journal » sont ajoutés au glossaire (`docs/glossaire.md`).
 
 ## 8. Sources
 
 - Arithmétique exacte et erreurs d'arrondi : [@kahan1965further] (statut `a-verifier` ; usage limité à la justification du rejet du flottant).
 - Provenance et étiquetage : décisions du dépôt, pas de source externe ; sources juridiques réelles : source à trouver (phase 2, avec les règles).
+
+## 9. Réserves à la validation
+
+- **Q8 « compensation de sommation »** : déclarée sans objet (tout est entier) ; à confirmer par la validation. Ne bloque aucun test.
+- **N_max = 8** : valeur provisoire jusqu'au premier banc d'essai (Q1). Ne bloque aucun test : la valeur est à revoir au banc.
+- **Décimales des types autres que le crédit** : à déclarer dans les données de règles, avec leur source (phase 2). Ne bloque aucun test de la phase 1.
+- **Durée de conservation de la traçabilité** : règle de jeu, à sourcer en phase 2. Ne bloque aucun test de la phase 1.

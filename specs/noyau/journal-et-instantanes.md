@@ -84,7 +84,7 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 - **Q2** Contenu d'un instantané et empreinte : fermée par décision de JF du 2026-11-21. État complet de la région, variables paresseuses en (valeur, instant), compteurs de ticks des bulles, aucun état de hasard ; empreinte d'état = SHA-256 de la sérialisation canonique triée de l'état seul, sans tête de chaîne (D4, `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée)). Entrée de l'instantané dans la chaîne : fermée par décision de JF du 2026-11-21 ; le point de contrôle `region.checkpointed` porte l'empreinte d'état (voir `temps-logique-et-ticks.md`, TL-I7). Voir `docs/precedents-noyau.md` (e).
 - **Q3** Consignation de la graine : fermée par décision de JF du 2026-11-21. La graine est dans l'en-tête de chaque journal de région (graine, version de schéma, empreinte des données de règles, version de l'algorithme de tirage) ; l'empreinte de l'en-tête est le `prev_hash` du premier fait ; une région créée plus tard reçoit son en-tête à sa création ; aucun nouveau type de fait. Amendement : `docs/decisions/2026-11-21-journal-en-tete-et-numero-d-ordre.md` (acceptée).
 - **Q4** Fréquence des instantanés : fermée par décision de JF du 2026-11-21. Un par mois du monde et à la demande.
-- **Q5** Machine de référence du banc (G1) : fermée par décision de JF du 2026-11-21 : le portable de JF. Processeur : Intel Core i5-11400H (2,7 GHz, boost 4,5 GHz, 2 threads par cœur) ; nombre de cœurs : à vérifier (non relevé). Mémoire : 31 Gio. Système : Ubuntu 22.04.5 LTS, noyau 6.8.0 x86_64. Protocole de mesure (proposition, à valider par JF) : sur secteur, gouverneur de fréquence en mode performance, 5 répétitions de chaque mesure, valeur médiane retenue, aucune autre charge. Les seuils de 1 h, de 1 minute et du rapport rejeu/génération restent des hypothèses de travail.
+- **Q5** Machine de référence du banc (G1) : fermée par décision de JF du 2026-11-21 : le portable de JF. Processeur : Intel Core i5-11400H (2,7 GHz, boost 4,5 GHz, 2 threads par cœur) ; nombre de cœurs : à vérifier (non relevé). Mémoire : 31 Gio. Système : Ubuntu 22.04.5 LTS, noyau 6.8.0 x86_64. Protocole de mesure : sur secteur, gouverneur de fréquence en mode performance, 5 répétitions de chaque mesure, valeur médiane retenue, aucune autre charge. Les seuils de 1 h, de 1 minute et du rapport rejeu/génération restent des hypothèses de travail.
 - **Q6** Faits d'une bulle : fermée par décision de JF du 2026-11-21. Ils sont dans le journal de la région qui contient la bulle ; en phase 1, seulement ouverture, fermeture et changement de propriété.
 - **Q7** Dépassement de l'ordre : fermée par décision de JF du 2026-11-21 (numéro d'ordre sur 8 chiffres) ; le dépassement de 8 chiffres est refusé (cas limite).
 - **Q8** Archivage : fermée par décision de JF du 2026-11-21 : hors phase 1.
@@ -100,3 +100,8 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 - Journal vérifiable par empreintes : [@rfc6962] (section à préciser).
 - Simulation répartie et rejeu : [@jefferson1985virtual] (pages à préciser).
 - Nul besoin de source de jeu : composant technique.
+
+## 9. Réserves à la validation
+
+- **Nombre de cœurs du portable** : à vérifier (non relevé). Bloque seulement le banc G1 (JI-T13).
+- **Seuils de 1 h, de 1 minute et du rapport rejeu/génération** : hypothèses de travail (Q5). Bloquent la valeur d'acceptation de JI-T13 tant que le premier banc n'a rien mesuré.

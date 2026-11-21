@@ -101,3 +101,8 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 - Garanties statistiques de Philox 4×64-10 : à vérifier dans l'article [@salmon2011parallel].
 - Tailles de clé (128 bits) et de compteur (256 bits) de Philox 4×64-10 : à vérifier dans [@salmon2011parallel] (relevées dans `docs/precedents-noyau.md` (a), texte consulté).
 - Tri par valeurs tirées pour départager des événements simultanés : [@mcglohon2021simultaneous] (flux à état dans la source ; adapté ici au hasard à compteur, voir `docs/precedents-noyau.md` (b)).
+
+## 9. Réserves à la validation
+
+- **Seuils de fréquence de HC-T10 et valeur de N** : ouverts (Q3). Bloquent HC-T10.
+- **Garanties statistiques de Philox 4×64-10** et tailles de clé et de compteur : à vérifier dans l'article [@salmon2011parallel]. Ne bloquent aucun test ; la source reste au statut `a-verifier`.

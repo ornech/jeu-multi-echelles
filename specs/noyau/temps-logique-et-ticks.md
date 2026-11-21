@@ -85,3 +85,8 @@ k = 24 : une heure réelle vaut un jour du monde (`docs/decisions/2026-11-20-val
 - Dilatation du temps en surcharge : [@ccp2011tidi] (page à préciser).
 - Régimes temporels : [@sterman2000business] (pages à préciser). Les valeurs de demi-vie et de seuil : source à trouver, propres aux règles (phase 2).
 - Un composant technique ne porte aucune règle de jeu : aucune source de jeu n'est requise pour la phase 1.
+
+## 9. Réserves à la validation
+
+- **Contenu et pas de la table de demi-vie** : ouverts (Q4). Bloquent TL-T12.
+- **Valeur de N des tests unitaires rapides** : à fixer (Q8). Ne bloque pas la CI longue (N = 20), seulement la configuration rapide des tests métamorphiques.
