@@ -43,6 +43,8 @@ Exigences propres au composant (numérotées EN-E, à valider) :
 - **EN-E13** Un bloc d'identifiants est attribué à une région par un fait journalisé, inscrit à sa création, après l'en-tête de son journal ; une région n'alloue que dans ses blocs ; une entité déplacée garde son identifiant (Q1, Q8).
 - **EN-E14** Si plusieurs régions sont créées dans le même tick, les blocs sont attribués par identifiant de région croissant (proposition, Q8).
 - **EN-E15** Le compteur global de blocs fait partie de l'état et de l'instantané (Q8).
+- **EN-E17** Le personnage d'un joueur est une entité du monde (décision de JF du 2026-11-21, Q3) : son identifiant d'entité ne change jamais, y compris lors de la transmission du journal de bord (C11).
+- **EN-E18** La transmission du journal de bord ne change que le lien compte–personnage : le fait `control.reassigned` ne porte que des identifiants de personnages. L'ancien personnage reste la même entité, devenue PNJ avec sa mémoire et ses intérêts (C11, E6, E9).
 - **EN-E16** L'épuisement d'un bloc, ou du compteur global de blocs, est refusé (D2) : état inchangé, refus au journal de sécurité, jamais rebouclage.
 
 ## 3. Entrées et sorties
@@ -65,6 +67,7 @@ Exigences propres au composant (numérotées EN-E, à valider) :
 - **EN-I1** Un identifiant d'entité tient dans 64 bits non signés ; toute valeur hors plage est refusée, jamais tronquée.
 - **EN-I2** Deux entités distinctes n'ont jamais le même identifiant, y compris après disparition de l'une d'elles (Q2).
 - **EN-I3** L'identifiant alloué est une fonction de l'état d'allocation seul (blocs de la région, compteur dans le bloc) : aucun hasard, aucune horloge, aucun ordre d'exécution parallèle.
+- **EN-I13** L'identifiant d'entité d'un personnage est constant sur toute sa vie ; seul le lien compte–personnage change à la transmission (EN-E17, EN-E18).
 - **EN-I12** Deux blocs attribués ne se recouvrent jamais ; un identifiant appartient à un seul bloc, donc à une seule région d'origine, même si l'entité a été déplacée.
 - **EN-I4** Chaque entité vivante a exactement un propriétaire : l'ensemble des propriétaires partitionne l'ensemble des entités vivantes.
 - **EN-I5** Une bulle ne produit de fait que pour les entités qu'elle possède.
@@ -112,6 +115,7 @@ N (nombre de graines pour les tests métamorphiques) : Q11. Les seuils numériqu
 | `EN-T29` | EN-E14 | Plusieurs régions créées dans le même tick reçoivent leurs blocs par identifiant de région croissant, quel que soit l'ordre d'exécution. | métamorphique |
 | `EN-T30` | EN-E15, EN-I9 | Le compteur global de blocs est dans l'instantané ; restaurer puis rejouer attribue les mêmes blocs que le rejeu complet. | porte |
 | `EN-T31` | EN-E16 | L'épuisement d'un bloc, puis celui du compteur global, est refusé : état inchangé, refus au journal de sécurité, aucun fait au journal rejoué. | négatif |
+| `EN-T32` | EN-E17, EN-E18, EN-I13 | Après une transmission du journal de bord (fait `control.reassigned`, identifiants de personnages seulement), l'identifiant d'entité de l'ancien personnage est inchangé et il reste une entité vivante (PNJ) ; seul le lien compte–personnage diffère ; ses composants (mémoire, intérêts) sont inchangés. | propriété |
 
 ## 6. Cas limites
 
@@ -132,10 +136,9 @@ Pour chaque question : l'effet visible pour le joueur (oui/non et lequel), la pr
 
 - **Q1** (fermée par décision de JF du 2026-11-21, par la voie des blocs d'identifiants) Structure de l'identifiant et allocation. Effet visible pour le joueur : non (aucun identifiant n'est affiché, A12). Réponse : l'identifiant d'entité reste un entier de 64 bits ; une entité déplacée garde son identifiant ; l'allocation se fait par blocs attribués aux régions (voir Q8). Options A, B et C du brouillon : écartées au profit de cette voie.
 - **Q2** (fermée par décision de JF du 2026-11-21) Réutilisation d'un identifiant après disparition. Réponse : jamais de réutilisation (compteur seulement croissant dans chaque bloc).
-- **Q3** (ouverte) Lien avec `PermanentId` et avec l'identifiant d'un personnage de joueur. Effet visible pour le joueur : oui : continuité d'identité d'un vaisseau et transmission du journal de bord (C11). Bloque : toute entité représentant un vaisseau ou un personnage.
-  - Vérifié dans `specs/cas-usage/C11-capitaine-en-prison.md` : l'ancien personnage devient un PNJ, avec sa mémoire et ses intérêts, et le fait `control.reassigned` ne porte que des identifiants de personnages. C11 ne dit pas que l'identifiant de personnage est l'identifiant d'entité, ni que l'entité est la même avant et après (la mémoire de J reste sa Q8 ouverte). La question reste donc ouverte : la citation de C11 ne suffit pas à la fermer.
-  - `PermanentId` (glossaire, `docs/decisions/2026-11-20-identite-vaisseau.md`) est un numéro de coque modelé sur le numéro OMI : donnée de jeu falsifiable, distincte de l'identifiant d'entité.
-  - Proposition à valider par JF : `PermanentId` est un composant de l'entité vaisseau ; l'identifiant de personnage est l'identifiant d'entité ; lors de la transmission, le personnage prédécesseur garde son identifiant (même entité, devenue PNJ).
+- **Q3** (fermée par décision de JF du 2026-11-21) Lien avec `PermanentId` et avec l'identifiant d'un personnage de joueur. Effet visible pour le joueur : oui : continuité d'identité d'un vaisseau et transmission du journal de bord (C11). Réponse : le personnage est une entité du monde ; la transmission du journal de bord change seulement le lien compte–personnage (fait `control.reassigned`, identifiants de personnages seulement) ; l'ancien personnage reste la même entité, devenue PNJ avec sa mémoire et ses intérêts (C11, E6, E9). Exigences EN-E17, EN-E18, invariant EN-I13, test EN-T32.
+  - Vérifié dans `specs/cas-usage/C11-capitaine-en-prison.md` : l'ancien personnage devient un PNJ, avec sa mémoire et ses intérêts, et `control.reassigned` ne porte que des identifiants de personnages ; la décision de JF précise que l'entité est la même.
+  - `PermanentId` (glossaire, `docs/decisions/2026-11-20-identite-vaisseau.md`) est un numéro de coque modelé sur le numéro OMI : donnée de jeu falsifiable, distincte de l'identifiant d'entité ; proposition restante, à valider par JF : c'est un composant de l'entité vaisseau.
 - **Q4** (fermée par décision de JF du 2026-11-21, option B) Pierre tombale : identifiant, tick de disparition, motif (entiers uniquement). Coût à mesurer au banc d'essai G1 (estimation de 20 à 30 octets par pierre, non mesurée) ; décision sur la purge après mesure (EN-T28).
 - **Q5** (fermée par décision de JF du 2026-11-21, proposition (d)) Entité active d'un tick : union de l'échéance (a), du fait reçu (b) et de la variable paresseuse (c) ; l'échéance seule est obligatoire en G1 (EN-E10). Index : table ordonnée (tick d'échéance, identifiant d'entité), reconstruite à l'identique depuis un instantané (EN-T21).
   - Constat à valider par JF sur (c), sans trancher : dans `specs/noyau/temps-logique-et-ticks.md` (TL-T07, Q4) et `docs/precedents-noyau.md` (c), la demi-vie est une fonction pure par table entière dont le contenu et le pas sont ouverts ; la monotonie n'est pas énoncée ; la loi d'amplification n'est pas spécifiée au-delà de TL-T07 ; le cas limite exige un franchissement de seuil daté au tick exact. Aucun texte lu n'établit donc que l'instant de franchissement est calculable directement. Une recherche de l'instant par une fonction pure monotone serait envisageable, à valider.
@@ -161,8 +164,8 @@ Pour chaque question : l'effet visible pour le joueur (oui/non et lequel), la pr
 
 ### Collisions de vocabulaire et de portée relevées
 
-- **`PermanentId` contre identifiant d'entité** : le premier est une donnée de jeu falsifiable de la coque (numéro OMI), le second un identifiant du noyau ; risque de confusion dans le registre des vaisseaux et le transpondeur (Q3).
-- **Identifiant de personnage et transmission du journal de bord (C11)** : le joueur change de personnage seulement par transmission ; il faut dire si l'identifiant d'entité du personnage change (Q3).
+- **`PermanentId` contre identifiant d'entité** : le premier est une donnée de jeu falsifiable de la coque (numéro OMI), le second un identifiant du noyau ; risque de confusion dans le registre des vaisseaux et le transpondeur (Q3, fermée pour le personnage ; `PermanentId` comme composant reste à valider).
+- **Identifiant de personnage et transmission du journal de bord (C11)** : le joueur change de personnage seulement par transmission ; l'identifiant d'entité du personnage ne change pas ; seul le lien compte–personnage change (Q3, EN-E17, EN-E18).
 - **« Région » dans la clé de hasard contre « région » dans l'identifiant de fait** : deux usages du même mot avec des largeurs différentes (56 bits de contexte, `<région>` dans l'identifiant de fait) ; l'identifiant d'entité n'en dépend plus (Q8).
 - **« Entité » dans `conservation.md`** : un fait de création ou de destruction y porte un champ « entité » ; ce sens (qui crée ou détruit une quantité) n'est pas la création d'entité ici (Q6).
 - **« Création »** : création d'entité contre création de quantité (CO).
