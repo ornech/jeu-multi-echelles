@@ -1,4 +1,4 @@
-    # Feuille de route — jeu de stratégie multi-échelles
+# Feuille de route — jeu de stratégie multi-échelles
 
 Mise à jour : 2026-11-21 · Phase en cours : **1. Noyau minimal**
 
