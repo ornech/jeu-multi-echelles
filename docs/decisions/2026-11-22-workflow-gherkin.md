@@ -1,0 +1,63 @@
+# Décision : workflow de spécification exécutable (Gherkin + cucumber-rs)
+
+- **Date** : 2026-11-22
+- **Statut** : acceptée
+- **Concerne** : `docs/decisions/2026-11-22-methode-juste-a-temps.md` (section 6, F1 à F7) ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md` ; `docs/decisions/2026-11-20-format-des-faits.md`
+- **Origine** : mission de JF du 2026-11-22
+
+## 1. Emplacement et commande
+
+- Crate : `crates/kernel`.
+- Scénarios : `crates/kernel/tests/features/*.feature`, première ligne `# language: fr`. Un fichier par fonctionnalité.
+- Définitions d'étapes : `crates/kernel/tests/acceptance.rs` (cible de test `acceptance`, `harness = false`).
+- Commande : `cargo test -p kernel --test acceptance`. Sans option `--tags`, le harnais exclut `@wip` (équivalent de `-- --tags 'not @wip'`), de sorte que `cargo test --workspace` est vert quand la suite bloquante l'est. `-- --tags '@wip'` mesure l'avancement ; toute option `--tags` explicite remplace le défaut (option `--tags`, forme courte `-t`, d'après `cli.rs` de cucumber 0.23.0). Le défaut est posé dans `main()` de `acceptance.rs` (`Opts::parsed()`, puis `with_cli`).
+
+## 2. Correspondance avec le moteur
+
+| Mot-clé | Sens dans le moteur | Contrainte |
+|---|---|---|
+| `Étant donné` | Faits déjà présents dans le journal de faits | Pas d'état injecté hors faits |
+| `Quand` | Une seule intention, une seule requête soumise au moteur, ou un seul fait enregistré (`Quand le fait « type » est enregistré…` : réaction du moteur à un fait, par exemple la mort d'un personnage) | Une seule étape `Quand` par exemple. Un acteur n'émet jamais de fait : un `Quand` de ce dernier cas ne vaut que pour les faits que le moteur ou le système émet (kind `world` du moteur, `system`) |
+| `Alors` | Faits émis, rejet avec son motif, ou résultat d'une requête | Un rejet est lui-même un fait observable (`2026-11-20-format-des-faits.md`). Une requête (consultation) n'émet aucun fait ; le résultat se vérifie dans `Alors` |
+
+Les définitions d'étapes ne contiennent aucune logique de jeu : elles appellent l'API publique du noyau et comparent. Le canal transporte des faits, jamais des coefficients.
+
+## 3. Écriture
+
+- `Fonctionnalité` > `Règle` > `Exemple`. Chaque règle a au moins un exemple accepté et un exemple refusé.
+- Style déclaratif (le quoi, pas les gestes). Aucun texte d'étape en double.
+- Chaque ligne d'exemple d'une règle de jeu cite sa source (R1, R4 de la constitution).
+- Si un schéma existe dans `schemas/facts/` pour un fait cité, le fait du scénario s'y conforme. Le harnais le vérifie : tout fait lu dans un `Alors` est sérialisé (serde, noyau `no_std` + `alloc`) puis validé contre `schemas/facts/<type>.v<version>.schema.json` (crate `jsonschema` 0.62.0, JSON Schema 2020-12, dev-dépendance sans les fonctions HTTP et fichier par défaut : aucun accès réseau). Un fait non conforme fait échouer le scénario ; sans schéma, aucune vérification.
+
+## 4. Workflow
+
+1. Rédiger le `.feature` depuis les décisions existantes ; une règle par décision, document source indiqué ; les ambiguïtés sont listées en questions, pas supposées.
+2. JF valide le `.feature`.
+3. Rouge : toutes les étapes sont constatées en échec ou non définies.
+4. Une règle à la fois : définitions d'étapes, code du noyau, vert.
+5. Correction de la spécification d'après ce que le code a révélé (D1 de la méthode).
+
+## 5. Règle anti-conflit (non négociable)
+
+- Un `.feature` validé par JF n'est jamais modifié sans son accord explicite.
+- Un nouveau scénario qui contredit un scénario existant : arrêt et signalement (les deux scénarios, la règle en cause, les options). Jamais de réparation en modifiant l'ancien ni en le marquant ignoré.
+
+## 6. Mesure d'avancement
+
+- Sortie de Cucumber, par fonctionnalité : scénarios réussis, échoués, sautés. Une étape sans définition est comptée « sautée » par cucumber-rs ; `fail_on_skipped()` la fait échouer : « non défini » est donc un échec.
+- Avancement d'un module (F6) : binaire, vert ou non. Aucun pourcentage global.
+- Étiquette `@wip` : règle en cours d'implémentation, exclue de la suite bloquante, par défaut (sans `--tags`) ou par `--tags 'not @wip'`. Elle se place sur chaque `Règle`, jamais sur la `Fonctionnalité` : cucumber 0.23.0 fusionne les étiquettes de la fonctionnalité, de la règle et de l'exemple (`runner/basic.rs`) ; une étiquette de fonctionnalité s'applique donc à tous les exemples et la retirer d'une seule règle ne change rien (vérifié à l'exécution sur un `.feature` temporaire). On la retire de la `Règle` quand ses scénarios passent. Elle ne s'applique jamais à une règle d'un module déclaré terminé.
+
+## 7. Vérifications de F7
+
+| Vérification | État |
+|---|---|
+| `# language: fr` | Non vérifiée : aucun `.feature` n'existe encore. À faire avec le premier fichier (Phase 3). |
+| Parallélisme et isolation de la graine par scénario | Non vérifiée. Un `World` neuf par scénario est fourni par cucumber ; l'isolation de la graine se constate au premier scénario de hasard. |
+| Compatibilité avec le noyau `no_std` | Cucumber et tokio sont des dev-dépendances, donc hors du crate compilé pour la cible ; `acceptance.rs` utilise `std`. À confirmer par `SD-T17` quand `kernel` devient le noyau. |
+
+Constat : `cargo test -p kernel --test acceptance` compile et s'exécute, sortie « 0 features, 0 scenarios, 0 steps ».
+
+## 8. Vérification complète
+
+`bash tools/verifier.sh` exécute, par crate : les tests unitaires (`--lib`), puis la suite d'acceptation hors `@wip`, sans `--tags` (un échec, y compris une étape sans définition, fait échouer la vérification), puis la suite `@wip` (avancement affiché, jamais bloquant). Les scénarios sont comptés à part des tests unitaires. Un crate sans test unitaire ni scénario hors `@wip` fait échouer la vérification : des scénarios `@wip`, même nombreux, ne la satisfont pas ; tant qu'aucun scénario n'est au vert, la vérification complète échoue. `tools/verifier.sh` charge `$HOME/.cargo/env` s'il existe.

@@ -5,7 +5,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# 1. Rust: every crate must run at least one test (0 crate is accepted for now).
+# Load cargo if installed under $HOME (non-interactive shells do not).
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+# 1. Rust: per crate, unit tests (--lib) then the acceptance suite (Cucumber).
+#    - unit tests: must pass.
+#    - acceptance suite without @wip (the harness default when no --tags is given): must pass
+#      (undefined steps fail, see the harness).
+#    - acceptance suite @wip: measures progress, never blocks.
+#    A crate with no unit test and no scenario outside @wip fails (0 crate is accepted for now).
+#    @wip scenarios, even failing, never satisfy this rule.
 crates=$(find . -name Cargo.toml -not -path './target/*' -not -path './.git/*' | sort)
 if [ -z "$crates" ]; then
   echo "Rust : 0 crate, 0 test"
@@ -13,10 +22,23 @@ else
   for manifest in $crates; do
     # A workspace root has no [package]; its members are listed on their own.
     grep -q '^\[package\]' "$manifest" || continue
-    out=$(cargo test --manifest-path "$manifest" 2>&1) || { echo "$out"; echo "ECHEC Rust : $manifest"; exit 1; }
-    n=$(echo "$out" | sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' | paste -sd+ - | bc)
-    echo "Rust : $manifest, ${n:-0} test(s)"
-    [ "${n:-0}" -gt 0 ] || { echo "ECHEC Rust : $manifest n'a aucun test"; exit 1; }
+    out=$(cargo test --manifest-path "$manifest" --lib 2>&1) || { echo "$out"; echo "ECHEC Rust (tests unitaires) : $manifest"; exit 1; }
+    units=$(echo "$out" | sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' | paste -sd+ - | bc)
+    units=${units:-0}
+    echo "Rust : $manifest, $units test(s) unitaire(s)"
+    scenarios=0
+    if grep -q 'name = "acceptance"' "$manifest"; then
+      out=$(cargo test --manifest-path "$manifest" --test acceptance 2>&1) || { echo "$out"; echo "ECHEC Rust (acceptation hors @wip) : $manifest"; exit 1; }
+      gate=$(echo "$out" | sed -n 's/^\([0-9]*\) scenarios\?.*/\1/p' | head -1)
+      echo "Acceptation hors @wip : ${gate:-0} scénario(s), tous réussis"
+      set +e
+      out=$(cargo test --manifest-path "$manifest" --test acceptance -- --tags '@wip' 2>&1)
+      set -e
+      wip=$(echo "$out" | sed -n 's/^\([0-9]*\) scenarios\?.*/\1/p' | head -1)
+      echo "Acceptation @wip (avancement, ne bloque pas) : $(echo "$out" | grep -E '^[0-9]+ scenarios?' | head -1)"
+      scenarios=${gate:-0}
+    fi
+    [ $(( units + scenarios )) -gt 0 ] || { echo "ECHEC Rust : $manifest n'a ni test unitaire ni scénario hors @wip"; exit 1; }
   done
 fi
 

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.departure.occurred.v1.schema.json",
+  "title": "vessel.departure.occurred v1 (payload)",
+  "description": "A vessel left a base. Fact of the world, written by the world engine. The tick of the departure is the tick of the fact envelope. Provisional name (glossary, section 'Faits et motifs du journal de bord'). See crates/kernel/tests/features/journal_de_bord.feature.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "base"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Entity identifier (64-bit unsigned integer) of the vessel that left."
+    },
+    "base": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the base left."
+    }
+  }
+}

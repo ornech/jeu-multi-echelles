@@ -194,3 +194,45 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | Gherkin (format des fichiers `.feature`, première ligne `# language: fr`) | `Gherkin` |
 | motif à reproduire (régularité observée dans un cas historique sourcé, que la règle doit reproduire ; validation, au sens de [@grimm2005pattern] ; au moins deux par règle) ; à ne pas confondre avec « motif nommé » | `pattern` |
 | motif nommé (identifiant d'un registre qui qualifie une création, une destruction ou une disparition d'entité ; noyau, `specs/noyau/`) ; à ne pas confondre avec « motif à reproduire » | `reason` |
+
+## Faits et motifs du journal de bord (provisoire)
+
+Statut : les `.feature` de `crates/kernel/tests/features/` (journal_de_bord, succession, personnage, memoire_robot) sont en relecture, non validés. Les noms ci-dessous sont provisoires jusqu'au codage de la règle qui les porte.
+
+**Convention de nommage** (statut : acceptée par JF le 2026-11-22) : en anglais ; type de fait `domaine.objet.verbe_au_passé` ; motif de rejet `domaine.cause`, la cause décrivant ce qui est refusé, sans le mot « refused ». Une consultation (lecture du journal, de la copie) est une requête, pas un fait : elle n'a pas de type de fait.
+
+| Français | Anglais | Nature |
+| --- | --- | --- |
+| entrée consignée | `logbook.entry.recorded` | type de fait |
+| annotation ajoutée | `logbook.entry.annotated` | type de fait |
+| droits sur le journal transmis | `logbook.rights.transferred` | type de fait |
+| fin de la lignée d'un joueur (plus de personnage jouable ; pas la fin du monde) | `player.lineage.ended` | type de fait |
+| mémoire du robot transférée | `robot.memory.transferred` | type de fait |
+| mort d'un personnage | `character.death.occurred` | type de fait |
+| décollage d'un vaisseau (fait du monde, émis par le moteur du monde) | `vessel.departure.occurred` | type de fait |
+| robot détruit | `robot.body.destroyed` | type de fait |
+| module de mémoire installé dans un robot | `robot.memory_module.installed` | type de fait |
+| changement de personnage contrôlé (voir C11, E6) | `player.control.reassigned` | type de fait ; anciennement `control.reassigned` |
+| entrée en texte libre | `logbook.free_text_entry` | motif de rejet |
+| entrée fausse consignée par le robot | `robot.false_entry` | motif de rejet |
+| entrée non modifiable | `logbook.entry_immutable` | motif de rejet |
+| original inaccessible | `logbook.original_unreachable` | motif de rejet |
+| robot absent d'auprès du capitaine | `robot.not_with_captain` | motif de rejet |
+| copie inviolable | `logbook.copy_tamper_proof` | motif de rejet |
+| second personnage pour un joueur | `player.second_character` | motif de rejet |
+| destinataire hors de l'équipage | `logbook.recipient_not_in_crew` | motif de rejet |
+| autorité non conférée | `organization.authority_not_conferred` | motif de rejet |
+
+### Termes du code pour l'ajout d'une entrée au journal de bord
+
+Statut : provisoire, introduits avec la première règle codée de `journal_de_bord.feature`.
+
+| Français | Anglais |
+| --- | --- |
+| identifiant d'entité (entier non signé de 64 bits, `specs/noyau/entites.md` EN-E01) | `EntityId` |
+| entrée du journal de bord | `LogbookEntry` |
+| contenu d'une entrée (message à paramètres, ou texte libre) | `EntryContent` |
+| identifiant de message (clé d'internationalisation, A12) | `MessageId` |
+| auteur d'une entrée (identité : identifiant d'entité du robot ou du personnage) | `author` |
+| motif de rejet (identifiant d'un refus d'intention ; distinct du « motif nommé » du registre) | `RejectionReason` |
+| numéro d'ordre (d'un fait dans son tick) | `sequence` |

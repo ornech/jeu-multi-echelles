@@ -1,7 +1,7 @@
 # Décision : transmission du journal de bord
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-21-succession-et-captivite.md`, `2026-11-21-journal-original-copie-acces.md`
+- **Statut** : remplacée par `2026-11-22-personnage-unique-et-journal-transmis.md`
 - **Modifie** : `2026-11-20-role-du-joueur.md` (1.1), `2026-11-20-mort-et-persistance.md` (1.3), `2026-11-20-assistant-personnel.md`, `2026-11-20-journal-de-bord.md`
 
 ## Décision

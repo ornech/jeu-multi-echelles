@@ -143,7 +143,7 @@ Durées de référence (0,1 g, poussée continue, t = 2 √(d / a)) :
 
 - Document du monde, rempli par le joueur ou, à défaut, par son robot selon un protocole de consignation qui dépend du modèle de robot.
 - Chaque entrée porte son auteur. Les entrées du robot sont stockées en identifiant de message et paramètres (A12).
-- Peut être exigé ou saisi là où la loi le prévoit ; peut être falsifié par le joueur, pas par le robot de base.
+- Peut être exigé ou saisi là où la loi le prévoit ; le joueur peut y ajouter de fausses entrées (mensonge par ajout), mais une entrée existante n'est ni modifiable ni supprimable : elle est seulement annotable (`docs/decisions/2026-11-21-journal-original-copie-acces.md`, point 8) ; le robot de base n'ajoute pas de fausses entrées.
 - Contient la mémoire du robot. Se transmet ; sa transmission est le seul moyen de changer de personnage.
 
 ### Langues du monde (A14)

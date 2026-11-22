@@ -73,7 +73,7 @@ Station S, zone couverte, sous une juridiction JS. L'avant-poste A de F2 a été
 - **V5 — La fausse piste vise le personnage d'un autre joueur.** X est le personnage d'un joueur réel. La tromperie est permise dans le jeu, jamais sur les identifiants réels (décision `2026-11-20-authentification.md`) : les conséquences restent dans le jeu, aucun identifiant réel n'intervient (C4-T14).
 - **V6 — Un indice posé est découvert.** L'indice est trop net ou incohérent avec les enregistrements : sa découverte accroît l'anomalie qui vise J.
 - **V7 — Journal exigé.** La loi de JS permet d'exiger le journal. J remet le journal réel (le robot a écrit la trajectoire vers A), refuse (le refus est un indice) ou remet un second journal falsifié (risque de contradiction avec les enregistrements d'AS) (C4-T07).
-- **V8 — Destruction du robot.** J détruit R. Seul ce qui n'avait pas été synchronisé est perdu, la mémoire du robot passant sans frais dans un nouveau robot (décisions `2026-11-20-reseaux-portee-limitee.md` et `2026-11-20-transmission-journal.md`) ; R et le journal sont ici dans la même zone, donc la perte est négligeable (synchronisation quasi instantanée dans une même zone). La destruction est elle-même visible et coûteuse (C4-T20).
+- **V8 — Destruction du robot.** J détruit R. Seul ce qui n'avait pas été synchronisé est perdu, la mémoire du robot passant sans frais dans un nouveau robot (décisions `2026-11-20-reseaux-portee-limitee.md` et `2026-11-22-personnage-unique-et-journal-transmis.md`) ; R et le journal sont ici dans la même zone, donc la perte est négligeable (synchronisation quasi instantanée dans une même zone). La destruction est elle-même visible et coûteuse (C4-T20).
 - **V9 — Offre en texte libre (arbitre, réservé).** J exprime l'offre en texte libre ; l'arbitre la traduit en intentions structurées montrées à J. Le texte est une entrée hostile. À exécuter quand l'arbitre existera, en phase 6 (C4-T15) ; le nominal se joue sans arbitre (décision `2026-11-20-arbitrages-cas-usage.md`, §4).
 
 ## 5. Faits produits
@@ -215,7 +215,7 @@ Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N g
 
 ## 12. Questions ouvertes
 
-Les points tranchés par `2026-11-20-arbitrages-cas-usage.md` (C4 se joue sans arbitre, glossaire), par `2026-11-20-deconnexion.md`, par `2026-11-20-faits-systeme-et-securite.md` (faits de connexion, rejets de sécurité), par `2026-11-20-transmission-journal.md` (désormais acceptée), par `2026-11-20-authentification.md` (frontière de sécurité de la tromperie) et par la matrice de couverture mise à jour ne figurent plus ici.
+Les points tranchés par `2026-11-20-arbitrages-cas-usage.md` (C4 se joue sans arbitre, glossaire), par `2026-11-20-deconnexion.md`, par `2026-11-20-faits-systeme-et-securite.md` (faits de connexion, rejets de sécurité), par `2026-11-22-personnage-unique-et-journal-transmis.md` (désormais acceptée), par `2026-11-20-authentification.md` (frontière de sécurité de la tromperie) et par la matrice de couverture mise à jour ne figurent plus ici.
 
 - **Q1 — Altération du journal du robot.** La décision du journal de bord dit que le robot de base tient un journal fidèle et que le joueur peut écrire de fausses entrées ou tenir un second journal. Elle ne dit pas si le joueur peut supprimer ou modifier une entrée du robot. C4-T07 suppose que non.
 - **Q2 — Enregistrements de trafic.** Les enregistrements des passages et amarrages tenus par AS ne sont ni un canal ni un type de fait défini. À spécifier.

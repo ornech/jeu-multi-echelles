@@ -8,3 +8,4 @@ obj/
 # Python bytecode
 __pycache__/
 *.pyc
+/target

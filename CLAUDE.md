@@ -38,6 +38,9 @@ L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandon
 - Commandes explicites à copier-coller, pas de scripts opaques.
 - Réponses en français, ton sérieux.
 
+## Spécification exécutable
+- Workflow Gherkin + cucumber-rs, règle anti-conflit, commande : `docs/decisions/2026-11-22-workflow-gherkin.md`. Un `.feature` validé par JF ne se modifie jamais sans son accord explicite.
+
 ## Feuille de route
 - Phase en cours et critères de passage : `docs/feuille-de-route.md`.
 - Ne jamais commencer une phase avant que la porte précédente soit franchie.

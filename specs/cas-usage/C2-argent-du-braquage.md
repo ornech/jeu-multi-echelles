@@ -217,7 +217,7 @@ Exécution : en lot, sans interface, depuis la fixture de la section 2, pour N g
 
 ## 12. Questions ouvertes
 
-Les points tranchés par `2026-11-20-arbitrages-cas-usage.md`, `2026-11-20-provenance-etiquetage.md` et `2026-11-20-transmission-journal.md` sont consignés sous la forme « Qn — fermée par <décision> » quand une question portait leur objet ; la numérotation est conservée pour que les renvois entre cas restent valides. Les points tranchés plus tôt par `2026-11-20-arbitrages-cas-usage.md` et `2026-11-20-transmission-journal.md` ont été retirés de la liste avant cette règle.
+Les points tranchés par `2026-11-20-arbitrages-cas-usage.md`, `2026-11-20-provenance-etiquetage.md` et `2026-11-22-personnage-unique-et-journal-transmis.md` sont consignés sous la forme « Qn — fermée par <décision> » quand une question portait leur objet ; la numérotation est conservée pour que les renvois entre cas restent valides. Les points tranchés plus tôt par `2026-11-20-arbitrages-cas-usage.md` et `2026-11-22-personnage-unique-et-journal-transmis.md` ont été retirés de la liste avant cette règle.
 
 - **Q1 — Comptes de crédits.** Comment un compte de crédits naît, a un propriétaire, peut être prête-nom, être gelé ? Aucun type de fait ne le décrit.
 - **Q2 — fermée par `2026-11-20-provenance-etiquetage.md` §3 (décision acceptée).** `goods.transferred` porte la même structure en quantités entières par affaire ; l'étiquette reste attachée à l'objet, vendre un bien étiqueté ne salit pas les crédits reçus. La décision prévoit de reconfirmer ce point à la validation de C2, E2.

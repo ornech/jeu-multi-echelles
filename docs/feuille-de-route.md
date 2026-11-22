@@ -54,6 +54,17 @@ flowchart LR
 | 15 | Banc d'essai G1, puis porte G1 | - | à écrire |
 | 16 | En parallèle : prototype papier de la boucle de jeu et des objectifs du joueur (docs/prototype-papier.md), avant tout nouveau détail sur le robot | - | à écrire |
 
+### Sujets planifiés (décidés par JF le 2026-11-22, non spécifiés)
+
+Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécification ni aucun code avant. Les choix déjà pris restent dans leurs décisions et ne sont pas répétés ici.
+
+| Sujet | À traiter | Reste à décider | Décision liée |
+| --- | --- | --- | --- |
+| Frontière client | Avant les règles de lecture du journal (règles 4 à 6 de `journal_de_bord.feature`) | Le client n'envoie que des intentions et des requêtes, ne reçoit que la perception de son personnage et traduit lui-même les identifiants de message : à inscrire comme règles vérifiables | `2026-11-20-frontiere-client.md` (principe, A15) |
+| Technologie du client | Avant la première bulle tactique (phase 4) | Godot, et place éventuelle du noyau embarqué. La décision liée reporte le choix à la phase 5 : l'avancer à la phase 4 la modifie, à traiter par `/changer-decision` | `2026-11-20-frontiere-client.md` (§3) |
+| Persistance | Quand la tranche verticale doit survivre à un redémarrage du serveur | Stockage du journal de faits, instantanés, vues de lecture | `2026-11-20-format-des-faits.md` |
+| Organisations | Phase de conception dédiée, avant tout code touchant une seconde organisation | (a) modèle minimal : équipage, statuts, désignation, avec les règles de `succession.feature` ; (b) peuplement initial du monde : générateur, données sourcées ; (c) dynamique : modèles de décision par type, niveau de détail selon la présence des joueurs | `2026-11-20-gouvernance-statuts.md`, `2026-11-20-postes-competences-organisations.md` |
+
 ## Phases
 
 ### Phase 0 — Fondations

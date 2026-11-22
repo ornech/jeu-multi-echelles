@@ -13,7 +13,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
 | 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
 | 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-succession-et-captivite.md |
-| 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée, modifiée par 2026-11-20-transmission-journal.md, 2026-11-21-journal-original-copie-acces.md |
+| 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée, modifiée par 2026-11-20-transmission-journal.md, 2026-11-21-journal-original-copie-acces.md, 2026-11-22-consignation-reactive-du-robot.md |
 | 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |
 | 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
@@ -30,7 +30,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-materiaux-et-reparations.md | Matériaux durables, réparations de fortune | acceptée |
 | 2026-11-20-mel-et-depart.md | MEL et décision de départ | acceptée |
 | 2026-11-20-identite-vaisseau.md | Identité du vaisseau | acceptée |
-| 2026-11-20-transmission-journal.md | Un seul personnage, transmission du journal, mémoire du robot | acceptée, modifiée par 2026-11-21-succession-et-captivite.md, 2026-11-21-journal-original-copie-acces.md |
+| 2026-11-20-transmission-journal.md | Un seul personnage, transmission du journal, mémoire du robot | remplacée par 2026-11-22-personnage-unique-et-journal-transmis.md |
 | 2026-11-20-deconnexion.md | Personnage déconnecté (1.7) | acceptée, modifiée par 2026-11-21-complement-robot-assistant.md |
 | 2026-11-20-liberte-d-action.md | Liberté d'action, objectifs (1.4), A13 | acceptée, modifiée par 2026-11-20-journal-de-bord.md |
 | 2026-11-20-assistant-personnel.md | Robot assistant personnel, A14 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-complement-robot-assistant.md |
@@ -59,3 +59,6 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-modele-des-connaissances.md | Modèle des connaissances (3 couches, 5 invariants) | proposée |
 | 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée |
 | 2026-11-22-methode-juste-a-temps.md | Spécification juste à temps, plafond de 3 000 mots, outil d'état abandonné | acceptée |
+| 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement | acceptée |
+| 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée |
+| 2026-11-22-consignation-reactive-du-robot.md | Le robot consigne par réaction à des faits, selon un protocole en données | acceptée |

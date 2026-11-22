@@ -73,6 +73,8 @@ Emplacement des `.feature` : un dossier unique, à côté du crate qui exécute 
 
 **Frontière des règles.** La constitution des règles de jeu et la répartition entre `regles/`, `.feature` et décision sont consignées dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.
 
+Workflow d'exécution des `.feature` : `docs/decisions/2026-11-22-workflow-gherkin.md`.
+
 **Sources** : [@adzic2011sbe] ; [@nicieja2017gherkin] ; [@cucumberrs]. Statut a-verifier.
 
 **Écarts de contrôle, à traiter sans coder pour l'instant.** `tools/check_docs.py` ne lit pas les `.feature`. `tools/verifier.sh` devra prendre en compte Cucumber, qui n'affiche pas « test result: ok ». La traçabilité cible : les identifiants cités existent, une exigence n'est pas définie deux fois, chaque exigence a un test, chaque test renvoie à une exigence.

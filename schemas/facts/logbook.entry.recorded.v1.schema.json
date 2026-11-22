@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/logbook.entry.recorded.v1.schema.json",
+  "title": "logbook.entry.recorded v1 (payload)",
+  "description": "An entry was added to the logbook of a vessel. A robot entry is a message identifier with parameters, never free text (internationalisation, requirement A12). See crates/kernel/tests/features/journal_de_bord.feature and docs/decisions/2026-11-20-journal-de-bord.md. The entry is identified by the identifier of this fact.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "logbook",
+    "author",
+    "message_id",
+    "params"
+  ],
+  "properties": {
+    "logbook": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Entity identifier (64-bit unsigned integer) of the vessel whose logbook receives the entry."
+    },
+    "author": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Identity of the author: entity identifier (64-bit unsigned integer) of the robot or of the character."
+    },
+    "message_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Message identifier (internationalisation key). No displayable text."
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Message parameters, by name. Ordered by name in the canonical form."
+    }
+  }
+}
