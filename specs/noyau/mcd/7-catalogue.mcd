@@ -1,5 +1,5 @@
 % Vue 7 : catalogue du monde (définitions partagées, versions, liens instance -> modèle).
-% Statut : corrigée selon les décisions de JF du 2026-11-22 ; diagramme final à présenter à JF. Syntaxe Mocodo 4.3.3.
+% Statut : validée par JF le 2026-11-22. Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Principe : docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md. Chaque définition complète devient un fait de définition.
 % Contraintes et notes :
@@ -9,6 +9,7 @@
 %  - SYSTÈME et COMPOSANT (vue 2b) gardent le lien vers leur modèle (CONCRÉTISER_SYSTÈME, INSTALLER_MODÈLE) : un composant démonté ou récupéré garde son modèle ;
 %  - une nouvelle définition ne s'applique qu'aux créations postérieures à son tick ; un objet existant change par un fait explicite (installation d'une version, remplacement d'un composant) ;
 %  - le protocole de consignation appartient à une version de modèle de robot ; un robot porte exactement une version installée, l'installation d'une mise à jour est un acte daté ;
+%  - la catégorie d'un système réel se lit par son système prévu (SYSTÈME n'a pas d'attribut catégorie) ;
 %  - le type d'un fait affirmable ou consigné est le nom d'un schéma de `schemas/facts/` ;
 %  - nature d'un paramètre : identifiant d'entité d'un genre donné, ou texte ; source d'un paramètre de message : champ `base` du fait, ou tick ;
 %  - MEL et cargaison viendront plus tard, juste à temps.

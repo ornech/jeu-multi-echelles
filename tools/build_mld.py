@@ -1,4 +1,4 @@
-"""Fusionne les six vues du MCD et génère le MLD (modèle logique de données) avec Mocodo.
+"""Fusionne les vues du MCD et génère le MLD (modèle logique de données) avec Mocodo.
 
 Les vues (`specs/noyau/mcd/*.mcd`) ne portent la définition complète d'une entité que dans sa vue
 d'origine ; ailleurs, l'entité n'y figure qu'avec son identifiant. Ce script :

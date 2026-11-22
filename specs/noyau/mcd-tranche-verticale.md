@@ -6,9 +6,11 @@
 
 ## 1. Objet et méthode
 
+**Verrouillage.** MCD validé par JF le 2026-11-22 : toute modification exige son accord explicite.
+
 Ce document garde ce que les vues ne disent pas : pour chaque association, le fait créateur, le fait terminateur et la source ; les contraintes non dessinables, sous forme d'exigences numérotées, chacune avec un test candidat (sans code). Il ne tranche rien.
 
-**La structure (entités, attributs, associations, cardinalités) vit uniquement dans `specs/noyau/mcd/*.mcd`** (6 vues, Mocodo 4.3.3 ; chaque association figure dans une seule vue). Le relevé des réponses de JF est le fichier « reponses » du dossier `specs/noyau/mcd/` ; en cas d'écart, les vues font foi. Les questions tranchées par JF ne figurent plus ici.
+**La structure (entités, attributs, associations, cardinalités) vit uniquement dans `specs/noyau/mcd/*.mcd`** (7 vues, Mocodo 4.3.3 ; chaque association figure dans une seule vue). Le relevé des réponses de JF est le fichier « reponses » du dossier `specs/noyau/mcd/` ; en cas d'écart, les vues font foi. Les questions tranchées par JF ne figurent plus ici.
 
 Vérification des vues (aussi faite par `tools/verifier.sh`) :
 

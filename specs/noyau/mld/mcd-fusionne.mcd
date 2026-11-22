@@ -23,7 +23,7 @@ RÈGLEMENT: id règlement, type, paramètres, tick d'entrée en vigueur
 RÈGLE_DE_CONSIGNATION: id règle de consignation, type de fait, identifiant de message
 SEGMENT_TRAJECTOIRE: id segment, tick de début, état cinématique, manœuvre
 STATUTS: id statuts, chef, intérim, succession, admission, révision
-SYSTÈME: id système, catégorie
+SYSTÈME: id système
 SYSTÈME_PRÉVU: id système prévu, catégorie de système
 TYPE_AFFIRMABLE: id type de fait, désignation
 TYPE_DE_VAISSEAU: id type de vaisseau, désignation

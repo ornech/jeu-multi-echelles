@@ -26,7 +26,7 @@
 - ROBOT (_id robot_, modules, #id version de modèle de robot!, tick d installation, #id mémoire?¹, #id journal!², date de synchronisation, #id lieu!, #id interface!³)
 - SEGMENT_TRAJECTOIRE (_id segment_, tick de début, état cinématique, manœuvre, #id vaisseau 1?¹, #id vaisseau 2!)
 - STATUTS (_id statuts_, chef, intérim, succession, admission, révision)
-- SYSTÈME (_id système_, catégorie, #id vaisseau!, #id système prévu!)
+- SYSTÈME (_id système_, #id vaisseau!, #id système prévu!)
 - SYSTÈME_PRÉVU (_id système prévu_, catégorie de système, #id type de vaisseau!)
 - S_APPLIQUER (_#id règlement_, _#id lieu_)
 - TYPE_AFFIRMABLE (_id type de fait_, désignation)

@@ -31,7 +31,7 @@ La vue est dans [specs/noyau/mcd/7-catalogue.mcd](mcd/7-catalogue.mcd) (source u
 
 Liens avec le monde réel, tous dans la vue 7 (la vue 2b n'est pas modifiée, Mocodo permet les compléments) : chaque COMPOSANT garde son modèle d'équipement ; chaque SYSTÈME garde le système prévu qu'il concrétise ; chaque INTERFACE a un type ; chaque ROBOT a exactement une version installée, avec le tick de l'installation (INSTALLER_VERSION). PERSONNAGE reçoit `nom` (vue 1).
 
-Contrainte non dessinée : la catégorie d'un modèle d'équipement égale celle du système prévu qui l'emporte (test à écrire avec le module). `SYSTÈME.catégorie` (vue 2b) est redondante avec celle du système prévu.
+Contrainte non dessinée : la catégorie d'un modèle d'équipement égale celle du système prévu qui l'emporte (test à écrire avec le module). La catégorie d'un système réel se lit par son système prévu (`SYSTÈME.catégorie` retiré, accord de JF).
 
 ## 3. Règle de mise à jour
 

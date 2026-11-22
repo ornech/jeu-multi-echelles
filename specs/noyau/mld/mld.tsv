@@ -117,7 +117,6 @@ STATUTS	succession			normal_attribute	False
 STATUTS	admission			normal_attribute	False					
 STATUTS	révision			normal_attribute	False					
 SYSTÈME	id système	!		primary_key	True					
-SYSTÈME	catégorie			normal_attribute	False					
 SYSTÈME	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	COMPRENDRE_SYSTÈME		
 SYSTÈME	id système prévu	!		foreign_key	False	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	CONCRÉTISER_SYSTÈME		
 SYSTÈME_PRÉVU	id système prévu	!		primary_key	True					
