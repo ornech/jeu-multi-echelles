@@ -66,4 +66,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-auteurs-du-journal.md | Auteur d'une entrée du journal : personnage ou robot, jamais un autre | acceptée |
 | 2026-11-22-nouveau-depart-apres-fin-de-lignee.md | Après une fin de lignée, le compte peut recommencer avec un nouveau personnage | acceptée |
 | 2026-11-22-entrees-structurees-du-journal.md | Une entrée écrite par un personnage est une affirmation structurée ; notes libres supprimées | acceptée |
-| 2026-11-22-faits-de-creation-complets.md | Fait de création complet (liens (1,1)), genre `world`, motif en registre, schémas corrigés en place | proposée |
+| 2026-11-22-faits-de-creation-complets.md | Fait de création complet (liens (1,1)), genre `world`, motif en registre, ordre et cinq faits de création, schémas corrigés en place | acceptée |

@@ -165,12 +165,13 @@ def check_json_and_schemas():
 MAX_SPEC_WORDS = 3000
 
 
-# Dette connue : spécifications de noyau au-delà du plafond, à découper quand on y retouche
-# (décision de JF du 2026-11-22). Affichées à chaque exécution, non bloquantes.
+# Dette connue avec effet cliquet (décision de JF du 2026-11-22) : taille enregistrée, en mots, de chaque
+# spécification de noyau au-delà du plafond. Un fichier qui dépasse sa taille enregistrée fait échouer la
+# vérification ; la taille enregistrée ne peut que baisser (un fichier plus petit oblige à l'abaisser).
 KNOWN_OVER_CEILING = {
-    "specs/noyau/entites.md",
-    "specs/noyau/structure-du-depot.md",
-    "specs/noyau/temps-logique-et-ticks.md",
+    "specs/noyau/entites.md": 6010,
+    "specs/noyau/structure-du-depot.md": 3678,
+    "specs/noyau/temps-logique-et-ticks.md": 3115,
 }
 SPEC_LENGTH_DIRS = ("specs/noyau", "specs/regles")
 
@@ -180,13 +181,19 @@ def check_spec_length():
     for directory in SPEC_LENGTH_DIRS:
         for path in sorted((ROOT / directory).rglob("*.md")):
             words = len(read(path).split())
-            if words <= MAX_SPEC_WORDS:
-                continue
             rel = path.relative_to(ROOT).as_posix()
-            if rel in KNOWN_OVER_CEILING:
-                print(f"DETTE CONNUE : {rel} : {words} mots, au-delà du plafond de {MAX_SPEC_WORDS} (à découper quand on y retouche)")
+            recorded = KNOWN_OVER_CEILING.get(rel)
+            if recorded is None:
+                if words > MAX_SPEC_WORDS:
+                    warn(f"{rel} : {words} mots, au-delà du plafond de {MAX_SPEC_WORDS} (découper)")
+            elif words > recorded:
+                warn(f"{rel} : {words} mots, au-delà de la dette enregistrée ({recorded}) ; la dette ne peut que baisser (découper)")
+            elif words <= MAX_SPEC_WORDS:
+                warn(f"{rel} : {words} mots, sous le plafond ; retirer ce fichier de KNOWN_OVER_CEILING")
+            elif words < recorded:
+                warn(f"{rel} : {words} mots, sous la dette enregistrée ({recorded}) ; abaisser la taille enregistrée à {words}")
             else:
-                warn(f"{rel} : {words} mots, au-delà du plafond de {MAX_SPEC_WORDS} (découper)")
+                print(f"DETTE CONNUE : {rel} : {words} mots, au-delà du plafond de {MAX_SPEC_WORDS} (à découper quand on y retouche)")
 
 
 def main():

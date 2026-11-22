@@ -148,7 +148,7 @@ Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un t
 
 **Transversale**
 
-- **MCD-26.** Tout fait de création porte les liens de cardinalité (1,1) de l'entité créée (décision `2026-11-22-faits-de-creation-complets.md`). *Test : un fait de création sans l'un de ces liens est rejeté et n'entre pas dans le journal ; avec tous, il est accepté et le MCD est respecté juste après le fait.*
+- **MCD-26.** Tout fait de création porte les liens de cardinalité (1,1) de l'entité créée (décision `2026-11-22-faits-de-creation-complets.md`, qui fixe l'ordre de création et les cinq faits de la tranche). *Test : un fait de création sans l'un de ces liens est rejeté et n'entre pas dans le journal ; avec tous, il est accepté et le MCD est respecté juste après le fait.*
 
 ## 4. Impacts sur l'existant (liste, aucun changement)
 

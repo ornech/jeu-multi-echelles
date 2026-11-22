@@ -248,11 +248,11 @@ Statut : issus de `docs/decisions/2026-11-22-rattachements-tranche-verticale.md`
 | lieu mobile (vaisseau considéré comme lieu) | `MobilePlace` |
 | à bord (se trouver dans le lieu du vaisseau) | `aboard` |
 | pièce déclarative (manifeste, données de vol ajoutés par le robot pour les autorités) | `DeclaredDocument` |
-| droits sur le journal accordés | `logbook.rights.granted` (type de fait) |
-| original du journal placé dans un vaisseau | `logbook.original.placed` (type de fait) |
-| robot lié au journal qu'il sert, à sa mise en service (la fidélité du robot se déduit des droits sur ce journal ; aucun fait de fidélité) | `robot.logbook.linked` (type de fait) |
+| droits sur le journal accordés | `logbook.rights.granted` (type de fait ; abandonné pour la création : porté par `logbook.creation.completed`) |
+| original du journal placé dans un vaisseau | `logbook.original.placed` (type de fait ; abandonné pour la création : porté par `logbook.creation.completed`) |
+| robot lié au journal qu'il sert, à sa mise en service (la fidélité du robot se déduit des droits sur ce journal ; aucun fait de fidélité) | `robot.logbook.linked` (type de fait ; à la création, porté par `robot.creation.completed`) |
 | personnage entré / sorti d'un lieu | `character.place.entered` / `character.place.left` (types de fait) |
-| immatriculation d'un vaisseau, qui crée son lieu | `vessel.registration.completed` (type de fait) |
+| immatriculation d'un vaisseau, qui crée son lieu, son amarrage initial, ses systèmes et ses composants | `vessel.registration.completed` (type de fait) |
 
 ## Termes du MCD de la tranche verticale (provisoire)
 
@@ -276,3 +276,7 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | fait de création (fait `world` qui crée une entité et porte tous ses liens obligatoires) | `CreationFact` |
 | lien obligatoire (association de cardinalité (1,1) du MCD, posée par le fait de création) | `MandatoryLink` |
 | motif de création (identifiant d'un registre en données, par exemple « monde de référence » ; jamais un texte) | `CreationReason` |
+| lieu créé, avec son lieu englobant éventuel | `place.creation.completed` (type de fait) |
+| personnage créé dans un lieu | `character.creation.completed` (type de fait) |
+| journal créé, avec son détenteur des droits et le vaisseau de son original | `logbook.creation.completed` (type de fait) |
+| robot créé, avec le journal servi, son lieu et sa prise d'interface | `robot.creation.completed` (type de fait) |
