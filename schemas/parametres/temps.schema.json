@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "temps",
+  "description": "Paramètres de temps du monde : rapport k (décision 2026-11-20-valeur-de-k) et durée du tick de région en millisecondes d'horloge serveur (temps-logique-et-ticks.md, Q1). Écrit à la main : ce n'est pas une table du MCD.",
+  "type": "object",
+  "properties": {
+    "k": { "type": "integer", "minimum": 1 },
+    "duree_tick_region_ms": { "type": "integer", "minimum": 1 }
+  },
+  "required": ["k", "duree_tick_region_ms"],
+  "additionalProperties": false
+}

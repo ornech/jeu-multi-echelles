@@ -227,6 +227,42 @@ fn the_tick_is_the_injected_clock_at_ratio_k() {
     assert_eq!((e[0].tick, e[1].tick), (12, 25));
 }
 
+#[test]
+fn the_tick_follows_the_time_parameters_of_the_data() {
+    // The same clock readings with k = 48 and a 30 000 ms region tick, written in a data file:
+    // 30 000 ms -> 30 000 * 48 / 30 000 = 48; 62 500 ms -> 100. A hard-coded 24 / 60 000 gives
+    // 12 and 25, so this test fails on any constant in the code.
+    let dir = std::env::temp_dir().join(format!("jeu-temps-{}", std::process::id()));
+    let (data, schemas) = (dir.join("data"), dir.join("schemas"));
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::create_dir_all(&schemas).unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    std::fs::copy(
+        root.join("schemas/parametres/temps.schema.json"),
+        schemas.join("temps.schema.json"),
+    )
+    .unwrap();
+    std::fs::write(
+        data.join("temps.json"),
+        r#"{"k": 48, "duree_tick_region_ms": 30000}"#,
+    )
+    .unwrap();
+    let mut layout = world::Layout::under(&root);
+    layout.parameters = data;
+    layout.parameter_schemas = schemas;
+    let time = server::world_port::WorldTime::from(world::read_time(&layout).unwrap());
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let r = world_rig_timed(Probe::load(), time);
+    let mut c = open(&r.server, 1);
+    r.clock.advance(30_000);
+    submit(&mut c, 1, "a1", departure("B1"));
+    r.clock.advance(32_500);
+    submit(&mut c, 2, "a2", departure("B2"));
+    let e = entries(&logbook(&mut c, 3, None));
+    assert_eq!((e[0].tick, e[1].tick), (48, 100));
+}
+
 // ---- S7: views carry no fact identifier and no causality ----
 
 #[test]
@@ -452,6 +488,29 @@ fn s11f_the_prefix_is_the_character_not_the_account() {
         count,
         "recognised as the same, not written again"
     );
+}
+
+#[test]
+fn s11i_another_character_with_the_same_identifier_never_learns_that_it_was_used() {
+    // Without the character prefix, Gabriel's "a1" would collide with Alma's and he would
+    // receive `intent_id_reused`: an oracle between players. He gets his own result.
+    let r = world_rig();
+    let mut alma = open(&r.server, 1);
+    assert_eq!(
+        submit(&mut alma, 1, "a1", departure("B1")).send,
+        accepted(1)
+    );
+    let count = r.probe.fact_count();
+    const GABRIEL: u64 = 4;
+    *r.probe.control.lock().unwrap() = Some([(BOB.to_owned(), GABRIEL)].into());
+    let mut gabriel = open(&r.server, 2);
+    let reply = submit(&mut gabriel, 7, "a1", departure("B1"));
+    assert_eq!(
+        reply.send,
+        rejected(7, "logbook.author_not_rights_holder"),
+        "his own result, never intent_id_reused"
+    );
+    assert_eq!(r.probe.fact_count(), count);
 }
 
 #[test]

@@ -14,6 +14,10 @@ pub struct Layout {
     pub schemas: PathBuf,
     pub catalogue: PathBuf,
     pub world: PathBuf,
+    /// Directory of the world parameters (not tables): `temps.json`.
+    pub parameters: PathBuf,
+    /// Directory of the hand-written schemas of the parameters.
+    pub parameter_schemas: PathBuf,
 }
 
 impl Layout {
@@ -23,6 +27,8 @@ impl Layout {
             schemas: root.join("schemas/tables"),
             catalogue: root.join("data/catalogue"),
             world: root.join("data/monde-reference"),
+            parameters: root.join("data/monde-reference/parametres"),
+            parameter_schemas: root.join("schemas/parametres"),
         }
     }
 }
@@ -43,7 +49,7 @@ pub struct Sources {
     pub world: BTreeMap<String, Table>,
 }
 
-fn read_json(path: &Path) -> Result<Value, LoadError> {
+pub(crate) fn read_json(path: &Path) -> Result<Value, LoadError> {
     let file = path.display().to_string();
     let text = std::fs::read_to_string(path)
         .map_err(|_| LoadError::at(Cause::Unreadable, &file, None, None))?;

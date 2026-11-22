@@ -31,11 +31,21 @@ pub trait WorldPort: Send {
 }
 
 /// Server time to world time: one region tick lasts `region_tick_ms` of server clock, and world
-/// time runs `k` times faster (decision `valeur-de-k`: k = 24). Neither value is in the data.
+/// time runs `k` times faster (decision `valeur-de-k`).
+/// Both values come from the world data (`world::read_time`), never from the code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WorldTime {
     pub k: u64,
     pub region_tick_ms: u64,
+}
+
+impl From<world::TimeParameters> for WorldTime {
+    fn from(p: world::TimeParameters) -> Self {
+        WorldTime {
+            k: p.k,
+            region_tick_ms: p.region_tick_ms,
+        }
+    }
 }
 
 impl WorldTime {

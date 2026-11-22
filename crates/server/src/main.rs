@@ -44,12 +44,6 @@ enum Command {
         /// Where the self-signed certificate (DER) is written, for the client to trust.
         #[arg(long)]
         cert_out: PathBuf,
-        /// Region ticks per global tick (decision `valeur-de-k`).
-        #[arg(long, default_value_t = 24)]
-        k: u64,
-        /// Duration of a region tick, in milliseconds of server clock.
-        #[arg(long, default_value_t = 60_000)]
-        region_tick_ms: u64,
     },
 }
 
@@ -66,15 +60,7 @@ fn main() -> ExitCode {
             listen,
             enrolments,
             cert_out,
-            k,
-            region_tick_ms,
-        } => run(
-            data,
-            listen,
-            enrolments,
-            cert_out,
-            WorldTime { k, region_tick_ms },
-        ),
+        } => run(data, listen, enrolments, cert_out),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -90,9 +76,11 @@ fn run(
     listen: String,
     enrolments: PathBuf,
     cert_out: PathBuf,
-    time: WorldTime,
 ) -> Result<(), String> {
-    let kernel = world::load("r1", &world::Layout::under(&data)).map_err(|e| format!("{e:?}"))?;
+    let layout = world::Layout::under(&data);
+    // k and the region tick duration are world data, not options.
+    let time = WorldTime::from(world::read_time(&layout).map_err(|e| format!("{e:?}"))?);
+    let kernel = world::load("r1", &layout).map_err(|e| format!("{e:?}"))?;
     // An enrolled account must control a character of the world: otherwise the start is refused.
     let enrolments =
         server::enrollment::load_for_world(&enrolments, &kernel).map_err(|e| e.to_string())?;

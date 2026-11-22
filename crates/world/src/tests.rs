@@ -514,3 +514,55 @@ fn the_account_column_becomes_a_control_fact_after_the_characters() {
     );
     assert_eq!(kernel.controlled_character("inconnu"), None);
 }
+
+// ---- world time parameters ----
+
+fn time_layout(name: &str, data: &str) -> Layout {
+    let dir = std::env::temp_dir().join(format!("world-temps-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("temps.json"), data).unwrap();
+    let mut layout = Layout::under(root());
+    layout.parameters = dir;
+    layout
+}
+
+#[test]
+fn the_reference_world_gives_k_24_and_a_one_minute_region_tick() {
+    let t = crate::read_time(&Layout::under(root())).unwrap();
+    assert_eq!((t.k, t.region_tick_ms), (24, 60_000));
+}
+
+#[test]
+fn another_value_in_the_data_gives_another_time() {
+    let layout = time_layout("autre", r#"{"k": 48, "duree_tick_region_ms": 1000}"#);
+    let t = crate::read_time(&layout).unwrap();
+    assert_eq!((t.k, t.region_tick_ms), (48, 1000));
+}
+
+#[test]
+fn time_data_outside_the_schema_is_refused_with_its_place() {
+    for (name, data, column) in [
+        (
+            "zero",
+            r#"{"k": 0, "duree_tick_region_ms": 1000}"#,
+            Some("k"),
+        ),
+        (
+            "float",
+            r#"{"k": 24, "duree_tick_region_ms": 1.5}"#,
+            Some("duree_tick_region_ms"),
+        ),
+        ("missing", r#"{"k": 24}"#, None),
+        (
+            "extra",
+            r#"{"k": 24, "duree_tick_region_ms": 1000, "x": 1}"#,
+            None,
+        ),
+    ] {
+        let e = crate::read_time(&time_layout(name, data)).unwrap_err();
+        assert_eq!(e.cause, Cause::SchemaViolation, "{name}");
+        let loc = e.location.unwrap();
+        assert!(loc.file.ends_with("temps.json"), "{name}");
+        assert_eq!(loc.column.as_deref(), column, "{name}");
+    }
+}

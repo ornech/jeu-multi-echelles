@@ -6,6 +6,7 @@
 mod error;
 mod facts;
 mod sources;
+mod time;
 mod validate;
 
 #[cfg(test)]
@@ -14,6 +15,7 @@ mod tests;
 pub use error::{Cause, LoadError, Location};
 pub use facts::build_facts;
 pub use sources::{Layout, Sources, Table, read_sources};
+pub use time::{TimeParameters, read_time};
 pub use validate::validate;
 
 use kernel::Kernel;

@@ -34,7 +34,7 @@ Le noyau n'a pas d'horloge. Le serveur lit son horloge monotone, calcule les mil
 ## 4. Rattachement du compte au personnage
 
 - Fait `character.control.assigned`, charge `{character, account, reason}`. Genre `world`, émetteur `world-engine`, admis à la genèse (motif `reference_world`). Son schéma de fait (dossier `schemas/facts/`, version 1) est écrit à l'étape de code.
-- Chargé à la genèse depuis le monde de référence : nouvelle colonne optionnelle `id_compte` (texte opaque) de `data/monde-reference/personnage.json` ; le compte de test, `compte-test`, contrôle Alma (personnage 3). Le MLD ne contient pas de table JOUEUR (note M2) ; `id_compte` est donc une colonne de personnage, pas une entité. Le schéma de table `personnage.schema.json` est regénéré, jamais modifié à la main.
+- Chargé à la genèse depuis le monde de référence : colonne optionnelle `controler` (texte opaque, compte) de `data/monde-reference/personnage.json`, produite par le schéma de table généré à partir de l'association CONTRÔLER du MCD ; le compte de test, `compte-test`, contrôle Alma (personnage 3). Le MLD ne contient pas de table JOUEUR (note M2) ; `controler` est donc une colonne de personnage, pas une entité. Le schéma `personnage.schema.json` est regénéré, jamais modifié à la main.
 - Le noyau expose une consultation `controlled_character(account) -> Option<character>`. Un compte sans personnage reçoit `auth.no_character` à l'ouverture de session, jamais plus loin.
 - Un compte contrôle au plus un personnage à la fois (décision `personnage-unique-et-journal-transmis`). Deux faits d'attribution pour le même compte, ou pour le même personnage, sont rejetés à la genèse (motif propre, à nommer au code).
 - L'identifiant de compte est opaque : jamais une donnée personnelle (ni adresse, ni nom réel), et il n'apparaît dans aucune vue ni aucun refus envoyé au client (test S10).
@@ -174,7 +174,7 @@ Persistance ; plusieurs personnages ; plusieurs clients au-delà du test ; WebAu
 
 ## 10. Décisions de JF (2026-11-22)
 
-Intégrées : inscription par fichier (section 5) ; `aws-lc-rs` et paquets (6.1) ; offre répétée (S13) ; refus identiques ; `id_compte` opaque (S10) ; identifiant d'intention signé, mémoire = journal de faits ; défi de 30 s ; transport « acceptée ».
+Intégrées : inscription par fichier (section 5) ; `aws-lc-rs` et paquets (6.1) ; offre répétée (S13) ; refus identiques ; compte opaque, colonne `controler` (S10) ; identifiant d'intention signé, mémoire = journal de faits ; défi de 30 s ; transport « acceptée ».
 
 Décisions du 2026-11-22 (suite), mutations M22 à M24 : `squelette-protocole.md` §8 à §10.
 

@@ -285,12 +285,10 @@ pub struct WorldRig {
     pub probe: Probe,
 }
 
-/// Region ticks are one minute of world time; k = 24 (decision `valeur-de-k`).
+/// The time parameters of the reference world, read from its data.
 pub fn world_time() -> WorldTime {
-    WorldTime {
-        k: 24,
-        region_tick_ms: 60_000,
-    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    WorldTime::from(world::read_time(&world::Layout::under(&root)).expect("reference time"))
 }
 
 /// Device 1 is `compte-test` (controls Alma), 2 is `compte-b` (controls nobody in the data),
@@ -300,13 +298,17 @@ pub fn world_rig() -> WorldRig {
 }
 
 pub fn world_rig_with(probe: Probe) -> WorldRig {
+    world_rig_timed(probe, world_time())
+}
+
+pub fn world_rig_timed(probe: Probe, time: WorldTime) -> WorldRig {
     let clock = Arc::new(ManualClock::default());
     let server = Server::with_world(
         enrolments_of(&[(ACCOUNT, 1), (BOB, 2), (ORPHAN, 3)]),
         clock.clone(),
         Box::new(CountingEntropy::default()),
         Box::new(probe.clone()),
-        world_time(),
+        time,
     );
     WorldRig {
         server,
