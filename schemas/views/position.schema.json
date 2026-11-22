@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/views/position.schema.json",
+  "title": "view position v1",
+  "description": "Place of the player's character, as the character believes it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "request",
+    "view",
+    "place"
+  ],
+  "properties": {
+    "type": {
+      "const": "view"
+    },
+    "request": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "view": {
+      "const": "position"
+    },
+    "place": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

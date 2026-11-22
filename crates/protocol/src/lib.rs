@@ -1,6 +1,9 @@
 //! Wire-level building blocks shared by client and server.
 //!
-//! Only the TLS configuration for now: TLS 1.3 alone, `aws-lc-rs` as the cryptographic provider.
+//! TLS configuration (TLS 1.3 alone, `aws-lc-rs`), message types, canonical form and signatures.
+
+pub mod message;
+pub mod signing;
 
 use std::sync::Arc;
 

@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/views/logbook.schema.json",
+  "title": "view logbook v1",
+  "description": "Entries of a logbook the character may read. No fact identifier, no account.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "request",
+    "view",
+    "entries"
+  ],
+  "properties": {
+    "type": {
+      "const": "view"
+    },
+    "request": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "view": {
+      "const": "logbook"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "index",
+          "category",
+          "tick",
+          "author",
+          "content"
+        ],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tick": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "author": {
+            "oneOf": [
+              {
+                "const": "robot"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "character"
+                ],
+                "properties": {
+                  "character": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            ]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claim"
+                ],
+                "properties": {
+                  "claim": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "params"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "params": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "message_id",
+                  "params"
+                ],
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

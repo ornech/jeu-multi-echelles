@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/hello.schema.json",
+  "title": "hello v1",
+  "description": "Client to server, first message, always JSON. See specs/noyau/squelette-protocole.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "versions",
+    "formats",
+    "device"
+  ],
+  "properties": {
+    "type": {
+      "const": "hello"
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 1
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "device": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

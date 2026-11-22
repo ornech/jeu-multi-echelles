@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/auth.response.schema.json",
+  "title": "auth.response v1",
+  "description": "Signed. Counter 0. The body repeats the offer of hello.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "session",
+    "counter",
+    "body",
+    "proof"
+  ],
+  "properties": {
+    "type": {
+      "const": "auth.response"
+    },
+    "session": {
+      "type": "string",
+      "minLength": 1
+    },
+    "counter": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "challenge",
+        "device",
+        "versions",
+        "formats"
+      ],
+      "properties": {
+        "challenge": {
+          "type": "string",
+          "minLength": 1
+        },
+        "device": {
+          "type": "string",
+          "minLength": 1
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1
+        },
+        "formats": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "proof": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

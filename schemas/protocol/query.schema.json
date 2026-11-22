@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/query.schema.json",
+  "title": "query v1",
+  "description": "Signed. Body shape is an assumption, to be confirmed by JF.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "session",
+    "counter",
+    "body",
+    "proof"
+  ],
+  "properties": {
+    "type": {
+      "const": "query"
+    },
+    "session": {
+      "type": "string",
+      "minLength": 1
+    },
+    "counter": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "request",
+        "view"
+      ],
+      "properties": {
+        "request": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "view": {
+          "enum": [
+            "position",
+            "logbook"
+          ]
+        },
+        "logbook": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "proof": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

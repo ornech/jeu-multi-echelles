@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/refusal.schema.json",
+  "title": "refusal v1",
+  "description": "Server to client. Carries a reason identifier only (A15).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "reason"
+  ],
+  "properties": {
+    "type": {
+      "const": "refusal"
+    },
+    "request": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

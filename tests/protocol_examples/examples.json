@@ -1,0 +1,12 @@
+[
+ ["hello", {"type":"hello","versions":[1],"formats":["json"],"device":"AAAA"}],
+ ["hello.accepted", {"type":"hello.accepted","version":1,"format":"json","session":"s","challenge":"c"}],
+ ["auth.response", {"type":"auth.response","session":"s","counter":0,"body":{"challenge":"c","device":"d","versions":[1],"formats":["json"]},"proof":"p"}],
+ ["intent.submit", {"type":"intent.submit","session":"s","counter":1,"body":{"request":7,"intent_id":"i-1","intent":{"type":"logbook.entry.add","type_version":1,"payload":{"logbook":3}}},"proof":"p"}],
+ ["query", {"type":"query","session":"s","counter":2,"body":{"request":8,"view":"logbook","logbook":3},"proof":"p"}],
+ ["auth.accepted", {"type":"auth.accepted"}],
+ ["intent.result", {"type":"intent.result","request":7,"outcome":"rejected","reason":"logbook.author_not_rights_holder"}],
+ ["refusal", {"type":"refusal","reason":"auth.bad_proof"}],
+ ["views/position", {"type":"view","request":8,"view":"position","place":4}],
+ ["views/logbook", {"type":"view","request":8,"view":"logbook","entries":[{"index":0,"category":"note","tick":5,"author":{"character":1},"content":{"claim":{"type":"x.y","params":{"a":1}}}},{"index":1,"category":"note","tick":6,"author":"robot","content":{"message_id":"m.id","params":{}}}]}]
+]

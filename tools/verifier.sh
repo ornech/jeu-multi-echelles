@@ -91,6 +91,8 @@ if ! printf '%s\n' "$docs_output" | grep -q "0 erreur(s), 0 avertissement(s)\.";
   echo "ÉCHEC : check_docs.py doit rendre 0 erreur(s), 0 avertissement(s)." >&2
   exit 1
 fi
+# 3b. Protocol examples must validate against the JSON schemas (schemas/protocol, schemas/views).
+python3 tools/check_protocol_examples.py || { echo "ECHEC : exemples de protocole non conformes aux schémas." >&2; exit 1; }
 # 4. MCD views: every specs/noyau/mcd/*.mcd must compile with Mocodo (fails if Mocodo is
 #    missing or reports an error). Output goes to a temporary directory.
 command -v mocodo >/dev/null 2>&1 || { echo "ECHEC Mocodo : commande « mocodo » introuvable (pip install --user mocodo)"; exit 1; }

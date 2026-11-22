@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/hello.accepted.schema.json",
+  "title": "hello.accepted v1",
+  "description": "Server to client: retained version and format, session identifier and challenge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "version",
+    "format",
+    "session",
+    "challenge"
+  ],
+  "properties": {
+    "type": {
+      "const": "hello.accepted"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "format": {
+      "type": "string",
+      "minLength": 1
+    },
+    "session": {
+      "type": "string",
+      "minLength": 1
+    },
+    "challenge": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

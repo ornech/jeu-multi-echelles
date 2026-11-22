@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/intent.result.schema.json",
+  "title": "intent.result v1",
+  "description": "Server to client. Reason only when rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "request",
+    "outcome"
+  ],
+  "properties": {
+    "type": {
+      "const": "intent.result"
+    },
+    "request": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "outcome": {
+      "enum": [
+        "accepted",
+        "rejected"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

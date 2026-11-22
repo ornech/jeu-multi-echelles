@@ -1,0 +1,240 @@
+//! Message types, independent of the wire format (specs/noyau/squelette-protocole.md, sections 2-4).
+//!
+//! No displayable text: identifiers and parameters only (A12).
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+/// Closed list of protocol and authentication refusal reasons.
+pub mod reason {
+    pub const UNSUPPORTED_VERSION: &str = "protocol.unsupported_version";
+    pub const UNSUPPORTED_FORMAT: &str = "protocol.unsupported_format";
+    pub const MALFORMED: &str = "protocol.malformed";
+    pub const INTENT_ID_REUSED: &str = "protocol.intent_id_reused";
+    pub const UNKNOWN_DEVICE: &str = "auth.unknown_device";
+    pub const BAD_CHALLENGE: &str = "auth.bad_challenge";
+    pub const BAD_PROOF: &str = "auth.bad_proof";
+    pub const REPLAYED_COUNTER: &str = "auth.replayed_counter";
+    pub const NO_CHARACTER: &str = "auth.no_character";
+    pub const OFFER_MISMATCH: &str = "auth.offer_mismatch";
+}
+
+/// Step 1, client to server. Always JSON (bootstrap format).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Hello {
+    /// Always `hello`; an explicit field because `deny_unknown_fields` and a struct-level `tag`
+    /// do not combine in serde (the tag is then rejected as an unknown field).
+    #[serde(rename = "type")]
+    pub kind: HelloMarker,
+    pub versions: Vec<u32>,
+    pub formats: Vec<String>,
+    /// Device public key, base64url.
+    pub device: String,
+}
+
+/// The literal string `"hello"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum HelloMarker {
+    #[serde(rename = "hello")]
+    Hello,
+}
+
+/// Body of `auth.response`: the challenge, the device, and the offer repeated from `hello`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AuthBody {
+    pub challenge: String,
+    pub device: String,
+    pub versions: Vec<u32>,
+    pub formats: Vec<String>,
+}
+
+/// The intent as the client describes it: no character, no origin, no auth (the server fills them).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IntentBody {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub type_version: u32,
+    pub payload: Value,
+}
+
+/// Body of `intent.submit`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SubmitBody {
+    pub request: u64,
+    pub intent_id: String,
+    pub intent: IntentBody,
+}
+
+/// Body of `query`. ASSUMPTION flagged "à confirmer" (the spec leaves it open):
+/// `view` names the view; `logbook` is present only for the `logbook` view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QueryBody {
+    pub request: u64,
+    pub view: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logbook: Option<u64>,
+}
+
+/// What a signed message can be, with its body. The type name is the wire `type`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Signed {
+    AuthResponse(AuthBody),
+    IntentSubmit(SubmitBody),
+    Query(QueryBody),
+}
+
+impl Signed {
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            Signed::AuthResponse(_) => "auth.response",
+            Signed::IntentSubmit(_) => "intent.submit",
+            Signed::Query(_) => "query",
+        }
+    }
+
+    /// The body as a JSON value (the part of the signed object under `body`).
+    pub fn body_value(&self) -> Value {
+        // Serializing plain structs of integers, strings and nested values cannot fail.
+        match self {
+            Signed::AuthResponse(b) => serde_json::to_value(b),
+            Signed::IntentSubmit(b) => serde_json::to_value(b),
+            Signed::Query(b) => serde_json::to_value(b),
+        }
+        .expect("message bodies always serialize")
+    }
+
+    /// Rebuilds a typed message from the wire `type` and `body`; `None` if either is unknown or malformed.
+    pub fn from_parts(kind: &str, body: Value) -> Option<Signed> {
+        match kind {
+            "auth.response" => serde_json::from_value(body).ok().map(Signed::AuthResponse),
+            "intent.submit" => serde_json::from_value(body).ok().map(Signed::IntentSubmit),
+            "query" => serde_json::from_value(body).ok().map(Signed::Query),
+            _ => None,
+        }
+    }
+}
+
+/// Transport envelope received from the client after the connection step. `proof` is outside
+/// the signed object. `deny_unknown_fields`: an extra field is `protocol.malformed`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Frame {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub session: String,
+    pub counter: u64,
+    pub body: Value,
+    /// Ed25519 signature, base64url.
+    pub proof: String,
+}
+
+impl Frame {
+    pub fn message(&self) -> Option<Signed> {
+        Signed::from_parts(&self.kind, self.body.clone())
+    }
+
+    pub fn new(session: &str, counter: u64, message: &Signed, proof: String) -> Frame {
+        Frame {
+            kind: message.type_name().to_owned(),
+            session: session.to_owned(),
+            counter,
+            body: message.body_value(),
+            proof,
+        }
+    }
+}
+
+/// Author of a logbook entry in a view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Author {
+    Character { character: u64 },
+    Robot(RobotMarker),
+}
+
+/// The literal string `"robot"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RobotMarker {
+    #[serde(rename = "robot")]
+    Robot,
+}
+
+/// Content of a logbook entry in a view: a claim, or a message identifier with parameters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Content {
+    Claim { claim: Claim },
+    Message { message_id: String, params: Value },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Claim {
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub params: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    pub index: u64,
+    pub category: String,
+    pub tick: u64,
+    pub author: Author,
+    pub content: Content,
+}
+
+/// The views the client can receive (schemas/views/). No fact, no fact identifier, no account.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "view", rename_all = "lowercase")]
+pub enum ViewContent {
+    Position { place: u64 },
+    Logbook { entries: Vec<Entry> },
+}
+
+/// Server to client messages. A refusal carries its reason only (A15).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type")]
+pub enum ServerMessage {
+    #[serde(rename = "hello.accepted")]
+    HelloAccepted {
+        version: u32,
+        format: String,
+        session: String,
+        challenge: String,
+    },
+    #[serde(rename = "auth.accepted")]
+    AuthAccepted {},
+    #[serde(rename = "intent.result")]
+    IntentResult {
+        request: u64,
+        outcome: Outcome,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    #[serde(rename = "view")]
+    View {
+        request: u64,
+        #[serde(flatten)]
+        content: ViewContent,
+    },
+    #[serde(rename = "refusal")]
+    Refusal {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        request: Option<u64>,
+        reason: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Outcome {
+    Accepted,
+    Rejected,
+}
