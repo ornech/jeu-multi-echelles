@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/logbook.entry.add.v1.schema.json",
+  "title": "logbook.entry.add v1 (payload of the intent)",
+  "description": "A character asks to add an entry to a logbook: the category and the claim (type of the fact claimed and its parameters). The claim must conform to the schema of the type claimed, never be true (docs/decisions/2026-11-22-entrees-structurees-du-journal.md). The author is the character of the envelope. See specs/noyau/intention-ajout-entree.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["logbook", "category", "claim"],
+  "properties": {
+    "logbook": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Entity identifier of the logbook that receives the entry."
+    },
+    "category": { "type": "string", "minLength": 1 },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "params"],
+      "properties": {
+        "type": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
+        "params": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}

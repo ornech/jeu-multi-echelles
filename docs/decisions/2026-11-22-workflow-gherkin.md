@@ -35,7 +35,7 @@ Les définitions d'étapes ne contiennent aucune logique de jeu : elles appellen
 2. JF valide le `.feature`.
 3. Rouge : toutes les étapes sont constatées en échec ou non définies.
 4. Une règle à la fois : définitions d'étapes, code du noyau, vert.
-5. Mutation (étape obligatoire avant la validation d'une règle ; **proposée**, demandée par JF le 2026-11-22) : pour chaque exemple de la règle, une mutation du code le fait échouer ; la sortie de l'échec est recopiée dans le compte rendu, puis la mutation est annulée et le vert est constaté. Un exemple qu'aucune mutation ne fait échouer ne teste rien et est corrigé avant validation. Origine : règle 1 de `journal_de_bord`, où cette étape a révélé que les faits de création ne passaient pas par `react`.
+5. Mutation (étape obligatoire avant la validation d'une règle ; décidée par JF le 2026-11-22) : pour chaque exemple de la règle, une mutation du code le fait échouer ; la sortie de l'échec est recopiée dans le compte rendu, puis la mutation est annulée et le vert est constaté. Un exemple qu'aucune mutation ne fait échouer ne teste rien et est corrigé avant validation. Origine : règle 1 de `journal_de_bord`, où cette étape a révélé que les faits de création ne passaient pas par `react`.
 6. Correction de la spécification d'après ce que le code a révélé (D1 de la méthode).
 
 ## 5. Règle anti-conflit (non négociable)

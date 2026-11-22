@@ -50,13 +50,14 @@ Fonctionnalité: Journal de bord du joueur
 
   @wip
   Règle: Une entrée de personnage est une affirmation structurée : le moteur l'enregistre sans vérifier qu'elle est vraie (JB point 2, entrees-structurees-du-journal)
-    # Mensonge par ajout : décision de JF du 2026-11-22. Le type affirmé doit être affirmable dans la catégorie.
+    # Mensonge par ajout : décision de JF du 2026-11-22. Le type affirmé doit être affirmable dans la catégorie,
+    # et l'affirmation, même fausse, doit être conforme au schéma du type affirmé (ses paramètres).
 
     Exemple: Alma affirme un décollage qui n'a pas eu lieu
       Étant donné le vaisseau "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
       Et "Alma" est à bord de "Aube"
-      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors le fait "logbook.entry.recorded" est émis avec l'auteur "Alma"
       Et la catégorie de l'entrée est "navigation"
       Et l'entrée affirme le type "vessel.departure.occurred"
@@ -64,29 +65,53 @@ Fonctionnalité: Journal de bord du joueur
 
     Exemple: Un type non affirmable dans la catégorie est rejeté
       Étant donné le vaisseau "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
       Et "Alma" est à bord de "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
       Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "character.death.occurred"
       Alors l'intention est rejetée avec le motif "logbook.claim_not_claimable"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
+    Exemple: Une affirmation mal formée est rejetée
+      Étant donné le vaisseau "Aube"
+      Et "Alma" est à bord de "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
+      Alors l'intention est rejetée avec le motif "logbook.claim_malformed"
+      Et le journal de "Alma" ne reçoit aucune nouvelle entrée
+
   @wip
   Règle: Seul le détenteur des droits écrit dans son journal, depuis le lieu d'une interface reliée au journal ; c'est la condition de la lecture (acces-interfaces-topologie, auteurs-du-journal)
-    # Les deux refus ont des motifs distincts.
+    # Droits avant lieu : un personnage sans droits reçoit toujours le même motif, où qu'il soit ;
+    # le refus ne révèle rien de l'emplacement du journal. Seul le détenteur peut recevoir le refus de lieu.
+
+    Exemple: Le détenteur à bord écrit dans son journal
+      Étant donné le vaisseau "Aube"
+      Et "Alma" est à bord de "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
+      Alors le fait "logbook.entry.recorded" est émis avec l'auteur "Alma"
 
     Exemple: Un autre personnage à bord n'écrit pas dans le journal
       Étant donné le vaisseau "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
       Et "Boris" est à bord de "Aube"
-      Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
+      Alors l'intention est rejetée avec le motif "logbook.author_not_rights_holder"
+      Et le journal de "Alma" ne reçoit aucune nouvelle entrée
+
+    Exemple: Un autre personnage hors du vaisseau n'écrit pas dans le journal
+      Étant donné le vaisseau "Aube"
+      Et "Boris" est hors de "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.author_not_rights_holder"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
     Exemple: Le détenteur hors du vaisseau n'écrit pas dans son journal
       Étant donné le vaisseau "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
       Et "Alma" est hors de "Aube"
-      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.original_unreachable"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 

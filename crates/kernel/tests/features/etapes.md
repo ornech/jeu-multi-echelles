@@ -1,4 +1,4 @@
-# Jeu d'étapes des `.feature` (A, B, C appliquées à la règle 1 de `journal_de_bord` ; D, E, F, F1 à F3 non appliquées)
+# Jeu d'étapes des `.feature` (A, B, C appliquées à la règle 1 de `journal_de_bord` ; F1 à F3 pour les règles 2 et 2 bis ; D, E non appliquées)
 
 Origine : section 4 de `specs/noyau/mcd-tranche-verticale.md` (impacts du MCD validé). Convention d'écriture : `docs/decisions/2026-11-22-workflow-gherkin.md`, section 9. Ce fichier est le seul endroit où le jeu d'étapes est décrit.
 
@@ -11,7 +11,7 @@ La reformulation « dont "R1" est le robot » est refusée : ambiguë, et elle i
 | C. `le robot "R1", qui sert le journal de "Alma"` | `robot.logbook.linked` (fidélité déduite, aucun fait de fidélité) |
 | D. commandement : `"Alma" est capitaine de "Aube"`, `"Boris" est membre de l'équipage`, `"Boris" est désigné successeur par les statuts` | faits de commandement, d'équipage et de statuts : non nommés à ce jour, à proposer au codage |
 | E. propriété : `"Alma" possède 500 crédits` | fait de crédit existant |
-| F. présence à bord : `"Alma" est à bord de "Aube"` | `character.place.entered` (`character.place.left` pour quitter) ; proposée pour les règles 2 et 2 bis, non codée |
+| F. présence : `"Alma" est à bord de "Aube"`, `"Boris" est hors de "Aube"` | `character.creation.completed` au lieu du vaisseau (à bord) ou de B1 (hors) ; aucun fait de déplacement n'existe dans le noyau |
 
 ## Étapes appliquées (règle 1 de `journal_de_bord`) : faits créés en coulisse
 
@@ -35,8 +35,8 @@ Dépendances : B suppose A (l'original est placé dans un vaisseau immatriculé)
 | Fichier, règle | Étapes |
 | --- | --- |
 | `journal_de_bord`, entrées du robot (JB, OC 5) | A, B, C |
-| `journal_de_bord`, entrée de personnage, affirmation structurée (règle 2) | A, B, F1 |
-| `journal_de_bord`, écriture réservée au détenteur à portée d'interface (règle 2 bis) | A, B, F2 ; le détenteur hors du vaisseau : A, B, F3 |
+| `journal_de_bord`, entrée de personnage, affirmation structurée (règle 2) | A, F1, B |
+| `journal_de_bord`, écriture réservée au détenteur à portée d'interface (règle 2 bis) | A, F1, B (détenteur à bord) ; A, F2, B (autre à bord) ; A, F3, B (autre ou détenteur hors du vaisseau) |
 | `journal_de_bord`, entrée non modifiable, seulement annotable (OC 8) | A, B ; le scénario « le robot ne peut pas modifier » ajoute C |
 | `journal_de_bord`, original lisible à bord (OC 3) | A, B, F ; le captif hors du vaisseau : B et la présence ailleurs (F, `character.place.left`) |
 | `journal_de_bord`, copie datée du robot (OC 2, SC 9) | A, B, C ; le captif sans son robot : présence ailleurs (F) |
@@ -47,13 +47,19 @@ Dépendances : B suppose A (l'original est placé dans un vaisseau immatriculé)
 | `personnage`, un seul personnage (PU 1, 2) | premier exemple : A, B, C, D ; second exemple : le contrôle du joueur seulement |
 | `memoire_robot`, mémoire d'un robot détruit (PU 7, SC 11) | A, B, C, E ; entrées et nouveau robot : étapes propres à la règle |
 
-## Étapes proposées pour les règles 2 et 2 bis (non codées)
+## Étapes de présence pour les règles 2 et 2 bis
+
+Le noyau n'a pas de fait de déplacement (`character.place.entered/left`, proposés par le MCD, non codés). La présence se réalise par le lieu de création du personnage, que `location_of` lit.
 
 | Étape | Faits créés | Remarque |
 | --- | --- | --- |
-| F1. `"Alma" est à bord de "Aube"` | `character.place.entered` : le personnage entre dans le lieu du vaisseau ; son éventuel `character.creation.completed` à B1 est créé en coulisse comme pour B | forme de F ; « Alma » existe déjà par B |
-| F2. `"Boris" est à bord de "Aube"` | `character.creation.completed` de « Boris » à B1, puis `character.place.entered` dans le lieu du vaisseau | même étape que F1 pour un autre personnage ; Boris ne détient aucun droit |
-| F3. `"Alma" est hors de "Aube"` | `character.place.left` du lieu du vaisseau, si elle y était ; sinon aucun fait (elle est restée à B1) | « hors » = pas dans le lieu du vaisseau ; aucun lieu cible n'est nommé |
+| F1. `"Alma" est à bord de "Aube"` | `character.creation.completed` de « Alma » au lieu du vaisseau | doit précéder B : B ne recrée pas un personnage existant |
+| F2. `"Boris" est à bord de "Aube"` | `character.creation.completed` de « Boris » au lieu du vaisseau | Boris ne détient aucun droit |
+| F3. `"Alma" est hors de "Aube"`, `"Boris" est hors de "Aube"` | `character.creation.completed` du personnage au lieu de base « B1 » (créé en coulisse s'il n'existe pas) | « hors » = pas dans le lieu du vaisseau |
+
+Interface du vaisseau reliée au journal : aucun fait d'interface n'est créé pour un vaisseau. Elle est déduite : les interfaces d'un vaisseau sont celles de son lieu (MCD-16), et l'étape B (`logbook.creation.completed`) place l'original dans ce vaisseau. L'étape B suffit donc à relier le journal à l'interface du vaisseau ; le lieu du vaisseau est celui d'une interface reliée au journal. Écart à signaler à JF : un fait créant explicitement cette interface reste à spécifier s'il le souhaite.
+
+Ordre : A, F, B (personnages avant le journal).
 
 Quand : `"Alma" ajoute à son journal une entrée …` émet l'intention `logbook.entry.add` (`specs/noyau/intention-ajout-entree.md`). Alors : `l'entrée affirme le type "…"` lit le champ `claim.type` ; `aucun fait "…" n'est enregistré` lit le journal de faits.
 

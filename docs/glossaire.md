@@ -217,7 +217,9 @@ Statut : les `.feature` de `crates/kernel/tests/features/` (journal_de_bord, suc
 | original inaccessible | `logbook.original_unreachable` | motif de rejet |
 | type affirmé non affirmable dans la catégorie (proposé) | `logbook.claim_not_claimable` | motif de rejet |
 | auteur autre que le détenteur des droits (proposé) | `logbook.author_not_rights_holder` | motif de rejet |
+| affirmation mal formée : paramètres non conformes au schéma du type affirmé (proposé) | `logbook.claim_malformed` | motif de rejet |
 | ajout d'une entrée au journal (proposé) | `logbook.entry.add` | type d'intention |
+| personnage de l'intention différent de celui lié à la session (proposé) | `intent.character_session_mismatch` | motif de rejet |
 | robot absent d'auprès du capitaine | `robot.not_with_captain` | motif de rejet |
 | copie inviolable | `logbook.copy_tamper_proof` | motif de rejet |
 | second personnage pour un joueur | `player.second_character` | motif de rejet |
