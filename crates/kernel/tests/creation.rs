@@ -526,3 +526,31 @@ fn the_deduction_is_reproducible() {
     );
     assert_eq!(full_world().fact_log(), full_world().fact_log());
 }
+
+/// Records a transfer of the rights of `logbook` to `new_holder`.
+/// `logbook.rights.transferred` has neither a payload variant nor a schema
+/// yet: this step cannot be written with what exists, so it stops the test.
+fn record_rights_transfer(_k: &mut Kernel, _logbook: EntityId, _new_holder: EntityId) {
+    unimplemented!("logbook.rights.transferred has no variant and no schema yet");
+}
+
+/// MCD-21, part "after a transfer": once the rights pass to a new holder,
+/// the robot is loyal to that holder. Deferred to the succession rules.
+#[test]
+#[ignore = "MCD-21 après logbook.rights.transferred : reporté aux règles de succession"]
+fn mcd21_after_a_rights_transfer_the_robot_is_loyal_to_the_new_holder() {
+    const HEIR: EntityId = EntityId(8);
+    let mut k = full_world();
+    record(
+        &mut k,
+        FactPayload::CharacterCreationCompleted {
+            character: HEIR,
+            place: STATION,
+            reason: "reference_world".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(k.loyal_to(ROBOT), Some(CHARACTER));
+    record_rights_transfer(&mut k, LOGBOOK, HEIR);
+    assert_eq!(k.loyal_to(ROBOT), Some(HEIR));
+}
