@@ -8,10 +8,16 @@ ANNOTATION	note			normal_attribute	False
 ANNOTATION	tick			normal_attribute	False					
 ANNOTATION	id entrée	!		foreign_key	False	ENTRÉE	ENTRÉE	ANNOTER		
 ANNOTATION	id personnage	!		foreign_key	False	PERSONNAGE	PERSONNAGE	RÉDIGER_ANNOTATION		
+CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
+CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
 COMPOSANT	id composant	!		primary_key	True					
 COMPOSANT	état			normal_attribute	False					
 COMPOSANT	id lieu	?		foreign_key	False	LIEU	LIEU	DÉPOSER_COMPOSANT		
+COMPOSANT	id modèle d équipement	!		foreign_key	False	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	INSTALLER_MODÈLE		
 COMPOSANT	id système	?		foreign_key	False	SYSTÈME	SYSTÈME	INTÉGRER_COMPOSANT		
+EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
+EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
+EMPORTER	quantité			association_attribute	False			EMPORTER		
 ENTRÉE	id entrée	!		primary_key	True					
 ENTRÉE	catégorie			normal_attribute	False					
 ENTRÉE	contenu			normal_attribute	False					
@@ -22,9 +28,11 @@ ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT
 ÉQUIPAGE	id équipage	!		primary_key	True					
 ÉQUIPAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	PRÊTER_ALLÉGEANCE_ÉQUIPAGE		
 ÉQUIPAGE	id statuts	!	1	foreign_key	False	STATUTS	STATUTS	RÉGIR_ÉQUIPAGE		
+ÊTRE_AFFIRMABLE	id type de fait	!		primary_foreign_key	True	TYPE_AFFIRMABLE	TYPE_AFFIRMABLE	ÊTRE_AFFIRMABLE		
+ÊTRE_AFFIRMABLE	id catégorie	!		primary_foreign_key	True	CATÉGORIE_D_ENTRÉE	CATÉGORIE_D_ENTRÉE	ÊTRE_AFFIRMABLE		
 INTERFACE	id interface	!		primary_key	True					
-INTERFACE	type			normal_attribute	False					
 INTERFACE	id lieu	?		foreign_key	False	LIEU	LIEU	ÉQUIPER_LIEU		
+INTERFACE	id type d interface	!		foreign_key	False	TYPE_D_INTERFACE	TYPE_D_INTERFACE	ÊTRE_D_UN_TYPE_D_INTERFACE		
 JOURNAL	id journal	!		primary_key	True					
 JOURNAL	id personnage	!	1	foreign_key	False	PERSONNAGE	PERSONNAGE	DÉTENIR_DROITS		
 JOURNAL	id vaisseau	!	2	foreign_key	False	VAISSEAU	VAISSEAU	PLACER_ORIGINAL		
@@ -36,10 +44,27 @@ LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	CONTRÔLER_LIEU		
 MÉMOIRE	id mémoire	!		primary_key	True					
 MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
+MODÈLE_DE_ROBOT	id modèle de robot	!		primary_key	True					
+MODÈLE_DE_ROBOT	désignation			normal_attribute	False					
+MODÈLE_D_ÉQUIPEMENT	id modèle d équipement	!		primary_key	True					
+MODÈLE_D_ÉQUIPEMENT	désignation			normal_attribute	False					
+MODÈLE_D_ÉQUIPEMENT	catégorie de système			normal_attribute	False					
+MODÈLE_D_ÉQUIPEMENT	état initial			normal_attribute	False					
+MOTIF_DE_CRÉATION	id motif	!		primary_key	True					
+MOTIF_DE_CRÉATION	désignation			normal_attribute	False					
 ORGANISATION	id organisation	!		primary_key	True					
 ORGANISATION	type			normal_attribute	False					
 ORGANISATION	id statuts	!	1	foreign_key	False	STATUTS	STATUTS	RÉGIR_ORGANISATION		
+PARAMÈTRE_AFFIRMABLE	id paramètre affirmable	!		primary_key	True					
+PARAMÈTRE_AFFIRMABLE	nom			normal_attribute	False					
+PARAMÈTRE_AFFIRMABLE	nature			normal_attribute	False					
+PARAMÈTRE_AFFIRMABLE	id type de fait	!		foreign_key	False	TYPE_AFFIRMABLE	TYPE_AFFIRMABLE	DÉCRIRE_PARAMÈTRE		
+PARAMÈTRE_DE_MESSAGE	id paramètre de message	!		primary_key	True					
+PARAMÈTRE_DE_MESSAGE	nom			normal_attribute	False					
+PARAMÈTRE_DE_MESSAGE	source			normal_attribute	False					
+PARAMÈTRE_DE_MESSAGE	id règle de consignation	!		foreign_key	False	RÈGLE_DE_CONSIGNATION	RÈGLE_DE_CONSIGNATION	DÉFINIR_MESSAGE		
 PERSONNAGE	id personnage	!		primary_key	True					
+PERSONNAGE	nom			normal_attribute	False					
 PERSONNAGE	statut			normal_attribute	False					
 PERSONNAGE	état			normal_attribute	False					
 PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	APPARTENIR_ÉQUIPAGE		
@@ -63,10 +88,17 @@ RÈGLEMENT	type			normal_attribute	False
 RÈGLEMENT	paramètres			normal_attribute	False					
 RÈGLEMENT	tick d'entrée en vigueur			normal_attribute	False					
 RÈGLEMENT	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	ÉDICTER		
+RÈGLE_DE_CONSIGNATION	id règle de consignation	!		primary_key	True					
+RÈGLE_DE_CONSIGNATION	type de fait			normal_attribute	False					
+RÈGLE_DE_CONSIGNATION	identifiant de message			normal_attribute	False					
+RÈGLE_DE_CONSIGNATION	id catégorie	!		foreign_key	False	CATÉGORIE_D_ENTRÉE	CATÉGORIE_D_ENTRÉE	CLASSER_EN		
+RÈGLE_DE_CONSIGNATION	id version de modèle de robot	!		foreign_key	False	VERSION_DE_MODÈLE_DE_ROBOT	VERSION_DE_MODÈLE_DE_ROBOT	CONSIGNER_SELON		
 RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
 RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
 ROBOT	id robot	!		primary_key	True					
 ROBOT	modules			normal_attribute	False					
+ROBOT	id version de modèle de robot	!		foreign_key	False	VERSION_DE_MODÈLE_DE_ROBOT	VERSION_DE_MODÈLE_DE_ROBOT	INSTALLER_VERSION		
+ROBOT	tick d installation			outer_attribute	False			INSTALLER_VERSION		
 ROBOT	id mémoire	?	1	foreign_key	False	MÉMOIRE	MÉMOIRE	PORTER_MÉMOIRE		
 ROBOT	id journal	!	2	foreign_key	False	JOURNAL	JOURNAL	SERVIR_JOURNAL		
 ROBOT	date de synchronisation			outer_attribute	False			SERVIR_JOURNAL		
@@ -87,8 +119,18 @@ STATUTS	révision			normal_attribute	False
 SYSTÈME	id système	!		primary_key	True					
 SYSTÈME	catégorie			normal_attribute	False					
 SYSTÈME	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	COMPRENDRE_SYSTÈME		
+SYSTÈME	id système prévu	!		foreign_key	False	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	CONCRÉTISER_SYSTÈME		
+SYSTÈME_PRÉVU	id système prévu	!		primary_key	True					
+SYSTÈME_PRÉVU	catégorie de système			normal_attribute	False					
+SYSTÈME_PRÉVU	id type de vaisseau	!		foreign_key	False	TYPE_DE_VAISSEAU	TYPE_DE_VAISSEAU	PRÉVOIR_SYSTÈME		
 S_APPLIQUER	id règlement	!		primary_foreign_key	True	RÈGLEMENT	RÈGLEMENT	S_APPLIQUER		
 S_APPLIQUER	id lieu	!		primary_foreign_key	True	LIEU	LIEU	S_APPLIQUER		
+TYPE_AFFIRMABLE	id type de fait	!		primary_key	True					
+TYPE_AFFIRMABLE	désignation			normal_attribute	False					
+TYPE_DE_VAISSEAU	id type de vaisseau	!		primary_key	True					
+TYPE_DE_VAISSEAU	désignation			normal_attribute	False					
+TYPE_D_INTERFACE	id type d interface	!		primary_key	True					
+TYPE_D_INTERFACE	désignation			normal_attribute	False					
 VAISSEAU	id vaisseau	!		primary_key	True					
 VAISSEAU	identité permanente			normal_attribute	False					
 VAISSEAU	nom			normal_attribute	False					
@@ -99,4 +141,7 @@ VAISSEAU	id lieu	!	1	foreign_key	False	LIEU	LIEU	CONSTITUER_LIEU
 VAISSEAU	id équipage	?	2	foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	EXPLOITER		
 VAISSEAU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_PAR_ORGANISATION		
 VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_PAR_PERSONNAGE		
-VAISSEAU	id type de vaisseau	!		ex_foreign_key	False	TYPE_DE_VAISSEAU	TYPE_DE_VAISSEAU	ÊTRE_DE_TYPE
+VAISSEAU	id type de vaisseau	!		foreign_key	False	TYPE_DE_VAISSEAU	TYPE_DE_VAISSEAU	ÊTRE_DE_TYPE		
+VERSION_DE_MODÈLE_DE_ROBOT	id version de modèle de robot	!		primary_key	True					
+VERSION_DE_MODÈLE_DE_ROBOT	numéro de version			normal_attribute	False					
+VERSION_DE_MODÈLE_DE_ROBOT	id modèle de robot	!		foreign_key	False	MODÈLE_DE_ROBOT	MODÈLE_DE_ROBOT	VERSIONNER

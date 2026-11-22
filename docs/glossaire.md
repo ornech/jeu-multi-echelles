@@ -315,16 +315,19 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | identifiant de l'intention qui a produit un fait ; distinct de la causalité, qui désigne un fait | `produced_by` |
 | rejet d'une entrée du journal (auteur inconnu ou de mauvais genre, forme interdite, catégorie inconnue, type non affirmable, journal inconnu) | `EntryError` |
 
-## Catalogue du monde (proposé)
+## Catalogue du monde
 
 | Français | Anglais |
 | --- | --- |
 | catalogue (ensemble des définitions du monde : types, modèles, catégories) | `catalog` |
 | fait de définition (inscrit une définition du catalogue dans le journal) | `definition fact` |
 | type de vaisseau | `vessel type` |
-| gabarit de système / gabarit de composant | `system template` / `component template` |
+| modèle d'équipement (partagé entre types de vaisseau ; catégorie de système, état initial) | `equipment model` |
+| système prévu (ligne de la définition d'un type : catégorie de système et modèles emportés, avec quantité) | `planned system` |
 | modèle de robot | `robot model` |
-| règle de consignation (d'un modèle de robot) | `logging rule` |
+| version de modèle de robot (porte le protocole de consignation) | `robot model version` |
+| version installée (version d'un robot ; installer une mise à jour est un acte daté) | `installed version` |
+| règle de consignation (d'une version de modèle de robot) | `logging rule` |
 | type d'interface | `interface type` |
 | motif de création | `creation reason` |
 

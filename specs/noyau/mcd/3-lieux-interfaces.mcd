@@ -16,7 +16,7 @@ ROBOT: id robot
 SE_TROUVER_MÉMOIRE, 01 MÉMOIRE, 0N LIEU
 LIEU: id lieu, établissement, quartier, archétype
 ÉQUIPER_LIEU, 01 INTERFACE, 0N LIEU
-INTERFACE: id interface, type
+INTERFACE: id interface
 RELIER, 0N INTERFACE, 0N INTERFACE
 
 MÉMOIRE: id mémoire

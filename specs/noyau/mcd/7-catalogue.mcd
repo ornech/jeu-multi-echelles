@@ -1,0 +1,62 @@
+% Vue 7 : catalogue du monde (définitions partagées, versions, liens instance -> modèle).
+% Statut : corrigée selon les décisions de JF du 2026-11-22 ; diagramme final à présenter à JF. Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Principe : docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md. Chaque définition complète devient un fait de définition.
+% Contraintes et notes :
+%  - une désignation est une clé de libellé (A12), jamais un texte affiché par le noyau ;
+%  - un modèle d'équipement est partagé entre types de vaisseau ; sa catégorie de système est celle du système prévu qui l'emporte (testé) ;
+%  - un système prévu appartient à un seul type de vaisseau (une ligne de sa définition) ; EMPORTER porte la quantité de modèles ;
+%  - SYSTÈME et COMPOSANT (vue 2b) gardent le lien vers leur modèle (CONCRÉTISER_SYSTÈME, INSTALLER_MODÈLE) : un composant démonté ou récupéré garde son modèle ;
+%  - une nouvelle définition ne s'applique qu'aux créations postérieures à son tick ; un objet existant change par un fait explicite (installation d'une version, remplacement d'un composant) ;
+%  - le protocole de consignation appartient à une version de modèle de robot ; un robot porte exactement une version installée, l'installation d'une mise à jour est un acte daté ;
+%  - le type d'un fait affirmable ou consigné est le nom d'un schéma de `schemas/facts/` ;
+%  - nature d'un paramètre : identifiant d'entité d'un genre donné, ou texte ; source d'un paramètre de message : champ `base` du fait, ou tick ;
+%  - MEL et cargaison viendront plus tard, juste à temps.
+
+MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de système, état initial
+EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODÈLE_D_ÉQUIPEMENT: quantité
+SYSTÈME_PRÉVU: id système prévu, catégorie de système
+PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N TYPE_DE_VAISSEAU
+TYPE_DE_VAISSEAU: id type de vaisseau, désignation
+
+INSTALLER_MODÈLE, 11 COMPOSANT, 0N MODÈLE_D_ÉQUIPEMENT
+:
+CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N SYSTÈME_PRÉVU
+:
+:
+
+COMPOSANT: id composant
+:
+SYSTÈME: id système
+:
+:
+
+MOTIF_DE_CRÉATION: id motif, désignation
+:
+TYPE_D_INTERFACE: id type d interface, désignation
+ÊTRE_D_UN_TYPE_D_INTERFACE, 11 INTERFACE, 0N TYPE_D_INTERFACE
+INTERFACE: id interface
+
+PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
+DÉCRIRE_PARAMÈTRE, 11 PARAMÈTRE_AFFIRMABLE, 1N TYPE_AFFIRMABLE
+TYPE_AFFIRMABLE: id type de fait, désignation
+ÊTRE_AFFIRMABLE, 0N TYPE_AFFIRMABLE, 0N CATÉGORIE_D_ENTRÉE
+CATÉGORIE_D_ENTRÉE: id catégorie, désignation
+
+PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
+DÉFINIR_MESSAGE, 11 PARAMÈTRE_DE_MESSAGE, 1N RÈGLE_DE_CONSIGNATION
+RÈGLE_DE_CONSIGNATION: id règle de consignation, type de fait, identifiant de message
+CLASSER_EN, 11 RÈGLE_DE_CONSIGNATION, 0N CATÉGORIE_D_ENTRÉE
+:
+
+:
+:
+CONSIGNER_SELON, 11 RÈGLE_DE_CONSIGNATION, 0N VERSION_DE_MODÈLE_DE_ROBOT
+:
+:
+
+MODÈLE_DE_ROBOT: id modèle de robot, désignation
+VERSIONNER, 11 VERSION_DE_MODÈLE_DE_ROBOT, 0N MODÈLE_DE_ROBOT
+VERSION_DE_MODÈLE_DE_ROBOT: id version de modèle de robot, numéro de version
+INSTALLER_VERSION, 11 ROBOT, 0N VERSION_DE_MODÈLE_DE_ROBOT: tick d installation
+ROBOT: id robot
