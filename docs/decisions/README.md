@@ -66,6 +66,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-auteurs-du-journal.md | Auteur d'une entrée du journal : personnage ou robot, jamais un autre | acceptée |
 | 2026-11-22-nouveau-depart-apres-fin-de-lignee.md | Après une fin de lignée, le compte peut recommencer avec un nouveau personnage | acceptée |
 | 2026-11-22-entrees-structurees-du-journal.md | Une entrée écrite par un personnage est une affirmation structurée ; notes libres supprimées | acceptée |
-| 2026-11-22-faits-de-creation-complets.md | Fait de création complet (liens (1,1)), genre `world`, motif en registre, ordre et cinq faits de création, schémas corrigés en place | acceptée, modifiée par 2026-11-22-version-installee-a-la-creation-du-robot.md |
+| 2026-11-22-faits-de-creation-complets.md | Fait de création complet (liens (1,1)), genre `world`, motif en registre, ordre et cinq faits de création, schémas corrigés en place | acceptée, modifiée par 2026-11-22-version-installee-a-la-creation-du-robot.md et 2026-11-22-le-vaisseau-cite-son-lieu.md |
 | 2026-11-22-aucune-donnee-du-monde-dans-le-code.md | Aucune donnée du monde dans le Rust ; catalogue transmis par des faits de définition (option B), modèles d'équipement partagés, versions de robot, un fait par définition complète | acceptée |
 | 2026-11-22-version-installee-a-la-creation-du-robot.md | `robot.creation.completed` cite la version de modèle installée (lien obligatoire) | acceptée |
+| 2026-11-22-le-vaisseau-cite-son-lieu.md | `vessel.registration.completed` cite un lieu existant au lieu de le créer (CONSTITUER_LIEU vaisseau 1,1, lieu 0,1) | acceptée |

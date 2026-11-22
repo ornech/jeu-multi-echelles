@@ -1,7 +1,7 @@
 # Décision : faits de création complets, genre `world`, schémas corrigés en place
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée, modifiée par 2026-11-22-version-installee-a-la-creation-du-robot.md
+- **Statut** : acceptée, modifiée par 2026-11-22-version-installee-a-la-creation-du-robot.md et 2026-11-22-le-vaisseau-cite-son-lieu.md
 - **Concerne** : `specs/noyau/entites.md` (Q6, points 2 et 3 : genre et émetteur des faits de création) ; `specs/noyau/mcd-tranche-verticale.md` ; `specs/noyau/mcd/` ; `2026-11-20-format-des-faits.md` ; `2026-11-20-faits-systeme-et-securite.md` ; `2026-11-22-rattachements-tranche-verticale.md` (tableau des faits proposés)
 - **Origine** : décisions de JF du 2026-11-22 (retour sur le plan de branchement du code sur le MCD ; ordre de création, contenu des faits : contenu validé par JF par questions)
 - **Portée** : aucune décision acceptée n'est modifiée. La présente décision précise, pour les faits de création, le tableau « Faits proposés » de `2026-11-22-rattachements-tranche-verticale.md`, qui reste provisoire.
@@ -14,7 +14,7 @@
 
 ## Ordre de création et faits de la tranche
 
-Ordre (un lien obligatoire ne désigne qu'une entité déjà créée) : lieu (station), personnage dans ce lieu, vaisseau amarré à cette station, journal, robot. Cinq faits de création, noms provisoires retenus, figés au codage. Tous : genre `world`, émis par le moteur du monde, avec `reason` (motif nommé, registre en données).
+Ordre (un lien obligatoire ne désigne qu'une entité déjà créée) : lieux (station, lieu du vaisseau), personnages dans leur lieu, vaisseau amarré à la station et constituant son lieu, journal, robot. Cinq faits de création, noms provisoires retenus, figés au codage. Tous : genre `world`, émis par le moteur du monde, avec `reason` (motif nommé, registre en données).
 
 **Identifiants.** Le moteur attribue les identifiants avant d'émettre le fait (blocs de la région, `specs/noyau/entites.md`, Q8) ; le fait les porte tous : il nomme ce qu'il crée par ces identifiants, le rejeu n'en dérive aucun.
 
@@ -27,7 +27,7 @@ Ordre (un lien obligatoire ne désigne qu'une entité déjà créée) : lieu (st
 | `vessel.registration.completed` | `vessel` | identifiant du vaisseau créé |
 | | `owner` (personnage ou organisation) | POSSÉDER_PAR_PERSONNAGE ou POSSÉDER_PAR_ORGANISATION (MCD-7) |
 | | `vessel_type` | ÊTRE_DE_TYPE (1,1) |
-| | `place` (lieu créé) | CONSTITUER_LIEU (1,1) |
+| | `place` (lieu existant, cité ; modifié par `2026-11-22-le-vaisseau-cite-son-lieu.md`) | CONSTITUER_LIEU (vaisseau 1,1 ; lieu 0,1) |
 | | `moored_at` (lieu de l'amarrage initial) | AMARRER : amarré ou en vol, exactement l'un des deux (MCD-8) ; sans segment de trajectoire à la création |
 | | `permanent_identity`, `name`, `flag` | attributs de VAISSEAU |
 | | `systems` : liste de `{system, category, components}` | COMPRENDRE_SYSTÈME (1,N côté vaisseau, 1,1 côté système) |
@@ -40,7 +40,7 @@ Ordre (un lien obligatoire ne désigne qu'une entité déjà créée) : lieu (st
 | | `place` | SE_TROUVER_ROBOT (1,1) (MCD-18) |
 | | `interface_port`, `interface_type` | ÉQUIPER_ROBOT (1,1) : le fait crée la prise d'interface (MCD-14) |
 
-Le vaisseau est créé avec ses systèmes et composants, instanciés depuis le type de vaisseau en données. Le validateur vérifie que `systems` et `components` correspondent au type (catégories, nombre) ; l'état initial de chaque composant est celui du type, porté par le fait (le rejeu d'une région seule le reconstruit : option C-a de `entites.md`, Q6 (4), pour ces composants). Les attributs de LIEU et de PERSONNAGE (établissement, quartier, archétype ; statut, état) sont portés par leur fait de création ; leurs noms sont fixés au codage.
+Le vaisseau est créé, citant son lieu, avec ses systèmes et composants, instanciés depuis le type de vaisseau en données. Le validateur vérifie que `systems` et `components` correspondent au type (catégories, nombre) ; l'état initial de chaque composant est celui du type, porté par le fait (le rejeu d'une région seule le reconstruit : option C-a de `entites.md`, Q6 (4), pour ces composants). Les attributs de LIEU et de PERSONNAGE (établissement, quartier, archétype ; statut, état) sont portés par leur fait de création ; leurs noms sont fixés au codage.
 
 ## Conséquences
 

@@ -110,15 +110,15 @@ Source : `docs/decisions/2026-11-22-faits-de-creation-complets.md` (acceptée). 
 
 | Rang | Table lue | Fait soumis | Champs tirés des tables |
 | --- | --- | --- | --- |
-| 1 | lieu, lignes **non** désignées par `vaisseau.constituer_lieu` | `place.creation.completed` | `place` = `id` ; `enclosing_place` = `contenir_lieu` si non nul |
+| 1 | lieu, toutes les lignes (par id croissant) | `place.creation.completed` | `place` = `id` ; `enclosing_place` = `contenir_lieu` si non nul |
 | 2 | personnage | `character.creation.completed` | `character` = `id` ; `place` = `se_trouver_personnage` |
-| 3 | vaisseau (+ lieu désigné par `constituer_lieu`, + systeme, composant du vaisseau) | `vessel.registration.completed` | `vessel`, `owner` (personnage ou organisation, un seul), `vessel_type`, `place` = `constituer_lieu`, `moored_at` = `amarrer`, `permanent_identity`, `name`, `flag`, `systems` (+ `components`) |
+| 3 | vaisseau (+ systeme, composant du vaisseau) | `vessel.registration.completed` | `vessel`, `owner` (personnage ou organisation, un seul), `vessel_type`, `place` = `constituer_lieu`, `moored_at` = `amarrer`, `permanent_identity`, `name`, `flag`, `systems` (+ `components`) |
 | 4 | journal | `logbook.creation.completed` | `logbook`, `rights_holder` = `detenir_droits`, `original_vessel` = `placer_original` |
 | 5 | robot (+ interface) | `robot.creation.completed` | `robot`, `logbook` = `servir_journal`, `place` = `se_trouver_robot`, `interface_port` = `equiper_robot`, `interface_type` = `type` de l'interface, `robot_model_version` (version de modèle installée, vue 7) |
 
-Ordre : chaque lien obligatoire ne désigne qu'une entité déjà créée (lieu → personnage → vaisseau, qui a besoin du propriétaire et du lieu d'amarrage → journal, qui a besoin du personnage et du vaisseau → robot, qui a besoin du journal et du lieu). Le chargeur calcule cet ordre par table ; il refuse un monde dont un lien pointe vers une entité de rang supérieur (§5).
+Ordre : chaque lien obligatoire ne désigne qu'une entité déjà créée (lieux, y compris celui du vaisseau → personnages → vaisseau, qui a besoin du propriétaire, du lieu d'amarrage et de son lieu → journal, qui a besoin du personnage et du vaisseau → robot, qui a besoin du journal et du lieu). Le chargeur calcule cet ordre par table ; il refuse un monde dont un lien pointe vers une entité de rang supérieur (§5).
 
-Le lieu constitué par un vaisseau n'est pas créé par `place.creation.completed` : c'est le fait d'enregistrement du vaisseau qui le crée (`creation::known` le confirme). La ligne de `lieu.json` qui lui correspond ne produit donc aucun fait de lieu.
+Le lieu constitué par un vaisseau est un lieu ordinaire, créé par `place.creation.completed` ; le fait d'immatriculation le cite (`docs/decisions/2026-11-22-le-vaisseau-cite-son-lieu.md`, acceptée).
 
 **Colonnes sans champ de fait.** `date de synchronisation` (égale au tick de création, la décision n'y met pas de champ), `modules` (ROBOT), `statut` et `état` (PERSONNAGE), `état` (COMPOSANT) : voir Q4. Les attributs de LIEU et de PERSONNAGE sont portés par leur fait ; leurs noms sont fixés au codage (décision citée).
 
@@ -140,7 +140,7 @@ Un `.feature` du chargeur (à écrire et à faire valider après cette spécific
 
 | # | Test | Attendu |
 | --- | --- | --- |
-| W1 | Chargement du monde minimal | succès ; cinq faits de création, dans l'ordre du §4 ; état reconstruit : B1 et le lieu de l'Aube existent ; Alma et Gabriel sont dans B1 ; l'Aube est amarrée à B1, possédée par Alma ; le journal d'Alma a pour détenteur Alma et pour original l'Aube ; R1 sert ce journal |
+| W1 | Chargement du monde minimal | succès ; sept faits de création (deux lieux, deux personnages, vaisseau, journal, robot), dans l'ordre du §4 ; état reconstruit : B1 et le lieu de l'Aube existent ; Alma est dans le lieu de l'Aube, Gabriel dans B1 ; l'Aube est amarrée à B1, possédée par Alma ; le journal d'Alma a pour détenteur Alma et pour original l'Aube ; R1 sert ce journal |
 | W2 | Reproductibilité | même fichiers → mêmes faits, même suite d'identifiants |
 | W3 | Clé étrangère cassée (`amarrer: 99`) | refusé, cause « lien vers une ligne inexistante », table et colonne nommées ; aucun fait soumis |
 | W4 | Lien obligatoire absent (`constituer_lieu` retiré) | refusé, cause « lien obligatoire absent » |

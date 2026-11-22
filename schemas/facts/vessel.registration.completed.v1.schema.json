@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/vessel.registration.completed.v1.schema.json",
   "title": "vessel.registration.completed",
-  "description": "Registration of a vessel, moored at a berth, with the place it constitutes, its systems and components (MCD-7, MCD-8, MCD-10).",
+  "description": "Registration of a vessel, moored at a berth, citing the existing place it constitutes (not yet constituted by another vessel), with its systems and components (MCD-7, MCD-8, MCD-10).",
   "x-kinds": [
     "world"
   ],
@@ -65,6 +65,7 @@
       "description": "Vessel type: identifier of a defined vessel type."
     },
     "place": {
+      "description": "Existing place constituted by this vessel (CONSTITUER_LIEU, vessel 1,1, place 0,1).",
       "type": "integer",
       "minimum": 0
     },

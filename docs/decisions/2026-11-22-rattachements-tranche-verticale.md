@@ -39,7 +39,7 @@ Convention : `domaine.objet.verbe_au_passé` ; faits émis par le moteur du mond
 | PLACER_ORIGINAL (4) | `logbook.original.placed` | aucun prévu |
 | SERVIR_JOURNAL (4) | `robot.logbook.linked` | `robot.body.destroyed` (existant) |
 | SE_TROUVER_PERSONNAGE (3) | `character.place.entered` | `character.place.left` |
-| CONSTITUER_LIEU (2a) | `vessel.registration.completed` (crée aussi le lieu) | aucun prévu |
+| CONSTITUER_LIEU (2a) | `vessel.registration.completed` (cite le lieu qu'il constitue ; modifié par `2026-11-22-le-vaisseau-cite-son-lieu.md`) | aucun prévu |
 
 Aucun fait d'immatriculation n'existait au glossaire ni dans `2026-11-20-identite-vaisseau.md`. `robot.logbook.linked` dit le lien créé sans prétendre à une fidélité, qui est dérivée.
 

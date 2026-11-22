@@ -259,7 +259,7 @@ Statut : issus de `docs/decisions/2026-11-22-rattachements-tranche-verticale.md`
 | original du journal placé dans un vaisseau | `logbook.original.placed` (type de fait ; abandonné pour la création : porté par `logbook.creation.completed`) |
 | robot lié au journal qu'il sert, à sa mise en service (la fidélité du robot se déduit des droits sur ce journal ; aucun fait de fidélité) | `robot.logbook.linked` (type de fait ; à la création, porté par `robot.creation.completed`) |
 | personnage entré / sorti d'un lieu | `character.place.entered` / `character.place.left` (types de fait) |
-| immatriculation d'un vaisseau, qui crée son lieu, son amarrage initial, ses systèmes et ses composants | `vessel.registration.completed` (type de fait) |
+| immatriculation d'un vaisseau, qui cite le lieu qu'il constitue (créé auparavant par `place.creation.completed`) et crée son amarrage initial, ses systèmes et ses composants | `vessel.registration.completed` (type de fait) |
 
 ## Termes du MCD de la tranche verticale (provisoire)
 
