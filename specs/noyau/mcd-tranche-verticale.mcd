@@ -1,0 +1,61 @@
+% MCD de la tranche verticale : seule source de la structure (entités, attributs, associations, cardinalités).
+% Le pourquoi, les faits créateurs et terminateurs, les sources et les questions sont dans mcd-tranche-verticale.md,
+% par nom d'association. Statut : proposé, non validé par JF (2026-11-22). Syntaxe : Mocodo 4.3.3.
+% Cardinalités : écrites devant l'entité qu'elles qualifient (« 01 ROBOT » : un robot au plus).
+% Les cardinalités marquées « sans source » dans le .md sont des lectures provisoires.
+% Fidélité du robot : déduite (robot -> journal servi -> détenteur des droits), aucune association propre.
+% Auteur d'une entrée : exactement un des deux liens ÉCRIRE_* (Mocodo ne sait pas écrire l'exclusion).
+% Autorité : portée par DÉTENIR_AUTORITÉ (mandat), désignée par les statuts via RÉGIR.
+% Génération du SVG : commande dans mcd-tranche-verticale.md, section 1.
+
+% Organisation
+RÉGIR, 11 ÉQUIPAGE, 11 STATUTS
+ÉQUIPAGE: _id équipage
+APPARTENIR_ÉQUIPAGE, 0N PERSONNAGE, 1N ÉQUIPAGE
+DÉTENIR_AUTORITÉ, 0N PERSONNAGE, 0N ÉQUIPAGE: fonction, durée
+STATUTS: _id statuts, chef, intérim, succession, admission, révision
+
+% Personnes
+EXPLOITER, 0N ÉQUIPAGE, 01 VAISSEAU
+CONTRÔLER, 11 JOUEUR, 01 PERSONNAGE
+PERSONNAGE: _id personnage, statut, état
+SE_TROUVER, 11 PERSONNAGE, 0N LIEU
+JOUEUR: _id compte
+
+% Vaisseau et lieu
+COMMANDER, 01 VAISSEAU, 0N PERSONNAGE
+VAISSEAU: _id vaisseau, identité permanente, nom, pavillon
+CONSTITUER_LIEU, 11 VAISSEAU, 01 LIEU
+LIEU: _id lieu, établissement, quartier, archétype
+POSSÉDER_VAISSEAU, 11 VAISSEAU, 0N PERSONNAGE
+AMARRER, 01 VAISSEAU, 0N LIEU
+
+% Journal et robot
+COMPORTER_PANNEAU, 11 VAISSEAU, 11 PANNEAU
+PANNEAU: _id panneau
+PLACER_ORIGINAL, 11 JOURNAL, 0N VAISSEAU
+JOURNAL: _id journal
+DÉTENIR_DROITS, 11 JOURNAL, 0N PERSONNAGE
+SERVIR_JOURNAL, 11 ROBOT, 01 JOURNAL
+ROBOT: _id robot, prise d'interface, modules
+
+% Contenu du journal
+CONTENIR_ENTRÉE, 11 ENTRÉE, 0N JOURNAL
+ENTRÉE: _id entrée, contenu, tick
+ANNOTER, 11 ANNOTATION, 0N ENTRÉE
+ANNOTATION: _id annotation, auteur, note
+ÉCRIRE_PERSONNAGE, 01 ENTRÉE, 0N PERSONNAGE
+ÉCRIRE_ROBOT, 01 ENTRÉE, 0N ROBOT
+
+% Copie, mémoire, captivité
+REPRODUIRE, 11 COPIE, 0N JOURNAL
+COPIE: _id copie, date de synchronisation
+DÉTENIR_COPIE, 11 COPIE, 01 ROBOT
+PORTER_MÉMOIRE, 01 ROBOT, 11 MÉMOIRE
+MÉMOIRE: _id mémoire
+AUPRÈS_DE, 01 ROBOT, 0N PERSONNAGE
+CAPTURER, 01 PERSONNAGE, 0N ORGANISATION
+ORGANISATION: _id organisation
+
+% Pièce déclarative : rattachement non tranché (Q7), donc aucune association
+PIÈCE: _id pièce, type, contenu

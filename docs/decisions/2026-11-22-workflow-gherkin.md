@@ -1,7 +1,7 @@
 # Décision : workflow de spécification exécutable (Gherkin + cucumber-rs)
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée
+- **Statut** : proposée
 - **Concerne** : `docs/decisions/2026-11-22-methode-juste-a-temps.md` (section 6, F1 à F7) ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md` ; `docs/decisions/2026-11-20-format-des-faits.md`
 - **Origine** : mission de JF du 2026-11-22
 
@@ -61,3 +61,15 @@ Constat : `cargo test -p kernel --test acceptance` compile et s'exécute, sortie
 ## 8. Vérification complète
 
 `bash tools/verifier.sh` exécute, par crate : les tests unitaires (`--lib`), puis la suite d'acceptation hors `@wip`, sans `--tags` (un échec, y compris une étape sans définition, fait échouer la vérification), puis la suite `@wip` (avancement affiché, jamais bloquant). Les scénarios sont comptés à part des tests unitaires. Un crate sans test unitaire ni scénario hors `@wip` fait échouer la vérification : des scénarios `@wip`, même nombreux, ne la satisfont pas ; tant qu'aucun scénario n'est au vert, la vérification complète échoue. `tools/verifier.sh` charge `$HOME/.cargo/env` s'il existe.
+
+## 9. Conventions d'écriture des `.feature`
+
+Elles vivent ici et nulle part ailleurs ; chaque `.feature` renvoie à cette section.
+
+- **Étiquettes** : `@wip` sur chaque `Règle`, jamais sur la `Fonctionnalité` (section 6). Une règle ou un exemple qui dépend d'une question ouverte porte un commentaire « Dépend de Q-x » et la question figure dans l'en-tête du fichier concerné.
+- **Précédence** : le texte le plus récent prévaut (arbitrage de JF du 2026-11-22, cité dans `2026-11-21-journal-original-copie-acces.md` et `2026-11-21-succession-et-captivite.md`).
+- **Nommage** : faits en `domaine.objet.verbe_au_passé`, motifs de rejet en `domaine.cause`, en anglais (glossaire, section « Faits et motifs du journal de bord »). Les noms des faits d'une règle sont figés au moment où elle est codée. L'auteur d'une entrée est une identité (« R1 », « Alma »).
+- **Étant donné** : uniquement des faits du monde, jamais la conclusion de la règle.
+- **Refus** : une consultation refusée se dit « la requête est refusée avec le motif » ; une intention refusée, « l'intention est rejetée avec le motif ».
+- **Portée** : les scénarios du journal de bord portent sur le journal de bord du joueur (Logbook), pas sur le journal de faits (FactLog).
+- **Découpage** : un fichier par fonctionnalité (`journal_de_bord`, `succession`, `personnage`, `memoire_robot`). Chaque fichier ne porte que ses propres sources et ses propres questions ouvertes, sans doublon d'un fichier à l'autre.

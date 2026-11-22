@@ -5,8 +5,7 @@
 use std::collections::BTreeMap;
 
 use cucumber::{World as _, given, then, when};
-use kernel::SubmitError;
-use kernel::{EntityId, EntryContent, FactPayload, Intent, Kernel, MessageParams};
+use kernel::{EntityId, FactPayload, Kernel};
 
 /// State shared by the steps of ONE scenario (a fresh one per scenario).
 #[derive(Debug, cucumber::World)]
@@ -16,10 +15,8 @@ struct KernelWorld {
     ids: BTreeMap<String, EntityId>,
     next_id: u64,
     tick: u64,
-    /// Number of entries of the logbook under test before the action.
-    entries_before: usize,
-    last_fact_id: Option<String>,
-    last_error: Option<SubmitError>,
+    /// Identifier of the last world fact recorded (the cause to look for).
+    cause_id: Option<String>,
 }
 
 impl Default for KernelWorld {
@@ -29,9 +26,7 @@ impl Default for KernelWorld {
             ids: BTreeMap::new(),
             next_id: 1,
             tick: 100,
-            entries_before: 0,
-            last_fact_id: None,
-            last_error: None,
+            cause_id: None,
         }
     }
 }
@@ -52,34 +47,6 @@ impl KernelWorld {
             .ids
             .get(name)
             .unwrap_or_else(|| panic!("unknown name {name}"))
-    }
-
-    fn submit_robot_entry(&mut self, robot: &str, vessel: &str, content: EntryContent) {
-        let (robot, vessel) = (self.known_id(robot), self.known_id(vessel));
-        self.entries_before = self.kernel.logbook_entries(vessel).count();
-        let intent = Intent::RecordRobotEntry {
-            robot,
-            vessel,
-            content,
-        };
-        match self.kernel.submit(self.tick, intent) {
-            Ok(fact) => self.last_fact_id = Some(fact.id().to_string()),
-            Err(error) => self.last_error = Some(error),
-        }
-    }
-
-    /// The fact emitted by the action, after checking that its payload
-    /// conforms to its schema in `schemas/facts/` (when one exists).
-    fn last_fact(&self) -> &kernel::Fact {
-        let id = self.last_fact_id.as_deref().expect("no fact was emitted");
-        let fact = self
-            .kernel
-            .fact_log()
-            .iter()
-            .find(|f| f.id() == id)
-            .expect("fact not in the log");
-        assert_conforms_to_schema(fact);
-        fact
     }
 }
 
@@ -110,17 +77,6 @@ fn assert_conforms_to_schema(fact: &kernel::Fact) {
     );
 }
 
-/// "base=B1;tick=100" -> {base: B1, tick: 100}
-fn parse_params(text: &str) -> MessageParams {
-    text.split(';')
-        .filter(|pair| !pair.is_empty())
-        .map(|pair| {
-            let (key, value) = pair.split_once('=').expect("parameter must be key=value");
-            (key.to_string(), value.to_string())
-        })
-        .collect()
-}
-
 #[given(expr = "le vaisseau {string} avec son capitaine {string} et son robot {string}")]
 fn vessel_with_captain_and_robot(
     world: &mut KernelWorld,
@@ -128,81 +84,63 @@ fn vessel_with_captain_and_robot(
     captain: String,
     robot: String,
 ) {
-    world.id_of(&vessel);
+    let vessel = world.id_of(&vessel);
     world.id_of(&captain);
-    world.id_of(&robot);
+    let robot = world.id_of(&robot);
+    world.kernel.assign_robot(vessel, robot);
 }
 
 /// A fact of the world, recorded by the world engine (never by an actor).
-#[given(expr = "le décollage de {string} depuis {string} au tick {int} est enregistré")]
-fn departure_is_recorded(world: &mut KernelWorld, vessel: String, base: String, tick: u64) {
-    let vessel = world.id_of(&vessel);
-    let payload = FactPayload::VesselDepartureOccurred { vessel, base };
-    world
-        .kernel
-        .record_world_fact(tick, payload)
-        .expect("the world fact must be recorded");
-}
-
-#[when(expr = "le robot {string} consigne le message {string} avec les paramètres {string}")]
-fn robot_records_message(world: &mut KernelWorld, robot: String, message: String, params: String) {
-    let content = EntryContent::Message {
-        id: message,
-        params: parse_params(&params),
-    };
-    world.submit_robot_entry(&robot, "Aube", content);
-}
-
-#[when(expr = "le robot {string} consigne le texte libre {string}")]
-fn robot_records_free_text(world: &mut KernelWorld, robot: String, text: String) {
-    world.submit_robot_entry(&robot, "Aube", EntryContent::FreeText(text));
-}
-
-#[then(expr = "le fait {string} est émis dans le journal de {string}")]
-fn fact_emitted_in_logbook(world: &mut KernelWorld, fact_type: String, vessel: String) {
-    assert!(
-        world.last_error.is_none(),
-        "intention rejected: {:?}",
-        world.last_error
-    );
+/// The robot of the vessel then reacts by its protocol.
+#[when(expr = "le fait {string} est enregistré pour {string}")]
+fn world_fact_is_recorded(world: &mut KernelWorld, fact_type: String, vessel: String) {
+    assert_eq!(fact_type, "vessel.departure.occurred", "unsupported fact type");
     let vessel = world.known_id(&vessel);
-    let fact = world.last_fact();
-    assert_eq!(fact.fact_type(), fact_type);
-    let FactPayload::LogbookEntryRecorded { logbook, .. } = fact.payload() else {
-        panic!("not a logbook entry: {}", fact.fact_type());
+    let payload = FactPayload::VesselDepartureOccurred {
+        vessel,
+        base: "B1".to_string(),
     };
-    assert_eq!(*logbook, vessel);
-    assert_eq!(
-        world.kernel.logbook_entries(vessel).count(),
-        world.entries_before + 1
-    );
+    let fact = world
+        .kernel
+        .record_world_fact(world.tick, payload)
+        .expect("the world fact must be recorded");
+    world.cause_id = Some(fact.id().to_string());
 }
 
-#[then(expr = "l'entrée a pour auteur {string}")]
-fn entry_has_author(world: &mut KernelWorld, author: String) {
-    let FactPayload::LogbookEntryRecorded { author: actual, .. } = world.last_fact().payload()
+#[then(
+    expr = "le fait {string} est émis avec l'auteur {string}, le message {string}, ses paramètres et la causalité vers le fait de décollage"
+)]
+fn entry_emitted_by_the_robot(
+    world: &mut KernelWorld,
+    fact_type: String,
+    author: String,
+    message: String,
+) {
+    let author = world.known_id(&author);
+    let cause = world.cause_id.clone().expect("no departure recorded");
+    let entry = world
+        .kernel
+        .fact_log()
+        .iter()
+        .find(|f| f.causation() == Some(cause.as_str()))
+        .expect("no fact caused by the departure");
+    assert_conforms_to_schema(entry);
+    assert_eq!(entry.fact_type(), fact_type);
+    assert_eq!(entry.executor(), Some(author));
+    let FactPayload::LogbookEntryRecorded {
+        author: actual,
+        message_id,
+        params,
+        ..
+    } = entry.payload()
     else {
         panic!("not a logbook entry");
     };
-    let expected = world.known_id(&author);
-    assert_eq!(*actual, expected);
-}
-
-#[then(expr = "l'intention est rejetée avec le motif {string}")]
-fn intent_rejected(world: &mut KernelWorld, reason: String) {
-    match world.last_error {
-        Some(SubmitError::Rejected(actual)) => assert_eq!(actual.as_code(), reason),
-        ref other => panic!("expected a rejection, got {other:?}"),
-    }
-}
-
-#[then(expr = "le journal de {string} ne contient aucune nouvelle entrée")]
-fn logbook_has_no_new_entry(world: &mut KernelWorld, vessel: String) {
-    let vessel = world.known_id(&vessel);
-    assert_eq!(
-        world.kernel.logbook_entries(vessel).count(),
-        world.entries_before
-    );
+    assert_eq!(*actual, author);
+    assert_eq!(*message_id, message);
+    // The parameters come from the departure fact: its base and its tick.
+    assert_eq!(params.get("base").map(String::as_str), Some("B1"));
+    assert_eq!(params.get("tick"), Some(&world.tick.to_string()));
 }
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;

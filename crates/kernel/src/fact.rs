@@ -81,6 +81,7 @@ pub struct Fact {
     pub(crate) tick: u64,
     pub(crate) sequence: u32,
     pub(crate) executor: Option<EntityId>,
+    pub(crate) causation: Option<String>,
     pub(crate) payload: FactPayload,
 }
 
@@ -99,6 +100,10 @@ impl Fact {
     /// Entity that performed the action, if any.
     pub fn executor(&self) -> Option<EntityId> {
         self.executor
+    }
+    /// Identifier of the fact that caused this one, if any (`causation_id`).
+    pub fn causation(&self) -> Option<&str> {
+        self.causation.as_deref()
     }
     pub fn payload(&self) -> &FactPayload {
         &self.payload

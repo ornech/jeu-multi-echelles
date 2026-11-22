@@ -1,37 +1,22 @@
 # language: fr
 # Spécification NON VALIDÉE par JF (projet en relecture, 2026-11-22). Quand JF l'aura validée, elle ne se
 # modifie plus sans son accord explicite.
+# Conventions (étiquettes, nommage, formulation, découpage en fichiers) : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
 # Sources : docs/decisions/2026-11-20-journal-de-bord.md (JB),
 #           2026-11-21-journal-original-copie-acces.md (OC),
-#           2026-11-21-succession-et-captivite.md (SC),
-#           2026-11-22-personnage-unique-et-journal-transmis.md (PU).
-# Le texte le plus récent prévaut (arbitrage de JF du 2026-11-22, cité dans OC et SC).
-# Étiquette @wip : sur chaque Règle, jamais sur la Fonctionnalité (cucumber 0.23.0 fusionne les
-# étiquettes Fonctionnalité, Règle et Exemple : une étiquette de Fonctionnalité s'applique à tous
-# les exemples et ne peut plus être levée règle par règle).
-# Porte sur le journal de bord du joueur (Logbook), pas sur le journal de faits (FactLog).
-# Les noms de faits (domaine.objet.verbe_au_passé) et de motifs (domaine.cause) sont en anglais (glossaire,
-# section « Faits et motifs du journal de bord » ; convention de nommage acceptée par JF le 2026-11-22).
-# Les noms des faits d'une règle sont figés au moment où elle est codée.
-# Étant donné : uniquement des faits du monde, jamais la conclusion de la règle. Une consultation
-# refusée se dit « la requête est refusée avec le motif » ; une intention refusée, « l'intention est
-# rejetée avec le motif ». L'auteur d'une entrée est une identité (« R1 », « Alma »).
-# Fichiers : journal_de_bord, succession, personnage, memoire_robot (un fichier par fonctionnalité).
+#           2026-11-21-succession-et-captivite.md (SC).
 #
 # Questions ouvertes, non spécifiées (à trancher par JF avant toute règle) :
-#  Q-A. Reprise de l'ancien personnage (PU, points ouverts : l'ancienne exigence d'une nouvelle
-#       transmission acceptée par l'ancien personnage n'est pas reprise).
-#  Q-B. Transfert volontaire : désignation à l'avance (testament) et canal de transmission
-#       s'appliquent-ils à l'abandon ? Aucune règle ni exemple tant que JF n'a pas tranché
-#       (aucun exemple où le destinataire est choisi par le joueur).
-#  Q-C. Mort ou abandon avec un équipage présent mais aucun successeur désigné par les statuts :
-#       non couvert (SC 5 ne vise que l'équipage vide ; gouvernance-statuts ne fixe pas de défaut).
-#       L'exemple « membre non désigné » suppose qu'un autre membre est désigné (déduction de SC 2).
-#  Q-D. Sort des biens (crédits, vaisseau) à la mort : PU 5 ne vise que le changement de personnage
-#       par transmission ; aucune règle, aucun exemple pour la mort.
 #  Q-E. Dépendance à la juridiction : la légalité d'un contrôle, d'une saisie ou d'une interrogation
 #       du robot par des autorités dépend de la juridiction (OC 6), dont le schéma n'est pas spécifié
 #       (OC, points ouverts). Aucune règle sur les autorités tant qu'il ne l'est pas.
+#  Q-H. Ordre du joueur au robot de consigner une entrée hors protocole : à traiter avec le module
+#       d'ordres (décision de consignation réactive du robot, 2026-11-22).
+#  Q-I. Capitaine hors du vaisseau dont le robot est relié à un terminal : le capitaine peut-il lire
+#       l'original par ce terminal ? Source : OC 1 (« par son tableau de bord ou un terminal (chemin
+#       d'interfaces) », 2026-11-21-journal-original-copie-acces.md) et
+#       2026-11-21-acces-interfaces-topologie.md. Non couvert : la règle de lecture de l'original ne
+#       teste que « à bord » et « captif hors du vaisseau ».
 
 Fonctionnalité: Journal de bord du joueur
   Le journal de bord est un document du monde où sont consignés les faits que le joueur veut conserver ;
@@ -44,19 +29,11 @@ Fonctionnalité: Journal de bord du joueur
 
     Exemple: Le robot consigne un décollage
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et le décollage de "Aube" depuis "B1" au tick 100 est enregistré
-      Quand le robot "R1" consigne le message "decollage" avec les paramètres "base=B1;tick=100"
-      Alors le fait "logbook.entry.recorded" est émis dans le journal de "Aube"
-      Et l'entrée a pour auteur "R1"
-
-    Exemple: Le robot ne consigne pas de texte libre
-      Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Quand le robot "R1" consigne le texte libre "décollage réussi"
-      Alors l'intention est rejetée avec le motif "logbook.free_text_entry"
-      Et le journal de "Aube" ne contient aucune nouvelle entrée
+      Quand le fait "vessel.departure.occurred" est enregistré pour "Aube"
+      Alors le fait "logbook.entry.recorded" est émis avec l'auteur "R1", le message "decollage", ses paramètres et la causalité vers le fait de décollage
 
   @wip
-  Règle: Le joueur peut ajouter une entrée fausse ; le robot de base tient un journal fidèle (JB, point 2)
+  Règle: Le joueur peut ajouter une entrée fausse (JB, point 2)
     # Mensonge par ajout : décision de JF du 2026-11-22 (retour sur la Phase 3, Q1).
 
     Exemple: Le joueur ajoute une entrée fausse
@@ -65,12 +42,6 @@ Fonctionnalité: Journal de bord du joueur
       Quand le capitaine "Alma" ajoute le message "decollage" avec les paramètres "base=B1;tick=100"
       Alors le fait "logbook.entry.recorded" est émis dans le journal de "Aube"
       Et l'entrée a pour auteur "Alma"
-
-    Exemple: Le robot de base n'ajoute pas d'entrée fausse
-      Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et aucun décollage de "Aube" n'est enregistré
-      Quand le robot "R1" consigne le message "decollage" avec les paramètres "base=B1;tick=100"
-      Alors l'intention est rejetée avec le motif "robot.false_entry"
 
   @wip
   Règle: Une entrée existante n'est ni modifiable ni supprimable, par le joueur comme par le robot ; elle est seulement annotable (OC 8)
@@ -103,7 +74,7 @@ Fonctionnalité: Journal de bord du joueur
       Alors l'intention est rejetée avec le motif "logbook.entry_immutable"
 
   @wip
-  Règle: L'original est dans le vaisseau, lisible en entier par le capitaine via un chemin d'interfaces (OC 1, SC 9)
+  Règle: L'original est dans le vaisseau, lisible en entier par le capitaine à bord ; il ne l'est pas par le capitaine captif hors du vaisseau (OC 1, SC 9)
 
     Exemple: Le capitaine lit l'original depuis le vaisseau
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"

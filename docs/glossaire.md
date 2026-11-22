@@ -213,8 +213,6 @@ Statut : les `.feature` de `crates/kernel/tests/features/` (journal_de_bord, suc
 | robot détruit | `robot.body.destroyed` | type de fait |
 | module de mémoire installé dans un robot | `robot.memory_module.installed` | type de fait |
 | changement de personnage contrôlé (voir C11, E6) | `player.control.reassigned` | type de fait ; anciennement `control.reassigned` |
-| entrée en texte libre | `logbook.free_text_entry` | motif de rejet |
-| entrée fausse consignée par le robot | `robot.false_entry` | motif de rejet |
 | entrée non modifiable | `logbook.entry_immutable` | motif de rejet |
 | original inaccessible | `logbook.original_unreachable` | motif de rejet |
 | robot absent d'auprès du capitaine | `robot.not_with_captain` | motif de rejet |
@@ -236,3 +234,22 @@ Statut : provisoire, introduits avec la première règle codée de `journal_de_b
 | auteur d'une entrée (identité : identifiant d'entité du robot ou du personnage) | `author` |
 | motif de rejet (identifiant d'un refus d'intention ; distinct du « motif nommé » du registre) | `RejectionReason` |
 | numéro d'ordre (d'un fait dans son tick) | `sequence` |
+
+## Rattachements de la tranche verticale (provisoire)
+
+Statut : issus de `docs/decisions/2026-11-22-rattachements-tranche-verticale.md` (proposée, non acceptée). Provisoires jusqu'à son acceptation par JF.
+
+| Français | Anglais |
+| --- | --- |
+| joueur (compte, hors du monde ; contrôle un seul personnage à la fois) | `Player` (même terme que `Account`, voir « Compte et sécurité ») |
+| détenteur des droits (personnage qui détient les droits sur le journal) | `rights_holder` |
+| emplacement de l'original (vaisseau où se trouve l'original du journal) | `original_location` |
+| fidélité (du robot, au détenteur des droits ; déduite, sans fait propre) | `loyalty` |
+| lieu mobile (vaisseau considéré comme lieu) | `MobilePlace` |
+| à bord (se trouver dans le lieu du vaisseau) | `aboard` |
+| pièce déclarative (manifeste, données de vol ajoutés par le robot pour les autorités) | `DeclaredDocument` |
+| droits sur le journal accordés | `logbook.rights.granted` (type de fait) |
+| original du journal placé dans un vaisseau | `logbook.original.placed` (type de fait) |
+| robot lié au journal qu'il sert, à sa mise en service (la fidélité du robot se déduit des droits sur ce journal ; aucun fait de fidélité) | `robot.logbook.linked` (type de fait) |
+| personnage entré / sorti d'un lieu | `character.place.entered` / `character.place.left` (types de fait) |
+| immatriculation d'un vaisseau, qui crée son lieu | `vessel.registration.completed` (type de fait) |

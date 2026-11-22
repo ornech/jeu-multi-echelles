@@ -62,6 +62,7 @@ L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandon
 
 ## Décisions
 - Seules les décisions au statut acceptée font foi : voir `docs/decisions/README.md`.
+- Toute décision créée ou modifiée par Claude est au statut « proposée » ; seul JF la passe à « acceptée ».
 - Pour changer une décision : commande `/changer-decision <fichier>`. Ne jamais effacer ni réécrire une ancienne décision.
 
 ## Portée du réalisme

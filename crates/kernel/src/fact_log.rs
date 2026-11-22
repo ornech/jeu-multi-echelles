@@ -43,6 +43,18 @@ impl FactLog {
         executor: Option<EntityId>,
         payload: FactPayload,
     ) -> Result<&Fact, FactLogError> {
+        self.append_caused_by(tick, executor, None, payload)
+    }
+
+    /// Like `append`, with the identifier of the fact that caused this one
+    /// (`causation_id` of the envelope).
+    pub fn append_caused_by(
+        &mut self,
+        tick: u64,
+        executor: Option<EntityId>,
+        causation: Option<String>,
+        payload: FactPayload,
+    ) -> Result<&Fact, FactLogError> {
         let sequence = match self.facts.last() {
             Some(last) if tick < last.tick => {
                 return Err(FactLogError::TickWentBackwards {
@@ -62,6 +74,7 @@ impl FactLog {
             tick,
             sequence,
             executor,
+            causation,
             payload,
         });
         Ok(self.facts.last().expect("a fact was just pushed"))

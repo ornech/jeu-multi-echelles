@@ -1,7 +1,7 @@
 # Décision : le robot consigne par réaction à des faits, selon un protocole en données
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée
+- **Statut** : proposée
 - **Modifie** : `2026-11-20-journal-de-bord.md` (section « Protocole de consignation des robots » ; point complémentaire 2, fidélité du journal du robot)
 - **Concerne** : `2026-11-21-protocole-commun-robots.md` ; `2026-11-20-assistant-personnel.md` ; `2026-11-21-complement-robot-assistant.md` ; `2026-11-20-format-des-faits.md` (A12, émetteurs) ; `crates/kernel/tests/features/journal_de_bord.feature` (règles 1 et 2)
 - **Origine** : décision de JF du 2026-11-22 (retour sur la Phase 4, question de conception sur la consignation réactive)
