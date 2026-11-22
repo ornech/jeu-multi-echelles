@@ -2,8 +2,9 @@
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
 use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
-use crate::catalog::{self, Catalog, DefinitionError};
+use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams};
@@ -26,6 +27,25 @@ pub enum SubmitError {
     Definition(DefinitionError),
 }
 
+/// Why a genesis was refused. `index` is the position of the fact in the
+/// list given to [`Kernel::from_genesis`]; no text (A12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GenesisError {
+    /// The log already holds facts: a genesis only starts an empty log.
+    LogNotEmpty,
+    /// The fact is neither a definition fact nor a creation fact.
+    NotAGenesisFact { index: usize },
+    /// A creation reason is defined with a reason other than the bootstrap one.
+    ReasonNotBootstrap { index: usize },
+    /// A definition fact was refused by the validator.
+    Definition {
+        index: usize,
+        cause: DefinitionError,
+    },
+    /// A creation fact was refused by the validator.
+    Creation { index: usize, cause: CreationError },
+}
+
 /// Fact log of one region, and the robots that react to its facts.
 #[derive(Clone, Debug)]
 pub struct Kernel {
@@ -37,6 +57,40 @@ impl Kernel {
         Kernel {
             log: FactLog::new(region),
         }
+    }
+
+    /// Production entry point for the first facts of a world: a new kernel
+    /// whose log starts with `facts`, all at tick 0. Only definition and
+    /// creation facts are admitted; a creation reason is defined only with the
+    /// bootstrap reason; each fact goes through its usual validator. On the
+    /// first refusal no kernel is returned (nothing is kept).
+    pub fn from_genesis(region: &str, facts: Vec<FactPayload>) -> Result<Kernel, GenesisError> {
+        let mut kernel = Kernel::new(region);
+        kernel.apply_genesis(facts)?;
+        Ok(kernel)
+    }
+
+    fn apply_genesis(&mut self, facts: Vec<FactPayload>) -> Result<(), GenesisError> {
+        if self.log.iter().next().is_some() {
+            return Err(GenesisError::LogNotEmpty);
+        }
+        for (index, payload) in facts.into_iter().enumerate() {
+            if let FactPayload::WorldCreationReasonDefined { reason, .. } = &payload
+                && reason != BOOTSTRAP_REASON
+            {
+                return Err(GenesisError::ReasonNotBootstrap { index });
+            }
+            if payload.is_definition() {
+                self.record_definition(0, payload)
+                    .map_err(|cause| GenesisError::Definition { index, cause })?;
+            } else if payload.is_creation() {
+                self.record_creation(0, payload)
+                    .map_err(|cause| GenesisError::Creation { index, cause })?;
+            } else {
+                return Err(GenesisError::NotAGenesisFact { index });
+            }
+        }
+        Ok(())
     }
 
     pub fn fact_log(&self) -> &FactLog {
@@ -260,5 +314,68 @@ impl Kernel {
     /// The logbook is a view of the fact log.
     pub fn logbook_entries(&self, logbook: EntityId) -> impl Iterator<Item = &Fact> {
         entry::entries_of(&self.log, logbook)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use alloc::vec;
+
+    fn reason_defined(id: &str, reason: &str) -> FactPayload {
+        FactPayload::WorldCreationReasonDefined {
+            creation_reason: id.to_string(),
+            designation: id.to_string(),
+            reason: reason.to_string(),
+        }
+    }
+
+    #[test]
+    fn genesis_accepts_a_bootstrap_reason() {
+        let k = Kernel::from_genesis(
+            "r1",
+            vec![reason_defined(BOOTSTRAP_REASON, BOOTSTRAP_REASON)],
+        )
+        .unwrap();
+        assert_eq!(k.fact_log().iter().count(), 1);
+    }
+
+    #[test]
+    fn genesis_refuses_a_reason_other_than_bootstrap() {
+        let r = Kernel::from_genesis("r1", vec![reason_defined("x", "x")]);
+        assert_eq!(
+            r.unwrap_err(),
+            GenesisError::ReasonNotBootstrap { index: 0 }
+        );
+    }
+
+    #[test]
+    fn genesis_refuses_a_fact_that_is_neither_definition_nor_creation() {
+        let fact = FactPayload::VesselDepartureOccurred {
+            vessel: EntityId(1),
+            base: String::from("b"),
+        };
+        let r = Kernel::from_genesis("r1", vec![fact]);
+        assert_eq!(r.unwrap_err(), GenesisError::NotAGenesisFact { index: 0 });
+    }
+
+    #[test]
+    fn genesis_refuses_a_non_empty_log() {
+        let mut k = Kernel::new("r1");
+        k.apply_genesis(vec![reason_defined(BOOTSTRAP_REASON, BOOTSTRAP_REASON)])
+            .unwrap();
+        let r = k.apply_genesis(vec![]);
+        assert_eq!(r.unwrap_err(), GenesisError::LogNotEmpty);
+    }
+
+    #[test]
+    fn genesis_goes_through_the_validators() {
+        let fact = FactPayload::CharacterCreationCompleted {
+            character: EntityId(1),
+            place: EntityId(2),
+            reason: String::from(BOOTSTRAP_REASON),
+        };
+        let r = Kernel::from_genesis("r1", vec![fact]);
+        assert!(matches!(r, Err(GenesisError::Creation { index: 0, .. })));
     }
 }

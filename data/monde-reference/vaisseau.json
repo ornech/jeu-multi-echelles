@@ -1,0 +1,12 @@
+[
+  {
+    "id": 5,
+    "identite_permanente": "AUB-0001",
+    "nom": "Aube",
+    "pavillon": "libre",
+    "amarrer": 1,
+    "constituer_lieu": 2,
+    "posseder_par_personnage": 3,
+    "etre_de_type": "light_freighter"
+  }
+]

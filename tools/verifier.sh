@@ -83,4 +83,7 @@ echo "Mocodo : $mcd_count vue(s) compilée(s)"
 # 5. Generated MLD: specs/noyau/mld/ must match what tools/build_mld.py produces from the views.
 python3 tools/build_mld.py --check || { echo "ECHEC MLD : régénérer avec python3 tools/build_mld.py"; exit 1; }
 
+# 6. Table schemas: schemas/tables/ must match what tools/build_table_schemas.py produces from the MLD.
+python3 tools/build_table_schemas.py --check || { echo "ECHEC schémas de table : régénérer avec python3 tools/build_table_schemas.py"; exit 1; }
+
 echo "Vérification complète : OK"

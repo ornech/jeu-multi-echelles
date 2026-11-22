@@ -1,0 +1,9 @@
+[
+  {
+    "id": "valdrik_m1_v1.vessel.departure.occurred",
+    "type_de_fait": "vessel.departure.occurred",
+    "identifiant_de_message": "decollage",
+    "classer_en": "navigation",
+    "consigner_selon": "valdrik_m1_v1"
+  }
+]

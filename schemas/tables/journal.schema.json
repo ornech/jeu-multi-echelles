@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "journal",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "detenir_droits": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "placer_original": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "detenir_droits",
+    "placer_original"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "detenir_droits": "personnage",
+    "placer_original": "vaisseau"
+  },
+  "x-unique": [
+    [
+      "detenir_droits"
+    ],
+    [
+      "placer_original"
+    ]
+  ]
+}

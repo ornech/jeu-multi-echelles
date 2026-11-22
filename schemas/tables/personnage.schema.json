@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "personnage",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nom": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "etat": {
+      "type": "string",
+      "minLength": 1
+    },
+    "appartenir_equipage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "capturer_par_organisation": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "capturer_par_equipage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "controler": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "detenir_autorite_organisation": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "detenir_autorite_organisation_fonction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "detenir_autorite_organisation_duree": {
+      "type": "string",
+      "minLength": 1
+    },
+    "detenir_autorite_equipage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "detenir_autorite_equipage_fonction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "detenir_autorite_equipage_duree": {
+      "type": "string",
+      "minLength": 1
+    },
+    "preter_allegeance_personnage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "se_trouver_personnage": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "se_trouver_personnage"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "appartenir_equipage": "equipage",
+    "capturer_par_organisation": "organisation",
+    "capturer_par_equipage": "equipage",
+    "detenir_autorite_organisation": "organisation",
+    "detenir_autorite_equipage": "equipage",
+    "preter_allegeance_personnage": "organisation",
+    "se_trouver_personnage": "lieu"
+  },
+  "x-unique": [
+    [
+      "controler"
+    ]
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "regle_de_consignation",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type_de_fait": {
+      "type": "string",
+      "minLength": 1
+    },
+    "identifiant_de_message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classer_en": {
+      "type": "string",
+      "minLength": 1
+    },
+    "consigner_selon": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "classer_en",
+    "consigner_selon"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {
+    "classer_en": "categorie_d_entree",
+    "consigner_selon": "version_de_modele_de_robot"
+  },
+  "x-unique": []
+}

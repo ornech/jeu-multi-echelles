@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "annotation",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tick": {
+      "type": "string",
+      "minLength": 1
+    },
+    "annoter": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rediger_annotation": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "annoter",
+    "rediger_annotation"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "annoter": "entree",
+    "rediger_annotation": "personnage"
+  },
+  "x-unique": []
+}

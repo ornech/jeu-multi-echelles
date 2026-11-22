@@ -1,0 +1,68 @@
+[
+  {
+    "id": "fusion_reactor",
+    "designation": "equipment.fusion_reactor",
+    "categorie_de_systeme": "propulsion",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "thruster",
+    "designation": "equipment.thruster",
+    "categorie_de_systeme": "propulsion",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "generator",
+    "designation": "equipment.generator",
+    "categorie_de_systeme": "power",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "radiator",
+    "designation": "equipment.radiator",
+    "categorie_de_systeme": "heat_rejection",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "recycler",
+    "designation": "equipment.recycler",
+    "categorie_de_systeme": "life_support",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "hull",
+    "designation": "equipment.hull",
+    "categorie_de_systeme": "structure_armor",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "antenna",
+    "designation": "equipment.antenna",
+    "categorie_de_systeme": "sensors_comms",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "flight_computer",
+    "designation": "equipment.flight_computer",
+    "categorie_de_systeme": "navigation",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "hold",
+    "designation": "equipment.hold",
+    "categorie_de_systeme": "cargo",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "infirmary",
+    "designation": "equipment.infirmary",
+    "categorie_de_systeme": "medical",
+    "etat_initial": "operational"
+  },
+  {
+    "id": "airlock_control",
+    "designation": "equipment.airlock_control",
+    "categorie_de_systeme": "security",
+    "etat_initial": "operational"
+  }
+]

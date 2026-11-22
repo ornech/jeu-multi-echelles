@@ -333,3 +333,7 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | motif d'amorçage (seul motif sans définition préalable ; exception logique au principe « aucune donnée dans le code ») | `bootstrap` |
 | amorçage (entrée des faits de définition et de création dans un journal vide, par le chargeur) | `genesis` |
 
+| chargeur (lit les fichiers de données, les vérifie, les traduit en faits et les soumet au noyau ; crate `world`) | `loader` |
+| sources de données (contenu des fichiers lu en mémoire, avant vérification) | `Sources` |
+| emplacement des fichiers (schémas de table, catalogue, monde de référence) | `Layout` |
+| erreur de chargement (cause sans texte, fichier, ligne, colonne) | `LoadError` |

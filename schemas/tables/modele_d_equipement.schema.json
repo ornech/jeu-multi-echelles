@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "modele_d_equipement",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "categorie_de_systeme": {
+      "type": "string",
+      "minLength": 1
+    },
+    "etat_initial": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {},
+  "x-unique": []
+}

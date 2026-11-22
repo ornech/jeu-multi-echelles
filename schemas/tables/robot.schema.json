@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "robot",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "modules": {
+      "type": "string",
+      "minLength": 1
+    },
+    "installer_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "installer_version_tick_d_installation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "porter_memoire": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "servir_journal": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "servir_journal_date_de_synchronisation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "se_trouver_robot": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "equiper_robot": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "installer_version",
+    "servir_journal",
+    "se_trouver_robot",
+    "equiper_robot"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "installer_version": "version_de_modele_de_robot",
+    "porter_memoire": "memoire",
+    "servir_journal": "journal",
+    "se_trouver_robot": "lieu",
+    "equiper_robot": "interface"
+  },
+  "x-unique": [
+    [
+      "porter_memoire"
+    ],
+    [
+      "servir_journal"
+    ],
+    [
+      "equiper_robot"
+    ]
+  ]
+}

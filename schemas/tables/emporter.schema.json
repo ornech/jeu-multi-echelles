@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "emporter",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "systeme_prevu": {
+      "type": "string",
+      "minLength": 1
+    },
+    "modele_d_equipement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quantite": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "systeme_prevu",
+    "modele_d_equipement"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {
+    "systeme_prevu": "systeme_prevu",
+    "modele_d_equipement": "modele_d_equipement"
+  },
+  "x-unique": []
+}

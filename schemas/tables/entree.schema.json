@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "entree",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "categorie": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contenu": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tick": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contenir_entree": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ecrire_personnage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ecrire_robot": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "contenir_entree"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "contenir_entree": "journal",
+    "ecrire_personnage": "personnage",
+    "ecrire_robot": "robot"
+  },
+  "x-unique": []
+}

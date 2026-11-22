@@ -1,0 +1,14 @@
+[
+  {
+    "id": "valdrik_m1_v1.vessel.departure.occurred.base",
+    "nom": "base",
+    "source": "base",
+    "definir_message": "valdrik_m1_v1.vessel.departure.occurred"
+  },
+  {
+    "id": "valdrik_m1_v1.vessel.departure.occurred.tick",
+    "nom": "tick",
+    "source": "tick",
+    "definir_message": "valdrik_m1_v1.vessel.departure.occurred"
+  }
+]

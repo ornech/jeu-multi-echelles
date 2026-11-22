@@ -28,6 +28,6 @@ pub use fact::{
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
-pub use kernel::{Kernel, SubmitError};
+pub use kernel::{GenesisError, Kernel, SubmitError};
 pub use protocol::ParamSource;
 pub use registry::ParamKind;

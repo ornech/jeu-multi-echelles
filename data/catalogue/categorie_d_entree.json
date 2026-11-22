@@ -1,0 +1,18 @@
+[
+  {
+    "id": "navigation",
+    "designation": "category.navigation"
+  },
+  {
+    "id": "damage",
+    "designation": "category.damage"
+  },
+  {
+    "id": "cargo",
+    "designation": "category.cargo"
+  },
+  {
+    "id": "watch",
+    "designation": "category.watch"
+  }
+]

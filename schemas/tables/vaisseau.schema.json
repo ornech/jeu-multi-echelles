@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "vaisseau",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "identite_permanente": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nom": {
+      "type": "string",
+      "minLength": 1
+    },
+    "pavillon": {
+      "type": "string",
+      "minLength": 1
+    },
+    "amarrer": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "commander": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "constituer_lieu": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "exploiter": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "posseder_par_organisation": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "posseder_par_personnage": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "etre_de_type": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "constituer_lieu",
+    "etre_de_type"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "amarrer": "lieu",
+    "commander": "personnage",
+    "constituer_lieu": "lieu",
+    "exploiter": "equipage",
+    "posseder_par_organisation": "organisation",
+    "posseder_par_personnage": "personnage",
+    "etre_de_type": "type_de_vaisseau"
+  },
+  "x-unique": [
+    [
+      "constituer_lieu"
+    ],
+    [
+      "exploiter"
+    ]
+  ]
+}

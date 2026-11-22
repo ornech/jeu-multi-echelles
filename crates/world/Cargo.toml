@@ -1,0 +1,12 @@
+[package]
+name = "world"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kernel = { path = "../kernel" }
+jsonschema = { version = "0.62.0", default-features = false }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+kernel = { path = "../kernel", features = ["test-support"] }

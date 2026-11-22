@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "composant",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "etat": {
+      "type": "string",
+      "minLength": 1
+    },
+    "deposer_composant": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "installer_modele": {
+      "type": "string",
+      "minLength": 1
+    },
+    "integrer_composant": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "installer_modele"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "deposer_composant": "lieu",
+    "installer_modele": "modele_d_equipement",
+    "integrer_composant": "systeme"
+  },
+  "x-unique": []
+}

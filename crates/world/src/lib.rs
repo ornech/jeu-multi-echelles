@@ -1,0 +1,32 @@
+//! World loader: reads `data/catalogue/` and `data/monde-reference/`, checks
+//! them against `schemas/tables/`, turns them into facts and submits them to
+//! the kernel (`Kernel::from_genesis`). The kernel never reads a file; this
+//! crate is the only one that does, and the kernel does not depend on it.
+
+mod error;
+mod facts;
+mod sources;
+mod validate;
+
+#[cfg(test)]
+mod tests;
+
+pub use error::{Cause, LoadError, Location};
+pub use facts::build_facts;
+pub use sources::{Layout, Sources, Table, read_sources};
+pub use validate::validate;
+
+use kernel::Kernel;
+
+/// Checks `sources`, builds the facts and submits them. Nothing is submitted
+/// when the data is refused.
+pub fn load_sources(region: &str, sources: &Sources) -> Result<Kernel, LoadError> {
+    validate(sources)?;
+    let facts = build_facts(sources)?;
+    Kernel::from_genesis(region, facts).map_err(|e| LoadError::new(Cause::Genesis(e)))
+}
+
+/// Reads the files of `layout`, then loads them.
+pub fn load(region: &str, layout: &Layout) -> Result<Kernel, LoadError> {
+    load_sources(region, &read_sources(layout)?)
+}

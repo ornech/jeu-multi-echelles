@@ -1,0 +1,14 @@
+[
+  {
+    "id": "vessel",
+    "designation": "interface.vessel"
+  },
+  {
+    "id": "door",
+    "designation": "interface.door"
+  },
+  {
+    "id": "terminal",
+    "designation": "interface.terminal"
+  }
+]

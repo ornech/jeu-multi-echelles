@@ -1,0 +1,15 @@
+[
+  {
+    "id": 1,
+    "etablissement": "B1",
+    "quartier": "quartier-des-quais",
+    "archetype": "station-relais",
+    "contenir_lieu": null,
+    "controler_lieu": null
+  },
+  {
+    "id": 2,
+    "contenir_lieu": null,
+    "controler_lieu": null
+  }
+]

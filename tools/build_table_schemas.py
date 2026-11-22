@@ -1,0 +1,176 @@
+"""Génère les schémas de table (`schemas/tables/<table>.schema.json`) à partir du MLD tabulaire.
+
+Source unique : `specs/noyau/mld/mld.tsv` (lui-même engendré du MCD). Règles : `specs/noyau/monde-de-reference.md`,
+section 3.2. `python3 tools/build_table_schemas.py --check` échoue si les schémas ne sont pas à jour ;
+sans option, le script les réécrit.
+
+Compléments aux règles de la section 3.2 (écarts signalés à JF) :
+- une table du catalogue (CATALOGUE_TABLES) a des identifiants et des clés étrangères en chaînes non vides ;
+- une colonne de clé primaire composite se nomme d'après la table visée (`systeme_prevu`, `modele_d_equipement`), suivie de `_2` si la table est visée deux fois (RELIER) ;
+- trois attributs sont des entiers (INTEGER_ATTRIBUTES), le TSV n'ayant pas de types ;
+- chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur.
+"""
+
+import json
+import sys
+import unicodedata
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TSV = ROOT / "specs" / "noyau" / "mld" / "mld.tsv"
+OUT_DIR = ROOT / "schemas" / "tables"
+
+# Tables du catalogue : identifiant et clés étrangères vers elles en chaînes (le catalogue est écrit à la main).
+CATALOGUE_TABLES = {
+    "CATÉGORIE_D_ENTRÉE", "EMPORTER", "ÊTRE_AFFIRMABLE", "MODÈLE_D_ÉQUIPEMENT", "MODÈLE_DE_ROBOT", "MOTIF_DE_CRÉATION",
+    "PARAMÈTRE_AFFIRMABLE", "PARAMÈTRE_DE_MESSAGE", "RÈGLE_DE_CONSIGNATION", "SYSTÈME_PRÉVU",
+    "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
+}
+# Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
+INTEGER_ATTRIBUTES = {
+    ("EMPORTER", "quantité"),
+    ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
+    ("ROBOT", "tick d installation"),
+}
+
+
+class SchemaError(Exception):
+    """Le MLD ne permet pas de construire un schéma."""
+
+
+def ascii_name(text):
+    """Nom en ASCII minuscules, séparé par « _ »."""
+    stripped = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    return stripped.lower().replace(" ", "_").replace("'", "_")
+
+
+def read_rows(tsv_text):
+    lines = tsv_text.splitlines()
+    header = lines[0].split("\t")
+    rows = []
+    for line in lines[1:]:
+        cells = line.split("\t")
+        cells += [""] * (len(header) - len(cells))
+        rows.append(dict(zip(header, cells)))
+    return rows
+
+
+def type_for(table, target_is_catalogue_or_text, integer):
+    if integer:
+        return {"type": "integer", "minimum": 0}
+    if target_is_catalogue_or_text:
+        return {"type": "string", "minLength": 1}
+    return {"type": "integer", "minimum": 0}
+
+
+def build_schema(table, rows):
+    properties, required, references, unique = {}, [], {}, {}
+    composite = any(r["nature"] == "primary_foreign_key" for r in rows)
+
+    def add(key, schema, mandatory):
+        if key in properties:
+            raise SchemaError(f"{table} : colonne « {key} » en double")
+        properties[key] = schema
+        if mandatory:
+            required.append(key)
+
+    for r in rows:
+        nature, optional = r["nature"], r["optionality"] == "?"
+        if nature == "primary_key":
+            kind = {"type": "string", "minLength": 1} if table in CATALOGUE_TABLES else {"type": "integer", "minimum": 0}
+            add("id", kind, True)
+        elif nature == "primary_foreign_key":
+            target = r["adjacent source"]
+            key = ascii_name(target)
+            rank = 1
+            while key in properties:  # association réflexive (RELIER) : « interface », « interface_2 »
+                rank += 1
+                key = f"{ascii_name(target)}_{rank}"
+            add(key, type_for(table, target in CATALOGUE_TABLES, False), True)
+            references[key] = ascii_name(target)
+        elif nature in ("foreign_key", "ex_foreign_key"):
+            key = ascii_name(r["association name"])
+            target = r["adjacent source"]
+            text = nature == "ex_foreign_key" or target in CATALOGUE_TABLES
+            schema = type_for(table, text, False)
+            if optional:
+                schema = {"anyOf": [schema, {"type": "null"}]}
+            add(key, schema, not optional)
+            if nature == "foreign_key":
+                references[key] = ascii_name(target)
+            if r["unicities"]:
+                unique.setdefault(r["unicities"], []).append(key)
+        elif nature == "outer_attribute":
+            key = ascii_name(r["association name"]) + "_" + ascii_name(r["attribute"])
+            add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
+        elif nature in ("normal_attribute", "association_attribute"):
+            add(ascii_name(r["attribute"]), type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
+        else:
+            raise SchemaError(f"{table} : nature inconnue « {nature} »")
+    if composite and "id" in properties:
+        raise SchemaError(f"{table} : clé primaire simple et composite à la fois")
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": ascii_name(table),
+        "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": False,
+        "x-scope": "catalogue" if table in CATALOGUE_TABLES else "world",
+        "x-references": references,
+        "x-unique": [cols for _, cols in sorted(unique.items())],
+    }
+
+
+def generate(tsv_text):
+    """Contenu attendu : {nom de fichier: texte}."""
+    by_table = {}
+    for r in read_rows(tsv_text):
+        by_table.setdefault(r["this relation name"], []).append(r)
+    unknown = CATALOGUE_TABLES - set(by_table)
+    if unknown:
+        raise SchemaError(f"tables du catalogue absentes du MLD : {sorted(unknown)}")
+    files = {}
+    for table, rows in sorted(by_table.items()):
+        schema = build_schema(table, rows)
+        files[f"{ascii_name(table)}.schema.json"] = json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+    return files
+
+
+def stale_files(expected, out_dir=OUT_DIR):
+    stale = []
+    for name, text in expected.items():
+        path = out_dir / name
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            stale.append(name)
+    if out_dir.exists():
+        stale += [p.name for p in out_dir.glob("*.schema.json") if p.name not in expected]
+    return sorted(stale)
+
+
+def main(argv):
+    try:
+        expected = generate(TSV.read_text(encoding="utf-8"))
+    except SchemaError as error:
+        print(f"ERREUR : {error}")
+        return 1
+    if "--check" in argv:
+        stale = stale_files(expected)
+        if stale:
+            print("Schémas de table périmés : " + ", ".join(stale))
+            return 1
+        print(f"Schémas de table : {len(expected)} à jour")
+        return 0
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for p in OUT_DIR.glob("*.schema.json"):
+        if p.name not in expected:
+            p.unlink()
+    for name, text in expected.items():
+        (OUT_DIR / name).write_text(text, encoding="utf-8")
+    print(f"Schémas de table : {len(expected)} écrits dans {OUT_DIR.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

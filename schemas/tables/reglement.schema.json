@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "reglement",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parametres": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tick_d_entree_en_vigueur": {
+      "type": "string",
+      "minLength": 1
+    },
+    "edicter": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "edicter"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "edicter": "organisation"
+  },
+  "x-unique": []
+}

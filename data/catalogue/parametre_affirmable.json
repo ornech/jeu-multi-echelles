@@ -1,0 +1,14 @@
+[
+  {
+    "id": "vessel.departure.occurred.vessel",
+    "nom": "vessel",
+    "nature": "entity:vessel",
+    "decrire_parametre": "vessel.departure.occurred"
+  },
+  {
+    "id": "vessel.departure.occurred.base",
+    "nom": "base",
+    "nature": "text",
+    "decrire_parametre": "vessel.departure.occurred"
+  }
+]

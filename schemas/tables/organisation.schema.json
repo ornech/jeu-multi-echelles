@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "organisation",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "regir_organisation": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "regir_organisation"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "regir_organisation": "statuts"
+  },
+  "x-unique": [
+    [
+      "regir_organisation"
+    ]
+  ]
+}

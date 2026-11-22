@@ -1,0 +1,16 @@
+[
+  {
+    "id": 3,
+    "nom": "Alma",
+    "statut": "actif",
+    "etat": "valide",
+    "se_trouver_personnage": 2
+  },
+  {
+    "id": 4,
+    "nom": "Gabriel",
+    "statut": "actif",
+    "etat": "valide",
+    "se_trouver_personnage": 1
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "etre_affirmable",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "type_affirmable": {
+      "type": "string",
+      "minLength": 1
+    },
+    "categorie_d_entree": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "type_affirmable",
+    "categorie_d_entree"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {
+    "type_affirmable": "type_affirmable",
+    "categorie_d_entree": "categorie_d_entree"
+  },
+  "x-unique": []
+}
