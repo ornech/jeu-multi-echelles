@@ -34,6 +34,7 @@ fn place() -> FactPayload {
 fn character() -> FactPayload {
     FactPayload::CharacterCreationCompleted {
         character: CHARACTER,
+        name: "Name".to_string(),
         place: STATION,
         reason: common::reason(),
     }
@@ -148,6 +149,7 @@ fn mcd26_character_in_unknown_place_is_rejected() {
     record(&mut k, place()).unwrap();
     let p = FactPayload::CharacterCreationCompleted {
         character: CHARACTER,
+        name: "Name".to_string(),
         place: UNKNOWN,
         reason: common::reason(),
     };
@@ -161,6 +163,7 @@ fn mcd26_character_in_a_place_that_is_not_a_place_is_rejected() {
     record(&mut k, character()).unwrap();
     let p = FactPayload::CharacterCreationCompleted {
         character: EntityId(20),
+        name: "Name".to_string(),
         place: CHARACTER,
         reason: common::reason(),
     };
@@ -400,6 +403,7 @@ fn mcd23_a_second_original_in_the_same_vessel_is_rejected() {
         &mut k,
         FactPayload::CharacterCreationCompleted {
             character: EntityId(60),
+            name: "Name".to_string(),
             place: STATION,
             reason: common::reason(),
         },
@@ -558,6 +562,7 @@ fn mcd21_after_a_rights_transfer_the_robot_is_loyal_to_the_new_holder() {
         &mut k,
         FactPayload::CharacterCreationCompleted {
             character: HEIR,
+            name: "Name".to_string(),
             place: STATION,
             reason: common::reason(),
         },
@@ -980,6 +985,7 @@ fn a_place_constituted_by_no_vessel_stays_an_ordinary_place() {
         &mut k,
         FactPayload::CharacterCreationCompleted {
             character: EntityId(40),
+            name: "Name".to_string(),
             place: VESSEL_PLACE,
             reason: common::reason(),
         },

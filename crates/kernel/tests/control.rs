@@ -21,6 +21,7 @@ fn world() -> Kernel {
     for c in [ALMA, GABRIEL] {
         let p = FactPayload::CharacterCreationCompleted {
             character: c,
+            name: "Name".to_string(),
             place: BASE,
             reason: common::reason(),
         };
@@ -141,6 +142,7 @@ fn genesis_admits_the_assignment_and_the_query_writes_nothing() {
     });
     facts.push(FactPayload::CharacterCreationCompleted {
         character: ALMA,
+        name: "Name".to_string(),
         place: BASE,
         reason: common::genesis_reason(),
     });

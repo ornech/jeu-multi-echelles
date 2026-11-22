@@ -598,3 +598,44 @@ fn time_data_outside_the_schema_is_refused_with_its_place() {
         assert_eq!(loc.column.as_deref(), column, "{name}");
     }
 }
+
+// A character has a name: the loader refuses one without, and the fact carries it.
+#[test]
+fn a_character_without_a_name_is_refused_with_its_place_in_the_data() {
+    for case in ["absent", "null"] {
+        let mut s = sources();
+        let row = world_row(&mut s, "personnage", 3);
+        if case == "absent" {
+            row.as_object_mut().unwrap().remove("nom");
+        } else {
+            row["nom"] = Value::Null;
+        }
+        let e = refused(&s);
+        let expected = if case == "absent" {
+            Cause::CharacterWithoutName
+        } else {
+            Cause::SchemaViolation
+        };
+        assert_eq!(e.cause, expected, "{case}");
+        let loc = e.location.unwrap();
+        assert!(loc.file.ends_with("personnage.json"), "{case}");
+        assert_eq!(
+            (loc.line, loc.column.as_deref()),
+            (Some(1), Some("nom")),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn the_creation_fact_of_a_character_carries_its_name() {
+    let facts = build_facts(&sources()).unwrap();
+    let names: Vec<&str> = facts
+        .iter()
+        .filter_map(|f| match f {
+            FactPayload::CharacterCreationCompleted { name, .. } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(names, ["Alma", "Gabriel"]);
+}

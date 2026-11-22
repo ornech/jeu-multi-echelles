@@ -6,7 +6,7 @@ mod common;
 
 use kernel::{
     AuthorView, Claim, ClaimParams, ClaimValue, ContentView, EntityId, FactPayload, Intent,
-    IntentBody, Kernel, Owner, QueryRefusal,
+    IntentBody, Kernel, NamedEntity, Owner, ParamView, QueryRefusal,
 };
 
 fn nav() -> String {
@@ -46,6 +46,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
         },
         FactPayload::CharacterCreationCompleted {
             character: OWNER,
+            name: "Owner".to_string(),
             place: BASE,
             reason: reason(),
         },
@@ -69,6 +70,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
         },
         FactPayload::CharacterCreationCompleted {
             character: ALMA,
+            name: "Alma".to_string(),
             place: alma_place,
             reason: reason(),
         },
@@ -119,6 +121,7 @@ fn with_gabriel_aboard(k: &mut Kernel) {
         6,
         FactPayload::CharacterCreationCompleted {
             character: GABRIEL,
+            name: "Gabriel".to_string(),
             place: VESSEL_PLACE,
             reason: common::reason(),
         },
@@ -136,8 +139,40 @@ fn the_holder_aboard_reads_all_entries_as_a_view() {
         (e.index, e.tick, e.category.as_str()),
         (0, 5, nav().as_str())
     );
-    assert_eq!(e.author, AuthorView::Character(ALMA));
     assert!(matches!(e.content, ContentView::Claim(_)));
+}
+
+fn named(id: EntityId, name: &str) -> NamedEntity {
+    NamedEntity {
+        id,
+        name: name.to_string(),
+    }
+}
+
+// The view carries the name next to each identifier (A12: a name is world data, not translated).
+#[test]
+fn the_author_of_an_entry_carries_its_name() {
+    let k = world_with_entry();
+    let view = k.read_logbook(ALMA, None).unwrap();
+    assert_eq!(
+        view.entries[0].author,
+        AuthorView::Character(named(ALMA, "Alma"))
+    );
+}
+
+#[test]
+fn an_entity_parameter_of_a_claim_carries_its_id_and_its_name_a_text_stays_text() {
+    let k = world_with_entry();
+    let view = k.read_logbook(ALMA, None).unwrap();
+    let ContentView::Claim(claim) = &view.entries[0].content else {
+        panic!("a claim");
+    };
+    assert_eq!(claim.claim_type, claimed_type());
+    assert_eq!(
+        claim.params["vessel"],
+        ParamView::Entity(named(VESSEL, "Aube"))
+    );
+    assert_eq!(claim.params["base"], ParamView::Text("B1".to_string()));
 }
 
 #[test]
@@ -230,6 +265,7 @@ fn where_am_i_names_a_named_place_and_refuses_an_unnamed_one() {
         1,
         FactPayload::CharacterCreationCompleted {
             character: ALMA,
+            name: "Alma".to_string(),
             place: BASE,
             reason: common::reason(),
         },

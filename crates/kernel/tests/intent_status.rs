@@ -45,6 +45,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
         },
         FactPayload::CharacterCreationCompleted {
             character: OWNER,
+            name: "Name".to_string(),
             place: BASE,
             reason: reason(),
         },
@@ -68,6 +69,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
         },
         FactPayload::CharacterCreationCompleted {
             character: ALMA,
+            name: "Name".to_string(),
             place: alma_place,
             reason: reason(),
         },
@@ -168,6 +170,7 @@ fn the_tick_of_the_original_is_not_compared() {
         9,
         FactPayload::CharacterCreationCompleted {
             character: EntityId(7),
+            name: "Name".to_string(),
             place: VESSEL_PLACE,
             reason: common::reason(),
         },

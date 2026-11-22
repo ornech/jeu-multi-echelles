@@ -5,12 +5,12 @@
   "description": "A character asks to add an entry to a logbook: the category and the claim (type of the fact claimed and its parameters). The claim must conform to the schema of the type claimed, never be true (docs/decisions/2026-11-22-entrees-structurees-du-journal.md). The author is the character of the envelope. See specs/noyau/intention-ajout-entree.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["logbook", "category", "claim"],
+  "required": ["category", "claim"],
   "properties": {
     "logbook": {
       "type": "integer",
       "minimum": 0,
-      "description": "Entity identifier of the logbook that receives the entry."
+      "description": "Entity identifier of the logbook that receives the entry. Optional: by default, the logbook held by the character (same deduction as the read). A character who holds none is refused with author_not_rights_holder."
     },
     "category": { "type": "string", "minLength": 1 },
     "claim": {

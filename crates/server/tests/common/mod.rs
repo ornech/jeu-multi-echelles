@@ -277,6 +277,11 @@ impl WorldPort for Probe {
         self.note("where_am_i");
         self.kernel.lock().unwrap().where_am_i(character)
     }
+
+    fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
+        self.note("logbook_held_by");
+        self.kernel.lock().unwrap().logbook_held_by(character)
+    }
 }
 
 pub struct WorldRig {

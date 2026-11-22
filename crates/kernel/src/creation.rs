@@ -159,6 +159,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             character,
             place,
             reason,
+            ..
         } => {
             check_reason(&catalog, reason)?;
             fresh(&known, *character)?;
@@ -368,6 +369,22 @@ pub(crate) fn place_name(log: &FactLog, place: EntityId) -> Option<String> {
         }
         _ => None,
     })
+}
+
+/// Proper noun of a citable entity (character, vessel or place): its creation fact's name, or
+/// else the name of the vessel that constitutes the place. `None` for any other entity.
+pub(crate) fn name_of(log: &FactLog, entity: EntityId) -> Option<String> {
+    log.iter()
+        .find_map(|fact| match fact.payload() {
+            FactPayload::CharacterCreationCompleted {
+                character, name, ..
+            } if *character == entity => Some(name.clone()),
+            FactPayload::VesselRegistrationCompleted { vessel, name, .. } if *vessel == entity => {
+                Some(name.clone())
+            }
+            _ => None,
+        })
+        .or_else(|| place_name(log, entity))
 }
 
 /// Berth of a vessel: the one of its registration, until it departs.

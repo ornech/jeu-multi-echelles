@@ -186,7 +186,7 @@ impl Session {
     /// Asks to add a claim (`logbook.entry.add` v1). Without `id`, a fresh random one.
     pub async fn add_claim(
         &mut self,
-        logbook: u64,
+        logbook: Option<u64>,
         category: &str,
         claim_type: &str,
         params: Vec<(String, Value)>,
@@ -194,11 +194,14 @@ impl Session {
     ) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         let params: serde_json::Map<String, Value> = params.into_iter().collect();
-        let payload = json!({
-            "logbook": logbook,
+        let mut payload = json!({
             "category": category,
             "claim": {"type": claim_type, "params": params},
         });
+        // Without `logbook`, the server uses the one the character holds.
+        if let Some(logbook) = logbook {
+            payload["logbook"] = json!(logbook);
+        }
         self.call(Signed::IntentSubmit(SubmitBody {
             request,
             intent_id: id.unwrap_or_else(new_intent_id),

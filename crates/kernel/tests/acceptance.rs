@@ -159,6 +159,7 @@ fn vessel_with_captain_and_robot(
         },
         FactPayload::CharacterCreationCompleted {
             character,
+            name: "Name".to_string(),
             place: base,
             reason: reason(),
         },
@@ -235,6 +236,7 @@ impl KernelWorld {
         if fresh {
             self.record(FactPayload::CharacterCreationCompleted {
                 character,
+                name: name.to_string(),
                 place: base,
                 reason: common::reason(),
             });
@@ -427,6 +429,7 @@ fn character_in_vessel(world: &mut KernelWorld, name: String, vessel: String) {
     let character = world.id_of(&name);
     world.record(FactPayload::CharacterCreationCompleted {
         character,
+        name: name.clone(),
         place,
         reason: common::reason(),
     });
@@ -444,6 +447,7 @@ fn character_at_base(world: &mut KernelWorld, name: String, base: String) {
     let character = world.id_of(&name);
     world.record(FactPayload::CharacterCreationCompleted {
         character,
+        name: name.clone(),
         place,
         reason: common::reason(),
     });

@@ -39,7 +39,7 @@ Chaque message du client est une enveloppe de transport (`Frame`) :
 **`intent.submit`** : `body` = `{request, intent_id, intent: {type, type_version, payload}}`.
 - `request` : entier choisi par le client, répété dans la réponse, pour qu'il retrouve sa demande.
 - `intent_id` : identifiant choisi par le client (grammaire `^[A-Za-z0-9_-]{1,64}$`), dans l'objet signé ; le client tire 128 bits aléatoires par intention (base64url, 22 caractères), `--id` ne servant qu'à démontrer l'idempotence. Voir l'idempotence ci-dessous. Le renvoi après une coupure réseau garde le même identifiant.
-- `intent` : l'intention telle que le schéma `schemas/intents/logbook.entry.add.v1.schema.json` la décrit (charge utile `logbook`, `category`, `claim`). Aucun champ `character`, `origin`, `auth` : le serveur les remplit (personnage du compte, `origin: player`, `auth` reprise de l'enveloppe). Le `intent_id` de l'enveloppe d'intention est celui du client préfixé par le personnage (`<personnage>:<identifiant>`) : voir « Préfixe » ci-dessous. L'enveloppe d'intention validée (`envelope.schema.json`) n'est pas modifiée. Un champ en trop est refusé (`protocol.malformed`).
+- `intent` : l'intention telle que le schéma `schemas/intents/logbook.entry.add.v1.schema.json` la décrit (charge utile `logbook` facultatif, `category`, `claim` ; sans `logbook`, le journal détenu par le personnage). Aucun champ `character`, `origin`, `auth` : le serveur les remplit (personnage du compte, `origin: player`, `auth` reprise de l'enveloppe). Le `intent_id` de l'enveloppe d'intention est celui du client préfixé par le personnage (`<personnage>:<identifiant>`) : voir « Préfixe » ci-dessous. L'enveloppe d'intention validée (`envelope.schema.json`) n'est pas modifiée. Un champ en trop est refusé (`protocol.malformed`).
 
 **Idempotence** (décision de JF du 2026-11-22). La mémoire des intentions traitées est le journal de faits, pas la session. Un fait produit par une intention porte son identifiant (`produced_by`) ; le renvoi d'un identifiant, dans n'importe quelle session (après une coupure, par exemple), est reconnu dans le journal. Le serveur ne garde aucune mémoire d'intentions.
 
@@ -100,7 +100,7 @@ Le noyau ne fait aucune cryptographie : il reçoit `Intent{intent_id, character,
 | Vue | Champs | Contenu exclu |
 | --- | --- | --- |
 | `position` | `place` (entier : lieu du personnage) ; `name` (texte, nom propre du lieu, toujours présent) | tout autre personnage, tout fait, type de lieu, établissement, quartier, lieu englobant, occupants |
-| `logbook` | `entries` : liste ordonnée de `{index, category, tick, author, content}` ; `author` = `{character: entier}` ou `"robot"` ; `content` = `{claim: {type, params}}` ou `{message_id, params}` | identifiant de fait, cause du fait, droits sur le journal, entrées d'autres journaux |
+| `logbook` | `entries` : liste ordonnée de `{index, category, tick, author, content}` ; `author` = `{character: entier, name: texte}` ou `"robot"` ; `content` = `{claim: {type, params}}` ou `{message_id, params}` | identifiant de fait, cause du fait, droits sur le journal, entrées d'autres journaux |
 
 `index` est le rang de l'entrée dans le journal, pas un identifiant de fait. Le serveur construit la vue à partir des consultations du noyau (`location_of`, `logbook_entries`) ; il n'ajoute rien et ne relaie aucun fait.
 
@@ -128,6 +128,10 @@ Point restant, pour le code de l'étape suivante : le noyau doit offrir `control
 
 Le MCD de la vue 3 reçoit l'attribut `nom` de LIEU (accord explicite de JF, 2026-11-22) : nom propre, donnée du monde, non traduit. Le lieu que constitue un vaisseau porte le nom du vaisseau, lu à son enregistrement ; le chargeur refuse un lieu constitué par un vaisseau qui aurait son propre `nom` (une seule source). Tout autre lieu a un nom : le chargeur refuse un lieu sans nom (`world.place_without_name`), donc `name` est obligatoire dans la vue ; un journal de faits écrit par un autre moyen, qui contiendrait un lieu sans nom, reçoit le refus `place.unnamed` (jamais une vue vide). Le nom du lieu B1 (« Relais des Quais ») est validé par JF (2026-11-22), mais reste une fiction provisoire R5, marquée comme telle dans `monde-de-reference.md`. Le texte de la règle validée « où suis-je » ne change pas. Tests : le nom figure dans la vue ; lieu sans nom refusé ; mutation M24 (le nom du lieu) et M25 (lieu sans nom accepté). Le MLD et les schémas de table sont régénérés.
 
-## 10. Commandes du client et démonstration
+## 11. Noms dans la vue du journal et journal implicite
+
+Décisions de JF du 2026-11-22. La vue du journal porte le nom à côté de chaque identifiant (auteur personnage `{character, name}` ; paramètres `entity:*` `{id, name}` ; texte inchangé) ; les noms sont des données du monde, non traduites (A12). Le chargeur refuse un personnage sans nom ; `entity.unnamed` répond à un journal de faits qui en contiendrait un. Le fait `character.creation.completed` porte `name` (obligatoire). L'écriture sans `logbook` vise le journal détenu par le personnage ; sans journal détenu, rejet `logbook.author_not_rights_holder`. Schémas, exemples et MLD mis à jour ; texte des règles validées inchangé. Mutations M31 à M34 : `client-commandes.md`.
+
+## 12. Commandes du client et démonstration
 
 Voir `specs/noyau/client-commandes.md` (découpé pour tenir sous le plafond de mots).

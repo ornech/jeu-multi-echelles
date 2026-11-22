@@ -176,11 +176,13 @@ pub enum Author {
     Robot(RobotMarker),
 }
 
-/// `{ "character": <id> }`; any other field is refused, so reading is never ambiguous.
+/// `{ "character": <id>, "name": <proper noun> }`; any other field is refused, so reading is
+/// never ambiguous. The name is world data, not translated (A12).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CharacterAuthor {
     pub character: u64,
+    pub name: String,
 }
 
 /// The literal string `"robot"`.

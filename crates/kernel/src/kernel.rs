@@ -386,6 +386,11 @@ impl Kernel {
         query::read_logbook(&self.log, reader, logbook)
     }
 
+    /// The logbook `character` holds the rights of, if any (the deduction the read uses).
+    pub fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
+        query::logbook_held_by(&self.log, character)
+    }
+
     /// Query: the place where `character` is.
     pub fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         query::where_am_i(&self.log, character)
@@ -419,6 +424,7 @@ mod tests {
     fn character_with(reason: &str) -> FactPayload {
         FactPayload::CharacterCreationCompleted {
             character: EntityId(1),
+            name: "Name".to_string(),
             place: EntityId(2),
             reason: reason.to_string(),
         }

@@ -13,6 +13,7 @@
   "additionalProperties": false,
   "required": [
     "character",
+    "name",
     "place",
     "reason"
   ],
@@ -20,6 +21,11 @@
     "character": {
       "type": "integer",
       "minimum": 0
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Proper noun of the character: world data, not translated (A12)."
     },
     "place": {
       "type": "integer",

@@ -1,12 +1,13 @@
 //! Queries: pure reads of the fact log that write no fact and return views, never raw facts
 //! (`specs/noyau/squelette-protocole.md`; A15). They take `&Kernel`, so they cannot write.
 
+use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::creation::{self, EntityKind};
 use crate::entry;
-use crate::fact::{Claim, EntityId, EntryContent, FactPayload, MessageParams};
+use crate::fact::{ClaimValue, EntityId, EntryContent, FactPayload, MessageParams};
 use crate::fact_log::FactLog;
 
 /// Why a query returned no view. An identifier (`domain.cause`), never a text (A12).
@@ -22,6 +23,9 @@ pub enum QueryRefusal {
     /// The place has no name (neither its own nor a vessel's): the data loader forbids it, so
     /// this only answers a log written by other means.
     PlaceUnnamed,
+    /// An entity cited by an entry has no name: the data loader forbids it, so this only
+    /// answers a log written by other means.
+    EntityUnnamed,
 }
 
 impl QueryRefusal {
@@ -31,15 +35,38 @@ impl QueryRefusal {
             QueryRefusal::OriginalUnreachable => "logbook.original_unreachable",
             QueryRefusal::UnknownCharacter => "character.unknown",
             QueryRefusal::PlaceUnnamed => "place.unnamed",
+            QueryRefusal::EntityUnnamed => "entity.unnamed",
         }
     }
 }
 
-/// Author of an entry as the reader sees it: a character, or "a robot" without identity.
+/// An entity as the reader sees it: its identifier and its proper noun (world data, not
+/// translated: A12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedEntity {
+    pub id: EntityId,
+    pub name: String,
+}
+
+/// Author of an entry as the reader sees it: a named character, or "a robot" without identity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AuthorView {
-    Character(EntityId),
+    Character(NamedEntity),
     Robot,
+}
+
+/// A parameter of a claim in a view: an entity with its name, or a text left as text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ParamView {
+    Entity(NamedEntity),
+    Text(String),
+}
+
+/// A claim as the reader sees it: its type and its parameters by name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClaimView {
+    pub claim_type: String,
+    pub params: BTreeMap<String, ParamView>,
 }
 
 /// Answer to "where am I": the place identifier and its proper noun, nothing else.
@@ -53,7 +80,7 @@ pub struct PositionView {
 /// Content of an entry as the reader sees it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContentView {
-    Claim(Claim),
+    Claim(ClaimView),
     Message {
         message_id: String,
         params: MessageParams,
@@ -77,7 +104,7 @@ pub struct LogbookView {
 }
 
 /// Logbook of which `reader` holds the rights, if any (first one created).
-fn logbook_held_by(log: &FactLog, reader: EntityId) -> Option<EntityId> {
+pub(crate) fn logbook_held_by(log: &FactLog, reader: EntityId) -> Option<EntityId> {
     log.iter().find_map(|fact| match fact.payload() {
         FactPayload::LogbookCreationCompleted {
             logbook,
@@ -105,33 +132,56 @@ pub(crate) fn read_logbook(
     if here.is_none() || here != creation::original_place(log, logbook) {
         return Err(QueryRefusal::OriginalUnreachable);
     }
-    let entries = entry::entries_of(log, logbook)
-        .enumerate()
-        .filter_map(|(index, fact)| match fact.payload() {
-            FactPayload::LogbookEntryRecorded {
-                category,
-                author,
-                content,
-                ..
-            } => Some(EntryView {
-                index: index as u64,
-                category: category.clone(),
-                tick: fact.tick(),
-                author: match content {
-                    EntryContent::Character { .. } => AuthorView::Character(*author),
-                    EntryContent::Robot { .. } => AuthorView::Robot,
+    let named = |id: EntityId| {
+        creation::name_of(log, id)
+            .map(|name| NamedEntity { id, name })
+            .ok_or(QueryRefusal::EntityUnnamed)
+    };
+    let mut entries = Vec::new();
+    for (index, fact) in entry::entries_of(log, logbook).enumerate() {
+        let FactPayload::LogbookEntryRecorded {
+            category,
+            author,
+            content,
+            ..
+        } = fact.payload()
+        else {
+            continue;
+        };
+        let (author, content) = match content {
+            EntryContent::Character { claim } => {
+                let mut params = BTreeMap::new();
+                for (key, value) in &claim.params {
+                    let view = match value {
+                        ClaimValue::Entity(id) => ParamView::Entity(named(*id)?),
+                        ClaimValue::Text(t) => ParamView::Text(t.clone()),
+                    };
+                    params.insert(key.clone(), view);
+                }
+                (
+                    AuthorView::Character(named(*author)?),
+                    ContentView::Claim(ClaimView {
+                        claim_type: claim.claim_type.clone(),
+                        params,
+                    }),
+                )
+            }
+            EntryContent::Robot { message_id, params } => (
+                AuthorView::Robot,
+                ContentView::Message {
+                    message_id: message_id.clone(),
+                    params: params.clone(),
                 },
-                content: match content {
-                    EntryContent::Character { claim } => ContentView::Claim(claim.clone()),
-                    EntryContent::Robot { message_id, params } => ContentView::Message {
-                        message_id: message_id.clone(),
-                        params: params.clone(),
-                    },
-                },
-            }),
-            _ => None,
-        })
-        .collect();
+            ),
+        };
+        entries.push(EntryView {
+            index: index as u64,
+            category: category.clone(),
+            tick: fact.tick(),
+            author,
+            content,
+        });
+    }
     Ok(LogbookView { entries })
 }
 

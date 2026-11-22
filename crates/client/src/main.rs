@@ -41,8 +41,9 @@ enum Command {
     LogbookAdd {
         #[command(flatten)]
         link: Link,
+        /// Logbook number; by default the one held by the character.
         #[arg(long)]
-        logbook: u64,
+        logbook: Option<u64>,
         #[arg(long)]
         category: String,
         /// Claimed fact type, e.g. vessel.departure.occurred.

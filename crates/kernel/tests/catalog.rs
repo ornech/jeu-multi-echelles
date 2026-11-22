@@ -74,6 +74,7 @@ fn world_facts() -> Vec<FactPayload> {
         },
         FactPayload::CharacterCreationCompleted {
             character: CHARACTER,
+            name: "Name".to_string(),
             place: STATION,
             reason: common::reason(),
         },

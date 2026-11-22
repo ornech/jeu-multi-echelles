@@ -214,8 +214,8 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
     for r in by_id(w, "personnage") {
         out.push(typed(
             "character.creation.completed",
-            json!({"character": r.id("id")?, "place": r.id("se_trouver_personnage")?,
-                   "reason": reason}),
+            json!({"character": r.id("id")?, "name": r.row["nom"],
+                   "place": r.id("se_trouver_personnage")?, "reason": reason}),
         )?);
     }
     // Account attachments, after every character exists: column `controler` (opaque account id).

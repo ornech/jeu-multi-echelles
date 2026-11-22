@@ -221,6 +221,8 @@ pub enum FactPayload {
     /// `character.creation.completed` v1.
     CharacterCreationCompleted {
         character: EntityId,
+        /// Proper noun of the character (world data, not translated; A12): never empty.
+        name: String,
         /// SE_TROUVER_PERSONNAGE (1,1).
         place: EntityId,
         reason: String,
@@ -347,6 +349,7 @@ enum FactPayloadByType {
     #[serde(rename = "character.creation.completed")]
     CharacterCreationCompleted {
         character: EntityId,
+        name: String,
         place: EntityId,
         reason: String,
     },
@@ -695,7 +698,7 @@ mod tests {
     /// the `place` field of a character payload and ignore the others.
     #[test]
     fn the_envelope_type_chooses_the_variant() {
-        let json = r#"{"character":2,"place":1,"reason":"fresh_start"}"#;
+        let json = r#"{"character":2,"name":"Alma","place":1,"reason":"fresh_start"}"#;
         let payload = FactPayload::deserialize_typed(
             "character.creation.completed",
             1,
@@ -706,6 +709,7 @@ mod tests {
             payload,
             FactPayload::CharacterCreationCompleted {
                 character: EntityId(2),
+                name: String::from("Alma"),
                 place: EntityId(1),
                 reason: String::from("fresh_start"),
             }
@@ -756,7 +760,7 @@ mod tests {
             read(
                 "place.creation.completed",
                 1,
-                r#"{"character":2,"place":1,"reason":"fresh_start"}"#
+                r#"{"character":2,"name":"Alma","place":1,"reason":"fresh_start"}"#
             )
             .is_err()
         );

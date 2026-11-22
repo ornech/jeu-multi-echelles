@@ -21,6 +21,9 @@ msgstr "Le vaisseau {vessel} a quitté la base {base}."
 msgid "fact.vessel.arrival.occurred"
 msgstr "Le vaisseau {vessel} est arrivé à la base {base}."
 
+msgid "entity.unnamed"
+msgstr "Une entité citée par le journal n'a pas de nom."
+
 msgid "place.unnamed"
 msgstr "Ce lieu n'a pas de nom."
 
@@ -88,7 +91,7 @@ msgid "view.logbook.entry"
 msgstr "{index}. [{category}, tick {tick}] {author} : {text}"
 
 msgid "view.logbook.author.character"
-msgstr "personnage {character}"
+msgstr "{name}"
 
 msgid "view.logbook.author.robot"
 msgstr "un robot"

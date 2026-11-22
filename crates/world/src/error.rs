@@ -59,6 +59,8 @@ pub enum Cause {
     PlaceNamedTwice,
     /// A place that no vessel constitutes has no name.
     PlaceWithoutName,
+    /// A character has no name (world data, not translated).
+    CharacterWithoutName,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// The kernel refused the facts.
@@ -91,6 +93,7 @@ impl Cause {
             Cause::NoCreationReason => "world.no_creation_reason",
             Cause::PlaceNamedTwice => "world.place_named_twice",
             Cause::PlaceWithoutName => "world.place_without_name",
+            Cause::CharacterWithoutName => "world.character_without_name",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::Genesis(_) => "world.genesis_refused",
         }

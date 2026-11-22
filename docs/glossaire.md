@@ -137,6 +137,11 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | vue (projection destinée au client, schéma de `schemas/views/`) | `View` |
 | vue « où suis-je » (lieu et nom propre du lieu) | `PositionView` |
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
+| entité nommée dans une vue (identifiant et nom propre, donnée du monde non traduite) | `NamedEntity` |
+| paramètre d'affirmation dans une vue (entité nommée ou texte) | `ParamView` |
+| refus : une entité citée par une entrée n'a pas de nom | `QueryRefusal::EntityUnnamed` (`entity.unnamed`) |
+| journal détenu par un personnage (défaut de l'écriture et de la lecture) | `logbook_held_by` |
+| refus du chargeur : personnage sans nom | `Cause::CharacterWithoutName` |
 | clé d'appareil du client (fichier en mode 0600) | `KeyError`, `generate`, `load` (crate `client`) |
 | identifiant d'intention tiré par le client (128 bits) | `new_intent_id` |
 | catalogue de traduction du client (lit `locale/fr.po`) | `Catalog` (crate `client`) |

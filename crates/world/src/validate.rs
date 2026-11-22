@@ -278,6 +278,18 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
             }
         }
     }
+    if let Some(t) = src.world.get("personnage") {
+        for (i, row) in t.rows.iter().enumerate() {
+            if is_null(row.get("nom")) {
+                return Err(LoadError::at(
+                    Cause::CharacterWithoutName,
+                    &t.file,
+                    Some(i + 1),
+                    Some("nom"),
+                ));
+            }
+        }
+    }
     if let Some(t) = src.world.get("vaisseau") {
         let flights = src.world.get("segment_trajectoire");
         for (i, row) in t.rows.iter().enumerate() {

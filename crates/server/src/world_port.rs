@@ -28,6 +28,8 @@ pub trait WorldPort: Send {
         logbook: Option<EntityId>,
     ) -> Result<LogbookView, QueryRefusal>;
     fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal>;
+    /// The logbook the character holds the rights of: the default of an intent without logbook.
+    fn logbook_held_by(&self, character: EntityId) -> Option<EntityId>;
 }
 
 /// Server time to world time: one region tick lasts `region_tick_ms` of server clock, and world
@@ -84,5 +86,9 @@ impl WorldPort for Kernel {
 
     fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         Kernel::where_am_i(self, character)
+    }
+
+    fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
+        Kernel::logbook_held_by(self, character)
     }
 }

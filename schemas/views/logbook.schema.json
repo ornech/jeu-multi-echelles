@@ -56,12 +56,18 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "character"
+                  "character",
+                  "name"
                 ],
                 "properties": {
                   "character": {
                     "type": "integer",
                     "minimum": 0
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Proper noun of the character: world data, not translated (A12)."
                   }
                 }
               }
@@ -89,7 +95,34 @@
                         "minLength": 1
                       },
                       "params": {
-                        "type": "object"
+                        "type": "object",
+                        "additionalProperties": {
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "description": "Parameter of nature entity:*: the identifier and the proper noun (world data, not translated)."
+                            }
+                          ],
+                          "description": "An entity (identifier and name) or a text, as the type claimed declares."
+                        }
                       }
                     }
                   }

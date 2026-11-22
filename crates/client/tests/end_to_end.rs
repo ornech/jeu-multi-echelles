@@ -50,6 +50,9 @@ impl WorldPort for WithGabrielAccount {
     fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         WorldPort::where_am_i(&self.0, character)
     }
+    fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
+        WorldPort::logbook_held_by(&self.0, character)
+    }
 }
 
 fn key(seed: u8) -> SigningKey {
@@ -128,7 +131,7 @@ async fn alma_and_gabriel_over_the_network() {
 
     let a = alma
         .add_claim(
-            LOGBOOK_OF_ALMA,
+            None,
             "navigation",
             "vessel.departure.occurred",
             departure(),
@@ -139,7 +142,7 @@ async fn alma_and_gabriel_over_the_network() {
     assert_eq!(text(&catalog, &a), "Intention acceptée.");
     let b = alma
         .add_claim(
-            LOGBOOK_OF_ALMA,
+            None,
             "navigation",
             "vessel.arrival.occurred",
             departure(),
@@ -151,11 +154,11 @@ async fn alma_and_gabriel_over_the_network() {
 
     let read = text(&catalog, &alma.read_logbook(None).await.unwrap());
     assert!(
-        read.contains("Le vaisseau 5 a quitté la base B1."),
+        read.contains("Alma : Le vaisseau Aube a quitté la base B1."),
         "{read}"
     );
     assert!(
-        read.contains("Le vaisseau 5 est arrivé à la base B1."),
+        read.contains("Alma : Le vaisseau Aube est arrivé à la base B1."),
         "{read}"
     );
     assert_eq!(read.lines().count(), 2, "{read}");
@@ -164,7 +167,7 @@ async fn alma_and_gabriel_over_the_network() {
     for _ in 0..2 {
         let r = alma
             .add_claim(
-                LOGBOOK_OF_ALMA,
+                None,
                 "navigation",
                 "vessel.departure.occurred",
                 departure(),

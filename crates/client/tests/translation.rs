@@ -26,6 +26,7 @@ fn every_query_refusal_is_translated() {
         QueryRefusal::OriginalUnreachable,
         QueryRefusal::UnknownCharacter,
         QueryRefusal::PlaceUnnamed,
+        QueryRefusal::EntityUnnamed,
     ];
     assert_eq!(
         untranslated(all.iter().map(|r| r.reason())),

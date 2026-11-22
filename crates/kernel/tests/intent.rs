@@ -43,6 +43,7 @@ fn world() -> Kernel {
         },
         FactPayload::CharacterCreationCompleted {
             character: OWNER,
+            name: "Name".to_string(),
             place: BASE,
             reason: reason(),
         },
@@ -66,6 +67,7 @@ fn world() -> Kernel {
         },
         FactPayload::CharacterCreationCompleted {
             character: ALMA,
+            name: "Name".to_string(),
             place: VESSEL_PLACE,
             reason: reason(),
         },

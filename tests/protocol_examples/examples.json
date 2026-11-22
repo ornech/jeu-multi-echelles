@@ -10,5 +10,5 @@
  ["intent.result", {"type":"intent.result","request":7,"outcome":"rejected","reason":"logbook.author_not_rights_holder"}],
  ["refusal", {"type":"refusal","reason":"auth.bad_proof"}],
  ["views/position", {"type":"view","request":8,"view":"position","place":4,"name":"Aube"}],
- ["views/logbook", {"type":"view","request":8,"view":"logbook","entries":[{"index":0,"category":"note","tick":5,"author":{"character":1},"content":{"claim":{"type":"x.y","params":{"a":1}}}},{"index":1,"category":"note","tick":6,"author":"robot","content":{"message_id":"m.id","params":{}}}]}]
+ ["views/logbook", {"type":"view","request":8,"view":"logbook","entries":[{"index":0,"category":"note","tick":5,"author":{"character":1,"name":"Alma"},"content":{"claim":{"type":"x.y","params":{"a":{"id":2,"name":"Aube"},"b":"B1"}}}},{"index":1,"category":"note","tick":6,"author":"robot","content":{"message_id":"m.id","params":{}}}]}]
 ]

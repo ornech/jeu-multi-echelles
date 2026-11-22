@@ -28,7 +28,8 @@ pub(crate) struct World {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AddPayload {
-    logbook: u64,
+    /// Absent: the logbook the character holds (same deduction as the read).
+    logbook: Option<u64>,
     category: String,
     claim: Claim,
 }
@@ -117,12 +118,28 @@ fn submit(
     };
     // The kernel identifier is prefixed by the character, not the account: a character that
     // changes hands keeps its history (S11 f).
+    let Some(logbook) = payload
+        .logbook
+        .map(EntityId)
+        .or_else(|| port.logbook_held_by(character))
+    else {
+        // No logbook held: the refusal of a foreign logbook, so no oracle.
+        return ServerMessage::IntentResult {
+            request,
+            outcome: Outcome::Rejected,
+            reason: Some(
+                kernel::IntentRejection::AuthorNotRightsHolder
+                    .reason()
+                    .to_owned(),
+            ),
+        };
+    };
     let intent = Intent {
         intent_id: format!("{}:{}", character.0, body.intent_id),
         character,
         session_character: character,
         body: kernel::IntentBody::LogbookEntryAdd {
-            logbook: EntityId(payload.logbook),
+            logbook,
             category: payload.category,
             claim: payload.claim,
         },
@@ -157,16 +174,19 @@ fn entry(e: kernel::EntryView) -> Entry {
         category: e.category,
         tick: e.tick,
         author: match e.author {
-            kernel::AuthorView::Character(c) => {
-                Author::Character(CharacterAuthor { character: c.0 })
-            }
+            kernel::AuthorView::Character(c) => Author::Character(CharacterAuthor {
+                character: c.id.0,
+                name: c.name,
+            }),
             kernel::AuthorView::Robot => Author::Robot(RobotMarker::Robot),
         },
         content: match e.content {
             kernel::ContentView::Claim(c) => Content::Claim(ClaimContent {
                 claim: protocol::message::Claim {
                     kind: c.claim_type,
-                    params: serde_json::to_value(c.params).expect("claim parameters"),
+                    params: serde_json::Value::Object(
+                        c.params.into_iter().map(|(k, v)| (k, param(v))).collect(),
+                    ),
                 },
             }),
             kernel::ContentView::Message { message_id, params } => {
@@ -176,5 +196,13 @@ fn entry(e: kernel::EntryView) -> Entry {
                 })
             }
         },
+    }
+}
+
+/// A claim parameter on the wire: `{"id", "name"}` for an entity, a string for a text.
+fn param(v: kernel::ParamView) -> serde_json::Value {
+    match v {
+        kernel::ParamView::Entity(e) => serde_json::json!({"id": e.id.0, "name": e.name}),
+        kernel::ParamView::Text(t) => serde_json::Value::String(t),
     }
 }

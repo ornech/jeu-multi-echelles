@@ -6,9 +6,15 @@ use serde_json::Value;
 
 use crate::catalog::{Catalog, Rendered};
 
+/// An entity parameter `{"id", "name"}` shows its name (world data, not translated); a text
+/// stays text.
 fn param(value: &Value) -> String {
     match value {
         Value::String(s) => s.clone(),
+        Value::Object(o) => match o.get("name") {
+            Some(Value::String(name)) => name.clone(),
+            _ => value.to_string(),
+        },
         other => other.to_string(),
     }
 }
@@ -52,10 +58,9 @@ fn literal(text: String) -> Rendered {
 
 fn entry(catalog: &Catalog, e: &Entry) -> Rendered {
     let author = match &e.author {
-        Author::Character(c) => catalog.render(
-            "view.logbook.author.character",
-            &[("character", c.character.to_string())],
-        ),
+        Author::Character(c) => {
+            catalog.render("view.logbook.author.character", &[("name", c.name.clone())])
+        }
         Author::Robot(_) => catalog.render("view.logbook.author.robot", &[]),
     };
     let text = match &e.content {

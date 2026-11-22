@@ -58,10 +58,12 @@ fn a_view_content_with_both_claim_and_message_id_is_refused() {
 #[test]
 fn an_author_with_an_extra_field_is_refused() {
     use protocol::message::Author;
-    assert!(rejects::<Author>(r#"{"character":1,"x":2}"#));
+    assert!(rejects::<Author>(r#"{"character":1,"name":"Alma","x":2}"#));
     assert!(rejects::<Author>(r#""human""#));
     assert!(serde_json::from_str::<Author>(r#""robot""#).is_ok());
-    assert!(serde_json::from_str::<Author>(r#"{"character":1}"#).is_ok());
+    assert!(serde_json::from_str::<Author>(r#"{"character":1,"name":"Alma"}"#).is_ok());
+    // The name is part of the view: an author without a name is refused.
+    assert!(rejects::<Author>(r#"{"character":1}"#));
 }
 
 #[test]

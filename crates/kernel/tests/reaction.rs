@@ -42,6 +42,7 @@ fn add_vessel(
     let facts = [
         FactPayload::CharacterCreationCompleted {
             character: EntityId(character),
+            name: "Name".to_string(),
             place: STATION,
             reason: reason(),
         },

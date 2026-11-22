@@ -61,7 +61,7 @@ fn an_accepted_intent_writes_one_entry_whose_author_is_the_character_of_the_acco
     let e = entries(&logbook(&mut c, 8, None));
     assert_eq!(e.len(), 1);
     match &e[0].author {
-        Author::Character(a) => assert_eq!(a.character, ALMA),
+        Author::Character(a) => assert_eq!((a.character, a.name.as_str()), (ALMA, "Alma")),
         other => panic!("{other:?}"),
     }
 }
@@ -611,4 +611,59 @@ fn s11g_the_world_lock_is_taken_once_per_message() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/service.rs");
     let text = std::fs::read_to_string(&path).unwrap();
     assert_eq!(text.matches(".lock()").count(), 1, "one guard per message");
+}
+
+fn without_logbook() -> Value {
+    let mut p = departure("B1");
+    p.as_object_mut().unwrap().remove("logbook");
+    p
+}
+
+// An intent without `logbook` goes to the logbook the character holds (same deduction as the read).
+#[test]
+fn an_intent_without_logbook_goes_to_the_logbook_the_character_holds() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let before = r.probe.fact_count();
+    assert_eq!(submit(&mut c, 1, "a1", without_logbook()).send, accepted(1));
+    assert_eq!(r.probe.fact_count(), before + 1);
+    assert_eq!(entries(&logbook(&mut c, 2, Some(LOGBOOK))).len(), 1);
+}
+
+// A character who holds no logbook gets the refusal of a foreign logbook: no oracle.
+#[test]
+fn an_intent_without_logbook_from_a_character_who_holds_none_is_refused_like_a_foreign_logbook() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    *r.probe.control.lock().unwrap() = Some([(ACCOUNT.to_owned(), 4)].into_iter().collect());
+    let before = r.probe.fact_count();
+    let implicit = submit(&mut c, 1, "a1", without_logbook());
+    let foreign = submit(&mut c, 2, "a2", departure("B1"));
+    assert_eq!(
+        implicit.send,
+        rejected(1, "logbook.author_not_rights_holder")
+    );
+    assert_eq!(
+        foreign.send,
+        rejected(2, "logbook.author_not_rights_holder")
+    );
+    assert_eq!(r.probe.fact_count(), before);
+}
+
+// The view carries the names: author, and entity parameters as {id, name}; a text stays text.
+#[test]
+fn the_logbook_view_carries_names_next_to_identifiers() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    submit(&mut c, 1, "a1", departure("B1"));
+    let e = entries(&logbook(&mut c, 2, None));
+    let Author::Character(a) = &e[0].author else {
+        panic!("a character");
+    };
+    assert_eq!((a.character, a.name.as_str()), (ALMA, "Alma"));
+    let protocol::message::Content::Claim(c) = &e[0].content else {
+        panic!("a claim");
+    };
+    assert_eq!(c.claim.params["vessel"], json!({"id": 5, "name": "Aube"}));
+    assert_eq!(c.claim.params["base"], json!("B1"));
 }
