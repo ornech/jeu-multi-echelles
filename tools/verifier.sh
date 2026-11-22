@@ -80,4 +80,7 @@ for f in $mcd_files; do
 done
 echo "Mocodo : $mcd_count vue(s) compilée(s)"
 
+# 5. Generated MLD: specs/noyau/mld/ must match what tools/build_mld.py produces from the views.
+python3 tools/build_mld.py --check || { echo "ECHEC MLD : régénérer avec python3 tools/build_mld.py"; exit 1; }
+
 echo "Vérification complète : OK"

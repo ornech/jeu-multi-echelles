@@ -1,0 +1,102 @@
+this relation name	attribute	optionality	unicities	nature	is primary	adjacent source	outer source	association name	datatype	leg note
+ALARME	id alarme	!		primary_key	True					
+ALARME	niveau			normal_attribute	False					
+ALARME	tick			normal_attribute	False					
+ALARME	id composant	!		foreign_key	False	COMPOSANT	COMPOSANT	CONCERNER		
+ANNOTATION	id annotation	!		primary_key	True					
+ANNOTATION	note			normal_attribute	False					
+ANNOTATION	tick			normal_attribute	False					
+ANNOTATION	id entrée	!		foreign_key	False	ENTRÉE	ENTRÉE	ANNOTER		
+ANNOTATION	id personnage	!		foreign_key	False	PERSONNAGE	PERSONNAGE	RÉDIGER_ANNOTATION		
+COMPOSANT	id composant	!		primary_key	True					
+COMPOSANT	état			normal_attribute	False					
+COMPOSANT	id lieu	?		foreign_key	False	LIEU	LIEU	DÉPOSER_COMPOSANT		
+COMPOSANT	id système	?		foreign_key	False	SYSTÈME	SYSTÈME	INTÉGRER_COMPOSANT		
+ENTRÉE	id entrée	!		primary_key	True					
+ENTRÉE	catégorie			normal_attribute	False					
+ENTRÉE	contenu			normal_attribute	False					
+ENTRÉE	tick			normal_attribute	False					
+ENTRÉE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	CONTENIR_ENTRÉE		
+ENTRÉE	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	ÉCRIRE_PERSONNAGE		
+ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT		
+ÉQUIPAGE	id équipage	!		primary_key	True					
+ÉQUIPAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	PRÊTER_ALLÉGEANCE_ÉQUIPAGE		
+ÉQUIPAGE	id statuts	!	1	foreign_key	False	STATUTS	STATUTS	RÉGIR_ÉQUIPAGE		
+INTERFACE	id interface	!		primary_key	True					
+INTERFACE	type			normal_attribute	False					
+INTERFACE	id lieu	?		foreign_key	False	LIEU	LIEU	ÉQUIPER_LIEU		
+JOURNAL	id journal	!		primary_key	True					
+JOURNAL	id personnage	!	1	foreign_key	False	PERSONNAGE	PERSONNAGE	DÉTENIR_DROITS		
+JOURNAL	id vaisseau	!	2	foreign_key	False	VAISSEAU	VAISSEAU	PLACER_ORIGINAL		
+LIEU	id lieu	!		primary_key	True					
+LIEU	établissement			normal_attribute	False					
+LIEU	quartier			normal_attribute	False					
+LIEU	archétype			normal_attribute	False					
+LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU		
+LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	CONTRÔLER_LIEU		
+MÉMOIRE	id mémoire	!		primary_key	True					
+MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
+ORGANISATION	id organisation	!		primary_key	True					
+ORGANISATION	type			normal_attribute	False					
+ORGANISATION	id statuts	!	1	foreign_key	False	STATUTS	STATUTS	RÉGIR_ORGANISATION		
+PERSONNAGE	id personnage	!		primary_key	True					
+PERSONNAGE	statut			normal_attribute	False					
+PERSONNAGE	état			normal_attribute	False					
+PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	APPARTENIR_ÉQUIPAGE		
+PERSONNAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	CAPTURER_PAR_ORGANISATION		
+PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	CAPTURER_PAR_ÉQUIPAGE		
+PERSONNAGE	id compte	?	1	ex_foreign_key	False	JOUEUR	JOUEUR	CONTRÔLER		
+PERSONNAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	DÉTENIR_AUTORITÉ_ORGANISATION		
+PERSONNAGE	fonction			outer_attribute	False			DÉTENIR_AUTORITÉ_ORGANISATION		
+PERSONNAGE	durée			outer_attribute	False			DÉTENIR_AUTORITÉ_ORGANISATION		
+PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	DÉTENIR_AUTORITÉ_ÉQUIPAGE		
+PERSONNAGE	fonction			outer_attribute	False			DÉTENIR_AUTORITÉ_ÉQUIPAGE		
+PERSONNAGE	durée			outer_attribute	False			DÉTENIR_AUTORITÉ_ÉQUIPAGE		
+PERSONNAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	PRÊTER_ALLÉGEANCE_PERSONNAGE		
+PERSONNAGE	id lieu	!		foreign_key	False	LIEU	LIEU	SE_TROUVER_PERSONNAGE		
+PIÈCE	id pièce	!		primary_key	True					
+PIÈCE	type (manifeste ; données de vol ; plan de vol…)			normal_attribute	False					
+PIÈCE	contenu			normal_attribute	False					
+PIÈCE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	JOINDRE_PIÈCE		
+RÈGLEMENT	id règlement	!		primary_key	True					
+RÈGLEMENT	type			normal_attribute	False					
+RÈGLEMENT	paramètres			normal_attribute	False					
+RÈGLEMENT	tick d'entrée en vigueur			normal_attribute	False					
+RÈGLEMENT	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	ÉDICTER		
+RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
+RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
+ROBOT	id robot	!		primary_key	True					
+ROBOT	modules			normal_attribute	False					
+ROBOT	id mémoire	?	1	foreign_key	False	MÉMOIRE	MÉMOIRE	PORTER_MÉMOIRE		
+ROBOT	id journal	!	2	foreign_key	False	JOURNAL	JOURNAL	SERVIR_JOURNAL		
+ROBOT	date de synchronisation			outer_attribute	False			SERVIR_JOURNAL		
+ROBOT	id lieu	!		foreign_key	False	LIEU	LIEU	SE_TROUVER_ROBOT		
+ROBOT	id interface	!	3	foreign_key	False	INTERFACE	INTERFACE	ÉQUIPER_ROBOT		
+SEGMENT_TRAJECTOIRE	id segment	!		primary_key	True					
+SEGMENT_TRAJECTOIRE	tick de début			normal_attribute	False					
+SEGMENT_TRAJECTOIRE	état cinématique			normal_attribute	False					
+SEGMENT_TRAJECTOIRE	manœuvre			normal_attribute	False					
+SEGMENT_TRAJECTOIRE	id vaisseau	?	1	foreign_key	False	VAISSEAU	VAISSEAU	EN_VOL		
+SEGMENT_TRAJECTOIRE	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	SUIVRE		
+STATUTS	id statuts	!		primary_key	True					
+STATUTS	chef			normal_attribute	False					
+STATUTS	intérim			normal_attribute	False					
+STATUTS	succession			normal_attribute	False					
+STATUTS	admission			normal_attribute	False					
+STATUTS	révision			normal_attribute	False					
+SYSTÈME	id système	!		primary_key	True					
+SYSTÈME	catégorie			normal_attribute	False					
+SYSTÈME	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	COMPRENDRE_SYSTÈME		
+S_APPLIQUER	id règlement	!		primary_foreign_key	True	RÈGLEMENT	RÈGLEMENT	S_APPLIQUER		
+S_APPLIQUER	id lieu	!		primary_foreign_key	True	LIEU	LIEU	S_APPLIQUER		
+VAISSEAU	id vaisseau	!		primary_key	True					
+VAISSEAU	identité permanente			normal_attribute	False					
+VAISSEAU	nom			normal_attribute	False					
+VAISSEAU	pavillon			normal_attribute	False					
+VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	AMARRER		
+VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	COMMANDER		
+VAISSEAU	id lieu	!	1	foreign_key	False	LIEU	LIEU	CONSTITUER_LIEU		
+VAISSEAU	id équipage	?	2	foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	EXPLOITER		
+VAISSEAU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_PAR_ORGANISATION		
+VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_PAR_PERSONNAGE		
+VAISSEAU	id type de vaisseau	!		ex_foreign_key	False	TYPE_DE_VAISSEAU	TYPE_DE_VAISSEAU	ÊTRE_DE_TYPE
