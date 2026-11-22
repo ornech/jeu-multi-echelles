@@ -8,6 +8,9 @@ Architecture complète : `docs/architecture.md`. La lire avant toute proposition
 
 ## Statut
 Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `specs/`.
+Méthode : spécification juste à temps, un module à la fois (`docs/decisions/2026-11-22-methode-juste-a-temps.md`).
+Plafond : environ 3 000 mots par spécification de module ; au-delà, découper.
+L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandonnée) : aucun travail dessus.
 
 ## Règles non négociables
 - Aucune règle de jeu sans source. Une règle vit dans `regles/` (données), avec `source` et `cas_historique_de_validation`. Seule exception : la fiction documentée, provisoire (voir « Portée du réalisme »).
@@ -64,4 +67,5 @@ Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `sp
 - Exception encadrée : une règle juridique dont aucune source n'est disponible peut être consignée comme *fiction documentée, provisoire*. Elle est marquée comme telle dans sa fiche et dans `regles/`, liste ce qui manque pour la sourcer, et est remplacée par `/changer-decision` dès qu'une source est trouvée. Cette exception ne s'étend ni aux comportements sociaux, économiques, militaires ou politiques, ni à la physique du cadre.
 
 ## Vérification
+- Avant chaque commit : `bash tools/verifier.sh` (tests Rust, tests Python, `tools/check_docs.py`). Elle n'ignore jamais un échec, affiche le nombre de tests de chaque suite ; 0 test est accepté tant qu'aucun crate Rust n'existe, ensuite un crate sans test la fait échouer.
 - Après toute modification de `docs/`, `specs/` ou `schemas/`, lancer `python3 tools/check_docs.py` et corriger les erreurs avant de rendre la main.

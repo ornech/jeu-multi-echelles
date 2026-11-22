@@ -1,6 +1,6 @@
 # Feuille de route — jeu de stratégie multi-échelles
 
-Mise à jour : 2026-11-21 · Phase en cours : **1. Noyau minimal**
+Mise à jour : 2026-11-22 · Phase en cours : **1. Noyau minimal**
 
 Le projet avance en sept phases, numérotées de 0 à 6. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
@@ -31,26 +31,28 @@ flowchart LR
 ## Étape en cours
 
 - Phase : 1
-- Étape : spécifier le noyau minimal avant tout code
+- Étape : plan de code du module hasard à compteur (spécification juste à temps, un module à la fois)
 
 ### De la décision au code
 
 | Ordre | Étape | Fichier | État |
 | --- | --- | --- | --- |
-| 1 | Langage du noyau | docs/decisions/2026-11-21-langage-du-noyau.md |  |
-| 2 | Conventions Rust | docs/decisions/2026-11-21-conventions-rust.md |  |
-| 3 | Hasard à compteur | specs/noyau/hasard-a-compteur.md |  |
-| 4 | Temps logique et ticks | specs/noyau/temps-logique-et-ticks.md |  |
-| 5 | Journal et instantanés | specs/noyau/journal-et-instantanes.md |  |
-| 6 | Conservation | specs/noyau/conservation.md |  |
-| 7 | Noyau no_std | docs/decisions/2026-11-21-noyau-no-std.md |  |
-| 8 | Structure du dépôt | specs/noyau/structure-du-depot.md |  |
-| 9 | État du projet (outil) | specs/outils/etat-du-projet.md |  |
-| 10 | Entités (identifiants) | specs/noyau/entites.md |  |
-| 11 | Monde jouet | - | à écrire |
-| 12 | Banc d'essai G1 | - | à écrire |
-| 13 | Plan de code validé par JF | - | à faire |
-| 14 | Code et tests | - | à faire |
+| 1 | Méthode juste à temps | docs/decisions/2026-11-22-methode-juste-a-temps.md |  |
+| 2 | Langage du noyau | docs/decisions/2026-11-21-langage-du-noyau.md |  |
+| 3 | Conventions Rust | docs/decisions/2026-11-21-conventions-rust.md |  |
+| 4 | Noyau no_std | docs/decisions/2026-11-21-noyau-no-std.md |  |
+| 5 | Hasard à compteur : plan de code validé par JF (tests reportés au monde jouet : HC-T09) | - | à faire |
+| 6 | Hasard à compteur : code, tests, puis correction de la spécification | specs/noyau/hasard-a-compteur.md |  |
+| 7 | Temps logique et ticks : plan de code validé par JF (tests reportés au monde jouet : TL-T09) | - | à faire |
+| 8 | Temps logique et ticks : code, tests, puis correction de la spécification | specs/noyau/temps-logique-et-ticks.md |  |
+| 9 | Journal et instantanés : plan de code validé par JF (tests reportés au monde jouet : JI-T04) | - | à faire |
+| 10 | Journal et instantanés : code, tests, puis correction de la spécification | specs/noyau/journal-et-instantanes.md |  |
+| 11 | Monde jouet minimal de bout en bout : spécification (3 000 mots au plus) puis code ; reçoit HC-T09, TL-T09, JI-T04, CO-T13 | - | à écrire |
+| 12 | Conservation : plan, code et tests, avant l'étape 15 (critère G1, CO-T11 ; test reporté au monde jouet : CO-T13) | specs/noyau/conservation.md |  |
+| 13 | Entités (identifiants) : spécifiées au moment où le monde jouet les exige | specs/noyau/entites.md |  |
+| 14 | Structure du dépôt : spécifiée au moment où le code l'exige | specs/noyau/structure-du-depot.md |  |
+| 15 | Banc d'essai G1, puis porte G1 | - | à écrire |
+| 16 | En parallèle : prototype papier de la boucle de jeu et des objectifs du joueur (docs/prototype-papier.md), avant tout nouveau détail sur le robot | - | à écrire |
 
 ## Phases
 
@@ -65,7 +67,7 @@ flowchart LR
 
 ### Phase 1 — Noyau minimal
 
-- **Objectif** : un monde vide mais rigoureux, sans interface.
+- **Objectif** : un squelette qui marche (hasard, temps, journal, monde jouet minimal, de bout en bout), sans interface, puis la porte G1 ; méthode : `docs/decisions/2026-11-22-methode-juste-a-temps.md`.
 - **Livrables** : boucle de ticks logiques ; hasard à compteur ; entités = identifiants ; journal de faits et instantanés ; régimes temporels ; règles « jouets » sans prétention de réalisme.
 - **Exigences couvertes** : A1, A2, A4, A6, A7, A12 (noyau : aucune chaîne affichable).
 - **Porte G1** :

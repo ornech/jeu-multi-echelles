@@ -182,12 +182,10 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | journal de faits et instantanés (module) | `journal` |
 | conservation (lois de conservation ; module) | `conservation` |
 | port (interface vers l'extérieur, trait défini par le noyau ; module) | `ports` |
-| Vue d'ensemble (première section de la page `docs/etat.html` : bandeau des phases, progression, graphe des étapes, rythme ; `specs/outils/etat-du-projet.md`, 3.5) ; équivalent anglais validé par JF le 2026-11-21 | `overview` |
 | étape (ligne du tableau « De la décision au code » de la feuille de route ; à ne pas confondre avec phase) ; équivalent anglais validé par JF le 2026-11-21 | `step` |
 | arc (lien orienté entre deux étapes du graphe de la Vue d'ensemble : plein pour une citation, en pointillés pour l'ordre prévu) ; équivalent anglais validé par JF le 2026-11-21 | `edge` |
 | citation (présence du chemin du fichier d'une étape dans le texte du fichier d'une autre ; ce n'est pas une dépendance prouvée) ; équivalent anglais validé par JF le 2026-11-21 | `citation` |
 | graphe (ensemble des étapes et des arcs de la Vue d'ensemble) ; équivalent anglais proposé, à valider par JF | `graph` |
 | nœud (une étape dans le graphe) ; équivalent anglais proposé, à valider par JF | `node` |
-| couche (colonne du graphe : 0 sans arc entrant retenu, sinon 1 + la plus grande couche des prédécesseurs ; `specs/outils/etat-du-projet.md`, 3.5) ; équivalent anglais proposé, à valider par JF | `layer` |
 | détail (d'une étape) (bloc de la Vue d'ensemble listant l'état, le fichier et les réserves ouvertes d'une étape) ; équivalent anglais proposé, à valider par JF | `detail` |
 | mise en évidence (des arcs d'une étape à l'activation de son nœud) ; équivalent anglais proposé, à valider par JF | `highlight` |

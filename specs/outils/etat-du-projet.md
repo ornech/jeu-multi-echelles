@@ -1,6 +1,6 @@
 # Composant d'outillage : état du projet (`docs/etat.html`)
 
-- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; Vue d'ensemble (ET-R14 à ET-R22), ET-T39 à ET-T70, Q14 à Q27 et plan de code (section 12) validés par JF le 2026-11-21
+- Statut : abandonnée par décision de JF le 2026-11-22 (`docs/decisions/2026-11-22-methode-juste-a-temps.md`), document historique conservé inchangé ; ancien statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; Vue d'ensemble (ET-R14 à ET-R22), ET-T39 à ET-T70, Q14 à Q27 et plan de code (section 12) validés par JF le 2026-11-21
 - Date : 2026-11-21
 - Porte visée : aucune (outil de pilotage, hors noyau ; voir Q1)
 

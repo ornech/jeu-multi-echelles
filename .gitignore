@@ -5,9 +5,6 @@ CLAUDE.local.md
 bin/
 obj/
 .godot/
-# Generated project status page (rebuilt by tools/etat.py)
-docs/etat.html
-
 # Python bytecode
 __pycache__/
 *.pyc
