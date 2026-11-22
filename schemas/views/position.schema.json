@@ -9,7 +9,8 @@
     "type",
     "request",
     "view",
-    "place"
+    "place",
+    "name"
   ],
   "properties": {
     "type": {
@@ -29,7 +30,7 @@
     "name": {
       "type": "string",
       "minLength": 1,
-      "description": "Proper noun of the place (world data, not translated). Absent when the place is unnamed."
+      "description": "Proper noun of the place (world data, not translated). Always present: every place has a name."
     }
   }
 }

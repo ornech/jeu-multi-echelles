@@ -41,7 +41,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
         FactPayload::PlaceCreationCompleted {
             place: BASE,
             enclosing_place: None,
-            name: None,
+            name: Some("Quai".to_string()),
             reason: reason(),
         },
         FactPayload::CharacterCreationCompleted {
@@ -85,7 +85,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
     k
 }
 
-const BORIS: EntityId = EntityId(7);
+const GABRIEL: EntityId = EntityId(7);
 
 /// Alma writes one entry, so that the logbook is not empty.
 fn world_with_entry() -> Kernel {
@@ -114,11 +114,11 @@ fn world_with_entry() -> Kernel {
     k
 }
 
-fn with_boris_aboard(k: &mut Kernel) {
+fn with_gabriel_aboard(k: &mut Kernel) {
     k.record_world_fact(
         6,
         FactPayload::CharacterCreationCompleted {
-            character: BORIS,
+            character: GABRIEL,
             place: VESSEL_PLACE,
             reason: common::reason(),
         },
@@ -152,9 +152,9 @@ fn naming_the_logbook_of_the_holder_is_the_same_as_not_naming_one() {
 #[test]
 fn rights_come_before_place_for_a_character_who_is_not_the_holder() {
     let mut k = world_with_entry();
-    with_boris_aboard(&mut k);
+    with_gabriel_aboard(&mut k);
     assert_eq!(
-        k.read_logbook(BORIS, Some(LOGBOOK)),
+        k.read_logbook(GABRIEL, Some(LOGBOOK)),
         Err(QueryRefusal::ReaderNotRightsHolder)
     );
 }
@@ -163,8 +163,8 @@ fn rights_come_before_place_for_a_character_who_is_not_the_holder() {
 fn a_nonexistent_logbook_gets_the_refusal_of_a_foreign_one() {
     let k = world_with_entry();
     assert_eq!(
-        k.read_logbook(BORIS, Some(LOGBOOK)),
-        k.read_logbook(BORIS, Some(EntityId(999)))
+        k.read_logbook(GABRIEL, Some(LOGBOOK)),
+        k.read_logbook(GABRIEL, Some(EntityId(999)))
     );
     assert_eq!(
         k.read_logbook(ALMA, Some(EntityId(999))),
@@ -175,9 +175,9 @@ fn a_nonexistent_logbook_gets_the_refusal_of_a_foreign_one() {
 #[test]
 fn a_holder_without_a_logbook_of_his_own_gets_the_same_refusal() {
     let mut k = world_with_entry();
-    with_boris_aboard(&mut k);
+    with_gabriel_aboard(&mut k);
     assert_eq!(
-        k.read_logbook(BORIS, None),
+        k.read_logbook(GABRIEL, None),
         Err(QueryRefusal::ReaderNotRightsHolder)
     );
 }
@@ -206,40 +206,38 @@ fn where_am_i_returns_the_creation_place() {
 #[test]
 fn where_am_i_names_a_vessel_place_after_its_vessel() {
     let k = world();
-    assert_eq!(k.where_am_i(ALMA).unwrap().name.as_deref(), Some("Aube"));
+    assert_eq!(k.where_am_i(ALMA).unwrap().name, "Aube");
 }
 
-// A named place bears its own proper noun; an unnamed one has no name.
+// A named place bears its own proper noun; the view always has a name, so a place without one
+// (neither named nor constituted by a vessel) gets a refusal, never an empty view.
 #[test]
-fn where_am_i_names_a_named_place_and_leaves_an_unnamed_one_blank() {
+fn where_am_i_names_a_named_place_and_refuses_an_unnamed_one() {
     let named = world_at(BASE);
-    // BASE is created unnamed in this world.
-    assert_eq!(named.where_am_i(ALMA).unwrap().name, None);
+    assert_eq!(named.where_am_i(ALMA).unwrap().name, "Quai");
     let mut k = common::kernel_with_catalog();
-    let reason = common::reason;
-    for (place, name) in [(BASE, Some("Quai")), (EntityId(50), None)] {
-        k.record_world_fact(
-            1,
-            FactPayload::PlaceCreationCompleted {
-                place,
-                enclosing_place: None,
-                name: name.map(str::to_string),
-                reason: reason(),
-            },
-        )
-        .unwrap();
-    }
+    k.record_world_fact(
+        1,
+        FactPayload::PlaceCreationCompleted {
+            place: BASE,
+            enclosing_place: None,
+            name: None,
+            reason: common::reason(),
+        },
+    )
+    .unwrap();
     k.record_world_fact(
         1,
         FactPayload::CharacterCreationCompleted {
             character: ALMA,
             place: BASE,
-            reason: reason(),
+            reason: common::reason(),
         },
     )
     .unwrap();
-    let view = k.where_am_i(ALMA).unwrap();
-    assert_eq!((view.place, view.name.as_deref()), (BASE, Some("Quai")));
+    let refusal = k.where_am_i(ALMA).unwrap_err();
+    assert_eq!(refusal, QueryRefusal::PlaceUnnamed);
+    assert_eq!(refusal.reason(), "place.unnamed");
 }
 
 #[test]

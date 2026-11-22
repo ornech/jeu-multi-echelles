@@ -57,6 +57,8 @@ pub enum Cause {
     NoCreationReason,
     /// A place constituted by a vessel carries its own name: it takes the vessel's (one source).
     PlaceNamedTwice,
+    /// A place that no vessel constitutes has no name.
+    PlaceWithoutName,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// The kernel refused the facts.
@@ -88,6 +90,7 @@ impl Cause {
             Cause::StateMismatch => "world.state_mismatch",
             Cause::NoCreationReason => "world.no_creation_reason",
             Cause::PlaceNamedTwice => "world.place_named_twice",
+            Cause::PlaceWithoutName => "world.place_without_name",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::Genesis(_) => "world.genesis_refused",
         }

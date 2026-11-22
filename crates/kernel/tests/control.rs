@@ -7,7 +7,7 @@ use kernel::{CreationError, EntityId, FactPayload, Kernel, SubmitError};
 
 const BASE: EntityId = EntityId(1);
 const ALMA: EntityId = EntityId(2);
-const BORIS: EntityId = EntityId(3);
+const GABRIEL: EntityId = EntityId(3);
 
 fn world() -> Kernel {
     let mut k = common::kernel_with_catalog();
@@ -18,7 +18,7 @@ fn world() -> Kernel {
         reason: common::reason(),
     };
     k.record_world_fact(2, place).expect("place");
-    for c in [ALMA, BORIS] {
+    for c in [ALMA, GABRIEL] {
         let p = FactPayload::CharacterCreationCompleted {
             character: c,
             place: BASE,
@@ -58,17 +58,17 @@ fn an_unassigned_account_controls_nobody() {
 fn two_accounts_control_two_characters() {
     let mut k = world();
     k.record_world_fact(3, assign(ALMA, "a-1")).expect("first");
-    k.record_world_fact(3, assign(BORIS, "a-2"))
+    k.record_world_fact(3, assign(GABRIEL, "a-2"))
         .expect("second");
     assert_eq!(k.controlled_character("a-1"), Some(ALMA));
-    assert_eq!(k.controlled_character("a-2"), Some(BORIS));
+    assert_eq!(k.controlled_character("a-2"), Some(GABRIEL));
 }
 
 #[test]
 fn an_account_cannot_control_two_characters() {
     let mut k = world();
     k.record_world_fact(3, assign(ALMA, "a-1")).expect("first");
-    let r = k.record_world_fact(3, assign(BORIS, "a-1"));
+    let r = k.record_world_fact(3, assign(GABRIEL, "a-1"));
     assert_eq!(
         r.unwrap_err(),
         SubmitError::Creation(CreationError::AccountAlreadyControls)

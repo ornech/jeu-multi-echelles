@@ -99,7 +99,7 @@ Le noyau ne fait aucune cryptographie : il reçoit `Intent{intent_id, character,
 
 | Vue | Champs | Contenu exclu |
 | --- | --- | --- |
-| `position` | `place` (entier : lieu du personnage) ; `name` (texte, nom propre du lieu, absent si le lieu n'a pas de nom) | tout autre personnage, tout fait, type de lieu, établissement, quartier, lieu englobant, occupants |
+| `position` | `place` (entier : lieu du personnage) ; `name` (texte, nom propre du lieu, toujours présent) | tout autre personnage, tout fait, type de lieu, établissement, quartier, lieu englobant, occupants |
 | `logbook` | `entries` : liste ordonnée de `{index, category, tick, author, content}` ; `author` = `{character: entier}` ou `"robot"` ; `content` = `{claim: {type, params}}` ou `{message_id, params}` | identifiant de fait, cause du fait, droits sur le journal, entrées d'autres journaux |
 
 `index` est le rang de l'entrée dans le journal, pas un identifiant de fait. Le serveur construit la vue à partir des consultations du noyau (`location_of`, `logbook_entries`) ; il n'ajoute rien et ne relaie aucun fait.
@@ -126,4 +126,4 @@ Point restant, pour le code de l'étape suivante : le noyau doit offrir `control
 
 ## 10. Nom du lieu
 
-Le MCD de la vue 3 reçoit l'attribut `nom` de LIEU (accord explicite de JF, 2026-11-22) : nom propre, donnée du monde, non traduit. Le lieu que constitue un vaisseau porte le nom du vaisseau, lu à son enregistrement ; le chargeur refuse un lieu constitué par un vaisseau qui aurait son propre `nom` (une seule source). Le nom du lieu B1 (« Relais des Quais ») est une fiction provisoire R5, marquée comme telle dans `monde-de-reference.md`. Le texte de la règle validée « où suis-je » ne change pas. Tests : le nom figure dans la vue ; mutation M24. Le MLD et les schémas de table sont régénérés.
+Le MCD de la vue 3 reçoit l'attribut `nom` de LIEU (accord explicite de JF, 2026-11-22) : nom propre, donnée du monde, non traduit. Le lieu que constitue un vaisseau porte le nom du vaisseau, lu à son enregistrement ; le chargeur refuse un lieu constitué par un vaisseau qui aurait son propre `nom` (une seule source). Tout autre lieu a un nom : le chargeur refuse un lieu sans nom (`world.place_without_name`), donc `name` est obligatoire dans la vue ; un journal de faits écrit par un autre moyen, qui contiendrait un lieu sans nom, reçoit le refus `place.unnamed` (jamais une vue vide). Le nom du lieu B1 (« Relais des Quais ») est validé par JF (2026-11-22), mais reste une fiction provisoire R5, marquée comme telle dans `monde-de-reference.md`. Le texte de la règle validée « où suis-je » ne change pas. Tests : le nom figure dans la vue ; lieu sans nom refusé ; mutation M24 (le nom du lieu) et M25 (lieu sans nom accepté). Le MLD et les schémas de table sont régénérés.

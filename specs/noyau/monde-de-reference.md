@@ -165,4 +165,4 @@ Un `.feature` du chargeur (à écrire et à faire valider après cette spécific
 - **Q9. Fichiers absents.** Défaut : absent = table vide.
 - **Q10. Statut de `light_freighter`.** Fiction documentée provisoire (R5) ; le monde de référence en hérite.
 
-Nom des lieux (2026-11-22) : le nom de B1, « Relais des Quais », est une **[fiction R5]** provisoire, sans source, à remplacer. Le lieu 2, constitué par l'Aube, n'a pas de `nom` propre : il porte le nom du vaisseau (« Aube »), lu à l'enregistrement ; le chargeur refuse un double nom.
+Nom des lieux (2026-11-22) : le nom de B1, « Relais des Quais », a été validé par JF (2026-11-22) ; il reste une **[fiction R5]** provisoire, sans source, à remplacer. Tout lieu a un nom ; le chargeur refuse un lieu sans nom (sauf celui qu'un vaisseau constitue). Le lieu 2, constitué par l'Aube, n'a pas de `nom` propre : il porte le nom du vaisseau (« Aube »), lu à l'enregistrement ; le chargeur refuse un double nom.

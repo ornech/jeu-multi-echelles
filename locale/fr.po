@@ -20,3 +20,6 @@ msgstr "Le vaisseau {vessel} a quitté la base {base}."
 
 msgid "fact.vessel.arrival.occurred"
 msgstr "Le vaisseau {vessel} est arrivé à la base {base}."
+
+msgid "place.unnamed"
+msgstr "Ce lieu n'a pas de nom."

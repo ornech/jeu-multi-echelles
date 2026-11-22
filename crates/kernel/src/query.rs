@@ -19,6 +19,9 @@ pub enum QueryRefusal {
     OriginalUnreachable,
     /// The character does not exist.
     UnknownCharacter,
+    /// The place has no name (neither its own nor a vessel's): the data loader forbids it, so
+    /// this only answers a log written by other means.
+    PlaceUnnamed,
 }
 
 impl QueryRefusal {
@@ -27,6 +30,7 @@ impl QueryRefusal {
             QueryRefusal::ReaderNotRightsHolder => "logbook.reader_not_rights_holder",
             QueryRefusal::OriginalUnreachable => "logbook.original_unreachable",
             QueryRefusal::UnknownCharacter => "character.unknown",
+            QueryRefusal::PlaceUnnamed => "place.unnamed",
         }
     }
 }
@@ -42,8 +46,8 @@ pub enum AuthorView {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PositionView {
     pub place: EntityId,
-    /// Proper noun of the place (world data, not translated); absent when unnamed.
-    pub name: Option<String>,
+    /// Proper noun of the place (world data, not translated); every place has one.
+    pub name: String,
 }
 
 /// Content of an entry as the reader sees it.
@@ -137,8 +141,6 @@ pub(crate) fn where_am_i(log: &FactLog, character: EntityId) -> Result<PositionV
         return Err(QueryRefusal::UnknownCharacter);
     }
     let place = creation::location_of(log, character).ok_or(QueryRefusal::UnknownCharacter)?;
-    Ok(PositionView {
-        place,
-        name: creation::place_name(log, place),
-    })
+    let name = creation::place_name(log, place).ok_or(QueryRefusal::PlaceUnnamed)?;
+    Ok(PositionView { place, name })
 }

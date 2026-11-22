@@ -93,7 +93,7 @@ fn the_position_query_answers_with_a_view() {
             request: 4,
             content: ViewContent::Position {
                 place: AUBE_PLACE,
-                name: Some("Aube".to_string())
+                name: "Aube".to_string()
             }
         })
     );

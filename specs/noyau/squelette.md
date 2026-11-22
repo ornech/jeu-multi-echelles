@@ -176,6 +176,6 @@ Persistance ; plusieurs personnages ; plusieurs clients au-delà du test ; WebAu
 
 Intégrées : inscription par fichier (section 5) ; `aws-lc-rs` et paquets (6.1) ; offre répétée (S13) ; refus identiques ; compte opaque, colonne `controler` (S10) ; identifiant d'intention signé, mémoire = journal de faits ; défi de 30 s ; transport « acceptée ».
 
-Décisions du 2026-11-22 (suite), mutations M22 à M24 : `squelette-protocole.md` §8 à §10.
+Décisions du 2026-11-22 (suite), mutations M22 à M25 : `squelette-protocole.md` §8 à §10.
 
 Restant : le premier commit de code est limité au risque 8 (TLS) ; les autres risques (section 6) se vérifient aux commits suivants.

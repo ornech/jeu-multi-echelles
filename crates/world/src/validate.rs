@@ -268,6 +268,14 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
                     Some("nom"),
                 ));
             }
+            if !constituted && is_null(row.get("nom")) {
+                return Err(LoadError::at(
+                    Cause::PlaceWithoutName,
+                    &places.file,
+                    Some(i + 1),
+                    Some("nom"),
+                ));
+            }
         }
     }
     if let Some(t) = src.world.get("vaisseau") {

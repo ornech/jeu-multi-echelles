@@ -399,10 +399,7 @@ fn the_named_place_carries_its_name_and_the_vessel_place_none() {
 fn the_view_of_a_vessel_place_names_the_vessel() {
     let k = load("r1", &Layout::under(root())).unwrap();
     let view = k.where_am_i(EntityId(3)).unwrap();
-    assert_eq!(
-        (view.place, view.name.as_deref()),
-        (EntityId(2), Some("Aube"))
-    );
+    assert_eq!((view.place, view.name.as_str()), (EntityId(2), "Aube"));
 }
 
 // A place constituted by a vessel with a name of its own is refused (one source of the name).
@@ -411,6 +408,41 @@ fn a_vessel_place_with_its_own_name_is_refused() {
     let mut s = sources();
     world_row(&mut s, "lieu", 2)["nom"] = json!("Autre");
     assert_eq!(refused(&s).cause, Cause::PlaceNamedTwice);
+}
+
+// Every place has a name, except the place a vessel constitutes (it takes the vessel's).
+#[test]
+fn a_place_without_a_name_is_refused_with_its_place_in_the_data() {
+    for case in ["absent", "null"] {
+        let mut s = sources();
+        let row = world_row(&mut s, "lieu", 1);
+        if case == "absent" {
+            row.as_object_mut().unwrap().remove("nom");
+        } else {
+            row["nom"] = Value::Null;
+        }
+        let e = refused(&s);
+        // A null name is already a violation of the table schema (`nom` is a string).
+        let expected = if case == "absent" {
+            Cause::PlaceWithoutName
+        } else {
+            Cause::SchemaViolation
+        };
+        assert_eq!(e.cause, expected, "{case}");
+        let loc = e.location.unwrap();
+        assert!(loc.file.ends_with("lieu.json"), "{case}");
+        assert_eq!(
+            (loc.line, loc.column.as_deref()),
+            (Some(1), Some("nom")),
+            "{case}"
+        );
+    }
+}
+
+// The vessel place stays accepted without a name: the reference data loads.
+#[test]
+fn the_vessel_place_needs_no_name_of_its_own() {
+    assert!(load_sources("r1", &sources()).is_ok());
 }
 
 // W12: the genesis reason of every creation fact is one the catalogue admits.

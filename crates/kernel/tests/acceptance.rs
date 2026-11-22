@@ -154,7 +154,7 @@ fn vessel_with_captain_and_robot(
         FactPayload::PlaceCreationCompleted {
             place: base,
             enclosing_place: None,
-            name: None,
+            name: Some("B1".to_string()),
             reason: reason(),
         },
         FactPayload::CharacterCreationCompleted {
@@ -220,7 +220,7 @@ impl KernelWorld {
             self.record(FactPayload::PlaceCreationCompleted {
                 place: base,
                 enclosing_place: None,
-                name: None,
+                name: Some("B1".to_string()),
                 reason: common::reason(),
             });
         }

@@ -224,9 +224,8 @@ pub struct Entry {
 pub enum ViewContent {
     Position {
         place: u64,
-        /// Proper noun of the place (world data, not translated); absent when unnamed.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        name: Option<String>,
+        /// Proper noun of the place (world data, not translated); every place has one.
+        name: String,
     },
     Logbook {
         entries: Vec<Entry>,
