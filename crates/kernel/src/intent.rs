@@ -6,7 +6,7 @@
 use alloc::string::String;
 
 use crate::catalog::Catalog;
-use crate::creation::{self, EntityKind};
+use crate::creation;
 use crate::fact::{Claim, ClaimValue, EntityId};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::registry::ParamKind;
@@ -40,7 +40,6 @@ pub enum IntentBody {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IntentRejection {
     CharacterSessionMismatch,
-    UnknownLogbook,
     AuthorNotRightsHolder,
     OriginalUnreachable,
     UnknownCategory,
@@ -55,7 +54,6 @@ impl IntentRejection {
     pub fn reason(&self) -> &'static str {
         match self {
             IntentRejection::CharacterSessionMismatch => "intent.character_session_mismatch",
-            IntentRejection::UnknownLogbook => "logbook.unknown_logbook",
             IntentRejection::AuthorNotRightsHolder => "logbook.author_not_rights_holder",
             IntentRejection::OriginalUnreachable => "logbook.original_unreachable",
             IntentRejection::UnknownCategory => "logbook.unknown_category",
@@ -79,20 +77,17 @@ pub(crate) fn validate(
     if intent.character != intent.session_character {
         return Err(IntentRejection::CharacterSessionMismatch);
     }
-    // 2. The logbook exists.
-    if creation::known(log).get(&logbook) != Some(&EntityKind::Logbook) {
-        return Err(IntentRejection::UnknownLogbook);
-    }
-    // 3. Rights before place: the refusal reveals nothing of the location.
+    // 2. Rights before place: the refusal reveals nothing of the location, and a nonexistent
+    // logbook has no rights holder, so it gets the very same refusal (no existence oracle).
     if creation::rights_holder_of(log, logbook) != Some(intent.character) {
         return Err(IntentRejection::AuthorNotRightsHolder);
     }
-    // 4. The author is where the original is (interface of its vessel).
+    // 3. The author is where the original is (interface of its vessel).
     let here = creation::location_of(log, intent.character);
     if here.is_none() || here != creation::original_place(log, logbook) {
         return Err(IntentRejection::OriginalUnreachable);
     }
-    // 5. Known category, claimable type.
+    // 4. Known category, claimable type.
     let catalog = Catalog::from_log(log);
     if !catalog.has_category(category) {
         return Err(IntentRejection::UnknownCategory);
@@ -100,7 +95,7 @@ pub(crate) fn validate(
     let claimable = catalog
         .claimable(category, &claim.claim_type)
         .ok_or(IntentRejection::ClaimNotClaimable)?;
-    // 6. Parameters conform to the type claimed: exactly the names listed,
+    // 5. Parameters conform to the type claimed: exactly the names listed,
     // each value of the nature the catalogue states.
     let expected = &claimable.params;
     if claim.params.len() != expected.len() {
@@ -119,6 +114,6 @@ pub(crate) fn validate(
             return Err(IntentRejection::ClaimMalformed);
         }
     }
-    // 7. Nothing else: the claim may be false.
+    // 6. Nothing else: the claim may be false.
     Ok(())
 }

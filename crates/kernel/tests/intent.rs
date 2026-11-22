@@ -118,10 +118,10 @@ fn a_character_that_is_not_the_one_of_the_session_is_rejected_first() {
 }
 
 #[test]
-fn an_unknown_logbook_is_rejected() {
+fn a_nonexistent_logbook_gives_the_same_refusal_as_one_of_someone_else() {
     let mut k = world();
     let i = intent(ALMA, ALMA, EntityId(98), &nav());
-    assert_eq!(reason_of(&mut k, &i), "logbook.unknown_logbook");
+    assert_eq!(reason_of(&mut k, &i), "logbook.author_not_rights_holder");
 }
 
 #[test]
