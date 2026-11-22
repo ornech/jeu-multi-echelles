@@ -135,3 +135,7 @@ Décisions de JF du 2026-11-22. La vue du journal porte le nom à côté de chaq
 ## 12. Commandes du client et démonstration
 
 Voir `specs/noyau/client-commandes.md` (découpé pour tenir sous le plafond de mots).
+
+## 13. Risque accepté : appareil non enrôlé
+
+Le refus distinct `auth.unknown_device` (« appareil non enrôlé ») permet à qui connaît une clé publique de savoir si elle est inscrite auprès du serveur. Risque accepté par JF (2026-11-22) : une clé publique n'est pas secrète. Aucun test ne cherche à masquer ce motif ; il reste traduit par `locale/fr.po`.

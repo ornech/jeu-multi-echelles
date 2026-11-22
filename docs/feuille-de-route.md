@@ -68,6 +68,9 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Vue MCD cargaison | Première règle de commerce ou manifeste, selon ce qui vient en premier | Vue du MCD pour la cargaison : soute, espaces cargo disponibles, caissons, volume transportable. Méthode : série de questions fermées à JF, comme pour le MCD de la tranche verticale. Tant qu'elle n'est pas faite, la catégorie d'entrée `cargo` ne liste aucun type affirmable (`value.transferred` est un transfert d'argent, pas un mouvement de cargaison) | `docs/decisions/` : décision sur les catégories d'entrée du journal (à lier lors de l'ouverture du sujet) |
 | Détail d'un lieu | Après le squelette, au premier besoin du client au-delà du nom | Une requête unique « détail du lieu » : type, établissement, quartier, lieu englobant, état du lieu-vaisseau | `specs/noyau/squelette-protocole.md` §6 des vues |
 | Occupants d'un lieu | Après une règle de perception sourcée | Qui voit qui dans un lieu ; aucun occupant n'est exposé avant | `2026-11-20-frontiere-client.md` (A15) |
+| Client du squelette : erreurs de connexion (dette) | Au vrai client (phase 5) | Erreurs de connexion traduites, sans texte brut de rustls (ex. « invalid peer certificate: UnknownIssuer ») ; le détail technique seulement avec `--verbose` (JF, 2026-11-22) | `specs/noyau/client-commandes.md` |
+| Client du squelette : aide et arguments (dette) | Au vrai client (phase 5) | Aide et erreurs d'arguments traduites, sans texte anglais de clap (JF, 2026-11-22) | `specs/noyau/client-commandes.md` |
+| Client du squelette : dossier par défaut (dette) | Au vrai client (phase 5) | Dossier par défaut pour la clé et le certificat (0700 pour le dossier, 0600 pour les fichiers) (JF, 2026-11-22) | `specs/noyau/squelette-protocole.md` §8 |
 | Paramètre `base` | À l'ouverture du sujet | Question ouverte : `base` (départ et arrivée) devient-il une entité lieu ? | `specs/noyau/catalogue-du-monde.md` |
 
 ## Phases

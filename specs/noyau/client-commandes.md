@@ -16,16 +16,20 @@ Options communes : `--key <fichier>` (clé d'appareil). Les commandes qui se con
 | `logbook-add [--logbook N] --category C --type T --param nom=valeur… [--id X]` | demande l'ajout d'une affirmation ; sans `--logbook`, le journal dont le personnage détient les droits (même déduction que la lecture ; s'il n'en détient aucun, refus `logbook.author_not_rights_holder`, celui d'un journal étranger : aucun oracle) ; un paramètre fait de chiffres seuls est une entité, sinon un texte ; `--id` fixe l'identifiant d'intention (démonstration de l'idempotence), sinon 128 bits aléatoires |
 | `logbook-read [--logbook N]` | affiche les entrées du journal |
 
-Tout texte affiché passe par `locale/fr.po` (section 6) ; un motif de refus n'est jamais affiché brut, et un identifiant sans traduction est signalé sur la sortie d'erreur. Une erreur de connexion (dont un certificat qui n'est pas celui épinglé) est traduite (`client.connection_failed`). Le code de sortie est non nul pour un refus.
+Limites du squelette, gardées par JF (2026-11-22) : le client est un outil jetable, remplacé par le vrai client en phase 5 ; son ergonomie n'est pas corrigée (aide et erreurs d'arguments en anglais, pas de dossier par défaut pour la clé et le certificat : dettes de la feuille de route). Un paramètre fait de chiffres seuls est pris pour une entité : une base nommée « 42 » serait prise pour une entité. Le vrai client connaîtra la nature des paramètres par le catalogue.
+
+Tout texte affiché passe par `locale/fr.po` (section 6) ; un motif de refus n'est jamais affiché brut, et un identifiant sans traduction est signalé sur la sortie d'erreur. Une erreur de connexion (dont un certificat qui n'est pas celui épinglé) reçoit le message traduit `client.connection_failed`, mais le détail brut de rustls (ex. « invalid peer certificate: UnknownIssuer ») est encore affiché : dette, voir la feuille de route (« Client du squelette »). Le code de sortie est non nul pour un refus.
 
 Séquence de démonstration (deux terminaux, à la racine du dépôt) :
 
 ```
 cargo build -p server -p client
-mkdir -p /tmp/demo
-target/debug/client --key /tmp/demo/alma.key keygen
-target/debug/server enroll --account compte-test --public-key <clé affichée> --enrolments /tmp/demo/enrol.jsonl
+mkdir /tmp/demo
+PUB=$(target/debug/client --key /tmp/demo/alma.key keygen | awk '{print $NF}')
+target/debug/server enroll --account compte-test --public-key "$PUB" --enrolments /tmp/demo/enrol.jsonl
 ```
+
+Il faut un dossier neuf : `keygen` n'écrase jamais une clé existante (si `/tmp/demo` existe déjà, le supprimer ou en choisir un autre).
 
 Terminal 1 : `target/debug/server run --data . --enrolments /tmp/demo/enrol.jsonl --cert-out /tmp/demo/cert.der`
 
