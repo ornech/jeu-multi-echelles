@@ -95,7 +95,7 @@ Alma est dans l'Aube au départ ; Gabriel est à B1 (décision de JF). Les ident
 
 Extrait (`null` : lien facultatif absent ; les valeurs ci-dessus ne sont pas recopiées, un fait à un seul endroit : elles iront dans les fichiers de données) :
 
-`lieu.json` : `[{"id": 1, "etablissement": "B1", "contenir_lieu": null, "controler_lieu": null}, {"id": 2, "contenir_lieu": null, "controler_lieu": null}]`.
+`lieu.json` : `[{"id": 1, "etablissement": "B1", "nom": "Relais des Quais", "contenir_lieu": null, "controler_lieu": null}, {"id": 2, "contenir_lieu": null, "controler_lieu": null}]`.
 `personnage.json` : `[{"id": 3, "se_trouver_personnage": 2}, {"id": 4, "se_trouver_personnage": 1}]` (Alma dans le lieu 2, Gabriel dans B1).
 `vaisseau.json` : `[{"id": 5, "nom": "Aube", "etre_de_type": "light_freighter", "constituer_lieu": 2, "amarrer": 1, "posseder_par_personnage": 3}]`.
 `journal.json` : `[{"id": 6, "detenir_droits": 3, "placer_original": 5}]`.
@@ -164,3 +164,5 @@ Un `.feature` du chargeur (à écrire et à faire valider après cette spécific
 - **Q8. Tick de création.** Défaut : tick 0 pour les faits de création ; les définitions le précèdent dans l'ordre d'inscription.
 - **Q9. Fichiers absents.** Défaut : absent = table vide.
 - **Q10. Statut de `light_freighter`.** Fiction documentée provisoire (R5) ; le monde de référence en hérite.
+
+Nom des lieux (2026-11-22) : le nom de B1, « Relais des Quais », est une **[fiction R5]** provisoire, sans source, à remplacer. Le lieu 2, constitué par l'Aube, n'a pas de `nom` propre : il porte le nom du vaisseau (« Aube »), lu à l'enregistrement ; le chargeur refuse un double nom.

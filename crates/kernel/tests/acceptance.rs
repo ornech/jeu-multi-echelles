@@ -46,7 +46,7 @@ enum QueryResult {
         logbook: Option<EntityId>,
         result: Result<kernel::LogbookView, kernel::QueryRefusal>,
     },
-    Position(Result<EntityId, kernel::QueryRefusal>),
+    Position(Result<kernel::PositionView, kernel::QueryRefusal>),
 }
 
 impl Default for KernelWorld {
@@ -154,6 +154,7 @@ fn vessel_with_captain_and_robot(
         FactPayload::PlaceCreationCompleted {
             place: base,
             enclosing_place: None,
+            name: None,
             reason: reason(),
         },
         FactPayload::CharacterCreationCompleted {
@@ -164,6 +165,7 @@ fn vessel_with_captain_and_robot(
         FactPayload::PlaceCreationCompleted {
             place: vessel_place,
             enclosing_place: None,
+            name: None,
             reason: reason(),
         },
         FactPayload::VesselRegistrationCompleted {
@@ -218,6 +220,7 @@ impl KernelWorld {
             self.record(FactPayload::PlaceCreationCompleted {
                 place: base,
                 enclosing_place: None,
+                name: None,
                 reason: common::reason(),
             });
         }
@@ -252,6 +255,7 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
     world.record(FactPayload::PlaceCreationCompleted {
         place: vessel_place,
         enclosing_place: None,
+        name: None,
         reason: common::reason(),
     });
     world.record(FactPayload::VesselRegistrationCompleted {
@@ -375,6 +379,7 @@ fn place_fact_is_recorded(world: &mut KernelWorld, fact_type: String, place: Str
             FactPayload::PlaceCreationCompleted {
                 place: place_id,
                 enclosing_place: None,
+                name: None,
                 reason: common::reason(),
             },
         )
@@ -806,13 +811,13 @@ fn query_returns_all_entries(world: &mut KernelWorld) {
 #[then(expr = "la requête retourne le lieu de {string}")]
 fn query_returns_place_of(world: &mut KernelWorld, vessel: String) {
     let place = world.known_id(&format!("{vessel} (lieu)"));
-    assert!(matches!(world.query, Some(QueryResult::Position(Ok(p))) if p == place));
+    assert!(matches!(world.query, Some(QueryResult::Position(Ok(ref p))) if p.place == place));
 }
 
 #[then(expr = "la requête retourne le lieu {string}")]
 fn query_returns_place(world: &mut KernelWorld, name: String) {
     let place = world.known_id(&name);
-    assert!(matches!(world.query, Some(QueryResult::Position(Ok(p))) if p == place));
+    assert!(matches!(world.query, Some(QueryResult::Position(Ok(ref p))) if p.place == place));
 }
 
 #[then("aucun fait n'est émis")]

@@ -253,6 +253,23 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
             }
         }
     }
+    if let (Some(places), Some(vessels)) = (src.world.get("lieu"), src.world.get("vaisseau")) {
+        for (i, row) in places.rows.iter().enumerate() {
+            let id = row.get("id").and_then(Value::as_u64);
+            let constituted = vessels
+                .rows
+                .iter()
+                .any(|v| id.is_some() && v.get("constituer_lieu").and_then(Value::as_u64) == id);
+            if constituted && !is_null(row.get("nom")) {
+                return Err(LoadError::at(
+                    Cause::PlaceNamedTwice,
+                    &places.file,
+                    Some(i + 1),
+                    Some("nom"),
+                ));
+            }
+        }
+    }
     if let Some(t) = src.world.get("vaisseau") {
         let flights = src.world.get("segment_trajectoire");
         for (i, row) in t.rows.iter().enumerate() {

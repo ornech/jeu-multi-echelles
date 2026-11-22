@@ -135,6 +135,10 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | forme canonique (sérialisation normalisée du message, objet de la signature) | `CanonicalForm` |
 | requête (lecture sans effet sur le monde ; n'émet aucun fait) | `Query` |
 | vue (projection destinée au client, schéma de `schemas/views/`) | `View` |
+| vue « où suis-je » (lieu et nom propre du lieu) | `PositionView` |
+| nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
+| clé d'appareil du client (fichier en mode 0600) | `KeyError`, `generate`, `load` (crate `client`) |
+| identifiant d'intention tiré par le client (128 bits) | `new_intent_id` |
 | enveloppe de transport (message du protocole qui porte une intention ou une requête, la session, le compteur et la preuve) | `Frame` |
 | attribution du contrôle (compte → personnage, chargée à la genèse) | `character.control.assigned` (type de fait proposé) |
 | lecture du journal par un personnage qui n'en détient pas les droits, y compris si le journal n'existe pas (proposé) | `logbook.reader_not_rights_holder` (motif de refus de requête) |

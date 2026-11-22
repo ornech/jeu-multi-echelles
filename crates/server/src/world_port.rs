@@ -4,7 +4,10 @@
 //! without changing the server. `PortStatus` owns its data: unlike the kernel's `IntentStatus`,
 //! it borrows nothing, so it can cross the trait object.
 
-use kernel::{EntityId, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, QueryRefusal};
+use kernel::{
+    EntityId, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PositionView,
+    QueryRefusal,
+};
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,7 +27,7 @@ pub trait WorldPort: Send {
         reader: EntityId,
         logbook: Option<EntityId>,
     ) -> Result<LogbookView, QueryRefusal>;
-    fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal>;
+    fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal>;
 }
 
 /// Server time to world time: one region tick lasts `region_tick_ms` of server clock, and world
@@ -69,7 +72,7 @@ impl WorldPort for Kernel {
         Kernel::read_logbook(self, reader, logbook)
     }
 
-    fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal> {
+    fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         Kernel::where_am_i(self, character)
     }
 }

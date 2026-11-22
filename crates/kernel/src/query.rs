@@ -38,6 +38,14 @@ pub enum AuthorView {
     Robot,
 }
 
+/// Answer to "where am I": the place identifier and its proper noun, nothing else.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PositionView {
+    pub place: EntityId,
+    /// Proper noun of the place (world data, not translated); absent when unnamed.
+    pub name: Option<String>,
+}
+
 /// Content of an entry as the reader sees it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContentView {
@@ -124,9 +132,13 @@ pub(crate) fn read_logbook(
 }
 
 /// Place of a character, from its creation fact (no movement fact exists yet).
-pub(crate) fn where_am_i(log: &FactLog, character: EntityId) -> Result<EntityId, QueryRefusal> {
+pub(crate) fn where_am_i(log: &FactLog, character: EntityId) -> Result<PositionView, QueryRefusal> {
     if creation::known(log).get(&character) != Some(&EntityKind::Character) {
         return Err(QueryRefusal::UnknownCharacter);
     }
-    creation::location_of(log, character).ok_or(QueryRefusal::UnknownCharacter)
+    let place = creation::location_of(log, character).ok_or(QueryRefusal::UnknownCharacter)?;
+    Ok(PositionView {
+        place,
+        name: creation::place_name(log, place),
+    })
 }

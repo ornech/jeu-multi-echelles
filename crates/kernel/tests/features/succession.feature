@@ -24,17 +24,17 @@ Fonctionnalité: Succession et transmission du journal de bord
 
     Exemple: Le membre d'équipage désigné reçoit le journal à la mort du capitaine
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Boris" est membre de l'équipage et désigné successeur par les statuts
+      Et "Gabriel" est membre de l'équipage et désigné successeur par les statuts
       Quand le fait "character.death.occurred" est enregistré pour "Alma"
-      Alors le fait "logbook.rights.transferred" est émis à destination de "Boris"
-      Et "Boris" détient le robot "R1" avec les mêmes modules, le même module de mémoire et les mêmes entrées qu'avant
+      Alors le fait "logbook.rights.transferred" est émis à destination de "Gabriel"
+      Et "Gabriel" détient le robot "R1" avec les mêmes modules, le même module de mémoire et les mêmes entrées qu'avant
 
     Exemple: Un membre d'équipage non désigné par les statuts ne reçoit pas le journal
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Boris" est membre de l'équipage et désigné successeur par les statuts
+      Et "Gabriel" est membre de l'équipage et désigné successeur par les statuts
       Et "Dora" est membre de l'équipage et non désignée par les statuts
       Quand le fait "character.death.occurred" est enregistré pour "Alma"
-      Alors le fait "logbook.rights.transferred" est émis à destination de "Boris"
+      Alors le fait "logbook.rights.transferred" est émis à destination de "Gabriel"
       Et "Dora" ne détient pas le journal de "Aube"
 
     Exemple: Sans équipage disponible, c'est la fin de lignée
@@ -49,14 +49,14 @@ Fonctionnalité: Succession et transmission du journal de bord
 
     Exemple: Le joueur abandonne son personnage
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Boris" est membre de l'équipage et désigné successeur par les statuts
+      Et "Gabriel" est membre de l'équipage et désigné successeur par les statuts
       Quand le joueur d'"Alma" abandonne son personnage
-      Alors le fait "logbook.rights.transferred" est émis à destination de "Boris"
-      Et aucune acceptation de "Boris" n'est enregistrée
+      Alors le fait "logbook.rights.transferred" est émis à destination de "Gabriel"
+      Et aucune acceptation de "Gabriel" n'est enregistrée
 
     Exemple: Un membre d'équipage non désigné par les statuts ne reçoit pas le journal à l'abandon
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Boris" est membre de l'équipage et désigné successeur par les statuts
+      Et "Gabriel" est membre de l'équipage et désigné successeur par les statuts
       Et "Dora" est membre de l'équipage et non désignée par les statuts
       Quand le joueur d'"Alma" abandonne son personnage
       Alors "Dora" ne détient pas le journal de "Aube"
@@ -67,13 +67,13 @@ Fonctionnalité: Succession et transmission du journal de bord
     Exemple: À l'abandon, crédits et vaisseau restent à l'ancien personnage
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
       Et "Alma" possède 500 crédits
-      Et "Boris" est membre de l'équipage et désigné successeur par les statuts
+      Et "Gabriel" est membre de l'équipage et désigné successeur par les statuts
       Quand le joueur d'"Alma" abandonne son personnage
       Alors "Alma" possède 500 crédits et le vaisseau "Aube"
-      Et "Boris" détient le journal de "Aube"
+      Et "Gabriel" détient le journal de "Aube"
 
     Exemple: Détenir le journal ne donne pas l'autorité sur l'organisation
-      Étant donné "Boris" détient le journal de "Aube"
+      Étant donné "Gabriel" détient le journal de "Aube"
       Et les statuts de l'équipage ne lui confèrent aucune autorité
-      Quand "Boris" exerce l'autorité du capitaine de "Aube"
+      Quand "Gabriel" exerce l'autorité du capitaine de "Aube"
       Alors l'intention est rejetée avec le motif "organization.authority_not_conferred"

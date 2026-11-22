@@ -24,6 +24,11 @@
       "type": "integer",
       "minimum": 0
     },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Proper noun of the place (world data, not translated). Absent when the place is unnamed; a place constituted by a vessel bears the vessel's name and carries none."
+    },
     "reason": {
       "type": "string",
       "minLength": 1,

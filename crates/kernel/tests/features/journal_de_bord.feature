@@ -98,17 +98,17 @@ Fonctionnalité: Journal de bord du joueur
 
     Exemple: Un autre personnage, dans le vaisseau, n'écrit pas dans le journal
       Étant donné le vaisseau "Aube"
-      Et "Boris" se trouve dans "Aube"
+      Et "Gabriel" se trouve dans "Aube"
       Et le journal de "Alma", dont l'original est dans "Aube"
-      Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
+      Quand "Gabriel" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.author_not_rights_holder"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
     Exemple: Un autre personnage, à la base, n'écrit pas dans le journal
       Étant donné le vaisseau "Aube"
-      Et "Boris" se trouve à "B1"
+      Et "Gabriel" se trouve à "B1"
       Et le journal de "Alma", dont l'original est dans "Aube"
-      Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
+      Quand "Gabriel" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.author_not_rights_holder"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 

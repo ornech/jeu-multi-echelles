@@ -145,6 +145,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
         FactPayload::PlaceCreationCompleted {
             place,
             enclosing_place,
+            name: _,
             reason,
         } => {
             check_reason(&catalog, reason)?;
@@ -352,6 +353,18 @@ pub(crate) fn location_of(log: &FactLog, entity: EntityId) -> Option<EntityId> {
         } if *character == entity => Some(*place),
         FactPayload::RobotCreationCompleted { robot, place, .. } if *robot == entity => {
             Some(*place)
+        }
+        _ => None,
+    })
+}
+
+/// Proper noun of a place: the name of its creation fact, or else the name of the vessel
+/// that constitutes it (a vessel's place bears the vessel's name: one source).
+pub(crate) fn place_name(log: &FactLog, place: EntityId) -> Option<String> {
+    log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::PlaceCreationCompleted { place: p, name, .. } if *p == place => name.clone(),
+        FactPayload::VesselRegistrationCompleted { place: p, name, .. } if *p == place => {
+            Some(name.clone())
         }
         _ => None,
     })

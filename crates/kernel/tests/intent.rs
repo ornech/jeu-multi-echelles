@@ -38,6 +38,7 @@ fn world() -> Kernel {
         FactPayload::PlaceCreationCompleted {
             place: BASE,
             enclosing_place: None,
+            name: None,
             reason: reason(),
         },
         FactPayload::CharacterCreationCompleted {
@@ -48,6 +49,7 @@ fn world() -> Kernel {
         FactPayload::PlaceCreationCompleted {
             place: VESSEL_PLACE,
             enclosing_place: None,
+            name: None,
             reason: reason(),
         },
         FactPayload::VesselRegistrationCompleted {

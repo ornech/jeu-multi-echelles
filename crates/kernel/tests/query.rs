@@ -41,6 +41,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
         FactPayload::PlaceCreationCompleted {
             place: BASE,
             enclosing_place: None,
+            name: None,
             reason: reason(),
         },
         FactPayload::CharacterCreationCompleted {
@@ -51,6 +52,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
         FactPayload::PlaceCreationCompleted {
             place: VESSEL_PLACE,
             enclosing_place: None,
+            name: None,
             reason: reason(),
         },
         FactPayload::VesselRegistrationCompleted {
@@ -196,7 +198,48 @@ fn the_holder_away_from_the_original_gets_the_place_refusal() {
 #[test]
 fn where_am_i_returns_the_creation_place() {
     let k = world();
-    assert_eq!(k.where_am_i(ALMA), Ok(VESSEL_PLACE));
+    let view = k.where_am_i(ALMA).unwrap();
+    assert_eq!(view.place, VESSEL_PLACE);
+}
+
+// The view carries the place's name: a vessel's place bears the vessel's name.
+#[test]
+fn where_am_i_names_a_vessel_place_after_its_vessel() {
+    let k = world();
+    assert_eq!(k.where_am_i(ALMA).unwrap().name.as_deref(), Some("Aube"));
+}
+
+// A named place bears its own proper noun; an unnamed one has no name.
+#[test]
+fn where_am_i_names_a_named_place_and_leaves_an_unnamed_one_blank() {
+    let named = world_at(BASE);
+    // BASE is created unnamed in this world.
+    assert_eq!(named.where_am_i(ALMA).unwrap().name, None);
+    let mut k = common::kernel_with_catalog();
+    let reason = common::reason;
+    for (place, name) in [(BASE, Some("Quai")), (EntityId(50), None)] {
+        k.record_world_fact(
+            1,
+            FactPayload::PlaceCreationCompleted {
+                place,
+                enclosing_place: None,
+                name: name.map(str::to_string),
+                reason: reason(),
+            },
+        )
+        .unwrap();
+    }
+    k.record_world_fact(
+        1,
+        FactPayload::CharacterCreationCompleted {
+            character: ALMA,
+            place: BASE,
+            reason: reason(),
+        },
+    )
+    .unwrap();
+    let view = k.where_am_i(ALMA).unwrap();
+    assert_eq!((view.place, view.name.as_deref()), (BASE, Some("Quai")));
 }
 
 #[test]

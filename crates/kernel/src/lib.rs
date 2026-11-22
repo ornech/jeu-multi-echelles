@@ -31,5 +31,5 @@ pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
 pub use kernel::{GenesisError, IntentStatus, Kernel, SubmitError};
 pub use protocol::ParamSource;
-pub use query::{AuthorView, ContentView, EntryView, LogbookView, QueryRefusal};
+pub use query::{AuthorView, ContentView, EntryView, LogbookView, PositionView, QueryRefusal};
 pub use registry::ParamKind;

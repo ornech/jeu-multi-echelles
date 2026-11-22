@@ -73,9 +73,12 @@ pub(crate) fn handle(
     match message {
         Signed::IntentSubmit(body) => submit(&mut **port, world.time, clock, character, body),
         Signed::Query(QueryBody::Position { request }) => match port.where_am_i(character) {
-            Ok(place) => ServerMessage::View {
+            Ok(view) => ServerMessage::View {
                 request: *request,
-                content: ViewContent::Position { place: place.0 },
+                content: ViewContent::Position {
+                    place: view.place.0,
+                    name: view.name,
+                },
             },
             Err(e) => refusal(*request, e.reason()),
         },

@@ -10,7 +10,7 @@
 - ÊTRE_AFFIRMABLE (_#id type de fait_, _#id catégorie_)
 - INTERFACE (_id interface_, #id lieu?, #id type d interface!)
 - JOURNAL (_id journal_, #id personnage!¹, #id vaisseau!²)
-- LIEU (_id lieu_, établissement, quartier, archétype, #id lieu 2?, #id organisation?)
+- LIEU (_id lieu_, nom, établissement, quartier, archétype, #id lieu 2?, #id organisation?)
 - MÉMOIRE (_id mémoire_, #id lieu?)
 - MODÈLE_DE_ROBOT (_id modèle de robot_, désignation)
 - MODÈLE_D_ÉQUIPEMENT (_id modèle d équipement_, désignation, catégorie de système, état initial)

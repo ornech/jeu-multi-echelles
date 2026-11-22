@@ -9,9 +9,9 @@ La reformulation « dont "R1" est le robot » est refusée : ambiguë, et elle i
 | A. `le vaisseau "Aube"` | `vessel.registration.completed` (cite le lieu du vaisseau, créé avant) |
 | B. `le journal de "Alma", dont l'original est dans "Aube"` | `logbook.rights.granted` (droits à Alma), `logbook.original.placed` (original dans Aube) |
 | C. `le robot "R1", qui sert le journal de "Alma"` | `robot.logbook.linked` (fidélité déduite, aucun fait de fidélité) |
-| D. commandement : `"Alma" est capitaine de "Aube"`, `"Boris" est membre de l'équipage`, `"Boris" est désigné successeur par les statuts` | faits de commandement, d'équipage et de statuts : non nommés à ce jour, à proposer au codage |
+| D. commandement : `"Alma" est capitaine de "Aube"`, `"Gabriel" est membre de l'équipage`, `"Gabriel" est désigné successeur par les statuts` | faits de commandement, d'équipage et de statuts : non nommés à ce jour, à proposer au codage |
 | E. propriété : `"Alma" possède 500 crédits` | fait de crédit existant |
-| F. présence : `"Alma" se trouve dans "Aube"`, `"Boris" se trouve à "B1"` | `character.creation.completed` au lieu du vaisseau (dans) ou de B1 (à) ; aucun fait de déplacement n'existe dans le noyau |
+| F. présence : `"Alma" se trouve dans "Aube"`, `"Gabriel" se trouve à "B1"` | `character.creation.completed` au lieu du vaisseau (dans) ou de B1 (à) ; aucun fait de déplacement n'existe dans le noyau |
 
 ## Étapes appliquées (règle 1 de `journal_de_bord`) : faits créés en coulisse
 
@@ -58,8 +58,8 @@ Le noyau n'a pas de fait de déplacement (`character.place.entered/left`, propos
 | Étape | Faits créés | Remarque |
 | --- | --- | --- |
 | F1. `"Alma" se trouve dans "Aube"` | `character.creation.completed` de « Alma » au lieu du vaisseau | doit précéder B : B ne recrée pas un personnage existant |
-| F2. `"Boris" se trouve dans "Aube"` | `character.creation.completed` de « Boris » au lieu du vaisseau | Boris ne détient aucun droit |
-| F3. `"Alma" se trouve à "B1"`, `"Boris" se trouve à "B1"` | `character.creation.completed` du personnage au lieu de base « B1 » (créé en coulisse s'il n'existe pas) | fait positif : un lieu de base, jamais une négation ; il n'existe plus de notion « à bord » : un personnage se trouve toujours dans un lieu, qui peut être un vaisseau (en vol ou à quai) |
+| F2. `"Gabriel" se trouve dans "Aube"` | `character.creation.completed` de « Gabriel » au lieu du vaisseau | Gabriel ne détient aucun droit |
+| F3. `"Alma" se trouve à "B1"`, `"Gabriel" se trouve à "B1"` | `character.creation.completed` du personnage au lieu de base « B1 » (créé en coulisse s'il n'existe pas) | fait positif : un lieu de base, jamais une négation ; il n'existe plus de notion « à bord » : un personnage se trouve toujours dans un lieu, qui peut être un vaisseau (en vol ou à quai) |
 
 Interface du vaisseau reliée au journal : aucun fait d'interface n'est créé pour un vaisseau. Elle est déduite : les interfaces d'un vaisseau sont celles de son lieu (MCD-16), et l'étape B (`logbook.creation.completed`) place l'original dans ce vaisseau. L'étape B suffit donc à relier le journal à l'interface du vaisseau ; le lieu du vaisseau est celui d'une interface reliée au journal. Écart à signaler à JF : un fait créant explicitement cette interface reste à spécifier s'il le souhaite.
 

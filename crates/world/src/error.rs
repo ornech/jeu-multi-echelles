@@ -55,6 +55,8 @@ pub enum Cause {
     StateMismatch,
     /// The catalogue defines no creation reason other than the bootstrap one.
     NoCreationReason,
+    /// A place constituted by a vessel carries its own name: it takes the vessel's (one source).
+    PlaceNamedTwice,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// The kernel refused the facts.
@@ -85,6 +87,7 @@ impl Cause {
             Cause::CategoryMismatch => "world.category_mismatch",
             Cause::StateMismatch => "world.state_mismatch",
             Cause::NoCreationReason => "world.no_creation_reason",
+            Cause::PlaceNamedTwice => "world.place_named_twice",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::Genesis(_) => "world.genesis_refused",
         }

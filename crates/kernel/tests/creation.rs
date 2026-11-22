@@ -26,6 +26,7 @@ fn place() -> FactPayload {
     FactPayload::PlaceCreationCompleted {
         place: STATION,
         enclosing_place: None,
+        name: None,
         reason: common::reason(),
     }
 }
@@ -71,6 +72,7 @@ fn vessel_place() -> FactPayload {
     FactPayload::PlaceCreationCompleted {
         place: VESSEL_PLACE,
         enclosing_place: None,
+        name: None,
         reason: common::reason(),
     }
 }
@@ -171,6 +173,7 @@ fn mcd26_place_inside_unknown_place_is_rejected() {
     let p = FactPayload::PlaceCreationCompleted {
         place: STATION,
         enclosing_place: Some(UNKNOWN),
+        name: None,
         reason: common::reason(),
     };
     assert_rejected(&mut k, p);
@@ -234,6 +237,7 @@ fn mcd26_unknown_reason_or_interface_type_is_rejected() {
     let p = FactPayload::PlaceCreationCompleted {
         place: STATION,
         enclosing_place: None,
+        name: None,
         reason: "not_in_registry".into(),
     };
     assert_rejected(&mut k, p);
@@ -986,6 +990,7 @@ fn a_place_constituted_by_no_vessel_stays_an_ordinary_place() {
         FactPayload::PlaceCreationCompleted {
             place: EntityId(41),
             enclosing_place: Some(VESSEL_PLACE),
+            name: None,
             reason: common::reason(),
         },
     )

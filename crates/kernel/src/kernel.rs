@@ -11,7 +11,7 @@ use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::protocol::ParamSource;
-use crate::query::{self, LogbookView, QueryRefusal};
+use crate::query::{self, LogbookView, PositionView, QueryRefusal};
 
 /// Why a write produced no fact.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -387,7 +387,7 @@ impl Kernel {
     }
 
     /// Query: the place where `character` is.
-    pub fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal> {
+    pub fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         query::where_am_i(&self.log, character)
     }
 

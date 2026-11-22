@@ -65,6 +65,9 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Persistance | Quand la tranche verticale doit survivre à un redémarrage du serveur | Stockage du journal de faits, instantanés, vues de lecture | `2026-11-20-format-des-faits.md` |
 | Organisations | Phase de conception dédiée, avant tout code touchant une seconde organisation | (a) modèle minimal : équipage, statuts, désignation, avec les règles de `succession.feature` ; (b) peuplement initial du monde : générateur, données sourcées ; (c) dynamique : modèles de décision par type, niveau de détail selon la présence des joueurs | `2026-11-20-gouvernance-statuts.md`, `2026-11-20-postes-competences-organisations.md` |
 | Vue MCD cargaison | Première règle de commerce ou manifeste, selon ce qui vient en premier | Vue du MCD pour la cargaison : soute, espaces cargo disponibles, caissons, volume transportable. Méthode : série de questions fermées à JF, comme pour le MCD de la tranche verticale. Tant qu'elle n'est pas faite, la catégorie d'entrée `cargo` ne liste aucun type affirmable (`value.transferred` est un transfert d'argent, pas un mouvement de cargaison) | `docs/decisions/` : décision sur les catégories d'entrée du journal (à lier lors de l'ouverture du sujet) |
+| Détail d'un lieu | Après le squelette, au premier besoin du client au-delà du nom | Une requête unique « détail du lieu » : type, établissement, quartier, lieu englobant, état du lieu-vaisseau | `specs/noyau/squelette-protocole.md` §6 des vues |
+| Occupants d'un lieu | Après une règle de perception sourcée | Qui voit qui dans un lieu ; aucun occupant n'est exposé avant | `2026-11-20-frontiere-client.md` (A15) |
+| Paramètre `base` | À l'ouverture du sujet | Question ouverte : `base` (départ et arrivée) devient-il une entité lieu ? | `specs/noyau/catalogue-du-monde.md` |
 
 ## Phases
 

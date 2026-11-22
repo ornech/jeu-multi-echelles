@@ -38,7 +38,7 @@ Chaque message du client est une enveloppe de transport (`Frame`) :
 
 **`intent.submit`** : `body` = `{request, intent_id, intent: {type, type_version, payload}}`.
 - `request` : entier choisi par le client, répété dans la réponse, pour qu'il retrouve sa demande.
-- `intent_id` : identifiant choisi par le client (grammaire `^[A-Za-z0-9_-]{1,64}$`), dans l'objet signé. Voir l'idempotence ci-dessous. Le renvoi après une coupure réseau garde le même identifiant.
+- `intent_id` : identifiant choisi par le client (grammaire `^[A-Za-z0-9_-]{1,64}$`), dans l'objet signé ; le client tire 128 bits aléatoires par intention (base64url, 22 caractères), `--id` ne servant qu'à démontrer l'idempotence. Voir l'idempotence ci-dessous. Le renvoi après une coupure réseau garde le même identifiant.
 - `intent` : l'intention telle que le schéma `schemas/intents/logbook.entry.add.v1.schema.json` la décrit (charge utile `logbook`, `category`, `claim`). Aucun champ `character`, `origin`, `auth` : le serveur les remplit (personnage du compte, `origin: player`, `auth` reprise de l'enveloppe). Le `intent_id` de l'enveloppe d'intention est celui du client préfixé par le personnage (`<personnage>:<identifiant>`) : voir « Préfixe » ci-dessous. L'enveloppe d'intention validée (`envelope.schema.json`) n'est pas modifiée. Un champ en trop est refusé (`protocol.malformed`).
 
 **Idempotence** (décision de JF du 2026-11-22). La mémoire des intentions traitées est le journal de faits, pas la session. Un fait produit par une intention porte son identifiant (`produced_by`) ; le renvoi d'un identifiant, dans n'importe quelle session (après une coupure, par exemple), est reconnu dans le journal. Le serveur ne garde aucune mémoire d'intentions.
@@ -99,7 +99,7 @@ Le noyau ne fait aucune cryptographie : il reçoit `Intent{intent_id, character,
 
 | Vue | Champs | Contenu exclu |
 | --- | --- | --- |
-| `position` | `place` (entier : lieu du personnage) | tout autre personnage, tout fait |
+| `position` | `place` (entier : lieu du personnage) ; `name` (texte, nom propre du lieu, absent si le lieu n'a pas de nom) | tout autre personnage, tout fait, type de lieu, établissement, quartier, lieu englobant, occupants |
 | `logbook` | `entries` : liste ordonnée de `{index, category, tick, author, content}` ; `author` = `{character: entier}` ou `"robot"` ; `content` = `{claim: {type, params}}` ou `{message_id, params}` | identifiant de fait, cause du fait, droits sur le journal, entrées d'autres journaux |
 
 `index` est le rang de l'entrée dans le journal, pas un identifiant de fait. Le serveur construit la vue à partir des consultations du noyau (`location_of`, `logbook_entries`) ; il n'ajoute rien et ne relaie aucun fait.
@@ -115,3 +115,15 @@ Aucune vue ni aucun refus ne contient l'identifiant de compte, opaque et jamais 
 Intégrées : identifiant d'intention choisi par le client et signé, avec idempotence portée par le journal de faits (section 3) ; défi de 30 s réglable (section 2).
 
 Point restant, pour le code de l'étape suivante : le noyau doit offrir `controlled_character(account)`, `intent_status(intent)` et une lecture de journal par personnage, avec le fait `character.control.assigned`. Chacune aura sa spécification avant son code.
+
+## 8. Clé d'appareil (décision de JF, 2026-11-22)
+
+`client keygen` crée le fichier en mode 0600 (jamais plus large, même un instant) et refuse d'écraser un fichier existant. Au chargement, le client refuse de démarrer si le fichier est lisible ou modifiable par quelqu'un d'autre que son propriétaire ; le message est traduit (`client.key.permissions_too_open`) et montre la commande `chmod 600`. Le chiffrement par phrase de passe est une dette visible : un test ignoré (`#[ignore]`) la porte, et elle est obligatoire avant l'ouverture du jeu à d'autres joueurs. Tests : création en 0600 puis rechargement ; refus des modes 640, 604, 660, 602, 644 ; mutation M22.
+
+## 9. Démonstration et catalogue
+
+`vessel.arrival.occurred` est modelé sur le départ : paramètres `vessel` (`entity:vessel`) et `base` (texte), catégorie `navigation`, désignation `fact.vessel.arrival.occurred`, traduction dans `locale/fr.po`. Aucune règle de consignation pour le robot : c'est une affirmation d'Alma. Aucun `.feature` validé n'est modifié. Tests : le chargeur lit le type et ses deux paramètres ; Alma l'affirme de bout en bout ; mutation M23.
+
+## 10. Nom du lieu
+
+Le MCD de la vue 3 reçoit l'attribut `nom` de LIEU (accord explicite de JF, 2026-11-22) : nom propre, donnée du monde, non traduit. Le lieu que constitue un vaisseau porte le nom du vaisseau, lu à son enregistrement ; le chargeur refuse un lieu constitué par un vaisseau qui aurait son propre `nom` (une seule source). Le nom du lieu B1 (« Relais des Quais ») est une fiction provisoire R5, marquée comme telle dans `monde-de-reference.md`. Le texte de la règle validée « où suis-je » ne change pas. Tests : le nom figure dans la vue ; mutation M24. Le MLD et les schémas de table sont régénérés.

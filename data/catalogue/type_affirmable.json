@@ -2,5 +2,9 @@
   {
     "id": "vessel.departure.occurred",
     "designation": "fact.vessel.departure.occurred"
+  },
+  {
+    "id": "vessel.arrival.occurred",
+    "designation": "fact.vessel.arrival.occurred"
   }
 ]

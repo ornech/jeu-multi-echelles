@@ -206,6 +206,9 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
         if let Some(enclosing) = r.row["contenir_lieu"].as_u64() {
             p["enclosing_place"] = json!(enclosing);
         }
+        if let Some(name) = r.row["nom"].as_str() {
+            p["name"] = json!(name);
+        }
         out.push(typed("place.creation.completed", p)?);
     }
     for r in by_id(w, "personnage") {

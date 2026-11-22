@@ -14,6 +14,7 @@ fn world() -> Kernel {
     let place = FactPayload::PlaceCreationCompleted {
         place: BASE,
         enclosing_place: None,
+        name: None,
         reason: common::reason(),
     };
     k.record_world_fact(2, place).expect("place");
@@ -135,6 +136,7 @@ fn genesis_admits_the_assignment_and_the_query_writes_nothing() {
     facts.push(FactPayload::PlaceCreationCompleted {
         place: BASE,
         enclosing_place: None,
+        name: None,
         reason: common::genesis_reason(),
     });
     facts.push(FactPayload::CharacterCreationCompleted {

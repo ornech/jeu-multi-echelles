@@ -1,6 +1,7 @@
 [
   {
     "id": 1,
+    "nom": "Relais des Quais",
     "etablissement": "B1",
     "quartier": "quartier-des-quais",
     "archetype": "station-relais",

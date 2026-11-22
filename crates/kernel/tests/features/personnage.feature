@@ -18,12 +18,12 @@ Fonctionnalité: Un seul personnage par joueur
 
     Exemple: Le joueur contrôle le successeur après l'abandon
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Boris" est membre de l'équipage et désigné successeur par les statuts
+      Et "Gabriel" est membre de l'équipage et désigné successeur par les statuts
       Quand le joueur d'"Alma" abandonne son personnage
-      Alors le fait "player.control.reassigned" est émis du personnage "Alma" au personnage "Boris"
-      Et le joueur contrôle "Boris" et non "Alma"
+      Alors le fait "player.control.reassigned" est émis du personnage "Alma" au personnage "Gabriel"
+      Et le joueur contrôle "Gabriel" et non "Alma"
 
     Exemple: Un joueur ne prend pas un second personnage
       Étant donné le joueur "J" contrôle le personnage "Alma"
-      Quand le joueur "J" demande à contrôler le personnage "Boris"
+      Quand le joueur "J" demande à contrôler le personnage "Gabriel"
       Alors l'intention est rejetée avec le motif "player.second_character"

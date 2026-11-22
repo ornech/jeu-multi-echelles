@@ -1,0 +1,22 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+
+msgid "logbook.author_not_rights_holder"
+msgstr "Vous n'êtes pas détenteur de ce journal."
+
+msgid "client.key.permissions_too_open"
+msgstr "La clé d'appareil est lisible ou modifiable par d'autres que vous. Exécutez : chmod 600 <fichier de clé>"
+
+msgid "client.key.malformed"
+msgstr "Le fichier de clé d'appareil est illisible ou mal formé."
+
+msgid "client.key.io"
+msgstr "Le fichier de clé d'appareil est inaccessible."
+
+msgid "fact.vessel.departure.occurred"
+msgstr "Le vaisseau {vessel} a quitté la base {base}."
+
+msgid "fact.vessel.arrival.occurred"
+msgstr "Le vaisseau {vessel} est arrivé à la base {base}."

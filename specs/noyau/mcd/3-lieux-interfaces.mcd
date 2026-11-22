@@ -5,6 +5,8 @@
 %  - une interface est fixée à un lieu ou à un robot (sa prise), exactement l'un des deux ;
 %  - un module de mémoire est dans un robot (PORTER_MÉMOIRE, vue 4) ou dans un lieu, exactement l'un des deux ;
 %  - les interfaces d'un vaisseau sont celles du lieu qu'il constitue ;
+%  - nom du lieu : nom propre, donnée du monde, non traduit, facultatif ; un lieu qui constitue un vaisseau porte le nom du vaisseau (pas de nom propre) ;
+%  - ajout de l'attribut nom (LIEU) avec l'accord explicite de JF, 2026-11-22 ;
 %  - lire le journal : se trouver dans le lieu d'une interface reliée au journal suffit.
 
 :
@@ -14,7 +16,7 @@ ROBOT: id robot
 :
 
 SE_TROUVER_MÉMOIRE, 01 MÉMOIRE, 0N LIEU
-LIEU: id lieu, établissement, quartier, archétype
+LIEU: id lieu, nom, établissement, quartier, archétype
 ÉQUIPER_LIEU, 01 INTERFACE, 0N LIEU
 INTERFACE: id interface
 RELIER, 0N INTERFACE, 0N INTERFACE

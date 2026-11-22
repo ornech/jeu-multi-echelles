@@ -91,7 +91,10 @@ fn the_position_query_answers_with_a_view() {
         reply.send,
         Some(ServerMessage::View {
             request: 4,
-            content: ViewContent::Position { place: AUBE_PLACE }
+            content: ViewContent::Position {
+                place: AUBE_PLACE,
+                name: Some("Aube".to_string())
+            }
         })
     );
     assert!(!reply.close);
@@ -248,7 +251,7 @@ fn a_view_has_only_the_fields_of_its_schema() {
         assert!(!text.contains(forbidden), "{forbidden} in {text}");
     }
     let p: Value = serde_json::to_value(position(&mut c, 3).send.unwrap()).unwrap();
-    assert_eq!(keys(&p), ["place", "request", "type", "view"]);
+    assert_eq!(keys(&p), ["name", "place", "request", "type", "view"]);
 }
 
 // ---- S8: the kernel is never called before the proof is verified ----

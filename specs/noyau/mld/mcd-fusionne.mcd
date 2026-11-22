@@ -8,7 +8,7 @@ ENTRÉE: id entrée, catégorie, contenu, tick
 INTERFACE: id interface
 JOUEUR: id compte
 JOURNAL: id journal
-LIEU: id lieu, établissement, quartier, archétype
+LIEU: id lieu, nom, établissement, quartier, archétype
 MODÈLE_DE_ROBOT: id modèle de robot, désignation
 MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de système, état initial
 MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse

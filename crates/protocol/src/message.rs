@@ -222,8 +222,15 @@ pub struct Entry {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "view", rename_all = "lowercase")]
 pub enum ViewContent {
-    Position { place: u64 },
-    Logbook { entries: Vec<Entry> },
+    Position {
+        place: u64,
+        /// Proper noun of the place (world data, not translated); absent when unnamed.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
+    Logbook {
+        entries: Vec<Entry>,
+    },
 }
 
 /// Server to client messages. A refusal carries its reason only (A15).

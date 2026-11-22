@@ -212,6 +212,10 @@ pub enum FactPayload {
         /// CONTENIR_LIEU (0,1): absent for a place that is not inside another.
         #[serde(skip_serializing_if = "Option::is_none")]
         enclosing_place: Option<EntityId>,
+        /// Proper noun of the place (world data, not translated): absent when the
+        /// place is unnamed. A vessel's place takes the vessel's name instead.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
         reason: String,
     },
     /// `character.creation.completed` v1.
@@ -337,6 +341,7 @@ enum FactPayloadByType {
     PlaceCreationCompleted {
         place: EntityId,
         enclosing_place: Option<EntityId>,
+        name: Option<String>,
         reason: String,
     },
     #[serde(rename = "character.creation.completed")]

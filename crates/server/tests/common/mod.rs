@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
-use kernel::{EntityId, Intent, IntentRejection, Kernel, LogbookView, QueryRefusal};
+use kernel::{EntityId, Intent, IntentRejection, Kernel, LogbookView, PositionView, QueryRefusal};
 use protocol::message::{
     AuthBody, Frame, Hello, HelloMarker, IntentBody, QueryBody, ServerMessage, Signed, SubmitBody,
 };
@@ -273,7 +273,7 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().read_logbook(reader, logbook)
     }
 
-    fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal> {
+    fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         self.note("where_am_i");
         self.kernel.lock().unwrap().where_am_i(character)
     }

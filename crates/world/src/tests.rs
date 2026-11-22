@@ -313,6 +313,106 @@ fn end_to_end_alma_adds_a_logbook_entry() {
     assert_eq!(k.logbook_entries(logbook).count(), 1);
 }
 
+// The catalogue declares `vessel.arrival.occurred` with its two parameters, claimable in
+// the navigation category (skeleton demo: Alma claims the departure, then the arrival).
+#[test]
+fn the_arrival_type_exists_with_its_two_parameters() {
+    let s = sources();
+    let ty = &s.catalogue["type_affirmable"];
+    assert!(ty.rows.iter().any(|r| r["id"] == "vessel.arrival.occurred"));
+    let mut params: Vec<(String, String)> = s.catalogue["parametre_affirmable"]
+        .rows
+        .iter()
+        .filter(|r| r["decrire_parametre"] == "vessel.arrival.occurred")
+        .map(|r| {
+            (
+                r["nom"].as_str().unwrap().to_string(),
+                r["nature"].as_str().unwrap().to_string(),
+            )
+        })
+        .collect();
+    params.sort();
+    assert_eq!(
+        params,
+        vec![
+            ("base".to_string(), "text".to_string()),
+            ("vessel".to_string(), "entity:vessel".to_string())
+        ]
+    );
+}
+
+// End to end: Alma claims the arrival in her logbook, after the departure.
+#[test]
+fn end_to_end_alma_claims_the_arrival() {
+    let mut k = load("r1", &Layout::under(root())).unwrap();
+    let (alma, aube, logbook) = (EntityId(3), EntityId(5), EntityId(6));
+    let claim = |ty: &str| Claim {
+        claim_type: ty.to_string(),
+        params: [
+            ("vessel", ClaimValue::Entity(aube)),
+            ("base", ClaimValue::Text("B1".to_string())),
+        ]
+        .into_iter()
+        .map(|(n, v)| (n.to_string(), v))
+        .collect(),
+    };
+    for (i, ty) in ["vessel.departure.occurred", "vessel.arrival.occurred"]
+        .into_iter()
+        .enumerate()
+    {
+        let intent = Intent {
+            intent_id: format!("i-{i}"),
+            character: alma,
+            session_character: alma,
+            body: IntentBody::LogbookEntryAdd {
+                logbook,
+                category: "navigation".to_string(),
+                claim: claim(ty),
+            },
+        };
+        assert!(k.submit_intent(10 + i as u64, &intent).is_ok(), "{ty}");
+    }
+    assert_eq!(k.logbook_entries(logbook).count(), 2);
+}
+
+// The place B1 carries its proper noun in its creation fact; the vessel's place carries none.
+#[test]
+fn the_named_place_carries_its_name_and_the_vessel_place_none() {
+    let facts = build_facts(&sources()).unwrap();
+    let names: Vec<(u64, Option<String>)> = facts
+        .iter()
+        .filter_map(|f| match f {
+            FactPayload::PlaceCreationCompleted { place, name, .. } => {
+                Some((place.0, name.clone()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        names,
+        vec![(1, Some("Relais des Quais".to_string())), (2, None)]
+    );
+}
+
+// Alma aboard the Aube reads the name "Aube", taken from the vessel (one source).
+#[test]
+fn the_view_of_a_vessel_place_names_the_vessel() {
+    let k = load("r1", &Layout::under(root())).unwrap();
+    let view = k.where_am_i(EntityId(3)).unwrap();
+    assert_eq!(
+        (view.place, view.name.as_deref()),
+        (EntityId(2), Some("Aube"))
+    );
+}
+
+// A place constituted by a vessel with a name of its own is refused (one source of the name).
+#[test]
+fn a_vessel_place_with_its_own_name_is_refused() {
+    let mut s = sources();
+    world_row(&mut s, "lieu", 2)["nom"] = json!("Autre");
+    assert_eq!(refused(&s).cause, Cause::PlaceNamedTwice);
+}
+
 // W12: the genesis reason of every creation fact is one the catalogue admits.
 #[test]
 fn w12_creation_facts_carry_a_reason_admitted_at_genesis() {

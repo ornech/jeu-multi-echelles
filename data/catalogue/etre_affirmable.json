@@ -2,5 +2,9 @@
   {
     "type_affirmable": "vessel.departure.occurred",
     "categorie_d_entree": "navigation"
+  },
+  {
+    "type_affirmable": "vessel.arrival.occurred",
+    "categorie_d_entree": "navigation"
   }
 ]

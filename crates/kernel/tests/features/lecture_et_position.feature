@@ -37,16 +37,16 @@ Fonctionnalité: Lecture du journal et position du personnage
 
     Exemple: Un autre personnage, dans le vaisseau, ne lit pas le journal
       Étant donné le vaisseau "Aube"
-      Et "Boris" se trouve dans "Aube"
+      Et "Gabriel" se trouve dans "Aube"
       Et le journal de "Alma", dont l'original est dans "Aube"
-      Quand "Boris" lit le journal de "Alma"
+      Quand "Gabriel" lit le journal de "Alma"
       Alors la requête est refusée avec le motif "logbook.reader_not_rights_holder"
 
     Exemple: Un autre personnage, à la base, ne lit pas le journal
       Étant donné le vaisseau "Aube"
-      Et "Boris" se trouve à "B1"
+      Et "Gabriel" se trouve à "B1"
       Et le journal de "Alma", dont l'original est dans "Aube"
-      Quand "Boris" lit le journal de "Alma"
+      Quand "Gabriel" lit le journal de "Alma"
       Alors la requête est refusée avec le motif "logbook.reader_not_rights_holder"
 
     Exemple: Le détenteur, à la base, ne lit pas son journal
@@ -77,8 +77,8 @@ Fonctionnalité: Lecture du journal et position du personnage
 
     Exemple: Le personnage à la base connaît son lieu
       Étant donné le vaisseau "Aube"
-      Et "Boris" se trouve à "B1"
-      Quand "Boris" demande où il se trouve
+      Et "Gabriel" se trouve à "B1"
+      Quand "Gabriel" demande où il se trouve
       Alors la requête retourne le lieu "B1"
       Et aucun fait n'est émis
 

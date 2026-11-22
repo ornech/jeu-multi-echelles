@@ -48,6 +48,7 @@ fn add_vessel(
         FactPayload::PlaceCreationCompleted {
             place: EntityId(vessel.0 + 1),
             enclosing_place: None,
+            name: None,
             reason: reason(),
         },
         FactPayload::VesselRegistrationCompleted {
@@ -99,6 +100,7 @@ fn kernel_with_robot() -> Kernel {
             FactPayload::PlaceCreationCompleted {
                 place: STATION,
                 enclosing_place: None,
+                name: None,
                 reason: common::reason(),
             },
         )

@@ -138,7 +138,7 @@ Deux règles proposées, en `@wip`, dans `crates/kernel/tests/features/lecture_e
 
 ## 8. Commandes pour voir tourner le squelette (après le code)
 
-À copier-coller depuis la racine du dépôt, dans deux terminaux ; figées ici pour être validées par JF.
+À copier-coller depuis la racine du dépôt, dans deux terminaux .
 
 Terminal 1 (préparation, puis serveur) :
 
@@ -166,7 +166,7 @@ $C logbook-add --id e1 --logbook 6 --category navigation --claim vessel.arrival.
 $C logbook-add --id e2 --logbook 999 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1 # refus traduit
 ```
 
-Note : chaque invocation du client ouvre sa propre session ; le second `logbook-add --id e1` est donc bien un renvoi dans une nouvelle session, reconnu dans le journal. L'affirmation `vessel.arrival.occurred` est à confirmer au catalogue.
+Chaque invocation ouvre sa propre session : le second `--id e1` est un renvoi dans une nouvelle session. `--id` est facultatif (idempotence).
 
 ## 9. Hors périmètre
 
@@ -175,5 +175,7 @@ Persistance ; plusieurs personnages ; plusieurs clients au-delà du test ; WebAu
 ## 10. Décisions de JF (2026-11-22)
 
 Intégrées : inscription par fichier (section 5) ; `aws-lc-rs` et paquets (6.1) ; offre répétée (S13) ; refus identiques ; `id_compte` opaque (S10) ; identifiant d'intention signé, mémoire = journal de faits ; défi de 30 s ; transport « acceptée ».
+
+Décisions du 2026-11-22 (suite), mutations M22 à M24 : `squelette-protocole.md` §8 à §10.
 
 Restant : le premier commit de code est limité au risque 8 (TLS) ; les autres risques (section 6) se vérifient aux commits suivants.

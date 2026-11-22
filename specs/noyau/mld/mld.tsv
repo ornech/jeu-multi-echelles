@@ -37,6 +37,7 @@ JOURNAL	id journal	!		primary_key	True
 JOURNAL	id personnage	!	1	foreign_key	False	PERSONNAGE	PERSONNAGE	DÉTENIR_DROITS		
 JOURNAL	id vaisseau	!	2	foreign_key	False	VAISSEAU	VAISSEAU	PLACER_ORIGINAL		
 LIEU	id lieu	!		primary_key	True					
+LIEU	nom			normal_attribute	False					
 LIEU	établissement			normal_attribute	False					
 LIEU	quartier			normal_attribute	False					
 LIEU	archétype			normal_attribute	False					

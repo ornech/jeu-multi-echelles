@@ -69,6 +69,7 @@ fn world_facts() -> Vec<FactPayload> {
         FactPayload::PlaceCreationCompleted {
             place: STATION,
             enclosing_place: None,
+            name: None,
             reason: common::reason(),
         },
         FactPayload::CharacterCreationCompleted {
@@ -79,6 +80,7 @@ fn world_facts() -> Vec<FactPayload> {
         FactPayload::PlaceCreationCompleted {
             place: VESSEL_PLACE,
             enclosing_place: None,
+            name: None,
             reason: common::reason(),
         },
         vessel_with(common::vessel_type().0, systems()),
