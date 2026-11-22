@@ -36,7 +36,7 @@ pub fn client_config(pinned: CertificateDer<'static>) -> Result<Arc<ClientConfig
 mod tests {
     #[test]
     fn an_invalid_pinned_certificate_is_refused_at_construction() {
-        // Real certificate material is exercised by the server tests (src/tls.rs); here, a
+        // Real certificate material is exercised by the server tests (tests/tls.rs); here, a
         // pinned certificate that is not valid DER is refused when the root store is built.
         let bad = rustls::pki_types::CertificateDer::from(vec![0u8; 4]);
         assert!(super::client_config(bad).is_err());

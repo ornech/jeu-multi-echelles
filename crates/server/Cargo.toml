@@ -3,7 +3,7 @@ name = "server"
 version = "0.1.0"
 edition = "2024"
 
-# Risk 8 only: the whole TLS/WebSocket stack is exercised by src/tls.rs, so everything is a
+# Risk 8 only: the whole TLS/WebSocket stack is exercised by tests/tls.rs, so everything is a
 # dev-dependency until the server has code of its own.
 [dev-dependencies]
 protocol = { path = "../protocol" }

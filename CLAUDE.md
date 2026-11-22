@@ -72,5 +72,5 @@ L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandon
 - Exception encadrée (fiction documentée, provisoire) : R5 de `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.
 
 ## Vérification
-- Avant chaque commit : `bash tools/verifier.sh` (tests Rust, tests Python, `tools/check_docs.py`). Elle n'ignore jamais un échec, affiche le nombre de tests de chaque suite ; 0 test est accepté tant qu'aucun crate Rust n'existe, ensuite un crate sans test la fait échouer.
+- Avant chaque commit : `bash tools/verifier.sh`. Pour chaque crate Rust : `cargo fmt --check`, `cargo clippy -D warnings`, puis tous les tests, comptés et affichés par catégorie : unitaires (`--lib`), intégration (chaque `tests/*.rs` sauf `acceptance`), acceptation hors `@wip` (bloquante ; la suite `@wip` mesure l'avancement sans bloquer). Puis tests Python, `tools/check_docs.py`, Mocodo, MLD, schémas de table. Les tests de documentation (doc-tests) ne sont pas lancés. Le script n'ignore jamais un échec ; 0 crate est accepté, ensuite un crate sans test unitaire, sans test d'intégration et sans scénario hors `@wip` le fait échouer.
 - Après toute modification de `docs/`, `specs/` ou `schemas/`, lancer `python3 tools/check_docs.py` et corriger les erreurs avant de rendre la main.

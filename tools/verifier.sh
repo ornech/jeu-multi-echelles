@@ -10,13 +10,21 @@ cd "$(dirname "$0")/.."
 # Mocodo is installed under ~/.local/bin (pip --user).
 [ -d "$HOME/.local/bin" ] && PATH="$HOME/.local/bin:$PATH"
 
-# 1. Rust: per crate, unit tests (--lib) then the acceptance suite (Cucumber).
-#    - unit tests: must pass.
+# 1. Rust: per crate, format, lints, then every test category, each counted and displayed:
+#    - unit tests (--lib): must pass;
+#    - integration tests (every tests/*.rs except the Cucumber harness): must pass;
 #    - acceptance suite without @wip (the harness default when no --tags is given): must pass
-#      (undefined steps fail, see the harness).
+#      (undefined steps fail, see the harness);
 #    - acceptance suite @wip: measures progress, never blocks.
-#    A crate with no unit test and no scenario outside @wip fails (0 crate is accepted for now).
-#    @wip scenarios, even failing, never satisfy this rule.
+#    A crate with no unit test, no integration test and no scenario outside @wip fails
+#    (0 crate is accepted for now). @wip scenarios, even failing, never satisfy this rule.
+#    Doc-tests are not run by this script.
+# Sum of the "N passed" (or "N ignored") figures of a cargo test output.
+sum_results() { # $1 = output, $2 = passed|ignored
+  local n
+  n=$(printf '%s\n' "$1" | sed -n "s/^test result: ok\. .*[ ;] *\([0-9]*\) $2.*/\1/p; s/^test result: ok\. \([0-9]*\) $2.*/\1/p" | paste -sd+ - | bc)
+  echo "${n:-0}"
+}
 crates=$(find . -name Cargo.toml -not -path './target/*' -not -path './.git/*' | sort)
 if [ -z "$crates" ]; then
   echo "Rust : 0 crate, 0 test"
@@ -24,15 +32,34 @@ else
   for manifest in $crates; do
     # A workspace root has no [package]; its members are listed on their own.
     grep -q '^\[package\]' "$manifest" || continue
+    dir=$(dirname "$manifest")
     # Format and lints: blocking, before any test.
     out=$(cargo fmt --manifest-path "$manifest" --check 2>&1) || { echo "$out"; echo "ECHEC Rust (cargo fmt --check) : $manifest"; exit 1; }
     echo "Rust : $manifest, cargo fmt --check OK"
     out=$(cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings 2>&1) || { echo "$out"; echo "ECHEC Rust (cargo clippy -D warnings) : $manifest"; exit 1; }
     echo "Rust : $manifest, cargo clippy --all-targets -D warnings OK"
+    # Unit tests.
     out=$(cargo test --manifest-path "$manifest" --lib 2>&1) || { echo "$out"; echo "ECHEC Rust (tests unitaires) : $manifest"; exit 1; }
-    units=$(echo "$out" | sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' | paste -sd+ - | bc)
-    units=${units:-0}
+    units=$(sum_results "$out" passed)
     echo "Rust : $manifest, $units test(s) unitaire(s)"
+    # Integration tests: every tests/*.rs except the Cucumber harness (acceptance).
+    integ=0
+    targets=""
+    for f in "$dir"/tests/*.rs; do
+      [ -e "$f" ] || continue
+      name=$(basename "$f" .rs)
+      [ "$name" = "acceptance" ] && continue
+      targets="$targets --test $name"
+    done
+    if [ -n "$targets" ]; then
+      # shellcheck disable=SC2086
+      out=$(cargo test --manifest-path "$manifest" $targets 2>&1) || { echo "$out"; echo "ECHEC Rust (tests d'intégration) : $manifest"; exit 1; }
+      integ=$(sum_results "$out" passed)
+      ignored=$(sum_results "$out" ignored)
+      echo "Rust : $manifest, $integ test(s) d'intégration ($ignored ignoré(s))"
+    else
+      echo "Rust : $manifest, 0 test d'intégration"
+    fi
     scenarios=0
     if grep -q 'name = "acceptance"' "$manifest"; then
       out=$(cargo test --manifest-path "$manifest" --test acceptance 2>&1) || { echo "$out"; echo "ECHEC Rust (acceptation hors @wip) : $manifest"; exit 1; }
@@ -41,11 +68,10 @@ else
       set +e
       out=$(cargo test --manifest-path "$manifest" --test acceptance -- --tags '@wip' 2>&1)
       set -e
-      wip=$(echo "$out" | sed -n 's/^\([0-9]*\) scenarios\?.*/\1/p' | head -1)
       echo "Acceptation @wip (avancement, ne bloque pas) : $(echo "$out" | grep -E '^[0-9]+ scenarios?' | head -1)"
       scenarios=${gate:-0}
     fi
-    [ $(( units + scenarios )) -gt 0 ] || { echo "ECHEC Rust : $manifest n'a ni test unitaire ni scénario hors @wip"; exit 1; }
+    [ $(( units + integ + scenarios )) -gt 0 ] || { echo "ECHEC Rust : $manifest n'a ni test unitaire, ni test d'intégration, ni scénario hors @wip"; exit 1; }
   done
 fi
 
