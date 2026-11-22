@@ -36,3 +36,63 @@ fn unknown_fields_are_refused_on_client_messages() {
     let hello = r#"{"type":"hello","versions":[1],"formats":["json"],"device":"d","x":1}"#;
     assert!(serde_json::from_str::<Hello>(hello).is_err());
 }
+
+fn rejects<T: serde::de::DeserializeOwned>(text: &str) -> bool {
+    serde_json::from_str::<T>(text).is_err()
+}
+
+#[test]
+fn a_view_content_with_both_claim_and_message_id_is_refused() {
+    use protocol::message::Content;
+    let both = r#"{"claim":{"type":"x.y","params":{}},"message_id":"m","params":{}}"#;
+    assert!(rejects::<Content>(both));
+    // Each valid shape still reads, to the right variant.
+    let claim: Content = serde_json::from_str(r#"{"claim":{"type":"x.y","params":{}}}"#).unwrap();
+    assert!(matches!(claim, Content::Claim(_)));
+    let message: Content = serde_json::from_str(r#"{"message_id":"m","params":{}}"#).unwrap();
+    assert!(matches!(message, Content::Message(_)));
+    // Neither shape: refused.
+    assert!(rejects::<Content>(r#"{"params":{}}"#));
+}
+
+#[test]
+fn an_author_with_an_extra_field_is_refused() {
+    use protocol::message::Author;
+    assert!(rejects::<Author>(r#"{"character":1,"x":2}"#));
+    assert!(rejects::<Author>(r#""human""#));
+    assert!(serde_json::from_str::<Author>(r#""robot""#).is_ok());
+    assert!(serde_json::from_str::<Author>(r#"{"character":1}"#).is_ok());
+}
+
+#[test]
+fn the_query_body_is_an_enumeration_on_view() {
+    use protocol::message::QueryBody;
+    let position: QueryBody = serde_json::from_str(r#"{"request":1,"view":"position"}"#).unwrap();
+    assert_eq!(position, QueryBody::Position { request: 1 });
+    let own: QueryBody = serde_json::from_str(r#"{"request":2,"view":"logbook"}"#).unwrap();
+    assert_eq!(
+        own,
+        QueryBody::Logbook {
+            request: 2,
+            logbook: None
+        }
+    );
+    let named: QueryBody =
+        serde_json::from_str(r#"{"request":3,"view":"logbook","logbook":9}"#).unwrap();
+    assert_eq!(
+        named,
+        QueryBody::Logbook {
+            request: 3,
+            logbook: Some(9)
+        }
+    );
+    // Free text, a logbook number on position, an unknown field: all refused.
+    assert!(rejects::<QueryBody>(r#"{"request":1,"view":"inventory"}"#));
+    assert!(rejects::<QueryBody>(
+        r#"{"request":1,"view":"position","logbook":9}"#
+    ));
+    assert!(rejects::<QueryBody>(
+        r#"{"request":1,"view":"logbook","x":1}"#
+    ));
+    assert!(rejects::<QueryBody>(r#"{"request":1}"#));
+}

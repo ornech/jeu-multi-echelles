@@ -4,6 +4,8 @@
  ["auth.response", {"type":"auth.response","session":"s","counter":0,"body":{"challenge":"c","device":"d","versions":[1],"formats":["json"]},"proof":"p"}],
  ["intent.submit", {"type":"intent.submit","session":"s","counter":1,"body":{"request":7,"intent_id":"i-1","intent":{"type":"logbook.entry.add","type_version":1,"payload":{"logbook":3}}},"proof":"p"}],
  ["query", {"type":"query","session":"s","counter":2,"body":{"request":8,"view":"logbook","logbook":3},"proof":"p"}],
+ ["query", {"type":"query","session":"s","counter":3,"body":{"request":9,"view":"logbook"},"proof":"p"}],
+ ["query", {"type":"query","session":"s","counter":4,"body":{"request":10,"view":"position"},"proof":"p"}],
  ["auth.accepted", {"type":"auth.accepted"}],
  ["intent.result", {"type":"intent.result","request":7,"outcome":"rejected","reason":"logbook.author_not_rights_holder"}],
  ["refusal", {"type":"refusal","reason":"auth.bad_proof"}],

@@ -69,15 +69,20 @@ pub struct SubmitBody {
     pub intent: IntentBody,
 }
 
-/// Body of `query`. ASSUMPTION flagged "à confirmer" (the spec leaves it open):
-/// `view` names the view; `logbook` is present only for the `logbook` view.
+/// Body of `query`: an enumeration on `view`. Without `logbook`, the logbook of which the
+/// character holds the rights; with it, the designated logbook (subject to the reading rule).
+/// Each variant carries `request`; `deny_unknown_fields` rejects any other field.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct QueryBody {
-    pub request: u64,
-    pub view: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub logbook: Option<u64>,
+#[serde(tag = "view", rename_all = "lowercase", deny_unknown_fields)]
+pub enum QueryBody {
+    Position {
+        request: u64,
+    },
+    Logbook {
+        request: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        logbook: Option<u64>,
+    },
 }
 
 /// What a signed message can be, with its body. The type name is the wire `type`.
@@ -153,8 +158,15 @@ impl Frame {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Author {
-    Character { character: u64 },
+    Character(CharacterAuthor),
     Robot(RobotMarker),
+}
+
+/// `{ "character": <id> }`; any other field is refused, so reading is never ambiguous.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CharacterAuthor {
+    pub character: u64,
 }
 
 /// The literal string `"robot"`.
@@ -168,8 +180,24 @@ pub enum RobotMarker {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Content {
-    Claim { claim: Claim },
-    Message { message_id: String, params: Value },
+    Claim(ClaimContent),
+    Message(MessageContent),
+}
+
+/// `{ "claim": ... }` and nothing else.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimContent {
+    pub claim: Claim,
+}
+
+/// `{ "message_id": ..., "params": ... }` and nothing else. An object carrying `claim` AND
+/// `message_id` matches neither structure and is refused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MessageContent {
+    pub message_id: String,
+    pub params: Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

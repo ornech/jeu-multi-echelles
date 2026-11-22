@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/protocol/query.schema.json",
   "title": "query v1",
-  "description": "Signed. Body shape is an assumption, to be confirmed by JF.",
+  "description": "Signed. view=position, or view=logbook with an optional logbook number (without: the logbook the character holds the rights to; with: a designated one, subject to the reading rule).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -25,28 +25,46 @@
       "minimum": 0
     },
     "body": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "request",
-        "view"
-      ],
-      "properties": {
-        "request": {
-          "type": "integer",
-          "minimum": 0
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "view"
+          ],
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "view": {
+              "const": "position"
+            }
+          }
         },
-        "view": {
-          "enum": [
-            "position",
-            "logbook"
-          ]
-        },
-        "logbook": {
-          "type": "integer",
-          "minimum": 0
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "view"
+          ],
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "view": {
+              "const": "logbook"
+            },
+            "logbook": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
-      }
+      ]
     },
     "proof": {
       "type": "string",

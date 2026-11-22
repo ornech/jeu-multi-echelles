@@ -73,7 +73,7 @@ Un refus ne porte que son motif : ni le champ fautif, ni la valeur attendue, ni 
   "type": "intent.submit" | "query" | "auth.response", "body": { ... } }
 ```
 
-`proof` et tout champ de transport hors de cet objet n'y figurent pas. **À confirmer par JF** : le corps de `query` n'étant pas défini plus haut, le code retient `{ request, view, logbook? }` (`view` = `position` ou `logbook` ; `logbook` seulement pour cette vue). La forme canonique est une fonction du crate `protocol` sur le type Rust du message : elle ne lit pas les octets reçus et ne dépend ni de la trame WebSocket, ni de la mise en page du JSON, ni du format négocié. Si le format devient binaire, la forme canonique reste celle-là (le binaire se reconvertit vers la valeur de l'objet signé avant canonisation).
+`proof` et tout champ de transport hors de cet objet n'y figurent pas. Corps de `query` (décision de JF) : une énumération sur `view`, avec `request` ; `{ view: "position" }`, ou `{ view: "logbook", logbook? }` : sans numéro, le journal dont le personnage détient les droits ; avec numéro, un journal désigné, soumis à la règle de lecture. Tout autre champ ou valeur est refusé (`protocol.malformed`). La forme canonique est une fonction du crate `protocol` sur le type Rust du message : elle ne lit pas les octets reçus et ne dépend ni de la trame WebSocket, ni de la mise en page du JSON, ni du format négocié. Si le format devient binaire, la forme canonique reste celle-là (le binaire se reconvertit vers la valeur de l'objet signé avant canonisation).
 
 **Signature.** Ed25519 (rfc8032, `a-verifier`) sur les octets `"jdme/1/frame\n"` suivis de la forme canonique. Le préfixe sépare le domaine : une signature faite pour ce protocole ne vaut pour aucun autre usage de la clé.
 

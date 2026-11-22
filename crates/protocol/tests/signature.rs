@@ -26,11 +26,7 @@ fn submit() -> Signed {
 }
 
 fn query() -> Signed {
-    Signed::Query(QueryBody {
-        request: 7,
-        view: "position".into(),
-        logbook: None,
-    })
+    Signed::Query(QueryBody::Position { request: 7 })
 }
 
 fn auth() -> Signed {
