@@ -1,0 +1,36 @@
+% Vue 2b : type, systèmes, composants, alarmes, trajectoire.
+% Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Contraintes et notes :
+%  - un composant est dans un système ou déposé dans un lieu, exactement l'un des deux ;
+%  - un seul état par composant (l'état réel) ; ce qu'en sait un personnage est une croyance (modèle des connaissances) ;
+%  - segment de trajectoire : paramètres seuls ; lieux de départ et d'arrivée dans les faits de mouvement ; destination annoncée = pièce « plan de vol » (vue 4) ;
+%  - plus tard : consommables, pièces détachées, MEL.
+
+SEGMENT_TRAJECTOIRE: _id segment, tick de début, état cinématique, manœuvre
+SUIVRE, 11 SEGMENT_TRAJECTOIRE, 0N VAISSEAU
+VAISSEAU: _id vaisseau
+COMPRENDRE_SYSTÈME, 11 SYSTÈME, 1N VAISSEAU
+:
+:
+
+:
+TYPE_DE_VAISSEAU: _id type de vaisseau
+ÊTRE_DE_TYPE, 11 VAISSEAU, 0N TYPE_DE_VAISSEAU
+SYSTÈME: _id système, catégorie
+INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME
+LIEU: _id lieu
+
+:
+:
+:
+:
+COMPOSANT: _id composant, état
+DÉPOSER_COMPOSANT, 01 COMPOSANT, 0N LIEU
+
+:
+:
+:
+ALARME: _id alarme, niveau, tick
+CONCERNER, 11 ALARME, 0N COMPOSANT
+:

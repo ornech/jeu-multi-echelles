@@ -1,0 +1,32 @@
+% Vue 3 : lieux, positions, interfaces.
+% Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Contraintes et notes :
+%  - une interface est fixée à un lieu ou à un robot (sa prise), exactement l'un des deux ;
+%  - un module de mémoire est dans un robot (PORTER_MÉMOIRE, vue 4) ou dans un lieu, exactement l'un des deux ;
+%  - les interfaces d'un vaisseau sont celles du lieu qu'il constitue ;
+%  - lire le journal : se trouver dans le lieu d'une interface reliée au journal suffit.
+
+:
+SE_TROUVER_ROBOT, 11 ROBOT, 0N LIEU
+ROBOT: _id robot
+ÉQUIPER_ROBOT, 01 INTERFACE, 11 ROBOT
+:
+
+SE_TROUVER_MÉMOIRE, 01 MÉMOIRE, 0N LIEU
+LIEU: _id lieu, établissement, quartier, archétype
+ÉQUIPER_LIEU, 01 INTERFACE, 0N LIEU
+INTERFACE: _id interface, type
+RELIER, 0N INTERFACE, 0N INTERFACE
+
+MÉMOIRE: _id mémoire
+SE_TROUVER_PERSONNAGE, 11 PERSONNAGE, 0N LIEU
+:
+:
+:
+
+:
+PERSONNAGE: _id personnage
+:
+:
+:

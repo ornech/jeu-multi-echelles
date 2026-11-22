@@ -1,0 +1,32 @@
+% Vue 2a : rattachements du vaisseau.
+% Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Contraintes (non dessinées, testées dans le noyau) :
+%  - propriétaire : un personnage ou une organisation, exactement l'un des deux ;
+%  - amarré (AMARRER) ou en vol (EN_VOL), exactement l'un des deux ; EN_VOL est maintenu par le moteur à partir des faits de mouvement ;
+%  - le commandement est conféré par le propriétaire (ses statuts s'il s'agit d'une organisation) ; il compte comme une fonction (vue 1).
+
+ORGANISATION: _id organisation
+POSSÉDER_PAR_ORGANISATION, 01 VAISSEAU, 0N ORGANISATION
+EXPLOITER, 01 ÉQUIPAGE, 01 VAISSEAU
+ÉQUIPAGE: _id équipage
+:
+
+:
+AMARRER, 01 VAISSEAU, 0N LIEU
+VAISSEAU: _id vaisseau, identité permanente, nom, pavillon
+EN_VOL, 01 VAISSEAU, 01 SEGMENT_TRAJECTOIRE
+SEGMENT_TRAJECTOIRE: _id segment
+
+LIEU: _id lieu
+CONSTITUER_LIEU, 11 VAISSEAU, 01 LIEU
+COMMANDER, 01 VAISSEAU, 0N PERSONNAGE
+POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE
+:
+
+:
+:
+:
+PERSONNAGE: _id personnage
+:
+

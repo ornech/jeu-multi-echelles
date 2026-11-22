@@ -1,0 +1,42 @@
+% Vue 4 : journal de bord, robot, mémoire.
+% Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Contraintes et notes :
+%  - l'auteur d'une entrée est un personnage ou un robot, exactement l'un des deux ; personne d'autre n'écrit dans le journal ;
+%  - entrées, annotations et pièces sont immuables ;
+%  - la fidélité du robot se déduit : robot -> journal servi -> détenteur des droits.
+
+RÉDIGER_ANNOTATION, 11 ANNOTATION, 0N PERSONNAGE
+ANNOTATION: _id annotation, note, tick
+ANNOTER, 11 ANNOTATION, 0N ENTRÉE
+:
+:
+:
+
+PERSONNAGE: _id personnage
+ÉCRIRE_PERSONNAGE, 01 ENTRÉE, 0N PERSONNAGE
+ENTRÉE: _id entrée, catégorie, contenu, tick
+ÉCRIRE_ROBOT, 01 ENTRÉE, 0N ROBOT
+:
+:
+
+:
+DÉTENIR_DROITS, 11 JOURNAL, 01 PERSONNAGE
+CONTENIR_ENTRÉE, 11 ENTRÉE, 0N JOURNAL
+ROBOT: _id robot, modules
+PORTER_MÉMOIRE, 01 MÉMOIRE, 01 ROBOT
+MÉMOIRE: _id mémoire
+
+PIÈCE: _id pièce, type (manifeste, données de vol, plan de vol…), contenu
+JOINDRE_PIÈCE, 11 PIÈCE, 0N JOURNAL
+JOURNAL: _id journal
+SERVIR_JOURNAL, 11 ROBOT, 01 JOURNAL: date de synchronisation
+:
+:
+
+:
+:
+PLACER_ORIGINAL, 11 JOURNAL, 01 VAISSEAU
+VAISSEAU: _id vaisseau
+:
+:
