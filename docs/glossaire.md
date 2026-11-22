@@ -189,3 +189,6 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | nœud (une étape dans le graphe) ; équivalent anglais proposé, à valider par JF | `node` |
 | détail (d'une étape) (bloc de la Vue d'ensemble listant l'état, le fichier et les réserves ouvertes d'une étape) ; équivalent anglais proposé, à valider par JF | `detail` |
 | mise en évidence (des arcs d'une étape à l'activation de son nœud) ; équivalent anglais proposé, à valider par JF | `highlight` |
+| carnet (liste des besoins en une ligne « En tant que…, je veux…, afin de… », avec identifiant ; à ne pas confondre avec le carnet de bord, remplacé par le journal de bord ; `docs/decisions/2026-11-22-methode-juste-a-temps.md`) ; équivalent anglais proposé, à valider par JF | `backlog` |
+| scénario (exemple exécutable de comportement attendu, écrit en Gherkin ; plan du scénario avec tableau d'exemples) ; équivalent anglais proposé, à valider par JF | `scenario` |
+| Gherkin (format des fichiers `.feature`, première ligne `# language: fr`) | `Gherkin` |

@@ -41,3 +41,38 @@ Constitution (`CLAUDE.md`) ; aucune règle de jeu sans source ; décisions consi
 ## 5. À vérifier
 
 - Les deux sources (Böckeler 2025, Cockburn 2004) : statut a-verifier, intitulés et pages non consultés.
+
+## 6. Formats et vérification
+
+Statut : DÉCIDÉ par JF le 2026-11-22.
+
+**F1. Un fait, un seul endroit.**
+- Markdown : le pourquoi (décisions, sources, justifications, glossaire, architecture, pistes non tranchées).
+- Gherkin (fichiers `.feature`, première ligne `# language: fr`) : ce qui est attendu (comportement du jeu, règles de jeu, cas d'usage).
+- Tests Rust : les garanties techniques (déterminisme, conservation, hasard, performances, banc G1).
+- Une règle écrite dans un `.feature` n'est jamais reformulée en prose : le Markdown donne la source et la justification, puis renvoie à l'identifiant du scénario.
+
+**F2. Besoins à deux niveaux.** Le carnet liste chaque besoin en une ligne « En tant que…, je veux…, afin de… », avec un identifiant ; il est complet dès maintenant. Les scénarios Gherkin détaillés ne s'écrivent qu'au démarrage du module (juste à temps).
+
+**F3. Cas historiques de validation.** Un cas historique est un scénario (Plan du scénario et Exemples). Chaque ligne d'exemple cite sa source.
+
+**F4. Résultat aléatoire.** Le scénario fixe la graine, ou vérifie des bornes sur N exécutions. Le choix est justifié dans le scénario.
+
+**F5. Rouge avant vert.** Tout scénario ou test est constaté en échec avant le code. Un « Alors » sans vérification est interdit.
+
+**F6. Avancement.** Par module et binaire : tous les scénarios et tests sont verts, ou non. Aucun pourcentage global.
+
+**F7. Outil.** Le crate cucumber (cucumber-rs) [@cucumberrs] est installé au premier module qui code une règle de jeu, pas avant. À ce moment, consigner trois vérifications :
+- prise en charge de `# language: fr` ;
+- exécution en parallèle et isolation de la graine par scénario ;
+- compatibilité des tests avec le noyau `no_std`.
+
+Emplacement des `.feature` : un dossier unique, à côté du crate qui exécute les scénarios, choisi à l'installation de Cucumber.
+
+**F8. Hors champ de Gherkin.** L'intérêt du jeu ne se vérifie pas par un scénario : prototype papier (D5), puis tests avec des joueurs.
+
+**Frontière des règles.** La répartition entre `regles/`, `.feature` et décision est consignée dans une décision distincte, « Frontière des règles » (à consigner, en attente de l'arbitrage de JF sur les divergences relevées). Elle modifie la constitution de `CLAUDE.md`.
+
+**Sources** : [@adzic2011sbe] ; [@nicieja2017gherkin] ; [@cucumberrs]. Statut a-verifier.
+
+**Écarts de contrôle, à traiter sans coder pour l'instant.** `tools/check_docs.py` ne lit pas les `.feature`. `tools/verifier.sh` devra prendre en compte Cucumber, qui n'affiche pas « test result: ok ». La traçabilité cible : les identifiants cités existent, une exigence n'est pas définie deux fois, chaque exigence a un test, chaque test renvoie à une exigence.

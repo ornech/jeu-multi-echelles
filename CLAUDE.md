@@ -10,6 +10,7 @@ Architecture complète : `docs/architecture.md`. La lire avant toute proposition
 Phase 1 (noyau minimal). AUCUN code sans spécification validée par JF dans `specs/`.
 Méthode : spécification juste à temps, un module à la fois (`docs/decisions/2026-11-22-methode-juste-a-temps.md`).
 Plafond : environ 3 000 mots par spécification de module ; au-delà, découper.
+Formats : Markdown = le pourquoi, Gherkin (`.feature`) = ce qui est attendu, tests Rust = garanties techniques ; un fait à un seul endroit (`docs/decisions/2026-11-22-methode-juste-a-temps.md`, section 6).
 L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandonnée) : aucun travail dessus.
 
 ## Règles non négociables
