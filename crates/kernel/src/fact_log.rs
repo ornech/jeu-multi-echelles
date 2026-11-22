@@ -102,9 +102,11 @@ mod tests {
     fn entry(logbook: u64) -> FactPayload {
         FactPayload::LogbookEntryRecorded {
             logbook: EntityId(logbook),
+            category: String::from("navigation"),
             author: EntityId(10),
-            message_id: String::from("takeoff"),
-            params: MessageParams::new(),
+            message_id: Some(String::from("takeoff")),
+            params: Some(MessageParams::new()),
+            claim: None,
         }
     }
 

@@ -50,6 +50,38 @@ pub const CREATION_REASONS: &[&str] = &["reference_world", "fresh_start"];
 /// Interface types (`2026-11-21-acces-interfaces-topologie.md`).
 pub const INTERFACE_TYPES: &[&str] = &["vessel", "door", "terminal"];
 
+/// A category of logbook entry, with the fact types a character may claim in
+/// it (`docs/decisions/2026-11-22-entrees-structurees-du-journal.md`, point 5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EntryCategory {
+    pub id: &'static str,
+    /// Claimable fact types (`claimable`): each must have a schema.
+    pub claimable: &'static [&'static str],
+}
+
+/// Registry of entry categories. PROVISIONAL: the decision names navigation,
+/// damage, cargo and watch; only the fact types that have a schema today are
+/// listed, so damage and watch claim nothing yet. The list is to be completed
+/// by JF with the fact types of the rules to come.
+pub const ENTRY_CATEGORIES: &[EntryCategory] = &[
+    EntryCategory {
+        id: "navigation",
+        claimable: &["vessel.departure.occurred"],
+    },
+    EntryCategory {
+        id: "damage",
+        claimable: &[],
+    },
+    EntryCategory {
+        id: "cargo",
+        claimable: &["value.transferred"],
+    },
+    EntryCategory {
+        id: "watch",
+        claimable: &[],
+    },
+];
+
 const fn one(label: &'static str) -> RecipeComponent {
     RecipeComponent {
         label,

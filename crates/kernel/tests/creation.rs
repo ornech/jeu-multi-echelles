@@ -3,8 +3,9 @@
 //! Test support: only the public API of the kernel is used.
 
 use kernel::{
-    ComponentSpec, CreationError, EntityId, FactPayload, Kernel, Owner, SubmitError,
-    SystemCategory, SystemSpec, VESSEL_RECIPES,
+    Claim, ComponentSpec, CreationError, DEFAULT_PROTOCOL, ENTRY_CATEGORIES, EntityId, EntryError,
+    FactPayload, Kernel, MessageParams, Owner, SubmitError, SystemCategory, SystemSpec,
+    VESSEL_RECIPES,
 };
 
 const STATION: EntityId = EntityId(1);
@@ -553,4 +554,302 @@ fn mcd21_after_a_rights_transfer_the_robot_is_loyal_to_the_new_holder() {
     assert_eq!(k.loyal_to(ROBOT), Some(CHARACTER));
     record_rights_transfer(&mut k, LOGBOOK, HEIR);
     assert_eq!(k.loyal_to(ROBOT), Some(HEIR));
+}
+
+// ---------- Step 3: entries of the logbook (MCD-19, MCD-20) ----------
+
+fn robot_entry(author: EntityId, category: &str) -> FactPayload {
+    FactPayload::LogbookEntryRecorded {
+        logbook: LOGBOOK,
+        category: category.into(),
+        author,
+        message_id: Some("decollage".into()),
+        params: Some(MessageParams::new()),
+        claim: None,
+    }
+}
+
+fn claim_entry(author: EntityId, category: &str, claim_type: &str) -> FactPayload {
+    FactPayload::LogbookEntryRecorded {
+        logbook: LOGBOOK,
+        category: category.into(),
+        author,
+        message_id: None,
+        params: None,
+        claim: Some(Claim {
+            claim_type: claim_type.into(),
+            params: MessageParams::new(),
+        }),
+    }
+}
+
+fn assert_entry_rejected(k: &mut Kernel, p: FactPayload, expected: EntryError) {
+    let before = k.fact_log().len();
+    assert_eq!(
+        k.record_entry(200, p).map(|_| ()),
+        Err(SubmitError::Entry(expected))
+    );
+    assert_eq!(
+        k.fact_log().len(),
+        before,
+        "a rejected entry entered the log"
+    );
+}
+
+#[test]
+fn the_logbook_of_a_vessel_is_found_by_its_original() {
+    let k = full_world();
+    assert_eq!(k.logbook_of_vessel(VESSEL), Some(LOGBOOK));
+    assert_eq!(k.logbook_of_vessel(UNKNOWN), None);
+}
+
+#[test]
+fn mcd19_a_robot_writes_the_robot_form_and_a_character_the_character_form() {
+    let mut k = full_world();
+    k.record_entry(200, robot_entry(ROBOT, "navigation"))
+        .unwrap();
+    k.record_entry(
+        200,
+        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
+    )
+    .unwrap();
+    assert_eq!(k.logbook_entries(LOGBOOK).count(), 2);
+}
+
+#[test]
+fn mcd19_a_robot_cannot_write_the_character_form() {
+    let mut k = full_world();
+    assert_entry_rejected(
+        &mut k,
+        claim_entry(ROBOT, "navigation", "vessel.departure.occurred"),
+        EntryError::WrongForm,
+    );
+}
+
+#[test]
+fn mcd19_a_character_cannot_write_the_robot_form() {
+    let mut k = full_world();
+    assert_entry_rejected(
+        &mut k,
+        robot_entry(CHARACTER, "navigation"),
+        EntryError::WrongForm,
+    );
+}
+
+#[test]
+fn mcd19_the_two_forms_are_exclusive_and_one_is_required() {
+    let mut k = full_world();
+    let both = FactPayload::LogbookEntryRecorded {
+        logbook: LOGBOOK,
+        category: "navigation".into(),
+        author: ROBOT,
+        message_id: Some("decollage".into()),
+        params: Some(MessageParams::new()),
+        claim: Some(Claim {
+            claim_type: "vessel.departure.occurred".into(),
+            params: MessageParams::new(),
+        }),
+    };
+    assert_entry_rejected(&mut k, both, EntryError::WrongForm);
+    let neither = FactPayload::LogbookEntryRecorded {
+        logbook: LOGBOOK,
+        category: "navigation".into(),
+        author: ROBOT,
+        message_id: None,
+        params: None,
+        claim: None,
+    };
+    assert_entry_rejected(&mut k, neither, EntryError::WrongForm);
+    let half = FactPayload::LogbookEntryRecorded {
+        logbook: LOGBOOK,
+        category: "navigation".into(),
+        author: ROBOT,
+        message_id: Some("decollage".into()),
+        params: None,
+        claim: None,
+    };
+    assert_entry_rejected(&mut k, half, EntryError::WrongForm);
+}
+
+#[test]
+fn mcd19_the_author_must_be_a_character_or_a_robot() {
+    let mut k = full_world();
+    assert_entry_rejected(
+        &mut k,
+        robot_entry(UNKNOWN, "navigation"),
+        EntryError::UnknownAuthor,
+    );
+    for not_an_author in [VESSEL, STATION, LOGBOOK, PORT] {
+        assert_entry_rejected(
+            &mut k,
+            robot_entry(not_an_author, "navigation"),
+            EntryError::AuthorNotCharacterOrRobot,
+        );
+    }
+}
+
+#[test]
+fn an_entry_needs_an_existing_logbook_and_a_known_category() {
+    let mut k = full_world();
+    let mut p = robot_entry(ROBOT, "navigation");
+    if let FactPayload::LogbookEntryRecorded { logbook, .. } = &mut p {
+        *logbook = VESSEL; // a vessel, not a logbook
+    }
+    assert_entry_rejected(&mut k, p, EntryError::UnknownLogbook);
+    assert_entry_rejected(
+        &mut k,
+        robot_entry(ROBOT, "poetry"),
+        EntryError::UnknownCategory,
+    );
+}
+
+#[test]
+fn a_character_claims_only_the_types_listed_for_the_category() {
+    let mut k = full_world();
+    // Listed for no category, then listed for another category only.
+    assert_entry_rejected(
+        &mut k,
+        claim_entry(CHARACTER, "navigation", "no.such.type"),
+        EntryError::NotClaimable,
+    );
+    let other = ENTRY_CATEGORIES
+        .iter()
+        .flat_map(|c| c.claimable.iter().map(move |t| (c.id, *t)))
+        .find(|(id, _)| *id != "navigation")
+        .expect("a claimable type outside navigation");
+    assert_entry_rejected(
+        &mut k,
+        claim_entry(CHARACTER, "navigation", other.1),
+        EntryError::NotClaimable,
+    );
+    k.record_entry(200, claim_entry(CHARACTER, other.0, other.1))
+        .unwrap();
+}
+
+#[test]
+fn the_entry_categories_are_data_with_unique_ids_and_existing_types() {
+    let mut seen = std::collections::BTreeSet::new();
+    for c in ENTRY_CATEGORIES {
+        assert!(seen.insert(c.id), "duplicate category {}", c.id);
+        for t in c.claimable {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("../../schemas/facts/{t}.v1.schema.json"));
+            assert!(path.exists(), "claimable type {t} has no schema");
+        }
+    }
+    assert!(seen.contains("navigation"));
+}
+
+#[test]
+fn every_protocol_rule_has_a_known_category() {
+    for rule in DEFAULT_PROTOCOL {
+        assert!(ENTRY_CATEGORIES.iter().any(|c| c.id == rule.category));
+    }
+}
+
+#[test]
+fn the_robot_entry_names_the_logbook_and_the_category_of_the_rule() {
+    let mut k = full_world();
+    k.record_world_fact(
+        300,
+        FactPayload::VesselDepartureOccurred {
+            vessel: VESSEL,
+            base: "B1".into(),
+        },
+    )
+    .unwrap();
+    let entries: Vec<_> = k.logbook_entries(LOGBOOK).collect();
+    assert_eq!(entries.len(), 1);
+    let FactPayload::LogbookEntryRecorded {
+        logbook,
+        category,
+        author,
+        claim,
+        ..
+    } = entries[0].payload()
+    else {
+        panic!("not an entry");
+    };
+    assert_eq!(
+        *logbook, LOGBOOK,
+        "the entry names the logbook, not the vessel"
+    );
+    assert_eq!(category, DEFAULT_PROTOCOL[0].category);
+    assert_eq!(*author, ROBOT);
+    assert!(claim.is_none());
+    assert_eq!(k.logbook_entries(VESSEL).count(), 0);
+}
+
+fn entry_schema() -> jsonschema::Validator {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../schemas/facts/logbook.entry.recorded.v1.schema.json");
+    let schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(schema["x-kinds"], serde_json::json!(["world"]));
+    assert_eq!(
+        schema["x-emitters"],
+        serde_json::json!(["intent-validator", "world-engine"])
+    );
+    jsonschema::draft202012::new(&schema).unwrap()
+}
+
+#[test]
+fn both_forms_of_an_entry_conform_to_the_schema() {
+    let v = entry_schema();
+    for p in [
+        robot_entry(ROBOT, "navigation"),
+        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
+    ] {
+        let instance = serde_json::to_value(&p).unwrap();
+        assert!(v.is_valid(&instance), "{instance}");
+    }
+}
+
+#[test]
+fn the_schema_refuses_two_forms_no_form_and_a_missing_category() {
+    let v = entry_schema();
+    let robot = serde_json::to_value(robot_entry(ROBOT, "navigation")).unwrap();
+    let claim = serde_json::to_value(claim_entry(CHARACTER, "navigation", "x")).unwrap();
+    let mut both = robot.clone();
+    both["claim"] = claim["claim"].clone();
+    let mut none = robot.clone();
+    none.as_object_mut().unwrap().remove("message_id");
+    none.as_object_mut().unwrap().remove("params");
+    let mut no_category = robot.clone();
+    no_category.as_object_mut().unwrap().remove("category");
+    let mut free_text = robot.clone();
+    free_text["note"] = serde_json::json!("free text");
+    for (name, bad) in [
+        ("both", both),
+        ("none", none),
+        ("no category", no_category),
+        ("free text", free_text),
+    ] {
+        assert!(!v.is_valid(&bad), "{name} accepted");
+    }
+}
+
+#[test]
+fn mcd20_an_entry_is_never_modified_and_no_fact_type_can_modify_or_delete_one() {
+    let mut k = full_world();
+    k.record_entry(200, robot_entry(ROBOT, "navigation"))
+        .unwrap();
+    let snapshot: Vec<_> = k.logbook_entries(LOGBOOK).cloned().collect();
+    // Further activity, including rejected writes.
+    let _ = k.record_entry(201, robot_entry(UNKNOWN, "navigation"));
+    k.record_entry(
+        202,
+        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
+    )
+    .unwrap();
+    let after: Vec<_> = k.logbook_entries(LOGBOOK).take(1).cloned().collect();
+    assert_eq!(snapshot, after);
+    // The only fact type about entries is the one that adds one.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/facts");
+    let entry_types: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .filter(|n| n.starts_with("logbook.entry."))
+        .collect();
+    assert_eq!(entry_types, ["logbook.entry.recorded.v1.schema.json"]);
 }

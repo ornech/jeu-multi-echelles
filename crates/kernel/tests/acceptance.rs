@@ -17,6 +17,8 @@ struct KernelWorld {
     tick: u64,
     /// Identifier of the last world fact recorded (the cause to look for).
     cause_id: Option<String>,
+    /// Vessel of the last world fact recorded.
+    vessel: Option<EntityId>,
 }
 
 impl Default for KernelWorld {
@@ -27,6 +29,7 @@ impl Default for KernelWorld {
             next_id: 1,
             tick: 100,
             cause_id: None,
+            vessel: None,
         }
     }
 }
@@ -178,6 +181,7 @@ fn world_fact_is_recorded(world: &mut KernelWorld, fact_type: String, vessel: St
         .record_world_fact(world.tick, payload)
         .expect("the world fact must be recorded");
     world.cause_id = Some(fact.id().to_string());
+    world.vessel = Some(vessel);
 }
 
 #[then(
@@ -201,6 +205,7 @@ fn entry_emitted_by_the_robot(
     assert_eq!(entry.fact_type(), fact_type);
     assert_eq!(entry.executor(), Some(author));
     let FactPayload::LogbookEntryRecorded {
+        logbook,
         author: actual,
         message_id,
         params,
@@ -210,8 +215,12 @@ fn entry_emitted_by_the_robot(
         panic!("not a logbook entry");
     };
     assert_eq!(*actual, author);
-    assert_eq!(*message_id, message);
+    // The entry goes into the logbook whose original is in the vessel.
+    let vessel = world.vessel.expect("no vessel recorded");
+    assert_eq!(Some(*logbook), world.kernel.logbook_of_vessel(vessel));
+    assert_eq!(message_id.as_deref(), Some(message.as_str()));
     // The parameters come from the departure fact: its base and its tick.
+    let params = params.as_ref().expect("robot form: params");
     assert_eq!(params.get("base").map(String::as_str), Some("B1"));
     assert_eq!(params.get("tick"), Some(&world.tick.to_string()));
 }

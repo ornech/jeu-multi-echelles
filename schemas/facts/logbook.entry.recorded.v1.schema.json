@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/logbook.entry.recorded.v1.schema.json",
   "title": "logbook.entry.recorded v1 (payload)",
-  "description": "An entry was added to the logbook of a vessel. A robot entry is a message identifier with parameters, never free text (internationalisation, requirement A12). See crates/kernel/tests/features/journal_de_bord.feature and docs/decisions/2026-11-20-journal-de-bord.md. The entry is identified by the identifier of this fact.",
+  "description": "An entry was added to a logbook. Two exclusive forms: the robot form (message_id and params, never free text: internationalisation, requirement A12) and the character form (claim: the type of the fact claimed and its parameters, like assertion.learned). The author is one entity identifier; the validator checks that a robot writes the robot form and a character the character form. See docs/decisions/2026-11-22-entrees-structurees-du-journal.md and docs/decisions/2026-11-22-auteurs-du-journal.md. The entry is identified by the identifier of this fact; a recorded entry is never modified or deleted (MCD-20), and no fact type exists to do so.",
   "x-kinds": [
     "world"
   ],
@@ -14,32 +14,91 @@
   "additionalProperties": false,
   "required": [
     "logbook",
-    "author",
-    "message_id",
-    "params"
+    "category",
+    "author"
   ],
   "properties": {
     "logbook": {
       "type": "integer",
       "minimum": 0,
-      "description": "Entity identifier (64-bit unsigned integer) of the vessel whose logbook receives the entry."
+      "description": "Entity identifier (64-bit unsigned integer) of the logbook that receives the entry (not of the vessel)."
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of an entry category, taken from the registry of entry categories (data)."
     },
     "author": {
       "type": "integer",
       "minimum": 0,
-      "description": "Identity of the author: entity identifier (64-bit unsigned integer) of the robot or of the character."
+      "description": "Entity identifier (64-bit unsigned integer) of the author: one robot or one character."
     },
     "message_id": {
       "type": "string",
       "minLength": 1,
-      "description": "Message identifier (internationalisation key). No displayable text."
+      "description": "Robot form. Message identifier (internationalisation key). No displayable text."
     },
     "params": {
       "type": "object",
       "additionalProperties": {
         "type": "string"
       },
-      "description": "Message parameters, by name. Ordered by name in the canonical form."
+      "description": "Robot form. Message parameters, by name. Ordered by name in the canonical form."
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "params"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Fact type claimed; it must be in the list of claimable types of the category (data)."
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Parameters of the claim, by name."
+        }
+      },
+      "description": "Character form. What the character claims. Not checked against the truth."
     }
-  }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "message_id",
+        "params"
+      ],
+      "not": {
+        "required": [
+          "claim"
+        ]
+      }
+    },
+    {
+      "required": [
+        "claim"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "message_id"
+            ]
+          },
+          {
+            "required": [
+              "params"
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

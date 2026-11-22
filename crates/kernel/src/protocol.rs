@@ -16,6 +16,8 @@ pub enum ParamSource {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProtocolRule {
     pub fact_type: &'static str,
+    /// Entry category of the recorded entry (identifier of `ENTRY_CATEGORIES`).
+    pub category: &'static str,
     pub message_id: &'static str,
     /// Parameters of the message: (name, source).
     pub params: &'static [(&'static str, ParamSource)],
@@ -24,6 +26,7 @@ pub struct ProtocolRule {
 /// Protocol of the base robot. A fact type absent from the table is not recorded.
 pub const DEFAULT_PROTOCOL: &[ProtocolRule] = &[ProtocolRule {
     fact_type: "vessel.departure.occurred",
+    category: "navigation",
     message_id: "decollage",
     params: &[("base", ParamSource::Base), ("tick", ParamSource::Tick)],
 }];

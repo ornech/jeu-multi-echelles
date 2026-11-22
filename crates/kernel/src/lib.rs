@@ -9,6 +9,7 @@
 extern crate alloc;
 
 mod creation;
+mod entry;
 mod fact;
 mod fact_log;
 mod kernel;
@@ -16,13 +17,14 @@ mod protocol;
 mod registry;
 
 pub use creation::{CreationError, EntityKind};
+pub use entry::EntryError;
 pub use fact::{
-    ComponentSpec, EntityId, Fact, FactKind, FactPayload, MessageParams, Owner, SystemSpec,
+    Claim, ComponentSpec, EntityId, Fact, FactKind, FactPayload, MessageParams, Owner, SystemSpec,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use kernel::{Kernel, SubmitError};
 pub use protocol::{DEFAULT_PROTOCOL, ParamSource, ProtocolRule};
 pub use registry::{
-    CREATION_REASONS, INTERFACE_TYPES, RecipeComponent, RecipeSystem, SystemCategory,
-    VESSEL_RECIPES, VesselRecipe,
+    CREATION_REASONS, ENTRY_CATEGORIES, EntryCategory, INTERFACE_TYPES, RecipeComponent,
+    RecipeSystem, SystemCategory, VESSEL_RECIPES, VesselRecipe,
 };

@@ -49,6 +49,17 @@ pub struct SystemSpec {
     pub components: Vec<ComponentSpec>,
 }
 
+/// What a character claims in an entry: the type of the fact claimed and its
+/// parameters, like the claim of `assertion.learned`. Serialized as
+/// `{"type": ..., "params": {...}}`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Claim {
+    #[serde(rename = "type")]
+    pub claim_type: String,
+    pub params: MessageParams,
+}
+
 /// Typed payload: one variant per fact type and version.
 ///
 /// Serialized (`untagged`) as the bare payload object of the schema in
@@ -57,12 +68,24 @@ pub struct SystemSpec {
 #[serde(untagged)]
 pub enum FactPayload {
     /// `logbook.entry.recorded` v1.
+    ///
+    /// Two exclusive forms share the flat object of the schema: the robot form
+    /// (`message_id` + `params`) and the character form (`claim`). The type
+    /// allows the invalid combinations; the entry validator and the schema
+    /// (`oneOf`) refuse them.
     LogbookEntryRecorded {
+        /// The logbook that receives the entry (not the vessel).
         logbook: EntityId,
+        /// Identifier of an entry category (registry in data).
+        category: String,
         /// Identity of the author: entity id of the robot or of the character.
         author: EntityId,
-        message_id: String,
-        params: MessageParams,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        message_id: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        params: Option<MessageParams>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        claim: Option<Claim>,
     },
     /// `vessel.departure.occurred` v1: fact of the world, written by the world engine.
     VesselDepartureOccurred {
@@ -133,9 +156,11 @@ enum FactPayloadByType {
     #[serde(rename = "logbook.entry.recorded")]
     LogbookEntryRecorded {
         logbook: EntityId,
+        category: String,
         author: EntityId,
-        message_id: String,
-        params: MessageParams,
+        message_id: Option<String>,
+        params: Option<MessageParams>,
+        claim: Option<Claim>,
     },
     #[serde(rename = "vessel.departure.occurred")]
     VesselDepartureOccurred { vessel: EntityId, base: String },
@@ -390,14 +415,16 @@ mod tests {
         params.insert(String::from("base"), String::from("B1"));
         let payload = FactPayload::LogbookEntryRecorded {
             logbook: EntityId(1),
+            category: String::from("navigation"),
             author: EntityId(3),
-            message_id: String::from("takeoff"),
-            params,
+            message_id: Some(String::from("takeoff")),
+            params: Some(params),
+            claim: None,
         };
         let json = serde_json::to_string(&payload).unwrap();
         assert_eq!(
             json,
-            r#"{"logbook":1,"author":3,"message_id":"takeoff","params":{"base":"B1"}}"#
+            r#"{"logbook":1,"category":"navigation","author":3,"message_id":"takeoff","params":{"base":"B1"}}"#
         );
     }
 

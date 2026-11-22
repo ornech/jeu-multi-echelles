@@ -4,6 +4,7 @@
 use alloc::string::{String, ToString};
 
 use crate::creation::{self, CreationError};
+use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, Fact, FactPayload, MessageParams};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::protocol::{DEFAULT_PROTOCOL, ParamSource, ProtocolRule};
@@ -17,6 +18,8 @@ pub enum SubmitError {
     Log(FactLogError),
     /// A creation fact was refused by the validator.
     Creation(CreationError),
+    /// A logbook entry was refused by the validator (MCD-19).
+    Entry(EntryError),
 }
 
 /// Fact log of one region, and the robots that react to its facts.
@@ -55,6 +58,28 @@ impl Kernel {
     /// Place where a character or a robot is, from the creation facts.
     pub fn location_of(&self, entity: EntityId) -> Option<EntityId> {
         creation::location_of(&self.log, entity)
+    }
+
+    /// Logbook whose original is placed in `vessel`, deduced from the
+    /// creation facts.
+    pub fn logbook_of_vessel(&self, vessel: EntityId) -> Option<EntityId> {
+        creation::logbook_of_vessel(&self.log, vessel)
+    }
+
+    /// Records an entry written by a character or a robot. Test support only:
+    /// the intention validator does not exist yet, so no production path.
+    /// The entry enters the log only if it respects MCD-19; the log offers no
+    /// way to modify or delete it afterwards (MCD-20).
+    #[cfg(feature = "test-support")]
+    pub fn record_entry(&mut self, tick: u64, payload: FactPayload) -> Result<&Fact, SubmitError> {
+        entry::validate(&self.log, &payload).map_err(SubmitError::Entry)?;
+        let author = match &payload {
+            FactPayload::LogbookEntryRecorded { author, .. } => Some(*author),
+            _ => None,
+        };
+        self.log
+            .append(tick, author, payload)
+            .map_err(SubmitError::Log)
     }
 
     /// Robot serving the logbook whose original is in `vessel`, deduced from
@@ -128,9 +153,10 @@ impl Kernel {
             | FactPayload::RobotCreationCompleted { .. } => return Ok(()),
         };
         let fact_type = fact.fact_type();
-        let (Some(rule), Some(robot)) = (
+        let (Some(rule), Some(robot), Some(logbook)) = (
             self.protocol.iter().find(|r| r.fact_type == fact_type),
             creation::serving_robot(&self.log, vessel),
+            creation::logbook_of_vessel(&self.log, vessel),
         ) else {
             return Ok(());
         };
@@ -145,29 +171,25 @@ impl Kernel {
                 (String::from(*name), value)
             })
             .collect();
+        let payload = FactPayload::LogbookEntryRecorded {
+            logbook,
+            category: String::from(rule.category),
+            author: robot,
+            message_id: Some(String::from(rule.message_id)),
+            params: Some(params),
+            claim: None,
+        };
+        entry::validate(&self.log, &payload).map_err(SubmitError::Entry)?;
         self.log
-            .append_caused_by(
-                tick,
-                Some(robot),
-                Some(String::from(fact_id)),
-                FactPayload::LogbookEntryRecorded {
-                    logbook: vessel,
-                    author: robot,
-                    message_id: String::from(rule.message_id),
-                    params,
-                },
-            )
+            .append_caused_by(tick, Some(robot), Some(String::from(fact_id)), payload)
             .map_err(SubmitError::Log)?;
         Ok(())
     }
 
-    /// Entries of the logbook of `vessel`, in recording order. A query:
-    /// it writes no fact. The logbook is a view of the fact log.
-    pub fn logbook_entries(&self, vessel: EntityId) -> impl Iterator<Item = &Fact> {
-        self.log.iter().filter(move |fact| {
-            matches!(fact.payload(),
-                FactPayload::LogbookEntryRecorded { logbook, .. } if *logbook == vessel)
-        })
+    /// Entries of `logbook`, in recording order. A query: it writes no fact.
+    /// The logbook is a view of the fact log.
+    pub fn logbook_entries(&self, logbook: EntityId) -> impl Iterator<Item = &Fact> {
+        entry::entries_of(&self.log, logbook)
     }
 }
 
@@ -177,6 +199,8 @@ mod tests {
 
     const STATION: EntityId = EntityId(1);
     const VESSEL: EntityId = EntityId(3);
+    const LOGBOOK: EntityId = EntityId(5);
+    const OTHER_LOGBOOK: EntityId = EntityId(15);
     const OTHER_VESSEL: EntityId = EntityId(13);
     const ROBOT: EntityId = EntityId(6);
     const OTHER_ROBOT: EntityId = EntityId(16);
@@ -304,10 +328,12 @@ mod tests {
     fn a_world_fact_call_cannot_write_a_fact_of_another_emitter() {
         let mut kernel = Kernel::new("r1");
         let payload = FactPayload::LogbookEntryRecorded {
-            logbook: VESSEL,
+            logbook: EntityId(5),
+            category: String::from("navigation"),
             author: ROBOT,
-            message_id: String::from("decollage"),
-            params: MessageParams::new(),
+            message_id: Some(String::from("decollage")),
+            params: Some(MessageParams::new()),
+            claim: None,
         };
         assert_eq!(
             kernel.record_world_fact(100, payload),
@@ -325,7 +351,7 @@ mod tests {
             .unwrap()
             .id()
             .to_string();
-        let entries: alloc::vec::Vec<&Fact> = kernel.logbook_entries(VESSEL).collect();
+        let entries: alloc::vec::Vec<&Fact> = kernel.logbook_entries(LOGBOOK).collect();
         assert_eq!(entries.len(), 1);
         let entry = entries[0];
         assert_eq!(entry.fact_type(), "logbook.entry.recorded");
@@ -333,16 +359,21 @@ mod tests {
         assert_eq!(entry.causation(), Some(departure_id.as_str()));
         let FactPayload::LogbookEntryRecorded {
             logbook,
+            category,
             author,
             message_id,
             params,
+            claim,
         } = entry.payload()
         else {
             panic!("not a logbook entry");
         };
-        assert_eq!(*logbook, VESSEL);
+        assert_eq!(*logbook, LOGBOOK);
+        assert_eq!(category, "navigation");
         assert_eq!(*author, ROBOT);
-        assert_eq!(message_id, "decollage");
+        assert_eq!(message_id.as_deref(), Some("decollage"));
+        assert_eq!(*claim, None);
+        let params = params.as_ref().unwrap();
         assert_eq!(params.get("base").map(String::as_str), Some("B1"));
         assert_eq!(params.get("tick").map(String::as_str), Some("100"));
     }
@@ -355,8 +386,8 @@ mod tests {
         kernel
             .record_world_fact(100, departure(OTHER_VESSEL))
             .unwrap();
-        assert_eq!(kernel.logbook_entries(OTHER_VESSEL).count(), 0);
-        assert_eq!(kernel.logbook_entries(VESSEL).count(), 0);
+        assert_eq!(kernel.logbook_entries(OTHER_LOGBOOK).count(), 0);
+        assert_eq!(kernel.logbook_entries(LOGBOOK).count(), 0);
     }
 
     #[cfg(feature = "test-support")]
@@ -374,7 +405,7 @@ mod tests {
         kernel
             .record_world_fact(100, departure(OTHER_VESSEL))
             .unwrap();
-        assert_eq!(kernel.logbook_entries(OTHER_VESSEL).count(), 0);
+        assert_eq!(kernel.logbook_entries(OTHER_LOGBOOK).count(), 0);
     }
 
     #[cfg(feature = "test-support")]
@@ -393,8 +424,8 @@ mod tests {
             .record_world_fact(1, departure(OTHER_VESSEL))
             .unwrap();
         kernel.record_world_fact(2, departure(VESSEL)).unwrap();
-        assert_eq!(kernel.logbook_entries(VESSEL).count(), 2);
-        assert_eq!(kernel.logbook_entries(OTHER_VESSEL).count(), 1);
+        assert_eq!(kernel.logbook_entries(LOGBOOK).count(), 2);
+        assert_eq!(kernel.logbook_entries(OTHER_LOGBOOK).count(), 1);
     }
 
     #[cfg(feature = "test-support")]

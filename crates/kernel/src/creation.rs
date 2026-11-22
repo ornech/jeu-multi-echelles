@@ -52,7 +52,7 @@ pub enum CreationError {
 type Known = BTreeMap<EntityId, EntityKind>;
 
 /// Every entity created so far, by kind.
-fn known(log: &FactLog) -> Known {
+pub(crate) fn known(log: &FactLog) -> Known {
     let mut map = Known::new();
     for fact in log.iter() {
         match fact.payload() {
@@ -300,7 +300,7 @@ pub(crate) fn moored_at(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
 }
 
 /// Logbook whose original is placed in `vessel` (PLACER_ORIGINAL).
-fn logbook_of_vessel(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
+pub(crate) fn logbook_of_vessel(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
     log.iter().find_map(|fact| match fact.payload() {
         FactPayload::LogbookCreationCompleted {
             logbook,

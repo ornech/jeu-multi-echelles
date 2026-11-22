@@ -290,3 +290,10 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | robot qui sert le journal dont l'original est dans un vaisseau (requête dérivée des faits de création, sans état parallèle) | `serving_robot` |
 | détenteur des droits auquel un robot est fidèle (requête dérivée : robot → journal servi → `rights_holder` ; sans fait propre) | `loyal_to` |
 | rejet d'un fait de création (lien obligatoire vers une entité inexistante ou de mauvais genre, identifiant déjà pris, registre, recette, unicité) | `CreationError` |
+| journal d'un vaisseau (journal dont l'original est placé dans ce vaisseau ; requête dérivée du fait de création du journal, sans état parallèle) | `logbook_of_vessel` |
+| forme robot d'une entrée (identifiant de message et paramètres ; jamais de texte) | aucun type : champs `message_id` et `params` de `logbook.entry.recorded` |
+| forme personnage d'une entrée (affirmation : type de fait affirmé et paramètres) ; exclusive de la forme robot | `claim` (champ de `logbook.entry.recorded`) |
+| affirmation d'une entrée (type de fait affirmé et paramètres) | `Claim` |
+| type affirmable (type de fait qu'un personnage peut affirmer dans une catégorie d'entrée ; liste en données) | `claimable` |
+| registre des catégories d'entrée (registre en données : identifiant de catégorie et types affirmables ; provisoire) | `ENTRY_CATEGORIES` |
+| rejet d'une entrée du journal (auteur inconnu ou de mauvais genre, forme interdite, catégorie inconnue, type non affirmable, journal inconnu) | `EntryError` |
