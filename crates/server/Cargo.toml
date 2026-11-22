@@ -1,0 +1,15 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition = "2024"
+
+# Risk 8 only: the whole TLS/WebSocket stack is exercised by src/tls.rs, so everything is a
+# dev-dependency until the server has code of its own.
+[dev-dependencies]
+protocol = { path = "../protocol" }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net"] }
+tokio-tungstenite = "=0.30.0"
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws-lc-rs", "tls12"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "aws-lc-rs", "tls12"] }
+futures-util = "=0.3.34"
+rcgen = "=0.14.10"

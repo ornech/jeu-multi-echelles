@@ -76,10 +76,12 @@ Risque 2 (consigne de JF) : accord des versions de `tokio-tungstenite`, `rustls`
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake clang pkg-config
+sudo apt install build-essential
 ```
 
-`build-essential` (compilateur C, `make`) est nécessaire. `cmake` et `clang` sont demandés selon la plate-forme et selon que des liaisons précompilées existent pour elle ; leur nécessité sera confirmée à la première compilation (à vérifier). Ces quatre paquets sont déjà installés sur la machine de JF. Aucun compilateur Go n'est requis.
+Essai du 2026-11-22 (Ubuntu 22.04, x86_64, gcc 11) : `target` neuf, `PATH` sans `cmake` ni `clang`, `cargo test -p server --test tls` compile `aws-lc-sys` 0.47.0 et passe. `build-essential` suffit ici. `pkg-config` n'a pas été retiré à l'essai (à vérifier). Autres plates-formes non essayées : `cmake` et `clang` peuvent y être demandés (à vérifier). Aucun compilateur Go.
+
+Versions figées (risque 2), accord constaté à la première compilation, épinglées par `=` dans les manifestes : `rustls` 0.23.46, `tokio-rustls` 0.26.6, `tokio-tungstenite` 0.30.0, `tokio` 1.54.1, `aws-lc-rs` 1.19.0 (avec `aws-lc-sys` 0.47.0), `rustls-pki-types` 1.16.0, `rcgen` 0.14.10 (tests).
 
 ## 7. Vérification
 
@@ -172,6 +174,6 @@ Persistance ; plusieurs personnages ; plusieurs clients au-delà du test ; WebAu
 
 ## 10. Décisions de JF (2026-11-22)
 
-Intégrées : inscription par fichier (section 5) ; `aws-lc-rs` et paquets (6.1) ; offre répétée dans la preuve (S13) ; refus identiques pour un journal inexistant ; colonne `id_compte` opaque (S10) ; identifiant d'intention signé, mémoire = journal de faits, préfixe par personnage ; défi de 30 s réglable ; transport « acceptée ».
+Intégrées : inscription par fichier (section 5) ; `aws-lc-rs` et paquets (6.1) ; offre répétée (S13) ; refus identiques ; `id_compte` opaque (S10) ; identifiant d'intention signé, mémoire = journal de faits ; défi de 30 s ; transport « acceptée ».
 
 Restant : le premier commit de code est limité au risque 8 (TLS) ; les autres risques (section 6) se vérifient aux commits suivants.
