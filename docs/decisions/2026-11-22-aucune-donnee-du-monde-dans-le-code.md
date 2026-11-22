@@ -53,4 +53,10 @@ Une nouvelle version d'un modèle de robot est un nouveau fait `robot.model_vers
 
 - **D1.** Tranchée (point 3) : à partir du tick, jamais rétroactive.
 - **D2.** Tranchée (point 9) : un fait par définition complète.
-- **D3 (ouverte).** Le motif `bootstrap` (point 6) convient-il, ou le premier fait du journal doit-il être d'une autre nature ?
+- **D3.** Tranchée (JF, 2026-11-22) : le motif `bootstrap` est l'unique exception logique au principe (il faut un motif avant qu'aucun motif n'existe). Le test de garde l'autorise explicitement, et lui seul.
+
+## Mises à jour du 2026-11-22 (JF)
+
+- Les faits `equipment.model.defined` et `robot.model_version.defined`, ajoutés à l'implémentation de l'étape A, sont acceptés ; `robot.model_version.installed` aussi.
+- `model_version` dans `robot.creation.completed` : voir `2026-11-22-version-installee-a-la-creation-du-robot.md`.
+- Chemin de production du chargeur : le noyau n'accepte les faits de définition et de création que par un point d'entrée étroit d'amorçage (journal vide, motifs d'amorçage prévus) ; `record_world_fact` reste réservé aux tests.

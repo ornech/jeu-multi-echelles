@@ -1,7 +1,7 @@
 # Décision : faits de création complets, genre `world`, schémas corrigés en place
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par 2026-11-22-version-installee-a-la-creation-du-robot.md
 - **Concerne** : `specs/noyau/entites.md` (Q6, points 2 et 3 : genre et émetteur des faits de création) ; `specs/noyau/mcd-tranche-verticale.md` ; `specs/noyau/mcd/` ; `2026-11-20-format-des-faits.md` ; `2026-11-20-faits-systeme-et-securite.md` ; `2026-11-22-rattachements-tranche-verticale.md` (tableau des faits proposés)
 - **Origine** : décisions de JF du 2026-11-22 (retour sur le plan de branchement du code sur le MCD ; ordre de création, contenu des faits : contenu validé par JF par questions)
 - **Portée** : aucune décision acceptée n'est modifiée. La présente décision précise, pour les faits de création, le tableau « Faits proposés » de `2026-11-22-rattachements-tranche-verticale.md`, qui reste provisoire.

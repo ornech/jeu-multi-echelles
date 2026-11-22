@@ -85,6 +85,4 @@ Un fait de création qui cite une définition absente est rejeté. Le test de ga
 
 ## 8. Questions
 
-Résolues : D1 (à partir du tick), D2 (un fait par définition complète), K1 (nom du modèle de robot : reste provisoire, voir §5), K2 (un fait par version avec tout son protocole).
-
-Ouverte : **D3**, le motif `bootstrap` (décision citée, section « Questions »).
+Résolues : D1 (à partir du tick), D2 (un fait par définition complète), K1 (nom du modèle de robot : reste provisoire, voir §5), K2 (un fait par version avec tout son protocole), D3 (le motif `bootstrap` est l'unique exception logique ; le test de garde l'autorise, et lui seul).

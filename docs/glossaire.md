@@ -330,4 +330,6 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | règle de consignation (d'une version de modèle de robot) | `logging rule` |
 | type d'interface | `interface type` |
 | motif de création | `creation reason` |
+| motif d'amorçage (seul motif sans définition préalable ; exception logique au principe « aucune donnée dans le code ») | `bootstrap` |
+| amorçage (entrée des faits de définition et de création dans un journal vide, par le chargeur) | `genesis` |
 
