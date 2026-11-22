@@ -280,3 +280,11 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | personnage créé dans un lieu | `character.creation.completed` (type de fait) |
 | journal créé, avec son détenteur des droits et le vaisseau de son original | `logbook.creation.completed` (type de fait) |
 | robot créé, avec le journal servi, son lieu et sa prise d'interface | `robot.creation.completed` (type de fait) |
+| propriétaire d'un vaisseau (un personnage ou une organisation, exactement l'un des deux) | `Owner` |
+| type d'interface (registre en données : vaisseau, porte, borne ; `2026-11-21-acces-interfaces-topologie.md`) | `InterfaceType` |
+| catégorie de système (les dix catégories de `2026-11-20-systemes-vaisseau.md`, section 1) | `SystemCategory` |
+| recette de type de vaisseau (registre en données : catégories de systèmes, composants et état initial de chacun ; fiction provisoire R5) | `VesselRecipe` |
+| système d'un vaisseau, tel que porté par le fait d'immatriculation (identifiant, catégorie, composants) | `SystemSpec` |
+| composant d'un système, tel que porté par le fait d'immatriculation (identifiant, état) | `ComponentSpec` |
+| genre d'entité connu du validateur de création (lieu, personnage, vaisseau, système, composant, journal, robot, prise d'interface) | `EntityKind` |
+| rejet d'un fait de création (lien obligatoire vers une entité inexistante ou de mauvais genre, identifiant déjà pris, registre, recette, unicité) | `CreationError` |

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.registration.completed.v1.schema.json",
+  "title": "vessel.registration.completed",
+  "description": "Registration of a vessel, moored at a berth, with the place it constitutes, its systems and components (MCD-7, MCD-8, MCD-10).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "owner",
+    "vessel_type",
+    "place",
+    "moored_at",
+    "permanent_identity",
+    "name",
+    "flag",
+    "systems",
+    "reason"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "owner": {
+      "description": "Exactly one of a character or an organisation (MCD-7).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "character"
+          ],
+          "properties": {
+            "character": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "organisation"
+          ],
+          "properties": {
+            "organisation": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "vessel_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Vessel type: identifier of the recipe registry."
+    },
+    "place": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "moored_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "permanent_identity": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Permanent identity."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name."
+    },
+    "flag": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Flag."
+    },
+    "systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "system",
+          "category",
+          "components"
+        ],
+        "properties": {
+          "system": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "category": {
+            "enum": [
+              "propulsion",
+              "power",
+              "heat_rejection",
+              "life_support",
+              "structure_armor",
+              "sensors_comms",
+              "navigation",
+              "cargo",
+              "medical",
+              "security"
+            ]
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "component",
+                "state"
+              ],
+              "properties": {
+                "component": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "state": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Initial state of the vessel type recipe."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of the data registry."
+    }
+  }
+}

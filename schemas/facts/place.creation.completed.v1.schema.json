@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/place.creation.completed.v1.schema.json",
+  "title": "place.creation.completed",
+  "description": "Creation of a place, with its enclosing place if any (CONTENIR_LIEU, (0,1)).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "place",
+    "reason"
+  ],
+  "properties": {
+    "place": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "enclosing_place": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of the data registry."
+    }
+  }
+}

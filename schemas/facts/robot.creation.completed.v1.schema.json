@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/robot.creation.completed.v1.schema.json",
+  "title": "robot.creation.completed",
+  "description": "Creation of a robot with the logbook it serves, its place and its interface port (MCD-14: the port is fixed to the robot).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "robot",
+    "logbook",
+    "place",
+    "interface_port",
+    "interface_type",
+    "reason"
+  ],
+  "properties": {
+    "robot": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "logbook": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "place": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "interface_port": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "interface_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Interface type: identifier of the data registry."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of the data registry."
+    }
+  }
+}

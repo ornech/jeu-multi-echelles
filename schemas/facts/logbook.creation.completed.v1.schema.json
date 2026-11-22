@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/logbook.creation.completed.v1.schema.json",
+  "title": "logbook.creation.completed",
+  "description": "Creation of a logbook with its rights holder (DÉTENIR_DROITS) and the vessel of its original (PLACER_ORIGINAL).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "logbook",
+    "rights_holder",
+    "original_vessel",
+    "reason"
+  ],
+  "properties": {
+    "logbook": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rights_holder": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "original_vessel": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of the data registry."
+    }
+  }
+}

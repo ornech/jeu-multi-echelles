@@ -3,7 +3,10 @@
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
+use alloc::vec::Vec;
 use serde::Serialize;
+
+use crate::registry::SystemCategory;
 
 /// Entity identifier: 64-bit unsigned integer (`specs/noyau/entites.md`, EN-E01).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -18,6 +21,31 @@ pub type MessageParams = BTreeMap<String, String>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FactKind {
     World,
+}
+
+/// Owner of a vessel: a character or an organisation, exactly one of the two
+/// (MCD-7). Serialized as `{"character": id}` or `{"organisation": id}`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Owner {
+    Character(EntityId),
+    Organisation(EntityId),
+}
+
+/// A component of a system, as carried by `vessel.registration.completed`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ComponentSpec {
+    pub component: EntityId,
+    /// Initial state: the one of the vessel type recipe.
+    pub state: String,
+}
+
+/// A system of a vessel, as carried by `vessel.registration.completed`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct SystemSpec {
+    pub system: EntityId,
+    pub category: SystemCategory,
+    pub components: Vec<ComponentSpec>,
 }
 
 /// Typed payload: one variant per fact type and version.
@@ -41,6 +69,57 @@ pub enum FactPayload {
         /// Identifier of the base the vessel left.
         base: String,
     },
+    /// `place.creation.completed` v1: creation fact (`CreationFact`).
+    PlaceCreationCompleted {
+        place: EntityId,
+        /// CONTENIR_LIEU (0,1): absent for a place that is not inside another.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        enclosing_place: Option<EntityId>,
+        reason: String,
+    },
+    /// `character.creation.completed` v1.
+    CharacterCreationCompleted {
+        character: EntityId,
+        /// SE_TROUVER_PERSONNAGE (1,1).
+        place: EntityId,
+        reason: String,
+    },
+    /// `vessel.registration.completed` v1.
+    VesselRegistrationCompleted {
+        vessel: EntityId,
+        owner: Owner,
+        vessel_type: String,
+        /// CONSTITUER_LIEU (1,1): the place the vessel constitutes.
+        place: EntityId,
+        /// AMARRER: the vessel is created moored here (MCD-8).
+        moored_at: EntityId,
+        permanent_identity: String,
+        name: String,
+        flag: String,
+        systems: Vec<SystemSpec>,
+        reason: String,
+    },
+    /// `logbook.creation.completed` v1.
+    LogbookCreationCompleted {
+        logbook: EntityId,
+        /// DÉTENIR_DROITS (1,1).
+        rights_holder: EntityId,
+        /// PLACER_ORIGINAL (1,1).
+        original_vessel: EntityId,
+        reason: String,
+    },
+    /// `robot.creation.completed` v1.
+    RobotCreationCompleted {
+        robot: EntityId,
+        /// SERVIR_JOURNAL (1,1).
+        logbook: EntityId,
+        /// SE_TROUVER_ROBOT (1,1).
+        place: EntityId,
+        /// ÉQUIPER_ROBOT (1,1): the fact creates the interface port.
+        interface_port: EntityId,
+        interface_type: String,
+        reason: String,
+    },
 }
 
 impl FactPayload {
@@ -49,27 +128,40 @@ impl FactPayload {
         match self {
             FactPayload::LogbookEntryRecorded { .. } => "logbook.entry.recorded",
             FactPayload::VesselDepartureOccurred { .. } => "vessel.departure.occurred",
+            FactPayload::PlaceCreationCompleted { .. } => "place.creation.completed",
+            FactPayload::CharacterCreationCompleted { .. } => "character.creation.completed",
+            FactPayload::VesselRegistrationCompleted { .. } => "vessel.registration.completed",
+            FactPayload::LogbookCreationCompleted { .. } => "logbook.creation.completed",
+            FactPayload::RobotCreationCompleted { .. } => "robot.creation.completed",
         }
     }
 
+    /// Every type written so far is at version 1.
     pub fn type_version(&self) -> u32 {
-        match self {
-            FactPayload::LogbookEntryRecorded { .. }
-            | FactPayload::VesselDepartureOccurred { .. } => 1,
-        }
+        1
     }
 
+    /// Every type written so far has kind `world`.
     pub fn kind(&self) -> FactKind {
-        match self {
-            FactPayload::LogbookEntryRecorded { .. }
-            | FactPayload::VesselDepartureOccurred { .. } => FactKind::World,
-        }
+        FactKind::World
+    }
+
+    /// Whether this is one of the five creation facts.
+    pub fn is_creation(&self) -> bool {
+        matches!(
+            self,
+            FactPayload::PlaceCreationCompleted { .. }
+                | FactPayload::CharacterCreationCompleted { .. }
+                | FactPayload::VesselRegistrationCompleted { .. }
+                | FactPayload::LogbookCreationCompleted { .. }
+                | FactPayload::RobotCreationCompleted { .. }
+        )
     }
 
     /// Whether the schema of this type lists `world-engine` in `x-emitters`.
     #[cfg(feature = "test-support")]
     pub fn is_emitted_by_world_engine(&self) -> bool {
-        matches!(self, FactPayload::VesselDepartureOccurred { .. })
+        self.is_creation() || matches!(self, FactPayload::VesselDepartureOccurred { .. })
     }
 }
 

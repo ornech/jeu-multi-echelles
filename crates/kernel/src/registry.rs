@@ -1,0 +1,86 @@
+//! Registries as data: creation reasons, interface types, vessel recipes.
+//! Slices of `&'static` values: no allocation, fixed at compile time, and
+//! readable by the validator and the tests alike.
+
+use serde::Serialize;
+
+/// Category of a system of a vessel: the ten of
+/// `docs/decisions/2026-11-20-systemes-vaisseau.md`, section 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SystemCategory {
+    Propulsion,
+    Power,
+    HeatRejection,
+    LifeSupport,
+    StructureArmor,
+    SensorsComms,
+    Navigation,
+    Cargo,
+    Medical,
+    Security,
+}
+
+/// A component of a recipe system, with the initial state of its type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecipeComponent {
+    pub label: &'static str,
+    pub initial_state: &'static str,
+}
+
+/// A system of a recipe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecipeSystem {
+    pub category: SystemCategory,
+    pub components: &'static [RecipeComponent],
+}
+
+/// Recipe of a vessel type. Documented fiction (R5 of
+/// `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`):
+/// no source gives the composition of a vessel; provisional.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VesselRecipe {
+    pub vessel_type: &'static str,
+    pub systems: &'static [RecipeSystem],
+}
+
+/// Creation reasons (`reason`): identifiers, never texts (A12).
+pub const CREATION_REASONS: &[&str] = &["reference_world", "fresh_start"];
+
+/// Interface types (`2026-11-21-acces-interfaces-topologie.md`).
+pub const INTERFACE_TYPES: &[&str] = &["vessel", "door", "terminal"];
+
+const fn one(label: &'static str) -> RecipeComponent {
+    RecipeComponent {
+        label,
+        initial_state: "operational",
+    }
+}
+
+const fn system(category: SystemCategory, components: &'static [RecipeComponent]) -> RecipeSystem {
+    RecipeSystem {
+        category,
+        components,
+    }
+}
+
+/// Vessel recipes: one system per category (systemes-vaisseau, section 1),
+/// two levels only (system, main components).
+pub const VESSEL_RECIPES: &[VesselRecipe] = &[VesselRecipe {
+    vessel_type: "light_freighter",
+    systems: &[
+        system(
+            SystemCategory::Propulsion,
+            &[one("fusion_reactor"), one("thruster")],
+        ),
+        system(SystemCategory::Power, &[one("generator")]),
+        system(SystemCategory::HeatRejection, &[one("radiator")]),
+        system(SystemCategory::LifeSupport, &[one("recycler")]),
+        system(SystemCategory::StructureArmor, &[one("hull")]),
+        system(SystemCategory::SensorsComms, &[one("antenna")]),
+        system(SystemCategory::Navigation, &[one("flight_computer")]),
+        system(SystemCategory::Cargo, &[one("hold")]),
+        system(SystemCategory::Medical, &[one("infirmary")]),
+        system(SystemCategory::Security, &[one("airlock_control")]),
+    ],
+}];

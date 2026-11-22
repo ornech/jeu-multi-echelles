@@ -4,17 +4,20 @@
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 
+use crate::creation::{self, CreationError};
 use crate::fact::{EntityId, Fact, FactPayload, MessageParams};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::protocol::{DEFAULT_PROTOCOL, ParamSource, ProtocolRule};
 
 /// Why a write produced no fact.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SubmitError {
     /// This fact type is not emitted by the world engine (`x-emitters`).
     EmitterNotAllowed,
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
+    /// A creation fact was refused by the validator.
+    Creation(CreationError),
 }
 
 /// Fact log of one region, and the robots that react to its facts.
@@ -45,6 +48,30 @@ impl Kernel {
         self.robots.insert(vessel, robot);
     }
 
+    /// Records a creation fact at `tick`, emitted by the world engine. The
+    /// fact enters the log only if it carries all its mandatory links and
+    /// they designate existing entities of the right kind (MCD-26).
+    pub fn record_creation(
+        &mut self,
+        tick: u64,
+        payload: FactPayload,
+    ) -> Result<&Fact, CreationError> {
+        creation::validate(&self.log, &payload)?;
+        self.log
+            .append(tick, None, payload)
+            .map_err(CreationError::Log)
+    }
+
+    /// Place where a character or a robot is, from the creation facts.
+    pub fn location_of(&self, entity: EntityId) -> Option<EntityId> {
+        creation::location_of(&self.log, entity)
+    }
+
+    /// Berth of a vessel that has not left it yet, from the creation facts.
+    pub fn moored_at(&self, vessel: EntityId) -> Option<EntityId> {
+        creation::moored_at(&self.log, vessel)
+    }
+
     /// Records a fact of the world at `tick`, as the world engine does (no
     /// actor, no intention), then lets the robot of the vessel react to it.
     /// Refused for a type whose `x-emitters` does not list the world engine.
@@ -55,6 +82,11 @@ impl Kernel {
         tick: u64,
         payload: FactPayload,
     ) -> Result<&Fact, SubmitError> {
+        if payload.is_creation() {
+            return self
+                .record_creation(tick, payload)
+                .map_err(SubmitError::Creation);
+        }
         if !payload.is_emitted_by_world_engine() {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -65,7 +97,11 @@ impl Kernel {
             .id()
             .to_string();
         self.react(&id)?;
-        Ok(self.log.iter().find(|f| f.id() == id).expect("just recorded"))
+        Ok(self
+            .log
+            .iter()
+            .find(|f| f.id() == id)
+            .expect("just recorded"))
     }
 
     /// The robot of the vessel concerned records the fact if its protocol says
@@ -73,11 +109,15 @@ impl Kernel {
     /// no text: a message identifier with parameters.
     #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
     fn react(&mut self, fact_id: &str) -> Result<(), SubmitError> {
-        let fact = self.log.iter().find(|f| f.id() == fact_id).expect("recorded");
+        let fact = self
+            .log
+            .iter()
+            .find(|f| f.id() == fact_id)
+            .expect("recorded");
         let tick = fact.tick();
         let (vessel, base) = match fact.payload() {
             FactPayload::VesselDepartureOccurred { vessel, base } => (*vessel, base.clone()),
-            FactPayload::LogbookEntryRecorded { .. } => return Ok(()),
+            _ => return Ok(()),
         };
         let fact_type = fact.fact_type();
         let (Some(rule), Some(robot)) = (
@@ -206,7 +246,9 @@ mod tests {
     #[test]
     fn a_vessel_without_robot_records_nothing() {
         let mut kernel = kernel_with_robot();
-        kernel.record_world_fact(100, departure(OTHER_VESSEL)).unwrap();
+        kernel
+            .record_world_fact(100, departure(OTHER_VESSEL))
+            .unwrap();
         assert_eq!(kernel.logbook_entries(OTHER_VESSEL).count(), 0);
         assert_eq!(kernel.logbook_entries(VESSEL).count(), 0);
     }
@@ -217,7 +259,9 @@ mod tests {
         let mut kernel = kernel_with_robot();
         kernel.assign_robot(OTHER_VESSEL, EntityId(11));
         kernel.record_world_fact(1, departure(VESSEL)).unwrap();
-        kernel.record_world_fact(1, departure(OTHER_VESSEL)).unwrap();
+        kernel
+            .record_world_fact(1, departure(OTHER_VESSEL))
+            .unwrap();
         kernel.record_world_fact(2, departure(VESSEL)).unwrap();
         assert_eq!(kernel.logbook_entries(VESSEL).count(), 2);
         assert_eq!(kernel.logbook_entries(OTHER_VESSEL).count(), 1);

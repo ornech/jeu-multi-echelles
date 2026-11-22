@@ -1,0 +1,480 @@
+//! Creation facts (step 1 of the vertical slice): mandatory links (MCD-26)
+//! and the constraints MCD-7, 8, 10, 14, 18, 22, 23.
+//! Test support: only the public API of the kernel is used.
+
+use kernel::{
+    ComponentSpec, CreationError, EntityId, FactPayload, Kernel, Owner, SubmitError,
+    SystemCategory, SystemSpec, VESSEL_RECIPES,
+};
+
+const STATION: EntityId = EntityId(1);
+const CHARACTER: EntityId = EntityId(2);
+const VESSEL: EntityId = EntityId(3);
+const VESSEL_PLACE: EntityId = EntityId(4);
+const LOGBOOK: EntityId = EntityId(5);
+const ROBOT: EntityId = EntityId(6);
+const PORT: EntityId = EntityId(7);
+const UNKNOWN: EntityId = EntityId(999);
+
+fn record(k: &mut Kernel, p: FactPayload) -> Result<(), SubmitError> {
+    k.record_world_fact(100, p).map(|_| ())
+}
+
+fn place() -> FactPayload {
+    FactPayload::PlaceCreationCompleted {
+        place: STATION,
+        enclosing_place: None,
+        reason: "reference_world".into(),
+    }
+}
+
+fn character() -> FactPayload {
+    FactPayload::CharacterCreationCompleted {
+        character: CHARACTER,
+        place: STATION,
+        reason: "reference_world".into(),
+    }
+}
+
+/// Systems of the first recipe, with ids from 100 upward.
+fn systems_of_recipe() -> Vec<SystemSpec> {
+    let recipe = &VESSEL_RECIPES[0];
+    let mut next = 100;
+    recipe
+        .systems
+        .iter()
+        .map(|s| {
+            next += 1;
+            let system = EntityId(next);
+            let components = s
+                .components
+                .iter()
+                .map(|c| {
+                    next += 1;
+                    ComponentSpec {
+                        component: EntityId(next),
+                        state: c.initial_state.into(),
+                    }
+                })
+                .collect();
+            SystemSpec {
+                system,
+                category: s.category,
+                components,
+            }
+        })
+        .collect()
+}
+
+fn vessel_with(owner: Owner, moored_at: EntityId, systems: Vec<SystemSpec>) -> FactPayload {
+    FactPayload::VesselRegistrationCompleted {
+        vessel: VESSEL,
+        owner,
+        vessel_type: VESSEL_RECIPES[0].vessel_type.into(),
+        place: VESSEL_PLACE,
+        moored_at,
+        permanent_identity: "PI-0001".into(),
+        name: "Aube".into(),
+        flag: "reference_flag".into(),
+        systems,
+        reason: "reference_world".into(),
+    }
+}
+
+fn vessel() -> FactPayload {
+    vessel_with(Owner::Character(CHARACTER), STATION, systems_of_recipe())
+}
+
+fn logbook_for(rights_holder: EntityId, original_vessel: EntityId) -> FactPayload {
+    FactPayload::LogbookCreationCompleted {
+        logbook: LOGBOOK,
+        rights_holder,
+        original_vessel,
+        reason: "reference_world".into(),
+    }
+}
+
+fn robot_with(logbook: EntityId, place: EntityId, interface_type: &str) -> FactPayload {
+    FactPayload::RobotCreationCompleted {
+        robot: ROBOT,
+        logbook,
+        place,
+        interface_port: PORT,
+        interface_type: interface_type.into(),
+        reason: "reference_world".into(),
+    }
+}
+
+/// The five facts, in the order of the decision.
+fn full_world() -> Kernel {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    record(&mut k, vessel()).unwrap();
+    record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
+    record(&mut k, robot_with(LOGBOOK, VESSEL_PLACE, "vessel")).unwrap();
+    k
+}
+
+/// Records `p` on `k`: it must be rejected and the log must not grow.
+fn assert_rejected(k: &mut Kernel, p: FactPayload) {
+    let before = k.fact_log().len();
+    let result = record(k, p);
+    assert!(
+        matches!(result, Err(SubmitError::Creation(_))),
+        "expected a creation rejection, got {result:?}"
+    );
+    assert_eq!(
+        k.fact_log().len(),
+        before,
+        "a rejected fact entered the log"
+    );
+}
+
+// ---------- MCD-26: mandatory links ----------
+
+#[test]
+fn mcd26_the_five_facts_in_order_are_accepted() {
+    let k = full_world();
+    assert_eq!(k.fact_log().len(), 5);
+}
+
+#[test]
+fn mcd26_character_in_unknown_place_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    let p = FactPayload::CharacterCreationCompleted {
+        character: CHARACTER,
+        place: UNKNOWN,
+        reason: "reference_world".into(),
+    };
+    assert_rejected(&mut k, p);
+}
+
+#[test]
+fn mcd26_character_in_a_place_that_is_not_a_place_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    let p = FactPayload::CharacterCreationCompleted {
+        character: EntityId(20),
+        place: CHARACTER,
+        reason: "reference_world".into(),
+    };
+    assert_rejected(&mut k, p);
+}
+
+#[test]
+fn mcd26_place_inside_unknown_place_is_rejected() {
+    let mut k = Kernel::new("r1");
+    let p = FactPayload::PlaceCreationCompleted {
+        place: STATION,
+        enclosing_place: Some(UNKNOWN),
+        reason: "reference_world".into(),
+    };
+    assert_rejected(&mut k, p);
+}
+
+#[test]
+fn mcd26_vessel_with_unknown_owner_or_berth_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    assert_rejected(
+        &mut k,
+        vessel_with(Owner::Character(UNKNOWN), STATION, systems_of_recipe()),
+    );
+    assert_rejected(
+        &mut k,
+        vessel_with(Owner::Character(CHARACTER), UNKNOWN, systems_of_recipe()),
+    );
+}
+
+#[test]
+fn mcd26_logbook_with_unknown_holder_or_vessel_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    record(&mut k, vessel()).unwrap();
+    assert_rejected(&mut k, logbook_for(UNKNOWN, VESSEL));
+    assert_rejected(&mut k, logbook_for(CHARACTER, UNKNOWN));
+}
+
+#[test]
+fn mcd26_robot_with_unknown_logbook_or_place_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    record(&mut k, vessel()).unwrap();
+    record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
+    assert_rejected(&mut k, robot_with(UNKNOWN, VESSEL_PLACE, "vessel"));
+    assert_rejected(&mut k, robot_with(LOGBOOK, UNKNOWN, "vessel"));
+}
+
+#[test]
+fn mcd26_an_identifier_already_used_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    assert_rejected(&mut k, place());
+}
+
+#[test]
+fn mcd26_unknown_reason_or_interface_type_is_rejected() {
+    let mut k = Kernel::new("r1");
+    let p = FactPayload::PlaceCreationCompleted {
+        place: STATION,
+        enclosing_place: None,
+        reason: "not_in_registry".into(),
+    };
+    assert_rejected(&mut k, p);
+    let mut k = full_world();
+    let before = k.fact_log().len();
+    let p = FactPayload::RobotCreationCompleted {
+        robot: EntityId(30),
+        logbook: LOGBOOK,
+        place: STATION,
+        interface_port: EntityId(31),
+        interface_type: "not_in_registry".into(),
+        reason: "reference_world".into(),
+    };
+    assert!(matches!(record(&mut k, p), Err(SubmitError::Creation(_))));
+    assert_eq!(k.fact_log().len(), before);
+}
+
+#[test]
+fn mcd26_a_non_creation_check_is_not_confused_with_creation_error() {
+    // The validator error type is public and comparable.
+    assert_eq!(
+        CreationError::NotACreationFact,
+        CreationError::NotACreationFact
+    );
+}
+
+// ---------- MCD-7: owner ----------
+
+#[test]
+fn mcd7_owner_is_one_of_character_or_organisation_by_type() {
+    let owner = Owner::Character(CHARACTER);
+    let json = serde_json::to_value(vessel_with(owner, STATION, systems_of_recipe())).unwrap();
+    let obj = json["owner"].as_object().unwrap();
+    assert_eq!(obj.len(), 1, "exactly one owner kind");
+    assert!(obj.contains_key("character"));
+}
+
+#[test]
+fn mcd7_an_organisation_owner_is_rejected_as_unknown_entity() {
+    // No organisation creation fact exists in the slice yet.
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    assert_rejected(
+        &mut k,
+        vessel_with(Owner::Organisation(UNKNOWN), STATION, systems_of_recipe()),
+    );
+}
+
+// ---------- MCD-8: initial state moored ----------
+
+#[test]
+fn mcd8_a_new_vessel_is_moored_and_stays_until_departure() {
+    let mut k = full_world();
+    assert_eq!(k.moored_at(VESSEL), Some(STATION));
+    record(
+        &mut k,
+        FactPayload::VesselDepartureOccurred {
+            vessel: VESSEL,
+            base: "base-1".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(k.moored_at(VESSEL), None);
+}
+
+// ---------- MCD-10: component in exactly one system ----------
+
+#[test]
+fn mcd10_a_component_listed_in_two_systems_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    let mut systems = systems_of_recipe();
+    let shared = systems[0].components[0].clone();
+    systems[1].components[0] = shared;
+    assert_rejected(
+        &mut k,
+        vessel_with(Owner::Character(CHARACTER), STATION, systems),
+    );
+}
+
+#[test]
+fn mcd10_a_vessel_that_does_not_follow_its_recipe_is_rejected() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    let mut systems = systems_of_recipe();
+    systems.pop();
+    assert_rejected(
+        &mut k,
+        vessel_with(Owner::Character(CHARACTER), STATION, systems),
+    );
+}
+
+#[test]
+fn mcd10_recipe_categories_come_from_the_ten_of_the_decision() {
+    let recipe = &VESSEL_RECIPES[0];
+    assert!(!recipe.systems.is_empty());
+    assert!(
+        recipe
+            .systems
+            .iter()
+            .any(|s| s.category == SystemCategory::Propulsion)
+    );
+}
+
+// ---------- MCD-14: interface fixed to exactly one of place or robot ----------
+
+#[test]
+fn mcd14_the_robot_port_is_fixed_to_the_robot_only() {
+    let json = serde_json::to_value(robot_with(LOGBOOK, VESSEL_PLACE, "vessel")).unwrap();
+    let obj = json.as_object().unwrap();
+    assert!(obj.contains_key("interface_port"));
+    assert!(!obj.contains_key("interface_place"), "no second attachment");
+}
+
+#[test]
+fn mcd14_the_port_id_must_be_new() {
+    let mut k = full_world();
+    let p = FactPayload::RobotCreationCompleted {
+        robot: EntityId(40),
+        logbook: LOGBOOK,
+        place: STATION,
+        interface_port: PORT,
+        interface_type: "vessel".into(),
+        reason: "reference_world".into(),
+    };
+    assert_rejected(&mut k, p);
+}
+
+// ---------- MCD-18: one place for each character and robot ----------
+
+#[test]
+fn mcd18_each_character_and_robot_has_exactly_one_place() {
+    let k = full_world();
+    assert_eq!(k.location_of(CHARACTER), Some(STATION));
+    assert_eq!(k.location_of(ROBOT), Some(VESSEL_PLACE));
+    assert_eq!(k.location_of(UNKNOWN), None);
+}
+
+// ---------- MCD-22: one holder per logbook, one logbook per character ----------
+
+#[test]
+fn mcd22_a_second_logbook_for_the_same_holder_is_rejected() {
+    let mut k = full_world();
+    let p = FactPayload::LogbookCreationCompleted {
+        logbook: EntityId(50),
+        rights_holder: CHARACTER,
+        original_vessel: VESSEL,
+        reason: "reference_world".into(),
+    };
+    assert_rejected(&mut k, p);
+}
+
+// ---------- MCD-23: one original per vessel ----------
+
+#[test]
+fn mcd23_a_second_original_in_the_same_vessel_is_rejected() {
+    let mut k = full_world();
+    // A second character, so that MCD-22 is not what rejects the fact.
+    record(
+        &mut k,
+        FactPayload::CharacterCreationCompleted {
+            character: EntityId(60),
+            place: STATION,
+            reason: "reference_world".into(),
+        },
+    )
+    .unwrap();
+    let p = FactPayload::LogbookCreationCompleted {
+        logbook: EntityId(61),
+        rights_holder: EntityId(60),
+        original_vessel: VESSEL,
+        reason: "reference_world".into(),
+    };
+    assert_rejected(&mut k, p);
+}
+
+// ---------- Schemas ----------
+
+fn validate_against_schema(fact_type: &str, payload: &FactPayload) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../schemas/facts/{fact_type}.v1.schema.json"));
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("schema {} missing: {e}", path.display()));
+    let schema: serde_json::Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(schema["x-kinds"], serde_json::json!(["world"]));
+    assert_eq!(schema["x-emitters"], serde_json::json!(["world-engine"]));
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let instance = serde_json::to_value(payload).unwrap();
+    validator
+        .iter_errors(&instance)
+        .map(|e| e.to_string())
+        .collect()
+}
+
+#[test]
+fn every_creation_fact_conforms_to_its_schema() {
+    let k = full_world();
+    for fact in k.fact_log().iter() {
+        let errors = validate_against_schema(fact.fact_type(), fact.payload());
+        assert!(errors.is_empty(), "{}: {errors:?}", fact.fact_type());
+    }
+}
+
+#[test]
+fn mcd26_a_missing_link_is_rejected_by_the_schema() {
+    // A missing (1,1) link cannot be built in Rust (the field is required by
+    // the type), so it is checked on the JSON form: the schema refuses it.
+    let cases: [(&str, FactPayload, &str); 4] = [
+        ("character.creation.completed", character(), "place"),
+        ("vessel.registration.completed", vessel(), "moored_at"),
+        (
+            "logbook.creation.completed",
+            logbook_for(CHARACTER, VESSEL),
+            "original_vessel",
+        ),
+        (
+            "robot.creation.completed",
+            robot_with(LOGBOOK, VESSEL_PLACE, "vessel"),
+            "logbook",
+        ),
+    ];
+    for (fact_type, payload, link) in cases {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../schemas/facts/{fact_type}.v1.schema.json"));
+        let schema: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let validator = jsonschema::draft202012::new(&schema).unwrap();
+        let mut instance = serde_json::to_value(&payload).unwrap();
+        instance.as_object_mut().unwrap().remove(link);
+        assert!(
+            !validator.is_valid(&instance),
+            "{fact_type} accepted without {link}"
+        );
+    }
+}
+
+#[test]
+fn mcd7_the_schema_refuses_two_owners_and_no_owner() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../schemas/facts/vessel.registration.completed.v1.schema.json");
+    let schema: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let validator = jsonschema::draft202012::new(&schema).unwrap();
+    let base = serde_json::to_value(vessel()).unwrap();
+    let mut two = base.clone();
+    two["owner"] = serde_json::json!({"character": 2, "organisation": 9});
+    let mut none = base.clone();
+    none["owner"] = serde_json::json!({});
+    assert!(validator.is_valid(&base));
+    assert!(!validator.is_valid(&two));
+    assert!(!validator.is_valid(&none));
+}

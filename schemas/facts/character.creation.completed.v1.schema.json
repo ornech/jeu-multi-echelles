@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.creation.completed.v1.schema.json",
+  "title": "character.creation.completed",
+  "description": "Creation of a character in a place (SE_TROUVER_PERSONNAGE, (1,1)).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character",
+    "place",
+    "reason"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "place": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of the data registry."
+    }
+  }
+}
