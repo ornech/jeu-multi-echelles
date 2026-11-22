@@ -15,7 +15,7 @@
 #       l'original par ce terminal ? Source : OC 1 (« par son tableau de bord ou un terminal (chemin
 #       d'interfaces) », 2026-11-21-journal-original-copie-acces.md) et
 #       2026-11-21-acces-interfaces-topologie.md. Non couvert : la règle de lecture de l'original ne
-#       teste que « à bord » et « captif hors du vaisseau ».
+#       teste que « dans le vaisseau » et « captif hors du vaisseau ».
 
 Fonctionnalité: Journal de bord du joueur
   Le journal de bord est un document du monde où sont consignés les faits que le joueur veut conserver ;
@@ -29,7 +29,7 @@ Fonctionnalité: Journal de bord du joueur
 
     Exemple: Le robot consigne un décollage
       Étant donné le vaisseau "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Et le robot "R1", qui sert le journal de "Alma"
       Quand le fait "vessel.departure.occurred" est enregistré pour "Aube", depuis "B1", au tick 100
       Alors le fait "logbook.entry.recorded" est émis avec l'auteur "R1"
@@ -42,20 +42,21 @@ Fonctionnalité: Journal de bord du joueur
     Exemple: Un fait du monde que le protocole ne désigne pas ne produit aucune entrée
       # Le protocole du robot ne désigne pas la création d'un lieu.
       Étant donné le vaisseau "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Et le robot "R1", qui sert le journal de "Alma"
       Quand le fait "place.creation.completed" est enregistré pour le lieu "Quai 7"
       Alors le fait "place.creation.completed" est bien enregistré
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
   Règle: Une entrée de personnage est une affirmation structurée : le moteur l'enregistre sans vérifier qu'elle est vraie (JB point 2, entrees-structurees-du-journal)
+    # Validée par JF le 2026-11-22
     # Mensonge par ajout : décision de JF du 2026-11-22. Le type affirmé doit être affirmable dans la catégorie,
     # et l'affirmation, même fausse, doit être conforme au schéma du type affirmé (ses paramètres).
 
     Exemple: Alma affirme un décollage qui n'a pas eu lieu
       Étant donné le vaisseau "Aube"
-      Et "Alma" est à bord de "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" se trouve dans "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors le fait "logbook.entry.recorded" est émis avec l'auteur "Alma"
       Et la catégorie de l'entrée est "navigation"
@@ -64,51 +65,61 @@ Fonctionnalité: Journal de bord du joueur
 
     Exemple: Un type non affirmable dans la catégorie est rejeté
       Étant donné le vaisseau "Aube"
-      Et "Alma" est à bord de "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" se trouve dans "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "character.death.occurred"
       Alors l'intention est rejetée avec le motif "logbook.claim_not_claimable"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
     Exemple: Une affirmation mal formée est rejetée
       Étant donné le vaisseau "Aube"
-      Et "Alma" est à bord de "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" se trouve dans "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.claim_malformed"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
+    Exemple: Une valeur de mauvaise nature est rejetée
+      # Le paramètre "vessel" attend l'identifiant d'un vaisseau ; "B1" est un lieu.
+      Étant donné le vaisseau "Aube"
+      Et "Alma" se trouve dans "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "B1" et "base" valant "B1"
+      Alors l'intention est rejetée avec le motif "logbook.claim_malformed"
+      Et le journal de "Alma" ne reçoit aucune nouvelle entrée
+
   Règle: Seul le détenteur des droits écrit dans son journal, depuis le lieu d'une interface reliée au journal ; c'est la condition de la lecture (acces-interfaces-topologie, auteurs-du-journal)
+    # Validée par JF le 2026-11-22
     # Droits avant lieu : un personnage sans droits reçoit toujours le même motif, où qu'il soit ;
     # le refus ne révèle rien de l'emplacement du journal. Seul le détenteur peut recevoir le refus de lieu.
 
-    Exemple: Le détenteur à bord écrit dans son journal
+    Exemple: Le détenteur, dans le vaisseau, écrit dans son journal
       Étant donné le vaisseau "Aube"
-      Et "Alma" est à bord de "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" se trouve dans "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors le fait "logbook.entry.recorded" est émis avec l'auteur "Alma"
 
-    Exemple: Un autre personnage à bord n'écrit pas dans le journal
+    Exemple: Un autre personnage, dans le vaisseau, n'écrit pas dans le journal
       Étant donné le vaisseau "Aube"
-      Et "Boris" est à bord de "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Boris" se trouve dans "Aube"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.author_not_rights_holder"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
-    Exemple: Un autre personnage hors du vaisseau n'écrit pas dans le journal
+    Exemple: Un autre personnage, à la base, n'écrit pas dans le journal
       Étant donné le vaisseau "Aube"
-      Et "Boris" est hors de "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Boris" se trouve à "B1"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.author_not_rights_holder"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
-    Exemple: Le détenteur hors du vaisseau n'écrit pas dans son journal
+    Exemple: Le détenteur, à la base, n'écrit pas dans son journal
       Étant donné le vaisseau "Aube"
-      Et "Alma" est hors de "Aube"
-      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" se trouve à "B1"
+      Et le journal de "Alma", dont l'original est dans "Aube"
       Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec les paramètres "vessel" valant "Aube" et "base" valant "B1"
       Alors l'intention est rejetée avec le motif "logbook.original_unreachable"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
@@ -144,11 +155,11 @@ Fonctionnalité: Journal de bord du joueur
       Alors l'intention est rejetée avec le motif "logbook.entry_immutable"
 
   @wip
-  Règle: L'original est dans le vaisseau, lisible en entier par le capitaine à bord ; il ne l'est pas par le capitaine captif hors du vaisseau (OC 1, SC 9)
+  Règle: L'original est dans le vaisseau, lisible en entier par le capitaine dans le vaisseau ; il ne l'est pas par le capitaine captif hors du vaisseau (OC 1, SC 9)
 
     Exemple: Le capitaine lit l'original depuis le vaisseau
       Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Alma" est à bord de "Aube"
+      Et "Alma" se trouve dans "Aube"
       Quand le capitaine "Alma" lit l'original du journal de "Aube"
       Alors la requête retourne l'intégralité des entrées de l'original
       Et aucun fait n'est émis

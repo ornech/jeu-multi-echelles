@@ -61,9 +61,18 @@
         "params": {
           "type": "object",
           "additionalProperties": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "minLength": 1
+              }
+            ]
           },
-          "description": "Parameters of the claim, by name."
+          "description": "Parameters of the claim, by name. Typed by the schema of the type claimed: an entity identifier (integer) or a text (string)."
         }
       },
       "description": "Character form. What the character claims. Not checked against the truth."

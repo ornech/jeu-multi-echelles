@@ -7,11 +7,11 @@ La reformulation « dont "R1" est le robot » est refusée : ambiguë, et elle i
 | Étape | Faits qui la réalisent |
 | --- | --- |
 | A. `le vaisseau "Aube"` | `vessel.registration.completed` (le lieu du vaisseau est créé) |
-| B. `le journal de "Alma", dont l'original est à bord de "Aube"` | `logbook.rights.granted` (droits à Alma), `logbook.original.placed` (original dans Aube) |
+| B. `le journal de "Alma", dont l'original est dans "Aube"` | `logbook.rights.granted` (droits à Alma), `logbook.original.placed` (original dans Aube) |
 | C. `le robot "R1", qui sert le journal de "Alma"` | `robot.logbook.linked` (fidélité déduite, aucun fait de fidélité) |
 | D. commandement : `"Alma" est capitaine de "Aube"`, `"Boris" est membre de l'équipage`, `"Boris" est désigné successeur par les statuts` | faits de commandement, d'équipage et de statuts : non nommés à ce jour, à proposer au codage |
 | E. propriété : `"Alma" possède 500 crédits` | fait de crédit existant |
-| F. présence : `"Alma" est à bord de "Aube"`, `"Boris" est hors de "Aube"` | `character.creation.completed` au lieu du vaisseau (à bord) ou de B1 (hors) ; aucun fait de déplacement n'existe dans le noyau |
+| F. présence : `"Alma" se trouve dans "Aube"`, `"Boris" se trouve à "B1"` | `character.creation.completed` au lieu du vaisseau (dans) ou de B1 (à) ; aucun fait de déplacement n'existe dans le noyau |
 
 ## Étapes appliquées (règle 1 de `journal_de_bord`) : faits créés en coulisse
 
@@ -22,7 +22,7 @@ Les étapes A, B, C sont définies dans `crates/kernel/tests/acceptance.rs`. Cha
 | A. `le vaisseau "Aube"` | `place.creation.completed` du lieu de base « B1 », s'il n'existe pas | l'immatriculation exige un lieu d'amarrage existant (`moored_at`) |
 | | `character.creation.completed` de « propriétaire de Aube », à B1 | l'immatriculation exige un propriétaire existant ; le scénario n'en nomme aucun, donc un personnage anonyme |
 | | dans `vessel.registration.completed` : le lieu « Aube (lieu) », les systèmes et composants de la recette du premier type de vaisseau, l'identité permanente `PI-<id>`, le pavillon `reference_flag` | le validateur exige que les systèmes suivent la recette du type ; identité et pavillon sont des champs obligatoires du fait, sans valeur de scénario |
-| B. `le journal de "Alma", dont l'original est à bord de "Aube"` | `place.creation.completed` de B1, s'il n'existe pas | le personnage est créé à un lieu existant |
+| B. `le journal de "Alma", dont l'original est dans "Aube"` | `place.creation.completed` de B1, s'il n'existe pas | le personnage est créé à un lieu existant |
 | | `character.creation.completed` de « Alma », à B1, s'il n'existe pas | le titulaire des droits doit exister avant le journal |
 | C. `le robot "R1", qui sert le journal de "Alma"` | dans `robot.creation.completed` : la prise d'interface « R1 (prise) », de type `vessel`, et le lieu du robot, qui est le lieu du vaisseau où est l'original | la création d'un robot crée aussi sa prise d'interface (identifiant distinct exigé) ; le robot est placé là où il sert |
 
@@ -36,9 +36,9 @@ Dépendances : B suppose A (l'original est placé dans un vaisseau immatriculé)
 | --- | --- |
 | `journal_de_bord`, entrées du robot (JB, OC 5) | A, B, C |
 | `journal_de_bord`, entrée de personnage, affirmation structurée (règle 2) | A, F1, B |
-| `journal_de_bord`, écriture réservée au détenteur à portée d'interface (règle 2 bis) | A, F1, B (détenteur à bord) ; A, F2, B (autre à bord) ; A, F3, B (autre ou détenteur hors du vaisseau) |
+| `journal_de_bord`, écriture réservée au détenteur à portée d'interface (règle 2 bis) | A, F1, B (détenteur dans le vaisseau) ; A, F2, B (autre dans le vaisseau) ; A, F3, B (autre ou détenteur à la base) |
 | `journal_de_bord`, entrée non modifiable, seulement annotable (OC 8) | A, B ; le scénario « le robot ne peut pas modifier » ajoute C |
-| `journal_de_bord`, original lisible à bord (OC 3) | A, B, F ; le captif hors du vaisseau : B et la présence ailleurs (F, `character.place.left`) |
+| `journal_de_bord`, original lisible dans le vaisseau (OC 3) | A, B, F ; le captif ailleurs que dans le vaisseau : B et la présence ailleurs (F, `character.place.left`) |
 | `journal_de_bord`, copie datée du robot (OC 2, SC 9) | A, B, C ; le captif sans son robot : présence ailleurs (F) |
 | `journal_de_bord`, ravisseurs et copie (SC 7, 8, 9) | A, B, C et la captivité (fait à nommer) |
 | `succession`, mort et désignation par les statuts (SC 1) | A, B, C, D |
@@ -49,13 +49,13 @@ Dépendances : B suppose A (l'original est placé dans un vaisseau immatriculé)
 
 ## Étapes de présence pour les règles 2 et 2 bis
 
-Le noyau n'a pas de fait de déplacement (`character.place.entered/left`, proposés par le MCD, non codés). La présence se réalise par le lieu de création du personnage, que `location_of` lit.
+Le noyau n'a pas de fait de déplacement (`character.place.entered/left`, proposés par le MCD, non codés). Tant que ces faits n'existent pas, « se trouve dans » et « se trouve à » sont réalisés par le lieu de création du personnage, que `location_of` lit.
 
 | Étape | Faits créés | Remarque |
 | --- | --- | --- |
-| F1. `"Alma" est à bord de "Aube"` | `character.creation.completed` de « Alma » au lieu du vaisseau | doit précéder B : B ne recrée pas un personnage existant |
-| F2. `"Boris" est à bord de "Aube"` | `character.creation.completed` de « Boris » au lieu du vaisseau | Boris ne détient aucun droit |
-| F3. `"Alma" est hors de "Aube"`, `"Boris" est hors de "Aube"` | `character.creation.completed` du personnage au lieu de base « B1 » (créé en coulisse s'il n'existe pas) | « hors » = pas dans le lieu du vaisseau |
+| F1. `"Alma" se trouve dans "Aube"` | `character.creation.completed` de « Alma » au lieu du vaisseau | doit précéder B : B ne recrée pas un personnage existant |
+| F2. `"Boris" se trouve dans "Aube"` | `character.creation.completed` de « Boris » au lieu du vaisseau | Boris ne détient aucun droit |
+| F3. `"Alma" se trouve à "B1"`, `"Boris" se trouve à "B1"` | `character.creation.completed` du personnage au lieu de base « B1 » (créé en coulisse s'il n'existe pas) | fait positif : un lieu de base, jamais une négation ; il n'existe plus de notion « à bord » : un personnage se trouve toujours dans un lieu, qui peut être un vaisseau (en vol ou à quai) |
 
 Interface du vaisseau reliée au journal : aucun fait d'interface n'est créé pour un vaisseau. Elle est déduite : les interfaces d'un vaisseau sont celles de son lieu (MCD-16), et l'étape B (`logbook.creation.completed`) place l'original dans ce vaisseau. L'étape B suffit donc à relier le journal à l'interface du vaisseau ; le lieu du vaisseau est celui d'une interface reliée au journal. Écart à signaler à JF : un fait créant explicitement cette interface reste à spécifier s'il le souhaite.
 

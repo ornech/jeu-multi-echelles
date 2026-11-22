@@ -19,7 +19,8 @@
     "vessel": {
       "type": "integer",
       "minimum": 0,
-      "description": "Entity identifier (64-bit unsigned integer) of the vessel that left."
+      "x-entity-kind": "vessel",
+      "description": "Entity identifier (64-bit unsigned integer) of the vessel that left. x-entity-kind: the entity must be of this kind (schema extension: the kind of entity designated by an identifier)."
     },
     "base": {
       "type": "string",

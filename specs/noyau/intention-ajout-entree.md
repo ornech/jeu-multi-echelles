@@ -16,7 +16,7 @@ Nom : `logbook.entry.add`, version de type 1. Aucun acteur n'émet de fait : le 
 | `character` | le personnage auteur (Alma) |
 | `type`, `type_version` | `logbook.entry.add`, 1 |
 | `auth` | `session`, `proof` (requis si `origin` = `player`) ; vérifiés par le serveur, pas par le noyau |
-| `payload` | `logbook` (identifiant du journal), `category`, `claim` : `type` (type de fait affirmé) et `params` (paramètres du type) |
+| `payload` | `logbook` (identifiant du journal), `category`, `claim` : `type` (type de fait affirmé) et `params` (paramètres du type : entier pour un identifiant d'entité, chaîne pour un texte) |
 
 L'auteur de l'entrée est `character` ; le `payload` n'en porte pas d'autre (un personnage ou un robot, exactement l'un des deux).
 
@@ -29,9 +29,9 @@ Le serveur vérifie la session et la preuve de possession (décision `authentifi
 1. Correspondance entre `character` et le personnage lié à la session ; sinon `intent.character_session_mismatch`.
 2. Le journal existe ; sinon rejet (`UnknownLogbook` du code existant).
 3. `character` est le détenteur des droits du journal ; sinon rejet `logbook.author_not_rights_holder`. Ce contrôle précède celui du lieu : un personnage sans droits reçoit toujours ce motif, où qu'il soit, ce qui ne révèle rien de l'emplacement du journal.
-4. `character` est dans le lieu d'une interface reliée au journal (original à bord ou interface qui en dérive), même condition que la lecture ; sinon rejet `logbook.original_unreachable`.
+4. `character` est dans le lieu d'une interface reliée au journal (original dans ce vaisseau ou interface qui en dérive), même condition que la lecture ; sinon rejet `logbook.original_unreachable`.
 5. La catégorie est connue (`ENTRY_CATEGORIES`) et le type affirmé y est affirmable ; sinon rejet `logbook.claim_not_claimable`.
-6. Les paramètres de `claim` sont conformes au schéma du type affirmé (noms exacts, valeurs de la forme attendue) ; sinon rejet `logbook.claim_malformed`.
+6. Les paramètres de `claim` sont conformes au schéma du type affirmé (noms exacts ; valeurs de la nature que le schéma déclare : un identifiant d'entité, du genre indiqué par `x-entity-kind`, ou un texte non vide ; l'entité désignée doit exister et être de ce genre) ; sinon rejet `logbook.claim_malformed`.
 7. Le moteur ne vérifie jamais que l'affirmation est vraie : une affirmation fausse mais bien formée est enregistrée (décision `entrees-structurees-du-journal`).
 
 Interface du vaisseau : le noyau ne crée aucun fait d'interface pour un vaisseau. Les interfaces d'un vaisseau sont celles du lieu qu'il constitue (MCD-16) ; l'original y étant placé (`logbook.creation.completed`), le lieu du vaisseau est le lieu d'une interface reliée au journal. Le contrôle 4 est donc : le lieu du personnage est celui du vaisseau où est l'original.

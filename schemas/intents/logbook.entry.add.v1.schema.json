@@ -21,7 +21,13 @@
         "type": { "type": "string", "pattern": "^[a-z]+(\\.[a-z_]+)+$" },
         "params": {
           "type": "object",
-          "additionalProperties": { "type": "string" }
+          "additionalProperties": {
+          "oneOf": [
+            { "type": "integer", "minimum": 0 },
+            { "type": "string", "minLength": 1 }
+          ],
+          "description": "Typed by the schema of the type claimed: an entity identifier (integer) or a text (string)."
+        }
         }
       }
     }

@@ -166,6 +166,7 @@ Le code, les schémas et les `.feature` ne sont pas modifiés ici ; un `.feature
 | `specs/cas-usage/` C1, C3, C4 | Falsification par second journal, face à PLACER_ORIGINAL (0,1 par vaisseau) | Voir la question ouverte « nature du journal secret (C5) » |
 | `crates/kernel/src/creation.rs` (`logbook_of_vessel`, `serving_robot`, `loyal_to`) | Les fonctions de déduction prennent le premier fait trouvé. Dès qu'un fait de changement existera (transfert de droits, robot détruit, original déplacé), elles devront lire le dernier état | À traiter avec ce premier fait de changement (test ignoré MCD-21 dans `crates/kernel/tests/creation.rs`) |
 | `crates/kernel/src/protocol.rs` (`DEFAULT_PROTOCOL`) | Le protocole de consignation est unique, alors que la décision `2026-11-22-consignation-reactive-du-robot.md` le veut propre au modèle de robot et à ses mises à jour | À traiter avec la règle du protocole |
+| Étapes `se trouve dans`/`se trouve à` ; « à bord » supprimé | Jusqu'aux faits `character.place.entered/left` (étape 4), « se trouve dans » = lieu de création | Rappel |
 | `docs/experience-joueur.md` (l. 130) | Renvoie au journal sans mentionner l'auteur | Aucune action |
 
 **Point pour le squelette (hors étape 1).** Fait d'attribution du contrôle d'un personnage à un compte (CONTRÔLER, vue 1, cardinalités (0,1) des deux côtés) : facultatif dans le MCD, donc non porté par les faits de création ; nom et charge utile à fixer quand le squelette fait entrer un joueur dans le monde.

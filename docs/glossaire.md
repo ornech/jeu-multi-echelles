@@ -254,7 +254,6 @@ Statut : issus de `docs/decisions/2026-11-22-rattachements-tranche-verticale.md`
 | emplacement de l'original (vaisseau où se trouve l'original du journal) | `original_location` |
 | fidélité (du robot, au détenteur des droits ; déduite, sans fait propre) | `loyalty` |
 | lieu mobile (vaisseau considéré comme lieu) | `MobilePlace` |
-| à bord (se trouver dans le lieu du vaisseau) | `aboard` |
 | pièce déclarative (manifeste, données de vol ajoutés par le robot pour les autorités) | `DeclaredDocument` |
 | droits sur le journal accordés | `logbook.rights.granted` (type de fait ; abandonné pour la création : porté par `logbook.creation.completed`) |
 | original du journal placé dans un vaisseau | `logbook.original.placed` (type de fait ; abandonné pour la création : porté par `logbook.creation.completed`) |
@@ -302,6 +301,10 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | forme robot d'une entrée (identifiant de message et paramètres ; jamais de texte) | `EntryContent::Robot` (champs `message_id` et `params` de `logbook.entry.recorded`) |
 | forme personnage d'une entrée (affirmation : type de fait affirmé et paramètres) ; exclusive de la forme robot | `EntryContent::Character` (champ `claim` de `logbook.entry.recorded`) |
 | affirmation d'une entrée (type de fait affirmé et paramètres) | `Claim` |
+| valeur d'un paramètre d'affirmation (identifiant d'entité ou texte, selon le schéma du type affirmé) | `ClaimValue` |
+| paramètres d'une affirmation, par nom | `ClaimParams` |
+| nature d'un paramètre affirmable (identifiant d'entité d'un genre donné, ou texte) | `ParamKind` |
+| présence (se trouver dans un lieu, qui peut être un vaisseau en vol ou à quai ; SE_TROUVER, vue 3 du MCD) | `location_of` |
 | type affirmable (type de fait qu'un personnage peut affirmer dans une catégorie d'entrée ; liste en données) | `claimable` |
 | registre des catégories d'entrée (registre en données : identifiant de catégorie et types affirmables ; provisoire) | `ENTRY_CATEGORIES` |
 | intention soumise au noyau (identifiant, personnage, personnage de la session fourni par le serveur, corps) | `Intent` |
