@@ -28,7 +28,9 @@ Fonctionnalité: Journal de bord du joueur
   Règle: Les entrées du robot sont des identifiants de message avec paramètres (JB, OC 5 ; exigence A12)
 
     Exemple: Le robot consigne un décollage
-      Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
+      Étant donné le vaisseau "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et le robot "R1", qui sert le journal de "Alma"
       Quand le fait "vessel.departure.occurred" est enregistré pour "Aube"
       Alors le fait "logbook.entry.recorded" est émis avec l'auteur "R1", le message "decollage", ses paramètres et la causalité vers le fait de décollage
 

@@ -21,6 +21,8 @@ struct KernelWorld {
     cause_id: Option<String>,
     /// Vessel of the last world fact recorded.
     vessel: Option<EntityId>,
+    /// Test-side memory: logbook holder name -> vessel name (steps B and C).
+    original_of: BTreeMap<String, String>,
 }
 
 impl Default for KernelWorld {
@@ -32,6 +34,7 @@ impl Default for KernelWorld {
             tick: 100,
             cause_id: None,
             vessel: None,
+            original_of: BTreeMap::new(),
         }
     }
 }
@@ -163,6 +166,124 @@ fn vessel_with_captain_and_robot(
             .record_world_fact(world.tick, fact)
             .expect("the creation fact must be accepted");
     }
+}
+
+const REASON: &str = "reference_world";
+
+impl KernelWorld {
+    fn record(&mut self, payload: FactPayload) {
+        self.kernel
+            .record_world_fact(self.tick, payload)
+            .expect("the creation fact must be accepted");
+    }
+
+    /// The reference base "B1", created once.
+    fn ensure_base(&mut self) -> EntityId {
+        let fresh = !self.ids.contains_key("B1");
+        let base = self.id_of("B1");
+        if fresh {
+            self.record(FactPayload::PlaceCreationCompleted {
+                place: base,
+                enclosing_place: None,
+                reason: REASON.to_string(),
+            });
+        }
+        base
+    }
+
+    /// A character at the base, created once.
+    fn ensure_character(&mut self, name: &str) -> EntityId {
+        let base = self.ensure_base();
+        let fresh = !self.ids.contains_key(name);
+        let character = self.id_of(name);
+        if fresh {
+            self.record(FactPayload::CharacterCreationCompleted {
+                character,
+                place: base,
+                reason: REASON.to_string(),
+            });
+        }
+        character
+    }
+}
+
+/// Step A: a registered vessel (its place is created). Its owner is an
+/// anonymous character, since the scenario names none.
+#[given(expr = "le vaisseau {string}")]
+fn registered_vessel(world: &mut KernelWorld, vessel: String) {
+    let base = world.ensure_base();
+    let owner = world.ensure_character(&format!("propriétaire de {vessel}"));
+    let vessel_id = world.id_of(&vessel);
+    let vessel_place = world.id_of(&format!("{vessel} (lieu)"));
+    let recipe = &VESSEL_RECIPES[0];
+    let systems: Vec<SystemSpec> = recipe
+        .systems
+        .iter()
+        .enumerate()
+        .map(|(i, s)| SystemSpec {
+            system: world.id_of(&format!("{vessel} système {i}")),
+            category: s.category,
+            components: s
+                .components
+                .iter()
+                .enumerate()
+                .map(|(j, c)| ComponentSpec {
+                    component: world.id_of(&format!("{vessel} composant {i}.{j}")),
+                    state: c.initial_state.to_string(),
+                })
+                .collect(),
+        })
+        .collect();
+    world.record(FactPayload::VesselRegistrationCompleted {
+        vessel: vessel_id,
+        owner: Owner::Character(owner),
+        vessel_type: recipe.vessel_type.to_string(),
+        place: vessel_place,
+        moored_at: base,
+        permanent_identity: format!("PI-{}", vessel_id.0),
+        name: vessel,
+        flag: "reference_flag".to_string(),
+        systems,
+        reason: REASON.to_string(),
+    });
+}
+
+/// Step B: the logbook of a holder, its original placed in a vessel.
+#[given(expr = "le journal de {string}, dont l'original est à bord de {string}")]
+fn logbook_of(world: &mut KernelWorld, holder: String, vessel: String) {
+    let rights_holder = world.ensure_character(&holder);
+    let original_vessel = world.known_id(&vessel);
+    let logbook = world.id_of(&format!("journal de {holder}"));
+    world.record(FactPayload::LogbookCreationCompleted {
+        logbook,
+        rights_holder,
+        original_vessel,
+        reason: REASON.to_string(),
+    });
+    world.original_of.insert(holder, vessel);
+}
+
+/// Step C: a robot serving the logbook of a holder, in the vessel that
+/// holds the original.
+#[given(expr = "le robot {string}, qui sert le journal de {string}")]
+fn robot_serving(world: &mut KernelWorld, robot: String, holder: String) {
+    let vessel = world
+        .original_of
+        .get(&holder)
+        .unwrap_or_else(|| panic!("no logbook for {holder}"))
+        .clone();
+    let logbook = world.known_id(&format!("journal de {holder}"));
+    let place = world.known_id(&format!("{vessel} (lieu)"));
+    let robot_id = world.id_of(&robot);
+    let port = world.id_of(&format!("{robot} (prise)"));
+    world.record(FactPayload::RobotCreationCompleted {
+        robot: robot_id,
+        logbook,
+        place,
+        interface_port: port,
+        interface_type: "vessel".to_string(),
+        reason: REASON.to_string(),
+    });
 }
 
 /// A fact of the world, recorded by the world engine (never by an actor).
