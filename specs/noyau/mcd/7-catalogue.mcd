@@ -32,7 +32,7 @@ SYSTÈME: id système
 :
 :
 
-MOTIF_DE_CRÉATION: id motif, désignation
+MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 :
 TYPE_D_INTERFACE: id type d interface, désignation
 ÊTRE_D_UN_TYPE_D_INTERFACE, 11 INTERFACE, 0N TYPE_D_INTERFACE

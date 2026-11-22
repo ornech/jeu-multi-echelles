@@ -31,6 +31,7 @@ INTEGER_ATTRIBUTES = {
     ("EMPORTER", "quantité"),
     ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
     ("ROBOT", "tick d installation"),
+    ("MOTIF_DE_CRÉATION", "admis en genèse"),
 }
 
 

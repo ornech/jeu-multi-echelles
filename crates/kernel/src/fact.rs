@@ -306,6 +306,8 @@ pub enum FactPayload {
     WorldCreationReasonDefined {
         creation_reason: String,
         designation: String,
+        /// Whether facts submitted at genesis may carry this reason.
+        genesis_admitted: bool,
         reason: String,
     },
     /// `robot.model_version.installed` v1: dated act, never automatic.
@@ -412,6 +414,8 @@ enum FactPayloadByType {
     WorldCreationReasonDefined {
         creation_reason: String,
         designation: String,
+        /// Whether facts submitted at genesis may carry this reason.
+        genesis_admitted: bool,
         reason: String,
     },
     #[serde(rename = "robot.model_version.installed")]
@@ -562,6 +566,26 @@ impl FactPayload {
                 | FactPayload::LogbookCreationCompleted { .. }
                 | FactPayload::RobotCreationCompleted { .. }
         )
+    }
+
+    /// The creation reason carried by the fact (`reason`), for the types that
+    /// have one; the reason definition itself is excluded (its `reason` is the
+    /// bootstrap one).
+    pub fn creation_reason(&self) -> Option<&str> {
+        match self {
+            FactPayload::PlaceCreationCompleted { reason, .. }
+            | FactPayload::CharacterCreationCompleted { reason, .. }
+            | FactPayload::VesselRegistrationCompleted { reason, .. }
+            | FactPayload::LogbookCreationCompleted { reason, .. }
+            | FactPayload::RobotCreationCompleted { reason, .. }
+            | FactPayload::EquipmentModelDefined { reason, .. }
+            | FactPayload::VesselTypeDefined { reason, .. }
+            | FactPayload::RobotModelDefined { reason, .. }
+            | FactPayload::RobotModelVersionDefined { reason, .. }
+            | FactPayload::LogbookEntryCategoryDefined { reason, .. }
+            | FactPayload::InterfaceTypeDefined { reason, .. } => Some(reason),
+            _ => None,
+        }
     }
 
     /// Whether this is a definition fact of the catalogue (or the installation

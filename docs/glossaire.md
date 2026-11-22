@@ -194,6 +194,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | Gherkin (format des fichiers `.feature`, première ligne `# language: fr`) | `Gherkin` |
 | motif à reproduire (régularité observée dans un cas historique sourcé, que la règle doit reproduire ; validation, au sens de [@grimm2005pattern] ; au moins deux par règle) ; à ne pas confondre avec « motif nommé » | `pattern` |
 | motif nommé (identifiant d'un registre qui qualifie une création, une destruction ou une disparition d'entité ; noyau, `specs/noyau/`) ; à ne pas confondre avec « motif à reproduire » | `reason` |
+| motif admis en genèse (motif nommé que son fait de définition marque comme pouvant accompagner un fait de création soumis par `from_genesis` ; liste dans les données du catalogue, jamais dans le code) | `genesis_admitted` |
 
 ## Faits et motifs du journal de bord (provisoire)
 

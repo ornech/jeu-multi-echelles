@@ -60,6 +60,18 @@ fn same(row: &Value, col: &str, value: &str) -> bool {
     row[col].as_str() == Some(value)
 }
 
+/// Column `admis_en_genese` of a creation reason: 0 (default) or 1.
+fn admitted_at_genesis(r: &Row) -> Result<bool, LoadError> {
+    match r.row.get("admis_en_genese") {
+        None => Ok(false),
+        Some(v) => match v.as_u64() {
+            Some(0) => Ok(false),
+            Some(1) => Ok(true),
+            _ => Err(r.bad("admis_en_genese")),
+        },
+    }
+}
+
 fn typed(fact_type: &str, payload: Value) -> Result<FactPayload, LoadError> {
     FactPayload::deserialize_typed(fact_type, 1, &payload)
         .map_err(|_| LoadError::new(Cause::FactMalformed))
@@ -84,6 +96,7 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
         out.push(typed(
             "world.creation_reason.defined",
             json!({"creation_reason": r.text("id")?, "designation": r.text("designation")?,
+                   "genesis_admitted": admitted_at_genesis(&r)?,
                    "reason": BOOTSTRAP_REASON}),
         )?);
     }
@@ -284,10 +297,15 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
 
 /// Definition facts, then creation facts, in the order the kernel expects.
 pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
-    let reason = each(&src.catalogue, "motif_de_creation")
-        .find_map(|r| r.row["id"].as_str().filter(|id| *id != BOOTSTRAP_REASON))
-        .ok_or_else(|| LoadError::new(Cause::NoCreationReason))?
-        .to_string();
+    // The reason of the genesis facts is the first one the catalogue marks as
+    // admitted at genesis (never chosen by its name).
+    let mut reason = None;
+    for r in each(&src.catalogue, "motif_de_creation") {
+        if reason.is_none() && r.text("id")? != BOOTSTRAP_REASON && admitted_at_genesis(&r)? {
+            reason = Some(r.text("id")?);
+        }
+    }
+    let reason = reason.ok_or_else(|| LoadError::new(Cause::NoCreationReason))?;
     let mut facts = definitions(src, &reason)?;
     facts.extend(creations(src, &reason)?);
     Ok(facts)

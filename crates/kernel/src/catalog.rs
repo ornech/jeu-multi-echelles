@@ -68,7 +68,8 @@ pub(crate) struct ModelVersion {
 /// Everything the definition facts of a log define.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Catalog {
-    reasons: BTreeSet<String>,
+    /// Creation reasons, with whether genesis admits them.
+    reasons: BTreeMap<String, bool>,
     interface_types: BTreeSet<String>,
     categories: BTreeMap<String, Vec<ClaimableType>>,
     equipment: BTreeMap<String, EquipmentModel>,
@@ -90,9 +91,12 @@ impl Catalog {
     fn apply(&mut self, payload: &FactPayload) {
         match payload {
             FactPayload::WorldCreationReasonDefined {
-                creation_reason, ..
+                creation_reason,
+                genesis_admitted,
+                ..
             } => {
-                self.reasons.insert(creation_reason.clone());
+                self.reasons
+                    .insert(creation_reason.clone(), *genesis_admitted);
             }
             FactPayload::InterfaceTypeDefined { interface_type, .. } => {
                 self.interface_types.insert(interface_type.clone());
@@ -148,7 +152,12 @@ impl Catalog {
     }
 
     pub(crate) fn has_reason(&self, reason: &str) -> bool {
-        self.reasons.contains(reason)
+        self.reasons.contains_key(reason)
+    }
+
+    /// Whether `reason` is defined and admitted for the facts of a genesis.
+    pub(crate) fn reason_admitted_at_genesis(&self, reason: &str) -> bool {
+        self.reasons.get(reason).copied().unwrap_or(false)
     }
 
     pub(crate) fn has_interface_type(&self, interface_type: &str) -> bool {

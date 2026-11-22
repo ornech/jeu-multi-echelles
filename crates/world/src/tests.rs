@@ -7,7 +7,9 @@ use std::path::Path;
 use kernel::{Claim, ClaimParams, ClaimValue, EntityId, FactPayload, Intent, IntentBody, Kernel};
 use serde_json::{Value, json};
 
-use crate::{Cause, Layout, LoadError, Sources, build_facts, load, load_sources, read_sources};
+use crate::{
+    Cause, Layout, LoadError, Sources, build_facts, load, load_sources, read_sources, validate,
+};
 
 fn root() -> &'static Path {
     Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
@@ -309,4 +311,87 @@ fn end_to_end_alma_adds_a_logbook_entry() {
     };
     assert!(k.submit_intent(10, &intent).is_ok());
     assert_eq!(k.logbook_entries(logbook).count(), 1);
+}
+
+// W12: the genesis reason of every creation fact is one the catalogue admits.
+#[test]
+fn w12_creation_facts_carry_a_reason_admitted_at_genesis() {
+    let s = sources();
+    let admitted: Vec<String> = s.catalogue["motif_de_creation"]
+        .rows
+        .iter()
+        .filter(|r| r["admis_en_genese"].as_u64() == Some(1))
+        .map(|r| r["id"].as_str().unwrap().to_string())
+        .collect();
+    let facts = build_facts(&s).unwrap();
+    let mut seen = 0;
+    for f in &facts {
+        if let Some(reason) = f.creation_reason() {
+            assert!(admitted.iter().any(|a| a == reason), "reason {reason}");
+            seen += 1;
+        }
+    }
+    assert!(seen > 0);
+}
+
+// W13: with no reason admitted at genesis, the data is refused.
+#[test]
+fn w13_no_reason_admitted_at_genesis_is_refused() {
+    let mut s = sources();
+    for r in &mut s.catalogue.get_mut("motif_de_creation").unwrap().rows {
+        r["admis_en_genese"] = json!(0);
+    }
+    assert_eq!(refused(&s).cause, Cause::NoCreationReason);
+}
+
+// W14: `fresh_start` is never used at genesis, even when listed first.
+#[test]
+fn w14_a_reason_not_admitted_is_never_used() {
+    let mut s = sources();
+    s.catalogue
+        .get_mut("motif_de_creation")
+        .unwrap()
+        .rows
+        .reverse();
+    let facts = build_facts(&s).unwrap();
+    assert!(
+        facts
+            .iter()
+            .filter_map(FactPayload::creation_reason)
+            .all(|r| r != "fresh_start")
+    );
+}
+
+// W15: the column only takes 0 or 1.
+#[test]
+fn w15_a_bad_value_of_the_genesis_column_is_refused() {
+    let mut s = sources();
+    catalogue_row(&mut s, "motif_de_creation", "fresh_start")["admis_en_genese"] = json!(2);
+    assert!(load_sources("r1", &s).is_err());
+}
+
+// W16: the kernel itself refuses a genesis creation fact with a reason not
+// admitted (a fact built by hand, bypassing the loader).
+#[test]
+fn w16_the_kernel_refuses_a_creation_with_fresh_start() {
+    let mut facts = build_facts(&sources()).unwrap();
+    for f in &mut facts {
+        if let FactPayload::CharacterCreationCompleted { reason, .. } = f {
+            *reason = "fresh_start".to_string();
+        }
+    }
+    let e = Kernel::from_genesis("r1", facts).err().unwrap();
+    assert!(matches!(e, kernel::GenesisError::ReasonNotAdmitted { .. }));
+}
+
+// W17 (purity): an invalid datum in the last table (robot): the data is
+// refused by validation, nothing reaches the kernel (no `Genesis` cause), and
+// no kernel is returned.
+#[test]
+fn w17_nothing_is_submitted_when_the_data_is_refused() {
+    let mut s = sources();
+    world_row(&mut s, "robot", 7)["installer_version"] = json!("no_such_version");
+    assert!(validate(&s).is_err());
+    let e = refused(&s);
+    assert!(!matches!(e.cause, Cause::Genesis(_)), "{:?}", e.cause);
 }

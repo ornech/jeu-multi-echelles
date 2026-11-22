@@ -5,7 +5,8 @@
    "payload": {
     "creation_reason": "bootstrap",
     "designation": "reason.bootstrap",
-    "reason": "bootstrap"
+    "reason": "bootstrap",
+    "genesis_admitted": false
    }
   },
   {
@@ -13,7 +14,8 @@
    "payload": {
     "creation_reason": "reference_world",
     "designation": "reason.reference_world",
-    "reason": "bootstrap"
+    "reason": "bootstrap",
+    "genesis_admitted": true
    }
   },
   {
@@ -21,7 +23,8 @@
    "payload": {
     "creation_reason": "fresh_start",
     "designation": "reason.fresh_start",
-    "reason": "bootstrap"
+    "reason": "bootstrap",
+    "genesis_admitted": false
    }
   },
   {

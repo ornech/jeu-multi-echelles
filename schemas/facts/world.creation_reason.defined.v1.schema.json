@@ -14,6 +14,7 @@
   "required": [
     "creation_reason",
     "designation",
+    "genesis_admitted",
     "reason"
   ],
   "properties": {
@@ -26,6 +27,10 @@
       "type": "string",
       "minLength": 1,
       "description": "Label key (A12)."
+    },
+    "genesis_admitted": {
+      "type": "boolean",
+      "description": "Whether the facts of a genesis may carry this reason."
     },
     "reason": {
       "type": "string",

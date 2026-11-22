@@ -14,7 +14,7 @@
 - MÉMOIRE (_id mémoire_, #id lieu?)
 - MODÈLE_DE_ROBOT (_id modèle de robot_, désignation)
 - MODÈLE_D_ÉQUIPEMENT (_id modèle d équipement_, désignation, catégorie de système, état initial)
-- MOTIF_DE_CRÉATION (_id motif_, désignation)
+- MOTIF_DE_CRÉATION (_id motif_, désignation, admis en genèse)
 - ORGANISATION (_id organisation_, type, #id statuts!¹)
 - PARAMÈTRE_AFFIRMABLE (_id paramètre affirmable_, nom, nature, #id type de fait!)
 - PARAMÈTRE_DE_MESSAGE (_id paramètre de message_, nom, source, #id règle de consignation!)

@@ -37,6 +37,9 @@ pub enum GenesisError {
     NotAGenesisFact { index: usize },
     /// A creation reason is defined with a reason other than the bootstrap one.
     ReasonNotBootstrap { index: usize },
+    /// The fact carries a creation reason that the catalogue does not admit
+    /// for a genesis (or that it does not define).
+    ReasonNotAdmitted { index: usize },
     /// A definition fact was refused by the validator.
     Definition {
         index: usize,
@@ -80,6 +83,11 @@ impl Kernel {
             {
                 return Err(GenesisError::ReasonNotBootstrap { index });
             }
+            if let Some(reason) = payload.creation_reason()
+                && !catalog::Catalog::from_log(&self.log).reason_admitted_at_genesis(reason)
+            {
+                return Err(GenesisError::ReasonNotAdmitted { index });
+            }
             if payload.is_definition() {
                 self.record_definition(0, payload)
                     .map_err(|cause| GenesisError::Definition { index, cause })?;
@@ -97,10 +105,11 @@ impl Kernel {
         &self.log
     }
 
-    /// Records a creation fact at `tick`, emitted by the world engine. The
+    /// Crate-private: only `from_genesis` and the test-support entry point
+    /// write creation facts. Records a creation fact at `tick`, emitted by the world engine. The
     /// fact enters the log only if it carries all its mandatory links and
     /// they designate existing entities of the right kind (MCD-26).
-    pub fn record_creation(
+    pub(crate) fn record_creation(
         &mut self,
         tick: u64,
         payload: FactPayload,
@@ -114,7 +123,7 @@ impl Kernel {
     /// Records a definition fact of the catalogue at `tick`, emitted by the
     /// world engine. It enters the log only if it is new and what it cites is
     /// defined; the catalogue is then read back from the log.
-    pub fn record_definition(
+    pub(crate) fn record_definition(
         &mut self,
         tick: u64,
         payload: FactPayload,
@@ -323,9 +332,22 @@ mod tests {
     use alloc::vec;
 
     fn reason_defined(id: &str, reason: &str) -> FactPayload {
+        reason_with(id, reason, false)
+    }
+
+    fn reason_with(id: &str, reason: &str, genesis_admitted: bool) -> FactPayload {
         FactPayload::WorldCreationReasonDefined {
             creation_reason: id.to_string(),
             designation: id.to_string(),
+            genesis_admitted,
+            reason: reason.to_string(),
+        }
+    }
+
+    fn character_with(reason: &str) -> FactPayload {
+        FactPayload::CharacterCreationCompleted {
+            character: EntityId(1),
+            place: EntityId(2),
             reason: reason.to_string(),
         }
     }
@@ -370,12 +392,45 @@ mod tests {
 
     #[test]
     fn genesis_goes_through_the_validators() {
-        let fact = FactPayload::CharacterCreationCompleted {
-            character: EntityId(1),
-            place: EntityId(2),
-            reason: String::from(BOOTSTRAP_REASON),
-        };
-        let r = Kernel::from_genesis("r1", vec![fact]);
-        assert!(matches!(r, Err(GenesisError::Creation { index: 0, .. })));
+        let r = Kernel::from_genesis(
+            "r1",
+            vec![
+                reason_defined(BOOTSTRAP_REASON, BOOTSTRAP_REASON),
+                reason_with("x", BOOTSTRAP_REASON, true),
+                character_with("x"),
+            ],
+        );
+        assert!(matches!(r, Err(GenesisError::Creation { index: 2, .. })));
+    }
+
+    #[test]
+    fn genesis_refuses_a_reason_the_catalogue_does_not_admit() {
+        let r = Kernel::from_genesis(
+            "r1",
+            vec![
+                reason_defined(BOOTSTRAP_REASON, BOOTSTRAP_REASON),
+                reason_with("fresh", BOOTSTRAP_REASON, false),
+                character_with("fresh"),
+            ],
+        );
+        assert_eq!(r.unwrap_err(), GenesisError::ReasonNotAdmitted { index: 2 });
+    }
+
+    #[test]
+    fn genesis_refuses_the_bootstrap_reason_on_a_creation_fact() {
+        let r = Kernel::from_genesis(
+            "r1",
+            vec![
+                reason_defined(BOOTSTRAP_REASON, BOOTSTRAP_REASON),
+                character_with(BOOTSTRAP_REASON),
+            ],
+        );
+        assert_eq!(r.unwrap_err(), GenesisError::ReasonNotAdmitted { index: 1 });
+    }
+
+    #[test]
+    fn genesis_refuses_an_undefined_reason() {
+        let r = Kernel::from_genesis("r1", vec![character_with("nowhere")]);
+        assert_eq!(r.unwrap_err(), GenesisError::ReasonNotAdmitted { index: 0 });
     }
 }

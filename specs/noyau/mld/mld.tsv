@@ -52,6 +52,7 @@ MODÈLE_D_ÉQUIPEMENT	catégorie de système			normal_attribute	False
 MODÈLE_D_ÉQUIPEMENT	état initial			normal_attribute	False					
 MOTIF_DE_CRÉATION	id motif	!		primary_key	True					
 MOTIF_DE_CRÉATION	désignation			normal_attribute	False					
+MOTIF_DE_CRÉATION	admis en genèse			normal_attribute	False					
 ORGANISATION	id organisation	!		primary_key	True					
 ORGANISATION	type			normal_attribute	False					
 ORGANISATION	id statuts	!	1	foreign_key	False	STATUTS	STATUTS	RÉGIR_ORGANISATION		

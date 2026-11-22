@@ -24,7 +24,7 @@ La vue est dans [specs/noyau/mcd/7-catalogue.mcd](mcd/7-catalogue.mcd) (source u
 | TYPE_AFFIRMABLE | type de fait qu'une entrée peut affirmer | affirmable dans 0N catégories |
 | PARAMÈTRE_AFFIRMABLE | `nom`, `nature` (identifiant d'entité ou texte) | décrit un type affirmable |
 | TYPE_D_INTERFACE | porte, terminal, vaisseau | type de 0N interfaces |
-| MOTIF_DE_CRÉATION | motif porté par `reason` | |
+| MOTIF_DE_CRÉATION | motif porté par `reason` ; `admis en genèse` (0 ou 1) : le motif peut accompagner un fait de création soumis par `from_genesis` | |
 | MODÈLE_DE_ROBOT | `désignation` | a 1N versions |
 | VERSION_DE_MODÈLE_DE_ROBOT | `numéro de version` | porte 0N règles de consignation ; installée sur 0N robots |
 | RÈGLE_DE_CONSIGNATION | type de fait, identifiant de message | appartient à une version ; classe en une catégorie ; ses paramètres de message sont `PARAMÈTRE_DE_MESSAGE` (`nom`, `source`) |
@@ -66,7 +66,7 @@ Provisoires, marquées **[fiction R5]** : elles reprennent la recette qu'avait `
 1. Faits de définition (le motif `bootstrap` d'abord), dans l'ordre : motifs, types d'interface, catégories et types affirmables, modèles d'équipement, types de vaisseau, modèles de robot, versions de robot.
 2. Faits de création (`specs/noyau/monde-de-reference.md`).
 
-Un fait de création qui cite une définition absente est rejeté. Le test de garde interdit les identifiants de catalogue littéraux dans `crates/kernel/src`, hors tests.
+Un fait de création qui cite une définition absente est rejeté. `from_genesis` refuse aussi un fait de création dont le motif n'est pas marqué `admis en genèse` dans son fait de définition (`GenesisError::ReasonNotAdmitted`) : `fresh_start` n'est jamais admis, `bootstrap` ne sert qu'aux définitions. La liste des motifs admis est une donnée (`data/catalogue/motif_de_creation.json`), jamais du code. Les fonctions d'écriture `record_creation` et `record_definition` ne sont pas publiques ; un test de garde (`crates/kernel/tests/write_guard.rs`) interdit toute fonction publique qui écrit un fait du monde hors `from_genesis` et `submit_intent`. Le test de garde interdit les identifiants de catalogue littéraux dans `crates/kernel/src`, hors tests.
 
 ## 7. Tests prévus
 

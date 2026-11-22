@@ -1,14 +1,17 @@
 [
   {
     "id": "bootstrap",
-    "designation": "reason.bootstrap"
+    "designation": "reason.bootstrap",
+    "admis_en_genese": 0
   },
   {
     "id": "reference_world",
-    "designation": "reason.reference_world"
+    "designation": "reason.reference_world",
+    "admis_en_genese": 1
   },
   {
     "id": "fresh_start",
-    "designation": "reason.fresh_start"
+    "designation": "reason.fresh_start",
+    "admis_en_genese": 0
   }
 ]

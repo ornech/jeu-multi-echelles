@@ -75,7 +75,7 @@ fn world() -> Kernel {
         },
     ];
     for fact in facts {
-        k.record_creation(2, fact).expect("creation accepted");
+        k.record_world_fact(2, fact).expect("creation accepted");
     }
     k
 }
