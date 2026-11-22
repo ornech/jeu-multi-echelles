@@ -166,6 +166,8 @@ Le code, les schémas et les `.feature` ne sont pas modifiés ici ; un `.feature
 | `specs/cas-usage/` C1, C3, C4 | Falsification par second journal, face à PLACER_ORIGINAL (0,1 par vaisseau) | Voir la question ouverte « nature du journal secret (C5) » |
 | `docs/experience-joueur.md` (l. 130) | Renvoie au journal sans mentionner l'auteur | Aucune action |
 
+**Point pour le squelette (hors étape 1).** Fait d'attribution du contrôle d'un personnage à un compte (CONTRÔLER, vue 1, cardinalités (0,1) des deux côtés) : facultatif dans le MCD, donc non porté par les faits de création ; nom et charge utile à fixer quand le squelette fait entrer un joueur dans le monde.
+
 **Jeu d'étapes des `.feature` (proposition, non appliquée).** Voir `crates/kernel/tests/features/etapes.md` (étapes A à F, faits qui les réalisent, usage règle par règle).
 
 ## 5. Questions ouvertes
