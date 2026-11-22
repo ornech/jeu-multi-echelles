@@ -158,18 +158,40 @@ Le code, les schémas et les `.feature` ne sont pas modifiés ici ; un `.feature
 | `succession.feature` | La fidélité passe par `logbook.rights.transferred` | Compatible avec la fidélité déduite ; aucun fait de fidélité à ajouter |
 | `schemas/facts/logbook.entry.recorded.v1.schema.json` | `logbook` désigne aujourd'hui le vaisseau : il doit devenir l'identifiant du journal. `category` manque. L'entrée d'un personnage porte une affirmation structurée (`2026-11-22-entrees-structurees-du-journal.md`). `author` reste un identifiant d'entité ; le validateur vérifie qu'il désigne un personnage ou un robot, exactement l'un des deux (MCD-19) | Faire évoluer le schéma (nouvelle version) après validation de JF |
 | Code et schémas | Aucune occurrence de « fidèle » ou « fidélité » dans `crates` | Rien |
-| `specs/cas-usage/` C1 (Q11), C3 (Q12), C4 (Q10) | Les notes libres sont supprimées (décision proposée sur les entrées structurées) | Marquer les questions tranchées après acceptation |
+| `specs/cas-usage/` C1 (Q11), C3 (Q12), C4 (Q10) | Les notes libres sont supprimées (décision acceptée sur les entrées structurées) | Questions renvoyées à la décision (fait) |
 | `specs/cas-usage/` C1, C3, C4 | Falsification par second journal, face à PLACER_ORIGINAL (0,1 par vaisseau) | Voir la question ouverte « nature du journal secret (C5) » |
 | `docs/experience-joueur.md` (l. 130) | Renvoie au journal sans mentionner l'auteur | Aucune action |
 
-**Proposition de reformulation de l'étape (non appliquée).** Étape : `le vaisseau "Aube" avec son capitaine "Alma", dont "R1" est le robot`. Faits qui la réalisent, dans l'ordre :
+**Proposition d'un jeu d'étapes (non appliquée).** La reformulation « dont "R1" est le robot » est refusée : ambiguë, et elle impose tout le décor à chaque règle. Convention retenue : `docs/decisions/2026-11-22-workflow-gherkin.md`, section 9. Chaque étape est un `Étant donné` qui ne pose que des faits du monde ; une règle ne combine que celles dont elle a besoin.
 
-1. `vessel.registration.completed` (Aube immatriculé, son lieu créé) ;
-2. `logbook.rights.granted` (les droits du journal d'Aube sont accordés à Alma) ;
-3. `logbook.original.placed` (l'original du journal est placé dans Aube) ;
-4. `robot.logbook.linked` (R1 est lié au journal : il le sert, donc il est « le robot d'Alma » par déduction, sans fait de fidélité).
+| Étape | Faits qui la réalisent |
+| --- | --- |
+| A. `le vaisseau "Aube"` | `vessel.registration.completed` (le lieu du vaisseau est créé) |
+| B. `le journal de "Alma", dont l'original est à bord de "Aube"` | `logbook.rights.granted` (droits à Alma), `logbook.original.placed` (original dans Aube) |
+| C. `le robot "R1", qui sert le journal de "Alma"` | `robot.logbook.linked` (fidélité déduite, aucun fait de fidélité) |
+| D. commandement : `"Alma" est capitaine de "Aube"`, `"Boris" est membre de l'équipage`, `"Boris" est désigné successeur par les statuts` | faits de commandement, d'équipage et de statuts : non nommés à ce jour, à proposer au codage |
+| E. propriété : `"Alma" possède 500 crédits` | fait de crédit existant |
+| F. présence à bord : `"Alma" est à bord de "Aube"` | `character.place.entered` (`character.place.left` pour quitter) |
 
-L'étape reste un `Étant donné` : elle n'enregistre que des faits du monde. Le capitaine à bord s'obtient par `character.place.entered` si un scénario l'exige.
+Dépendances : B suppose A (l'original est placé dans un vaisseau immatriculé) ; C suppose B (le robot sert un journal existant).
+
+Étapes utilisées, règle par règle :
+
+| Fichier, règle | Étapes |
+| --- | --- |
+| `journal_de_bord`, entrées du robot (JB, OC 5) | A, B, C |
+| `journal_de_bord`, entrée fausse du joueur (JB, point 2) | A, B |
+| `journal_de_bord`, entrée non modifiable, seulement annotable (OC 8) | A, B ; le scénario « le robot ne peut pas modifier » ajoute C |
+| `journal_de_bord`, original lisible à bord (OC 3) | A, B, F ; le captif hors du vaisseau : B et la présence ailleurs (F, `character.place.left`) |
+| `journal_de_bord`, copie datée du robot (OC 2, SC 9) | A, B, C ; le captif sans son robot : présence ailleurs (F) |
+| `journal_de_bord`, ravisseurs et copie (SC 7, 8, 9) | A, B, C et la captivité (fait à nommer) |
+| `succession`, mort et désignation par les statuts (SC 1) | A, B, C, D |
+| `succession`, abandon sans acceptation (SC 2, 6) | A, B, C, D |
+| `succession`, seul le journal est transmis (PU 4, 5) | A, B, C, D, E ; le dernier exemple (détenir le journal sans autorité) : B et les statuts (D) seulement |
+| `personnage`, un seul personnage (PU 1, 2) | premier exemple : A, B, C, D ; second exemple : le contrôle du joueur seulement |
+| `memoire_robot`, mémoire d'un robot détruit (PU 7, SC 11) | A, B, C, E ; entrées et nouveau robot : étapes propres à la règle |
+
+Les étapes de commandement (D) et de captivité n'ont pas de fait ni de nom arrêté : elles se proposent règle par règle, au codage.
 
 ## 5. Questions ouvertes
 

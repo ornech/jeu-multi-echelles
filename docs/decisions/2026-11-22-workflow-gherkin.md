@@ -69,7 +69,7 @@ Elles vivent ici et nulle part ailleurs ; chaque `.feature` renvoie à cette sec
 - **Étiquettes** : `@wip` sur chaque `Règle`, jamais sur la `Fonctionnalité` (section 6). Une règle ou un exemple qui dépend d'une question ouverte porte un commentaire « Dépend de Q-x » et la question figure dans l'en-tête du fichier concerné.
 - **Précédence** : le texte le plus récent prévaut (arbitrage de JF du 2026-11-22, cité dans `2026-11-21-journal-original-copie-acces.md` et `2026-11-21-succession-et-captivite.md`).
 - **Nommage** : faits en `domaine.objet.verbe_au_passé`, motifs de rejet en `domaine.cause`, en anglais (glossaire, section « Faits et motifs du journal de bord »). Les noms des faits d'une règle sont figés au moment où elle est codée. L'auteur d'une entrée est une identité (« R1 », « Alma »).
-- **Étant donné** : uniquement des faits du monde, jamais la conclusion de la règle.
+- **Étant donné** : uniquement des faits du monde, jamais la conclusion de la règle ; uniquement les faits utiles à la règle ; étapes courtes et combinables (une étape pose un seul élément du décor, une règle n'en combine que ce dont elle a besoin).
 - **Refus** : une consultation refusée se dit « la requête est refusée avec le motif » ; une intention refusée, « l'intention est rejetée avec le motif ».
 - **Portée** : les scénarios du journal de bord portent sur le journal de bord du joueur (Logbook), pas sur le journal de faits (FactLog).
 - **Découpage** : un fichier par fonctionnalité (`journal_de_bord`, `succession`, `personnage`, `memoire_robot`). Chaque fichier ne porte que ses propres sources et ses propres questions ouvertes, sans doublon d'un fichier à l'autre.

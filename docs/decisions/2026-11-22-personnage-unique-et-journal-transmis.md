@@ -1,7 +1,7 @@
 # Décision : un seul personnage, contenu de la transmission du journal, mémoire du robot
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée, modifiée par `2026-11-22-nouveau-depart-apres-fin-de-lignee.md` (proposée)
+- **Statut** : acceptée, modifiée par `2026-11-22-nouveau-depart-apres-fin-de-lignee.md`
 - **Remplace** : `2026-11-20-transmission-journal.md`
 - **Concerne** : `2026-11-21-succession-et-captivite.md` (destinataire, déclencheurs, captivité) ; `2026-11-21-journal-original-copie-acces.md` (original, copie, accès) ; `2026-11-20-gouvernance-statuts.md` (autorité) ; `2026-11-20-reseaux-portee-limitee.md` (synchronisation)
 - **Origine** : demande de JF du 2026-11-22 (retour sur la Phase 3) : reprendre les parties encore valables de `transmission-journal` dans une décision acceptée.

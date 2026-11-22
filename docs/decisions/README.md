@@ -13,7 +13,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
 | 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
 | 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-succession-et-captivite.md |
-| 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée, modifiée par 2026-11-20-transmission-journal.md, 2026-11-21-journal-original-copie-acces.md, 2026-11-22-consignation-reactive-du-robot.md, 2026-11-22-auteurs-du-journal.md, 2026-11-22-entrees-structurees-du-journal.md (proposée) |
+| 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée, modifiée par 2026-11-20-transmission-journal.md, 2026-11-21-journal-original-copie-acces.md, 2026-11-22-consignation-reactive-du-robot.md, 2026-11-22-auteurs-du-journal.md, 2026-11-22-entrees-structurees-du-journal.md |
 | 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
 | 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |
 | 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
@@ -60,9 +60,9 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée |
 | 2026-11-22-methode-juste-a-temps.md | Spécification juste à temps, plafond de 3 000 mots, outil d'état abandonné | acceptée |
 | 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée |
-| 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md (proposée) |
+| 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md |
 | 2026-11-22-consignation-reactive-du-robot.md | Le robot consigne par réaction à des faits, selon un protocole en données | acceptée |
 | 2026-11-22-rattachements-tranche-verticale.md | Joueur = compte ; droits sur le journal au personnage ; emplacement de l'original ; robot fidèle au détenteur des droits ; vaisseau = lieu mobile | acceptée |
 | 2026-11-22-auteurs-du-journal.md | Auteur d'une entrée du journal : personnage ou robot, jamais un autre | acceptée |
-| 2026-11-22-nouveau-depart-apres-fin-de-lignee.md | Après une fin de lignée, le compte peut recommencer avec un nouveau personnage | proposée |
-| 2026-11-22-entrees-structurees-du-journal.md | Une entrée écrite par un personnage est une affirmation structurée ; notes libres supprimées | proposée |
+| 2026-11-22-nouveau-depart-apres-fin-de-lignee.md | Après une fin de lignée, le compte peut recommencer avec un nouveau personnage | acceptée |
+| 2026-11-22-entrees-structurees-du-journal.md | Une entrée écrite par un personnage est une affirmation structurée ; notes libres supprimées | acceptée |

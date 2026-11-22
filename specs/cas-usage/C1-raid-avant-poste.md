@@ -102,7 +102,7 @@ Rappel : aucun acteur n'émet de fait ; joueurs et PNJ émettent des intentions,
 | E8 fermeture de la bulle | `bubble.closed` | à définir | system | moteur du monde (`executor` et `orderer` nuls) |
 | V7 entrée d'une entité dans une bulle, sortie | `bubble.ownership_changed` | à définir | system | moteur du monde (`executor` et `orderer` nuls) |
 | V8 déconnexion, reconnexion du personnage | `character.connection_changed` | à définir | system | passerelle de sessions, seule habilitée à émettre ce type ; aucun identifiant de compte utilisateur, de session ni d'appareil |
-| E9 fausses entrées de journal | `journal.entry_written` (auteur : joueur ; représentation d'une note libre : Q11) | à définir | world | validateur d'intentions |
+| E9 fausses entrées de journal | `journal.entry_written` (auteur : personnage ; affirmation structurée : voir Q11) | à définir | world | validateur d'intentions |
 | E10 inspection à l'amarrage | `inspection.performed` | à définir | world | validateur d'intentions (intention de PNJ d'AS) |
 | E11 découverte du vol | `assertion.learned` (observateur : organisation d'A, canal : écritures comptables) | existant | perception | moteur du monde |
 | E11 alerte, annonce de prime | `message.sent` ; `signal.emitted` | à définir | world | validateur d'intentions (intention de PNJ de F2) |
@@ -257,4 +257,4 @@ Les points tranchés par `2026-11-20-arbitrages-cas-usage.md`, `2026-11-20-prove
 - **Q8 — Identité et signature de V.** La décision `2026-11-20-identite-vaisseau.md` distingue l'identité modifiable (nom, pavillon, propriétaire), le transpondeur (éteint, falsifié) et la signature physique, mesurable et difficile à dissimuler. E2, E9 et le type `signature.changed` parlent de « signature » sans cette distinction ; à réécrire une fois confirmé.
 - **Q9 — Termes absents de `docs/glossaire.md`.** Incapacité, inspection, arrestation, enquête et enquêteur, anomalie, fausse piste.
 - **Q10 — Paramètres à sourcer.** Seuil d'escalade, seuil d'attribution, nombre minimal de preuves, délais organisationnels, délais sociaux, demi-vies (peur, rumeur), seuil des faits notables (défini en données ; `2026-11-20-format-des-faits.md` §4, point 2), taux de détection, durée de présence d'un personnage qui se déconnecte face à un danger, délai long de résolution sans le joueur, effectifs de la fixture, nombre de graines N. N_max (nombre maximal d'entrées de provenance par solde ; 8 proposé, à confirmer par le banc d'essai) est un paramètre de conception, non un paramètre à sourcer.
-- **Q11 — Notes libres du journal de bord.** La décision `2026-11-20-journal-de-bord.md` prévoit que le joueur remplit son journal de « notes libres, hypothèses, ambitions », alors qu'aucun fait ne porte de texte affichable (A12). Comment une note libre du joueur est-elle représentée ? Question non résolue ici.
+- **Q11 — Notes libres du journal de bord.** Tranchée : voir la décision `2026-11-22-entrees-structurees-du-journal.md`.
