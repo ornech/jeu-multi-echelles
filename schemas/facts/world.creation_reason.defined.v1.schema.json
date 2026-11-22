@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/world.creation_reason.defined.v1.schema.json",
+  "title": "world.creation_reason.defined",
+  "description": "Definition of a creation reason; carries the bootstrap reason itself.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "creation_reason",
+    "designation",
+    "reason"
+  ],
+  "properties": {
+    "creation_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Reason defined."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

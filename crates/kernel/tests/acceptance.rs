@@ -2,18 +2,22 @@
 //! Step definitions contain no game logic; they only call the public API
 //! of the kernel (see docs/decisions/2026-11-22-workflow-gherkin.md).
 
+mod common;
+
 use std::collections::BTreeMap;
 
 use cucumber::{World as _, given, then, when};
 use kernel::{
-    CLAIM_PARAMS, Claim, ClaimParams, ClaimValue, ComponentSpec, EntityId, EntryContent,
-    FactPayload, Intent, IntentBody, Kernel, Owner, ParamKind, SystemSpec, VESSEL_RECIPES,
+    Claim, ClaimParams, ClaimValue, EntityId, EntryContent, FactPayload, Intent, IntentBody,
+    Kernel, Owner, ParamKind,
 };
 
 /// State shared by the steps of ONE scenario (a fresh one per scenario).
 #[derive(Debug, cucumber::World)]
 struct KernelWorld {
     kernel: Kernel,
+    /// The definition facts of the test catalogue are in the log.
+    catalog_loaded: bool,
     /// Test-side mapping from the names used in the scenarios to entity ids.
     ids: BTreeMap<String, EntityId>,
     next_id: u64,
@@ -36,6 +40,7 @@ impl Default for KernelWorld {
     fn default() -> Self {
         KernelWorld {
             kernel: Kernel::new("r1"),
+            catalog_loaded: false,
             ids: BTreeMap::new(),
             next_id: 1,
             tick: 100,
@@ -58,6 +63,21 @@ impl KernelWorld {
         self.next_id += 1;
         self.ids.insert(name.to_string(), id);
         id
+    }
+
+    fn fresh_id(&mut self) -> EntityId {
+        let id = EntityId(self.next_id);
+        self.next_id += 1;
+        id
+    }
+
+    /// Records the definition facts behind the scenes, once, before the
+    /// first creation fact (the scenarios never mention them).
+    fn ensure_catalog(&mut self) {
+        if !self.catalog_loaded {
+            common::record_catalog(&mut self.kernel, self.tick);
+            self.catalog_loaded = true;
+        }
     }
 
     fn known_id(&self, name: &str) -> EntityId {
@@ -105,7 +125,8 @@ fn vessel_with_captain_and_robot(
     // Creation facts, in the validated order: place, character, vessel
     // (moored there, owned by the character), logbook (original in the
     // vessel), robot (serving that logbook). Names are test-side only.
-    let reason = || "reference_world".to_string();
+    world.ensure_catalog();
+    let reason = common::reason;
     let base = world.id_of("B1");
     let character = world.id_of(&captain);
     let vessel_id = world.id_of(&vessel);
@@ -113,25 +134,7 @@ fn vessel_with_captain_and_robot(
     let logbook = world.id_of(&format!("journal de {captain}"));
     let robot_id = world.id_of(&robot);
     let port = world.id_of(&format!("{robot} (prise)"));
-    let recipe = &VESSEL_RECIPES[0];
-    let systems: Vec<SystemSpec> = recipe
-        .systems
-        .iter()
-        .enumerate()
-        .map(|(i, s)| SystemSpec {
-            system: world.id_of(&format!("{vessel} système {i}")),
-            category: s.category,
-            components: s
-                .components
-                .iter()
-                .enumerate()
-                .map(|(j, c)| ComponentSpec {
-                    component: world.id_of(&format!("{vessel} composant {i}.{j}")),
-                    state: c.initial_state.to_string(),
-                })
-                .collect(),
-        })
-        .collect();
+    let systems = common::systems(|| world.fresh_id());
     let facts = [
         FactPayload::PlaceCreationCompleted {
             place: base,
@@ -146,7 +149,7 @@ fn vessel_with_captain_and_robot(
         FactPayload::VesselRegistrationCompleted {
             vessel: vessel_id,
             owner: Owner::Character(character),
-            vessel_type: recipe.vessel_type.to_string(),
+            vessel_type: common::vessel_type().0,
             place: vessel_place,
             moored_at: base,
             permanent_identity: format!("PI-{}", vessel_id.0),
@@ -166,7 +169,8 @@ fn vessel_with_captain_and_robot(
             logbook,
             place: vessel_place,
             interface_port: port,
-            interface_type: "vessel".to_string(),
+            interface_type: common::interface_type(),
+            model_version: common::model_version().0,
             reason: reason(),
         },
     ];
@@ -178,8 +182,6 @@ fn vessel_with_captain_and_robot(
     }
 }
 
-const REASON: &str = "reference_world";
-
 impl KernelWorld {
     fn record(&mut self, payload: FactPayload) {
         self.kernel
@@ -189,13 +191,14 @@ impl KernelWorld {
 
     /// The reference base "B1", created once.
     fn ensure_base(&mut self) -> EntityId {
+        self.ensure_catalog();
         let fresh = !self.ids.contains_key("B1");
         let base = self.id_of("B1");
         if fresh {
             self.record(FactPayload::PlaceCreationCompleted {
                 place: base,
                 enclosing_place: None,
-                reason: REASON.to_string(),
+                reason: common::reason(),
             });
         }
         base
@@ -210,7 +213,7 @@ impl KernelWorld {
             self.record(FactPayload::CharacterCreationCompleted {
                 character,
                 place: base,
-                reason: REASON.to_string(),
+                reason: common::reason(),
             });
         }
         character
@@ -225,36 +228,18 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
     let owner = world.ensure_character(&format!("propriétaire de {vessel}"));
     let vessel_id = world.id_of(&vessel);
     let vessel_place = world.id_of(&format!("{vessel} (lieu)"));
-    let recipe = &VESSEL_RECIPES[0];
-    let systems: Vec<SystemSpec> = recipe
-        .systems
-        .iter()
-        .enumerate()
-        .map(|(i, s)| SystemSpec {
-            system: world.id_of(&format!("{vessel} système {i}")),
-            category: s.category,
-            components: s
-                .components
-                .iter()
-                .enumerate()
-                .map(|(j, c)| ComponentSpec {
-                    component: world.id_of(&format!("{vessel} composant {i}.{j}")),
-                    state: c.initial_state.to_string(),
-                })
-                .collect(),
-        })
-        .collect();
+    let systems = common::systems(|| world.fresh_id());
     world.record(FactPayload::VesselRegistrationCompleted {
         vessel: vessel_id,
         owner: Owner::Character(owner),
-        vessel_type: recipe.vessel_type.to_string(),
+        vessel_type: common::vessel_type().0,
         place: vessel_place,
         moored_at: base,
         permanent_identity: format!("PI-{}", vessel_id.0),
         name: vessel,
         flag: "reference_flag".to_string(),
         systems,
-        reason: REASON.to_string(),
+        reason: common::reason(),
     });
 }
 
@@ -268,7 +253,7 @@ fn logbook_of(world: &mut KernelWorld, holder: String, vessel: String) {
         logbook,
         rights_holder,
         original_vessel,
-        reason: REASON.to_string(),
+        reason: common::reason(),
     });
     world.original_of.insert(holder, vessel);
 }
@@ -291,8 +276,9 @@ fn robot_serving(world: &mut KernelWorld, robot: String, holder: String) {
         logbook,
         place,
         interface_port: port,
-        interface_type: "vessel".to_string(),
-        reason: REASON.to_string(),
+        interface_type: common::interface_type(),
+        model_version: common::model_version().0,
+        reason: common::reason(),
     });
 }
 
@@ -364,7 +350,7 @@ fn place_fact_is_recorded(world: &mut KernelWorld, fact_type: String, place: Str
             FactPayload::PlaceCreationCompleted {
                 place: place_id,
                 enclosing_place: None,
-                reason: REASON.to_string(),
+                reason: common::reason(),
             },
         )
         .expect("the world fact must be recorded");
@@ -412,7 +398,7 @@ fn character_in_vessel(world: &mut KernelWorld, name: String, vessel: String) {
     world.record(FactPayload::CharacterCreationCompleted {
         character,
         place,
-        reason: REASON.to_string(),
+        reason: common::reason(),
     });
 }
 
@@ -429,7 +415,7 @@ fn character_at_base(world: &mut KernelWorld, name: String, base: String) {
     world.record(FactPayload::CharacterCreationCompleted {
         character,
         place,
-        reason: REASON.to_string(),
+        reason: common::reason(),
     });
 }
 
@@ -445,16 +431,13 @@ fn add_entry(
     let author_id = world.known_id(author);
     // The scenario names entities ("Aube"); the claim carries identifiers
     // where the schema of the claimed type wants an entity, texts elsewhere.
-    let expected: &[(&str, ParamKind)] = CLAIM_PARAMS
-        .iter()
-        .find(|(claim_type, _)| *claim_type == claimed)
-        .map_or(&[], |(_, params)| *params);
+    let expected = common::claim_params(&claimed);
     let params: ClaimParams = params
         .iter()
         .map(|(name, value)| {
             let wants_entity = expected
                 .iter()
-                .any(|(n, kind)| n == name && matches!(kind, ParamKind::Entity(_)));
+                .any(|p| &p.name == name && matches!(p.kind, ParamKind::Entity(_)));
             let value = match world.ids.get(value) {
                 Some(id) if wants_entity => ClaimValue::Entity(*id),
                 _ => ClaimValue::Text(value.clone()),

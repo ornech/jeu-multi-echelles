@@ -1,10 +1,10 @@
 //! Validator of logbook entries (MCD-19): who writes which form, in which
 //! category, claiming which type. Reads the creation facts of the log.
 
+use crate::catalog::Catalog;
 use crate::creation::{self, EntityKind};
 use crate::fact::{EntityId, EntryContent, FactPayload};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::registry::ENTRY_CATEGORIES;
 
 /// Why an entry was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,16 +43,16 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Entry
         return Err(EntryError::UnknownLogbook);
     }
     let author_kind = kinds.get(author).ok_or(EntryError::UnknownAuthor)?;
-    let category = ENTRY_CATEGORIES
-        .iter()
-        .find(|c| c.id == category)
-        .ok_or(EntryError::UnknownCategory)?;
+    let catalog = Catalog::from_log(log);
+    if !catalog.has_category(category) {
+        return Err(EntryError::UnknownCategory);
+    }
     // Business rules only: the form must suit the kind of the author, and a
     // character may claim only the types listed for the category.
     match (author_kind, content) {
         (EntityKind::Robot, EntryContent::Robot { .. }) => Ok(()),
         (EntityKind::Character, EntryContent::Character { claim }) => {
-            if category.claimable.contains(&claim.claim_type.as_str()) {
+            if catalog.claimable(category, &claim.claim_type).is_some() {
                 Ok(())
             } else {
                 Err(EntryError::NotClaimable)

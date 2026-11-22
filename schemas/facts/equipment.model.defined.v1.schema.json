@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/equipment.model.defined.v1.schema.json",
+  "title": "equipment.model.defined",
+  "description": "Definition of an equipment model of the catalogue, shared between vessel types.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "equipment_model",
+    "designation",
+    "system_category",
+    "initial_state",
+    "reason"
+  ],
+  "properties": {
+    "equipment_model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the model."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12), never a displayable text."
+    },
+    "system_category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Category of the system that carries it."
+    },
+    "initial_state": {
+      "type": "string",
+      "minLength": 1,
+      "description": "State of a component installed from this model."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

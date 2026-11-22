@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/logbook.entry_category.defined.v1.schema.json",
+  "title": "logbook.entry_category.defined",
+  "description": "Definition of a logbook entry category with the fact types it may claim.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "designation",
+    "claimable",
+    "reason"
+  ],
+  "properties": {
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the category."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "claimable": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fact_type",
+          "params"
+        ],
+        "properties": {
+          "fact_type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Claimable fact type."
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "kind"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Parameter name."
+                },
+                "kind": {
+                  "oneOf": [
+                    {
+                      "const": "text"
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "entity"
+                      ],
+                      "properties": {
+                        "entity": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Entity kind."
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

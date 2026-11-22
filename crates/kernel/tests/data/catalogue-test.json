@@ -1,0 +1,352 @@
+{
+ "facts": [
+  {
+   "type": "world.creation_reason.defined",
+   "payload": {
+    "creation_reason": "bootstrap",
+    "designation": "reason.bootstrap",
+    "reason": "bootstrap"
+   }
+  },
+  {
+   "type": "world.creation_reason.defined",
+   "payload": {
+    "creation_reason": "reference_world",
+    "designation": "reason.reference_world",
+    "reason": "bootstrap"
+   }
+  },
+  {
+   "type": "world.creation_reason.defined",
+   "payload": {
+    "creation_reason": "fresh_start",
+    "designation": "reason.fresh_start",
+    "reason": "bootstrap"
+   }
+  },
+  {
+   "type": "interface.type.defined",
+   "payload": {
+    "interface_type": "vessel",
+    "designation": "interface.vessel",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "interface.type.defined",
+   "payload": {
+    "interface_type": "door",
+    "designation": "interface.door",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "interface.type.defined",
+   "payload": {
+    "interface_type": "terminal",
+    "designation": "interface.terminal",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "logbook.entry_category.defined",
+   "payload": {
+    "category": "navigation",
+    "designation": "category.navigation",
+    "claimable": [
+     {
+      "fact_type": "vessel.departure.occurred",
+      "params": [
+       {
+        "name": "vessel",
+        "kind": {
+         "entity": "vessel"
+        }
+       },
+       {
+        "name": "base",
+        "kind": "text"
+       }
+      ]
+     }
+    ],
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "logbook.entry_category.defined",
+   "payload": {
+    "category": "damage",
+    "designation": "category.damage",
+    "claimable": [],
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "logbook.entry_category.defined",
+   "payload": {
+    "category": "cargo",
+    "designation": "category.cargo",
+    "claimable": [],
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "logbook.entry_category.defined",
+   "payload": {
+    "category": "watch",
+    "designation": "category.watch",
+    "claimable": [],
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "fusion_reactor",
+    "designation": "equipment.fusion_reactor",
+    "system_category": "propulsion",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "thruster",
+    "designation": "equipment.thruster",
+    "system_category": "propulsion",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "generator",
+    "designation": "equipment.generator",
+    "system_category": "power",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "radiator",
+    "designation": "equipment.radiator",
+    "system_category": "heat_rejection",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "recycler",
+    "designation": "equipment.recycler",
+    "system_category": "life_support",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "hull",
+    "designation": "equipment.hull",
+    "system_category": "structure_armor",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "antenna",
+    "designation": "equipment.antenna",
+    "system_category": "sensors_comms",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "flight_computer",
+    "designation": "equipment.flight_computer",
+    "system_category": "navigation",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "hold",
+    "designation": "equipment.hold",
+    "system_category": "cargo",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "infirmary",
+    "designation": "equipment.infirmary",
+    "system_category": "medical",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "equipment.model.defined",
+   "payload": {
+    "equipment_model": "airlock_control",
+    "designation": "equipment.airlock_control",
+    "system_category": "security",
+    "initial_state": "operational",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "vessel.type.defined",
+   "payload": {
+    "vessel_type": "light_freighter",
+    "designation": "vessel_type.light_freighter",
+    "planned_systems": [
+     {
+      "category": "propulsion",
+      "equipment": [
+       {
+        "equipment_model": "fusion_reactor",
+        "quantity": 1
+       },
+       {
+        "equipment_model": "thruster",
+        "quantity": 2
+       }
+      ]
+     },
+     {
+      "category": "power",
+      "equipment": [
+       {
+        "equipment_model": "generator",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "heat_rejection",
+      "equipment": [
+       {
+        "equipment_model": "radiator",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "life_support",
+      "equipment": [
+       {
+        "equipment_model": "recycler",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "structure_armor",
+      "equipment": [
+       {
+        "equipment_model": "hull",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "sensors_comms",
+      "equipment": [
+       {
+        "equipment_model": "antenna",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "navigation",
+      "equipment": [
+       {
+        "equipment_model": "flight_computer",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "cargo",
+      "equipment": [
+       {
+        "equipment_model": "hold",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "medical",
+      "equipment": [
+       {
+        "equipment_model": "infirmary",
+        "quantity": 1
+       }
+      ]
+     },
+     {
+      "category": "security",
+      "equipment": [
+       {
+        "equipment_model": "airlock_control",
+        "quantity": 1
+       }
+      ]
+     }
+    ],
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "robot.model.defined",
+   "payload": {
+    "robot_model": "valdrik",
+    "designation": "robot_model.valdrik",
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "robot.model_version.defined",
+   "payload": {
+    "robot_model": "valdrik",
+    "model_version": "valdrik_m1_v1",
+    "version_number": 1,
+    "protocol": [
+     {
+      "fact_type": "vessel.departure.occurred",
+      "category": "navigation",
+      "message_id": "decollage",
+      "params": [
+       {
+        "name": "base",
+        "source": "base"
+       },
+       {
+        "name": "tick",
+        "source": "tick"
+       }
+      ]
+     }
+    ],
+    "reason": "reference_world"
+   }
+  }
+ ]
+}

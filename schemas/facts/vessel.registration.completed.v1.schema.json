@@ -62,7 +62,7 @@
     "vessel_type": {
       "type": "string",
       "minLength": 1,
-      "description": "Vessel type: identifier of the recipe registry."
+      "description": "Vessel type: identifier of a defined vessel type."
     },
     "place": {
       "type": "integer",
@@ -103,18 +103,9 @@
             "minimum": 0
           },
           "category": {
-            "enum": [
-              "propulsion",
-              "power",
-              "heat_rejection",
-              "life_support",
-              "structure_armor",
-              "sensors_comms",
-              "navigation",
-              "cargo",
-              "medical",
-              "security"
-            ]
+            "type": "string",
+            "minLength": 1,
+            "description": "System category: identifier of the catalogue."
           },
           "components": {
             "type": "array",
@@ -123,6 +114,7 @@
               "additionalProperties": false,
               "required": [
                 "component",
+                "equipment_model",
                 "state"
               ],
               "properties": {
@@ -130,10 +122,15 @@
                   "type": "integer",
                   "minimum": 0
                 },
+                "equipment_model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Equipment model installed."
+                },
                 "state": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Initial state of the vessel type recipe."
+                  "description": "Initial state: the one of the equipment model."
                 }
               }
             }
@@ -144,7 +141,7 @@
     "reason": {
       "type": "string",
       "minLength": 1,
-      "description": "Creation reason: identifier of the data registry."
+      "description": "Creation reason: identifier of a defined reason."
     }
   }
 }

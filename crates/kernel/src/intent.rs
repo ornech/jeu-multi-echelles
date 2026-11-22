@@ -5,10 +5,11 @@
 
 use alloc::string::String;
 
+use crate::catalog::Catalog;
 use crate::creation::{self, EntityKind};
 use crate::fact::{Claim, ClaimValue, EntityId};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::registry::{CLAIM_PARAMS, ENTRY_CATEGORIES, ParamKind};
+use crate::registry::ParamKind;
 
 /// An authenticated intention. Authentication (session and proof) is done by
 /// the server, outside the kernel: the kernel receives the character bound
@@ -92,26 +93,22 @@ pub(crate) fn validate(
         return Err(IntentRejection::OriginalUnreachable);
     }
     // 5. Known category, claimable type.
-    let category = ENTRY_CATEGORIES
-        .iter()
-        .find(|c| c.id == category)
-        .ok_or(IntentRejection::UnknownCategory)?;
-    if !category.claimable.contains(&claim.claim_type.as_str()) {
-        return Err(IntentRejection::ClaimNotClaimable);
+    let catalog = Catalog::from_log(log);
+    if !catalog.has_category(category) {
+        return Err(IntentRejection::UnknownCategory);
     }
+    let claimable = catalog
+        .claimable(category, &claim.claim_type)
+        .ok_or(IntentRejection::ClaimNotClaimable)?;
     // 6. Parameters conform to the type claimed: exactly the names listed,
-    // each value of the nature the schema states.
-    let expected = CLAIM_PARAMS
-        .iter()
-        .find(|(claimed, _)| *claimed == claim.claim_type)
-        .map(|(_, params)| *params)
-        .ok_or(IntentRejection::ClaimMalformed)?;
+    // each value of the nature the catalogue states.
+    let expected = &claimable.params;
     if claim.params.len() != expected.len() {
         return Err(IntentRejection::ClaimMalformed);
     }
     let known = creation::known(log);
-    for (name, kind) in expected {
-        let well_typed = match (claim.params.get(*name), kind) {
+    for param in expected {
+        let well_typed = match (claim.params.get(param.name.as_str()), &param.kind) {
             (Some(ClaimValue::Entity(id)), ParamKind::Entity(entity_kind)) => {
                 known.get(id) == Some(entity_kind)
             }

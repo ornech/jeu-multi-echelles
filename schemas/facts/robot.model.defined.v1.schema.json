@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/robot.model.defined.v1.schema.json",
+  "title": "robot.model.defined",
+  "description": "Definition of a robot model.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "robot_model",
+    "designation",
+    "reason"
+  ],
+  "properties": {
+    "robot_model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the model."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

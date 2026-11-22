@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/interface.type.defined.v1.schema.json",
+  "title": "interface.type.defined",
+  "description": "Definition of an interface type.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "interface_type",
+    "designation",
+    "reason"
+  ],
+  "properties": {
+    "interface_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the type."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

@@ -2,10 +2,11 @@
 //! and the constraints MCD-7, 8, 10, 14, 18, 22, 23.
 //! Test support: only the public API of the kernel is used.
 
+mod common;
+
 use kernel::{
-    Claim, ComponentSpec, CreationError, DEFAULT_PROTOCOL, ENTRY_CATEGORIES, EntityId,
-    EntryContent, EntryError, FactPayload, Kernel, MessageParams, Owner, SubmitError,
-    SystemCategory, SystemSpec, VESSEL_RECIPES,
+    Claim, CreationError, EntityId, EntryContent, EntryError, FactPayload, Kernel, MessageParams,
+    Owner, SubmitError, SystemSpec,
 };
 
 const STATION: EntityId = EntityId(1);
@@ -25,7 +26,7 @@ fn place() -> FactPayload {
     FactPayload::PlaceCreationCompleted {
         place: STATION,
         enclosing_place: None,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     }
 }
 
@@ -33,52 +34,36 @@ fn character() -> FactPayload {
     FactPayload::CharacterCreationCompleted {
         character: CHARACTER,
         place: STATION,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     }
 }
 
-/// Systems of the first recipe, with ids from 100 upward.
+/// Systems of the first vessel type of the catalogue, with ids from 100 upward.
 fn systems_of_recipe() -> Vec<SystemSpec> {
-    let recipe = &VESSEL_RECIPES[0];
     let mut next = 100;
-    recipe
-        .systems
-        .iter()
-        .map(|s| {
-            next += 1;
-            let system = EntityId(next);
-            let components = s
-                .components
-                .iter()
-                .map(|c| {
-                    next += 1;
-                    ComponentSpec {
-                        component: EntityId(next),
-                        state: c.initial_state.into(),
-                    }
-                })
-                .collect();
-            SystemSpec {
-                system,
-                category: s.category,
-                components,
-            }
-        })
-        .collect()
+    common::systems(|| {
+        next += 1;
+        EntityId(next)
+    })
+}
+
+/// A kernel whose catalogue (definition facts) is in the log.
+fn new_kernel() -> Kernel {
+    common::kernel_with_catalog()
 }
 
 fn vessel_with(owner: Owner, moored_at: EntityId, systems: Vec<SystemSpec>) -> FactPayload {
     FactPayload::VesselRegistrationCompleted {
         vessel: VESSEL,
         owner,
-        vessel_type: VESSEL_RECIPES[0].vessel_type.into(),
+        vessel_type: common::vessel_type().0,
         place: VESSEL_PLACE,
         moored_at,
         permanent_identity: "PI-0001".into(),
         name: "Aube".into(),
         flag: "reference_flag".into(),
         systems,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     }
 }
 
@@ -91,7 +76,7 @@ fn logbook_for(rights_holder: EntityId, original_vessel: EntityId) -> FactPayloa
         logbook: LOGBOOK,
         rights_holder,
         original_vessel,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     }
 }
 
@@ -102,18 +87,23 @@ fn robot_with(logbook: EntityId, place: EntityId, interface_type: &str) -> FactP
         place,
         interface_port: PORT,
         interface_type: interface_type.into(),
-        reason: "reference_world".into(),
+        model_version: common::model_version().0,
+        reason: common::reason(),
     }
 }
 
 /// The five facts, in the order of the decision.
 fn full_world() -> Kernel {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     record(&mut k, vessel()).unwrap();
     record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
-    record(&mut k, robot_with(LOGBOOK, VESSEL_PLACE, "vessel")).unwrap();
+    record(
+        &mut k,
+        robot_with(LOGBOOK, VESSEL_PLACE, &common::interface_type()),
+    )
+    .unwrap();
     k
 }
 
@@ -136,49 +126,50 @@ fn assert_rejected(k: &mut Kernel, p: FactPayload) {
 
 #[test]
 fn mcd26_the_five_facts_in_order_are_accepted() {
+    let catalog = common::definitions().len();
     let k = full_world();
-    assert_eq!(k.fact_log().len(), 5);
+    assert_eq!(k.fact_log().len(), catalog + 5);
 }
 
 #[test]
 fn mcd26_character_in_unknown_place_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     let p = FactPayload::CharacterCreationCompleted {
         character: CHARACTER,
         place: UNKNOWN,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     };
     assert_rejected(&mut k, p);
 }
 
 #[test]
 fn mcd26_character_in_a_place_that_is_not_a_place_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     let p = FactPayload::CharacterCreationCompleted {
         character: EntityId(20),
         place: CHARACTER,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     };
     assert_rejected(&mut k, p);
 }
 
 #[test]
 fn mcd26_place_inside_unknown_place_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     let p = FactPayload::PlaceCreationCompleted {
         place: STATION,
         enclosing_place: Some(UNKNOWN),
-        reason: "reference_world".into(),
+        reason: common::reason(),
     };
     assert_rejected(&mut k, p);
 }
 
 #[test]
 fn mcd26_vessel_with_unknown_owner_or_berth_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     assert_rejected(
@@ -193,7 +184,7 @@ fn mcd26_vessel_with_unknown_owner_or_berth_is_rejected() {
 
 #[test]
 fn mcd26_logbook_with_unknown_holder_or_vessel_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     record(&mut k, vessel()).unwrap();
@@ -203,25 +194,31 @@ fn mcd26_logbook_with_unknown_holder_or_vessel_is_rejected() {
 
 #[test]
 fn mcd26_robot_with_unknown_logbook_or_place_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     record(&mut k, vessel()).unwrap();
     record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
-    assert_rejected(&mut k, robot_with(UNKNOWN, VESSEL_PLACE, "vessel"));
-    assert_rejected(&mut k, robot_with(LOGBOOK, UNKNOWN, "vessel"));
+    assert_rejected(
+        &mut k,
+        robot_with(UNKNOWN, VESSEL_PLACE, &common::interface_type()),
+    );
+    assert_rejected(
+        &mut k,
+        robot_with(LOGBOOK, UNKNOWN, &common::interface_type()),
+    );
 }
 
 #[test]
 fn mcd26_an_identifier_already_used_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     assert_rejected(&mut k, place());
 }
 
 #[test]
 fn mcd26_unknown_reason_or_interface_type_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     let p = FactPayload::PlaceCreationCompleted {
         place: STATION,
         enclosing_place: None,
@@ -236,7 +233,8 @@ fn mcd26_unknown_reason_or_interface_type_is_rejected() {
         place: STATION,
         interface_port: EntityId(31),
         interface_type: "not_in_registry".into(),
-        reason: "reference_world".into(),
+        model_version: common::model_version().0,
+        reason: common::reason(),
     };
     assert!(matches!(record(&mut k, p), Err(SubmitError::Creation(_))));
     assert_eq!(k.fact_log().len(), before);
@@ -265,7 +263,7 @@ fn mcd7_owner_is_one_of_character_or_organisation_by_type() {
 #[test]
 fn mcd7_an_organisation_owner_is_rejected_as_unknown_entity() {
     // No organisation creation fact exists in the slice yet.
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     assert_rejected(
         &mut k,
@@ -294,7 +292,7 @@ fn mcd8_a_new_vessel_is_moored_and_stays_until_departure() {
 
 #[test]
 fn mcd10_a_component_listed_in_two_systems_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     let mut systems = systems_of_recipe();
@@ -308,7 +306,7 @@ fn mcd10_a_component_listed_in_two_systems_is_rejected() {
 
 #[test]
 fn mcd10_a_vessel_that_does_not_follow_its_recipe_is_rejected() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     let mut systems = systems_of_recipe();
@@ -321,21 +319,17 @@ fn mcd10_a_vessel_that_does_not_follow_its_recipe_is_rejected() {
 
 #[test]
 fn mcd10_recipe_categories_come_from_the_ten_of_the_decision() {
-    let recipe = &VESSEL_RECIPES[0];
-    assert!(!recipe.systems.is_empty());
-    assert!(
-        recipe
-            .systems
-            .iter()
-            .any(|s| s.category == SystemCategory::Propulsion)
-    );
+    let (_, planned) = common::vessel_type();
+    assert!(!planned.is_empty());
+    assert!(planned.iter().any(|s| s.category == "propulsion"));
 }
 
 // ---------- MCD-14: interface fixed to exactly one of place or robot ----------
 
 #[test]
 fn mcd14_the_robot_port_is_fixed_to_the_robot_only() {
-    let json = serde_json::to_value(robot_with(LOGBOOK, VESSEL_PLACE, "vessel")).unwrap();
+    let json =
+        serde_json::to_value(robot_with(LOGBOOK, VESSEL_PLACE, &common::interface_type())).unwrap();
     let obj = json.as_object().unwrap();
     assert!(obj.contains_key("interface_port"));
     assert!(!obj.contains_key("interface_place"), "no second attachment");
@@ -349,8 +343,9 @@ fn mcd14_the_port_id_must_be_new() {
         logbook: LOGBOOK,
         place: STATION,
         interface_port: PORT,
-        interface_type: "vessel".into(),
-        reason: "reference_world".into(),
+        interface_type: common::interface_type(),
+        model_version: common::model_version().0,
+        reason: common::reason(),
     };
     assert_rejected(&mut k, p);
 }
@@ -374,7 +369,7 @@ fn mcd22_a_second_logbook_for_the_same_holder_is_rejected() {
         logbook: EntityId(50),
         rights_holder: CHARACTER,
         original_vessel: VESSEL,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     };
     assert_rejected(&mut k, p);
 }
@@ -390,7 +385,7 @@ fn mcd23_a_second_original_in_the_same_vessel_is_rejected() {
         FactPayload::CharacterCreationCompleted {
             character: EntityId(60),
             place: STATION,
-            reason: "reference_world".into(),
+            reason: common::reason(),
         },
     )
     .unwrap();
@@ -398,7 +393,7 @@ fn mcd23_a_second_original_in_the_same_vessel_is_rejected() {
         logbook: EntityId(61),
         rights_holder: EntityId(60),
         original_vessel: VESSEL,
-        reason: "reference_world".into(),
+        reason: common::reason(),
     };
     assert_rejected(&mut k, p);
 }
@@ -444,7 +439,7 @@ fn mcd26_a_missing_link_is_rejected_by_the_schema() {
         ),
         (
             "robot.creation.completed",
-            robot_with(LOGBOOK, VESSEL_PLACE, "vessel"),
+            robot_with(LOGBOOK, VESSEL_PLACE, &common::interface_type()),
             "logbook",
         ),
     ];
@@ -490,7 +485,7 @@ fn the_serving_robot_is_deduced_from_the_logbook_original_of_the_vessel() {
 
 #[test]
 fn a_vessel_whose_logbook_has_no_robot_has_no_serving_robot() {
-    let mut k = Kernel::new("r1");
+    let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     record(&mut k, vessel()).unwrap();
@@ -547,7 +542,7 @@ fn mcd21_after_a_rights_transfer_the_robot_is_loyal_to_the_new_holder() {
         FactPayload::CharacterCreationCompleted {
             character: HEIR,
             place: STATION,
-            reason: "reference_world".into(),
+            reason: common::reason(),
         },
     )
     .unwrap();
@@ -558,13 +553,23 @@ fn mcd21_after_a_rights_transfer_the_robot_is_loyal_to_the_new_holder() {
 
 // ---------- Step 3: entries of the logbook (MCD-19, MCD-20) ----------
 
+/// Category of the protocol line of the version installed on the robot.
+fn nav() -> String {
+    common::model_version().1[0].category.clone()
+}
+
+/// The fact type the protocol designates.
+fn departure() -> String {
+    common::model_version().1[0].fact_type.clone()
+}
+
 fn robot_entry(author: EntityId, category: &str) -> FactPayload {
     FactPayload::LogbookEntryRecorded {
         logbook: LOGBOOK,
         category: category.into(),
         author,
         content: EntryContent::Robot {
-            message_id: "decollage".into(),
+            message_id: common::model_version().1[0].message_id.clone(),
             params: MessageParams::new(),
         },
     }
@@ -607,13 +612,9 @@ fn the_logbook_of_a_vessel_is_found_by_its_original() {
 #[test]
 fn mcd19_a_robot_writes_the_robot_form_and_a_character_the_character_form() {
     let mut k = full_world();
-    k.record_entry(200, robot_entry(ROBOT, "navigation"))
+    k.record_entry(200, robot_entry(ROBOT, &nav())).unwrap();
+    k.record_entry(200, claim_entry(CHARACTER, &nav(), &departure()))
         .unwrap();
-    k.record_entry(
-        200,
-        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
-    )
-    .unwrap();
     assert_eq!(k.logbook_entries(LOGBOOK).count(), 2);
 }
 
@@ -622,7 +623,7 @@ fn mcd19_a_robot_cannot_write_the_character_form() {
     let mut k = full_world();
     assert_entry_rejected(
         &mut k,
-        claim_entry(ROBOT, "navigation", "vessel.departure.occurred"),
+        claim_entry(ROBOT, &nav(), &departure()),
         EntryError::WrongForm,
     );
 }
@@ -632,7 +633,7 @@ fn mcd19_a_character_cannot_write_the_robot_form() {
     let mut k = full_world();
     assert_entry_rejected(
         &mut k,
-        robot_entry(CHARACTER, "navigation"),
+        robot_entry(CHARACTER, &nav()),
         EntryError::WrongForm,
     );
 }
@@ -652,23 +653,24 @@ fn mcd19_the_two_forms_are_exclusive_and_one_is_required() {
     // The Rust type cannot hold both forms, nor none: `EntryContent` is one
     // variant or the other. The invalid combinations can only come from JSON,
     // and the reader refuses them.
-    let head = r#""logbook":5,"category":"navigation","author":6"#;
-    let robot = r#""message_id":"decollage","params":{}"#;
-    let claim = r#""claim":{"type":"vessel.departure.occurred","params":{}}"#;
+    let head = format!(r#""logbook":5,"category":"{}","author":6"#, nav());
+    let message = common::model_version().1[0].message_id.clone();
+    let robot = format!(r#""message_id":"{message}","params":{{}}"#);
+    let claim = format!(r#""claim":{{"type":"{}","params":{{}}}}"#, departure());
     assert_eq!(
         read_entry(&format!("{{{head},{robot}}}")).unwrap(),
-        robot_entry(ROBOT, "navigation")
+        robot_entry(ROBOT, &nav())
     );
     assert_eq!(
         read_entry(&format!("{{{head},{claim}}}")).unwrap(),
-        claim_entry(ROBOT, "navigation", "vessel.departure.occurred")
+        claim_entry(ROBOT, &nav(), &departure())
     );
     for (name, json) in [
         ("both forms", format!("{{{head},{robot},{claim}}}")),
         ("no form", format!("{{{head}}}")),
         (
             "message_id without params",
-            format!(r#"{{{head},"message_id":"decollage"}}"#),
+            format!(r#"{{{head},"message_id":"m1"}}"#),
         ),
         (
             "params without message_id",
@@ -692,13 +694,13 @@ fn mcd19_the_author_must_be_a_character_or_a_robot() {
     let mut k = full_world();
     assert_entry_rejected(
         &mut k,
-        robot_entry(UNKNOWN, "navigation"),
+        robot_entry(UNKNOWN, &nav()),
         EntryError::UnknownAuthor,
     );
     for not_an_author in [VESSEL, STATION, LOGBOOK, PORT] {
         assert_entry_rejected(
             &mut k,
-            robot_entry(not_an_author, "navigation"),
+            robot_entry(not_an_author, &nav()),
             EntryError::AuthorNotCharacterOrRobot,
         );
     }
@@ -707,7 +709,7 @@ fn mcd19_the_author_must_be_a_character_or_a_robot() {
 #[test]
 fn an_entry_needs_an_existing_logbook_and_a_known_category() {
     let mut k = full_world();
-    let mut p = robot_entry(ROBOT, "navigation");
+    let mut p = robot_entry(ROBOT, &nav());
     if let FactPayload::LogbookEntryRecorded { logbook, .. } = &mut p {
         *logbook = VESSEL; // a vessel, not a logbook
     }
@@ -725,45 +727,41 @@ fn a_character_claims_only_the_types_listed_for_the_category() {
     // Listed for no category, then listed for another category only.
     assert_entry_rejected(
         &mut k,
-        claim_entry(CHARACTER, "navigation", "no.such.type"),
+        claim_entry(CHARACTER, &nav(), "no.such.type"),
         EntryError::NotClaimable,
     );
     // A type listed for navigation is refused in a category that lists nothing.
-    let empty = ENTRY_CATEGORIES
-        .iter()
-        .find(|c| c.claimable.is_empty())
-        .expect("a category with no claimable type");
+    let empty = common::category_without_claim();
     assert_entry_rejected(
         &mut k,
-        claim_entry(CHARACTER, empty.id, "vessel.departure.occurred"),
+        claim_entry(CHARACTER, &empty, &departure()),
         EntryError::NotClaimable,
     );
     // And it is accepted in the category that lists it.
-    k.record_entry(
-        200,
-        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
-    )
-    .unwrap();
+    k.record_entry(200, claim_entry(CHARACTER, &nav(), &departure()))
+        .unwrap();
 }
 
 #[test]
 fn the_entry_categories_are_data_with_unique_ids_and_existing_types() {
     let mut seen = std::collections::BTreeSet::new();
-    for c in ENTRY_CATEGORIES {
-        assert!(seen.insert(c.id), "duplicate category {}", c.id);
-        for t in c.claimable {
+    for (id, claimable) in common::categories() {
+        assert!(seen.insert(id.clone()), "duplicate category {id}");
+        for t in claimable {
+            let t = t.fact_type;
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join(format!("../../schemas/facts/{t}.v1.schema.json"));
             assert!(path.exists(), "claimable type {t} has no schema");
         }
     }
-    assert!(seen.contains("navigation"));
+    assert!(seen.contains(&nav()));
 }
 
 #[test]
 fn every_protocol_rule_has_a_known_category() {
-    for rule in DEFAULT_PROTOCOL {
-        assert!(ENTRY_CATEGORIES.iter().any(|c| c.id == rule.category));
+    let known: Vec<String> = common::categories().into_iter().map(|(c, _)| c).collect();
+    for rule in common::model_version().1 {
+        assert!(known.contains(&rule.category));
     }
 }
 
@@ -793,7 +791,7 @@ fn the_robot_entry_names_the_logbook_and_the_category_of_the_rule() {
         *logbook, LOGBOOK,
         "the entry names the logbook, not the vessel"
     );
-    assert_eq!(category, DEFAULT_PROTOCOL[0].category);
+    assert_eq!(*category, nav());
     assert_eq!(*author, ROBOT);
     assert!(matches!(content, EntryContent::Robot { .. }));
     assert_eq!(k.logbook_entries(VESSEL).count(), 0);
@@ -816,8 +814,8 @@ fn entry_schema() -> jsonschema::Validator {
 fn both_forms_of_an_entry_conform_to_the_schema() {
     let v = entry_schema();
     for p in [
-        robot_entry(ROBOT, "navigation"),
-        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
+        robot_entry(ROBOT, &nav()),
+        claim_entry(CHARACTER, &nav(), &departure()),
     ] {
         let instance = serde_json::to_value(&p).unwrap();
         assert!(v.is_valid(&instance), "{instance}");
@@ -827,8 +825,8 @@ fn both_forms_of_an_entry_conform_to_the_schema() {
 #[test]
 fn the_schema_refuses_two_forms_no_form_and_a_missing_category() {
     let v = entry_schema();
-    let robot = serde_json::to_value(robot_entry(ROBOT, "navigation")).unwrap();
-    let claim = serde_json::to_value(claim_entry(CHARACTER, "navigation", "x")).unwrap();
+    let robot = serde_json::to_value(robot_entry(ROBOT, &nav())).unwrap();
+    let claim = serde_json::to_value(claim_entry(CHARACTER, &nav(), "x")).unwrap();
     let mut both = robot.clone();
     both["claim"] = claim["claim"].clone();
     let mut none = robot.clone();
@@ -851,16 +849,12 @@ fn the_schema_refuses_two_forms_no_form_and_a_missing_category() {
 #[test]
 fn mcd20_an_entry_is_never_modified_and_no_fact_type_can_modify_or_delete_one() {
     let mut k = full_world();
-    k.record_entry(200, robot_entry(ROBOT, "navigation"))
-        .unwrap();
+    k.record_entry(200, robot_entry(ROBOT, &nav())).unwrap();
     let snapshot: Vec<_> = k.logbook_entries(LOGBOOK).cloned().collect();
     // Further activity, including rejected writes.
-    let _ = k.record_entry(201, robot_entry(UNKNOWN, "navigation"));
-    k.record_entry(
-        202,
-        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
-    )
-    .unwrap();
+    let _ = k.record_entry(201, robot_entry(UNKNOWN, &nav()));
+    k.record_entry(202, claim_entry(CHARACTER, &nav(), &departure()))
+        .unwrap();
     let after: Vec<_> = k.logbook_entries(LOGBOOK).take(1).cloned().collect();
     assert_eq!(snapshot, after);
     // The only fact type about entries is the one that adds one.

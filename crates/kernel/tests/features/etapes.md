@@ -26,6 +26,10 @@ Les étapes A, B, C sont définies dans `crates/kernel/tests/acceptance.rs`. Cha
 | | `character.creation.completed` de « Alma », à B1, s'il n'existe pas | le titulaire des droits doit exister avant le journal |
 | C. `le robot "R1", qui sert le journal de "Alma"` | dans `robot.creation.completed` : la prise d'interface « R1 (prise) », de type `vessel`, et le lieu du robot, qui est le lieu du vaisseau où est l'original | la création d'un robot crée aussi sa prise d'interface (identifiant distinct exigé) ; le robot est placé là où il sert |
 
+## Faits de définition créés en coulisse
+
+Les `Étant donné` ne nomment aucune définition. Avant le premier fait de création d'un scénario, la première étape exécutée (`ensure_catalog` dans `crates/kernel/tests/acceptance.rs`) enregistre, une seule fois, les faits de définition du catalogue de test `crates/kernel/tests/data/catalogue-test.json`, lus avec `std` par `crates/kernel/tests/common/mod.rs` : motifs de création (le motif `bootstrap` d'abord), types d'interface, catégories d'entrée et types affirmables, modèles d'équipement, type de vaisseau, modèle de robot, version du modèle avec son protocole. L'étape C cite la version de ce catalogue dans `robot.creation.completed` (`model_version`). Aucune valeur du catalogue n'est un littéral du Rust des tests de recette ; les `.feature` sont inchangés.
+
 L'ordre des faits est celui exigé par le validateur : lieu, personnage, vaisseau, journal, robot.
 
 Dépendances : B suppose A (l'original est placé dans un vaisseau immatriculé) ; C suppose B (le robot sert un journal existant).

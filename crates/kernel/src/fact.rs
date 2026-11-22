@@ -7,7 +7,8 @@ use alloc::vec::Vec;
 use serde::de::{self, Deserializer, EnumAccess, Error as _, VariantAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
-use crate::registry::SystemCategory;
+use crate::protocol::ParamSource;
+use crate::registry::ParamKind;
 
 /// Entity identifier: 64-bit unsigned integer (`specs/noyau/entites.md`, EN-E01).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -37,7 +38,9 @@ pub enum Owner {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentSpec {
     pub component: EntityId,
-    /// Initial state: the one of the vessel type recipe.
+    /// Equipment model of the catalogue this component installs.
+    pub equipment_model: String,
+    /// Initial state: the one of the equipment model.
     pub state: String,
 }
 
@@ -45,8 +48,59 @@ pub struct ComponentSpec {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SystemSpec {
     pub system: EntityId,
-    pub category: SystemCategory,
+    /// System category (identifier of the catalogue, never a literal of the kernel).
+    pub category: String,
     pub components: Vec<ComponentSpec>,
+}
+
+/// Equipment carried by a planned system, with its quantity.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlannedEquipment {
+    pub equipment_model: String,
+    pub quantity: u32,
+}
+
+/// A system planned by a vessel type: one line of its definition.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlannedSystem {
+    pub category: String,
+    pub equipment: Vec<PlannedEquipment>,
+}
+
+/// A parameter of the message a robot records, with where its value comes from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProtocolParam {
+    pub name: String,
+    pub source: ParamSource,
+}
+
+/// One line of the logbook protocol of a robot model version.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProtocolLine {
+    pub fact_type: String,
+    pub category: String,
+    pub message_id: String,
+    pub params: Vec<ProtocolParam>,
+}
+
+/// A parameter of a claimable fact type, with its nature.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimableParam {
+    pub name: String,
+    pub kind: ParamKind,
+}
+
+/// A fact type a character may claim in an entry category.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClaimableType {
+    pub fact_type: String,
+    pub params: Vec<ClaimableParam>,
 }
 
 /// What a character claims in an entry: the type of the fact claimed and its
@@ -201,7 +255,63 @@ pub enum FactPayload {
         /// ÉQUIPER_ROBOT (1,1): the fact creates the interface port.
         interface_port: EntityId,
         interface_type: String,
+        /// Version of the robot model installed at creation (INSTALLER_VERSION).
+        model_version: String,
         reason: String,
+    },
+    /// `equipment.model.defined` v1: definition fact (catalogue).
+    EquipmentModelDefined {
+        equipment_model: String,
+        designation: String,
+        system_category: String,
+        initial_state: String,
+        reason: String,
+    },
+    /// `vessel.type.defined` v1: a vessel type with all its planned systems.
+    VesselTypeDefined {
+        vessel_type: String,
+        designation: String,
+        planned_systems: Vec<PlannedSystem>,
+        reason: String,
+    },
+    /// `robot.model.defined` v1.
+    RobotModelDefined {
+        robot_model: String,
+        designation: String,
+        reason: String,
+    },
+    /// `robot.model_version.defined` v1: a version with all its protocol.
+    RobotModelVersionDefined {
+        robot_model: String,
+        model_version: String,
+        version_number: u32,
+        protocol: Vec<ProtocolLine>,
+        reason: String,
+    },
+    /// `logbook.entry_category.defined` v1: a category with its claimable types.
+    LogbookEntryCategoryDefined {
+        category: String,
+        designation: String,
+        claimable: Vec<ClaimableType>,
+        reason: String,
+    },
+    /// `interface.type.defined` v1.
+    InterfaceTypeDefined {
+        interface_type: String,
+        designation: String,
+        reason: String,
+    },
+    /// `world.creation_reason.defined` v1: `creation_reason` is the reason
+    /// defined; `reason` is the reason of this fact (the bootstrap one).
+    WorldCreationReasonDefined {
+        creation_reason: String,
+        designation: String,
+        reason: String,
+    },
+    /// `robot.model_version.installed` v1: dated act, never automatic.
+    RobotModelVersionInstalled {
+        robot: EntityId,
+        model_version: String,
     },
 }
 
@@ -253,7 +363,61 @@ enum FactPayloadByType {
         place: EntityId,
         interface_port: EntityId,
         interface_type: String,
+        model_version: String,
         reason: String,
+    },
+    #[serde(rename = "equipment.model.defined")]
+    EquipmentModelDefined {
+        equipment_model: String,
+        designation: String,
+        system_category: String,
+        initial_state: String,
+        reason: String,
+    },
+    #[serde(rename = "vessel.type.defined")]
+    VesselTypeDefined {
+        vessel_type: String,
+        designation: String,
+        planned_systems: Vec<PlannedSystem>,
+        reason: String,
+    },
+    #[serde(rename = "robot.model.defined")]
+    RobotModelDefined {
+        robot_model: String,
+        designation: String,
+        reason: String,
+    },
+    #[serde(rename = "robot.model_version.defined")]
+    RobotModelVersionDefined {
+        robot_model: String,
+        model_version: String,
+        version_number: u32,
+        protocol: Vec<ProtocolLine>,
+        reason: String,
+    },
+    #[serde(rename = "logbook.entry_category.defined")]
+    LogbookEntryCategoryDefined {
+        category: String,
+        designation: String,
+        claimable: Vec<ClaimableType>,
+        reason: String,
+    },
+    #[serde(rename = "interface.type.defined")]
+    InterfaceTypeDefined {
+        interface_type: String,
+        designation: String,
+        reason: String,
+    },
+    #[serde(rename = "world.creation_reason.defined")]
+    WorldCreationReasonDefined {
+        creation_reason: String,
+        designation: String,
+        reason: String,
+    },
+    #[serde(rename = "robot.model_version.installed")]
+    RobotModelVersionInstalled {
+        robot: EntityId,
+        model_version: String,
     },
 }
 
@@ -367,6 +531,14 @@ impl FactPayload {
             FactPayload::VesselRegistrationCompleted { .. } => "vessel.registration.completed",
             FactPayload::LogbookCreationCompleted { .. } => "logbook.creation.completed",
             FactPayload::RobotCreationCompleted { .. } => "robot.creation.completed",
+            FactPayload::EquipmentModelDefined { .. } => "equipment.model.defined",
+            FactPayload::VesselTypeDefined { .. } => "vessel.type.defined",
+            FactPayload::RobotModelDefined { .. } => "robot.model.defined",
+            FactPayload::RobotModelVersionDefined { .. } => "robot.model_version.defined",
+            FactPayload::LogbookEntryCategoryDefined { .. } => "logbook.entry_category.defined",
+            FactPayload::InterfaceTypeDefined { .. } => "interface.type.defined",
+            FactPayload::WorldCreationReasonDefined { .. } => "world.creation_reason.defined",
+            FactPayload::RobotModelVersionInstalled { .. } => "robot.model_version.installed",
         }
     }
 
@@ -392,6 +564,22 @@ impl FactPayload {
         )
     }
 
+    /// Whether this is a definition fact of the catalogue (or the installation
+    /// of a robot model version, which is routed with them).
+    pub fn is_definition(&self) -> bool {
+        matches!(
+            self,
+            FactPayload::EquipmentModelDefined { .. }
+                | FactPayload::VesselTypeDefined { .. }
+                | FactPayload::RobotModelDefined { .. }
+                | FactPayload::RobotModelVersionDefined { .. }
+                | FactPayload::LogbookEntryCategoryDefined { .. }
+                | FactPayload::InterfaceTypeDefined { .. }
+                | FactPayload::WorldCreationReasonDefined { .. }
+                | FactPayload::RobotModelVersionInstalled { .. }
+        )
+    }
+
     /// Whether the schema of this type lists `intent-validator` in
     /// `x-emitters`.
     pub fn is_emitted_by_intent_validator(&self) -> bool {
@@ -401,7 +589,9 @@ impl FactPayload {
     /// Whether the schema of this type lists `world-engine` in `x-emitters`.
     #[cfg(feature = "test-support")]
     pub fn is_emitted_by_world_engine(&self) -> bool {
-        self.is_creation() || matches!(self, FactPayload::VesselDepartureOccurred { .. })
+        self.is_creation()
+            || self.is_definition()
+            || matches!(self, FactPayload::VesselDepartureOccurred { .. })
     }
 }
 

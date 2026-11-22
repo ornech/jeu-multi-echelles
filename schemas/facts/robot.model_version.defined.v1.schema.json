@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/robot.model_version.defined.v1.schema.json",
+  "title": "robot.model_version.defined",
+  "description": "Definition of a robot model version with all its logbook protocol; a version is immutable.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "robot_model",
+    "model_version",
+    "version_number",
+    "protocol",
+    "reason"
+  ],
+  "properties": {
+    "robot_model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Model this version belongs to."
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the version."
+    },
+    "version_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "protocol": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fact_type",
+          "category",
+          "message_id",
+          "params"
+        ],
+        "properties": {
+          "fact_type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Fact type that triggers the entry."
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Entry category."
+          },
+          "message_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Message identifier."
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "source"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Parameter name."
+                },
+                "source": {
+                  "enum": [
+                    "base",
+                    "tick"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

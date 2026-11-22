@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.type.defined.v1.schema.json",
+  "title": "vessel.type.defined",
+  "description": "Definition of a vessel type with all its planned systems, in one fact.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_type",
+    "designation",
+    "planned_systems",
+    "reason"
+  ],
+  "properties": {
+    "vessel_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the type."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "planned_systems": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "equipment"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "description": "System category."
+          },
+          "equipment": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "equipment_model",
+                "quantity"
+              ],
+              "properties": {
+                "equipment_model": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Equipment model carried."
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

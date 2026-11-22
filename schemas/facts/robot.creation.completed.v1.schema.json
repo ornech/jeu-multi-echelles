@@ -17,6 +17,7 @@
     "place",
     "interface_port",
     "interface_type",
+    "model_version",
     "reason"
   ],
   "properties": {
@@ -39,12 +40,17 @@
     "interface_type": {
       "type": "string",
       "minLength": 1,
-      "description": "Interface type: identifier of the data registry."
+      "description": "Interface type: identifier of a defined type."
     },
     "reason": {
       "type": "string",
       "minLength": 1,
-      "description": "Creation reason: identifier of the data registry."
+      "description": "Creation reason: identifier of a defined reason."
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Version of the robot model installed at creation."
     }
   }
 }

@@ -4,13 +4,17 @@
 //! separate state, one source of truth (the log).
 
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::string::String;
+use alloc::vec::Vec;
+use serde::{Deserialize, Serialize};
 
+use crate::catalog::Catalog;
 use crate::fact::{EntityId, FactPayload, Owner};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::registry::{CREATION_REASONS, INTERFACE_TYPES, VESSEL_RECIPES};
 
 /// Kind of an entity known to the validator.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EntityKind {
     Place,
     Character,
@@ -40,6 +44,10 @@ pub enum CreationError {
     UnknownReason,
     UnknownInterfaceType,
     UnknownVesselType,
+    /// The robot cites a model version that is not defined.
+    UnknownModelVersion,
+    /// A component cites an equipment model that is not defined.
+    UnknownEquipmentModel,
     /// The systems do not follow the recipe of the vessel type.
     RecipeMismatch,
     /// The holder already holds a logbook (MCD-22).
@@ -115,8 +123,8 @@ fn fresh(known: &Known, id: EntityId) -> Result<(), CreationError> {
     }
 }
 
-fn check_reason(reason: &str) -> Result<(), CreationError> {
-    if CREATION_REASONS.contains(&reason) {
+fn check_reason(catalog: &Catalog, reason: &str) -> Result<(), CreationError> {
+    if catalog.has_reason(reason) {
         Ok(())
     } else {
         Err(CreationError::UnknownReason)
@@ -127,13 +135,14 @@ fn check_reason(reason: &str) -> Result<(), CreationError> {
 /// entities of the right kind and its constraints hold.
 pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), CreationError> {
     let known = known(log);
+    let catalog = Catalog::from_log(log);
     match payload {
         FactPayload::PlaceCreationCompleted {
             place,
             enclosing_place,
             reason,
         } => {
-            check_reason(reason)?;
+            check_reason(&catalog, reason)?;
             fresh(&known, *place)?;
             if let Some(outer) = enclosing_place {
                 require(&known, *outer, EntityKind::Place, "enclosing_place")?;
@@ -145,7 +154,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             place,
             reason,
         } => {
-            check_reason(reason)?;
+            check_reason(&catalog, reason)?;
             fresh(&known, *character)?;
             require(&known, *place, EntityKind::Place, "place")
         }
@@ -159,7 +168,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             reason,
             ..
         } => {
-            check_reason(reason)?;
+            check_reason(&catalog, reason)?;
             match owner {
                 Owner::Character(c) => require(&known, *c, EntityKind::Character, "owner")?,
                 // No organisation creation fact in the slice: none exists.
@@ -168,9 +177,8 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
                 }
             }
             require(&known, *moored_at, EntityKind::Place, "moored_at")?;
-            let recipe = VESSEL_RECIPES
-                .iter()
-                .find(|r| r.vessel_type == vessel_type)
+            let planned = catalog
+                .vessel_type(vessel_type)
                 .ok_or(CreationError::UnknownVesselType)?;
             // Identifiers of the new entities: all distinct, none used.
             let mut ids = BTreeSet::new();
@@ -186,18 +194,28 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
                     return Err(CreationError::IdentifierTaken(id));
                 }
             }
-            // The systems follow the recipe: categories in order, number of
-            // components and initial state of each.
-            if systems.len() != recipe.systems.len() {
+            // The systems follow the planned systems of the vessel type:
+            // categories in order; components unfolded model by model, each
+            // with its equipment model and the initial state of that model.
+            if systems.len() != planned.len() {
                 return Err(CreationError::RecipeMismatch);
             }
-            for (s, r) in systems.iter().zip(recipe.systems) {
-                let same = s.category == r.category
-                    && s.components.len() == r.components.len()
+            for (s, p) in systems.iter().zip(planned) {
+                let mut expected = Vec::new();
+                for item in &p.equipment {
+                    let model = catalog
+                        .equipment_model(&item.equipment_model)
+                        .ok_or(CreationError::UnknownEquipmentModel)?;
+                    for _ in 0..item.quantity {
+                        expected.push((&item.equipment_model, &model.initial_state));
+                    }
+                }
+                let same = s.category == p.category
+                    && s.components.len() == expected.len()
                     && s.components
                         .iter()
-                        .zip(r.components)
-                        .all(|(c, rc)| c.state == rc.initial_state);
+                        .zip(expected)
+                        .all(|(c, (m, st))| &c.equipment_model == m && &c.state == st);
                 if !same {
                     return Err(CreationError::RecipeMismatch);
                 }
@@ -210,7 +228,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             original_vessel,
             reason,
         } => {
-            check_reason(reason)?;
+            check_reason(&catalog, reason)?;
             fresh(&known, *logbook)?;
             require(
                 &known,
@@ -247,11 +265,15 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             place,
             interface_port,
             interface_type,
+            model_version,
             reason,
         } => {
-            check_reason(reason)?;
-            if !INTERFACE_TYPES.contains(&interface_type.as_str()) {
+            check_reason(&catalog, reason)?;
+            if !catalog.has_interface_type(interface_type) {
                 return Err(CreationError::UnknownInterfaceType);
+            }
+            if catalog.version(model_version).is_none() {
+                return Err(CreationError::UnknownModelVersion);
             }
             fresh(&known, *robot)?;
             fresh(&known, *interface_port)?;
@@ -263,6 +285,27 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
         }
         _ => Err(CreationError::NotACreationFact),
     }
+}
+
+/// Model version installed on a robot: the one of its creation fact, then the
+/// last `robot.model_version.installed` fact.
+pub(crate) fn installed_version_of(log: &FactLog, robot: EntityId) -> Option<String> {
+    let mut version = None;
+    for fact in log.iter() {
+        match fact.payload() {
+            FactPayload::RobotCreationCompleted {
+                robot: r,
+                model_version,
+                ..
+            } if *r == robot => version = Some(model_version.clone()),
+            FactPayload::RobotModelVersionInstalled {
+                robot: r,
+                model_version,
+            } if *r == robot => version = Some(model_version.clone()),
+            _ => {}
+        }
+    }
+    version
 }
 
 /// Place of a character or a robot: the one its creation fact gave.

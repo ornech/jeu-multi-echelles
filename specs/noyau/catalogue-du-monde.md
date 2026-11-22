@@ -9,7 +9,7 @@
 
 Le catalogue est l'ensemble des définitions dont les faits de création ont besoin : modèles d'équipement, types de vaisseau et leurs systèmes prévus, modèles de robot et leurs versions, catégories d'entrée, types affirmables, types d'interface, motifs de création. Aucune n'est codée en dur dans le Rust. Chacune entre dans le journal par un **fait de définition** ; les fichiers de `data/catalogue/` sont des descriptions pour l'humain que le chargeur traduit. Le noyau ne lit jamais de fichier.
 
-Cette spécification ne contient aucun code et ne modifie pas le noyau. Les registres actuels (`registry.rs`, `protocol.rs`, `kernel.rs`) sont inchangés ; leur migration est une étape ultérieure.
+Cette spécification ne contient aucun code. Le noyau lit désormais son catalogue dans le journal (`crates/kernel/src/catalog.rs`) ; les registres de données de `registry.rs`, `protocol.rs` et `kernel.rs` n'existent plus. Le catalogue de test est `crates/kernel/tests/data/catalogue-test.json`.
 
 ## 2. Vue 7 du MCD
 
@@ -56,7 +56,7 @@ Le journal rejoué redonne le catalogue à chaque tick.
 
 ## 5. Valeurs de départ
 
-Provisoires, marquées **[fiction R5]** : elles reprennent la recette actuelle de `registry.rs` (`light_freighter`, 10 systèmes, 12 composants ; catégories navigation, avarie, cargaison, quart ; protocole `vessel.departure.occurred` → navigation, message `decollage`, paramètres `base` et `tick`) et ne se lisent pas comme règle de jeu (`docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, R5).
+Provisoires, marquées **[fiction R5]** : elles reprennent la recette qu'avait `registry.rs` avant la migration (`light_freighter`, 10 systèmes, 12 composants ; catégories navigation, avarie, cargaison, quart ; protocole `vessel.departure.occurred` → navigation, message `decollage`, paramètres `base` et `tick`) et ne se lisent pas comme règle de jeu (`docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, R5).
 
 - **Modèle de robot** : « Valdrik M1 » **[inventé, aucun nom existant ; à remplacer par JF]**, version 1, avec le protocole ci-dessus.
 - Le détail ligne à ligne (systèmes prévus, modèles d'équipement, états initiaux) sera lu dans `data/catalogue/` ; il n'est pas recopié ici (un fait à un seul endroit).

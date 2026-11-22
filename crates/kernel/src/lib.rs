@@ -8,6 +8,7 @@
 
 extern crate alloc;
 
+mod catalog;
 mod creation;
 mod entry;
 mod fact;
@@ -17,17 +18,16 @@ mod kernel;
 mod protocol;
 mod registry;
 
+pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
 pub use entry::EntryError;
 pub use fact::{
-    Claim, ClaimParams, ClaimValue, ComponentSpec, EntityId, EntryContent, Fact, FactKind,
-    FactPayload, MessageParams, Owner, SystemSpec,
+    Claim, ClaimParams, ClaimValue, ClaimableParam, ClaimableType, ComponentSpec, EntityId,
+    EntryContent, Fact, FactKind, FactPayload, MessageParams, Owner, PlannedEquipment,
+    PlannedSystem, ProtocolLine, ProtocolParam, SystemSpec,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
 pub use kernel::{Kernel, SubmitError};
-pub use protocol::{DEFAULT_PROTOCOL, ParamSource, ProtocolRule};
-pub use registry::{
-    CLAIM_PARAMS, CREATION_REASONS, ENTRY_CATEGORIES, EntryCategory, INTERFACE_TYPES, ParamKind,
-    RecipeComponent, RecipeSystem, SystemCategory, VESSEL_RECIPES, VesselRecipe,
-};
+pub use protocol::ParamSource;
+pub use registry::ParamKind;
