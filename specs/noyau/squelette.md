@@ -1,6 +1,6 @@
 # Composant : squelette client–serveur–noyau (architecture, vérification)
 
-- Statut : proposée, à valider par JF (aucun code avant validation)
+- Statut : proposée, à valider par JF (aucun code avant validation) ; révisée le 2026-11-22 après les réponses de JF aux six questions
 - Date : 2026-11-22
 - Porte visée : G1
 - Origine : décisions de JF du 2026-11-22 (squelette, points 1 à 11) ; `docs/decisions/2026-11-22-transport-et-format-du-protocole.md` (proposée)
@@ -37,13 +37,16 @@ Le noyau n'a pas d'horloge. Le serveur lit son horloge monotone, calcule les mil
 - Chargé à la genèse depuis le monde de référence : nouvelle colonne optionnelle `id_compte` (texte opaque) de `data/monde-reference/personnage.json` ; le compte de test, `compte-test`, contrôle Alma (personnage 3). Le MLD ne contient pas de table JOUEUR (note M2) ; `id_compte` est donc une colonne de personnage, pas une entité. Le schéma de table `personnage.schema.json` est regénéré, jamais modifié à la main.
 - Le noyau expose une consultation `controlled_character(account) -> Option<character>`. Un compte sans personnage reçoit `auth.no_character` à l'ouverture de session, jamais plus loin.
 - Un compte contrôle au plus un personnage à la fois (décision `personnage-unique-et-journal-transmis`). Deux faits d'attribution pour le même compte, ou pour le même personnage, sont rejetés à la genèse (motif propre, à nommer au code).
+- L'identifiant de compte est opaque : jamais une donnée personnelle (ni adresse, ni nom réel), et il n'apparaît dans aucune vue ni aucun refus envoyé au client (test S10).
 - Le transfert du contrôle (mort, succession) est hors du squelette.
 
 ## 5. Inscription d'un appareil
 
-Commande locale du serveur, sans réseau : `server enroll --account <id> --public-key <clé>`. Sans persistance, le serveur en marche détient les clés en mémoire ; la commande lui parle donc par une socket Unix (`--control-socket`, droits 0600, dans un dossier appartenant à l'utilisateur). La commande enregistre la clé publique pour le compte et rien d'autre. Le compte doit exister dans le monde chargé (un fait d'attribution le cite) ; sinon refus `auth.unknown_account` (localement, sur la sortie d'erreur de la commande).
+Décision de JF : pas de socket d'administration. La commande locale `server enroll --account <id> --public-key <clé> --enrolments <fichier>` ajoute au fichier une ligne JSON `{"account": …, "public_key": …}` et ne fait rien d'autre ; elle ne lit ni ne modifie le monde. Le serveur lit ce fichier au démarrage (`server run --enrolments <fichier>`) ; une inscription prend donc effet au redémarrage suivant.
 
-Question 1 pour JF : une alternative sans socket est un fichier d'inscriptions lu au démarrage (le serveur n'est pas modifié en marche, mais une inscription exige un redémarrage et un fichier de clés publiques à garder). Proposition retenue : la socket, car elle ne crée aucun fichier de comptes et reste cohérente avec « aucune persistance ».
+- Le fichier ne contient que des clés publiques et des identifiants de compte opaques : aucun secret. C'est la seule trace durable du squelette ; elle ne contredit pas « aucune persistance » du monde, des sessions ni des journaux.
+- Au démarrage, le serveur refuse de démarrer si une ligne est mal formée, ou si un compte cité n'a aucun fait d'attribution dans le monde chargé (`auth.unknown_account`, message d'erreur local nommant le numéro de ligne, sans clé). Une même clé pour deux comptes est refusée de la même façon.
+- Un fichier absent équivaut à aucune inscription : toute connexion reçoit `auth.unknown_device`.
 
 ## 6. Choix de bibliothèques
 
@@ -55,7 +58,7 @@ Versions vérifiées sur crates.io le 2026-11-22 (versions stables les plus réc
 | WebSocket | `tokio-tungstenite` | 0.30.0 | Implémentation de rfc6455 au-dessus de tokio, avec adaptation TLS. |
 | TLS | `rustls` | 0.23.46 | Pure Rust pour le protocole ; version 1.3 seule imposée (`with_protocol_versions`). La 0.24.0-dev.3 est une préversion : écartée. |
 | Adaptateur tokio de TLS | `tokio-rustls` | 0.26.6 | Lien rustls–tokio. |
-| Fournisseur cryptographique de rustls | `aws-lc-rs` | 1.19.0 | Fournisseur par défaut de rustls, entretenu. Compile du C : outils de compilation à confirmer sur la machine de JF (question 2). `ring` 0.17.14 (dernière mise à jour 2025-03-11) écarté. |
+| Fournisseur cryptographique de rustls | `aws-lc-rs` | 1.19.0 | Fournisseur par défaut de rustls, entretenu. Choix de JF. Compile du C : paquets système en section 6.1. `ring` 0.17.14 (dernière mise à jour 2025-03-11) écarté. |
 | Types de certificats | `rustls-pki-types` | 1.16.0 | Lecture PEM, sans crate tiers. |
 | Certificat auto-signé | `rcgen` | 0.14.10 | Génère le certificat local en mémoire ; le serveur écrit le PEM public pour que le client l'épingle. |
 | Signature | `ed25519-dalek` | 3.0.0 | Ed25519 (rfc8032), bibliothèque de référence de l'écosystème Rust. |
@@ -65,9 +68,18 @@ Versions vérifiées sur crates.io le 2026-11-22 (versions stables les plus réc
 | Ligne de commande | `clap` | 4.6.9 | Standard. |
 | Fichiers `.po` | `polib` | 0.3.0 | Pur Rust. `gettext-rs` 0.8.0 écarté (liaison C). |
 
-Risque 1 : la conformité d'une bibliothèque JCS aux vecteurs de test de rfc8785 n'est pas vérifiée. Le crate `protocol` embarque donc les vecteurs de l'annexe de la RFC (à recopier de la source, statut `a-verifier`) comme tests ; si la bibliothèque échoue, on la change, on n'adapte pas la RFC.
+Risque 1 (consigne de JF) : la conformité de la bibliothèque JCS aux vecteurs de test de rfc8785 n'est pas vérifiée. Le crate `protocol` embarque les vecteurs de la RFC (à recopier de la source, statut `a-verifier`) dans un test (P3). Si la bibliothèque échoue, on le signale à JF avant d'aller plus loin ; on ne la contourne pas et on n'adapte pas la RFC.
 
-Risque 2 : `tokio-tungstenite` 0.30.0 et `rustls` 0.23.46 s'accordent-ils sur les mêmes versions de `tokio-rustls` ? À vérifier à la première compilation ; sinon on fige la combinaison compatible.
+Risque 2 (consigne de JF) : accord des versions de `tokio-tungstenite`, `rustls`, `tokio-rustls` et `aws-lc-rs`. Le premier commit de code se limite à les faire compiler ensemble, avec un test de connexion TLS 1.3 locale (serveur et client dans le même processus de test, certificat auto-signé épinglé, un échange d'octets, et refus d'une connexion TLS 1.2). Aucun autre code dans ce commit. Si les versions ne s'accordent pas, on fige la combinaison compatible et on le consigne ici.
+
+### 6.1 Paquets système pour compiler `aws-lc-rs` (Debian/Ubuntu)
+
+```bash
+sudo apt update
+sudo apt install build-essential cmake clang pkg-config
+```
+
+`build-essential` (compilateur C, `make`) est nécessaire. `cmake` et `clang` sont demandés selon la plate-forme et selon que des liaisons précompilées existent pour elle ; leur nécessité exacte sur cette machine sera confirmée à la première compilation (à vérifier). Sur la machine de JF, ces quatre paquets sont déjà installés (contrôle du 2026-11-22). Aucun compilateur Go n'est requis.
 
 ## 7. Vérification
 
@@ -89,21 +101,26 @@ Risque 2 : `tokio-tungstenite` 0.30.0 et `rustls` 0.23.46 s'accordent-ils sur le
 - S6. Le tick passé au noyau vient de l'horloge injectée au rapport k lu en données.
 - S7. Aucune vue ne contient d'identifiant de fait ni de causalité interne (test sur le JSON produit, comparé à une liste blanche de champs du schéma).
 - S8. Le noyau n'est jamais appelé avant la vérification de la preuve (journal d'appels d'un noyau espion).
+- S10. Opacité du compte : l'identifiant de compte (et le texte de la clé publique d'un autre appareil) n'apparaît dans aucun message envoyé au client : chaque vue, `intent.result`, `refusal`, `hello.accepted`, `auth.accepted` produits pendant les scénarios sont sérialisés et ne contiennent pas la chaîne `compte-test`. Le schéma de chaque vue n'a aucun champ de compte.
+- S11. Identifiant d'intention : (a) il est dans l'objet signé, donc modifié il invalide la preuve ; (b) un identifiant déjà vu dans la session avec une intention de même forme canonique reçoit la réponse déjà donnée, sans que le noyau soit rappelé ni qu'une seconde entrée soit écrite ; (c) le même identifiant avec une intention différente est refusé (`protocol.intent_id_reused`) sans appel au noyau ; (d) le renvoi consomme un compteur neuf et reste soumis au rejeu (compteur ancien refusé) ; (e) le noyau reçoit un identifiant préfixé par le personnage, de sorte que deux sessions ne se heurtent pas.
+- S12. Fichier d'inscriptions : ligne mal formée, compte inconnu du monde, clé en double refusés au démarrage ; fichier absent accepté.
 - S9. Dettes visibles, tests `#[ignore]` : WebAuthn (`webauthn2021`) ; récupération de compte après perte de l'appareil. Leur raison d'être est citée dans l'attribut `ignore`.
 
 ### 7.3 Test de bout en bout (point 11)
 
 Un test d'intégration du crate `server` (cible `end_to_end`) lance le serveur de la tranche verticale sur un port libre de 127.0.0.1, dans un dossier temporaire, puis exécute le vrai client (binaire compilé) dans l'ordre :
 
-1. génération de la clé d'appareil ; inscription par `server enroll` pour `compte-test` ;
+1. génération de la clé d'appareil ; inscription par `server enroll` dans un fichier ; démarrage du serveur sur ce fichier ;
 2. connexion (négociation, défi-réponse) ;
 3. « où suis-je » : la vue cite le lieu 2, dans lequel se trouve le personnage 3 (Alma) ;
 4. écriture : `logbook.entry.add` sur le journal 6, catégorie `navigation`, affirmation `vessel.departure.occurred`, paramètres `vessel` = 5, `base` = « B1 » : acceptée ;
 5. lecture du journal : la vue contient exactement l'entrée écrite, sans identifiant de fait ;
-6. refus : écriture sur le journal 999 (inexistant) : refusé avec le motif `logbook.unknown_logbook`, affiché en français par le `.po` (« Ce journal n'existe pas. », texte à valider) ;
-7. un rejeu volontaire du message de l'étape 4 est refusé avec `auth.replayed_counter`.
+6. refus : écriture sur le journal 999 (inexistant) : refusé avec le motif `logbook.unknown_logbook`, affiché en français par le `.po` (« Ce journal n'existe pas. ») ;
+7. un rejeu volontaire de la trame exacte de l'étape 4 est refusé avec `auth.replayed_counter` ;
+8. idempotence : le client renvoie la même intention (même identifiant, même contenu) dans une trame neuve ; il reçoit la même réponse (`accepted`) et la lecture du journal montre toujours une seule entrée ;
+9. le client envoie le même identifiant avec un contenu différent : refus `protocol.intent_id_reused`, journal inchangé.
 
-Le test échoue si le client affiche un identifiant brut à la place du texte traduit, ou si un identifiant de fait apparaît dans une sortie.
+Le test échoue si le client affiche un identifiant brut à la place du texte traduit, si un identifiant de fait apparaît dans une sortie, ou si `compte-test` apparaît dans une sortie du client ou dans un message reçu (S10). Texte français du refus de l'étape 6, accepté par JF : « Ce journal n'existe pas. ».
 
 ### 7.4 Règles Gherkin
 
@@ -113,21 +130,23 @@ Deux règles proposées, en `@wip`, dans `crates/kernel/tests/features/lecture_e
 
 À confirmer avec les outils de mutation de la phase 1 ; chacune doit faire échouer au moins un test :
 
-- M1. Accepter un compteur égal au dernier. M2. Ne pas inclure la session dans la forme signée. M3. Ne pas inclure le compteur. M4. Ne pas vérifier la signature (accepter toujours). M5. Prendre le personnage dans le message du client. M6. Passer le tick de l'horloge réelle sans le rapport k (k = 1). M7. Laisser l'identifiant de fait dans la vue du journal. M8. Laisser passer un refus sans motif traduit (afficher l'identifiant). M9. Négocier une version non prise en charge. M10. Soumettre l'intention au noyau avant la vérification de la preuve.
+- M1. Accepter un compteur égal au dernier. M2. Ne pas inclure la session dans la forme signée. M3. Ne pas inclure le compteur. M4. Ne pas vérifier la signature (accepter toujours). M5. Prendre le personnage dans le message du client. M6. Passer le tick de l'horloge réelle sans le rapport k (k = 1). M7. Laisser l'identifiant de fait dans la vue du journal. M8. Laisser passer un refus sans motif traduit (afficher l'identifiant). M9. Négocier une version non prise en charge. M10. Soumettre l'intention au noyau avant la vérification de la preuve. M11. Traiter un renvoi identique comme une nouvelle intention (seconde entrée écrite). M12. Accepter un identifiant déjà vu avec un contenu différent. M13. Exclure `intent_id` de l'objet signé. M14. Ne pas préfixer l'identifiant passé au noyau par le personnage. M15. Mettre l'identifiant de compte dans une vue ou un refus. M16. Accepter au démarrage un compte absent du monde.
 
 ## 8. Commandes pour voir tourner le squelette (après le code)
 
 À copier-coller depuis la racine du dépôt, dans deux terminaux. Ces commandes seront exactes une fois le code écrit ; elles sont figées ici pour qu'elles fassent partie de ce que JF valide.
 
-Terminal 1 (serveur) :
+Terminal 1 (préparation, puis serveur) :
 
 ```bash
 export PATH=$HOME/.cargo/bin:$PATH
 export DEMO=$(mktemp -d)
 echo "$DEMO"
 cargo build -p server -p client
+./target/debug/client keygen --out "$DEMO/device.key"          # affiche la clé publique
+./target/debug/server enroll --enrolments "$DEMO/enrolments.jsonl" --account compte-test --public-key <clé affichée>
 ./target/debug/server run --data . --listen 127.0.0.1:8443 \
-  --control-socket "$DEMO/control.sock" --cert-out "$DEMO/cert.pem"
+  --enrolments "$DEMO/enrolments.jsonl" --cert-out "$DEMO/cert.pem"
 ```
 
 Terminal 2 (client ; remplacer le dossier par celui affiché par `echo "$DEMO"`) :
@@ -135,21 +154,20 @@ Terminal 2 (client ; remplacer le dossier par celui affiché par `echo "$DEMO"`)
 ```bash
 export DEMO=/tmp/tmp.XXXXXXXXXX
 C="./target/debug/client --server wss://localhost:8443 --trust $DEMO/cert.pem --key $DEMO/device.key --locale locale/fr.po"
-./target/debug/client keygen --out "$DEMO/device.key"          # affiche la clé publique
-./target/debug/server enroll --control-socket "$DEMO/control.sock" --account compte-test --public-key <clé affichée>
 $C where
-$C logbook-add --logbook 6 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1
+$C logbook-add --id e1 --logbook 6 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1
 $C logbook-read
-$C logbook-add --logbook 999 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1   # refus traduit
+$C logbook-add --id e2 --logbook 999 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1   # refus traduit
 ```
+
+Note : chaque invocation du client ouvre sa propre session ; l'idempotence (renvoi dans la même session) n'est donc pas démontrée par ces commandes mais par le test de bout en bout, qui garde une session ouverte (étapes 8 et 9).
 
 ## 9. Hors périmètre
 
 Persistance ; plusieurs personnages ; plusieurs clients simultanés au-delà de ce que le test exige ; WebAuthn ; récupération ; limitation de débit ; transfert du contrôle ; client graphique ; certificat de confiance publique ; compression ; reprise de session après coupure.
 
-## 10. Questions pour JF
+## 10. Réponses de JF (2026-11-22) et points restants
 
-1. Inscription par socket Unix (proposé) ou par fichier lu au démarrage (section 5) ?
-2. `aws-lc-rs` compile du C : acceptable, ou préférer `ring` malgré son entretien plus lent (section 6) ?
-3. Le texte français du refus de l'étape 6 : « Ce journal n'existe pas. » ?
-4. Le compte de test s'appelle `compte-test` et figure dans les données du monde de référence : acceptable (le compte lui-même, avec ses clés, n'y est pas) ?
+Réponses intégrées : inscription par fichier lu au démarrage (section 5) ; `aws-lc-rs` avec liste des paquets (6.1) ; texte « Ce journal n'existe pas. » accepté ; colonne `id_compte` acceptée, identifiant opaque et test S10 ; identifiant d'intention choisi par le client, signé, idempotent (protocole, section 3) ; défi de 30 s réglable accepté.
+
+Points restants : la décision de transport reste « proposée » et sera validée par JF avec le reste de la spécification ; les risques 1 et 2 (section 6) se vérifient au code, le premier commit de code étant limité au risque 2.

@@ -139,7 +139,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | attribution du contrôle (compte → personnage, chargée à la genèse) | `character.control.assigned` (type de fait proposé) |
 | lecture du journal par un personnage qui n'en détient pas les droits (proposé) | `logbook.reader_not_rights_holder` (motif de refus de requête) |
 | personnage inexistant (proposé) | `character.unknown` (motif de refus de requête) |
-| motifs d'authentification et de protocole (proposés) | `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`, `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed` |
+| motifs d'authentification et de protocole (proposés) | `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`, `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed`, `protocol.intent_id_reused` (identifiant d'intention déjà vu avec un autre contenu), `auth.unknown_account` (compte absent du monde, au démarrage du serveur) |
 
 ## Établissements
 

@@ -1,6 +1,6 @@
 # Composant : protocole du squelette (messages, connexion, forme canonique, rejeu, vues)
 
-- Statut : proposée, à valider par JF (aucun code avant validation)
+- Statut : proposée, à valider par JF (aucun code avant validation) ; révisée le 2026-11-22 après les réponses de JF
 - Date : 2026-11-22
 - Porte visée : G1
 - Origine : décisions de JF du 2026-11-22 ; `docs/decisions/2026-11-22-transport-et-format-du-protocole.md` (proposée) ; suite de `specs/noyau/squelette.md`
@@ -36,9 +36,17 @@ Chaque message du client est une enveloppe de transport (`Frame`) :
 | `body` | selon le type (ci-dessous) |
 | `proof` | signature (base64url) de la forme canonique de la section 4 |
 
-**`intent.submit`** : `body` = `{request, intent: {type, type_version, payload}}`.
+**`intent.submit`** : `body` = `{request, intent_id, intent: {type, type_version, payload}}`.
 - `request` : entier choisi par le client, répété dans la réponse, pour qu'il retrouve sa demande.
-- `intent` : l'intention telle que le schéma `schemas/intents/logbook.entry.add.v1.schema.json` la décrit (charge utile `logbook`, `category`, `claim`). Aucun champ `character`, `origin`, `intent_id`, `auth` : le serveur les remplit (personnage du compte, `origin: player`, identifiant d'intention par compteur du serveur, `auth` reprise de l'enveloppe). L'enveloppe d'intention validée (`envelope.schema.json`) n'est pas modifiée. Un champ en trop est refusé (`protocol.malformed`).
+- `intent_id` : identifiant choisi par le client (grammaire `^[A-Za-z0-9_-]{1,64}$`), dans l'objet signé. Voir l'idempotence ci-dessous.
+- `intent` : l'intention telle que le schéma `schemas/intents/logbook.entry.add.v1.schema.json` la décrit (charge utile `logbook`, `category`, `claim`). Aucun champ `character`, `origin`, `auth` : le serveur les remplit (personnage du compte, `origin: player`, `auth` reprise de l'enveloppe). Le `intent_id` de l'enveloppe d'intention est celui du client préfixé par le personnage (`<personnage>:<identifiant>`), de sorte qu'un client ne peut pas heurter les identifiants d'un autre. L'enveloppe d'intention validée (`envelope.schema.json`) n'est pas modifiée. Un champ en trop est refusé (`protocol.malformed`).
+
+**Idempotence** (décision de JF ; l'enveloppe la prévoit). Le serveur garde, par session, pour chaque `intent_id` vu : la forme canonique de `intent` et la réponse donnée.
+- Identifiant jamais vu : traitement normal, réponse mémorisée.
+- Identifiant déjà vu, `intent` de même forme canonique : le serveur renvoie la réponse déjà donnée (avec le `request` de la trame courante), n'appelle pas le noyau, n'écrit rien. Le renvoi est une trame neuve : il porte un compteur neuf, vérifié comme les autres.
+- Identifiant déjà vu, `intent` différente : `refusal` `protocol.intent_id_reused`, sans appel au noyau. La réponse mémorisée n'est pas changée.
+- La mémoire dure autant que la session. Une intention renvoyée dans une autre session est une nouvelle intention (limite assumée : le squelette n'a pas de persistance).
+- Seules les intentions qui ont atteint le noyau sont mémorisées ; un refus d'authentification ou de forme ne l'est pas.
 - Le serveur ne passe l'intention au noyau qu'après vérification de la preuve et du compteur. Il fournit le tick (squelette.md, section 3).
 
 **`query`** : `body` = `{request, query: "logbook.read" | "character.where"}`.
@@ -47,7 +55,7 @@ Réponses du serveur :
 
 - `intent.result` : `{request, outcome: "accepted"}` ou `{request, outcome: "rejected", reason}`. `reason` est l'identifiant du motif du noyau (`IntentRejection::reason()`), jamais un texte ni un détail.
 - `view` : `{request, view: "<nom>", …champs de la vue}`, conforme à `schemas/views/<nom>.schema.json`.
-- `refusal` : `{request?, reason}`. Motifs de protocole et d'authentification (liste fermée) : `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed`, `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`. Un refus d'une requête (lecture refusée par le noyau) porte le motif du noyau, par exemple `logbook.original_unreachable`.
+- `refusal` : `{request?, reason}`. Motifs de protocole et d'authentification (liste fermée) : `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed`, `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`, `protocol.intent_id_reused`. Un refus d'une requête (lecture refusée par le noyau) porte le motif du noyau, par exemple `logbook.original_unreachable`.
 
 Un refus ne porte que son motif : ni le champ fautif, ni la valeur attendue, ni le compteur courant (pour ne rien révéler à celui qui sonde).
 
@@ -95,8 +103,10 @@ Cas de la lecture du journal : la requête vise le journal dont le compte tient 
 
 Textes : le client traduit chaque `message_id`, motif et nom de vue par `locale/fr.po` (msgid en anglais, A12). Un identifiant sans traduction s'affiche tel quel avec un avertissement sur la sortie d'erreur ; le test de bout en bout, lui, échoue si le refus attendu n'est pas traduit.
 
-## 7. Questions pour JF
+Aucune vue ni aucun refus ne contient l'identifiant de compte, opaque et jamais une donnée personnelle (squelette.md, section 4 ; test S10).
 
-1. Le serveur attribue l'identifiant d'intention (compteur du serveur, déterministe par ordre d'arrivée) : acceptable, ou doit-il venir du client ? Proposition : serveur, pour qu'un client ne puisse pas collisionner les identifiants d'un autre.
-2. Le défi expire après 30 s : acceptable comme valeur de configuration ?
-3. Le noyau doit offrir une consultation `controlled_character(account)` et une lecture de journal par personnage ; elles font partie du code de l'étape suivante, avec le fait `character.control.assigned`.
+## 7. Réponses de JF et point restant
+
+Intégrées : identifiant d'intention choisi par le client et signé, avec idempotence (section 3) ; défi de 30 s réglable (section 2).
+
+Point restant, pour le code de l'étape suivante : le noyau doit offrir `controlled_character(account)` et une lecture de journal par personnage, avec le fait `character.control.assigned`.
