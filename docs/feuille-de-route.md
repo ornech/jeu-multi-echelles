@@ -83,7 +83,7 @@ flowchart LR
 - **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes).
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** :
-  - la règle reproduit au moins deux motifs de son cas historique ;
+  - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`) ;
   - le sous-agent `verificateur-sources` ne signale rien de bloquant.
 
 ### Phase 3 — Croyances, provenance, actions

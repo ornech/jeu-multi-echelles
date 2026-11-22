@@ -3,7 +3,7 @@
 - **Date** : 2026-11-22
 - **Statut** : acceptée
 - **Modifie** : `2026-11-20-arbitrages-cas-usage.md` (section 5, feuille de route : ordre des étapes de la phase 1)
-- **Concerne** : `docs/feuille-de-route.md` (étape en cours, tableau « De la décision au code », objectif de la phase 1) ; `docs/architecture.md` §3 (méthode) ; `CLAUDE.md` (plafond des spécifications, abandon de l'outil d'état) ; `specs/outils/etat-du-projet.md` (abandonnée)
+- **Concerne** : `docs/feuille-de-route.md` (étape en cours, tableau « De la décision au code », objectif de la phase 1) ; `docs/architecture.md` §3 (méthode) ; `CLAUDE.md` (plafond des spécifications, abandon de l'outil d'état) ; `specs/outils/etat-du-projet.md` (abandonnée) ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md` (frontière des règles)
 - **Origine** : décisions de JF du 2026-11-22
 
 ## 1. Problème
@@ -52,9 +52,9 @@ Statut : DÉCIDÉ par JF le 2026-11-22.
 - Tests Rust : les garanties techniques (déterminisme, conservation, hasard, performances, banc G1).
 - Une règle écrite dans un `.feature` n'est jamais reformulée en prose : le Markdown donne la source et la justification, puis renvoie à l'identifiant du scénario.
 
-**F2. Besoins à deux niveaux.** Le carnet liste chaque besoin en une ligne « En tant que…, je veux…, afin de… », avec un identifiant ; il est complet dès maintenant. Les scénarios Gherkin détaillés ne s'écrivent qu'au démarrage du module (juste à temps).
+**F2. Besoins à deux niveaux.** La liste des besoins (backlog) recense chaque besoin en une ligne « En tant que…, je veux…, afin de… », avec un identifiant ; il est complet dès maintenant. Les scénarios Gherkin détaillés ne s'écrivent qu'au démarrage du module (juste à temps).
 
-**F3. Cas historiques de validation.** Un cas historique est un scénario (Plan du scénario et Exemples). Chaque ligne d'exemple cite sa source.
+**F3. Cas historiques de validation.** Un motif à reproduire, extrait d'un cas historique, est un scénario ou une ligne d'exemples (Plan du scénario et Exemples). Chaque ligne cite la source du cas historique ; une règle exige au moins deux motifs, extraits d'au moins un cas historique sourcé (`docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`).
 
 **F4. Résultat aléatoire.** Le scénario fixe la graine, ou vérifie des bornes sur N exécutions. Le choix est justifié dans le scénario.
 
@@ -71,7 +71,7 @@ Emplacement des `.feature` : un dossier unique, à côté du crate qui exécute 
 
 **F8. Hors champ de Gherkin.** L'intérêt du jeu ne se vérifie pas par un scénario : prototype papier (D5), puis tests avec des joueurs.
 
-**Frontière des règles.** La répartition entre `regles/`, `.feature` et décision est consignée dans une décision distincte, « Frontière des règles » (à consigner, en attente de l'arbitrage de JF sur les divergences relevées). Elle modifie la constitution de `CLAUDE.md`.
+**Frontière des règles.** La constitution des règles de jeu et la répartition entre `regles/`, `.feature` et décision sont consignées dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.
 
 **Sources** : [@adzic2011sbe] ; [@nicieja2017gherkin] ; [@cucumberrs]. Statut a-verifier.
 

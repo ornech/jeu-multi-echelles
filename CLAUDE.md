@@ -14,7 +14,7 @@ Formats : Markdown = le pourquoi, Gherkin (`.feature`) = ce qui est attendu, tes
 L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandonnée) : aucun travail dessus.
 
 ## Règles non négociables
-- Aucune règle de jeu sans source. Une règle vit dans `regles/` (données), avec `source` et `cas_historique_de_validation`. Seule exception : la fiction documentée, provisoire (voir « Portée du réalisme »).
+- Règles de jeu : constitution et frontière `regles/` / `.feature` / décision dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`. Aucune règle sans source ; seule exception : la fiction documentée, provisoire (voir « Portée du réalisme »).
 - Ne jamais inventer une référence. Une source non vérifiée est marquée « à vérifier ».
 - Le canal transporte des faits horodatés, jamais des coefficients. Seul le moteur du monde calcule les conséquences.
 - Le noyau est déterministe : hasard à compteur (graine, entité, région ou bulle, tick local, type de tirage), jamais de générateur à état global.
@@ -65,7 +65,7 @@ L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandon
 - Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
 - La physique du cadre peut comporter des exceptions fictives, uniquement celles consignées dans `docs/decisions/`. Ne jamais en introduire d'autre.
 - Les hypothèses technologiques consignées (propulsion par fusion, longévité, matériaux durables) ne sont pas des exceptions à la physique ; elles se limitent à ce que leurs décisions décrivent.
-- Exception encadrée : une règle juridique dont aucune source n'est disponible peut être consignée comme *fiction documentée, provisoire*. Elle est marquée comme telle dans sa fiche et dans `regles/`, liste ce qui manque pour la sourcer, et est remplacée par `/changer-decision` dès qu'une source est trouvée. Cette exception ne s'étend ni aux comportements sociaux, économiques, militaires ou politiques, ni à la physique du cadre.
+- Exception encadrée (fiction documentée, provisoire) : R5 de `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.
 
 ## Vérification
 - Avant chaque commit : `bash tools/verifier.sh` (tests Rust, tests Python, `tools/check_docs.py`). Elle n'ignore jamais un échec, affiche le nombre de tests de chaque suite ; 0 test est accepté tant qu'aucun crate Rust n'existe, ensuite un crate sans test la fait échouer.

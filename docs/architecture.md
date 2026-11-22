@@ -53,8 +53,7 @@ L'agent IA code ; JF écrit et valide les spécifications, les sources et les te
 
 Principes :
 
-- Aucune règle de jeu sans source ; une source se cite par sa clé de `docs/sources.bib` avec la page.
-- Le moteur lit les règles, il ne les contient pas : les paramètres sourcés sont des données.
+- Règles de jeu (source, données, validation) : `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.
 - La logique est séparée de l'affichage.
 - Toute activité du joueur spécifiée nomme ses décisions intéressantes (arbitrage, incertitude, conséquences durables) ; sinon, elle est déléguée ou automatisée.
 - L'IA ne décide pas de la conception : une ambiguïté se résout par une question.

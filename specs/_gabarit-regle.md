@@ -18,13 +18,12 @@
 - Faits produits sur le canal
 
 ## Sources
-- Source principale : auteur, titre, année, page
+- Source principale : clé de `docs/sources.bib` et page
+- Fiction documentée, provisoire : non | oui (ce qui manque pour la sourcer)
 - Passage du texte au modèle : ce qui est repris, ce qui est simplifié
 
 ## Validation
-- Cas historique de validation :
-- Motifs à reproduire (au moins deux) :
-- Tests d'acceptation :
+- Scénarios de validation (identifiants ; au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé) : voir `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`
 
 ## Décisions du joueur (si la règle concerne une activité du joueur)
 - Décision(s) intéressante(s) : arbitrage, incertitude, conséquences durables

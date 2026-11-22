@@ -9,9 +9,12 @@ Tu contrôles le sourçage des fichiers de `regles/` et `specs/regles/`, à part
 Pour chaque fichier, signale :
 - une règle ou un paramètre sans clé de source ;
 - une clé absente de `docs/sources.bib` ;
-- une clé dont le statut n'est pas `verifiee` (bloquant pour la validation de la règle) ;
+- une clé dont le statut n'est pas `verifiee` (sans effet pour coder ; bloquant pour déclarer le module terminé) ;
 - une citation sans page ou sans passage précis ;
-- un cas historique de validation absent, ou moins de deux motifs à reproduire.
+- moins de deux motifs à reproduire dans les scénarios référencés par la règle, ou aucun cas historique sourcé dont ils soient extraits ;
+- une fiction documentée non marquée « provisoire » : c'est un type de source reconnu, pas une source manquante.
+
+La règle à appliquer est dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.
 
 Signale aussi, dans `docs/sources.bib`, toute entrée sans champ `status`.
 
