@@ -415,6 +415,17 @@ fn entry_emitted_by(world: &mut KernelWorld, fact_type: String, author: String) 
     assert_eq!(Some(*logbook), world.kernel.logbook_of_vessel(vessel));
 }
 
+#[then(expr = "la catégorie de l'entrée est {string}")]
+fn entry_category_is(world: &mut KernelWorld, category: String) {
+    let FactPayload::LogbookEntryRecorded {
+        category: actual, ..
+    } = world.caused_entry().payload()
+    else {
+        panic!("not a logbook entry");
+    };
+    assert_eq!(actual, &category);
+}
+
 #[then(expr = "le message de l'entrée est {string}")]
 fn entry_message_is(world: &mut KernelWorld, message: String) {
     assert_eq!(world.robot_form().0, message.as_str());

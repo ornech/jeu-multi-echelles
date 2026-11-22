@@ -108,20 +108,23 @@ impl Kernel {
         tick: u64,
         payload: FactPayload,
     ) -> Result<&Fact, SubmitError> {
-        if payload.is_creation() {
-            return self
-                .record_creation(tick, payload)
-                .map_err(SubmitError::Creation);
-        }
-        if !payload.is_emitted_by_world_engine() {
-            return Err(SubmitError::EmitterNotAllowed);
-        }
-        let id = self
-            .log
-            .append(tick, None, payload)
-            .map_err(SubmitError::Log)?
-            .id()
-            .to_string();
+        // Every world fact goes through the protocol of the robot, creation
+        // facts included: `react` decides, by its exhaustive match.
+        let id = if payload.is_creation() {
+            self.record_creation(tick, payload)
+                .map_err(SubmitError::Creation)?
+                .id()
+                .to_string()
+        } else {
+            if !payload.is_emitted_by_world_engine() {
+                return Err(SubmitError::EmitterNotAllowed);
+            }
+            self.log
+                .append(tick, None, payload)
+                .map_err(SubmitError::Log)?
+                .id()
+                .to_string()
+        };
         self.react(&id)?;
         Ok(self
             .log

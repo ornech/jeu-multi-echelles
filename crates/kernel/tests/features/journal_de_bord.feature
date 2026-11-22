@@ -25,7 +25,8 @@ Fonctionnalité: Journal de bord du joueur
   pour les tâches quotidiennes de gestion d'un appareil, selon un protocole connu des robots »).
   Le joueur annote ; il n'en modifie aucune entrée (OC 8).
 
-  Règle: Les entrées du robot sont des identifiants de message avec paramètres (JB, OC 5 ; exigence A12)
+  Règle: Le robot consigne, par réaction, les faits que son protocole désigne, sous forme d'identifiant de message avec paramètres (JB, OC 5, consignation-reactive-du-robot ; exigence A12)
+    # Validée par JF le 2026-11-22
 
     Exemple: Le robot consigne un décollage
       Étant donné le vaisseau "Aube"
@@ -33,16 +34,14 @@ Fonctionnalité: Journal de bord du joueur
       Et le robot "R1", qui sert le journal de "Alma"
       Quand le fait "vessel.departure.occurred" est enregistré pour "Aube", depuis "B1", au tick 100
       Alors le fait "logbook.entry.recorded" est émis avec l'auteur "R1"
+      Et la catégorie de l'entrée est "navigation"
       Et le message de l'entrée est "decollage"
       Et le paramètre "base" de l'entrée vaut "B1"
       Et le paramètre "tick" de l'entrée vaut 100
       Et l'entrée a pour cause le fait de décollage
 
     Exemple: Un fait du monde que le protocole ne désigne pas ne produit aucune entrée
-      # Le protocole de consignation ne désigne que "vessel.departure.occurred". Les faits du monde que le
-      # moteur peut écrire sont le décollage et les faits de création ; la création d'un lieu est celui
-      # qui n'a aucun rapport avec le vaisseau ni avec son journal : l'absence d'entrée ne peut venir
-      # que du protocole, non d'un lien avec le vaisseau.
+      # Le protocole du robot ne désigne pas la création d'un lieu.
       Étant donné le vaisseau "Aube"
       Et le journal de "Alma", dont l'original est à bord de "Aube"
       Et le robot "R1", qui sert le journal de "Alma"

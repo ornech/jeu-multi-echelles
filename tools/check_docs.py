@@ -196,6 +196,24 @@ def check_spec_length():
                 print(f"DETTE CONNUE : {rel} : {words} mots, au-delà du plafond de {MAX_SPEC_WORDS} (à découper quand on y retouche)")
 
 
+def check_validated_rules_not_wip():
+    """Une règle marquée « Validée par JF » ne porte pas l'étiquette @wip (workflow-gherkin, section 9)."""
+    for path in sorted((ROOT / "crates").rglob("*.feature")):
+        lines = read(path).splitlines()
+        rel = path.relative_to(ROOT).as_posix()
+        for i, line in enumerate(lines):
+            if not line.strip().startswith("Règle:"):
+                continue
+            after = lines[i + 1].strip() if i + 1 < len(lines) else ""
+            if not after.startswith("# Validée par JF"):
+                continue
+            j = i - 1
+            while j >= 0 and lines[j].strip().startswith("@"):
+                if "@wip" in lines[j].split():
+                    error(f"{rel}:{i + 1} : règle marquée « Validée par JF » mais étiquetée @wip")
+                j -= 1
+
+
 def main():
     check_decision_index()
     check_decision_statuses()
@@ -206,6 +224,7 @@ def main():
     check_cited_keys(entries)
     check_json_and_schemas()
     check_spec_length()
+    check_validated_rules_not_wip()
 
     for message in warnings:
         print(f"AVERTISSEMENT : {message}")
