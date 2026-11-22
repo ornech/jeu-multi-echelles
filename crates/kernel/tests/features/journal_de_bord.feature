@@ -31,8 +31,24 @@ Fonctionnalité: Journal de bord du joueur
       Étant donné le vaisseau "Aube"
       Et le journal de "Alma", dont l'original est à bord de "Aube"
       Et le robot "R1", qui sert le journal de "Alma"
-      Quand le fait "vessel.departure.occurred" est enregistré pour "Aube"
-      Alors le fait "logbook.entry.recorded" est émis avec l'auteur "R1", le message "decollage", ses paramètres et la causalité vers le fait de décollage
+      Quand le fait "vessel.departure.occurred" est enregistré pour "Aube", depuis "B1", au tick 100
+      Alors le fait "logbook.entry.recorded" est émis avec l'auteur "R1"
+      Et le message de l'entrée est "decollage"
+      Et le paramètre "base" de l'entrée vaut "B1"
+      Et le paramètre "tick" de l'entrée vaut 100
+      Et l'entrée a pour cause le fait de décollage
+
+    Exemple: Un fait du monde que le protocole ne désigne pas ne produit aucune entrée
+      # Le protocole de consignation ne désigne que "vessel.departure.occurred". Les faits du monde que le
+      # moteur peut écrire sont le décollage et les faits de création ; la création d'un lieu est celui
+      # qui n'a aucun rapport avec le vaisseau ni avec son journal : l'absence d'entrée ne peut venir
+      # que du protocole, non d'un lien avec le vaisseau.
+      Étant donné le vaisseau "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et le robot "R1", qui sert le journal de "Alma"
+      Quand le fait "place.creation.completed" est enregistré pour le lieu "Quai 7"
+      Alors le fait "place.creation.completed" est bien enregistré
+      Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
   @wip
   Règle: Le joueur peut ajouter une entrée fausse (JB, point 2)

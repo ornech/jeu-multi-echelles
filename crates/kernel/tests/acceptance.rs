@@ -23,6 +23,8 @@ struct KernelWorld {
     vessel: Option<EntityId>,
     /// Test-side memory: logbook holder name -> vessel name (steps B and C).
     original_of: BTreeMap<String, String>,
+    /// Number of entries of the logbook before the world fact (refused example).
+    entries_before: usize,
 }
 
 impl Default for KernelWorld {
@@ -35,6 +37,7 @@ impl Default for KernelWorld {
             cause_id: None,
             vessel: None,
             original_of: BTreeMap::new(),
+            entries_before: 0,
         }
     }
 }
@@ -307,30 +310,100 @@ fn world_fact_is_recorded(world: &mut KernelWorld, fact_type: String, vessel: St
     world.vessel = Some(vessel);
 }
 
-#[then(
-    expr = "le fait {string} est émis avec l'auteur {string}, le message {string}, ses paramètres et la causalité vers le fait de décollage"
-)]
-fn entry_emitted_by_the_robot(
+/// The departure of a vessel, with the base and the tick it carries.
+#[when(expr = "le fait {string} est enregistré pour {string}, depuis {string}, au tick {int}")]
+fn departure_is_recorded(
     world: &mut KernelWorld,
     fact_type: String,
-    author: String,
-    message: String,
+    vessel: String,
+    base: String,
+    tick: u64,
 ) {
-    let author = world.known_id(&author);
-    let cause = world.cause_id.clone().expect("no departure recorded");
-    let entry = world
+    assert_eq!(
+        fact_type, "vessel.departure.occurred",
+        "unsupported fact type"
+    );
+    let vessel = world.known_id(&vessel);
+    world.tick = tick;
+    let fact = world
         .kernel
-        .fact_log()
-        .iter()
-        .find(|f| f.causation() == Some(cause.as_str()))
-        .expect("no fact caused by the departure");
+        .record_world_fact(tick, FactPayload::VesselDepartureOccurred { vessel, base })
+        .expect("the world fact must be recorded");
+    world.cause_id = Some(fact.id().to_string());
+    world.vessel = Some(vessel);
+}
+
+/// A world fact that the robot protocol does not designate: the creation of
+/// a place (the protocol designates `vessel.departure.occurred` only).
+#[when(expr = "le fait {string} est enregistré pour le lieu {string}")]
+fn place_fact_is_recorded(world: &mut KernelWorld, fact_type: String, place: String) {
+    assert_eq!(
+        fact_type, "place.creation.completed",
+        "unsupported fact type"
+    );
+    let vessel = world
+        .vessel_of_first_logbook()
+        .expect("a logbook must exist before");
+    let logbook = world
+        .kernel
+        .logbook_of_vessel(vessel)
+        .expect("no logbook in the vessel");
+    world.entries_before = world.kernel.logbook_entries(logbook).count();
+    let place_id = world.id_of(&place);
+    let fact = world
+        .kernel
+        .record_world_fact(
+            world.tick,
+            FactPayload::PlaceCreationCompleted {
+                place: place_id,
+                enclosing_place: None,
+                reason: REASON.to_string(),
+            },
+        )
+        .expect("the world fact must be recorded");
+    world.cause_id = Some(fact.id().to_string());
+    world.vessel = Some(vessel);
+}
+
+impl KernelWorld {
+    fn vessel_of_first_logbook(&self) -> Option<EntityId> {
+        let vessel = self.original_of.values().next()?;
+        self.ids.get(vessel).copied()
+    }
+
+    /// The fact the departure caused: the entry of the robot.
+    fn caused_entry(&self) -> &kernel::Fact {
+        let cause = self.cause_id.as_deref().expect("no world fact recorded");
+        self.kernel
+            .fact_log()
+            .iter()
+            .find(|f| f.causation() == Some(cause))
+            .expect("no fact caused by the departure")
+    }
+
+    /// Message identifier and parameters of the robot form of the entry.
+    fn robot_form(&self) -> (&str, &BTreeMap<String, String>) {
+        let FactPayload::LogbookEntryRecorded { content, .. } = self.caused_entry().payload()
+        else {
+            panic!("not a logbook entry");
+        };
+        let EntryContent::Robot { message_id, params } = content else {
+            panic!("a robot writes the robot form");
+        };
+        (message_id.as_str(), params)
+    }
+}
+
+#[then(expr = "le fait {string} est émis avec l'auteur {string}")]
+fn entry_emitted_by(world: &mut KernelWorld, fact_type: String, author: String) {
+    let author = world.known_id(&author);
+    let entry = world.caused_entry();
     assert_conforms_to_schema(entry);
     assert_eq!(entry.fact_type(), fact_type);
     assert_eq!(entry.executor(), Some(author));
     let FactPayload::LogbookEntryRecorded {
         logbook,
         author: actual,
-        content,
         ..
     } = entry.payload()
     else {
@@ -340,13 +413,61 @@ fn entry_emitted_by_the_robot(
     // The entry goes into the logbook whose original is in the vessel.
     let vessel = world.vessel.expect("no vessel recorded");
     assert_eq!(Some(*logbook), world.kernel.logbook_of_vessel(vessel));
-    let EntryContent::Robot { message_id, params } = content else {
-        panic!("a robot writes the robot form");
-    };
-    assert_eq!(message_id, message.as_str());
-    // The parameters come from the departure fact: its base and its tick.
-    assert_eq!(params.get("base").map(String::as_str), Some("B1"));
-    assert_eq!(params.get("tick"), Some(&world.tick.to_string()));
+}
+
+#[then(expr = "le message de l'entrée est {string}")]
+fn entry_message_is(world: &mut KernelWorld, message: String) {
+    assert_eq!(world.robot_form().0, message.as_str());
+}
+
+#[then(expr = "le paramètre {string} de l'entrée vaut {string}")]
+fn entry_text_param_is(world: &mut KernelWorld, name: String, value: String) {
+    assert_eq!(
+        world.robot_form().1.get(&name).map(String::as_str),
+        Some(value.as_str())
+    );
+}
+
+#[then(expr = "le paramètre {string} de l'entrée vaut {int}")]
+fn entry_number_param_is(world: &mut KernelWorld, name: String, value: u64) {
+    assert_eq!(
+        world.robot_form().1.get(&name).map(String::as_str),
+        Some(value.to_string().as_str())
+    );
+}
+
+#[then("l'entrée a pour cause le fait de décollage")]
+fn entry_is_caused_by_the_departure(world: &mut KernelWorld) {
+    let cause = world.cause_id.clone().expect("no departure recorded");
+    let departure = world
+        .kernel
+        .fact_log()
+        .iter()
+        .find(|f| f.id() == cause)
+        .expect("departure not in the log");
+    assert_eq!(departure.fact_type(), "vessel.departure.occurred");
+    assert_eq!(world.caused_entry().causation(), Some(cause.as_str()));
+}
+
+#[then(expr = "le fait {string} est bien enregistré")]
+fn fact_is_recorded(world: &mut KernelWorld, fact_type: String) {
+    let cause = world.cause_id.clone().expect("no world fact recorded");
+    let fact = world
+        .kernel
+        .fact_log()
+        .iter()
+        .find(|f| f.id() == cause)
+        .expect("the fact is not in the log");
+    assert_eq!(fact.fact_type(), fact_type);
+}
+
+#[then(expr = "le journal de {string} ne reçoit aucune nouvelle entrée")]
+fn logbook_receives_nothing(world: &mut KernelWorld, holder: String) {
+    let logbook = world.known_id(&format!("journal de {holder}"));
+    assert_eq!(
+        world.kernel.logbook_entries(logbook).count(),
+        world.entries_before
+    );
 }
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;
