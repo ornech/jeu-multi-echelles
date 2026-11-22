@@ -1,6 +1,6 @@
 # Composant : protocole du squelette (messages, connexion, forme canonique, rejeu, vues)
 
-- Statut : proposée, à valider par JF (aucun code avant validation) ; révisée le 2026-11-22 après les réponses de JF
+- Statut : proposée, à valider par JF (aucun code avant validation) ; révisée le 2026-11-22 après les réponses de JF, puis après sa décision sur l'idempotence
 - Date : 2026-11-22
 - Porte visée : G1
 - Origine : décisions de JF du 2026-11-22 ; `docs/decisions/2026-11-22-transport-et-format-du-protocole.md` (proposée) ; suite de `specs/noyau/squelette.md`
@@ -38,18 +38,23 @@ Chaque message du client est une enveloppe de transport (`Frame`) :
 
 **`intent.submit`** : `body` = `{request, intent_id, intent: {type, type_version, payload}}`.
 - `request` : entier choisi par le client, répété dans la réponse, pour qu'il retrouve sa demande.
-- `intent_id` : identifiant choisi par le client (grammaire `^[A-Za-z0-9_-]{1,64}$`), dans l'objet signé. Voir l'idempotence ci-dessous.
-- `intent` : l'intention telle que le schéma `schemas/intents/logbook.entry.add.v1.schema.json` la décrit (charge utile `logbook`, `category`, `claim`). Aucun champ `character`, `origin`, `auth` : le serveur les remplit (personnage du compte, `origin: player`, `auth` reprise de l'enveloppe). Le `intent_id` de l'enveloppe d'intention est celui du client préfixé par le personnage (`<personnage>:<identifiant>`), de sorte qu'un client ne peut pas heurter les identifiants d'un autre. L'enveloppe d'intention validée (`envelope.schema.json`) n'est pas modifiée. Un champ en trop est refusé (`protocol.malformed`).
+- `intent_id` : identifiant choisi par le client (grammaire `^[A-Za-z0-9_-]{1,64}$`), dans l'objet signé. Voir l'idempotence ci-dessous. Le renvoi après une coupure réseau garde le même identifiant.
+- `intent` : l'intention telle que le schéma `schemas/intents/logbook.entry.add.v1.schema.json` la décrit (charge utile `logbook`, `category`, `claim`). Aucun champ `character`, `origin`, `auth` : le serveur les remplit (personnage du compte, `origin: player`, `auth` reprise de l'enveloppe). Le `intent_id` de l'enveloppe d'intention est celui du client préfixé par le personnage (`<personnage>:<identifiant>`) : voir « Préfixe » ci-dessous. L'enveloppe d'intention validée (`envelope.schema.json`) n'est pas modifiée. Un champ en trop est refusé (`protocol.malformed`).
 
-**Idempotence** (décision de JF ; l'enveloppe la prévoit). Le serveur garde, par session, pour chaque `intent_id` vu : la forme canonique de `intent` et la réponse donnée.
-- Identifiant jamais vu : traitement normal, réponse mémorisée.
-- Identifiant déjà vu, `intent` de même forme canonique : le serveur renvoie la réponse déjà donnée (avec le `request` de la trame courante), n'appelle pas le noyau, n'écrit rien. Le renvoi est une trame neuve : il porte un compteur neuf, vérifié comme les autres.
-- Identifiant déjà vu, `intent` différente : `refusal` `protocol.intent_id_reused`, sans appel au noyau. La réponse mémorisée n'est pas changée.
-- La mémoire dure autant que la session. Une intention renvoyée dans une autre session est une nouvelle intention (limite assumée : le squelette n'a pas de persistance).
-- Seules les intentions qui ont atteint le noyau sont mémorisées ; un refus d'authentification ou de forme ne l'est pas.
-- Le serveur ne passe l'intention au noyau qu'après vérification de la preuve et du compteur. Il fournit le tick (squelette.md, section 3).
+**Idempotence** (décision de JF du 2026-11-22). La mémoire des intentions traitées est le journal de faits, pas la session. Un fait produit par une intention porte son identifiant (`produced_by`) ; le renvoi d'un identifiant, dans n'importe quelle session (après une coupure, par exemple), est reconnu dans le journal. Le serveur ne garde aucune mémoire d'intentions.
 
-**`query`** : `body` = `{request, query: "logbook.read" | "character.where"}`.
+*Où se compare le contenu.* Le fait enregistré contient déjà tout ce que l'intention a demandé : pour `logbook.entry.add`, `logbook`, `category`, `claim` et l'auteur (le personnage) sont ceux du fait `logbook.entry.recorded`. Aucune empreinte n'est stockée ni ajoutée au format des faits (`2026-11-20-format-des-faits.md` reste intact). La comparaison dérive de `produced_by` : le noyau cherche le fait dont `produced_by` est l'identifiant, traduit l'intention reçue en la charge utile qu'elle produirait (la même traduction que pour l'enregistrer), et compare cette charge utile et l'auteur à ceux du fait. Une intention renvoyée est donc « de même contenu » si elle produirait le même fait. Règle pour les types d'intention futurs : un type dont le fait ne porte pas tout le contenu de l'intention doit, dans sa spécification, dire où le reste est conservé ; sinon il ne peut pas être idempotent.
+
+*Consultation du noyau (à écrire à l'étape de code, avec sa spécification).* `intent_status(&Intent) -> IntentStatus`, pure, sans écriture : `Unknown` (aucun fait ne porte cet identifiant), `Same(fait)` ou `Different(fait)`. Le noyau ne connaît ni comptes ni sessions et ne produit aucun motif `protocol.*` : le serveur décide.
+
+*Traitement par le serveur*, après vérification de la preuve et du compteur (section 4) :
+- `Unknown` : le serveur soumet l'intention au noyau. La consultation et la soumission se font sous le même verrou du noyau, pour que deux sessions qui envoient le même identifiant en même temps n'écrivent pas deux entrées.
+- `Same` : le serveur répond `{request, outcome: "accepted"}`, reconstruit depuis le fait existant, sans appeler la soumission et sans écrire. Le renvoi est une trame neuve : il porte un compteur neuf, vérifié comme les autres, et la réponse porte le `request` de la trame courante.
+- `Different` : `refusal` `protocol.intent_id_reused`, sans écriture. Le fait existant n'est pas touché.
+
+*Refus : seul un refus significatif devient un fait* (`2026-11-20-format-des-faits.md`, section 3 : « y compris un refus significatif (une tentative de vol échouée) »). Un refus sans conséquence dans le monde n'est pas inscrit, y compris tout refus de `logbook.entry.add` (journal inconnu, droits, lieu) et tout refus d'authentification ou de forme. Conséquence voulue : un renvoi après un tel refus n'est pas reconnu, il est réexaminé comme une intention neuve, sans risque d'effet double puisque rien n'a été écrit, et son résultat peut différer si le monde a changé. Un identifiant refusé sans conséquence peut donc être réutilisé avec un contenu différent. Aucune intention du squelette ne produit de refus significatif. La première qui en produira un devra aussi dire comment la réponse `rejected` est reconstruite depuis le fait (le motif y sera conservé) ; la même règle d'idempotence s'appliquera alors.
+
+*Préfixe de l'identifiant transmis au noyau : le personnage, pas le compte.* L'identifiant du noyau est `<personnage>:<identifiant du client>`. Raisons : (1) l'identifiant est inscrit dans le journal du monde, et le personnage est l'entité du monde, stable, auteur du fait, alors que le compte est une notion du serveur que le noyau ignore ; (2) si le contrôle du personnage passe à un autre compte (succession, transmission), les identifiants déjà inscrits restent reconnus et ne se heurtent pas à ceux du nouveau contrôleur ; (3) un préfixe par compte rendrait le renvoi d'une intention antérieure au transfert « inconnu » et ferait écrire une seconde entrée. Conséquence acceptée : le nouveau compte qui renvoie un identifiant du précédent avec le même contenu reçoit « accepté » (information minimale, déjà vraie du personnage qu'il contrôle) ; avec un contenu différent, `protocol.intent_id_reused`. Le transfert est hors du squelette ; ce choix est testé avec un double de test de `controlled_character` (S11 f).
 
 Réponses du serveur :
 
@@ -107,6 +112,6 @@ Aucune vue ni aucun refus ne contient l'identifiant de compte, opaque et jamais 
 
 ## 7. Réponses de JF et point restant
 
-Intégrées : identifiant d'intention choisi par le client et signé, avec idempotence (section 3) ; défi de 30 s réglable (section 2).
+Intégrées : identifiant d'intention choisi par le client et signé, avec idempotence portée par le journal de faits (section 3) ; défi de 30 s réglable (section 2).
 
-Point restant, pour le code de l'étape suivante : le noyau doit offrir `controlled_character(account)` et une lecture de journal par personnage, avec le fait `character.control.assigned`.
+Point restant, pour le code de l'étape suivante : le noyau doit offrir `controlled_character(account)`, `intent_status(intent)` et une lecture de journal par personnage, avec le fait `character.control.assigned`. Chacune aura sa spécification avant son code.

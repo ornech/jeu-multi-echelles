@@ -5,7 +5,7 @@
 - **Ferme** : le point ouvert « Transport et format de sérialisation des messages » de `2026-11-20-frontiere-client.md` (sans réécrire cette décision)
 - **Concerne** : `2026-11-20-authentification.md` (section 5) ; `2026-11-20-frontiere-client.md` (section 1) ; exigences A12, A15
 - **Origine** : décisions de JF du 2026-11-22 (squelette client–serveur–noyau, points 1 à 3)
-- **Révision** : 2026-11-22, après les réponses de JF aux six questions de la spécification ; reste « proposée »
+- **Révision** : 2026-11-22, après les réponses de JF aux six questions de la spécification, puis après sa décision sur l'idempotence ; reste « proposée »
 - **Spécification** : `specs/noyau/squelette.md` et `specs/noyau/squelette-protocole.md`
 
 ## 1. Décisions de JF, reprises telles quelles
@@ -23,7 +23,9 @@
 - **Signature** : Ed25519 (rfc8032, `a-verifier`), par la bibliothèque `ed25519-dalek`.
 - **Rejeu** : valeur de défi à usage unique à la connexion, identifiant de session tiré par le serveur, compteur strictement croissant par session, tous trois inclus dans ce qui est signé. Le compteur est la protection ; le défi lie la session à la preuve de possession de la clé.
 - **Négociation** : le premier message (`hello`) est toujours en JSON, format d'amorçage ; le serveur répond avec la version et le format retenus.
-- **Identifiant d'intention** (réponse de JF) : choisi par le client, couvert par la signature ; le serveur le préfixe du personnage pour le noyau, refuse un identifiant déjà vu dans la session avec un contenu différent (`protocol.intent_id_reused`) et répond à un renvoi identique par la réponse déjà donnée, sans seconde écriture.
+- **Identifiant d'intention** (décisions de JF) : choisi par le client, couvert par la signature. La mémoire des intentions traitées est le journal de faits, pas la session : un fait produit par une intention porte son identifiant (`produced_by`), et un renvoi, dans n'importe quelle session, est reconnu dans le journal. Même contenu : réponse reconstruite depuis le fait, sans rappel de la soumission et sans seconde entrée. Contenu différent : `protocol.intent_id_reused`. Le contenu se compare sans empreinte stockée : le noyau traduit l'intention reçue en la charge utile qu'elle produirait et la compare à celle du fait lié par `produced_by` (le format des faits n'est pas modifié).
+- **Refus** : seul un refus significatif devient un fait (`2026-11-20-format-des-faits.md`) ; un refus sans conséquence n'est pas inscrit, un renvoi est réexaminé sans risque d'effet double.
+- **Préfixe de l'identifiant transmis au noyau** (proposition de Claude, à valider) : le personnage, pas le compte, pour rester stable si le contrôle change de compte.
 - **Inscription des appareils** (réponse de JF) : la commande d'inscription écrit la clé publique dans un fichier lu par le serveur au démarrage ; pas de socket d'administration.
 - **Fournisseur cryptographique** (réponse de JF) : `aws-lc-rs`.
 - **Défi** : valable 30 s, réglable.
@@ -37,11 +39,12 @@
 
 - WebAuthn (`webauthn2021`) et récupération de compte : tests ignorés, visibles dans la suite.
 - Certificat auto-signé : remplacé avant toute exposition hors de la machine locale.
-- Aucune persistance du monde, des sessions ni de l'idempotence ; seul subsiste le fichier d'inscriptions (clés publiques).
-- La mémoire d'idempotence ne dépasse pas la session.
+- Aucune persistance du monde ni des sessions (l'idempotence suit le journal, qui n'est pas persisté dans le squelette : elle ne survit pas à un redémarrage du serveur) ; seul subsiste le fichier d'inscriptions (clés publiques).
+- Un refus sans conséquence n'étant pas un fait, il n'est pas reconnu au renvoi ; le squelette n'a pas d'intention qui produise un refus significatif.
 
 ## 4. Conséquences
 
 - Nouveaux crates : `protocol`, `server`, `client`.
 - Nouveau dossier `schemas/views/` ; nouveaux schémas de messages sous `schemas/protocol/`.
 - Nouveau type de fait `character.control.assigned` (schéma à écrire à l'étape de code, après validation).
+- Nouvelle consultation pure du noyau, `intent_status`, à spécifier avant son code ; le motif `protocol.intent_id_reused` est décidé par le serveur, pas par le noyau.

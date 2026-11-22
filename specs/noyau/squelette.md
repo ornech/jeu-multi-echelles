@@ -1,6 +1,6 @@
 # Composant : squelette client–serveur–noyau (architecture, vérification)
 
-- Statut : proposée, à valider par JF (aucun code avant validation) ; révisée le 2026-11-22 après les réponses de JF aux six questions
+- Statut : proposée, à valider par JF (aucun code avant validation) ; révisée le 2026-11-22 après les réponses de JF aux six questions, puis après sa décision sur l'idempotence (mémoire = journal de faits)
 - Date : 2026-11-22
 - Porte visée : G1
 - Origine : décisions de JF du 2026-11-22 (squelette, points 1 à 11) ; `docs/decisions/2026-11-22-transport-et-format-du-protocole.md` (proposée)
@@ -102,7 +102,7 @@ sudo apt install build-essential cmake clang pkg-config
 - S7. Aucune vue ne contient d'identifiant de fait ni de causalité interne (test sur le JSON produit, comparé à une liste blanche de champs du schéma).
 - S8. Le noyau n'est jamais appelé avant la vérification de la preuve (journal d'appels d'un noyau espion).
 - S10. Opacité du compte : l'identifiant de compte (et le texte de la clé publique d'un autre appareil) n'apparaît dans aucun message envoyé au client : chaque vue, `intent.result`, `refusal`, `hello.accepted`, `auth.accepted` produits pendant les scénarios sont sérialisés et ne contiennent pas la chaîne `compte-test`. Le schéma de chaque vue n'a aucun champ de compte.
-- S11. Identifiant d'intention : (a) il est dans l'objet signé, donc modifié il invalide la preuve ; (b) un identifiant déjà vu dans la session avec une intention de même forme canonique reçoit la réponse déjà donnée, sans que le noyau soit rappelé ni qu'une seconde entrée soit écrite ; (c) le même identifiant avec une intention différente est refusé (`protocol.intent_id_reused`) sans appel au noyau ; (d) le renvoi consomme un compteur neuf et reste soumis au rejeu (compteur ancien refusé) ; (e) le noyau reçoit un identifiant préfixé par le personnage, de sorte que deux sessions ne se heurtent pas.
+- S11. Identifiant d'intention et idempotence (la mémoire est le journal, pas la session) : (a) l'identifiant est dans l'objet signé, donc modifié il invalide la preuve ; (b) un renvoi de même identifiant et de même contenu **dans une autre session** (après déconnexion et reconnexion) reçoit `accepted` reconstruit depuis le fait existant, sans second fait dans le journal ; (c) même identifiant, contenu différent : `protocol.intent_id_reused`, journal inchangé ; (d) le renvoi consomme un compteur neuf et reste soumis au rejeu ; (e) un refus sans conséquence n'est pas inscrit : le renvoi du même identifiant après un refus est réexaminé, et accepté si le monde a changé entre-temps (journal créé entre les deux) ; (f) le préfixe est le personnage : avec un double de test de `controlled_character` qui fait passer le contrôle du compte A au compte B, le renvoi par B d'un identifiant écrit par A est reconnu (`Same`), pas écrit de nouveau ; (g) deux sessions envoyant le même identifiant en même temps n'écrivent qu'une entrée ; (h) le serveur ne tient aucune table d'intentions.
 - S12. Fichier d'inscriptions : ligne mal formée, compte inconnu du monde, clé en double refusés au démarrage ; fichier absent accepté.
 - S9. Dettes visibles, tests `#[ignore]` : WebAuthn (`webauthn2021`) ; récupération de compte après perte de l'appareil. Leur raison d'être est citée dans l'attribut `ignore`.
 
@@ -117,8 +117,9 @@ Un test d'intégration du crate `server` (cible `end_to_end`) lance le serveur d
 5. lecture du journal : la vue contient exactement l'entrée écrite, sans identifiant de fait ;
 6. refus : écriture sur le journal 999 (inexistant) : refusé avec le motif `logbook.unknown_logbook`, affiché en français par le `.po` (« Ce journal n'existe pas. ») ;
 7. un rejeu volontaire de la trame exacte de l'étape 4 est refusé avec `auth.replayed_counter` ;
-8. idempotence : le client renvoie la même intention (même identifiant, même contenu) dans une trame neuve ; il reçoit la même réponse (`accepted`) et la lecture du journal montre toujours une seule entrée ;
-9. le client envoie le même identifiant avec un contenu différent : refus `protocol.intent_id_reused`, journal inchangé.
+8. idempotence entre sessions : le client se déconnecte, se reconnecte (nouvelle session, nouveau défi), puis renvoie l'intention de l'étape 4 (même identifiant, même contenu) ; il reçoit `accepted` et la lecture du journal montre toujours une seule entrée, aucun second fait n'ayant été écrit ;
+9. dans cette nouvelle session, le même identifiant avec un contenu différent : refus `protocol.intent_id_reused`, journal inchangé ;
+10. refus sans conséquence réexaminé : écriture sur un journal inexistant (refusée, étape 6), renvoyée avec le même identifiant sans changement du monde : de nouveau refusée pour le même motif, et le journal des faits ne contient aucun fait de refus.
 
 Le test échoue si le client affiche un identifiant brut à la place du texte traduit, si un identifiant de fait apparaît dans une sortie, ou si `compte-test` apparaît dans une sortie du client ou dans un message reçu (S10). Texte français du refus de l'étape 6, accepté par JF : « Ce journal n'existe pas. ».
 
@@ -130,7 +131,7 @@ Deux règles proposées, en `@wip`, dans `crates/kernel/tests/features/lecture_e
 
 À confirmer avec les outils de mutation de la phase 1 ; chacune doit faire échouer au moins un test :
 
-- M1. Accepter un compteur égal au dernier. M2. Ne pas inclure la session dans la forme signée. M3. Ne pas inclure le compteur. M4. Ne pas vérifier la signature (accepter toujours). M5. Prendre le personnage dans le message du client. M6. Passer le tick de l'horloge réelle sans le rapport k (k = 1). M7. Laisser l'identifiant de fait dans la vue du journal. M8. Laisser passer un refus sans motif traduit (afficher l'identifiant). M9. Négocier une version non prise en charge. M10. Soumettre l'intention au noyau avant la vérification de la preuve. M11. Traiter un renvoi identique comme une nouvelle intention (seconde entrée écrite). M12. Accepter un identifiant déjà vu avec un contenu différent. M13. Exclure `intent_id` de l'objet signé. M14. Ne pas préfixer l'identifiant passé au noyau par le personnage. M15. Mettre l'identifiant de compte dans une vue ou un refus. M16. Accepter au démarrage un compte absent du monde.
+- M1. Accepter un compteur égal au dernier. M2. Ne pas inclure la session dans la forme signée. M3. Ne pas inclure le compteur. M4. Ne pas vérifier la signature (accepter toujours). M5. Prendre le personnage dans le message du client. M6. Passer le tick de l'horloge réelle sans le rapport k (k = 1). M7. Laisser l'identifiant de fait dans la vue du journal. M8. Laisser passer un refus sans motif traduit (afficher l'identifiant). M9. Négocier une version non prise en charge. M10. Soumettre l'intention au noyau avant la vérification de la preuve. M11. Traiter un renvoi identique comme une nouvelle intention (seconde entrée écrite). M12. Accepter un identifiant déjà vu avec un contenu différent. M13. Exclure `intent_id` de l'objet signé. M14. Préfixer l'identifiant passé au noyau par le compte au lieu du personnage (S11 f échoue). M17. Limiter la mémoire d'idempotence à la session (table du serveur au lieu du journal) : l'étape 8 du test de bout en bout et S11 b doivent échouer. M18. Inscrire un fait pour un refus sans conséquence (S11 e et l'étape 10 échouent). M19. Séparer la consultation et la soumission sans verrou commun (S11 g échoue). M15. Mettre l'identifiant de compte dans une vue ou un refus. M16. Accepter au démarrage un compte absent du monde.
 
 ## 8. Commandes pour voir tourner le squelette (après le code)
 
@@ -156,11 +157,13 @@ export DEMO=/tmp/tmp.XXXXXXXXXX
 C="./target/debug/client --server wss://localhost:8443 --trust $DEMO/cert.pem --key $DEMO/device.key --locale locale/fr.po"
 $C where
 $C logbook-add --id e1 --logbook 6 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1
-$C logbook-read
-$C logbook-add --id e2 --logbook 999 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1   # refus traduit
+$C logbook-add --id e1 --logbook 6 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1   # nouvelle session : même réponse, pas de seconde entrée
+$C logbook-read                                                                                                              # une seule entrée
+$C logbook-add --id e1 --logbook 6 --category navigation --claim vessel.arrival.occurred --param vessel=5 --param base=B1    # même identifiant, autre contenu : refus protocol.intent_id_reused, traduit
+$C logbook-add --id e2 --logbook 999 --category navigation --claim vessel.departure.occurred --param vessel=5 --param base=B1 # refus traduit
 ```
 
-Note : chaque invocation du client ouvre sa propre session ; l'idempotence (renvoi dans la même session) n'est donc pas démontrée par ces commandes mais par le test de bout en bout, qui garde une session ouverte (étapes 8 et 9).
+Note : chaque invocation du client ouvre sa propre session ; le second `logbook-add --id e1` est donc bien un renvoi dans une nouvelle session, reconnu dans le journal. L'affirmation `vessel.arrival.occurred` est à confirmer au catalogue.
 
 ## 9. Hors périmètre
 
@@ -168,6 +171,6 @@ Persistance ; plusieurs personnages ; plusieurs clients simultanés au-delà de 
 
 ## 10. Réponses de JF (2026-11-22) et points restants
 
-Réponses intégrées : inscription par fichier lu au démarrage (section 5) ; `aws-lc-rs` avec liste des paquets (6.1) ; texte « Ce journal n'existe pas. » accepté ; colonne `id_compte` acceptée, identifiant opaque et test S10 ; identifiant d'intention choisi par le client, signé, idempotent (protocole, section 3) ; défi de 30 s réglable accepté.
+Réponses intégrées : inscription par fichier (section 5) ; `aws-lc-rs` et paquets (6.1) ; texte « Ce journal n'existe pas. » ; colonne `id_compte` opaque (S10) ; identifiant d'intention choisi par le client et signé ; mémoire des intentions = journal de faits, préfixe par personnage (protocole, section 3) ; défi de 30 s réglable.
 
-Points restants : la décision de transport reste « proposée » et sera validée par JF avec le reste de la spécification ; les risques 1 et 2 (section 6) se vérifient au code, le premier commit de code étant limité au risque 2.
+Points restants : la décision de transport reste « proposée » ; les risques 1 et 2 (section 6) se vérifient au code, le premier commit étant limité au risque 2. Le préfixe par personnage est une proposition de Claude, à valider par JF.
