@@ -273,3 +273,6 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | plan de vol (pièce du journal annonçant la destination) | `FlightPlan` |
 | affirmation (entrée structurée d'un personnage : type de fait affirmé et paramètres, comparable à la vérité) | `Assertion` |
 | nouveau départ (le compte recommence avec un nouveau personnage après une fin de lignée) | `FreshStart` |
+| fait de création (fait `world` qui crée une entité et porte tous ses liens obligatoires) | `CreationFact` |
+| lien obligatoire (association de cardinalité (1,1) du MCD, posée par le fait de création) | `MandatoryLink` |
+| motif de création (identifiant d'un registre en données, par exemple « monde de référence » ; jamais un texte) | `CreationReason` |

@@ -146,6 +146,10 @@ Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un t
 - **MCD-24.** Les règlements des lieux englobants s'appliquent aux lieux contenus (cumul). *Test : un règlement sur la station s'applique à un quai qu'elle contient ; un règlement du quai ne s'applique pas à la station.*
 - **MCD-25.** Chaque règlement est édicté par exactement une organisation et s'applique à au moins un lieu. *Test : créer un règlement sans organisation ou sans lieu : refus.*
 
+**Transversale**
+
+- **MCD-26.** Tout fait de création porte les liens de cardinalité (1,1) de l'entité créée (décision `2026-11-22-faits-de-creation-complets.md`). *Test : un fait de création sans l'un de ces liens est rejeté et n'entre pas dans le journal ; avec tous, il est accepté et le MCD est respecté juste après le fait.*
+
 ## 4. Impacts sur l'existant (liste, aucun changement)
 
 Le code, les schémas et les `.feature` ne sont pas modifiés ici ; un `.feature` validé par JF ne se modifie qu'avec son accord.
@@ -168,3 +172,4 @@ Le code, les schémas et les `.feature` ne sont pas modifiés ici ; un `.feature
 
 - **Arbitrage entre niveaux de juridiction** (guilde, État) : règle de jeu à sourcer, hors de ce document. Déclencheur : première règle qui fait appliquer deux règlements en conflit.
 - **Nature du journal secret (C5).** Le journal secret du cas C5 et la falsification par second journal s'opposent à PLACER_ORIGINAL (0,1 par vaisseau) : où se trouve ce journal, est-ce un second original, un autre type de document, un objet du monde ? Déclencheur : la règle de falsification.
+- **Robot hors du vaisseau.** Le robot consigne-t-il un fait du vaisseau (par exemple un décollage) s'il n'est ni à bord ni relié au vaisseau par un chemin d'interfaces (`2026-11-21-acces-interfaces-topologie.md`, A8) ? Déclencheur : la règle de synchronisation du robot (SERVIR_JOURNAL).

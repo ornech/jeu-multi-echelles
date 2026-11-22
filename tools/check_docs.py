@@ -162,6 +162,33 @@ def check_json_and_schemas():
             error(f"{path.relative_to(ROOT)} : kind inconnu de l'enveloppe : {value}")
 
 
+MAX_SPEC_WORDS = 3000
+
+
+# Dette connue : spécifications de noyau au-delà du plafond, à découper quand on y retouche
+# (décision de JF du 2026-11-22). Affichées à chaque exécution, non bloquantes.
+KNOWN_OVER_CEILING = {
+    "specs/noyau/entites.md",
+    "specs/noyau/structure-du-depot.md",
+    "specs/noyau/temps-logique-et-ticks.md",
+}
+SPEC_LENGTH_DIRS = ("specs/noyau", "specs/regles")
+
+
+def check_spec_length():
+    """Plafond de CLAUDE.md : environ 3 000 mots par spécification de noyau ou de règle."""
+    for directory in SPEC_LENGTH_DIRS:
+        for path in sorted((ROOT / directory).rglob("*.md")):
+            words = len(read(path).split())
+            if words <= MAX_SPEC_WORDS:
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            if rel in KNOWN_OVER_CEILING:
+                print(f"DETTE CONNUE : {rel} : {words} mots, au-delà du plafond de {MAX_SPEC_WORDS} (à découper quand on y retouche)")
+            else:
+                warn(f"{rel} : {words} mots, au-delà du plafond de {MAX_SPEC_WORDS} (découper)")
+
+
 def main():
     check_decision_index()
     check_decision_statuses()
@@ -171,6 +198,7 @@ def main():
     check_bibliography(entries)
     check_cited_keys(entries)
     check_json_and_schemas()
+    check_spec_length()
 
     for message in warnings:
         print(f"AVERTISSEMENT : {message}")
