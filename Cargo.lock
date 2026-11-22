@@ -1771,6 +1771,7 @@ dependencies = [
  "clap",
  "ed25519-dalek",
  "futures-util",
+ "kernel",
  "protocol",
  "rcgen",
  "rustls",
@@ -1779,6 +1780,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
+ "world",
 ]
 
 [[package]]

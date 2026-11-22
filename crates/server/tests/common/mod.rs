@@ -2,16 +2,23 @@
 
 #![allow(dead_code)]
 
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
-use protocol::message::{AuthBody, Frame, Hello, HelloMarker, ServerMessage, Signed};
+use kernel::{EntityId, Intent, IntentRejection, Kernel, LogbookView, QueryRefusal};
+use protocol::message::{
+    AuthBody, Frame, Hello, HelloMarker, IntentBody, QueryBody, ServerMessage, Signed, SubmitBody,
+};
 use protocol::signing::{encode_device_key, sign};
 use server::clock::Clock;
 use server::connection::{Connection, Reply, Server};
 use server::enrollment::Enrollments;
 use server::entropy::Entropy;
+use server::world_port::{PortStatus, WorldPort, WorldTime};
 
 /// A clock the test moves by hand: 30 seconds pass in one call, not in 30 seconds.
 #[derive(Default)]
@@ -182,4 +189,172 @@ pub fn open(server: &Arc<Server>, seed: u8) -> Client {
     let reply = c.authenticate();
     assert_eq!(reply.send, Some(ServerMessage::AuthAccepted {}));
     c
+}
+
+// ---- The reference world behind a spy ----
+
+pub const BOB: &str = "compte-b";
+pub const ORPHAN: &str = "compte-orphelin";
+pub const ALMA: u64 = 3;
+pub const AUBE_PLACE: u64 = 2;
+pub const LOGBOOK: u64 = 6;
+
+/// The kernel loaded from `data/`, shared with the test, behind a port that notes every call.
+/// `control` replaces `controlled_character` (S11 f); `pause` widens the gap between the
+/// consultation and the submission, so that a missing common lock shows in S11 g.
+#[derive(Clone)]
+pub struct Probe {
+    pub kernel: Arc<Mutex<Kernel>>,
+    pub calls: Arc<Mutex<Vec<&'static str>>>,
+    pub control: Arc<Mutex<Option<HashMap<String, u64>>>>,
+    pub pause: Duration,
+}
+
+impl Probe {
+    pub fn load() -> Probe {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let kernel = world::load("r1", &world::Layout::under(&root)).expect("reference world");
+        Probe {
+            kernel: Arc::new(Mutex::new(kernel)),
+            calls: Arc::default(),
+            control: Arc::default(),
+            pause: Duration::ZERO,
+        }
+    }
+
+    fn note(&self, call: &'static str) {
+        self.calls.lock().unwrap().push(call);
+    }
+
+    pub fn calls(&self) -> Vec<&'static str> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    pub fn fact_count(&self) -> usize {
+        self.kernel.lock().unwrap().fact_log().len()
+    }
+}
+
+impl WorldPort for Probe {
+    fn controlled_character(&self, account: &str) -> Option<EntityId> {
+        self.note("controlled_character");
+        if let Some(map) = &*self.control.lock().unwrap() {
+            return map.get(account).copied().map(EntityId);
+        }
+        self.kernel.lock().unwrap().controlled_character(account)
+    }
+
+    fn intent_status(&self, intent: &Intent) -> PortStatus {
+        self.note("intent_status");
+        let status = match self.kernel.lock().unwrap().intent_status(intent) {
+            kernel::IntentStatus::Unknown => PortStatus::Unknown,
+            kernel::IntentStatus::Same(_) => PortStatus::Same,
+            kernel::IntentStatus::Different(_) => PortStatus::Different,
+        };
+        std::thread::sleep(self.pause);
+        status
+    }
+
+    fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection> {
+        self.note("submit_intent");
+        self.kernel
+            .lock()
+            .unwrap()
+            .submit_intent(tick, intent)
+            .map(|_| ())
+    }
+
+    fn read_logbook(
+        &self,
+        reader: EntityId,
+        logbook: Option<EntityId>,
+    ) -> Result<LogbookView, QueryRefusal> {
+        self.note("read_logbook");
+        self.kernel.lock().unwrap().read_logbook(reader, logbook)
+    }
+
+    fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal> {
+        self.note("where_am_i");
+        self.kernel.lock().unwrap().where_am_i(character)
+    }
+}
+
+pub struct WorldRig {
+    pub server: Arc<Server>,
+    pub clock: Arc<ManualClock>,
+    pub probe: Probe,
+}
+
+/// Region ticks are one minute of world time; k = 24 (decision `valeur-de-k`).
+pub fn world_time() -> WorldTime {
+    WorldTime {
+        k: 24,
+        region_tick_ms: 60_000,
+    }
+}
+
+/// Device 1 is `compte-test` (controls Alma), 2 is `compte-b` (controls nobody in the data),
+/// 3 is `compte-orphelin` (controls nobody).
+pub fn world_rig() -> WorldRig {
+    world_rig_with(Probe::load())
+}
+
+pub fn world_rig_with(probe: Probe) -> WorldRig {
+    let clock = Arc::new(ManualClock::default());
+    let server = Server::with_world(
+        enrolments_of(&[(ACCOUNT, 1), (BOB, 2), (ORPHAN, 3)]),
+        clock.clone(),
+        Box::new(CountingEntropy::default()),
+        Box::new(probe.clone()),
+        world_time(),
+    );
+    WorldRig {
+        server,
+        clock,
+        probe,
+    }
+}
+
+pub fn departure(base: &str) -> serde_json::Value {
+    serde_json::json!({
+        "logbook": LOGBOOK,
+        "category": "navigation",
+        "claim": {"type": "vessel.departure.occurred", "params": {"vessel": 5, "base": base}}
+    })
+}
+
+pub fn submit_body(request: u64, intent_id: &str, payload: serde_json::Value) -> Signed {
+    Signed::IntentSubmit(SubmitBody {
+        request,
+        intent_id: intent_id.to_owned(),
+        intent: IntentBody {
+            kind: "logbook.entry.add".into(),
+            type_version: 1,
+            payload,
+        },
+    })
+}
+
+/// Signs `message` with the next counter and gives it to the connection.
+pub fn send(c: &mut Client, message: &Signed) -> Reply {
+    let frame = c.next(message);
+    c.conn.receive(&frame)
+}
+
+pub fn submit(c: &mut Client, request: u64, id: &str, payload: serde_json::Value) -> Reply {
+    send(c, &submit_body(request, id, payload))
+}
+
+pub fn position(c: &mut Client, request: u64) -> Reply {
+    send(c, &Signed::Query(QueryBody::Position { request }))
+}
+
+pub fn logbook(c: &mut Client, request: u64, which: Option<u64>) -> Reply {
+    send(
+        c,
+        &Signed::Query(QueryBody::Logbook {
+            request,
+            logbook: which,
+        }),
+    )
 }

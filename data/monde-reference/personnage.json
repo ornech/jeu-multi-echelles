@@ -2,6 +2,7 @@
   {
     "id": 3,
     "nom": "Alma",
+    "controler": "compte-test",
     "statut": "actif",
     "etat": "valide",
     "se_trouver_personnage": 2

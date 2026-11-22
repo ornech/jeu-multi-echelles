@@ -395,3 +395,22 @@ fn w17_nothing_is_submitted_when_the_data_is_refused() {
     let e = refused(&s);
     assert!(!matches!(e.cause, Cause::Genesis(_)), "{:?}", e.cause);
 }
+
+#[test]
+fn the_account_column_becomes_a_control_fact_after_the_characters() {
+    let s = sources();
+    let facts = build_facts(&s).expect("facts");
+    let k = kinds(&facts);
+    let control: Vec<usize> = (0..k.len())
+        .filter(|i| k[*i] == "character.control.assigned")
+        .collect();
+    assert_eq!(control.len(), 1, "only Alma carries an account");
+    let last_character = k.iter().rposition(|t| *t == "character.creation.completed");
+    assert!(control[0] > last_character.expect("characters"));
+    let kernel = load("r1", &Layout::under(root())).expect("world");
+    assert_eq!(
+        kernel.controlled_character("compte-test"),
+        Some(EntityId(3))
+    );
+    assert_eq!(kernel.controlled_character("inconnu"), None);
+}

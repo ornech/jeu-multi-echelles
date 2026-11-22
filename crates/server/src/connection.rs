@@ -3,6 +3,7 @@
 //! `Connection::receive` takes one text message and returns what to send, whether to close,
 //! and, after verification, the message to hand to the next layer. S1 stops there: nothing here
 //! calls the kernel, and a message is handed over only after its proof has been verified.
+//! S2: a server built with a world answers the verified message itself (`service`).
 
 use std::sync::{Arc, Mutex};
 
@@ -14,6 +15,8 @@ use protocol::signing::{device_key, encode_device_key, verify};
 use crate::clock::Clock;
 use crate::enrollment::Enrollments;
 use crate::entropy::Entropy;
+use crate::service::{self, World};
+use crate::world_port::{WorldPort, WorldTime};
 
 /// Versions and formats this server speaks.
 pub const SUPPORTED_VERSIONS: [u32; 1] = [1];
@@ -28,6 +31,8 @@ pub struct Server {
     // Several connection tasks draw randomness: the generator is behind a lock.
     entropy: Mutex<Box<dyn Entropy>>,
     challenge_ttl_ms: u64,
+    // `None`: the S1 server, which hands verified messages to its caller.
+    world: Option<World>,
 }
 
 impl Server {
@@ -50,6 +55,27 @@ impl Server {
             clock,
             entropy: Mutex::new(entropy),
             challenge_ttl_ms,
+            world: None,
+        })
+    }
+
+    /// A server over a world: verified messages are answered with views and refusals.
+    pub fn with_world(
+        enrolments: Enrollments,
+        clock: Arc<dyn Clock>,
+        entropy: Box<dyn Entropy>,
+        world: Box<dyn WorldPort>,
+        time: WorldTime,
+    ) -> Arc<Server> {
+        Arc::new(Server {
+            enrolments,
+            clock,
+            entropy: Mutex::new(entropy),
+            challenge_ttl_ms: CHALLENGE_TTL_MS,
+            world: Some(World {
+                port: Mutex::new(world),
+                time,
+            }),
         })
     }
 
@@ -243,6 +269,18 @@ impl Connection {
         if !same_offer(&body, &pending.hello) {
             return fail(reason::OFFER_MISMATCH);
         }
+        // After the signature: an account with no character cannot open a session.
+        if let Some(world) = &self.server.world {
+            let known = world
+                .port
+                .lock()
+                .expect("world lock")
+                .controlled_character(&pending.account)
+                .is_some();
+            if !known {
+                return fail(reason::NO_CHARACTER);
+            }
+        }
         self.state = State::Open(Open {
             version: pending.version,
             session: pending.session,
@@ -258,8 +296,16 @@ impl Connection {
     }
 
     fn on_frame(&mut self, mut open: Open, text: &str) -> Reply {
-        let reply = Self::check_frame(&mut open, text);
+        let mut reply = Self::check_frame(&mut open, text);
         self.state = State::Open(open);
+        if let (Some(v), Some(world)) = (reply.verified.as_ref(), self.server.world.as_ref()) {
+            let send = service::handle(world, &self.server.clock, &v.account, &v.message);
+            reply = Reply {
+                send: Some(send),
+                close: false,
+                verified: None,
+            };
+        }
         reply
     }
 

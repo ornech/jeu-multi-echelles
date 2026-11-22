@@ -101,6 +101,17 @@ pub fn load(path: &Path, known: impl Fn(&str) -> bool) -> Result<Enrollments, En
     Enrollments::load(path, known)
 }
 
+/// The enrollment file at startup of `server run`: an account that controls no character of the
+/// world is refused (S2: the world is loaded first, the file is checked against it).
+pub fn load_for_world(
+    path: &Path,
+    world: &dyn crate::world_port::WorldPort,
+) -> Result<Enrollments, EnrollmentError> {
+    Enrollments::load(path, |account| {
+        world.controlled_character(account).is_some()
+    })
+}
+
 /// `server enroll`: appends one line to the file, and does nothing else (no world, no network).
 /// A key that is not a valid public key is refused before anything is written.
 pub fn append(path: &Path, account: &str, public_key: &str) -> Result<(), EnrollmentError> {

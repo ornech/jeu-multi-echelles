@@ -1,0 +1,75 @@
+//! The server's view of the world: a narrow port, implemented by the kernel.
+//!
+//! The port exists so that a test can put a spy or a double behind the server (S8, S11 f, S11 g)
+//! without changing the server. `PortStatus` owns its data: unlike the kernel's `IntentStatus`,
+//! it borrows nothing, so it can cross the trait object.
+
+use kernel::{EntityId, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, QueryRefusal};
+
+/// What the log says about an intent identifier (specs/noyau/intention-statut.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortStatus {
+    Unknown,
+    Same,
+    Different,
+}
+
+/// The world the server talks to. `Send` because the server is shared between tasks.
+pub trait WorldPort: Send {
+    fn controlled_character(&self, account: &str) -> Option<EntityId>;
+    fn intent_status(&self, intent: &Intent) -> PortStatus;
+    fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection>;
+    fn read_logbook(
+        &self,
+        reader: EntityId,
+        logbook: Option<EntityId>,
+    ) -> Result<LogbookView, QueryRefusal>;
+    fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal>;
+}
+
+/// Server time to world time: one region tick lasts `region_tick_ms` of server clock, and world
+/// time runs `k` times faster (decision `valeur-de-k`: k = 24). Neither value is in the data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WorldTime {
+    pub k: u64,
+    pub region_tick_ms: u64,
+}
+
+impl WorldTime {
+    /// Local tick for a server clock reading: `now_ms * k / region_tick_ms`, integer division
+    /// in 128 bits (no overflow, no floating point).
+    pub fn tick_at(&self, now_ms: u64) -> u64 {
+        let ticks = u128::from(now_ms) * u128::from(self.k) / u128::from(self.region_tick_ms);
+        u64::try_from(ticks).unwrap_or(u64::MAX)
+    }
+}
+
+impl WorldPort for Kernel {
+    fn controlled_character(&self, account: &str) -> Option<EntityId> {
+        Kernel::controlled_character(self, account)
+    }
+
+    fn intent_status(&self, intent: &Intent) -> PortStatus {
+        match Kernel::intent_status(self, intent) {
+            IntentStatus::Unknown => PortStatus::Unknown,
+            IntentStatus::Same(_) => PortStatus::Same,
+            IntentStatus::Different(_) => PortStatus::Different,
+        }
+    }
+
+    fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection> {
+        Kernel::submit_intent(self, tick, intent).map(|_| ())
+    }
+
+    fn read_logbook(
+        &self,
+        reader: EntityId,
+        logbook: Option<EntityId>,
+    ) -> Result<LogbookView, QueryRefusal> {
+        Kernel::read_logbook(self, reader, logbook)
+    }
+
+    fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal> {
+        Kernel::where_am_i(self, character)
+    }
+}

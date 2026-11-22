@@ -50,6 +50,17 @@ pub enum GenesisError {
     Creation { index: usize, cause: CreationError },
 }
 
+/// Result of [`Kernel::intent_status`].
+#[derive(Debug)]
+pub enum IntentStatus<'a> {
+    /// No fact of the log was produced by this identifier.
+    Unknown,
+    /// A fact was produced by this identifier, with the same content.
+    Same(&'a Fact),
+    /// A fact was produced by this identifier, with another content.
+    Different(&'a Fact),
+}
+
 /// Fact log of one region, and the robots that react to its facts.
 #[derive(Clone, Debug)]
 pub struct Kernel {
@@ -162,6 +173,50 @@ impl Kernel {
             .map_err(SubmitError::Log)
     }
 
+    /// The character an account controls, from the assignment facts. Pure: writes nothing.
+    pub fn controlled_character(&self, account: &str) -> Option<EntityId> {
+        self.log.iter().find_map(|f| match f.payload() {
+            FactPayload::CharacterControlAssigned {
+                character,
+                account: a,
+                ..
+            } if a == account => Some(*character),
+            _ => None,
+        })
+    }
+
+    /// Status of an intention identifier in the fact log
+    /// (`specs/noyau/intention-statut.md`). Pure: nothing is written. The log is the only
+    /// memory of intentions, so a caller that resubmits after a lost answer is recognised
+    /// even across sessions and restarts. The tick is not compared.
+    pub fn intent_status(&self, intent: &Intent) -> IntentStatus<'_> {
+        let Some(fact) = self
+            .log
+            .iter()
+            .find(|f| f.produced_by() == Some(intent.intent_id.as_str()))
+        else {
+            return IntentStatus::Unknown;
+        };
+        let IntentBody::LogbookEntryAdd {
+            logbook,
+            category,
+            claim,
+        } = &intent.body;
+        let produced = FactPayload::LogbookEntryRecorded {
+            logbook: *logbook,
+            category: category.clone(),
+            author: intent.character,
+            content: EntryContent::Character {
+                claim: claim.clone(),
+            },
+        };
+        if fact.payload() == &produced {
+            IntentStatus::Same(fact)
+        } else {
+            IntentStatus::Different(fact)
+        }
+    }
+
     /// Submits an authenticated intention at `tick`. Accepted, it produces a
     /// fact emitted by the intent validator, whose author is the character
     /// and whose `produced_by` is the intention; refused, it produces no
@@ -269,6 +324,7 @@ impl Kernel {
             | FactPayload::VesselRegistrationCompleted { .. }
             | FactPayload::LogbookCreationCompleted { .. }
             | FactPayload::RobotCreationCompleted { .. }
+            | FactPayload::CharacterControlAssigned { .. }
             | FactPayload::EquipmentModelDefined { .. }
             | FactPayload::VesselTypeDefined { .. }
             | FactPayload::RobotModelDefined { .. }

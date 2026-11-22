@@ -1,0 +1,177 @@
+//! Translation between verified protocol messages and the kernel (S2).
+//!
+//! The account is resolved to a character at every message and stays here: nothing built in this
+//! file carries it. Answers are views or refusals reduced to their reason. The kernel's log is
+//! the only memory of intents: this layer keeps none.
+
+use std::sync::{Arc, Mutex};
+
+use kernel::{Claim, EntityId, Intent};
+use protocol::message::{
+    Author, CharacterAuthor, ClaimContent, Content, Entry, MessageContent, Outcome, QueryBody,
+    RobotMarker, ServerMessage, Signed, SubmitBody, ViewContent, reason,
+};
+use serde::Deserialize;
+
+use crate::clock::Clock;
+use crate::world_port::{PortStatus, WorldPort, WorldTime};
+
+/// The world and the conversion of server time into world time.
+pub(crate) struct World {
+    // One lock for the whole world: the consultation of an intent and its submission happen
+    // under the same guard, so two sessions cannot both find an identifier unknown.
+    pub(crate) port: Mutex<Box<dyn WorldPort>>,
+    pub(crate) time: WorldTime,
+}
+
+/// Payload of `logbook.entry.add` v1. No `character` field: the author is the session's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AddPayload {
+    logbook: u64,
+    category: String,
+    claim: Claim,
+}
+
+/// Identifier chosen by the client: 1 to 64 characters of `A-Z a-z 0-9 _ -`.
+fn valid_client_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+fn refusal(request: u64, why: &str) -> ServerMessage {
+    ServerMessage::Refusal {
+        request: Some(request),
+        reason: why.to_owned(),
+    }
+}
+
+/// Answers one verified message. The guard is taken once and held to the end.
+pub(crate) fn handle(
+    world: &World,
+    clock: &Arc<dyn Clock>,
+    account: &str,
+    message: &Signed,
+) -> ServerMessage {
+    let mut port = world.port.lock().expect("world lock");
+    let request = match message {
+        Signed::IntentSubmit(b) => b.request,
+        Signed::Query(QueryBody::Position { request }) => *request,
+        Signed::Query(QueryBody::Logbook { request, .. }) => *request,
+        Signed::AuthResponse(_) => {
+            return ServerMessage::Refusal {
+                request: None,
+                reason: reason::MALFORMED.to_owned(),
+            };
+        }
+    };
+    let Some(character) = port.controlled_character(account) else {
+        return refusal(request, reason::NO_CHARACTER);
+    };
+    match message {
+        Signed::IntentSubmit(body) => submit(&mut **port, world.time, clock, character, body),
+        Signed::Query(QueryBody::Position { request }) => match port.where_am_i(character) {
+            Ok(place) => ServerMessage::View {
+                request: *request,
+                content: ViewContent::Position { place: place.0 },
+            },
+            Err(e) => refusal(*request, e.reason()),
+        },
+        Signed::Query(QueryBody::Logbook { request, logbook }) => {
+            match port.read_logbook(character, logbook.map(EntityId)) {
+                Ok(view) => ServerMessage::View {
+                    request: *request,
+                    content: ViewContent::Logbook {
+                        entries: view.entries.into_iter().map(entry).collect(),
+                    },
+                },
+                Err(e) => refusal(*request, e.reason()),
+            }
+        }
+        Signed::AuthResponse(_) => unreachable!("handled above"),
+    }
+}
+
+fn submit(
+    port: &mut dyn WorldPort,
+    time: WorldTime,
+    clock: &Arc<dyn Clock>,
+    character: EntityId,
+    body: &SubmitBody,
+) -> ServerMessage {
+    let request = body.request;
+    let malformed = || refusal(request, reason::MALFORMED);
+    if body.intent.kind != "logbook.entry.add"
+        || body.intent.type_version != 1
+        || !valid_client_id(&body.intent_id)
+    {
+        return malformed();
+    }
+    let Ok(payload) = serde_json::from_value::<AddPayload>(body.intent.payload.clone()) else {
+        return malformed();
+    };
+    // The kernel identifier is prefixed by the character, not the account: a character that
+    // changes hands keeps its history (S11 f).
+    let intent = Intent {
+        intent_id: format!("{}:{}", character.0, body.intent_id),
+        character,
+        session_character: character,
+        body: kernel::IntentBody::LogbookEntryAdd {
+            logbook: EntityId(payload.logbook),
+            category: payload.category,
+            claim: payload.claim,
+        },
+    };
+    let accepted = ServerMessage::IntentResult {
+        request,
+        outcome: Outcome::Accepted,
+        reason: None,
+    };
+    match port.intent_status(&intent) {
+        PortStatus::Same => accepted,
+        PortStatus::Different => refusal(request, reason::INTENT_ID_REUSED),
+        PortStatus::Unknown => {
+            // The tick is read inside the guard, at the moment of writing.
+            let tick = time.tick_at(clock.now_ms());
+            match port.submit_intent(tick, &intent) {
+                Ok(()) => accepted,
+                Err(e) => ServerMessage::IntentResult {
+                    request,
+                    outcome: Outcome::Rejected,
+                    reason: Some(e.reason().to_owned()),
+                },
+            }
+        }
+    }
+}
+
+/// An entry of the kernel view as the protocol sends it: no fact, no cause, no account.
+fn entry(e: kernel::EntryView) -> Entry {
+    Entry {
+        index: e.index,
+        category: e.category,
+        tick: e.tick,
+        author: match e.author {
+            kernel::AuthorView::Character(c) => {
+                Author::Character(CharacterAuthor { character: c.0 })
+            }
+            kernel::AuthorView::Robot => Author::Robot(RobotMarker::Robot),
+        },
+        content: match e.content {
+            kernel::ContentView::Claim(c) => Content::Claim(ClaimContent {
+                claim: protocol::message::Claim {
+                    kind: c.claim_type,
+                    params: serde_json::to_value(c.params).expect("claim parameters"),
+                },
+            }),
+            kernel::ContentView::Message { message_id, params } => {
+                Content::Message(MessageContent {
+                    message_id,
+                    params: serde_json::to_value(params).expect("message parameters"),
+                })
+            }
+        },
+    }
+}

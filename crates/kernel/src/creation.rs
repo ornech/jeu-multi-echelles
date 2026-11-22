@@ -56,6 +56,12 @@ pub enum CreationError {
     VesselAlreadyHoldsOriginal,
     /// The cited place is already constituted by another vessel (CONSTITUER_LIEU, place 0,1).
     PlaceAlreadyConstituted,
+    /// The account identifier is empty.
+    EmptyAccount,
+    /// The account already controls a character (one character per account).
+    AccountAlreadyControls,
+    /// The character is already controlled by an account (one account per character).
+    CharacterAlreadyControlled,
     Log(FactLogError),
 }
 
@@ -221,6 +227,33 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
                         .all(|(c, (m, st))| &c.equipment_model == m && &c.state == st);
                 if !same {
                     return Err(CreationError::RecipeMismatch);
+                }
+            }
+            Ok(())
+        }
+        FactPayload::CharacterControlAssigned {
+            character,
+            account,
+            reason,
+        } => {
+            check_reason(&catalog, reason)?;
+            if account.is_empty() {
+                return Err(CreationError::EmptyAccount);
+            }
+            require(&known, *character, EntityKind::Character, "character")?;
+            for fact in log.iter() {
+                if let FactPayload::CharacterControlAssigned {
+                    character: c,
+                    account: a,
+                    ..
+                } = fact.payload()
+                {
+                    if a == account {
+                        return Err(CreationError::AccountAlreadyControls);
+                    }
+                    if c == character {
+                        return Err(CreationError::CharacterAlreadyControlled);
+                    }
                 }
             }
             Ok(())

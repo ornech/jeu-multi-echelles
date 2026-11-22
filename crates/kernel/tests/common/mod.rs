@@ -175,3 +175,18 @@ pub fn claim_params(claim_type: &str) -> Vec<kernel::ClaimableParam> {
         .map(|t| t.params)
         .unwrap_or_default()
 }
+
+/// A creation reason admitted at genesis (read from the catalogue, not named in code).
+pub fn genesis_reason() -> String {
+    definitions()
+        .into_iter()
+        .find_map(|p| match p {
+            FactPayload::WorldCreationReasonDefined {
+                creation_reason,
+                genesis_admitted: true,
+                ..
+            } => Some(creation_reason),
+            _ => None,
+        })
+        .expect("the catalogue defines a reason admitted at genesis")
+}

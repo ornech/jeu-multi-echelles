@@ -1,0 +1,552 @@
+//! S2 (intents and queries): S4, S6, S7, S8, S10, S11 a-h and the translation to the kernel.
+//! The world is the reference world loaded from `data/`; the clock is moved by hand.
+
+mod common;
+
+use std::sync::{Arc, Barrier};
+use std::time::Duration;
+
+use common::*;
+use kernel::{EntityId, FactPayload};
+use protocol::message::{
+    Author, Frame, IntentBody, Outcome, ServerMessage, Signed, SubmitBody, ViewContent, reason,
+};
+use protocol::signing::sign;
+use serde_json::{Value, json};
+use server::connection::Reply;
+
+fn accepted(request: u64) -> Option<ServerMessage> {
+    Some(ServerMessage::IntentResult {
+        request,
+        outcome: Outcome::Accepted,
+        reason: None,
+    })
+}
+
+fn rejected(request: u64, why: &str) -> Option<ServerMessage> {
+    Some(ServerMessage::IntentResult {
+        request,
+        outcome: Outcome::Rejected,
+        reason: Some(why.to_owned()),
+    })
+}
+
+fn refusal(request: u64, why: &str) -> Option<ServerMessage> {
+    Some(ServerMessage::Refusal {
+        request: Some(request),
+        reason: why.to_owned(),
+    })
+}
+
+fn entries(reply: &Reply) -> Vec<protocol::message::Entry> {
+    match &reply.send {
+        Some(ServerMessage::View {
+            content: ViewContent::Logbook { entries },
+            ..
+        }) => entries.clone(),
+        other => panic!("not a logbook view: {other:?}"),
+    }
+}
+
+// ---- Translation: intent and queries ----
+
+#[test]
+fn an_accepted_intent_writes_one_entry_whose_author_is_the_character_of_the_account() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let before = r.probe.fact_count();
+    let reply = submit(&mut c, 7, "a1", departure("B1"));
+    assert_eq!(reply.send, accepted(7));
+    assert_eq!(r.probe.fact_count(), before + 1);
+    let e = entries(&logbook(&mut c, 8, None));
+    assert_eq!(e.len(), 1);
+    match &e[0].author {
+        Author::Character(a) => assert_eq!(a.character, ALMA),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_rejected_intent_answers_with_the_kernel_reason_and_writes_nothing() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let before = r.probe.fact_count();
+    let mut payload = departure("B1");
+    payload["category"] = json!("no_such_category");
+    let reply = submit(&mut c, 3, "a1", payload);
+    assert_eq!(reply.send, rejected(3, "logbook.unknown_category"));
+    assert_eq!(
+        r.probe.fact_count(),
+        before,
+        "S11 e: a refusal is not recorded"
+    );
+}
+
+#[test]
+fn the_position_query_answers_with_a_view() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let reply = position(&mut c, 4);
+    assert_eq!(
+        reply.send,
+        Some(ServerMessage::View {
+            request: 4,
+            content: ViewContent::Position { place: AUBE_PLACE }
+        })
+    );
+    assert!(!reply.close);
+}
+
+#[test]
+fn the_logbook_query_is_a_view_and_writes_nothing() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    submit(&mut c, 1, "a1", departure("B1"));
+    let before = r.probe.fact_count();
+    let named = logbook(&mut c, 2, Some(LOGBOOK));
+    let unnamed = logbook(&mut c, 3, None);
+    assert_eq!(entries(&named), entries(&unnamed));
+    assert_eq!(entries(&named).len(), 1);
+    assert_eq!(r.probe.fact_count(), before);
+}
+
+#[test]
+fn a_query_refusal_carries_its_reason_only_and_keeps_the_connection() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let reply = logbook(&mut c, 9, Some(999));
+    assert_eq!(reply.send, refusal(9, "logbook.reader_not_rights_holder"));
+    assert!(!reply.close);
+}
+
+#[test]
+fn a_nonexistent_logbook_has_no_reason_of_its_own() {
+    // M21: the refusal for a logbook that does not exist is the one for a foreign logbook.
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let a = logbook(&mut c, 1, Some(999)).send;
+    let b = logbook(&mut c, 1, Some(LOGBOOK + 1000)).send;
+    assert_eq!(a, b);
+}
+
+// ---- S4: the character is the account's ----
+
+#[test]
+fn a_character_field_in_the_message_body_is_malformed() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let msg = submit_body(1, "a1", departure("B1"));
+    let before = r.probe.fact_count();
+    let mut frame: Frame = serde_json::from_str(&c.next(&msg)).unwrap();
+    frame.body["character"] = json!(4);
+    let reply = c.conn.receive(&serde_json::to_string(&frame).unwrap());
+    assert_eq!(reason_of(&reply), Some(reason::MALFORMED));
+    assert_eq!(r.probe.fact_count(), before);
+    assert!(!r.probe.calls().contains(&"submit_intent"));
+}
+
+#[test]
+fn a_character_field_in_the_payload_is_malformed() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let mut payload = departure("B1");
+    payload["character"] = json!(4);
+    let reply = submit(&mut c, 1, "a1", payload);
+    assert_eq!(reply.send, refusal(1, reason::MALFORMED));
+    assert!(!r.probe.calls().contains(&"submit_intent"));
+}
+
+#[test]
+fn an_unknown_intent_type_or_version_or_identifier_is_malformed() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    for (kind, version, id) in [
+        ("logbook.entry.remove", 1, "a1"),
+        ("logbook.entry.add", 2, "a1"),
+        ("logbook.entry.add", 1, "a b"),
+        ("logbook.entry.add", 1, ""),
+    ] {
+        let msg = Signed::IntentSubmit(SubmitBody {
+            request: 1,
+            intent_id: id.into(),
+            intent: IntentBody {
+                kind: kind.into(),
+                type_version: version,
+                payload: departure("B1"),
+            },
+        });
+        let reply = send(&mut c, &msg);
+        assert_eq!(
+            reply.send,
+            refusal(1, reason::MALFORMED),
+            "{kind} {version} {id:?}"
+        );
+    }
+    assert!(!r.probe.calls().contains(&"submit_intent"));
+}
+
+#[test]
+fn a_payload_of_the_wrong_shape_is_malformed() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    for payload in [
+        json!({}),
+        json!({"logbook": "6", "category": "navigation", "claim": {"type": "x", "params": {}}}),
+        json!({"logbook": 6, "category": "navigation", "claim": {"type": "x", "params": {"v": 1.5}}}),
+    ] {
+        let reply = submit(&mut c, 1, "a1", payload.clone());
+        assert_eq!(reply.send, refusal(1, reason::MALFORMED), "{payload}");
+    }
+}
+
+#[test]
+fn an_account_without_a_character_is_refused_when_the_session_opens() {
+    let r = world_rig();
+    let mut c = Client::hello(&r.server, 3);
+    let reply = c.authenticate();
+    assert_eq!(reason_of(&reply), Some(reason::NO_CHARACTER));
+    assert!(reply.close);
+}
+
+// ---- S6: the tick comes from the clock at ratio k ----
+
+#[test]
+fn the_tick_is_the_injected_clock_at_ratio_k() {
+    // 30 000 ms of server time at k = 24: 12 minutes of world time, 12 region ticks.
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    r.clock.advance(30_000);
+    submit(&mut c, 1, "a1", departure("B1"));
+    // 62 500 ms: 62 500 * 24 / 60 000 = 25 (integer division).
+    r.clock.advance(32_500);
+    submit(&mut c, 2, "a2", departure("B2"));
+    let e = entries(&logbook(&mut c, 3, None));
+    assert_eq!((e[0].tick, e[1].tick), (12, 25));
+}
+
+// ---- S7: views carry no fact identifier and no causality ----
+
+#[test]
+fn a_view_has_only_the_fields_of_its_schema() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    submit(&mut c, 1, "a1", departure("B1"));
+    let v: Value = serde_json::to_value(logbook(&mut c, 2, None).send.unwrap()).unwrap();
+    let keys = |v: &Value| -> Vec<String> {
+        let mut k: Vec<String> = v.as_object().unwrap().keys().cloned().collect();
+        k.sort();
+        k
+    };
+    assert_eq!(keys(&v), ["entries", "request", "type", "view"]);
+    let entry = &v["entries"][0];
+    assert_eq!(
+        keys(entry),
+        ["author", "category", "content", "index", "tick"]
+    );
+    let text = v.to_string();
+    for forbidden in ["fact", "produced_by", "cause", "emitter", "intent_id"] {
+        assert!(!text.contains(forbidden), "{forbidden} in {text}");
+    }
+    let p: Value = serde_json::to_value(position(&mut c, 3).send.unwrap()).unwrap();
+    assert_eq!(keys(&p), ["place", "request", "type", "view"]);
+}
+
+// ---- S8: the kernel is never called before the proof is verified ----
+
+#[test]
+fn the_kernel_is_not_called_before_the_proof_is_verified() {
+    let r = world_rig();
+    // Forged proof at the authentication step.
+    let mut c = Client::hello(&r.server, 1);
+    let mut frame: Frame = serde_json::from_str(&c.auth_frame(c.auth_body())).unwrap();
+    frame.proof = sign(
+        &key(9),
+        1,
+        &c.session,
+        0,
+        &Signed::AuthResponse(c.auth_body()),
+    );
+    let reply = c.conn.receive(&serde_json::to_string(&frame).unwrap());
+    assert_eq!(reason_of(&reply), Some(reason::BAD_PROOF));
+    assert_eq!(r.probe.calls(), Vec::<&str>::new());
+
+    // An intent before authentication, then forged and replayed frames once open.
+    let mut early = Client::hello(&r.server, 1);
+    let frame = early.next(&submit_body(1, "a1", departure("B1")));
+    early.conn.receive(&frame);
+    assert_eq!(r.probe.calls(), Vec::<&str>::new());
+
+    let mut c = open(&r.server, 1);
+    let calls_after_open = r.probe.calls();
+    let msg = submit_body(1, "a1", departure("B1"));
+    let mut forged: Frame = serde_json::from_str(&c.next(&msg)).unwrap();
+    forged.proof = sign(&key(9), 1, &c.session, c.counter, &msg);
+    let reply = c.conn.receive(&serde_json::to_string(&forged).unwrap());
+    assert_eq!(reason_of(&reply), Some(reason::BAD_PROOF));
+    let replay = c.signed_at(0, &msg);
+    assert_eq!(
+        reason_of(&c.conn.receive(&replay)),
+        Some(reason::REPLAYED_COUNTER)
+    );
+    assert_eq!(r.probe.calls(), calls_after_open);
+}
+
+// ---- S10: the account never leaves the server ----
+
+#[test]
+fn the_account_identifier_is_in_no_message_sent() {
+    let r = world_rig();
+    let mut sent: Vec<ServerMessage> = Vec::new();
+    let mut c = Client::hello(&r.server, 1);
+    let hello = c.conn.receive(&hello_json(&[1], &["json"], &public(1)));
+    sent.extend(hello.send); // a second hello is a malformed frame: refusal
+    let mut c2 = Client::hello(&r.server, 1);
+    sent.extend(c2.authenticate().send);
+    let mut payload_bad = departure("B1");
+    payload_bad["category"] = json!("no_such_category");
+    for reply in [
+        submit(&mut c2, 1, "a1", departure("B1")),
+        submit(&mut c2, 2, "a1", departure("B2")),
+        submit(&mut c2, 3, "a2", payload_bad),
+        submit(&mut c2, 4, "a b", departure("B1")),
+        position(&mut c2, 5),
+        logbook(&mut c2, 6, None),
+        logbook(&mut c2, 7, Some(999)),
+    ] {
+        sent.extend(reply.send);
+    }
+    let mut orphan = Client::hello(&r.server, 3);
+    sent.extend(orphan.authenticate().send);
+    assert!(sent.len() >= 9);
+    for message in &sent {
+        let text = serde_json::to_string(message).unwrap();
+        assert!(!text.contains(ACCOUNT), "{text}");
+        assert!(!text.contains(&public(2)), "{text}");
+    }
+}
+
+// ---- S11: intent identifier and idempotence ----
+
+#[test]
+fn s11a_the_intent_identifier_is_in_the_signed_object() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let signed = submit_body(1, "a1", departure("B1"));
+    let other = submit_body(1, "a2", departure("B1"));
+    c.counter += 1;
+    let proof = sign(&key(1), c.version, &c.session, c.counter, &signed);
+    let frame = frame_json(&c.session, c.counter, &other, proof);
+    let reply = c.conn.receive(&frame);
+    assert_eq!(reason_of(&reply), Some(reason::BAD_PROOF));
+}
+
+#[test]
+fn s11b_a_resubmission_in_another_session_is_accepted_without_a_second_fact() {
+    let r = world_rig();
+    let mut first = open(&r.server, 1);
+    assert_eq!(
+        submit(&mut first, 1, "a1", departure("B1")).send,
+        accepted(1)
+    );
+    let after_first = r.probe.fact_count();
+    drop(first);
+    let mut second = open(&r.server, 1);
+    // The answer carries the request of the current frame, not the first one.
+    assert_eq!(
+        submit(&mut second, 42, "a1", departure("B1")).send,
+        accepted(42)
+    );
+    assert_eq!(r.probe.fact_count(), after_first);
+}
+
+#[test]
+fn s11c_the_same_identifier_with_another_content_is_refused_and_the_log_is_unchanged() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    submit(&mut c, 1, "a1", departure("B1"));
+    let after_first = r.probe.fact_count();
+    let reply = submit(&mut c, 2, "a1", departure("B2"));
+    assert_eq!(reply.send, refusal(2, reason::INTENT_ID_REUSED));
+    assert_eq!(r.probe.fact_count(), after_first);
+}
+
+#[test]
+fn s11d_a_resubmission_uses_a_fresh_counter_and_is_still_subject_to_replay() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let msg = submit_body(1, "a1", departure("B1"));
+    let frame = c.next(&msg);
+    assert_eq!(c.conn.receive(&frame).send, accepted(1));
+    let count = r.probe.fact_count();
+    assert_eq!(
+        reason_of(&c.conn.receive(&frame)),
+        Some(reason::REPLAYED_COUNTER),
+        "the same frame is a replay"
+    );
+    assert_eq!(
+        send(&mut c, &msg).send,
+        accepted(1),
+        "a new frame, a new counter"
+    );
+    assert_eq!(r.probe.fact_count(), count);
+}
+
+#[test]
+fn s11e_a_refusal_is_reexamined_and_accepted_if_the_world_changed() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let mut payload = departure("B1");
+    payload["category"] = json!("night_watch");
+    let count = r.probe.fact_count();
+    assert_eq!(
+        submit(&mut c, 1, "a1", payload.clone()).send,
+        rejected(1, "logbook.unknown_category")
+    );
+    assert_eq!(r.probe.fact_count(), count);
+    // The world changes between the two: the category is defined, like navigation.
+    {
+        let mut k = r.probe.kernel.lock().unwrap();
+        let navigation = k
+            .fact_log()
+            .iter()
+            .find_map(|f| match f.payload() {
+                FactPayload::LogbookEntryCategoryDefined {
+                    category,
+                    claimable,
+                    reason,
+                    ..
+                } if category == "navigation" => Some((claimable.clone(), reason.clone())),
+                _ => None,
+            })
+            .expect("navigation is defined");
+        // Same tick as the clock (0): the log refuses a tick that goes back.
+        k.record_world_fact(
+            0,
+            FactPayload::LogbookEntryCategoryDefined {
+                category: "night_watch".into(),
+                designation: "night_watch".into(),
+                claimable: navigation.0,
+                reason: navigation.1,
+            },
+        )
+        .expect("defined");
+    }
+    assert_eq!(submit(&mut c, 2, "a1", payload).send, accepted(2));
+}
+
+#[test]
+fn s11f_the_prefix_is_the_character_not_the_account() {
+    let r = world_rig();
+    let mut a = open(&r.server, 1);
+    assert_eq!(submit(&mut a, 1, "a1", departure("B1")).send, accepted(1));
+    let count = r.probe.fact_count();
+    // Control of Alma passes from account A to account B.
+    *r.probe.control.lock().unwrap() = Some([(BOB.to_owned(), ALMA)].into());
+    let mut b = open(&r.server, 2);
+    assert_eq!(submit(&mut b, 5, "a1", departure("B1")).send, accepted(5));
+    assert_eq!(
+        r.probe.fact_count(),
+        count,
+        "recognised as the same, not written again"
+    );
+}
+
+#[test]
+fn s11g_two_sessions_with_the_same_identifier_write_one_entry() {
+    let probe = Probe {
+        pause: Duration::from_millis(50),
+        ..Probe::load()
+    };
+    let r = world_rig_with(probe);
+    let before = r.probe.fact_count();
+    let barrier = Arc::new(Barrier::new(2));
+    let handles: Vec<_> = (0..2)
+        .map(|_| {
+            let server = r.server.clone();
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                let mut c = open(&server, 1);
+                barrier.wait();
+                submit(&mut c, 1, "a1", departure("B1")).send
+            })
+        })
+        .collect();
+    for h in handles {
+        assert_eq!(h.join().unwrap(), accepted(1));
+    }
+    assert_eq!(r.probe.fact_count(), before + 1);
+}
+
+#[test]
+fn s11h_the_server_keeps_no_table_of_intents() {
+    // Behaviour: a new server over the same world recognises the identifier from the log.
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    submit(&mut c, 1, "a1", departure("B1"));
+    let count = r.probe.fact_count();
+    let restarted = world_rig_with(r.probe.clone());
+    let mut c2 = open(&restarted.server, 1);
+    assert_eq!(submit(&mut c2, 2, "a1", departure("B1")).send, accepted(2));
+    assert_eq!(r.probe.fact_count(), count);
+    // Structure: no collection in the layers that see intents.
+    for file in ["src/connection.rs", "src/service.rs"] {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(file);
+        let text = std::fs::read_to_string(&path).unwrap();
+        for forbidden in ["HashMap", "HashSet", "BTreeMap", "BTreeSet", "Vec<Intent"] {
+            assert!(!text.contains(forbidden), "{forbidden} in {file}");
+        }
+    }
+}
+
+// Kept for the type: the kernel identifier of the character in the reference world.
+#[test]
+fn alma_is_entity_3_in_the_reference_world() {
+    let r = world_rig();
+    assert_eq!(
+        r.probe.kernel.lock().unwrap().controlled_character(ACCOUNT),
+        Some(EntityId(ALMA))
+    );
+}
+
+// ---- Startup: the enrollment file is checked against the world (S2, M16) ----
+
+#[test]
+fn an_enrolled_account_without_a_character_stops_the_startup() {
+    let dir = std::env::temp_dir().join(format!("enrol-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("enrolments.jsonl");
+    let line =
+        |a: &str, s: u8| format!("{{\"account\":\"{a}\",\"public_key\":\"{}\"}}\n", public(s));
+    let probe = Probe::load();
+    std::fs::write(&path, format!("{}{}", line(ACCOUNT, 1), line(ORPHAN, 3))).unwrap();
+    assert_eq!(
+        server::enrollment::load_for_world(&path, &probe).err(),
+        Some(server::enrollment::EnrollmentError::UnknownAccount { line: 2 })
+    );
+    std::fs::write(&path, line(ACCOUNT, 1)).unwrap();
+    assert!(server::enrollment::load_for_world(&path, &probe).is_ok());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn losing_the_character_after_the_opening_is_refused_by_reason_only_and_writes_nothing() {
+    // Control is checked at each message: the session stays open, the refusal names no account.
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    *r.probe.control.lock().unwrap() = Some(std::collections::HashMap::new());
+    let before = r.probe.fact_count();
+    let reply = submit(&mut c, 1, "a1", departure("B1"));
+    assert_eq!(reply.send, refusal(1, reason::NO_CHARACTER));
+    assert!(!reply.close);
+    assert!(!r.probe.calls().contains(&"submit_intent"));
+    assert_eq!(r.probe.fact_count(), before);
+}
+
+#[test]
+fn s11g_the_world_lock_is_taken_once_per_message() {
+    // Structure: two threads cannot show a gap of a few instructions between two lock
+    // acquisitions, so the single guard is checked in the source (like S11h).
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/service.rs");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(text.matches(".lock()").count(), 1, "one guard per message");
+}

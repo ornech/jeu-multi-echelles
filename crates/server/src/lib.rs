@@ -1,10 +1,12 @@
-//! Game server. S1: connection and authentication, no call to the kernel.
+//! Game server. S1: connection and authentication. S2: intents and queries over the kernel.
 //!
 //! The logic is a state machine over text messages with no input/output of its own, so that it
 //! runs in tests without a network, without the real clock and without a random generator.
-//! The TLS/WebSocket stack is exercised by `tests/tls.rs`; S2 will plug it onto this machine.
+//! The TLS/WebSocket stack is exercised by `tests/tls.rs`; `server run` plugs it onto this machine.
 
 pub mod clock;
 pub mod connection;
 pub mod enrollment;
 pub mod entropy;
+pub(crate) mod service;
+pub mod world_port;

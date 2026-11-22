@@ -215,6 +215,15 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
                    "reason": reason}),
         )?);
     }
+    // Account attachments, after every character exists: column `controler` (opaque account id).
+    for r in by_id(w, "personnage") {
+        if let Some(account) = r.row["controler"].as_str() {
+            out.push(typed(
+                "character.control.assigned",
+                json!({"character": r.id("id")?, "account": account, "reason": reason}),
+            )?);
+        }
+    }
     for r in by_id(w, "vaisseau") {
         let vessel = r.id("id")?;
         let owner = match (

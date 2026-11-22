@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.control.assigned.v1.schema.json",
+  "title": "character.control.assigned",
+  "description": "The account that controls a character (one character per account, one account per character). The account identifier is opaque and never leaves the server.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character",
+    "account",
+    "reason"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "account": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Opaque account identifier."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of the data registry."
+    }
+  }
+}

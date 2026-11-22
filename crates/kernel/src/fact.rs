@@ -315,6 +315,13 @@ pub enum FactPayload {
         robot: EntityId,
         model_version: String,
     },
+    /// `character.control.assigned` v1: the account that controls a character. The account
+    /// identifier is opaque and never leaves the server (S10).
+    CharacterControlAssigned {
+        character: EntityId,
+        account: String,
+        reason: String,
+    },
 }
 
 /// Mirror of `FactPayload` used only to read it: externally tagged, with the
@@ -416,6 +423,12 @@ enum FactPayloadByType {
         designation: String,
         /// Whether facts submitted at genesis may carry this reason.
         genesis_admitted: bool,
+        reason: String,
+    },
+    #[serde(rename = "character.control.assigned")]
+    CharacterControlAssigned {
+        character: EntityId,
+        account: String,
         reason: String,
     },
     #[serde(rename = "robot.model_version.installed")]
@@ -543,6 +556,7 @@ impl FactPayload {
             FactPayload::InterfaceTypeDefined { .. } => "interface.type.defined",
             FactPayload::WorldCreationReasonDefined { .. } => "world.creation_reason.defined",
             FactPayload::RobotModelVersionInstalled { .. } => "robot.model_version.installed",
+            FactPayload::CharacterControlAssigned { .. } => "character.control.assigned",
         }
     }
 
@@ -565,6 +579,7 @@ impl FactPayload {
                 | FactPayload::VesselRegistrationCompleted { .. }
                 | FactPayload::LogbookCreationCompleted { .. }
                 | FactPayload::RobotCreationCompleted { .. }
+                | FactPayload::CharacterControlAssigned { .. }
         )
     }
 
@@ -578,6 +593,7 @@ impl FactPayload {
             | FactPayload::VesselRegistrationCompleted { reason, .. }
             | FactPayload::LogbookCreationCompleted { reason, .. }
             | FactPayload::RobotCreationCompleted { reason, .. }
+            | FactPayload::CharacterControlAssigned { reason, .. }
             | FactPayload::EquipmentModelDefined { reason, .. }
             | FactPayload::VesselTypeDefined { reason, .. }
             | FactPayload::RobotModelDefined { reason, .. }
