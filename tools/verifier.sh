@@ -30,5 +30,10 @@ echo "Python : ${n:-0} test(s)"
 if [ "$code" -ne 0 ] && [ "${n:-}" != "0" ]; then echo "$out"; echo "ECHEC Python"; exit 1; fi
 
 # 3. Documentation.
-python3 tools/check_docs.py
+docs_output="$(python3 tools/check_docs.py)"
+printf '%s\n' "$docs_output"
+if ! printf '%s\n' "$docs_output" | grep -q "0 erreur(s), 0 avertissement(s)\."; then
+  echo "ÉCHEC : check_docs.py doit rendre 0 erreur(s), 0 avertissement(s)." >&2
+  exit 1
+fi
 echo "Vérification complète : OK"
