@@ -1,29 +1,28 @@
 # language: fr
-# Règles PROPOSÉES par Claude le 2026-11-22, non validées : aucune ne porte la marque « Validée par JF ».
+# Les deux règles sont validées par JF le 2026-11-22 (vérifiées, dont une mutation de JF sur l'ordre « droits avant lieu »).
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9. Origine : décisions de JF du 2026-11-22
 # (squelette client–serveur–noyau, point 5) ; specs/noyau/squelette.md, squelette-protocole.md.
 #
-# POINT D'ATTENTION POUR JF — remplacement de la règle 4 de journal_de_bord.feature (@wip, non validée) :
-#  - La règle 1 ci-dessous réécrit la règle 4 de journal_de_bord.feature (« L'original est dans le vaisseau,
-#    lisible en entier par le capitaine… »). Elle ne la modifie pas : si JF valide la règle 1 ci-dessous,
-#    la règle 4 de journal_de_bord.feature sera retirée à ce moment-là, sur son accord.
-#  - Différences : la condition de lecture devient la même que celle de l'écriture (règle 3 validée :
-#    détenteur des droits, dans le lieu de l'original), au lieu de « capitaine » ; le cas « captif hors du vaisseau »
-#    se dit « détenteur hors du lieu de l'original », cohérent avec « Le détenteur, à la base, n'écrit pas ».
-#  - Recouvrement : les règles 5 et 6 de journal_de_bord.feature (@wip, copie et ravisseurs) restent à traiter
-#    séparément ; elles ne sont pas touchées.
-#  - Motif « logbook.reader_not_rights_holder » (symétrique de « logbook.author_not_rights_holder »), déjà au glossaire
-#    (proposé). Pour un personnage qui n'est pas détenteur, le refus est identique que le journal existe ou non
-#    (décision de JF du 2026-11-22 : aucun oracle d'existence) ; « logbook.unknown_logbook » n'est plus rendu au joueur.
-#  - NOTE : quand la règle de lecture (règle 1) sera validée, la règle 4 de journal_de_bord.feature (même sujet) sera
-#    retirée, avec l'accord de JF. Le texte de la règle 2 bis validée de journal_de_bord.feature ne change pas.
-#  - Hors périmètre de la lecture : la lecture d'une copie (Q-I et règle 5 de journal_de_bord.feature).
+# Cette règle de lecture remplace la règle 4 de journal_de_bord.feature, retirée avec l'accord de JF (une seule règle par sujet).
+#  - La condition de lecture est la même que celle de l'écriture (règle 3 de journal_de_bord : détenteur des droits,
+#    dans le lieu de l'original) ; le cas « captif hors du vaisseau » se dit « détenteur hors du lieu de l'original ».
+#  - Motif « logbook.reader_not_rights_holder » (symétrique de « logbook.author_not_rights_holder »). Pour un personnage
+#    qui n'est pas détenteur, le refus est identique que le journal existe ou non (aucun oracle d'existence).
+#  - Hors périmètre : la lecture d'une copie et celle par les ravisseurs (règles 5 et 6 de journal_de_bord.feature, @wip).
+#
+# Question ouverte, non spécifiée (à trancher par JF avant toute règle) :
+#  Q-I. Capitaine hors du vaisseau dont le robot est relié à un terminal : le capitaine peut-il lire
+#       l'original par ce terminal ? Source : OC 1 (« par son tableau de bord ou un terminal (chemin
+#       d'interfaces) », 2026-11-21-journal-original-copie-acces.md) et
+#       2026-11-21-acces-interfaces-topologie.md. Non couvert : les règles ci-dessous ne testent que
+#       « dans le lieu de l'original » et « ailleurs ».
 
 Fonctionnalité: Lecture du journal et position du personnage
   Deux requêtes du joueur, sans effet sur le monde : lire son journal et savoir où l'on est.
   Une requête n'émet aucun fait (workflow-gherkin, section 2).
 
   Règle: Seul le détenteur des droits lit son journal, depuis le lieu de l'original, aux mêmes conditions que pour y écrire (règle 3 de journal_de_bord ; OC 1, auteurs-du-journal)
+    # Validée par JF le 2026-11-22
     # Droits avant lieu, comme pour l'écriture : un personnage sans droits reçoit toujours le même motif,
     # où qu'il soit ; seul le détenteur peut recevoir le refus de lieu.
 
@@ -64,6 +63,7 @@ Fonctionnalité: Lecture du journal et position du personnage
       Alors la requête est refusée avec le motif "logbook.reader_not_rights_holder"
 
   Règle: Un personnage connaît le lieu où il se trouve (OC 1, acces-interfaces-topologie)
+    # Validée par JF le 2026-11-22
     # Source : le lieu du personnage est celui de son fait de création (aucun fait de déplacement
     # n'existe encore, etapes.md, section F). La requête retourne des identifiants de lieu, rien d'autre :
     # ni les autres occupants, ni les faits.

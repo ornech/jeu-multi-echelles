@@ -42,7 +42,7 @@ Dépendances : B suppose A (l'original est placé dans un vaisseau immatriculé)
 | `journal_de_bord`, entrée de personnage, affirmation structurée (règle 2) | A, F1, B |
 | `journal_de_bord`, écriture réservée au détenteur à portée d'interface (règle 2 bis) | A, F1, B (détenteur dans le vaisseau) ; A, F2, B (autre dans le vaisseau) ; A, F3, B (autre ou détenteur à la base) |
 | `journal_de_bord`, entrée non modifiable, seulement annotable (OC 8) | A, B ; le scénario « le robot ne peut pas modifier » ajoute C |
-| `journal_de_bord`, original lisible dans le vaisseau (OC 3) | A, B, F ; le captif ailleurs que dans le vaisseau : B et la présence ailleurs (F, `character.place.left`) |
+| `lecture_et_position`, lecture du journal et position (OC 1) | A, B, F ; le détenteur ailleurs que dans le vaisseau : B et le lieu de création du personnage (F) |
 | `journal_de_bord`, copie datée du robot (OC 2, SC 9) | A, B, C ; le captif sans son robot : présence ailleurs (F) |
 | `journal_de_bord`, ravisseurs et copie (SC 7, 8, 9) | A, B, C et la captivité (fait à nommer) |
 | `succession`, mort et désignation par les statuts (SC 1) | A, B, C, D |

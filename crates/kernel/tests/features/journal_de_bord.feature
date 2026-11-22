@@ -11,11 +11,7 @@
 #       (OC, points ouverts). Aucune règle sur les autorités tant qu'il ne l'est pas.
 #  Q-H. Ordre du joueur au robot de consigner une entrée hors protocole : à traiter avec le module
 #       d'ordres (décision de consignation réactive du robot, 2026-11-22).
-#  Q-I. Capitaine hors du vaisseau dont le robot est relié à un terminal : le capitaine peut-il lire
-#       l'original par ce terminal ? Source : OC 1 (« par son tableau de bord ou un terminal (chemin
-#       d'interfaces) », 2026-11-21-journal-original-copie-acces.md) et
-#       2026-11-21-acces-interfaces-topologie.md. Non couvert : la règle de lecture de l'original ne
-#       teste que « dans le vaisseau » et « captif hors du vaisseau ».
+#  Q-I. Lecture de l'original par un terminal relié : déplacée dans l'en-tête de lecture_et_position.feature.
 
 Fonctionnalité: Journal de bord du joueur
   Le journal de bord est un document du monde où sont consignés les faits que le joueur veut conserver ;
@@ -153,22 +149,6 @@ Fonctionnalité: Journal de bord du joueur
       Et une entrée "e1" du robot dans le journal de "Aube"
       Quand le robot "R1" modifie l'entrée "e1"
       Alors l'intention est rejetée avec le motif "logbook.entry_immutable"
-
-  @wip
-  Règle: L'original est dans le vaisseau, lisible en entier par le capitaine dans le vaisseau ; il ne l'est pas par le capitaine captif hors du vaisseau (OC 1, SC 9)
-
-    Exemple: Le capitaine lit l'original depuis le vaisseau
-      Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Alma" se trouve dans "Aube"
-      Quand le capitaine "Alma" lit l'original du journal de "Aube"
-      Alors la requête retourne l'intégralité des entrées de l'original
-      Et aucun fait n'est émis
-
-    Exemple: Le capitaine captif hors du vaisseau ne lit pas l'original
-      Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et "Alma" est captive hors de "Aube"
-      Quand le capitaine "Alma" lit l'original du journal de "Aube"
-      Alors la requête est refusée avec le motif "logbook.original_unreachable"
 
   @wip
   Règle: Le robot détient une copie datée de sa dernière synchronisation (OC 2, SC 9)
