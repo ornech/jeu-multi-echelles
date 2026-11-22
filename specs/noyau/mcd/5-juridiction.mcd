@@ -6,11 +6,11 @@
 %  - l'arbitrage entre niveaux (guilde, État…) est une règle de jeu à sourcer, pas de la structure.
 
 CONTENIR_LIEU, 01 LIEU, 0N LIEU
-LIEU: _id lieu
+LIEU: id lieu
 S_APPLIQUER, 1N RÈGLEMENT, 0N LIEU
-RÈGLEMENT: _id règlement, type, paramètres, tick d'entrée en vigueur
+RÈGLEMENT: id règlement, type, paramètres, tick d'entrée en vigueur
 
 :
 CONTRÔLER_LIEU, 01 LIEU, 0N ORGANISATION
-ORGANISATION: _id organisation
+ORGANISATION: id organisation
 ÉDICTER, 11 RÈGLEMENT, 0N ORGANISATION

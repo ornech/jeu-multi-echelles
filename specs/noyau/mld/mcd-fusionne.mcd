@@ -11,7 +11,7 @@ LIEU: id lieu, établissement, quartier, archétype
 MÉMOIRE: id mémoire
 ORGANISATION: id organisation, type
 PERSONNAGE: id personnage, statut, état
-PIÈCE: id pièce, type (manifeste ; données de vol ; plan de vol…), contenu
+PIÈCE: id pièce, type, contenu
 ROBOT: id robot, modules
 RÈGLEMENT: id règlement, type, paramètres, tick d'entrée en vigueur
 SEGMENT_TRAJECTOIRE: id segment, tick de début, état cinématique, manœuvre

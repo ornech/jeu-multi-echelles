@@ -7,30 +7,30 @@
 %  - segment de trajectoire : paramètres seuls ; lieux de départ et d'arrivée dans les faits de mouvement ; destination annoncée = pièce « plan de vol » (vue 4) ;
 %  - plus tard : consommables, pièces détachées, MEL.
 
-SEGMENT_TRAJECTOIRE: _id segment, tick de début, état cinématique, manœuvre
+SEGMENT_TRAJECTOIRE: id segment, tick de début, état cinématique, manœuvre
 SUIVRE, 11 SEGMENT_TRAJECTOIRE, 0N VAISSEAU
-VAISSEAU: _id vaisseau
+VAISSEAU: id vaisseau
 COMPRENDRE_SYSTÈME, 11 SYSTÈME, 1N VAISSEAU
 :
 :
 
 :
-TYPE_DE_VAISSEAU: _id type de vaisseau
+TYPE_DE_VAISSEAU: id type de vaisseau
 ÊTRE_DE_TYPE, 11 VAISSEAU, 0N TYPE_DE_VAISSEAU
-SYSTÈME: _id système, catégorie
+SYSTÈME: id système, catégorie
 INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME
-LIEU: _id lieu
+LIEU: id lieu
 
 :
 :
 :
 :
-COMPOSANT: _id composant, état
+COMPOSANT: id composant, état
 DÉPOSER_COMPOSANT, 01 COMPOSANT, 0N LIEU
 
 :
 :
 :
-ALARME: _id alarme, niveau, tick
+ALARME: id alarme, niveau, tick
 CONCERNER, 11 ALARME, 0N COMPOSANT
 :

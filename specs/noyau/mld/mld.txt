@@ -11,7 +11,7 @@
 - MÉMOIRE (_id mémoire_, #id lieu?)
 - ORGANISATION (_id organisation_, type, #id statuts!¹)
 - PERSONNAGE (_id personnage_, statut, état, #id équipage 1?, #id organisation 1?, #id équipage 2?, id compte?¹, #id organisation 2?, fonction 1, durée 1, #id équipage 3?, fonction 2, durée 2, #id organisation 3?, #id lieu!)
-- PIÈCE (_id pièce_, type (manifeste ; données de vol ; plan de vol…), contenu, #id journal!)
+- PIÈCE (_id pièce_, type, contenu, #id journal!)
 - RÈGLEMENT (_id règlement_, type, paramètres, tick d'entrée en vigueur, #id organisation!)
 - RELIER (_#id interface 1_, _#id interface 2_)
 - ROBOT (_id robot_, modules, #id mémoire?¹, #id journal!², date de synchronisation, #id lieu!, #id interface!³)

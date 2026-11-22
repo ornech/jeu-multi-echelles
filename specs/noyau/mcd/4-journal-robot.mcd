@@ -4,18 +4,19 @@
 % Contraintes et notes :
 %  - l'auteur d'une entrée est un personnage ou un robot, exactement l'un des deux ; personne d'autre n'écrit dans le journal ;
 %  - entrées, annotations et pièces sont immuables ;
+%  - types de pièce (liste ouverte, non contrainte par le MCD) : manifeste, données de vol, plan de vol…
 %  - la fidélité du robot se déduit : robot -> journal servi -> détenteur des droits.
 
 RÉDIGER_ANNOTATION, 11 ANNOTATION, 0N PERSONNAGE
-ANNOTATION: _id annotation, note, tick
+ANNOTATION: id annotation, note, tick
 ANNOTER, 11 ANNOTATION, 0N ENTRÉE
 :
 :
 :
 
-PERSONNAGE: _id personnage
+PERSONNAGE: id personnage
 ÉCRIRE_PERSONNAGE, 01 ENTRÉE, 0N PERSONNAGE
-ENTRÉE: _id entrée, catégorie, contenu, tick
+ENTRÉE: id entrée, catégorie, contenu, tick
 ÉCRIRE_ROBOT, 01 ENTRÉE, 0N ROBOT
 :
 :
@@ -23,13 +24,13 @@ ENTRÉE: _id entrée, catégorie, contenu, tick
 :
 DÉTENIR_DROITS, 11 JOURNAL, 01 PERSONNAGE
 CONTENIR_ENTRÉE, 11 ENTRÉE, 0N JOURNAL
-ROBOT: _id robot, modules
+ROBOT: id robot, modules
 PORTER_MÉMOIRE, 01 MÉMOIRE, 01 ROBOT
-MÉMOIRE: _id mémoire
+MÉMOIRE: id mémoire
 
-PIÈCE: _id pièce, type (manifeste, données de vol, plan de vol…), contenu
+PIÈCE: id pièce, type, contenu
 JOINDRE_PIÈCE, 11 PIÈCE, 0N JOURNAL
-JOURNAL: _id journal
+JOURNAL: id journal
 SERVIR_JOURNAL, 11 ROBOT, 01 JOURNAL: date de synchronisation
 :
 :
@@ -37,6 +38,6 @@ SERVIR_JOURNAL, 11 ROBOT, 01 JOURNAL: date de synchronisation
 :
 :
 PLACER_ORIGINAL, 11 JOURNAL, 01 VAISSEAU
-VAISSEAU: _id vaisseau
+VAISSEAU: id vaisseau
 :
 :

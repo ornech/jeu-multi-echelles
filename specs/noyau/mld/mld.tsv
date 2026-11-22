@@ -55,7 +55,7 @@ PERSONNAGE	durée			outer_attribute	False			DÉTENIR_AUTORITÉ_ÉQUIPAGE
 PERSONNAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	PRÊTER_ALLÉGEANCE_PERSONNAGE		
 PERSONNAGE	id lieu	!		foreign_key	False	LIEU	LIEU	SE_TROUVER_PERSONNAGE		
 PIÈCE	id pièce	!		primary_key	True					
-PIÈCE	type (manifeste ; données de vol ; plan de vol…)			normal_attribute	False					
+PIÈCE	type			normal_attribute	False					
 PIÈCE	contenu			normal_attribute	False					
 PIÈCE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	JOINDRE_PIÈCE		
 RÈGLEMENT	id règlement	!		primary_key	True					

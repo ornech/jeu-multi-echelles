@@ -13,13 +13,13 @@ sys.path.insert(0, str(REPO / "tools"))
 import build_mld  # noqa: E402
 
 VIEW_A = """% vue A
-PERSONNAGE: _id personnage, statut
-LIEU: _id lieu
+PERSONNAGE: id personnage, statut
+LIEU: id lieu
 :
 SE_TROUVER, 11 PERSONNAGE, 0N LIEU
 """
-VIEW_B = """LIEU: _id lieu, quartier
-PIÈCE: _id pièce, type (a, b, c), contenu
+VIEW_B = """LIEU: id lieu, quartier
+PIÈCE: id pièce, type, contenu
 """
 
 
@@ -30,14 +30,18 @@ class MergeTests(unittest.TestCase):
             self.assertIn("LIEU: id lieu, quartier\n", merged)
             self.assertEqual(merged.count("LIEU:"), 1)
 
-    def test_strips_identifier_underscore_but_not_in_views(self):
-        merged = build_mld.merge_views({"a": VIEW_A})
-        self.assertIn("PERSONNAGE: id personnage, statut", merged)
-        self.assertNotIn("_id", merged)
+    def test_definitions_are_copied_without_transformation(self):
+        merged = build_mld.merge_views({"a": VIEW_A, "b": VIEW_B})
+        self.assertIn("PERSONNAGE: id personnage, statut\n", merged)
+        self.assertIn("PIÈCE: id pièce, type, contenu\n", merged)
 
-    def test_commas_inside_parentheses_are_protected(self):
-        merged = build_mld.merge_views({"b": VIEW_B})
-        self.assertIn("type (a ; b ; c), contenu", merged)
+    def test_leading_underscore_on_identifier_is_refused(self):
+        with self.assertRaisesRegex(build_mld.MergeError, "commençant par « _ »"):
+            build_mld.merge_views({"a": "LIEU: _id lieu, x\n"})
+
+    def test_parenthesis_in_attribute_is_refused(self):
+        with self.assertRaisesRegex(build_mld.MergeError, "parenthèse dans un attribut"):
+            build_mld.merge_views({"a": "PIÈCE: id pièce, type (a, b)\n"})
 
     def test_association_is_kept_verbatim(self):
         merged = build_mld.merge_views({"a": VIEW_A})
@@ -49,24 +53,24 @@ class MergeTests(unittest.TestCase):
 
     def test_conflicting_full_definitions_are_refused(self):
         with self.assertRaisesRegex(build_mld.MergeError, "définitions complètes différentes"):
-            build_mld.merge_views({"a": "LIEU: _id lieu, x\n", "b": "LIEU: _id lieu, y\n"})
+            build_mld.merge_views({"a": "LIEU: id lieu, x\n", "b": "LIEU: id lieu, y\n"})
 
     def test_different_identifiers_are_refused(self):
         with self.assertRaisesRegex(build_mld.MergeError, "identifiants différents"):
-            build_mld.merge_views({"a": "LIEU: _id lieu\n", "b": "LIEU: _id endroit, y\n"})
+            build_mld.merge_views({"a": "LIEU: id lieu\n", "b": "LIEU: id endroit, y\n"})
 
     def test_association_in_two_views_is_refused(self):
-        view = "A: _id a\nB: _id b\nLIE, 01 A, 0N B\n"
+        view = "A: id a\nB: id b\nLIE, 01 A, 0N B\n"
         with self.assertRaisesRegex(build_mld.MergeError, "dans deux vues"):
             build_mld.merge_views({"a": view, "b": view})
 
     def test_association_on_undefined_entity_is_refused(self):
         with self.assertRaisesRegex(build_mld.MergeError, "définie dans aucune vue"):
-            build_mld.merge_views({"a": "A: _id a\nLIE, 01 A, 0N FANTÔME\n"})
+            build_mld.merge_views({"a": "A: id a\nLIE, 01 A, 0N FANTÔME\n"})
 
     def test_duplicate_entity_in_one_view_is_refused(self):
         with self.assertRaisesRegex(build_mld.MergeError, "deux fois dans la même vue"):
-            build_mld.merge_views({"a": "A: _id a\nA: _id a, x\n"})
+            build_mld.merge_views({"a": "A: id a\nA: id a, x\n"})
 
 
 @unittest.skipUnless(shutil.which("mocodo"), "mocodo absent")

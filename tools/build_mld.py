@@ -10,10 +10,9 @@ d'origine ; ailleurs, l'entité n'y figure qu'avec son identifiant. Ce script :
 4. appelle Mocodo pour produire le MLD lisible (`mld.txt`) et sa forme tabulaire (`mld.tsv`).
 
 Les fichiers générés sont versionnés. `python3 tools/build_mld.py --check` échoue s'ils ne sont
-pas à jour ; sans option, le script les réécrit. Deux adaptations, signalées dans la spécification
-`specs/noyau/monde-de-reference.md`, sont faites sur le MCD fusionné et jamais sur les vues :
-le « _ » de l'identifiant est retiré (Mocodo 4.3.3 prend le premier attribut pour l'identifiant et
-lit « _ » comme son contraire), et les virgules à l'intérieur d'une parenthèse deviennent « ; ».
+pas à jour ; sans option, le script les réécrit. Le script ne transforme aucune définition : les
+vues sont écrites dans la notation de Mocodo 4.3.3 (premier attribut = identifiant, sans « _ », qui
+signifie « pas identifiant » ; aucune virgule dans un attribut). Il refuse ce qui ne l'est pas.
 """
 
 import re
@@ -35,28 +34,8 @@ class MergeError(Exception):
 
 
 def split_attributes(text):
-    """Découpe une liste d'attributs sur les virgules situées hors parenthèses."""
-    parts, depth, current = [], 0, ""
-    for char in text:
-        if char == "(":
-            depth += 1
-        elif char == ")":
-            depth -= 1
-        if char == "," and depth == 0:
-            parts.append(current.strip())
-            current = ""
-        else:
-            current += char
-    if current.strip():
-        parts.append(current.strip())
-    return parts
-
-
-def protect_parenthesis_commas(attribute):
-    """Mocodo coupe sur toutes les virgules : celles d'une parenthèse deviennent « ; »."""
-    def replace(match):
-        return match.group(0).replace(",", " ;").replace("  ", " ")
-    return re.sub(r"\([^)]*\)", replace, attribute)
+    """Découpe une liste d'attributs sur les virgules (Mocodo coupe sur toutes les virgules)."""
+    return [part.strip() for part in text.split(",") if part.strip()]
 
 
 def parse_view(text, source):
@@ -76,13 +55,20 @@ def parse_view(text, source):
             name = head.strip()
             if name in entities:
                 raise MergeError(f"{source}:{number} : entité « {name} » deux fois dans la même vue")
-            entities[name] = [protect_parenthesis_commas(a) for a in split_attributes(tail)]
+            attributes = split_attributes(tail)
+            if attributes and attributes[0].startswith("_"):
+                raise MergeError(f"{source}:{number} : identifiant « {attributes[0]} » commençant par « _ » "
+                                 "(Mocodo : « _ » signifie « pas identifiant »)")
+            if any("(" in a or ")" in a for a in attributes):
+                raise MergeError(f"{source}:{number} : parenthèse dans un attribut de « {name} » "
+                                 "(mettre la précision en commentaire)")
+            entities[name] = attributes
     return entities, associations
 
 
 def identifier_of(attributes):
-    """Premier attribut sans son « _ » (l'identifiant, dans les vues)."""
-    return attributes[0].lstrip("_").strip() if attributes else ""
+    """Premier attribut : l'identifiant."""
+    return attributes[0] if attributes else ""
 
 
 def merge_views(views):
@@ -118,8 +104,7 @@ def merge_views(views):
     lines = ["% Généré par tools/build_mld.py à partir de specs/noyau/mcd/*.mcd. Ne pas modifier à la main.", ""]
     for name in sorted(entities):
         attributes = entities[name]
-        first = identifier_of(attributes)
-        lines.append(f"{name}: " + ", ".join([first] + attributes[1:]))
+        lines.append(f"{name}: " + ", ".join(attributes))
     lines.append("")
     lines.extend(associations[name] for name in sorted(associations))
     return "\n".join(lines) + "\n"

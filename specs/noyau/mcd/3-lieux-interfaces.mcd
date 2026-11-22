@@ -9,24 +9,24 @@
 
 :
 SE_TROUVER_ROBOT, 11 ROBOT, 0N LIEU
-ROBOT: _id robot
+ROBOT: id robot
 ÉQUIPER_ROBOT, 01 INTERFACE, 11 ROBOT
 :
 
 SE_TROUVER_MÉMOIRE, 01 MÉMOIRE, 0N LIEU
-LIEU: _id lieu, établissement, quartier, archétype
+LIEU: id lieu, établissement, quartier, archétype
 ÉQUIPER_LIEU, 01 INTERFACE, 0N LIEU
-INTERFACE: _id interface, type
+INTERFACE: id interface, type
 RELIER, 0N INTERFACE, 0N INTERFACE
 
-MÉMOIRE: _id mémoire
+MÉMOIRE: id mémoire
 SE_TROUVER_PERSONNAGE, 11 PERSONNAGE, 0N LIEU
 :
 :
 :
 
 :
-PERSONNAGE: _id personnage
+PERSONNAGE: id personnage
 :
 :
 :

@@ -6,19 +6,19 @@
 %  - amarré (AMARRER) ou en vol (EN_VOL), exactement l'un des deux ; EN_VOL est maintenu par le moteur à partir des faits de mouvement ;
 %  - le commandement est conféré par le propriétaire (ses statuts s'il s'agit d'une organisation) ; il compte comme une fonction (vue 1).
 
-ORGANISATION: _id organisation
+ORGANISATION: id organisation
 POSSÉDER_PAR_ORGANISATION, 01 VAISSEAU, 0N ORGANISATION
 EXPLOITER, 01 ÉQUIPAGE, 01 VAISSEAU
-ÉQUIPAGE: _id équipage
+ÉQUIPAGE: id équipage
 :
 
 :
 AMARRER, 01 VAISSEAU, 0N LIEU
-VAISSEAU: _id vaisseau, identité permanente, nom, pavillon
+VAISSEAU: id vaisseau, identité permanente, nom, pavillon
 EN_VOL, 01 VAISSEAU, 01 SEGMENT_TRAJECTOIRE
-SEGMENT_TRAJECTOIRE: _id segment
+SEGMENT_TRAJECTOIRE: id segment
 
-LIEU: _id lieu
+LIEU: id lieu
 CONSTITUER_LIEU, 11 VAISSEAU, 01 LIEU
 COMMANDER, 01 VAISSEAU, 0N PERSONNAGE
 POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE
@@ -27,6 +27,6 @@ POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE
 :
 :
 :
-PERSONNAGE: _id personnage
+PERSONNAGE: id personnage
 :
 

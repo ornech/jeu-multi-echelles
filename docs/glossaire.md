@@ -314,3 +314,17 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | paramètres exacts de chaque type affirmable (registre en données ; provisoire) | `CLAIM_PARAMS` |
 | identifiant de l'intention qui a produit un fait ; distinct de la causalité, qui désigne un fait | `produced_by` |
 | rejet d'une entrée du journal (auteur inconnu ou de mauvais genre, forme interdite, catégorie inconnue, type non affirmable, journal inconnu) | `EntryError` |
+
+## Catalogue du monde (proposé)
+
+| Français | Anglais |
+| --- | --- |
+| catalogue (ensemble des définitions du monde : types, modèles, catégories) | `catalog` |
+| fait de définition (inscrit une définition du catalogue dans le journal) | `definition fact` |
+| type de vaisseau | `vessel type` |
+| gabarit de système / gabarit de composant | `system template` / `component template` |
+| modèle de robot | `robot model` |
+| règle de consignation (d'un modèle de robot) | `logging rule` |
+| type d'interface | `interface type` |
+| motif de création | `creation reason` |
+

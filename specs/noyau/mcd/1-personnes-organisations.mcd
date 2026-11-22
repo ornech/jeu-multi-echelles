@@ -10,7 +10,7 @@
 %  - un équipage qui perd son dernier membre est dissous.
 
 :
-ÉQUIPAGE: _id équipage
+ÉQUIPAGE: id équipage
 RÉGIR_ÉQUIPAGE, 01 STATUTS, 11 ÉQUIPAGE
 :
 :
@@ -19,10 +19,10 @@ RÉGIR_ÉQUIPAGE, 01 STATUTS, 11 ÉQUIPAGE
 CAPTURER_PAR_ÉQUIPAGE, 01 PERSONNAGE, 0N ÉQUIPAGE
 DÉTENIR_AUTORITÉ_ÉQUIPAGE, 01 PERSONNAGE, 0N ÉQUIPAGE: fonction, durée
 PRÊTER_ALLÉGEANCE_ÉQUIPAGE, 01 ÉQUIPAGE, 0N ORGANISATION
-STATUTS: _id statuts, chef, intérim, succession, admission, révision
+STATUTS: id statuts, chef, intérim, succession, admission, révision
 
 APPARTENIR_ÉQUIPAGE, 01 PERSONNAGE, 1N ÉQUIPAGE
-PERSONNAGE: _id personnage, statut, état
+PERSONNAGE: id personnage, statut, état
 CAPTURER_PAR_ORGANISATION, 01 PERSONNAGE, 0N ORGANISATION
 :
 RÉGIR_ORGANISATION, 01 STATUTS, 11 ORGANISATION
@@ -30,11 +30,11 @@ RÉGIR_ORGANISATION, 01 STATUTS, 11 ORGANISATION
 :
 CONTRÔLER, 01 JOUEUR, 01 PERSONNAGE
 DÉTENIR_AUTORITÉ_ORGANISATION, 01 PERSONNAGE, 0N ORGANISATION: fonction, durée
-ORGANISATION: _id organisation, type
+ORGANISATION: id organisation, type
 :
 
 :
-JOUEUR: _id compte
+JOUEUR: id compte
 PRÊTER_ALLÉGEANCE_PERSONNAGE, 01 PERSONNAGE, 0N ORGANISATION
 :
 :
