@@ -137,9 +137,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | vue (projection destinée au client, schéma de `schemas/views/`) | `View` |
 | enveloppe de transport (message du protocole qui porte une intention ou une requête, la session, le compteur et la preuve) | `Frame` |
 | attribution du contrôle (compte → personnage, chargée à la genèse) | `character.control.assigned` (type de fait proposé) |
-| lecture du journal par un personnage qui n'en détient pas les droits (proposé) | `logbook.reader_not_rights_holder` (motif de refus de requête) |
+| lecture du journal par un personnage qui n'en détient pas les droits, y compris si le journal n'existe pas (proposé) | `logbook.reader_not_rights_holder` (motif de refus de requête) |
 | personnage inexistant (proposé) | `character.unknown` (motif de refus de requête) |
-| motifs d'authentification et de protocole (proposés) | `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`, `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed`, `protocol.intent_id_reused` (identifiant d'intention déjà vu avec un autre contenu), `auth.unknown_account` (compte absent du monde, au démarrage du serveur) |
+| motifs d'authentification et de protocole (proposés) | `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.offer_mismatch` (offre répétée dans la preuve différente de celle du `hello`), `auth.replayed_counter`, `auth.no_character`, `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed`, `protocol.intent_id_reused` (identifiant d'intention déjà vu avec un autre contenu), `auth.unknown_account` (compte absent du monde, au démarrage du serveur) |
 
 ## Établissements
 
@@ -232,7 +232,6 @@ Statut : les `.feature` de `crates/kernel/tests/features/` (journal_de_bord, suc
 | affirmation mal formée : paramètres non conformes au schéma du type affirmé (proposé) | `logbook.claim_malformed` | motif de rejet |
 | ajout d'une entrée au journal (proposé) | `logbook.entry.add` | type d'intention |
 | personnage de l'intention différent de celui lié à la session (proposé) | `intent.character_session_mismatch` | motif de rejet |
-| journal visé inexistant (proposé) | `logbook.unknown_logbook` | motif de rejet |
 | catégorie d'entrée absente du registre (proposé) | `logbook.unknown_category` | motif de rejet |
 | écriture refusée par le journal des faits, par exemple tick en arrière (proposé) | `log.write_refused` | motif de rejet |
 | robot absent d'auprès du capitaine | `robot.not_with_captain` | motif de rejet |

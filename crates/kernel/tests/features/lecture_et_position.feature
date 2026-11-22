@@ -12,8 +12,11 @@
 #    se dit « détenteur hors du lieu de l'original », cohérent avec « Le détenteur, à la base, n'écrit pas ».
 #  - Recouvrement : les règles 5 et 6 de journal_de_bord.feature (@wip, copie et ravisseurs) restent à traiter
 #    séparément ; elles ne sont pas touchées.
-#  - Motif nouveau proposé : « logbook.reader_not_rights_holder » (symétrique de « logbook.author_not_rights_holder »).
-#    Il est à ajouter au glossaire à l'étape de code, après validation.
+#  - Motif « logbook.reader_not_rights_holder » (symétrique de « logbook.author_not_rights_holder »), déjà au glossaire
+#    (proposé). Pour un personnage qui n'est pas détenteur, le refus est identique que le journal existe ou non
+#    (décision de JF du 2026-11-22 : aucun oracle d'existence) ; « logbook.unknown_logbook » n'est plus rendu au joueur.
+#  - NOTE : quand la règle de lecture (règle 1) sera validée, la règle 4 de journal_de_bord.feature (même sujet) sera
+#    retirée, avec l'accord de JF. Le texte de la règle 2 bis validée de journal_de_bord.feature ne change pas.
 #  - Hors périmètre de la lecture : la lecture d'une copie (Q-I et règle 5 de journal_de_bord.feature).
 
 Fonctionnalité: Lecture du journal et position du personnage
@@ -55,14 +58,14 @@ Fonctionnalité: Lecture du journal et position du personnage
       Quand "Alma" lit son journal
       Alors la requête est refusée avec le motif "logbook.original_unreachable"
 
-    Exemple: Un journal inexistant ne se lit pas
+    Exemple: Un journal inexistant se refuse comme un journal dont on n'a pas les droits
       Étant donné le vaisseau "Aube"
       Et "Alma" se trouve dans "Aube"
       Quand "Alma" lit le journal numéro 999
-      Alors la requête est refusée avec le motif "logbook.unknown_logbook"
+      Alors la requête est refusée avec le motif "logbook.reader_not_rights_holder"
 
   @wip
-  Règle: Un personnage connaît le lieu où il se trouve, et le lieu qui le contient s'il en a un (OC 1, acces-interfaces-topologie)
+  Règle: Un personnage connaît le lieu où il se trouve (OC 1, acces-interfaces-topologie)
     # Source : le lieu du personnage est celui de son fait de création (aucun fait de déplacement
     # n'existe encore, etapes.md, section F). La requête retourne des identifiants de lieu, rien d'autre :
     # ni les autres occupants, ni les faits.

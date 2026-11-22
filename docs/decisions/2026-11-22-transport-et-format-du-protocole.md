@@ -1,11 +1,11 @@
 # Décision : transport et format du protocole client–serveur
 
 - **Date** : 2026-11-22
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Ferme** : le point ouvert « Transport et format de sérialisation des messages » de `2026-11-20-frontiere-client.md` (sans réécrire cette décision)
 - **Concerne** : `2026-11-20-authentification.md` (section 5) ; `2026-11-20-frontiere-client.md` (section 1) ; exigences A12, A15
 - **Origine** : décisions de JF du 2026-11-22 (squelette client–serveur–noyau, points 1 à 3)
-- **Révision** : 2026-11-22, après les réponses de JF aux six questions de la spécification, puis après sa décision sur l'idempotence ; reste « proposée »
+- **Révision** : 2026-11-22, après les réponses de JF aux six questions de la spécification, puis après sa décision sur l'idempotence, puis après ses corrections (offre répétée dans la preuve, refus identiques) ; acceptée par JF le 2026-11-22, avec la validation de la spécification
 - **Spécification** : `specs/noyau/squelette.md` et `specs/noyau/squelette-protocole.md`
 
 ## 1. Décisions de JF, reprises telles quelles
@@ -24,8 +24,10 @@
 - **Rejeu** : valeur de défi à usage unique à la connexion, identifiant de session tiré par le serveur, compteur strictement croissant par session, tous trois inclus dans ce qui est signé. Le compteur est la protection ; le défi lie la session à la preuve de possession de la clé.
 - **Négociation** : le premier message (`hello`) est toujours en JSON, format d'amorçage ; le serveur répond avec la version et le format retenus.
 - **Identifiant d'intention** (décisions de JF) : choisi par le client, couvert par la signature. La mémoire des intentions traitées est le journal de faits, pas la session : un fait produit par une intention porte son identifiant (`produced_by`), et un renvoi, dans n'importe quelle session, est reconnu dans le journal. Même contenu : réponse reconstruite depuis le fait, sans rappel de la soumission et sans seconde entrée. Contenu différent : `protocol.intent_id_reused`. Le contenu se compare sans empreinte stockée : le noyau traduit l'intention reçue en la charge utile qu'elle produirait et la compare à celle du fait lié par `produced_by` (le format des faits n'est pas modifié).
+- **Repli de version** (correction de JF) : le corps signé de `auth.response` répète l'offre du `hello` (versions, formats) ; le serveur la compare à celle qu'il a reçue, sinon `auth.offer_mismatch`.
+- **Pas d'oracle d'existence** (correction de JF) : pour un personnage qui n'est pas détenteur, le refus est identique que le journal existe ou non (`logbook.author_not_rights_holder` à l'écriture, `logbook.reader_not_rights_holder` à la lecture) ; `logbook.unknown_logbook` n'est plus rendu au joueur.
 - **Refus** : seul un refus significatif devient un fait (`2026-11-20-format-des-faits.md`) ; un refus sans conséquence n'est pas inscrit, un renvoi est réexaminé sans risque d'effet double.
-- **Préfixe de l'identifiant transmis au noyau** (proposition de Claude, à valider) : le personnage, pas le compte, pour rester stable si le contrôle change de compte.
+- **Préfixe de l'identifiant transmis au noyau** (proposition de Claude, acceptée avec la spécification) : le personnage, pas le compte, pour rester stable si le contrôle change de compte.
 - **Inscription des appareils** (réponse de JF) : la commande d'inscription écrit la clé publique dans un fichier lu par le serveur au démarrage ; pas de socket d'administration.
 - **Fournisseur cryptographique** (réponse de JF) : `aws-lc-rs`.
 - **Défi** : valable 30 s, réglable.

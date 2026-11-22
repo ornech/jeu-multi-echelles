@@ -1,6 +1,6 @@
 # Composant : protocole du squelette (messages, connexion, forme canonique, rejeu, vues)
 
-- Statut : proposée, à valider par JF (aucun code avant validation) ; révisée le 2026-11-22 après les réponses de JF, puis après sa décision sur l'idempotence
+- Statut : validée par JF le 2026-11-22, après ses corrections (répétition de l'offre dans la preuve ; refus identiques sans oracle d'existence ; vue « où suis-je » sans lieu englobant)
 - Date : 2026-11-22
 - Porte visée : G1
 - Origine : décisions de JF du 2026-11-22 ; `docs/decisions/2026-11-22-transport-et-format-du-protocole.md` (proposée) ; suite de `specs/noyau/squelette.md`
@@ -18,8 +18,8 @@
 | --- | --- | --- | --- |
 | 1 | C → S | `hello` : `versions` (liste d'entiers), `formats` (liste, ici `["json"]`), `device` (clé publique de l'appareil, base64url) | Premier message, toujours en JSON (format d'amorçage). |
 | 2 | S → C | `hello.accepted` : `version`, `format`, `session` (identifiant tiré par le serveur, 128 bits, base64url), `challenge` (256 bits, base64url, à usage unique) | Le serveur retient la plus grande version commune et le premier format commun. S'il n'y en a pas : `refusal` avec `protocol.unsupported_version` ou `protocol.unsupported_format`, et fermeture. Si la clé n'est inscrite pour aucun compte : `auth.unknown_device`. |
-| 3 | C → S | `auth.response` : `session`, `signature` | La signature porte sur la forme canonique (section 4) de `{v, session, counter: 0, type: "auth.response", body: {challenge, device}}`. |
-| 4 | S → C | `auth.accepted` ou `refusal` | Défi inconnu, déjà consommé ou périmé : `auth.bad_challenge`. Signature fausse : `auth.bad_proof`. Compte sans personnage : `auth.no_character`. Le défi est consommé dans tous les cas. |
+| 3 | C → S | `auth.response` : `session`, `signature` | La signature porte sur la forme canonique (section 4) de `{v, session, counter: 0, type: "auth.response", body: {challenge, device, versions, formats}}`. `versions` et `formats` répètent l'offre du `hello` (protection contre le repli de version : un intermédiaire qui aurait modifié l'offre ne peut pas signer à la place du client). |
+| 4 | S → C | `auth.accepted` ou `refusal` | Défi inconnu, déjà consommé ou périmé : `auth.bad_challenge`. Signature fausse : `auth.bad_proof`. Offre répétée différente de celle du `hello` reçu : `auth.offer_mismatch` (vérifiée après la signature). Compte sans personnage : `auth.no_character`. Le défi est consommé dans tous les cas. |
 | 5 | C ⇄ S | `intent.submit`, `query` ; réponses `intent.result`, `view`, `refusal` | Toute la suite est signée (section 4), au format négocié. |
 
 Un message reçu avant l'étape 4 autre que celui attendu est refusé (`protocol.malformed`) et la connexion fermée. Un défi expire après 30 secondes d'horloge du serveur (valeur de configuration, pas une règle de jeu). Une session meurt avec sa connexion : aucune reprise.
@@ -52,7 +52,7 @@ Chaque message du client est une enveloppe de transport (`Frame`) :
 - `Same` : le serveur répond `{request, outcome: "accepted"}`, reconstruit depuis le fait existant, sans appeler la soumission et sans écrire. Le renvoi est une trame neuve : il porte un compteur neuf, vérifié comme les autres, et la réponse porte le `request` de la trame courante.
 - `Different` : `refusal` `protocol.intent_id_reused`, sans écriture. Le fait existant n'est pas touché.
 
-*Refus : seul un refus significatif devient un fait* (`2026-11-20-format-des-faits.md`, section 3 : « y compris un refus significatif (une tentative de vol échouée) »). Un refus sans conséquence dans le monde n'est pas inscrit, y compris tout refus de `logbook.entry.add` (journal inconnu, droits, lieu) et tout refus d'authentification ou de forme. Conséquence voulue : un renvoi après un tel refus n'est pas reconnu, il est réexaminé comme une intention neuve, sans risque d'effet double puisque rien n'a été écrit, et son résultat peut différer si le monde a changé. Un identifiant refusé sans conséquence peut donc être réutilisé avec un contenu différent. Aucune intention du squelette ne produit de refus significatif. La première qui en produira un devra aussi dire comment la réponse `rejected` est reconstruite depuis le fait (le motif y sera conservé) ; la même règle d'idempotence s'appliquera alors.
+*Refus : seul un refus significatif devient un fait* (`2026-11-20-format-des-faits.md`, section 3 : « y compris un refus significatif (une tentative de vol échouée) »). Un refus sans conséquence dans le monde n'est pas inscrit, y compris tout refus de `logbook.entry.add` (droits, lieu) et tout refus d'authentification ou de forme. Conséquence voulue : un renvoi après un tel refus n'est pas reconnu, il est réexaminé comme une intention neuve, sans risque d'effet double puisque rien n'a été écrit, et son résultat peut différer si le monde a changé. Un identifiant refusé sans conséquence peut donc être réutilisé avec un contenu différent. Aucune intention du squelette ne produit de refus significatif. La première qui en produira un devra aussi dire comment la réponse `rejected` est reconstruite depuis le fait (le motif y sera conservé) ; la même règle d'idempotence s'appliquera alors.
 
 *Préfixe de l'identifiant transmis au noyau : le personnage, pas le compte.* L'identifiant du noyau est `<personnage>:<identifiant du client>`. Raisons : (1) l'identifiant est inscrit dans le journal du monde, et le personnage est l'entité du monde, stable, auteur du fait, alors que le compte est une notion du serveur que le noyau ignore ; (2) si le contrôle du personnage passe à un autre compte (succession, transmission), les identifiants déjà inscrits restent reconnus et ne se heurtent pas à ceux du nouveau contrôleur ; (3) un préfixe par compte rendrait le renvoi d'une intention antérieure au transfert « inconnu » et ferait écrire une seconde entrée. Conséquence acceptée : le nouveau compte qui renvoie un identifiant du précédent avec le même contenu reçoit « accepté » (information minimale, déjà vraie du personnage qu'il contrôle) ; avec un contenu différent, `protocol.intent_id_reused`. Le transfert est hors du squelette ; ce choix est testé avec un double de test de `controlled_character` (S11 f).
 
@@ -60,7 +60,7 @@ Réponses du serveur :
 
 - `intent.result` : `{request, outcome: "accepted"}` ou `{request, outcome: "rejected", reason}`. `reason` est l'identifiant du motif du noyau (`IntentRejection::reason()`), jamais un texte ni un détail.
 - `view` : `{request, view: "<nom>", …champs de la vue}`, conforme à `schemas/views/<nom>.schema.json`.
-- `refusal` : `{request?, reason}`. Motifs de protocole et d'authentification (liste fermée) : `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed`, `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`, `protocol.intent_id_reused`. Un refus d'une requête (lecture refusée par le noyau) porte le motif du noyau, par exemple `logbook.original_unreachable`.
+- `refusal` : `{request?, reason}`. Motifs de protocole et d'authentification (liste fermée) : `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed`, `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`, `auth.offer_mismatch`, `protocol.intent_id_reused`. Un refus d'une requête (lecture refusée par le noyau) porte le motif du noyau, par exemple `logbook.original_unreachable`.
 
 Un refus ne porte que son motif : ni le champ fautif, ni la valeur attendue, ni le compteur courant (pour ne rien révéler à celui qui sonde).
 
@@ -99,12 +99,12 @@ Le noyau ne fait aucune cryptographie : il reçoit `Intent{intent_id, character,
 
 | Vue | Champs | Contenu exclu |
 | --- | --- | --- |
-| `position` | `place` (entier : lieu du personnage), `enclosing_place` (entier, facultatif) | tout autre personnage, tout fait |
+| `position` | `place` (entier : lieu du personnage) | tout autre personnage, tout fait |
 | `logbook` | `entries` : liste ordonnée de `{index, category, tick, author, content}` ; `author` = `{character: entier}` ou `"robot"` ; `content` = `{claim: {type, params}}` ou `{message_id, params}` | identifiant de fait, cause du fait, droits sur le journal, entrées d'autres journaux |
 
 `index` est le rang de l'entrée dans le journal, pas un identifiant de fait. Le serveur construit la vue à partir des consultations du noyau (`location_of`, `logbook_entries`) ; il n'ajoute rien et ne relaie aucun fait.
 
-Cas de la lecture du journal : la requête vise le journal dont le compte tient les droits par son personnage. Sa condition est celle de la règle de lecture proposée (feature `lecture_et_position.feature`). Une lecture refusée donne un `refusal` avec le motif du noyau.
+Cas de la lecture du journal : la requête vise le journal dont le compte tient les droits par son personnage. Sa condition est celle de la règle de lecture proposée (feature `lecture_et_position.feature`). Une lecture refusée donne un `refusal` avec le motif du noyau. Pour un personnage qui n'est pas le détenteur, le refus est identique que le journal existe ou non (`logbook.reader_not_rights_holder`) : aucun oracle d'existence ; de même l'écriture (`logbook.author_not_rights_holder`).
 
 Textes : le client traduit chaque `message_id`, motif et nom de vue par `locale/fr.po` (msgid en anglais, A12). Un identifiant sans traduction s'affiche tel quel avec un avertissement sur la sortie d'erreur ; le test de bout en bout, lui, échoue si le refus attendu n'est pas traduit.
 
