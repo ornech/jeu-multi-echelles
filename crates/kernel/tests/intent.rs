@@ -1,11 +1,10 @@
 //! Technical guarantees of the intent path `logbook.entry.add` v1:
 //! the rejections the scenarios do not show, reproducibility, the registry.
 
-use std::collections::BTreeMap;
-
 use kernel::{
-    CLAIM_PARAMS, Claim, ComponentSpec, ENTRY_CATEGORIES, EntityId, EntryContent, FactPayload,
-    Intent, IntentBody, IntentRejection, Kernel, Owner, SystemSpec, VESSEL_RECIPES,
+    CLAIM_PARAMS, Claim, ClaimParams, ClaimValue, ComponentSpec, ENTRY_CATEGORIES, EntityId,
+    EntryContent, FactPayload, Intent, IntentBody, IntentRejection, Kernel, Owner, ParamKind,
+    SystemSpec, VESSEL_RECIPES,
 };
 
 const BASE: EntityId = EntityId(1);
@@ -87,10 +86,13 @@ fn world() -> Kernel {
 }
 
 fn intent(character: EntityId, session: EntityId, logbook: EntityId, category: &str) -> Intent {
-    let params: BTreeMap<String, String> = [("vessel", "3"), ("base", "1")]
-        .into_iter()
-        .map(|(n, v)| (n.to_string(), v.to_string()))
-        .collect();
+    let params: ClaimParams = [
+        ("vessel", ClaimValue::Entity(VESSEL)),
+        ("base", ClaimValue::Text("B1".to_string())),
+    ]
+    .into_iter()
+    .map(|(n, v)| (n.to_string(), v))
+    .collect();
     Intent {
         intent_id: "i-1".to_string(),
         character,
@@ -146,8 +148,108 @@ fn extra_parameters_are_malformed() {
     let mut k = world();
     let mut i = intent(ALMA, ALMA, LOGBOOK, "navigation");
     let IntentBody::LogbookEntryAdd { claim, .. } = &mut i.body;
-    claim.params.insert("extra".to_string(), "x".to_string());
+    claim
+        .params
+        .insert("extra".to_string(), ClaimValue::Text("x".to_string()));
     assert_eq!(reason_of(&mut k, &i), "logbook.claim_malformed");
+}
+
+/// Replaces the value of a claim parameter, then returns the reason of the rejection.
+fn reason_with_value(name: &str, value: ClaimValue) -> &'static str {
+    let mut k = world();
+    let mut i = intent(ALMA, ALMA, LOGBOOK, "navigation");
+    let IntentBody::LogbookEntryAdd { claim, .. } = &mut i.body;
+    claim.params.insert(name.to_string(), value);
+    reason_of(&mut k, &i)
+}
+
+#[test]
+fn a_value_of_the_wrong_nature_is_malformed() {
+    // An entity of another kind (a place, a character), an unknown entity,
+    // a text where an entity is wanted, an entity or an empty text where a
+    // text is wanted.
+    for (name, value) in [
+        ("vessel", ClaimValue::Entity(BASE)),
+        ("vessel", ClaimValue::Entity(ALMA)),
+        ("vessel", ClaimValue::Entity(EntityId(999))),
+        ("vessel", ClaimValue::Text("3".to_string())),
+        ("base", ClaimValue::Entity(BASE)),
+        ("base", ClaimValue::Text(String::new())),
+    ] {
+        assert_eq!(
+            reason_with_value(name, value.clone()),
+            "logbook.claim_malformed",
+            "{name} = {value:?}"
+        );
+    }
+}
+
+#[test]
+fn well_typed_values_are_accepted() {
+    let mut k = world();
+    let i = intent(ALMA, ALMA, LOGBOOK, "navigation");
+    assert!(k.submit_intent(10, &i).is_ok());
+}
+
+#[test]
+fn claim_values_serialize_by_their_json_type() {
+    let claim = match intent(ALMA, ALMA, LOGBOOK, "navigation").body {
+        IntentBody::LogbookEntryAdd { claim, .. } => claim,
+    };
+    let json = serde_json::to_string(&claim).unwrap();
+    assert_eq!(
+        json,
+        r#"{"type":"vessel.departure.occurred","params":{"base":"B1","vessel":3}}"#
+    );
+    assert_eq!(serde_json::from_str::<Claim>(&json).unwrap(), claim);
+}
+
+/// `CLAIM_PARAMS` and the schema of each claimable type tell the same:
+/// the required property names, their JSON types, the kind of entity.
+/// The schema is the truth; the table is its copy for the `no_std` kernel.
+#[test]
+fn claim_params_coincide_with_the_schemas() {
+    for (claim_type, params) in CLAIM_PARAMS {
+        let path = format!(
+            "{}/../../schemas/facts/{claim_type}.v1.schema.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let schema: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let required: std::collections::BTreeSet<&str> = schema["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n.as_str().unwrap())
+            .collect();
+        let listed: std::collections::BTreeSet<&str> = params.iter().map(|(n, _)| *n).collect();
+        assert_eq!(listed, required, "{claim_type}: required names");
+        assert_eq!(
+            schema["properties"].as_object().unwrap().len(),
+            required.len(),
+            "{claim_type}: every property is required"
+        );
+        for (name, kind) in *params {
+            let property = &schema["properties"][*name];
+            match kind {
+                ParamKind::Entity(entity_kind) => {
+                    assert_eq!(property["type"], "integer", "{claim_type}.{name}");
+                    assert_eq!(
+                        property["x-entity-kind"],
+                        format!("{entity_kind:?}").to_lowercase(),
+                        "{claim_type}.{name}: entity kind"
+                    );
+                }
+                ParamKind::Text => {
+                    assert_eq!(property["type"], "string", "{claim_type}.{name}");
+                    assert!(
+                        property.get("x-entity-kind").is_none(),
+                        "{claim_type}.{name}"
+                    );
+                }
+            }
+        }
+    }
 }
 
 #[test]

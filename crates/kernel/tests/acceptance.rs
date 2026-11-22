@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use cucumber::{World as _, given, then, when};
 use kernel::{
-    Claim, ComponentSpec, EntityId, EntryContent, FactPayload, Intent, IntentBody, Kernel, Owner,
-    SystemSpec, VESSEL_RECIPES,
+    CLAIM_PARAMS, Claim, ClaimParams, ClaimValue, ComponentSpec, EntityId, EntryContent,
+    FactPayload, Intent, IntentBody, Kernel, Owner, ParamKind, SystemSpec, VESSEL_RECIPES,
 };
 
 /// State shared by the steps of ONE scenario (a fresh one per scenario).
@@ -259,7 +259,7 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
 }
 
 /// Step B: the logbook of a holder, its original placed in a vessel.
-#[given(expr = "le journal de {string}, dont l'original est à bord de {string}")]
+#[given(expr = "le journal de {string}, dont l'original est dans {string}")]
 fn logbook_of(world: &mut KernelWorld, holder: String, vessel: String) {
     let rights_holder = world.ensure_character(&holder);
     let original_vessel = world.known_id(&vessel);
@@ -405,8 +405,8 @@ impl KernelWorld {
 }
 
 /// Step F1: a character created at the place of a vessel (aboard).
-#[given(expr = "{string} est à bord de {string}")]
-fn character_aboard(world: &mut KernelWorld, name: String, vessel: String) {
+#[given(expr = "{string} se trouve dans {string}")]
+fn character_in_vessel(world: &mut KernelWorld, name: String, vessel: String) {
     let place = world.known_id(&format!("{vessel} (lieu)"));
     let character = world.id_of(&name);
     world.record(FactPayload::CharacterCreationCompleted {
@@ -416,10 +416,21 @@ fn character_aboard(world: &mut KernelWorld, name: String, vessel: String) {
     });
 }
 
-/// Step F3: a character created at the base, away from the vessel.
-#[given(expr = "{string} est hors de {string}")]
-fn character_away(world: &mut KernelWorld, name: String, _vessel: String) {
-    world.ensure_character(&name);
+/// Step F3: a character at a base place. Until the movement facts exist,
+/// "se trouve à" is realised by the creation place.
+#[given(expr = "{string} se trouve à {string}")]
+fn character_at_base(world: &mut KernelWorld, name: String, base: String) {
+    let place = if base == "B1" {
+        world.ensure_base()
+    } else {
+        world.known_id(&base)
+    };
+    let character = world.id_of(&name);
+    world.record(FactPayload::CharacterCreationCompleted {
+        character,
+        place,
+        reason: REASON.to_string(),
+    });
 }
 
 fn add_entry(
@@ -432,15 +443,23 @@ fn add_entry(
 ) {
     let logbook = world.known_id(&format!("journal de {holder}"));
     let author_id = world.known_id(author);
-    // Parameter values name entities: the claim carries the identifier as text.
-    let params = params
+    // The scenario names entities ("Aube"); the claim carries identifiers
+    // where the schema of the claimed type wants an entity, texts elsewhere.
+    let expected: &[(&str, ParamKind)] = CLAIM_PARAMS
+        .iter()
+        .find(|(claim_type, _)| *claim_type == claimed)
+        .map_or(&[], |(_, params)| *params);
+    let params: ClaimParams = params
         .iter()
         .map(|(name, value)| {
-            let text = world
-                .ids
-                .get(value)
-                .map_or_else(|| value.clone(), |id| id.0.to_string());
-            (name.clone(), text)
+            let wants_entity = expected
+                .iter()
+                .any(|(n, kind)| n == name && matches!(kind, ParamKind::Entity(_)));
+            let value = match world.ids.get(value) {
+                Some(id) if wants_entity => ClaimValue::Entity(*id),
+                _ => ClaimValue::Text(value.clone()),
+            };
+            (name.clone(), value)
         })
         .collect();
     world.entries_before = world.kernel.logbook_entries(logbook).count();

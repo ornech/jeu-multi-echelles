@@ -6,9 +6,9 @@
 use alloc::string::String;
 
 use crate::creation::{self, EntityKind};
-use crate::fact::{Claim, EntityId};
+use crate::fact::{Claim, ClaimValue, EntityId};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::registry::{CLAIM_PARAMS, ENTRY_CATEGORIES};
+use crate::registry::{CLAIM_PARAMS, ENTRY_CATEGORIES, ParamKind};
 
 /// An authenticated intention. Authentication (session and proof) is done by
 /// the server, outside the kernel: the kernel receives the character bound
@@ -99,16 +99,28 @@ pub(crate) fn validate(
     if !category.claimable.contains(&claim.claim_type.as_str()) {
         return Err(IntentRejection::ClaimNotClaimable);
     }
-    // 6. Parameters conform to the type claimed: exactly the names listed.
+    // 6. Parameters conform to the type claimed: exactly the names listed,
+    // each value of the nature the schema states.
     let expected = CLAIM_PARAMS
         .iter()
         .find(|(claimed, _)| *claimed == claim.claim_type)
-        .map(|(_, names)| *names)
+        .map(|(_, params)| *params)
         .ok_or(IntentRejection::ClaimMalformed)?;
-    let exact = claim.params.len() == expected.len()
-        && expected.iter().all(|name| claim.params.contains_key(*name));
-    if !exact {
+    if claim.params.len() != expected.len() {
         return Err(IntentRejection::ClaimMalformed);
+    }
+    let known = creation::known(log);
+    for (name, kind) in expected {
+        let well_typed = match (claim.params.get(*name), kind) {
+            (Some(ClaimValue::Entity(id)), ParamKind::Entity(entity_kind)) => {
+                known.get(id) == Some(entity_kind)
+            }
+            (Some(ClaimValue::Text(text)), ParamKind::Text) => !text.is_empty(),
+            _ => false,
+        };
+        if !well_typed {
+            return Err(IntentRejection::ClaimMalformed);
+        }
     }
     // 7. Nothing else: the claim may be false.
     Ok(())

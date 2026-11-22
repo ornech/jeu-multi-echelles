@@ -578,7 +578,7 @@ fn claim_entry(author: EntityId, category: &str, claim_type: &str) -> FactPayloa
         content: EntryContent::Character {
             claim: Claim {
                 claim_type: claim_type.into(),
-                params: MessageParams::new(),
+                params: Default::default(),
             },
         },
     }

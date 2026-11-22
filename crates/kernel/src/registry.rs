@@ -2,6 +2,7 @@
 //! Slices of `&'static` values: no allocation, fixed at compile time, and
 //! readable by the validator and the tests alike.
 
+use crate::creation::EntityKind;
 use serde::{Deserialize, Serialize};
 
 /// Category of a system of a vessel: the ten of
@@ -122,8 +123,26 @@ pub const VESSEL_RECIPES: &[VesselRecipe] = &[VesselRecipe {
     ],
 }];
 
+/// Nature of a claim parameter, as the schema of the type claimed states it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ParamKind {
+    /// Entity identifier (JSON integer) of an entity of this kind
+    /// (`x-entity-kind` in the schema).
+    Entity(EntityKind),
+    /// Non-empty text (JSON string, `minLength` 1).
+    Text,
+}
+
 /// Parameters of the claimable fact types: the exact names a claim must
-/// carry (values are strings). Mirrors the schemas of `schemas/facts/`;
-/// the kernel is `no_std` and does not read the schemas at run time.
-/// Every claimable type of `ENTRY_CATEGORIES` has a line here (tested).
-pub const CLAIM_PARAMS: &[(&str, &[&str])] = &[("vessel.departure.occurred", &["vessel", "base"])];
+/// carry, and the nature of each value. Mirrors the required properties and
+/// types of the schemas of `schemas/facts/`; the kernel is `no_std` and does
+/// not read the schemas at run time, a test compares the two so that there
+/// are never two truths. Every claimable type of `ENTRY_CATEGORIES` has a
+/// line here (tested).
+pub const CLAIM_PARAMS: &[(&str, &[(&str, ParamKind)])] = &[(
+    "vessel.departure.occurred",
+    &[
+        ("vessel", ParamKind::Entity(EntityKind::Vessel)),
+        ("base", ParamKind::Text),
+    ],
+)];

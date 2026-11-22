@@ -57,8 +57,21 @@ pub struct SystemSpec {
 pub struct Claim {
     #[serde(rename = "type")]
     pub claim_type: String,
-    pub params: MessageParams,
+    pub params: ClaimParams,
 }
+
+/// Value of a claim parameter, typed by the schema of the type claimed:
+/// an entity identifier (JSON integer) or a text (JSON string). Serialized
+/// without a tag (`untagged`): the JSON type itself tells the variant.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ClaimValue {
+    Entity(EntityId),
+    Text(String),
+}
+
+/// Parameters of a claim by name (a `BTreeMap`: deterministic order).
+pub type ClaimParams = BTreeMap<String, ClaimValue>;
 
 /// Content of a logbook entry: the robot form or the character form, exactly
 /// one of the two (MCD-19). Same model as `Owner`: an enum, so the invalid
