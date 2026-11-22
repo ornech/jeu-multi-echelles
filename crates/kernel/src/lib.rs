@@ -16,6 +16,7 @@ mod fact_log;
 mod intent;
 mod kernel;
 mod protocol;
+mod query;
 mod registry;
 
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
@@ -30,4 +31,5 @@ pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
 pub use kernel::{GenesisError, Kernel, SubmitError};
 pub use protocol::ParamSource;
+pub use query::{AuthorView, ContentView, EntryView, LogbookView, QueryRefusal};
 pub use registry::ParamKind;

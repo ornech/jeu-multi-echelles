@@ -11,6 +11,7 @@ use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::protocol::ParamSource;
+use crate::query::{self, LogbookView, QueryRefusal};
 
 /// Why a write produced no fact.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -317,6 +318,21 @@ impl Kernel {
             .append_caused_by(tick, Some(robot), Some(String::from(fact_id)), payload)
             .map_err(SubmitError::Log)?;
         Ok(())
+    }
+
+    /// Query: the logbook `reader` may read (the one he holds when `logbook` is `None`), as a
+    /// view. Rights before place; nonexistent and foreign logbooks get the same refusal.
+    pub fn read_logbook(
+        &self,
+        reader: EntityId,
+        logbook: Option<EntityId>,
+    ) -> Result<LogbookView, QueryRefusal> {
+        query::read_logbook(&self.log, reader, logbook)
+    }
+
+    /// Query: the place where `character` is.
+    pub fn where_am_i(&self, character: EntityId) -> Result<EntityId, QueryRefusal> {
+        query::where_am_i(&self.log, character)
     }
 
     /// Entries of `logbook`, in recording order. A query: it writes no fact.

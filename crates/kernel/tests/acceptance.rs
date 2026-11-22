@@ -34,6 +34,19 @@ struct KernelWorld {
     rejection: Option<&'static str>,
     /// Identifier and fact of the last accepted intention.
     accepted: Option<(String, String)>,
+    /// Result of the last query, and the size of the fact log before it.
+    query: Option<QueryResult>,
+    facts_before_query: usize,
+}
+
+/// Result of a query step: what the kernel returned, views or a refusal.
+#[derive(Debug)]
+enum QueryResult {
+    Logbook {
+        logbook: Option<EntityId>,
+        result: Result<kernel::LogbookView, kernel::QueryRefusal>,
+    },
+    Position(Result<EntityId, kernel::QueryRefusal>),
 }
 
 impl Default for KernelWorld {
@@ -50,6 +63,8 @@ impl Default for KernelWorld {
             entries_before: 0,
             rejection: None,
             accepted: None,
+            query: None,
+            facts_before_query: 0,
         }
     }
 }
@@ -688,6 +703,121 @@ fn logbook_receives_nothing(world: &mut KernelWorld, holder: String) {
         world.kernel.logbook_entries(logbook).count(),
         world.entries_before
     );
+}
+
+/// Setup: an entry written through the intention path by the holder (the vessel and a base as params).
+#[given(expr = "une entrée de catégorie {string} affirmant {string} dans le journal de {string}")]
+fn entry_in_logbook_of(world: &mut KernelWorld, category: String, claimed: String, holder: String) {
+    let vessel = world
+        .original_of
+        .get(&holder)
+        .cloned()
+        .expect("logbook of the holder");
+    add_entry(
+        world,
+        &holder,
+        &holder,
+        category,
+        claimed,
+        &[
+            ("vessel".to_string(), vessel),
+            ("base".to_string(), "B1".to_string()),
+        ],
+    );
+    assert!(world.accepted.is_some(), "setup entry rejected");
+}
+
+impl KernelWorld {
+    fn read(&mut self, reader: EntityId, logbook: Option<EntityId>) {
+        self.facts_before_query = self.kernel.fact_log().len();
+        let result = self.kernel.read_logbook(reader, logbook);
+        self.query = Some(QueryResult::Logbook { logbook, result });
+    }
+
+    fn refusal(&self) -> Option<&'static str> {
+        match self.query.as_ref().expect("no query made") {
+            QueryResult::Logbook { result, .. } => result.as_ref().err().map(|r| r.reason()),
+            QueryResult::Position(result) => result.as_ref().err().map(|r| r.reason()),
+        }
+    }
+}
+
+#[when(expr = "{string} lit son journal")]
+fn reads_own_logbook(world: &mut KernelWorld, reader: String) {
+    let reader = world.known_id(&reader);
+    world.read(reader, None);
+}
+
+#[when(expr = "{string} lit le journal de {string}")]
+fn reads_logbook_of(world: &mut KernelWorld, reader: String, holder: String) {
+    let reader = world.known_id(&reader);
+    let logbook = world.known_id(&format!("journal de {holder}"));
+    world.read(reader, Some(logbook));
+}
+
+#[when(expr = "{string} lit le journal numéro {int}")]
+fn reads_logbook_number(world: &mut KernelWorld, reader: String, number: u64) {
+    let reader = world.known_id(&reader);
+    world.read(reader, Some(EntityId(number)));
+}
+
+#[when(expr = "{string} demande où {word} se trouve")]
+fn asks_where(world: &mut KernelWorld, character: String, _pronoun: String) {
+    let character = world.known_id(&character);
+    world.facts_before_query = world.kernel.fact_log().len();
+    world.query = Some(QueryResult::Position(world.kernel.where_am_i(character)));
+}
+
+#[when(expr = "le personnage numéro {int} demande où il se trouve")]
+fn unknown_character_asks_where(world: &mut KernelWorld, number: u64) {
+    world.facts_before_query = world.kernel.fact_log().len();
+    let result = world.kernel.where_am_i(EntityId(number));
+    world.query = Some(QueryResult::Position(result));
+}
+
+#[then(expr = "la requête est refusée avec le motif {string}")]
+fn query_is_refused(world: &mut KernelWorld, reason: String) {
+    assert_eq!(world.refusal(), Some(reason.as_str()));
+}
+
+#[then("la requête retourne l'intégralité des entrées du journal")]
+fn query_returns_all_entries(world: &mut KernelWorld) {
+    let Some(QueryResult::Logbook { logbook, result }) = world.query.as_ref() else {
+        panic!("not a logbook query");
+    };
+    let view = result.as_ref().expect("the query was refused");
+    // The reader named no logbook: it is the only one of the scenario.
+    let logbook = logbook.unwrap_or_else(|| {
+        world
+            .kernel
+            .fact_log()
+            .iter()
+            .find_map(|f| match f.payload() {
+                FactPayload::LogbookCreationCompleted { logbook, .. } => Some(*logbook),
+                _ => None,
+            })
+            .expect("a logbook")
+    });
+    let stored = world.kernel.logbook_entries(logbook).count();
+    assert!(stored > 0, "the scenario has no entry to read");
+    assert_eq!(view.entries.len(), stored);
+}
+
+#[then(expr = "la requête retourne le lieu de {string}")]
+fn query_returns_place_of(world: &mut KernelWorld, vessel: String) {
+    let place = world.known_id(&format!("{vessel} (lieu)"));
+    assert!(matches!(world.query, Some(QueryResult::Position(Ok(p))) if p == place));
+}
+
+#[then(expr = "la requête retourne le lieu {string}")]
+fn query_returns_place(world: &mut KernelWorld, name: String) {
+    let place = world.known_id(&name);
+    assert!(matches!(world.query, Some(QueryResult::Position(Ok(p))) if p == place));
+}
+
+#[then("aucun fait n'est émis")]
+fn no_fact_is_emitted(world: &mut KernelWorld) {
+    assert_eq!(world.kernel.fact_log().len(), world.facts_before_query);
 }
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;

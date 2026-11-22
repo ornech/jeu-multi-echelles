@@ -23,7 +23,6 @@ Fonctionnalité: Lecture du journal et position du personnage
   Deux requêtes du joueur, sans effet sur le monde : lire son journal et savoir où l'on est.
   Une requête n'émet aucun fait (workflow-gherkin, section 2).
 
-  @wip
   Règle: Seul le détenteur des droits lit son journal, depuis le lieu de l'original, aux mêmes conditions que pour y écrire (règle 3 de journal_de_bord ; OC 1, auteurs-du-journal)
     # Droits avant lieu, comme pour l'écriture : un personnage sans droits reçoit toujours le même motif,
     # où qu'il soit ; seul le détenteur peut recevoir le refus de lieu.
@@ -64,7 +63,6 @@ Fonctionnalité: Lecture du journal et position du personnage
       Quand "Alma" lit le journal numéro 999
       Alors la requête est refusée avec le motif "logbook.reader_not_rights_holder"
 
-  @wip
   Règle: Un personnage connaît le lieu où il se trouve (OC 1, acces-interfaces-topologie)
     # Source : le lieu du personnage est celui de son fait de création (aucun fait de déplacement
     # n'existe encore, etapes.md, section F). La requête retourne des identifiants de lieu, rien d'autre :
