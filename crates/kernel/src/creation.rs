@@ -298,3 +298,47 @@ pub(crate) fn moored_at(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
     }
     berth
 }
+
+/// Logbook whose original is placed in `vessel` (PLACER_ORIGINAL).
+fn logbook_of_vessel(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
+    log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::LogbookCreationCompleted {
+            logbook,
+            original_vessel,
+            ..
+        } if *original_vessel == vessel => Some(*logbook),
+        _ => None,
+    })
+}
+
+/// Robot that serves the logbook whose original is in `vessel`: vessel ->
+/// logbook (logbook creation fact) -> robot (robot creation fact). No
+/// parallel state: the chain is read from the log each time.
+pub(crate) fn serving_robot(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
+    let served = logbook_of_vessel(log, vessel)?;
+    log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::RobotCreationCompleted { robot, logbook, .. } if *logbook == served => {
+            Some(*robot)
+        }
+        _ => None,
+    })
+}
+
+/// Rights holder to whom `robot` is loyal: robot -> logbook served ->
+/// rights holder. Deduced; no loyalty fact exists (MCD-21).
+pub(crate) fn loyal_to(log: &FactLog, robot: EntityId) -> Option<EntityId> {
+    let served = log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::RobotCreationCompleted {
+            robot: r, logbook, ..
+        } if *r == robot => Some(*logbook),
+        _ => None,
+    })?;
+    log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::LogbookCreationCompleted {
+            logbook,
+            rights_holder,
+            ..
+        } if *logbook == served => Some(*rights_holder),
+        _ => None,
+    })
+}

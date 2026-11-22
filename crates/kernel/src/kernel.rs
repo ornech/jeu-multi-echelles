@@ -1,7 +1,6 @@
 //! Entry point of the kernel: records facts of the world; a robot reacts to
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
-use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 
 use crate::creation::{self, CreationError};
@@ -24,8 +23,6 @@ pub enum SubmitError {
 #[derive(Clone, Debug)]
 pub struct Kernel {
     log: FactLog,
-    /// Robot of each vessel (provisional: no fact yet records the assignment).
-    robots: BTreeMap<EntityId, EntityId>,
     protocol: &'static [ProtocolRule],
 }
 
@@ -33,19 +30,12 @@ impl Kernel {
     pub fn new(region: &str) -> Self {
         Kernel {
             log: FactLog::new(region),
-            robots: BTreeMap::new(),
             protocol: DEFAULT_PROTOCOL,
         }
     }
 
     pub fn fact_log(&self) -> &FactLog {
         &self.log
-    }
-
-    /// Declares `robot` as the companion robot of `vessel`. Provisional
-    /// set-up: the assignment is not yet a fact.
-    pub fn assign_robot(&mut self, vessel: EntityId, robot: EntityId) {
-        self.robots.insert(vessel, robot);
     }
 
     /// Records a creation fact at `tick`, emitted by the world engine. The
@@ -65,6 +55,17 @@ impl Kernel {
     /// Place where a character or a robot is, from the creation facts.
     pub fn location_of(&self, entity: EntityId) -> Option<EntityId> {
         creation::location_of(&self.log, entity)
+    }
+
+    /// Robot serving the logbook whose original is in `vessel`, deduced from
+    /// the creation facts.
+    pub fn serving_robot(&self, vessel: EntityId) -> Option<EntityId> {
+        creation::serving_robot(&self.log, vessel)
+    }
+
+    /// Rights holder to whom `robot` is loyal, deduced (MCD-21).
+    pub fn loyal_to(&self, robot: EntityId) -> Option<EntityId> {
+        creation::loyal_to(&self.log, robot)
     }
 
     /// Berth of a vessel that has not left it yet, from the creation facts.
@@ -129,7 +130,7 @@ impl Kernel {
         let fact_type = fact.fact_type();
         let (Some(rule), Some(robot)) = (
             self.protocol.iter().find(|r| r.fact_type == fact_type),
-            self.robots.get(&vessel).copied(),
+            creation::serving_robot(&self.log, vessel),
         ) else {
             return Ok(());
         };
@@ -174,9 +175,11 @@ impl Kernel {
 mod tests {
     use super::*;
 
-    const VESSEL: EntityId = EntityId(1);
-    const OTHER_VESSEL: EntityId = EntityId(2);
-    const ROBOT: EntityId = EntityId(10);
+    const STATION: EntityId = EntityId(1);
+    const VESSEL: EntityId = EntityId(3);
+    const OTHER_VESSEL: EntityId = EntityId(13);
+    const ROBOT: EntityId = EntityId(6);
+    const OTHER_ROBOT: EntityId = EntityId(16);
 
     fn departure(vessel: EntityId) -> FactPayload {
         FactPayload::VesselDepartureOccurred {
@@ -185,10 +188,105 @@ mod tests {
         }
     }
 
+    /// Creation facts of one vessel: character `character`, vessel `vessel`
+    /// (its place `vessel + 1`, systems from `vessel * 100`), logbook
+    /// `logbook` placed in it; the robot `robot` serves `served` if given.
+    #[cfg(feature = "test-support")]
+    fn add_vessel(
+        kernel: &mut Kernel,
+        character: u64,
+        vessel: EntityId,
+        logbook: u64,
+        robot: Option<(EntityId, EntityId)>,
+    ) {
+        use crate::fact::{ComponentSpec, Owner, SystemSpec};
+        use crate::registry::VESSEL_RECIPES;
+        let reason = || String::from("reference_world");
+        let mut next = vessel.0 * 100;
+        let systems = VESSEL_RECIPES[0]
+            .systems
+            .iter()
+            .map(|s| {
+                next += 1;
+                let system = EntityId(next);
+                let components = s
+                    .components
+                    .iter()
+                    .map(|c| {
+                        next += 1;
+                        ComponentSpec {
+                            component: EntityId(next),
+                            state: String::from(c.initial_state),
+                        }
+                    })
+                    .collect();
+                SystemSpec {
+                    system,
+                    category: s.category,
+                    components,
+                }
+            })
+            .collect();
+        let facts = [
+            FactPayload::CharacterCreationCompleted {
+                character: EntityId(character),
+                place: STATION,
+                reason: reason(),
+            },
+            FactPayload::VesselRegistrationCompleted {
+                vessel,
+                owner: Owner::Character(EntityId(character)),
+                vessel_type: String::from(VESSEL_RECIPES[0].vessel_type),
+                place: EntityId(vessel.0 + 1),
+                moored_at: STATION,
+                permanent_identity: alloc::format!("PI-{}", vessel.0),
+                name: String::from("Aube"),
+                flag: String::from("reference_flag"),
+                systems,
+                reason: reason(),
+            },
+            FactPayload::LogbookCreationCompleted {
+                logbook: EntityId(logbook),
+                rights_holder: EntityId(character),
+                original_vessel: vessel,
+                reason: reason(),
+            },
+        ];
+        for fact in facts {
+            kernel.record_world_fact(1, fact).unwrap();
+        }
+        if let Some((robot, served)) = robot {
+            kernel
+                .record_world_fact(
+                    1,
+                    FactPayload::RobotCreationCompleted {
+                        robot,
+                        logbook: served,
+                        place: EntityId(vessel.0 + 1),
+                        interface_port: EntityId(robot.0 + 1000),
+                        interface_type: String::from("vessel"),
+                        reason: reason(),
+                    },
+                )
+                .unwrap();
+        }
+    }
+
+    /// Station, then vessel `VESSEL` (logbook 5) served by `ROBOT`.
     #[cfg(feature = "test-support")]
     fn kernel_with_robot() -> Kernel {
         let mut kernel = Kernel::new("r1");
-        kernel.assign_robot(VESSEL, ROBOT);
+        kernel
+            .record_world_fact(
+                1,
+                FactPayload::PlaceCreationCompleted {
+                    place: STATION,
+                    enclosing_place: None,
+                    reason: String::from("reference_world"),
+                },
+            )
+            .unwrap();
+        add_vessel(&mut kernel, 2, VESSEL, 5, Some((ROBOT, EntityId(5))));
         kernel
     }
 
@@ -251,8 +349,9 @@ mod tests {
 
     #[cfg(feature = "test-support")]
     #[test]
-    fn a_vessel_without_robot_records_nothing() {
+    fn a_vessel_whose_logbook_has_no_robot_records_nothing() {
         let mut kernel = kernel_with_robot();
+        add_vessel(&mut kernel, 12, OTHER_VESSEL, 15, None);
         kernel
             .record_world_fact(100, departure(OTHER_VESSEL))
             .unwrap();
@@ -262,9 +361,33 @@ mod tests {
 
     #[cfg(feature = "test-support")]
     #[test]
+    fn a_robot_serving_another_logbook_does_not_record() {
+        let mut kernel = kernel_with_robot();
+        // OTHER_VESSEL holds logbook 15; its robot serves logbook 5 (not 15).
+        add_vessel(
+            &mut kernel,
+            12,
+            OTHER_VESSEL,
+            15,
+            Some((OTHER_ROBOT, EntityId(5))),
+        );
+        kernel
+            .record_world_fact(100, departure(OTHER_VESSEL))
+            .unwrap();
+        assert_eq!(kernel.logbook_entries(OTHER_VESSEL).count(), 0);
+    }
+
+    #[cfg(feature = "test-support")]
+    #[test]
     fn the_logbook_is_per_vessel() {
         let mut kernel = kernel_with_robot();
-        kernel.assign_robot(OTHER_VESSEL, EntityId(11));
+        add_vessel(
+            &mut kernel,
+            12,
+            OTHER_VESSEL,
+            15,
+            Some((OTHER_ROBOT, EntityId(15))),
+        );
         kernel.record_world_fact(1, departure(VESSEL)).unwrap();
         kernel
             .record_world_fact(1, departure(OTHER_VESSEL))
@@ -279,6 +402,7 @@ mod tests {
     fn a_tick_going_backwards_surfaces_the_log_error() {
         let mut kernel = kernel_with_robot();
         kernel.record_world_fact(5, departure(VESSEL)).unwrap();
+        let before = kernel.fact_log().len();
         let result = kernel.record_world_fact(4, departure(VESSEL));
         assert_eq!(
             result,
@@ -287,7 +411,7 @@ mod tests {
                 given: 4
             }))
         );
-        assert_eq!(kernel.fact_log().len(), 2);
+        assert_eq!(kernel.fact_log().len(), before);
     }
 
     #[cfg(feature = "test-support")]

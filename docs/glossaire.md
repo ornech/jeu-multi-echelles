@@ -287,4 +287,6 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | système d'un vaisseau, tel que porté par le fait d'immatriculation (identifiant, catégorie, composants) | `SystemSpec` |
 | composant d'un système, tel que porté par le fait d'immatriculation (identifiant, état) | `ComponentSpec` |
 | genre d'entité connu du validateur de création (lieu, personnage, vaisseau, système, composant, journal, robot, prise d'interface) | `EntityKind` |
+| robot qui sert le journal dont l'original est dans un vaisseau (requête dérivée des faits de création, sans état parallèle) | `serving_robot` |
+| détenteur des droits auquel un robot est fidèle (requête dérivée : robot → journal servi → `rights_holder` ; sans fait propre) | `loyal_to` |
 | rejet d'un fait de création (lien obligatoire vers une entité inexistante ou de mauvais genre, identifiant déjà pris, registre, recette, unicité) | `CreationError` |

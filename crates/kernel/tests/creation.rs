@@ -478,3 +478,51 @@ fn mcd7_the_schema_refuses_two_owners_and_no_owner() {
     assert!(!validator.is_valid(&two));
     assert!(!validator.is_valid(&none));
 }
+
+// ---------- Step 2: robot deduced from the creation facts ----------
+
+#[test]
+fn the_serving_robot_is_deduced_from_the_logbook_original_of_the_vessel() {
+    let k = full_world();
+    assert_eq!(k.serving_robot(VESSEL), Some(ROBOT));
+}
+
+#[test]
+fn a_vessel_whose_logbook_has_no_robot_has_no_serving_robot() {
+    let mut k = Kernel::new("r1");
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    record(&mut k, vessel()).unwrap();
+    record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
+    assert_eq!(k.serving_robot(VESSEL), None);
+    assert_eq!(k.serving_robot(UNKNOWN), None);
+}
+
+#[test]
+fn mcd18_a_robot_is_in_exactly_one_place_deduced_from_its_creation() {
+    let k = full_world();
+    assert_eq!(k.location_of(ROBOT), Some(VESSEL_PLACE));
+    assert_eq!(k.location_of(UNKNOWN), None);
+}
+
+/// MCD-21, creation part: the loyalty is deduced (robot, logbook served,
+/// rights holder); no fact of loyalty exists. The part "after
+/// `logbook.rights.transferred`" waits for that fact type, which has no
+/// schema yet (to be decided with JF).
+#[test]
+fn mcd21_the_loyalty_of_the_robot_is_deduced_without_any_loyalty_fact() {
+    let k = full_world();
+    let before = k.fact_log().len();
+    assert_eq!(k.loyal_to(ROBOT), Some(CHARACTER));
+    assert_eq!(k.loyal_to(UNKNOWN), None);
+    assert_eq!(k.fact_log().len(), before, "a query writes no fact");
+}
+
+#[test]
+fn the_deduction_is_reproducible() {
+    assert_eq!(
+        full_world().serving_robot(VESSEL),
+        full_world().serving_robot(VESSEL)
+    );
+    assert_eq!(full_world().fact_log(), full_world().fact_log());
+}

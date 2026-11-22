@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use cucumber::{World as _, given, then, when};
-use kernel::{EntityId, FactPayload, Kernel};
+use kernel::{ComponentSpec, EntityId, FactPayload, Kernel, Owner, SystemSpec, VESSEL_RECIPES};
 
 /// State shared by the steps of ONE scenario (a fresh one per scenario).
 #[derive(Debug, cucumber::World)]
@@ -84,10 +84,80 @@ fn vessel_with_captain_and_robot(
     captain: String,
     robot: String,
 ) {
-    let vessel = world.id_of(&vessel);
-    world.id_of(&captain);
-    let robot = world.id_of(&robot);
-    world.kernel.assign_robot(vessel, robot);
+    // Creation facts, in the validated order: place, character, vessel
+    // (moored there, owned by the character), logbook (original in the
+    // vessel), robot (serving that logbook). Names are test-side only.
+    let reason = || "reference_world".to_string();
+    let base = world.id_of("B1");
+    let character = world.id_of(&captain);
+    let vessel_id = world.id_of(&vessel);
+    let vessel_place = world.id_of(&format!("{vessel} (lieu)"));
+    let logbook = world.id_of(&format!("journal de {captain}"));
+    let robot_id = world.id_of(&robot);
+    let port = world.id_of(&format!("{robot} (prise)"));
+    let recipe = &VESSEL_RECIPES[0];
+    let systems: Vec<SystemSpec> = recipe
+        .systems
+        .iter()
+        .enumerate()
+        .map(|(i, s)| SystemSpec {
+            system: world.id_of(&format!("{vessel} système {i}")),
+            category: s.category,
+            components: s
+                .components
+                .iter()
+                .enumerate()
+                .map(|(j, c)| ComponentSpec {
+                    component: world.id_of(&format!("{vessel} composant {i}.{j}")),
+                    state: c.initial_state.to_string(),
+                })
+                .collect(),
+        })
+        .collect();
+    let facts = [
+        FactPayload::PlaceCreationCompleted {
+            place: base,
+            enclosing_place: None,
+            reason: reason(),
+        },
+        FactPayload::CharacterCreationCompleted {
+            character,
+            place: base,
+            reason: reason(),
+        },
+        FactPayload::VesselRegistrationCompleted {
+            vessel: vessel_id,
+            owner: Owner::Character(character),
+            vessel_type: recipe.vessel_type.to_string(),
+            place: vessel_place,
+            moored_at: base,
+            permanent_identity: format!("PI-{}", vessel_id.0),
+            name: vessel.clone(),
+            flag: "reference_flag".to_string(),
+            systems,
+            reason: reason(),
+        },
+        FactPayload::LogbookCreationCompleted {
+            logbook,
+            rights_holder: character,
+            original_vessel: vessel_id,
+            reason: reason(),
+        },
+        FactPayload::RobotCreationCompleted {
+            robot: robot_id,
+            logbook,
+            place: vessel_place,
+            interface_port: port,
+            interface_type: "vessel".to_string(),
+            reason: reason(),
+        },
+    ];
+    for fact in facts {
+        world
+            .kernel
+            .record_world_fact(world.tick, fact)
+            .expect("the creation fact must be accepted");
+    }
 }
 
 /// A fact of the world, recorded by the world engine (never by an actor).
