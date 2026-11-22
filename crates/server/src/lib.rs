@@ -8,5 +8,6 @@ pub mod clock;
 pub mod connection;
 pub mod enrollment;
 pub mod entropy;
+pub mod net;
 pub(crate) mod service;
 pub mod world_port;

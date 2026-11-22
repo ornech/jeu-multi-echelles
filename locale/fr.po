@@ -23,3 +23,96 @@ msgstr "Le vaisseau {vessel} est arrivé à la base {base}."
 
 msgid "place.unnamed"
 msgstr "Ce lieu n'a pas de nom."
+
+msgid "protocol.unsupported_version"
+msgstr "Aucune version du protocole n'est commune avec le serveur."
+
+msgid "protocol.unsupported_format"
+msgstr "Aucun format de message n'est commun avec le serveur."
+
+msgid "protocol.malformed"
+msgstr "Le serveur a refusé un message mal formé."
+
+msgid "protocol.intent_id_reused"
+msgstr "Cet identifiant d'intention a déjà servi pour une autre demande."
+
+msgid "auth.unknown_device"
+msgstr "Cet appareil n'est pas enrôlé auprès du serveur."
+
+msgid "auth.bad_challenge"
+msgstr "Le défi d'authentification est invalide ou expiré."
+
+msgid "auth.bad_proof"
+msgstr "La signature de l'appareil est invalide."
+
+msgid "auth.replayed_counter"
+msgstr "Le compteur de session a déjà été utilisé."
+
+msgid "auth.no_character"
+msgstr "Ce compte ne contrôle aucun personnage."
+
+msgid "auth.offer_mismatch"
+msgstr "L'offre signée ne correspond pas à celle du premier message."
+
+msgid "logbook.reader_not_rights_holder"
+msgstr "Vous n'avez pas le droit de lire ce journal."
+
+msgid "logbook.original_unreachable"
+msgstr "L'original du journal n'est pas là où vous êtes."
+
+msgid "character.unknown"
+msgstr "Ce personnage n'existe pas."
+
+msgid "intent.character_session_mismatch"
+msgstr "Le personnage ne correspond pas à votre session."
+
+msgid "logbook.unknown_category"
+msgstr "Cette catégorie de journal n'existe pas."
+
+msgid "logbook.claim_not_claimable"
+msgstr "Ce type de fait ne peut pas être affirmé dans le journal."
+
+msgid "logbook.claim_malformed"
+msgstr "Les paramètres de l'affirmation sont invalides."
+
+msgid "log.write_refused"
+msgstr "Le journal des faits a refusé l'écriture."
+
+msgid "view.position"
+msgstr "Vous êtes à {name}."
+
+msgid "view.logbook.empty"
+msgstr "Le journal est vide."
+
+msgid "view.logbook.entry"
+msgstr "{index}. [{category}, tick {tick}] {author} : {text}"
+
+msgid "view.logbook.author.character"
+msgstr "personnage {character}"
+
+msgid "view.logbook.author.robot"
+msgstr "un robot"
+
+msgid "intent.accepted"
+msgstr "Intention acceptée."
+
+msgid "intent.rejected"
+msgstr "Intention refusée : {reason}"
+
+msgid "refusal"
+msgstr "Refusé : {reason}"
+
+msgid "client.connection_failed"
+msgstr "Connexion impossible : {detail}"
+
+msgid "client.unexpected_reply"
+msgstr "Réponse inattendue du serveur."
+
+msgid "client.bad_param"
+msgstr "Paramètre invalide (attendu nom=valeur) : {param}"
+
+msgid "client.key.public"
+msgstr "Clé publique à enrôler côté serveur : {public}"
+
+msgid "client.certificate_unreadable"
+msgstr "Certificat du serveur illisible : {path}"

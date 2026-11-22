@@ -1,0 +1,213 @@
+//! A session with the server: TLS 1.3 to the pinned certificate, WebSocket, `hello`, then
+//! `auth.response` signing the offer. Every later message carries a strictly increasing counter
+//! from 1. Signatures and TLS come from `protocol`: no cryptography here.
+
+use std::fmt;
+
+use ed25519_dalek::SigningKey;
+use futures_util::{SinkExt, StreamExt};
+use protocol::message::{
+    AuthBody, Frame, Hello, HelloMarker, IntentBody, QueryBody, ServerMessage, Signed, SubmitBody,
+};
+use protocol::signing::{encode_device_key, sign};
+use rustls::pki_types::{CertificateDer, ServerName};
+use serde_json::{Value, json};
+use tokio::net::TcpStream;
+use tokio_rustls::{TlsConnector, client::TlsStream};
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::intent_id::new_intent_id;
+
+/// Why a session could not be opened or used.
+#[derive(Debug)]
+pub enum ClientError {
+    /// Network, TLS (including a certificate that is not the pinned one) or WebSocket failure.
+    Connection(String),
+    /// The server refused before the session was open, with this reason identifier.
+    Refused(String),
+    /// The server's answer was not the expected message.
+    Unexpected,
+}
+
+impl fmt::Display for ClientError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ClientError::Connection(detail) => write!(f, "{detail}"),
+            ClientError::Refused(reason) => write!(f, "{reason}"),
+            ClientError::Unexpected => write!(f, "unexpected reply"),
+        }
+    }
+}
+
+type Socket = WebSocketStream<TlsStream<TcpStream>>;
+
+pub struct Session {
+    socket: Socket,
+    key: SigningKey,
+    version: u32,
+    id: String,
+    counter: u64,
+    request: u64,
+}
+
+fn connection<E: fmt::Display>(e: E) -> ClientError {
+    ClientError::Connection(e.to_string())
+}
+
+impl Session {
+    pub async fn connect(
+        addr: &str,
+        pinned: CertificateDer<'static>,
+        key: SigningKey,
+    ) -> Result<Session, ClientError> {
+        let config = protocol::client_config(pinned).map_err(connection)?;
+        let tcp = TcpStream::connect(addr).await.map_err(connection)?;
+        let name = ServerName::try_from("localhost").map_err(connection)?;
+        let tls = TlsConnector::from(config)
+            .connect(name, tcp)
+            .await
+            .map_err(connection)?;
+        let (socket, _) = tokio_tungstenite::client_async("wss://localhost/", tls)
+            .await
+            .map_err(connection)?;
+        let device = encode_device_key(&key.verifying_key());
+        let mut session = Session {
+            socket,
+            key,
+            version: 0,
+            id: String::new(),
+            counter: 0,
+            request: 0,
+        };
+        let versions = vec![1];
+        let formats = vec!["json".to_owned()];
+        let hello = Hello {
+            kind: HelloMarker::Hello,
+            versions: versions.clone(),
+            formats: formats.clone(),
+            device: device.clone(),
+        };
+        session
+            .send_text(serde_json::to_string(&hello).map_err(connection)?)
+            .await?;
+        let ServerMessage::HelloAccepted {
+            version,
+            session: id,
+            challenge,
+            ..
+        } = session.receive().await?
+        else {
+            return Err(ClientError::Unexpected);
+        };
+        session.version = version;
+        session.id = id;
+        // The offer is repeated in the signed body: a downgrade cannot go unnoticed.
+        let auth = Signed::AuthResponse(AuthBody {
+            challenge,
+            device,
+            versions,
+            formats,
+        });
+        match session.exchange(&auth, 0).await? {
+            ServerMessage::AuthAccepted {} => Ok(session),
+            _ => Err(ClientError::Unexpected),
+        }
+    }
+
+    async fn send_text(&mut self, text: String) -> Result<(), ClientError> {
+        self.socket
+            .send(Message::text(text))
+            .await
+            .map_err(connection)
+    }
+
+    async fn receive(&mut self) -> Result<ServerMessage, ClientError> {
+        loop {
+            match self.socket.next().await {
+                Some(Ok(Message::Text(t))) => {
+                    let message: ServerMessage =
+                        serde_json::from_str(t.as_str()).map_err(|_| ClientError::Unexpected)?;
+                    return match message {
+                        // Before the session is open, a refusal is the end of the attempt.
+                        ServerMessage::Refusal {
+                            request: None,
+                            reason,
+                        } => Err(ClientError::Refused(reason)),
+                        other => Ok(other),
+                    };
+                }
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
+                Some(Ok(_)) | None => return Err(ClientError::Connection("closed".into())),
+                Some(Err(e)) => return Err(connection(e)),
+            }
+        }
+    }
+
+    async fn exchange(
+        &mut self,
+        message: &Signed,
+        counter: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        let proof = sign(&self.key, self.version, &self.id, counter, message);
+        let frame = Frame::new(&self.id, counter, message, proof);
+        self.send_text(serde_json::to_string(&frame).map_err(connection)?)
+            .await?;
+        self.receive().await
+    }
+
+    /// Sends a signed message with the next counter and returns the server's answer.
+    async fn call(&mut self, message: Signed) -> Result<ServerMessage, ClientError> {
+        self.counter += 1;
+        let counter = self.counter;
+        self.exchange(&message, counter).await
+    }
+
+    fn next_request(&mut self) -> u64 {
+        self.request += 1;
+        self.request
+    }
+
+    pub async fn position(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::Query(QueryBody::Position { request }))
+            .await
+    }
+
+    pub async fn read_logbook(
+        &mut self,
+        logbook: Option<u64>,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::Query(QueryBody::Logbook { request, logbook }))
+            .await
+    }
+
+    /// Asks to add a claim (`logbook.entry.add` v1). Without `id`, a fresh random one.
+    pub async fn add_claim(
+        &mut self,
+        logbook: u64,
+        category: &str,
+        claim_type: &str,
+        params: Vec<(String, Value)>,
+        id: Option<String>,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        let params: serde_json::Map<String, Value> = params.into_iter().collect();
+        let payload = json!({
+            "logbook": logbook,
+            "category": category,
+            "claim": {"type": claim_type, "params": params},
+        });
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: id.unwrap_or_else(new_intent_id),
+            intent: IntentBody {
+                kind: "logbook.entry.add".into(),
+                type_version: 1,
+                payload,
+            },
+        }))
+        .await
+    }
+}

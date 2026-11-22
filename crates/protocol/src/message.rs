@@ -17,6 +17,20 @@ pub mod reason {
     pub const REPLAYED_COUNTER: &str = "auth.replayed_counter";
     pub const NO_CHARACTER: &str = "auth.no_character";
     pub const OFFER_MISMATCH: &str = "auth.offer_mismatch";
+
+    /// Every reason above, for the clients that must translate them all.
+    pub const ALL: [&str; 10] = [
+        UNSUPPORTED_VERSION,
+        UNSUPPORTED_FORMAT,
+        MALFORMED,
+        INTENT_ID_REUSED,
+        UNKNOWN_DEVICE,
+        BAD_CHALLENGE,
+        BAD_PROOF,
+        REPLAYED_COUNTER,
+        NO_CHARACTER,
+        OFFER_MISMATCH,
+    ];
 }
 
 /// Step 1, client to server. Always JSON (bootstrap format).
@@ -271,4 +285,25 @@ pub enum ServerMessage {
 pub enum Outcome {
     Accepted,
     Rejected,
+}
+
+#[cfg(test)]
+mod reason_list_tests {
+    use super::reason;
+
+    /// `reason::ALL` lists every `pub const` of the module: a reason added without being listed
+    /// would escape the client's translation check.
+    #[test]
+    fn all_lists_every_reason() {
+        let source = include_str!("message.rs");
+        let declared = source
+            .lines()
+            .filter(|l| l.starts_with("    pub const ") && l.contains(": &str = \""))
+            .count();
+        assert_eq!(reason::ALL.len(), declared);
+        let mut sorted = reason::ALL.to_vec();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), declared);
+    }
 }

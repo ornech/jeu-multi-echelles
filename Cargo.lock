@@ -311,8 +311,19 @@ version = "0.1.0"
 dependencies = [
  "aws-lc-rs",
  "base64",
+ "clap",
  "ed25519-dalek",
+ "futures-util",
+ "kernel",
  "protocol",
+ "rcgen",
+ "rustls",
+ "serde_json",
+ "server",
+ "tokio",
+ "tokio-rustls",
+ "tokio-tungstenite",
+ "world",
 ]
 
 [[package]]

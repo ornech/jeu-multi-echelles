@@ -139,6 +139,11 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
 | clé d'appareil du client (fichier en mode 0600) | `KeyError`, `generate`, `load` (crate `client`) |
 | identifiant d'intention tiré par le client (128 bits) | `new_intent_id` |
+| catalogue de traduction du client (lit `locale/fr.po`) | `Catalog` (crate `client`) |
+| texte affiché par le client, avec la liste des identifiants sans traduction | `Rendered` |
+| session ouverte par le client (TLS 1.3 épinglé, WebSocket, `hello`, `auth.response`) | `Session` (crate `client`) |
+| erreur de session du client (connexion, refus avant ouverture, réponse inattendue) | `ClientError` (crate `client`) |
+| paramètre de ligne de commande `nom=valeur` (chiffres seuls = entité, sinon texte) | `parse_param` (crate `client`) |
 | enveloppe de transport (message du protocole qui porte une intention ou une requête, la session, le compteur et la preuve) | `Frame` |
 | attribution du contrôle (compte → personnage, chargée à la genèse) | `character.control.assigned` (type de fait proposé) |
 | lecture du journal par un personnage qui n'en détient pas les droits, y compris si le journal n'existe pas (proposé) | `logbook.reader_not_rights_holder` (motif de refus de requête) |
