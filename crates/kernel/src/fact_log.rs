@@ -104,9 +104,10 @@ mod tests {
             logbook: EntityId(logbook),
             category: String::from("navigation"),
             author: EntityId(10),
-            message_id: Some(String::from("takeoff")),
-            params: Some(MessageParams::new()),
-            claim: None,
+            content: crate::fact::EntryContent::Robot {
+                message_id: String::from("takeoff"),
+                params: MessageParams::new(),
+            },
         }
     }
 

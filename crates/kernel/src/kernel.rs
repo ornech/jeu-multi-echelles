@@ -5,7 +5,7 @@ use alloc::string::{String, ToString};
 
 use crate::creation::{self, CreationError};
 use crate::entry::{self, EntryError};
-use crate::fact::{EntityId, Fact, FactPayload, MessageParams};
+use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::protocol::{DEFAULT_PROTOCOL, ParamSource, ProtocolRule};
 
@@ -175,9 +175,10 @@ impl Kernel {
             logbook,
             category: String::from(rule.category),
             author: robot,
-            message_id: Some(String::from(rule.message_id)),
-            params: Some(params),
-            claim: None,
+            content: EntryContent::Robot {
+                message_id: String::from(rule.message_id),
+                params,
+            },
         };
         entry::validate(&self.log, &payload).map_err(SubmitError::Entry)?;
         self.log
@@ -331,9 +332,10 @@ mod tests {
             logbook: EntityId(5),
             category: String::from("navigation"),
             author: ROBOT,
-            message_id: Some(String::from("decollage")),
-            params: Some(MessageParams::new()),
-            claim: None,
+            content: EntryContent::Robot {
+                message_id: String::from("decollage"),
+                params: MessageParams::new(),
+            },
         };
         assert_eq!(
             kernel.record_world_fact(100, payload),
@@ -361,9 +363,7 @@ mod tests {
             logbook,
             category,
             author,
-            message_id,
-            params,
-            claim,
+            content,
         } = entry.payload()
         else {
             panic!("not a logbook entry");
@@ -371,9 +371,10 @@ mod tests {
         assert_eq!(*logbook, LOGBOOK);
         assert_eq!(category, "navigation");
         assert_eq!(*author, ROBOT);
-        assert_eq!(message_id.as_deref(), Some("decollage"));
-        assert_eq!(*claim, None);
-        let params = params.as_ref().unwrap();
+        let EntryContent::Robot { message_id, params } = content else {
+            panic!("a robot writes the robot form");
+        };
+        assert_eq!(message_id, "decollage");
         assert_eq!(params.get("base").map(String::as_str), Some("B1"));
         assert_eq!(params.get("tick").map(String::as_str), Some("100"));
     }

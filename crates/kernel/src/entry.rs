@@ -2,7 +2,7 @@
 //! category, claiming which type. Reads the creation facts of the log.
 
 use crate::creation::{self, EntityKind};
-use crate::fact::{EntityId, FactPayload};
+use crate::fact::{EntityId, EntryContent, FactPayload};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::registry::ENTRY_CATEGORIES;
 
@@ -18,8 +18,9 @@ pub enum EntryError {
     /// The author exists but is neither a character nor a robot (MCD-19).
     AuthorNotCharacterOrRobot,
     UnknownCategory,
-    /// A robot must write the robot form only, a character the character form
-    /// only; the two forms are exclusive and one is required.
+    /// A robot must write the robot form, a character the character form. The
+    /// exclusivity of the two forms is no longer checked here: the type
+    /// `EntryContent` carries it.
     WrongForm,
     /// The type claimed is not in the list of the category.
     NotClaimable,
@@ -32,9 +33,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Entry
         logbook,
         category,
         author,
-        message_id,
-        params,
-        claim,
+        content,
     } = payload
     else {
         return Err(EntryError::NotAnEntry);
@@ -48,18 +47,18 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Entry
         .iter()
         .find(|c| c.id == category)
         .ok_or(EntryError::UnknownCategory)?;
-    // The form is read as a whole: robot = message and params, no claim;
-    // character = claim, neither message nor params. Anything else is refused.
-    match (author_kind, message_id, params, claim) {
-        (EntityKind::Robot, Some(_), Some(_), None) => Ok(()),
-        (EntityKind::Character, None, None, Some(claim)) => {
+    // Business rules only: the form must suit the kind of the author, and a
+    // character may claim only the types listed for the category.
+    match (author_kind, content) {
+        (EntityKind::Robot, EntryContent::Robot { .. }) => Ok(()),
+        (EntityKind::Character, EntryContent::Character { claim }) => {
             if category.claimable.contains(&claim.claim_type.as_str()) {
                 Ok(())
             } else {
                 Err(EntryError::NotClaimable)
             }
         }
-        (EntityKind::Robot | EntityKind::Character, ..) => Err(EntryError::WrongForm),
+        (EntityKind::Robot | EntityKind::Character, _) => Err(EntryError::WrongForm),
         _ => Err(EntryError::AuthorNotCharacterOrRobot),
     }
 }

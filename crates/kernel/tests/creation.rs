@@ -3,9 +3,9 @@
 //! Test support: only the public API of the kernel is used.
 
 use kernel::{
-    Claim, ComponentSpec, CreationError, DEFAULT_PROTOCOL, ENTRY_CATEGORIES, EntityId, EntryError,
-    FactPayload, Kernel, MessageParams, Owner, SubmitError, SystemCategory, SystemSpec,
-    VESSEL_RECIPES,
+    Claim, ComponentSpec, CreationError, DEFAULT_PROTOCOL, ENTRY_CATEGORIES, EntityId,
+    EntryContent, EntryError, FactPayload, Kernel, MessageParams, Owner, SubmitError,
+    SystemCategory, SystemSpec, VESSEL_RECIPES,
 };
 
 const STATION: EntityId = EntityId(1);
@@ -563,9 +563,10 @@ fn robot_entry(author: EntityId, category: &str) -> FactPayload {
         logbook: LOGBOOK,
         category: category.into(),
         author,
-        message_id: Some("decollage".into()),
-        params: Some(MessageParams::new()),
-        claim: None,
+        content: EntryContent::Robot {
+            message_id: "decollage".into(),
+            params: MessageParams::new(),
+        },
     }
 }
 
@@ -574,12 +575,12 @@ fn claim_entry(author: EntityId, category: &str, claim_type: &str) -> FactPayloa
         logbook: LOGBOOK,
         category: category.into(),
         author,
-        message_id: None,
-        params: None,
-        claim: Some(Claim {
-            claim_type: claim_type.into(),
-            params: MessageParams::new(),
-        }),
+        content: EntryContent::Character {
+            claim: Claim {
+                claim_type: claim_type.into(),
+                params: MessageParams::new(),
+            },
+        },
     }
 }
 
@@ -636,39 +637,54 @@ fn mcd19_a_character_cannot_write_the_robot_form() {
     );
 }
 
+/// Reads a payload of `logbook.entry.recorded` from JSON, as the envelope
+/// reader does.
+fn read_entry(json: &str) -> Result<FactPayload, serde_json::Error> {
+    FactPayload::deserialize_typed(
+        "logbook.entry.recorded",
+        1,
+        &mut serde_json::Deserializer::from_str(json),
+    )
+}
+
 #[test]
 fn mcd19_the_two_forms_are_exclusive_and_one_is_required() {
-    let mut k = full_world();
-    let both = FactPayload::LogbookEntryRecorded {
-        logbook: LOGBOOK,
-        category: "navigation".into(),
-        author: ROBOT,
-        message_id: Some("decollage".into()),
-        params: Some(MessageParams::new()),
-        claim: Some(Claim {
-            claim_type: "vessel.departure.occurred".into(),
-            params: MessageParams::new(),
-        }),
-    };
-    assert_entry_rejected(&mut k, both, EntryError::WrongForm);
-    let neither = FactPayload::LogbookEntryRecorded {
-        logbook: LOGBOOK,
-        category: "navigation".into(),
-        author: ROBOT,
-        message_id: None,
-        params: None,
-        claim: None,
-    };
-    assert_entry_rejected(&mut k, neither, EntryError::WrongForm);
-    let half = FactPayload::LogbookEntryRecorded {
-        logbook: LOGBOOK,
-        category: "navigation".into(),
-        author: ROBOT,
-        message_id: Some("decollage".into()),
-        params: None,
-        claim: None,
-    };
-    assert_entry_rejected(&mut k, half, EntryError::WrongForm);
+    // The Rust type cannot hold both forms, nor none: `EntryContent` is one
+    // variant or the other. The invalid combinations can only come from JSON,
+    // and the reader refuses them.
+    let head = r#""logbook":5,"category":"navigation","author":6"#;
+    let robot = r#""message_id":"decollage","params":{}"#;
+    let claim = r#""claim":{"type":"vessel.departure.occurred","params":{}}"#;
+    assert_eq!(
+        read_entry(&format!("{{{head},{robot}}}")).unwrap(),
+        robot_entry(ROBOT, "navigation")
+    );
+    assert_eq!(
+        read_entry(&format!("{{{head},{claim}}}")).unwrap(),
+        claim_entry(ROBOT, "navigation", "vessel.departure.occurred")
+    );
+    for (name, json) in [
+        ("both forms", format!("{{{head},{robot},{claim}}}")),
+        ("no form", format!("{{{head}}}")),
+        (
+            "message_id without params",
+            format!(r#"{{{head},"message_id":"decollage"}}"#),
+        ),
+        (
+            "params without message_id",
+            format!(r#"{{{head},"params":{{}}}}"#),
+        ),
+        (
+            "unknown field",
+            format!("{{{head},{robot},\"note\":\"free text\"}}"),
+        ),
+        (
+            "no category",
+            format!(r#"{{"logbook":5,"author":6,{robot}}}"#),
+        ),
+    ] {
+        assert!(read_entry(&json).is_err(), "{name} accepted: {json}");
+    }
 }
 
 #[test]
@@ -712,18 +728,22 @@ fn a_character_claims_only_the_types_listed_for_the_category() {
         claim_entry(CHARACTER, "navigation", "no.such.type"),
         EntryError::NotClaimable,
     );
-    let other = ENTRY_CATEGORIES
+    // A type listed for navigation is refused in a category that lists nothing.
+    let empty = ENTRY_CATEGORIES
         .iter()
-        .flat_map(|c| c.claimable.iter().map(move |t| (c.id, *t)))
-        .find(|(id, _)| *id != "navigation")
-        .expect("a claimable type outside navigation");
+        .find(|c| c.claimable.is_empty())
+        .expect("a category with no claimable type");
     assert_entry_rejected(
         &mut k,
-        claim_entry(CHARACTER, "navigation", other.1),
+        claim_entry(CHARACTER, empty.id, "vessel.departure.occurred"),
         EntryError::NotClaimable,
     );
-    k.record_entry(200, claim_entry(CHARACTER, other.0, other.1))
-        .unwrap();
+    // And it is accepted in the category that lists it.
+    k.record_entry(
+        200,
+        claim_entry(CHARACTER, "navigation", "vessel.departure.occurred"),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -764,8 +784,7 @@ fn the_robot_entry_names_the_logbook_and_the_category_of_the_rule() {
         logbook,
         category,
         author,
-        claim,
-        ..
+        content,
     } = entries[0].payload()
     else {
         panic!("not an entry");
@@ -776,7 +795,7 @@ fn the_robot_entry_names_the_logbook_and_the_category_of_the_rule() {
     );
     assert_eq!(category, DEFAULT_PROTOCOL[0].category);
     assert_eq!(*author, ROBOT);
-    assert!(claim.is_none());
+    assert!(matches!(content, EntryContent::Robot { .. }));
     assert_eq!(k.logbook_entries(VESSEL).count(), 0);
 }
 

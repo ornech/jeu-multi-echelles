@@ -61,7 +61,8 @@ pub struct EntryCategory {
 
 /// Registry of entry categories. PROVISIONAL: the decision names navigation,
 /// damage, cargo and watch; only the fact types that have a schema today are
-/// listed, so damage and watch claim nothing yet. The list is to be completed
+/// listed, so damage, cargo and watch claim nothing yet (cargo: a money transfer is
+/// not a movement of cargo; see the cargo view in the roadmap). The list is to be completed
 /// by JF with the fact types of the rules to come.
 pub const ENTRY_CATEGORIES: &[EntryCategory] = &[
     EntryCategory {
@@ -74,7 +75,7 @@ pub const ENTRY_CATEGORIES: &[EntryCategory] = &[
     },
     EntryCategory {
         id: "cargo",
-        claimable: &["value.transferred"],
+        claimable: &[],
     },
     EntryCategory {
         id: "watch",

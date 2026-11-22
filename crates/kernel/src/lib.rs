@@ -19,7 +19,8 @@ mod registry;
 pub use creation::{CreationError, EntityKind};
 pub use entry::EntryError;
 pub use fact::{
-    Claim, ComponentSpec, EntityId, Fact, FactKind, FactPayload, MessageParams, Owner, SystemSpec,
+    Claim, ComponentSpec, EntityId, EntryContent, Fact, FactKind, FactPayload, MessageParams,
+    Owner, SystemSpec,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use kernel::{Kernel, SubmitError};

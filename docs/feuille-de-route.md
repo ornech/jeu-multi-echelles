@@ -64,6 +64,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Technologie du client | Phase 5 (choix du moteur de client, selon la décision liée) | Godot, et place éventuelle du noyau embarqué | `2026-11-20-frontiere-client.md` (§3) |
 | Persistance | Quand la tranche verticale doit survivre à un redémarrage du serveur | Stockage du journal de faits, instantanés, vues de lecture | `2026-11-20-format-des-faits.md` |
 | Organisations | Phase de conception dédiée, avant tout code touchant une seconde organisation | (a) modèle minimal : équipage, statuts, désignation, avec les règles de `succession.feature` ; (b) peuplement initial du monde : générateur, données sourcées ; (c) dynamique : modèles de décision par type, niveau de détail selon la présence des joueurs | `2026-11-20-gouvernance-statuts.md`, `2026-11-20-postes-competences-organisations.md` |
+| Vue MCD cargaison | Première règle de commerce ou manifeste, selon ce qui vient en premier | Vue du MCD pour la cargaison : soute, espaces cargo disponibles, caissons, volume transportable. Méthode : série de questions fermées à JF, comme pour le MCD de la tranche verticale. Tant qu'elle n'est pas faite, la catégorie d'entrée `cargo` ne liste aucun type affirmable (`value.transferred` est un transfert d'argent, pas un mouvement de cargaison) | `docs/decisions/` : décision sur les catégories d'entrée du journal (à lier lors de l'ouverture du sujet) |
 
 ## Phases
 

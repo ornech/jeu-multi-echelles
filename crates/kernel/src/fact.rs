@@ -60,6 +60,56 @@ pub struct Claim {
     pub params: MessageParams,
 }
 
+/// Content of a logbook entry: the robot form or the character form, exactly
+/// one of the two (MCD-19). Same model as `Owner`: an enum, so the invalid
+/// combinations are not constructible. Serialized flat (`untagged`): the
+/// variant is not named, its fields join those of the entry
+/// (`message_id` + `params`, or `claim`), as the schema requires.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum EntryContent {
+    /// Robot form: identifier of a message with its parameters, never text.
+    Robot {
+        message_id: String,
+        params: MessageParams,
+    },
+    /// Character form: an assertion.
+    Character { claim: Claim },
+}
+
+/// Flat wire form of `logbook.entry.recorded`, read before conversion.
+/// `serde` cannot combine `flatten` and `deny_unknown_fields` when reading, so
+/// the object is read as a plain struct (unknown fields refused) and the two
+/// forms are then told apart by hand.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EntryWire {
+    logbook: EntityId,
+    category: String,
+    author: EntityId,
+    message_id: Option<String>,
+    params: Option<MessageParams>,
+    claim: Option<Claim>,
+}
+
+impl EntryWire {
+    fn into_payload(self) -> Result<FactPayload, &'static str> {
+        let content = match (self.message_id, self.params, self.claim) {
+            (Some(message_id), Some(params), None) => EntryContent::Robot { message_id, params },
+            (None, None, Some(claim)) => EntryContent::Character { claim },
+            _ => {
+                return Err("an entry has the robot form or the character form, not both nor none");
+            }
+        };
+        Ok(FactPayload::LogbookEntryRecorded {
+            logbook: self.logbook,
+            category: self.category,
+            author: self.author,
+            content,
+        })
+    }
+}
+
 /// Typed payload: one variant per fact type and version.
 ///
 /// Serialized (`untagged`) as the bare payload object of the schema in
@@ -69,10 +119,8 @@ pub struct Claim {
 pub enum FactPayload {
     /// `logbook.entry.recorded` v1.
     ///
-    /// Two exclusive forms share the flat object of the schema: the robot form
-    /// (`message_id` + `params`) and the character form (`claim`). The type
-    /// allows the invalid combinations; the entry validator and the schema
-    /// (`oneOf`) refuse them.
+    /// The two exclusive forms of the schema (`oneOf`) are the two variants of
+    /// `EntryContent`: a payload with both forms, or none, cannot be built.
     LogbookEntryRecorded {
         /// The logbook that receives the entry (not the vessel).
         logbook: EntityId,
@@ -80,12 +128,10 @@ pub enum FactPayload {
         category: String,
         /// Identity of the author: entity id of the robot or of the character.
         author: EntityId,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        message_id: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        params: Option<MessageParams>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        claim: Option<Claim>,
+        /// Robot form or character form. Flattened: the JSON stays the flat
+        /// object of the schema.
+        #[serde(flatten)]
+        content: EntryContent,
     },
     /// `vessel.departure.occurred` v1: fact of the world, written by the world engine.
     VesselDepartureOccurred {
@@ -153,15 +199,6 @@ pub enum FactPayload {
 #[derive(Deserialize)]
 #[serde(remote = "FactPayload", deny_unknown_fields)]
 enum FactPayloadByType {
-    #[serde(rename = "logbook.entry.recorded")]
-    LogbookEntryRecorded {
-        logbook: EntityId,
-        category: String,
-        author: EntityId,
-        message_id: Option<String>,
-        params: Option<MessageParams>,
-        claim: Option<Claim>,
-    },
     #[serde(rename = "vessel.departure.occurred")]
     VesselDepartureOccurred { vessel: EntityId, base: String },
     #[serde(rename = "place.creation.completed")]
@@ -295,6 +332,12 @@ impl FactPayload {
         if version != 1 {
             return Err(D::Error::custom("unsupported fact type version"));
         }
+        if fact_type == "logbook.entry.recorded" {
+            // Flat object with two exclusive forms: read by `EntryWire`.
+            return EntryWire::deserialize(deserializer)?
+                .into_payload()
+                .map_err(D::Error::custom);
+        }
         FactPayloadByType::deserialize(TypeSelected {
             name: fact_type,
             inner: deserializer,
@@ -417,9 +460,10 @@ mod tests {
             logbook: EntityId(1),
             category: String::from("navigation"),
             author: EntityId(3),
-            message_id: Some(String::from("takeoff")),
-            params: Some(params),
-            claim: None,
+            content: EntryContent::Robot {
+                message_id: String::from("takeoff"),
+                params,
+            },
         };
         let json = serde_json::to_string(&payload).unwrap();
         assert_eq!(

@@ -5,7 +5,9 @@
 use std::collections::BTreeMap;
 
 use cucumber::{World as _, given, then, when};
-use kernel::{ComponentSpec, EntityId, FactPayload, Kernel, Owner, SystemSpec, VESSEL_RECIPES};
+use kernel::{
+    ComponentSpec, EntityId, EntryContent, FactPayload, Kernel, Owner, SystemSpec, VESSEL_RECIPES,
+};
 
 /// State shared by the steps of ONE scenario (a fresh one per scenario).
 #[derive(Debug, cucumber::World)]
@@ -207,8 +209,7 @@ fn entry_emitted_by_the_robot(
     let FactPayload::LogbookEntryRecorded {
         logbook,
         author: actual,
-        message_id,
-        params,
+        content,
         ..
     } = entry.payload()
     else {
@@ -218,9 +219,11 @@ fn entry_emitted_by_the_robot(
     // The entry goes into the logbook whose original is in the vessel.
     let vessel = world.vessel.expect("no vessel recorded");
     assert_eq!(Some(*logbook), world.kernel.logbook_of_vessel(vessel));
-    assert_eq!(message_id.as_deref(), Some(message.as_str()));
+    let EntryContent::Robot { message_id, params } = content else {
+        panic!("a robot writes the robot form");
+    };
+    assert_eq!(message_id, message.as_str());
     // The parameters come from the departure fact: its base and its tick.
-    let params = params.as_ref().expect("robot form: params");
     assert_eq!(params.get("base").map(String::as_str), Some("B1"));
     assert_eq!(params.get("tick"), Some(&world.tick.to_string()));
 }
