@@ -115,9 +115,16 @@ impl Kernel {
             .find(|f| f.id() == fact_id)
             .expect("recorded");
         let tick = fact.tick();
+        // No wildcard arm: a new variant does not compile until it is decided
+        // here whether it triggers a reaction.
         let (vessel, base) = match fact.payload() {
             FactPayload::VesselDepartureOccurred { vessel, base } => (*vessel, base.clone()),
-            _ => return Ok(()),
+            FactPayload::LogbookEntryRecorded { .. }
+            | FactPayload::PlaceCreationCompleted { .. }
+            | FactPayload::CharacterCreationCompleted { .. }
+            | FactPayload::VesselRegistrationCompleted { .. }
+            | FactPayload::LogbookCreationCompleted { .. }
+            | FactPayload::RobotCreationCompleted { .. } => return Ok(()),
         };
         let fact_type = fact.fact_type();
         let (Some(rule), Some(robot)) = (

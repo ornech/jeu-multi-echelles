@@ -94,7 +94,10 @@ fn vessel_with_captain_and_robot(
 /// The robot of the vessel then reacts by its protocol.
 #[when(expr = "le fait {string} est enregistré pour {string}")]
 fn world_fact_is_recorded(world: &mut KernelWorld, fact_type: String, vessel: String) {
-    assert_eq!(fact_type, "vessel.departure.occurred", "unsupported fact type");
+    assert_eq!(
+        fact_type, "vessel.departure.occurred",
+        "unsupported fact type"
+    );
     let vessel = world.known_id(&vessel);
     let payload = FactPayload::VesselDepartureOccurred {
         vessel,

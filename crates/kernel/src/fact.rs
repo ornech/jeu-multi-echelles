@@ -4,12 +4,13 @@
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
-use serde::Serialize;
+use serde::de::{self, Deserializer, EnumAccess, Error as _, VariantAccess, Visitor};
+use serde::{Deserialize, Serialize};
 
 use crate::registry::SystemCategory;
 
 /// Entity identifier: 64-bit unsigned integer (`specs/noyau/entites.md`, EN-E01).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct EntityId(pub u64);
 
@@ -25,7 +26,7 @@ pub enum FactKind {
 
 /// Owner of a vessel: a character or an organisation, exactly one of the two
 /// (MCD-7). Serialized as `{"character": id}` or `{"organisation": id}`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Owner {
     Character(EntityId),
@@ -33,7 +34,7 @@ pub enum Owner {
 }
 
 /// A component of a system, as carried by `vessel.registration.completed`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentSpec {
     pub component: EntityId,
     /// Initial state: the one of the vessel type recipe.
@@ -41,7 +42,7 @@ pub struct ComponentSpec {
 }
 
 /// A system of a vessel, as carried by `vessel.registration.completed`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SystemSpec {
     pub system: EntityId,
     pub category: SystemCategory,
@@ -122,7 +123,159 @@ pub enum FactPayload {
     },
 }
 
+/// Mirror of `FactPayload` used only to read it: externally tagged, with the
+/// fact type name as variant name. `remote` makes serde generate a reader that
+/// builds the real `FactPayload`, so no field is described twice in code that
+/// converts; the compiler checks that the mirror and the enum agree.
+#[derive(Deserialize)]
+#[serde(remote = "FactPayload", deny_unknown_fields)]
+enum FactPayloadByType {
+    #[serde(rename = "logbook.entry.recorded")]
+    LogbookEntryRecorded {
+        logbook: EntityId,
+        author: EntityId,
+        message_id: String,
+        params: MessageParams,
+    },
+    #[serde(rename = "vessel.departure.occurred")]
+    VesselDepartureOccurred { vessel: EntityId, base: String },
+    #[serde(rename = "place.creation.completed")]
+    PlaceCreationCompleted {
+        place: EntityId,
+        enclosing_place: Option<EntityId>,
+        reason: String,
+    },
+    #[serde(rename = "character.creation.completed")]
+    CharacterCreationCompleted {
+        character: EntityId,
+        place: EntityId,
+        reason: String,
+    },
+    #[serde(rename = "vessel.registration.completed")]
+    VesselRegistrationCompleted {
+        vessel: EntityId,
+        owner: Owner,
+        vessel_type: String,
+        place: EntityId,
+        moored_at: EntityId,
+        permanent_identity: String,
+        name: String,
+        flag: String,
+        systems: Vec<SystemSpec>,
+        reason: String,
+    },
+    #[serde(rename = "logbook.creation.completed")]
+    LogbookCreationCompleted {
+        logbook: EntityId,
+        rights_holder: EntityId,
+        original_vessel: EntityId,
+        reason: String,
+    },
+    #[serde(rename = "robot.creation.completed")]
+    RobotCreationCompleted {
+        robot: EntityId,
+        logbook: EntityId,
+        place: EntityId,
+        interface_port: EntityId,
+        interface_type: String,
+        reason: String,
+    },
+}
+
+/// Presents a bare payload object to serde as an enum whose variant is
+/// `name`: the variant is imposed from outside, the content is the object.
+struct TypeSelected<'a, D> {
+    name: &'a str,
+    inner: D,
+}
+
+impl<'a, 'de, D: Deserializer<'de>> Deserializer<'de> for TypeSelected<'a, D> {
+    type Error = D::Error;
+
+    fn deserialize_enum<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        _variants: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value, Self::Error> {
+        visitor.visit_enum(self)
+    }
+
+    fn deserialize_any<V: Visitor<'de>>(self, _visitor: V) -> Result<V::Value, Self::Error> {
+        Err(D::Error::custom("a payload is read as an enum only"))
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string
+        bytes byte_buf option unit unit_struct newtype_struct seq tuple
+        tuple_struct map struct identifier ignored_any
+    }
+}
+
+impl<'a, 'de, D: Deserializer<'de>> EnumAccess<'de> for TypeSelected<'a, D> {
+    type Error = D::Error;
+    type Variant = Content<D>;
+
+    fn variant_seed<V: de::DeserializeSeed<'de>>(
+        self,
+        seed: V,
+    ) -> Result<(V::Value, Self::Variant), Self::Error> {
+        let variant = seed.deserialize(de::IntoDeserializer::<D::Error>::into_deserializer(
+            self.name,
+        ))?;
+        Ok((variant, Content(self.inner)))
+    }
+}
+
+/// Content of the imposed variant: the deserializer of the payload object.
+struct Content<D>(D);
+
+impl<'de, D: Deserializer<'de>> VariantAccess<'de> for Content<D> {
+    type Error = D::Error;
+
+    fn unit_variant(self) -> Result<(), Self::Error> {
+        Err(D::Error::custom("a payload is never a unit"))
+    }
+
+    fn newtype_variant_seed<T: de::DeserializeSeed<'de>>(
+        self,
+        _: T,
+    ) -> Result<T::Value, Self::Error> {
+        Err(D::Error::custom("a payload is never a newtype"))
+    }
+
+    fn tuple_variant<V: Visitor<'de>>(self, _len: usize, _: V) -> Result<V::Value, Self::Error> {
+        Err(D::Error::custom("a payload is never a tuple"))
+    }
+
+    fn struct_variant<V: Visitor<'de>>(
+        self,
+        fields: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value, Self::Error> {
+        self.0.deserialize_struct("", fields, visitor)
+    }
+}
+
 impl FactPayload {
+    /// Reads a payload whose variant is chosen by the type carried by the
+    /// envelope (`fact_type`, `version`), never by trying the variants in
+    /// order. A payload that does not match its own type is an error, and so
+    /// is an unknown type, an unsupported version or an unknown field.
+    pub fn deserialize_typed<'de, D: Deserializer<'de>>(
+        fact_type: &str,
+        version: u32,
+        deserializer: D,
+    ) -> Result<Self, D::Error> {
+        if version != 1 {
+            return Err(D::Error::custom("unsupported fact type version"));
+        }
+        FactPayloadByType::deserialize(TypeSelected {
+            name: fact_type,
+            inner: deserializer,
+        })
+    }
+
     /// Fact type name (`domain.object.past_verb`).
     pub fn fact_type(&self) -> &'static str {
         match self {
@@ -209,6 +362,28 @@ impl Fact {
 mod tests {
     use super::*;
 
+    /// The variant comes from the type carried by the envelope, never from
+    /// trying the variants in order: `place.creation.completed` would accept
+    /// the `place` field of a character payload and ignore the others.
+    #[test]
+    fn the_envelope_type_chooses_the_variant() {
+        let json = r#"{"character":2,"place":1,"reason":"fresh_start"}"#;
+        let payload = FactPayload::deserialize_typed(
+            "character.creation.completed",
+            1,
+            &mut serde_json::Deserializer::from_str(json),
+        )
+        .unwrap();
+        assert_eq!(
+            payload,
+            FactPayload::CharacterCreationCompleted {
+                character: EntityId(2),
+                place: EntityId(1),
+                reason: String::from("fresh_start"),
+            }
+        );
+    }
+
     #[test]
     fn payload_serializes_as_the_bare_schema_object() {
         let mut params = MessageParams::new();
@@ -224,5 +399,53 @@ mod tests {
             json,
             r#"{"logbook":1,"author":3,"message_id":"takeoff","params":{"base":"B1"}}"#
         );
+    }
+
+    fn read(fact_type: &str, version: u32, json: &str) -> Result<FactPayload, serde_json::Error> {
+        FactPayload::deserialize_typed(
+            fact_type,
+            version,
+            &mut serde_json::Deserializer::from_str(json),
+        )
+    }
+
+    #[test]
+    fn a_payload_that_does_not_match_its_type_is_refused() {
+        // A place payload read as a character: `character` is missing.
+        assert!(
+            read(
+                "character.creation.completed",
+                1,
+                r#"{"place":1,"reason":"fresh_start"}"#
+            )
+            .is_err()
+        );
+        // A character payload read as a place: `character` is an unknown field.
+        assert!(
+            read(
+                "place.creation.completed",
+                1,
+                r#"{"character":2,"place":1,"reason":"fresh_start"}"#
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn an_unknown_type_or_version_is_refused() {
+        let json = r#"{"place":1,"reason":"fresh_start"}"#;
+        assert!(read("place.creation.completed", 1, json).is_ok());
+        assert!(read("place.creation.completed", 2, json).is_err());
+        assert!(read("place.destroyed", 1, json).is_err());
+    }
+
+    #[test]
+    fn a_serialized_payload_is_read_back_with_its_type() {
+        let payload = FactPayload::VesselDepartureOccurred {
+            vessel: EntityId(3),
+            base: String::from("B1"),
+        };
+        let json = serde_json::to_string(&payload).unwrap();
+        assert_eq!(read(payload.fact_type(), 1, &json).unwrap(), payload);
     }
 }

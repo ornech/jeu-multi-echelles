@@ -2,11 +2,11 @@
 //! Slices of `&'static` values: no allocation, fixed at compile time, and
 //! readable by the validator and the tests alike.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Category of a system of a vessel: the ten of
 /// `docs/decisions/2026-11-20-systemes-vaisseau.md`, section 1.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SystemCategory {
     Propulsion,
@@ -66,6 +66,10 @@ const fn system(category: SystemCategory, components: &'static [RecipeComponent]
 
 /// Vessel recipes: one system per category (systemes-vaisseau, section 1),
 /// two levels only (system, main components).
+///
+/// DATA STATUS: `light_freighter` is documented fiction, provisional (R5).
+/// Its composition has no source yet; it is to be sourced together with the
+/// rules of the vessel. Until then it must not be read as a game rule.
 pub const VESSEL_RECIPES: &[VesselRecipe] = &[VesselRecipe {
     vessel_type: "light_freighter",
     systems: &[

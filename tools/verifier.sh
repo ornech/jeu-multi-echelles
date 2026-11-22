@@ -24,6 +24,11 @@ else
   for manifest in $crates; do
     # A workspace root has no [package]; its members are listed on their own.
     grep -q '^\[package\]' "$manifest" || continue
+    # Format and lints: blocking, before any test.
+    out=$(cargo fmt --manifest-path "$manifest" --check 2>&1) || { echo "$out"; echo "ECHEC Rust (cargo fmt --check) : $manifest"; exit 1; }
+    echo "Rust : $manifest, cargo fmt --check OK"
+    out=$(cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings 2>&1) || { echo "$out"; echo "ECHEC Rust (cargo clippy -D warnings) : $manifest"; exit 1; }
+    echo "Rust : $manifest, cargo clippy --all-targets -D warnings OK"
     out=$(cargo test --manifest-path "$manifest" --lib 2>&1) || { echo "$out"; echo "ECHEC Rust (tests unitaires) : $manifest"; exit 1; }
     units=$(echo "$out" | sed -n 's/^test result: ok\. \([0-9]*\) passed.*/\1/p' | paste -sd+ - | bc)
     units=${units:-0}
