@@ -45,6 +45,11 @@ fn add_vessel(
             place: STATION,
             reason: reason(),
         },
+        FactPayload::PlaceCreationCompleted {
+            place: EntityId(vessel.0 + 1),
+            enclosing_place: None,
+            reason: reason(),
+        },
         FactPayload::VesselRegistrationCompleted {
             vessel,
             owner: Owner::Character(EntityId(character)),

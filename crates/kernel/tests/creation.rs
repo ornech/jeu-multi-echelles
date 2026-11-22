@@ -67,6 +67,14 @@ fn vessel_with(owner: Owner, moored_at: EntityId, systems: Vec<SystemSpec>) -> F
     }
 }
 
+fn vessel_place() -> FactPayload {
+    FactPayload::PlaceCreationCompleted {
+        place: VESSEL_PLACE,
+        enclosing_place: None,
+        reason: common::reason(),
+    }
+}
+
 fn vessel() -> FactPayload {
     vessel_with(Owner::Character(CHARACTER), STATION, systems_of_recipe())
 }
@@ -92,11 +100,12 @@ fn robot_with(logbook: EntityId, place: EntityId, interface_type: &str) -> FactP
     }
 }
 
-/// The five facts, in the order of the decision.
+/// The creation facts in order: two places, character, vessel, logbook, robot.
 fn full_world() -> Kernel {
     let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
+    record(&mut k, vessel_place()).unwrap();
     record(&mut k, vessel()).unwrap();
     record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
     record(
@@ -125,10 +134,10 @@ fn assert_rejected(k: &mut Kernel, p: FactPayload) {
 // ---------- MCD-26: mandatory links ----------
 
 #[test]
-fn mcd26_the_five_facts_in_order_are_accepted() {
+fn mcd26_the_creation_facts_in_order_are_accepted() {
     let catalog = common::definitions().len();
     let k = full_world();
-    assert_eq!(k.fact_log().len(), catalog + 5);
+    assert_eq!(k.fact_log().len(), catalog + 6);
 }
 
 #[test]
@@ -172,6 +181,7 @@ fn mcd26_vessel_with_unknown_owner_or_berth_is_rejected() {
     let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
+    record(&mut k, vessel_place()).unwrap();
     assert_rejected(
         &mut k,
         vessel_with(Owner::Character(UNKNOWN), STATION, systems_of_recipe()),
@@ -187,6 +197,7 @@ fn mcd26_logbook_with_unknown_holder_or_vessel_is_rejected() {
     let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
+    record(&mut k, vessel_place()).unwrap();
     record(&mut k, vessel()).unwrap();
     assert_rejected(&mut k, logbook_for(UNKNOWN, VESSEL));
     assert_rejected(&mut k, logbook_for(CHARACTER, UNKNOWN));
@@ -197,6 +208,7 @@ fn mcd26_robot_with_unknown_logbook_or_place_is_rejected() {
     let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
+    record(&mut k, vessel_place()).unwrap();
     record(&mut k, vessel()).unwrap();
     record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
     assert_rejected(
@@ -488,6 +500,7 @@ fn a_vessel_whose_logbook_has_no_robot_has_no_serving_robot() {
     let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
+    record(&mut k, vessel_place()).unwrap();
     record(&mut k, vessel()).unwrap();
     record(&mut k, logbook_for(CHARACTER, VESSEL)).unwrap();
     assert_eq!(k.serving_robot(VESSEL), None);
@@ -865,4 +878,117 @@ fn mcd20_an_entry_is_never_modified_and_no_fact_type_can_modify_or_delete_one() 
         .filter(|n| n.starts_with("logbook.entry."))
         .collect();
     assert_eq!(entry_types, ["logbook.entry.recorded.v1.schema.json"]);
+}
+
+// ---------- CONSTITUER_LIEU: the vessel cites an existing, unconstituted place ----------
+
+const OTHER_VESSEL: EntityId = EntityId(30);
+
+/// Same recipe, other identifiers: another vessel citing `place`.
+fn other_vessel_citing(place: EntityId) -> FactPayload {
+    let mut next = 200;
+    let systems = common::systems(|| {
+        next += 1;
+        EntityId(next)
+    });
+    match vessel_with(Owner::Character(CHARACTER), STATION, systems) {
+        FactPayload::VesselRegistrationCompleted {
+            owner,
+            vessel_type,
+            moored_at,
+            permanent_identity,
+            name,
+            flag,
+            systems,
+            reason,
+            ..
+        } => FactPayload::VesselRegistrationCompleted {
+            vessel: OTHER_VESSEL,
+            owner,
+            vessel_type,
+            place,
+            moored_at,
+            permanent_identity,
+            name,
+            flag,
+            systems,
+            reason,
+        },
+        _ => unreachable!(),
+    }
+}
+
+fn base_world() -> Kernel {
+    let mut k = new_kernel();
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    k
+}
+
+#[test]
+fn a_vessel_citing_a_place_that_does_not_exist_is_rejected() {
+    let mut k = base_world();
+    // VESSEL_PLACE was never created.
+    let result = record(&mut k, vessel());
+    assert!(matches!(
+        result,
+        Err(SubmitError::Creation(CreationError::UnknownEntity {
+            link: "place"
+        }))
+    ));
+}
+
+#[test]
+fn a_vessel_citing_an_entity_that_is_not_a_place_is_rejected() {
+    let mut k = base_world();
+    let result = record(&mut k, other_vessel_citing(CHARACTER));
+    assert!(matches!(
+        result,
+        Err(SubmitError::Creation(CreationError::WrongKind {
+            link: "place",
+            ..
+        }))
+    ));
+}
+
+#[test]
+fn a_vessel_citing_a_place_already_constituted_by_another_vessel_is_rejected() {
+    let mut k = base_world();
+    record(&mut k, vessel_place()).unwrap();
+    record(&mut k, vessel()).unwrap();
+    let before = k.fact_log().len();
+    let result = record(&mut k, other_vessel_citing(VESSEL_PLACE));
+    assert!(matches!(
+        result,
+        Err(SubmitError::Creation(
+            CreationError::PlaceAlreadyConstituted
+        ))
+    ));
+    assert_eq!(k.fact_log().len(), before);
+}
+
+#[test]
+fn a_place_constituted_by_no_vessel_stays_an_ordinary_place() {
+    let mut k = base_world();
+    record(&mut k, vessel_place()).unwrap();
+    // A character may be created there, and a place may be enclosed in it.
+    record(
+        &mut k,
+        FactPayload::CharacterCreationCompleted {
+            character: EntityId(40),
+            place: VESSEL_PLACE,
+            reason: common::reason(),
+        },
+    )
+    .unwrap();
+    record(
+        &mut k,
+        FactPayload::PlaceCreationCompleted {
+            place: EntityId(41),
+            enclosing_place: Some(VESSEL_PLACE),
+            reason: common::reason(),
+        },
+    )
+    .unwrap();
+    assert_eq!(k.location_of(EntityId(40)), Some(VESSEL_PLACE));
 }

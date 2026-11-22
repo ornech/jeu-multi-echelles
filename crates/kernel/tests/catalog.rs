@@ -76,6 +76,11 @@ fn world_facts() -> Vec<FactPayload> {
             place: STATION,
             reason: common::reason(),
         },
+        FactPayload::PlaceCreationCompleted {
+            place: VESSEL_PLACE,
+            enclosing_place: None,
+            reason: common::reason(),
+        },
         vessel_with(common::vessel_type().0, systems()),
         FactPayload::LogbookCreationCompleted {
             logbook: LOGBOOK,

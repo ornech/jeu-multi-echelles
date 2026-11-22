@@ -54,6 +54,8 @@ pub enum CreationError {
     HolderAlreadyHoldsLogbook,
     /// The vessel already holds an original (MCD-23).
     VesselAlreadyHoldsOriginal,
+    /// The cited place is already constituted by another vessel (CONSTITUER_LIEU, place 0,1).
+    PlaceAlreadyConstituted,
     Log(FactLogError),
 }
 
@@ -71,13 +73,10 @@ pub(crate) fn known(log: &FactLog) -> Known {
                 map.insert(*character, EntityKind::Character);
             }
             FactPayload::VesselRegistrationCompleted {
-                vessel,
-                place,
-                systems,
-                ..
+                vessel, systems, ..
             } => {
+                // Its place is cited, not created: it is already known.
                 map.insert(*vessel, EntityKind::Vessel);
-                map.insert(*place, EntityKind::Place);
                 for s in systems {
                     map.insert(s.system, EntityKind::System);
                     for c in &s.components {
@@ -177,12 +176,16 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
                 }
             }
             require(&known, *moored_at, EntityKind::Place, "moored_at")?;
+            require(&known, *place, EntityKind::Place, "place")?;
+            if constituted(log, *place) {
+                return Err(CreationError::PlaceAlreadyConstituted);
+            }
             let planned = catalog
                 .vessel_type(vessel_type)
                 .ok_or(CreationError::UnknownVesselType)?;
             // Identifiers of the new entities: all distinct, none used.
             let mut ids = BTreeSet::new();
-            let mut all = alloc::vec![*vessel, *place];
+            let mut all = alloc::vec![*vessel];
             for s in systems {
                 all.push(s.system);
                 all.extend(s.components.iter().map(|c| c.component));
@@ -340,6 +343,14 @@ pub(crate) fn moored_at(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
         }
     }
     berth
+}
+
+/// Whether a vessel registration already constitutes `place`.
+fn constituted(log: &FactLog, place: EntityId) -> bool {
+    log.iter().any(|f| {
+        matches!(f.payload(),
+            FactPayload::VesselRegistrationCompleted { place: p, .. } if *p == place)
+    })
 }
 
 /// Logbook whose original is placed in `vessel` (PLACER_ORIGINAL).

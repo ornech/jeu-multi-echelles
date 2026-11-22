@@ -146,6 +146,11 @@ fn vessel_with_captain_and_robot(
             place: base,
             reason: reason(),
         },
+        FactPayload::PlaceCreationCompleted {
+            place: vessel_place,
+            enclosing_place: None,
+            reason: reason(),
+        },
         FactPayload::VesselRegistrationCompleted {
             vessel: vessel_id,
             owner: Owner::Character(character),
@@ -220,7 +225,7 @@ impl KernelWorld {
     }
 }
 
-/// Step A: a registered vessel (its place is created). Its owner is an
+/// Step A: a registered vessel (its place is created first, then cited). Its owner is an
 /// anonymous character, since the scenario names none.
 #[given(expr = "le vaisseau {string}")]
 fn registered_vessel(world: &mut KernelWorld, vessel: String) {
@@ -229,6 +234,11 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
     let vessel_id = world.id_of(&vessel);
     let vessel_place = world.id_of(&format!("{vessel} (lieu)"));
     let systems = common::systems(|| world.fresh_id());
+    world.record(FactPayload::PlaceCreationCompleted {
+        place: vessel_place,
+        enclosing_place: None,
+        reason: common::reason(),
+    });
     world.record(FactPayload::VesselRegistrationCompleted {
         vessel: vessel_id,
         owner: Owner::Character(owner),

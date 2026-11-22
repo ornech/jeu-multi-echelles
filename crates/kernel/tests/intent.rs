@@ -45,6 +45,11 @@ fn world() -> Kernel {
             place: BASE,
             reason: reason(),
         },
+        FactPayload::PlaceCreationCompleted {
+            place: VESSEL_PLACE,
+            enclosing_place: None,
+            reason: reason(),
+        },
         FactPayload::VesselRegistrationCompleted {
             vessel: VESSEL,
             owner: Owner::Character(OWNER),

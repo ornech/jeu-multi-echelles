@@ -226,7 +226,7 @@ pub enum FactPayload {
         vessel: EntityId,
         owner: Owner,
         vessel_type: String,
-        /// CONSTITUER_LIEU (1,1): the place the vessel constitutes.
+        /// CONSTITUER_LIEU (vessel 1,1; place 0,1): an existing place, cited, constituted by no other vessel.
         place: EntityId,
         /// AMARRER: the vessel is created moored here (MCD-8).
         moored_at: EntityId,
