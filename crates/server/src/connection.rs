@@ -1,0 +1,315 @@
+//! The connection state machine (specs/noyau/squelette-protocole.md, sections 2 and 4).
+//!
+//! `Connection::receive` takes one text message and returns what to send, whether to close,
+//! and, after verification, the message to hand to the next layer. S1 stops there: nothing here
+//! calls the kernel, and a message is handed over only after its proof has been verified.
+
+use std::sync::{Arc, Mutex};
+
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use protocol::message::{AuthBody, Frame, Hello, ServerMessage, Signed, reason};
+use protocol::signing::{device_key, encode_device_key, verify};
+
+use crate::clock::Clock;
+use crate::enrollment::Enrollments;
+use crate::entropy::Entropy;
+
+/// Versions and formats this server speaks.
+pub const SUPPORTED_VERSIONS: [u32; 1] = [1];
+pub const SUPPORTED_FORMATS: [&str; 1] = ["json"];
+/// Default lifetime of a challenge, in milliseconds of server clock.
+pub const CHALLENGE_TTL_MS: u64 = 30_000;
+
+/// Shared by every connection: what does not belong to one connection.
+pub struct Server {
+    enrolments: Enrollments,
+    clock: Arc<dyn Clock>,
+    // Several connection tasks draw randomness: the generator is behind a lock.
+    entropy: Mutex<Box<dyn Entropy>>,
+    challenge_ttl_ms: u64,
+}
+
+impl Server {
+    pub fn new(
+        enrolments: Enrollments,
+        clock: Arc<dyn Clock>,
+        entropy: Box<dyn Entropy>,
+    ) -> Arc<Server> {
+        Self::new_with_challenge_ttl_ms(enrolments, clock, entropy, CHALLENGE_TTL_MS)
+    }
+
+    pub fn new_with_challenge_ttl_ms(
+        enrolments: Enrollments,
+        clock: Arc<dyn Clock>,
+        entropy: Box<dyn Entropy>,
+        challenge_ttl_ms: u64,
+    ) -> Arc<Server> {
+        Arc::new(Server {
+            enrolments,
+            clock,
+            entropy: Mutex::new(entropy),
+            challenge_ttl_ms,
+        })
+    }
+
+    /// A new connection, in the state "waiting for the hello".
+    pub fn connect(self: &Arc<Self>) -> Connection {
+        Connection {
+            server: Arc::clone(self),
+            state: State::AwaitingHello,
+        }
+    }
+
+    fn random_b64(&self, bytes: usize) -> String {
+        let mut buf = vec![0u8; bytes];
+        self.entropy.lock().expect("entropy lock").fill(&mut buf);
+        URL_SAFE_NO_PAD.encode(buf)
+    }
+}
+
+/// A message that passed every check of this layer, with the account it came from. The account
+/// stays inside the server: it is never written into a message sent to the client.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Verified {
+    pub account: String,
+    pub message: Signed,
+}
+
+/// What the connection asks its driver to do after one received message.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Reply {
+    pub send: Option<ServerMessage>,
+    pub close: bool,
+    pub verified: Option<Verified>,
+}
+
+impl Reply {
+    fn refuse(reason: &str, close: bool) -> Reply {
+        Reply {
+            send: Some(ServerMessage::Refusal {
+                request: None,
+                reason: reason.to_owned(),
+            }),
+            close,
+            verified: None,
+        }
+    }
+}
+
+struct Pending {
+    version: u32,
+    session: String,
+    challenge: String,
+    issued_ms: u64,
+    hello: Hello,
+    account: String,
+}
+
+struct Open {
+    version: u32,
+    session: String,
+    device: String,
+    account: String,
+    last_counter: u64,
+}
+
+enum State {
+    AwaitingHello,
+    AwaitingAuth(Box<Pending>),
+    Open(Open),
+    Closed,
+}
+
+pub struct Connection {
+    server: Arc<Server>,
+    state: State,
+}
+
+impl Connection {
+    pub fn receive(&mut self, text: &str) -> Reply {
+        // `mem::replace` takes the state out: the challenge in `Pending` is consumed by value,
+        // so it cannot be used twice, whatever the outcome.
+        match std::mem::replace(&mut self.state, State::Closed) {
+            State::AwaitingHello => self.on_hello(text),
+            State::AwaitingAuth(pending) => self.on_auth(*pending, text),
+            State::Open(open) => self.on_frame(open, text),
+            State::Closed => Reply {
+                send: None,
+                close: true,
+                verified: None,
+            },
+        }
+    }
+
+    fn on_hello(&mut self, text: &str) -> Reply {
+        let fail = |reason: &str| Reply::refuse(reason, true);
+        let Ok(hello) = serde_json::from_str::<Hello>(text) else {
+            return fail(reason::MALFORMED);
+        };
+        if hello.versions.is_empty() || hello.formats.is_empty() {
+            return fail(reason::MALFORMED);
+        }
+        // The negotiation comes before anything about the device.
+        let Some(version) = hello
+            .versions
+            .iter()
+            .copied()
+            .filter(|v| SUPPORTED_VERSIONS.contains(v))
+            .max()
+        else {
+            return fail(reason::UNSUPPORTED_VERSION);
+        };
+        let Some(format) = hello
+            .formats
+            .iter()
+            .find(|f| SUPPORTED_FORMATS.contains(&f.as_str()))
+            .cloned()
+        else {
+            return fail(reason::UNSUPPORTED_FORMAT);
+        };
+        let Ok(key) = device_key(&hello.device) else {
+            return fail(reason::MALFORMED);
+        };
+        let Some(account) = self
+            .server
+            .enrolments
+            .account_of(&encode_device_key(&key))
+            .map(str::to_owned)
+        else {
+            return fail(reason::UNKNOWN_DEVICE);
+        };
+        let session = self.server.random_b64(16);
+        let challenge = self.server.random_b64(32);
+        let reply = Reply {
+            send: Some(ServerMessage::HelloAccepted {
+                version,
+                format,
+                session: session.clone(),
+                challenge: challenge.clone(),
+            }),
+            close: false,
+            verified: None,
+        };
+        self.state = State::AwaitingAuth(Box::new(Pending {
+            version,
+            session,
+            challenge,
+            issued_ms: self.server.clock.now_ms(),
+            hello,
+            account,
+        }));
+        reply
+    }
+
+    fn on_auth(&mut self, pending: Pending, text: &str) -> Reply {
+        // Every refusal below closes the connection and leaves the state `Closed`.
+        let fail = |reason: &str| Reply::refuse(reason, true);
+        let Some((frame, body)) = parse_frame(text).and_then(|f| match f.message()? {
+            Signed::AuthResponse(b) => Some((f, b)),
+            _ => None,
+        }) else {
+            return fail(reason::MALFORMED);
+        };
+        if frame.session != pending.session || frame.counter != 0 {
+            return fail(reason::MALFORMED);
+        }
+        let now = self.server.clock.now_ms();
+        if body.challenge != pending.challenge
+            || now.saturating_sub(pending.issued_ms) > self.server.challenge_ttl_ms
+        {
+            return fail(reason::BAD_CHALLENGE);
+        }
+        let Ok(key) = device_key(&pending.hello.device) else {
+            return fail(reason::BAD_PROOF);
+        };
+        if body.device != pending.hello.device {
+            return fail(reason::BAD_PROOF);
+        }
+        let message = Signed::AuthResponse(body.clone());
+        if verify(
+            &key,
+            pending.version,
+            &pending.session,
+            0,
+            &message,
+            &frame.proof,
+        )
+        .is_err()
+        {
+            return fail(reason::BAD_PROOF);
+        }
+        // After the signature: a forger learns nothing about the offer.
+        if !same_offer(&body, &pending.hello) {
+            return fail(reason::OFFER_MISMATCH);
+        }
+        self.state = State::Open(Open {
+            version: pending.version,
+            session: pending.session,
+            device: pending.hello.device,
+            account: pending.account,
+            last_counter: 0,
+        });
+        Reply {
+            send: Some(ServerMessage::AuthAccepted {}),
+            close: false,
+            verified: None,
+        }
+    }
+
+    fn on_frame(&mut self, mut open: Open, text: &str) -> Reply {
+        let reply = Self::check_frame(&mut open, text);
+        self.state = State::Open(open);
+        reply
+    }
+
+    /// Order: well-formed and right session, then counter, then signature, and only then the
+    /// counter is updated. A forged frame cannot use up legitimate counters.
+    fn check_frame(open: &mut Open, text: &str) -> Reply {
+        let refuse = |reason: &str| Reply::refuse(reason, false);
+        let Some(frame) = parse_frame(text) else {
+            return refuse(reason::MALFORMED);
+        };
+        let Some(message) = frame.message() else {
+            return refuse(reason::MALFORMED);
+        };
+        if frame.session != open.session || matches!(message, Signed::AuthResponse(_)) {
+            return refuse(reason::MALFORMED);
+        }
+        if frame.counter <= open.last_counter {
+            return refuse(reason::REPLAYED_COUNTER);
+        }
+        let Ok(key) = device_key(&open.device) else {
+            return refuse(reason::BAD_PROOF);
+        };
+        if verify(
+            &key,
+            open.version,
+            &open.session,
+            frame.counter,
+            &message,
+            &frame.proof,
+        )
+        .is_err()
+        {
+            return refuse(reason::BAD_PROOF);
+        }
+        open.last_counter = frame.counter;
+        Reply {
+            send: None,
+            close: false,
+            verified: Some(Verified {
+                account: open.account.clone(),
+                message,
+            }),
+        }
+    }
+}
+
+fn parse_frame(text: &str) -> Option<Frame> {
+    serde_json::from_str(text).ok()
+}
+
+fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
+    body.versions == hello.versions && body.formats == hello.formats
+}

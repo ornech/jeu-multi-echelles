@@ -1766,10 +1766,16 @@ dependencies = [
 name = "server"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64",
+ "clap",
+ "ed25519-dalek",
  "futures-util",
  "protocol",
  "rcgen",
  "rustls",
+ "serde",
+ "serde_json",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
