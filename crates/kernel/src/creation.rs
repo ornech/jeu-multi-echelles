@@ -342,3 +342,34 @@ pub(crate) fn loyal_to(log: &FactLog, robot: EntityId) -> Option<EntityId> {
         _ => None,
     })
 }
+
+/// Rights holder of a logbook (`logbook.creation.completed`).
+pub(crate) fn rights_holder_of(log: &FactLog, logbook: EntityId) -> Option<EntityId> {
+    log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::LogbookCreationCompleted {
+            logbook: l,
+            rights_holder,
+            ..
+        } if *l == logbook => Some(*rights_holder),
+        _ => None,
+    })
+}
+
+/// Place of the vessel that holds the original of a logbook. The interface
+/// of the vessel is deduced from it (MCD-16): no interface fact exists.
+pub(crate) fn original_place(log: &FactLog, logbook: EntityId) -> Option<EntityId> {
+    let vessel = log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::LogbookCreationCompleted {
+            logbook: l,
+            original_vessel,
+            ..
+        } if *l == logbook => Some(*original_vessel),
+        _ => None,
+    })?;
+    log.iter().find_map(|fact| match fact.payload() {
+        FactPayload::VesselRegistrationCompleted {
+            vessel: v, place, ..
+        } if *v == vessel => Some(*place),
+        _ => None,
+    })
+}

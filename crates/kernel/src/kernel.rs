@@ -7,6 +7,7 @@ use crate::creation::{self, CreationError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::fact_log::{FactLog, FactLogError};
+use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::protocol::{DEFAULT_PROTOCOL, ParamSource, ProtocolRule};
 
 /// Why a write produced no fact.
@@ -80,6 +81,36 @@ impl Kernel {
         self.log
             .append(tick, author, payload)
             .map_err(SubmitError::Log)
+    }
+
+    /// Submits an authenticated intention at `tick`. Accepted, it produces a
+    /// fact emitted by the intent validator, whose author is the character
+    /// and whose `produced_by` is the intention; refused, it produces no
+    /// fact and returns the reason.
+    pub fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        let IntentBody::LogbookEntryAdd {
+            logbook,
+            category,
+            claim,
+        } = &intent.body;
+        intent::validate(&self.log, intent, *logbook, category, claim)?;
+        let payload = FactPayload::LogbookEntryRecorded {
+            logbook: *logbook,
+            category: category.clone(),
+            author: intent.character,
+            content: EntryContent::Character {
+                claim: claim.clone(),
+            },
+        };
+        debug_assert!(payload.is_emitted_by_intent_validator());
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
     }
 
     /// Robot serving the logbook whose original is in `vessel`, deduced from

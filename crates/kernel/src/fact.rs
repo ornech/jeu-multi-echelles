@@ -379,6 +379,12 @@ impl FactPayload {
         )
     }
 
+    /// Whether the schema of this type lists `intent-validator` in
+    /// `x-emitters`.
+    pub fn is_emitted_by_intent_validator(&self) -> bool {
+        matches!(self, FactPayload::LogbookEntryRecorded { .. })
+    }
+
     /// Whether the schema of this type lists `world-engine` in `x-emitters`.
     #[cfg(feature = "test-support")]
     pub fn is_emitted_by_world_engine(&self) -> bool {
@@ -395,6 +401,7 @@ pub struct Fact {
     pub(crate) sequence: u32,
     pub(crate) executor: Option<EntityId>,
     pub(crate) causation: Option<String>,
+    pub(crate) produced_by: Option<String>,
     pub(crate) payload: FactPayload,
 }
 
@@ -417,6 +424,11 @@ impl Fact {
     /// Identifier of the fact that caused this one, if any (`causation_id`).
     pub fn causation(&self) -> Option<&str> {
         self.causation.as_deref()
+    }
+    /// Identifier of the intention that produced this fact, if any
+    /// (`produced_by` of the envelope, kind `player_intent`/`npc_intent`).
+    pub fn produced_by(&self) -> Option<&str> {
+        self.produced_by.as_deref()
     }
     pub fn payload(&self) -> &FactPayload {
         &self.payload

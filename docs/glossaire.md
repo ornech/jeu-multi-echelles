@@ -220,6 +220,9 @@ Statut : les `.feature` de `crates/kernel/tests/features/` (journal_de_bord, suc
 | affirmation mal formée : paramètres non conformes au schéma du type affirmé (proposé) | `logbook.claim_malformed` | motif de rejet |
 | ajout d'une entrée au journal (proposé) | `logbook.entry.add` | type d'intention |
 | personnage de l'intention différent de celui lié à la session (proposé) | `intent.character_session_mismatch` | motif de rejet |
+| journal visé inexistant (proposé) | `logbook.unknown_logbook` | motif de rejet |
+| catégorie d'entrée absente du registre (proposé) | `logbook.unknown_category` | motif de rejet |
+| écriture refusée par le journal des faits, par exemple tick en arrière (proposé) | `log.write_refused` | motif de rejet |
 | robot absent d'auprès du capitaine | `robot.not_with_captain` | motif de rejet |
 | copie inviolable | `logbook.copy_tamper_proof` | motif de rejet |
 | second personnage pour un joueur | `player.second_character` | motif de rejet |
@@ -301,4 +304,10 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | affirmation d'une entrée (type de fait affirmé et paramètres) | `Claim` |
 | type affirmable (type de fait qu'un personnage peut affirmer dans une catégorie d'entrée ; liste en données) | `claimable` |
 | registre des catégories d'entrée (registre en données : identifiant de catégorie et types affirmables ; provisoire) | `ENTRY_CATEGORIES` |
+| intention soumise au noyau (identifiant, personnage, personnage de la session fourni par le serveur, corps) | `Intent` |
+| corps d'une intention, par type d'intention (`logbook.entry.add` : journal, catégorie, affirmation) | `IntentBody` |
+| rejet d'une intention, avec son motif `domaine.cause` (méthode `reason()`) | `IntentRejection` |
+| soumission d'une intention au validateur ; produit un fait ou un rejet | `submit_intent` |
+| paramètres exacts de chaque type affirmable (registre en données ; provisoire) | `CLAIM_PARAMS` |
+| identifiant de l'intention qui a produit un fait ; distinct de la causalité, qui désigne un fait | `produced_by` |
 | rejet d'une entrée du journal (auteur inconnu ou de mauvais genre, forme interdite, catégorie inconnue, type non affirmable, journal inconnu) | `EntryError` |

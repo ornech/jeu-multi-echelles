@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 
 use cucumber::{World as _, given, then, when};
 use kernel::{
-    ComponentSpec, EntityId, EntryContent, FactPayload, Kernel, Owner, SystemSpec, VESSEL_RECIPES,
+    Claim, ComponentSpec, EntityId, EntryContent, FactPayload, Intent, IntentBody, Kernel, Owner,
+    SystemSpec, VESSEL_RECIPES,
 };
 
 /// State shared by the steps of ONE scenario (a fresh one per scenario).
@@ -25,6 +26,10 @@ struct KernelWorld {
     original_of: BTreeMap<String, String>,
     /// Number of entries of the logbook before the world fact (refused example).
     entries_before: usize,
+    /// Reason of the last rejected intention, if any.
+    rejection: Option<&'static str>,
+    /// Identifier and fact of the last accepted intention.
+    accepted: Option<(String, String)>,
 }
 
 impl Default for KernelWorld {
@@ -38,6 +43,8 @@ impl Default for KernelWorld {
             vessel: None,
             original_of: BTreeMap::new(),
             entries_before: 0,
+            rejection: None,
+            accepted: None,
         }
     }
 }
@@ -373,6 +380,9 @@ impl KernelWorld {
 
     /// The fact the departure caused: the entry of the robot.
     fn caused_entry(&self) -> &kernel::Fact {
+        if self.accepted.is_some() {
+            return self.accepted_fact();
+        }
         let cause = self.cause_id.as_deref().expect("no world fact recorded");
         self.kernel
             .fact_log()
@@ -392,6 +402,193 @@ impl KernelWorld {
         };
         (message_id.as_str(), params)
     }
+}
+
+/// Step F1: a character created at the place of a vessel (aboard).
+#[given(expr = "{string} est à bord de {string}")]
+fn character_aboard(world: &mut KernelWorld, name: String, vessel: String) {
+    let place = world.known_id(&format!("{vessel} (lieu)"));
+    let character = world.id_of(&name);
+    world.record(FactPayload::CharacterCreationCompleted {
+        character,
+        place,
+        reason: REASON.to_string(),
+    });
+}
+
+/// Step F3: a character created at the base, away from the vessel.
+#[given(expr = "{string} est hors de {string}")]
+fn character_away(world: &mut KernelWorld, name: String, _vessel: String) {
+    world.ensure_character(&name);
+}
+
+fn add_entry(
+    world: &mut KernelWorld,
+    author: &str,
+    holder: &str,
+    category: String,
+    claimed: String,
+    params: &[(String, String)],
+) {
+    let logbook = world.known_id(&format!("journal de {holder}"));
+    let author_id = world.known_id(author);
+    // Parameter values name entities: the claim carries the identifier as text.
+    let params = params
+        .iter()
+        .map(|(name, value)| {
+            let text = world
+                .ids
+                .get(value)
+                .map_or_else(|| value.clone(), |id| id.0.to_string());
+            (name.clone(), text)
+        })
+        .collect();
+    world.entries_before = world.kernel.logbook_entries(logbook).count();
+    let vessel_name = world.original_of.get(holder).cloned();
+    world.vessel = vessel_name.map(|name| world.known_id(&name));
+    world.tick += 1;
+    let intent = Intent {
+        intent_id: format!("intent-{}", world.tick),
+        character: author_id,
+        session_character: author_id,
+        body: IntentBody::LogbookEntryAdd {
+            logbook,
+            category,
+            claim: Claim {
+                claim_type: claimed,
+                params,
+            },
+        },
+    };
+    match world.kernel.submit_intent(world.tick, &intent) {
+        Ok(fact) => {
+            world.accepted = Some((intent.intent_id.clone(), fact.id().to_string()));
+            world.rejection = None;
+        }
+        Err(rejection) => {
+            world.rejection = Some(rejection.reason());
+            world.accepted = None;
+        }
+    }
+}
+
+#[when(expr = "{string} ajoute à son journal une entrée de catégorie {string} affirmant {string}")]
+fn add_to_own_logbook(world: &mut KernelWorld, author: String, category: String, claimed: String) {
+    add_entry(world, &author, &author.clone(), category, claimed, &[]);
+}
+
+#[when(
+    expr = "{string} ajoute à son journal une entrée de catégorie {string} affirmant {string} avec le paramètre {string} valant {string}"
+)]
+fn add_to_own_logbook_one_param(
+    world: &mut KernelWorld,
+    author: String,
+    category: String,
+    claimed: String,
+    name: String,
+    value: String,
+) {
+    add_entry(
+        world,
+        &author,
+        &author.clone(),
+        category,
+        claimed,
+        &[(name, value)],
+    );
+}
+
+#[when(
+    expr = "{string} ajoute à son journal une entrée de catégorie {string} affirmant {string} avec les paramètres {string} valant {string} et {string} valant {string}"
+)]
+#[allow(clippy::too_many_arguments)]
+fn add_to_own_logbook_two_params(
+    world: &mut KernelWorld,
+    author: String,
+    category: String,
+    claimed: String,
+    n1: String,
+    v1: String,
+    n2: String,
+    v2: String,
+) {
+    add_entry(
+        world,
+        &author,
+        &author.clone(),
+        category,
+        claimed,
+        &[(n1, v1), (n2, v2)],
+    );
+}
+
+#[when(
+    expr = "{string} ajoute au journal de {string} une entrée de catégorie {string} affirmant {string} avec les paramètres {string} valant {string} et {string} valant {string}"
+)]
+#[allow(clippy::too_many_arguments)]
+fn add_to_other_logbook_two_params(
+    world: &mut KernelWorld,
+    author: String,
+    holder: String,
+    category: String,
+    claimed: String,
+    n1: String,
+    v1: String,
+    n2: String,
+    v2: String,
+) {
+    add_entry(
+        world,
+        &author,
+        &holder,
+        category,
+        claimed,
+        &[(n1, v1), (n2, v2)],
+    );
+}
+
+impl KernelWorld {
+    /// The fact the accepted intention produced.
+    fn accepted_fact(&self) -> &kernel::Fact {
+        let (intent_id, fact_id) = self.accepted.as_ref().expect("the intention was rejected");
+        let fact = self
+            .kernel
+            .fact_log()
+            .iter()
+            .find(|f| f.id() == fact_id)
+            .expect("fact not in the log");
+        assert_eq!(fact.produced_by(), Some(intent_id.as_str()));
+        fact
+    }
+}
+
+#[then(expr = "l'intention est rejetée avec le motif {string}")]
+fn intent_is_rejected(world: &mut KernelWorld, reason: String) {
+    assert_eq!(world.rejection, Some(reason.as_str()));
+}
+
+#[then(expr = "l'entrée affirme le type {string}")]
+fn entry_claims_type(world: &mut KernelWorld, claimed: String) {
+    let FactPayload::LogbookEntryRecorded {
+        content: EntryContent::Character { claim },
+        ..
+    } = world.accepted_fact().payload()
+    else {
+        panic!("not a character entry");
+    };
+    assert_eq!(claim.claim_type, claimed);
+}
+
+#[then(expr = "aucun fait {string} n'est enregistré")]
+fn no_fact_of_type(world: &mut KernelWorld, fact_type: String) {
+    assert!(
+        world
+            .kernel
+            .fact_log()
+            .iter()
+            .all(|f| f.fact_type() != fact_type),
+        "a fact {fact_type} was recorded"
+    );
 }
 
 #[then(expr = "le fait {string} est émis avec l'auteur {string}")]

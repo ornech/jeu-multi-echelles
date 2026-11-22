@@ -55,6 +55,29 @@ impl FactLog {
         causation: Option<String>,
         payload: FactPayload,
     ) -> Result<&Fact, FactLogError> {
+        self.append_full(tick, executor, causation, None, payload)
+    }
+
+    /// Like `append`, for a fact produced by an intention: `intent_id` is
+    /// the identifier of the intention (`produced_by` of the envelope).
+    pub fn append_produced_by(
+        &mut self,
+        tick: u64,
+        executor: Option<EntityId>,
+        intent_id: String,
+        payload: FactPayload,
+    ) -> Result<&Fact, FactLogError> {
+        self.append_full(tick, executor, None, Some(intent_id), payload)
+    }
+
+    fn append_full(
+        &mut self,
+        tick: u64,
+        executor: Option<EntityId>,
+        causation: Option<String>,
+        produced_by: Option<String>,
+        payload: FactPayload,
+    ) -> Result<&Fact, FactLogError> {
         let sequence = match self.facts.last() {
             Some(last) if tick < last.tick => {
                 return Err(FactLogError::TickWentBackwards {
@@ -75,6 +98,7 @@ impl FactLog {
             sequence,
             executor,
             causation,
+            produced_by,
             payload,
         });
         Ok(self.facts.last().expect("a fact was just pushed"))

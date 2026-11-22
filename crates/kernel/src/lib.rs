@@ -12,6 +12,7 @@ mod creation;
 mod entry;
 mod fact;
 mod fact_log;
+mod intent;
 mod kernel;
 mod protocol;
 mod registry;
@@ -23,9 +24,10 @@ pub use fact::{
     Owner, SystemSpec,
 };
 pub use fact_log::{FactLog, FactLogError};
+pub use intent::{Intent, IntentBody, IntentRejection};
 pub use kernel::{Kernel, SubmitError};
 pub use protocol::{DEFAULT_PROTOCOL, ParamSource, ProtocolRule};
 pub use registry::{
-    CREATION_REASONS, ENTRY_CATEGORIES, EntryCategory, INTERFACE_TYPES, RecipeComponent,
-    RecipeSystem, SystemCategory, VESSEL_RECIPES, VesselRecipe,
+    CLAIM_PARAMS, CREATION_REASONS, ENTRY_CATEGORIES, EntryCategory, INTERFACE_TYPES,
+    RecipeComponent, RecipeSystem, SystemCategory, VESSEL_RECIPES, VesselRecipe,
 };

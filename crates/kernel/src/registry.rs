@@ -121,3 +121,9 @@ pub const VESSEL_RECIPES: &[VesselRecipe] = &[VesselRecipe {
         system(SystemCategory::Security, &[one("airlock_control")]),
     ],
 }];
+
+/// Parameters of the claimable fact types: the exact names a claim must
+/// carry (values are strings). Mirrors the schemas of `schemas/facts/`;
+/// the kernel is `no_std` and does not read the schemas at run time.
+/// Every claimable type of `ENTRY_CATEGORIES` has a line here (tested).
+pub const CLAIM_PARAMS: &[(&str, &[&str])] = &[("vessel.departure.occurred", &["vessel", "base"])];

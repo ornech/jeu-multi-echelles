@@ -48,7 +48,6 @@ Fonctionnalité: Journal de bord du joueur
       Alors le fait "place.creation.completed" est bien enregistré
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
-  @wip
   Règle: Une entrée de personnage est une affirmation structurée : le moteur l'enregistre sans vérifier qu'elle est vraie (JB point 2, entrees-structurees-du-journal)
     # Mensonge par ajout : décision de JF du 2026-11-22. Le type affirmé doit être affirmable dans la catégorie,
     # et l'affirmation, même fausse, doit être conforme au schéma du type affirmé (ses paramètres).
@@ -79,7 +78,6 @@ Fonctionnalité: Journal de bord du joueur
       Alors l'intention est rejetée avec le motif "logbook.claim_malformed"
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
-  @wip
   Règle: Seul le détenteur des droits écrit dans son journal, depuis le lieu d'une interface reliée au journal ; c'est la condition de la lecture (acces-interfaces-topologie, auteurs-du-journal)
     # Droits avant lieu : un personnage sans droits reçoit toujours le même motif, où qu'il soit ;
     # le refus ne révèle rien de l'emplacement du journal. Seul le détenteur peut recevoir le refus de lieu.

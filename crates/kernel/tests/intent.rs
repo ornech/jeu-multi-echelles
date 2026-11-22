@@ -1,0 +1,207 @@
+//! Technical guarantees of the intent path `logbook.entry.add` v1:
+//! the rejections the scenarios do not show, reproducibility, the registry.
+
+use std::collections::BTreeMap;
+
+use kernel::{
+    CLAIM_PARAMS, Claim, ComponentSpec, ENTRY_CATEGORIES, EntityId, EntryContent, FactPayload,
+    Intent, IntentBody, IntentRejection, Kernel, Owner, SystemSpec, VESSEL_RECIPES,
+};
+
+const BASE: EntityId = EntityId(1);
+const ALMA: EntityId = EntityId(2);
+const VESSEL: EntityId = EntityId(3);
+const VESSEL_PLACE: EntityId = EntityId(4);
+const LOGBOOK: EntityId = EntityId(5);
+const OWNER: EntityId = EntityId(6);
+
+/// Alma aboard a vessel owned by someone else, holding the logbook whose original is there.
+fn world() -> Kernel {
+    let mut k = Kernel::new("r1");
+    let reason = || "reference_world".to_string();
+    let recipe = &VESSEL_RECIPES[0];
+    let mut next = 100;
+    let systems = recipe
+        .systems
+        .iter()
+        .map(|s| {
+            next += 1;
+            let system = EntityId(next);
+            let components = s
+                .components
+                .iter()
+                .map(|c| {
+                    next += 1;
+                    ComponentSpec {
+                        component: EntityId(next),
+                        state: c.initial_state.to_string(),
+                    }
+                })
+                .collect();
+            SystemSpec {
+                system,
+                category: s.category,
+                components,
+            }
+        })
+        .collect();
+    let facts = [
+        FactPayload::PlaceCreationCompleted {
+            place: BASE,
+            enclosing_place: None,
+            reason: reason(),
+        },
+        FactPayload::CharacterCreationCompleted {
+            character: OWNER,
+            place: BASE,
+            reason: reason(),
+        },
+        FactPayload::VesselRegistrationCompleted {
+            vessel: VESSEL,
+            owner: Owner::Character(OWNER),
+            vessel_type: recipe.vessel_type.to_string(),
+            place: VESSEL_PLACE,
+            moored_at: BASE,
+            permanent_identity: "PI-3".to_string(),
+            name: "Aube".to_string(),
+            flag: "reference_flag".to_string(),
+            systems,
+            reason: reason(),
+        },
+        FactPayload::CharacterCreationCompleted {
+            character: ALMA,
+            place: VESSEL_PLACE,
+            reason: reason(),
+        },
+        FactPayload::LogbookCreationCompleted {
+            logbook: LOGBOOK,
+            rights_holder: ALMA,
+            original_vessel: VESSEL,
+            reason: reason(),
+        },
+    ];
+    for fact in facts {
+        k.record_creation(1, fact).expect("creation accepted");
+    }
+    k
+}
+
+fn intent(character: EntityId, session: EntityId, logbook: EntityId, category: &str) -> Intent {
+    let params: BTreeMap<String, String> = [("vessel", "3"), ("base", "1")]
+        .into_iter()
+        .map(|(n, v)| (n.to_string(), v.to_string()))
+        .collect();
+    Intent {
+        intent_id: "i-1".to_string(),
+        character,
+        session_character: session,
+        body: IntentBody::LogbookEntryAdd {
+            logbook,
+            category: category.to_string(),
+            claim: Claim {
+                claim_type: "vessel.departure.occurred".to_string(),
+                params,
+            },
+        },
+    }
+}
+
+fn reason_of(k: &mut Kernel, i: &Intent) -> &'static str {
+    k.submit_intent(10, i)
+        .expect_err("must be rejected")
+        .reason()
+}
+
+#[test]
+fn a_character_that_is_not_the_one_of_the_session_is_rejected_first() {
+    let mut k = world();
+    // Also an unknown logbook: the mismatch comes first.
+    let i = intent(ALMA, EntityId(99), EntityId(98), "navigation");
+    assert_eq!(reason_of(&mut k, &i), "intent.character_session_mismatch");
+}
+
+#[test]
+fn an_unknown_logbook_is_rejected() {
+    let mut k = world();
+    let i = intent(ALMA, ALMA, EntityId(98), "navigation");
+    assert_eq!(reason_of(&mut k, &i), "logbook.unknown_logbook");
+}
+
+#[test]
+fn an_unknown_category_is_rejected() {
+    let mut k = world();
+    let i = intent(ALMA, ALMA, LOGBOOK, "gossip");
+    assert_eq!(reason_of(&mut k, &i), "logbook.unknown_category");
+}
+
+#[test]
+fn an_unknown_character_is_not_the_rights_holder() {
+    let mut k = world();
+    let i = intent(EntityId(77), EntityId(77), LOGBOOK, "navigation");
+    assert_eq!(reason_of(&mut k, &i), "logbook.author_not_rights_holder");
+}
+
+#[test]
+fn extra_parameters_are_malformed() {
+    let mut k = world();
+    let mut i = intent(ALMA, ALMA, LOGBOOK, "navigation");
+    let IntentBody::LogbookEntryAdd { claim, .. } = &mut i.body;
+    claim.params.insert("extra".to_string(), "x".to_string());
+    assert_eq!(reason_of(&mut k, &i), "logbook.claim_malformed");
+}
+
+#[test]
+fn a_rejection_writes_nothing_and_an_acceptance_names_the_intent() {
+    let mut k = world();
+    let before = k.fact_log().len();
+    let bad = intent(ALMA, EntityId(99), LOGBOOK, "navigation");
+    assert!(k.submit_intent(10, &bad).is_err());
+    assert_eq!(k.fact_log().len(), before);
+    let good = intent(ALMA, ALMA, LOGBOOK, "navigation");
+    let fact = k.submit_intent(10, &good).expect("accepted");
+    assert_eq!(fact.produced_by(), Some("i-1"));
+    assert_eq!(fact.executor(), Some(ALMA));
+    assert!(matches!(
+        fact.payload(),
+        FactPayload::LogbookEntryRecorded {
+            content: EntryContent::Character { .. },
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_tick_going_backwards_is_a_rejection_with_the_log_reason() {
+    let mut k = world();
+    let good = intent(ALMA, ALMA, LOGBOOK, "navigation");
+    let rejection = k.submit_intent(0, &good).expect_err("tick 0 < tick 1");
+    assert!(matches!(rejection, IntentRejection::Log(_)));
+    assert_eq!(rejection.reason(), "log.write_refused");
+}
+
+#[test]
+fn the_same_intents_give_the_same_log() {
+    let run = || {
+        let mut k = world();
+        let _ = k.submit_intent(10, &intent(ALMA, ALMA, LOGBOOK, "navigation"));
+        let _ = k.submit_intent(10, &intent(ALMA, ALMA, LOGBOOK, "gossip"));
+        let _ = k.submit_intent(11, &intent(ALMA, ALMA, LOGBOOK, "navigation"));
+        k.fact_log().clone()
+    };
+    assert_eq!(
+        run().iter().collect::<Vec<_>>(),
+        run().iter().collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn every_claimable_type_has_its_parameters_listed() {
+    for category in ENTRY_CATEGORIES {
+        for claimed in category.claimable {
+            assert!(
+                CLAIM_PARAMS.iter().any(|(t, _)| t == claimed),
+                "no parameters for {claimed}"
+            );
+        }
+    }
+}
