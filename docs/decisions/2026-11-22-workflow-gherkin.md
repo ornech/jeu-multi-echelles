@@ -1,7 +1,7 @@
 # Décision : workflow de spécification exécutable (Gherkin + cucumber-rs)
 
 - **Date** : 2026-11-22
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Concerne** : `docs/decisions/2026-11-22-methode-juste-a-temps.md` (section 6, F1 à F7) ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md` ; `docs/decisions/2026-11-20-format-des-faits.md`
 - **Origine** : mission de JF du 2026-11-22
 
@@ -52,11 +52,11 @@ Les définitions d'étapes ne contiennent aucune logique de jeu : elles appellen
 
 | Vérification | État |
 |---|---|
-| `# language: fr` | Non vérifiée : aucun `.feature` n'existe encore. À faire avec le premier fichier (Phase 3). |
+| `# language: fr` | Vérifiée : les quatre `.feature` (`journal_de_bord`, `succession`, `personnage`, `memoire_robot`) commencent par `# language: fr` et cucumber-rs les analyse (mots-clés `Fonctionnalité`, `Règle`, `Exemple`, `Étant donné`, `Quand`, `Alors`). |
 | Parallélisme et isolation de la graine par scénario | Non vérifiée. Un `World` neuf par scénario est fourni par cucumber ; l'isolation de la graine se constate au premier scénario de hasard. |
 | Compatibilité avec le noyau `no_std` | Cucumber et tokio sont des dev-dépendances, donc hors du crate compilé pour la cible ; `acceptance.rs` utilise `std`. À confirmer par `SD-T17` quand `kernel` devient le noyau. |
 
-Constat : `cargo test -p kernel --test acceptance` compile et s'exécute, sortie « 0 features, 0 scenarios, 0 steps ».
+Constat (2026-11-22) : le harnais est en place. `cargo test -p kernel --test acceptance` (hors `@wip`) : 1 fonctionnalité, 1 règle, 1 scénario réussi, 3 étapes réussies. Avec `-- --tags @wip` : 22 scénarios en échec (avancement, non bloquant).
 
 ## 8. Vérification complète
 

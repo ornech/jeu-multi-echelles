@@ -7,6 +7,8 @@ cd "$(dirname "$0")/.."
 
 # Load cargo if installed under $HOME (non-interactive shells do not).
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+# Mocodo is installed under ~/.local/bin (pip --user).
+[ -d "$HOME/.local/bin" ] && PATH="$HOME/.local/bin:$PATH"
 
 # 1. Rust: per crate, unit tests (--lib) then the acceptance suite (Cucumber).
 #    - unit tests: must pass.
@@ -58,4 +60,19 @@ if ! printf '%s\n' "$docs_output" | grep -q "0 erreur(s), 0 avertissement(s)\.";
   echo "ÉCHEC : check_docs.py doit rendre 0 erreur(s), 0 avertissement(s)." >&2
   exit 1
 fi
+# 4. MCD views: every specs/noyau/mcd/*.mcd must compile with Mocodo (fails if Mocodo is
+#    missing or reports an error). Output goes to a temporary directory.
+command -v mocodo >/dev/null 2>&1 || { echo "ECHEC Mocodo : commande « mocodo » introuvable (pip install --user mocodo)"; exit 1; }
+mcd_files=$(find specs/noyau/mcd -maxdepth 1 -name '*.mcd' | sort)
+[ -n "$mcd_files" ] || { echo "ECHEC Mocodo : aucun fichier specs/noyau/mcd/*.mcd"; exit 1; }
+mcd_tmp=$(mktemp -d)
+trap 'rm -rf "$mcd_tmp"' EXIT
+mcd_count=0
+for f in $mcd_files; do
+  mocodo_out=$(mocodo --input "$f" --output_dir "$mcd_tmp" 2>&1) || { echo "$mocodo_out"; echo "ECHEC Mocodo : $f"; exit 1; }
+  if printf '%s\n' "$mocodo_out" | grep -qiE 'error|erreur'; then echo "$mocodo_out"; echo "ECHEC Mocodo : $f"; exit 1; fi
+  mcd_count=$((mcd_count + 1))
+done
+echo "Mocodo : $mcd_count vue(s) compilée(s)"
+
 echo "Vérification complète : OK"

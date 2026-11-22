@@ -78,7 +78,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | équipage | `Crew` |
 | robot assistant | `CompanionRobot` |
 | journal de bord | `Logbook` |
-| copie du journal (détenue par le robot) | `LogbookCopy` |
+| copie du journal du robot (notion dérivée : entrées du journal servi jusqu'à la date de synchronisation ; pas une entité) | aucun type : se calcule depuis le journal servi |
 | prise d'interface | `InterfacePort` |
 | protocole commun aux robots | `RobotCommonProtocol` |
 | fonction de protocole | `ProtocolFunction` |
@@ -253,3 +253,23 @@ Statut : issus de `docs/decisions/2026-11-22-rattachements-tranche-verticale.md`
 | robot lié au journal qu'il sert, à sa mise en service (la fidélité du robot se déduit des droits sur ce journal ; aucun fait de fidélité) | `robot.logbook.linked` (type de fait) |
 | personnage entré / sorti d'un lieu | `character.place.entered` / `character.place.left` (types de fait) |
 | immatriculation d'un vaisseau, qui crée son lieu | `vessel.registration.completed` (type de fait) |
+
+## Termes du MCD de la tranche verticale (provisoire)
+
+Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22. Noms anglais proposés, provisoires jusqu'à leur emploi dans le code. « Système / composant » et « alarme » figurent déjà dans la section « Vaisseau » (`VesselSystem` / `Component`, `Warning` / `Caution` / `Advisory`) : ils ne sont pas répétés.
+
+| Français | Anglais |
+| --- | --- |
+| allégeance (lien d'un équipage ou d'un personnage envers une organisation) | `Allegiance` |
+| règlement (règle édictée par une organisation, applicable à des lieux) | `Regulation` |
+| contrôle d'un lieu (organisation qui contrôle un lieu) | `PlaceControl` |
+| lieu englobant (lieu qui en contient un autre ; ses règlements s'appliquent au lieu contenu) | `EnclosingPlace` |
+| segment de trajectoire (paramètres d'un tronçon de vol ; sans lieux de départ ni d'arrivée) | `TrajectorySegment` |
+| en vol (vaisseau non amarré, maintenu par le moteur à partir des faits de mouvement) | `InFlight` |
+| interface (point d'accès fixé à un lieu ou à un robot ; distincte de la prise d'interface physique du robot, `InterfacePort`) | `Interface` |
+| liaison (lien entre deux interfaces) | `Link` |
+| type de vaisseau | `VesselType` |
+| catégorie d'entrée (catégorie d'une entrée du journal) | `EntryCategory` |
+| plan de vol (pièce du journal annonçant la destination) | `FlightPlan` |
+| affirmation (entrée structurée d'un personnage : type de fait affirmé et paramètres, comparable à la vérité) | `Assertion` |
+| nouveau départ (le compte recommence avec un nouveau personnage après une fin de lignée) | `FreshStart` |

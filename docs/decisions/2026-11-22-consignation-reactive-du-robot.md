@@ -1,7 +1,7 @@
 # Décision : le robot consigne par réaction à des faits, selon un protocole en données
 
 - **Date** : 2026-11-22
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Modifie** : `2026-11-20-journal-de-bord.md` (section « Protocole de consignation des robots » ; point complémentaire 2, fidélité du journal du robot)
 - **Concerne** : `2026-11-21-protocole-commun-robots.md` ; `2026-11-20-assistant-personnel.md` ; `2026-11-21-complement-robot-assistant.md` ; `2026-11-20-format-des-faits.md` (A12, émetteurs) ; `crates/kernel/tests/features/journal_de_bord.feature` (règles 1 et 2)
 - **Origine** : décision de JF du 2026-11-22 (retour sur la Phase 4, question de conception sur la consignation réactive)
@@ -20,7 +20,7 @@ La décision du journal de bord dit que le robot de base tient un journal fidèl
 
 ## Conséquences
 
-- Une fausse entrée du robot n'est plus une intention rejetée : elle est impossible par construction. Le motif `robot.false_entry` n'a plus de raison d'être pour le robot de base ; il ne subsiste que si JF veut un rejet pour une entrée du robot hors protocole.
+- Une fausse entrée du robot n'est plus une intention rejetée : elle est impossible par construction. Le motif `robot.false_entry` est supprimé. L'ordre du joueur au robot de consigner une entrée hors protocole relève du module d'ordres (question Q-H de `journal_de_bord.feature`), pas de cette décision.
 - Le rejet du texte libre pour le robot change de nature : il n'y a plus d'intention du robot à rejeter. Le texte libre est impossible parce que le protocole ne produit que des identifiants de message.
 - Un mécanisme « fait enregistré, puis entrée du robot » est à spécifier : qui émet `logbook.entry.recorded` (le moteur du monde, `x-emitters` à ajuster), avec quelle causalité (`causation_id` vers le fait consigné) et à quel tick.
 - Le contenu du protocole (quels types de fait, par modèle) reste à spécifier, avec ses sources ; il n'est pas fixé ici.

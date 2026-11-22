@@ -1,148 +1,177 @@
 # Composant du noyau : modèle conceptuel de données (MCD) de la tranche verticale
 
-- Statut : proposé (rédigé par Claude le 2026-11-22 ; non validé par JF)
+- Statut : proposé (rédigé par Claude ; le MCD lui-même est validé par JF le 2026-11-22, série 20 du relevé)
 - Date : 2026-11-22
-- Origine : demande de JF du 2026-11-22 (changement de priorité) ; mise à jour du 2026-11-22 d'après le retour de JF sur le MCD, consignée dans `2026-11-22-rattachements-tranche-verticale.md` (RV, proposée)
+- Origine : validation du MCD par JF le 2026-11-22 ; remplace la version du même jour fondée sur un `.mcd` unique
 
 ## 1. Objet et méthode
 
-Décrire, en Merise, les entités et associations de la tranche verticale (journal de bord, robot, succession, personnage) à partir de `specs/noyau/entites.md` et des décisions acceptées. Ce document **ne tranche rien lui-même** : là où les sources se contredisent ou se taisent, il le dit et pose la question à JF (section 5). Les points tranchés par JF le 2026-11-22 sont repris d'après RV (proposée, non acceptée : elle ne fait pas foi tant que JF ne l'a pas acceptée).
+Ce document garde ce que les vues ne disent pas : pour chaque association, le fait créateur, le fait terminateur et la source ; les contraintes non dessinables, sous forme d'exigences numérotées, chacune avec un test candidat (sans code). Il ne tranche rien.
 
-**La structure (entités, attributs, associations, cardinalités) vit uniquement dans `specs/noyau/mcd-tranche-verticale.mcd`** (Mocodo 4.3.3). Le présent document garde ce que le `.mcd` ne dit pas : le pourquoi, les faits, les sources, les questions. Une association y est désignée par son nom dans le `.mcd`.
+**La structure (entités, attributs, associations, cardinalités) vit uniquement dans `specs/noyau/mcd/*.mcd`** (6 vues, Mocodo 4.3.3 ; chaque association figure dans une seule vue). Le relevé des réponses de JF est le fichier « reponses » du dossier `specs/noyau/mcd/` ; en cas d'écart, les vues font foi. Les questions tranchées par JF ne figurent plus ici.
 
-Commande qui génère le SVG (répertoire de sortie au choix) :
+Vérification des vues (aussi faite par `tools/verifier.sh`) :
 
 ```bash
-mocodo --input specs/noyau/mcd-tranche-verticale.mcd --output_dir /chemin/de/sortie
+mocodo --input specs/noyau/mcd/1-personnes-organisations.mcd --output_dir /chemin/de/sortie
 ```
 
-Elle écrit `mcd-tranche-verticale.svg` et `mcd-tranche-verticale_geo.json`. Pour un PNG ou un PDF, ajouter `--svg_to png` ou `--svg_to pdf`.
-
 Conventions :
-- « Fait créateur » et « fait terminateur » : seuls les faits déjà nommés au glossaire sont cités, ou proposés dans RV (« proposé »). « non nommé » : la décision exige l'événement, aucun nom de fait n'existe. « aucun » : la source n'en prévoit pas.
-- Les cardinalités marquées « sans source » dans les questions (section 5) sont des lectures provisoires du `.mcd`.
-- Les entités sont des identifiants (`.claude/rules/noyau.md`, EN-E17, EN-T32). Un acteur n'émet jamais de fait : les faits ci-dessous sont émis par le moteur du monde ou le système.
-- Sigles de sources : JB = `2026-11-20-journal-de-bord.md` ; OC = `2026-11-21-journal-original-copie-acces.md` ; SC = `2026-11-21-succession-et-captivite.md` ; PU = `2026-11-22-personnage-unique-et-journal-transmis.md` ; RB = `2026-11-21-complement-robot-assistant.md` ; GS = `2026-11-20-gouvernance-statuts.md` ; IV = `2026-11-20-identite-vaisseau.md` ; AU = `2026-11-20-authentification.md` ; AI = `2026-11-21-acces-interfaces-topologie.md` ; MD = `2026-11-20-mel-et-depart.md` ; GL = `2026-11-20-generation-des-lieux.md` ; CR = `2026-11-22-consignation-reactive-du-robot.md` (proposée, ne fait pas foi) ; RV = `2026-11-22-rattachements-tranche-verticale.md` (proposée, ne fait pas foi).
+- Faits : seuls les noms déjà au glossaire ou dans `2026-11-22-rattachements-tranche-verticale.md` (RV, « proposé ») sont cités. « non nommé » : l'événement existe, aucun nom de fait. Les noms sont figés au codage de la règle qui les porte (`2026-11-22-workflow-gherkin.md`, section 9). Un acteur n'émet jamais de fait ; les faits sont émis par le moteur du monde ou le système.
+- Fait « aucun » : la source n'en prévoit pas.
+- DJF sN = décision de JF du 2026-11-22, série N du relevé.
+- Sigles des décisions acceptées (préfixe `docs/decisions/`) : GS = `2026-11-20-gouvernance-statuts.md` ; IV = `2026-11-20-identite-vaisseau.md` ; SV = `2026-11-20-systemes-vaisseau.md` ; MD = `2026-11-20-mel-et-depart.md` ; GL = `2026-11-20-generation-des-lieux.md` ; AU = `2026-11-20-authentification.md` ; JB = `2026-11-20-journal-de-bord.md` ; OC = `2026-11-21-journal-original-copie-acces.md` ; SC = `2026-11-21-succession-et-captivite.md` ; AI = `2026-11-21-acces-interfaces-topologie.md` ; PU = `2026-11-22-personnage-unique-et-journal-transmis.md` ; RB = `2026-11-21-complement-robot-assistant.md`. RV = `2026-11-22-rattachements-tranche-verticale.md` (acceptée).
 
-## 2. Entités : sources et remarques
+## 2. Associations
 
-Les attributs sont dans le `.mcd`.
+### Vue 1 : personnes, équipages, organisations (`1-personnes-organisations.mcd`)
 
-| Entité | Source | Remarque |
-|---|---|---|
-| JOUEUR | AU 7 ; PU 1 ; RV 1 | compte, hors du monde ; appareils et sessions hors tranche |
-| PERSONNAGE | EN-E17, EN-T32 ; PU 6 ; SC 7 | statut : joué / PNJ ; état : vivant, mort, captif |
-| VAISSEAU | IV 1 ; entites.md | identité permanente distincte de l'identifiant |
-| PANNEAU | OC 1 (« tableau de bord ») ; MD 2 (« panneau d'alarmes ») | un ou deux objets : C8, Q8 |
-| ROBOT | RB ; AI 1 | |
-| JOURNAL | JB ; OC 1 | original ; entrées ordonnées |
-| COPIE | OC 2 | |
-| ENTRÉE | OC 5, 8 ; JB | contenu : identifiant de message et paramètres, ou texte libre |
-| ANNOTATION | OC 8 | |
-| PIÈCE | OC 4 (manifeste) ; RV 6 | types « manifeste » et « données de vol » : déclaration de JF du 2026-11-22 ; liste non fermée ; « données de vol » sans autre source (à vérifier) ; rattachement : Q7 |
-| ÉQUIPAGE | GS ; entites.md | organisation à statuts |
-| STATUTS | GS | |
-| MÉMOIRE | PU 7 ; SC 12 | module de mémoire du robot |
-| ORGANISATION | SC 7 à 12 | ravisseurs |
-| LIEU | GL | |
-
-L'« Autorité » n'est pas une entité dans les sources : c'est le fait qu'un personnage détient un pouvoir de décision selon des statuts (GS : « recevoir un journal ne donne aucune autorité »). Elle est modélisée par l'association porteuse DÉTENIR_AUTORITÉ ; la désignation par les statuts passe par RÉGIR (pas d'association propre).
-
-## 3. Associations : faits, sources, questions
-
-| Association (nom du `.mcd`) | Fait créateur | Fait terminateur | Source | Questions |
-|---|---|---|---|---|
-| CONTRÔLER (un PNJ n'a pas de joueur) | création du personnage : non nommé | `player.control.reassigned` (transmission) ; `player.lineage.ended` (fin de lignée) | PU 1, 2, 6 ; AU 7 ; EN-E18 | C6 |
-| APPARTENIR_ÉQUIPAGE | admission selon les statuts : non nommé | exclusion : non nommé ; `character.death.occurred` | GS ; SC 1 | Q5 |
-| RÉGIR | fondation : non nommé | révision : non nommé (statuts remplacés) | GS (« toute organisation a des statuts ») | |
-| DÉTENIR_AUTORITÉ (porteuse) | nomination, élection, héritage…, selon les statuts : non nommé | destitution, fin de mandat : non nommé ; `character.death.occurred` | GS ; PU 4 ; `organization.authority_not_conferred` (rejet) | Q6 |
-| EXPLOITER | non nommé | non nommé | aucune source explicite ; IV ; MD 1 | Q5 |
-| COMMANDER | non nommé | non nommé ; `character.death.occurred` ; `player.control.reassigned` ? | OC 3 ; SC 1 | C7, Q3 |
-| POSSÉDER_VAISSEAU | non nommé (identité modifiable) | changement de propriétaire : non nommé | IV 1 ; PU 5 | Q10 |
-| COMPORTER_PANNEAU | non nommé | non nommé | OC 1 ; MD 2 | C8, Q8 |
-| PLACER_ORIGINAL (emplacement physique, distinct des droits) | `logbook.original.placed` (proposé) | aucun : après un abandon l'original reste dans le vaisseau | OC 1, 3 ; PU 5 ; RV 2, 3 | Q4 |
-| DÉTENIR_DROITS (distinct de l'emplacement) | `logbook.rights.granted` (proposé) | `logbook.rights.transferred` | SC 1 ; PU 2, 5, 7 ; RV 2 | C6 |
-| CONTENIR_ENTRÉE (composition) | `logbook.entry.recorded` | aucun : une entrée n'est ni modifiable ni supprimable | OC 8 ; JB | |
-| ANNOTER | `logbook.entry.annotated` | aucun | OC 8 | |
-| ÉCRIRE_PERSONNAGE, ÉCRIRE_ROBOT (exactement un des deux par entrée) | `logbook.entry.recorded` | aucun | JB (auteur par entrée) ; glossaire (`author`) | |
-| REPRODUIRE | non nommé | non nommé | OC 2 (synchronisation : point ouvert de OC) | Q4 |
-| DÉTENIR_COPIE | non nommé | `robot.body.destroyed` ? | OC 2 ; SC 7 ; RB | C4 |
-| SERVIR_JOURNAL | `robot.logbook.linked` (proposé), à la mise en service | `robot.body.destroyed` | RV 4 ; RB | Q2 |
-| PORTER_MÉMOIRE | `robot.memory_module.installed` | `robot.memory.transferred` | PU 7 ; SC 12 ; RB | |
-| SE_TROUVER (« à bord » = se trouver dans le lieu du vaisseau) | `character.place.entered` (proposé) | `character.place.left` (proposé) | glossaire (`robot.not_with_captain`) ; GL ; `.feature` ; RV 5 | |
-| CONSTITUER_LIEU (un vaisseau est un lieu mobile) | `vessel.registration.completed` (proposé) : l'immatriculation crée le lieu | aucun | RV 5 | |
-| AMARRER (vaisseau amarré en lieu, quai) | non nommé | `vessel.departure.occurred` | glossaire (quai d'amarrage) ; MD 3 ; RV 5 | |
-| CAPTURER | non nommé | non nommé | SC 7 à 12 | |
-| AUPRÈS_DE (robot auprès d'un personnage : lieu) | non nommé | non nommé | SC 7 ; `robot.not_with_captain` | C4 |
-
-**Fidélité du robot : aucune association, aucun fait.** Le robot est fidèle au personnage qui détient les droits sur le journal qu'il sert : fidélité déduite en suivant SERVIR_JOURNAL puis DÉTENIR_DROITS (RV 4). Quand les droits changent (`logbook.rights.transferred`), la fidélité suit sans autre fait.
-
-**PIÈCE : aucune association** (rattachement non tranché, RV 6, Q7).
-
-Aucune association Robot–Vaisseau n'est modélisée : aucune source ne la fonde. L'idée d'un fait « affectation du robot au vaisseau » est **annulée** (décision de JF du 2026-11-22). Le code existant (`assign_robot` dans `crates/kernel/src/kernel.rs`) reste en place pour l'instant, mais il repose sur ce lien non sourcé et devra être revu après acceptation de RV (le robot est lié au personnage, RV 4) ; voir C9.
-
-## 4. Vérifications demandées (sans trancher)
-
-### 4.1 Rattachement du robot, du journal et du vaisseau
-
-État après RV (proposée) : droits sur le journal = personnage (DÉTENIR_DROITS) ; emplacement de l'original = vaisseau (PLACER_ORIGINAL) ; robot fidèle au personnage détenteur des droits (déduite via SERVIR_JOURNAL) ; joueur = compte hors du monde (CONTRÔLER). Le tableau ci-dessous garde les lectures d'origine, pour trace.
-
-| Objet | Rattaché au joueur | Rattaché au personnage | Sources |
+| Association | Fait créateur | Fait terminateur | Source |
 |---|---|---|---|
-| Robot | oui : fidélité au joueur, seul un acte formel de cession la transfère (RB) ; la mémoire suit le journal (PU 7) | « auprès du capitaine » (position, SC 7), pas un rattachement | RB, PU 7, SC 3 |
-| Journal | JB : « transmis au successeur » ; PU 2, 5 : transmis au successeur du joueur | OC 3 : « lié au vaisseau et au capitaine » | contradiction C2 |
-| Vaisseau | aucune source | PU 5 : « reste à l'ancien personnage » ; IV : propriétaire | contradiction C1 |
+| RÉGIR_ÉQUIPAGE | fondation : non nommé | révision des statuts : non nommé | GS ; DJF s3 |
+| RÉGIR_ORGANISATION | fondation : non nommé | révision des statuts : non nommé | GS ; DJF s3 |
+| CAPTURER_PAR_ÉQUIPAGE | non nommé | non nommé | SC 7 à 12 ; DJF s5 |
+| CAPTURER_PAR_ORGANISATION | non nommé | non nommé | SC 7 à 12 ; DJF s5 |
+| DÉTENIR_AUTORITÉ_ÉQUIPAGE | nomination, élection, héritage : non nommé | destitution, fin de mandat : non nommé ; `character.death.occurred` | GS ; PU 4 ; DJF s6 ; rejet `organization.authority_not_conferred` |
+| DÉTENIR_AUTORITÉ_ORGANISATION | non nommé | non nommé ; `character.death.occurred` | GS ; DJF s6 |
+| PRÊTER_ALLÉGEANCE_ÉQUIPAGE | non nommé | non nommé | DJF s2, s3 |
+| PRÊTER_ALLÉGEANCE_PERSONNAGE | non nommé | non nommé | DJF s19 |
+| APPARTENIR_ÉQUIPAGE | admission selon les statuts : non nommé | exclusion : non nommé ; `character.death.occurred` ; dissolution du dernier membre : non nommé | GS ; SC 1 ; DJF s2, s11 |
+| CONTRÔLER | création du personnage : non nommé | `player.control.reassigned` ; `player.lineage.ended` | AU 7 ; PU 1, 2, 6 ; DJF s1 |
 
-### 4.2 PU 5 face à OC 1 : où est l'original après un abandon ?
+### Vue 2a : rattachements du vaisseau (`2a-vaisseau-rattachements.mcd`)
 
-**Tranché par JF le 2026-11-22 : lecture (a)** (RV 3). Le texte ci-dessous est conservé pour trace.
+| Association | Fait créateur | Fait terminateur | Source |
+|---|---|---|---|
+| POSSÉDER_PAR_ORGANISATION | non nommé | changement de propriétaire : non nommé | IV 1 ; PU 5 ; DJF s2 |
+| POSSÉDER_PAR_PERSONNAGE | non nommé | changement de propriétaire : non nommé | IV 1 ; PU 5 ; DJF s2 |
+| EXPLOITER | non nommé | non nommé | DJF s2, s10 |
+| AMARRER | non nommé | `vessel.departure.occurred` | MD 3 ; DJF s7 |
+| EN_VOL | non nommé (segment créé par le départ) | non nommé (arrivée) | DJF s13, s19 |
+| CONSTITUER_LIEU | `vessel.registration.completed` (proposé) | aucun | RV 5 ; DJF s7 |
+| COMMANDER | non nommé (conféré par le propriétaire) | non nommé ; `character.death.occurred` | OC 3 ; SC 1 ; DJF s4, s5, s8 |
 
-- OC 1 : l'original est **dans le vaisseau**, accessible par le tableau de bord ou un terminal.
-- PU 5 : le journal est **transmis** au successeur ; le vaisseau **reste** à l'ancien personnage.
-- SC 6 : l'abandon est sans acceptation du successeur.
+### Vue 2b : type, systèmes, composants, alarmes, trajectoire (`2b-vaisseau-equipements-trajectoire.mcd`)
 
-Lectures possibles, **non tranchées** : (a) l'original reste dans le vaisseau de l'ancien personnage ; le successeur ne détient que des **droits** et la copie du robot ; il lit l'original seulement par un chemin d'interfaces (AI 5), sans y avoir accès s'il n'en a pas ; (b) l'original est déplacé avec le journal (alors OC 1 et OC 3 sont à réviser) ; (c) l'original est dupliqué (contredit OC 2 : la copie est celle du robot). Aucune source ne désigne la bonne.
+| Association | Fait créateur | Fait terminateur | Source |
+|---|---|---|---|
+| SUIVRE | non nommé (départ, poussée, arrivée créent les segments) | aucun (segments immuables, historique conservé) | DJF s13, s16 |
+| COMPRENDRE_SYSTÈME | non nommé | non nommé | SV 1 ; DJF s13 |
+| ÊTRE_DE_TYPE | non nommé | aucun | DJF s13 |
+| INTÉGRER_COMPOSANT | non nommé | non nommé (démontage) | SV 1 ; DJF s15 |
+| DÉPOSER_COMPOSANT | non nommé | non nommé (réinstallation) | DJF s15 |
+| CONCERNER | non nommé (alarme émise) | aucun | SV 3 ; DJF s14 |
 
-## 5. Questions pour JF
+### Vue 3 : lieux, positions, interfaces (`3-lieux-interfaces.mcd`)
 
-### 5.1 Contradictions
+| Association | Fait créateur | Fait terminateur | Source |
+|---|---|---|---|
+| SE_TROUVER_PERSONNAGE | `character.place.entered` (proposé) | `character.place.left` (proposé) | RV 5 ; DJF s7 |
+| SE_TROUVER_ROBOT | non nommé | non nommé | DJF s10, s11 |
+| SE_TROUVER_MÉMOIRE | non nommé | non nommé | DJF s11 |
+| ÉQUIPER_ROBOT | non nommé | non nommé | DJF s8 |
+| ÉQUIPER_LIEU | non nommé | non nommé | AI 1 ; DJF s7 |
+| RELIER | non nommé | non nommé | AI 1 à 5 ; DJF s8 |
 
-- **C1.** *Tranchée : lecture (a), RV 3.* PU 5 (vaisseau à l'ancien personnage) contre OC 1 et OC 3 (original dans le vaisseau, journal lié au vaisseau et au capitaine), alors que PU 5 et SC 1 transmettent le journal au successeur : où est l'original après un abandon, et qui y accède ? (section 4.2).
-- **C2.** *Tranchée : droits = personnage ; emplacement = vaisseau, RV 2.* OC 3 (journal lié au vaisseau et au capitaine) contre JB, PU 2 et PU 7 (journal lié au joueur, transmis avec son successeur) : le journal est-il rattaché au vaisseau, au capitaine (personnage) ou au joueur ?
-- **C3.** *Tranchée : robot fidèle au personnage détenteur des droits, RV 4.* RB (robot fidèle au **joueur**) contre SC 7 (robot capturé **avec le capitaine**) et PU 7 (mémoire liée au journal) : à qui est rattaché le robot quand le capitaine est captif et que le joueur change de personnage ?
-- **C4.** SC 3 (robot transmis « complet, sans perte ») contre SC 7 (robot capturé avec l'ancien capitaine) : que reçoit le successeur si le robot est détenu ?
-  *Déclencheur : la règle de succession avec robot détenu (`succession.feature`, SC 3 et SC 7), au codage de la succession.*
-- **C5.** JB (falsification par second journal secret) contre OC 3 et OC 8 (journal unique par vaisseau, entrées non modifiables) : le second journal est-il une entité de même type, avec quels droits ?
-  *Déclencheur : la règle « le joueur peut ajouter une entrée fausse » et la règle de falsification par second journal (JB, point 2) ; Q4.*
-- **C6.** EN-E18 : `player.control.reassigned` ne porte que des identifiants de personnages ; la transmission du journal et du robot exige un fait de droits (`logbook.rights.transferred`, `robot.memory.transferred`). Faut-il un fait unique ou trois, et dans quel ordre ?
-  *Déclencheur : la première règle de succession codée (PU 7) ; la fidélité du robot étant déduite des droits (RV 4), aucun fait de fidélité n'est à ordonner.*
-- **C7.** « Capitaine » (OC 3) : rôle défini par les statuts (GS, PU 4) ou lien direct Vaisseau–Personnage ? Le glossaire ne définit pas « capitaine ».
-  *Déclencheur : la règle de succession et de statuts (GS, PU 4) ; le terme « capitaine » entre au glossaire avant tout code qui l'utilise.*
-- **C8.** « Tableau de bord » (OC 1) et « panneau d'alarmes » (MD 2) : un seul panneau de contrôle ou deux objets ?
-  *Déclencheur : la spécification de l'accès au tableau de bord (OC 1), c'est-à-dire la règle de lecture de l'original par chemin d'interfaces (Q-I du `.feature`).*
-- **C9.** Le code existant et les `.feature` utilisent « le vaisseau avec son capitaine et son robot » : cette phrase suppose le lien Robot–Vaisseau annulé ; elle devra être reformulée.
-  *Déclencheur : acceptation de RV par JF, puis demande de reprise du code et des `.feature` (un `.feature` validé ne se modifie pas sans son accord, règle anti-conflit).*
+### Vue 4 : journal, robot, mémoire (`4-journal-robot.mcd`)
 
-### 5.2 Cardinalités sans source
+| Association | Fait créateur | Fait terminateur | Source |
+|---|---|---|---|
+| DÉTENIR_DROITS | `logbook.rights.granted` (proposé) | `logbook.rights.transferred` | SC 1 ; PU 2, 5, 7 ; DJF s1 |
+| PLACER_ORIGINAL | `logbook.original.placed` (proposé) | aucun (l'original reste dans le vaisseau) | OC 1, 3 ; PU 5 ; DJF s9 |
+| CONTENIR_ENTRÉE | `logbook.entry.recorded` | aucun (entrée immuable) | OC 8 ; JB |
+| ÉCRIRE_PERSONNAGE | `logbook.entry.recorded` | aucun | JB ; DJF s15 |
+| ÉCRIRE_ROBOT | `logbook.entry.recorded` | aucun | JB ; DJF s15 |
+| ANNOTER | `logbook.entry.annotated` | aucun | OC 8 ; DJF s9 |
+| RÉDIGER_ANNOTATION | `logbook.entry.annotated` | aucun | OC 8 ; DJF s9 |
+| JOINDRE_PIÈCE | non nommé (pièce remplacée par une nouvelle) | aucun (pièce immuable) | OC 4 ; DJF s10, s11, s16 |
+| SERVIR_JOURNAL (attribut : date de synchronisation) | `robot.logbook.linked` (proposé) | `robot.body.destroyed` | RB ; RV 4 ; DJF s9 |
+| PORTER_MÉMOIRE | `robot.memory_module.installed` | `robot.memory.transferred` | PU 7 ; SC 12 ; DJF s10 |
 
-- **Q1.** *Tranchée : personnage, RV 2.* Détenteur des droits sur le journal (DÉTENIR_DROITS).
-- **Q2.** *Tranchée : un robot par personnage dans la tranche verticale, RV 4.* Nombre de robots par personnage (SERVIR_JOURNAL).
-- **Q3.** Nombre de capitaines par vaisseau (COMMANDER), et vaisseaux par capitaine.
-  *Déclencheur : règle de succession (qui est capitaine après abandon ou mort).*
-- **Q4.** Nombre de journaux par vaisseau (PLACER_ORIGINAL, C5) ; copie : une par robot, une par journal ?
-  *Déclencheur : règle de falsification (C5) et règle de synchronisation de la copie (point ouvert de OC).*
-- **Q5.** Appartenance d'un personnage à plusieurs équipages (APPARTENIR_ÉQUIPAGE) ; équipages par vaisseau (EXPLOITER).
-  *Déclencheur : règles d'admission et d'exclusion (GS) ; en attendant, un seul équipage par personnage dans les exemples.*
-- **Q6.** Nombre de titulaires d'une même fonction d'autorité (DÉTENIR_AUTORITÉ).
-  *Déclencheur : règle d'intérim et de succession de l'autorité (GS, PU 4).*
-- **Q7.** Pièces déclaratives : source des types fixée par JF (RV 6) ; reste le rattachement au journal, à l'entrée ou au vaisseau (PIÈCE) et la durée de vie.
-  *Déclencheur : règle sur les échanges avec les autorités (OC 4, OC 6), qui dépend de Q12.*
-- **Q8.** Panneau de contrôle : nombre par vaisseau, relation aux terminaux (COMPORTER_PANNEAU).
-  *Déclencheur : même que C8.*
-- **Q9.** *Tranchée : le vaisseau est un lieu mobile ; « à bord » = se trouver dans le lieu du vaisseau, RV 5.*
-- **Q10.** Propriétaire d'un vaisseau : personnage seulement, ou organisation aussi (POSSÉDER_VAISSEAU) ?
-  *Déclencheur : règle de cession ou de perte d'un vaisseau (IV, PU 5) ; au plus tard la règle de juridiction (Q12).*
-- **Q11.** Faits créateurs et terminateurs « non nommés » (création de CONTRÔLER, et les associations à fait « non nommé » de la section 3) : lesquels doivent exister dans la tranche verticale ?
-  *Déclencheur : la règle qui porte chaque lien, au moment où elle est codée (les noms sont alors figés, workflow Gherkin, section 9). Noms proposés : section 3 et RV, section « Faits proposés ».*
-- **Q12.** Juridiction : aucune entité dans ce MCD ; OC 6 en dépend, son schéma est un point ouvert.
-  *Déclencheur : première règle sur un contrôle, une saisie ou une interrogation par des autorités (OC 6 ; Q-E du `.feature`).*
+La fidélité du robot n'a ni association ni fait : elle se déduit (robot, journal servi, détenteur des droits ; RV 4). La copie du robot est une notion dérivée : les entrées du journal servi jusqu'à la date de synchronisation portée par SERVIR_JOURNAL ; elle n'est pas une entité (DJF s9, RV 4).
+
+### Vue 5 : juridiction (`5-juridiction.mcd`)
+
+| Association | Fait créateur | Fait terminateur | Source |
+|---|---|---|---|
+| CONTENIR_LIEU | non nommé (génération du lieu) | aucun | GL ; DJF s18 |
+| CONTRÔLER_LIEU | non nommé | non nommé | DJF s18 |
+| ÉDICTER | non nommé (le règlement naît édicté) | aucun | DJF s18 |
+| S_APPLIQUER | non nommé | non nommé | DJF s18 |
+
+## 3. Exigences et tests candidats
+
+Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un test du noyau (« chaque exigence devient un test »). Les tests candidats décrivent un scénario, sans code.
+
+**Vue 1**
+
+- **MCD-1.** Des statuts régissent un équipage ou une organisation, exactement l'un des deux. *Test : enregistrer des statuts liés aux deux, puis à aucun : les deux cas sont refusés ; un lien à un seul est accepté.*
+- **MCD-2.** Un captif l'est d'un équipage ou d'une organisation, au plus l'un des deux. *Test : capturer un personnage par un équipage, puis tenter de le capturer aussi par une organisation : refus.*
+- **MCD-3.** Un personnage exerce au plus une fonction : autorité dans un équipage, autorité dans une organisation, ou commandement (un ou plusieurs vaisseaux comptent pour une fonction). *Test : nommer chef d'une organisation un commandant : refus ; lui faire commander deux vaisseaux : accepté ; ajouter une autorité d'équipage : refus.*
+- **MCD-4.** Un seul chef par équipage ou organisation ; plusieurs intérimaires possibles. *Test : nommer un second chef : refus ; nommer deux intérimaires : accepté.*
+- **MCD-5.** L'allégeance personnelle concorde avec celle de l'équipage du personnage, si celui-ci en a une. *Test : un membre d'un équipage allié à A prête allégeance à B : refus ; sans allégeance d'équipage : accepté.*
+- **MCD-6.** Un équipage qui perd son dernier membre est dissous. *Test : retirer le dernier membre (mort ou exclusion) : l'équipage n'existe plus, un fait de dissolution est émis (nom à fixer au codage).*
+
+**Vue 2a**
+
+- **MCD-7.** Le propriétaire d'un vaisseau est un personnage ou une organisation, exactement l'un des deux. *Test : lier un vaisseau aux deux, puis à aucun : refus ; un seul : accepté.*
+- **MCD-8.** Un vaisseau est amarré (AMARRER) ou en vol (EN_VOL), exactement l'un des deux ; EN_VOL est maintenu par le moteur à partir des faits de mouvement. *Test : après `vessel.departure.occurred`, le vaisseau n'est plus amarré et a un segment en cours ; après l'arrivée, l'inverse ; aucun état intermédiaire observable.*
+- **MCD-9.** Le commandement est conféré par le propriétaire (ses statuts si c'est une organisation) et compte comme une fonction. *Test : un tiers sans autorité tente de nommer un commandant : rejet `organization.authority_not_conferred` ; le propriétaire se nomme lui-même : accepté.*
+
+**Vue 2b**
+
+- **MCD-10.** Un composant est dans un système ou déposé dans un lieu, exactement l'un des deux. *Test : démonter un composant : il est dans un lieu et dans aucun système ; le déclarer dans les deux : refus.*
+- **MCD-11.** Un seul état par composant : l'état réel ; ce qu'un personnage en sait est une croyance (modèle des connaissances). *Test : un composant en panne ; la requête du client ne renvoie que la croyance du personnage du joueur, jamais l'état réel.*
+- **MCD-12.** Un segment de trajectoire ne porte que ses paramètres ; les lieux de départ et d'arrivée sont dans les faits de mouvement ; la destination annoncée est une pièce « plan de vol ». *Test : un plan de vol annonce B, le vaisseau arrive en C : le segment ne contient aucune destination, la pièce reste inchangée, l'arrivée est dans le fait de mouvement.*
+- **MCD-13.** La position d'un vaisseau en vol se calcule à un instant donné ; elle n'est jamais stockée par tick. *Test : deux calculs de la position au même tick, sur le même journal de faits, donnent le même résultat ; aucun fait de position n'est émis à chaque tick.*
+
+**Vue 3**
+
+- **MCD-14.** Une interface est fixée à un lieu ou à un robot (sa prise), exactement l'un des deux. *Test : fixer une interface aux deux, puis à aucun : refus.*
+- **MCD-15.** Un module de mémoire est dans un robot ou dans un lieu, exactement l'un des deux. *Test : installer un module dans un robot : il quitte son lieu ; le retirer : il est dans un lieu.*
+- **MCD-16.** Les interfaces d'un vaisseau sont celles du lieu qu'il constitue. *Test : l'ensemble des interfaces d'un vaisseau égale celui de son lieu ; un déplacement du vaisseau ne les change pas.*
+- **MCD-17.** Lire le journal : se trouver dans le lieu d'une interface reliée au journal suffit ; aucune association personnage–interface. *Test : un personnage dans un lieu relié par un chemin d'interfaces lit l'original ; dans un lieu non relié : refus ; le commandant hors du lieu n'a pas de droit propre de lecture.*
+- **MCD-18.** Un personnage et un robot se trouvent chacun dans exactement un lieu à tout instant. *Test : après toute séquence de `character.place.entered` / `left`, chaque personnage a un lieu et un seul.*
+
+**Vue 4**
+
+- **MCD-19.** L'auteur d'une entrée est un personnage ou un robot, exactement l'un des deux ; personne d'autre n'écrit dans le journal. *Test : une entrée avec un auteur autre est refusée ; sans auteur, refusée ; avec les deux, refusée.*
+- **MCD-20.** Entrées, annotations et pièces sont immuables ; une nouvelle pièce remplace l'ancienne, l'historique reste. *Test : toute tentative de modifier ou supprimer une entrée est rejetée ; ajouter une pièce de même type garde l'ancienne lisible.*
+- **MCD-21.** La fidélité du robot se déduit : robot, journal servi, détenteur des droits. *Test : après `logbook.rights.transferred`, le robot est fidèle au nouveau détenteur sans autre fait émis.*
+- **MCD-22.** Un journal a un détenteur de droits (un seul) ; un personnage détient les droits sur un journal au plus. *Test : accorder à un personnage un second journal : refus.*
+- **MCD-23.** Un vaisseau abrite au plus un original de journal. *Test : placer un second original dans un vaisseau : refus.*
+
+**Vue 5**
+
+- **MCD-24.** Les règlements des lieux englobants s'appliquent aux lieux contenus (cumul). *Test : un règlement sur la station s'applique à un quai qu'elle contient ; un règlement du quai ne s'applique pas à la station.*
+- **MCD-25.** Chaque règlement est édicté par exactement une organisation et s'applique à au moins un lieu. *Test : créer un règlement sans organisation ou sans lieu : refus.*
+
+## 4. Impacts sur l'existant (liste, aucun changement)
+
+Le code, les schémas et les `.feature` ne sont pas modifiés ici ; un `.feature` validé par JF ne se modifie qu'avec son accord.
+
+| Fichier | Dépendance | Action proposée |
+| --- | --- | --- |
+| `crates/kernel/src/kernel.rs` (l. 44, 144, 218), `crates/kernel/tests/acceptance.rs` (l. 80-90) | `assign_robot(vessel, robot)` lie le robot au vaisseau ; le robot sert un journal | Remplacer par le lien robot → journal (`robot.logbook.linked`) |
+| Étape `le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"` : 21 occurrences dans les quatre `.feature` (`journal_de_bord` 12, `succession` 6, `memoire_robot` 2, `personnage` 1) et sa définition dans `acceptance.rs` | Formulation fondée sur le lien robot–vaisseau | Voir la proposition ci-dessous |
+| `journal_de_bord.feature` (règles sur la copie du robot), `memoire_robot.feature` (synchronisation, `robot.memory.transferred`) | « Copie datée de sa dernière synchronisation » : la copie est une notion dérivée du journal servi | Reformuler (accord de JF) ; vérifier la cohérence avec la date de SERVIR_JOURNAL |
+| `succession.feature` | La fidélité passe par `logbook.rights.transferred` | Compatible avec la fidélité déduite ; aucun fait de fidélité à ajouter |
+| `schemas/facts/logbook.entry.recorded.v1.schema.json` | `logbook` désigne aujourd'hui le vaisseau : il doit devenir l'identifiant du journal. `category` manque. L'entrée d'un personnage porte une affirmation structurée (`2026-11-22-entrees-structurees-du-journal.md`). `author` reste un identifiant d'entité ; le validateur vérifie qu'il désigne un personnage ou un robot, exactement l'un des deux (MCD-19) | Faire évoluer le schéma (nouvelle version) après validation de JF |
+| Code et schémas | Aucune occurrence de « fidèle » ou « fidélité » dans `crates` | Rien |
+| `specs/cas-usage/` C1 (Q11), C3 (Q12), C4 (Q10) | Les notes libres sont supprimées (décision proposée sur les entrées structurées) | Marquer les questions tranchées après acceptation |
+| `specs/cas-usage/` C1, C3, C4 | Falsification par second journal, face à PLACER_ORIGINAL (0,1 par vaisseau) | Voir la question ouverte « nature du journal secret (C5) » |
+| `docs/experience-joueur.md` (l. 130) | Renvoie au journal sans mentionner l'auteur | Aucune action |
+
+**Proposition de reformulation de l'étape (non appliquée).** Étape : `le vaisseau "Aube" avec son capitaine "Alma", dont "R1" est le robot`. Faits qui la réalisent, dans l'ordre :
+
+1. `vessel.registration.completed` (Aube immatriculé, son lieu créé) ;
+2. `logbook.rights.granted` (les droits du journal d'Aube sont accordés à Alma) ;
+3. `logbook.original.placed` (l'original du journal est placé dans Aube) ;
+4. `robot.logbook.linked` (R1 est lié au journal : il le sert, donc il est « le robot d'Alma » par déduction, sans fait de fidélité).
+
+L'étape reste un `Étant donné` : elle n'enregistre que des faits du monde. Le capitaine à bord s'obtient par `character.place.entered` si un scénario l'exige.
+
+## 5. Questions ouvertes
+
+- **Arbitrage entre niveaux de juridiction** (guilde, État) : règle de jeu à sourcer, hors de ce document. Déclencheur : première règle qui fait appliquer deux règlements en conflit.
+- **Nature du journal secret (C5).** Le journal secret du cas C5 et la falsification par second journal s'opposent à PLACER_ORIGINAL (0,1 par vaisseau) : où se trouve ce journal, est-ce un second original, un autre type de document, un objet du monde ? Déclencheur : la règle de falsification.

@@ -1,7 +1,7 @@
 # Décision : le journal de bord
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-20-transmission-journal.md`, `2026-11-21-journal-original-copie-acces.md`, `2026-11-22-consignation-reactive-du-robot.md`
+- **Statut** : acceptée, modifiée par `2026-11-20-transmission-journal.md`, `2026-11-21-journal-original-copie-acces.md`, `2026-11-22-consignation-reactive-du-robot.md`, `2026-11-22-auteurs-du-journal.md`, `2026-11-22-entrees-structurees-du-journal.md` (proposée)
 - **Remplace** : la notion de « carnet du joueur » (`docs/experience-joueur.md`, section 3.3)
 - **Modifie** : `2026-11-20-mort-et-persistance.md`, `2026-11-20-liberte-d-action.md`, `2026-11-20-assistant-personnel.md` (mentions du carnet)
 

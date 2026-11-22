@@ -9,3 +9,7 @@ obj/
 __pycache__/
 *.pyc
 /target
+
+# Mocodo outputs (generated)
+specs/noyau/mcd/*.svg
+specs/noyau/mcd/*_geo.json
