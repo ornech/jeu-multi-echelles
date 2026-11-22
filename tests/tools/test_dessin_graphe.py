@@ -129,11 +129,31 @@ class TestDetails(GraphCase):
         headings = [h.text().strip() for h in find(d, "h4")]
         self.assertEqual(headings, ["Réserves à la validation", "Questions ouvertes"])
 
-    def test_no_open_reserve_for_spec_decision_or_step_without_file(self):
-        for n in (1, 3, 4, 5, 6):
+    def test_no_open_reserve_only_for_a_spec_with_empty_lists(self):
+        d = self.detail(3)                      # spec, brouillon, no reserve, no question
+        self.assertIn("aucune réserve ouverte", visible_text(d))
+        self.assertFalse(find(d, "li"))
+
+    def test_decision_file_says_not_applicable(self):
+        for n in (1, 4):                        # decision files
             d = self.detail(n)
-            self.assertIn("aucune réserve ouverte", visible_text(d), n)
+            text = visible_text(d)
+            self.assertIn("Sans objet : décision, pas de section de réserves", text, n)
+            self.assertNotIn("aucune réserve ouverte", text, n)
             self.assertFalse(find(d, "li"), n)
+
+    def test_step_without_file_says_no_file_yet(self):
+        for n in (5, 6):
+            text = visible_text(self.detail(n))
+            self.assertIn("Aucun fichier pour l'instant.", text, n)
+            self.assertNotIn("aucune réserve ouverte", text, n)
+            self.assertNotIn("Sans objet", text, n)
+
+    def test_question_label_is_not_repeated(self):
+        q = find(self.detail(2), "li", data_question_etape=True)[0]
+        text = visible_text(q)
+        self.assertTrue(text.startswith("Q1 (ouverte"), text)
+        self.assertNotIn("Q1 Q1", text)
 
     def test_closed_question_alone_is_not_listed(self):
         text = visible_text(self.detail(2))
@@ -199,7 +219,7 @@ class TestPageWideET_T49(GraphCase):
         self.assertEqual(len(markers), 1)
         mid = markers[0].attrs["id"]
         for arc in self.arcs():
-            lines = find(arc, "line")
+            lines = find(arc, "path")
             self.assertEqual(len(lines), 1)
             self.assertEqual(lines[0].attrs["marker-end"], f"url(#{mid})")
 
@@ -224,7 +244,7 @@ class TestStatesET_T50(GraphCase):
         *_, roadmap = etat.load_all(NOMINAL)
         g = etat.compute_graph(roadmap.steps, etat.file_reader(NOMINAL))
         for arc, edge in zip(self.arcs(), g.edges):
-            has = "stroke-dasharray" in find(arc, "line")[0].attrs
+            has = "stroke-dasharray" in find(arc, "path")[0].attrs
             self.assertEqual(has, edge.kind == "dotted")
 
     def test_ET_T50_state_in_words_in_title_and_visible(self):
@@ -259,7 +279,7 @@ class TestStatesET_T50(GraphCase):
                 self.assertGreaterEqual(contrast(t.attrs["fill"], fill), 4.5, node.attrs["href"])
             self.assertGreaterEqual(contrast(self.rect(node).attrs["stroke"], background), 3.0)
         for arc in self.arcs():
-            self.assertGreaterEqual(contrast(find(arc, "line")[0].attrs["stroke"], background), 3.0)
+            self.assertGreaterEqual(contrast(find(arc, "path")[0].attrs["stroke"], background), 3.0)
         marker = find(self.svg(), "marker")[0]
         for shape in marker.iter():
             if "fill" in shape.attrs:
@@ -366,5 +386,187 @@ class TestReadability(GraphCase):
         self.assertGreaterEqual(etat.NODE_H, 4 * etat.GRAPH_FONT + 8)
 
 
+def path_points(d, steps=200):
+    """Sample the cubic Bezier "M x y C x y x y x y" of an arc."""
+    nums = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", d)]
+    assert re.match(r"^M[^C]*C", d) and len(nums) == 8, d
+    (x0, y0, x1, y1, x2, y2, x3, y3) = nums
+    pts = []
+    for i in range(steps + 1):
+        t = i / steps
+        a, b, c, e = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+        pts.append((a * x0 + b * x1 + c * x2 + e * x3, a * y0 + b * y1 + c * y2 + e * y3))
+    return nums, pts
+
+
+def node_boxes(svg):
+    boxes = {}
+    for a in find(svg, "a"):
+        r = find(a, "rect")[0]
+        x, y = float(r.attrs["x"]), float(r.attrs["y"])
+        boxes[int(a.attrs["data-noeud"])] = (x, y, x + float(r.attrs["width"]),
+                                             y + float(r.attrs["height"]))
+    return boxes
+
+
+def graph_svg(page):
+    return find(parse(page), "svg", id="svg-dependances")[0]
+
+
+class TestRightEdgeNotCutET_T53(unittest.TestCase):
+    """Node 14 was cut at 1,280 px: the SVG min-width exceeded its container."""
+
+    CONTAINER = 62 * 16   # body max-width: 62rem
+
+    def test_margin_right_of_the_last_node_at_least_8_units(self):
+        for page in (etat.build(REPO), etat.build(NOMINAL)):
+            svg = graph_svg(page)
+            width = float(svg.attrs["viewbox"].split()[2])
+            right = max(b[2] for b in node_boxes(svg).values())
+            self.assertGreaterEqual(width - right, 8, (width, right))
+
+    def style_rules(self):
+        page = etat.build(NOMINAL)
+        css = re.search(r"<style>(.*?)</style>", page, re.S).group(1)
+        return [(sel.strip(), body) for sel, body in re.findall(r"([^{}]+)\{([^}]*)\}", css)
+                if ".vue-graphe" in sel]
+
+    def test_graph_block_css_does_not_hide_overflow(self):
+        rules = self.style_rules()
+        self.assertTrue(rules)
+        for sel, body in rules:
+            self.assertIsNone(re.search(r"overflow(-x|-y)?\s*:\s*(hidden|clip)", body), sel)
+
+    def test_graph_svg_min_width_fits_the_container(self):
+        found = False
+        for sel, body in self.style_rules():
+            for m in re.finditer(r"(?<![-\w])min-width\s*:\s*([\d.]+)(px|rem)", body):
+                found = True
+                v = float(m.group(1)) * (16 if m.group(2) == "rem" else 1)
+                self.assertLessEqual(v, self.CONTAINER, (sel, body))
+        self.assertTrue(found)   # a minimum width is kept: the text stays readable
+
+
+class TestStrongConversion(unittest.TestCase):
+    def convert(self, text):
+        return etat.inline_strong(text)
+
+    def test_pair_becomes_strong_after_escaping(self):
+        self.assertEqual(self.convert("un **mot** ici"), "un <strong>mot</strong> ici")
+
+    def test_escaping_comes_first(self):
+        out = self.convert('**a** < & " <strong>x</strong>')
+        self.assertEqual(out, '<strong>a</strong> &lt; &amp; &quot; '
+                              '&lt;strong&gt;x&lt;/strong&gt;')
+
+    def test_two_pairs_and_unclosed_marker(self):
+        self.assertEqual(self.convert("**a**b**c**"), "<strong>a</strong>b<strong>c</strong>")
+        self.assertEqual(self.convert("avant **ouvert"), "avant **ouvert")
+        self.assertEqual(self.convert("**a** puis **b"), "<strong>a</strong> puis **b")
+
+    def test_code_segments_are_left_alone(self):
+        out = self.convert("`a**b` et **c**")
+        self.assertEqual(out, "<code>a**b</code> et <strong>c</strong>")
+        out = self.convert("`**` et ** seul")
+        self.assertEqual(out, "<code>**</code> et ** seul")
+
+    def test_page_with_markers_in_reserves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def mutate(r):
+                edit(r, "specs/noyau/alpha.md", "- **Une réserve** : texte.",
+                     '- **Une réserve** : <b>x</b> & "q" **a**b**c** fin **ouvert. Bloque : T1.\n'
+                     "- **Seconde** : texte.")
+            page = etat.build(copy_example(tmp, mutate))
+        d = find(parse(page), None, id="detail-etape-2")[0]
+        items = find(d, "li", data_reserve_etape=True)
+        first = items[0]
+        shown = visible_text(first)
+        self.assertEqual(shown.count("**"), 1)            # only the unclosed marker
+        self.assertIn("<b>x</b> & \"q\"", shown)
+        self.assertEqual([c.tag for c in first.children if not isinstance(c, str)],
+                         ["strong", "strong"])
+        self.assertNotIn("<b>", page.replace("<b>x</b>", ""))
+        self.assertIn("&lt;b&gt;x&lt;/b&gt;", page)
+        self.assertEqual(len(items), 4)                   # page intact
+
+
+class TestBezierArcsET_T54(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pages = {"nominal": etat.build(NOMINAL), "real": etat.build(REPO)}
+
+    def arcs(self, svg):
+        out = []
+        for a in find(svg, None, data_de=True):
+            paths = find(a, "path")
+            self.assertEqual(len(paths), 1)
+            self.assertEqual(find(a, "line"), [])
+            out.append((int(a.attrs["data-de"]), int(a.attrs["data-vers"]), paths[0]))
+        return out
+
+    def test_curves_leave_and_arrive_horizontally_on_the_node_edges(self):
+        for name, page in self.pages.items():
+            svg = graph_svg(page)
+            boxes = node_boxes(svg)
+            for s, t, p in self.arcs(svg):
+                nums, _ = path_points(p.attrs["d"])
+                x0, y0, x1, y1, x2, y2, x3, y3 = nums
+                self.assertAlmostEqual(x0, boxes[s][2], delta=0.11, msg=(name, s, t))
+                self.assertGreaterEqual(y0, boxes[s][1])
+                self.assertLessEqual(y0, boxes[s][3])
+                self.assertAlmostEqual(y1, y0, delta=0.11)       # horizontal tangent out
+                self.assertAlmostEqual(y2, y3, delta=0.11)       # horizontal tangent in
+                self.assertAlmostEqual(x3, boxes[t][0], delta=0.11, msg=(name, s, t))
+                self.assertGreaterEqual(y3, boxes[t][1])
+                self.assertLessEqual(y3, boxes[t][3])
+                self.assertGreater(x1, x0)
+                self.assertLess(x2, x3)
+
+    def test_arrival_points_are_distinct_even_and_ordered_by_source(self):
+        for name, page in self.pages.items():
+            svg = graph_svg(page)
+            boxes = node_boxes(svg)
+            incoming = {}
+            for s, t, p in self.arcs(svg):
+                incoming.setdefault(t, []).append((s, path_points(p.attrs["d"])[0][7]))
+            self.assertTrue(any(len(v) > 1 for v in incoming.values()) or name == "nominal")
+            for t, lst in incoming.items():
+                lst.sort()
+                ys = [y for _, y in lst]
+                self.assertEqual(len(set(ys)), len(ys), (name, t))
+                self.assertEqual(ys, sorted(ys), (name, t))
+                top, bottom = boxes[t][1], boxes[t][3]
+                k = len(ys)
+                for i, y in enumerate(ys):
+                    self.assertAlmostEqual(y, top + (bottom - top) * (i + 1) / (k + 1),
+                                           delta=0.11, msg=(name, t, i))
+
+    def test_no_arc_passes_behind_a_node_of_its_source_or_target_column(self):
+        for name, page in self.pages.items():
+            svg = graph_svg(page)
+            boxes = node_boxes(svg)
+            for s, t, p in self.arcs(svg):
+                _, pts = path_points(p.attrs["d"])
+                if boxes[s][2] > boxes[t][0]:
+                    continue    # backward arc: not covered by the property
+                cols = {boxes[s][0], boxes[t][0]}
+                for other, (bx0, by0, bx1, by1) in boxes.items():
+                    if bx0 not in cols:
+                        continue
+                    for x, y in pts:
+                        inside = bx0 + 0.5 < x < bx1 - 0.5 and by0 + 0.5 < y < by1 - 0.5
+                        self.assertFalse(inside, (name, s, t, other, x, y))
+
+    def test_arcs_crossing_an_intermediate_column_are_listed(self):
+        # allowed, but known: the report lists them (real repository)
+        svg = graph_svg(self.pages["real"])
+        boxes = node_boxes(svg)
+        columns = sorted({b[0] for b in boxes.values()})
+        crossing = [(s, t) for s, t, _ in self.arcs(svg)
+                    if columns.index(boxes[t][0]) - columns.index(boxes[s][0]) > 1]
+        self.assertTrue(crossing)
+
+
 if __name__ == "__main__":
     unittest.main()
+
