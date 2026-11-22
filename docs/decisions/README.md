@@ -70,3 +70,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-aucune-donnee-du-monde-dans-le-code.md | Aucune donnée du monde dans le Rust ; catalogue transmis par des faits de définition (option B), modèles d'équipement partagés, versions de robot, un fait par définition complète | acceptée |
 | 2026-11-22-version-installee-a-la-creation-du-robot.md | `robot.creation.completed` cite la version de modèle installée (lien obligatoire) | acceptée |
 | 2026-11-22-le-vaisseau-cite-son-lieu.md | `vessel.registration.completed` cite un lieu existant au lieu de le créer (CONSTITUER_LIEU vaisseau 1,1, lieu 0,1) | acceptée |
+| 2026-11-22-transport-et-format-du-protocole.md | WebSocket sur TLS 1.3, JSON, forme canonique JCS, signature Ed25519, protection contre le rejeu, vues seules (ferme les points ouverts de frontiere-client) | proposée |

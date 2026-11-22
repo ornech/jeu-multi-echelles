@@ -129,6 +129,17 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | preuve de possession | `ProofOfPossession` |
 | journal de sécurité | `SecurityLog` |
 | passerelle de sessions | `SessionGateway` |
+| appareil (porteur d'une clé d'appareil enregistrée pour un compte) | `Device` |
+| défi (valeur à usage unique envoyée par le serveur à la connexion) | `Challenge` |
+| compteur de session (entier strictement croissant signé dans chaque message) | `SessionCounter` |
+| forme canonique (sérialisation normalisée du message, objet de la signature) | `CanonicalForm` |
+| requête (lecture sans effet sur le monde ; n'émet aucun fait) | `Query` |
+| vue (projection destinée au client, schéma de `schemas/views/`) | `View` |
+| enveloppe de transport (message du protocole qui porte une intention ou une requête, la session, le compteur et la preuve) | `Frame` |
+| attribution du contrôle (compte → personnage, chargée à la genèse) | `character.control.assigned` (type de fait proposé) |
+| lecture du journal par un personnage qui n'en détient pas les droits (proposé) | `logbook.reader_not_rights_holder` (motif de refus de requête) |
+| personnage inexistant (proposé) | `character.unknown` (motif de refus de requête) |
+| motifs d'authentification et de protocole (proposés) | `auth.unknown_device`, `auth.bad_challenge`, `auth.bad_proof`, `auth.replayed_counter`, `auth.no_character`, `protocol.unsupported_version`, `protocol.unsupported_format`, `protocol.malformed` |
 
 ## Établissements
 
