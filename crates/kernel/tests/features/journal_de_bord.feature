@@ -1,6 +1,5 @@
 # language: fr
-# Spécification NON VALIDÉE par JF (projet en relecture, 2026-11-22). Quand JF l'aura validée, elle ne se
-# modifie plus sans son accord explicite.
+# Validation règle par règle : seules les règles marquées "Validée par JF" font foi.
 # Conventions (étiquettes, nommage, formulation, découpage en fichiers) : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
 # Sources : docs/decisions/2026-11-20-journal-de-bord.md (JB),
 #           2026-11-21-journal-original-copie-acces.md (OC),
@@ -50,15 +49,46 @@ Fonctionnalité: Journal de bord du joueur
       Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
   @wip
-  Règle: Le joueur peut ajouter une entrée fausse (JB, point 2)
-    # Mensonge par ajout : décision de JF du 2026-11-22 (retour sur la Phase 3, Q1).
+  Règle: Une entrée de personnage est une affirmation structurée : le moteur l'enregistre sans vérifier qu'elle est vraie (JB point 2, entrees-structurees-du-journal)
+    # Mensonge par ajout : décision de JF du 2026-11-22. Le type affirmé doit être affirmable dans la catégorie.
 
-    Exemple: Le joueur ajoute une entrée fausse
-      Étant donné le vaisseau "Aube" avec son capitaine "Alma" et son robot "R1"
-      Et aucun décollage de "Aube" n'est enregistré
-      Quand le capitaine "Alma" ajoute le message "decollage" avec les paramètres "base=B1;tick=100"
-      Alors le fait "logbook.entry.recorded" est émis dans le journal de "Aube"
-      Et l'entrée a pour auteur "Alma"
+    Exemple: Alma affirme un décollage qui n'a pas eu lieu
+      Étant donné le vaisseau "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" est à bord de "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
+      Alors le fait "logbook.entry.recorded" est émis avec l'auteur "Alma"
+      Et la catégorie de l'entrée est "navigation"
+      Et l'entrée affirme le type "vessel.departure.occurred"
+      Et aucun fait "vessel.departure.occurred" n'est enregistré
+
+    Exemple: Un type non affirmable dans la catégorie est rejeté
+      Étant donné le vaisseau "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" est à bord de "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "character.death.occurred"
+      Alors l'intention est rejetée avec le motif "logbook.claim_not_claimable"
+      Et le journal de "Alma" ne reçoit aucune nouvelle entrée
+
+  @wip
+  Règle: Seul le détenteur des droits écrit dans son journal, depuis le lieu d'une interface reliée au journal ; c'est la condition de la lecture (acces-interfaces-topologie, auteurs-du-journal)
+    # Les deux refus ont des motifs distincts.
+
+    Exemple: Un autre personnage à bord n'écrit pas dans le journal
+      Étant donné le vaisseau "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Boris" est à bord de "Aube"
+      Quand "Boris" ajoute au journal de "Alma" une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
+      Alors l'intention est rejetée avec le motif "logbook.author_not_rights_holder"
+      Et le journal de "Alma" ne reçoit aucune nouvelle entrée
+
+    Exemple: Le détenteur hors du vaisseau n'écrit pas dans son journal
+      Étant donné le vaisseau "Aube"
+      Et le journal de "Alma", dont l'original est à bord de "Aube"
+      Et "Alma" est hors de "Aube"
+      Quand "Alma" ajoute à son journal une entrée de catégorie "navigation" affirmant "vessel.departure.occurred" avec le paramètre "base" valant "B1"
+      Alors l'intention est rejetée avec le motif "logbook.original_unreachable"
+      Et le journal de "Alma" ne reçoit aucune nouvelle entrée
 
   @wip
   Règle: Une entrée existante n'est ni modifiable ni supprimable, par le joueur comme par le robot ; elle est seulement annotable (OC 8)

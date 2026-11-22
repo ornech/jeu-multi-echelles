@@ -1,6 +1,5 @@
 # language: fr
-# Spécification NON VALIDÉE par JF (projet en relecture, 2026-11-22). Quand JF l'aura validée, elle ne se
-# modifie plus sans son accord explicite.
+# Validation règle par règle : seules les règles marquées "Validée par JF" font foi.
 # Conventions (étiquettes, nommage, formulation, découpage en fichiers) : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
 # Sources : docs/decisions/2026-11-22-personnage-unique-et-journal-transmis.md (PU).
 #
