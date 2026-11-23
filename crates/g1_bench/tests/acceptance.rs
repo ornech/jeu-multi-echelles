@@ -1,6 +1,20 @@
 //! Acceptance tests of the G1 bench: runs `tests/features/`. Step definitions
 //! contain no measuring logic; they call the public API of `g1_bench`
 //! (see docs/decisions/2026-11-22-workflow-gherkin.md).
+//!
+//! Traceability of `specs/noyau/banc-g1.md` (the validated feature carries no test
+//! identifier): scenario of `banc_g1.feature` that proves each identifier.
+//! - BG-T03 (M8): "Une exécution saine est retenue" (one profile, not N seeds: partial).
+//! - BG-T04 (M9): same scenario, and "Une exécution parallèle qui diffère ... est exclue".
+//! - BG-T05 (M3): "Le rejeu complet reproduit l'état".
+//! - BG-T06 (M4): "Le rejeu depuis un instantané égale le rejeu complet".
+//! - BG-T07 (BG-I3): "Le rapport consigne profil, machine, version et dispersion" and
+//!   "Un profil modifié change le rapport".
+//! - BG-T08 (BG-I4): "Une exécution dont la conservation est faussée est exclue".
+//! - BG-T09 (M10): "Le débit nécessaire en temps réel est comparé au débit mesuré".
+//! - BG-T10 (EN-T28): "Le coût mémoire par entité détruite est rapporté".
+//! - BG-T11 (M10): "Chaque palier nomme son facteur limitant".
+//! - BG-T12 (BG-I5): "Le rapport ne prononce aucun verdict".
 
 use cucumber::{World as _, given, then, when};
 use g1_bench::{BenchError, Fault, Level, Profile, report, run_level, run_scale};
