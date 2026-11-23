@@ -17,6 +17,7 @@ mod fact_log;
 mod intent;
 mod journal;
 mod kernel;
+mod ledger;
 mod mine;
 mod protocol;
 mod query;
@@ -38,6 +39,7 @@ pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain};
 pub use kernel::{GenesisError, IntentStatus, Kernel, SubmitError};
+pub use ledger::{Ledger, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
 pub use protocol::ParamSource;
 pub use query::{
