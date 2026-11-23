@@ -593,10 +593,16 @@ fn machine() -> Value {
     })
 }
 
-fn version() -> Value {
+/// The repository state (BG-I6). Read once per batch, before the first measure: the files the
+/// bench writes afterwards must not count. `reproducible` holds only if the commit is known and
+/// the tree is clean.
+pub fn version() -> Value {
+    let commit = command("git", &["rev-parse", "HEAD"]);
+    let modified = command("git", &["status", "--porcelain"]).map(|s| !s.is_empty());
     json!({
-        "commit": command("git", &["rev-parse", "HEAD"]),
-        "modified": command("git", &["status", "--porcelain"]).map(|s| !s.is_empty()),
+        "reproducible": commit.is_some() && modified == Some(false),
+        "commit": commit,
+        "modified": modified,
     })
 }
 
@@ -719,12 +725,17 @@ fn tombstone_cost(profile: &Profile) -> Option<Value> {
 /// The report of one level: everything needed to replay the measure (BG-I3).
 /// It states measures and exclusions, never a gate verdict (BG-I5).
 pub fn report(profile: &Profile, level: &Level) -> Value {
+    report_with_version(profile, level, &version())
+}
+
+/// Same as [`report`], with the repository state read once by the caller (BG-I6).
+pub fn report_with_version(profile: &Profile, level: &Level, version: &Value) -> Value {
     json!({
         "targets": compare_targets(profile, level),
         "replay": level.replay,
         "profile": profile.raw,
         "machine": machine(),
-        "version": version(),
+        "version": version,
         "facts": level.facts,
         "exclusions": level.exclusions,
         "generation": level.generation,

@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
-use g1_bench::{CountingAllocator, Fault, Profile, report, run_scale};
+use g1_bench::{CountingAllocator, Fault, Profile, report_with_version, run_scale, version};
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
@@ -32,10 +32,15 @@ fn execute(out_dir: &str, files: &[String]) -> Result<(), String> {
         profiles.push(Profile::from_json(&text).map_err(|e| format!("{file}: {e:?}"))?);
     }
     std::fs::create_dir_all(out_dir).map_err(|e| format!("{out_dir}: {e}"))?;
+    let version = version();
     let levels = run_scale(&profiles, Fault::None).map_err(|e| format!("{e:?}"))?;
     let mut summary = String::from("# Rapport du banc G1\n\n");
+    if version["reproducible"] != true {
+        summary
+            .push_str("**NON REPRODUCTIBLE** : commit inconnu ou dépôt modifié au lancement.\n\n");
+    }
     for (profile, level) in profiles.iter().zip(&levels) {
-        let rep = report(profile, level);
+        let rep = report_with_version(profile, level, &version);
         let path = format!("{out_dir}/{}.json", profile.name);
         let json = serde_json::to_string_pretty(&rep).map_err(|e| e.to_string())?;
         std::fs::write(&path, json).map_err(|e| format!("{path}: {e}"))?;

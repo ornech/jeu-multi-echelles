@@ -1,7 +1,8 @@
 # language: fr
 # Conventions (étiquettes, nommage, formulation, découpage) : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
-# Source : specs/noyau/banc-g1.md (validée par JF le 2026-11-23). BG-T01 (le banc ne modifie pas le noyau ni le monde jouet)
-# et BG-T02 (le noyau ne dépend pas du banc) sont des contrôles de dépôt, pas des scénarios : voir plan de code.
+# Source : specs/noyau/banc-g1.md (validée par JF le 2026-11-23). BG-T01 (aucun commit ne modifie à la fois le banc et le noyau
+# ou le monde jouet, BG-I1) et BG-T02 (le noyau ne dépend pas du banc) sont des contrôles de dépôt, pas des scénarios : voir plan de code.
+# BG-T13 (état du dépôt consigné par le rapport, BG-I6) est un test Rust : tests/version.rs.
 # Aucune règle n'est validée : la marque « Validée par JF » est posée par JF seul.
 
 Fonctionnalité: Banc d'essai G1

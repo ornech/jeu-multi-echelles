@@ -1,13 +1,13 @@
 # Composant du noyau : banc d'essai G1
 <!-- PROVISIONAL(toy-world): le banc mesure le monde jouet ; sortie : porte G1 franchie, banc réécrit sur le premier monde de référence -->
 
-- Statut : validée par JF le 2026-11-23
+- Statut : validée par JF le 2026-11-23. Modification du 2026-11-23 : BG-I1, D6 et BG-T01a à BG-T01d validés par JF (réponse en séance du 2026-11-23) ; **BG-I6 et BG-T13a à BG-T13d à valider**. Le reste est inchangé.
 - Date : 2026-11-23
 - Porte visée : G1
 
 ## 1. Objet
 
-Mesurer, sur la machine de référence, ce que le noyau et le monde jouet actuels peuvent porter : nombre d'entités, débit de génération, vitesse de rejeu, coût en mémoire et en stockage. Le banc **ne modifie ni le noyau ni le monde jouet** (décision de JF, 2026-11-23) : il les appelle tels quels et consigne leurs limites. Son premier rapport sert à réviser, une seule fois, les cibles de la porte G1 (`docs/feuille-de-route.md`, section Phase 1), sur décision de JF.
+Mesurer, sur la machine de référence, ce que le noyau et le monde jouet actuels peuvent porter : nombre d'entités, débit de génération, vitesse de rejeu, coût en mémoire et en stockage. Le banc **ne modifie ni le noyau ni le monde jouet** (décision de JF, 2026-11-23) : il les appelle tels quels et consigne leurs limites. Le noyau peut évoluer par ailleurs, sur spécification validée par JF, dans ses propres commits (D6). Son premier rapport sert à réviser, une seule fois, les cibles de la porte G1 (`docs/feuille-de-route.md`, section Phase 1), sur décision de JF.
 
 Le banc répond à une question : **le noyau, tel qu'il est conçu, peut-il faire vivre le monde que le jeu exige, ou faut-il changer l'architecture avant d'aller plus loin ?** Il ne teste ni la qualité du jeu ni la préhistoire du monde (voir section 7, D3).
 
@@ -61,11 +61,12 @@ Le banc exécute le profil à plusieurs tailles pour établir ce qui limite, san
 
 ## 6. Invariants
 
-- **BG-I1** Le banc ne modifie aucun fichier de `crates/kernel` ni de `crates/toy-world` ; il n'en lit que l'interface publique.
+- **BG-I1** Le banc ne modifie aucun fichier de `crates/kernel` ni de `crates/toy-world` ; il n'en lit que l'interface publique. Mécaniquement : **aucun commit ne modifie à la fois le banc (`crates/g1_bench`, `tests/g1-bench/`) et le noyau ou le monde jouet (`crates/kernel`, `crates/toy-world`)**. Ce que le banc mesure est donc toujours un état du noyau décidé et commité à part, jamais ajusté dans le commit du banc.
 - **BG-I2** Le noyau ne dépend pas du banc (SD-I10).
 - **BG-I3** Aucune valeur du profil ni de la machine n'est codée en dur ; le rapport consigne tout ce qui est nécessaire pour rejouer la mesure (profil, graine, version du dépôt).
 - **BG-I4** Une mesure de durée n'est jamais calculée à partir d'une exécution dont le résultat a échoué à M8 ou M9.
 - **BG-I5** Le banc ne produit aucune conclusion de franchissement : il rapporte, JF décide.
+- **BG-I6** Le rapport consigne l'état du dépôt (`version.modified`), lu **une seule fois, avant la première mesure** du lot : les fichiers que le banc écrit ensuite ne comptent pas. `version.reproducible` vaut vrai seulement si le commit est connu et l'arbre propre ; sinon faux, et le résumé Markdown porte la mention « NON REPRODUCTIBLE ». Le banc mesure quand même : il signale, il ne refuse pas.
 
 ## 7. Décisions déjà prises (JF, 2026-11-23)
 
@@ -74,12 +75,20 @@ Le banc exécute le profil à plusieurs tailles pour établir ce qui limite, san
 - **D3** Pas de préhistoire à G1. La cible « 10 ans du monde en une heure » (87 660 fois le temps réel, 2,4 M faits/s à 100 000 entités sans perception, mesure maximale actuelle d'environ 0,8 M faits/s) n'est pas un critère du banc ; M10 donne le rapport entre débit mesuré et débit nécessaire pour toute durée de préhistoire future. Attente acceptée pour la génération d'une préhistoire : un à deux jours.
 - **D4** Les cibles de la feuille de route ne sont pas modifiées ; le rapport les compare aux mesures, et la révision unique prévue se décide sur ce rapport.
 - **D5** Mille milliers d'entités (P3) sont mesurés sans bloquer ; le facteur limitant est consigné.
+- **D6** (2026-11-23, à valider) D2 vise le banc, pas le noyau : le noyau peut être modifié sur spécification validée par JF (chargement ancré, canonicalisation directe), dans des commits qui ne touchent pas le banc (BG-I1). Une mesure garde son sens parce que le rapport consigne la version du dépôt (BG-I3), non parce que le noyau est figé. Le contrôle antérieur, qui échouait dès que le noyau différait de `HEAD`, exigeait une dérogation à chaque commit du noyau et ne retenait rien d'un commit déjà fait ; il est remplacé par BG-T01a à BG-T01d.
 
 ## 8. Critères d'acceptation
 
 | Id | Exigence ou porte | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| BG-T01 | BG-I1 | Un contrôle de dépôt échoue si le banc modifie un fichier de `kernel` ou `toy-world`. | négatif |
+| BG-T01a | BG-I1 | Sur un dépôt temporaire, un ensemble de modifications qui touche à la fois un fichier du banc et un fichier de `kernel` ou de `toy-world` fait échouer le contrôle (`tools/garde_banc.sh`), qui nomme les deux fichiers. | négatif |
+| BG-T01b | BG-I1, D6 | Un ensemble de modifications qui ne touche que `kernel` ou `toy-world` est accepté. | propriété |
+| BG-T01c | BG-I1 | Un ensemble de modifications qui ne touche que le banc est accepté. | propriété |
+| BG-T01d | BG-I1 | Les modifications indexées, non indexées et les fichiers non suivis comptent tous ; un ensemble vide est accepté. | propriété |
+| BG-T13a | BG-I6 | Sur un dépôt temporaire propre, avec la sortie hors du dépôt, le rapport donne le commit du dépôt, `modified` faux et `reproducible` vrai. | propriété |
+| BG-T13b | BG-I6 | Avec un fichier non suivi dans le dépôt, le rapport donne `modified` vrai et `reproducible` faux ; le résumé porte « NON REPRODUCTIBLE ». | négatif |
+| BG-T13c | BG-I6 | Hors de tout dépôt Git, le rapport donne un commit et un état inconnus et `reproducible` faux ; la mesure a lieu. | négatif |
+| BG-T13d | BG-I6 | Dépôt propre, sortie dans le dépôt, deux profils : les deux rapports donnent `modified` faux. | propriété |
 | BG-T02 | BG-I2, SD-I10 | `cargo tree -p kernel` ne contient pas `g1_bench`. | propriété |
 | BG-T03 | M8 | Sur N graines et la durée du profil, le bilan de chaque unité est nul à chaque tick, au palier P1. | porte |
 | BG-T04 | M9 | Deux exécutions de même graine, en séquentiel puis en parallèle, donnent des journaux identiques octet par octet, au palier P1. | porte |

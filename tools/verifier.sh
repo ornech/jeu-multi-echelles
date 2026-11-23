@@ -13,11 +13,8 @@ cd "$(dirname "$0")/.."
 # 0. Guard of the provisional toy world: marks present, no reference from outside.
 bash tools/garde_monde_jouet.sh
 
-# 0a. The bench does not modify kernel or toy-world (BG-T01, BG-I1): no change since HEAD.
-if git diff --name-only HEAD -- crates/kernel crates/toy-world | grep -q .; then
-  echo "ECHEC BG-T01 : kernel ou toy-world modifié"; exit 1
-fi
-echo "Dépôt : kernel et toy-world inchangés (BG-T01) OK"
+# 0a. No change set touches both the bench and the kernel or toy-world (BG-T01a..d, BG-I1).
+bash tools/garde_banc.sh
 
 # 0b. The kernel does not depend on the G1 bench (BG-T02, SD-I10).
 if cargo tree -p kernel 2>&1 | grep -q g1_bench; then
