@@ -6,6 +6,11 @@
 //! if that file changes, this test fails and the reference must be regenerated
 //! from a build of the kernel that predates the change under test.
 
+//
+// MM-8 (docs/revue-litterature-mondes-massifs.md): these frozen canonical bytes and state hashes are the
+// reference fingerprints of the simulation. Skeleton part only: the same values on a second target
+// platform are due before G2.
+
 mod common;
 
 use kernel::{Hash, JournalHeader, state_hash, to_canonical_bytes};

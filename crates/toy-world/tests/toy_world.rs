@@ -1,6 +1,7 @@
 // PROVISIONAL(toy-world): acceptance of the toy world against the kernel ; exit: gate G1 passed (see PROVISIONAL.md).
 use kernel::{
     EntityId, Hash, Ledger, LedgerError, Payload, add_quantities, replay, replay_from_snapshot,
+    tick_order,
 };
 use toy_world::{
     Authorization, AuthorizationError, EMITTER, Params, Region, ToyPayload, ToyState, UNITS,
@@ -257,7 +258,7 @@ fn hc_t09_draws_do_not_depend_on_the_population() {
     }
 }
 
-// TL-T09 and JI-T04: same seed, same time, same ticks, same bytes.
+// TL-T09, JI-T04 and HC-T08: same seed, same time, same ticks, same bytes (N seeds, toy world that draws).
 #[test]
 fn tl_t09_ji_t04_reproducibility() {
     for seed in seeds() {
@@ -281,6 +282,116 @@ fn tl_t09_ji_t04_reproducibility() {
         last.times().last().unwrap().1,
         (small().ticks * small().tick_duration_ms) as i64
     );
+}
+
+// JI-T11: `<region>-t<tick, 15 digits>-<order, 8 digits>`, the tick being the region's; strictly increasing.
+#[test]
+fn ji_t11_fact_identifiers_follow_the_format_and_increase() {
+    for seed in seeds() {
+        let run = run_region(&with_seed(seed), 1).unwrap();
+        let mut previous: Option<(u64, u32)> = None;
+        for fact in run.log().iter() {
+            assert_eq!(
+                fact.id(),
+                format!("toy-r1-t{:015}-{:08}", fact.tick(), fact.sequence())
+            );
+            let position = (fact.tick(), fact.sequence());
+            if let Some(before) = previous {
+                assert!(before < position, "{} does not increase", fact.id());
+            }
+            previous = Some(position);
+        }
+        let ids: Vec<&str> = run.log().iter().map(|f| f.id()).collect();
+        let mut sorted = ids.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(sorted, ids, "identifiers are unique and sort as written");
+    }
+}
+
+/// The holder that acts in a fact of the toy world, if it is an action.
+fn actor_of(payload: &ToyPayload) -> Option<u64> {
+    match payload {
+        ToyPayload::Transferred { from, .. } => Some(*from),
+        ToyPayload::Created { holder, .. } | ToyPayload::Destroyed { holder, .. } => Some(*holder),
+        ToyPayload::Checkpointed { .. } => None,
+    }
+}
+
+// JI-T16: within a tick, the facts follow the "tick order" of the actors; `region.checkpointed` comes
+// last; listing the actors in another order gives the same order.
+#[test]
+fn ji_t16_facts_of_a_tick_follow_the_tick_order() {
+    let mut ticks_with_several_actors = 0;
+    for seed in seeds() {
+        let p = with_seed(seed);
+        let run = run_region(&p, 1).unwrap();
+        for tick in 1..=p.ticks {
+            let facts: Vec<_> = run.log().iter().filter(|f| f.tick() == tick).collect();
+            let actors: Vec<u64> = facts.iter().filter_map(|f| actor_of(f.payload())).collect();
+            let checkpoints = facts.len() - actors.len();
+            assert!(checkpoints <= 1);
+            if checkpoints == 1 {
+                assert!(matches!(
+                    facts.last().unwrap().payload(),
+                    ToyPayload::Checkpointed { .. }
+                ));
+            }
+            let mut distinct = actors.clone();
+            distinct.sort();
+            distinct.dedup();
+            assert_eq!(
+                distinct.len(),
+                actors.len(),
+                "one action per actor and tick"
+            );
+            let ids: Vec<EntityId> = actors.iter().map(|&a| EntityId(a)).collect();
+            let expected: Vec<u64> = tick_order(p.seed, 1, tick, &ids)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.0)
+                .collect();
+            assert_eq!(actors, expected, "seed {seed}, tick {tick}");
+            let reversed: Vec<EntityId> = ids.iter().rev().copied().collect();
+            let from_reversed: Vec<u64> = tick_order(p.seed, 1, tick, &reversed)
+                .unwrap()
+                .into_iter()
+                .map(|e| e.0)
+                .collect();
+            assert_eq!(actors, from_reversed);
+            if actors.len() > 1 {
+                ticks_with_several_actors += 1;
+            }
+        }
+    }
+    assert!(
+        ticks_with_several_actors > 0,
+        "the test must meet ticks where the order matters"
+    );
+}
+
+// TL-T13 (partial: the checkpoint of the last tick only): a region with no other fact since its last
+// checkpoint finds, on replay, the world time and the tick of its stop.
+#[test]
+fn tl_t13_the_last_checkpoint_carries_the_time_and_the_tick_of_the_stop() {
+    for seed in seeds() {
+        let p = with_seed(seed);
+        let run = run_region(&p, 1).unwrap();
+        let (stop_tick, stop_time) = *run.times().last().unwrap();
+        let last = run.log().iter().last().unwrap();
+        assert_eq!(last.tick(), stop_tick);
+        match last.payload() {
+            ToyPayload::Checkpointed {
+                world_time_ms,
+                region_tick,
+                ..
+            } => {
+                assert_eq!(*region_tick, stop_tick);
+                assert_eq!(*world_time_ms, stop_time);
+            }
+            other => panic!("the log does not end with a checkpoint: {other:?}"),
+        }
+    }
 }
 
 // CO-T13: balanced transfers added to the final state leave the sums unchanged.

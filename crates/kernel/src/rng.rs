@@ -191,6 +191,7 @@ mod statistics;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
 
     const KAT: &str = include_str!("../tests/data/philox-kat.txt");
 
@@ -208,6 +209,7 @@ mod tests {
         }
     }
 
+    // HC-T11
     #[test]
     fn philox_matches_the_random123_reference_vectors() {
         let mut checked = 0;
@@ -222,22 +224,39 @@ mod tests {
         assert_eq!(checked, 3);
     }
 
+    // HC-T01
     #[test]
     fn same_key_same_value() {
+        for seed in [1, 2, 3, 5] {
+            for i in 0..10_000 {
+                let k = key(seed, i, i * 7);
+                assert_eq!(draw(&k, 0), draw(&k, 0), "seed {seed} key {i}");
+            }
+        }
         let k = key(42, 9, 1000);
-        assert_eq!(draw(&k, 0), draw(&k, 0));
         assert_eq!(draw_block(&k, 3), draw_block(&k, 3));
     }
 
+    // HC-T02
     #[test]
     fn evaluation_order_does_not_matter() {
-        let keys: Vec<DrawKey> = (0..500).map(|i| key(1, i, i * 3)).collect();
-        let forward: Vec<u64> = keys.iter().map(|k| draw(k, 0).unwrap()).collect();
-        let mut backward: Vec<u64> = keys.iter().rev().map(|k| draw(k, 0).unwrap()).collect();
-        backward.reverse();
-        assert_eq!(forward, backward);
+        for seed in [1, 2, 3, 5] {
+            let keys: Vec<DrawKey> = (0..10_000).map(|i| key(seed, i, i * 3)).collect();
+            let forward: Vec<u64> = keys.iter().map(|k| draw(k, 0).unwrap()).collect();
+            let mut backward: Vec<u64> = keys.iter().rev().map(|k| draw(k, 0).unwrap()).collect();
+            backward.reverse();
+            assert_eq!(forward, backward, "descending, seed {seed}");
+            // Shuffled by a fixed stride coprime with the length: a permutation, no random state.
+            let mut shuffled = vec![0u64; keys.len()];
+            for step in 0..keys.len() {
+                let i = (step * 7_919) % keys.len();
+                shuffled[i] = draw(&keys[i], 0).unwrap();
+            }
+            assert_eq!(forward, shuffled, "shuffled, seed {seed}");
+        }
     }
 
+    // HC-T04 (partial: one base key, no N seeds; see the statistical module)
     #[test]
     fn each_key_field_changes_the_value() {
         let base = key(1, 2, 3);
@@ -267,6 +286,7 @@ mod tests {
         assert_ne!(draw(&base, 1).unwrap(), v);
     }
 
+    // HC-T14
     #[test]
     fn region_and_bubble_of_the_same_number_differ() {
         let region = key(1, 2, 3);
@@ -277,6 +297,7 @@ mod tests {
         assert_ne!(draw(&region, 0), draw(&bubble, 0));
     }
 
+    // HC-T17
     #[test]
     fn widths_are_enforced_without_truncation() {
         let max = (1u64 << 56) - 1;
@@ -334,26 +355,64 @@ mod tests {
         );
     }
 
+    // HC-T13: the order is total, stable, and independent of the order in which the active set is listed.
     #[test]
     fn tick_order_is_total_and_stable() {
         let active: Vec<EntityId> = (1..=50).map(EntityId).collect();
-        let a = tick_order(7, 3, 10, &active).unwrap();
-        assert_eq!(a, tick_order(7, 3, 10, &active).unwrap());
-        let mut sorted = a.clone();
-        sorted.sort();
-        assert_eq!(sorted, active);
+        let reversed: Vec<EntityId> = active.iter().rev().copied().collect();
+        let strided: Vec<EntityId> = (0..50).map(|i| EntityId(1 + (i * 17) % 50)).collect();
+        for seed in [1u64, 2, 3, 5] {
+            for region in [1u64, 3, 7] {
+                for tick in 1..=20u64 {
+                    let a = tick_order(seed, region, tick, &active).unwrap();
+                    assert_eq!(a, tick_order(seed, region, tick, &active).unwrap());
+                    assert_eq!(a, tick_order(seed, region, tick, &reversed).unwrap());
+                    assert_eq!(a, tick_order(seed, region, tick, &strided).unwrap());
+                    let mut sorted = a.clone();
+                    sorted.sort();
+                    assert_eq!(sorted, active);
+                }
+            }
+        }
     }
 
+    // HC-T16: adding or removing other active entities leaves the relative order of the rest unchanged.
     #[test]
     fn tick_order_ignores_other_entities() {
         let all: Vec<EntityId> = (1..=50).map(EntityId).collect();
         let without: Vec<EntityId> = all.iter().copied().filter(|e| e.0 % 5 != 0).collect();
-        let full = tick_order(7, 3, 10, &all).unwrap();
-        let reduced = tick_order(7, 3, 10, &without).unwrap();
-        let filtered: Vec<EntityId> = full.into_iter().filter(|e| e.0 % 5 != 0).collect();
-        assert_eq!(filtered, reduced);
+        for seed in [1u64, 2, 3, 5] {
+            for tick in 1..=20u64 {
+                let full = tick_order(seed, 3, tick, &all).unwrap();
+                let reduced = tick_order(seed, 3, tick, &without).unwrap();
+                let filtered: Vec<EntityId> = full.into_iter().filter(|e| e.0 % 5 != 0).collect();
+                assert_eq!(filtered, reduced);
+            }
+        }
     }
 
+    // HC-T07 (partial: the key rule only; no bubble exists yet, so no entity actually moves):
+    // an entity that leaves a region for a bubble and comes back draws different values in the
+    // bubble, and finds again those of the region.
+    #[test]
+    fn leaving_for_a_bubble_and_coming_back_restores_the_region_draws() {
+        for seed in [1u64, 2, 3, 5] {
+            for tick in 1..=20u64 {
+                let in_region = key(seed, 42, tick);
+                let in_bubble = DrawKey {
+                    context: Context::new(ContextKind::Bubble, 7).unwrap(),
+                    ..in_region
+                };
+                let before: Vec<u64> = (0..4).map(|i| draw(&in_region, i).unwrap()).collect();
+                let inside: Vec<u64> = (0..4).map(|i| draw(&in_bubble, i).unwrap()).collect();
+                let after: Vec<u64> = (0..4).map(|i| draw(&in_region, i).unwrap()).collect();
+                assert_ne!(before, inside);
+                assert_eq!(before, after);
+            }
+        }
+    }
+
+    // HC-T18 (partial: the tie-break is checked on the tuple sort; a real collision of 64-bit keys cannot be built)
     #[test]
     fn equal_order_keys_are_broken_by_ascending_identifier() {
         // The same entity listed twice has the same key: forced tie.

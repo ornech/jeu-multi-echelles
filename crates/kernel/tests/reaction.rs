@@ -118,6 +118,7 @@ fn the_world_engine_records_a_departure_without_executor() {
     assert_eq!(fact.executor(), None);
 }
 
+// MM-4: the kernel refuses a fact whose emitter is not the one its type declares.
 #[test]
 fn a_world_fact_call_cannot_write_a_fact_of_another_emitter() {
     let mut kernel = Kernel::new("r1");

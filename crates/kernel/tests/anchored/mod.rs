@@ -1,6 +1,9 @@
 //! Steps of `chargement_ancre.feature` (`specs/noyau/chargement-ancre.md`).
 //! They only call the public API of the kernel; the journals are built from
 //! plain appends.
+//!
+//! MM-13 (docs/revue-litterature-mondes-massifs.md): the loaded chain head is checked against an
+//! expected value; Merkle consistency proofs are deferred by decision of JF.
 
 use std::collections::BTreeMap;
 
