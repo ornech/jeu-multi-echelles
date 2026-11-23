@@ -1,0 +1,44 @@
+{
+  "name": "p3-million",
+  "params": {
+    "seed": 1,
+    "regions": 4000,
+    "holders_per_region": 250,
+    "initial_balance": 1000,
+    "activity_ppm": 500000,
+    "transfer_ppm": 800000,
+    "create_ppm": 100000,
+    "destroy_ppm": 100000,
+    "max_create": 100,
+    "tick_duration_ms": 3600000,
+    "ticks": 24,
+    "checkpoint_every": 8
+  },
+  "repetitions": 5,
+  "conservation_seeds": 3,
+  "thread_counts": [
+    1,
+    2,
+    4,
+    6,
+    12
+  ],
+  "targets": [
+    {
+      "id": "entities",
+      "comparator": "at_least",
+      "value": 100000
+    },
+    {
+      "id": "replay_vs_generation_ppm",
+      "comparator": "at_least",
+      "value": 1000000
+    }
+  ],
+  "load_model": {
+    "facts_per_entity_per_hour": 1,
+    "perception_facts_per_fact": 3,
+    "acceleration": 1
+  },
+  "reference_holders": 250
+}

@@ -1,0 +1,17 @@
+[package]
+name = "g1_bench"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kernel = { path = "../kernel" }
+toy-world = { path = "../toy-world" }
+serde_json = "1.0.154"
+
+[dev-dependencies]
+cucumber = "0.23.0"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+
+[[test]]
+name = "acceptance"
+harness = false

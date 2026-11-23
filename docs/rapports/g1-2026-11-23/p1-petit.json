@@ -1,0 +1,164 @@
+{
+  "exclusions": [],
+  "facts": 138985,
+  "generation": {
+    "parallel_by_threads": {
+      "1": {
+        "dispersion_above_20_percent": false,
+        "max_ns": 1242530710,
+        "median_ns": 1157504138,
+        "min_ns": 1141991110
+      },
+      "12": {
+        "dispersion_above_20_percent": true,
+        "max_ns": 767988955,
+        "median_ns": 456659785,
+        "min_ns": 396513779
+      },
+      "2": {
+        "dispersion_above_20_percent": false,
+        "max_ns": 634155300,
+        "median_ns": 629527254,
+        "min_ns": 618495968
+      },
+      "4": {
+        "dispersion_above_20_percent": false,
+        "max_ns": 368671926,
+        "median_ns": 367220515,
+        "min_ns": 325416363
+      },
+      "6": {
+        "dispersion_above_20_percent": true,
+        "max_ns": 282908981,
+        "median_ns": 207328897,
+        "min_ns": 203594822
+      }
+    },
+    "sequential": {
+      "dispersion_above_20_percent": false,
+      "max_ns": 1153754438,
+      "median_ns": 1032426948,
+      "min_ns": 1027041310
+    }
+  },
+  "limiting_factor": "memory",
+  "load": {
+    "acceleration": 1,
+    "best_threads": 6,
+    "entities": 10000,
+    "measured_parallel_facts_per_s": 670360,
+    "perception_factor": 4,
+    "ratio_ppm": 60333003330,
+    "required_milli_facts_per_s": 11111
+  },
+  "machine": {
+    "logical_threads": 12,
+    "memory": "32524900 kB",
+    "physical_cores_per_socket": "6",
+    "processor": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "system": "Linux 6.8.0-149-generic"
+  },
+  "peak_resident_bytes": 208076800,
+  "profile": {
+    "conservation_seeds": 3,
+    "load_model": {
+      "acceleration": 1,
+      "facts_per_entity_per_hour": 1,
+      "perception_facts_per_fact": 3
+    },
+    "name": "p1-petit",
+    "params": {
+      "activity_ppm": 500000,
+      "checkpoint_every": 8,
+      "create_ppm": 100000,
+      "destroy_ppm": 100000,
+      "holders_per_region": 250,
+      "initial_balance": 1000,
+      "max_create": 100,
+      "regions": 40,
+      "seed": 1,
+      "tick_duration_ms": 3600000,
+      "ticks": 24,
+      "transfer_ppm": 800000
+    },
+    "reference_holders": 250,
+    "repetitions": 5,
+    "targets": [
+      {
+        "comparator": "at_least",
+        "id": "entities",
+        "value": 100000
+      },
+      {
+        "comparator": "at_least",
+        "id": "replay_vs_generation_ppm",
+        "value": 1000000
+      }
+    ],
+    "thread_counts": [
+      1,
+      2,
+      4,
+      6,
+      12
+    ],
+    "tombstones": {
+      "block_size": 1048576,
+      "destroyed_per_region": 2500,
+      "entities_per_region": 2500
+    }
+  },
+  "replay": {
+    "apply": {
+      "dispersion_above_20_percent": true,
+      "max_ns": 3105461,
+      "median_ns": 918804,
+      "min_ns": 150849
+    },
+    "snapshot_load": {
+      "dispersion_above_20_percent": false,
+      "max_ns": 342065961,
+      "median_ns": 326328796,
+      "min_ns": 312146673
+    },
+    "snapshot_suffix_apply": {
+      "dispersion_above_20_percent": true,
+      "max_ns": 39567778,
+      "median_ns": 25786284,
+      "min_ns": 19779015
+    },
+    "snapshot_suffix_facts": 118945,
+    "verify": {
+      "dispersion_above_20_percent": false,
+      "max_ns": 324844759,
+      "median_ns": 319820742,
+      "min_ns": 298228942
+    }
+  },
+  "stopped": null,
+  "targets": [
+    {
+      "id": "entities",
+      "measured": 10000,
+      "relation": "less",
+      "target": 100000
+    },
+    {
+      "id": "replay_vs_generation_ppm",
+      "measured": 3216179,
+      "relation": "greater_or_equal",
+      "target": 1000000
+    }
+  ],
+  "tombstones": {
+    "bytes_per_living_entity": 19,
+    "bytes_per_tombstone": 49,
+    "created": 100000,
+    "destroyed": 100000,
+    "net_bytes_per_destroyed_entity": 29
+  },
+  "version": {
+    "commit": "87e347b05ac10c1ebb8c27949ce751bbb18389c0",
+    "modified": true
+  }
+}
