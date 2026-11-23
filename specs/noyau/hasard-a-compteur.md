@@ -104,5 +104,5 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 
 ## 9. Réserves à la validation
 
-- **Seuils de fréquence de HC-T10 et valeur de N** : ouverts (Q3). Bloquent HC-T10.
+- **Seuils de fréquence de HC-T10 et valeur de N** : paramètres de test, fixés par Claude le 2026-11-23, sans effet sur les règles du jeu : 4 graines fixes (1, 2, 3, 5), 10⁶ clés, écart de 5 déviations standard (HC-T10, HC-T06), khi-deux à 6 déviations (HC-T05). À confirmer par JF ; modifiables sans toucher au code du hasard. Code : `crates/kernel/src/rng/statistics.rs`.
 - **Garanties statistiques de Philox 4×64-10** et tailles de clé et de compteur : à vérifier dans l'article [@salmon2011parallel]. Ne bloquent aucun test ; la source reste au statut `a-verifier`.

@@ -186,6 +186,9 @@ pub fn tick_order(
 }
 
 #[cfg(test)]
+mod statistics;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

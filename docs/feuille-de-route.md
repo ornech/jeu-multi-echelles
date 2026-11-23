@@ -55,7 +55,7 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 | 3 | Conventions Rust | docs/decisions/2026-11-21-conventions-rust.md |  |
 | 4 | Noyau no_std | docs/decisions/2026-11-21-noyau-no-std.md |  |
 | 5 | Hasard à compteur : plan de code validé par JF (tests reportés au monde jouet : HC-T09) | - | fait 2026-11-23 (plan validé par JF) |
-| 6 | Hasard à compteur : code, tests, puis correction de la spécification | specs/noyau/hasard-a-compteur.md | code fait 2026-11-23 (3c4c2ab) ; restent HC-T03, HC-T10 (Q3), HC-T15, HC-T09 (monde jouet) ; correction de la spécification à faire |
+| 6 | Hasard à compteur : code, tests, puis correction de la spécification | specs/noyau/hasard-a-compteur.md | code fait 2026-11-23 (3c4c2ab) ; HC-T03, T05, T06, T10 testés le 2026-11-23 (seuils à confirmer par JF, Q3) ; restent HC-T15 (TestU01, outil externe à choisir) ; correction de la spécification à faire |
 | 7 | Temps logique et ticks : plan de code validé par JF (tests reportés au monde jouet : TL-T09) | - | fait 2026-11-23 (plan validé par JF ; régimes temporels, lookahead et `region.checkpointed` reportés) |
 | 8 | Temps logique et ticks : code, tests, puis correction de la spécification | specs/noyau/temps-logique-et-ticks.md | code fait 2026-11-23 (horloges, conversion k, serveur raccordé) ; restent TL-T02 (aucune horloge dans le noyau : garanti par construction), TL-T03a/b et TL-I2 en code (Q10), TL-T04 à T08 et T12 (régimes, lookahead, Q4/Q8), TL-T09 (monde jouet) ; correction de la spécification à faire |
 | 9 | FactLog et instantanés : plan de code validé par JF (tests reportés au monde jouet : JI-T04) | - | chaîne d'empreintes faite 2026-11-23 (JSON canonique, SHA-256, JI-T01, T02, T03 partiel, T14, plafond d'ordre à 8 chiffres) |
