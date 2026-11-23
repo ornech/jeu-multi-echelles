@@ -42,7 +42,7 @@ pub use fact::{
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
-pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain};
+pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, IntentStatus, Kernel, SubmitError};
 pub use ledger::{Ledger, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
@@ -57,7 +57,8 @@ pub use rng::{
     philox4x64_10, tick_order,
 };
 pub use snapshot::{
-    ApplyError, RegionState, Snapshot, SnapshotError, replay, replay_from_snapshot, state_hash,
+    AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,
+    replay, replay_from_snapshot, state_hash, verify_prefix,
 };
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,

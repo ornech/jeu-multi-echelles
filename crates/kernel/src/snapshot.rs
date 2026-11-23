@@ -14,7 +14,7 @@ use serde::Serialize;
 use crate::canonical::{CanonicalError, to_canonical_bytes};
 use crate::fact::{Fact, FactPayload, Payload};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::journal::{ChainBreak, Hash};
+use crate::journal::{ChainBreak, Hash, verify_chain_from};
 use crate::time::WorldTime;
 
 /// Why a state refused a fact.
@@ -165,6 +165,100 @@ pub fn replay_from_snapshot<P: Payload, S: RegionState<P> + Clone>(
     Ok(state)
 }
 
+/// Result of an anchored load.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnchoredLoad<S> {
+    pub state: S,
+    /// Facts read by the load: the checkpoint and the suffix (CA-I1).
+    pub facts_read: usize,
+    /// What the load says about the prefix (CA-I5).
+    pub prefix: PrefixStatus,
+}
+
+/// What an anchored load establishes about the prefix. A distinct type, so
+/// that a load result cannot be taken for a full verification (CA-I5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PrefixStatus {
+    /// The prefix is committed to by the checkpoint's `prev_hash` but was not
+    /// read; `verify_prefix` checks it.
+    EngagedNotVerified,
+}
+
+/// Position of the checkpoint designated by the snapshot, found by tick.
+fn checkpoint_position<P: Payload>(
+    snapshot_tick: u64,
+    checkpoint_id: &str,
+    facts: &[Fact<P>],
+) -> Result<usize, SnapshotError> {
+    let end = facts.partition_point(|f| f.tick() <= snapshot_tick);
+    let index = end.checked_sub(1).ok_or(SnapshotError::CheckpointMissing)?;
+    if facts[index].id() != checkpoint_id {
+        return Err(SnapshotError::CheckpointMissing);
+    }
+    Ok(index)
+}
+
+/// Verifies the prefix: the chain from the header to the `prev_hash` of the
+/// snapshot's checkpoint. A break designates the fact, by its index in the
+/// log. It reads the log only; it cannot change a loaded state (CA-I6).
+pub fn verify_prefix<P: Payload, S>(
+    snapshot: &Snapshot<S>,
+    log: &FactLog<P>,
+) -> Result<(), SnapshotError> {
+    let facts = log.facts();
+    let index = checkpoint_position(snapshot.region_tick, &snapshot.checkpoint_id, facts)?;
+    verify_chain_from(
+        log.header().hash(),
+        &facts[..index],
+        facts[index].prev_hash(),
+    )
+    .map_err(SnapshotError::Chain)
+}
+
+/// Loads a snapshot anchored at its checkpoint: the state is the snapshot's
+/// state with the suffix (the facts after the checkpoint) applied. The
+/// checkpoint is found by its tick, without scanning the log.
+pub fn load_anchored<P: Payload, S: RegionState<P> + Clone>(
+    snapshot: &Snapshot<S>,
+    log: &FactLog<P>,
+    expected_head: Hash,
+) -> Result<AnchoredLoad<S>, SnapshotError> {
+    let facts = log.facts();
+    let index = checkpoint_position(snapshot.region_tick, &snapshot.checkpoint_id, facts)?;
+    // The state is authenticated by the checkpoint (CA-I3).
+    let checkpoint = facts[index]
+        .payload()
+        .as_checkpoint()
+        .ok_or(SnapshotError::NotTheCheckpoint)?;
+    if checkpoint.world_time_ms != snapshot.world_time.0
+        || checkpoint.region_tick != snapshot.region_tick
+    {
+        return Err(SnapshotError::NotTheCheckpoint);
+    }
+    let own = state_hash(&snapshot.state).map_err(|_| SnapshotError::Canonical)?;
+    if checkpoint.state_hash != own.to_hex() {
+        return Err(SnapshotError::StateHashMismatch);
+    }
+    // The suffix, from the checkpoint to the expected head (CA-I2). A break is
+    // reported with its index in the log, not in the verified stretch.
+    verify_chain_from(facts[index].prev_hash(), &facts[index..], expected_head).map_err(|brk| {
+        SnapshotError::Chain(match brk {
+            ChainBreak::Fact { index: i, id } => ChainBreak::Fact {
+                index: index + i,
+                id,
+            },
+            other => other,
+        })
+    })?;
+    let mut state = snapshot.state.clone();
+    apply_all(&mut state, &facts[index + 1..])?;
+    Ok(AnchoredLoad {
+        state,
+        facts_read: facts[index..].len(),
+        prefix: PrefixStatus::EngagedNotVerified,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,6 +369,286 @@ mod tests {
                 let from = replay_from_snapshot(snapshot, &log).unwrap();
                 assert_eq!(from, full, "seed {seed}, {}", snapshot.checkpoint_id());
             }
+        }
+    }
+
+    // CA-T01
+    #[test]
+    fn anchored_load_equals_full_replay_and_old_load() {
+        for seed in 0..20 {
+            let (log, snapshots, _) = run(seed, 40);
+            let full = replay(Tally::default(), &log).unwrap();
+            for snapshot in &snapshots {
+                let loaded = load_anchored(snapshot, &log, log.head()).unwrap();
+                let old = replay_from_snapshot(snapshot, &log).unwrap();
+                assert_eq!(loaded.state, old, "seed {seed}");
+                assert_eq!(loaded.state, full, "seed {seed}");
+                assert_eq!(
+                    state_hash(&loaded.state).unwrap(),
+                    state_hash(&full).unwrap()
+                );
+            }
+        }
+    }
+
+    /// A log, the snapshot with the longest suffix, its checkpoint index.
+    fn with_long_suffix(seed: u64) -> (FactLog, Snapshot<Tally>, usize) {
+        let (log, snapshots, _) = run(seed, 40);
+        let snapshot = snapshots.first().unwrap().clone();
+        let index = log
+            .facts()
+            .iter()
+            .position(|f| f.id() == snapshot.checkpoint_id())
+            .unwrap();
+        assert!(log.len() - index > 5, "seed {seed}: suffix too short");
+        (log, snapshot, index)
+    }
+
+    // CA-T03: an altered fact of the suffix is refused and designated.
+    #[test]
+    fn an_altered_fact_of_the_suffix_is_refused_and_designated() {
+        for seed in 0..20 {
+            let (mut log, snapshot, index) = with_long_suffix(seed);
+            let head = log.head();
+            let target = index + 3;
+            let id = String::from(log.facts()[target].id());
+            log.facts_mut()[target].payload = entry(99);
+            assert_eq!(
+                load_anchored(&snapshot, &log, head),
+                Err(SnapshotError::Chain(ChainBreak::Fact { index: target, id })),
+                "seed {seed}"
+            );
+        }
+    }
+
+    // CA-T04: another expected head is refused.
+    #[test]
+    fn an_other_expected_head_is_refused() {
+        for seed in 0..20 {
+            let (log, snapshot, _) = with_long_suffix(seed);
+            let last = log.facts().last().unwrap();
+            assert_eq!(
+                load_anchored(&snapshot, &log, Hash::of(b"elsewhere")),
+                Err(SnapshotError::Chain(ChainBreak::Fact {
+                    index: log.len() - 1,
+                    id: String::from(last.id())
+                })),
+                "seed {seed}"
+            );
+            assert!(load_anchored(&snapshot, &log, log.head()).is_ok());
+        }
+    }
+
+    // CA-T11: the same altered log gives the same refusal, every time.
+    #[test]
+    fn the_same_altered_log_gives_the_same_refusal() {
+        for seed in 0..20 {
+            let (mut log, snapshot, index) = with_long_suffix(seed);
+            let head = log.head();
+            log.facts_mut()[index + 2].payload = entry(99);
+            let first = load_anchored(&snapshot, &log, head);
+            assert!(first.is_err());
+            assert_eq!(first, load_anchored(&snapshot, &log, head), "seed {seed}");
+        }
+    }
+
+    // CA-T07: the load says the prefix is engaged, not verified.
+    #[test]
+    fn the_load_states_that_the_prefix_is_not_verified() {
+        let (log, snapshot, _) = with_long_suffix(1);
+        let loaded = load_anchored(&snapshot, &log, log.head()).unwrap();
+        assert_eq!(loaded.prefix, PrefixStatus::EngagedNotVerified);
+    }
+
+    // CA-T08: a prefix alteration is not seen by the load, does not change the
+    // loaded state, and is detected by the prefix verification.
+    #[test]
+    fn an_altered_prefix_fact_is_seen_by_the_prefix_verification_only() {
+        let mut exercised = 0;
+        for seed in 0..20 {
+            let (mut log, snapshot, index) = with_long_suffix(seed);
+            if index < 2 {
+                continue;
+            }
+            exercised += 1;
+            let head = log.head();
+            let before = load_anchored(&snapshot, &log, head).unwrap();
+            for target in [0, index / 2, index - 1] {
+                let original = log.facts()[target].payload.clone();
+                let id = String::from(log.facts()[target].id());
+                log.facts_mut()[target].payload = entry(99);
+                let after = load_anchored(&snapshot, &log, head).unwrap();
+                assert_eq!(after.state, before.state, "seed {seed}");
+                assert_eq!(
+                    verify_prefix(&snapshot, &log),
+                    Err(SnapshotError::Chain(ChainBreak::Fact { index: target, id })),
+                    "seed {seed}, fact {target}"
+                );
+                log.facts_mut()[target].payload = original;
+            }
+            assert_eq!(verify_prefix(&snapshot, &log), Ok(()), "seed {seed}");
+        }
+        assert!(exercised >= 10, "too few seeds with a prefix");
+    }
+
+    // CA-T09: load plus prefix verification equal the old full verification.
+    #[test]
+    fn load_and_prefix_verification_equal_the_full_verification() {
+        for seed in 0..20 {
+            let (mut log, snapshot, index) = with_long_suffix(seed);
+            let head = log.head();
+            for target in [None, Some(1), Some(index + 2)] {
+                if let Some(t) = target {
+                    log.facts_mut()[t].payload = entry(99);
+                }
+                let both = load_anchored(&snapshot, &log, head).is_ok()
+                    && verify_prefix(&snapshot, &log).is_ok();
+                assert_eq!(both, log.verify().is_ok(), "seed {seed}, {target:?}");
+                if target.is_some() {
+                    log = with_long_suffix(seed).0;
+                }
+            }
+        }
+    }
+
+    // CA-T02: the number of facts read does not depend on the prefix.
+    #[test]
+    fn anchored_load_reads_the_checkpoint_and_the_suffix_only() {
+        let suffix = 10;
+        let mut reads = alloc::vec::Vec::new();
+        for prefix in [3, 50, 500] {
+            let mut log = FactLog::with_header("r1", header(1));
+            let mut state = Tally::default();
+            for i in 0..prefix {
+                let fact = log
+                    .append(i as u64 + 1, None, entry(i as u64 % 5))
+                    .unwrap()
+                    .clone();
+                state.apply(&fact).unwrap();
+            }
+            let tick = prefix as u64 + 1;
+            let snapshot = Snapshot::take(&mut log, tick, WorldTime(tick as i64), &state).unwrap();
+            for i in 0..suffix {
+                log.append(tick + 1 + i as u64, None, entry(i as u64 % 5))
+                    .unwrap();
+            }
+            let loaded = load_anchored(&snapshot, &log, log.head()).unwrap();
+            reads.push(loaded.facts_read);
+        }
+        assert_eq!(reads, [suffix + 1; 3]);
+    }
+
+    /// A log of `ticks` ticks of `per_tick` facts each, with a checkpoint
+    /// closing every tick, and the snapshot of each of them.
+    fn checkpoint_every_tick(per_tick: usize, ticks: u64) -> (FactLog, Vec<Snapshot<Tally>>) {
+        let mut log = FactLog::with_header("r1", header(1));
+        let mut state = Tally::default();
+        let mut snapshots = Vec::new();
+        for tick in 1..=ticks {
+            for i in 0..per_tick {
+                let fact = log.append(tick, None, entry(i as u64)).unwrap().clone();
+                state.apply(&fact).unwrap();
+            }
+            snapshots.push(Snapshot::take(&mut log, tick, WorldTime(tick as i64), &state).unwrap());
+        }
+        (log, snapshots)
+    }
+
+    // CA-T10: the checkpoint is found at the first, an intermediate and the
+    // last tick, and is the one the snapshot designates.
+    #[test]
+    fn anchored_load_finds_the_checkpoint_at_any_tick() {
+        let (log, snapshots) = checkpoint_every_tick(3, 6);
+        let full = state_hash(&replay(Tally::default(), &log).unwrap()).unwrap();
+        for snapshot in [&snapshots[0], &snapshots[2], &snapshots[5]] {
+            let index = log
+                .facts()
+                .iter()
+                .position(|f| f.id() == snapshot.checkpoint_id())
+                .unwrap();
+            let loaded = load_anchored(snapshot, &log, log.head()).unwrap();
+            assert_eq!(loaded.facts_read, log.len() - index);
+            assert_eq!(state_hash(&loaded.state).unwrap(), full);
+        }
+    }
+
+    // CA-T10: a snapshot whose checkpoint is not in the log is refused.
+    #[test]
+    fn anchored_load_refuses_an_absent_checkpoint() {
+        let (log, _) = checkpoint_every_tick(3, 6);
+        // Same ticks, other number of facts: other identifiers.
+        let (_, others) = checkpoint_every_tick(2, 9);
+        for snapshot in [&others[2], &others[8]] {
+            assert_eq!(
+                load_anchored(snapshot, &log, log.head()),
+                Err(SnapshotError::CheckpointMissing)
+            );
+        }
+        // Before the first fact of the log.
+        let mut early = FactLog::with_header("r1", header(1));
+        let snapshot = Snapshot::take(&mut early, 0, WorldTime(0), &Tally::default()).unwrap();
+        assert_eq!(
+            load_anchored(&snapshot, &log, log.head()),
+            Err(SnapshotError::CheckpointMissing)
+        );
+    }
+
+    // CA-T05: an altered byte of the state of the snapshot is refused.
+    #[test]
+    fn anchored_load_refuses_an_altered_state() {
+        for seed in 0..20 {
+            let (log, snapshot, _) = with_long_suffix(seed);
+            let mut altered = snapshot.clone();
+            altered.state.entries.insert(String::from("zz"), 1);
+            assert_eq!(
+                load_anchored(&altered, &log, log.head()),
+                Err(SnapshotError::StateHashMismatch),
+                "seed {seed}"
+            );
+        }
+    }
+
+    // CA-T06: a snapshot against another region's log, against an ordinary
+    // fact, or with another world time is refused.
+    #[test]
+    fn anchored_load_refuses_a_snapshot_that_does_not_match_its_checkpoint() {
+        for seed in 0..20 {
+            let (log, snapshot, _) = with_long_suffix(seed);
+
+            let mut elsewhere = FactLog::with_header("r2", header(seed));
+            for fact in log.facts() {
+                elsewhere
+                    .append(fact.tick(), None, fact.payload().clone())
+                    .unwrap();
+            }
+            assert_eq!(
+                load_anchored(&snapshot, &elsewhere, elsewhere.head()),
+                Err(SnapshotError::CheckpointMissing),
+                "seed {seed}"
+            );
+
+            let ordinary = log
+                .facts()
+                .windows(2)
+                .find(|w| w[0].payload().as_checkpoint().is_none() && w[0].tick() != w[1].tick())
+                .map(|w| w[0].clone())
+                .expect("an ordinary fact closes a tick");
+            let mut on_ordinary = snapshot.clone();
+            on_ordinary.checkpoint_id = String::from(ordinary.id());
+            on_ordinary.region_tick = ordinary.tick();
+            assert_eq!(
+                load_anchored(&on_ordinary, &log, log.head()),
+                Err(SnapshotError::NotTheCheckpoint),
+                "seed {seed}"
+            );
+
+            let mut other_time = snapshot.clone();
+            other_time.world_time = WorldTime(snapshot.world_time.0 + 1);
+            assert_eq!(
+                load_anchored(&other_time, &log, log.head()),
+                Err(SnapshotError::NotTheCheckpoint),
+                "seed {seed}"
+            );
         }
     }
 

@@ -15,6 +15,12 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | instantané | `Snapshot` |
 | en-tête de journal | `JournalHeader` |
 | point de contrôle | `Checkpoint` |
+| chargement ancré (instantané authentifié par le point de contrôle et la suite) | `load_anchored` / `AnchoredLoad` |
+| préfixe (faits antérieurs au point de contrôle) | `Prefix` |
+| état de vérification du préfixe (engagé, non vérifié) | `PrefixStatus` |
+| vérification du préfixe (de l'en-tête au `prev_hash` du point de contrôle) | `verify_prefix` |
+| suite (faits postérieurs au point de contrôle) | `Suffix` |
+| tête attendue (empreinte de chaîne fournie par l'appelant) | `ExpectedHead` |
 | empreinte (SHA-256 d'une sérialisation canonique) | `Digest` |
 | émetteur | `Emitter` |
 | intention (requête d'un acteur) | `Intent` |

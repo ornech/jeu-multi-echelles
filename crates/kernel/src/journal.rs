@@ -88,7 +88,18 @@ pub fn verify_chain<P: Payload>(
     facts: &[Fact<P>],
     head: Hash,
 ) -> Result<(), ChainBreak> {
-    let mut expected = header.hash();
+    verify_chain_from(header.hash(), facts, head)
+}
+
+/// Verifies a stretch of a chain: the first fact must point to `start`, then
+/// every fact to the previous one, and the last hash must be `head`. A break at
+/// the first fact is reported as `ChainBreak::Header`, whatever `start` is.
+pub fn verify_chain_from<P: Payload>(
+    start: Hash,
+    facts: &[Fact<P>],
+    head: Hash,
+) -> Result<(), ChainBreak> {
+    let mut expected = start;
     for (index, fact) in facts.iter().enumerate() {
         if fact.prev_hash != expected {
             return Err(if index == 0 {

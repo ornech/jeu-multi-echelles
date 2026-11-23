@@ -170,9 +170,10 @@ impl<P: Payload> FactLog<P> {
         )
     }
 
-    /// Tests only: lets a test forge an altered log.
-    #[cfg(test)]
-    pub(crate) fn facts_mut(&mut self) -> &mut [Fact<P>] {
+    /// Tests only (unit tests and the `test-support` feature): lets a test
+    /// forge an altered log. Never part of a normal build.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn facts_mut(&mut self) -> &mut [Fact<P>] {
         &mut self.facts
     }
 

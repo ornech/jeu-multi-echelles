@@ -2,6 +2,7 @@
 //! Step definitions contain no game logic; they only call the public API
 //! of the kernel (see docs/decisions/2026-11-22-workflow-gherkin.md).
 
+mod anchored;
 mod common;
 
 use std::collections::BTreeMap;
@@ -43,6 +44,8 @@ struct KernelWorld {
     stock_before: u64,
     reserve_before: u64,
     parts_before: u64,
+    /// Anchored-load steps: the log, its snapshot and the last outcome.
+    anchored: Option<anchored::Anchored>,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -76,6 +79,7 @@ impl Default for KernelWorld {
             stock_before: 0,
             reserve_before: 0,
             parts_before: 0,
+            anchored: None,
         }
     }
 }
