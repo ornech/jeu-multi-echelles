@@ -1,7 +1,7 @@
 # Composant du noyau : banc d'essai G1
 <!-- PROVISIONAL(toy-world): le banc mesure le monde jouet ; sortie : porte G1 franchie, banc réécrit sur le premier monde de référence -->
 
-- Statut : validée par JF le 2026-11-23. Modification du 2026-11-23 : BG-I1, D6 et BG-T01a à BG-T01d validés par JF (réponse en séance du 2026-11-23) ; **BG-I6 et BG-T13a à BG-T13d à valider**. Le reste est inchangé.
+- Statut : validée par JF le 2026-11-23. Modification du 2026-11-23 : BG-I1, D6 et BG-T01a à BG-T01d validés par JF (réponse en séance du 2026-11-23) ; **BG-I6 et BG-T13a à BG-T13d à valider**. Ajout du 2026-11-23, acceptée par JF en séance (marque « validée » à poser par JF) : M11 (vérification du préfixe, parallélisme par région côté appelant) et BG-T14a, BG-T14b. Le reste est inchangé.
 - Date : 2026-11-23
 - Porte visée : G1
 
@@ -46,6 +46,7 @@ Chaque mesure est répétée au moins 5 fois ; le rapport donne la médiane, le 
 | M8 | conservation : bilan nul à chaque tick, sur N graines et la durée du banc | réussite / échec |
 | M9 | déterminisme : mêmes paramètres, mêmes journaux octet par octet, en séquentiel et en parallèle | réussite / échec |
 | M10 | rapport de charge : débit nécessaire pour tenir le modèle de charge en temps réel (k = 24) à E entités, comparé au débit mesuré | rapport sans unité |
+| M11 | vérification du préfixe : `verify_prefix` sur la région de chaque instantané, séquentiellement puis en parallèle (une région par thread, côté appelant), pour chaque nombre de threads du profil ; faits du préfixe par seconde et facteur d'accélération | faits/s, facteur d'accélération |
 
 ## 5. Plan d'échelle
 
@@ -89,6 +90,8 @@ Le banc exécute le profil à plusieurs tailles pour établir ce qui limite, san
 | BG-T13b | BG-I6 | Avec un fichier non suivi dans le dépôt, le rapport donne `modified` vrai et `reproducible` faux ; le résumé porte « NON REPRODUCTIBLE ». | négatif |
 | BG-T13c | BG-I6 | Hors de tout dépôt Git, le rapport donne un commit et un état inconnus et `reproducible` faux ; la mesure a lieu. | négatif |
 | BG-T13d | BG-I6 | Dépôt propre, sortie dans le dépôt, deux profils : les deux rapports donnent `modified` faux. | propriété |
+| BG-T14a | M11 | Au palier P1, le rapport donne, pour la vérification du préfixe, le nombre de faits du préfixe, la durée séquentielle et la durée par nombre de threads, chacune avec médiane, minimum et maximum, et le facteur d'accélération au meilleur nombre de threads. | propriété |
+| BG-T14b | M11, BG-I4 | Quand l'instantané est confronté au FactLog d'une autre région, la vérification du préfixe est refusée et les durées de M11 sont exclues des mesures. | négatif |
 | BG-T02 | BG-I2, SD-I10 | `cargo tree -p kernel` ne contient pas `g1_bench`. | propriété |
 | BG-T03 | M8 | Sur N graines et la durée du profil, le bilan de chaque unité est nul à chaque tick, au palier P1. | porte |
 | BG-T04 | M9 | Deux exécutions de même graine, en séquentiel puis en parallèle, donnent des journaux identiques octet par octet, au palier P1. | porte |
@@ -116,6 +119,7 @@ Le banc exécute le profil à plusieurs tailles pour établir ce qui limite, san
 - **Q3** Le profil de perception du modèle de charge (3 faits de perception par fait du monde) n'existe pas dans le monde jouet. Le banc le simule seulement par un facteur multiplicatif dans M10, sans produire de faits de perception.
 - **Q4** Durée en ticks du profil du palier P2 : à fixer d'après M1 (une durée d'un an du monde est l'ordre de grandeur de l'intégration continue).
 - **Q5** Ajout de la source littéraire à `docs/sources.bib` (statut `a-verifier`) pour les principes de mesure (répétitions, médiane) : à décider avec JF, aucune référence n'est inventée.
+- **Q6** M11 mesure la vérification du préfixe (`verify_prefix`, CA-I5 : seule voie qui lit le préfixe) que M4 ne couvre plus depuis le chargement ancré. Le parallélisme est celui de l'appelant (une région par thread, option B1 retenue par JF) ; un parallélisme interne à la chaîne d'une région (B2, arbre de hachage) n'est mesuré que si M11 montre qu'il est nécessaire.
 
 ## 11. Enchaînement
 

@@ -52,6 +52,24 @@ Fonctionnalité: Banc d'essai G1
       Alors le rejeu depuis l'instantané est refusé
       Et les durées de l'exécution sont exclues des mesures
 
+  @wip
+  Règle: La vérification du préfixe d'un instantané est mesurée, par région et en parallèle (M11)
+    # Ajout du 2026-11-23, à valider par JF : specs/noyau/banc-g1.md (M11, BG-T14a, BG-T14b).
+
+    Exemple: La vérification du préfixe est rapportée en séquentiel et en parallèle
+      Étant donné le profil de charge "p1-petit"
+      Quand le banc exécute le palier
+      Alors le rapport donne le nombre de faits du préfixe vérifiés
+      Et le rapport donne la durée de vérification du préfixe en séquentiel et pour chaque nombre de threads du profil
+      Et le rapport donne le facteur d'accélération de la vérification du préfixe
+
+    Exemple: Un préfixe confronté à un autre FactLog est refusé
+      Étant donné le profil de charge "p1-petit"
+      Et un instantané confronté au FactLog d'une autre région
+      Quand le banc exécute le palier
+      Alors la vérification du préfixe est refusée
+      Et les durées de la vérification du préfixe sont exclues des mesures
+
   Règle: Le rapport contient tout ce qu'il faut pour rejouer la mesure (BG-I3, BG-I5)
 
     Exemple: Le rapport consigne profil, machine, version et dispersion
