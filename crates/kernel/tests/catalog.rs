@@ -197,6 +197,22 @@ fn definition_citing_an_undefined_reason_is_refused() {
     );
 }
 
+#[test]
+fn a_mine_model_citing_an_undefined_drill_model_is_refused() {
+    let mut k = common::kernel_with_catalog();
+    let p = FactPayload::MineModelDefined {
+        mine_model: "new_mine".into(),
+        designation: "new_mine".into(),
+        drill_model: "undefined_drill".into(),
+        stock_days: 1,
+        reason: common::reason(),
+    };
+    assert_eq!(
+        define(&mut k, p),
+        Err(SubmitError::Definition(DefinitionError::UnknownDrillModel))
+    );
+}
+
 // ---------- C4 and creation facts that cite what is not defined ----------
 
 fn assert_creation_refused(k: &mut Kernel, p: FactPayload) {

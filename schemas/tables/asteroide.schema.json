@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "asteroide",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "classe_spectrale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contenir_reserve": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "contenir_reserve"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {
+    "contenir_reserve": "valeur_sourcee"
+  },
+  "x-unique": []
+}

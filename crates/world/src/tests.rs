@@ -639,3 +639,43 @@ fn the_creation_fact_of_a_character_carries_its_name() {
         .collect();
     assert_eq!(names, ["Alma", "Gabriel"]);
 }
+
+// A value of the world is never anonymous: status and source are required.
+#[test]
+fn a_sourced_value_without_status_or_source_is_refused() {
+    for column in ["statut", "source"] {
+        let mut s = sources();
+        catalogue_row(&mut s, "valeur_sourcee", "val-rendement-foreuse")
+            .as_object_mut()
+            .unwrap()
+            .remove(column);
+        let e = build_facts(&s).unwrap_err();
+        assert_eq!(e.cause, Cause::ValueWithoutStatusOrSource, "{column}");
+        let loc = e.location.unwrap();
+        assert!(loc.file.ends_with("valeur_sourcee.json"), "{column}");
+        assert_eq!(loc.column.as_deref(), Some(column));
+    }
+}
+
+// The mine definitions of the catalogue reach the kernel and give a spec.
+#[test]
+fn the_mine_catalogue_becomes_definition_facts_the_kernel_reads_back() {
+    let s = sources();
+    let facts = build_facts(&s).unwrap();
+    let kinds = kinds(&facts);
+    for t in [
+        "asteroid.defined",
+        "drill.model.defined",
+        "mine.model.defined",
+        "parts_source.defined",
+    ] {
+        assert_eq!(kinds.iter().filter(|k| **k == t).count(), 1, "{t}");
+    }
+    let kernel = Kernel::from_genesis("r1", facts).unwrap();
+    let spec = kernel
+        .mine_spec("mine-reference", "asteroide-s-reel", "pieces-provisoires")
+        .expect("the mine of the catalogue");
+    assert_eq!(spec.mtbf_ms(), 8_131_680_000); // 2 258.8 h
+    assert_eq!(spec.repair_ms, 7_200_000); // 2 h
+    assert_eq!(spec.stock_capacity_g(), 162_000_000);
+}

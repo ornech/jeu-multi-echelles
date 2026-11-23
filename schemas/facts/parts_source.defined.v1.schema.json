@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/parts_source.defined.v1.schema.json",
+  "title": "parts_source.defined",
+  "description": "Definition of the provisional source of parts (replaceable).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "parts_source",
+    "designation",
+    "initial_lots",
+    "reason"
+  ],
+  "properties": {
+    "parts_source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "initial_lots": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lots of parts available at the start."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

@@ -48,6 +48,8 @@ pub enum DefinitionError {
     UnknownModelVersion,
     /// `installed` cites a version of another robot model than the robot's.
     ModelMismatch,
+    /// A mine model cites a drill model that is not defined.
+    UnknownDrillModel,
     Log(FactLogError),
 }
 
@@ -65,6 +67,30 @@ pub(crate) struct ModelVersion {
     pub protocol: Vec<ProtocolLine>,
 }
 
+/// A drill model of the catalogue (integer units: g/h, ms, lots).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DrillModel {
+    pub yield_g_per_h: u64,
+    pub base_mtbf_ms: u64,
+    pub reliability_factor: u64,
+    pub repair_ms: u64,
+    pub parts_per_repair: u64,
+}
+
+/// A mine model: its drill model and the stock capacity in days of production.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MineModel {
+    pub drill_model: String,
+    pub stock_days: u64,
+}
+
+/// An asteroid of the catalogue: its class and its finite reserve, in grams.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Asteroid {
+    pub spectral_class: String,
+    pub reserve_g: u64,
+}
+
 /// Everything the definition facts of a log define.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Catalog {
@@ -76,6 +102,11 @@ pub(crate) struct Catalog {
     vessel_types: BTreeMap<String, Vec<PlannedSystem>>,
     robot_models: BTreeSet<String>,
     versions: BTreeMap<String, ModelVersion>,
+    asteroids: BTreeMap<String, Asteroid>,
+    drill_models: BTreeMap<String, DrillModel>,
+    mine_models: BTreeMap<String, MineModel>,
+    /// Parts sources, with their initial stock in lots.
+    parts_sources: BTreeMap<String, u64>,
 }
 
 impl Catalog {
@@ -133,6 +164,62 @@ impl Catalog {
             FactPayload::RobotModelDefined { robot_model, .. } => {
                 self.robot_models.insert(robot_model.clone());
             }
+            FactPayload::AsteroidDefined {
+                asteroid,
+                spectral_class,
+                reserve_g,
+                ..
+            } => {
+                self.asteroids.insert(
+                    asteroid.clone(),
+                    Asteroid {
+                        spectral_class: spectral_class.clone(),
+                        reserve_g: *reserve_g,
+                    },
+                );
+            }
+            FactPayload::DrillModelDefined {
+                drill_model,
+                yield_g_per_h,
+                base_mtbf_ms,
+                reliability_factor,
+                repair_ms,
+                parts_per_repair,
+                ..
+            } => {
+                self.drill_models.insert(
+                    drill_model.clone(),
+                    DrillModel {
+                        yield_g_per_h: *yield_g_per_h,
+                        base_mtbf_ms: *base_mtbf_ms,
+                        reliability_factor: *reliability_factor,
+                        repair_ms: *repair_ms,
+                        parts_per_repair: *parts_per_repair,
+                    },
+                );
+            }
+            FactPayload::MineModelDefined {
+                mine_model,
+                drill_model,
+                stock_days,
+                ..
+            } => {
+                self.mine_models.insert(
+                    mine_model.clone(),
+                    MineModel {
+                        drill_model: drill_model.clone(),
+                        stock_days: *stock_days,
+                    },
+                );
+            }
+            FactPayload::PartsSourceDefined {
+                parts_source,
+                initial_lots,
+                ..
+            } => {
+                self.parts_sources
+                    .insert(parts_source.clone(), *initial_lots);
+            }
             FactPayload::RobotModelVersionDefined {
                 robot_model,
                 model_version,
@@ -183,6 +270,22 @@ impl Catalog {
 
     pub(crate) fn vessel_type(&self, id: &str) -> Option<&Vec<PlannedSystem>> {
         self.vessel_types.get(id)
+    }
+
+    pub(crate) fn asteroid(&self, id: &str) -> Option<&Asteroid> {
+        self.asteroids.get(id)
+    }
+
+    pub(crate) fn drill_model(&self, id: &str) -> Option<&DrillModel> {
+        self.drill_models.get(id)
+    }
+
+    pub(crate) fn mine_model(&self, id: &str) -> Option<&MineModel> {
+        self.mine_models.get(id)
+    }
+
+    pub(crate) fn parts_source(&self, id: &str) -> Option<u64> {
+        self.parts_sources.get(id).copied()
     }
 
     pub(crate) fn version(&self, id: &str) -> Option<&ModelVersion> {
@@ -273,6 +376,41 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Defin
         } => {
             check_reason(reason)?;
             fresh(catalog.robot_models.contains(robot_model))
+        }
+        FactPayload::AsteroidDefined {
+            asteroid, reason, ..
+        } => {
+            check_reason(reason)?;
+            fresh(catalog.asteroids.contains_key(asteroid))
+        }
+        FactPayload::DrillModelDefined {
+            drill_model,
+            reason,
+            ..
+        } => {
+            check_reason(reason)?;
+            fresh(catalog.drill_models.contains_key(drill_model))
+        }
+        FactPayload::MineModelDefined {
+            mine_model,
+            drill_model,
+            reason,
+            ..
+        } => {
+            check_reason(reason)?;
+            fresh(catalog.mine_models.contains_key(mine_model))?;
+            if !catalog.drill_models.contains_key(drill_model) {
+                return Err(DefinitionError::UnknownDrillModel);
+            }
+            Ok(())
+        }
+        FactPayload::PartsSourceDefined {
+            parts_source,
+            reason,
+            ..
+        } => {
+            check_reason(reason)?;
+            fresh(catalog.parts_sources.contains_key(parts_source))
         }
         FactPayload::RobotModelVersionDefined {
             robot_model,

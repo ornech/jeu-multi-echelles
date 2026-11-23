@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "source_de_pieces",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "approvisionner": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "approvisionner"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {
+    "approvisionner": "valeur_sourcee"
+  },
+  "x-unique": []
+}

@@ -350,6 +350,48 @@
     ],
     "reason": "reference_world"
    }
+  },
+  {
+   "type": "asteroid.defined",
+   "payload": {
+    "asteroid": "s_class_test",
+    "designation": "asteroid.s_class_test",
+    "spectral_class": "S",
+    "reserve_g": 10000000000,
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "drill.model.defined",
+   "payload": {
+    "drill_model": "drill_test",
+    "designation": "drill_model.test",
+    "yield_g_per_h": 112500,
+    "base_mtbf_ms": 203292000,
+    "reliability_factor": 40,
+    "repair_ms": 7200000,
+    "parts_per_repair": 1,
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "mine.model.defined",
+   "payload": {
+    "mine_model": "mine_test",
+    "designation": "mine_model.test",
+    "drill_model": "drill_test",
+    "stock_days": 60,
+    "reason": "reference_world"
+   }
+  },
+  {
+   "type": "parts_source.defined",
+   "payload": {
+    "parts_source": "provisional_parts_test",
+    "designation": "parts_source.test",
+    "initial_lots": 100,
+    "reason": "reference_world"
+   }
   }
  ]
 }

@@ -1,0 +1,11 @@
+[
+  {
+    "id": "foreuse-reference",
+    "designation": "foreuse.reference",
+    "rendre": "val-rendement-foreuse",
+    "durer_entre_pannes": "val-mtbf-base-foreuse",
+    "multiplier_fiabilite": "val-facteur-fiabilite",
+    "durer_reparation": "val-reparation-foreuse",
+    "consommer_pieces": "val-pieces-par-reparation"
+  }
+]

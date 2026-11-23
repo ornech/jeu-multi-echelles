@@ -1,0 +1,7 @@
+[
+  {
+    "id": "pieces-provisoires",
+    "designation": "pieces.provisoires",
+    "approvisionner": "val-pieces-initiales"
+  }
+]

@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use cucumber::{World as _, given, then, when};
 use kernel::{
     Claim, ClaimParams, ClaimValue, EntityId, EntryContent, FactPayload, Intent, IntentBody,
-    Kernel, Owner, ParamKind,
+    Kernel, MineSpec, MineState, Owner, ParamKind,
 };
 
 /// State shared by the steps of ONE scenario (a fresh one per scenario).
@@ -37,6 +37,12 @@ struct KernelWorld {
     /// Result of the last query, and the size of the fact log before it.
     query: Option<QueryResult>,
     facts_before_query: usize,
+    /// Mine steps: specification read from the catalogue, state, last refusal.
+    mine: Option<(MineSpec, MineState)>,
+    mine_refusal: Option<String>,
+    stock_before: u64,
+    reserve_before: u64,
+    parts_before: u64,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -65,6 +71,11 @@ impl Default for KernelWorld {
             accepted: None,
             query: None,
             facts_before_query: 0,
+            mine: None,
+            mine_refusal: None,
+            stock_before: 0,
+            reserve_before: 0,
+            parts_before: 0,
         }
     }
 }
@@ -827,6 +838,192 @@ fn query_returns_place(world: &mut KernelWorld, name: String) {
 #[then("aucun fait n'est émis")]
 fn no_fact_is_emitted(world: &mut KernelWorld) {
     assert_eq!(world.kernel.fact_log().len(), world.facts_before_query);
+}
+
+// ---------- production_mine.feature (identifiers come from the catalogue facts) ----------
+
+const MS_PER_HOUR: i64 = 3_600_000;
+const MS_PER_DAY: i64 = 24 * MS_PER_HOUR;
+
+/// The mine of the test catalogue on the real S-class asteroid, with the
+/// provisional parts source. Nothing of the world is named here: the
+/// identifiers are read from the definition facts.
+fn catalogue_mine(world: &mut KernelWorld) {
+    world.ensure_catalog();
+    let defs = common::definitions();
+    let asteroid = defs
+        .iter()
+        .find_map(|p| match p {
+            FactPayload::AsteroidDefined {
+                asteroid,
+                spectral_class,
+                ..
+            } if spectral_class == "S" => Some(asteroid.clone()),
+            _ => None,
+        })
+        .expect("an S-class asteroid is defined");
+    let mine_model = defs
+        .iter()
+        .find_map(|p| match p {
+            FactPayload::MineModelDefined { mine_model, .. } => Some(mine_model.clone()),
+            _ => None,
+        })
+        .expect("a mine model is defined");
+    let parts = defs
+        .iter()
+        .find_map(|p| match p {
+            FactPayload::PartsSourceDefined { parts_source, .. } => Some(parts_source.clone()),
+            _ => None,
+        })
+        .expect("a parts source is defined");
+    let spec = world
+        .kernel
+        .mine_spec(&mine_model, &asteroid, &parts)
+        .expect("the catalogue describes the mine");
+    let state = MineState::new(&spec);
+    world.mine = Some((spec, state));
+}
+
+fn mine(world: &mut KernelWorld) -> &mut (MineSpec, MineState) {
+    world.mine.as_mut().expect("the mine is set up")
+}
+
+#[given("un astéroïde réel de classe S")]
+fn real_s_class_asteroid(world: &mut KernelWorld) {
+    catalogue_mine(world);
+}
+
+#[given("une mine équipée d'une foreuse dont le modèle vient du catalogue")]
+fn mine_with_catalogue_drill(world: &mut KernelWorld) {
+    assert!(world.mine.is_some(), "the asteroid step comes first");
+}
+
+#[given("un stock sur place de capacité maximale de 60 jours de production")]
+fn stock_of_sixty_days(world: &mut KernelWorld) {
+    let (spec, _) = mine(world);
+    assert_eq!(spec.stock_days, 60, "catalogue: stock capacity in days");
+}
+
+#[given("un stock plein")]
+fn full_stock(world: &mut KernelWorld) {
+    let (spec, state) = mine(world);
+    let spec = spec.clone();
+    // Long enough to fill the stock whatever the yield.
+    state
+        .advance(&spec, (spec.stock_days as i64 + 1) * MS_PER_DAY)
+        .expect("positive duration");
+    assert_eq!(state.stock_g, spec.stock_capacity_g());
+}
+
+#[given("une foreuse en panne")]
+fn broken_drill(world: &mut KernelWorld) {
+    mine(world).1.break_down();
+}
+
+#[given("des pièces fournies par la source provisoire")]
+fn provisional_parts(world: &mut KernelWorld) {
+    let (spec, state) = mine(world);
+    assert_eq!(state.parts_lots, spec.initial_parts_lots);
+    assert!(state.parts_lots >= spec.parts_per_repair);
+}
+
+#[given("une source provisoire sans pièce")]
+fn provisional_source_empty(world: &mut KernelWorld) {
+    mine(world).1.parts_lots = 0;
+}
+
+fn run_mine(world: &mut KernelWorld, duration_ms: i64) {
+    let (spec, state) = world.mine.as_mut().expect("the mine is set up");
+    world.stock_before = state.stock_g;
+    world.reserve_before = state.reserve_g;
+    world.parts_before = state.parts_lots;
+    world.mine_refusal = match state.advance(spec, duration_ms) {
+        Ok(()) => None,
+        Err(kernel::MineError::NegativeDuration) => Some("durée négative".to_string()),
+    };
+}
+
+#[when(expr = "la foreuse fonctionne pendant {int} heures")]
+fn drill_runs_hours(world: &mut KernelWorld, hours: i64) {
+    run_mine(world, hours * MS_PER_HOUR);
+}
+
+#[when(expr = "la foreuse fonctionne pendant {int} jours")]
+fn drill_runs_days(world: &mut KernelWorld, days: i64) {
+    run_mine(world, days * MS_PER_DAY);
+}
+
+#[when(expr = "la foreuse devrait produire pendant {int} heures")]
+fn drill_should_produce(world: &mut KernelWorld, hours: i64) {
+    run_mine(world, hours * MS_PER_HOUR);
+}
+
+#[when(expr = "{int} heures du monde se sont écoulées")]
+fn world_hours_elapsed(world: &mut KernelWorld, hours: i64) {
+    run_mine(world, hours * MS_PER_HOUR);
+}
+
+#[then(expr = "le stock est égal à {int} fois le rendement horaire du modèle de foreuse")]
+fn stock_follows_yield(world: &mut KernelWorld, hours: u64) {
+    let (spec, state) = mine(world);
+    assert_eq!(state.stock_g, hours * spec.yield_g_per_h);
+}
+
+#[then("la réserve de l'astéroïde a diminué du même poids")]
+fn reserve_decreased_by_stock(world: &mut KernelWorld) {
+    let (spec, state) = mine(world);
+    assert_eq!(spec.reserve_g - state.reserve_g, state.stock_g);
+    assert_eq!(
+        state.reserve_g + state.stock_g + state.shipped_g,
+        spec.reserve_g
+    );
+}
+
+#[then(expr = "la requête de simulation est refusée avec le motif {string}")]
+fn simulation_request_refused(world: &mut KernelWorld, reason: String) {
+    assert_eq!(world.mine_refusal.as_deref(), Some(reason.as_str()));
+    let before = world.stock_before;
+    let (_, state) = mine(world);
+    assert_eq!(state.stock_g, before, "a refusal changes nothing");
+}
+
+#[then("aucune production n'est ajoutée")]
+fn nothing_produced(world: &mut KernelWorld) {
+    let (stock, reserve) = (world.stock_before, world.reserve_before);
+    assert_eq!(mine(world).1.stock_g, stock);
+    assert_eq!(mine(world).1.reserve_g, reserve);
+}
+
+#[then("la foreuse est à l'arrêt pour stock plein")]
+fn stopped_stock_full(world: &mut KernelWorld) {
+    assert_eq!(mine(world).1.drill, kernel::DrillStatus::StoppedStockFull);
+}
+
+#[then("le stock est égal à sa capacité maximale")]
+fn stock_at_capacity(world: &mut KernelWorld) {
+    let (spec, state) = mine(world);
+    assert_eq!(state.stock_g, spec.stock_capacity_g());
+}
+
+#[then("la foreuse fonctionne à nouveau")]
+fn drill_working_again(world: &mut KernelWorld) {
+    assert_eq!(mine(world).1.drill, kernel::DrillStatus::Working);
+}
+
+#[then("les pièces consommées sont retirées de la source")]
+fn parts_removed(world: &mut KernelWorld) {
+    let before = world.parts_before;
+    let (spec, state) = mine(world);
+    assert_eq!(before - state.parts_lots, spec.parts_per_repair);
+}
+
+#[then("la foreuse reste en panne : sans pièce, pas de réparation")]
+fn still_broken_without_parts(world: &mut KernelWorld) {
+    assert!(matches!(
+        mine(world).1.drill,
+        kernel::DrillStatus::Broken { .. }
+    ));
+    assert_eq!(mine(world).1.parts_lots, 0);
 }
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;

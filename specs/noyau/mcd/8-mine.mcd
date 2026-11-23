@@ -1,0 +1,31 @@
+% Vue 8 : mine de minerai brut (catalogue : astéroïde, foreuse, mine, source de pièces, valeurs sourcées).
+% Statut : proposée (dérogation limitée du 2026-11-23, à valider par JF). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; les tables de cette vue sont toutes du catalogue.
+% Principe : docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md. Chaque définition complète devient un fait de définition.
+% Contraintes et notes :
+%  - toute valeur du monde de la mine est une VALEUR_SOURCÉE : un entier, une unité, un statut et une source ;
+%  - statuts admis : RÉEL, PROJECTION, FICTION DOCUMENTÉE PROVISOIRE, SOURCE À VÉRIFIER, DÉCISION DE CONCEPTION, CHOIX FICTIF ;
+%  - la source est une clé de `docs/sources.bib`, ou « aucune » pour une décision de conception ;
+%  - masses en grammes, durées en millisecondes du monde, rendement en grammes par heure : entiers ;
+%  - la source provisoire de pièces est remplaçable sans toucher au reste : on change la ligne de SOURCE_DE_PIÈCES ;
+%  - l'état d'une mine (stock, panne, pièces restantes) n'est pas du catalogue : il viendra des faits du monde.
+
+ASTÉROÏDE: id astéroïde, désignation, classe spectrale
+CONTENIR_RÉSERVE, 11 ASTÉROÏDE, 0N VALEUR_SOURCÉE
+VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
+RENDRE, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
+
+MODÈLE_DE_MINE: id modèle de mine, désignation
+ÉQUIPER_MINE, 11 MODÈLE_DE_MINE, 0N MODÈLE_DE_FOREUSE
+MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation
+DURER_ENTRE_PANNES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
+
+STOCKER_JOURS, 11 MODÈLE_DE_MINE, 0N VALEUR_SOURCÉE
+APPROVISIONNER, 11 SOURCE_DE_PIÈCES, 0N VALEUR_SOURCÉE
+MULTIPLIER_FIABILITÉ, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
+DURER_RÉPARATION, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
+
+SOURCE_DE_PIÈCES: id source de pièces, désignation
+CONSOMMER_PIÈCES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
+:
+:

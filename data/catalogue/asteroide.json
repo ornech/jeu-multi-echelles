@@ -1,0 +1,8 @@
+[
+  {
+    "id": "asteroide-s-reel",
+    "designation": "asteroide.s_reel",
+    "classe_spectrale": "S",
+    "contenir_reserve": "val-reserve-s1"
+  }
+]

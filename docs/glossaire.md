@@ -362,3 +362,10 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | sources de données (contenu des fichiers lu en mémoire, avant vérification) | `Sources` |
 | emplacement des fichiers (schémas de table, catalogue, monde de référence) | `Layout` |
 | erreur de chargement (cause sans texte, fichier, ligne, colonne) | `LoadError` |
+
+| astéroïde (corps minier du catalogue ; classe spectrale et réserve finie en grammes) | `asteroid` |
+| modèle de foreuse (rendement, fiabilité, réparation, pièces par réparation) | `drill model` |
+| modèle de mine (foreuse emportée, capacité du stock en jours de production) | `mine model` |
+| source de pièces (provisoire ; lots de pièces disponibles) | `parts source` |
+| spécification de mine (valeurs entières lues du catalogue pour une mine) | `MineSpec` |
+| état de mine (réserve, stock, expédié, pièces, état de la foreuse) | `MineState` |

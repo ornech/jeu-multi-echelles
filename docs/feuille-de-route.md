@@ -45,8 +45,8 @@ flowchart LR
 | 6 | Hasard à compteur : code, tests, puis correction de la spécification | specs/noyau/hasard-a-compteur.md |  |
 | 7 | Temps logique et ticks : plan de code validé par JF (tests reportés au monde jouet : TL-T09) | - | à faire |
 | 8 | Temps logique et ticks : code, tests, puis correction de la spécification | specs/noyau/temps-logique-et-ticks.md |  |
-| 9 | Journal et instantanés : plan de code validé par JF (tests reportés au monde jouet : JI-T04) | - | à faire |
-| 10 | Journal et instantanés : code, tests, puis correction de la spécification | specs/noyau/journal-et-instantanes.md |  |
+| 9 | FactLog et instantanés : plan de code validé par JF (tests reportés au monde jouet : JI-T04) | - | à faire |
+| 10 | FactLog et instantanés : code, tests, puis correction de la spécification | specs/noyau/journal-et-instantanes.md |  |
 | 11 | Monde jouet minimal de bout en bout : spécification (3 000 mots au plus) puis code ; reçoit HC-T09, TL-T09, JI-T04, CO-T13 | - | à écrire |
 | 12 | Conservation : plan, code et tests, avant l'étape 15 (critère G1, CO-T11 ; test reporté au monde jouet : CO-T13) | specs/noyau/conservation.md |  |
 | 13 | Entités (identifiants) : spécifiées au moment où le monde jouet les exige | specs/noyau/entites.md |  |
@@ -86,11 +86,11 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 
 ### Phase 1 — Noyau minimal
 
-- **Objectif** : un squelette qui marche (hasard, temps, journal, monde jouet minimal, de bout en bout), sans interface, puis la porte G1 ; méthode : `docs/decisions/2026-11-22-methode-juste-a-temps.md`.
+- **Objectif** : un squelette qui marche (hasard, temps, FactLog, monde jouet minimal, de bout en bout), sans interface, puis la porte G1 ; méthode : `docs/decisions/2026-11-22-methode-juste-a-temps.md`.
 - **Livrables** : boucle de ticks logiques ; hasard à compteur ; entités = identifiants ; journal de faits et instantanés ; régimes temporels ; règles « jouets » sans prétention de réalisme.
 - **Exigences couvertes** : A1, A2, A4, A6, A7, A12 (noyau : aucune chaîne affichable).
 - **Porte G1** :
-  - même graine = même journal ;
+  - même graine = même FactLog ;
   - le rejeu depuis un instantané donne le même état que le rejeu complet ;
   - les invariants de conservation tiennent sur une longue exécution : 10 ans du monde sur 20 graines, avec une version d'un an du monde en intégration continue ;
   - le banc d'essai de charge atteint les cibles suivantes : 100 000 entités ; 10 ans du monde en une heure au plus sur la machine de référence (à nommer) ; rejeu complet au moins aussi rapide que la génération ; rejeu depuis un instantané d'un mois du monde en une minute au plus.

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "val-reserve-s1",
+    "valeur": 10000000000,
+    "unite": "g",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
+    "id": "val-rendement-foreuse",
+    "valeur": 112500,
+    "unite": "g/h",
+    "statut": "PROJECTION",
+    "source": "mueller2016rassor"
+  },
+  {
+    "id": "val-mtbf-base-foreuse",
+    "valeur": 203292000,
+    "unite": "ms",
+    "statut": "SOURCE À VÉRIFIER",
+    "source": "sekgetho2025reliability"
+  },
+  {
+    "id": "val-facteur-fiabilite",
+    "valeur": 40,
+    "unite": "facteur",
+    "statut": "FICTION DOCUMENTÉE PROVISOIRE",
+    "source": "aucune"
+  },
+  {
+    "id": "val-reparation-foreuse",
+    "valeur": 7200000,
+    "unite": "ms",
+    "statut": "FICTION DOCUMENTÉE PROVISOIRE",
+    "source": "rahimdel2024drilling"
+  },
+  {
+    "id": "val-pieces-par-reparation",
+    "valeur": 1,
+    "unite": "lot",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
+    "id": "val-pieces-initiales",
+    "valeur": 100,
+    "unite": "lot",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
+    "id": "val-stock-jours",
+    "valeur": 60,
+    "unite": "jour",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  }
+]

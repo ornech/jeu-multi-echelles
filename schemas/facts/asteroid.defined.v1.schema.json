@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/asteroid.defined.v1.schema.json",
+  "title": "asteroid.defined",
+  "description": "Definition of an asteroid with its finite reserve.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "asteroid",
+    "designation",
+    "spectral_class",
+    "reserve_g",
+    "reason"
+  ],
+  "properties": {
+    "asteroid": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "spectral_class": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Spectral class (Bus-DeMeo)."
+    },
+    "reserve_g": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Finite reserve of ore, in grams."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

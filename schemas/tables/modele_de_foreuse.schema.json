@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "modele_de_foreuse",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "consommer_pieces": {
+      "type": "string",
+      "minLength": 1
+    },
+    "durer_entre_pannes": {
+      "type": "string",
+      "minLength": 1
+    },
+    "durer_reparation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "multiplier_fiabilite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rendre": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "consommer_pieces",
+    "durer_entre_pannes",
+    "durer_reparation",
+    "multiplier_fiabilite",
+    "rendre"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {
+    "consommer_pieces": "valeur_sourcee",
+    "durer_entre_pannes": "valeur_sourcee",
+    "durer_reparation": "valeur_sourcee",
+    "multiplier_fiabilite": "valeur_sourcee",
+    "rendre": "valeur_sourcee"
+  },
+  "x-unique": []
+}

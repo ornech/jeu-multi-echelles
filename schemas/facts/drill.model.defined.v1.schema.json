@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/drill.model.defined.v1.schema.json",
+  "title": "drill.model.defined",
+  "description": "Definition of a drill model; values come from sourced catalogue rows.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "drill_model",
+    "designation",
+    "yield_g_per_h",
+    "base_mtbf_ms",
+    "reliability_factor",
+    "repair_ms",
+    "parts_per_repair",
+    "reason"
+  ],
+  "properties": {
+    "drill_model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "yield_g_per_h": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Ore extracted per hour of work, in grams."
+    },
+    "base_mtbf_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Base time between failures, in world milliseconds."
+    },
+    "reliability_factor": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Integer factor applied to the base time between failures."
+    },
+    "repair_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Repair duration, in world milliseconds."
+    },
+    "parts_per_repair": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lots of parts consumed by one repair."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

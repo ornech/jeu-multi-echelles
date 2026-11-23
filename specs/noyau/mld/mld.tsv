@@ -8,6 +8,10 @@ ANNOTATION	note			normal_attribute	False
 ANNOTATION	tick			normal_attribute	False					
 ANNOTATION	id entrée	!		foreign_key	False	ENTRÉE	ENTRÉE	ANNOTER		
 ANNOTATION	id personnage	!		foreign_key	False	PERSONNAGE	PERSONNAGE	RÉDIGER_ANNOTATION		
+ASTÉROÏDE	id astéroïde	!		primary_key	True					
+ASTÉROÏDE	désignation			normal_attribute	False					
+ASTÉROÏDE	classe spectrale			normal_attribute	False					
+ASTÉROÏDE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	CONTENIR_RÉSERVE		
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
 COMPOSANT	id composant	!		primary_key	True					
@@ -45,6 +49,17 @@ LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	CONTRÔLER_LIEU		
 MÉMOIRE	id mémoire	!		primary_key	True					
 MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
+MODÈLE_DE_FOREUSE	id modèle de foreuse	!		primary_key	True					
+MODÈLE_DE_FOREUSE	désignation			normal_attribute	False					
+MODÈLE_DE_FOREUSE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	CONSOMMER_PIÈCES		
+MODÈLE_DE_FOREUSE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	DURER_ENTRE_PANNES		
+MODÈLE_DE_FOREUSE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	DURER_RÉPARATION		
+MODÈLE_DE_FOREUSE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	MULTIPLIER_FIABILITÉ		
+MODÈLE_DE_FOREUSE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	RENDRE		
+MODÈLE_DE_MINE	id modèle de mine	!		primary_key	True					
+MODÈLE_DE_MINE	désignation			normal_attribute	False					
+MODÈLE_DE_MINE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	STOCKER_JOURS		
+MODÈLE_DE_MINE	id modèle de foreuse	!		foreign_key	False	MODÈLE_DE_FOREUSE	MODÈLE_DE_FOREUSE	ÉQUIPER_MINE		
 MODÈLE_DE_ROBOT	id modèle de robot	!		primary_key	True					
 MODÈLE_DE_ROBOT	désignation			normal_attribute	False					
 MODÈLE_D_ÉQUIPEMENT	id modèle d équipement	!		primary_key	True					
@@ -112,6 +127,9 @@ SEGMENT_TRAJECTOIRE	état cinématique			normal_attribute	False
 SEGMENT_TRAJECTOIRE	manœuvre			normal_attribute	False					
 SEGMENT_TRAJECTOIRE	id vaisseau	?	1	foreign_key	False	VAISSEAU	VAISSEAU	EN_VOL		
 SEGMENT_TRAJECTOIRE	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	SUIVRE		
+SOURCE_DE_PIÈCES	id source de pièces	!		primary_key	True					
+SOURCE_DE_PIÈCES	désignation			normal_attribute	False					
+SOURCE_DE_PIÈCES	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	APPROVISIONNER		
 STATUTS	id statuts	!		primary_key	True					
 STATUTS	chef			normal_attribute	False					
 STATUTS	intérim			normal_attribute	False					
@@ -143,6 +161,11 @@ VAISSEAU	id équipage	?	2	foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	EXPLOITER
 VAISSEAU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_PAR_ORGANISATION		
 VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_PAR_PERSONNAGE		
 VAISSEAU	id type de vaisseau	!		foreign_key	False	TYPE_DE_VAISSEAU	TYPE_DE_VAISSEAU	ÊTRE_DE_TYPE		
+VALEUR_SOURCÉE	id valeur sourcée	!		primary_key	True					
+VALEUR_SOURCÉE	valeur			normal_attribute	False					
+VALEUR_SOURCÉE	unité			normal_attribute	False					
+VALEUR_SOURCÉE	statut			normal_attribute	False					
+VALEUR_SOURCÉE	source			normal_attribute	False					
 VERSION_DE_MODÈLE_DE_ROBOT	id version de modèle de robot	!		primary_key	True					
 VERSION_DE_MODÈLE_DE_ROBOT	numéro de version			normal_attribute	False					
 VERSION_DE_MODÈLE_DE_ROBOT	id modèle de robot	!		foreign_key	False	MODÈLE_DE_ROBOT	MODÈLE_DE_ROBOT	VERSIONNER

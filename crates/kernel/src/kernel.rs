@@ -328,6 +328,10 @@ impl Kernel {
             | FactPayload::EquipmentModelDefined { .. }
             | FactPayload::VesselTypeDefined { .. }
             | FactPayload::RobotModelDefined { .. }
+            | FactPayload::AsteroidDefined { .. }
+            | FactPayload::DrillModelDefined { .. }
+            | FactPayload::MineModelDefined { .. }
+            | FactPayload::PartsSourceDefined { .. }
             | FactPayload::RobotModelVersionDefined { .. }
             | FactPayload::LogbookEntryCategoryDefined { .. }
             | FactPayload::InterfaceTypeDefined { .. }

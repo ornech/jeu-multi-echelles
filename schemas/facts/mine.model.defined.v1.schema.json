@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/mine.model.defined.v1.schema.json",
+  "title": "mine.model.defined",
+  "description": "Definition of a mine model: its drill model and its stock capacity.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mine_model",
+    "designation",
+    "drill_model",
+    "stock_days",
+    "reason"
+  ],
+  "properties": {
+    "mine_model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "drill_model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Drill model that equips the mine."
+    },
+    "stock_days": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Stock capacity, in days of production."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

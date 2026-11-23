@@ -280,6 +280,40 @@ pub enum FactPayload {
         planned_systems: Vec<PlannedSystem>,
         reason: String,
     },
+    /// `asteroid.defined` v1.
+    AsteroidDefined {
+        asteroid: String,
+        designation: String,
+        spectral_class: String,
+        reserve_g: u64,
+        reason: String,
+    },
+    /// `drill.model.defined` v1.
+    DrillModelDefined {
+        drill_model: String,
+        designation: String,
+        yield_g_per_h: u64,
+        base_mtbf_ms: u64,
+        reliability_factor: u64,
+        repair_ms: u64,
+        parts_per_repair: u64,
+        reason: String,
+    },
+    /// `mine.model.defined` v1.
+    MineModelDefined {
+        mine_model: String,
+        designation: String,
+        drill_model: String,
+        stock_days: u64,
+        reason: String,
+    },
+    /// `parts_source.defined` v1.
+    PartsSourceDefined {
+        parts_source: String,
+        designation: String,
+        initial_lots: u64,
+        reason: String,
+    },
     /// `robot.model.defined` v1.
     RobotModelDefined {
         robot_model: String,
@@ -396,6 +430,40 @@ enum FactPayloadByType {
         vessel_type: String,
         designation: String,
         planned_systems: Vec<PlannedSystem>,
+        reason: String,
+    },
+    #[serde(rename = "asteroid.defined")]
+    AsteroidDefined {
+        asteroid: String,
+        designation: String,
+        spectral_class: String,
+        reserve_g: u64,
+        reason: String,
+    },
+    #[serde(rename = "drill.model.defined")]
+    DrillModelDefined {
+        drill_model: String,
+        designation: String,
+        yield_g_per_h: u64,
+        base_mtbf_ms: u64,
+        reliability_factor: u64,
+        repair_ms: u64,
+        parts_per_repair: u64,
+        reason: String,
+    },
+    #[serde(rename = "mine.model.defined")]
+    MineModelDefined {
+        mine_model: String,
+        designation: String,
+        drill_model: String,
+        stock_days: u64,
+        reason: String,
+    },
+    #[serde(rename = "parts_source.defined")]
+    PartsSourceDefined {
+        parts_source: String,
+        designation: String,
+        initial_lots: u64,
         reason: String,
     },
     #[serde(rename = "robot.model.defined")]
@@ -559,6 +627,10 @@ impl FactPayload {
             FactPayload::EquipmentModelDefined { .. } => "equipment.model.defined",
             FactPayload::VesselTypeDefined { .. } => "vessel.type.defined",
             FactPayload::RobotModelDefined { .. } => "robot.model.defined",
+            FactPayload::AsteroidDefined { .. } => "asteroid.defined",
+            FactPayload::DrillModelDefined { .. } => "drill.model.defined",
+            FactPayload::MineModelDefined { .. } => "mine.model.defined",
+            FactPayload::PartsSourceDefined { .. } => "parts_source.defined",
             FactPayload::RobotModelVersionDefined { .. } => "robot.model_version.defined",
             FactPayload::LogbookEntryCategoryDefined { .. } => "logbook.entry_category.defined",
             FactPayload::InterfaceTypeDefined { .. } => "interface.type.defined",
@@ -605,6 +677,10 @@ impl FactPayload {
             | FactPayload::EquipmentModelDefined { reason, .. }
             | FactPayload::VesselTypeDefined { reason, .. }
             | FactPayload::RobotModelDefined { reason, .. }
+            | FactPayload::AsteroidDefined { reason, .. }
+            | FactPayload::DrillModelDefined { reason, .. }
+            | FactPayload::MineModelDefined { reason, .. }
+            | FactPayload::PartsSourceDefined { reason, .. }
             | FactPayload::RobotModelVersionDefined { reason, .. }
             | FactPayload::LogbookEntryCategoryDefined { reason, .. }
             | FactPayload::InterfaceTypeDefined { reason, .. } => Some(reason),
@@ -620,6 +696,10 @@ impl FactPayload {
             FactPayload::EquipmentModelDefined { .. }
                 | FactPayload::VesselTypeDefined { .. }
                 | FactPayload::RobotModelDefined { .. }
+                | FactPayload::AsteroidDefined { .. }
+                | FactPayload::DrillModelDefined { .. }
+                | FactPayload::MineModelDefined { .. }
+                | FactPayload::PartsSourceDefined { .. }
                 | FactPayload::RobotModelVersionDefined { .. }
                 | FactPayload::LogbookEntryCategoryDefined { .. }
                 | FactPayload::InterfaceTypeDefined { .. }

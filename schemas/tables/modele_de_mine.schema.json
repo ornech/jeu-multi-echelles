@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "modele_de_mine",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stocker_jours": {
+      "type": "string",
+      "minLength": 1
+    },
+    "equiper_mine": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "stocker_jours",
+    "equiper_mine"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-references": {
+    "stocker_jours": "valeur_sourcee",
+    "equiper_mine": "modele_de_foreuse"
+  },
+  "x-unique": []
+}

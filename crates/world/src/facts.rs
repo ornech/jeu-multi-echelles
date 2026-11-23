@@ -84,6 +84,27 @@ fn kind_of(nature: &str) -> Value {
     }
 }
 
+/// The number of a sourced value (`valeur_sourcee`) designated by the column
+/// `col` of `r`. The value must carry a status and a source: the schema only
+/// requires the identifier, so the loader does.
+fn sourced(src: &Sources, r: &Row, col: &str) -> Result<u64, LoadError> {
+    let id = r.text(col)?;
+    let v = each(&src.catalogue, "valeur_sourcee")
+        .find(|v| same(v.row, "id", &id))
+        .ok_or_else(|| r.bad(col))?;
+    for needed in ["statut", "source"] {
+        if v.row[needed].as_str().is_none_or(str::is_empty) {
+            return Err(LoadError::at(
+                Cause::ValueWithoutStatusOrSource,
+                v.file,
+                Some(v.line),
+                Some(needed),
+            ));
+        }
+    }
+    v.number("valeur")
+}
+
 /// Definition facts, in the order of `specs/noyau/catalogue-du-monde.md` §6.
 fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     let c = &src.catalogue;
@@ -184,6 +205,41 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
             json!({"robot_model": r.text("versionner")?, "model_version": version,
                    "version_number": r.number("numero_de_version")?, "protocol": protocol,
                    "reason": reason}),
+        )?);
+    }
+    for r in each(c, "asteroide") {
+        out.push(typed(
+            "asteroid.defined",
+            json!({"asteroid": r.text("id")?, "designation": r.text("designation")?,
+                   "spectral_class": r.text("classe_spectrale")?,
+                   "reserve_g": sourced(src, &r, "contenir_reserve")?, "reason": reason}),
+        )?);
+    }
+    for r in each(c, "modele_de_foreuse") {
+        out.push(typed(
+            "drill.model.defined",
+            json!({"drill_model": r.text("id")?, "designation": r.text("designation")?,
+                   "yield_g_per_h": sourced(src, &r, "rendre")?,
+                   "base_mtbf_ms": sourced(src, &r, "durer_entre_pannes")?,
+                   "reliability_factor": sourced(src, &r, "multiplier_fiabilite")?,
+                   "repair_ms": sourced(src, &r, "durer_reparation")?,
+                   "parts_per_repair": sourced(src, &r, "consommer_pieces")?,
+                   "reason": reason}),
+        )?);
+    }
+    for r in each(c, "modele_de_mine") {
+        out.push(typed(
+            "mine.model.defined",
+            json!({"mine_model": r.text("id")?, "designation": r.text("designation")?,
+                   "drill_model": r.text("equiper_mine")?,
+                   "stock_days": sourced(src, &r, "stocker_jours")?, "reason": reason}),
+        )?);
+    }
+    for r in each(c, "source_de_pieces") {
+        out.push(typed(
+            "parts_source.defined",
+            json!({"parts_source": r.text("id")?, "designation": r.text("designation")?,
+                   "initial_lots": sourced(src, &r, "approvisionner")?, "reason": reason}),
         )?);
     }
     Ok(out)

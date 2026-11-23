@@ -15,6 +15,7 @@ mod fact;
 mod fact_log;
 mod intent;
 mod kernel;
+mod mine;
 mod protocol;
 mod query;
 mod registry;
@@ -30,6 +31,7 @@ pub use fact::{
 pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
 pub use kernel::{GenesisError, IntentStatus, Kernel, SubmitError};
+pub use mine::{DrillStatus, MineError, MineSpec, MineState};
 pub use protocol::ParamSource;
 pub use query::{
     AuthorView, ClaimView, ContentView, EntryView, LogbookView, NamedEntity, ParamView,

@@ -61,6 +61,8 @@ pub enum Cause {
     PlaceWithoutName,
     /// A character has no name (world data, not translated).
     CharacterWithoutName,
+    /// A sourced value has no status or no source (a value of the world is never anonymous).
+    ValueWithoutStatusOrSource,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// The kernel refused the facts.
@@ -94,6 +96,7 @@ impl Cause {
             Cause::PlaceNamedTwice => "world.place_named_twice",
             Cause::PlaceWithoutName => "world.place_without_name",
             Cause::CharacterWithoutName => "world.character_without_name",
+            Cause::ValueWithoutStatusOrSource => "world.value_without_status_or_source",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::Genesis(_) => "world.genesis_refused",
         }
