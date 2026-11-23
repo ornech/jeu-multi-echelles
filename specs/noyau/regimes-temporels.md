@@ -59,7 +59,7 @@ Statut des paramètres : **DÉCISION DE CONCEPTION** (le choix de la méthode et
 4. Facteur `a = ∏ c_j` sur les bits `j` de `f` à 1, où `c_j = 2^(−2^(−j))` pour `j = 1..48`, en virgule fixe `Q0.64` (u64) ; produit sur 128 bits, chaque multiplication suivie d'un décalage de 64 bits (troncature).
 5. Valeur lue = `|v₀| · a · 2^(−n)`, arrondie **au plus proche, égalité s'éloignant de zéro**, puis signe de `v₀`.
 
-La « table » est donc de **48 constantes** (`c_1 … c_48`), sans interpolation. Autotest de la table (sans référence externe) : `c_j² = c_{j−1}` à une unité de la dernière décimale près (`|c_j² − c_{j−1}·2^64| ≤ 2^64` en `Q0.128`, vrai si chaque `c_j` est arrondie au plus proche), avec `c_0 = 1/2`.
+La « table » est donc de **48 constantes** (`c_1 … c_48`), sans interpolation. Autotest de la table (sans référence externe) : `c_j² = c_{j−1}` à une unité de la dernière décimale près (`|c_j² − c_{j−1}·2^64| ≤ 1,5·2^64` en `Q0.128` : si chaque `c_j` est arrondie au plus proche, l'erreur de `c_j²` est au plus `2^64` et celle de `c_{j−1}·2^64` au plus `0,5·2^64`), avec `c_0 = 1/2`.
 
 **Budget d'erreur** (avant arrondi final) : quantification de `f` : relative `ln 2 · 2^−48 ≈ 2,5·10⁻¹⁵` ; 48 troncatures de produit et constantes à `Q0.64` : relative au plus `≈ 10⁻¹⁷`. Avec `V_max = 2^40` (≈ 1,1·10¹²), l'erreur avant arrondi est inférieure à 0,003 unité ; l'arrondi au plus proche ajoute au plus 0,5 : total < 1, **RT-I4 tient avec une marge**. Le choix « arrondi au plus proche » (et non troncature) est ce qui permet de tenir « au plus une unité » : une troncature seule peut dépasser une unité de l'écart d'approximation.
 

@@ -22,6 +22,7 @@ mod ledger;
 mod mine;
 mod protocol;
 mod query;
+mod regimes;
 mod registry;
 mod rng;
 mod snapshot;
@@ -50,6 +51,10 @@ pub use protocol::ParamSource;
 pub use query::{
     AuthorView, ClaimView, ContentView, EntryView, LogbookView, NamedEntity, ParamView,
     PositionView, QueryRefusal,
+};
+pub use regimes::{
+    Accumulation, AccumulationError, DECAY_TABLE, DECAY_VALUE_MAX, DecayError, DecayState,
+    EvaluationCounter, HalfLife,
 };
 pub use registry::ParamKind;
 pub use rng::{

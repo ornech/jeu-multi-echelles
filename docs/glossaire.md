@@ -44,6 +44,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | ancrage (valeur et instant d'une dissipation, fixés par un fait) | `Anchor` |
 | état de dissipation (ancrage et demi-vie) | `DecayState` |
 | compteur d'évaluations (hors état et hors empreinte) | `EvaluationCounter` |
+| refus de calcul de dissipation / d'accumulation | `DecayError` / `AccumulationError` |
+| table des constantes `2^(−2^(−j))` de la dissipation (constantes mathématiques) | `DECAY_TABLE` |
+| module maximal d'une valeur d'ancrage (`2^40`) | `DECAY_VALUE_MAX` |
 | graine | `Seed` |
 | tirage (hasard à compteur) | `Draw` |
 | cohorte | `Cohort` |
