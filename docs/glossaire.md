@@ -386,3 +386,6 @@ Statut : provisoire, introduits avec l'étape 13 (`specs/noyau/entites.md`).
 | fait de création d'une entité | `entity.created` |
 | fait de disparition d'une entité | `entity.destroyed` |
 | fait d'attribution d'un bloc d'identifiants à une région | `region.id_block_assigned` |
+| entités d'une région (vivantes, pierres tombales, allocateur) | `RegionEntities` |
+| identifiant de motif (motif nommé d'un registre, entier ; jamais un texte) | `ReasonId` |
+| refus de cycle de vie (région pleine, entité non vivante, quantités détenues) | `LifecycleError` |
