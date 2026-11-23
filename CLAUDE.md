@@ -14,7 +14,7 @@ AUCUN code sans spécification validée par JF dans `specs/`.
 Méthode : spécification juste à temps, un module à la fois (`docs/decisions/2026-11-22-methode-juste-a-temps.md`).
 Plafond : environ 3 000 mots par spécification de module ; au-delà, découper.
 Formats : Markdown = le pourquoi, Gherkin (`.feature`) = ce qui est attendu, tests Rust = garanties techniques ; un fait à un seul endroit (`docs/decisions/2026-11-22-methode-juste-a-temps.md`, section 6).
-L'outil d'état est abandonné (`specs/outils/etat-du-projet.md`, statut abandonnée) : aucun travail dessus.
+L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : aucun travail dessus.
 
 ## Règles non négociables
 - Règles de jeu : constitution et frontière `regles/` / `.feature` / décision dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`. Aucune règle sans source ; seule exception : la fiction documentée, provisoire (voir « Portée du réalisme »).

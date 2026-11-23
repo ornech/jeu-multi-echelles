@@ -3,7 +3,7 @@
 - **Date** : 2026-11-22
 - **Statut** : acceptée
 - **Modifie** : `2026-11-20-arbitrages-cas-usage.md` (section 5, feuille de route : ordre des étapes de la phase 1)
-- **Concerne** : `docs/feuille-de-route.md` (étape en cours, tableau « De la décision au code », objectif de la phase 1) ; `docs/architecture.md` §3 (méthode) ; `CLAUDE.md` (plafond des spécifications, abandon de l'outil d'état) ; `specs/outils/etat-du-projet.md` (abandonnée) ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md` (frontière des règles)
+- **Concerne** : `docs/feuille-de-route.md` (étape en cours, tableau « De la décision au code », objectif de la phase 1) ; `docs/architecture.md` §3 (méthode) ; `CLAUDE.md` (plafond des spécifications, abandon de l'outil d'état) ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md` (frontière des règles)
 - **Origine** : décisions de JF du 2026-11-22
 
 ## 1. Problème
@@ -16,7 +16,7 @@ La feuille de route ordonnait la phase 1 ainsi : spécifier tout le noyau minima
 
 **D2. Plafond : environ 3 000 mots par spécification de module.** Au-delà, la spécification est découpée. Le plafond s'applique à la rédaction d'une spécification et à sa correction après le code, pas rétroactivement aux spécifications existantes tant que leur module n'est pas repris.
 
-**D3. L'outil d'état est abandonné.** `tools/etat.py`, ses tests, son hook et `docs/etat.html` sont supprimés. `specs/outils/etat-du-projet.md` passe au statut abandonnée et reste comme document historique, sans autre modification.
+**D3. L'outil d'état est abandonné.** `tools/etat.py`, ses tests, son hook et `docs/etat.html` sont supprimés. Sa spécification est supprimée (décision de JF du 2026-11-23, qui remplace ici « reste comme document historique »).
 
 **D4. Objectif de la phase 1 : un squelette qui marche** (hasard, temps, journal, monde jouet minimal, de bout en bout) [@cockburn2004crystalclear], puis la porte G1.
 
