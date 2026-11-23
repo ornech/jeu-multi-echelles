@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/entity.created.v1.schema.json",
+  "title": "entity.created v1 (payload)",
+  "description": "An entity appeared in a region. Fact of the world, written by the world engine (specs/noyau/entites.md, EN-E07, Q6). Self-contained: the identifier, the region, the reason and the initial components are all here. The tick of the creation is the tick of the fact envelope.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "entity",
+    "region",
+    "reason",
+    "components"
+  ],
+  "properties": {
+    "entity": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Entity identifier (64-bit unsigned integer) allocated by the region from its blocks."
+    },
+    "region": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Identifier of the region that allocated the entity."
+    },
+    "reason": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Identifier of a named reason of a registry in data (A12). Never a displayable text."
+    },
+    "components": {
+      "type": "object",
+      "description": "Initial components: component name (identifier) to integer value. Integers only: no float, no displayable text.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "integer"
+      }
+    }
+  }
+}

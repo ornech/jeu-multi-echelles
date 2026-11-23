@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/entity.destroyed.v1.schema.json",
+  "title": "entity.destroyed v1 (payload)",
+  "description": "An entity vanished. Fact of the world, written by the world engine (specs/noyau/entites.md, EN-E07, Q6). Quantities held were settled beforehand by conservation facts (CO-I2). The tick of the disappearance is the tick of the fact envelope and of the tombstone.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "entity",
+    "region",
+    "reason"
+  ],
+  "properties": {
+    "entity": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Entity identifier (64-bit unsigned integer) of the entity that vanished. It is never allocated again."
+    },
+    "region": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Identifier of the region that held the entity."
+    },
+    "reason": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295,
+      "description": "Identifier of a named reason of a registry in data (A12). Never a displayable text."
+    }
+  }
+}

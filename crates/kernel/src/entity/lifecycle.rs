@@ -46,18 +46,68 @@ impl From<AllocError> for LifecycleError {
 }
 
 /// The living entities, the tombstones and the allocator of one region.
-/// Ordered tables, never hashed (EN-E06).
+/// Ordered tables, never hashed (EN-E06). The index of the deadlines is not
+/// serialized: it is rebuilt from the deadlines (EN-E11), so the fingerprint
+/// of the state does not count it twice.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RegionEntitiesRaw")]
 pub struct RegionEntities {
     allocator: RegionAllocator,
     living: BTreeSet<EntityId>,
+    #[serde(with = "super::pairs")]
     tombstones: BTreeMap<EntityId, Tombstone>,
     max_living: u64,
     /// Wake-up deadline per entity (EN-E10).
+    #[serde(with = "super::pairs")]
     deadlines: BTreeMap<EntityId, u64>,
     /// Index of the deadlines, ordered by (deadline tick, identifier). Always
-    /// consistent with `deadlines`; rebuilt from it after a restore (EN-E11).
+    /// consistent with `deadlines`.
+    #[serde(skip_serializing)]
     schedule: BTreeSet<(u64, EntityId)>,
+}
+
+/// Unvalidated form of `RegionEntities`: what a snapshot contains.
+#[derive(Deserialize)]
+struct RegionEntitiesRaw {
+    allocator: RegionAllocator,
+    living: BTreeSet<EntityId>,
+    #[serde(with = "super::pairs")]
+    tombstones: BTreeMap<EntityId, Tombstone>,
+    max_living: u64,
+    #[serde(with = "super::pairs")]
+    deadlines: BTreeMap<EntityId, u64>,
+}
+
+impl TryFrom<RegionEntitiesRaw> for RegionEntities {
+    type Error = &'static str;
+
+    /// Refuses an incoherent snapshot (EN-E11): an identifier never handed
+    /// out, living and vanished at once, a deadline for a non-living entity,
+    /// more living entities than the maximum. Rebuilds the index of deadlines.
+    fn try_from(raw: RegionEntitiesRaw) -> Result<RegionEntities, &'static str> {
+        if raw.living.len() as u64 > raw.max_living {
+            return Err("more living entities than the maximum");
+        }
+        let known = |id: &EntityId| raw.allocator.was_allocated(*id);
+        if !raw.living.iter().all(known) || !raw.tombstones.keys().all(known) {
+            return Err("entity identifier never allocated by the region");
+        }
+        if raw.living.iter().any(|id| raw.tombstones.contains_key(id)) {
+            return Err("entity both living and vanished");
+        }
+        if raw.deadlines.keys().any(|id| !raw.living.contains(id)) {
+            return Err("deadline of an entity that is not living");
+        }
+        let schedule = raw.deadlines.iter().map(|(&id, &d)| (d, id)).collect();
+        Ok(RegionEntities {
+            allocator: raw.allocator,
+            living: raw.living,
+            tombstones: raw.tombstones,
+            max_living: raw.max_living,
+            deadlines: raw.deadlines,
+            schedule,
+        })
+    }
 }
 
 impl RegionEntities {
@@ -71,6 +121,10 @@ impl RegionEntities {
             deadlines: BTreeMap::new(),
             schedule: BTreeSet::new(),
         }
+    }
+
+    pub fn max_living(&self) -> u64 {
+        self.max_living
     }
 
     pub fn allocator_mut(&mut self) -> &mut RegionAllocator {
@@ -187,6 +241,10 @@ impl RegionEntities {
 /// (EN-E06, EN-I8). Only living entities may hold a component.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentTable<C> {
+    #[serde(
+        with = "super::pairs",
+        bound(serialize = "C: Serialize", deserialize = "C: Deserialize<'de>")
+    )]
     rows: BTreeMap<EntityId, C>,
 }
 

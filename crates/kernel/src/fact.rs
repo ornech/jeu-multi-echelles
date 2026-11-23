@@ -372,6 +372,23 @@ pub enum FactPayload {
         region_tick: u64,
         state_hash: String,
     },
+    /// `entity.created` v1 (`specs/noyau/entites.md`, EN-E07, Q6): an entity
+    /// appeared in a region. Self-contained: identifier, region, reason (the
+    /// identifier of a registry entry, never text) and initial components (integers).
+    EntityCreated {
+        entity: EntityId,
+        region: u64,
+        reason: u32,
+        components: BTreeMap<String, i64>,
+    },
+    /// `entity.destroyed` v1: an entity vanished; its tombstone keeps the tick and the reason.
+    EntityDestroyed {
+        entity: EntityId,
+        region: u64,
+        reason: u32,
+    },
+    /// `region.id_block_assigned` v1 (EN-E13): a block of identifiers handed to a region.
+    RegionIdBlockAssigned { region: u64, first: u64, size: u64 },
     /// `robot.model_version.installed` v1: dated act, never automatic.
     RobotModelVersionInstalled {
         robot: EntityId,
@@ -535,6 +552,21 @@ enum FactPayloadByType {
         region_tick: u64,
         state_hash: String,
     },
+    #[serde(rename = "entity.created")]
+    EntityCreated {
+        entity: EntityId,
+        region: u64,
+        reason: u32,
+        components: BTreeMap<String, i64>,
+    },
+    #[serde(rename = "entity.destroyed")]
+    EntityDestroyed {
+        entity: EntityId,
+        region: u64,
+        reason: u32,
+    },
+    #[serde(rename = "region.id_block_assigned")]
+    RegionIdBlockAssigned { region: u64, first: u64, size: u64 },
     #[serde(rename = "robot.model_version.installed")]
     RobotModelVersionInstalled {
         robot: EntityId,
@@ -663,6 +695,9 @@ impl FactPayload {
             FactPayload::LogbookEntryCategoryDefined { .. } => "logbook.entry_category.defined",
             FactPayload::InterfaceTypeDefined { .. } => "interface.type.defined",
             FactPayload::WorldCreationReasonDefined { .. } => "world.creation_reason.defined",
+            FactPayload::EntityCreated { .. } => "entity.created",
+            FactPayload::EntityDestroyed { .. } => "entity.destroyed",
+            FactPayload::RegionIdBlockAssigned { .. } => "region.id_block_assigned",
             FactPayload::RobotModelVersionInstalled { .. } => "robot.model_version.installed",
             FactPayload::CharacterControlAssigned { .. } => "character.control.assigned",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
@@ -751,7 +786,13 @@ impl FactPayload {
     pub fn is_emitted_by_world_engine(&self) -> bool {
         self.is_creation()
             || self.is_definition()
-            || matches!(self, FactPayload::VesselDepartureOccurred { .. })
+            || matches!(
+                self,
+                FactPayload::VesselDepartureOccurred { .. }
+                    | FactPayload::EntityCreated { .. }
+                    | FactPayload::EntityDestroyed { .. }
+                    | FactPayload::RegionIdBlockAssigned { .. }
+            )
     }
 }
 

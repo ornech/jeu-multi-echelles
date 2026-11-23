@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/region.id_block_assigned.v1.schema.json",
+  "title": "region.id_block_assigned v1 (payload)",
+  "description": "A block of consecutive entity identifiers was assigned to a region (specs/noyau/entites.md, EN-E13). First fact of the journal of a region after its header; blocks are assigned by ascending region identifier within one tick (EN-E14). The block is [first, first + size - 1].",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "region",
+    "first",
+    "size"
+  ],
+  "properties": {
+    "region": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "Identifier of the region that receives the block."
+    },
+    "first": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18446744073709551615,
+      "description": "First identifier of the block: a multiple of size."
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 18446744073709551615,
+      "description": "Number of identifiers in the block."
+    }
+  }
+}

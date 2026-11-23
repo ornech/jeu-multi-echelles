@@ -76,9 +76,40 @@ impl IdBlock {
 /// Global allocator of blocks: block number `k` is `[k * size, (k + 1) * size)`.
 /// Its counter is part of the state and of the snapshot (EN-E15).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "BlockAllocatorRaw")]
 pub struct BlockAllocator {
     block_size: u64,
     next_block: u64,
+}
+
+/// Unvalidated form of a `BlockAllocator`: what a snapshot contains.
+#[derive(Deserialize)]
+struct BlockAllocatorRaw {
+    block_size: u64,
+    next_block: u64,
+}
+
+impl TryFrom<BlockAllocatorRaw> for BlockAllocator {
+    type Error = &'static str;
+
+    /// A restored counter must describe blocks that fit in 64 bits (EN-E11).
+    fn try_from(raw: BlockAllocatorRaw) -> Result<BlockAllocator, &'static str> {
+        if raw.block_size == 0 {
+            return Err("block size is 0");
+        }
+        if raw.next_block != 0 {
+            let last = (raw.next_block - 1)
+                .checked_mul(raw.block_size)
+                .and_then(|first| first.checked_add(raw.block_size - 1));
+            if last.is_none() {
+                return Err("block counter beyond the identifier range");
+            }
+        }
+        Ok(BlockAllocator {
+            block_size: raw.block_size,
+            next_block: raw.next_block,
+        })
+    }
 }
 
 impl BlockAllocator {
@@ -132,10 +163,47 @@ impl BlockAllocator {
 /// Allocator of one region: hands out identifiers from the blocks it holds, in
 /// order, never twice (EN-E04, EN-E13).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RegionAllocatorRaw")]
 pub struct RegionAllocator {
     blocks: Vec<IdBlock>,
     block_index: usize,
     next_in_block: u64,
+}
+
+/// Unvalidated form of a `RegionAllocator`: what a snapshot contains.
+#[derive(Deserialize)]
+struct RegionAllocatorRaw {
+    blocks: Vec<IdBlock>,
+    block_index: usize,
+    next_in_block: u64,
+}
+
+impl TryFrom<RegionAllocatorRaw> for RegionAllocator {
+    type Error = &'static str;
+
+    /// Blocks must not overlap (EN-I12) and the cursor must lie inside them.
+    fn try_from(raw: RegionAllocatorRaw) -> Result<RegionAllocator, &'static str> {
+        let mut allocator = RegionAllocator::new();
+        for block in raw.blocks {
+            // `IdBlock` fields are private: a deserialized block may still be
+            // invalid (length 0, overflow), so rebuild it through `new`.
+            let block = IdBlock::new(block.first(), block.size())
+                .map_err(|_| "invalid identifier block")?;
+            allocator
+                .add_block(block)
+                .map_err(|_| "overlapping identifier blocks")?;
+        }
+        let in_range = match allocator.blocks.get(raw.block_index) {
+            Some(block) => raw.next_in_block <= block.size(),
+            None => raw.block_index == allocator.blocks.len() && raw.next_in_block == 0,
+        };
+        if !in_range {
+            return Err("allocation cursor outside the blocks");
+        }
+        allocator.block_index = raw.block_index;
+        allocator.next_in_block = raw.next_in_block;
+        Ok(allocator)
+    }
 }
 
 impl RegionAllocator {
@@ -154,6 +222,15 @@ impl RegionAllocator {
         }
         self.blocks.push(block);
         Ok(())
+    }
+
+    /// Whether `id` lies in a block of this region and was already handed out.
+    pub fn was_allocated(&self, id: EntityId) -> bool {
+        self.blocks.iter().enumerate().any(|(i, b)| {
+            b.contains(id)
+                && (i < self.block_index
+                    || (i == self.block_index && id.0 - b.first() < self.next_in_block))
+        })
     }
 
     /// The next identifier. On exhaustion the state is left untouched (EN-E16).

@@ -337,6 +337,9 @@ impl Kernel {
             | FactPayload::InterfaceTypeDefined { .. }
             | FactPayload::WorldCreationReasonDefined { .. }
             | FactPayload::RobotModelVersionInstalled { .. }
+            | FactPayload::EntityCreated { .. }
+            | FactPayload::EntityDestroyed { .. }
+            | FactPayload::RegionIdBlockAssigned { .. }
             | FactPayload::RegionCheckpointed { .. } => return Ok(()),
         };
         let fact_type = fact.fact_type();

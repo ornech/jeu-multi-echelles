@@ -265,6 +265,8 @@ Statut : provisoire, introduits avec la première règle codée de `journal_de_b
 | entité active (entité à traiter à un tick, en G1 : échéance de réveil) | `ActiveEntity` |
 | pierre tombale (identifiant, tick de disparition, motif d'une entité disparue) | `Tombstone` |
 | bloc d'identifiants (plage d'identifiants attribuée à une région par un fait journalisé) | `IdBlock` |
+| état des entités d'un monde (compteur global de blocs, entités de chaque région), reconstruit par rejeu des faits | `EntityState` |
+| refus d'une opération sur les entités (région inconnue, allocation, cycle de vie) | `EntityError` |
 | entrée du journal de bord | `LogbookEntry` |
 | contenu d'une entrée (forme robot ou forme personnage, jamais les deux ni aucune ; énumération, sur le modèle de `Owner`) | `EntryContent` |
 | identifiant de message (clé d'internationalisation, A12) | `MessageId` |
