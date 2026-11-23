@@ -51,11 +51,17 @@ impl From<world::TimeParameters> for WorldTime {
 }
 
 impl WorldTime {
-    /// Local tick for a server clock reading: `now_ms * k / region_tick_ms`, integer division
-    /// in 128 bits (no overflow, no floating point).
+    /// Local tick for a server clock reading. The clock is read here, at the server boundary,
+    /// never in the kernel: the real duration is converted with `k` (`real_to_world_ms`), then the
+    /// tick is the integer division by the tick duration (`region_tick`). A reading beyond the
+    /// 64-bit world time saturates at `u64::MAX`.
     pub fn tick_at(&self, now_ms: u64) -> u64 {
-        let ticks = u128::from(now_ms) * u128::from(self.k) / u128::from(self.region_tick_ms);
-        u64::try_from(ticks).unwrap_or(u64::MAX)
+        let Ok(duration) = kernel::TickDuration::new(self.region_tick_ms) else {
+            return u64::MAX;
+        };
+        kernel::real_to_world_ms(now_ms, self.k)
+            .and_then(|ms| kernel::region_tick(kernel::WorldTime(ms), duration))
+            .unwrap_or(u64::MAX)
     }
 }
 
