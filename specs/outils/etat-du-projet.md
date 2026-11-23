@@ -297,7 +297,7 @@ Aucune règle de jeu ; aucune source bibliographique requise. Les exigences déc
 - `docs/feuille-de-route.md` : ajouter la section « Étape en cours » au format de 3.3 (modification à faire par JF ou sur sa demande).
 - `.githooks/post-commit` : créer le hook (ET-R13 et ET-T34 à ET-T38 validés par JF le 2026-11-21) ; création à l'étape 1 du plan de code (section 12), indépendante de la Vue d'ensemble.
 - `docs/glossaire.md` : ajouter, s'ils sont absents, porte, jalon, phase, réserve à la validation ; et, pour la Vue d'ensemble, les termes de Q26 : ajoutés le 2026-11-21 (« Vue d'ensemble », « étape », « arc », « citation » ; équivalents anglais `overview`, `step`, `edge`, `citation` validés par JF le 2026-11-21).
-- Exécution sur GitHub Actions (régénération et tests de l'outil à chaque push, qui compléterait le hook local, Git n'offrant pas de hook après un push) : **non décidée**. Liée à la réserve Q7 de `specs/noyau/structure-du-depot.md` (systèmes d'exploitation et service d'intégration continue), qui doit être tranchée d'abord ; rien n'est créé en attendant.
+- Exécution sur GitHub Actions (régénération et tests de l'outil à chaque push, qui compléterait le hook local, Git n'offrant pas de hook après un push) : **non décidée**. Liée à la réserve Q7 de `specs/noyau/outillage-du-depot.md` (systèmes d'exploitation et service d'intégration continue), qui doit être tranchée d'abord ; rien n'est créé en attendant.
 - `tools/etat.py` et `tests/tools/` : code de la Vue d'ensemble (ET-R14 à ET-R21) et tests ET-T39 à ET-T64, y compris le fichier de référence de ET-T39 ; et ET-T65 à ET-T70 ; plan de la section 12 validé par JF le 2026-11-21 (étape 0 d'abord).
 
 ## 10. Réserves à la validation
@@ -376,4 +376,4 @@ Plan validé par JF le 2026-11-21. Règles communes à chaque étape :
 - Livrables : `CLAUDE.md` (organisation du dépôt, `specs/outils/`) ; mise à jour de `docs/feuille-de-route.md` sur demande de JF ; documentation de l'outil.
 - Tests : ET-T23 et ET-T64, manuels, par JF ; ET-T61.
 
-Question ouverte du plan : exécution sur GitHub Actions (section 9, non décidée ; réserve Q7 de `specs/noyau/structure-du-depot.md`).
+Question ouverte du plan : exécution sur GitHub Actions (section 9, non décidée ; réserve Q7 de `specs/noyau/outillage-du-depot.md`).
