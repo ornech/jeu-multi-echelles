@@ -18,7 +18,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 
 ## Règles non négociables
 - Règles de jeu : constitution et frontière `regles/` / `.feature` / décision dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`. Aucune règle sans source ; seule exception : la fiction documentée, provisoire (voir « Portée du réalisme »).
-- Aucune donnée du monde codée en dur : catalogues (types de vaisseaux, modèles de robots, catégories…) et état initial sont des données. Leur format et leur stockage (fichiers, base de données alimentée depuis des fichiers) ne sont pas décidés : ne pas les fixer sans décision de JF.
+- Aucune donnée du monde codée en dur : catalogues (types de vaisseaux, modèles de robots, catégories…) et état initial sont des données, transmises au noyau sous forme de faits de définition. Leur format et leur stockage (fichiers, base de données alimentée depuis des fichiers) ne sont pas décidés : ne pas les fixer sans décision de JF.
 - Chaque valeur du monde déclare son statut : RÉEL, PROJECTION, FICTION DOCUMENTÉE PROVISOIRE, SOURCE À VÉRIFIER, DÉCISION DE CONCEPTION ou CHOIX FICTIF.
 - Toute simplification est marquée provisoire : champ `provisoire` et phénomène qui la remplacera dans les données, étiquette `@simplification` dans le `.feature`. La règle est écrite sous sa forme définitive ; seule son entrée vient d'une source provisoire, remplaçable sans toucher au reste.
 - Le canal transporte des faits horodatés, jamais des coefficients. Seul le moteur du monde calcule les conséquences.
@@ -27,7 +27,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - La logique est séparée de l'affichage ; le noyau tourne sans interface.
 - Les actions sont des combinaisons de primitives (voir l'architecture), jamais des actions scriptées.
 - Chaque exigence devient un test.
-- N'écrire que le code exigé par un test ou un scénario existant : pas de code « pour plus tard », pas de code laissé en commentaire. Garde-fous mécaniques : `docs/decisions/2026-11-23-garde-fous-et-tests-massif.md`.
+- N'écrire que le code exigé par un test ou un scénario existant : pas de code « pour plus tard », pas de code laissé en commentaire. Garde-fous mécaniques prévus (décision proposée, pas encore en place) : `docs/decisions/2026-11-23-garde-fous-et-tests-massif.md`.
 
 ## Façon de travailler
 - Autonomie bornée : trancher seul tout ce qui ne modifie ni une règle du jeu, ni une valeur du monde, ni une décision acceptée, et le signaler dans le compte rendu. S'arrêter uniquement dans ces trois cas, y compris quand une ambiguïté de spécification les touche : poser alors la question, ne pas supposer.
@@ -40,7 +40,6 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - `specs/regles/` : une spécification par règle, selon `specs/_gabarit-regle.md`
 - `specs/cas-usage/` : cas d'usage de référence (tests d'acceptation)
 - `specs/noyau/` : une spécification par composant du noyau ; MCD dans `specs/noyau/mcd/`
-- `specs/outils/` : spécifications des outils de pilotage
 - `regles/` : données des règles sourcées
 - `schemas/` : schémas des tables
 - `crates/` : code Rust ; structure détaillée dans `specs/noyau/structure-du-depot.md`
