@@ -261,6 +261,10 @@ Statut : provisoire, introduits avec la première règle codée de `journal_de_b
 | Français | Anglais |
 | --- | --- |
 | identifiant d'entité (entier non signé de 64 bits, `specs/noyau/entites.md` EN-E01) | `EntityId` |
+| entité (identifiant et composants, sans référence à d'autres entités) | `Entity` |
+| entité active (entité à traiter à un tick, en G1 : échéance de réveil) | `ActiveEntity` |
+| pierre tombale (identifiant, tick de disparition, motif d'une entité disparue) | `Tombstone` |
+| bloc d'identifiants (plage d'identifiants attribuée à une région par un fait journalisé) | `IdBlock` |
 | entrée du journal de bord | `LogbookEntry` |
 | contenu d'une entrée (forme robot ou forme personnage, jamais les deux ni aucune ; énumération, sur le modèle de `Owner`) | `EntryContent` |
 | identifiant de message (clé d'internationalisation, A12) | `MessageId` |

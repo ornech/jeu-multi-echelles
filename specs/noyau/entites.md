@@ -112,7 +112,7 @@ N (nombre de graines pour les tests métamorphiques) : Q11. Les seuils numériqu
 
 ## 7. Questions
 
-Questions fermées par décision de JF du 2026-11-21 (réponses résumées) :
+Questions fermées par décision de JF (2026-11-21, sauf mention) :
 
 - **Q1, Q8** L'identifiant reste un entier de 64 bits ; l'allocation se fait par blocs attribués aux régions par un fait journalisé à leur création, premier fait après l'en-tête du journal ; une entité déplacée garde son identifiant. Attribution simultanée par identifiant de région croissant (EN-E14, à valider) ; compteur global de blocs dans l'instantané (EN-E15) ; épuisement refusé (EN-E16). Taille du bloc : donnée, à fixer après le premier banc d'essai.
 - **Q2** Jamais de réutilisation d'un identifiant.
@@ -123,14 +123,8 @@ Questions fermées par décision de JF du 2026-11-21 (réponses résumées) :
 - **Q12** Entité sans composant : autorisée, jamais active d'elle-même ; sa disparition est un fait comme les autres.
 - **Q13** L'instantané contient les tables de composants et les échéances ; l'index est reconstruit.
 
-Questions ouvertes (propositions à valider par JF) :
-
-- **Q6** Faits de création et de disparition. Lu : `docs/decisions/2026-11-20-faits-systeme-et-securite.md` ; décision proposée `docs/decisions/2026-11-22-faits-de-creation-complets.md`. Aucun acteur n'émet de fait et le système n'émet pas de fait `world`.
-  - (2) Genre. G-a `system` : cohérent avec les faits de bulle, mais la construction ou la destruction d'un vaisseau est un résultat du monde. G-b `world` : aligné sur C9 E9 (`entity.destroyed`), le fait garde sa règle d'origine. G-c selon la cause : deux schémas, test d'émission plus complexe. Proposition : G-b, G-c seulement si un cas d'usage montre une création purement mécanique.
-  - (3) Émetteur. M-a le moteur du monde, `causation_id` renvoyant à l'intention éventuelle ; M-b le validateur d'intentions (inadapté à une disparition sans intention) ; M-c un émetteur dédié (surcoût pour peu de gain). Proposition : M-a ; EN-T10 teste le refus de tout autre émetteur.
-  - (4) Contenu. Création : identifiant, région, motif nommé du registre, composants initiaux entiers. C-a composants dans le fait (autoportant, rejeu de région seule, fait plus gros) ; C-b composants par faits ultérieurs (fait petit). Disparition : identifiant, motif ; quantités détenues soldées avant, par faits de conservation nommés (CO-I2). Proposition : C-a, motif obligatoire. Les types de faits d'entité sont distincts de ceux de création et destruction d'une quantité (conservation).
-  - Le transfert région → région (questions de jeu J1 à J5) est dans `entites-propriete.md`.
-- **Q10** Termes de glossaire à créer (non créés) : « entité » / `Entity`, « identifiant d'entité » / `EntityId`, « entité active » / `ActiveEntity`, « pierre tombale » / `Tombstone`, « bloc d'identifiants » / `IdBlock`. Bloque tout code. Proposition : les ajouter au glossaire après validation.
+- **Q6** (fermée par décision de JF du 2026-11-23) Faits de création et de disparition. Genre `world` (G-b), le fait garde sa règle d'origine ; émetteur : le moteur du monde (M-a), `causation_id` renvoyant à l'intention éventuelle, EN-T10 teste le refus de tout autre émetteur ; contenu de création autoportant (C-a) : identifiant, région, motif nommé obligatoire issu d'un registre, composants initiaux entiers. Disparition : identifiant, motif ; quantités détenues soldées avant, par faits de conservation nommés (CO-I2). Les types de faits d'entité sont distincts de ceux de création et destruction d'une quantité (conservation). Décision liée : `docs/decisions/2026-11-22-faits-de-creation-complets.md` (statut proposée). Le transfert région → région (J1 à J5) est dans `entites-propriete.md`.
+- **Q10** (fermée par décision de JF du 2026-11-23) Termes ajoutés au glossaire : `Entity`, `EntityId`, `ActiveEntity`, `Tombstone`, `IdBlock`.
 
 Collisions de vocabulaire : « entité » dans `conservation.md` (champ de qui crée ou détruit une quantité) et « création » (entité contre quantité) ; « région » dans la clé de hasard (56 bits) contre l'identifiant de fait ; « actif » (entité active d'un tick) contre « suivi actif » du régime d'amplification (A4).
 
