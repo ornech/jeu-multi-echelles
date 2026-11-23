@@ -2,7 +2,7 @@
 
 - Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation)
 - Date : 2026-11-21
-- Porte visée : G1
+- Porte visée : G1 pour CO-I1, I2, I6, I7 ; phase 3 (G3) pour le reste (voir section 10)
 
 ## 1. Objet
 
@@ -101,3 +101,14 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 - **N_max = 8** : valeur provisoire jusqu'au premier banc d'essai (Q1). Ne bloque aucun test : la valeur est à revoir au banc.
 - **Décimales des types autres que le crédit** : à déclarer dans les données de règles, avec leur source (phase 2). Ne bloque aucun test de la phase 1.
 - **Durée de conservation de la traçabilité** : règle de jeu, à sourcer en phase 2. Ne bloque aucun test de la phase 1.
+
+## 10. Report à la phase 3 (confirmé par JF le 2026-11-23)
+
+Aucune exigence n'est modifiée. Faute de règle économique définie (ce que sont les crédits, leur création, leurs prix), les mécanismes suivants sont reportés à la phase 3, porte G3, et ne conditionnent pas G1 :
+
+- CO-I3 à I5 (affaires, arrondi du prélèvement au prorata, regroupement au-delà de N_max) ; tests CO-T02 à T06, CO-T19 ;
+- CO-I8 (étiquettes de provenance) ; test CO-T09 ;
+- CO-I9, CO-I10 (obligations, dettes) ; tests CO-T14 à T16 ;
+- affichage décimal de l'unité indivisible (Q2) ; test CO-T20.
+
+Note de lecture à ne trancher qu'en phase 3 : le traitement d'une affaire nulle occupant l'une des N_max places. Seule la conservation CO-I2 est exigée pour G1.

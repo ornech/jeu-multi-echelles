@@ -6,7 +6,7 @@
 //! (units and reasons come from data, unknown ones are refused).
 //!
 //! Not covered here: provenance by affair (CO-I3..I5) and obligations (CO-I9,
-//! CO-I10); they come with their own steps.
+//! CO-I10); deferred to phase 3 (gate G3), decided 2026-11-23.
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;

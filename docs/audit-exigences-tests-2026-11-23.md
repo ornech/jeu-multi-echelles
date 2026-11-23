@@ -29,7 +29,7 @@ La feuille de route déclarait l'étape 12 « terminée ». Le `Ledger` (`crates
 | CO-I9, CO-I10 | obligations, dettes, accord de paiement (Q6) | CO-T14, CO-T15, CO-T16 |
 | Q2 | conversion d'affichage de l'unité indivisible | CO-T20 |
 
-Ces points ont été décidés par JF le 2026-11-21 (Q3, Q5, Q6) mais n'existent pas en code. Le choix « économie minimale » du monde jouet peut justifier le report, mais aucun document ne le consigne. À décider par JF : reporter explicitement (et corriger la feuille de route) ou les coder avant G1.
+Ces points ont été décidés par JF le 2026-11-21 (Q3, Q5, Q6) mais n'existent pas en code. Le choix « économie minimale » du monde jouet peut justifier le report, mais aucun document ne le consigne. **Décision de JF du 2026-11-23 : report à la phase 3 (porte G3)**, consigné dans la feuille de route et dans `conservation.md`, section 10. G1 n'exige que CO-I2, pas la provenance.
 
 ### 3.2 Tests absents alors que le code existe (priorité moyenne)
 
@@ -70,7 +70,7 @@ Des tests existent mais ne citent pas l'identifiant de l'exigence : par exemple 
 
 ## 5. Ordre de correction proposé
 
-1. **JF décide pour la conservation** (3.1) : reporter ou coder. Rien d'autre ne dépend de ce choix, mais le banc G1 (CO-T11) la suppose complète.
+1. **Conservation (3.1)** : fait, report à la phase 3 décidé par JF le 2026-11-23 ; le banc G1 (CO-T11) ne teste que CO-I2.
 2. **Rendre la traçabilité mécanisable** (3.3) : nommer chaque test avec l'identifiant de son exigence, puis ajouter à `verifier.sh` une liste « exigences sans test » avec une liste de reports explicites. Cela touche l'outillage : à valider par JF.
 3. **Écrire les tests du hasard** (HC-T03, T05, T06, T10, T15) avant le banc G1, car G1 s'appuie sur la qualité statistique.
 4. **Corriger les spécifications des étapes 6, 8, 10**, puis découper `temps-logique-et-ticks.md`.
