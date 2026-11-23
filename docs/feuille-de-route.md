@@ -44,7 +44,7 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 ## Étape en cours
 
 - Phase : 1
-- Étape : plan de code du module hasard à compteur (spécification juste à temps, un module à la fois)
+- Étape : plan de code du module temps logique et ticks (spécification juste à temps, un module à la fois)
 
 ### De la décision au code
 
@@ -54,8 +54,8 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 | 2 | Langage du noyau | docs/decisions/2026-11-21-langage-du-noyau.md |  |
 | 3 | Conventions Rust | docs/decisions/2026-11-21-conventions-rust.md |  |
 | 4 | Noyau no_std | docs/decisions/2026-11-21-noyau-no-std.md |  |
-| 5 | Hasard à compteur : plan de code validé par JF (tests reportés au monde jouet : HC-T09) | - | à faire |
-| 6 | Hasard à compteur : code, tests, puis correction de la spécification | specs/noyau/hasard-a-compteur.md |  |
+| 5 | Hasard à compteur : plan de code validé par JF (tests reportés au monde jouet : HC-T09) | - | fait 2026-11-23 (plan validé par JF) |
+| 6 | Hasard à compteur : code, tests, puis correction de la spécification | specs/noyau/hasard-a-compteur.md | code fait 2026-11-23 (3c4c2ab) ; restent HC-T03, HC-T10 (Q3), HC-T15, HC-T09 (monde jouet) ; correction de la spécification à faire |
 | 7 | Temps logique et ticks : plan de code validé par JF (tests reportés au monde jouet : TL-T09) | - | à faire |
 | 8 | Temps logique et ticks : code, tests, puis correction de la spécification | specs/noyau/temps-logique-et-ticks.md |  |
 | 9 | FactLog et instantanés : plan de code validé par JF (tests reportés au monde jouet : JI-T04) | - | à faire |
