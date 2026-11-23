@@ -1,0 +1,18 @@
+{
+  "$comment": "PROVISIONAL(toy-world): fact type of the toy world, no game rule ; exit: gate G1 passed (crates/toy-world/PROVISIONAL.md).",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/toy/toy.created.v1.schema.json",
+  "title": "toy.created v1 (payload)",
+  "description": "Toy world: a quantity of a test unit created for a holder, under a named reason.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["holder", "unit", "amount", "reason"],
+  "properties": {
+    "holder": { "type": "integer", "minimum": 0 },
+    "unit": { "type": "string" },
+    "amount": { "type": "integer", "minimum": 1 },
+    "reason": { "type": "string" }
+  }
+}

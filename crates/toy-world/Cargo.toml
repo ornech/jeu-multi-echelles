@@ -1,0 +1,10 @@
+# PROVISIONAL(toy-world): technical fixture crate, no game rule ; exit: gate G1 passed, replaced by the first real reference world or deleted (specs/noyau/monde-jouet.md section 8).
+[package]
+name = "toy-world"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kernel = { path = "../kernel" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
