@@ -1,4 +1,4 @@
-//! Conservation ledger: balances per unit and per holder, in integers only.
+//! Conservation ledger: balances per unit and per holder (an entity identifier), in integers only.
 //!
 //! Laws (specs/noyau/conservation.md): CO-I1 (no float), CO-I2 (for each
 //! unit, sum of balances = cumulative creations - cumulative destructions),
@@ -11,6 +11,8 @@
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use serde::Serialize;
+
+use crate::fact::EntityId;
 
 /// Declared units and creation/destruction reasons (data, never code).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -83,7 +85,8 @@ pub fn add_quantities(a: &Quantity, b: &Quantity) -> Result<Quantity, LedgerErro
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 struct Account {
-    balances: BTreeMap<String, u64>,
+    #[serde(with = "crate::entity::pairs")]
+    balances: BTreeMap<EntityId, u64>,
     created: u64,
     destroyed: u64,
 }
@@ -122,10 +125,10 @@ impl Ledger {
         Ok(())
     }
 
-    pub fn balance(&self, unit: &str, holder: &str) -> u64 {
+    pub fn balance(&self, unit: &str, holder: EntityId) -> u64 {
         self.accounts
             .get(unit)
-            .and_then(|a| a.balances.get(holder))
+            .and_then(|a| a.balances.get(&holder))
             .copied()
             .unwrap_or(0)
     }
@@ -135,7 +138,7 @@ impl Ledger {
     pub fn create(
         &mut self,
         unit: &str,
-        holder: &str,
+        holder: EntityId,
         amount: u64,
         reason: &str,
     ) -> Result<(), LedgerError> {
@@ -153,13 +156,13 @@ impl Ledger {
             .ok_or(LedgerError::Overflow)?;
         let balance = account
             .balances
-            .get(holder)
+            .get(&holder)
             .copied()
             .unwrap_or(0)
             .checked_add(amount)
             .ok_or(LedgerError::Overflow)?;
         account.created = created;
-        account.balances.insert(String::from(holder), balance);
+        account.balances.insert(holder, balance);
         Ok(())
     }
 
@@ -167,7 +170,7 @@ impl Ledger {
     pub fn destroy(
         &mut self,
         unit: &str,
-        holder: &str,
+        holder: EntityId,
         amount: u64,
         reason: &str,
     ) -> Result<(), LedgerError> {
@@ -185,7 +188,7 @@ impl Ledger {
             .ok_or(LedgerError::Overflow)?;
         let balance = account
             .balances
-            .get(holder)
+            .get(&holder)
             .copied()
             .unwrap_or(0)
             .checked_sub(amount)
@@ -201,8 +204,8 @@ impl Ledger {
     pub fn transfer(
         &mut self,
         unit: &str,
-        from: &str,
-        to: &str,
+        from: EntityId,
+        to: EntityId,
         amount: u64,
     ) -> Result<(), LedgerError> {
         self.check_amount(unit, amount)?;
@@ -212,7 +215,7 @@ impl Ledger {
             .ok_or(LedgerError::UnknownUnit)?;
         let from_after = account
             .balances
-            .get(from)
+            .get(&from)
             .copied()
             .unwrap_or(0)
             .checked_sub(amount)
@@ -222,13 +225,13 @@ impl Ledger {
         }
         let to_after = account
             .balances
-            .get(to)
+            .get(&to)
             .copied()
             .unwrap_or(0)
             .checked_add(amount)
             .ok_or(LedgerError::Overflow)?;
         set_balance(&mut account.balances, from, from_after);
-        account.balances.insert(String::from(to), to_after);
+        account.balances.insert(to, to_after);
         Ok(())
     }
 
@@ -261,11 +264,11 @@ impl Ledger {
 }
 
 /// A holder at zero is removed, so equal states have equal serializations.
-fn set_balance(balances: &mut BTreeMap<String, u64>, holder: &str, value: u64) {
+fn set_balance(balances: &mut BTreeMap<EntityId, u64>, holder: EntityId, value: u64) {
     if value == 0 {
-        balances.remove(holder);
+        balances.remove(&holder);
     } else {
-        balances.insert(String::from(holder), value);
+        balances.insert(holder, value);
     }
 }
 
@@ -296,7 +299,7 @@ mod tests {
     /// Random operations; refusals are expected and must leave no trace.
     fn run(seed: u64, n: u64) -> Ledger {
         let mut ledger = Ledger::new(registry());
-        let holders = ["a", "b", "c", "d"];
+        let holders = [EntityId(1), EntityId(2), EntityId(3), EntityId(4)];
         for i in 0..n {
             let r = |k: u64| sample(seed, i * 8 + k);
             let unit = ["credit", "ore"][(r(0) % 2) as usize];
@@ -337,18 +340,18 @@ mod tests {
     #[test]
     fn co_t07_a_transfer_above_the_balance_is_refused_and_nothing_changes() {
         let mut l = Ledger::new(registry());
-        l.create("credit", "a", 10, "test-mint").unwrap();
+        l.create("credit", EntityId(1), 10, "test-mint").unwrap();
         let before = l.clone();
         assert_eq!(
-            l.transfer("credit", "a", "b", 11),
+            l.transfer("credit", EntityId(1), EntityId(2), 11),
             Err(LedgerError::Insufficient)
         );
         assert_eq!(
-            l.transfer("credit", "b", "a", 1),
+            l.transfer("credit", EntityId(2), EntityId(1), 1),
             Err(LedgerError::Insufficient)
         );
         assert_eq!(
-            l.destroy("credit", "a", 11, "test-burn"),
+            l.destroy("credit", EntityId(1), 11, "test-burn"),
             Err(LedgerError::Insufficient)
         );
         assert_eq!(l, before);
@@ -357,12 +360,12 @@ mod tests {
     #[test]
     fn a_transfer_to_oneself_changes_nothing_but_needs_the_funds() {
         let mut l = Ledger::new(registry());
-        l.create("credit", "a", 10, "test-mint").unwrap();
+        l.create("credit", EntityId(1), 10, "test-mint").unwrap();
         let before = l.clone();
-        l.transfer("credit", "a", "a", 10).unwrap();
+        l.transfer("credit", EntityId(1), EntityId(1), 10).unwrap();
         assert_eq!(l, before);
         assert_eq!(
-            l.transfer("credit", "a", "a", 11),
+            l.transfer("credit", EntityId(1), EntityId(1), 11),
             Err(LedgerError::Insufficient)
         );
     }
@@ -371,12 +374,16 @@ mod tests {
     fn a_holder_at_zero_leaves_no_trace_in_the_state() {
         let mut l = Ledger::new(registry());
         let empty = state_hash(&l).unwrap();
-        l.create("credit", "a", 5, "test-mint").unwrap();
-        l.transfer("credit", "a", "b", 5).unwrap();
-        l.destroy("credit", "b", 5, "test-burn").unwrap();
+        l.create("credit", EntityId(1), 5, "test-mint").unwrap();
+        l.transfer("credit", EntityId(1), EntityId(2), 5).unwrap();
+        l.destroy("credit", EntityId(2), 5, "test-burn").unwrap();
         let mut fresh = Ledger::new(registry());
-        fresh.create("credit", "z", 5, "test-mint").unwrap();
-        fresh.destroy("credit", "z", 5, "test-burn").unwrap();
+        fresh
+            .create("credit", EntityId(26), 5, "test-mint")
+            .unwrap();
+        fresh
+            .destroy("credit", EntityId(26), 5, "test-burn")
+            .unwrap();
         assert_eq!(l, fresh);
         assert_ne!(state_hash(&l).unwrap(), empty); // cumulative totals differ
     }
@@ -398,10 +405,11 @@ mod tests {
     #[test]
     fn overflow_is_refused_not_wrapped() {
         let mut l = Ledger::new(registry());
-        l.create("credit", "a", u64::MAX, "test-mint").unwrap();
+        l.create("credit", EntityId(1), u64::MAX, "test-mint")
+            .unwrap();
         let before = l.clone();
         assert_eq!(
-            l.create("credit", "b", 1, "test-mint"),
+            l.create("credit", EntityId(2), 1, "test-mint"),
             Err(LedgerError::Overflow)
         );
         assert_eq!(l, before);
@@ -417,17 +425,17 @@ mod tests {
     fn co_t17_an_amount_outside_the_indivisible_unit_is_refused() {
         let mut l = Ledger::new(registry());
         assert_eq!(
-            l.create("robot", "a", 1500, "test-mint"),
+            l.create("robot", EntityId(1), 1500, "test-mint"),
             Err(LedgerError::NotAMultiple)
         );
-        l.create("robot", "a", 2000, "test-mint").unwrap();
+        l.create("robot", EntityId(1), 2000, "test-mint").unwrap();
         assert_eq!(
-            l.transfer("robot", "a", "b", 500),
+            l.transfer("robot", EntityId(1), EntityId(2), 500),
             Err(LedgerError::NotAMultiple)
         );
-        assert_eq!(l.transfer("robot", "a", "b", 1000), Ok(()));
+        assert_eq!(l.transfer("robot", EntityId(1), EntityId(2), 1000), Ok(()));
         assert_eq!(
-            l.create("credit", "a", 0, "test-mint"),
+            l.create("credit", EntityId(1), 0, "test-mint"),
             Err(LedgerError::ZeroAmount)
         );
         assert_eq!(
@@ -441,19 +449,19 @@ mod tests {
         let mut l = Ledger::new(registry());
         let before = l.clone();
         assert_eq!(
-            l.create("credit", "a", 1, "made-up"),
+            l.create("credit", EntityId(1), 1, "made-up"),
             Err(LedgerError::UnknownReason)
         );
         assert_eq!(
-            l.destroy("credit", "a", 1, "made-up"),
+            l.destroy("credit", EntityId(1), 1, "made-up"),
             Err(LedgerError::UnknownReason)
         );
         assert_eq!(
-            l.create("gold", "a", 1, "test-mint"),
+            l.create("gold", EntityId(1), 1, "test-mint"),
             Err(LedgerError::UnknownUnit)
         );
         assert_eq!(
-            l.transfer("gold", "a", "b", 1),
+            l.transfer("gold", EntityId(1), EntityId(2), 1),
             Err(LedgerError::UnknownUnit)
         );
         assert_eq!(l, before);
@@ -463,7 +471,7 @@ mod tests {
     fn zero_sum_transfers_leave_every_total_unchanged() {
         let base = run(3, 300);
         let mut moved = base.clone();
-        let holders = ["a", "b", "c", "d"];
+        let holders = [EntityId(1), EntityId(2), EntityId(3), EntityId(4)];
         for i in 0..400u64 {
             let from = holders[(sample(9, i * 3) % 4) as usize];
             let to = holders[(sample(9, i * 3 + 1) % 4) as usize];

@@ -1,5 +1,7 @@
 // PROVISIONAL(toy-world): acceptance of the toy world against the kernel ; exit: gate G1 passed (see PROVISIONAL.md).
-use kernel::{Hash, Ledger, LedgerError, Payload, add_quantities, replay, replay_from_snapshot};
+use kernel::{
+    EntityId, Hash, Ledger, LedgerError, Payload, add_quantities, replay, replay_from_snapshot,
+};
 use toy_world::{
     Authorization, AuthorizationError, EMITTER, Params, Region, ToyPayload, ToyState, UNITS,
     registry, run_all, run_region,
@@ -91,7 +93,7 @@ fn mj_t02_refused_transfer_changes_nothing() {
     for h in run.holders() {
         for u in UNITS {
             // balances are unsigned: a negative one cannot exist
-            let _ = run.state().ledger().balance(u, &h.to_string());
+            let _ = run.state().ledger().balance(u, EntityId(*h));
         }
     }
 }
@@ -149,18 +151,20 @@ fn mj_t06_region_alone_equals_region_in_world() {
 fn mj_t07_ledger_refusals() {
     let mut ledger = Ledger::new(registry());
     assert_eq!(
-        ledger.create("toy-x", "1", 5, "genesis-test"),
+        ledger.create("toy-x", EntityId(1), 5, "genesis-test"),
         Err(LedgerError::UnknownUnit)
     );
     assert_eq!(
-        ledger.create("toy-a", "1", 5, "nope"),
+        ledger.create("toy-a", EntityId(1), 5, "nope"),
         Err(LedgerError::UnknownReason)
     );
     assert_eq!(
-        ledger.create("toy-a", "1", 0, "genesis-test"),
+        ledger.create("toy-a", EntityId(1), 0, "genesis-test"),
         Err(LedgerError::ZeroAmount)
     );
-    ledger.create("toy-a", "1", 5, "genesis-test").unwrap();
+    ledger
+        .create("toy-a", EntityId(1), 5, "genesis-test")
+        .unwrap();
     let a = kernel::Quantity {
         unit: "toy-a".into(),
         amount: 1,
@@ -291,7 +295,7 @@ fn co_t13_transfers_conserve_sums() {
         let next = tick + 1;
         for (i, unit) in UNITS.iter().enumerate() {
             let (from, to) = (holders[i], holders[i + 2]);
-            let balance = run.state().ledger().balance(unit, &from.to_string());
+            let balance = run.state().ledger().balance(unit, EntityId(from));
             if balance > 0 {
                 run.apply(
                     next,

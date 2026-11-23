@@ -226,7 +226,7 @@ impl Region {
             let i = self.bounded(holder, tick, DRAW_UNIT, UNITS.len() as u64)?;
             UNITS[i as usize]
         };
-        let balance = self.state.ledger().balance(unit, &holder.to_string());
+        let balance = self.state.ledger().balance(unit, EntityId(holder));
         let payload = if choice < p.transfer_ppm {
             let others: Vec<u64> = self
                 .holders

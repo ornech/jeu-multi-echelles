@@ -1,6 +1,6 @@
 // PROVISIONAL(toy-world): state of a toy region, built on the kernel ledger ; exit: gate G1 passed (see PROVISIONAL.md).
 use crate::payload::ToyPayload;
-use kernel::{ApplyError, Fact, Ledger, LedgerError, LedgerRegistry, RegionState};
+use kernel::{ApplyError, EntityId, Fact, Ledger, LedgerError, LedgerRegistry, RegionState};
 use serde::Serialize;
 
 /// The two test units: indivisible, never added to one another (CO-T10).
@@ -57,15 +57,13 @@ impl ToyState {
                 amount,
             } => self
                 .ledger
-                .transfer(unit, &from.to_string(), &to.to_string(), *amount),
+                .transfer(unit, EntityId(*from), EntityId(*to), *amount),
             ToyPayload::Created {
                 holder,
                 unit,
                 amount,
                 reason,
-            } => self
-                .ledger
-                .create(unit, &holder.to_string(), *amount, reason),
+            } => self.ledger.create(unit, EntityId(*holder), *amount, reason),
             ToyPayload::Destroyed {
                 holder,
                 unit,
@@ -73,7 +71,7 @@ impl ToyState {
                 reason,
             } => self
                 .ledger
-                .destroy(unit, &holder.to_string(), *amount, reason),
+                .destroy(unit, EntityId(*holder), *amount, reason),
             ToyPayload::Checkpointed { .. } => Ok(()),
         }
     }

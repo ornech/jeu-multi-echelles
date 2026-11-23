@@ -3,7 +3,7 @@
 
 mod alloc;
 mod lifecycle;
-mod pairs;
+pub(crate) mod pairs;
 mod state;
 
 pub use alloc::{AllocError, BlockAllocator, IdBlock, RegionAllocator, entity_id_from_u128};
