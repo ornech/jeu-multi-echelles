@@ -169,7 +169,6 @@ MAX_SPEC_WORDS = 3000
 # spécification de noyau au-delà du plafond. Un fichier qui dépasse sa taille enregistrée fait échouer la
 # vérification ; la taille enregistrée ne peut que baisser (un fichier plus petit oblige à l'abaisser).
 KNOWN_OVER_CEILING = {
-    "specs/noyau/entites.md": 6010,
     "specs/noyau/structure-du-depot.md": 3678,
     "specs/noyau/temps-logique-et-ticks.md": 3115,
 }
