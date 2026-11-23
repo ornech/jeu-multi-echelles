@@ -389,3 +389,5 @@ Statut : provisoire, introduits avec l'étape 13 (`specs/noyau/entites.md`).
 | entités d'une région (vivantes, pierres tombales, allocateur) | `RegionEntities` |
 | identifiant de motif (motif nommé d'un registre, entier ; jamais un texte) | `ReasonId` |
 | refus de cycle de vie (région pleine, entité non vivante, quantités détenues) | `LifecycleError` |
+| table d'un composant (état des entités, ordonnée par identifiant) | `ComponentTable` |
+| échéance de réveil (tick local à partir duquel une entité est active) | `deadline`, `schedule`, `active_at` |

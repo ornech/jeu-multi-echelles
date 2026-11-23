@@ -7,10 +7,12 @@
 //! components are not here yet.
 
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use super::alloc::{AllocError, RegionAllocator};
 use crate::fact::EntityId;
+use crate::rng::{RngError, tick_order};
 
 /// Identifier of a named reason of a registry (data). No displayable text (A12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -51,6 +53,11 @@ pub struct RegionEntities {
     living: BTreeSet<EntityId>,
     tombstones: BTreeMap<EntityId, Tombstone>,
     max_living: u64,
+    /// Wake-up deadline per entity (EN-E10).
+    deadlines: BTreeMap<EntityId, u64>,
+    /// Index of the deadlines, ordered by (deadline tick, identifier). Always
+    /// consistent with `deadlines`; rebuilt from it after a restore (EN-E11).
+    schedule: BTreeSet<(u64, EntityId)>,
 }
 
 impl RegionEntities {
@@ -61,6 +68,8 @@ impl RegionEntities {
             living: BTreeSet::new(),
             tombstones: BTreeMap::new(),
             max_living,
+            deadlines: BTreeMap::new(),
+            schedule: BTreeSet::new(),
         }
     }
 
@@ -118,7 +127,114 @@ impl RegionEntities {
             return Err(LifecycleError::HoldingsOutstanding);
         }
         self.living.remove(&id);
+        self.unschedule(id);
         self.tombstones.insert(id, Tombstone { tick, reason });
         Ok(())
+    }
+
+    /// Sets the wake-up deadline of a living entity (replaces any previous one).
+    pub fn schedule(&mut self, id: EntityId, deadline: u64) -> Result<(), LifecycleError> {
+        if !self.living.contains(&id) {
+            return Err(LifecycleError::NotLiving);
+        }
+        self.unschedule(id);
+        self.deadlines.insert(id, deadline);
+        self.schedule.insert((deadline, id));
+        Ok(())
+    }
+
+    /// Removes the deadline of an entity, if any.
+    pub fn unschedule(&mut self, id: EntityId) {
+        if let Some(deadline) = self.deadlines.remove(&id) {
+            self.schedule.remove(&(deadline, id));
+        }
+    }
+
+    pub fn deadline(&self, id: EntityId) -> Option<u64> {
+        self.deadlines.get(&id).copied()
+    }
+
+    /// The index of the deadlines, in (deadline, identifier) order.
+    pub fn schedule_index(&self) -> impl Iterator<Item = (u64, EntityId)> + '_ {
+        self.schedule.iter().copied()
+    }
+
+    /// Active entities at `tick` (EN-E10, G1): those whose deadline is at most
+    /// `tick`, in ascending identifier order. A function of the state alone.
+    pub fn active_at(&self, tick: u64) -> Vec<EntityId> {
+        let mut active: Vec<EntityId> = self
+            .schedule
+            .range(..=(tick, EntityId(u64::MAX)))
+            .map(|&(_, id)| id)
+            .collect();
+        active.sort();
+        active
+    }
+
+    /// Processing order of the active entities at `tick` (HC, D2): "order-tick"
+    /// key, ties broken by ascending identifier.
+    pub fn processing_order(
+        &self,
+        seed: u64,
+        region_id: u64,
+        tick: u64,
+    ) -> Result<Vec<EntityId>, RngError> {
+        tick_order(seed, region_id, tick, &self.active_at(tick))
+    }
+}
+
+/// Table of one component: the state of the entities, ordered by identifier
+/// (EN-E06, EN-I8). Only living entities may hold a component.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ComponentTable<C> {
+    rows: BTreeMap<EntityId, C>,
+}
+
+impl<C> Default for ComponentTable<C> {
+    fn default() -> ComponentTable<C> {
+        ComponentTable {
+            rows: BTreeMap::new(),
+        }
+    }
+}
+
+impl<C> ComponentTable<C> {
+    pub fn new() -> ComponentTable<C> {
+        ComponentTable::default()
+    }
+
+    /// Sets the component of a living entity; returns the previous value.
+    pub fn insert(
+        &mut self,
+        entities: &RegionEntities,
+        id: EntityId,
+        value: C,
+    ) -> Result<Option<C>, LifecycleError> {
+        if !entities.is_living(id) {
+            return Err(LifecycleError::NotLiving);
+        }
+        Ok(self.rows.insert(id, value))
+    }
+
+    pub fn get(&self, id: EntityId) -> Option<&C> {
+        self.rows.get(&id)
+    }
+
+    /// To be called for a vanished entity (EN-I11); returns the removed value.
+    pub fn remove(&mut self, id: EntityId) -> Option<C> {
+        self.rows.remove(&id)
+    }
+
+    /// Ascending identifier order.
+    pub fn iter(&self) -> impl Iterator<Item = (EntityId, &C)> {
+        self.rows.iter().map(|(&id, value)| (id, value))
+    }
+
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
     }
 }
