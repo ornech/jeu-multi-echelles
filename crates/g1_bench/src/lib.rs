@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use kernel::{
-    EntityState, Fact, Payload, ReasonId, RegionState, load_anchored, replay, state_hash,
+    EntityState, Fact, FactLog, Payload, ReasonId, RegionState, load_anchored, replay, state_hash,
+    verify_prefix,
 };
 use serde_json::{Value, json};
 use toy_world::{Params, Region, ToyPayload, ToyState, run_region};
@@ -226,11 +227,7 @@ fn replay_region(regions: &[Region], index: usize, fault: Fault) -> ReplayRun {
     let Some(snapshot) = region.snapshots().first() else {
         return run;
     };
-    let target = if fault == Fault::Snapshot {
-        regions[(index + 1) % regions.len()].log()
-    } else {
-        log
-    };
+    let target = snapshot_target(regions, index, fault);
     let checkpoint = target
         .facts()
         .iter()
@@ -244,6 +241,53 @@ fn replay_region(regions: &[Region], index: usize, fault: Fault) -> ReplayRun {
     }
     run.snapshot_ok = loaded.ok().and_then(|l| state_hash(&l.state).ok()) == expected;
     run
+}
+
+/// The log a region's first snapshot is confronted with: its own, or under
+/// `Fault::Snapshot` the next region's.
+fn snapshot_target(regions: &[Region], index: usize, fault: Fault) -> &FactLog<ToyPayload> {
+    if fault == Fault::Snapshot {
+        regions[(index + 1) % regions.len()].log()
+    } else {
+        regions[index].log()
+    }
+}
+
+/// M11: verifies the prefix of the first snapshot of each region in `part`
+/// (indices into `regions`). Returns the number of prefix facts checked and
+/// whether every verification succeeded.
+fn verify_prefixes(regions: &[Region], part: &[usize], fault: Fault) -> (u64, bool) {
+    let mut facts = 0;
+    let mut ok = true;
+    for &i in part {
+        let Some(snapshot) = regions[i].snapshots().first() else {
+            continue;
+        };
+        let target = snapshot_target(regions, i, fault);
+        facts += target
+            .facts()
+            .iter()
+            .position(|f| f.id() == snapshot.checkpoint_id())
+            .map_or(0, |p| p as u64);
+        ok &= verify_prefix(snapshot, target).is_ok();
+    }
+    (facts, ok)
+}
+
+/// M11 on the caller side: one chunk of regions per thread, no state shared.
+fn verify_prefixes_parallel(regions: &[Region], threads: usize, fault: Fault) -> (u64, bool) {
+    let indices: Vec<usize> = (0..regions.len()).collect();
+    let chunk = indices.len().div_ceil(threads).max(1);
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = indices
+            .chunks(chunk)
+            .map(|part| scope.spawn(move || verify_prefixes(regions, part, fault)))
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| h.join().expect("prefix thread"))
+            .fold((0, true), |(f, ok), (g, k)| (f + g, ok && k))
+    })
 }
 
 /// Result of one level: durations are kept only if M8 and M9 hold (BG-I4).
@@ -426,6 +470,10 @@ pub fn run_level(profile: &Profile, fault: Fault) -> Result<Level, BenchError> {
     let mut facts = 0;
     let (mut verify, mut apply, mut load, mut suffix) = (vec![], vec![], vec![], vec![]);
     let mut suffix_facts = 0;
+    let mut prefix_facts = 0;
+    let mut prefix_seq = Vec::new();
+    let mut prefix_par: BTreeMap<usize, Vec<u64>> = BTreeMap::new();
+    let mut prefix_ok = true;
     let (mut full_ok, mut snapshot_ok) = (true, true);
     let mut conservation_ok = true;
     let mut determinism_ok = true;
@@ -445,6 +493,16 @@ pub fn run_level(profile: &Profile, fault: Fault) -> Result<Level, BenchError> {
         suffix_facts = runs.iter().map(|r| r.suffix_facts).sum();
         full_ok &= runs.iter().all(|r| r.full_ok);
         snapshot_ok &= runs.iter().all(|r| r.snapshot_ok);
+        let all: Vec<usize> = (0..seq.len()).collect();
+        let ((facts_checked, ok), ns) = timed(|| verify_prefixes(&seq, &all, fault));
+        prefix_facts = facts_checked;
+        prefix_ok &= ok;
+        prefix_seq.push(ns);
+        for &threads in &profile.thread_counts {
+            let ((_, ok), ns) = timed(|| verify_prefixes_parallel(&seq, threads, fault));
+            prefix_ok &= ok;
+            prefix_par.entry(threads).or_default().push(ns);
+        }
         for &threads in &profile.thread_counts {
             let (par, ns) = timed(|| generate_parallel(params, threads));
             parallel.entry(threads).or_default().push(ns);
@@ -486,6 +544,9 @@ pub fn run_level(profile: &Profile, fault: Fault) -> Result<Level, BenchError> {
     if !snapshot_ok {
         exclusions.push("snapshot");
     }
+    if !prefix_ok {
+        exclusions.push("prefix");
+    }
     let generation = exclusions.is_empty().then(|| {
         let by_threads: BTreeMap<String, Value> = parallel
             .iter()
@@ -500,6 +561,7 @@ pub fn run_level(profile: &Profile, fault: Fault) -> Result<Level, BenchError> {
             "snapshot_load": stats(&load),
             "snapshot_suffix_apply": stats(&suffix),
             "snapshot_suffix_facts": suffix_facts,
+            "prefix_verify": prefix_report(prefix_facts, &prefix_seq, &prefix_par),
         })
     });
     let mut measures = BTreeMap::new();
@@ -534,6 +596,28 @@ pub fn run_level(profile: &Profile, fault: Fault) -> Result<Level, BenchError> {
         limiting,
         stopped: None,
         peak_resident_bytes: kib_field("/proc/self/status", "VmHWM"),
+    })
+}
+
+/// M11 report: durations by thread count and the speed-up at the best count,
+/// in ppm of the sequential duration.
+fn prefix_report(facts: u64, sequential: &[u64], parallel: &BTreeMap<usize, Vec<u64>>) -> Value {
+    let by_threads: BTreeMap<String, Value> = parallel
+        .iter()
+        .map(|(t, v)| (t.to_string(), stats(v)))
+        .collect();
+    let best = parallel
+        .iter()
+        .map(|(t, v)| (*t, median(v)))
+        .min_by_key(|(_, m)| *m);
+    json!({
+        "facts": facts,
+        "sequential": stats(sequential),
+        "parallel_by_threads": by_threads,
+        "best_threads": best.map(|(t, _)| t),
+        "speedup_ppm": best.map(|(_, m)| {
+            u128::from(median(sequential)) * 1_000_000 / u128::from(m.max(1))
+        }).map(|v| v as u64),
     })
 }
 

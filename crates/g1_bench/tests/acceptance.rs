@@ -357,6 +357,55 @@ fn then_snapshot_refused(world: &mut BenchWorld) {
     assert!(!world.level().exclusions.contains(&"replay"));
 }
 
+fn prefix_report(world: &BenchWorld) -> &Value {
+    &world.report()["replay"]["prefix_verify"]
+}
+
+#[then("le rapport donne le nombre de faits du préfixe vérifiés")]
+fn then_prefix_facts(world: &mut BenchWorld) {
+    let facts = prefix_report(world)["facts"]
+        .as_u64()
+        .expect("prefix facts");
+    assert!(facts > 0);
+    assert!(facts < world.report()["facts"].as_u64().unwrap());
+}
+
+#[then(
+    "le rapport donne la durée de vérification du préfixe en séquentiel et pour chaque nombre de threads du profil"
+)]
+fn then_prefix_durations(world: &mut BenchWorld) {
+    let r = prefix_report(world);
+    for key in ["median_ns", "min_ns", "max_ns"] {
+        assert!(r["sequential"][key].is_u64(), "sequential {key}");
+    }
+    let raw: Value = serde_json::from_str(&world.profile_text).expect("profile");
+    let counts = raw["thread_counts"].as_array().expect("thread counts");
+    assert!(!counts.is_empty());
+    for count in counts {
+        let entry = &r["parallel_by_threads"][count.to_string()];
+        for key in ["median_ns", "min_ns", "max_ns"] {
+            assert!(entry[key].is_u64(), "{count} threads {key}");
+        }
+    }
+}
+
+#[then("le rapport donne le facteur d'accélération de la vérification du préfixe")]
+fn then_prefix_speedup(world: &mut BenchWorld) {
+    let r = prefix_report(world);
+    assert!(r["best_threads"].as_u64().unwrap() > 0);
+    assert!(r["speedup_ppm"].as_u64().unwrap() > 0);
+}
+
+#[then("la vérification du préfixe est refusée")]
+fn then_prefix_refused(world: &mut BenchWorld) {
+    assert!(world.level().exclusions.contains(&"prefix"));
+}
+
+#[then("les durées de la vérification du préfixe sont exclues des mesures")]
+fn then_prefix_excluded(world: &mut BenchWorld) {
+    assert!(world.level().replay.is_none());
+}
+
 #[then("les deux rapports diffèrent par leur profil")]
 fn then_reports_differ(world: &mut BenchWorld) {
     let first = world.report()["profile"].clone();

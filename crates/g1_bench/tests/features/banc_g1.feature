@@ -52,7 +52,6 @@ Fonctionnalité: Banc d'essai G1
       Alors le rejeu depuis l'instantané est refusé
       Et les durées de l'exécution sont exclues des mesures
 
-  @wip
   Règle: La vérification du préfixe d'un instantané est mesurée, par région et en parallèle (M11)
     # Ajout du 2026-11-23, à valider par JF : specs/noyau/banc-g1.md (M11, BG-T14a, BG-T14b).
 
