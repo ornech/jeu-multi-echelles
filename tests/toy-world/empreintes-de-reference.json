@@ -1,0 +1,25 @@
+{
+  "_provisional": "PROVISIONAL(toy-world): pinned chain heads of reference toy-world runs (GD-I3, GD-I5) ; exit: gate G1 passed (crates/toy-world/PROVISIONAL.md).",
+  "_regle": "Never rewrite a value to make a test pass: a change of these heads needs a recorded cause (format, randomness, rule), see specs/noyau/garanties-de-duree-g1.md GD-I5.",
+  "calcule_le": "2026-11-24",
+  "revision": "cf6569a",
+  "machine": "x86_64 Linux, release",
+  "references": {
+    "small": {
+      "parametres": "tests/toy-world/small.json",
+      "heads": [
+        "d2e1094d7fd1e7547eb2cc3e49bb9056a04aeed06050d7361b57f3cdccff6dd7",
+        "c4bc7b04fac0bfa2515e9d2f03c8d71ac7b929b20c627b9aea4f593c65f61a10",
+        "b4364b1ba778afd242cbe14e54772a596aba935284474a6e84b520e93ec5914e"
+      ]
+    },
+    "duree-1-an": {
+      "parametres": "tests/toy-world/duree-1-an.json",
+      "heads": [
+        "e065208610ddb1d7141cd662061d91b1b4117f4df97ffb7e3cdf7cde9997da9e",
+        "cd1489cebd9dea858f22d3cc38a8010f58e609be8bbb9161a91f1fe9916da39a",
+        "1039e8d591482d4170253da72f932324389733f7a3c014d17f338937960ed678"
+      ]
+    }
+  }
+}

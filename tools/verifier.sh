@@ -16,6 +16,9 @@ bash tools/garde_monde_jouet.sh
 # 0a. No change set touches both the bench and the kernel or toy-world (BG-T01a..d, BG-I1).
 bash tools/garde_banc.sh
 
+# 0c. The Rust workflow runs format, lints and tests in debug and in release (GD-T08, GD-I4).
+bash tools/garde_ci_rust.sh
+
 # 0b. The kernel does not depend on the G1 bench (BG-T02, SD-I10).
 if cargo tree -p kernel 2>&1 | grep -q g1_bench; then
   echo "ECHEC BG-T02 : le noyau dépend de g1_bench"; exit 1
@@ -61,6 +64,8 @@ else
       [ -e "$f" ] || continue
       name=$(basename "$f" .rs)
       [ "$name" = "acceptance" ] && continue
+      # Duration guarantees: run in release below, ten-year tests included (GD-T02, GD-T04).
+      [ "$name" = "duration" ] && continue
       targets="$targets --test $name"
     done
     if [ -n "$targets" ]; then
@@ -71,6 +76,13 @@ else
       echo "Rust : $manifest, $integ test(s) d'intégration ($ignored ignoré(s))"
     else
       echo "Rust : $manifest, 0 test d'intégration"
+    fi
+    if [ -e "$dir/tests/duration.rs" ]; then
+      start=$SECONDS
+      out=$(cargo test --release --manifest-path "$manifest" --test duration -- --include-ignored 2>&1) || { echo "$out"; echo "ECHEC Rust (garanties de durée, release) : $manifest"; exit 1; }
+      long=$(sum_results "$out" passed)
+      integ=$(( integ + long ))
+      echo "Rust : $manifest, $long test(s) de durée en release, 10 ans inclus, $(( SECONDS - start )) s (GD-T01 à GD-T07)"
     fi
     scenarios=0
     if grep -q 'name = "acceptance"' "$manifest"; then

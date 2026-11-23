@@ -1,0 +1,15 @@
+{
+  "_provisional": "PROVISIONAL(toy-world): duration parameters of the toy world, tick of one hour (CHOIX FICTIF), year of 365 days ; exit: gate G1 passed (crates/toy-world/PROVISIONAL.md).",
+  "seed": 1,
+  "regions": 3,
+  "holders_per_region": 6,
+  "initial_balance": 1000,
+  "activity_ppm": 600000,
+  "transfer_ppm": 500000,
+  "create_ppm": 150000,
+  "destroy_ppm": 150000,
+  "max_create": 200,
+  "tick_duration_ms": 3600000,
+  "ticks": 87600,
+  "checkpoint_every": 24
+}

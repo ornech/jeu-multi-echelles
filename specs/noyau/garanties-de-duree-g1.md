@@ -1,6 +1,6 @@
 # Composant du noyau : garanties de durée et de portabilité de la porte G1
 
-- Statut : **à valider par JF** (rédigée le 2026-11-24 ; marque « validée » à poser par JF)
+- Statut : validée par JF le 2026-11-24 (réponses Q1 à Q4, §8)
 - Date : 2026-11-24
 - Porte visée : G1
 - Réalise deux critères de la porte G1 de `docs/feuille-de-route.md` (phase 1) : « les invariants de conservation tiennent sur une longue exécution : 10 ans du monde sur 20 graines, avec une version d'un an du monde en intégration continue » et « même graine = même FactLog », ce dernier ancré sur une empreinte de référence figée (réponses de JF du 2026-11-24, §7). Aucune décision acceptée n'est modifiée ; `specs/noyau/banc-g1.md` (validée) n'est pas modifiée : sa mesure M8 reste telle quelle (§2).
@@ -72,7 +72,13 @@ La valeur de référence de GD-T06 est calculée une fois sur la machine de dév
 
 ## 6. Coût mesuré et conséquences
 
-Mesure préalable du 2026-11-24 (mode release, une région de six détenteurs, graine 1, tick d'une heure, 87 600 ticks environ) : **0,57 s** et environ 242 000 faits par région. Pour GD-T02 : 20 graines × 3 régions = 60 exécutions, soit de l'ordre de **35 s en release**, plus les contrôles, et probablement plus de dix fois plus en mode debug. La mesure définitive sera produite avec les tests et consignée ici avant la validation du vert. Conséquence : GD-T02 et GD-T04 se lancent en release.
+Mesures du 2026-11-24 (machine de développement x86_64, 20 graines × 3 régions) :
+
+- une région de 10 ans en release : 0,57 s et environ 242 000 faits ;
+- les 7 tests de `duration.rs` en release, 10 ans inclus (GD-T01 à GD-T07) : **73 s** de bout en bout dans `tools/verifier.sh`, sous le seuil de 3 minutes fixé par JF (Q3) ; le vérificateur complet passe de l'ordre de 1 min 20 s à 2 min 35 s ;
+- les tests d'un an en debug : 86 s ; ils ne tournent donc pas dans le vérificateur en debug, mais dans l'intégration continue (§1, point 3).
+
+Conséquence : `tools/verifier.sh` exclut `duration.rs` de la passe debug et le lance une fois en release avec les tests `#[ignore]` (GD-T02, GD-T04). Si le coût dépasse 3 minutes, on revient à JF.
 
 ## 7. Origine des exigences et report
 
