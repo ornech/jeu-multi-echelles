@@ -1,0 +1,7 @@
+# Philox 4x64-10 known-answer vectors, copied verbatim (lines 41-43) from
+# https://raw.githubusercontent.com/DEShawResearch/random123/main/tests/kat_vectors
+# (Random123 reference distribution, file tests/kat_vectors, fetched 2026-11-23).
+# Format: name rounds ctr0 ctr1 ctr2 ctr3 key0 key1   out0 out1 out2 out3
+philox4x64 10 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000 0000000000000000   16554d9eca36314c db20fe9d672d0fdc d7e772cee186176b 7e68b68aec7ba23b
+philox4x64 10 ffffffffffffffff ffffffffffffffff ffffffffffffffff ffffffffffffffff ffffffffffffffff ffffffffffffffff   87b092c3013fe90b 438c3c67be8d0224 9cc7d7c69cd777b6 a09caebf594f0ba0
+philox4x64 10 243f6a8885a308d3 13198a2e03707344 a4093822299f31d0 082efa98ec4e6c89 452821e638d01377 be5466cf34e90c6c   a528f45403e61d95 38c72dbd566e9788 a5a1610e72fd18b5 57bd43b5e52b7fe6
