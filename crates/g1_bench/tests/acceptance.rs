@@ -333,7 +333,10 @@ fn then_snapshot_replay(world: &mut BenchWorld) {
 fn then_verify_apply(world: &mut BenchWorld) {
     let r = &world.report()["replay"];
     assert!(r["verify"]["median_ns"].is_u64() && r["apply"]["median_ns"].is_u64());
-    assert!(world.report()["facts"].as_u64().unwrap() > 0);
+    let facts = world.report()["facts"].as_u64().unwrap();
+    assert!(facts > 0);
+    // Applying a fact copies the region state: it cannot cost nothing.
+    assert!(r["apply"]["median_ns"].as_u64().unwrap() > facts * 100);
 }
 
 #[then(
@@ -343,7 +346,9 @@ fn then_snapshot_load(world: &mut BenchWorld) {
     let r = &world.report()["replay"];
     assert!(r["snapshot_load"]["median_ns"].is_u64());
     assert!(r["snapshot_suffix_apply"]["median_ns"].is_u64());
-    assert!(r["snapshot_suffix_facts"].as_u64().unwrap() > 0);
+    let suffix_facts = r["snapshot_suffix_facts"].as_u64().unwrap();
+    assert!(suffix_facts > 0);
+    assert!(r["snapshot_suffix_apply"]["median_ns"].as_u64().unwrap() > suffix_facts * 100);
 }
 
 #[then("le rejeu depuis l'instantané est refusé")]

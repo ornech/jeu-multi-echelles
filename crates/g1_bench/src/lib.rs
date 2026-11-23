@@ -5,7 +5,9 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use kernel::{EntityState, ReasonId, replay, replay_from_snapshot, state_hash};
+use kernel::{
+    EntityState, Fact, Payload, ReasonId, RegionState, replay, replay_from_snapshot, state_hash,
+};
 use serde_json::{Value, json};
 use toy_world::{Params, Region, ToyPayload, ToyState, run_region};
 
@@ -175,9 +177,25 @@ fn stats(values: &[u64]) -> Value {
     })
 }
 
-/// One replay measured on one region (M3, M4). `snapshot_load_ns` covers the
-/// chain check, the fingerprint check and the state copy; the suffix is the
-/// rest of `replay_from_snapshot`.
+/// Applies facts in recording order, skipping checkpoints as the kernel does,
+/// and returns the duration of the application alone (no chain check).
+fn timed_apply(state: &mut ToyState, facts: &[Fact<ToyPayload>]) -> u64 {
+    let (_, ns) = timed(|| {
+        for fact in facts
+            .iter()
+            .filter(|f| f.payload().as_checkpoint().is_none())
+        {
+            let _ = state.apply(fact);
+        }
+    });
+    ns
+}
+
+/// One replay measured on one region (M3, M4). Every duration is timed
+/// directly, never by subtracting two timings. `snapshot_load_ns` is the work
+/// `replay_from_snapshot` does before applying: a full chain check, the
+/// fingerprint check and the state copy, so it is not a cost of the snapshot
+/// alone. `suffix_ns` applies only the facts after the checkpoint.
 struct ReplayRun {
     verify_ns: u64,
     apply_ns: u64,
@@ -193,11 +211,12 @@ fn replay_region(regions: &[Region], index: usize, fault: Fault) -> ReplayRun {
     let log = region.log();
     let expected = state_hash(region.state()).ok();
     let (verified, verify_ns) = timed(|| log.verify().is_ok());
-    let (full, replay_ns) = timed(|| replay(ToyState::new(), log));
+    let (full, _) = timed(|| replay(ToyState::new(), log));
+    let apply_ns = timed_apply(&mut ToyState::new(), log.facts());
     let full_ok = verified && full.ok().and_then(|s| state_hash(&s).ok()) == expected;
     let mut run = ReplayRun {
         verify_ns,
-        apply_ns: replay_ns.saturating_sub(verify_ns),
+        apply_ns,
         snapshot_load_ns: 0,
         suffix_ns: 0,
         suffix_facts: 0,
@@ -222,9 +241,12 @@ fn replay_region(regions: &[Region], index: usize, fault: Fault) -> ReplayRun {
         let _ = state_hash(snapshot.state());
         snapshot.state().clone()
     });
-    let (restored, total_ns) = timed(|| replay_from_snapshot(snapshot, target));
+    let (restored, _) = timed(|| replay_from_snapshot(snapshot, target));
     run.snapshot_load_ns = load_ns;
-    run.suffix_ns = total_ns.saturating_sub(load_ns);
+    if let Some(i) = checkpoint {
+        let mut state = snapshot.state().clone();
+        run.suffix_ns = timed_apply(&mut state, &target.facts()[i + 1..]);
+    }
     run.snapshot_ok = restored.ok().and_then(|s| state_hash(&s).ok()) == expected;
     run
 }
