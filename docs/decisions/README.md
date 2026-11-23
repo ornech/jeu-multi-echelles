@@ -72,3 +72,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-le-vaisseau-cite-son-lieu.md | `vessel.registration.completed` cite un lieu existant au lieu de le créer (CONSTITUER_LIEU vaisseau 1,1, lieu 0,1) | acceptée |
 | 2026-11-22-transport-et-format-du-protocole.md | WebSocket sur TLS 1.3, JSON, forme canonique JCS, signature Ed25519, protection contre le rejeu, vues seules (ferme les points ouverts de frontiere-client) | acceptée |
 | 2026-11-23-fiction-documentee-technologique.md | Extension de la fiction documentée à la technologie (base sourcée, facteur explicite, statut par valeur) ; statuts des valeurs de catalogue | proposée |
+| 2026-11-23-mecanisme-graines.md | Mécanisme de graines : projet d'une organisation, état final et plan d'étapes, cycle de vie, préhistoire en accéléré ; gelée jusqu'à G1 | acceptée, provisoire |
+| 2026-11-23-statuts-organisations.md | Statuts minimaux des organisations : dirigeant unique, règles statutaires condition → action, champ d'action ; gelée jusqu'à G1 | acceptée, provisoire |

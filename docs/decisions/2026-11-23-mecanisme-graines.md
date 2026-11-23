@@ -1,7 +1,8 @@
 # Décision : mécanisme de graines
 
-Date : 2026-11-23
-Statut : validée
+- **Date** : 2026-11-23
+- **Statut** : acceptée, provisoire
+- **Gel** : aucune spécification ni aucun code sur ce sujet avant la porte G1 (décision de JF, 2026-11-23).
 
 ## Contexte
 Le monde doit avoir une histoire avant l'arrivée des joueurs, et les nouvelles

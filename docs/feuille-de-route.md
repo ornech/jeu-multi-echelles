@@ -1,6 +1,6 @@
 # Feuille de route — jeu de stratégie multi-échelles
 
-Mise à jour : 2026-11-22 · Phase en cours : **1. Noyau minimal**
+Mise à jour : 2026-11-23 · Phase en cours : **1. Noyau minimal**
 
 Le projet avance en sept phases, numérotées de 0 à 6. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
@@ -27,6 +27,19 @@ flowchart LR
 - **Pas de dates tant que la vélocité n'est pas mesurée.** Le rythme réel (temps disponible, efficacité de l'agent IA) se mesure sur la phase 1 ; les estimations des phases suivantes viendront après.
 - **Si une phase s'étire, on réduit son périmètre, jamais les critères de sa porte.**
 - **Le jeu massif et les mécanismes de catégorie B viennent en dernier.** L'architecture leur réserve la place dès le départ.
+
+## Écart à la méthode constaté le 2026-11-23 (audit)
+
+Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la porte G1, alors que les étapes 5 à 15 ci-dessous sont ouvertes. Décision de JF (2026-11-23) : ce travail est **acquis mais gelé** ; on n'ajoute rien dessus avant G1. Le monde jouet de l'étape 11 le réutilise ou le remplace.
+
+| Travail fait hors ordre | Phase de rattachement | Ce qu'il manque faute de l'étape en amont |
+| --- | --- | --- |
+| Mine : production de minerai brut (`crates/kernel/src/mine.rs`) | 2 | Panne saisie à la main (`break_down`), faute de hasard à compteur (étape 6) ; scénario 4 en `@wip` |
+| Serveur et client du squelette (TLS, authentification, protocole) | 5 | Le temps vient de l'horloge serveur (`tick_at`), faute de boucle de ticks logiques (étape 8) ; origine du temps non persistée (dette ci-dessus) |
+| Journal de bord, chargeur de monde, catalogue | 1 et 2 | Chaînage des hachages JI-I2 non implémenté (test `#[ignore]`), pas d'instantané ni de rejeu (étape 10) |
+| Décisions « mécanisme de graines » et « statuts d'organisations » (acceptées, provisoires) | 6 et sujet « Organisations » | Gelées jusqu'à G1 ; `specs/graines/graines.feature` n'est pas branché au harnais ; conflit de terme « graine » (glossaire : sens du générateur) à régler à l'ouverture du sujet |
+
+**Gel jusqu'à G1** : graines, préhistoire, statuts d'organisations, toute seconde organisation, extension du client, nouvelle règle de jeu. Seules les étapes 5 à 15 avancent.
 
 ## Étape en cours
 

@@ -1,7 +1,8 @@
 # Décision : statuts minimaux des organisations
 
-Date : 2026-11-23
-Statut : validée (minimum, enrichissement juste à temps)
+- **Date** : 2026-11-23
+- **Statut** : acceptée, provisoire
+- **Gel** : aucune spécification ni aucun code sur ce sujet avant la porte G1 (décision de JF, 2026-11-23).
 
 ## Décision
 - Gouvernance : dirigeant unique (enrichissement ultérieur : conseil, assemblée).
