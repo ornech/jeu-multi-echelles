@@ -20,6 +20,7 @@ mod protocol;
 mod query;
 mod registry;
 mod rng;
+mod time;
 
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
@@ -42,4 +43,7 @@ pub use registry::ParamKind;
 pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,
+};
+pub use time::{
+    BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,
 };
