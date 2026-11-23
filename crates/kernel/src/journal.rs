@@ -11,7 +11,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::canonical::{self, CanonicalError};
-use crate::fact::Fact;
+use crate::fact::{Fact, Payload};
 
 /// A SHA-256 digest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +83,11 @@ pub enum ChainBreak {
 
 /// Verifies a chain: the header, then every fact, then the recorded head.
 /// `head` is the hash of the last fact (the hash of the header when there is none).
-pub fn verify_chain(header: &JournalHeader, facts: &[Fact], head: Hash) -> Result<(), ChainBreak> {
+pub fn verify_chain<P: Payload>(
+    header: &JournalHeader,
+    facts: &[Fact<P>],
+    head: Hash,
+) -> Result<(), ChainBreak> {
     let mut expected = header.hash();
     for (index, fact) in facts.iter().enumerate() {
         if fact.prev_hash != expected {
@@ -104,7 +108,7 @@ pub fn verify_chain(header: &JournalHeader, facts: &[Fact], head: Hash) -> Resul
     Ok(())
 }
 
-fn broken(index: usize, fact: &Fact) -> ChainBreak {
+fn broken<P: Payload>(index: usize, fact: &Fact<P>) -> ChainBreak {
     ChainBreak::Fact {
         index,
         id: String::from(fact.id()),

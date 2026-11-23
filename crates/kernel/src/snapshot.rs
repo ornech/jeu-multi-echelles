@@ -12,7 +12,7 @@ use alloc::string::String;
 use serde::Serialize;
 
 use crate::canonical::{CanonicalError, to_canonical_bytes};
-use crate::fact::{Fact, FactPayload};
+use crate::fact::{Fact, FactPayload, Payload};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::journal::{ChainBreak, Hash};
 use crate::time::WorldTime;
@@ -23,8 +23,8 @@ pub struct ApplyError(pub &'static str);
 
 /// A state rebuilt by applying facts in recording order. Checkpoints are not
 /// passed to `apply`: they carry no change of state.
-pub trait RegionState: Serialize {
-    fn apply(&mut self, fact: &Fact) -> Result<(), ApplyError>;
+pub trait RegionState<P: Payload = FactPayload>: Serialize {
+    fn apply(&mut self, fact: &Fact<P>) -> Result<(), ApplyError>;
 }
 
 /// Why a snapshot could not be taken, loaded or replayed.
@@ -60,15 +60,18 @@ pub struct Snapshot<S> {
     state: S,
 }
 
-impl<S: RegionState + Clone> Snapshot<S> {
+impl<S: Clone + Serialize> Snapshot<S> {
     /// Records the checkpoint of the region in `log` (last fact of `tick`)
     /// and returns the snapshot bound to it.
-    pub fn take(
-        log: &mut FactLog,
+    pub fn take<P: Payload>(
+        log: &mut FactLog<P>,
         tick: u64,
         world_time: WorldTime,
         state: &S,
-    ) -> Result<Snapshot<S>, SnapshotError> {
+    ) -> Result<Snapshot<S>, SnapshotError>
+    where
+        S: RegionState<P>,
+    {
         let hash = state_hash(state).map_err(|_| SnapshotError::Canonical)?;
         let id = String::from(
             log.checkpoint(tick, world_time, hash)
@@ -101,36 +104,36 @@ impl<S: RegionState + Clone> Snapshot<S> {
 
     /// Index in `log` of the checkpoint this snapshot is bound to, after
     /// checking the chain, the checkpoint and the state fingerprint (JI-I9).
-    fn checked_index(&self, log: &FactLog) -> Result<usize, SnapshotError> {
+    fn checked_index<P: Payload>(&self, log: &FactLog<P>) -> Result<usize, SnapshotError> {
         log.verify().map_err(SnapshotError::Chain)?;
         let index = log
             .facts()
             .iter()
             .position(|f| f.id() == self.checkpoint_id)
             .ok_or(SnapshotError::CheckpointMissing)?;
-        match log.facts()[index].payload() {
-            FactPayload::RegionCheckpointed {
-                world_time_ms,
-                region_tick,
-                state_hash: recorded,
-            } => {
-                if *world_time_ms != self.world_time.0 || *region_tick != self.region_tick {
-                    return Err(SnapshotError::NotTheCheckpoint);
-                }
-                let own = state_hash(&self.state).map_err(|_| SnapshotError::Canonical)?;
-                if *recorded != own.to_hex() {
-                    return Err(SnapshotError::StateHashMismatch);
-                }
-                Ok(index)
-            }
-            _ => Err(SnapshotError::NotTheCheckpoint),
+        let checkpoint = log.facts()[index]
+            .payload()
+            .as_checkpoint()
+            .ok_or(SnapshotError::NotTheCheckpoint)?;
+        if checkpoint.world_time_ms != self.world_time.0
+            || checkpoint.region_tick != self.region_tick
+        {
+            return Err(SnapshotError::NotTheCheckpoint);
         }
+        let own = state_hash(&self.state).map_err(|_| SnapshotError::Canonical)?;
+        if checkpoint.state_hash != own.to_hex() {
+            return Err(SnapshotError::StateHashMismatch);
+        }
+        Ok(index)
     }
 }
 
-fn apply_all<S: RegionState>(state: &mut S, facts: &[Fact]) -> Result<(), SnapshotError> {
+fn apply_all<P: Payload, S: RegionState<P>>(
+    state: &mut S,
+    facts: &[Fact<P>],
+) -> Result<(), SnapshotError> {
     for fact in facts {
-        if matches!(fact.payload(), FactPayload::RegionCheckpointed { .. }) {
+        if fact.payload().as_checkpoint().is_some() {
             continue;
         }
         state.apply(fact).map_err(SnapshotError::Apply)?;
@@ -140,7 +143,10 @@ fn apply_all<S: RegionState>(state: &mut S, facts: &[Fact]) -> Result<(), Snapsh
 
 /// Full replay: the state obtained by applying every fact of the log, in
 /// order, to the initial state of the region.
-pub fn replay<S: RegionState>(initial: S, log: &FactLog) -> Result<S, SnapshotError> {
+pub fn replay<P: Payload, S: RegionState<P>>(
+    initial: S,
+    log: &FactLog<P>,
+) -> Result<S, SnapshotError> {
     log.verify().map_err(SnapshotError::Chain)?;
     let mut state = initial;
     apply_all(&mut state, log.facts())?;
@@ -149,9 +155,9 @@ pub fn replay<S: RegionState>(initial: S, log: &FactLog) -> Result<S, SnapshotEr
 
 /// Replay from a snapshot: loads the snapshot (refused if it does not match
 /// its checkpoint), then applies the facts that follow it.
-pub fn replay_from_snapshot<S: RegionState + Clone>(
+pub fn replay_from_snapshot<P: Payload, S: RegionState<P> + Clone>(
     snapshot: &Snapshot<S>,
-    log: &FactLog,
+    log: &FactLog<P>,
 ) -> Result<S, SnapshotError> {
     let index = snapshot.checked_index(log)?;
     let mut state = snapshot.state.clone();

@@ -755,23 +755,82 @@ impl FactPayload {
     }
 }
 
+/// Content of a `region.checkpointed` fact, seen through the `Payload` trait.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckpointData {
+    pub world_time_ms: i64,
+    pub region_tick: u64,
+    /// SHA-256 of the canonical state, lowercase hexadecimal.
+    pub state_hash: String,
+}
+
+/// What the fact log, the hash chain and the snapshots need to know of a
+/// payload. `FactPayload` is the payload of the real world; another world
+/// (the provisional toy world, for example) brings its own type and gets its
+/// own log, chain and replay without touching the kernel. The checkpoint is
+/// part of the contract: every payload type can carry one (JI-I10).
+pub trait Payload: Serialize + Clone + core::fmt::Debug + PartialEq + Eq {
+    /// Fact type name (`domain.object.past_verb`).
+    fn fact_type(&self) -> &'static str;
+    /// Version of the type, written in the envelope.
+    fn type_version(&self) -> u32;
+    fn kind(&self) -> FactKind;
+    /// The checkpoint carried by this payload, if it is one.
+    fn as_checkpoint(&self) -> Option<CheckpointData>;
+    /// The payload of a checkpoint with this content.
+    fn checkpoint(data: CheckpointData) -> Self;
+}
+
+impl Payload for FactPayload {
+    fn fact_type(&self) -> &'static str {
+        FactPayload::fact_type(self)
+    }
+    fn type_version(&self) -> u32 {
+        FactPayload::type_version(self)
+    }
+    fn kind(&self) -> FactKind {
+        FactPayload::kind(self)
+    }
+    fn as_checkpoint(&self) -> Option<CheckpointData> {
+        match self {
+            FactPayload::RegionCheckpointed {
+                world_time_ms,
+                region_tick,
+                state_hash,
+            } => Some(CheckpointData {
+                world_time_ms: *world_time_ms,
+                region_tick: *region_tick,
+                state_hash: state_hash.clone(),
+            }),
+            _ => None,
+        }
+    }
+    fn checkpoint(data: CheckpointData) -> Self {
+        FactPayload::RegionCheckpointed {
+            world_time_ms: data.world_time_ms,
+            region_tick: data.region_tick,
+            state_hash: data.state_hash,
+        }
+    }
+}
+
 /// A recorded fact. Fields are private-by-API: the log only hands out `&Fact`,
 /// so a recorded fact is never modified (JI-I1).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fact {
+pub struct Fact<P = FactPayload> {
     pub(crate) id: String,
     pub(crate) tick: u64,
     pub(crate) sequence: u32,
     pub(crate) executor: Option<EntityId>,
     pub(crate) causation: Option<String>,
     pub(crate) produced_by: Option<String>,
-    pub(crate) payload: FactPayload,
+    pub(crate) payload: P,
     /// Hash of the previous fact of the region; for the first one, the hash of
     /// the journal header (JI-I2).
     pub(crate) prev_hash: Hash,
 }
 
-impl Fact {
+impl<P: Payload> Fact<P> {
     /// Hash of the previous fact of the region (the header for the first one).
     pub fn prev_hash(&self) -> Hash {
         self.prev_hash
@@ -845,7 +904,7 @@ impl Fact {
     pub fn produced_by(&self) -> Option<&str> {
         self.produced_by.as_deref()
     }
-    pub fn payload(&self) -> &FactPayload {
+    pub fn payload(&self) -> &P {
         &self.payload
     }
     pub fn fact_type(&self) -> &'static str {

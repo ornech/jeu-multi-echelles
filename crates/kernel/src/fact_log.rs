@@ -6,7 +6,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::fact::{EntityId, Fact, FactPayload};
+use crate::fact::{CheckpointData, EntityId, Fact, FactPayload, Payload};
 use crate::journal::{ChainBreak, Hash, JournalHeader, verify_chain};
 use crate::time::WorldTime;
 
@@ -29,15 +29,15 @@ const MAX_SEQUENCE: u32 = 99_999_999;
 
 /// Fact log of one region.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FactLog {
+pub struct FactLog<P = FactPayload> {
     region: String,
     header: JournalHeader,
-    facts: Vec<Fact>,
+    facts: Vec<Fact<P>>,
     /// Hash of the last fact (of the header while the log is empty).
     head: Hash,
 }
 
-impl FactLog {
+impl<P: Payload> FactLog<P> {
     /// `region` must match `^[a-z0-9-]+$` (envelope schema); this is the
     /// caller's responsibility for now.
     pub fn new(region: &str) -> Self {
@@ -75,8 +75,8 @@ impl FactLog {
         &mut self,
         tick: u64,
         executor: Option<EntityId>,
-        payload: FactPayload,
-    ) -> Result<&Fact, FactLogError> {
+        payload: P,
+    ) -> Result<&Fact<P>, FactLogError> {
         self.append_caused_by(tick, executor, None, payload)
     }
 
@@ -87,8 +87,8 @@ impl FactLog {
         tick: u64,
         executor: Option<EntityId>,
         causation: Option<String>,
-        payload: FactPayload,
-    ) -> Result<&Fact, FactLogError> {
+        payload: P,
+    ) -> Result<&Fact<P>, FactLogError> {
         self.append_full(tick, executor, causation, None, payload)
     }
 
@@ -99,8 +99,8 @@ impl FactLog {
         tick: u64,
         executor: Option<EntityId>,
         intent_id: String,
-        payload: FactPayload,
-    ) -> Result<&Fact, FactLogError> {
+        payload: P,
+    ) -> Result<&Fact<P>, FactLogError> {
         self.append_full(tick, executor, None, Some(intent_id), payload)
     }
 
@@ -110,11 +110,11 @@ impl FactLog {
         executor: Option<EntityId>,
         causation: Option<String>,
         produced_by: Option<String>,
-        payload: FactPayload,
-    ) -> Result<&Fact, FactLogError> {
+        payload: P,
+    ) -> Result<&Fact<P>, FactLogError> {
         if let Some(last) = self.facts.last()
             && tick == last.tick
-            && matches!(last.payload, FactPayload::RegionCheckpointed { .. })
+            && last.payload.as_checkpoint().is_some()
         {
             return Err(FactLogError::TickClosed);
         }
@@ -158,26 +158,26 @@ impl FactLog {
         tick: u64,
         world_time: WorldTime,
         state_hash: Hash,
-    ) -> Result<&Fact, FactLogError> {
+    ) -> Result<&Fact<P>, FactLogError> {
         self.append(
             tick,
             None,
-            FactPayload::RegionCheckpointed {
+            P::checkpoint(CheckpointData {
                 world_time_ms: world_time.0,
                 region_tick: tick,
                 state_hash: state_hash.to_hex(),
-            },
+            }),
         )
     }
 
     /// Tests only: lets a test forge an altered log.
     #[cfg(test)]
-    pub(crate) fn facts_mut(&mut self) -> &mut [Fact] {
+    pub(crate) fn facts_mut(&mut self) -> &mut [Fact<P>] {
         &mut self.facts
     }
 
     /// Facts in recording order.
-    pub fn facts(&self) -> &[Fact] {
+    pub fn facts(&self) -> &[Fact<P>] {
         &self.facts
     }
 
@@ -190,7 +190,7 @@ impl FactLog {
     }
 
     /// Facts in recording order.
-    pub fn iter(&self) -> core::slice::Iter<'_, Fact> {
+    pub fn iter(&self) -> core::slice::Iter<'_, Fact<P>> {
         self.facts.iter()
     }
 }
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn new_log_is_empty() {
-        let log = FactLog::new("r1");
+        let log = FactLog::<FactPayload>::new("r1");
         assert!(log.is_empty());
         assert_eq!(log.len(), 0);
     }
@@ -332,7 +332,7 @@ mod tests {
         assert_eq!(first.prev_hash(), header(7).hash());
         // An empty log has the header hash as its head.
         assert_eq!(
-            FactLog::with_header("r1", header(7)).head(),
+            FactLog::<FactPayload>::with_header("r1", header(7)).head(),
             header(7).hash()
         );
         // Another seed, another header, another chain.

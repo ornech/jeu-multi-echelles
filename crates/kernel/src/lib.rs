@@ -31,9 +31,9 @@ pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
 pub use entry::EntryError;
 pub use fact::{
-    Claim, ClaimParams, ClaimValue, ClaimableParam, ClaimableType, ComponentSpec, EntityId,
-    EntryContent, Fact, FactKind, FactPayload, MessageParams, Owner, PlannedEquipment,
-    PlannedSystem, ProtocolLine, ProtocolParam, SystemSpec,
+    CheckpointData, Claim, ClaimParams, ClaimValue, ClaimableParam, ClaimableType, ComponentSpec,
+    EntityId, EntryContent, Fact, FactKind, FactPayload, MessageParams, Owner, Payload,
+    PlannedEquipment, PlannedSystem, ProtocolLine, ProtocolParam, SystemSpec,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
