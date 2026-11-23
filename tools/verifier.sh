@@ -10,6 +10,9 @@ cd "$(dirname "$0")/.."
 # Mocodo is installed under ~/.local/bin (pip --user).
 [ -d "$HOME/.local/bin" ] && PATH="$HOME/.local/bin:$PATH"
 
+# 0. Guard of the provisional toy world: marks present, no reference from outside.
+bash tools/garde_monde_jouet.sh
+
 # 1. Rust: per crate, format, lints, then every test category, each counted and displayed:
 #    - unit tests (--lib): must pass;
 #    - integration tests (every tests/*.rs except the Cucumber harness): must pass;

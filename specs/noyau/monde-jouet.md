@@ -1,4 +1,5 @@
 # Composant du noyau : monde jouet
+<!-- PROVISIONAL(toy-world): spécification du monde jouet ; sortie : porte G1 franchie (section 8) -->
 
 - Statut : validée par JF le 2026-11-23
 - Date : 2026-11-23
