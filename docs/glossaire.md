@@ -373,3 +373,16 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | source de pièces (provisoire ; lots de pièces disponibles) | `parts source` |
 | spécification de mine (valeurs entières lues du catalogue pour une mine) | `MineSpec` |
 | état de mine (réserve, stock, expédié, pièces, état de la foreuse) | `MineState` |
+
+## Entités : allocation et faits d'entité
+
+Statut : provisoire, introduits avec l'étape 13 (`specs/noyau/entites.md`).
+
+| Français | Anglais |
+| --- | --- |
+| allocateur global de blocs (compteur global, attribue les blocs aux régions) | `BlockAllocator` |
+| allocateur d'une région (alloue dans les blocs de la région, sans réutilisation) | `RegionAllocator` |
+| refus d'allocation (plage, bloc ou compteur global épuisé) | `AllocError` |
+| fait de création d'une entité | `entity.created` |
+| fait de disparition d'une entité | `entity.destroyed` |
+| fait d'attribution d'un bloc d'identifiants à une région | `region.id_block_assigned` |

@@ -1,10 +1,10 @@
 # Composant du noyau : entités
 
-- Statut : brouillon, à valider par JF
+- Statut : validé par JF le 2026-11-23
 - Date : 2026-11-23 (découpage du brouillon du 2026-11-21)
 - Porte visée : G1
 
-Ce document est la partie de la spécification des entités nécessaire à la porte G1 : identifiants, blocs, cycle de vie, pierre tombale, entités actives par échéance, instantanés. Le découpage a été décidé par JF le 2026-11-23 (plafond de 3 000 mots). La propriété région/bulle, les transferts et la transmission du journal de bord sont dans `specs/noyau/entites-propriete.md` (brouillon gelé jusqu'à G1). Les questions « fermée par décision de JF » (section 7) sont tranchées ; les autres sont des propositions « à valider par JF » qui ne font pas foi.
+Ce document est la partie de la spécification des entités nécessaire à la porte G1 : identifiants, blocs, cycle de vie, pierre tombale, entités actives par échéance, instantanés. Le découpage a été décidé par JF le 2026-11-23 (plafond de 3 000 mots). La propriété région/bulle, les transferts et la transmission du journal de bord sont dans `specs/noyau/entites-propriete.md` (brouillon gelé jusqu'à G1). Les questions de la section 7 sont toutes fermées. Cas limite « création et disparition dans le même tick » : la disparition d'une entité inexistante au moment où le fait est appliqué est refusée, l'ordre d'inscription au journal tranche (plan de code du 2026-11-23, validé).
 
 ## 1. Objet
 

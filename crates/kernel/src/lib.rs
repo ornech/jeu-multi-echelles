@@ -11,6 +11,7 @@ extern crate alloc;
 mod canonical;
 mod catalog;
 mod creation;
+mod entity;
 mod entry;
 mod fact;
 mod fact_log;
@@ -29,6 +30,7 @@ mod time;
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
+pub use entity::{AllocError, BlockAllocator, IdBlock, RegionAllocator, entity_id_from_u128};
 pub use entry::EntryError;
 pub use fact::{
     CheckpointData, Claim, ClaimParams, ClaimValue, ClaimableParam, ClaimableType, ComponentSpec,
