@@ -123,7 +123,7 @@ JF a délégué ces choix, avec pour exigence que le résultat soit à la hauteu
 
 ## 10. Questions ouvertes
 
-Aucune ne bloque le code. Deux points restent à confirmer par JF : le nom du crate (`toy-world`) et le sort des faits `toy.*` à la sortie du monde jouet (suppression de leurs schémas avec le crate).
+Aucune ne bloque le code. Deux points ont été confirmés par JF le 2026-11-23 : le nom du crate (`toy-world`) et le sort des faits `toy.*` à la sortie du monde jouet (suppression de leurs schémas avec le crate).
 
 ## 11. Sources
 
