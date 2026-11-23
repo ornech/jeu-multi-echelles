@@ -49,14 +49,14 @@ Chaque ligne devient une exigence `MM-n`, avec un test ou une mesure. Le moment 
 
 | # | Recommandation | Source | Test ou mesure | Quand |
 | --- | --- | --- | --- | --- |
-| MM-1 | Diffuser chaque changement d'état à tous les joueurs n'est pas viable ; il faut une gestion de la zone d'intérêt (B3) | [@boulanger2006comparing] | Propriété : un client ne reçoit aucun fait hors de sa zone d'intérêt. Mesure (dérivée) : le nombre de messages par client croît avec le nombre de voisins, pas avec le nombre total de joueurs | squelette (propriété) ; G1 (mesure) |
+| MM-1 | Diffuser chaque changement d'état à tous les joueurs n'est pas viable ; il faut une gestion de la zone d'intérêt (B3) | [@boulanger2006comparing] | Propriété : un client ne reçoit aucun fait hors de sa zone d'intérêt. Mesure (dérivée) : le nombre de messages par client croît avec le nombre de voisins, pas avec le nombre total de joueurs | création du serveur de régions (propriété) ; G1 (mesure) |
 | MM-2 | Des joueurs simulés aux actions aléatoires peuvent approcher les mesures obtenues avec des humains, si leurs positions de départ sont bien choisies | [@boulanger2006comparing] | Le banc G1 utilise des joueurs simulés ; la distribution des positions de départ est un paramètre déclaré du banc | G1 |
 | MM-3 | Pour un monde en ligne, la latence compte plus que le débit total | [@waldo2008scaling] | Le banc G1 mesure la latence par intention (percentiles), pas seulement le nombre de faits par seconde | G1 |
 | MM-4 | Le serveur est l'arbitre des interactions entre joueurs, contre la triche | [@waldo2008scaling] | Mutation : un client qui envoie un fait (et non une intention) est refusé, sans fait émis | squelette |
 | MM-5 | Synchronisation conservatrice : un processus ne traite jamais un événement antérieur à un événement déjà traité (contrainte de causalité locale) | [@chandy1979distributed], [@fujimoto2000parallel] | Propriété (`proptest`) : dans une région, les faits sont appliqués dans l'ordre non décroissant de leur horodatage | maintenant (noyau) |
 | MM-6 | Une bulle déclare un lookahead : elle n'émet aucun fait avant son temps courant plus ce délai | [@fujimoto1996hlatm] | Propriété : tout fait émis par une bulle porte un horodatage ≥ temps de la bulle + lookahead | à la création des bulles |
 
-Le modèle de dilatation du temps d'EVE (déjà retenu par l'architecture) pourra devenir MM-7 quand sa clé dans `docs/sources.bib` aura été retrouvée et sa recommandation formulée.
+Les exigences MM-7 à MM-13 viennent de la revue de littérature du 2026-11-23 : `docs/revue-litterature-mondes-massifs.md` (protocole daté, limites, sources, décision par source, section 4). La revue est l'endroit où l'on retrouve le problème, la recommandation et la raison d'un rejet ; cette table ne garde que les exigences MM-1 à MM-6.
 
 ## 5. Entrées à ajouter à `docs/sources.bib`
 
@@ -107,10 +107,11 @@ Toutes au statut a-verifier : les métadonnées viennent de pages consultées pa
 
 - `tools/verifier.sh` gagne GF-1, GF-2 et GF-4 ; GF-3 devient une condition pour qu'un module soit « terminé ».
 - `CLAUDE.md` gagne la consigne GF-5 et un renvoi vers cette décision.
-- Les exigences MM-1 à MM-6 entrent dans les spécifications des modules concernés au moment indiqué (méthode juste à temps).
+- Les exigences MM-1 à MM-6 (ici) et MM-7 à MM-13 (revue de littérature) entrent dans les spécifications des modules concernés au moment indiqué (méthode juste à temps).
 
 ## 7. Points ouverts
 
-- Seuil de GF-3 : tout mutant survivant est-il bloquant, ou seulement dans le noyau ?
-- Formulation dérivée de MM-1 (croissance des messages par client) : à valider par JF.
-- Autres publications sur les mondes massifs à dépouiller (cohérence, répartition des régions) : une recherche dédiée, juste à temps, avant le banc G1.
+- Seuil de GF-3 : tranché par JF le 2026-11-23 : un mutant survivant bloque dans le noyau seulement ; hors noyau, GF-3 ne bloque pas.
+- Formulations dérivées de MM-1 et de MM-7 à MM-13 : validées par JF le 2026-11-23. Échéances de MM-1 (propriété) et de MM-10 reportées à la création du serveur de régions par JF le 2026-11-23 : le squelette n'a ni zone d'intérêt ni taxonomie de triches.
+- Recherche dédiée sur les mondes massifs : faite le 2026-11-23, avant G1 (`docs/revue-litterature-mondes-massifs.md`). Elle ne lit que des résumés ; une lecture des textes intégraux des sources retenues reste à faire avant de passer des sources au statut « vérifiée ».
+- Contrôle mécanique de la traçabilité (revue ↔ MM-n ↔ tests) : spécifié dans la section 5 de la revue, validé par JF le 2026-11-23 ; à coder dans `tools/check_docs.py`.

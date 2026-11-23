@@ -103,6 +103,8 @@ if ! printf '%s\n' "$docs_output" | grep -q "0 erreur(s), 0 avertissement(s)\.";
   echo "ÉCHEC : check_docs.py doit rendre 0 erreur(s), 0 avertissement(s)." >&2
   exit 1
 fi
+# 3a. Requirements (XX-Tnn of specs/noyau) that no test or scenario cites: information only, never blocks.
+python3 tools/exigences_sans_test.py || echo "AVERTISSEMENT : exigences_sans_test.py a échoué (information seulement)."
 # 3b. Protocol examples must validate against the JSON schemas (schemas/protocol, schemas/views).
 python3 tools/check_protocol_examples.py || { echo "ECHEC : exemples de protocole non conformes aux schémas." >&2; exit 1; }
 # 4. MCD views: every specs/noyau/mcd/*.mcd must compile with Mocodo (fails if Mocodo is

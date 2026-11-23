@@ -159,6 +159,7 @@ fn a_character_field_in_the_payload_is_malformed() {
     assert!(!r.probe.calls().contains(&"submit_intent"));
 }
 
+// MM-4: the server refuses what it does not know before the kernel is called.
 #[test]
 fn an_unknown_intent_type_or_version_or_identifier_is_malformed() {
     let r = world_rig();
@@ -184,6 +185,28 @@ fn an_unknown_intent_type_or_version_or_identifier_is_malformed() {
             refusal(1, reason::MALFORMED),
             "{kind} {version} {id:?}"
         );
+    }
+    assert!(!r.probe.calls().contains(&"submit_intent"));
+}
+
+// MM-4 (docs/revue-litterature-mondes-massifs.md): the server is the authority; a client cannot
+// have a fact recorded by naming a fact type as the kind of its intention.
+#[test]
+fn an_intent_whose_kind_is_a_fact_type_is_malformed() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    for kind in ["vessel.departure.occurred", "logbook.entry.recorded"] {
+        let msg = Signed::IntentSubmit(SubmitBody {
+            request: 1,
+            intent_id: "a1".into(),
+            intent: IntentBody {
+                kind: kind.into(),
+                type_version: 1,
+                payload: departure("B1"),
+            },
+        });
+        let reply = send(&mut c, &msg);
+        assert_eq!(reply.send, refusal(1, reason::MALFORMED), "{kind}");
     }
     assert!(!r.probe.calls().contains(&"submit_intent"));
 }

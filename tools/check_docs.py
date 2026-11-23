@@ -212,6 +212,40 @@ def check_validated_rules_not_wip():
                 j -= 1
 
 
+# 10. Revue de littérature : chaque MM-n cité est défini ; chaque MM-n déjà dû apparaît dans un test, un scénario ou une spécification.
+REVIEW = ROOT / "docs" / "revue-litterature-mondes-massifs.md"
+MM_DECISION = DECISIONS / "2026-11-23-garde-fous-et-tests-massif.md"
+MM_DUE_NOW = ("maintenant", "squelette", "existant")
+
+
+def mm_definitions():
+    definitions = {}
+    for path in (MM_DECISION, REVIEW):
+        for line in read(path).splitlines():
+            match = re.match(r"\|\s*(MM-\d+)\s*\|", line)
+            if match:
+                cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+                definitions[match.group(1)] = cells[-1].lower()
+    return definitions
+
+
+def check_literature_review():
+    definitions = mm_definitions()
+    section = read(REVIEW).split("## 3.")[1].split("## 4.")[0]
+    for mm in sorted(set(re.findall(r"\bMM-\d+\b", section))):
+        if mm not in definitions:
+            error(f"docs/revue-litterature-mondes-massifs.md cite {mm}, défini ni dans la décision ni dans la revue")
+    traces = [
+        path
+        for pattern in ("crates/**/*.rs", "crates/**/*.feature", "specs/**/*.md")
+        for path in ROOT.glob(pattern)
+    ]
+    corpus = "\n".join(read(path) for path in traces)
+    for mm, due in sorted(definitions.items()):
+        if due.startswith(MM_DUE_NOW) and not re.search(rf"\b{mm}\b", corpus):
+            error(f"{mm} est dû ({due}) mais n'apparaît dans aucun test, scénario ni spécification")
+
+
 def main():
     check_decision_index()
     check_decision_statuses()
@@ -223,6 +257,7 @@ def main():
     check_json_and_schemas()
     check_spec_length()
     check_validated_rules_not_wip()
+    check_literature_review()
 
     for message in warnings:
         print(f"AVERTISSEMENT : {message}")

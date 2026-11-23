@@ -40,6 +40,10 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | --- | --- |
 | régime temporel | `TemporalRegime` |
 | dissipation / accumulation / amplification | `Decay` / `Accumulation` / `Amplification` |
+| demi-vie (d'une dissipation) | `HalfLife` |
+| ancrage (valeur et instant d'une dissipation, fixés par un fait) | `Anchor` |
+| état de dissipation (ancrage et demi-vie) | `DecayState` |
+| compteur d'évaluations (hors état et hors empreinte) | `EvaluationCounter` |
 | graine | `Seed` |
 | tirage (hasard à compteur) | `Draw` |
 | cohorte | `Cohort` |
