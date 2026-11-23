@@ -44,6 +44,7 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 - **JI-I9** Tout instantané a un point de contrôle correspondant dans le journal, qui porte son empreinte d'état : l'instantané entre dans la chaîne par le `prev_hash` du point de contrôle. L'empreinte d'état porte sur l'état seul, jamais sur la tête de chaîne : pas de circularité (D4 de `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` (acceptée)).
 - **JI-I10** Le fait `region.checkpointed` est le dernier fait inscrit de son tick ; aucun fait du même tick ne le suit, et il est exclu de l'ordre de traitement.
 - **JI-I7** Un fait d'une version ancienne est lu sans réécriture du stockage.
+- **JI-I11** L'état d'une région est sérialisé en JSON canonique : ni flottant, ni clé de table qui ne soit pas une chaîne ; un état qui y manque n'a pas d'instantané (refusé). Le rejeu applique chaque fait à l'état par le trait `RegionState` ; les points de contrôle sont ignorés au rejeu (`crates/kernel/src/snapshot.rs`).
 
 ## 5. Critères d'acceptation
 

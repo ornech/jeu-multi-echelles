@@ -22,6 +22,7 @@ mod protocol;
 mod query;
 mod registry;
 mod rng;
+mod snapshot;
 mod time;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
@@ -47,6 +48,9 @@ pub use registry::ParamKind;
 pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,
+};
+pub use snapshot::{
+    ApplyError, RegionState, Snapshot, SnapshotError, replay, replay_from_snapshot, state_hash,
 };
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,

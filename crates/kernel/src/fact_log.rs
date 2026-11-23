@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::journal::{ChainBreak, Hash, JournalHeader, verify_chain};
+use crate::time::WorldTime;
 
 /// Why an append was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub enum FactLogError {
     SequenceOverflow,
     /// The fact has no canonical form (a float, for example): it cannot be chained.
     NotCanonical,
+    /// The last fact of this tick is a checkpoint: it closes the tick (JI-I10).
+    TickClosed,
 }
 
 /// Largest order number of a tick: 8 digits in the identifier.
@@ -109,6 +112,12 @@ impl FactLog {
         produced_by: Option<String>,
         payload: FactPayload,
     ) -> Result<&Fact, FactLogError> {
+        if let Some(last) = self.facts.last()
+            && tick == last.tick
+            && matches!(last.payload, FactPayload::RegionCheckpointed { .. })
+        {
+            return Err(FactLogError::TickClosed);
+        }
         let sequence = match self.facts.last() {
             Some(last) if tick < last.tick => {
                 return Err(FactLogError::TickWentBackwards {
@@ -140,6 +149,36 @@ impl FactLog {
         self.facts.push(fact);
         self.head = hash;
         Ok(self.facts.last().expect("a fact was just pushed"))
+    }
+
+    /// Records the checkpoint of the region at `tick`: the last fact of the
+    /// tick (JI-I10). Any later append in the same tick is refused.
+    pub fn checkpoint(
+        &mut self,
+        tick: u64,
+        world_time: WorldTime,
+        state_hash: Hash,
+    ) -> Result<&Fact, FactLogError> {
+        self.append(
+            tick,
+            None,
+            FactPayload::RegionCheckpointed {
+                world_time_ms: world_time.0,
+                region_tick: tick,
+                state_hash: state_hash.to_hex(),
+            },
+        )
+    }
+
+    /// Tests only: lets a test forge an altered log.
+    #[cfg(test)]
+    pub(crate) fn facts_mut(&mut self) -> &mut [Fact] {
+        &mut self.facts
+    }
+
+    /// Facts in recording order.
+    pub fn facts(&self) -> &[Fact] {
+        &self.facts
     }
 
     pub fn len(&self) -> usize {

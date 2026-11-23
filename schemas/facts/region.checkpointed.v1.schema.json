@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/region.checkpointed.v1.schema.json",
+  "title": "region.checkpointed v1 (payload)",
+  "description": "Checkpoint of a region: the SHA-256 of the canonical state at the end of a tick. It is the last fact of its tick (JI-I10). The state hash covers the state alone, never the chain head (JI-I9). See specs/noyau/journal-et-instantanes.md.",
+  "x-kinds": ["system"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["world_time_ms", "region_tick", "state_hash"],
+  "properties": {
+    "world_time_ms": { "type": "integer" },
+    "region_tick": { "type": "integer", "minimum": 0 },
+    "state_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

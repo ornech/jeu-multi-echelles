@@ -25,6 +25,18 @@ pub type MessageParams = BTreeMap<String, String>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FactKind {
     World,
+    /// Facts of the machinery itself (checkpoints), not of the world.
+    System,
+}
+
+impl FactKind {
+    /// Value of the `kind` field of the envelope.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FactKind::World => "world",
+            FactKind::System => "system",
+        }
+    }
 }
 
 /// Owner of a vessel: a character or an organisation, exactly one of the two
@@ -352,6 +364,14 @@ pub enum FactPayload {
         genesis_admitted: bool,
         reason: String,
     },
+    /// `region.checkpointed` v1 (kind `system`): the checkpoint of a region,
+    /// last fact of its tick (JI-I10). `state_hash` is the SHA-256, in
+    /// lowercase hexadecimal, of the canonical state alone (JI-I9, D4).
+    RegionCheckpointed {
+        world_time_ms: i64,
+        region_tick: u64,
+        state_hash: String,
+    },
     /// `robot.model_version.installed` v1: dated act, never automatic.
     RobotModelVersionInstalled {
         robot: EntityId,
@@ -509,6 +529,12 @@ enum FactPayloadByType {
         account: String,
         reason: String,
     },
+    #[serde(rename = "region.checkpointed")]
+    RegionCheckpointed {
+        world_time_ms: i64,
+        region_tick: u64,
+        state_hash: String,
+    },
     #[serde(rename = "robot.model_version.installed")]
     RobotModelVersionInstalled {
         robot: EntityId,
@@ -639,6 +665,7 @@ impl FactPayload {
             FactPayload::WorldCreationReasonDefined { .. } => "world.creation_reason.defined",
             FactPayload::RobotModelVersionInstalled { .. } => "robot.model_version.installed",
             FactPayload::CharacterControlAssigned { .. } => "character.control.assigned",
+            FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
         }
     }
 
@@ -647,9 +674,12 @@ impl FactPayload {
         1
     }
 
-    /// Every type written so far has kind `world`.
+    /// `system` for the checkpoint, `world` for every other type so far.
     pub fn kind(&self) -> FactKind {
-        FactKind::World
+        match self {
+            FactPayload::RegionCheckpointed { .. } => FactKind::System,
+            _ => FactKind::World,
+        }
     }
 
     /// Whether this is one of the five creation facts.
@@ -762,7 +792,10 @@ impl Fact {
             "type_version",
             Value::Int(self.payload.type_version().into()),
         );
-        put("kind", Value::Str(String::from("world")));
+        put(
+            "kind",
+            Value::Str(String::from(self.payload.kind().as_str())),
+        );
         put("tick", Value::Int(self.tick.into()));
         put("sequence", Value::Int(self.sequence.into()));
         put(

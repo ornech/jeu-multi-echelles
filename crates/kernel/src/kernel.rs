@@ -336,7 +336,8 @@ impl Kernel {
             | FactPayload::LogbookEntryCategoryDefined { .. }
             | FactPayload::InterfaceTypeDefined { .. }
             | FactPayload::WorldCreationReasonDefined { .. }
-            | FactPayload::RobotModelVersionInstalled { .. } => return Ok(()),
+            | FactPayload::RobotModelVersionInstalled { .. }
+            | FactPayload::RegionCheckpointed { .. } => return Ok(()),
         };
         let fact_type = fact.fact_type();
         // The protocol is the one of the version installed on the robot,
