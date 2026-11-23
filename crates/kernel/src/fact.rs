@@ -7,6 +7,8 @@ use alloc::vec::Vec;
 use serde::de::{self, Deserializer, EnumAccess, Error as _, VariantAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
+use crate::canonical::{self, CanonicalError, Value};
+use crate::journal::Hash;
 use crate::protocol::ParamSource;
 use crate::registry::ParamKind;
 
@@ -734,9 +736,58 @@ pub struct Fact {
     pub(crate) causation: Option<String>,
     pub(crate) produced_by: Option<String>,
     pub(crate) payload: FactPayload,
+    /// Hash of the previous fact of the region; for the first one, the hash of
+    /// the journal header (JI-I2).
+    pub(crate) prev_hash: Hash,
 }
 
 impl Fact {
+    /// Hash of the previous fact of the region (the header for the first one).
+    pub fn prev_hash(&self) -> Hash {
+        self.prev_hash
+    }
+
+    /// Canonical JSON of the fact (JI-I3): the envelope fields held so far
+    /// plus the payload. `world_time`, `place`, `orderer`, `correlation_id`
+    /// and `emitter` of the envelope enter with their own steps.
+    pub fn canonical_bytes(&self) -> Result<Vec<u8>, CanonicalError> {
+        let mut object = BTreeMap::new();
+        let mut put = |key: &str, value: Value| {
+            object.insert(String::from(key), value);
+        };
+        put("envelope_version", Value::Int(1));
+        put("id", Value::Str(self.id.clone()));
+        put("type", Value::Str(String::from(self.fact_type())));
+        put(
+            "type_version",
+            Value::Int(self.payload.type_version().into()),
+        );
+        put("kind", Value::Str(String::from("world")));
+        put("tick", Value::Int(self.tick.into()));
+        put("sequence", Value::Int(self.sequence.into()));
+        put(
+            "executor",
+            self.executor
+                .map_or(Value::Null, |e| Value::Int(e.0.into())),
+        );
+        put(
+            "causation_id",
+            self.causation.clone().map_or(Value::Null, Value::Str),
+        );
+        put(
+            "produced_by",
+            self.produced_by.clone().map_or(Value::Null, Value::Str),
+        );
+        put("prev_hash", Value::Str(self.prev_hash.to_hex()));
+        put("payload", canonical::to_value(&self.payload)?);
+        Ok(Value::Object(object).to_bytes())
+    }
+
+    /// SHA-256 of the canonical JSON of the fact.
+    pub fn hash(&self) -> Result<Hash, CanonicalError> {
+        Ok(Hash::of(&self.canonical_bytes()?))
+    }
+
     /// `<region>-t<tick, 15 digits>-<sequence, 8 digits>`.
     pub fn id(&self) -> &str {
         &self.id

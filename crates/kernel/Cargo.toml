@@ -5,6 +5,8 @@ edition = "2024"
 
 [dependencies]
 serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"] }
+# SHA-256 of the journal chain (no_std; MIT OR Apache-2.0).
+sha2 = { version = "0.11.1", default-features = false }
 
 [features]
 # Test-only entry points (record_world_fact). Never enabled by a normal build:

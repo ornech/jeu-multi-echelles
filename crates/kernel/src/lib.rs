@@ -8,12 +8,14 @@
 
 extern crate alloc;
 
+mod canonical;
 mod catalog;
 mod creation;
 mod entry;
 mod fact;
 mod fact_log;
 mod intent;
+mod journal;
 mod kernel;
 mod mine;
 mod protocol;
@@ -22,6 +24,7 @@ mod registry;
 mod rng;
 mod time;
 
+pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
 pub use entry::EntryError;
@@ -32,6 +35,7 @@ pub use fact::{
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
+pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain};
 pub use kernel::{GenesisError, IntentStatus, Kernel, SubmitError};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
 pub use protocol::ParamSource;

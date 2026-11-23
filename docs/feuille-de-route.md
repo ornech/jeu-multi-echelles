@@ -36,7 +36,7 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 | --- | --- | --- |
 | Mine : production de minerai brut (`crates/kernel/src/mine.rs`) | 2 | Panne saisie à la main (`break_down`), faute de hasard à compteur (étape 6) ; scénario 4 en `@wip` |
 | Serveur et client du squelette (TLS, authentification, protocole) | 5 | Le temps vient de l'horloge serveur (`tick_at`), faute de boucle de ticks logiques (étape 8) ; origine du temps non persistée (dette ci-dessus) |
-| Journal de bord, chargeur de monde, catalogue | 1 et 2 | Chaînage des hachages JI-I2 non implémenté (test `#[ignore]`), pas d'instantané ni de rejeu (étape 10) |
+| Journal de bord, chargeur de monde, catalogue | 1 et 2 | Chaînage SHA-256 JI-I2 fait (2026-11-23, en-tête provisoire `UNSEEDED`, enveloppe réduite) ; pas d'instantané ni de rejeu (étape 10) |
 | Décisions « mécanisme de graines » et « statuts d'organisations » (acceptées, provisoires) | 6 et sujet « Organisations » | Gelées jusqu'à G1 ; `specs/graines/graines.feature` n'est pas branché au harnais ; conflit de terme « graine » (glossaire : sens du générateur) à régler à l'ouverture du sujet |
 
 **Gel jusqu'à G1** : graines, préhistoire, statuts d'organisations, toute seconde organisation, extension du client, nouvelle règle de jeu. Seules les étapes 5 à 15 avancent.
@@ -58,8 +58,8 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 | 6 | Hasard à compteur : code, tests, puis correction de la spécification | specs/noyau/hasard-a-compteur.md | code fait 2026-11-23 (3c4c2ab) ; restent HC-T03, HC-T10 (Q3), HC-T15, HC-T09 (monde jouet) ; correction de la spécification à faire |
 | 7 | Temps logique et ticks : plan de code validé par JF (tests reportés au monde jouet : TL-T09) | - | fait 2026-11-23 (plan validé par JF ; régimes temporels, lookahead et `region.checkpointed` reportés) |
 | 8 | Temps logique et ticks : code, tests, puis correction de la spécification | specs/noyau/temps-logique-et-ticks.md | code fait 2026-11-23 (horloges, conversion k, serveur raccordé) ; restent TL-T02 (aucune horloge dans le noyau : garanti par construction), TL-T03a/b et TL-I2 en code (Q10), TL-T04 à T08 et T12 (régimes, lookahead, Q4/Q8), TL-T09 (monde jouet) ; correction de la spécification à faire |
-| 9 | FactLog et instantanés : plan de code validé par JF (tests reportés au monde jouet : JI-T04) | - | à faire |
-| 10 | FactLog et instantanés : code, tests, puis correction de la spécification | specs/noyau/journal-et-instantanes.md |  |
+| 9 | FactLog et instantanés : plan de code validé par JF (tests reportés au monde jouet : JI-T04) | - | chaîne d'empreintes faite 2026-11-23 (JSON canonique, SHA-256, JI-T01, T02, T03 partiel, T14, plafond d'ordre à 8 chiffres) |
+| 10 | FactLog et instantanés : code, tests, puis correction de la spécification | specs/noyau/journal-et-instantanes.md | à faire : instantanés, rejeu, `region.checkpointed`, JI-T04 (monde jouet) ; correction de la spécification |
 | 11 | Monde jouet minimal de bout en bout : spécification (3 000 mots au plus) puis code ; reçoit HC-T09, TL-T09, JI-T04, CO-T13 | - | à écrire |
 | 12 | Conservation : plan, code et tests, avant l'étape 15 (critère G1, CO-T11 ; test reporté au monde jouet : CO-T13) | specs/noyau/conservation.md |  |
 | 13 | Entités (identifiants) : spécifiées au moment où le monde jouet les exige | specs/noyau/entites.md |  |
