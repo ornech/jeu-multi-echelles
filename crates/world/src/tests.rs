@@ -679,3 +679,54 @@ fn the_mine_catalogue_becomes_definition_facts_the_kernel_reads_back() {
     assert_eq!(spec.repair_ms, 7_200_000); // 2 h
     assert_eq!(spec.stock_capacity_g(), 162_000_000);
 }
+
+// Guard: the values shared by the kernel test fixture and the real catalogue
+// are identical (the kernel cannot depend on this crate, so it keeps a copy).
+// Identifiers, designations and the reason differ on purpose and are ignored;
+// the drill model of a mine is a reference, not a value.
+#[test]
+fn the_kernel_fixture_and_the_real_catalogue_agree_on_the_mine_values() {
+    const IGNORED: [&str; 7] = [
+        "asteroid",
+        "drill_model",
+        "mine_model",
+        "parts_source",
+        "designation",
+        "reason",
+        "fact_type",
+    ];
+    let fixture: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("crates/kernel/tests/data/catalogue-test.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let real = build_facts(&sources()).unwrap();
+    let values = |payload: &Value| -> Value {
+        let mut map = payload.as_object().unwrap().clone();
+        for key in IGNORED {
+            map.remove(key);
+        }
+        Value::Object(map)
+    };
+    for fact_type in [
+        "asteroid.defined",
+        "drill.model.defined",
+        "mine.model.defined",
+        "parts_source.defined",
+    ] {
+        let from_fixture: Vec<Value> = fixture["facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|f| f["type"] == fact_type)
+            .map(|f| values(&f["payload"]))
+            .collect();
+        let from_catalogue: Vec<Value> = real
+            .iter()
+            .filter(|p| p.fact_type() == fact_type)
+            .map(|p| values(&serde_json::to_value(p).unwrap()))
+            .collect();
+        assert_eq!(from_fixture.len(), 1, "{fact_type}: one in the fixture");
+        assert_eq!(from_fixture, from_catalogue, "{fact_type}");
+    }
+}
