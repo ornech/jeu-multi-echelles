@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 use serde::de::{self, Deserializer, EnumAccess, Error as _, VariantAccess, Visitor};
 use serde::{Deserialize, Serialize};
 
-use crate::canonical::{self, CanonicalError, Value};
+use crate::canonical::{self, CanonicalError};
 use crate::journal::Hash;
 use crate::protocol::ParamSource;
 use crate::registry::ParamKind;
@@ -871,6 +871,14 @@ pub struct Fact<P = FactPayload> {
     pub(crate) prev_hash: Hash,
 }
 
+/// A string or `null`, in canonical form.
+fn write_optional_string(value: Option<&str>, out: &mut String) {
+    match value {
+        Some(s) => canonical::write_string(s, out),
+        None => out.push_str("null"),
+    }
+}
+
 impl<P: Payload> Fact<P> {
     /// Hash of the previous fact of the region (the header for the first one).
     pub fn prev_hash(&self) -> Hash {
@@ -881,39 +889,35 @@ impl<P: Payload> Fact<P> {
     /// plus the payload. `world_time`, `place`, `orderer`, `correlation_id`
     /// and `emitter` of the envelope enter with their own steps.
     pub fn canonical_bytes(&self) -> Result<Vec<u8>, CanonicalError> {
-        let mut object = BTreeMap::new();
-        let mut put = |key: &str, value: Value| {
-            object.insert(String::from(key), value);
-        };
-        put("envelope_version", Value::Int(1));
-        put("id", Value::Str(self.id.clone()));
-        put("type", Value::Str(String::from(self.fact_type())));
-        put(
-            "type_version",
-            Value::Int(self.payload.type_version().into()),
-        );
-        put(
-            "kind",
-            Value::Str(String::from(self.payload.kind().as_str())),
-        );
-        put("tick", Value::Int(self.tick.into()));
-        put("sequence", Value::Int(self.sequence.into()));
-        put(
-            "executor",
-            self.executor
-                .map_or(Value::Null, |e| Value::Int(e.0.into())),
-        );
-        put(
-            "causation_id",
-            self.causation.clone().map_or(Value::Null, Value::Str),
-        );
-        put(
-            "produced_by",
-            self.produced_by.clone().map_or(Value::Null, Value::Str),
-        );
-        put("prev_hash", Value::Str(self.prev_hash.to_hex()));
-        put("payload", canonical::to_value(&self.payload)?);
-        Ok(Value::Object(object).to_bytes())
+        // Written directly, in the byte order of the keys (CD-I1, CD-I3).
+        let mut out = String::with_capacity(256);
+        out.push_str("{\"causation_id\":");
+        write_optional_string(self.causation.as_deref(), &mut out);
+        out.push_str(",\"envelope_version\":1,\"executor\":");
+        match self.executor {
+            Some(executor) => canonical::write_int(executor.0, &mut out),
+            None => out.push_str("null"),
+        }
+        out.push_str(",\"id\":");
+        canonical::write_string(&self.id, &mut out);
+        out.push_str(",\"kind\":");
+        canonical::write_string(self.payload.kind().as_str(), &mut out);
+        out.push_str(",\"payload\":");
+        canonical::write_canonical(&self.payload, &mut out)?;
+        out.push_str(",\"prev_hash\":");
+        canonical::write_string(&self.prev_hash.to_hex(), &mut out);
+        out.push_str(",\"produced_by\":");
+        write_optional_string(self.produced_by.as_deref(), &mut out);
+        out.push_str(",\"sequence\":");
+        canonical::write_int(self.sequence, &mut out);
+        out.push_str(",\"tick\":");
+        canonical::write_int(self.tick, &mut out);
+        out.push_str(",\"type\":");
+        canonical::write_string(self.fact_type(), &mut out);
+        out.push_str(",\"type_version\":");
+        canonical::write_int(self.payload.type_version(), &mut out);
+        out.push('}');
+        Ok(out.into_bytes())
     }
 
     /// SHA-256 of the canonical JSON of the fact.

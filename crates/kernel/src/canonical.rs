@@ -4,11 +4,17 @@
 //! a float, a byte string or a non-string key is refused, never rounded. The
 //! same value always gives the same bytes, whatever the order in which its
 //! keys were produced.
+//!
+//! The bytes are written directly by `DirectSerializer`
+//! (`specs/noyau/canonicalisation-directe.md`). The tree path (`to_value` then
+//! `Value::to_bytes`) is kept as a test oracle only (CD-I5): production code
+//! does not call it.
 
+use alloc::borrow::Cow;
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
-use core::fmt;
+use core::fmt::{self, Write as _};
 use serde::Serialize;
 use serde::ser;
 
@@ -54,7 +60,7 @@ pub enum Value {
 }
 
 impl Value {
-    /// Canonical bytes of the value.
+    /// Canonical bytes of the value. Test oracle of the direct writing (CD-I5).
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = String::new();
         self.write(&mut out);
@@ -94,7 +100,8 @@ impl Value {
     }
 }
 
-fn write_string(s: &str, out: &mut String) {
+/// Appends a JSON string literal: the escaping of the canonical format.
+pub(crate) fn write_string(s: &str, out: &mut String) {
     out.push('"');
     for c in s.chars() {
         match c {
@@ -117,14 +124,32 @@ fn write_string(s: &str, out: &mut String) {
     out.push('"');
 }
 
-/// Converts any serializable value to a canonical `Value`.
+/// Converts any serializable value to a canonical `Value`. Test oracle of the
+/// direct writing (CD-I5): production code does not call it.
 pub fn to_value<T: Serialize + ?Sized>(value: &T) -> Result<Value, CanonicalError> {
     value.serialize(ValueSerializer)
 }
 
-/// Canonical bytes of any serializable value.
+/// Canonical bytes of any serializable value, written without an intermediate
+/// tree (CD-I1: the same bytes as `to_value(value)?.to_bytes()`).
 pub fn to_canonical_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, CanonicalError> {
-    Ok(to_value(value)?.to_bytes())
+    let mut out = String::new();
+    write_canonical(value, &mut out)?;
+    Ok(out.into_bytes())
+}
+
+/// Appends the canonical form of `value` to `out`. On error, `out` holds a
+/// partial write that the caller must discard.
+pub(crate) fn write_canonical<T: Serialize + ?Sized>(
+    value: &T,
+    out: &mut String,
+) -> Result<(), CanonicalError> {
+    value.serialize(DirectSerializer { out })
+}
+
+/// Appends a decimal integer.
+pub(crate) fn write_int(v: impl fmt::Display, out: &mut String) {
+    write!(out, "{v}").expect("writing to a String cannot fail");
 }
 
 struct ValueSerializer;
@@ -410,6 +435,455 @@ impl ser::SerializeStructVariant for MapBuilder {
         self.insert(String::from(key), to_value(v)?)
     }
     fn end(self) -> Result<Value, CanonicalError> {
+        self.finish()
+    }
+}
+
+/// Writes the canonical form of what it serializes at the end of `out`.
+struct DirectSerializer<'a> {
+    out: &'a mut String,
+}
+
+/// Elements of an array, written in the order they are produced.
+struct SeqWriter<'a> {
+    out: &'a mut String,
+    first: bool,
+    /// For a tuple variant: the variant object wrapping the array.
+    variant: bool,
+}
+
+/// One entry `"key":value` already written, at `start..end` of the output.
+struct Entry {
+    key: Cow<'static, str>,
+    start: usize,
+    end: usize,
+}
+
+/// Entries of an object, written in emission order and reordered by key when
+/// the object closes. An object whose keys are already sorted is not copied.
+struct ObjectWriter<'a> {
+    out: &'a mut String,
+    /// Offset of the first entry, just after the opening brace.
+    start: usize,
+    entries: Vec<Entry>,
+    /// Key of a map entry waiting for its value.
+    pending: Option<String>,
+    /// For a struct variant: the variant object wrapping this one.
+    variant: bool,
+}
+
+/// Orders the entries by key (ties by emission) and reports the duplicate the
+/// tree path would have refused first: the one whose second occurrence was
+/// emitted earliest.
+fn first_duplicate(entries: &mut [Entry]) -> Option<CanonicalError> {
+    entries.sort_unstable_by(|a, b| a.key.cmp(&b.key).then(a.start.cmp(&b.start)));
+    entries
+        .windows(2)
+        .filter(|pair| pair[0].key == pair[1].key)
+        .min_by_key(|pair| pair[1].start)
+        .map(|pair| CanonicalError::Custom(alloc::format!("duplicate key {}", pair[0].key)))
+}
+
+/// The key of a map entry: the string a `to_value` conversion would give.
+fn key_of<T: Serialize + ?Sized>(key: &T) -> Result<String, CanonicalError> {
+    let mut scratch = String::with_capacity(24);
+    write_canonical(key, &mut scratch)?;
+    if scratch.len() < 2 || !scratch.starts_with('"') || !scratch.ends_with('"') {
+        return Err(CanonicalError::Unsupported);
+    }
+    scratch.pop();
+    scratch.remove(0);
+    if scratch.contains('\\') {
+        Ok(unescape(&scratch))
+    } else {
+        Ok(scratch)
+    }
+}
+
+/// Inverse of `write_string` on the text between the quotes.
+fn unescape(escaped: &str) -> String {
+    let mut out = String::with_capacity(escaped.len());
+    let mut chars = escaped.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next().expect("an escape has a second character") {
+            'n' => out.push('\n'),
+            'r' => out.push('\r'),
+            't' => out.push('\t'),
+            'b' => out.push('\u{08}'),
+            'f' => out.push('\u{0c}'),
+            'u' => {
+                let hex: String = chars.by_ref().take(4).collect();
+                let code =
+                    u32::from_str_radix(&hex, 16).expect("write_string emits four hex digits");
+                out.push(char::from_u32(code).expect("write_string escapes controls only"));
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+impl<'a> DirectSerializer<'a> {
+    fn seq(self, variant: Option<&'static str>) -> SeqWriter<'a> {
+        if let Some(name) = variant {
+            self.out.push('{');
+            write_string(name, self.out);
+            self.out.push(':');
+        }
+        self.out.push('[');
+        SeqWriter {
+            out: self.out,
+            first: true,
+            variant: variant.is_some(),
+        }
+    }
+
+    fn object(self, capacity: usize, variant: Option<&'static str>) -> ObjectWriter<'a> {
+        if let Some(name) = variant {
+            self.out.push('{');
+            write_string(name, self.out);
+            self.out.push(':');
+        }
+        self.out.push('{');
+        ObjectWriter {
+            start: self.out.len(),
+            out: self.out,
+            entries: Vec::with_capacity(capacity),
+            pending: None,
+            variant: variant.is_some(),
+        }
+    }
+}
+
+impl<'a> ser::Serializer for DirectSerializer<'a> {
+    type Ok = ();
+    type Error = CanonicalError;
+    type SerializeSeq = SeqWriter<'a>;
+    type SerializeTuple = SeqWriter<'a>;
+    type SerializeTupleStruct = SeqWriter<'a>;
+    type SerializeTupleVariant = SeqWriter<'a>;
+    type SerializeMap = ObjectWriter<'a>;
+    type SerializeStruct = ObjectWriter<'a>;
+    type SerializeStructVariant = ObjectWriter<'a>;
+
+    fn serialize_bool(self, v: bool) -> Result<(), CanonicalError> {
+        self.out.push_str(if v { "true" } else { "false" });
+        Ok(())
+    }
+    fn serialize_i8(self, v: i8) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_i16(self, v: i16) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_i32(self, v: i32) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_i64(self, v: i64) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_u8(self, v: u8) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_u16(self, v: u16) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_u32(self, v: u32) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_u64(self, v: u64) -> Result<(), CanonicalError> {
+        write_int(v, self.out);
+        Ok(())
+    }
+    fn serialize_f32(self, _: f32) -> Result<(), CanonicalError> {
+        Err(CanonicalError::Float)
+    }
+    fn serialize_f64(self, _: f64) -> Result<(), CanonicalError> {
+        Err(CanonicalError::Float)
+    }
+    fn serialize_char(self, v: char) -> Result<(), CanonicalError> {
+        write_string(v.encode_utf8(&mut [0; 4]), self.out);
+        Ok(())
+    }
+    fn serialize_str(self, v: &str) -> Result<(), CanonicalError> {
+        write_string(v, self.out);
+        Ok(())
+    }
+    fn serialize_bytes(self, _: &[u8]) -> Result<(), CanonicalError> {
+        Err(CanonicalError::Unsupported)
+    }
+    fn serialize_none(self) -> Result<(), CanonicalError> {
+        self.out.push_str("null");
+        Ok(())
+    }
+    fn serialize_some<T: Serialize + ?Sized>(self, v: &T) -> Result<(), CanonicalError> {
+        v.serialize(self)
+    }
+    fn serialize_unit(self) -> Result<(), CanonicalError> {
+        self.out.push_str("null");
+        Ok(())
+    }
+    fn serialize_unit_struct(self, _: &'static str) -> Result<(), CanonicalError> {
+        self.out.push_str("null");
+        Ok(())
+    }
+    fn serialize_unit_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        variant: &'static str,
+    ) -> Result<(), CanonicalError> {
+        write_string(variant, self.out);
+        Ok(())
+    }
+    fn serialize_newtype_struct<T: Serialize + ?Sized>(
+        self,
+        _: &'static str,
+        v: &T,
+    ) -> Result<(), CanonicalError> {
+        v.serialize(self)
+    }
+    fn serialize_newtype_variant<T: Serialize + ?Sized>(
+        self,
+        _: &'static str,
+        _: u32,
+        variant: &'static str,
+        v: &T,
+    ) -> Result<(), CanonicalError> {
+        self.out.push('{');
+        write_string(variant, self.out);
+        self.out.push(':');
+        v.serialize(DirectSerializer {
+            out: &mut *self.out,
+        })?;
+        self.out.push('}');
+        Ok(())
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<SeqWriter<'a>, CanonicalError> {
+        Ok(self.seq(None))
+    }
+    fn serialize_tuple(self, _: usize) -> Result<SeqWriter<'a>, CanonicalError> {
+        Ok(self.seq(None))
+    }
+    fn serialize_tuple_struct(
+        self,
+        _: &'static str,
+        _: usize,
+    ) -> Result<SeqWriter<'a>, CanonicalError> {
+        Ok(self.seq(None))
+    }
+    fn serialize_tuple_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        variant: &'static str,
+        _: usize,
+    ) -> Result<SeqWriter<'a>, CanonicalError> {
+        Ok(self.seq(Some(variant)))
+    }
+    fn serialize_map(self, len: Option<usize>) -> Result<ObjectWriter<'a>, CanonicalError> {
+        Ok(self.object(len.unwrap_or(0), None))
+    }
+    fn serialize_struct(
+        self,
+        _: &'static str,
+        len: usize,
+    ) -> Result<ObjectWriter<'a>, CanonicalError> {
+        Ok(self.object(len, None))
+    }
+    fn serialize_struct_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        variant: &'static str,
+        len: usize,
+    ) -> Result<ObjectWriter<'a>, CanonicalError> {
+        Ok(self.object(len, Some(variant)))
+    }
+}
+
+impl SeqWriter<'_> {
+    fn push<T: Serialize + ?Sized>(&mut self, v: &T) -> Result<(), CanonicalError> {
+        if !self.first {
+            self.out.push(',');
+        }
+        self.first = false;
+        v.serialize(DirectSerializer {
+            out: &mut *self.out,
+        })
+    }
+    fn finish(self) -> Result<(), CanonicalError> {
+        self.out.push(']');
+        if self.variant {
+            self.out.push('}');
+        }
+        Ok(())
+    }
+}
+
+impl ser::SerializeSeq for SeqWriter<'_> {
+    type Ok = ();
+    type Error = CanonicalError;
+    fn serialize_element<T: Serialize + ?Sized>(&mut self, v: &T) -> Result<(), CanonicalError> {
+        self.push(v)
+    }
+    fn end(self) -> Result<(), CanonicalError> {
+        self.finish()
+    }
+}
+
+impl ser::SerializeTuple for SeqWriter<'_> {
+    type Ok = ();
+    type Error = CanonicalError;
+    fn serialize_element<T: Serialize + ?Sized>(&mut self, v: &T) -> Result<(), CanonicalError> {
+        self.push(v)
+    }
+    fn end(self) -> Result<(), CanonicalError> {
+        self.finish()
+    }
+}
+
+impl ser::SerializeTupleStruct for SeqWriter<'_> {
+    type Ok = ();
+    type Error = CanonicalError;
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, v: &T) -> Result<(), CanonicalError> {
+        self.push(v)
+    }
+    fn end(self) -> Result<(), CanonicalError> {
+        self.finish()
+    }
+}
+
+impl ser::SerializeTupleVariant for SeqWriter<'_> {
+    type Ok = ();
+    type Error = CanonicalError;
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, v: &T) -> Result<(), CanonicalError> {
+        self.push(v)
+    }
+    fn end(self) -> Result<(), CanonicalError> {
+        self.finish()
+    }
+}
+
+impl ObjectWriter<'_> {
+    /// The error to report when something fails while writing an entry: a
+    /// duplicate among the entries already written comes first, as the tree
+    /// path refuses it when it inserts the entry.
+    fn fail(&mut self, error: CanonicalError) -> CanonicalError {
+        first_duplicate(&mut self.entries).unwrap_or(error)
+    }
+
+    fn add<T: Serialize + ?Sized>(
+        &mut self,
+        key: Cow<'static, str>,
+        v: &T,
+    ) -> Result<(), CanonicalError> {
+        if !self.entries.is_empty() {
+            self.out.push(',');
+        }
+        let start = self.out.len();
+        write_string(&key, self.out);
+        self.out.push(':');
+        if let Err(error) = v.serialize(DirectSerializer {
+            out: &mut *self.out,
+        }) {
+            return Err(self.fail(error));
+        }
+        self.entries.push(Entry {
+            key,
+            start,
+            end: self.out.len(),
+        });
+        Ok(())
+    }
+
+    fn finish(mut self) -> Result<(), CanonicalError> {
+        let sorted = self
+            .entries
+            .windows(2)
+            .all(|pair| pair[0].key < pair[1].key);
+        if !sorted {
+            if let Some(duplicate) = first_duplicate(&mut self.entries) {
+                return Err(duplicate);
+            }
+            let mut body = String::with_capacity(self.out.len() - self.start);
+            for (i, entry) in self.entries.iter().enumerate() {
+                if i > 0 {
+                    body.push(',');
+                }
+                body.push_str(&self.out[entry.start..entry.end]);
+            }
+            self.out.truncate(self.start);
+            self.out.push_str(&body);
+        }
+        self.out.push('}');
+        if self.variant {
+            self.out.push('}');
+        }
+        Ok(())
+    }
+}
+
+impl ser::SerializeMap for ObjectWriter<'_> {
+    type Ok = ();
+    type Error = CanonicalError;
+    fn serialize_key<T: Serialize + ?Sized>(&mut self, k: &T) -> Result<(), CanonicalError> {
+        match key_of(k) {
+            Ok(key) => {
+                self.pending = Some(key);
+                Ok(())
+            }
+            Err(error) => Err(self.fail(error)),
+        }
+    }
+    fn serialize_value<T: Serialize + ?Sized>(&mut self, v: &T) -> Result<(), CanonicalError> {
+        match self.pending.take() {
+            Some(key) => self.add(Cow::Owned(key), v),
+            None => Err(self.fail(CanonicalError::Unsupported)),
+        }
+    }
+    fn end(self) -> Result<(), CanonicalError> {
+        self.finish()
+    }
+}
+
+impl ser::SerializeStruct for ObjectWriter<'_> {
+    type Ok = ();
+    type Error = CanonicalError;
+    fn serialize_field<T: Serialize + ?Sized>(
+        &mut self,
+        key: &'static str,
+        v: &T,
+    ) -> Result<(), CanonicalError> {
+        self.add(Cow::Borrowed(key), v)
+    }
+    fn end(self) -> Result<(), CanonicalError> {
+        self.finish()
+    }
+}
+
+impl ser::SerializeStructVariant for ObjectWriter<'_> {
+    type Ok = ();
+    type Error = CanonicalError;
+    fn serialize_field<T: Serialize + ?Sized>(
+        &mut self,
+        key: &'static str,
+        v: &T,
+    ) -> Result<(), CanonicalError> {
+        self.add(Cow::Borrowed(key), v)
+    }
+    fn end(self) -> Result<(), CanonicalError> {
         self.finish()
     }
 }
