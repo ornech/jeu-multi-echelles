@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use kernel::{
-    EntityState, Fact, Payload, ReasonId, RegionState, replay, replay_from_snapshot, state_hash,
+    EntityState, Fact, Payload, ReasonId, RegionState, load_anchored, replay, state_hash,
 };
 use serde_json::{Value, json};
 use toy_world::{Params, Region, ToyPayload, ToyState, run_region};
@@ -192,10 +192,10 @@ fn timed_apply(state: &mut ToyState, facts: &[Fact<ToyPayload>]) -> u64 {
 }
 
 /// One replay measured on one region (M3, M4). Every duration is timed
-/// directly, never by subtracting two timings. `snapshot_load_ns` is the work
-/// `replay_from_snapshot` does before applying: a full chain check, the
-/// fingerprint check and the state copy, so it is not a cost of the snapshot
-/// alone. `suffix_ns` applies only the facts after the checkpoint.
+/// directly, never by subtracting two timings. `snapshot_load_ns` is one whole
+/// anchored load (`load_anchored`): authentication of the state, check of the
+/// suffix chain and application of the suffix; it does not read the prefix.
+/// `suffix_ns` times the application of the suffix alone, for comparison.
 struct ReplayRun {
     verify_ns: u64,
     apply_ns: u64,
@@ -236,18 +236,13 @@ fn replay_region(regions: &[Region], index: usize, fault: Fault) -> ReplayRun {
         .iter()
         .position(|f| f.id() == snapshot.checkpoint_id());
     run.suffix_facts = checkpoint.map_or(0, |i| (target.len() - i - 1) as u64);
-    let (_, load_ns) = timed(|| {
-        let _ = target.verify();
-        let _ = state_hash(snapshot.state());
-        snapshot.state().clone()
-    });
-    let (restored, _) = timed(|| replay_from_snapshot(snapshot, target));
+    let (loaded, load_ns) = timed(|| load_anchored(snapshot, target, target.head()));
     run.snapshot_load_ns = load_ns;
     if let Some(i) = checkpoint {
         let mut state = snapshot.state().clone();
         run.suffix_ns = timed_apply(&mut state, &target.facts()[i + 1..]);
     }
-    run.snapshot_ok = restored.ok().and_then(|s| state_hash(&s).ok()) == expected;
+    run.snapshot_ok = loaded.ok().and_then(|l| state_hash(&l.state).ok()) == expected;
     run
 }
 
