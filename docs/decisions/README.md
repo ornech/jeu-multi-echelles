@@ -75,3 +75,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-23-mecanisme-graines.md | Mécanisme de graines : projet d'une organisation, état final et plan d'étapes, cycle de vie, préhistoire en accéléré ; gelée jusqu'à G1 | acceptée, provisoire |
 | 2026-11-23-statuts-organisations.md | Statuts minimaux des organisations : dirigeant unique, règles statutaires condition → action, champ d'action ; gelée jusqu'à G1 | acceptée, provisoire |
 | 2026-11-23-garde-fous-et-tests-massif.md | Garde-fous contre le code fantôme et le legacy ; recommandations sur les mondes massifs traduites en tests | proposée |
+| 2026-11-24-support-du-journal-postgresql.md | Support durable du FactLog : PostgreSQL via Docker (image fixée) ; état en mémoire, ajouts seuls, aucun accès du noyau au stockage ; schéma définitif non décidé, mesuré par M12 | proposée |

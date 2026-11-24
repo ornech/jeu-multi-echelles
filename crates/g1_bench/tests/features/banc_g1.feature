@@ -124,3 +124,54 @@ Fonctionnalité: Banc d'essai G1
       Et des entités détruites au cours de l'exécution
       Quand le banc exécute le palier
       Alors le rapport donne le coût mémoire mesuré des pierres tombales par entité détruite
+
+  # Source : specs/noyau/banc-g1-stockage.md (à valider par JF, 2026-11-24) ; mesure M12, sous la marque PROVISIONAL(g1-storage).
+  # Dépend de Q4 (nombre de faits par exécution) de specs/noyau/banc-g1-stockage.md. Les scénarios n'ont pas de définition d'étapes : @wip.
+  @wip
+  Règle: L'écriture durable des faits dans PostgreSQL est mesurée, sans conclure (M12, BG-I5)
+
+    Exemple: Chaque combinaison de la grille est mesurée plusieurs fois
+      Étant donné le profil de stockage "stockage-p1"
+      Et une base PostgreSQL jetable nommée "g1_bench" sur la boucle locale
+      Quand le banc de stockage exécute la grille
+      Alors la grille compte 72 combinaisons de forme, d'organisation, d'écriture, de validation et de régions parallèles
+      Et chaque combinaison donne la médiane, le minimum et le maximum d'au moins 5 répétitions
+
+    Exemple: Le rapport donne le débit, la durée d'un tick et la taille par million de faits
+      Étant donné le profil de stockage "stockage-p1"
+      Et une base PostgreSQL jetable nommée "g1_bench" sur la boucle locale
+      Quand le banc de stockage exécute la grille
+      Alors le rapport donne, par combinaison, les faits écrits par seconde
+      Et le rapport donne la durée d'écriture d'un tick, en médiane et en maximum
+      Et le rapport donne la taille de la table et celle de l'index par million de faits, avec le nombre réel de faits écrits
+
+    Exemple: Les octets relus donnent la même empreinte pour chaque forme
+      Étant donné des faits réels du banc écrits sous la forme "bytea" puis sous la forme "json"
+      Quand le banc de stockage relit les faits
+      Alors les octets relus sont identiques aux octets écrits pour chaque forme
+      Et leur empreinte SHA-256 égale celle du fait
+
+    Exemple: Un octet différent à la relecture est un échec
+      Étant donné des faits écrits dont un octet est volontairement altéré avant la relecture
+      Quand le banc de stockage relit les faits
+      Alors la combinaison est signalée en échec avec son premier fait différent
+      Et les durées de la combinaison sont exclues des mesures
+
+    Exemple: Le rapport décrit la machine, l'image et le commit sans conclure
+      Étant donné le profil de stockage "stockage-p1"
+      Et une base PostgreSQL jetable nommée "g1_bench" sur la boucle locale
+      Quand le banc de stockage exécute la grille
+      Alors le rapport décrit la machine, l'image de la base, sa version et le commit
+      Et le rapport ne contient ni conclusion ni recommandation, y compris sur le schéma
+
+    Exemple: Une base hors de la boucle locale ou d'un autre nom est refusée
+      Étant donné une adresse de base hors de la boucle locale
+      Quand le banc de stockage démarre
+      Alors le banc refuse de se connecter, avec son motif
+      Et aucune mesure n'est faite
+
+    Exemple: Une base qui n'est pas nommée "g1_bench" est refusée
+      Étant donné une base PostgreSQL nommée "production" sur la boucle locale
+      Quand le banc de stockage démarre
+      Alors le banc refuse de se connecter, avec son motif
+      Et aucune mesure n'est faite

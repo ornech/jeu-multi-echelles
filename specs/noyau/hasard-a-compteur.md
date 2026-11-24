@@ -1,6 +1,6 @@
 # Composant du noyau : hasard à compteur
 
-- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation)
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; mis en conformité avec le code construit le 2026-11-24 (colonne « État » du §5 et rapports ouverts du §9) : aucune exigence ni aucune valeur du monde modifiée
 - Date : 2026-11-21
 - Porte visée : G1
 
@@ -53,41 +53,41 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 
 ## 5. Critères d'acceptation
 
-| Id | Exigence ou porte | Test | Nature |
-| --- | --- | --- | --- |
-| HC-T01 | HC-I1 | Pour N graines et 10 000 clés tirées, deux appels successifs de la même clé rendent la même valeur. | propriété |
-| HC-T02 | HC-I2 | Pour N graines, évaluer les mêmes 10 000 clés dans un ordre croissant, décroissant ou mélangé donne la même table de valeurs. | métamorphique |
-| HC-T03 | HC-I2, A7 | Évaluer les mêmes clés sur plusieurs fils d'exécution ou en un seul fil donne la même table de valeurs. | métamorphique |
-| HC-T04 | HC-I3 | Pour chacun des cinq champs de la clé, faire varier ce seul champ sur N graines change la valeur dans la quasi-totalité des cas (aucune collision observée sur 10⁶ clés voisines ; seuil à fixer, Q3). Les cinq champs sont : graine, entité, contexte, tick local, type de tirage ; le contexte est un champ unique, couple (genre, identifiant), et le genre y compte comme composante au sens de HC-I3 ; la variation du seul genre est couverte par HC-T14. | propriété |
-| HC-T05 | uniformité | Sur 10⁶ clés consécutives en tick local, la distribution des valeurs bornées respecte un test d'uniformité à un seuil fixé d'avance, pour N graines. | propriété statistique |
-| HC-T06 | indépendance | Les suites de deux entités voisines ne montrent aucune corrélation au seuil d'un test statistique fixé d'avance, pour N graines (Q3). | propriété statistique |
-| HC-T07 | règle de clé bulle | Une entité qui passe d'une région à une bulle puis revient obtient, à tick local égal, des valeurs différentes dans la bulle et dans la région, et retrouve celles de la région à la sortie. | propriété |
-| HC-T08 | G1 « même graine = même journal » | Deux exécutions de même graine d'un monde jouet qui consomme des tirages produisent des journaux identiques sur N graines. | porte |
-| HC-T09 | métamorphique | Ajouter dans un monde jouet une entité qui tire du hasard ne modifie aucun tirage des autres entités. | métamorphique |
-| HC-T10 | HC-I4, A5 | Un tirage à probabilité p ppm sur 10⁶ clés donne une fréquence conforme à p dans l'intervalle de confiance fixé d'avance ; p = 0 ne réussit jamais, p = 1 000 000 réussit toujours. | propriété |
-| HC-T11 | régression | Des vecteurs de référence (clé, valeur) versionnés ne changent pas entre versions du composant ; un changement exige une nouvelle version déclarée de l'algorithme. | propriété |
-| HC-T13 | ordre de traitement, HC-I6 | Pour N graines, l'ordre « ordre-tick » des entités actives d'une région est un ordre total (chaque entité active une fois, égalités départagées par identifiant d'entité croissant), identique à chaque appel, et ne change pas quand on évalue d'autres régions. | propriété |
-| HC-T16 | D2, HC-I6 | Métamorphique : pour N graines, ajouter au tick des entités actives supplémentaires, ou en retirer, ne modifie pas l'ordre relatif des entités restantes ; une entité absente du tick ne modifie pas l'ordre. | métamorphique |
-| HC-T17 | HC-I7 | Pour chacun des champs de la clé et l'indice, une valeur égale à 2^largeur (ou supérieure) est refusée et ne produit aucune valeur ; la valeur maximale 2^largeur − 1 est acceptée ; aucune troncature. | négatif |
-| HC-T18 | D2 | Deux entités dont les clés « ordre-tick » sont égales (cas forcé par un jeu de clés de test) sont ordonnées par identifiant d'entité croissant. | propriété |
-| HC-T14 | HC-I3 | Une région et une bulle de même identifiant numérique donnent des valeurs différentes à tick local égal. | propriété |
-| HC-T15 | tests statistiques | La batterie TestU01 [@lecuyer2007testu01], avec une liste de graines fixée et versionnée, est réussie sur le flux de tirages ; une graine par exécution. | propriété statistique |
-| HC-T12 | négatif | Un type de tirage absent du registre est refusé et ne produit aucune valeur. | négatif |
+| Id | Exigence ou porte | Test | Nature | État (code tel que construit) |
+| --- | --- | --- | --- | --- |
+| HC-T01 | HC-I1 | Pour N graines et 10 000 clés tirées, deux appels successifs de la même clé rendent la même valeur. | propriété | réalisé (`rng.rs`) |
+| HC-T02 | HC-I2 | Pour N graines, évaluer les mêmes 10 000 clés dans un ordre croissant, décroissant ou mélangé donne la même table de valeurs. | métamorphique | réalisé (`rng.rs`) |
+| HC-T03 | HC-I2, A7 | Évaluer les mêmes clés sur plusieurs fils d'exécution ou en un seul fil donne la même table de valeurs. | métamorphique | réalisé (`rng/statistics.rs`) |
+| HC-T04 | HC-I3 | Pour chacun des cinq champs de la clé, faire varier ce seul champ sur N graines change la valeur dans la quasi-totalité des cas (aucune collision observée sur 10⁶ clés voisines ; seuil à fixer, Q3). Les cinq champs sont : graine, entité, contexte, tick local, type de tirage ; le contexte est un champ unique, couple (genre, identifiant), et le genre y compte comme composante au sens de HC-I3 ; la variation du seul genre est couverte par HC-T14. | propriété | partiel (`rng.rs`) : une clé de base, pas N graines ; voir §9 |
+| HC-T05 | uniformité | Sur 10⁶ clés consécutives en tick local, la distribution des valeurs bornées respecte un test d'uniformité à un seuil fixé d'avance, pour N graines. | propriété statistique | réalisé (`rng/statistics.rs`, seuils du §9) |
+| HC-T06 | indépendance | Les suites de deux entités voisines ne montrent aucune corrélation au seuil d'un test statistique fixé d'avance, pour N graines (Q3). | propriété statistique | réalisé (`rng/statistics.rs`, seuils du §9) |
+| HC-T07 | règle de clé bulle | Une entité qui passe d'une région à une bulle puis revient obtient, à tick local égal, des valeurs différentes dans la bulle et dans la région, et retrouve celles de la région à la sortie. | propriété | partiel (`rng.rs`) : la règle de clé seulement, aucune bulle n'existe encore ; voir §9 |
+| HC-T08 | G1 « même graine = même journal » | Deux exécutions de même graine d'un monde jouet qui consomme des tirages produisent des journaux identiques sur N graines. | porte | réalisé (`crates/toy-world/tests/toy_world.rs`) |
+| HC-T09 | métamorphique | Ajouter dans un monde jouet une entité qui tire du hasard ne modifie aucun tirage des autres entités. | métamorphique | réalisé (`crates/toy-world/tests/toy_world.rs`) |
+| HC-T10 | HC-I4, A5 | Un tirage à probabilité p ppm sur 10⁶ clés donne une fréquence conforme à p dans l'intervalle de confiance fixé d'avance ; p = 0 ne réussit jamais, p = 1 000 000 réussit toujours. | propriété | réalisé (`rng/statistics.rs`, seuils du §9) |
+| HC-T11 | régression | Des vecteurs de référence (clé, valeur) versionnés ne changent pas entre versions du composant ; un changement exige une nouvelle version déclarée de l'algorithme. | propriété | réalisé (`rng.rs`, vecteurs de référence de Random123) |
+| HC-T13 | ordre de traitement, HC-I6 | Pour N graines, l'ordre « ordre-tick » des entités actives d'une région est un ordre total (chaque entité active une fois, égalités départagées par identifiant d'entité croissant), identique à chaque appel, et ne change pas quand on évalue d'autres régions. | propriété | réalisé (`rng.rs`) |
+| HC-T16 | D2, HC-I6 | Métamorphique : pour N graines, ajouter au tick des entités actives supplémentaires, ou en retirer, ne modifie pas l'ordre relatif des entités restantes ; une entité absente du tick ne modifie pas l'ordre. | métamorphique | réalisé (`rng.rs`) |
+| HC-T17 | HC-I7 | Pour chacun des champs de la clé et l'indice, une valeur égale à 2^largeur (ou supérieure) est refusée et ne produit aucune valeur ; la valeur maximale 2^largeur − 1 est acceptée ; aucune troncature. | négatif | réalisé (`rng.rs`) |
+| HC-T18 | D2 | Deux entités dont les clés « ordre-tick » sont égales (cas forcé par un jeu de clés de test) sont ordonnées par identifiant d'entité croissant. | propriété | partiel (`rng.rs`) : le départage est vérifié sur le tri de couples, une vraie collision de clés de 64 bits ne peut pas être fabriquée ; voir §9 |
+| HC-T14 | HC-I3 | Une région et une bulle de même identifiant numérique donnent des valeurs différentes à tick local égal. | propriété | réalisé (`rng.rs`) |
+| HC-T15 | tests statistiques | La batterie TestU01 [@lecuyer2007testu01], avec une liste de graines fixée et versionnée, est réussie sur le flux de tirages ; une graine par exécution. | propriété statistique | **non réalisé** : outil externe à choisir ; rapport ouvert, voir §9 |
+| HC-T12 | négatif | Un type de tirage absent du registre est refusé et ne produit aucune valeur. | négatif | réalisé (`rng.rs`) |
 
 ## 6. Cas limites
 
 - Tick local 0 ; tick local maximal ; graine 0 ; entité ou région d'identifiant minimal ou maximal.
-- Plusieurs tirages du même type dans le même tick pour la même entité : la clé est identique ; la valeur du i-ième tirage est f(clé, i), l'indice étant un argument explicite et non un champ de clé (Q2, réponse proposée, à valider par JF).
+- Plusieurs tirages du même type dans le même tick pour la même entité : la clé est identique ; la valeur du i-ième tirage est f(clé, i), l'indice étant un argument explicite et non un champ de clé (Q2, fermée par décision de JF du 2026-11-21).
 - Ordre de traitement d'une région à une seule entité active, ou sans entité active ; égalité de deux clés « ordre-tick ».
 - Valeur de champ égale à la borne (2^largeur − 1) acceptée, à 2^largeur refusée.
 - Entité qui change de bulle dans la même région pendant un tick (C9, E8 : changement de propriété).
-- Bulle fermée dont l'identifiant pourrait être réutilisé (voir TL-I2 dans `temps-logique-et-ticks.md`).
+- Bulle fermée dont l'identifiant pourrait être réutilisé (voir TL-I2 dans `identifiant-de-bulle.md`).
 
 ## 7. Questions ouvertes
 
 - **Q1** Algorithme et largeur : fermée par décision de JF du 2026-11-21. Philox 4×64-10 (clé 128 bits, compteur 256 bits ; remplace 4×32-10), entiers seulement, vecteurs de référence versionnés. Les garanties statistiques sont à vérifier dans l'article (non vérifiées). Débloque HC-T11.
 - **Q2** Plusieurs tirages du même type par entité et par tick : fermée par décision de JF du 2026-11-21. Pas de sixième champ de clé : l'indice du tirage dans une même clé est un argument explicite de la fonction (valeur = f(clé, indice)) ; l'indice occupe un champ de 32 bits du compteur (largeur acceptée avec `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md`). Ordre de traitement des entités : fermée par décision de JF du 2026-11-21 (tri des seules entités actives par clé tirée « ordre-tick », voir section « Ordre de traitement »).
-- **Q3** Seuils des tests statistiques et valeur de N : fermée par décision de JF du 2026-11-21 pour la méthode : batterie existante (TestU01, [@lecuyer2007testu01]), liste de graines fixée et versionnée, une graine par exécution. Restent ouverts : les seuils numériques des tests de fréquence (HC-T10) et la valeur de N.
+- **Q3** Seuils des tests statistiques et valeur de N : fermée par décision de JF du 2026-11-21 pour la méthode : batterie existante (TestU01, [@lecuyer2007testu01]), liste de graines fixée et versionnée, une graine par exécution. Les seuils numériques des tests de fréquence (HC-T10) et la valeur de N ont été fixés par Claude le 2026-11-23 comme paramètres de test, à confirmer par JF (§9).
 - **Q4** Représentation de la graine : fermée par décision de JF du 2026-11-21 : la graine est consignée dans l'en-tête de chaque journal de région (`journal-et-instantanes.md`, Q3). Une graine par exécution : validée avec Q3.
 - **Q5** Espace d'identifiants région/bulle : fermée par décision de JF du 2026-11-21. Le champ « contexte » est le couple (genre, identifiant), genre = région ou bulle.
 - **Q6** Tirages dérivés pour cohortes (binomial, Poisson, A5) : fermée par décision de JF du 2026-11-21. L'interface est réservée ici ; l'algorithme est spécifié en phase 2.
@@ -106,3 +106,8 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 
 - **Seuils de fréquence de HC-T10 et valeur de N** : paramètres de test, fixés par Claude le 2026-11-23, sans effet sur les règles du jeu : 4 graines fixes (1, 2, 3, 5), 10⁶ clés, écart de 5 déviations standard (HC-T10, HC-T06), khi-deux à 6 déviations (HC-T05). À confirmer par JF ; modifiables sans toucher au code du hasard. Code : `crates/kernel/src/rng/statistics.rs`.
 - **Garanties statistiques de Philox 4×64-10** et tailles de clé et de compteur : à vérifier dans l'article [@salmon2011parallel]. Ne bloquent aucun test ; la source reste au statut `a-verifier`.
+- **Rapports ouverts** (exigences sans test réalisé ou réalisées en partie ; aucune n'est une règle du jeu) :
+  - **HC-T15 (TestU01), non réalisé.** La batterie TestU01 est un outil externe (bibliothèque C) : l'outil, la manière de l'appeler depuis le dépôt et la liste de graines versionnée restent à choisir (feuille de route, étape 6). Tant que HC-T15 n'est pas réalisé, l'uniformité et l'indépendance ne sont couvertes que par HC-T05, HC-T06 et HC-T10 (§5), à seuils fixés d'avance.
+  - **HC-T04, partiel.** Chaque champ de la clé est varié seul à partir d'une clé de base, non sur N graines ; la variation du genre seul est couverte par HC-T14.
+  - **HC-T07, partiel.** Seule la règle de clé est testée : aucune bulle n'existe encore dans le noyau, aucune entité ne passe donc réellement d'une région à une bulle. Le test complet attend la création des bulles (TL-I2, `temps-logique-et-ticks.md`).
+  - **HC-T18, partiel.** Le départage par identifiant est vérifié sur le tri de couples (clé, identifiant) ; une collision réelle de clés de 64 bits ne peut pas être fabriquée.

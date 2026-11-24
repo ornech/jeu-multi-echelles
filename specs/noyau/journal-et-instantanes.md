@@ -1,6 +1,6 @@
 # Composant du noyau : journal et instantanés
 
-- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation)
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; mis en conformité avec le code construit le 2026-11-24 (colonne « État » du §5 et rapports ouverts du §9) : aucune exigence ni aucune valeur du monde modifiée
 - Date : 2026-11-21
 - Porte visée : G1
 
@@ -48,28 +48,28 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 
 ## 5. Critères d'acceptation
 
-| Id | Exigence ou porte | Test | Nature |
-| --- | --- | --- | --- |
-| JI-T01 | JI-I3 | Pour 1 000 faits tirés au hasard, deux sérialisations donnent les mêmes octets, y compris après permutation de l'ordre des clés d'entrée. | propriété |
-| JI-T02 | JI-I2 | Altérer un octet d'un fait quelconque d'un journal de N graines est détecté par la vérification de chaîne, en désignant ce fait. | propriété |
-| JI-T03 | JI-I1 | Toute tentative de modifier ou supprimer un fait inscrit est refusée et le journal reste identique. | négatif |
-| JI-T04 | G1 « même graine = même journal » | Deux exécutions de même graine d'un monde jouet sur N graines produisent des journaux identiques octet par octet. | porte |
-| JI-T05 | G1 « rejeu complet » | Le rejeu complet d'un journal de N graines reproduit l'état final de la génération, à la même empreinte d'état. | porte |
-| JI-T06 | G1 « rejeu depuis instantané » | Pour N graines et plusieurs ticks d'instantané tirés au hasard, rejeu depuis l'instantané puis suite du journal donne le même état final que le rejeu complet. | porte, métamorphique |
-| JI-T07 | JI-I4 | Le rejeu avec horloge système falsifiée et ordre de lecture de fichiers perturbé donne le même état. | métamorphique |
-| JI-T08 | JI-I7 | Un journal écrit en version v1 est lu après ajout d'une version v2 du schéma, et le rejeu donne le même état qu'avant. | propriété |
-| JI-T09 | JI-I5 | Un fait `system` de genre bulle proposé par un émetteur non autorisé est refusé et inscrit au journal de sécurité. | négatif |
-| JI-T10 | JI-I6 | Le rejeu d'un monde avec ou sans journal de sécurité donne le même état. | métamorphique |
-| JI-T11 | format, D3 | L'identifiant d'un fait respecte `<région>-t<tick 15 chiffres>-<ordre 8 chiffres>`, le tick étant celui de la région pour tout fait, y compris un fait de bulle, et les identifiants d'une région sont strictement croissants. | propriété |
-| JI-T19 | D3 | Un fait de bulle porte le tick de la région dans son identifiant et le tick de la bulle dans l'enveloppe ; l'ordre strict de JI-T11 tient avec des faits de bulle intercalés. | propriété |
-| JI-T14 | JI-I8 | Le premier fait d'un journal a pour `prev_hash` l'empreinte de l'en-tête ; altérer la graine de l'en-tête rompt la chaîne ; une région créée plus tard a son en-tête à sa création. | propriété |
-| JI-T15 | Q2 | Un instantané contient les variables paresseuses en (valeur, instant), les compteurs de ticks des bulles et aucun état de hasard ; deux instantanés du même état donnent la même empreinte d'état. | propriété |
-| JI-T16 | ordre | L'ordre d'inscription des faits d'un tick suit l'ordre de traitement « ordre-tick » (tri des entités actives par clé tirée) de `hasard-a-compteur.md`, `region.checkpointed` excepté, qui vient en dernier ; un ordre d'évaluation perturbé donne le même journal. | métamorphique |
-| JI-T17 | JI-I9, JI-I10 | Un instantané sans fait `region.checkpointed` correspondant est refusé au chargement ; un `region.checkpointed` dont le `prev_hash` ne désigne pas le fait précédent de la chaîne est refusé. | négatif |
-| JI-T18 | JI-I9, D4 | Altérer un octet de l'état d'un instantané est détecté par comparaison avec l'empreinte d'état du point de contrôle ; l'empreinte d'état d'un même état est identique quelle que soit la tête de chaîne au moment de l'instantané. | propriété |
-| JI-T20 | JI-I10 | Pour N graines, dans chaque tick qui contient un fait `region.checkpointed`, celui-ci a le numéro d'ordre le plus élevé du tick ; tenter d'inscrire un autre fait après lui dans le même tick est refusé. | propriété, négatif |
-| JI-T12 | rejeu et bulles | Le rejeu d'un journal contenant ouverture, vie et fermeture d'une bulle reproduit l'état, sans émettre de nouveau fait `system`. | propriété |
-| JI-T13 | banc G1 | Le rejeu complet de 100 000 entités sur 10 ans du monde ne dépasse pas la durée de génération, et le rejeu depuis un instantané d'un mois ne dépasse pas 1 minute, sur la machine de référence (Q5). | porte, performance |
+| Id | Exigence ou porte | Test | Nature | État (code tel que construit) |
+| --- | --- | --- | --- | --- |
+| JI-T01 | JI-I3 | Pour 1 000 faits tirés au hasard, deux sérialisations donnent les mêmes octets, y compris après permutation de l'ordre des clés d'entrée. | propriété | réalisé (`canonical.rs`) |
+| JI-T02 | JI-I2 | Altérer un octet d'un fait quelconque d'un journal de N graines est détecté par la vérification de chaîne, en désignant ce fait. | propriété | réalisé (`fact_log.rs`) |
+| JI-T03 | JI-I1 | Toute tentative de modifier ou supprimer un fait inscrit est refusée et le journal reste identique. | négatif | réalisé (`fact_log.rs`) |
+| JI-T04 | G1 « même graine = même journal » | Deux exécutions de même graine d'un monde jouet sur N graines produisent des journaux identiques octet par octet. | porte | réalisé (`crates/toy-world/tests/toy_world.rs`), N graines ; reconduit sur 20 graines et 10 ans par GD-T04 et GD-T06 (`garanties-de-duree-g1.md`) |
+| JI-T05 | G1 « rejeu complet » | Le rejeu complet d'un journal de N graines reproduit l'état final de la génération, à la même empreinte d'état. | porte | réalisé (`snapshot.rs`) |
+| JI-T06 | G1 « rejeu depuis instantané » | Pour N graines et plusieurs ticks d'instantané tirés au hasard, rejeu depuis l'instantané puis suite du journal donne le même état final que le rejeu complet. | porte, métamorphique | réalisé (`snapshot.rs`) |
+| JI-T07 | JI-I4 | Le rejeu avec horloge système falsifiée et ordre de lecture de fichiers perturbé donne le même état. | métamorphique | partiel (`crates/kernel/tests/no_clock.rs`) : le noyau n'a ni horloge à falsifier ni fichier à lire ; le test vérifie les dépendances et le garde, voir §9 |
+| JI-T08 | JI-I7 | Un journal écrit en version v1 est lu après ajout d'une version v2 du schéma, et le rejeu donne le même état qu'avant. | propriété | **non réalisé** : aucune version 2 du schéma n'existe ; l'évolution de format est reportée à G2 (`feuille-de-route.md`) ; voir §9 |
+| JI-T09 | JI-I5 | Un fait `system` de genre bulle proposé par un émetteur non autorisé est refusé et inscrit au journal de sécurité. | négatif | **non réalisé** : aucun journal de sécurité dans le code ; décision de JF attendue, voir §9 |
+| JI-T10 | JI-I6 | Le rejeu d'un monde avec ou sans journal de sécurité donne le même état. | métamorphique | **non réalisé** : même raison que JI-T09, voir §9 |
+| JI-T11 | format, D3 | L'identifiant d'un fait respecte `<région>-t<tick 15 chiffres>-<ordre 8 chiffres>`, le tick étant celui de la région pour tout fait, y compris un fait de bulle, et les identifiants d'une région sont strictement croissants. | propriété | réalisé (`crates/toy-world/tests/toy_world.rs`) |
+| JI-T19 | D3 | Un fait de bulle porte le tick de la région dans son identifiant et le tick de la bulle dans l'enveloppe ; l'ordre strict de JI-T11 tient avec des faits de bulle intercalés. | propriété | **non réalisé** : aucune bulle n'existe dans le noyau ; voir §9 |
+| JI-T14 | JI-I8 | Le premier fait d'un journal a pour `prev_hash` l'empreinte de l'en-tête ; altérer la graine de l'en-tête rompt la chaîne ; une région créée plus tard a son en-tête à sa création. | propriété | réalisé (`fact_log.rs`) |
+| JI-T15 | Q2 | Un instantané contient les variables paresseuses en (valeur, instant), les compteurs de ticks des bulles et aucun état de hasard ; deux instantanés du même état donnent la même empreinte d'état. | propriété | réalisé (`snapshot.rs`) |
+| JI-T16 | ordre | L'ordre d'inscription des faits d'un tick suit l'ordre de traitement « ordre-tick » (tri des entités actives par clé tirée) de `hasard-a-compteur.md`, `region.checkpointed` excepté, qui vient en dernier ; un ordre d'évaluation perturbé donne le même journal. | métamorphique | réalisé (`crates/toy-world/tests/toy_world.rs`) |
+| JI-T17 | JI-I9, JI-I10 | Un instantané sans fait `region.checkpointed` correspondant est refusé au chargement ; un `region.checkpointed` dont le `prev_hash` ne désigne pas le fait précédent de la chaîne est refusé. | négatif | réalisé (`snapshot.rs`) |
+| JI-T18 | JI-I9, D4 | Altérer un octet de l'état d'un instantané est détecté par comparaison avec l'empreinte d'état du point de contrôle ; l'empreinte d'état d'un même état est identique quelle que soit la tête de chaîne au moment de l'instantané. | propriété | réalisé (`snapshot.rs`) |
+| JI-T20 | JI-I10 | Pour N graines, dans chaque tick qui contient un fait `region.checkpointed`, celui-ci a le numéro d'ordre le plus élevé du tick ; tenter d'inscrire un autre fait après lui dans le même tick est refusé. | propriété, négatif | réalisé (`snapshot.rs`) |
+| JI-T12 | rejeu et bulles | Le rejeu d'un journal contenant ouverture, vie et fermeture d'une bulle reproduit l'état, sans émettre de nouveau fait `system`. | propriété | **non réalisé** : aucune bulle n'existe dans le noyau ; voir §9 |
+| JI-T13 | banc G1 | Le rejeu complet de 100 000 entités sur 10 ans du monde ne dépasse pas la durée de génération, et le rejeu depuis un instantané d'un mois ne dépasse pas 1 minute, sur la machine de référence (Q5). | porte, performance | **non réalisé comme test** : porté par les mesures M3 et M4 du banc (`banc-g1.md`), qui rapportent sans conclure ; seuils à décider par JF, voir §9 |
 
 ## 6. Cas limites
 
@@ -106,3 +106,9 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 
 - **Nombre de cœurs du portable** : à vérifier (non relevé). Bloque seulement le banc G1 (JI-T13).
 - **Seuils de 1 h, de 1 minute et du rapport rejeu/génération** : hypothèses de travail (Q5). Bloquent la valeur d'acceptation de JI-T13 tant que le premier banc n'a rien mesuré.
+- **Rapports ouverts** (exigences sans test réalisé ou réalisées en partie ; aucune n'est une règle du jeu) :
+  - **JI-T08, non réalisé.** Le test exige une version 2 du schéma des faits ; elle n'existe pas. JF a reporté à G2 l'évolution de format (convertisseur de la version 1 vers la version 2, `docs/decisions/2026-11-20-format-des-faits.md` §4 ; `feuille-de-route.md`) : aucun test de ce type n'est exigé pour G1. JI-I7 reste une exigence, sans test jusqu'à G2.
+  - **JI-T09 et JI-T10, non réalisés.** Le noyau n'a pas de journal de sécurité (JI-I5 et JI-I6 portent sur des faits `system` de genre bulle et sur des faits de sécurité hors du FactLog rejoué). **Question pour JF : le journal de sécurité est-il requis pour G1 ?** (audit du 2026-11-23, §5, point 6). Tant que la réponse n'est pas donnée, JI-I5 et JI-I6 ne sont pas couverts ; l'écriture des faits est néanmoins déjà contrôlée par émetteur (`x-emitters`, `x-kinds`).
+  - **JI-T12 et JI-T19, non réalisés.** Le noyau n'a pas de bulle (TL-I2 et Q10 de `identifiant-de-bulle.md` attendent la validation de JF) : ni ouverture, ni fermeture, ni fait de bulle à rejouer. Ces tests sont débloqués avec les bulles.
+  - **JI-T13, mesuré par le banc.** Le rejeu complet et le rejeu depuis un instantané sont mesurés par M3 et M4 du banc (`banc-g1.md`) ; le banc rapporte, JF décide (BG-I5). Les seuils de 1 h et de 1 minute restent des hypothèses de travail (Q5) ; aucun test du noyau ne les porte.
+  - **JI-T07, partiel.** Le noyau ne lit ni horloge ni fichier : il n'y a rien à falsifier. Les tests vérifient qu'aucune dépendance directe n'offre d'horloge ni de générateur, et que le garde détecte une horloge si on en introduit une.
