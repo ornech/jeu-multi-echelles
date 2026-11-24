@@ -38,7 +38,7 @@ unset G1_PW
 chmod 600 ~/.config/jdme/g1-storage.json
 ```
 
-Essai court : `cargo run --release -p g1_storage -- --short-trial 2000` (chemin différent : option `--pg-config <chemin>`).
+Essai court : `cargo run --release -p g1_storage -- --profile tests/g1-storage/stockage-p1.json --short-trial 2000` (chemin différent : option `--pg-config <chemin>`).
 
 Arrêter ou désactiver le service quand le banc ne sert pas :
 
