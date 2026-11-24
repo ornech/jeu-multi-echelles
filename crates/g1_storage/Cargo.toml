@@ -1,0 +1,11 @@
+# PROVISIONAL(g1-storage): storage bench of gate G1 (measure M12) ; exit: accepted decision on the durable FactLog schema (specs/noyau/banc-g1-stockage.md).
+[package]
+name = "g1_storage"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+serde_json = "1.0.154"
+
+[dev-dependencies]
+toy-world = { path = "../toy-world" }
