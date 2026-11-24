@@ -1,5 +1,5 @@
 //! PROVISIONAL(g1-storage): the report of a complete run (plan section 7, BS-I2, BS-T12): it
-//! describes the machine, the image, the server settings and the commit, then gives the measures
+//! describes the machine, the server settings and the commit, then gives the measures
 //! of each combination; it holds no verdict, no conclusion, no recommendation ; exit: accepted
 //! decision on the durable FactLog schema. The machine and commit readings are copied from `g1_bench`
 //! (plan P2), which this crate must not modify.
@@ -22,19 +22,22 @@ impl fmt::Display for ReportError {
 /// The six server settings the report names (BS-I2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
+    pub shared_buffers: String,
+    pub wal_level: String,
     pub fsync: String,
     pub synchronous_commit: String,
-    pub wal_sync_method: String,
     pub full_page_writes: String,
+    pub wal_compression: String,
+    pub checkpoint_timeout: String,
     pub max_wal_size: String,
-    pub shared_buffers: String,
+    pub wal_buffers: String,
+    pub commit_delay: String,
+    pub wal_sync_method: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Database {
-    pub image_label: String,
-    pub image_digest: String,
-    /// Read from the database, never taken from the image label.
+    /// Read from the server by `SHOW server_version`, never assumed.
     pub server_version: String,
     pub settings: Settings,
 }
@@ -239,22 +242,24 @@ pub fn to_json(report: &Report) -> Result<Value, ReportError> {
         "machine": report.machine,
         "version": report.version,
         "database": {
-            "image_label": db.image_label,
-            "image_digest": db.image_digest,
             "server_version": db.server_version,
             "settings": {
+                "shared_buffers": s.shared_buffers,
+                "wal_level": s.wal_level,
                 "fsync": s.fsync,
                 "synchronous_commit": s.synchronous_commit,
-                "wal_sync_method": s.wal_sync_method,
                 "full_page_writes": s.full_page_writes,
+                "wal_compression": s.wal_compression,
+                "checkpoint_timeout": s.checkpoint_timeout,
                 "max_wal_size": s.max_wal_size,
-                "shared_buffers": s.shared_buffers,
+                "wal_buffers": s.wal_buffers,
+                "commit_delay": s.commit_delay,
+                "wal_sync_method": s.wal_sync_method,
             },
         },
         "storage": {
             "disk_type": field_json(&report.storage.disk_type),
             "filesystem": field_json(&report.storage.filesystem),
-            "docker_mode": field_json(&report.storage.docker_mode),
         },
         "copy_format": report.copy_format,
         "facts_written": report.facts_written,
@@ -296,14 +301,15 @@ pub fn to_markdown(report: &Report) -> Result<String, ReportError> {
         cell(&v["version"]["modified"])
     ));
     out.push_str("## Base de données\n\n");
-    for key in ["image_label", "image_digest", "server_version"] {
-        out.push_str(&format!("- {key} : {}\n", cell(&v["database"][key])));
-    }
+    out.push_str(&format!(
+        "- server_version : {}\n",
+        cell(&v["database"]["server_version"])
+    ));
     for (key, value) in v["database"]["settings"].as_object().into_iter().flatten() {
         out.push_str(&format!("- {key} : {}\n", cell(value)));
     }
-    out.push_str("\n## Stockage du volume Docker\n\n");
-    for key in ["disk_type", "filesystem", "docker_mode"] {
+    out.push_str("\n## Stockage du répertoire de données\n\n");
+    for key in ["disk_type", "filesystem"] {
         let f = &v["storage"][key];
         out.push_str(&format!(
             "- {key} : {} ({})\n",

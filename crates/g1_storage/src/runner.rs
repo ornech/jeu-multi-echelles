@@ -5,6 +5,7 @@ use crate::facts::{FactsError, region_digest, region_facts, region_quota, ticks_
 use crate::grid::{
     Combination, Form, MIN_REPETITIONS, Organisation, Summary, SyncCommit, Writing, summarize,
 };
+use crate::pgconfig::PgConfig;
 use crate::profile::Profile;
 use crate::report::{CombinationResult, Database, Measures, Report, State, machine, version};
 use crate::sql::Body;
@@ -38,8 +39,6 @@ impl From<FactsError> for RunError {
 /// What the person declares about the run; nothing here is read from the database.
 #[derive(Clone, Debug)]
 pub struct Environment {
-    pub image_label: String,
-    pub image_digest: String,
     /// `Some(n)`: one repetition of the grid on `n` facts, not retained.
     pub short_trial: Option<u64>,
 }
@@ -104,8 +103,8 @@ fn write_all(
     Ok(())
 }
 
-pub fn round_trip(url: &str, request: &RoundTrip) -> Result<Outcome, RunError> {
-    let mut connection = Connection::open(url)?;
+pub fn round_trip(config: &PgConfig, request: &RoundTrip) -> Result<Outcome, RunError> {
+    let mut connection = Connection::open(config)?;
     let written = sorted(&request.facts);
     connection.reset_schema(
         request.body,
@@ -131,8 +130,8 @@ pub fn round_trip(url: &str, request: &RoundTrip) -> Result<Outcome, RunError> {
     Ok(compare(&written, &read))
 }
 
-pub fn write_counting(url: &str, request: &RoundTrip) -> Result<Counts, RunError> {
-    let mut connection = Connection::open(url)?;
+pub fn write_counting(config: &PgConfig, request: &RoundTrip) -> Result<Counts, RunError> {
+    let mut connection = Connection::open(config)?;
     let written = sorted(&request.facts);
     connection.reset_schema(
         request.body,
@@ -169,12 +168,12 @@ fn selected_facts(profile: &Profile, target: u64) -> Result<Vec<Written>, RunErr
 
 /// Per region: number of facts kept and digest of those facts; used to compare two runs (BS-T14).
 pub fn stored_digests(
-    url: &str,
+    config: &PgConfig,
     profile: &Profile,
     target: u64,
 ) -> Result<Vec<(u64, [u8; 32], usize)>, RunError> {
     let facts = selected_facts(profile, target)?;
-    let mut connection = Connection::open(url)?;
+    let mut connection = Connection::open(config)?;
     connection.reset_schema(
         Body::Bytea,
         Organisation::SingleTable,
@@ -214,7 +213,7 @@ struct Execution {
 }
 
 fn execute(
-    url: &str,
+    config: &PgConfig,
     profile: &Profile,
     combination: &Combination,
     facts: &[Written],
@@ -222,7 +221,7 @@ fn execute(
 ) -> Result<Execution, RunError> {
     let body = Body::from(combination.form);
     let regions = regions_of(facts);
-    let mut control = Connection::open(url)?;
+    let mut control = Connection::open(config)?;
     control.reset_schema(body, combination.organisation, &regions, autovacuum)?;
     let threads = combination.parallel_regions.max(1) as usize;
     let mut shares: Vec<Vec<Written>> = vec![Vec::new(); threads];
@@ -235,9 +234,9 @@ fn execute(
     let handles: Vec<_> = shares
         .into_iter()
         .map(|share| {
-            let (barrier, url) = (Arc::clone(&barrier), url.to_string());
+            let (barrier, config) = (Arc::clone(&barrier), config.clone());
             std::thread::spawn(move || -> Result<Vec<u64>, DbError> {
-                let opened = Connection::open(&url).and_then(|mut c| {
+                let opened = Connection::open(&config).and_then(|mut c| {
                     c.set_synchronous_commit(on)?;
                     Ok(c)
                 });
@@ -299,7 +298,7 @@ fn median(values: &mut [u64]) -> u64 {
 }
 
 fn measure(
-    url: &str,
+    config: &PgConfig,
     profile: &Profile,
     combination: Combination,
     facts: &[Written],
@@ -309,7 +308,7 @@ fn measure(
     let (mut throughput, mut medians, mut maxima) = (Vec::new(), Vec::new(), Vec::new());
     let (mut table, mut index) = (0, 0);
     for _ in 0..repetitions {
-        let run = execute(url, profile, &combination, facts, autovacuum)?;
+        let run = execute(config, profile, &combination, facts, autovacuum)?;
         if let Verdict::Failed { first, reason } = classify(Kind::Grid, run.outcome) {
             return Ok(CombinationResult {
                 combination,
@@ -338,18 +337,22 @@ fn measure(
 }
 
 /// Runs the whole grid, the jsonb witness and the autovacuum witness; no report without a database.
-pub fn run(url: &str, profile: &Profile, environment: &Environment) -> Result<Report, RunError> {
-    run_observed(url, profile, environment, &mut |_, _| {})
+pub fn run(
+    config: &PgConfig,
+    profile: &Profile,
+    environment: &Environment,
+) -> Result<Report, RunError> {
+    run_observed(config, profile, environment, &mut |_, _| {})
 }
 
 /// `run`, telling `observe` the wall-clock duration of each grid combination once it is done.
 pub fn run_observed(
-    url: &str,
+    config: &PgConfig,
     profile: &Profile,
     environment: &Environment,
     observe: &mut dyn FnMut(&Combination, Duration),
 ) -> Result<Report, RunError> {
-    let mut control = Connection::open(url)?;
+    let mut control = Connection::open(config)?;
     let server_version = control.server_version()?;
     let settings = control.settings()?;
     let target = environment.short_trial.unwrap_or(profile.facts_target);
@@ -362,12 +365,12 @@ pub fn run_observed(
     let mut combinations = Vec::new();
     for combination in profile.grid.combinations() {
         let start = Instant::now();
-        let result = measure(url, profile, combination, &facts, repetitions, false)?;
+        let result = measure(config, profile, combination, &facts, repetitions, false)?;
         observe(&combination, start.elapsed());
         combinations.push(result);
     }
     let witness_run = round_trip(
-        url,
+        config,
         &RoundTrip {
             body: Body::Jsonb,
             writing: Writing::MultiRowInsertPerTick,
@@ -383,14 +386,19 @@ pub fn run_observed(
         synchronous_commit: SyncCommit::On,
         parallel_regions: 16.min(profile.params.regions),
     };
-    let autovacuum_witness = measure(url, profile, witness_combination, &facts, repetitions, true)?;
+    let autovacuum_witness = measure(
+        config,
+        profile,
+        witness_combination,
+        &facts,
+        repetitions,
+        true,
+    )?;
     Ok(Report {
         profile: profile.raw.clone(),
         machine: machine(),
         version: version(),
         database: Database {
-            image_label: environment.image_label.clone(),
-            image_digest: environment.image_digest.clone(),
             server_version,
             settings,
         },

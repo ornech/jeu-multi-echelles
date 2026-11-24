@@ -13,6 +13,7 @@ toy-world = { path = "../toy-world" }
 [dev-dependencies]
 cucumber = "0.23.0"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+jsonschema = { version = "0.62.0", default-features = false }
 
 [[test]]
 name = "acceptance"

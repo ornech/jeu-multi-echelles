@@ -22,12 +22,11 @@ impl fmt::Display for ProfileError {
     }
 }
 
-/// Storage of the Docker volume as declared in the profile (plan section 4).
+/// Storage under the native PostgreSQL data directory as declared in the profile (plan section 4).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StorageDeclared {
     pub disk_type: String,
     pub filesystem: String,
-    pub docker_mode: String,
 }
 
 #[derive(Clone, Debug)]
@@ -39,7 +38,7 @@ pub struct Profile {
     pub grid: GridSpec,
     pub copy_format: String,
     pub insert_parameter_limit: u64,
-    pub docker_volume: String,
+    pub data_directory: String,
     pub storage_declared: StorageDeclared,
     /// The profile as read, kept for the report.
     pub raw: Value,
@@ -117,11 +116,10 @@ impl Profile {
             grid,
             copy_format,
             insert_parameter_limit,
-            docker_volume: text(&raw, "docker_volume")?,
+            data_directory: text(&raw, "data_directory")?,
             storage_declared: StorageDeclared {
                 disk_type: text(declared, "disk_type")?,
                 filesystem: text(declared, "filesystem")?,
-                docker_mode: text(declared, "docker_mode")?,
             },
             raw,
         })

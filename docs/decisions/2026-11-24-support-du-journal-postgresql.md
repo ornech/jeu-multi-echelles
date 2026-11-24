@@ -3,7 +3,7 @@
 - **Date** : 2026-11-24
 - **Statut** : proposée
 - **Concerne** : `docs/feuille-de-route.md` (porte G1, mesure M12) ; `specs/noyau/banc-g1-stockage.md` ; `docs/decisions/2026-11-20-format-des-faits.md` (§4, montée en charge) ; `CLAUDE.md` (format et stockage des données non décidés)
-- **Origine** : demande de JF du 2026-11-24. Le choix de PostgreSQL et de Docker est celui de JF ; la rédaction est de Claude, à passer « acceptée » par JF seul.
+- **Origine** : demande de JF du 2026-11-24. Le choix de PostgreSQL est celui de JF ; le 2026-11-24, JF a remplacé Docker par une installation native ; la rédaction est de Claude, à passer « acceptée » par JF seul.
 
 ## 1. Contexte
 
@@ -11,7 +11,7 @@ Le coût du stockage durable du FactLog (écrire chaque fait dans une base) est 
 
 ## 2. Décision
 
-1. **Support durable du FactLog** : PostgreSQL, installé par Docker, avec une version d'image **fixée** (jamais une étiquette flottante du type `latest`). Choix de JF.
+1. **Support durable du FactLog** : PostgreSQL, installé nativement (paquet PGDG) pour le banc ; l'installation de production n'est pas décidée. Choix de JF.
 2. **Principe**, conséquence de décisions acceptées (`2026-11-20-format-des-faits.md` §4 : un FactLog par région, le FactLog n'est lu que pour reconstruire ou rejouer ; l'état vit dans le noyau) :
    - l'état du monde vit **en mémoire** dans le noyau ; la base ne reçoit que des **ajouts de faits** et n'est **pas lue pendant le jeu** (la lecture sert à reconstruire ou rejouer, à l'audit et à la chronique) ;
    - le noyau n'a **aucun accès au stockage** : il produit des faits et ne sait pas où ils vont ;
@@ -33,6 +33,10 @@ Le type `jsonb` de PostgreSQL décompose le JSON : il ne conserve ni l'ordre des
 ## 5. Sources
 
 PostgreSQL : journal de transactions [@postgresqlwal], validation asynchrone [@postgresqlasynccommit], partitionnement [@postgresqlpartitioning], index BRIN [@postgresqlbrin], types JSON [@postgresqljson]. Pratiques comparables, consultées pour la conception, non pour une règle : Marten [@martendocs], SpacetimeDB [@spacetimedbdocs], matériel de base de données d'EVE Online [@ccpeveserverhardware]. Toutes sont au statut `a-verifier` dans `docs/sources.bib` ; seul JF les passe « vérifiée ».
+
+## 5 bis. Note datée
+
+2026-11-24 : Docker remplacé par une installation native, décision de JF. Le banc M12 utilise PostgreSQL 19 installé par le paquet PGDG, un compte non superutilisateur `g1_bench` et la base `g1_bench` ; la connexion passe par un fichier de configuration hors dépôt. Les décisions acceptées ne sont pas modifiées.
 
 ## 6. Conséquences
 

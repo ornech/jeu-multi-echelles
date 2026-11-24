@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent.parent / "tools" / "ligne_m12.sh"
-LINE = "M12 non lancés : 6 scénario(s) (exige PostgreSQL ; G1_PG_URL absent)"
+LINE = "M12 non lancés : 6 scénario(s) (exige PostgreSQL ; fichier de configuration absent)"
 
 
 def run(text):
@@ -32,9 +32,9 @@ class LigneM12Tests(unittest.TestCase):
 
     def test_a_line_without_count_or_reason_fails(self):
         for text in (
-            "M12 non lancés : scénario(s) (exige PostgreSQL ; G1_PG_URL absent)\n",
+            "M12 non lancés : scénario(s) (exige PostgreSQL ; fichier de configuration absent)\n",
             "M12 non lancés : 6 scénario(s)\n",
-            "M12 non lancés : 6 scénario(s) (G1_PG_URL absent)\n",
+            "M12 non lancés : 6 scénario(s) (fichier de configuration absent)\n",
         ):
             with self.subTest(text=text):
                 self.assertNotEqual(run(text).returncode, 0)

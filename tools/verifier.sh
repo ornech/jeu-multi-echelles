@@ -11,7 +11,9 @@ cd "$(dirname "$0")/.."
 [ -d "$HOME/.local/bin" ] && PATH="$HOME/.local/bin:$PATH"
 
 # No test run below may meet a database (BS-I4, BS-T03): the PostgreSQL measure is run by hand only.
-unset G1_PG_URL
+# The bench reads its PostgreSQL configuration under $XDG_CONFIG_HOME: an empty directory hides the one of the machine.
+XDG_CONFIG_HOME="$(mktemp -d)"
+export XDG_CONFIG_HOME
 
 # 0. Guard of the provisional toy world: marks present, no reference from outside.
 bash tools/garde_monde_jouet.sh

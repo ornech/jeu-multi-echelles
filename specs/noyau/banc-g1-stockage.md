@@ -19,7 +19,7 @@ Principe de la décision proposée, rappelé : l'état vit en mémoire dans le n
 | Sens | Nom | Contenu |
 | --- | --- | --- |
 | entrée | profil de stockage | fichier de données sous `tests/g1-storage/` : paramètres du monde jouet (régions, détenteurs, ticks, graine), nombre de répétitions, grille du §3 ; **aucune valeur codée en dur** (BG-I3) |
-| entrée | connexion | variable d'environnement `G1_PG_URL` (mot de passe inclus), jamais dans un fichier du dépôt ; `G1_PG_IMAGE` et `G1_PG_IMAGE_DIGEST` : l'image déclarée par la personne qui a lancé la base |
+| entrée | connexion | fichier de configuration hors dépôt (hôte, port, base, utilisateur, mot de passe), `--pg-config` ou `$XDG_CONFIG_HOME/jdme/g1-storage.json` |
 | sortie | rapport | un fichier JSON canonique par exécution et un résumé en Markdown dans `docs/` : les mesures du §4, la grille, la machine, la base, le commit |
 
 Les faits sont les **octets canoniques réels** (`Fact::canonical_bytes`) des régions que le banc produit avec le monde jouet, dans l'ordre de chaque région ; leur empreinte est `Fact::hash`, SHA-256 de ces octets. Le banc ne les modifie pas.
@@ -66,10 +66,10 @@ Après chaque exécution, **hors des durées mesurées**, le banc relit tous les
 ## 6. Invariants
 
 - **BS-I1** Les octets relus sont identiques aux octets écrits, pour chaque forme mesurée ; un écart est un échec, jamais un arrondi (le témoin `jsonb` du §5 est la seule exception, classée « écart attendu »).
-- **BS-I2** Le rapport ne contient aucune conclusion ni recommandation, y compris sur le schéma ; il décrit la machine (processeur, cœurs, mémoire, support du disque quand il est lisible), l'image (étiquette déclarée, empreinte, `server_version` lue sur la base) et le commit (`version.modified`, `version.reproducible`, BG-I6). Réglages du serveur relevés : `fsync`, `synchronous_commit`, `wal_sync_method`, `full_page_writes`, `max_wal_size`, `shared_buffers`.
+- **BS-I2** Le rapport ne contient aucune conclusion ni recommandation, y compris sur le schéma ; il décrit la machine (processeur, cœurs, mémoire, support du disque quand il est lisible), le serveur (`server_version` lue sur la base) et le commit (`version.modified`, `version.reproducible`, BG-I6). Réglages relevés : `shared_buffers`, `wal_level`, `fsync`, `synchronous_commit`, `wal_sync_method`, `full_page_writes`, `wal_compression`, `checkpoint_timeout`, `max_wal_size`, `wal_buffers`, `commit_delay`.
 - **BS-I3** Le schéma de mesure, le crate, le profil et cette spécification portent la marque `PROVISIONAL(g1-storage)` dans leurs 5 premières lignes ; ni le noyau, ni le serveur, ni le monde, ni les schémas, ni `regles/` n'y font référence. Le noyau ne dépend pas du crate (SD-I10 s'applique de même).
 - **BS-I4** La mesure M12 n'entre pas dans `tools/verifier.sh`. Les tests du crate qui **ne** nécessitent **pas** de base (génération du SQL, découpage en lots, comparaison d'octets, classement du témoin, validation des paramètres, forme du rapport) tournent dans `tools/verifier.sh` (réponse de JF, Q1) ; aucun d'eux ne se connecte à une base. Un test qui en a besoin est `#[ignore]` et ne tourne que par la commande explicite du §8.
-- **BS-I5** Aucun mot de passe, aucun fichier `.env` ni aucune URL de connexion complète dans le dépôt, le rapport ou le journal d'exécution ; le mot de passe vient de l'environnement.
+- **BS-I5** Aucun mot de passe, aucun fichier `.env` ni aucune URL de connexion complète dans le dépôt, le rapport ou le journal d'exécution ; le mot de passe vient du fichier de configuration, lisible par son seul propriétaire, jamais affiché.
 - **BS-I6** Le banc refuse de se connecter à une autre adresse que la boucle locale et à une autre base que `g1_bench`, car il supprime et recrée son schéma `g1_storage` avant chaque combinaison.
 - **BS-I7** Les faits écrits sont ceux que le banc a produits, octet pour octet, dans l'ordre de chaque région ; même profil, mêmes octets (M9).
 - **BS-I9** Le SQL est produit par des fonctions pures du crate, testées sans base ; les valeurs sont toujours des paramètres liés.
@@ -84,16 +84,16 @@ Chaque `BS-T` est un test ou un contrôle de dépôt. Les scénarios portent sur
 | --- | --- | --- | --- |
 | BS-T01 | BS-I3 | Un contrôle de dépôt échoue si un fichier du crate, du schéma, du profil ou de cette spécification n'a pas la marque `PROVISIONAL(g1-storage)` dans ses 5 premières lignes. | propriété |
 | BS-T02 | BS-I3 | Le même contrôle échoue si le noyau, le monde jouet, un schéma, `regles/` ou le serveur contient une référence à `g1-storage` ou `g1_storage`. | négatif |
-| BS-T03 | BS-I4 | `tools/verifier.sh` ne lance ni la mesure, ni Docker, ni `psql` ; aucun test non ignoré du crate ne lit `G1_PG_URL` ; les tests sans base du crate sont exécutés par `tools/verifier.sh` (le crate n'est pas sans test). | propriété |
+| BS-T03 | BS-I4 | `tools/verifier.sh` ne lance ni la mesure, ni `psql` ; aucun test non ignoré du crate ne lit le fichier de configuration ; les tests sans base du crate sont exécutés par `tools/verifier.sh` (le crate n'est pas sans test). | propriété |
 | BS-T04 | BS-I5 | Le dépôt ne contient aucun `.env` ni aucune chaîne `postgres://` suivie d'un identifiant et d'un mot de passe ; le rapport n'en contient pas non plus. | négatif |
-| BS-T05 | BS-I6 | Une URL vers une adresse hors boucle locale est refusée avec son motif, aucune mesure. | négatif |
-| BS-T06 | BS-I6 | Une URL vers une base autre que `g1_bench` est refusée avec son motif, aucune mesure. | négatif |
+| BS-T05 | BS-I6 | Une configuration dont l'hôte est hors boucle locale est refusée avec son motif, aucune mesure. | négatif |
+| BS-T06 | BS-I6 | Une configuration dont la base est autre que `g1_bench` est refusée avec son motif, aucune mesure. | négatif |
 | BS-T07 | BS-I1, M12d | Pour chaque forme, 1 000 faits écrits puis relus donnent les mêmes octets et la même empreinte. | propriété |
 | BS-T08 | BS-I1 | Une relecture dont un octet diffère est signalée comme échec, nomme le premier fait différent, et exclut les durées de la combinaison. | négatif |
 | BS-T09 | M12 | La grille compte 72 combinaisons ; chacune porte médiane, minimum et maximum sur au moins 3 répétitions. | propriété |
 | BS-T10 | M12a à M12c | Le rapport donne, par combinaison, les faits par seconde, la durée d'un tick (médiane et maximum), la taille de la table et celle de l'index par million de faits, avec le nombre réel de faits. | propriété |
 | BS-T11 | BS-I8 | Le nombre de transactions engagées (relevé sur la base) vaut le nombre de faits pour « un fait par transaction » et le nombre de ticks pour « un tick par transaction » et pour `COPY`. | propriété |
-| BS-T12 | BS-I2 | Le rapport donne machine, étiquette et empreinte d'image, `server_version`, réglages du serveur et commit ; il ne contient aucun champ de conclusion ou de recommandation. | propriété |
+| BS-T12 | BS-I2 | Le rapport donne machine, `server_version`, réglages du serveur et commit ; il ne contient aucun champ de conclusion ou de recommandation. | propriété |
 | BS-T13 | BS-I2 | Base injoignable : refus avec motif, aucune mesure, aucun rapport partiel. | négatif |
 | BS-T14 | BS-I7 | Deux exécutions du même profil écrivent les mêmes octets (même empreinte de chaque région). | propriété |
 | BS-T15 | BS-I9 | Pour chaque forme × organisation × mode d'écriture, le SQL généré est celui attendu (texte comparé, paramètres liés et jamais concaténés) . | propriété |
@@ -108,36 +108,13 @@ Les tests BS-T05, BS-T06, BS-T08, BS-T09, BS-T12, BS-T13, BS-T15, BS-T16 et BS-T
 
 **Bibliothèque PostgreSQL** (Q2) : `postgres` (client synchrone de la famille rust-postgres), car le banc parallélise par fils (M2, M11) et n'a pas d'exécuteur asynchrone ; il offre transactions et `COPY`. Version : **relevée sur crates.io au plan de code**, avec la date du relevé, puis fixée exactement (`=x.y.z`) (réponse de JF, Q2) ; aucun numéro n'est écrit ici.
 
-**Image Docker** (Q3) : l'image officielle `postgres` de Docker Hub, à étiquette complète et non flottante ; version : la dernière version stable affichée « Current » sur postgresql.org **au moment du plan de code**, étiquette complète, avec la date du relevé. La commande `docker pull` échoue si l'étiquette n'existe pas. L'empreinte de l'image tirée est relevée et passée au banc, qui la consigne. Pour les versions 18 et suivantes, le volume se monte sur `/var/lib/postgresql` ; l'ancien chemin `/var/lib/postgresql/data` fait échouer le démarrage [@dockerhubpostgres]. Étiquette relevée : plan de code, §1.
-
-**Commandes pour JF** (copier-coller ; base jetable, volume sur disque pour mesurer la durabilité) :
-
-Lancer :
-
-```bash
-export G1_PG_IMAGE="postgres:19.0-trixie"
-export G1_PG_PASSWORD="$(openssl rand -hex 16)"
-docker pull "$G1_PG_IMAGE"
-export G1_PG_IMAGE_DIGEST="$(docker image inspect --format '{{index .RepoDigests 0}}' "$G1_PG_IMAGE")"
-docker run -d --name g1-storage-pg -e POSTGRES_PASSWORD="$G1_PG_PASSWORD" -e POSTGRES_DB=g1_bench -p 127.0.0.1:55432:5432 -v g1-storage-data:/var/lib/postgresql "$G1_PG_IMAGE"
-until docker exec g1-storage-pg pg_isready -h 127.0.0.1 -U postgres -d g1_bench -q; do sleep 1; done
-export G1_PG_URL="postgres://postgres:${G1_PG_PASSWORD}@127.0.0.1:55432/g1_bench"
-```
-
-Arrêter et tout effacer :
-
-```bash
-docker stop g1-storage-pg
-docker rm g1-storage-pg
-docker volume rm g1-storage-data
-unset G1_PG_IMAGE G1_PG_IMAGE_DIGEST G1_PG_PASSWORD G1_PG_URL
-```
-
-Le port est lié à la boucle locale ; le mot de passe est visible via `docker inspect` : acceptable pour une base jetable locale seulement.
+**PostgreSQL natif** (Q3, remplacé le 2026-11-24) : paquet PGDG `postgresql-19`, compte non superutilisateur `g1_bench`, propriétaire de la base `g1_bench`. Commandes d'installation, de configuration et d'arrêt du service : compléments §3. Le fichier de configuration refuse tout droit d'accès autre que le propriétaire (0600), tout hôte hors boucle locale et toute base autre que `g1_bench` (BS-T05, BS-T06).
 
 **Lancement du banc** (forme proposée, fixée au plan de code ; jamais par `verifier.sh`) : `cargo run --release -p g1_storage -- --profile tests/g1-storage/stockage-p1.json`.
 
 ## 9. Réponses de JF et question restante
+
+2026-11-24 : Docker remplacé par une installation native, décision de JF (accord explicite pour modifier ce fichier) ; Q3 et Q-P2 portent sur l'ancienne image, désormais sans objet.
 
 Réponses du 2026-11-24, intégrées : **Q1** crate distinct, oui, avec des tests sans PostgreSQL (BS-I4, BS-T15 à BS-T17) ; **Q2** bibliothèque `postgres`, oui, version relevée au plan de code avec sa date (§8) ; **Q3** non pour `17.5` (17.9 et 18.3 sont sorties le 2026-02-26), dernière version « Current » au plan (§8) ; **Q4** oui, 3 répétitions au moins, essai court avant le nombre de faits (§3) ; **Q5** témoin `jsonb` « écart attendu », oui (§5, BS-I10).
 

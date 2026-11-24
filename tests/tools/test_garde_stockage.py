@@ -24,7 +24,7 @@ MARKED = (SPEC, PLAN, *CRATE_FILES, PROFILE)
 ACCEPTANCE = "crates/g1_storage/tests/acceptance.rs"
 WITH_DB = "crates/g1_storage/tests/avec_base.rs"
 DOCUMENTED_COMMAND = "cargo test --release -p g1_storage --test acceptance -- --tags '@wip'"
-CLEAN_VERIFIER = "#!/usr/bin/env bash\n# runs the tests\nunset G1_PG_URL\ncargo test --workspace\n"
+CLEAN_VERIFIER = "#!/usr/bin/env bash\n# runs the tests\nexport XDG_CONFIG_HOME=/nonexistent\ncargo test --workspace\n"
 
 # Built by concatenation so that this file does not itself hold a connection string with a secret.
 SECRET_URL = "postgres" + "://" + "postgres" + ":" + "hunter2" + "@" + "127.0.0.1:55432/g1_bench"
@@ -163,7 +163,7 @@ class GuardTests(unittest.TestCase):
         write(self.root, "crates/kernel/tests/nouveau.rs", "// g1_storage\n")
         self.assert_fails("BS-T02", "crates/kernel/tests/nouveau.rs")
 
-    # BS-T03 : verifier.sh ne lance ni mesure, ni Docker, ni psql ; aucun test non ignoré ne lit G1_PG_URL.
+    # BS-T03 : verifier.sh ne lance ni mesure, ni Docker, ni psql ; aucun test non ignoré ne lit XDG_CONFIG_HOME.
 
     def test_verifier_never_launches_docker_psql_or_the_measure(self):  # BS-T03
         for line in (
@@ -187,19 +187,19 @@ class GuardTests(unittest.TestCase):
         )
         self.assert_ok()
 
-    def test_verifier_must_unset_the_database_url(self):  # BS-T03
+    def test_verifier_must_hide_the_machine_configuration(self):  # BS-T03
         write(self.root, VERIFIER, "#!/usr/bin/env bash\ncargo test --workspace\n")
-        self.assert_fails("BS-T03", "G1_PG_URL")
+        self.assert_fails("BS-T03", "XDG_CONFIG_HOME")
 
     def test_a_non_ignored_test_reading_the_url_fails(self):  # BS-T03
-        write(self.root, WITH_DB, marked('#[test]\nfn t() { std::env::var("G1_PG_URL"); }\n'))
+        write(self.root, WITH_DB, marked('#[test]\nfn t() { std::env::var("XDG_CONFIG_HOME"); }\n'))
         self.assert_fails("BS-T03", WITH_DB)
 
     def test_an_ignored_test_reading_the_url_passes(self):  # BS-T03
         write(
             self.root,
             WITH_DB,
-            marked('#[test]\n#[ignore]\nfn t() { std::env::var("G1_PG_URL"); }\n'),
+            marked('#[test]\n#[ignore]\nfn t() { std::env::var("XDG_CONFIG_HOME"); }\n'),
         )
         self.assert_ok()
 
@@ -208,7 +208,7 @@ class GuardTests(unittest.TestCase):
             self.root,
             WITH_DB,
             marked(
-                '#[test]\n#[ignore]\nfn a() { std::env::var("G1_PG_URL"); }\n'
+                '#[test]\n#[ignore]\nfn a() { std::env::var("XDG_CONFIG_HOME"); }\n'
                 "#[test]\nfn b() {}\n"
             ),
         )
@@ -218,8 +218,8 @@ class GuardTests(unittest.TestCase):
         write(
             self.root,
             "crates/g1_storage/src/db.rs",
-            marked('fn url() { std::env::var("G1_PG_URL"); }\n#[cfg(test)]\nmod t {\n'
-                   '    #[test]\n    fn u() { std::env::var("G1_PG_URL"); }\n}\n'),
+            marked('fn url() { std::env::var("XDG_CONFIG_HOME"); }\n#[cfg(test)]\nmod t {\n'
+                   '    #[test]\n    fn u() { std::env::var("XDG_CONFIG_HOME"); }\n}\n'),
         )
         self.assert_fails("BS-T03", "crates/g1_storage/src/db.rs")
 
@@ -227,12 +227,12 @@ class GuardTests(unittest.TestCase):
         write(
             self.root,
             "crates/g1_storage/src/db.rs",
-            marked('fn url() { std::env::var("G1_PG_URL"); }\n#[cfg(test)]\nmod t {}\n'),
+            marked('fn url() { std::env::var("XDG_CONFIG_HOME"); }\n#[cfg(test)]\nmod t {}\n'),
         )
         self.assert_ok()
 
     def test_the_acceptance_harness_may_read_the_url_but_holds_no_test_attribute(self):  # BS-T03
-        write(self.root, ACCEPTANCE, marked('fn main() { std::env::var("G1_PG_URL"); }\n'))
+        write(self.root, ACCEPTANCE, marked('fn main() { std::env::var("XDG_CONFIG_HOME"); }\n'))
         self.assert_ok()
         write(self.root, ACCEPTANCE, marked('#[test]\n#[ignore]\nfn t() {}\nfn main() {}\n'))
         self.assert_fails("BS-T03", ACCEPTANCE)

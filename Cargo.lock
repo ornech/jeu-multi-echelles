@@ -834,6 +834,7 @@ name = "g1_storage"
 version = "0.1.0"
 dependencies = [
  "cucumber",
+ "jsonschema",
  "postgres",
  "serde_json",
  "sha2",

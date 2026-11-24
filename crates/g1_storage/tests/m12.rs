@@ -28,9 +28,8 @@ fn a_feature_without_the_rule_is_an_error_not_an_empty_run() {
 
 #[test]
 fn the_line_has_the_exact_wording_the_verifier_copies() {
-    let variable = ["G1_PG", "URL"].join("_");
     assert_eq!(
         excluded_line(6),
-        format!("M12 non lancés : 6 scénario(s) (exige PostgreSQL ; {variable} absent)")
+        "M12 non lancés : 6 scénario(s) (exige PostgreSQL ; fichier de configuration absent)"
     );
 }

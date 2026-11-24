@@ -1,4 +1,4 @@
-//! PROVISIONAL(g1-storage): shape of the report (BS-T12, BS-I2, plan section 7): machine, image,
+//! PROVISIONAL(g1-storage): shape of the report (BS-T12, BS-I2, plan section 7): machine,
 //! `server_version`, settings and commit are given; no field of conclusion; every value of the
 //! storage carries its origin. Built from synthetic results, no database.
 use g1_storage::grid::{Combination, Form, Organisation, Summary, SyncCommit, Writing};
@@ -56,22 +56,24 @@ fn report(combinations: Vec<CombinationResult>, witness: Verdict) -> Report {
         machine: machine(),
         version: version(),
         database: Database {
-            image_label: "postgres:19.0-trixie".into(),
-            image_digest: "sha256:abc".into(),
-            server_version: "19.0 (Debian 19.0-1.pgdg13+1)".into(),
+            server_version: "19.0 (Ubuntu 19.0-1.pgdg22.04+1)".into(),
             settings: Settings {
+                shared_buffers: "128MB".into(),
+                wal_level: "replica".into(),
                 fsync: "on".into(),
                 synchronous_commit: "on".into(),
-                wal_sync_method: "fdatasync".into(),
                 full_page_writes: "on".into(),
+                wal_compression: "off".into(),
+                checkpoint_timeout: "5min".into(),
                 max_wal_size: "1GB".into(),
-                shared_buffers: "128MB".into(),
+                wal_buffers: "4MB".into(),
+                commit_delay: "0".into(),
+                wal_sync_method: "fdatasync".into(),
             },
         },
         storage: StorageInfo {
             disk_type: field("SSD NVMe", Origin::Read),
-            filesystem: field("ext4", Origin::Read),
-            docker_mode: field("wsl2", Origin::Declared),
+            filesystem: field("ext4", Origin::Declared),
         },
         copy_format: "binary".into(),
         facts_written: 20_000,
@@ -129,7 +131,7 @@ fn keys(value: &Value, out: &mut Vec<String>) {
 }
 
 #[test]
-fn the_report_gives_machine_image_server_version_settings_and_commit() {
+fn the_report_gives_machine_server_version_settings_and_commit() {
     let v = json(&simple());
     assert!(v["machine"]["processor"].is_string() || v["machine"]["processor"].is_null());
     assert!(v["machine"].get("logical_threads").is_some());
@@ -137,20 +139,24 @@ fn the_report_gives_machine_image_server_version_settings_and_commit() {
     assert!(v["version"].get("modified").is_some());
     assert!(v["version"].get("reproducible").is_some());
     let db = &v["database"];
-    assert_eq!(db["image_label"], "postgres:19.0-trixie");
-    assert_eq!(db["image_digest"], "sha256:abc");
-    assert_eq!(db["server_version"], "19.0 (Debian 19.0-1.pgdg13+1)");
+    assert!(db.get("image_label").is_none() && db.get("image_digest").is_none());
+    assert_eq!(db["server_version"], "19.0 (Ubuntu 19.0-1.pgdg22.04+1)");
     for setting in [
+        "shared_buffers",
+        "wal_level",
         "fsync",
         "synchronous_commit",
-        "wal_sync_method",
         "full_page_writes",
+        "wal_compression",
+        "checkpoint_timeout",
         "max_wal_size",
-        "shared_buffers",
+        "wal_buffers",
+        "commit_delay",
+        "wal_sync_method",
     ] {
         assert!(db["settings"][setting].is_string(), "setting {setting}");
     }
-    assert_eq!(db["settings"].as_object().unwrap().len(), 6);
+    assert_eq!(db["settings"].as_object().unwrap().len(), 11);
     assert_eq!(v["profile"], profile_raw());
     assert_eq!(v["copy_format"], "binary");
     assert_eq!(v["facts_written"], 20_000);
@@ -178,9 +184,7 @@ fn the_markdown_summary_holds_no_conclusion_wording_either() {
             "forbidden word in the summary: {word}"
         );
     }
-    assert!(text.contains("postgres:19.0-trixie"));
-    assert!(text.contains("sha256:abc"));
-    assert!(text.contains("19.0 (debian 19.0-1.pgdg13+1)"));
+    assert!(text.contains("19.0 (ubuntu 19.0-1.pgdg22.04+1)"));
 }
 
 #[test]
@@ -188,7 +192,7 @@ fn every_storage_value_carries_its_origin() {
     let v = json(&simple());
     assert_eq!(v["storage"]["disk_type"]["value"], "SSD NVMe");
     assert_eq!(v["storage"]["disk_type"]["origin"], "relevé");
-    assert_eq!(v["storage"]["docker_mode"]["origin"], "déclaré");
+    assert_eq!(v["storage"]["filesystem"]["origin"], "déclaré");
     let unreadable = {
         let mut r = simple();
         r.storage.filesystem = field("non lisible", Origin::Unreadable);

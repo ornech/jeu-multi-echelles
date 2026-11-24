@@ -1,4 +1,4 @@
-# Compléments au banc de stockage G1 (M12) : témoin autovacuum et limite de détection Docker
+# Compléments au banc de stockage G1 (M12) : témoin autovacuum, support déclaré, installation native
 <!-- PROVISIONAL(g1-storage): compléments du banc de stockage, supprimés avec le crate ; sortie : décision acceptée sur le schéma du FactLog durable -->
 
 - Statut : **proposé**, ajout demandé par JF le 2026-11-24 dans un fichier séparé (la spécification et le plan sont à moins de 20 mots du plafond).
@@ -12,9 +12,39 @@
 - Le témoin n'entre dans aucune médiane de la grille. Le rapport donne ses mesures sans conclure, comme pour le témoin `jsonb` (BG-I5).
 - Statut : DÉCISION DE CONCEPTION, provisoire ; remplaçable sans toucher au reste.
 
-## 2. Limite de la détection du mode Docker
+## 2. Support déclaré du stockage
 
-- Le mode Docker est lu dans `docker info` (système d'exploitation et noyau) : « Docker Desktop » et un noyau « microsoft » ou « wsl » donnent le mode, sinon « native ».
-- Limite connue : une machine virtuelle sans Docker Desktop (par exemple colima sur macOS) est lue comme « native », alors que les écritures traversent la machine virtuelle.
-- Le rapport indique l'origine de la valeur (relevé, déclaré, non lisible). Pour une telle machine, la personne qui lance le banc déclare le mode dans le profil (`storage_declared.docker_mode`) ; la lecture automatique prime sur la déclaration, il faut donc lire le champ « relevé » avec cette réserve.
-- Statut : limite documentée, aucune correction prévue avant l'essai court.
+- Le support est relevé sur la machine (`df`, `/sys/block`) ; le profil en porte une valeur déclarée de repli. Le rapport indique l'origine de chaque valeur (relevé, déclaré, non lisible) ; la lecture automatique prime sur la déclaration.
+- Valeur déclarée pour la machine de JF (2026-11-24) : PostgreSQL natif, répertoire de données `/var/lib/postgresql/19/main`, ext4 sur `/dev/nvme0n1p2`, SSD NVMe SAMSUNG MZVL2512HCJQ-00BH1, disque du système, Ubuntu 22.04.5 LTS.
+- Statut : FICTION DOCUMENTÉE sans objet ; valeur de la machine, DÉCISION DE CONCEPTION.
+
+## 3. Installation native de PostgreSQL (2026-11-24 : Docker remplacé par une installation native, décision de JF)
+
+Installation par le paquet PGDG `postgresql-19` (dépôt apt de postgresql.org, à configurer d'après sa page d'installation), compte non superutilisateur `g1_bench` propriétaire de la base `g1_bench`. L'installation de production n'est pas décidée.
+
+```bash
+sudo apt install postgresql-19
+sudo -u postgres createuser --pwprompt g1_bench
+sudo -u postgres createdb --owner g1_bench g1_bench
+```
+
+Fichier de configuration (hors dépôt, droits 0600), sans éditeur interactif, mot de passe lu sans écho :
+
+```bash
+mkdir -p ~/.config/jdme
+read -r -s -p "Mot de passe g1_bench : " G1_PW; echo
+printf '{"host":"127.0.0.1","port":5432,"dbname":"g1_bench","user":"g1_bench","password":"%s"}\n' "$G1_PW" > ~/.config/jdme/g1-storage.json
+unset G1_PW
+chmod 600 ~/.config/jdme/g1-storage.json
+```
+
+Essai court : `cargo run --release -p g1_storage -- --short-trial 2000` (chemin différent : option `--pg-config <chemin>`).
+
+Arrêter ou désactiver le service quand le banc ne sert pas :
+
+```bash
+sudo systemctl stop postgresql
+sudo systemctl disable postgresql
+```
+
+Pour le relancer : `sudo systemctl enable --now postgresql`.

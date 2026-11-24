@@ -13,10 +13,10 @@
 | --- | --- | --- | --- |
 | Crate `postgres` | **0.19.14**, publiée le 2026-06-12 ; édition 2024, rust 1.85 minimum ; enveloppe synchrone de `tokio-postgres ^0.7.18` | crates.io | RÉEL (relevé du jour) |
 | Version PostgreSQL « Current » | **19.0**, sortie le 2026-11-19 (autres versions maintenues : 18.7, 17.12, 16.16, 15.20) | page de versions de postgresql.org | RÉEL (relevé du jour) |
-| Étiquette d'image | **`postgres:19.0-trixie`** (variante Debian) ; `latest` désigne aussi 19.0 mais flotte | Docker Hub, étiquettes de l'image officielle | RÉEL (relevé du jour) |
-| Point de montage des données | **`/var/lib/postgresql`** pour la version 18 et plus (`PGDATA` : `/var/lib/postgresql/19/docker`) ; l'ancien chemin `/var/lib/postgresql/data` fait échouer le démarrage | page de l'image officielle sur Docker Hub [@dockerhubpostgres] | RÉEL (relevé du jour ; source `a-verifier`) |
+| Installation | **paquet PGDG `postgresql-19`**, installation native (2026-11-24, décision de JF) | décision de JF | DÉCISION DE CONCEPTION |
+| Répertoire des données | **`/var/lib/postgresql/19/main`**, ext4 sur `/dev/nvme0n1p2` | machine de JF | RÉEL (déclaré par JF) |
 
-JF a accepté la version 19.0 et la variante `trixie` (2026-11-24). **La mesure sera refaite à la sortie de la 19.1** (réponse de JF) : le rapport de 19.0 reste valable pour sa version, il n'est pas écrasé ; l'étiquette est alors relevée de nouveau, avec sa date. Ces valeurs ne sont écrites que dans ce plan, le `Cargo.toml` et le rapport ; ce sont des relevés, pas des citations.
+JF a accepté la version 19.0 (2026-11-24 ; variante d'image sans objet depuis le passage au natif). **La mesure sera refaite à la sortie de la 19.1** (réponse de JF) : le rapport de 19.0 reste valable pour sa version, il n'est pas écrasé ; la version est alors relevée de nouveau, avec sa date. Ces valeurs ne sont écrites que dans ce plan, le `Cargo.toml` et le rapport ; ce sont des relevés, pas des citations.
 
 ## 2. Architecture du crate
 
@@ -38,15 +38,15 @@ Pas d'autre dépendance. Le noyau ne dépend pas du crate (BS-I3) ; `crates/g1_b
 | `facts` | octets canoniques de chaque région produits par `run_region`, empreinte | non | BS-T14 |
 | `sql` | fonctions pures qui rendent le texte SQL (schéma, insertion, `COPY`, tailles) ; valeurs toujours en paramètres liés | non | BS-T15 |
 | `batching` | découpage d'un tick en lots d'`INSERT` sous la limite de paramètres | non | BS-T16 |
-| `target` | validation de l'URL : boucle locale, base `g1_bench` ; l'URL n'est jamais recopiée (BS-I5) | non | BS-T05, T06 |
+| `pgconfig` | fichier de configuration : droits 0600, boucle locale, base `g1_bench` ; le mot de passe n'est jamais recopié (BS-I5) | non | BS-T05, T06 |
 | `verify` | comparaison octets écrits / relus, premier fait différent, classement du témoin `jsonb` | non | BS-T08, T17 |
 | `report` | assemblage du rapport JSON et du résumé Markdown, sans champ de conclusion | non | BS-T12 |
-| `storage` | support du volume Docker : fonctions pures qui lisent les sorties de `docker` et `df`, avec repli déclaré (§4) ; la commande est lancée par `runner`, pas ici | non | BS-T12 |
+| `storage` | support des données : fonctions pures qui lisent les sorties de `df` et de `/sys/block`, avec repli déclaré (§4) ; la commande est lancée par `runner`, pas ici | non | BS-T12 |
 | `db` | connexion, création du schéma, exécution d'un tick, relevés de la base (`server_version`, réglages, tailles) ; compte des transactions engagées (P9) | **oui** | BS-T07, T10, T11, T13 |
 | `runner` | boucle de la grille, répétitions, fils, aller-retour hors durée | oui | BS-T10, T11, T14 |
 | `main.rs` | arguments, variables d'environnement, code de retour | oui | scénarios |
 
-Les modules sans accès à la base sont les seuls testés par `verifier.sh` ; `db` et `runner` ne contiennent aucune logique de décision que `sql`, `batching`, `verify` ou `target` n'aient déjà testée.
+Les modules sans accès à la base sont les seuls testés par `verifier.sh` ; `db` et `runner` ne contiennent aucune logique de décision que `sql`, `batching`, `verify` ou `pgconfig` n'aient déjà testée.
 
 ## 3. Interface avec `g1_bench` (P2)
 
@@ -69,8 +69,7 @@ Marque `PROVISIONAL(g1-storage)` dans un champ `_provisional` (comme `tests/toy-
 | `grid` | listes des cinq paramètres : formes, organisations, écritures, validations, régions parallèles | DÉCISION DE CONCEPTION |
 | `copy_format` | `binary` (P3) | DÉCISION DE CONCEPTION |
 | `insert_parameter_limit` | limite de paramètres liés par `INSERT` | à relever (P4) |
-| `docker_volume` | nom du volume Docker de la base (`g1-storage-data`, spécification §8) | DÉCISION DE CONCEPTION |
-| `storage_declared` | repli : `disk_type`, `filesystem`, `docker_mode` (natif, WSL2, Docker Desktop, autre), à remplir si le relevé automatique échoue | déclaré par JF |
+| `storage_declared` | repli : `disk_type`, `filesystem`, à remplir si le relevé automatique échoue | déclaré par JF |
 
 Le nombre de faits **exact** d'une exécution est celui que produit le monde jouet avec ces paramètres : le crate écrit les faits des régions dans l'ordre, jusqu'à `facts_target`, en coupant à la fin d'un tick de région (jamais au milieu), et rapporte le nombre réel (M12c). Le profil est refusé s'il compte moins de 16 régions, moins de 3 répétitions, ou si la grille ne donne pas 72 combinaisons (BS-T09).
 
@@ -85,7 +84,7 @@ Le nombre de faits **exact** d'une exécution est celui que produit le monde jou
 - **P7 Aller-retour** : après chaque répétition, une connexion de relecture lit `body` dans l'ordre (`region`, `tick`, `sequence`) ; `verify` compare octet par octet puis SHA-256 ; l'écart donne l'identifiant du premier fait différent. Le témoin `jsonb` passe par le même chemin, avec un classement différent.
 - **P8 Réinitialisation** : avant chaque répétition, `DROP SCHEMA IF EXISTS g1_storage CASCADE` puis création (BS-I6) ; une répétition ne voit donc jamais les données d'une autre. Les tailles sont lues après l'écriture : `pg_table_size`, `pg_indexes_size`, ramenées au million.
 - **P9 Transactions** (BS-I8, réponse de JF, Q-P1) : `pg_stat_database` n'est pas mise à jour à chaque transaction, et `pg_stat_force_next_flush()` n'a, au relevé du jour, que des correctifs proposés et non fusionnés pour la 19 : elle n'est pas un contrat documenté, le banc ne s'y fie pas. Le **banc compte lui-même** chaque `COMMIT` qu'il émet (`Tx` dans `db`), comparé au nombre attendu de faits ou de ticks. Recoupement côté serveur dans BS-T11 : consommation d'identifiants de transaction, `pg_snapshot_xmax(pg_current_snapshot())` avant et après (une transaction d'écriture en consomme un exactement) ; `autovacuum_enabled = false` sur les tables de mesure. BS-T11 ne peut donc pas échouer au hasard ; reste un client étranger qui consommerait un identifiant, impossible sur la base jetable seule.
-- **P10 Aucune journalisation d'URL** : toute erreur de connexion est réécrite par `target` avec l'hôte, le port et la base, sans identifiant ni mot de passe (BS-I5). Le mot de passe est lu dans `G1_PG_URL` et jamais copié ailleurs que dans l'appel de connexion.
+- **P10 Aucune journalisation d'URL** : toute erreur de connexion est réécrite par `pgconfig` avec l'hôte, le port et la base, sans identifiant ni mot de passe (BS-I5). Le mot de passe est lu dans le fichier de configuration et jamais copié ailleurs que dans l'appel de connexion.
 
 ## 6. Ordre de réalisation et tests
 
@@ -95,7 +94,7 @@ Chaque étape : écrire le test d'abord (rouge), le code ensuite (vert), `bash t
 | --- | --- | --- | --- |
 | 1 | `tools/garde_stockage.sh`, `tests/tools/test_garde_stockage.py`, branchement dans `verifier.sh` ; ajout de `g1_storage` à l'exception de `garde_monde_jouet.sh` et à son test | BS-T01 à BS-T04 | modèle : `garde_banc.sh` et `test_garde_banc.py`. Le contrôle doit réussir sur un dépôt sans crate ni profil. |
 | 2 | squelette du crate : `Cargo.toml`, `lib.rs`, marque ; profil `stockage-p1.json` avec `facts_target` provisoire | BS-T01 (passe) | `facts_target` du profil est une valeur d'essai, marquée comme telle, remplacée par celle de JF |
-| 3 | `profile`, `grid`, `target` | BS-T09, T05, T06 | sans base |
+| 3 | `profile`, `grid`, `pgconfig` | BS-T09, T05, T06 | sans base |
 | 4 | `sql`, `batching` | BS-T15, T16 | sans base ; le texte SQL attendu est comparé en entier |
 | 5 | `verify` | BS-T08, T17 | sans base |
 | 6 | `facts`, `report`, `storage` | BS-T12 (avec le champ `storage`) | sans base ; BS-T14 est le test avec base du même contrôle d'octets |
@@ -103,17 +102,17 @@ Chaque étape : écrire le test d'abord (rouge), le code ensuite (vert), `bash t
 | 8 | essai court, rapport à JF avec la durée de la grille | — | JF fixe `facts_target` |
 | 9 | première exécution complète ; rapport JSON et résumé Markdown dans `docs/` | — | le rapport décrit, ne conclut pas |
 
-Une seule étape n'est pas sans base côté logique : l'étape 7. Les tests avec base portent l'attribut `#[ignore]` et refusent de s'exécuter sans `G1_PG_URL` (échec clair, jamais un succès silencieux).
+Une seule étape n'est pas sans base côté logique : l'étape 7. Les tests avec base portent l'attribut `#[ignore]` et refusent de s'exécuter sans fichier de configuration (échec clair, jamais un succès silencieux).
 
 **Tests de `verifier.sh`** : la boucle existante du script lance `fmt`, `clippy`, `--lib` et les tests d'intégration du crate ; les tests sans base sont donc dans `src/` (`#[cfg(test)]`) et dans `tests/*.rs` sans `#[ignore]`. Les tests `#[ignore]` ne sont pas lancés par `verifier.sh` (il ne passe pas `--include-ignored` hors `duration.rs`). BS-T03 le contrôle.
 
 **Scénarios `@wip` de M12 : jamais d'exclusion silencieuse** (condition de JF, Q-P3). La règle reste dans `crates/g1_bench/tests/features/banc_g1.feature`, **non modifiée**. Leurs définitions d'étapes sont écrites dans `crates/g1_storage/tests/acceptance.rs` (`harness = false`, cucumber), qui lit ce `.feature` et ne garde que la règle M12. Un scénario « exige PostgreSQL » si l'une de ses étapes demande une base jetable (« base PostgreSQL jetable », faits « écrits », relecture) ; sur les huit, les deux scénarios de refus d'adresse (hors boucle locale, base « production ») n'en ont pas besoin et sont lancés. Sans `G1_PG_URL`, le harnais :
 
 1. ne lance pas les scénarios qui exigent PostgreSQL ;
-2. imprime une ligne `M12 non lancés : <N> scénario(s) (exige PostgreSQL ; G1_PG_URL absent)`, avec N compté par le harnais et non écrit en dur ;
+2. imprime une ligne `M12 non lancés : <N> scénario(s) (exige PostgreSQL ; fichier de configuration absent)`, avec N compté par le harnais et non écrit en dur ;
 3. donne la commande qui les lance (§8).
 
-`tools/verifier.sh` recopie cette ligne dans sa sortie, juste après la ligne « Acceptation @wip » du crate. Contrôles ajoutés à BS-T03 : (a) le harnais, sans `G1_PG_URL`, imprime la ligne avec le bon compte (test sans base) ; (b) `verifier.sh` la recopie (test de `tests/tools/`, sur un faux harnais) ; (c) la commande du §8 figure dans la documentation. Ces ajouts renforcent BS-T03 sans le changer.
+`tools/verifier.sh` recopie cette ligne dans sa sortie, juste après la ligne « Acceptation @wip » du crate. Contrôles ajoutés à BS-T03 : (a) le harnais, sans fichier de configuration, imprime la ligne avec le bon compte (test sans base) ; (b) `verifier.sh` la recopie (test de `tests/tools/`, sur un faux harnais) ; (c) la commande du §8 figure dans la documentation. Ces ajouts renforcent BS-T03 sans le changer.
 
 ## 7. Rapport
 
@@ -123,8 +122,8 @@ Un fichier JSON canonique par exécution complète, écrit sous `docs/` (nom : `
 | --- | --- |
 | `profile` | le profil lu, tel quel |
 | `machine`, `version` | comme `g1_bench` ; `version.modified`, `version.reproducible`, `commit` |
-| `database` | étiquette et empreinte de l'image déclarées par l'environnement, `server_version` lue sur la base, les six réglages de BS-I2 |
-| `storage` | support du volume : type de disque, système de fichiers, mode de Docker ; chaque valeur porte son origine : « relevé », « déclaré » (repli du profil) ou « non lisible » (jamais passée sous silence) |
+| `database` | `server_version` lue sur la base, les réglages de BS-I2 |
+| `storage` | support du volume : type de disque, système de fichiers ; chaque valeur porte son origine : « relevé », « déclaré » (repli du profil) ou « non lisible » (jamais passée sous silence) |
 | `copy_format`, `facts_written` | format de `COPY` utilisé, nombre réel de faits |
 | `combinations` | une entrée par combinaison : les cinq paramètres, répétitions, médiane, minimum et maximum de M12a, M12b (médiane et maximum), M12c (table, index, par million), M12d, état (retenue, échouée avec premier fait différent) |
 | `witness_jsonb` | classement (« écart attendu » ou « écart attendu absent »), hors `combinations` |
@@ -136,7 +135,7 @@ Aucun champ de verdict, de conclusion, de recommandation (BS-T12 le teste sur le
 
 **Base jetable** : les commandes de lancement et d'arrêt sont celles du §8 de `banc-g1-stockage.md`, alignées sur la version 19.0 le 2026-11-24 (Q-P2) ; elles ne sont pas recopiées ici (un fait à un seul endroit).
 
-**Essai court, mesure, tests avec base, scénarios M12** (jamais par `verifier.sh`), base lancée et `G1_PG_URL` exportée :
+**Essai court, mesure, tests avec base, scénarios M12** (jamais par `verifier.sh`), service PostgreSQL lancé et fichier de configuration en place :
 
 ```bash
 cargo run --release -p g1_storage -- --profile tests/g1-storage/stockage-p1.json --short-trial 2000
@@ -149,6 +148,8 @@ Dans l'ordre : essai court (§4), mesure complète, tests `#[ignore]` (BS-T07, T
 
 ## 9. Choix faits seul (à signaler) et questions pour JF
 
-Choix que je tranche (aucune règle, valeur du monde ni décision acceptée touchée) : **P1** variante `trixie` (acceptée) ; **P2** aucune modification de `g1_bench`, copie locale de `machine()` et du relevé du commit ; **P3** `COPY` binaire ; **P4** limite de 65 535 paramètres et 4 colonnes ; **P5** forme `json` = texte canonique tel quel ; **P6** un fil par région ; **P7** relecture sur une connexion distincte ; **P8** schéma recréé avant chaque répétition ; **P9** transactions comptées par le banc, recoupées par identifiants de transaction ; **P10** erreurs de connexion sans identifiant. Dépendance nouvelle `sha2` (version du noyau).
+Choix que je tranche (aucune règle, valeur du monde ni décision acceptée touchée) : **P1** variante d'image `trixie` (acceptée, sans objet depuis le passage au natif) ; **P2** aucune modification de `g1_bench`, copie locale de `machine()` et du relevé du commit ; **P3** `COPY` binaire ; **P4** limite de 65 535 paramètres et 4 colonnes ; **P5** forme `json` = texte canonique tel quel ; **P6** un fil par région ; **P7** relecture sur une connexion distincte ; **P8** schéma recréé avant chaque répétition ; **P9** transactions comptées par le banc, recoupées par identifiants de transaction ; **P10** erreurs de connexion sans identifiant. Dépendance nouvelle `sha2` (version du noyau).
 
-Réponses de JF du 2026-11-24 : **Q-P2** oui, §8 de la spécification aligné et source `dockerhubpostgres` ajoutée (`a-verifier`) ; **Q-P3** oui, à condition que l'exclusion soit visible (§6) ; **Q-P4** oui pour le `COPY` binaire et `trixie`, avec l'aller-retour sur chaque chemin d'écriture et chaque forme (§6, BS-T07) ; **Q-P5** oui, avec son test, sur le modèle de l'exception de `g1_bench` (§3) ; version 19.0 acceptée, mesure à refaire à la sortie de la 19.1 (§1) ; **Q-P1** oui, avec deux ajouts : support du volume dans le rapport (module `storage`, §7) et P9 sans dépendre des statistiques non synchrones. BS-T11 dit « relevé sur la base » : le compte du banc plus le recoupement serveur le renforcent sans modifier la spécification ; à signaler.
+Réponses de JF du 2026-11-24 : **Q-P2** oui, §8 de la spécification aligné et source `dockerhubpostgres` ajoutée (`a-verifier`, sans objet depuis le passage au natif) ; **Q-P3** oui, à condition que l'exclusion soit visible (§6) ; **Q-P4** oui pour le `COPY` binaire (et `trixie`, sans objet depuis le natif), avec l'aller-retour sur chaque chemin d'écriture et chaque forme (§6, BS-T07) ; **Q-P5** oui, avec son test, sur le modèle de l'exception de `g1_bench` (§3) ; version 19.0 acceptée, mesure à refaire à la sortie de la 19.1 (§1) ; **Q-P1** oui, avec deux ajouts : support du volume dans le rapport (module `storage`, §7) et P9 sans dépendre des statistiques non synchrones. BS-T11 dit « relevé sur la base » : le compte du banc plus le recoupement serveur le renforcent sans modifier la spécification ; à signaler.
+
+2026-11-24 : Docker remplacé par une installation native, décision de JF (accord explicite pour modifier ce plan). Connexion : fichier de configuration (`--pg-config` ou `$XDG_CONFIG_HOME/jdme/g1-storage.json`), `G1_PG_URL` supprimée ; commandes : compléments §3.

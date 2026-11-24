@@ -39,14 +39,14 @@ fn the_profile_declares_every_field_of_plan_section_4() {
         "grid",
         "copy_format",
         "insert_parameter_limit",
-        "docker_volume",
+        "data_directory",
         "storage_declared",
         "statuses",
     ] {
         assert!(!profile[key].is_null(), "field {key}");
     }
-    assert_eq!(profile["docker_volume"], "g1-storage-data");
-    for key in ["disk_type", "filesystem", "docker_mode"] {
+    assert_eq!(profile["data_directory"], "/var/lib/postgresql/19/main");
+    for key in ["disk_type", "filesystem"] {
         assert!(
             profile["storage_declared"][key].is_string(),
             "storage_declared.{key}"

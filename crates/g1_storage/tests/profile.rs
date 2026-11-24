@@ -22,7 +22,7 @@ fn the_shipped_profile_is_accepted_and_gives_72_combinations() {
     assert_eq!(profile.grid.combinations().len(), 72);
     assert!(profile.params.regions >= 16);
     assert_eq!(profile.insert_parameter_limit, 65_535);
-    assert_eq!(profile.docker_volume, "g1-storage-data");
+    assert_eq!(profile.data_directory, "/var/lib/postgresql/19/main");
     assert!(profile.facts_target > 0);
 }
 
@@ -84,9 +84,9 @@ fn a_profile_that_is_not_json_or_lacks_a_field_is_refused() {
     assert!(Profile::from_json("not json").is_err());
     refused(
         |v| {
-            v.as_object_mut().unwrap().remove("docker_volume");
+            v.as_object_mut().unwrap().remove("data_directory");
         },
-        "docker_volume",
+        "data_directory",
     );
     refused(
         |v| {
@@ -99,7 +99,9 @@ fn a_profile_that_is_not_json_or_lacks_a_field_is_refused() {
 #[test]
 fn the_declared_storage_is_read() {
     let profile = Profile::from_json(&valid().to_string()).expect("accepted");
-    assert_eq!(profile.storage_declared.disk_type, "not declared");
-    assert_eq!(profile.storage_declared.filesystem, "not declared");
-    assert_eq!(profile.storage_declared.docker_mode, "not declared");
+    assert_eq!(
+        profile.storage_declared.disk_type,
+        "SSD NVMe SAMSUNG MZVL2512HCJQ-00BH1"
+    );
+    assert!(profile.storage_declared.filesystem.starts_with("ext4"));
 }

@@ -1,24 +1,25 @@
 //! PROVISIONAL(g1-storage): acceptance harness of the M12 rule of
 //! `crates/g1_bench/tests/features/banc_g1.feature` (unchanged; plan section 6). It holds no test function.
-//! Without the database variable, the scenarios that need PostgreSQL are not run and their count is
+//! Without the configuration file, the scenarios that need PostgreSQL are not run and their count is
 //! printed, never silent; the command that runs them is in plan section 8.
 use cucumber::{World as _, given, then, when};
 use g1_storage::grid::Writing;
 use g1_storage::m12::{excluded_line, split_rule};
+use g1_storage::pgconfig::{PgConfig, default_path};
 use g1_storage::profile::Profile;
 use g1_storage::runner::{Environment, RoundTrip, round_trip, run};
 use g1_storage::sql::Body;
 use g1_storage::verify::{Outcome, Verdict, Written};
-use g1_storage::{db::Connection, facts::region_facts, report::Report};
+use g1_storage::{facts::region_facts, report::Report};
+use std::os::unix::fs::PermissionsExt;
 
-const SCHEME: &str = "postgres://";
 const FEATURE: &str = "../g1_bench/tests/features/banc_g1.feature";
 const PROFILES: &str = "../../tests/g1-storage/";
 
 #[derive(Debug, Default, cucumber::World)]
 struct StorageWorld {
     profile: Option<Profile>,
-    url: Option<String>,
+    config: Option<PgConfig>,
     report: Option<Report>,
     facts: Vec<Written>,
     bodies: Vec<Body>,
@@ -34,8 +35,31 @@ fn off_runtime<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> 
         .expect("the database thread finished")
 }
 
-fn database_url() -> Option<String> {
-    std::env::var("G1_PG_URL").ok().filter(|u| !u.is_empty())
+/// The default configuration file, read only when it exists (a missing file is not an error here:
+/// the scenarios that need the database are then counted and not run).
+fn database_config() -> Option<PgConfig> {
+    let path = default_path(
+        std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
+        std::env::var("HOME").ok().as_deref(),
+    )?;
+    if !path.exists() {
+        return None;
+    }
+    Some(PgConfig::load(&path).unwrap_or_else(|e| panic!("{e}")))
+}
+
+/// A private configuration file under the scratch directory, for the refusal scenarios.
+fn scratch_config(name: &str, host: &str, dbname: &str) -> std::path::PathBuf {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(dir).expect("scratch directory");
+    let path = dir.join(name);
+    std::fs::write(
+        &path,
+        format!(r#"{{"host":"{host}","port":5432,"dbname":"{dbname}","user":"u","password":"x"}}"#),
+    )
+    .expect("write config");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("chmod");
+    path
 }
 
 fn facts(profile: &Profile, count: usize) -> Vec<Written> {
@@ -74,20 +98,18 @@ fn the_profile(world: &mut StorageWorld, name: String) {
 
 #[given(expr = "une base PostgreSQL jetable nommée {string} sur la boucle locale")]
 fn the_database(world: &mut StorageWorld, _name: String) {
-    world.url = Some(database_url().expect("the harness runs this scenario only with a database"));
+    world.config = Some(
+        database_config().expect("the harness runs this scenario only with a configuration file"),
+    );
 }
 
 #[when("le banc de stockage exécute la grille")]
 fn run_the_grid(world: &mut StorageWorld) {
-    let environment = Environment {
-        image_label: std::env::var("G1_PG_IMAGE").unwrap_or_else(|_| "not declared".into()),
-        image_digest: std::env::var("G1_PG_IMAGE_DIGEST").unwrap_or_else(|_| "not declared".into()),
-        short_trial: None,
-    };
-    let url = world.url.clone().expect("a database");
+    let environment = Environment { short_trial: None };
+    let config = world.config.clone().expect("a database");
     let profile = world.profile.clone().expect("profile");
     world.report = Some(off_runtime(move || {
-        run(&url, &profile, &environment).expect("the grid runs")
+        run(&config, &profile, &environment).expect("the grid runs")
     }));
 }
 
@@ -159,7 +181,7 @@ fn sizes(world: &mut StorageWorld) {
 #[then("le rapport décrit la machine, l'image de la base, sa version et le commit")]
 fn describes(world: &mut StorageWorld) {
     let v = json(world);
-    assert!(!v["machine"].is_null() && !v["database"]["image_label"].is_null());
+    assert!(!v["machine"].is_null());
     assert!(!v["database"]["server_version"].is_null() && !v["version"]["commit"].is_null());
 }
 
@@ -183,7 +205,7 @@ fn two_forms(world: &mut StorageWorld, first: String, second: String) {
     let profile = load("stockage-p1");
     world.facts = facts(&profile, 1000);
     world.bodies = vec![body_of(&first), body_of(&second)];
-    world.url = Some(database_url().expect("a database"));
+    world.config = Some(database_config().expect("a database"));
 }
 
 #[given(regex = r#"^des faits réels du banc écrits sous la forme "(\w+)" hors de la grille$"#)]
@@ -191,7 +213,7 @@ fn witness_form(world: &mut StorageWorld, form: String) {
     let profile = load("stockage-p1");
     world.facts = facts(&profile, 1000);
     world.bodies = vec![body_of(&form)];
-    world.url = Some(database_url().expect("a database"));
+    world.config = Some(database_config().expect("a database"));
 }
 
 #[given("des faits écrits dont un octet est volontairement altéré avant la relecture")]
@@ -199,19 +221,19 @@ fn tampered(world: &mut StorageWorld) {
     world.facts = facts(&load("stockage-p1"), 200);
     world.bodies = vec![Body::Bytea];
     world.tamper = Some(7);
-    world.url = Some(database_url().expect("a database"));
+    world.config = Some(database_config().expect("a database"));
 }
 
 #[when("le banc de stockage relit les faits")]
 fn read_back(world: &mut StorageWorld) {
-    let url = world.url.clone().expect("a database");
+    let config = world.config.clone().expect("a database");
     let (bodies, facts, tamper) = (world.bodies.clone(), world.facts.clone(), world.tamper);
     world.outcomes = off_runtime(move || {
         bodies
             .iter()
             .map(|&body| {
                 round_trip(
-                    &url,
+                    &config,
                     &RoundTrip {
                         body,
                         writing: Writing::CopyPerTick,
@@ -269,18 +291,21 @@ fn excluded(world: &mut StorageWorld) {
 
 #[given("une adresse de base hors de la boucle locale")]
 fn outside_loopback(world: &mut StorageWorld) {
-    world.url = Some(format!("{SCHEME}u:p@192.0.2.1:5432/g1_bench"));
+    world.refusal = PgConfig::load(&scratch_config("outside.json", "192.0.2.1", "g1_bench"))
+        .err()
+        .map(|e| e.to_string());
 }
 
 #[given(expr = "une base PostgreSQL nommée {string} sur la boucle locale")]
 fn other_name(world: &mut StorageWorld, name: String) {
-    world.url = Some(format!("{SCHEME}u:p@127.0.0.1:5432/{name}"));
+    world.refusal = PgConfig::load(&scratch_config("othername.json", "127.0.0.1", &name))
+        .err()
+        .map(|e| e.to_string());
 }
 
 #[when("le banc de stockage démarre")]
 fn starts(world: &mut StorageWorld) {
-    let url = world.url.clone().expect("an address");
-    world.refusal = Connection::open(&url).err().map(|e| e.to_string());
+    assert!(world.refusal.is_some(), "the configuration was loaded");
 }
 
 #[then("le banc refuse de se connecter, avec son motif")]
@@ -297,11 +322,11 @@ fn no_measure(world: &mut StorageWorld) {
 #[tokio::main]
 async fn main() {
     let text = std::fs::read_to_string(FEATURE).unwrap_or_else(|e| panic!("{FEATURE}: {e}"));
-    let split = split_rule(&text, database_url().is_some()).unwrap_or_else(|e| panic!("{e}"));
+    let split = split_rule(&text, database_config().is_some()).unwrap_or_else(|e| panic!("{e}"));
     println!("{}", excluded_line(split.excluded));
     if split.excluded > 0 {
         println!(
-            "Commande qui les lance : cargo test --release -p g1_storage --test acceptance -- --tags '@wip' (base lancée, variable d'environnement de l'URL exportée)"
+            "Commande qui les lance : cargo test --release -p g1_storage --test acceptance -- --tags '@wip' (fichier de configuration présent)"
         );
     }
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));

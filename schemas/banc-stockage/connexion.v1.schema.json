@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/banc-stockage/connexion.v1.schema.json",
+  "title": "Connexion du banc de stockage v1",
+  "description": "Fichier de configuration de la connexion PostgreSQL du banc de stockage, hors dépôt (chemin par défaut fixé par le banc, sous le dossier de configuration de l'utilisateur), droits 0600 exigés. Le banc refuse de plus tout hôte hors de la boucle locale et toute base autre que g1_bench.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["host", "port", "dbname", "user", "password"],
+  "properties": {
+    "host": { "type": "string", "minLength": 1, "description": "localhost, 127.0.0.1, ::1 ou répertoire de socket Unix (chemin absolu)." },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "dbname": { "const": "g1_bench" },
+    "user": { "type": "string", "minLength": 1 },
+    "password": { "type": "string", "minLength": 1 }
+  }
+}

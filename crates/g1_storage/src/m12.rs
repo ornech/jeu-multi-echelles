@@ -14,7 +14,9 @@ const NO_DATABASE_STEP: &str = "le banc de stockage démarre";
 
 /// The line `tools/ligne_m12.sh` copies into the verifier output.
 pub fn excluded_line(count: usize) -> String {
-    format!("M12 non lancés : {count} scénario(s) (exige PostgreSQL ; G1_PG_URL absent)")
+    format!(
+        "M12 non lancés : {count} scénario(s) (exige PostgreSQL ; fichier de configuration absent)"
+    )
 }
 
 /// Keeps the M12 rule. Without a database, scenarios other than the two refusals are left out and counted.

@@ -3,9 +3,9 @@
 # acceptance harness on stdin and prints its line "M12 non lancés : <N> scénario(s) (exige PostgreSQL ; ...)".
 # Fails when the line is absent: an exclusion is never silent. Never masks a failure.
 set -uo pipefail
-line=$(grep -E '^M12 non lancés : [0-9]+ scénario\(s\) \(exige PostgreSQL ; G1_PG_URL absent\)$' | head -1 || true)
+line=$(grep -E '^M12 non lancés : [0-9]+ scénario\(s\) \(exige PostgreSQL ; fichier de configuration absent\)$' | head -1 || true)
 if [ -z "$line" ]; then
-  echo "ECHEC M12 : la ligne « M12 non lancés : <N> scénario(s) (exige PostgreSQL ; G1_PG_URL absent) » est absente de la sortie d'acceptation"
+  echo "ECHEC M12 : la ligne « M12 non lancés : <N> scénario(s) (exige PostgreSQL ; fichier de configuration absent) » est absente de la sortie d'acceptation"
   exit 1
 fi
 printf '%s\n' "$line"

@@ -1,4 +1,4 @@
-//! PROVISIONAL(g1-storage): what carries the Docker volume (disk type, file system, Docker mode), each
+//! PROVISIONAL(g1-storage): what carries the PostgreSQL data directory (disk type, file system), each
 //! value with its origin: read, declared in the profile, or unreadable, never silent (plan section 7) ;
 //! exit: accepted decision on the durable FactLog schema. Pure parsing: the runner runs the commands.
 use crate::profile::StorageDeclared;
@@ -34,7 +34,6 @@ pub struct Field {
 pub struct StorageInfo {
     pub disk_type: Field,
     pub filesystem: Field,
-    pub docker_mode: Field,
 }
 
 /// What the automatic reading found; `None` where it could not.
@@ -42,7 +41,6 @@ pub struct StorageInfo {
 pub struct Reading {
     pub disk_type: Option<String>,
     pub filesystem: Option<String>,
-    pub docker_mode: Option<String>,
 }
 
 fn field(read: &Option<String>, declared: &str) -> Field {
@@ -69,7 +67,6 @@ pub fn resolve(declared: &StorageDeclared, reading: &Reading) -> StorageInfo {
     StorageInfo {
         disk_type: field(&reading.disk_type, &declared.disk_type),
         filesystem: field(&reading.filesystem, &declared.filesystem),
-        docker_mode: field(&reading.docker_mode, &declared.docker_mode),
     }
 }
 
@@ -92,20 +89,4 @@ pub fn disk_type(device: &str, rotational: Option<&str>) -> Option<String> {
         Some("1") => Some("HDD".to_string()),
         _ => None,
     }
-}
-
-/// Docker mode from `docker info` (operating system and kernel version).
-pub fn docker_mode(operating_system: &str, kernel: &str) -> String {
-    let desktop = operating_system.contains("Docker Desktop");
-    let wsl = {
-        let kernel = kernel.to_lowercase();
-        kernel.contains("microsoft") || kernel.contains("wsl")
-    };
-    match (desktop, wsl) {
-        (true, true) => "docker-desktop-wsl2",
-        (true, false) => "docker-desktop-vm",
-        (false, true) => "wsl2",
-        (false, false) => "native",
-    }
-    .to_string()
 }

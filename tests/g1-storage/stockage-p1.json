@@ -19,19 +19,35 @@
   "facts_target": 20000,
   "facts_target_status": "TRIAL VALUE for the short trial: replaced by the value JF fixes after it",
   "grid": {
-    "forms": ["bytea", "json"],
-    "organisations": ["single_table", "partitioned_by_region"],
-    "writings": ["transaction_per_fact", "multi_row_insert_per_tick", "copy_per_tick"],
-    "synchronous_commit": ["on", "off"],
-    "parallel_regions": [1, 4, 16]
+    "forms": [
+      "bytea",
+      "json"
+    ],
+    "organisations": [
+      "single_table",
+      "partitioned_by_region"
+    ],
+    "writings": [
+      "transaction_per_fact",
+      "multi_row_insert_per_tick",
+      "copy_per_tick"
+    ],
+    "synchronous_commit": [
+      "on",
+      "off"
+    ],
+    "parallel_regions": [
+      1,
+      4,
+      16
+    ]
   },
   "copy_format": "binary",
   "insert_parameter_limit": 65535,
-  "docker_volume": "g1-storage-data",
+  "data_directory": "/var/lib/postgresql/19/main",
   "storage_declared": {
-    "disk_type": "not declared",
-    "filesystem": "not declared",
-    "docker_mode": "not declared"
+    "disk_type": "SSD NVMe SAMSUNG MZVL2512HCJQ-00BH1",
+    "filesystem": "ext4 on /dev/nvme0n1p2 (system disk, Ubuntu 22.04.5 LTS)"
   },
   "statuses": {
     "params": "CHOIX FICTIF (provisoire), monde jouet",
@@ -40,7 +56,7 @@
     "grid": "DÉCISION DE CONCEPTION",
     "copy_format": "DÉCISION DE CONCEPTION (P3)",
     "insert_parameter_limit": "RÉEL (limite du protocole, 16 bits ; P4)",
-    "docker_volume": "DÉCISION DE CONCEPTION",
+    "data_directory": "DÉCISION DE CONCEPTION (installation native, décision de JF du 2026-11-24)",
     "storage_declared": "déclaré par JF, repli du relevé automatique"
   }
 }

@@ -1,10 +1,11 @@
 //! PROVISIONAL(g1-storage): command line of the storage bench (specs/noyau/banc-g1-stockage-plan-de-code.md
-//! section 8) ; exit: accepted decision on the durable FactLog schema. The URL comes from the
-//! environment and is never printed.
+//! section 8) ; exit: accepted decision on the durable FactLog schema. The connection comes from a
+//! private configuration file (`--pg-config`); the password is never printed.
+use g1_storage::pgconfig::{PgConfig, default_path};
 use g1_storage::profile::Profile;
 use g1_storage::report::{to_json, to_markdown, to_text};
 use g1_storage::runner::{Environment, run_observed};
-use g1_storage::storage::{self, NOT_DECLARED, Reading, resolve};
+use g1_storage::storage::{self, Reading, resolve};
 use std::process::{Command, exit};
 
 fn fail(message: &str) -> ! {
@@ -20,28 +21,10 @@ fn command_output(program: &str, arguments: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Reads what it can of the storage under the Docker volume; whatever fails stays `None`.
-fn read_storage(volume: &str) -> Reading {
+/// Reads what it can of the storage under the PostgreSQL data directory; whatever fails stays `None`.
+fn read_storage(data_directory: &str) -> Reading {
     let mut reading = Reading::default();
-    if let Some(info) = command_output(
-        "docker",
-        &[
-            "info",
-            "--format",
-            "{{.OperatingSystem}}|{{.KernelVersion}}",
-        ],
-    ) {
-        let (system, kernel) = info.trim().split_once('|').unwrap_or((info.trim(), ""));
-        reading.docker_mode = Some(storage::docker_mode(system, kernel));
-    }
-    let mountpoint = command_output(
-        "docker",
-        &["volume", "inspect", "--format", "{{.Mountpoint}}", volume],
-    );
-    let df = mountpoint
-        .as_deref()
-        .map(str::trim)
-        .and_then(|path| command_output("df", &["--output=source,fstype", path]));
+    let df = command_output("df", &["--output=source,fstype", data_directory]);
     if let Some((device, filesystem)) = df.as_deref().and_then(storage::parse_df) {
         let name = device.rsplit('/').next().unwrap_or("");
         let rotational = std::fs::read_to_string(format!(
@@ -58,6 +41,7 @@ fn read_storage(volume: &str) -> Reading {
 fn main() {
     let mut profile_path = None;
     let mut short_trial = None;
+    let mut config_path = None;
     let mut out = String::from("target/g1-storage-report");
     let mut arguments = std::env::args().skip(1);
     while let Some(argument) = arguments.next() {
@@ -71,33 +55,44 @@ fn main() {
                 )
             }
             ("--out", Some(v)) => out = v,
-            _ => fail("usage: --profile <file> [--short-trial <facts>] [--out <prefix>]"),
+            ("--pg-config", Some(v)) => config_path = Some(std::path::PathBuf::from(v)),
+            _ => fail(
+                "usage: --profile <file> [--short-trial <facts>] [--out <prefix>] [--pg-config <file>]",
+            ),
         }
     }
     let path = profile_path.unwrap_or_else(|| fail("--profile is required"));
     let source =
         std::fs::read_to_string(&path).unwrap_or_else(|_| fail("the profile cannot be read"));
     let profile = Profile::from_json(&source).unwrap_or_else(|e| fail(&e.to_string()));
-    let url = std::env::var("G1_PG_URL").unwrap_or_else(|_| fail("G1_PG_URL is not set"));
-    let declared = |name: &str| std::env::var(name).unwrap_or_else(|_| NOT_DECLARED.to_string());
-    let environment = Environment {
-        image_label: declared("G1_PG_IMAGE"),
-        image_digest: declared("G1_PG_IMAGE_DIGEST"),
-        short_trial,
-    };
+    let config_path = config_path
+        .or_else(|| {
+            default_path(
+                std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
+                std::env::var("HOME").ok().as_deref(),
+            )
+        })
+        .unwrap_or_else(|| fail("no configuration file: give --pg-config <file>"));
+    let config = PgConfig::load(&config_path).unwrap_or_else(|e| fail(&e.to_string()));
+    let environment = Environment { short_trial };
     let total = std::time::Instant::now();
-    let mut report = run_observed(&url, &profile, &environment, &mut |combination, elapsed| {
-        if short_trial.is_some() {
-            println!("{:>8} ms  {combination:?}", elapsed.as_millis());
-        }
-    })
+    let mut report = run_observed(
+        &config,
+        &profile,
+        &environment,
+        &mut |combination, elapsed| {
+            if short_trial.is_some() {
+                println!("{:>8} ms  {combination:?}", elapsed.as_millis());
+            }
+        },
+    )
     .unwrap_or_else(|e| fail(&e.to_string()));
     if short_trial.is_some() {
         println!("total : {} s", total.elapsed().as_secs());
     }
     report.storage = resolve(
         &profile.storage_declared,
-        &read_storage(&profile.docker_volume),
+        &read_storage(&profile.data_directory),
     );
     let json = to_json(&report).unwrap_or_else(|e| fail(&e.to_string()));
     let mut markdown = to_markdown(&report).unwrap_or_else(|e| fail(&e.to_string()));

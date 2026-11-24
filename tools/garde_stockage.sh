@@ -2,8 +2,8 @@
 # Guard of the G1 storage bench (specs/noyau/banc-g1-stockage.md, BS-I3, BS-I4, BS-I5; BS-T01..T04):
 # (BS-T01) the PROVISIONAL(g1-storage) mark is in the first 5 lines of the spec, the plan, every file of
 # crates/g1_storage and of tests/g1-storage; (BS-T02) nothing outside the bench references g1_storage;
-# (BS-T03) verifier.sh launches no Docker, psql or measure, unsets G1_PG_URL, and no test run by it can
-# read G1_PG_URL; the acceptance command is documented in the plan (§8); (BS-T04) no .env file and no
+# (BS-T03) verifier.sh launches no psql or measure, exports an empty XDG_CONFIG_HOME, and no test run by it can
+# read the bench configuration file (XDG_CONFIG_HOME); the acceptance command is documented in the plan (§8); (BS-T04) no .env file and no
 # connection string with a literal password. Never masks a failure. Scans the working tree.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -44,8 +44,8 @@ if [ -f "$VERIFIER" ]; then
   [ -n "$bad" ] && fail BS-T03 "$VERIFIER lance Docker, psql, une mesure ou des tests ignorés : $bad"
   bad=$(printf '%s\n' "$code" | grep -n -- '--include-ignored' | grep -v duration || true)
   [ -n "$bad" ] && fail BS-T03 "$VERIFIER lance des tests ignorés autres que ceux de durée : $bad"
-  printf '%s\n' "$code" | grep -qE '^[[:space:]]*unset G1_PG_URL([[:space:]]|$)' \
-    || fail BS-T03 "$VERIFIER ne fait pas « unset G1_PG_URL » : un test ne doit jamais rencontrer la base"
+  printf '%s\n' "$code" | grep -qE '^[[:space:]]*export XDG_CONFIG_HOME([=[:space:]]|$)' \
+    || fail BS-T03 "$VERIFIER n'exporte pas XDG_CONFIG_HOME : un test ne doit jamais rencontrer la base"
 else
   fail BS-T03 "fichier absent : $VERIFIER"
 fi
@@ -53,17 +53,17 @@ rust=$(printf '%s\n' "$files" | grep -E "^$CRATE/.*\.rs\$" || true)
 while IFS= read -r f; do
   [ -z "$f" ] && continue
   case "$f" in "$CRATE/tests/acceptance.rs")
-    # Cucumber harness (harness = false): it counts the excluded M12 scenarios, so it reads G1_PG_URL, but holds no test.
+    # Cucumber harness (harness = false): it counts the excluded M12 scenarios, so it reads the configuration file, but holds no test.
     if grep -qE '#\[(tokio::)?test' "$f"; then fail BS-T03 "le harnais d'acceptation ne contient aucun test : $f"; fi
     continue ;;
   esac
-  grep -q 'G1_PG_URL' "$f" || continue
+  grep -q 'XDG_CONFIG_HOME' "$f" || continue
   unignored=$(awk '
     /#\[(tokio::)?test/ { t = 1 }
     /#\[ignore/         { i = 1 }
     /(^|[[:space:]])fn[[:space:]]/ { if (t && !i) n++; t = 0; i = 0 }
     END { print n + 0 }' "$f")
-  [ "$unignored" -gt 0 ] && fail BS-T03 "un fichier qui lit G1_PG_URL contient un test non ignoré : $f"
+  [ "$unignored" -gt 0 ] && fail BS-T03 "un fichier qui lit le fichier de configuration contient un test non ignoré : $f"
 done <<< "$rust"
 grep -qF "cargo test --release -p g1_storage --test acceptance -- --tags '@wip'" "$PLAN" 2>/dev/null \
   || fail BS-T03 "la commande qui lance les scénarios M12 n'est pas documentée dans $PLAN (§8)"

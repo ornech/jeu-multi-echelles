@@ -3,9 +3,9 @@
 //! the user or the password (BS-I5, plan P10). The bench counts its own COMMITs here (plan P9).
 use crate::batching::{self, TickSink};
 use crate::grid::{Organisation, Writing};
+use crate::pgconfig::PgConfig;
 use crate::report::Settings;
 use crate::sql::{self, Body};
-use crate::target::{self, Target};
 use crate::verify::{FactKey, Read, Written};
 use postgres::binary_copy::BinaryCopyInWriter;
 use postgres::types::{ToSql, Type};
@@ -38,13 +38,14 @@ fn as_i64(value: u64) -> i64 {
 }
 
 impl Connection {
-    /// Refuses any database but the disposable one, then connects (BS-I5, BS-I6).
-    pub fn open(url: &str) -> Result<Connection, DbError> {
-        let target: Target = target::validate(url).map_err(|e| DbError(e.to_string()))?;
-        let client = Client::connect(url, NoTls).map_err(|_| {
+    /// Connects with a configuration already checked by `PgConfig::load` (BS-I5, BS-I6).
+    pub fn open(config: &PgConfig) -> Result<Connection, DbError> {
+        let client = config.client_config().connect(NoTls).map_err(|_| {
             DbError(format!(
                 "cannot connect to {}:{} (database {}): the server did not accept the connection",
-                target.host, target.port, target.database
+                config.host(),
+                config.port(),
+                config.dbname()
             ))
         })?;
         Ok(Connection { client, commits: 0 })
@@ -81,12 +82,17 @@ impl Connection {
 
     pub fn settings(&mut self) -> Result<Settings, DbError> {
         Ok(Settings {
+            shared_buffers: self.show("shared_buffers")?,
+            wal_level: self.show("wal_level")?,
             fsync: self.show("fsync")?,
             synchronous_commit: self.show("synchronous_commit")?,
-            wal_sync_method: self.show("wal_sync_method")?,
             full_page_writes: self.show("full_page_writes")?,
+            wal_compression: self.show("wal_compression")?,
+            checkpoint_timeout: self.show("checkpoint_timeout")?,
             max_wal_size: self.show("max_wal_size")?,
-            shared_buffers: self.show("shared_buffers")?,
+            wal_buffers: self.show("wal_buffers")?,
+            commit_delay: self.show("commit_delay")?,
+            wal_sync_method: self.show("wal_sync_method")?,
         })
     }
 

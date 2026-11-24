@@ -1,8 +1,9 @@
 //! PROVISIONAL(g1-storage): tests that need the disposable PostgreSQL database (BS-T07, BS-T10, BS-T11,
 //! BS-T14). All `#[ignore]`: `verifier.sh` never runs them (BS-I4); the command is in plan section 8.
-//! Without the database variable they fail with a clear message, never a silent pass.
+//! Without the configuration file they fail with a clear message, never a silent pass.
 use g1_storage::facts::{region_digest, region_facts};
 use g1_storage::grid::Writing;
+use g1_storage::pgconfig::{PgConfig, default_path};
 use g1_storage::profile::Profile;
 use g1_storage::runner::{
     Environment, RoundTrip, round_trip, run, run_observed, stored_digests, write_counting,
@@ -10,10 +11,13 @@ use g1_storage::runner::{
 use g1_storage::sql::Body;
 use g1_storage::verify::{Outcome, Written};
 
-fn url() -> String {
-    std::env::var("G1_PG_URL").unwrap_or_else(|_| {
-        panic!("G1_PG_URL is not set: start the disposable database (plan section 8)")
-    })
+fn config() -> PgConfig {
+    let path = default_path(
+        std::env::var("XDG_CONFIG_HOME").ok().as_deref(),
+        std::env::var("HOME").ok().as_deref(),
+    )
+    .expect("no configuration path: set HOME");
+    PgConfig::load(&path).unwrap_or_else(|e| panic!("{e} (plan section 8)"))
 }
 
 fn profile() -> Profile {
@@ -48,7 +52,7 @@ fn request(body: Body, writing: Writing, limit: u64) -> RoundTrip {
 #[test]
 #[ignore = "needs the disposable database"]
 fn bs_t07_every_write_path_and_form_reads_back_the_same_bytes() {
-    let url = url();
+    let url = config();
     for body in [Body::Bytea, Body::Json] {
         for (writing, limit) in [
             (Writing::TransactionPerFact, 65_535),
@@ -65,11 +69,9 @@ fn bs_t07_every_write_path_and_form_reads_back_the_same_bytes() {
 #[ignore = "needs the disposable database"]
 fn bs_t10_the_report_gives_every_measure_of_every_combination() {
     let environment = Environment {
-        image_label: "test".into(),
-        image_digest: "test".into(),
         short_trial: Some(300),
     };
-    let report = run(&url(), &profile(), &environment).expect("a short trial runs");
+    let report = run(&config(), &profile(), &environment).expect("a short trial runs");
     let json = g1_storage::report::to_json(&report).expect("report");
     let combinations = json["combinations"].as_array().expect("combinations");
     assert_eq!(combinations.len(), 72);
@@ -90,7 +92,7 @@ fn bs_t10_the_report_gives_every_measure_of_every_combination() {
 #[test]
 #[ignore = "needs the disposable database"]
 fn bs_t11_the_commits_are_the_announced_ones() {
-    let url = url();
+    let url = config();
     let p = request(Body::Bytea, Writing::TransactionPerFact, 65_535);
     let ticks = p
         .facts
@@ -117,7 +119,7 @@ fn bs_t11_the_commits_are_the_announced_ones() {
 #[test]
 #[ignore = "needs the disposable database"]
 fn bs_t14_two_runs_store_the_same_bytes() {
-    let url = url();
+    let url = config();
     let p = profile();
     let first = stored_digests(&url, &p, 2_000).expect("first run");
     let second = stored_digests(&url, &p, 2_000).expect("second run");
@@ -134,13 +136,11 @@ fn bs_t14_two_runs_store_the_same_bytes() {
 #[ignore = "needs the disposable database"]
 fn the_short_trial_reports_the_duration_of_each_combination() {
     let environment = Environment {
-        image_label: "test".into(),
-        image_digest: "test".into(),
         short_trial: Some(300),
     };
     let mut seen = Vec::new();
     run_observed(
-        &url(),
+        &config(),
         &profile(),
         &environment,
         &mut |combination, elapsed| {
