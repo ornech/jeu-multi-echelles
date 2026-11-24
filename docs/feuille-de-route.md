@@ -108,12 +108,12 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
   - les invariants de conservation tiennent sur une longue exécution : 10 ans du monde sur 20 graines, avec une version d'un an du monde en intégration continue ;
   - le banc d'essai de charge atteint les cibles suivantes : 100 000 entités ; 10 ans du monde en une heure au plus sur la machine de référence (à nommer) ; rejeu complet au moins aussi rapide que la génération ; rejeu depuis un instantané d'un mois du monde en une minute au plus.
   - Ces valeurs sont des hypothèses de travail, révisables une seule fois par une décision enregistrée à la fin du premier banc d'essai.
-  - Réponses de JF du 2026-11-24 : la conservation de 10 ans sur 20 graines est **bloquante** pour G1 ; l'évolution de format (convertisseur v1 vers v2 des faits, `docs/decisions/2026-11-20-format-des-faits.md` §4) est **reportée à G2** et n'est pas exigée pour G1.
+  - Réponses de JF du 2026-11-24 : la conservation de 10 ans sur 20 graines est **bloquante** pour G1 ; l'évolution de format (convertisseur v1 vers v2 des faits, `docs/decisions/2026-11-20-format-des-faits.md` §4) est **reportée à G2** et n'est pas exigée pour G1 ; le coût du stockage durable (écriture du FactLog dans une base, goulot d'étranglement possible) n'est pas mesuré par le banc G1, qui travaille en mémoire : **renvoyé à la phase 2** (réponse de JF du 2026-11-24).
 
 ### Phase 2 — Première règle sourcée
 
 - **Objectif** : prouver la chaîne source → règle → validation.
-- **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes).
+- **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) ; mesure du coût du stockage durable du FactLog (renvoyée depuis la phase 1 le 2026-11-24 ; format et stockage des données restent à décider par JF, voir CLAUDE.md).
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** :
   - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`) ;
