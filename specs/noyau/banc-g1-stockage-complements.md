@@ -24,9 +24,12 @@ Installation par le paquet PGDG `postgresql-19` (dépôt apt de postgresql.org, 
 
 ```bash
 sudo apt install postgresql-19
+pg_lsclusters
 sudo -u postgres createuser --pwprompt g1_bench
 sudo -u postgres createdb --owner g1_bench g1_bench
 ```
+
+`pg_lsclusters` doit lister `19 main 5432 online` (répertoire `/var/lib/postgresql/19/main`). Si le paquet n'a créé aucune instance, la créer : `sudo pg_createcluster 19 main --port=5432` puis `sudo pg_ctlcluster 19 main start`. Si une autre version occupe déjà le port 5432, choisir un autre port pour la 19 (`--port=5433`) et le reporter dans la clé `port` du fichier de configuration.
 
 Fichier de configuration (hors dépôt, droits 0600), sans éditeur interactif, mot de passe lu sans écho :
 
@@ -39,6 +42,8 @@ chmod 600 ~/.config/jdme/g1-storage.json
 ```
 
 Essai court : `cargo run --release -p g1_storage -- --profile tests/g1-storage/stockage-p1.json --short-trial 2000` (chemin différent : option `--pg-config <chemin>`).
+
+Le rapport donne `server_version` ; elle doit commencer par `19.0`. Les tables du banc sont dans le schéma `g1_storage` de la base `g1_bench` (pas dans `public` de la base `postgres`) ; elles sont recréées à chaque combinaison et seules celles de la dernière subsistent.
 
 Arrêter ou désactiver le service quand le banc ne sert pas :
 
