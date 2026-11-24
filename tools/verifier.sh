@@ -10,11 +10,17 @@ cd "$(dirname "$0")/.."
 # Mocodo is installed under ~/.local/bin (pip --user).
 [ -d "$HOME/.local/bin" ] && PATH="$HOME/.local/bin:$PATH"
 
+# No test run below may meet a database (BS-I4, BS-T03): the PostgreSQL measure is run by hand only.
+unset G1_PG_URL
+
 # 0. Guard of the provisional toy world: marks present, no reference from outside.
 bash tools/garde_monde_jouet.sh
 
 # 0a. No change set touches both the bench and the kernel or toy-world (BG-T01a..d, BG-I1).
 bash tools/garde_banc.sh
+
+# 0d. Storage bench: marks, no reference from outside, nothing launching a measure, no secret (BS-T01 to BS-T04).
+bash tools/garde_stockage.sh
 
 # 0c. The Rust workflow runs format, lints and tests in debug and in release (GD-T08, GD-I4).
 bash tools/garde_ci_rust.sh
@@ -93,6 +99,10 @@ else
       out=$(cargo test --manifest-path "$manifest" --test acceptance -- --tags '@wip' 2>&1)
       set -e
       echo "Acceptation @wip (avancement, ne bloque pas) : $(echo "$out" | grep -E '^[0-9]+ scenarios?' | head -1)"
+      # The M12 scenarios need PostgreSQL: their exclusion is displayed, never silent (reply Q-P3 of 2026-11-24).
+      if [ "$(basename "$dir")" = "g1_storage" ]; then
+        echo "$out" | bash tools/ligne_m12.sh || exit 1
+      fi
       scenarios=${gate:-0}
     fi
     [ $(( units + integ + scenarios )) -gt 0 ] || { echo "ECHEC Rust : $manifest n'a ni test unitaire, ni test d'intégration, ni scénario hors @wip"; exit 1; }
