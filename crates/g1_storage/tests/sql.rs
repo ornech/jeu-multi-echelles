@@ -140,3 +140,25 @@ fn no_written_value_is_ever_part_of_the_text() {
     }
     assert_eq!(sql::COLUMNS, 4);
 }
+
+#[test]
+fn the_autovacuum_witness_keeps_the_server_default_on_every_table() {
+    use g1_storage::sql::schema_statements_with_autovacuum;
+    for organisation in [Organisation::SingleTable, Organisation::PartitionedByRegion] {
+        let measured = schema_statements(Body::Bytea, organisation, &[1, 2]);
+        let witness = schema_statements_with_autovacuum(Body::Bytea, organisation, &[1, 2]);
+        assert_eq!(measured.len(), witness.len());
+        assert!(
+            measured
+                .iter()
+                .any(|s| s.contains("autovacuum_enabled = false"))
+        );
+        assert!(!witness.iter().any(|s| s.contains("autovacuum")));
+        let strip = |v: &[String]| -> Vec<String> {
+            v.iter()
+                .map(|s| s.replace(" WITH (autovacuum_enabled = false)", ""))
+                .collect()
+        };
+        assert_eq!(strip(&measured), witness, "same schema otherwise");
+    }
+}

@@ -77,7 +77,14 @@ pub struct Report {
     pub combinations: Vec<CombinationResult>,
     /// The `jsonb` witness: only `ExpectedGap` or `ExpectedGapAbsent` are accepted.
     pub witness: Verdict,
+    /// Outside the grid: bytea, single table, COPY per tick, synchronous commit on, 16 threads,
+    /// with the autovacuum left on, to know the gap with the measured grid.
+    pub autovacuum_witness: CombinationResult,
 }
+
+/// Said in every report: the grid is measured with the autovacuum off.
+pub const AUTOVACUUM_NOTE: &str =
+    "coût réel sous-estimé : l'autovacuum est désactivé pendant la mesure";
 
 fn proc_field(path: &str, key: &str) -> Option<String> {
     let text = std::fs::read_to_string(path).ok()?;
@@ -202,6 +209,15 @@ fn dispersion(results: &[CombinationResult]) -> Vec<Value> {
         .collect()
 }
 
+fn autovacuum_witness_json(result: &CombinationResult) -> Value {
+    let mut entry = match result_json(result) {
+        Value::Object(map) => map,
+        _ => Map::new(),
+    };
+    entry.insert("autovacuum".into(), "actif".into());
+    Value::Object(entry)
+}
+
 fn witness_json(witness: &Verdict) -> Result<Value, ReportError> {
     match witness {
         Verdict::ExpectedGap { first } => Ok(json!({
@@ -245,6 +261,9 @@ pub fn to_json(report: &Report) -> Result<Value, ReportError> {
         "combinations": report.combinations.iter().map(result_json).collect::<Vec<_>>(),
         "dispersion": dispersion(&report.combinations),
         "witness_jsonb": witness_json(&report.witness)?,
+        "autovacuum_during_measure": "désactivé",
+        "autovacuum_note": AUTOVACUUM_NOTE,
+        "witness_autovacuum": autovacuum_witness_json(&report.autovacuum_witness),
     }))
 }
 
@@ -317,6 +336,14 @@ pub fn to_markdown(report: &Report) -> Result<String, ReportError> {
     out.push_str(&format!(
         "\n## Témoin jsonb\n\n- classement : {}\n",
         cell(&v["witness_jsonb"]["classement"])
+    ));
+    out.push_str(&format!(
+        "\n## Témoin autovacuum actif\n\n- {AUTOVACUUM_NOTE}\n- état : {}\n- M12a médiane (faits/s) : {}\n- M12b médiane (ns) : {}\n- M12c table (o/million) : {}\n- M12c index (o/million) : {}\n",
+        cell(&v["witness_autovacuum"]["state"]),
+        cell(&v["witness_autovacuum"]["m12a_facts_per_second"]["median"]),
+        cell(&v["witness_autovacuum"]["m12b_tick_median_ns"]["median"]),
+        cell(&v["witness_autovacuum"]["m12c_table_bytes_per_million"]),
+        cell(&v["witness_autovacuum"]["m12c_index_bytes_per_million"]),
     ));
     Ok(out)
 }

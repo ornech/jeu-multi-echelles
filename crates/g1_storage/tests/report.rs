@@ -77,6 +77,16 @@ fn report(combinations: Vec<CombinationResult>, witness: Verdict) -> Report {
         facts_written: 20_000,
         combinations,
         witness,
+        autovacuum_witness: autovacuum_witness(),
+    }
+}
+
+/// The witness outside the grid: bytea, single table, COPY per tick, synchronous commit on, 16 threads.
+fn autovacuum_witness() -> CombinationResult {
+    CombinationResult {
+        combination: combination(16),
+        repetitions: 3,
+        state: State::Retained(measures(summary(900, 880, 920))),
     }
 }
 
@@ -350,4 +360,67 @@ fn machine_and_version_are_read_with_the_fields_of_the_bench() {
     for key in ["reproducible", "commit", "modified"] {
         assert!(v.get(key).is_some(), "version.{key}");
     }
+}
+
+const AUTOVACUUM_SENTENCE: &str =
+    "coût réel sous-estimé : l'autovacuum est désactivé pendant la mesure";
+
+#[test]
+fn the_report_says_explicitly_that_the_real_cost_is_underestimated() {
+    let r = simple();
+    let v = json(&r);
+    assert_eq!(v["autovacuum_during_measure"], "désactivé");
+    assert_eq!(v["autovacuum_note"], AUTOVACUUM_SENTENCE);
+    assert!(to_text(&v).contains(AUTOVACUUM_SENTENCE));
+    assert!(
+        to_markdown(&r)
+            .expect("markdown")
+            .contains(AUTOVACUUM_SENTENCE)
+    );
+}
+
+#[test]
+fn the_autovacuum_witness_is_outside_the_grid_and_gives_its_measures() {
+    let v = json(&simple());
+    let w = &v["witness_autovacuum"];
+    assert_eq!(w["autovacuum"], "actif");
+    assert_eq!(w["form"], "bytea");
+    assert_eq!(w["organisation"], "single_table");
+    assert_eq!(w["writing"], "copy_per_tick");
+    assert_eq!(w["synchronous_commit"], "on");
+    assert_eq!(w["parallel_regions"], 16);
+    assert_eq!(w["m12a_facts_per_second"]["median"], 900);
+    let grid = v["combinations"].as_array().unwrap();
+    assert_eq!(
+        grid.len(),
+        1,
+        "the witness is not a combination of the grid"
+    );
+    assert!(
+        v["dispersion"].as_array().unwrap().is_empty(),
+        "nor in the dispersion"
+    );
+}
+
+#[test]
+fn a_failed_autovacuum_witness_names_its_first_fact() {
+    let mut r = simple();
+    r.autovacuum_witness.state = State::Failed {
+        first: FactKey {
+            region: 3,
+            tick: 1,
+            sequence: 0,
+        },
+        reason: Reason::Missing,
+    };
+    let w = &json(&r)["witness_autovacuum"];
+    assert_eq!(w["state"], "échouée");
+    assert_eq!(w["first_differing_fact"]["region"], 3);
+    assert!(w.get("m12a_facts_per_second").is_none());
+}
+
+#[test]
+fn the_markdown_gives_the_autovacuum_witness_row() {
+    let md = to_markdown(&simple()).expect("markdown");
+    assert!(md.contains("## Témoin autovacuum actif"));
 }

@@ -47,22 +47,47 @@ impl Body {
 
 /// Statements that drop and recreate the measure schema (BS-I6, P8), to run in this order.
 pub fn schema_statements(body: Body, organisation: Organisation, regions: &[u64]) -> Vec<String> {
+    statements(body, organisation, regions, NO_AUTOVACUUM)
+}
+
+/// The same schema with the server's autovacuum left on: the witness outside the grid.
+pub fn schema_statements_with_autovacuum(
+    body: Body,
+    organisation: Organisation,
+    regions: &[u64],
+) -> Vec<String> {
+    statements(body, organisation, regions, "")
+}
+
+fn statements(
+    body: Body,
+    organisation: Organisation,
+    regions: &[u64],
+    storage_clause: &str,
+) -> Vec<String> {
     let table = format!(
         "CREATE TABLE {SCHEMA}.facts (region bigint NOT NULL, tick bigint NOT NULL, sequence bigint NOT NULL, body {} {KEY}",
         body.column_type()
     );
+    let with = |statement: String| {
+        if storage_clause.is_empty() {
+            statement
+        } else {
+            format!("{statement} {storage_clause}")
+        }
+    };
     let mut statements = vec![
         format!("DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"),
         format!("CREATE SCHEMA {SCHEMA}"),
     ];
     match organisation {
-        Organisation::SingleTable => statements.push(format!("{table} {NO_AUTOVACUUM}")),
+        Organisation::SingleTable => statements.push(with(table)),
         Organisation::PartitionedByRegion => {
             statements.push(format!("{table} PARTITION BY LIST (region)"));
             for region in regions {
-                statements.push(format!(
-                    "CREATE TABLE {SCHEMA}.facts_r{region} PARTITION OF {SCHEMA}.facts FOR VALUES IN ({region}) {NO_AUTOVACUUM}"
-                ));
+                statements.push(with(format!(
+                    "CREATE TABLE {SCHEMA}.facts_r{region} PARTITION OF {SCHEMA}.facts FOR VALUES IN ({region})"
+                )));
             }
         }
     }
