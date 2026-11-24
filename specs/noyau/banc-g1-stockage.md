@@ -1,7 +1,7 @@
 # Composant du noyau : banc G1, mesure M12 « écriture durable dans PostgreSQL »
 <!-- PROVISIONAL(g1-storage): schéma de mesure réservé au banc, remplacé par le schéma définitif après décision de JF ; sortie : décision acceptée sur le schéma du FactLog durable -->
 
-- Statut : **à valider par JF** (rédigée le 2026-11-24 sur sa demande ; réponses de JF aux questions Q1 à Q5 intégrées le 2026-11-24, §9 ; aucune marque « validée » posée : la validation de l'ensemble reste à faire par JF)
+- Statut : **validée par JF le 2026-11-24** (réponses Q1 à Q5 intégrées, puis Q6 : « oui, je valide la spécification et la règle M12 », §9)
 - Date : 2026-11-24
 - Porte visée : G1
 - Prolonge `specs/noyau/banc-g1.md` (validée, **non modifiée** : M12 est écrite ici pour ne pas la dépasser les 3 000 mots, avec l'accord de JF). Aucune décision acceptée n'est modifiée ; la décision `docs/decisions/2026-11-24-support-du-journal-postgresql.md` est proposée.
@@ -141,7 +141,7 @@ Le port est lié à la boucle locale ; le mot de passe est visible via `docker i
 
 Réponses du 2026-11-24, intégrées : **Q1** crate distinct, oui, avec des tests sans PostgreSQL (BS-I4, BS-T15 à BS-T17) ; **Q2** bibliothèque `postgres`, oui, version relevée au plan de code avec sa date (§8) ; **Q3** non pour `17.5` (17.9 et 18.3 sont sorties le 2026-02-26), dernière version « Current » au plan (§8) ; **Q4** oui, 3 répétitions au moins, essai court avant le nombre de faits (§3) ; **Q5** témoin `jsonb` « écart attendu », oui (§5, BS-I10).
 
-- **Q6** Validez-vous cette spécification et la règle `@wip` « M12 » telles que modifiées ? Oui / non, avec les points à corriger.
+- **Q6** Validation de la spécification et de la règle `@wip` « M12 » telles que modifiées : **oui** (réponse de JF du 2026-11-24).
 
 ## 10. Non-objectifs
 
@@ -149,7 +149,7 @@ Choisir le schéma définitif ; mesurer `jsonb` dans la grille ; mesurer la lect
 
 ## 11. Enchaînement
 
-1. Validation de cette spécification et de la règle `@wip` par JF (réponses Q1 à Q5 intégrées ; reste Q6).
+1. Validation de cette spécification et de la règle `@wip` par JF : faite le 2026-11-24 (Q1 à Q6).
 2. Plan de code (interface de `g1_bench`, profil, forme du rapport, format de `COPY`), validé par JF.
 3. Contrôle de dépôt BS-T01 à BS-T04, puis crate et tests, puis premier rapport sur la base du §8.
 4. Le rapport est remis à JF ; il décide du schéma (Q-A à Q-C de la décision) ; la décision passe « acceptée » ou non par lui seul.

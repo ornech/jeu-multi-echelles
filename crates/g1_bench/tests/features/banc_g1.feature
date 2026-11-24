@@ -3,7 +3,7 @@
 # Source : specs/noyau/banc-g1.md (validée par JF le 2026-11-23). BG-T01 (aucun commit ne modifie à la fois le banc et le noyau
 # ou le monde jouet, BG-I1) et BG-T02 (le noyau ne dépend pas du banc) sont des contrôles de dépôt, pas des scénarios : voir plan de code.
 # BG-T13 (état du dépôt consigné par le rapport, BG-I6) est un test Rust : tests/version.rs.
-# Aucune règle n'est validée : la marque « Validée par JF » est posée par JF seul.
+# Aucune règle n'est validée, sauf la règle M12 (réponse de JF du 2026-11-24, voir son commentaire) : la marque « Validée par JF » est posée par JF seul.
 
 Fonctionnalité: Banc d'essai G1
   Le banc mesure ce que le noyau et le monde jouet actuels peuvent porter. Il rapporte ; il ne conclut pas.
@@ -125,8 +125,8 @@ Fonctionnalité: Banc d'essai G1
       Quand le banc exécute le palier
       Alors le rapport donne le coût mémoire mesuré des pierres tombales par entité détruite
 
-  # Source : specs/noyau/banc-g1-stockage.md (à valider par JF, 2026-11-24) ; mesure M12, sous la marque PROVISIONAL(g1-storage).
-  # Réponses Q1 à Q5 de JF (2026-11-24) intégrées ; reste Q6 (validation). Le nombre de faits du profil est fixé par JF après l'essai court. Les scénarios n'ont pas de définition d'étapes : @wip.
+  # Source : specs/noyau/banc-g1-stockage.md (validée par JF le 2026-11-24) ; mesure M12, sous la marque PROVISIONAL(g1-storage).
+  # Règle M12 validée par JF le 2026-11-24 (Q6), à partir de ce commit : ne plus la modifier sans son accord explicite. Le nombre de faits du profil est fixé par JF après l'essai court. Les scénarios n'ont pas de définition d'étapes : @wip.
   @wip
   Règle: L'écriture durable des faits dans PostgreSQL est mesurée, sans conclure (M12, BG-I5)
 
