@@ -6,3 +6,4 @@ pub mod grid;
 pub mod profile;
 pub mod sql;
 pub mod target;
+pub mod verify;

@@ -6,4 +6,5 @@ edition = "2024"
 
 [dependencies]
 serde_json = "1.0.154"
+sha2 = "0.11.1"
 toy-world = { path = "../toy-world" }

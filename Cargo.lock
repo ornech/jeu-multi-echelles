@@ -789,6 +789,7 @@ name = "g1_storage"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "sha2",
  "toy-world",
 ]
 
