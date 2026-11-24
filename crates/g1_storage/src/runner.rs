@@ -12,7 +12,7 @@ use crate::storage::{Reading, resolve};
 use crate::verify::{Kind, Outcome, Read, Verdict, Written, classify, compare};
 use std::fmt;
 use std::sync::{Arc, Barrier};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunError(pub String);
@@ -339,6 +339,16 @@ fn measure(
 
 /// Runs the whole grid, the jsonb witness and the autovacuum witness; no report without a database.
 pub fn run(url: &str, profile: &Profile, environment: &Environment) -> Result<Report, RunError> {
+    run_observed(url, profile, environment, &mut |_, _| {})
+}
+
+/// `run`, telling `observe` the wall-clock duration of each grid combination once it is done.
+pub fn run_observed(
+    url: &str,
+    profile: &Profile,
+    environment: &Environment,
+    observe: &mut dyn FnMut(&Combination, Duration),
+) -> Result<Report, RunError> {
     let mut control = Connection::open(url)?;
     let server_version = control.server_version()?;
     let settings = control.settings()?;
@@ -351,14 +361,10 @@ pub fn run(url: &str, profile: &Profile, environment: &Environment) -> Result<Re
     };
     let mut combinations = Vec::new();
     for combination in profile.grid.combinations() {
-        combinations.push(measure(
-            url,
-            profile,
-            combination,
-            &facts,
-            repetitions,
-            false,
-        )?);
+        let start = Instant::now();
+        let result = measure(url, profile, combination, &facts, repetitions, false)?;
+        observe(&combination, start.elapsed());
+        combinations.push(result);
     }
     let witness_run = round_trip(
         url,

@@ -3,7 +3,7 @@
 //! environment and is never printed.
 use g1_storage::profile::Profile;
 use g1_storage::report::{to_json, to_markdown, to_text};
-use g1_storage::runner::{Environment, run};
+use g1_storage::runner::{Environment, run_observed};
 use g1_storage::storage::{self, NOT_DECLARED, Reading, resolve};
 use std::process::{Command, exit};
 
@@ -85,7 +85,16 @@ fn main() {
         image_digest: declared("G1_PG_IMAGE_DIGEST"),
         short_trial,
     };
-    let mut report = run(&url, &profile, &environment).unwrap_or_else(|e| fail(&e.to_string()));
+    let total = std::time::Instant::now();
+    let mut report = run_observed(&url, &profile, &environment, &mut |combination, elapsed| {
+        if short_trial.is_some() {
+            println!("{:>8} ms  {combination:?}", elapsed.as_millis());
+        }
+    })
+    .unwrap_or_else(|e| fail(&e.to_string()));
+    if short_trial.is_some() {
+        println!("total : {} s", total.elapsed().as_secs());
+    }
     report.storage = resolve(
         &profile.storage_declared,
         &read_storage(&profile.docker_volume),

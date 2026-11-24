@@ -4,7 +4,9 @@
 use g1_storage::facts::{region_digest, region_facts};
 use g1_storage::grid::Writing;
 use g1_storage::profile::Profile;
-use g1_storage::runner::{Environment, RoundTrip, round_trip, run, stored_digests, write_counting};
+use g1_storage::runner::{
+    Environment, RoundTrip, round_trip, run, run_observed, stored_digests, write_counting,
+};
 use g1_storage::sql::Body;
 use g1_storage::verify::{Outcome, Written};
 
@@ -126,4 +128,26 @@ fn bs_t14_two_runs_store_the_same_bytes() {
         first[0].1, expected,
         "the stored bytes are the generated ones"
     );
+}
+
+#[test]
+#[ignore = "needs the disposable database"]
+fn the_short_trial_reports_the_duration_of_each_combination() {
+    let environment = Environment {
+        image_label: "test".into(),
+        image_digest: "test".into(),
+        short_trial: Some(300),
+    };
+    let mut seen = Vec::new();
+    run_observed(
+        &url(),
+        &profile(),
+        &environment,
+        &mut |combination, elapsed| {
+            seen.push((*combination, elapsed));
+        },
+    )
+    .expect("a short trial runs");
+    assert_eq!(seen.len(), 72, "one duration per grid combination");
+    assert!(seen.iter().all(|(_, elapsed)| !elapsed.is_zero()));
 }
