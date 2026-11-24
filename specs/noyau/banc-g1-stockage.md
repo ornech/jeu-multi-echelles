@@ -108,18 +108,18 @@ Les tests BS-T05, BS-T06, BS-T08, BS-T09, BS-T12, BS-T13, BS-T15, BS-T16 et BS-T
 
 **Bibliothèque PostgreSQL** (Q2) : `postgres` (client synchrone de la famille rust-postgres), car le banc parallélise par fils (M2, M11) et n'a pas d'exécuteur asynchrone ; il offre transactions et `COPY`. Version : **relevée sur crates.io au plan de code**, avec la date du relevé, puis fixée exactement (`=x.y.z`) (réponse de JF, Q2) ; aucun numéro n'est écrit ici.
 
-**Image Docker** (Q3) : l'image officielle `postgres` de Docker Hub, à étiquette complète et non flottante ; version : la dernière version stable affichée « Current » sur postgresql.org **au moment du plan de code**, étiquette complète, avec la date du relevé. La commande `docker pull` échoue si l'étiquette n'existe pas. L'empreinte de l'image tirée est relevée et passée au banc, qui la consigne. Si l'image choisie est de version 18 ou plus, le point de montage du volume de données change : **à vérifier** avant de lancer.
+**Image Docker** (Q3) : l'image officielle `postgres` de Docker Hub, à étiquette complète et non flottante ; version : la dernière version stable affichée « Current » sur postgresql.org **au moment du plan de code**, étiquette complète, avec la date du relevé. La commande `docker pull` échoue si l'étiquette n'existe pas. L'empreinte de l'image tirée est relevée et passée au banc, qui la consigne. Pour les versions 18 et suivantes, le volume se monte sur `/var/lib/postgresql` ; l'ancien chemin `/var/lib/postgresql/data` fait échouer le démarrage [@dockerhubpostgres]. Étiquette relevée : plan de code, §1.
 
 **Commandes pour JF** (copier-coller ; base jetable, volume sur disque pour mesurer la durabilité) :
 
 Lancer :
 
 ```bash
-export G1_PG_IMAGE="postgres:<ETIQUETTE-COMPLETE-RELEVEE-AU-PLAN>"   # à remplacer ; ne pas lancer tel quel
+export G1_PG_IMAGE="postgres:19.0-trixie"
 export G1_PG_PASSWORD="$(openssl rand -hex 16)"
 docker pull "$G1_PG_IMAGE"
 export G1_PG_IMAGE_DIGEST="$(docker image inspect --format '{{index .RepoDigests 0}}' "$G1_PG_IMAGE")"
-docker run -d --name g1-storage-pg -e POSTGRES_PASSWORD="$G1_PG_PASSWORD" -e POSTGRES_DB=g1_bench -p 127.0.0.1:55432:5432 -v g1-storage-data:/var/lib/postgresql/data "$G1_PG_IMAGE"
+docker run -d --name g1-storage-pg -e POSTGRES_PASSWORD="$G1_PG_PASSWORD" -e POSTGRES_DB=g1_bench -p 127.0.0.1:55432:5432 -v g1-storage-data:/var/lib/postgresql "$G1_PG_IMAGE"
 until docker exec g1-storage-pg pg_isready -h 127.0.0.1 -U postgres -d g1_bench -q; do sleep 1; done
 export G1_PG_URL="postgres://postgres:${G1_PG_PASSWORD}@127.0.0.1:55432/g1_bench"
 ```
@@ -142,6 +142,7 @@ Le port est lié à la boucle locale ; le mot de passe est visible via `docker i
 Réponses du 2026-11-24, intégrées : **Q1** crate distinct, oui, avec des tests sans PostgreSQL (BS-I4, BS-T15 à BS-T17) ; **Q2** bibliothèque `postgres`, oui, version relevée au plan de code avec sa date (§8) ; **Q3** non pour `17.5` (17.9 et 18.3 sont sorties le 2026-02-26), dernière version « Current » au plan (§8) ; **Q4** oui, 3 répétitions au moins, essai court avant le nombre de faits (§3) ; **Q5** témoin `jsonb` « écart attendu », oui (§5, BS-I10).
 
 - **Q6** Validation de la spécification et de la règle `@wip` « M12 » telles que modifiées : **oui** (réponse de JF du 2026-11-24).
+- **Q-P2** (plan de code) Alignement du §8 sur la version 19.0 (étiquette, point de montage) : **oui** (JF, 2026-11-24).
 
 ## 10. Non-objectifs
 
