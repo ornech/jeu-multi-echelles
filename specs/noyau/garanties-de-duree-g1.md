@@ -68,7 +68,7 @@ Tous dans `crates/toy-world/tests/` sauf indication. Les tests de durée partage
 | GD-T07 | GD-I3 | Négatif : une autre graine, ou un autre paramètre, donne une tête différente de la référence (la référence ne peut pas être constante). |
 | GD-T08 | GD-I4 | `tools/` : un contrôle de dépôt vérifie que le flux de travail Rust lance format, lints et tests en debug et en release ; ajouté à `tools/verifier.sh`. |
 
-La valeur de référence de GD-T06 est calculée une fois sur la machine de développement (x86_64), consignée dans le fichier de références avec la date et la révision de calcul, puis **constatée par la première exécution de l'intégration continue** (debug et release). Tant que cette constatation n'a pas eu lieu, GD-I3 et GD-I4 sont « non constatés » : la porte G1 ne peut pas être franchie.
+La valeur de référence de GD-T06 est calculée une fois sur la machine de développement (x86_64), consignée dans le fichier de références avec la date et la révision de calcul, puis **constatée par la première exécution de l'intégration continue** (debug et release). **Constatation faite le 2026-11-24** : le flux `Rust` (exécution 45339825151, révision `b75d716`, ubuntu-latest, x86_64) est vert : format, lints, tests en debug (22 min au total pour le job, dont GD-T01, T03, T05, T06, T07 en debug) et en release ; GD-T06 passe dans les deux profils, donc les empreintes figées sur la machine de développement sont retrouvées sur celle de GitHub (GD-I3, GD-I4 constatés). Les tests de 10 ans (GD-T02, GD-T04) ne sont pas joués par ce flux (§1, point 3) mais par `tools/verifier.sh`. Coût : le job dure environ 22 minutes, dont 17 pour la compilation et les tests en release ; à surveiller, sans exigence.
 
 ## 6. Coût mesuré et conséquences
 
