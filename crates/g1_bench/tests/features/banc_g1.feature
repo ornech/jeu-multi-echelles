@@ -126,7 +126,7 @@ Fonctionnalité: Banc d'essai G1
       Alors le rapport donne le coût mémoire mesuré des pierres tombales par entité détruite
 
   # Source : specs/noyau/banc-g1-stockage.md (à valider par JF, 2026-11-24) ; mesure M12, sous la marque PROVISIONAL(g1-storage).
-  # Dépend de Q4 (nombre de faits par exécution) de specs/noyau/banc-g1-stockage.md. Les scénarios n'ont pas de définition d'étapes : @wip.
+  # Réponses Q1 à Q5 de JF (2026-11-24) intégrées ; reste Q6 (validation). Le nombre de faits du profil est fixé par JF après l'essai court. Les scénarios n'ont pas de définition d'étapes : @wip.
   @wip
   Règle: L'écriture durable des faits dans PostgreSQL est mesurée, sans conclure (M12, BG-I5)
 
@@ -135,7 +135,7 @@ Fonctionnalité: Banc d'essai G1
       Et une base PostgreSQL jetable nommée "g1_bench" sur la boucle locale
       Quand le banc de stockage exécute la grille
       Alors la grille compte 72 combinaisons de forme, d'organisation, d'écriture, de validation et de régions parallèles
-      Et chaque combinaison donne la médiane, le minimum et le maximum d'au moins 5 répétitions
+      Et chaque combinaison donne la médiane, le minimum et le maximum d'au moins 3 répétitions
 
     Exemple: Le rapport donne le débit, la durée d'un tick et la taille par million de faits
       Étant donné le profil de stockage "stockage-p1"
@@ -150,6 +150,12 @@ Fonctionnalité: Banc d'essai G1
       Quand le banc de stockage relit les faits
       Alors les octets relus sont identiques aux octets écrits pour chaque forme
       Et leur empreinte SHA-256 égale celle du fait
+
+    Exemple: Le témoin jsonb hors grille est un écart attendu, pas un échec
+      Étant donné des faits réels du banc écrits sous la forme "jsonb" hors de la grille
+      Quand le banc de stockage relit les faits
+      Alors le témoin est classé "écart attendu" et non en échec
+      Et il ne compte ni parmi les 72 combinaisons, ni dans les médianes, ni comme échec de l'aller-retour
 
     Exemple: Un octet différent à la relecture est un échec
       Étant donné des faits écrits dont un octet est volontairement altéré avant la relecture
