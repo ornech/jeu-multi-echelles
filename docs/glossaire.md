@@ -370,6 +370,8 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | système prévu (ligne de la définition d'un type : catégorie de système et modèles emportés, avec quantité) | `planned system` |
 | modèle de robot | `robot model` |
 | version de modèle de robot (porte le protocole de consignation) | `robot model version` |
+| fait comparé (type de fait du monde auquel un type affirmable est confronté ; donnée du catalogue, contrôlée par le chargeur ; prévu, après G1) | `compared_fact` |
+| préfixe claim. (préfixe de tout type affirmable : il désigne la nature du contenu, non le support ; prévu, après G1) | `CLAIM_PREFIX` |
 | version installée (version d'un robot ; installer une mise à jour est un acte daté) | `installed version` |
 | règle de consignation (d'une version de modèle de robot) | `logging rule` |
 | type d'interface | `interface type` |

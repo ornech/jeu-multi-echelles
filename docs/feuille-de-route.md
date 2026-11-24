@@ -41,6 +41,10 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 
 **Gel jusqu'à G1** : graines, préhistoire, statuts d'organisations, toute seconde organisation, extension du client, nouvelle règle de jeu. Seules les étapes 5 à 15 avancent.
 
+**Travaux du dégel du squelette** (déclencheur : dégel après G1) :
+
+- Nommage des affirmations : préfixe `claim.` et fait comparé en donnée, avec contrôles du chargeur (`docs/decisions/2026-11-24-nommage-des-affirmations.md`, proposée).
+
 ## Étape en cours
 
 - Phase : 1
