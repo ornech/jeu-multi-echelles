@@ -58,6 +58,7 @@ pub struct PgConfig {
     dbname: String,
     user: String,
     password: String,
+    schema: String,
 }
 
 impl fmt::Debug for PgConfig {
@@ -124,6 +125,7 @@ impl PgConfig {
             dbname: text(object, "dbname")?,
             user: text(object, "user")?,
             password: text(object, "password")?,
+            schema: crate::sql::DEFAULT_SCHEMA.to_string(),
         };
         if !is_loopback(&config.host) {
             return Err(PgConfigError::NotLoopback { host: config.host });
@@ -150,6 +152,22 @@ impl PgConfig {
 
     pub fn user(&self) -> &str {
         &self.user
+    }
+
+    /// Schema holding the measure tables: `g1_storage` unless a test asked for a schema of its own.
+    pub fn schema(&self) -> &str {
+        &self.schema
+    }
+
+    /// The same configuration working in another schema (tests that share the database).
+    pub fn with_schema(mut self, schema: &str) -> Result<PgConfig, PgConfigError> {
+        if !crate::sql::is_schema_name(schema) {
+            return Err(PgConfigError::Malformed(format!(
+                "{schema:?} is not a usable schema name"
+            )));
+        }
+        self.schema = schema.to_string();
+        Ok(self)
     }
 
     /// The client configuration; the only place where the password leaves this module.

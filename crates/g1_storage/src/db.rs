@@ -31,6 +31,8 @@ fn query_error(error: postgres::Error) -> DbError {
 pub struct Connection {
     client: Client,
     commits: u64,
+    others: u64,
+    schema: String,
 }
 
 fn as_i64(value: u64) -> i64 {
@@ -48,10 +50,21 @@ impl Connection {
                 config.dbname()
             ))
         })?;
-        Ok(Connection { client, commits: 0 })
+        Ok(Connection {
+            client,
+            commits: 0,
+            others: 0,
+            schema: config.schema().to_string(),
+        })
     }
 
     /// COMMITs issued by the bench on this connection (plan P9).
+    /// Statements the bench sent that are not a `COMMIT` (`BEGIN`, writes, `ROLLBACK`): the ones that may
+    /// take a transaction number besides the counted commits (plan P9).
+    pub fn preparation_statements(&self) -> u64 {
+        self.others
+    }
+
     pub fn commits(&self) -> u64 {
         self.commits
     }
@@ -105,9 +118,9 @@ impl Connection {
         autovacuum: bool,
     ) -> Result<(), DbError> {
         let statements = if autovacuum {
-            sql::schema_statements_with_autovacuum(body, organisation, regions)
+            sql::schema_statements_with_autovacuum(&self.schema, body, organisation, regions)
         } else {
-            sql::schema_statements(body, organisation, regions)
+            sql::schema_statements(&self.schema, body, organisation, regions)
         };
         self.execute_all(&statements)
     }
@@ -157,15 +170,17 @@ impl Connection {
     }
 
     fn copy_tick(&mut self, facts: &[Written]) -> Result<(), DbError> {
+        self.others += 1;
         self.client.batch_execute("BEGIN").map_err(query_error)?;
         let result = self.copy_rows(facts);
         self.finish(result)
     }
 
     fn copy_rows(&mut self, facts: &[Written]) -> Result<(), DbError> {
+        self.others += 1;
         let writer = self
             .client
-            .copy_in(&sql::copy_statement())
+            .copy_in(&sql::copy_statement(&self.schema))
             .map_err(query_error)?;
         let types = [Type::INT8, Type::INT8, Type::INT8, Type::BYTEA];
         let mut writer = BinaryCopyInWriter::new(writer, &types);
@@ -190,6 +205,7 @@ impl Connection {
                 Ok(())
             }
             Err(error) => {
+                self.others += 1;
                 let _ = self.client.batch_execute("ROLLBACK");
                 Err(error)
             }
@@ -200,7 +216,7 @@ impl Connection {
     pub fn read_all(&mut self, body: Body) -> Result<Vec<Read>, DbError> {
         let rows = self
             .client
-            .query(&sql::read_statement(body), &[])
+            .query(&sql::read_statement(&self.schema, body), &[])
             .map_err(query_error)?;
         Ok(rows
             .iter()
@@ -225,7 +241,7 @@ impl Connection {
     pub fn sizes(&mut self) -> Result<(u64, u64), DbError> {
         let row = self
             .client
-            .query_one(&sql::size_statement(), &[])
+            .query_one(&sql::size_statement(&self.schema), &[])
             .map_err(query_error)?;
         Ok((row.get::<_, i64>(0) as u64, row.get::<_, i64>(1) as u64))
     }
@@ -245,6 +261,7 @@ impl TickSink<Written> for InsertSink<'_> {
     type Error = DbError;
 
     fn begin(&mut self) -> Result<(), DbError> {
+        self.connection.others += 1;
         self.connection
             .client
             .batch_execute("BEGIN")
@@ -279,13 +296,18 @@ impl TickSink<Written> for InsertSink<'_> {
                 Body::Json | Body::Jsonb => params.push(&texts[index]),
             }
         }
+        self.connection.others += 1;
         let result = self
             .connection
             .client
-            .execute(&sql::insert_statement(self.body, rows.len()), &params)
+            .execute(
+                &sql::insert_statement(&self.connection.schema, self.body, rows.len()),
+                &params,
+            )
             .map(|_| ())
             .map_err(query_error);
         if result.is_err() {
+            self.connection.others += 1;
             let _ = self.connection.client.batch_execute("ROLLBACK");
         }
         result

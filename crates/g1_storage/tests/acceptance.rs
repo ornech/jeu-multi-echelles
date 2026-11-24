@@ -2,9 +2,11 @@
 //! `crates/g1_bench/tests/features/banc_g1.feature` (unchanged; plan section 6). It holds no test function.
 //! Without the configuration file, the scenarios that need PostgreSQL are not run and their count is
 //! printed, never silent; the command that runs them is in plan section 8.
+use cucumber::cli::Parser as _;
+use cucumber::tag::Ext as _;
 use cucumber::{World as _, given, then, when};
 use g1_storage::grid::Writing;
-use g1_storage::m12::{excluded_line, split_rule};
+use g1_storage::m12::{excluded_line, exclusion, split_rule, without_libtest_options};
 use g1_storage::pgconfig::{PgConfig, default_path};
 use g1_storage::profile::Profile;
 use g1_storage::runner::{Environment, RoundTrip, round_trip, run};
@@ -33,6 +35,19 @@ fn off_runtime<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> 
     std::thread::spawn(work)
         .join()
         .expect("the database thread finished")
+}
+
+/// The configuration for one scenario: cucumber runs scenarios in parallel, so each one gets a schema of
+/// its own (numbered in this process) and never drops the tables of another.
+fn scenario_config() -> PgConfig {
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let number = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    database_config()
+        .expect("the harness runs this scenario only with a configuration file")
+        .with_schema(&g1_storage::sql::schema_for_test(&format!(
+            "acceptance_{number}"
+        )))
+        .expect("a usable schema name")
 }
 
 /// The default configuration file, read only when it exists (a missing file is not an error here:
@@ -98,9 +113,7 @@ fn the_profile(world: &mut StorageWorld, name: String) {
 
 #[given(expr = "une base PostgreSQL jetable nommée {string} sur la boucle locale")]
 fn the_database(world: &mut StorageWorld, _name: String) {
-    world.config = Some(
-        database_config().expect("the harness runs this scenario only with a configuration file"),
-    );
+    world.config = Some(scenario_config());
 }
 
 #[when("le banc de stockage exécute la grille")]
@@ -205,7 +218,7 @@ fn two_forms(world: &mut StorageWorld, first: String, second: String) {
     let profile = load("stockage-p1");
     world.facts = facts(&profile, 1000);
     world.bodies = vec![body_of(&first), body_of(&second)];
-    world.config = Some(database_config().expect("a database"));
+    world.config = Some(scenario_config());
 }
 
 #[given(regex = r#"^des faits réels du banc écrits sous la forme "(\w+)" hors de la grille$"#)]
@@ -213,7 +226,7 @@ fn witness_form(world: &mut StorageWorld, form: String) {
     let profile = load("stockage-p1");
     world.facts = facts(&profile, 1000);
     world.bodies = vec![body_of(&form)];
-    world.config = Some(database_config().expect("a database"));
+    world.config = Some(scenario_config());
 }
 
 #[given("des faits écrits dont un octet est volontairement altéré avant la relecture")]
@@ -221,7 +234,7 @@ fn tampered(world: &mut StorageWorld) {
     world.facts = facts(&load("stockage-p1"), 200);
     world.bodies = vec![Body::Bytea];
     world.tamper = Some(7);
-    world.config = Some(database_config().expect("a database"));
+    world.config = Some(scenario_config());
 }
 
 #[when("le banc de stockage relit les faits")]
@@ -323,8 +336,20 @@ fn no_measure(world: &mut StorageWorld) {
 async fn main() {
     let text = std::fs::read_to_string(FEATURE).unwrap_or_else(|e| panic!("{FEATURE}: {e}"));
     let split = split_rule(&text, database_config().is_some()).unwrap_or_else(|e| panic!("{e}"));
-    println!("{}", excluded_line(split.excluded));
-    if split.excluded > 0 {
+    let mut cli = cucumber::cli::Opts::<_, _, _, cucumber::cli::Empty>::parse_from(
+        without_libtest_options(std::env::args().collect()),
+    );
+    if cli.tags_filter.is_none() && cli.re_filter.is_none() {
+        cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
+    }
+    let rule_selected = cli.re_filter.is_some()
+        || cli
+            .tags_filter
+            .as_ref()
+            .is_none_or(|filter| filter.eval(split.tags.iter()));
+    let exclusion = exclusion(&split, rule_selected);
+    println!("{}", excluded_line(&exclusion));
+    if exclusion != g1_storage::m12::Exclusion::None {
         println!(
             "Commande qui les lance : cargo test --release -p g1_storage --test acceptance -- --tags '@wip' (fichier de configuration présent)"
         );
@@ -333,10 +358,6 @@ async fn main() {
     std::fs::create_dir_all(dir).expect("scratch directory");
     let path = dir.join("m12.feature");
     std::fs::write(&path, split.feature).expect("feature copy");
-    let mut cli = cucumber::cli::Opts::<_, _, _, cucumber::cli::Empty>::parsed();
-    if cli.tags_filter.is_none() && cli.re_filter.is_none() {
-        cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
-    }
     StorageWorld::cucumber()
         .fail_on_skipped()
         .with_cli(cli)

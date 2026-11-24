@@ -36,3 +36,17 @@ fn the_schema_refuses_another_database_a_missing_key_and_an_unknown_key() {
     unknown["sslmode"] = json!("disable");
     assert!(!valid(&schema, &unknown));
 }
+
+#[test]
+fn the_code_loads_the_shipped_example_so_its_key_names_are_the_ones_it_reads() {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("connexion-example.copy");
+    std::fs::copy(EXAMPLE, &path).expect("copy of the example");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).expect("rights");
+    let config = g1_storage::pgconfig::PgConfig::load(&path).expect("the example is loaded as is");
+    assert_eq!(config.host(), "127.0.0.1");
+    assert_eq!(config.port(), 5432);
+    assert_eq!(config.dbname(), "g1_bench");
+    assert_eq!(config.user(), "g1_bench");
+    std::fs::remove_file(&path).expect("cleanup");
+}

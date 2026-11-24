@@ -39,6 +39,10 @@ class LigneM12Tests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertNotEqual(run(text).returncode, 0)
 
+    def test_a_zero_count_fails_because_it_would_hide_the_exclusion(self):
+        text = "M12 non lancés : 0 scénario(s) (exige PostgreSQL ; fichier de configuration absent)\n"
+        self.assertNotEqual(run(text).returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

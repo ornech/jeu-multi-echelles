@@ -59,6 +59,47 @@ pub struct RoundTrip {
 pub struct Counts {
     pub bench_commits: u64,
     pub server_transactions: u64,
+    /// Statements other than `COMMIT` the bench sent during the write phase, counted by the bench.
+    pub preparation_statements: u64,
+}
+
+/// Why the server's transaction count does not back the bench's commit count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CountError {
+    /// The bench did not issue the announced number of commits.
+    Announced { expected: u64, bench: u64 },
+    /// The server consumed fewer transactions than the bench committed.
+    ServerBelowBench { bench: u64, server: u64 },
+    /// The server consumed more than the commits plus the counted preparation statements.
+    ServerAboveBound { bound: u64, server: u64 },
+}
+
+impl Counts {
+    /// BS-T11 (plan P9): the bench count is the reported value and must equal the announced one; the server
+    /// count is a bound, not an equality: at least the bench commits, at most the commits plus the
+    /// non-`COMMIT` statements the bench counted.
+    pub fn check(&self, expected: u64) -> Result<(), CountError> {
+        if self.bench_commits != expected {
+            return Err(CountError::Announced {
+                expected,
+                bench: self.bench_commits,
+            });
+        }
+        if self.server_transactions < self.bench_commits {
+            return Err(CountError::ServerBelowBench {
+                bench: self.bench_commits,
+                server: self.server_transactions,
+            });
+        }
+        let bound = self.bench_commits + self.preparation_statements;
+        if self.server_transactions > bound {
+            return Err(CountError::ServerAboveBound {
+                bound,
+                server: self.server_transactions,
+            });
+        }
+        Ok(())
+    }
 }
 
 fn regions_of(facts: &[Written]) -> Vec<u64> {
@@ -140,6 +181,7 @@ pub fn write_counting(config: &PgConfig, request: &RoundTrip) -> Result<Counts, 
         false,
     )?;
     let before = connection.next_transaction()?;
+    let others_before = connection.preparation_statements();
     write_all(
         &mut connection,
         request.writing,
@@ -151,6 +193,7 @@ pub fn write_counting(config: &PgConfig, request: &RoundTrip) -> Result<Counts, 
     Ok(Counts {
         bench_commits: connection.commits(),
         server_transactions: after - before,
+        preparation_statements: connection.preparation_statements() - others_before,
     })
 }
 

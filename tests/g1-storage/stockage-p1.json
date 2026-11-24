@@ -16,8 +16,8 @@
     "checkpoint_every": 8
   },
   "repetitions": 3,
-  "facts_target": 20000,
-  "facts_target_status": "TRIAL VALUE for the short trial: replaced by the value JF fixes after it",
+  "facts_target": 50000,
+  "facts_target_status": "FIXED BY JF on 2026-11-24 after the real short trial: 67 s for 2000 facts and 1 repetition, about 1 h 25 estimated for the full measure with 3 repetitions",
   "grid": {
     "forms": [
       "bytea",
@@ -52,7 +52,7 @@
   "statuses": {
     "params": "CHOIX FICTIF (provisoire), monde jouet",
     "repetitions": "DÉCISION DE CONCEPTION (Q4)",
-    "facts_target": "à fixer par JF",
+    "facts_target": "DÉCISION DE CONCEPTION, fixée par JF le 2026-11-24 (essai court réel : 67 s pour 2 000 faits et 1 répétition ; mesure complète estimée à 1 h 25 avec 3 répétitions)",
     "grid": "DÉCISION DE CONCEPTION",
     "copy_format": "DÉCISION DE CONCEPTION (P3)",
     "insert_parameter_limit": "RÉEL (limite du protocole, 16 bits ; P4)",

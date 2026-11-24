@@ -53,3 +53,10 @@ sudo systemctl disable postgresql
 ```
 
 Pour le relancer : `sudo systemctl enable --now postgresql`.
+
+## 4. Cible de faits, essais ignorés, schémas des tests (retour de JF du 2026-11-24)
+
+- **Cible de faits** : `facts_target` vaut 50 000 dans `tests/g1-storage/stockage-p1.json`, fixée par JF le 2026-11-24 après l'essai court réel sur PostgreSQL 19.0 natif : 67 s pour 2 000 faits et 1 répétition ; mesure complète estimée à environ 1 h 25 avec 3 répétitions. Statut : DÉCISION DE CONCEPTION. Elle remplace la valeur d'essai de 20 000.
+- **Tests sur la base** : `cargo test --release -p g1_storage -- --ignored`. Le banc d'acceptation ignore les options de libtest qu'il ne connaît pas (`--ignored`, `--include-ignored`, `--nocapture`, `--test-threads`). Les tests de la base se lancent en parallèle : chacun travaille dans un schéma à lui, `g1_storage_t_<nom du test>_<empreinte>`, jamais dans `g1_storage`, sans dépendre de `--test-threads=1`. Ces schémas sont jetables et ne sont pas supprimés à la fin des tests ; ils se suppriment avec `DROP SCHEMA ... CASCADE`.
+- **BS-T11** : le compte du banc est la valeur rapportée et doit égaler le nombre annoncé (faits ou ticks). Le recoupement par identifiants de transaction est une borne, non une égalité : serveur ≥ banc, et écart ≤ nombre d'instructions autres que `COMMIT` envoyées par le banc pendant l'écriture (`BEGIN`, écritures, `ROLLBACK`), comptées par lui. Un `COMMIT` sauté par le banc est détecté par l'écart au nombre annoncé.
+- **Ligne M12** : « M12 non lancés : N scénario(s) » compte les scénarios M12 réellement exclus.
