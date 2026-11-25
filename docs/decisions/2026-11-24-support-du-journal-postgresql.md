@@ -78,7 +78,7 @@ Source : le rapport M12 du 2026-11-24 (dossier `docs/`, fichier « rapport banc 
 - un lot s'écrit en 3 à 5 ms en synchrone ;
 - `bytea` et `json` ont la même taille et le même débit ;
 - `jsonb` modifie les octets dès le premier fait (confirme le §4) ;
-- l'autovacuum actif coûte environ 1 % (témoin à 144 667 faits/s contre environ 146 000 ; attention : le témoin porte sur `single_table`, `copy_per_tick`, 16 régions, synchrone, dont la médiane sans témoin est de 114 818 faits/s avec une forte dispersion ; la comparaison à 146 000 est donc fragile).
+- coût de l'autovacuum non mesurable avec ce témoin ; à mesurer dans M13 sur une combinaison stable.
 
 Le banc ne conclut pas (BS-I5).
 

@@ -48,6 +48,11 @@ Les faits sont les octets canoniques réels (`Fact::canonical_bytes`) produits p
 - relevé : octets avant et après, rapport de taille, temps de compression et de décompression par bloc (médiane, maximum), pour les durées de tick du profil ;
 - les faits ne contiennent pas encore d'arbre (décision `2026-11-25-granularite-et-forme-des-faits.md`) : M13c mesure les faits à plat ; l'estimation « en arbre » de la décision reste illustrative.
 
+**M13d, coût de l'autovacuum.** M12 ne l'a pas mesuré : son témoin (144 667 faits/s) est comparé à une référence dont la dispersion dépasse 20 % ; le coût de l'autovacuum n'est pas mesurable avec ce témoin.
+- une combinaison **stable**, choisie dans le rapport M12 parmi celles dont la dispersion est inférieure à 5 % (seuil du profil, DÉCISION DE CONCEPTION à valider) ;
+- mêmes faits, mêmes répétitions, avec autovacuum actif puis désactivé sur les tables du banc uniquement ;
+- relevé : faits par seconde et dispersion dans chaque cas ; la différence n'est donnée que si les intervalles de dispersion ne se recouvrent pas, sinon le rapport écrit « non mesurable ».
+
 ## 4. Commande `pg_test_fsync` à copier (pour JF)
 
 Elle mesure le temps d'écriture forcée sur le **même système de fichiers que les données** (ext4, disque système `nvme0n1p2`). Elle écrit un fichier d'essai de quelques Mo, puis le laisse ; l'exécution dure environ une minute avec 5 secondes par essai.
@@ -63,6 +68,26 @@ sudo rm /var/lib/postgresql/pg_test_fsync.out
 ```
 
 JF reporte la valeur dans `tests/g1-storage/stockage-m13.json` (statut : DÉCISION DE CONCEPTION, valeur mesurée, machine et date en note). La mesure s'applique avec `ALTER SYSTEM` puis rechargement, ou par `SET` de session si le réglage le permet ; le banc relève la valeur effectivement active.
+
+### 4 bis. Relevé de JF du 2026-11-25 et droit de régler `commit_delay`
+
+Relevé `pg_test_fsync` (PostgreSQL 19, SSD NVMe SAMSUNG MZVL2512HCJQ-00BH1), une écriture de 8 Ko :
+
+| Méthode | Opérations par seconde | µs par opération |
+|---|---|---|
+| `fdatasync` (la plus rapide, celle du serveur) | 363,9 | 2 748 |
+| `open_datasync` | | 5 153 |
+| `fsync` | | 8 309 |
+
+- **Concordance avec M12** : 364 faits/s pour une transaction par fait, validation synchrone, 1 fil. Le débit à 1 fil est donc borné par une écriture forcée par fait.
+- **`commit_delay` de M13a = 1 374 µs** (moitié de 2 748) ; `wal_sync_method = fdatasync` inchangé. Valeur à déclarer dans `stockage-m13.json` (fichier non encore créé).
+- **Droit de régler le paramètre** : `commit_delay` est réservé aux superutilisateurs et aux rôles ayant le privilège SET sur ce paramètre [@postgresqlwalconfig]. `g1_bench` ne devient pas superutilisateur. Commande à exécuter en tant que `postgres` (syntaxe `GRANT { SET | ALTER SYSTEM } ON PARAMETER paramètre TO rôle`, vérifiée dans la page GRANT de la documentation de PostgreSQL 19) :
+
+```bash
+sudo -u postgres psql -p 5432 -d g1_bench -c "GRANT SET ON PARAMETER commit_delay TO g1_bench;"
+```
+
+Le banc fixe `commit_delay` par session (`SET commit_delay = 1374`) et relève la valeur effective dans le rapport. Pour retirer le droit : `REVOKE SET ON PARAMETER commit_delay FROM g1_bench;`.
 
 ## 5. Discipline (identique à M12)
 
@@ -83,6 +108,7 @@ JF reporte la valeur dans `tests/g1-storage/stockage-m13.json` (statut : DÉCISI
 5. Les trois mesures relèvent les valeurs effectives des paramètres du serveur.
 6. Aucun verdict, aucune recommandation, aucun mot « meilleur » dans le rapport.
 7. Un test échoué laisse son schéma ; un test réussi le supprime.
+8. Pour M13d, le rapport donne, sur une combinaison stable, le débit avec et sans autovacuum et la dispersion de chaque cas, ou « non mesurable ».
 
 ## 7. Mise en œuvre proposée (non commencée)
 

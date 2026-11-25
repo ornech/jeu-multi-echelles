@@ -50,7 +50,7 @@ Les journaux infalsifiables et leurs preuves sont discutés dans [@crosby2009tam
 
 ## 5. Ordre de grandeur illustratif
 
-**Illustratif, non sourcé.** Les paramètres de ce calcul ont été inventés par Claude ; ils n'ont aucun statut de valeur du monde et ne servent à aucune règle. Les chiffres ci-dessous sont repris du compte rendu du 2026-11-25 ; les paramètres détaillés n'y sont pas consignés, le calcul est à refaire avec des données réelles (M13c) avant tout usage.
+**Illustratif, non sourcé.** Les paramètres de ce calcul ont été inventés par Claude ; ils n'ont aucun statut de valeur du monde et ne servent à aucune règle. Les chiffres ci-dessous sont repris du compte rendu du 2026-11-25 ; les paramètres sont consignés dans le script `tools/simulations/station_illustrative.py` (nécessite la bibliothèque Python zstandard ; relance : `python3 tools/simulations/station_illustrative.py --calibrated`). Le calcul est à refaire avec des données réelles (M13c) avant tout usage.
 
 Station de 1 000 personnes, par jour réel :
 
