@@ -88,3 +88,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-racine-de-hasard.md | « Graine » = mécanisme ; le générateur devient « racine de hasard » | proposée |
 | 2026-11-25-standardisation-des-modules.md | Modules de vaisseau standardisés, compatibles avec tout vaisseau (modifie systemes-vaisseau) | acceptée |
 | 2026-11-25-valeurs-de-catalogue-sans-source.md | Valeur de catalogue sans source, statut obligatoire (modifie fiction-documentee-technologique, R1) | acceptée |
+| 2026-11-25-typologie-des-regles.md | Quatre types de règles (dynamique, conséquence, information, décision d'acteur) ; faisabilité hors typologie ; statuts = paramètres | acceptée |
