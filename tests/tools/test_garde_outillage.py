@@ -10,6 +10,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 GUARD = REPO / "tools" / "garde_outillage.sh"
 
 
+TOOLCHAIN = '[toolchain]\nchannel = "1.100.0"\ntargets = ["thumbv7em-none-eabi"]\n'
 ROOT = "[profile.dev]\noverflow-checks = true\n[profile.release]\noverflow-checks = true\n[profile.test]\noverflow-checks = true\n[profile.bench]\noverflow-checks = true\n"
 
 
@@ -34,7 +35,7 @@ def run_guard(toolchain, track_lock=True, crates=None, root_manifest=ROOT):
 
 class ToolchainGuardTests(unittest.TestCase):
     def test_exact_version_and_tracked_lock_pass(self):
-        result = run_guard('[toolchain]\nchannel = "1.100.0"\n')
+        result = run_guard(TOOLCHAIN)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_missing_toolchain_file_fails(self):
@@ -43,14 +44,16 @@ class ToolchainGuardTests(unittest.TestCase):
     def test_floating_channel_fails(self):
         self.assertNotEqual(run_guard('[toolchain]\nchannel = "stable"\n').returncode, 0)
 
+    def test_missing_embedded_target_fails(self):
+        self.assertNotEqual(run_guard('[toolchain]\nchannel = "1.100.0"\n').returncode, 0)
+
     def test_untracked_lock_fails(self):
-        result = run_guard('[toolchain]\nchannel = "1.100.0"\n', track_lock=False)
+        result = run_guard(TOOLCHAIN, track_lock=False)
         self.assertNotEqual(result.returncode, 0)
 
 
 INHERITING = "[package]\nname = \"a\"\n\n[lints]\nworkspace = true\n"
 BENCH = "[package]\nname = \"g1_bench\"\n[lints.clippy]\nfloat_arithmetic = \"deny\"\n"
-TOOLCHAIN = '[toolchain]\nchannel = "1.100.0"\n'
 
 
 class LintInheritanceTests(unittest.TestCase):
@@ -78,6 +81,13 @@ class OverflowProfilesTests(unittest.TestCase):
 
 
 class LockedBuildTests(unittest.TestCase):
+    def test_kernel_builds_without_std_on_32_bit_target(self):
+        result = subprocess.run(
+            ["cargo", "build", "-p", "kernel", "--locked", "--target", "thumbv7em-none-eabi"],
+            capture_output=True, text=True, cwd=REPO,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr[-2000:])
+
     def test_workspace_builds_with_locked(self):
         result = subprocess.run(
             ["cargo", "build", "--workspace", "--locked"],

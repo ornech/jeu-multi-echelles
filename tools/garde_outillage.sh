@@ -14,6 +14,14 @@ if ! grep -Eq '^channel[[:space:]]*=[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"' rust-t
   echo "ECHEC SD-T07 : rust-toolchain.toml ne fixe pas une version exacte (x.y.z)"
   exit 1
 fi
+if ! grep -Eq '^targets[[:space:]]*=.*"thumbv7em-none-eabi"' rust-toolchain.toml; then
+  echo "ECHEC SD-T17 : rust-toolchain.toml ne déclare pas la cible thumbv7em-none-eabi"
+  exit 1
+fi
+if [ -f .github/workflows/rust.yml ] && ! grep -q 'cargo build -p kernel --locked --target thumbv7em-none-eabi' .github/workflows/rust.yml; then
+  echo "ECHEC SD-T17 : la CI ne construit pas le noyau pour thumbv7em-none-eabi"
+  exit 1
+fi
 if ! git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
   echo "ECHEC SD-T07 : Cargo.lock n'est pas suivi par git"
   exit 1
@@ -42,4 +50,4 @@ for manifest in crates/*/Cargo.toml; do
     exit 1
   fi
 done
-echo "Garde outillage : chaîne d'outils exacte, Cargo.lock suivi (SD-T07), lints hérités (SD-T12), débordements contrôlés (SD-T04) OK"
+echo "Garde outillage : chaîne d'outils exacte, Cargo.lock suivi (SD-T07), cible sans std (SD-T17), lints hérités (SD-T12), débordements contrôlés (SD-T04) OK"
