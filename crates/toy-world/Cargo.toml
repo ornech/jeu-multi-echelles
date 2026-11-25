@@ -4,6 +4,9 @@ name = "toy-world"
 version = "0.1.0"
 edition = "2024"
 
+[lints]
+workspace = true
+
 [dependencies]
 kernel = { path = "../kernel" }
 serde = { version = "1.0.229", features = ["derive"] }

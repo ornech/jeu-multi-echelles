@@ -24,3 +24,6 @@ rcgen = "=0.14.10"
 
 [dev-dependencies]
 kernel = { path = "../kernel", features = ["test-support"] }
+
+[lints]
+workspace = true

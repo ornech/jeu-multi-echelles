@@ -21,3 +21,6 @@ kernel = { path = "../kernel" }
 server = { path = "../server" }
 world = { path = "../world" }
 rcgen = "=0.14.10"
+
+[lints]
+workspace = true

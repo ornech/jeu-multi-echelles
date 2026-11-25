@@ -1,3 +1,11 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+
+# Lints inherited by every crate through `[lints] workspace = true` (SD-I6, SD-T12).
+# Exception: g1_bench, see its Cargo.toml.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+float_arithmetic = "deny"

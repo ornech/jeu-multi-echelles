@@ -2,7 +2,7 @@
 //! CD-T01, CD-T02, CD-T04, CD-T05, CD-T06. The oracle is the tree-based path
 //! (`to_value` then `Value::to_bytes`), kept for this purpose only (CD-I5).
 //! CD-T03 (frozen reference) is in `canonical_reference.rs`, CD-T07 in
-//! `canonical_alloc.rs`.
+//! `crates/g1_bench/tests/canonical_alloc.rs`.
 
 mod common;
 
