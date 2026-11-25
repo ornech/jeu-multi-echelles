@@ -92,3 +92,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-admission-des-regles.md | Admission d'une règle : propriétés déclarées, propriétaire unique par variable, paramètres de donnée, versions datées | acceptée |
 | 2026-11-25-source-et-citation-des-regles.md | Source et statut déclarés par forme et par paramètre ; règles liées par type de fait, jamais par nom | acceptée |
 | 2026-11-25-decisions-pnj-par-regle.md | Les décisions des PNJ sont des faits émis par des règles du moteur ; les joueurs restent en intentions (modifie format-des-faits) | acceptée |
+| 2026-11-25-catalogue-des-types-de-faits.md | Un type de fait par phénomène, évolution par version du type ; règles en fichiers du dépôt chargées comme faits de définition | acceptée |
