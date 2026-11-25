@@ -209,7 +209,7 @@ Propriétés communes : visibilité, coût, légalité par juridiction, gravité
 
 | # | Exigence | Problème évité | Références |
 | --- | --- | --- | --- |
-| A1 | Hasard à compteur : tirage = f(graine, entité, région ou bulle, tick local, type de tirage) | parties non rejouables | [@salmon2011parallel] |
+| A1 | Hasard à compteur : tirage = f(racine de hasard, entité, région ou bulle, tick local, type de tirage) | parties non rejouables | [@salmon2011parallel] |
 | A2 | Entiers ou virgule fixe pour ce qui se compte ; invariants de conservation testés | création ou perte par arrondi | [@kahan1965further] |
 | A3 | Multi-résolution : cohortes loin des joueurs, individus à proximité | coût, incohérence entre échelles | [@davis1998multiresolution] |
 | A4 | Évaluation paresseuse des régimes temporels | mises à jour inutiles | — |

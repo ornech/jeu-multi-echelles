@@ -41,7 +41,7 @@ Proposition de largeurs de champ, **proposition, à valider par JF** (aucune sp�
 
 | Champ | 4×32 (compteur 128 bits, clé 64 bits) | 4×64 (compteur 256 bits, clé 128 bits) |
 | --- | --- | --- |
-| graine | 64 (clé entière) | 64 (clé, 64 bits restants à zéro ou réservés) |
+| racine de hasard | 64 (clé entière) | 64 (clé, 64 bits restants à zéro ou réservés) |
 | entité | 32 | 64 |
 | contexte : genre + identifiant | 1 + 15 = 16 | 8 + 56 = 64 |
 | tick local | 50 | 64 |
@@ -66,7 +66,7 @@ Faits relevés : les règles de départage classiques (identifiant de l'émetteu
 | Aucune règle de jeu sans source | COMPATIBLE (technique) |
 | Ne jamais inventer une référence | COMPATIBLE SOUS CONDITION (entrées `a-verifier` ; titre confirmé par le texte WSC lu le 2026-11-21 ; pages, DOI et éditeur non lus) |
 | Canal = faits, jamais coefficients | NON VÉRIFIÉ |
-| Noyau déterministe, hasard à compteur sans état global | INCOMPATIBLE (tel que publié : flux de PRNG à état par processus logique, avec retour arrière ; ce n'est pas un hasard à compteur indexé par (graine, entité, contexte, tick, type)) |
+| Noyau déterministe, hasard à compteur sans état global | INCOMPATIBLE (tel que publié : flux de PRNG à état par processus logique, avec retour arrière ; ce n'est pas un hasard à compteur indexé par (racine de hasard, entité, contexte, tick, type)) |
 | Entiers pour ce qui se compte | COMPATIBLE (les valeurs de départage ne se comptent pas) ; mais contraire à HC-I4 et HC-I6 de `hasard-a-compteur.md` (réels, pas entiers) |
 | Logique séparée de l'affichage | COMPATIBLE |
 | Actions = combinaisons de primitives | NON VÉRIFIÉ (sans objet apparent) |

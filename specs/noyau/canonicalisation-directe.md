@@ -32,7 +32,7 @@ Cette spécification fait écrire les octets canoniques **directement**, sans ar
 
 | Id | Invariant | Énoncé | Type |
 | --- | --- | --- | --- |
-| CD-T01 | CD-I1 | Sur N graines, les octets directs égalent ceux de l'ancien chemin pour des faits de tous les types, des états et un en-tête. | propriété |
+| CD-T01 | CD-I1 | Sur N racines de hasard, les octets directs égalent ceux de l'ancien chemin pour des faits de tous les types, des états et un en-tête. | propriété |
 | CD-T02 | CD-I1, CD-I3 | Pour des valeurs aux clés produites dans des ordres différents (permutation des champs d'entrée), les octets sont identiques entre eux et à l'oracle. | propriété |
 | CD-T03 | CD-I1 | Un jeu d'octets et d'empreintes de référence, figé dans le dépôt, est reproduit exactement (les empreintes antérieures à ce changement restent valides). | exemple |
 | CD-T04 | CD-I2 | Un flottant, des octets, un `i128`, une clé non textuelle sont refusés avec la même erreur que l'oracle, à toute profondeur (l'`i128` est refusé aujourd'hui : `Custom("i128 is not supported")`). | négatif |

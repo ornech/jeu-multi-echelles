@@ -85,3 +85,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-depart-membre-organisation.md | Le joueur commence membre de l'organisation qu'il choisit (modifie point-de-depart-capitaine) | proposée |
 | 2026-11-25-graines-plan-et-executants.md | Graine = plan d'étapes avec exécutants et conditions de bifurcation (modifie mecanisme-graines) | proposée |
 | 2026-11-25-franchissement-porte-g1.md | Franchissement de la porte G1 : critères révisés, preuve et état de chacun, M13 reportée, restes de la phase 1 avec destination, mise à jour de la feuille de route | acceptée |
+| 2026-11-25-racine-de-hasard.md | « Graine » = mécanisme ; le générateur devient « racine de hasard » | proposée |

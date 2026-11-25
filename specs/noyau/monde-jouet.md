@@ -20,13 +20,13 @@ Hors périmètre, à cause du gel des décisions du 2026-11-23 : graines, statut
 | A1 hasard à compteur | architecture §12 | `docs/decisions/2026-11-21-hasard-ordre-et-identifiants.md` |
 | A2 conservation | architecture §8 | `specs/noyau/conservation.md` |
 | A4, A6, A7 temps, rejeu, exécution sans interface | architecture §5, §12 | `docs/decisions/2026-11-20-rythme-et-temps.md` |
-| Porte G1 : même graine = même journal ; rejeu depuis instantané = rejeu complet ; conservation sur 10 ans × 20 graines | `docs/feuille-de-route.md` | `docs/decisions/2026-11-22-methode-juste-a-temps.md` §2 D6 |
+| Porte G1 : même racine de hasard = même journal ; rejeu depuis instantané = rejeu complet ; conservation sur 10 ans × 20 racines de hasard | `docs/feuille-de-route.md` | `docs/decisions/2026-11-22-methode-juste-a-temps.md` §2 D6 |
 
 ## 3. Entrées et sorties
 
 | Sens | Nom | Contenu |
 | --- | --- | --- |
-| entrée | paramètres | graine ; nombre de régions R ; détenteurs par région H ; solde initial par unité ; probabilités d'action en ppm ; durée du tick par région ; nombre de ticks à exécuter. Lus en données de test, jamais en dur dans le code |
+| entrée | paramètres | racine de hasard ; nombre de régions R ; détenteurs par région H ; solde initial par unité ; probabilités d'action en ppm ; durée du tick par région ; nombre de ticks à exécuter. Lus en données de test, jamais en dur dans le code |
 | entrée | unités | deux unités de test, `toy-a` et `toy-b`, indivisibles, jamais additionnées (CO-T10) |
 | entrée | motifs | deux motifs de création et de destruction de test (CO-T18) |
 | sortie | journal | un journal chaîné par région (`journal-et-instantanes.md`), faits des trois types ci-dessous |
@@ -47,7 +47,7 @@ Pour chaque région, à chaque tick, dans cet ordre :
 
 1. Le moteur du monde établit les détenteurs actifs du tick : ceux dont le tirage « activité » (ppm) réussit. Les détenteurs inactifs ne coûtent rien (pas de tirage d'ordre, pas de fait).
 2. Les détenteurs actifs sont triés par la clé « ordre-tick » du hasard à compteur ; égalité : identifiant croissant.
-3. Chaque détenteur actif, dans cet ordre, tire son action : transfert (destination et unité tirées dans la même région, montant tiré entre 1 et son solde de l'unité), création ou destruction (motif tiré). Tout tirage passe par la clé complète (graine, détenteur, région, tick local, type de tirage, indice) ; aucun générateur à état.
+3. Chaque détenteur actif, dans cet ordre, tire son action : transfert (destination et unité tirées dans la même région, montant tiré entre 1 et son solde de l'unité), création ou destruction (motif tiré). Tout tirage passe par la clé complète (racine de hasard, détenteur, région, tick local, type de tirage, indice) ; aucun générateur à état.
 4. Un transfert dont le montant dépasse le solde au moment du traitement, ou dont la source est vide, est refusé et ne produit aucun fait ; la région reste identique (CO-I6). Une destruction ne dépasse jamais le solde, par le même contrôle.
 5. À l'instant d'un instantané et à l'arrêt, le moteur inscrit `region.checkpointed`, dernier fait du tick (`temps-logique-et-ticks.md` TL-I7).
 
@@ -66,25 +66,25 @@ Les détenteurs du monde jouet n'émettent pas de faits : ce sont des entités q
 
 ## 6. Critères d'acceptation
 
-Les critères reportés sont repris tels qu'ils figurent dans leur spécification d'origine ; N est un paramètre de test (au moins 20 graines, D5).
+Les critères reportés sont repris tels qu'ils figurent dans leur spécification d'origine ; N est un paramètre de test (au moins 20 racines de hasard, D5).
 
 | Id | Exigence ou porte | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
 | HC-T09 | MJ-I7 | Ajouter une entité qui tire du hasard ne modifie aucun tirage des autres entités (comparaison des clés et des valeurs tirées, pas des faits dérivés des soldes). | métamorphique |
-| TL-T09 | G1 | Deux exécutions de même graine, sur N graines, produisent la même suite de temps du monde et de ticks locaux pour chaque région. | porte |
-| JI-T04 | G1 | Deux exécutions de même graine, sur N graines, produisent des journaux identiques octet par octet. | porte |
+| TL-T09 | G1 | Deux exécutions de même racine de hasard, sur N racines de hasard, produisent la même suite de temps du monde et de ticks locaux pour chaque région. | porte |
+| JI-T04 | G1 | Deux exécutions de même racine de hasard, sur N racines de hasard, produisent des journaux identiques octet par octet. | porte |
 | CO-T13 | CO-I2 | Ajouter des transferts internes à somme nulle ne modifie aucune somme par unité. | métamorphique |
-| MJ-T01 | MJ-I3, CO-T11 | Sur N graines et la durée du banc, le bilan de chaque unité est nul à chaque tick. | porte |
-| MJ-T02 | MJ-I4 | Aucun solde négatif n'apparaît sur N graines ; une tentative de transfert supérieur au solde est refusée et laisse la région identique. | négatif |
+| MJ-T01 | MJ-I3, CO-T11 | Sur N racines de hasard et la durée du banc, le bilan de chaque unité est nul à chaque tick. | porte |
+| MJ-T02 | MJ-I4 | Aucun solde négatif n'apparaît sur N racines de hasard ; une tentative de transfert supérieur au solde est refusée et laisse la région identique. | négatif |
 | MJ-T03 | MJ-I5, CO-T12 | Le bilan reconstruit par rejeu complet est identique au bilan de génération. | porte |
-| MJ-T04 | MJ-I6, CO-T12 | Pour un instantané pris à un tick tiré, le rejeu depuis l'instantané donne le même état et le même bilan que le rejeu complet, sur N graines. | porte, métamorphique |
+| MJ-T04 | MJ-I6, CO-T12 | Pour un instantané pris à un tick tiré, le rejeu depuis l'instantané donne le même état et le même bilan que le rejeu complet, sur N racines de hasard. | porte, métamorphique |
 | MJ-T05 | JI-I2 | Altérer un fait du journal d'une exécution est détecté et désigné à la vérification de la chaîne. | négatif |
 | MJ-T06 | MJ-I8 | Exécuter une seule région ou toutes les régions donne le même journal pour cette région. | métamorphique |
 | MJ-T07 | CO-T10, CO-T17, CO-T18 | Une unité ou un motif inconnu, une quantité hors unité et l'addition de deux unités sont refusés à l'inscription. | négatif |
 | MJ-T08 | MJ-I1 | Une exécution reproduite avec l'horloge système falsifiée (avance, recul, gel) donne le même journal (reprend TL-T02 sur ce monde). | métamorphique |
 | MJ-T09 | A7 | L'exécution tourne sans interface ni serveur : seul le noyau et le monde jouet sont liés. | négatif |
 
-Un test de reproductibilité (même graine, même résultat) accompagne chaque fonction de simulation écrite pour ce monde (`.claude/rules/noyau.md`).
+Un test de reproductibilité (même racine de hasard, même résultat) accompagne chaque fonction de simulation écrite pour ce monde (`.claude/rules/noyau.md`).
 
 ## 7. Cas limites
 
@@ -118,7 +118,7 @@ JF a délégué ces choix, avec pour exigence que le résultat soit à la hauteu
 - **D2 (ex-D2)** Phase 1 : le moteur du monde fait agir les détenteurs, dans une seule fonction isolée et marquée provisoire. Le journal, lui, ne reçoit que des faits. Le remplacement par des intentions validées se fait sans toucher au journal ni à la conservation.
 - **D3 (ex-D3)** Pas d'échange entre régions dans le monde jouet. Ce sujet relève de la spécification du temps (TL-I6, TL-T08), à traiter avant l'étape 15.
 - **D4 (ex-Q4)** Provenance exclue ; spécifiée avec le module de conservation (étape 12).
-- **D5 (ex-Q5)** Tests courants : 20 graines, durée courte. Le banc G1 (étape 15) fixe ses propres valeurs, à partir de la feuille de route.
+- **D5 (ex-Q5)** Tests courants : 20 racines de hasard, durée courte. Le banc G1 (étape 15) fixe ses propres valeurs, à partir de la feuille de route.
 - **D6 (ex-Q6)** Paramètres de test en JSON sous `tests/toy-world/`, lus par le harnais, jamais par le noyau.
 
 ## 10. Questions ouvertes

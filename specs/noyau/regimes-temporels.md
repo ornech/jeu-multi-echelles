@@ -75,16 +75,16 @@ Les quatre premiers portent les identifiants de `temps-logique-et-ticks.md` (§5
 
 | Id | Invariant | Énoncé | Type |
 | --- | --- | --- | --- |
-| TL-T04 | RT-I1 | Pour N graines, lire une dissipation à chaque tick ou une seule fois à la fin donne la même valeur, au même entier ; la lecture n'écrit rien (l'empreinte d'état est inchangée par les lectures). | métamorphique |
+| TL-T04 | RT-I1 | Pour N racines de hasard, lire une dissipation à chaque tick ou une seule fois à la fin donne la même valeur, au même entier ; la lecture n'écrit rien (l'empreinte d'état est inchangée par les lectures). | métamorphique |
 | TL-T05 | A4, RT-I1 | Avancer l'horloge d'une région de 10 ans du monde, avec 10 000 variables en dissipation et aucune lecture, laisse le compteur d'évaluations à 0 ; lire une variable le porte à 1. | propriété |
-| TL-T06 | RT-I3 | Pour N graines, une accumulation ne change entre deux instants que s'il existe un fait qui la modifie dans l'intervalle ; la valeur finale est la somme des variations des faits. | propriété |
-| TL-T12 | RT-I4 | Pour des valeurs d'ancrage, des demi-vies et des instants tirés (N graines), la valeur lue diffère d'au plus une unité d'une référence en précision arbitraire ; cas d'angle : `V_max`, `Δ = 0`, `Δ = H`, `Δ = n·H` pour plusieurs `n`, `Δ = H − 1`, `H = 1`, `H` de 10 ans. | propriété |
+| TL-T06 | RT-I3 | Pour N racines de hasard, une accumulation ne change entre deux instants que s'il existe un fait qui la modifie dans l'intervalle ; la valeur finale est la somme des variations des faits. | propriété |
+| TL-T12 | RT-I4 | Pour des valeurs d'ancrage, des demi-vies et des instants tirés (N racines de hasard), la valeur lue diffère d'au plus une unité d'une référence en précision arbitraire ; cas d'angle : `V_max`, `Δ = 0`, `Δ = H`, `Δ = n·H` pour plusieurs `n`, `Δ = H − 1`, `H = 1`, `H` de 10 ans. | propriété |
 | RT-T01 | RT-I4 | Table : `c_j² = c_{j−1}` à la précision de `Q0.64` pour `j = 1..48`, avec `c_0 = 1/2`. | exemple |
 | RT-T02 | RT-I5 | Signe et module : `lue(−v) = −lue(v)` ; module lu ≤ module d'ancrage ; 0 reste 0. | propriété |
 | RT-T03 | RT-I2 | Réancrage : après un fait de variation, la valeur d'ancrage est la valeur lue à l'instant du fait plus la variation, et une lecture suivante équivaut à une lecture directe depuis ce nouvel ancrage. | propriété |
 | RT-T04 | RT-I6, RT-I7 | Refus typés : demi-vie 0, lecture antérieure à l'ancrage, ancrage au-delà de `V_max`, dépassement d'une accumulation en `i64`, intervalle dont le calcul déborderait (`Δ` maximal de 63 bits). | négatif |
 | RT-T05 | RT-I8 | Rejeu : le rejeu complet et le rejeu depuis un instantané redonnent les mêmes ancrages et valeurs d'accumulation, donc les mêmes lectures à un instant donné. | propriété |
-| RT-T06 | RT-I6 | Reproductibilité : mêmes faits, mêmes lectures, sur N graines, deux exécutions. | propriété |
+| RT-T06 | RT-I6 | Reproductibilité : mêmes faits, mêmes lectures, sur N racines de hasard, deux exécutions. | propriété |
 
 **Référence en précision arbitraire de TL-T12.** Elle est écrite **dans le test**, indépendante de la méthode (par exemple développement en série de `2^(−x)` sur des entiers à plusieurs centaines de bits, avec une borne d'erreur propre). Aucune bibliothèque de grands nombres n'est ajoutée au noyau ; l'ajout d'une dépendance de développement est une question pour JF (Q3).
 

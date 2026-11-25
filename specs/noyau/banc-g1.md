@@ -17,7 +17,7 @@ Le banc répond à une question : **le noyau, tel qu'il est conçu, peut-il fair
 | --- | --- | --- |
 | Porte G1 : 100 000 entités ; rejeu complet au moins aussi rapide que la génération ; rejeu depuis un instantané d'un mois en une minute au plus | `docs/feuille-de-route.md` | `docs/decisions/2026-11-22-methode-juste-a-temps.md` |
 | Modèle de charge (100 000 entités, 1 fait par entité et par heure du monde, 3 faits de perception par fait du monde, 500 octets par fait, k = 24) | architecture §12 | `docs/decisions/2026-11-20-format-des-faits.md` §4, `2026-11-20-valeur-de-k.md` |
-| Conservation sur 10 ans × 20 graines (version d'un an en intégration continue) | `specs/noyau/conservation.md` | `docs/decisions/2026-11-22-methode-juste-a-temps.md` |
+| Conservation sur 10 ans × 20 racines de hasard (version d'un an en intégration continue) | `specs/noyau/conservation.md` | `docs/decisions/2026-11-22-methode-juste-a-temps.md` |
 | Indicateur de coût mémoire des pierres tombales (EN-T28) | `specs/noyau/entites.md` | feuille de route, étape 13 |
 | Le noyau ne dépend pas du banc ; le banc peut lire l'horloge | `specs/noyau/structure-du-depot.md` SD-I10, SD-T09 | `docs/decisions/2026-11-21-noyau-no-std.md` |
 
@@ -25,7 +25,7 @@ Le banc répond à une question : **le noyau, tel qu'il est conçu, peut-il fair
 
 | Sens | Nom | Contenu |
 | --- | --- | --- |
-| entrée | profil de charge | graine ; nombre de régions R ; détenteurs par région H ; probabilités d'action (ppm) ; durée du tick de région ; nombre de ticks ; intervalle d'instantané. Fichier de données sous `tests/g1-bench/`, jamais codé en dur |
+| entrée | profil de charge | racine de hasard ; nombre de régions R ; détenteurs par région H ; probabilités d'action (ppm) ; durée du tick de région ; nombre de ticks ; intervalle d'instantané. Fichier de données sous `tests/g1-bench/`, jamais codé en dur |
 | entrée | machine de référence | description consignée par le rapport : modèle du processeur, cœurs physiques, threads, mémoire, disque, système (voir D1) |
 | sortie | rapport | un fichier JSON canonique par exécution (mesures de la section 4, profil, machine, version du dépôt) et un résumé en Markdown dans `docs/` |
 | sortie | échelle | pour chaque taille du plan de la section 5 : la mesure et le facteur limitant (calcul, mémoire, stockage ou coût du monde jouet) |
@@ -43,7 +43,7 @@ Chaque mesure est répétée au moins 5 fois ; le rapport donne la médiane, le 
 | M5 | rejeu avec lecture : faits relus depuis un fichier, si l'interface du noyau le permet sans le modifier (voir Q2) | faits/s |
 | M6 | mémoire : octets par fait conservé, octets par détenteur de l'état, pic de la résidence | octets |
 | M7 | stockage : octets par fait sérialisé, taille d'un instantané par détenteur | octets |
-| M8 | conservation : bilan nul à chaque tick, sur N graines et la durée du banc | réussite / échec |
+| M8 | conservation : bilan nul à chaque tick, sur N racines de hasard et la durée du banc | réussite / échec |
 | M9 | déterminisme : mêmes paramètres, mêmes journaux octet par octet, en séquentiel et en parallèle | réussite / échec |
 | M10 | rapport de charge : débit nécessaire pour tenir le modèle de charge en temps réel (k = 24) à E entités, comparé au débit mesuré | rapport sans unité |
 | M11 | vérification du préfixe : `verify_prefix` sur la région de chaque instantané, séquentiellement puis en parallèle (une région par thread, côté appelant), pour chaque nombre de threads du profil ; faits du préfixe par seconde et facteur d'accélération | faits/s, facteur d'accélération |
@@ -64,7 +64,7 @@ Le banc exécute le profil à plusieurs tailles pour établir ce qui limite, san
 
 - **BG-I1** Le banc ne modifie aucun fichier de `crates/kernel` ni de `crates/toy-world` ; il n'en lit que l'interface publique. Mécaniquement : **aucun commit ne modifie à la fois le banc (`crates/g1_bench`, `tests/g1-bench/`) et le noyau ou le monde jouet (`crates/kernel`, `crates/toy-world`)**. Ce que le banc mesure est donc toujours un état du noyau décidé et commité à part, jamais ajusté dans le commit du banc.
 - **BG-I2** Le noyau ne dépend pas du banc (SD-I10).
-- **BG-I3** Aucune valeur du profil ni de la machine n'est codée en dur ; le rapport consigne tout ce qui est nécessaire pour rejouer la mesure (profil, graine, version du dépôt).
+- **BG-I3** Aucune valeur du profil ni de la machine n'est codée en dur ; le rapport consigne tout ce qui est nécessaire pour rejouer la mesure (profil, racine de hasard, version du dépôt).
 - **BG-I4** Une mesure de durée n'est jamais calculée à partir d'une exécution dont le résultat a échoué à M8 ou M9.
 - **BG-I5** Le banc ne produit aucune conclusion de franchissement : il rapporte, JF décide.
 - **BG-I6** Le rapport consigne l'état du dépôt (`version.modified`), lu **une seule fois, avant la première mesure** du lot : les fichiers que le banc écrit ensuite ne comptent pas. `version.reproducible` vaut vrai seulement si le commit est connu et l'arbre propre ; sinon faux, et le résumé Markdown porte la mention « NON REPRODUCTIBLE ». Le banc mesure quand même : il signale, il ne refuse pas.
@@ -93,8 +93,8 @@ Le banc exécute le profil à plusieurs tailles pour établir ce qui limite, san
 | BG-T14a | M11 | Au palier P1, le rapport donne, pour la vérification du préfixe, le nombre de faits du préfixe, la durée séquentielle et la durée par nombre de threads, chacune avec médiane, minimum et maximum, et le facteur d'accélération au meilleur nombre de threads. | propriété |
 | BG-T14b | M11, BG-I4 | Quand l'instantané est confronté au FactLog d'une autre région, la vérification du préfixe est refusée et les durées de M11 sont exclues des mesures. | négatif |
 | BG-T02 | BG-I2, SD-I10 | `cargo tree -p kernel` ne contient pas `g1_bench`. | propriété |
-| BG-T03 | M8 | Sur N graines et la durée du profil, le bilan de chaque unité est nul à chaque tick, au palier P1. | porte |
-| BG-T04 | M9 | Deux exécutions de même graine, en séquentiel puis en parallèle, donnent des journaux identiques octet par octet, au palier P1. | porte |
+| BG-T03 | M8 | Sur N racines de hasard et la durée du profil, le bilan de chaque unité est nul à chaque tick, au palier P1. | porte |
+| BG-T04 | M9 | Deux exécutions de même racine de hasard, en séquentiel puis en parallèle, donnent des journaux identiques octet par octet, au palier P1. | porte |
 | BG-T05 | M3 | Le rejeu complet reproduit l'état de génération (empreinte d'état) et son débit est consigné. | porte |
 | BG-T06 | M4 | Le rejeu depuis un instantané donne le même état que le rejeu complet, et son débit est consigné. | porte |
 | BG-T07 | BG-I3 | Le rapport JSON contient profil, machine, version du dépôt et mesures avec médiane, minimum et maximum ; un profil modifié change le rapport. | propriété |

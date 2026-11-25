@@ -47,7 +47,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 
 | Id | Exigence ou porte | Test | Nature |
 | --- | --- | --- | --- |
-| CO-T01 | CO-I2 | Pour N graines et 100 000 transferts aléatoires, la somme des soldes par unité est inchangée à l'entier près. | propriété |
+| CO-T01 | CO-I2 | Pour N racines de hasard et 100 000 transferts aléatoires, la somme des soldes par unité est inchangée à l'entier près. | propriété |
 | CO-T02 | CO-I3 | Après chaque opération d'une suite aléatoire, la somme des montants par affaire de chaque détenteur égale son solde. | propriété |
 | CO-T03 | CO-I4 | Pour x, a, b tirés au hasard, la somme des parts prélevées égale exactement l'arrondi entier prescrit de x·a/b. | propriété |
 | CO-T04 | CO-I4 | Une égalité de restes entre deux affaires est résolue en faveur de l'identifiant d'affaire croissant, sur N permutations de l'ordre d'entrée. | métamorphique |
@@ -58,7 +58,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 | CO-T08 | CO-I1 | Le noyau ne contient aucun type flottant dans le chemin des quantités comptées (vérification statique ou balayage des schémas). | négatif |
 | CO-T09 | CO-I8 | Une étiquette hors des deux décidées est refusée à l'inscription du fait. | négatif |
 | CO-T10 | A2 | Crédits et biens : tenter d'additionner deux unités différentes est refusé. | négatif |
-| CO-T11 | G1 « conservation sur la longue exécution » | Sur 10 ans du monde × 20 graines (version d'un an en intégration continue), le bilan de conservation de chaque unité est nul à chaque tick. | porte |
+| CO-T11 | G1 « conservation sur la longue exécution » | Sur 10 ans du monde × 20 racines de hasard (version d'un an en intégration continue), le bilan de conservation de chaque unité est nul à chaque tick. | porte |
 | CO-T12 | G1 + rejeu | Le bilan reconstruit par rejeu complet et par rejeu depuis un instantané est identique au bilan de génération. | porte, métamorphique |
 | CO-T14 | CO-I9 | Créer, échoir et solder des obligations aléatoires ne modifie aucun solde ; seul le paiement, un transfert, en modifie. | propriété |
 | CO-T15 | CO-I9 | Les créances et les dettes étant stockées séparément (sinon le test est tautologique), pour chaque unité, après toute suite aléatoire d'opérations, somme des créances = somme des dettes. | propriété |
@@ -88,7 +88,7 @@ Crédits et biens ne sont jamais additionnés. Les quantités sont des entiers d
 - **Q6** Dette : fermée par décision de JF du 2026-11-21. Aucun solde négatif (CO-I6 absolue) ; nouvel objet « obligation » (débiteur, créancier, montant, unité, échéance, statut, bénéficiaire du paiement). Plainte, opposabilité, réputation du débiteur et enquête sur le créancier : phase 2, source à trouver ; aucune règle de jeu dans cette spécification.
 - **Q7** Détenteurs ventilés : fermée par décision de JF du 2026-11-21. Suivi d'origine pour tous les comptes de crédits (personnages, factions, stations).
 - **Q8** Compensation de sommation : sans objet, tout est entier ; [@kahan1965further] n'est utile que pour un cas flottant, exclu ici. À confirmer par la validation de la spécification.
-- **Q9** Glossaire : « graine », « tirage », « empreinte », « obligation » et « en-tête de journal » sont ajoutés au glossaire (`docs/glossaire.md`).
+- **Q9** Glossaire : « racine de hasard », « tirage », « empreinte », « obligation » et « en-tête de journal » sont ajoutés au glossaire (`docs/glossaire.md`).
 
 ## 8. Sources
 

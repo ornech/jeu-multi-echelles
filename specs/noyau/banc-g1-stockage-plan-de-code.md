@@ -63,7 +63,7 @@ Marque `PROVISIONAL(g1-storage)` dans un champ `_provisional` (comme `tests/toy-
 | Champ | Contenu | Statut |
 | --- | --- | --- |
 | `name` | `stockage-p1` | — |
-| `params` | paramètres du monde jouet (`Params`, mêmes champs que `tests/g1-bench/p1-petit.json`) : **au moins 16 régions**, graine, ticks, détenteurs | CHOIX FICTIF (provisoire), monde jouet |
+| `params` | paramètres du monde jouet (`Params`, mêmes champs que `tests/g1-bench/p1-petit.json`) : **au moins 16 régions**, racine de hasard, ticks, détenteurs | CHOIX FICTIF (provisoire), monde jouet |
 | `repetitions` | 3 | DÉCISION DE CONCEPTION (Q4) |
 | `facts_target` | nombre de faits écrits par exécution, identique dans les 72 combinaisons : **valeur fixée par JF après l'essai court** | à fixer par JF |
 | `grid` | listes des cinq paramètres : formes, organisations, écritures, validations, régions parallèles | DÉCISION DE CONCEPTION |

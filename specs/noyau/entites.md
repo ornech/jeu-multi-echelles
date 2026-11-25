@@ -71,13 +71,13 @@ Exigences propres au composant (numérotées EN-E, à valider) :
 
 ## 5. Critères d'acceptation
 
-N (nombre de graines pour les tests métamorphiques) : Q11. Les seuils numériques sont ouverts (Q7, Q11) ; les tests ci-dessous les prennent en paramètre.
+N (nombre de racines de hasard pour les tests métamorphiques) : Q11. Les seuils numériques sont ouverts (Q7, Q11) ; les tests ci-dessous les prennent en paramètre.
 
 | Id | Exigence ou porte | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
 | `EN-T01` | EN-E01, EN-I1 | L'identifiant 2^64 − 1 est accepté ; une valeur qui exigerait 65 bits est refusée, sans troncature. | négatif |
-| `EN-T02` | EN-E02, EN-I2 | Sur N graines, après M créations et disparitions, aucun identifiant n'apparaît deux fois dans l'histoire du journal. | métamorphique |
-| `EN-T03` | EN-E03, EN-I3 | Deux exécutions de même graine et mêmes intentions allouent les mêmes identifiants dans le même ordre. | propriété |
+| `EN-T02` | EN-E02, EN-I2 | Sur N racines de hasard, après M créations et disparitions, aucun identifiant n'apparaît deux fois dans l'histoire du journal. | métamorphique |
+| `EN-T03` | EN-E03, EN-I3 | Deux exécutions de même racine de hasard et mêmes intentions allouent les mêmes identifiants dans le même ordre. | propriété |
 | `EN-T04` | EN-I3, EN-E13 | Le même scénario, régions traitées dans deux ordres d'exécution différents, alloue les mêmes blocs et les mêmes identifiants. | métamorphique |
 | `EN-T05` | EN-E04, EN-I2 | Après la disparition d'une entité, mille créations suivantes n'allouent jamais son identifiant. | propriété |
 | `EN-T06` | EN-E05 | L'épuisement de la plage d'allocation est refusé, état inchangé, refus au journal de sécurité, aucun fait au journal rejoué. | négatif |
@@ -95,7 +95,7 @@ N (nombre de graines pour les tests métamorphiques) : Q11. Les seuils numériqu
 | `EN-T22` | EN-I11 | Après disparition, aucun composant ni aucune échéance ne subsiste pour l'identifiant. | propriété |
 | `EN-T23` | EN-E12, EN-I10 | Aucun type de composant ni de fait d'entité ne déclare de champ chaîne affichable (contrôle de schéma). | négatif |
 | `EN-T24` | EN-E06 | Aucune table d'entités n'utilise de structure hachée (contrôle statique, règle D2/no_std). | négatif |
-| `EN-T25` | A1, porte G1 | Même graine, même journal d'entités sur N graines. | porte |
+| `EN-T25` | A1, porte G1 | Même racine de hasard, même journal d'entités sur N racines de hasard. | porte |
 | `EN-T27` | EN-I12 | Après création de nombreuses régions, aucun identifiant n'est dupliqué et aucun bloc n'en recouvre un autre ; si une fusion de régions existe un jour (la décision sur les régions n'en parle pas), les blocs des deux régions sont conservés. | propriété |
 | `EN-T28` | Q4 | Coût mémoire de la pierre tombale (identifiant, tick, motif), pour 100 000 entités disparues, mesuré au banc d'essai G1 (estimation de 20 à 30 octets non mesurée). | propriété |
 | `EN-T29` | EN-E14 | Plusieurs régions créées dans le même tick reçoivent leurs blocs par identifiant de région croissant, quel que soit l'ordre d'exécution. | métamorphique |
@@ -119,7 +119,7 @@ Questions fermées par décision de JF (2026-11-21, sauf mention) :
 - **Q4** Pierre tombale : identifiant, tick de disparition, motif (entiers). Coût à mesurer au banc G1 (EN-T28), purge décidée après mesure.
 - **Q5** Entité active d'un tick : union de l'échéance, du fait reçu et de la variable paresseuse ; seule l'échéance est obligatoire en G1 (EN-E10). Index : table ordonnée (tick d'échéance, identifiant), reconstruite depuis l'instantané (EN-T21). Constat à valider, sans trancher : aucun texte lu n'établit que l'instant de franchissement d'une variable paresseuse est calculable directement (`temps-logique-et-ticks.md`, TL-T07, Q4).
 - **Q7** Maximum d'entités par région : paramétrable en données ; refus sans modification d'état, au journal de sécurité hors rejeu ; valeur fixée après le premier banc d'essai.
-- **Q11** Même N de graines que les autres composants du noyau (`hasard-a-compteur.md`).
+- **Q11** Même N de racines de hasard que les autres composants du noyau (`hasard-a-compteur.md`).
 - **Q12** Entité sans composant : autorisée, jamais active d'elle-même ; sa disparition est un fait comme les autres.
 - **Q13** L'instantané contient les tables de composants et les échéances ; l'index est reconstruit.
 

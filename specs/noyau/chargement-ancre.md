@@ -50,7 +50,7 @@ L'état chargé est donc authentifié de bout en bout sans lire le préfixe. Ce 
 
 | Id | Invariant | Énoncé | Type |
 | --- | --- | --- | --- |
-| CA-T01 | CA-I4 | Sur N graines, l'état chargé égale celui du rejeu complet et de l'ancien chargement. | propriété |
+| CA-T01 | CA-I4 | Sur N racines de hasard, l'état chargé égale celui du rejeu complet et de l'ancien chargement. | propriété |
 | CA-T02 | CA-I1 | Le nombre de faits lus au chargement ne dépend pas de la longueur du préfixe (journaux de préfixes de longueurs différentes, même suite). | propriété |
 | CA-T03 | CA-I2, CA-I4 | Altérer un octet d'un fait de la suite est refusé en désignant ce fait. | négatif |
 | CA-T04 | CA-I2 | Une tête attendue différente de celle de la chaîne est refusée. | négatif |
@@ -58,9 +58,9 @@ L'état chargé est donc authentifié de bout en bout sans lire le préfixe. Ce 
 | CA-T06 | CA-I3 | Un instantané confronté au FactLog d'une autre région est refusé ; un instantané dont le point de contrôle désigne un fait qui n'en est pas un est refusé. | négatif |
 | CA-T07 | CA-I5 | Le résultat du chargement indique que le préfixe n'est pas vérifié ; il ne se confond pas avec un résultat de vérification complète. | exemple |
 | CA-T08 | CA-I6 | Altérer un fait du préfixe n'est pas détecté au chargement, ne change pas l'état chargé, et est détecté par la vérification du préfixe en désignant ce fait. | négatif |
-| CA-T09 | CA-I6 | Chargement réussi plus vérification du préfixe réussie, sur N graines, équivalent à l'ancienne vérification complète. | propriété |
+| CA-T09 | CA-I6 | Chargement réussi plus vérification du préfixe réussie, sur N racines de hasard, équivalent à l'ancienne vérification complète. | propriété |
 | CA-T10 | CA-I7 | Le point de contrôle est trouvé dans un journal de plusieurs ticks, au premier, au dernier et à un tick intermédiaire. | exemple |
-| CA-T11 | CA-I2 | Deux exécutions de même graine donnent le même résultat ; une rupture est toujours attribuée au même fait. | propriété |
+| CA-T11 | CA-I2 | Deux exécutions de même racine de hasard donnent le même résultat ; une rupture est toujours attribuée au même fait. | propriété |
 
 ## 6. Décisions
 

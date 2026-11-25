@@ -22,7 +22,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - Chaque valeur du monde déclare son statut : RÉEL, PROJECTION, FICTION DOCUMENTÉE PROVISOIRE, SOURCE À VÉRIFIER, DÉCISION DE CONCEPTION ou CHOIX FICTIF.
 - Toute simplification est marquée provisoire : champ `provisoire` et phénomène qui la remplacera dans les données, étiquette `@simplification` dans le `.feature`. La règle est écrite sous sa forme définitive ; seule son entrée vient d'une source provisoire, remplaçable sans toucher au reste.
 - Le canal transporte des faits horodatés, jamais des coefficients. Seul le moteur du monde calcule les conséquences.
-- Le noyau est déterministe : hasard à compteur (graine, entité, région ou bulle, tick local, type de tirage), jamais de générateur à état global.
+- Le noyau est déterministe : hasard à compteur (racine de hasard, entité, région ou bulle, tick local, type de tirage), jamais de générateur à état global.
 - Ce qui se compte (monnaie, effectifs, stocks) est en entiers ou virgule fixe ; les lois de conservation sont testées.
 - La logique est séparée de l'affichage ; le noyau tourne sans interface.
 - Les actions sont des combinaisons de primitives (voir l'architecture), jamais des actions scriptées.

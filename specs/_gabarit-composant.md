@@ -27,7 +27,7 @@ Propriétés vraies en tout état du composant. Chacune est numérotée (`<préf
 
 ## 5. Critères d'acceptation
 
-Un critère est un test exécutable décrit en une phrase : une propriété, ou un test métamorphique sur N graines (N : paramètre de la question ouverte correspondante).
+Un critère est un test exécutable décrit en une phrase : une propriété, ou un test métamorphique sur N racines de hasard (N : paramètre de la question ouverte correspondante).
 
 | Id | Exigence ou porte | Test (une phrase) | Nature |
 | --- | --- | --- | --- |

@@ -47,7 +47,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | refus de calcul de dissipation / d'accumulation | `DecayError` / `AccumulationError` |
 | table des constantes `2^(−2^(−j))` de la dissipation (constantes mathématiques) | `DECAY_TABLE` |
 | module maximal d'une valeur d'ancrage (`2^40`) | `DECAY_VALUE_MAX` |
-| graine | `Seed` |
+| racine de hasard (valeur initiale du hasard à compteur ; ancien « graine ») | `RandomRoot` |
+| graine (suite d'actions autonome suivant un plan d'étapes, `docs/decisions/2026-11-23-mecanisme-graines.md`) | identifiant à définir avant tout code |
 | tirage (hasard à compteur) | `Draw` |
 | cohorte | `Cohort` |
 | matérialisation (d'un individu) | `Materialization` |
