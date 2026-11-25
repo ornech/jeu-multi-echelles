@@ -11,7 +11,7 @@ fresh_copy() {
   rm -rf "$tmp/ws"
   mkdir -p "$tmp/ws/crates"
   cp -r "$root/crates/kernel" "$tmp/ws/crates/kernel"
-  cp "$root/rust-toolchain.toml" "$root/Cargo.lock" "$tmp/ws/"
+  cp "$root/rust-toolchain.toml" "$root/rustfmt.toml" "$root/Cargo.lock" "$tmp/ws/"
   # Same workspace lints as the repository, kernel only.
   sed 's#^members = .*#members = ["crates/kernel"]#' "$root/Cargo.toml" > "$tmp/ws/Cargo.toml"
 }
@@ -34,6 +34,20 @@ for faulty in float_arithmetic unsafe_block unsafe_allow; do
   fi
 done
 
+# SD-T12: a badly formatted file fails `cargo fmt --all --check`; the healthy copy passes it.
+fresh_copy
+fmt_check() {
+  (cd "$tmp/ws" && cargo fmt --all --check >"$tmp/out" 2>&1)
+}
+if ! fmt_check; then
+  echo "ECHEC SD-T12 : la copie saine du noyau échoue à cargo fmt --check"; cat "$tmp/out"; exit 1
+fi
+cp "$root/tests/negative/badly_formatted.rs" "$tmp/ws/crates/kernel/src/badly_formatted.rs"
+printf 'pub mod badly_formatted;\n' >> "$tmp/ws/crates/kernel/src/lib.rs"
+if fmt_check; then
+  echo "ECHEC SD-T12 : un fichier mal formaté passe cargo fmt --check"; exit 1
+fi
+
 # SD-T03: an overflow at run time fails the release tests. Only the faulty test is run (filter
 # "overflows") and the heavy dev-dependencies are cut from the copy; serde_json stays so that the
 # unit tests of the kernel compile.
@@ -54,4 +68,4 @@ fi
 if ! grep -q "overflow" "$tmp/out"; then
   echo "ECHEC SD-T03 : l'échec n'est pas un débordement"; cat "$tmp/out"; exit 1
 fi
-echo "Garde lints : flottants, unsafe dans le noyau et débordement refusés (SD-T01, SD-T03, SD-T06) OK"
+echo "Garde lints : flottants, unsafe dans le noyau et débordement refusés et format refusés (SD-T01, SD-T03, SD-T06, SD-T12) OK"
