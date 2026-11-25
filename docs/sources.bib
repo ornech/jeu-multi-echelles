@@ -1981,3 +1981,88 @@
   note   = {Page consultée le 2026-11-24 : pour les versions 18 et suivantes, le volume de données se monte sur /var/lib/postgresql (PGDATA : /var/lib/postgresql/<version>/docker). Corrige la spécification banc-g1-stockage.md §8 (réponse de JF, Q-P2). Métadonnées et passage à contrôler.},
   status = {a-verifier}
 }
+
+@article{elnozahy2002rollback,
+  author  = {Elnozahy, E. N. and Alvisi, Lorenzo and Wang, Yi-Min and Johnson, David B.},
+  title   = {A survey of rollback-recovery protocols in message-passing systems},
+  journal = {ACM Computing Surveys},
+  volume  = {34},
+  number  = {3},
+  pages   = {375--408},
+  year    = {2002},
+  note    = {Citée de mémoire (journalisation des messages, validation des sorties, reprise après panne) ; métadonnées à vérifier.},
+  status  = {a-verifier}
+}
+
+@misc{richardsonoutbox,
+  author = {Richardson, Chris},
+  title  = {Pattern: Transactional outbox},
+  howpublished = {microservices.io},
+  note   = {Citée de mémoire ; adresse exacte et date de consultation à compléter.},
+  status = {a-verifier}
+}
+
+@misc{postgresqlwalconfig,
+  author = {{PostgreSQL Global Development Group}},
+  title  = {Documentation de PostgreSQL : configuration du WAL (points de contrôle, commit_delay, commit_siblings) et fiabilité du WAL},
+  howpublished = {postgresql.org/docs},
+  note   = {Citée de mémoire ; version, chapitre et pages à vérifier. Sert aussi pour pg_test_fsync (réglage de commit_delay).},
+  status = {a-verifier}
+}
+
+@misc{postgresqlvacuum,
+  author = {{PostgreSQL Global Development Group}},
+  title  = {Documentation de PostgreSQL : VACUUM et nettoyage régulier (MVCC, autovacuum)},
+  howpublished = {postgresql.org/docs},
+  note   = {Citée de mémoire ; version et chapitre à vérifier.},
+  status = {a-verifier}
+}
+
+@misc{postgresqlbgwriter,
+  author = {{PostgreSQL Global Development Group}},
+  title  = {Documentation de PostgreSQL : processus d'écriture en arrière-plan (background writer) et paramètres associés},
+  howpublished = {postgresql.org/docs},
+  note   = {Citée de mémoire ; version et chapitre à vérifier.},
+  status = {a-verifier}
+}
+
+@misc{valvepredictionvdc,
+  author = {{Valve Developer Community}},
+  title  = {Prediction},
+  howpublished = {developer.valvesoftware.com},
+  note   = {Citée de mémoire (prédiction côté client, réconciliation avec le serveur) ; adresse et date de consultation à compléter.},
+  status = {a-verifier}
+}
+
+@misc{paradoxvictoriapops,
+  author = {{Paradox Interactive}},
+  title  = {Victoria (série de jeux de stratégie) : population en groupes (« POP »)},
+  howpublished = {Documentation et wiki du jeu (à préciser)},
+  note   = {Citée de mémoire ; titre exact, version du jeu et adresse à retrouver. Sert uniquement de pratique comparable (masses regroupées), pas de règle.},
+  status = {a-verifier}
+}
+
+@misc{merkle1980protocols,
+  author = {Merkle, Ralph C.},
+  title  = {Protocols for Public Key Cryptosystems},
+  howpublished = {Proceedings of the IEEE Symposium on Security and Privacy},
+  year   = {1980},
+  note   = {Citée de mémoire, telle que référencée par le livre blanc de Bitcoin ; pages et éditeur à vérifier.},
+  status = {a-verifier}
+}
+
+@misc{nakamoto2008bitcoin,
+  author = {Nakamoto, Satoshi},
+  title  = {Bitcoin: A Peer-to-Peer Electronic Cash System},
+  year   = {2008},
+  note   = {Citée de mémoire ; §7 « Reclaiming Disk Space » (élagage d'un arbre de hachage) ; adresse à compléter.},
+  status = {a-verifier}
+}
+
+@misc{rfc9162,
+  author = {Laurie, Ben and Messeri, Eran and Stradling, Rob},
+  title  = {RFC 9162: Certificate Transparency Version 2.0},
+  year   = {2021},
+  note   = {Citée de mémoire ; remplace la RFC 6962 ; auteurs et année à vérifier.},
+  status = {a-verifier}
+}

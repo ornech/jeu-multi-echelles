@@ -1,0 +1,2174 @@
+{
+  "autovacuum_during_measure": "désactivé",
+  "autovacuum_note": "coût réel sous-estimé : l'autovacuum est désactivé pendant la mesure",
+  "combinations": [
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 365,
+        "median": 364,
+        "min": 363
+      },
+      "m12b_tick_max_ns": {
+        "max": 667508296,
+        "median": 659858930,
+        "min": 592273172
+      },
+      "m12b_tick_median_ns": {
+        "max": 135529548,
+        "median": 135275702,
+        "min": 135212593
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 775,
+        "median": 775,
+        "min": 771
+      },
+      "m12b_tick_max_ns": {
+        "max": 1088936595,
+        "median": 1061579811,
+        "min": 1034787098
+      },
+      "m12b_tick_median_ns": {
+        "max": 257152218,
+        "median": 256148059,
+        "min": 255516767
+      },
+      "m12c_index_bytes_per_million": 64741624,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 3105,
+        "median": 3026,
+        "min": 3024
+      },
+      "m12b_tick_max_ns": {
+        "max": 1060339393,
+        "median": 1040704050,
+        "min": 1024770385
+      },
+      "m12b_tick_median_ns": {
+        "max": 260499337,
+        "median": 258603011,
+        "min": 252090950
+      },
+      "m12c_index_bytes_per_million": 70103660,
+      "m12c_table_bytes_per_million": 433133381,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 12034,
+        "median": 11771,
+        "min": 11387
+      },
+      "m12b_tick_max_ns": {
+        "max": 49356644,
+        "median": 22985479,
+        "min": 22849101
+      },
+      "m12b_tick_median_ns": {
+        "max": 4145973,
+        "median": 4108562,
+        "min": 4101875
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 32918,
+        "median": 32096,
+        "min": 27023
+      },
+      "m12b_tick_max_ns": {
+        "max": 39063327,
+        "median": 38408941,
+        "min": 32776310
+      },
+      "m12b_tick_median_ns": {
+        "max": 7209799,
+        "median": 5896416,
+        "min": 5894365
+      },
+      "m12c_index_bytes_per_million": 64940218,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 19987,
+        "median": 19780,
+        "min": 19448
+      },
+      "m12b_tick_max_ns": {
+        "max": 193229270,
+        "median": 179637754,
+        "min": 162389526
+      },
+      "m12b_tick_median_ns": {
+        "max": 37721189,
+        "median": 36516184,
+        "min": 35962966
+      },
+      "m12c_index_bytes_per_million": 69905066,
+      "m12c_table_bytes_per_million": 433133381,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 17691,
+        "median": 17001,
+        "min": 15978
+      },
+      "m12b_tick_max_ns": {
+        "max": 41879807,
+        "median": 41499477,
+        "min": 5640343
+      },
+      "m12b_tick_median_ns": {
+        "max": 2957736,
+        "median": 2951682,
+        "min": 2936257
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 39452,
+        "median": 39382,
+        "min": 38724
+      },
+      "m12b_tick_max_ns": {
+        "max": 41764140,
+        "median": 41339301,
+        "min": 40475867
+      },
+      "m12b_tick_median_ns": {
+        "max": 5086022,
+        "median": 5082136,
+        "min": 4991517
+      },
+      "m12c_index_bytes_per_million": 65138812,
+      "m12c_table_bytes_per_million": 432339006,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 111320,
+        "median": 87958,
+        "min": 82459
+      },
+      "m12b_tick_max_ns": {
+        "max": 69243140,
+        "median": 59632212,
+        "min": 48471573
+      },
+      "m12b_tick_median_ns": {
+        "max": 5927873,
+        "median": 5640128,
+        "min": 5372222
+      },
+      "m12c_index_bytes_per_million": 70302254,
+      "m12c_table_bytes_per_million": 432736193,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 176649,
+        "median": 164720,
+        "min": 164147
+      },
+      "m12b_tick_max_ns": {
+        "max": 15060282,
+        "median": 7063874,
+        "min": 1619964
+      },
+      "m12b_tick_median_ns": {
+        "max": 273599,
+        "median": 270747,
+        "min": 268450
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 465492,
+        "median": 459541,
+        "min": 360779
+      },
+      "m12b_tick_max_ns": {
+        "max": 23777601,
+        "median": 2975022,
+        "min": 2926515
+      },
+      "m12b_tick_median_ns": {
+        "max": 376355,
+        "median": 371840,
+        "min": 370788
+      },
+      "m12c_index_bytes_per_million": 64145842,
+      "m12c_table_bytes_per_million": 432339006,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 268731,
+        "median": 237712,
+        "min": 222169
+      },
+      "m12b_tick_max_ns": {
+        "max": 31071877,
+        "median": 27424725,
+        "min": 22011419
+      },
+      "m12b_tick_median_ns": {
+        "max": 1746265,
+        "median": 1686397,
+        "min": 1521889
+      },
+      "m12c_index_bytes_per_million": 70302254,
+      "m12c_table_bytes_per_million": 432736193,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 18018,
+        "median": 17822,
+        "min": 16732
+      },
+      "m12b_tick_max_ns": {
+        "max": 42266966,
+        "median": 41420049,
+        "min": 40460487
+      },
+      "m12b_tick_median_ns": {
+        "max": 2960882,
+        "median": 2843446,
+        "min": 2819575
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 38491,
+        "median": 38073,
+        "min": 37207
+      },
+      "m12b_tick_max_ns": {
+        "max": 45732538,
+        "median": 43518445,
+        "min": 42699138
+      },
+      "m12b_tick_median_ns": {
+        "max": 5259697,
+        "median": 5215982,
+        "min": 5212402
+      },
+      "m12c_index_bytes_per_million": 65337406,
+      "m12c_table_bytes_per_million": 432339006,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 124381,
+        "median": 114818,
+        "min": 101988
+      },
+      "m12b_tick_max_ns": {
+        "max": 51350524,
+        "median": 41939553,
+        "min": 40684448
+      },
+      "m12b_tick_median_ns": {
+        "max": 5391369,
+        "median": 5369874,
+        "min": 5285738
+      },
+      "m12c_index_bytes_per_million": 70500848,
+      "m12c_table_bytes_per_million": 440679951,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 242021,
+        "median": 229975,
+        "min": 181607
+      },
+      "m12b_tick_max_ns": {
+        "max": 16299725,
+        "median": 14059695,
+        "min": 9840740
+      },
+      "m12b_tick_median_ns": {
+        "max": 194845,
+        "median": 175480,
+        "min": 174348
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 421863,
+        "median": 400069,
+        "min": 398566
+      },
+      "m12b_tick_max_ns": {
+        "max": 43350702,
+        "median": 41171783,
+        "min": 34184236
+      },
+      "m12b_tick_median_ns": {
+        "max": 266579,
+        "median": 263661,
+        "min": 252466
+      },
+      "m12c_index_bytes_per_million": 64741624,
+      "m12c_table_bytes_per_million": 432339006,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 235313,
+        "median": 232420,
+        "min": 204484
+      },
+      "m12b_tick_max_ns": {
+        "max": 46648722,
+        "median": 42914455,
+        "min": 41023137
+      },
+      "m12b_tick_median_ns": {
+        "max": 1889017,
+        "median": 1636773,
+        "min": 1162636
+      },
+      "m12c_index_bytes_per_million": 70302254,
+      "m12c_table_bytes_per_million": 438694012,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 368,
+        "median": 365,
+        "min": 356
+      },
+      "m12b_tick_max_ns": {
+        "max": 762455776,
+        "median": 703676356,
+        "min": 685429250
+      },
+      "m12b_tick_median_ns": {
+        "max": 137666718,
+        "median": 135383811,
+        "min": 133975508
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 768,
+        "median": 766,
+        "min": 766
+      },
+      "m12b_tick_max_ns": {
+        "max": 1086436190,
+        "median": 1060583881,
+        "min": 1056577387
+      },
+      "m12b_tick_median_ns": {
+        "max": 257275706,
+        "median": 257007878,
+        "min": 256234348
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 3100,
+        "median": 3055,
+        "min": 2952
+      },
+      "m12b_tick_max_ns": {
+        "max": 1094386565,
+        "median": 1051124768,
+        "min": 1025014178
+      },
+      "m12b_tick_median_ns": {
+        "max": 263380109,
+        "median": 255984969,
+        "min": 253364936
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 11954,
+        "median": 11615,
+        "min": 10970
+      },
+      "m12b_tick_max_ns": {
+        "max": 30949556,
+        "median": 23577870,
+        "min": 17489750
+      },
+      "m12b_tick_median_ns": {
+        "max": 4259438,
+        "median": 4159900,
+        "min": 4155281
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 33406,
+        "median": 33249,
+        "min": 32805
+      },
+      "m12b_tick_max_ns": {
+        "max": 36613663,
+        "median": 31118108,
+        "min": 29240974
+      },
+      "m12b_tick_median_ns": {
+        "max": 5944709,
+        "median": 5864394,
+        "min": 5789362
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 52417,
+        "median": 52394,
+        "min": 51572
+      },
+      "m12b_tick_max_ns": {
+        "max": 144700160,
+        "median": 134552230,
+        "min": 134040205
+      },
+      "m12b_tick_median_ns": {
+        "max": 10427021,
+        "median": 10384395,
+        "min": 9943871
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 18373,
+        "median": 17666,
+        "min": 17590
+      },
+      "m12b_tick_max_ns": {
+        "max": 8245733,
+        "median": 8123059,
+        "min": 5390584
+      },
+      "m12b_tick_median_ns": {
+        "max": 2891044,
+        "median": 2872310,
+        "min": 2832738
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 40878,
+        "median": 40438,
+        "min": 40415
+      },
+      "m12b_tick_max_ns": {
+        "max": 12163515,
+        "median": 11710382,
+        "min": 7930849
+      },
+      "m12b_tick_median_ns": {
+        "max": 5131055,
+        "median": 5086924,
+        "min": 5036517
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 145211,
+        "median": 142713,
+        "min": 132189
+      },
+      "m12b_tick_max_ns": {
+        "max": 24452692,
+        "median": 23508964,
+        "min": 21727041
+      },
+      "m12b_tick_median_ns": {
+        "max": 5699482,
+        "median": 5269223,
+        "min": 5207739
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 179308,
+        "median": 162487,
+        "min": 162303
+      },
+      "m12b_tick_max_ns": {
+        "max": 5973650,
+        "median": 5498251,
+        "min": 1711123
+      },
+      "m12b_tick_median_ns": {
+        "max": 270000,
+        "median": 267865,
+        "min": 267701
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 517349,
+        "median": 511474,
+        "min": 471773
+      },
+      "m12b_tick_max_ns": {
+        "max": 6095577,
+        "median": 2052592,
+        "min": 1998020
+      },
+      "m12b_tick_median_ns": {
+        "max": 363973,
+        "median": 344333,
+        "min": 341567
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 610942,
+        "median": 430527,
+        "min": 310186
+      },
+      "m12b_tick_max_ns": {
+        "max": 19671933,
+        "median": 9806735,
+        "min": 8685639
+      },
+      "m12b_tick_median_ns": {
+        "max": 2111497,
+        "median": 1294352,
+        "min": 815818
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 17788,
+        "median": 17549,
+        "min": 15642
+      },
+      "m12b_tick_max_ns": {
+        "max": 8187812,
+        "median": 8003851,
+        "min": 6676920
+      },
+      "m12b_tick_median_ns": {
+        "max": 3182092,
+        "median": 2858105,
+        "min": 2847841
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 39922,
+        "median": 39897,
+        "min": 39265
+      },
+      "m12b_tick_max_ns": {
+        "max": 10303545,
+        "median": 9794932,
+        "min": 9710486
+      },
+      "m12b_tick_median_ns": {
+        "max": 5284385,
+        "median": 5163446,
+        "min": 5122529
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 147804,
+        "median": 146087,
+        "min": 144234
+      },
+      "m12b_tick_max_ns": {
+        "max": 16072044,
+        "median": 15812544,
+        "min": 14216011
+      },
+      "m12b_tick_median_ns": {
+        "max": 5332185,
+        "median": 5296779,
+        "min": 5215035
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 267470,
+        "median": 263809,
+        "min": 253461
+      },
+      "m12b_tick_max_ns": {
+        "max": 4182371,
+        "median": 4024357,
+        "min": 3669340
+      },
+      "m12b_tick_median_ns": {
+        "max": 182579,
+        "median": 172778,
+        "min": 172034
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 663978,
+        "median": 641273,
+        "min": 619538
+      },
+      "m12b_tick_max_ns": {
+        "max": 3916221,
+        "median": 3802557,
+        "min": 2583208
+      },
+      "m12b_tick_median_ns": {
+        "max": 258789,
+        "median": 255441,
+        "min": 245061
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "m12a_facts_per_second": {
+        "max": 394750,
+        "median": 380935,
+        "min": 369101
+      },
+      "m12b_tick_max_ns": {
+        "max": 14932362,
+        "median": 13385895,
+        "min": 12134471
+      },
+      "m12b_tick_median_ns": {
+        "max": 1658795,
+        "median": 1641946,
+        "min": 1606360
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 367,
+        "median": 361,
+        "min": 359
+      },
+      "m12b_tick_max_ns": {
+        "max": 685596180,
+        "median": 670115209,
+        "min": 593549818
+      },
+      "m12b_tick_median_ns": {
+        "max": 136579800,
+        "median": 135584792,
+        "min": 133933546
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 777,
+        "median": 767,
+        "min": 766
+      },
+      "m12b_tick_max_ns": {
+        "max": 1143068527,
+        "median": 1080496606,
+        "min": 1059087412
+      },
+      "m12b_tick_median_ns": {
+        "max": 257957513,
+        "median": 257759373,
+        "min": 254186430
+      },
+      "m12c_index_bytes_per_million": 64741624,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 3130,
+        "median": 3006,
+        "min": 2999
+      },
+      "m12b_tick_max_ns": {
+        "max": 1042975273,
+        "median": 1036027339,
+        "min": 1026314925
+      },
+      "m12b_tick_median_ns": {
+        "max": 262165070,
+        "median": 260782460,
+        "min": 251609601
+      },
+      "m12c_index_bytes_per_million": 70103660,
+      "m12c_table_bytes_per_million": 434722133,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 11334,
+        "median": 11313,
+        "min": 10980
+      },
+      "m12b_tick_max_ns": {
+        "max": 28654969,
+        "median": 22743136,
+        "min": 19291466
+      },
+      "m12b_tick_median_ns": {
+        "max": 4425240,
+        "median": 4382300,
+        "min": 4377537
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 31088,
+        "median": 30745,
+        "min": 30690
+      },
+      "m12b_tick_max_ns": {
+        "max": 32834853,
+        "median": 32254274,
+        "min": 30054552
+      },
+      "m12b_tick_median_ns": {
+        "max": 6334610,
+        "median": 6305755,
+        "min": 6205397
+      },
+      "m12c_index_bytes_per_million": 65138812,
+      "m12c_table_bytes_per_million": 432537600,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 52101,
+        "median": 51139,
+        "min": 49317
+      },
+      "m12b_tick_max_ns": {
+        "max": 142136647,
+        "median": 120474348,
+        "min": 107117191
+      },
+      "m12b_tick_median_ns": {
+        "max": 12434382,
+        "median": 11606147,
+        "min": 11407308
+      },
+      "m12c_index_bytes_per_million": 70103660,
+      "m12c_table_bytes_per_million": 433530569,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 16707,
+        "median": 15086,
+        "min": 14258
+      },
+      "m12b_tick_max_ns": {
+        "max": 10519860,
+        "median": 9617344,
+        "min": 9395771
+      },
+      "m12b_tick_median_ns": {
+        "max": 3088105,
+        "median": 3054068,
+        "min": 3054025
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 41297,
+        "median": 40883,
+        "min": 40672
+      },
+      "m12b_tick_max_ns": {
+        "max": 14832378,
+        "median": 14327698,
+        "min": 13929593
+      },
+      "m12b_tick_median_ns": {
+        "max": 5039786,
+        "median": 5009978,
+        "min": 5004711
+      },
+      "m12c_index_bytes_per_million": 65138812,
+      "m12c_table_bytes_per_million": 432339006,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 147291,
+        "median": 146202,
+        "min": 129509
+      },
+      "m12b_tick_max_ns": {
+        "max": 16408465,
+        "median": 14886624,
+        "min": 12656799
+      },
+      "m12b_tick_median_ns": {
+        "max": 5436356,
+        "median": 5373434,
+        "min": 5361358
+      },
+      "m12c_index_bytes_per_million": 70302254,
+      "m12c_table_bytes_per_million": 435913696,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 122319,
+        "median": 115259,
+        "min": 113472
+      },
+      "m12b_tick_max_ns": {
+        "max": 7712430,
+        "median": 6941894,
+        "min": 2425198
+      },
+      "m12b_tick_median_ns": {
+        "max": 397450,
+        "median": 396839,
+        "min": 395779
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 331595,
+        "median": 321950,
+        "min": 313741
+      },
+      "m12b_tick_max_ns": {
+        "max": 9702360,
+        "median": 3533745,
+        "min": 3341493
+      },
+      "m12b_tick_median_ns": {
+        "max": 521119,
+        "median": 512447,
+        "min": 506028
+      },
+      "m12c_index_bytes_per_million": 64940218,
+      "m12c_table_bytes_per_million": 432339006,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 394631,
+        "median": 346420,
+        "min": 271975
+      },
+      "m12b_tick_max_ns": {
+        "max": 30813467,
+        "median": 24654899,
+        "min": 10236111
+      },
+      "m12b_tick_median_ns": {
+        "max": 2085303,
+        "median": 1658969,
+        "min": 1607815
+      },
+      "m12c_index_bytes_per_million": 70302254,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 18046,
+        "median": 16035,
+        "min": 15060
+      },
+      "m12b_tick_max_ns": {
+        "max": 12188084,
+        "median": 7160152,
+        "min": 6786101
+      },
+      "m12b_tick_median_ns": {
+        "max": 3156751,
+        "median": 2999463,
+        "min": 2850981
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 39675,
+        "median": 39351,
+        "min": 38989
+      },
+      "m12b_tick_max_ns": {
+        "max": 11839094,
+        "median": 10645153,
+        "min": 7998206
+      },
+      "m12b_tick_median_ns": {
+        "max": 5286423,
+        "median": 5283251,
+        "min": 5175584
+      },
+      "m12c_index_bytes_per_million": 64543030,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 144976,
+        "median": 144259,
+        "min": 137506
+      },
+      "m12b_tick_max_ns": {
+        "max": 18704402,
+        "median": 11009869,
+        "min": 9576818
+      },
+      "m12b_tick_median_ns": {
+        "max": 5586034,
+        "median": 5501426,
+        "min": 5473630
+      },
+      "m12c_index_bytes_per_million": 69905066,
+      "m12c_table_bytes_per_million": 442864484,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 244646,
+        "median": 242480,
+        "min": 229521
+      },
+      "m12b_tick_max_ns": {
+        "max": 3108633,
+        "median": 1240709,
+        "min": 1233329
+      },
+      "m12b_tick_median_ns": {
+        "max": 201394,
+        "median": 198358,
+        "min": 196933
+      },
+      "m12c_index_bytes_per_million": 40910351,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 512074,
+        "median": 383367,
+        "min": 351488
+      },
+      "m12b_tick_max_ns": {
+        "max": 46939790,
+        "median": 40796018,
+        "min": 3428781
+      },
+      "m12b_tick_median_ns": {
+        "max": 295100,
+        "median": 287966,
+        "min": 279438
+      },
+      "m12c_index_bytes_per_million": 64741624,
+      "m12c_table_bytes_per_million": 432140412,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 517982,
+        "median": 498575,
+        "min": 393704
+      },
+      "m12b_tick_max_ns": {
+        "max": 13999106,
+        "median": 13791710,
+        "min": 8435836
+      },
+      "m12b_tick_median_ns": {
+        "max": 1103154,
+        "median": 778894,
+        "min": 615223
+      },
+      "m12c_index_bytes_per_million": 70302254,
+      "m12c_table_bytes_per_million": 432339006,
+      "m12d_round_trip": "réussite",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 365,
+        "median": 362,
+        "min": 361
+      },
+      "m12b_tick_max_ns": {
+        "max": 701015078,
+        "median": 657986483,
+        "min": 636729148
+      },
+      "m12b_tick_median_ns": {
+        "max": 136745408,
+        "median": 136132302,
+        "min": 134044715
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 776,
+        "median": 768,
+        "min": 768
+      },
+      "m12b_tick_max_ns": {
+        "max": 1110913718,
+        "median": 1069397724,
+        "min": 1054448649
+      },
+      "m12b_tick_median_ns": {
+        "max": 257926369,
+        "median": 256941183,
+        "min": 255027995
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 3137,
+        "median": 3077,
+        "min": 3020
+      },
+      "m12b_tick_max_ns": {
+        "max": 1060081326,
+        "median": 1047011398,
+        "min": 995686014
+      },
+      "m12b_tick_median_ns": {
+        "max": 259354567,
+        "median": 255061798,
+        "min": 251129140
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 11130,
+        "median": 11128,
+        "min": 10256
+      },
+      "m12b_tick_max_ns": {
+        "max": 46610992,
+        "median": 24706569,
+        "min": 24229823
+      },
+      "m12b_tick_median_ns": {
+        "max": 4606019,
+        "median": 4419142,
+        "min": 4408250
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 31353,
+        "median": 30651,
+        "min": 30513
+      },
+      "m12b_tick_max_ns": {
+        "max": 33681639,
+        "median": 33545209,
+        "min": 32219393
+      },
+      "m12b_tick_median_ns": {
+        "max": 6251837,
+        "median": 6240734,
+        "min": 6161560
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 49564,
+        "median": 48726,
+        "min": 48207
+      },
+      "m12b_tick_max_ns": {
+        "max": 155803913,
+        "median": 148930984,
+        "min": 145064654
+      },
+      "m12b_tick_median_ns": {
+        "max": 11211835,
+        "median": 11053190,
+        "min": 10770253
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 16632,
+        "median": 16204,
+        "min": 15733
+      },
+      "m12b_tick_max_ns": {
+        "max": 11353708,
+        "median": 11042956,
+        "min": 10995281
+      },
+      "m12b_tick_median_ns": {
+        "max": 3230637,
+        "median": 3137992,
+        "min": 3084060
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 39320,
+        "median": 39033,
+        "min": 38935
+      },
+      "m12b_tick_max_ns": {
+        "max": 17473966,
+        "median": 14747751,
+        "min": 14642771
+      },
+      "m12b_tick_median_ns": {
+        "max": 5295215,
+        "median": 5229035,
+        "min": 5216828
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 141441,
+        "median": 138310,
+        "min": 131968
+      },
+      "m12b_tick_max_ns": {
+        "max": 29575395,
+        "median": 27138434,
+        "min": 15861643
+      },
+      "m12b_tick_median_ns": {
+        "max": 5349449,
+        "median": 5309683,
+        "min": 5283571
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 116818,
+        "median": 112536,
+        "min": 108684
+      },
+      "m12b_tick_max_ns": {
+        "max": 8282161,
+        "median": 8116579,
+        "min": 8112883
+      },
+      "m12b_tick_median_ns": {
+        "max": 402297,
+        "median": 401122,
+        "min": 401020
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 362663,
+        "median": 330069,
+        "min": 312876
+      },
+      "m12b_tick_max_ns": {
+        "max": 8668719,
+        "median": 8545613,
+        "min": 2748777
+      },
+      "m12b_tick_median_ns": {
+        "max": 503584,
+        "median": 485903,
+        "min": 483247
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 278741,
+        "median": 271849,
+        "min": 267788
+      },
+      "m12b_tick_max_ns": {
+        "max": 30872931,
+        "median": 28988188,
+        "min": 26913653
+      },
+      "m12b_tick_median_ns": {
+        "max": 2395596,
+        "median": 2336655,
+        "min": 2267333
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 17729,
+        "median": 17639,
+        "min": 16784
+      },
+      "m12b_tick_max_ns": {
+        "max": 8599129,
+        "median": 8460750,
+        "min": 7536591
+      },
+      "m12b_tick_median_ns": {
+        "max": 2923338,
+        "median": 2782245,
+        "min": 2760274
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 40609,
+        "median": 39105,
+        "min": 38810
+      },
+      "m12b_tick_max_ns": {
+        "max": 11664254,
+        "median": 10282200,
+        "min": 9816895
+      },
+      "m12b_tick_median_ns": {
+        "max": 5413705,
+        "median": 5305073,
+        "min": 5070490
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 141471,
+        "median": 140528,
+        "min": 140250
+      },
+      "m12b_tick_max_ns": {
+        "max": 16911349,
+        "median": 16687467,
+        "min": 16358596
+      },
+      "m12b_tick_median_ns": {
+        "max": 5497686,
+        "median": 5475202,
+        "min": 5432108
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 242853,
+        "median": 228100,
+        "min": 203754
+      },
+      "m12b_tick_max_ns": {
+        "max": 4421804,
+        "median": 4176329,
+        "min": 1262870
+      },
+      "m12b_tick_median_ns": {
+        "max": 204983,
+        "median": 202467,
+        "min": 201546
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 1,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 555587,
+        "median": 364492,
+        "min": 360766
+      },
+      "m12b_tick_max_ns": {
+        "max": 43608883,
+        "median": 41749784,
+        "min": 5569274
+      },
+      "m12b_tick_median_ns": {
+        "max": 288880,
+        "median": 268935,
+        "min": 258302
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "m12a_facts_per_second": {
+        "max": 312840,
+        "median": 302375,
+        "min": 254610
+      },
+      "m12b_tick_max_ns": {
+        "max": 55375384,
+        "median": 51522920,
+        "min": 43211805
+      },
+      "m12b_tick_median_ns": {
+        "max": 1653119,
+        "median": 1483284,
+        "min": 770832
+      },
+      "m12c_index_bytes_per_million": 47662545,
+      "m12c_table_bytes_per_million": 445644800,
+      "m12d_round_trip": "réussite",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "repetitions": 3,
+      "state": "retenue",
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    }
+  ],
+  "copy_format": "binary",
+  "database": {
+    "server_version": "19.0 (Ubuntu 19.0-2.pgdg22.04+1)",
+    "settings": {
+      "checkpoint_timeout": "5min",
+      "commit_delay": "0",
+      "fsync": "on",
+      "full_page_writes": "on",
+      "max_wal_size": "1GB",
+      "shared_buffers": "128MB",
+      "synchronous_commit": "on",
+      "wal_buffers": "4MB",
+      "wal_compression": "off",
+      "wal_level": "replica",
+      "wal_sync_method": "fdatasync"
+    }
+  },
+  "dispersion": [
+    {
+      "form": "bytea",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "synchronous_commit": "off",
+      "writing": "transaction_per_fact"
+    },
+    {
+      "form": "bytea",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "synchronous_commit": "on",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "bytea",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "synchronous_commit": "on",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "organisation": "single_table",
+      "parallel_regions": 1,
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "bytea",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "synchronous_commit": "off",
+      "writing": "multi_row_insert_per_tick"
+    },
+    {
+      "form": "json",
+      "organisation": "single_table",
+      "parallel_regions": 4,
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "organisation": "single_table",
+      "parallel_regions": 16,
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 4,
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    },
+    {
+      "form": "json",
+      "organisation": "partitioned_by_region",
+      "parallel_regions": 16,
+      "synchronous_commit": "off",
+      "writing": "copy_per_tick"
+    }
+  ],
+  "facts_written": 41250,
+  "machine": {
+    "logical_threads": 12,
+    "memory": "32524900 kB",
+    "physical_cores_per_socket": "6",
+    "processor": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "system": "Linux 6.8.0-149-generic"
+  },
+  "profile": {
+    "_provisional": "PROVISIONAL(g1-storage): storage profile of the M12 measure ; exit: accepted decision on the durable FactLog schema (specs/noyau/banc-g1-stockage.md).",
+    "copy_format": "binary",
+    "data_directory": "/var/lib/postgresql/19/main",
+    "facts_target": 50000,
+    "facts_target_status": "FIXED BY JF on 2026-11-24 after the real short trial: 67 s for 2000 facts and 1 repetition, about 1 h 25 estimated for the full measure with 3 repetitions",
+    "grid": {
+      "forms": [
+        "bytea",
+        "json"
+      ],
+      "organisations": [
+        "single_table",
+        "partitioned_by_region"
+      ],
+      "parallel_regions": [
+        1,
+        4,
+        16
+      ],
+      "synchronous_commit": [
+        "on",
+        "off"
+      ],
+      "writings": [
+        "transaction_per_fact",
+        "multi_row_insert_per_tick",
+        "copy_per_tick"
+      ]
+    },
+    "insert_parameter_limit": 65535,
+    "name": "stockage-p1",
+    "params": {
+      "activity_ppm": 500000,
+      "checkpoint_every": 8,
+      "create_ppm": 100000,
+      "destroy_ppm": 100000,
+      "holders_per_region": 100,
+      "initial_balance": 1000,
+      "max_create": 100,
+      "regions": 16,
+      "seed": 1,
+      "tick_duration_ms": 3600000,
+      "ticks": 48,
+      "transfer_ppm": 800000
+    },
+    "repetitions": 3,
+    "statuses": {
+      "copy_format": "DÉCISION DE CONCEPTION (P3)",
+      "data_directory": "DÉCISION DE CONCEPTION (installation native, décision de JF du 2026-11-24)",
+      "facts_target": "DÉCISION DE CONCEPTION, fixée par JF le 2026-11-24 (essai court réel : 67 s pour 2 000 faits et 1 répétition ; mesure complète estimée à 1 h 25 avec 3 répétitions)",
+      "grid": "DÉCISION DE CONCEPTION",
+      "insert_parameter_limit": "RÉEL (limite du protocole, 16 bits ; P4)",
+      "params": "CHOIX FICTIF (provisoire), monde jouet",
+      "repetitions": "DÉCISION DE CONCEPTION (Q4)",
+      "storage_declared": "déclaré par JF, repli du relevé automatique"
+    },
+    "storage_declared": {
+      "disk_type": "SSD NVMe SAMSUNG MZVL2512HCJQ-00BH1",
+      "filesystem": "ext4 on /dev/nvme0n1p2 (system disk, Ubuntu 22.04.5 LTS)"
+    }
+  },
+  "storage": {
+    "disk_type": {
+      "origin": "relevé",
+      "value": "SSD NVMe"
+    },
+    "filesystem": {
+      "origin": "relevé",
+      "value": "ext4"
+    }
+  },
+  "version": {
+    "commit": "1f7eabacfa0f2f89663e6109a5776680e8f50db8",
+    "modified": false,
+    "reproducible": true
+  },
+  "witness_autovacuum": {
+    "autovacuum": "actif",
+    "form": "bytea",
+    "m12a_facts_per_second": {
+      "max": 146562,
+      "median": 144667,
+      "min": 144370
+    },
+    "m12b_tick_max_ns": {
+      "max": 17997177,
+      "median": 17363192,
+      "min": 13841884
+    },
+    "m12b_tick_median_ns": {
+      "max": 5317162,
+      "median": 5301625,
+      "min": 5277703
+    },
+    "m12c_index_bytes_per_million": 70302254,
+    "m12c_table_bytes_per_million": 437502448,
+    "m12d_round_trip": "réussite",
+    "organisation": "single_table",
+    "parallel_regions": 16,
+    "repetitions": 3,
+    "state": "retenue",
+    "synchronous_commit": "on",
+    "writing": "copy_per_tick"
+  },
+  "witness_jsonb": {
+    "classement": "écart attendu",
+    "first_differing_fact": {
+      "region": 1,
+      "sequence": 0,
+      "tick": 0
+    }
+  }
+}

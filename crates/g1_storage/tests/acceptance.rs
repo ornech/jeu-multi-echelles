@@ -359,6 +359,21 @@ async fn main() {
     let path = dir.join("m12.feature");
     std::fs::write(&path, split.feature).expect("feature copy");
     StorageWorld::cucumber()
+        .after(|_, _, _, finished, world| {
+            Box::pin(async move {
+                // A scenario that passed drops its schema; one that failed keeps it for examination.
+                let passed = matches!(finished, cucumber::event::ScenarioFinished::StepPassed);
+                if let (true, Some(config)) = (passed, world.and_then(|w| w.config.clone())) {
+                    off_runtime(move || {
+                        let statement =
+                            format!("DROP SCHEMA IF EXISTS {} CASCADE", config.schema());
+                        g1_storage::db::Connection::open(&config)
+                            .and_then(|mut c| c.execute_all(&[statement]))
+                            .expect("the schema of the scenario is dropped");
+                    });
+                }
+            })
+        })
         .fail_on_skipped()
         .with_cli(cli)
         .run_and_exit(path)
