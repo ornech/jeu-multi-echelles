@@ -18,4 +18,20 @@ if ! git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
   echo "ECHEC SD-T07 : Cargo.lock n'est pas suivi par git"
   exit 1
 fi
-echo "Garde outillage : chaîne d'outils exacte, Cargo.lock suivi (SD-T07) OK"
+
+# SD-T12: every crate inherits the workspace lints; g1_bench alone is a documented exception
+# and keeps denying float arithmetic.
+shopt -s nullglob
+for manifest in crates/*/Cargo.toml; do
+  crate="$(basename "$(dirname "$manifest")")"
+  if [ "$crate" = "g1_bench" ]; then
+    if ! grep -q '^float_arithmetic = "deny"' "$manifest"; then
+      echo "ECHEC SD-T12 : g1_bench doit refuser float_arithmetic"
+      exit 1
+    fi
+  elif ! grep -Pzq '\[lints\]\s*\nworkspace = true' "$manifest"; then
+    echo "ECHEC SD-T12 : $manifest n'hérite pas des lints du workspace"
+    exit 1
+  fi
+done
+echo "Garde outillage : chaîne d'outils exacte, Cargo.lock suivi (SD-T07), lints hérités (SD-T12) OK"

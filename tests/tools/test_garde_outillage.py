@@ -10,7 +10,7 @@ REPO = Path(__file__).resolve().parent.parent.parent
 GUARD = REPO / "tools" / "garde_outillage.sh"
 
 
-def run_guard(toolchain, track_lock=True):
+def run_guard(toolchain, track_lock=True, crates=None):
     """Lance le contrôle sur un dépôt fabriqué ; toolchain None = fichier absent."""
     with tempfile.TemporaryDirectory(prefix="garde-outillage-") as tmp:
         root = Path(tmp)
@@ -18,6 +18,9 @@ def run_guard(toolchain, track_lock=True):
         if toolchain is not None:
             (root / "rust-toolchain.toml").write_text(toolchain, encoding="utf-8")
         (root / "Cargo.lock").write_text("# lock\n", encoding="utf-8")
+        for name, manifest in (crates or {}).items():
+            (root / "crates" / name).mkdir(parents=True)
+            (root / "crates" / name / "Cargo.toml").write_text(manifest, encoding="utf-8")
         if track_lock:
             subprocess.run(["git", "add", "Cargo.lock"], cwd=root, check=True)
         return subprocess.run(
@@ -38,6 +41,25 @@ class ToolchainGuardTests(unittest.TestCase):
 
     def test_untracked_lock_fails(self):
         result = run_guard('[toolchain]\nchannel = "1.100.0"\n', track_lock=False)
+        self.assertNotEqual(result.returncode, 0)
+
+
+INHERITING = "[package]\nname = \"a\"\n\n[lints]\nworkspace = true\n"
+BENCH = "[package]\nname = \"g1_bench\"\n[lints.clippy]\nfloat_arithmetic = \"deny\"\n"
+TOOLCHAIN = '[toolchain]\nchannel = "1.100.0"\n'
+
+
+class LintInheritanceTests(unittest.TestCase):
+    def test_inheriting_crates_and_documented_bench_exception_pass(self):
+        result = run_guard(TOOLCHAIN, crates={"a": INHERITING, "g1_bench": BENCH})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_crate_without_inheritance_fails(self):
+        result = run_guard(TOOLCHAIN, crates={"a": "[package]\nname = \"a\"\n"})
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_bench_that_allows_floats_fails(self):
+        result = run_guard(TOOLCHAIN, crates={"g1_bench": "[package]\nname = \"g1_bench\"\n"})
         self.assertNotEqual(result.returncode, 0)
 
 

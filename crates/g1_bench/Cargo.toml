@@ -3,6 +3,14 @@ name = "g1_bench"
 version = "0.1.0"
 edition = "2024"
 
+# Documented exception to the workspace lints (SD-T12, Q4 of specs/noyau/outillage-du-depot.md):
+# the bench installs a counting global allocator, which needs `unsafe`. Floats stay denied.
+[lints.rust]
+unsafe_code = "allow"
+
+[lints.clippy]
+float_arithmetic = "deny"
+
 [dependencies]
 kernel = { path = "../kernel" }
 toy-world = { path = "../toy-world" }
