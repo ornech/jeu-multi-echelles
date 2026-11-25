@@ -1,18 +1,18 @@
 # Prototype papier : cartes de situation
 
-Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. Forme : déclencheur | situation | options (niveau de risque). Une option sans niveau de risque se résout sans dé. « Tirage » : la carte n'a pas de déclencheur de ressource.
+Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. Forme : déclencheur | situation | options (niveau de risque). Une option sans niveau de risque se résout sans dé. Les livraisons courantes de la fondation sont déléguées (ordre permanent) : une carte agit sur les livraisons du jour (« journée perdue » : revenu du jour nul) ou sur la caisse (« incident » : −200 crédits). « Tirage » : la carte n'a pas de déclencheur de ressource.
 
 ## Fondation (vue par un capitaine sous contrat)
 
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
-| F1 | Approvisionnements < 3 | transport urgent de vivres demandé | accepter (prime, un autre contrat est retardé) ; refuser |
-| F2 | Crédits < 3 | hausse des droits d'escale | payer ; négocier (moyen) ; faire escale ailleurs |
+| F1 | Approvisionnements < 3 | transport urgent de vivres demandé | accepter (prime ; incident : un autre contrat est retardé) ; refuser |
+| F2 | Crédits < 3 | hausse des droits d'escale, prélevée sur la caisse | payer (incident) ; négocier (moyen) ; faire escale ailleurs (journée perdue) |
 | F3 | Effectifs < 3 | transporter des recrues depuis Mars | accepter ; refuser |
 | F4 | Tirage | contrôle d'arrivée renforcé | s'y soumettre ; corrompre l'inspecteur (moyen) |
-| F5 | Tirage | un cargo de la fondation ne répond plus, entre Deimos et l'orbite basse | signaler ; partir à sa recherche (élevé, prime possible) |
+| F5 | Tirage | un cargo de la fondation ne répond plus, entre Deimos et l'orbite basse | signaler ; partir à sa recherche (élevé, prime possible ; l'ordre permanent est suspendu : journée perdue) |
 | F6 | Tirage | la police demande de transporter un détenu | accepter ; refuser |
-| F7 | Tirage | pièces à livrer d'urgence à la station de Deimos | accepter (prime) ; refuser |
+| F7 | Tirage | pièces à livrer d'urgence à la station de Deimos | accepter (prime ; hors ordre permanent : journée perdue) ; refuser |
 | F8 | Tirage | renouvellement du contrat | accepter les conditions ; renégocier (moyen) ; approcher la compagnie rivale |
 
 ## Horde (vue par un capitaine allié)
@@ -28,9 +28,9 @@ Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. F
 | H7 | Tirage | revendre le butin à Stickney (expédition Mars–ceinture) | entrer soi-même (contrôle d'arrivée : risque de saisie du robot) ; passer par un intermédiaire des docks (moyen) |
 | H8 | Tirage | équipier blessé au combat, indemnité due | payer sur le fonds commun ; contester (vote) |
 
-## Bord (pendant le transit)
+## Bord (pendant l'expédition ou un long transit)
 
-Elles appliquent des décisions acceptées, données entre crochets. Les valeurs sont CHOIX FICTIF. Elles servent en transit dans les deux modes (section 2 du document principal). B1 se joue au départ, hors tirage.
+Elles appliquent des décisions acceptées, données entre crochets. Les valeurs sont CHOIX FICTIF. Elles servent en transit dans les deux modes (section 2 du document principal), non pour les livraisons déléguées. B1 se joue au départ, hors tirage.
 
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ Elles appliquent des décisions acceptées, données entre crochets. Les valeurs
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
 | S1 | Caisse < 3 | collecte | cotiser ; refuser (réputation dockers −1) |
-| S2 | Soutien < 3 | menace de grève, déchargements bloqués (voir C3) | attendre ; décharger ailleurs ; payer des briseurs de grève (moyen) |
+| S2 | Soutien < 3 | menace de grève, déchargements bloqués (voir C3) | attendre (journée perdue) ; décharger ailleurs ; payer des briseurs de grève (moyen) |
 | S3 | Adhérents < 3 | recrutement parmi les équipages de passage | laisser recruter son équipage ; s'y opposer (moral −1) |
 | S4 | Tirage | rumeur : la grève serait financée par la compagnie rivale | enquêter (moyen) ; diffuser la rumeur ; l'ignorer |
 | S5 | Tirage | docks bloqués, prix des vivres en hausse pour les visiteurs | payer ; se fournir au marché noir (moyen) |
@@ -60,7 +60,7 @@ Elles appliquent des décisions acceptées, données entre crochets. Les valeurs
 
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
-| C1 | Minerai livré < 3 | elle cherche des transporteurs | contrat mieux payé : accepter (rompt le contrat avec la fondation) ; refuser |
+| C1 | Minerai livré < 3 | elle cherche des transporteurs | contrat mieux payé : accepter (remplace l'ordre permanent, rompt le contrat avec la fondation) ; refuser |
 | C2 | Contrats < 3 | elle achète les horaires des cargos de la fondation | vendre (moyen) ; refuser ; prévenir la direction |
 | C3 | Crédits < 3 | matériel à bas prix d'origine douteuse | acheter (moyen : pièce non conforme) ; refuser |
 | C4 | Tirage | elle cherche un intermédiaire vers la horde | accepter ; refuser ; informer la police |

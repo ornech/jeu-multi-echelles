@@ -25,13 +25,15 @@ Toutes les valeurs sont CHOIX FICTIF sauf mention contraire.
 
 **Constat de JF.** Avec un tour fixe d'un jour, le transit Mars–ceinture remplit la partie : même à 1 g, il dure 2,4 à 3,5 h réelles. Une boucle de jeu fondée sur ce trajet est injouable. C'est le premier résultat du prototype.
 
+**Second constat de JF (2026-11-25).** Avec des livraisons jouées, la boucle redevient une corvée (« livrer des colis pour payer l'équipage »), contraire à « le répétitif se délègue, le décisif se joue » (`docs/decisions/2026-11-20-liberte-d-action.md`). Les livraisons courantes sont donc déléguées (section 7).
+
 Faiblesses testées (2026-11-24) : une situation ne garantit pas un choix ; un retour lent fait perdre le sentiment d'agir ; les premières heures doivent tenir seules. Les autres (monde sans le joueur, prédateurs) ne sont pas testées.
 
 ### Amas locaux
 
 La boucle se joue là où les trajets sont courts ; Mars–ceinture est une expédition rare.
 
-- **Fondation : l'espace martien.** Stickney (Phobos), une station sur Deimos, une station en orbite basse, un port de surface (génériques). Rayons orbitaux : Phobos ≈ 9 376 km, Deimos ≈ 23 460 km, rayon de Mars ≈ 3 390 km (RÉEL, à vérifier [@nasa2024marssatfact]) ; orbite basse à 400 km d'altitude. Le contrat porte sur des livraisons locales.
+- **Fondation : l'espace martien.** Stickney (Phobos), une station sur Deimos, une station en orbite basse, un port de surface (génériques). Rayons orbitaux : Phobos ≈ 9 376 km, Deimos ≈ 23 460 km, rayon de Mars ≈ 3 390 km (RÉEL, à vérifier [@nasa2024marssatfact]) ; orbite basse à 400 km d'altitude. Le contrat porte sur des livraisons locales, déléguées.
 - **Horde : une région de la ceinture.** Le port libre, deux mines, un point de passage des vraquiers. Distances de 1 à 5 millions de km (ordre de grandeur à vérifier).
 - **La longue route.** Les vraquiers (PNJ) font Mars–ceinture ; les deux départs se rencontrent aux arrivées. Un capitaine peut tenter l'expédition (carte H7).
 
@@ -67,7 +69,7 @@ Au choix du joueur, noté au relevé :
 
 Le joueur choisit son allégeance ; ce n'est pas une jauge morale (`liberte-d-action`, point 1).
 
-- **Capitaine sous contrat de la Fondation Phobos** : propriétaire de son vaisseau, prêt à rembourser (prêteur : la fondation, à confirmer par JF). Livraisons locales payées au contrat. Sanctions : amende, perte du contrat, retrait des droits d'escale.
+- **Capitaine sous contrat de la Fondation Phobos** : propriétaire de son vaisseau, prêt à rembourser (prêteur : la fondation, à confirmer par JF). Livraisons locales payées au contrat, déléguées par ordre permanent. Sanctions : amende, perte du contrat, retrait des droits d'escale.
 - **Capitaine pirate** : propriétaire, allié d'une horde, capital plus élevé (un bon coup passé), revenu irrégulier : le butin.
 
 ## 4. Fondation Phobos et Station Stickney
@@ -105,10 +107,12 @@ Un groupe social n'a qu'une vocation, survivre [@hannan1977population ; @pfeffer
 
 | Départ | Crédits | Dette | Revenu | Équipage |
 | --- | --- | --- | --- | --- |
-| Fondation | 500 | prêt 20 000, remboursement 600 au jour 7 | 50 par livraison locale | 3 PNJ |
+| Fondation | 500 | prêt 20 000, remboursement 600 au jour 7 | 50 par livraison réussie | 3 PNJ |
 | Horde | 1 500 | aucune | part du butin | 3 PNJ |
 
-- **Revenu par livraison** : un cycle dure environ 9 h (4 h + moins d'1 h de trajet + 4 h), soit environ 6 livraisons par semaine avec les cartes. À 50 : 4 à 8 livraisons donnent 200 à 400, soit 700 à 900 en caisse pour 600 dus ; moins de 2 livraisons fait manquer le remboursement.
+- **Livraisons déléguées** (JF, 2026-11-25). Elles se font par ordre permanent (`docs/decisions/2026-11-20-delegation-ordres.md`, A11), exécuté par le second et l'équipage ; le joueur ne les joue pas. Il peut modifier l'ordre à tout moment : la modification compte comme une décision.
+- **Revenu.** Calculé une fois par jour à 06:00 avec la phase Monde, du jour 2 au jour 7 (6 calculs) : livraisons réussies × 50. Livraisons du jour : 1, plus 1 si d100 ≤ 33 (CHOIX FICTIF, ajustable). Une « journée perdue » donne 0 ; un « incident défavorable » retire 200 à la caisse (cartes).
+- **Équilibrage.** Sans incident : 6 à 12 livraisons, soit 300 à 600 de revenu et 800 à 1 100 en caisse pour 600 dus : le remboursement réussit toujours (typique : 8 livraisons, 900). Un incident : minimum 600, réussite. Deux incidents : −400, soit 400 à 700 en caisse ; ils sont compromis sauf s'il y a au moins 10 livraisons (probabilité d'environ 10 % : P(au moins 4 jours à 2 livraisons sur 6, p = 0,33)). Les journées perdues pèsent moins qu'un incident.
 - **Mise en place.** Vaisseau à quai au jour 1, 06:00, avec la cargaison du contrat ou un butin. Le meneur tire deux cartes « Tirage » de paquets différents ; B1 se joue au premier départ.
 - **Ambitions** (au Logbook). Fondation : rembourser le prêt ; contrat exclusif ; second vaisseau ; conseil. Horde : lettre de marque ; capitaine le plus influent ; se retirer riche ; vaisseau plus grand. Carte « Personnel » sans lien avec l'ambition : une seconde est tirée, une fois.
 
@@ -123,9 +127,9 @@ Sur table, il tient le Logbook, informe et guide, désapprouve un acte illégal 
 ## 9. Déroulement d'un tour
 
 1. **Monde** : tirages de la section 2 à l'heure du monde courante.
-2. **Décisions** : actions du capitaine, ordres à l'équipage, régime au départ, pointe à 3 g, mode en long transit.
+2. **Décisions** : actions du capitaine, modification de l'ordre permanent, ordres à l'équipage, régime au départ, pointe à 3 g, mode en long transit.
 3. **Conséquences** : un d100 par option risquée, réussite si d100 ≤ 80 (risque faible), 55 (moyen) ou 30 (élevé) ; sans niveau de risque, sans dé.
-4. **Relevé**, une ligne par tour : heure du monde ; lieu ; cartes tirées ; vrai choix (oui/non) ; nature (arbitrage, incertitude, conséquence durable) ; intervalle depuis la décision précédente ; mode en long transit.
+4. **Relevé**, une ligne par tour : heure du monde ; lieu ; cartes tirées ; vrai choix (oui/non) ; nature (arbitrage, incertitude, conséquence durable) ; intervalle depuis la décision précédente ; mode en long transit. Une activité déléguée (livraisons courantes) ne compte jamais comme une décision ; le plus long intervalle sans décision se mesure sur le temps réel.
 
 ## 10. Points ouverts
 
