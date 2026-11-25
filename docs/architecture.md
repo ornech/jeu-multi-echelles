@@ -31,7 +31,7 @@ Un jeu de stratégie géopolitique avec une dimension tactique, massivement mult
 | --- | --- | --- |
 | Lieu | tout le système solaire ; la tranche verticale se limite à une station et deux factions | `2026-11-20-cadre-etendue-epoque.md` |
 | Époque | plusieurs générations après les premières colonies ; institutions actuelles transposables | idem |
-| Propulsion | fusion à poussée continue, accélération maximale continue 1 g, pointes à 3 g (fiction documentée provisoire, proposée) | `2026-11-25-acceleration-des-vaisseaux.md` |
+| Propulsion | fusion à poussée continue, accélération maximale continue 1 g, pointes à 3 g (décision de conception provisoire, acceptée) | `2026-11-25-acceleration-des-vaisseaux.md` |
 | Espèces | aucune espèce extraterrestre intelligente ; vie extraterrestre possible sous des formes peu élaborées | `2026-11-20-cadre-especes.md` |
 | Peuples et langues | populations humaines divergentes (autochtones, créoles), langages de machines | idem |
 | Communications | réseaux de données à portée limitée ; entre zones, délai de la lumière ; zones sans couverture | `2026-11-20-reseaux-portee-limitee.md` |

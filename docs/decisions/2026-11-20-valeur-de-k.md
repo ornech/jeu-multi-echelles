@@ -1,7 +1,7 @@
 # Décision : valeur de k, accélération de référence, vieillissement
 
 - **Date** : 2026-11-20
-- **Statut** : remplacée par 2026-11-25-acceleration-des-vaisseaux.md
+- **Statut** : acceptée, modifiée par `2026-11-25-acceleration-des-vaisseaux.md` (accélération de référence)
 - **Modifie** : `2026-11-20-rythme-et-temps.md` (k fixé), `2026-11-20-cadre-etendue-epoque.md` (point ouvert résolu)
 
 ## Décision

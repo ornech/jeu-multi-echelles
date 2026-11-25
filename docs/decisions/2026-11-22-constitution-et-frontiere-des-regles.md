@@ -1,7 +1,7 @@
 # Décision : constitution et frontière des règles de jeu
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-23-fiction-documentee-technologique.md` (R5)
 - **Concerne** : `CLAUDE.md` (règles non négociables, ligne sur les règles de jeu) ; `docs/architecture.md` (principes) ; `.claude/rules/regles-de-jeu.md` ; `.claude/agents/verificateur-sources.md` ; `specs/_gabarit-regle.md` ; `docs/feuille-de-route.md` (porte G2) ; `docs/decisions/2026-11-22-methode-juste-a-temps.md` (section 6, formats)
 - **Origine** : décisions de JF du 2026-11-22
 - **Remplace** : aucune décision. La constitution des règles n'avait jamais été consignée ici : elle était répétée, avec des écarts, dans six fichiers.
@@ -20,7 +20,7 @@ Six fichiers énonçaient chacun une version de la règle « aucune règle de je
 
 **R4. Validation par motifs à reproduire.** Une règle est validée par au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (modélisation orientée motifs [@grimm2005pattern]). Chaque motif devient un scénario ou une ligne d'exemples d'un fichier `.feature`, vérifié avec une tolérance fixée par JF quand le résultat est aléatoire.
 
-**R5. Fiction documentée, provisoire.** Exception encadrée : une règle juridique dont aucune source n'est disponible peut être consignée comme fiction documentée, provisoire. Elle s'appuie sur la prospective publiée, est marquée comme telle dans sa fiche et dans `regles/`, liste ce qui manque pour la sourcer, et est remplacée par `/changer-decision` dès qu'une source est trouvée. Elle ne s'étend ni aux comportements sociaux, économiques, militaires ou politiques, ni à la physique du cadre. Cette prospective est un type de source reconnu, pas une source manquante. La règle est marquée « provisoire » ; ses cas de validation viennent de la même source prospective et sont aussi « provisoires ». 
+**R5. Fiction documentée, provisoire.** Exception encadrée : une règle juridique dont aucune source n'est disponible peut être consignée comme fiction documentée, provisoire. Elle s'appuie sur la prospective publiée, est marquée comme telle dans sa fiche et dans `regles/`, liste ce qui manque pour la sourcer, et est remplacée par `/changer-decision` dès qu'une source est trouvée. Elle ne s'étend ni aux comportements sociaux, économiques, militaires ou politiques, ni à la physique du cadre. Cette prospective est un type de source reconnu, pas une source manquante. La règle est marquée « provisoire » ; ses cas de validation viennent de la même source prospective et sont aussi « provisoires ». Extension à la technologie, sous conditions : `docs/decisions/2026-11-23-fiction-documentee-technologique.md` (acceptée). 
 
 **R6. Statut `verifiee`.** Seul JF l'attribue. On peut coder avec des sources a-verifier. Un module n'est « terminé » que si toutes les sources de ses règles sont `verifiee`.
 

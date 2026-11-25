@@ -18,8 +18,8 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-reseaux-portee-limitee.md | Réseaux de données à portée limitée | acceptée |
 | 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
-| 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
-| 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | remplacée par 2026-11-25-acceleration-des-vaisseaux.md |
+| 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md, 2026-11-25-acceleration-des-vaisseaux.md |
+| 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée, modifiée par 2026-11-25-acceleration-des-vaisseaux.md (accélération de référence) |
 | 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md |
 | 2026-11-20-authentification.md | Authentification et sessions | acceptée |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
@@ -57,7 +57,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-dialogues-generes.md | Dialogues générés par un petit modèle | proposée |
 | 2026-11-21-securite-dialogues-generes.md | Sécurité des dialogues générés (R1 à R7) | proposée |
 | 2026-11-21-modele-des-connaissances.md | Modèle des connaissances (3 couches, 5 invariants) | proposée |
-| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée |
+| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md |
 | 2026-11-22-methode-juste-a-temps.md | Spécification juste à temps, plafond de 3 000 mots, outil d'état abandonné | acceptée |
 | 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée |
 | 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md |
@@ -71,12 +71,12 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-version-installee-a-la-creation-du-robot.md | `robot.creation.completed` cite la version de modèle installée (lien obligatoire) | acceptée |
 | 2026-11-22-le-vaisseau-cite-son-lieu.md | `vessel.registration.completed` cite un lieu existant au lieu de le créer (CONSTITUER_LIEU vaisseau 1,1, lieu 0,1) | acceptée |
 | 2026-11-22-transport-et-format-du-protocole.md | WebSocket sur TLS 1.3, JSON, forme canonique JCS, signature Ed25519, protection contre le rejeu, vues seules (ferme les points ouverts de frontiere-client) | acceptée |
-| 2026-11-23-fiction-documentee-technologique.md | Extension de la fiction documentée à la technologie (base sourcée, facteur explicite, statut par valeur) ; statuts des valeurs de catalogue | proposée |
+| 2026-11-23-fiction-documentee-technologique.md | Extension de la fiction documentée à la technologie (base sourcée, facteur explicite, statut par valeur) ; statuts des valeurs de catalogue | acceptée |
 | 2026-11-23-mecanisme-graines.md | Mécanisme de graines : projet d'une organisation, état final et plan d'étapes, cycle de vie, préhistoire en accéléré ; gelée jusqu'à G1 | acceptée, provisoire |
 | 2026-11-23-statuts-organisations.md | Statuts minimaux des organisations : dirigeant unique, règles statutaires condition → action, champ d'action ; gelée jusqu'à G1 | acceptée, provisoire |
 | 2026-11-23-garde-fous-et-tests-massif.md | Garde-fous contre le code fantôme et le legacy ; recommandations sur les mondes massifs traduites en tests | proposée |
 | 2026-11-24-support-du-journal-postgresql.md | Support durable du FactLog : PostgreSQL installé nativement pour le banc (installation de production non décidée) ; état en mémoire, ajouts seuls, aucun accès du noyau au stockage ; schéma définitif non décidé, mesuré par M12 | proposée |
 | 2026-11-25-granularite-et-forme-des-faits.md | Granularité des faits (un fait par événement qui compte, groupes de PNJ), événement collectif en un seul fait, option arbre de Merkle (forme a ou b à trancher), politique de volume sans agrégation avec perte ; rien n'est codé | proposée |
 | 2026-11-24-nommage-des-affirmations.md | Nommage des types affirmables : préfixe `claim.`, fait comparé en donnée, contrôles du chargeur ; effectif au dégel du squelette après G1 | proposée |
-| 2026-11-25-point-de-depart-capitaine.md | Point de départ unique : capitaine d'un petit vaisseau, 2 à 4 équipiers PNJ et son robot (remplace acces-aux-echelles) | proposée |
-| 2026-11-25-acceleration-des-vaisseaux.md | Accélération 1 g continu, pointes à 3 g, régime au choix du capitaine (fiction documentée provisoire ; remplace valeur-de-k ; dépend de fiction-documentee-technologique) | proposée |
+| 2026-11-25-point-de-depart-capitaine.md | Point de départ unique : capitaine d'un petit vaisseau, 2 à 4 équipiers PNJ et son robot (remplace acces-aux-echelles) | acceptée |
+| 2026-11-25-acceleration-des-vaisseaux.md | Accélération 1 g continu, pointes à 3 g, régime au choix du capitaine (valeur 1 g : décision de conception provisoire ; modifie valeur-de-k, accélération seulement) | acceptée |

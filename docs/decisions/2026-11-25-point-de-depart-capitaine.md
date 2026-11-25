@@ -1,7 +1,7 @@
 # Décision : point de départ du joueur, capitaine d'un petit vaisseau
 
 - **Date** : 2026-11-25
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Remplace** : `2026-11-20-acces-aux-echelles.md`
 - **Origine** : choix de JF, 2026-11-25
 - **Raison du changement** : un personnage résident de station est limité à une vie routinière (« métro, boulot, dodo »). Un capitaine rencontre d'emblée des décisions intéressantes déjà décidées : partir avec un défaut connu (`2026-11-20-mel-et-depart.md`) ; choisir entre salaire et parts, et répondre aux réclamations (`2026-11-20-moral-loyaute-remuneration.md`) ; déléguer (A11, `2026-11-20-delegation-ordres.md`). Un équipage est aussi nécessaire à la succession (`2026-11-21-succession-et-captivite.md`, fin de partie sans équipage). Au regard des six échelles du projet, un capitaine de petit vaisseau reste dans la moitié basse.

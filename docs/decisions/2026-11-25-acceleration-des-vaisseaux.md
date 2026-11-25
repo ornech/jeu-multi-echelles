@@ -1,9 +1,8 @@
 # Décision : accélération des vaisseaux (1 g continu, pointes à 3 g)
 
 - **Date** : 2026-11-25
-- **Statut** : proposée
-- **Remplace** : `2026-11-20-valeur-de-k.md` (k, vieillissement et délais de la lumière sont repris inchangés)
-- **Dépend de** : `2026-11-23-fiction-documentee-technologique.md` (statut « proposée »). La présente décision ne peut être acceptée qu'après elle.
+- **Statut** : acceptée
+- **Modifie** : `2026-11-20-valeur-de-k.md` (accélération de référence seulement)
 - **Origine** : choix de JF, 2026-11-25
 - **Raison du changement** : à 0,1 g, un trajet Mars–ceinture dure de 7,6 à 11,1 jours du monde, soit autant ou plus qu'une partie du prototype papier (`docs/prototype-papier.md`). JF choisit une accélération plus élevée, avec un arbitrage entre temps et carburant.
 
@@ -12,17 +11,17 @@
 - **Accélération maximale continue : 1 g** (environ 9,81 m/s²), au lieu de 0,1 g. Propulsion par fusion à poussée continue.
 - **Pointes courtes jusqu'à 3 g** (fuite, interception), au prix d'une fatigue ou d'une blessure de l'équipage. Durée tolérable et effets : à sourcer, **SOURCE À VÉRIFIER** (section « Physiologie »). Aucune valeur n'est fixée ici.
 - **Le capitaine choisit le régime à chaque trajet** : rapide (jusqu'à 1 g, coûteux en carburant) ou économique (plus lent). Décision intéressante : le temps contre le carburant.
-- **Inchangés** : k = 24 (une heure réelle = un jour du monde) ; vieillissement et longévité (suivent k, traitements de longévité en option B) ; délais de la lumière.
+- k, vieillissement et délais de la lumière restent fixés par `2026-11-20-valeur-de-k.md`.
 
-## Statut : FICTION DOCUMENTÉE PROVISOIRE
+## Statut de la valeur 1 g : DÉCISION DE CONCEPTION, provisoire
 
-Au sens de `2026-11-23-fiction-documentee-technologique.md`, T1.
+Elle passera en FICTION DOCUMENTÉE PROVISOIRE (`2026-11-23-fiction-documentee-technologique.md`, T1) quand la base Daedalus aura été lue, avec sa page. Le tableau ci-dessous prépare ce passage.
 
 | Élément | Valeur | Statut |
 | --- | --- | --- |
 | Base réelle : paramètres de propulsion de [@bond1978daedalus] | **non lue** : la source n'a pas été consultée. Des résumés secondaires donnent poussée 7,54 MN du premier étage et masse initiale d'environ 54 000 t, soit environ 0,14 m/s² (environ 0,014 g) ; page inconnue | SOURCE À VÉRIFIER |
 | Facteur explicite : rapport entre l'accélération du jeu (1 g) et la base | **à calculer** une fois la source lue (page à citer) | SOURCE À VÉRIFIER |
-| Accélération du jeu : base × facteur | 1 g | FICTION DOCUMENTÉE PROVISOIRE |
+| Accélération du jeu : base × facteur | 1 g | DÉCISION DE CONCEPTION, provisoire |
 
 - **T2** : ce qui est fictif est l'ingénierie (puissance, évacuation de la chaleur), pas une loi physique.
 - **T3** : manque pour sourcer : un projet publié de propulsion à fusion à poussée continue de l'ordre de 1 g, et ses paramètres de puissance et de refroidissement.

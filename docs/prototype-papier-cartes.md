@@ -1,8 +1,8 @@
 # Prototype papier : cartes de situation
 
-Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. Forme : déclencheur | situation | options (niveau de risque). Une option sans niveau de risque se résout sans dé. Les livraisons courantes de la fondation sont déléguées (ordre permanent) : une carte agit sur les livraisons du jour (« journée perdue » : revenu du jour nul) ou sur la caisse (« incident » : −200 crédits). « Tirage » : la carte n'a pas de déclencheur de ressource.
+Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. Forme : déclencheur | situation | options (niveau de risque). Une option sans niveau de risque se résout sans dé. Les livraisons courantes du consortium sont déléguées (ordre permanent) : une carte agit sur les livraisons du jour (« journée perdue » : revenu du jour nul) ou sur la caisse (« incident » : −200 crédits). « Tirage » : la carte n'a pas de déclencheur de ressource.
 
-## Fondation (vue par un capitaine sous contrat)
+## Consortium (vue par un capitaine sous contrat)
 
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. F
 | F2 | Crédits < 3 | hausse des droits d'escale, prélevée sur la caisse | payer (incident) ; négocier (moyen) ; faire escale ailleurs (journée perdue) |
 | F3 | Effectifs < 3 | transporter des recrues depuis Mars | accepter ; refuser |
 | F4 | Tirage | contrôle d'arrivée renforcé | s'y soumettre ; corrompre l'inspecteur (moyen) |
-| F5 | Tirage | un cargo de la fondation ne répond plus, entre Deimos et l'orbite basse | signaler ; partir à sa recherche (élevé, prime possible ; l'ordre permanent est suspendu : journée perdue) |
+| F5 | Tirage | un cargo du consortium ne répond plus, entre Deimos et l'orbite basse | signaler ; partir à sa recherche (élevé, prime possible ; l'ordre permanent est suspendu : journée perdue) |
 | F6 | Tirage | la police demande de transporter un détenu | accepter ; refuser |
 | F7 | Tirage | pièces à livrer d'urgence à la station de Deimos | accepter (prime ; hors ordre permanent : journée perdue) ; refuser |
 | F8 | Tirage | renouvellement du contrat | accepter les conditions ; renégocier (moyen) ; approcher la compagnie rivale |
@@ -19,14 +19,14 @@ Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. F
 
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
-| H1 | Carburant et pièces < 3 | vote de l'équipage : abordage ou achat au port libre | voter l'abordage (élevé) ; voter l'achat (coûte du butin) |
+| H1 | Carburant et pièces < 3 | réclamation de l'équipage : carburant et pièces manquent ; abordage ou achat au port libre | ordonner l'abordage (moyen) ; ordonner l'achat (coûte du butin) |
 | H2 | Butin < 3 | grogne de l'équipage | proposer une cible risquée (élevé) ; avancer de l'argent sur ses fonds ; laisser partir les mécontents |
-| H3 | Membres < 3 | recrutement au port libre | recruter un inconnu (moyen) ; recruter un déserteur de la fondation (informations, moyen) |
-| H4 | Tirage | la compagnie rivale offre de payer l'attaque des cargos de la fondation | accepter seul ; porter l'offre à l'assemblée du port libre ; refuser |
+| H3 | Membres < 3 | recrutement au port libre | recruter un inconnu (moyen) ; recruter un déserteur du consortium (informations, moyen) |
+| H4 | Tirage | la compagnie rivale offre de payer l'attaque des cargos du consortium | accepter seul ; porter l'offre à l'assemblée du port libre ; refuser |
 | H5 | Tirage | un équipier est accusé d'avoir caché du butin | appliquer les articles ; le défendre (réputation en jeu) |
-| H6 | Tirage | cargo intercepté | aborder (élevé) ; exiger la reddition (moyen) ; renoncer |
+| H6 | Tirage | cargo intercepté | aborder (moyen) ; exiger la reddition (élevé) ; renoncer |
 | H7 | Tirage | revendre le butin à Stickney (expédition Mars–ceinture) | entrer soi-même (contrôle d'arrivée : risque de saisie du robot) ; passer par un intermédiaire des docks (moyen) |
-| H8 | Tirage | équipier blessé au combat, indemnité due | payer sur le fonds commun ; contester (vote) |
+| H8 | Tirage | réclamation de l'équipage : un équipier blessé au combat demande son indemnité | payer sur le fonds commun ; contester (le capitaine décide seul ; moral −1) |
 
 ## Bord (pendant l'expédition ou un long transit)
 
@@ -60,14 +60,14 @@ Elles appliquent des décisions acceptées, données entre crochets. Les valeurs
 
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
-| C1 | Minerai livré < 3 | elle cherche des transporteurs | contrat mieux payé : accepter (remplace l'ordre permanent, rompt le contrat avec la fondation) ; refuser |
-| C2 | Contrats < 3 | elle achète les horaires des cargos de la fondation | vendre (moyen) ; refuser ; prévenir la direction |
+| C1 | Minerai livré < 3 | elle cherche des transporteurs | contrat mieux payé : accepter (remplace l'ordre permanent, rompt le contrat avec le consortium) ; refuser |
+| C2 | Contrats < 3 | elle achète les horaires des cargos du consortium | vendre (moyen) ; refuser ; prévenir la direction |
 | C3 | Crédits < 3 | matériel à bas prix d'origine douteuse | acheter (moyen : pièce non conforme) ; refuser |
 | C4 | Tirage | elle cherche un intermédiaire vers la horde | accepter ; refuser ; informer la police |
-| C5 | Tirage | indices de sabotage à la mine de la fondation | enquêter (moyen) ; signaler ; se taire |
+| C5 | Tirage | indices de sabotage à la mine du consortium | enquêter (moyen) ; signaler ; se taire |
 | C6 | Tirage | elle cherche un informateur à Stickney | accepter ; refuser |
 | C7 | Tirage | elle veut racheter un contrat de minerai | faciliter contre commission ; s'y opposer |
-| C8 | Tirage | conflit de concession sur un astéroïde, témoin requis | témoigner pour la fondation ; pour la compagnie (contre paiement) ; refuser |
+| C8 | Tirage | conflit de concession sur un astéroïde, témoin requis | témoigner pour le consortium ; pour la compagnie (contre paiement) ; refuser |
 
 ## Personnel (filtré par l'ambition)
 

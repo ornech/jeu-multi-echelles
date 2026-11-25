@@ -73,7 +73,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - Les comportements (social, économique, militaire, politique) sont fondés sur des sources.
 - La physique du cadre peut comporter des exceptions fictives, uniquement celles consignées dans `docs/decisions/`. Ne jamais en introduire d'autre.
 - Les hypothèses technologiques consignées (propulsion par fusion, longévité, matériaux durables) ne sont pas des exceptions à la physique ; elles se limitent à ce que leurs décisions décrivent.
-- Exception encadrée (fiction documentée, provisoire) : R5 de `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.
+- Exception encadrée (fiction documentée, provisoire) : R5 de `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, étendue à la technologie par `docs/decisions/2026-11-23-fiction-documentee-technologique.md`.
 
 ## Vérification
 - Avant chaque commit, `bash tools/verifier.sh` doit passer. Il n'ignore jamais un échec ; les scénarios d'acceptation hors `@wip` sont bloquants, la suite `@wip` mesure l'avancement sans bloquer. Le détail des contrôles est dans le script.
