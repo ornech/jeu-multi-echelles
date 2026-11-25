@@ -1,6 +1,6 @@
 # Plan de code : outillage du dépôt (SD-T01 à T04, T06, T07, T12, T17)
 
-- Statut : **à valider par JF** (rédigé le 2026-11-25)
+- Statut : **validé par JF le 2026-11-25** (Q-P1 oui, Q-P2 oui : arrêt et question à JF si des flottants apparaissent hors `g1_bench`)
 - Date : 2026-11-25
 - Porte visée : phase 2 (étape 14, hors critère de G1)
 - Réalise `specs/noyau/outillage-du-depot.md` (validée le 2026-11-25). Ce plan ne modifie ni cette spécification, ni une règle du jeu, ni une valeur du monde, ni une décision acceptée. SD-T08 est reporté (Q7) et n'est pas dans ce plan.
@@ -47,5 +47,5 @@ L'ordre met d'abord ce qui fixe la reproductibilité (lot 1), puis les garde-fou
 
 ## 5. Questions fermées pour JF
 
-- **Q-P1.** Valides-tu ce plan (six lots, mécanisme de la section 2) ? oui / non
-- **Q-P2.** Si le relevé du lot 2 révèle des violations de `float_arithmetic` hors `g1_bench`, dois-je m'arrêter pour te les soumettre ? (proposé : oui, car l'exception ou la correction touche une règle d'outillage décidée) oui / non
+- **Q-P1** (oui, 2026-11-25). Valides-tu ce plan (six lots, mécanisme de la section 2) ? oui / non
+- **Q-P2** (oui, 2026-11-25). Si le relevé du lot 2 révèle des violations de `float_arithmetic` hors `g1_bench`, dois-je m'arrêter pour te les soumettre ? (proposé : oui, car l'exception ou la correction touche une règle d'outillage décidée) oui / non

@@ -27,6 +27,9 @@ bash tools/garde_stockage.sh
 # 0c. The Rust workflow runs format, lints and tests in debug and in release (GD-T08, GD-I4).
 bash tools/garde_ci_rust.sh
 
+# 0e. Repository tooling: exact toolchain, tracked lock file (SD-T07).
+bash tools/garde_outillage.sh
+
 # 0b. The kernel does not depend on the G1 bench (BG-T02, SD-I10).
 if cargo tree -p kernel 2>&1 | grep -q g1_bench; then
   echo "ECHEC BG-T02 : le noyau dépend de g1_bench"; exit 1
