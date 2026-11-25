@@ -20,7 +20,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md, 2026-11-25-acceleration-des-vaisseaux.md |
 | 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée, modifiée par 2026-11-25-acceleration-des-vaisseaux.md (accélération de référence) |
-| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md |
+| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md, 2026-11-25-decisions-pnj-par-regle.md |
 | 2026-11-20-authentification.md | Authentification et sessions | acceptée |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
 | 2026-11-20-moral-loyaute-remuneration.md | Moral, loyauté, rémunération | acceptée |
@@ -91,3 +91,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-typologie-des-regles.md | Quatre types de règles (dynamique, conséquence, information, décision d'acteur) ; faisabilité hors typologie ; statuts = paramètres | acceptée |
 | 2026-11-25-admission-des-regles.md | Admission d'une règle : propriétés déclarées, propriétaire unique par variable, paramètres de donnée, versions datées | acceptée |
 | 2026-11-25-source-et-citation-des-regles.md | Source et statut déclarés par forme et par paramètre ; règles liées par type de fait, jamais par nom | acceptée |
+| 2026-11-25-decisions-pnj-par-regle.md | Les décisions des PNJ sont des faits émis par des règles du moteur ; les joueurs restent en intentions (modifie format-des-faits) | acceptée |
