@@ -1,7 +1,7 @@
 # Composant du noyau : banc G1, mesure M13 « validation durable et compression »
 <!-- PROVISIONAL(g1-storage): mesure réservée au banc, sans conséquence sur le schéma tant que JF n'a pas décidé ; sortie : décision acceptée sur le schéma et le regroupement d'écriture du FactLog durable -->
 
-- Statut : **proposée par Claude le 2026-11-25, en attente de validation par JF**.
+- Statut : **validée par JF le 2026-11-25** (deux corrections appliquées : M13b à trois rythmes de production ; commande `rm` retirée du §4). **Reportée** : M13 n'est pas un critère de G1 ; déclencheur : le code du FactLog durable (persistance, après G1). Aucun `.feature` ni plan de code maintenant.
 - Date : 2026-11-25
 - Porte visée : G1
 - Prolonge `specs/noyau/banc-g1-stockage.md` (M12, validée, **non modifiée**) et sa décision `docs/decisions/2026-11-24-support-du-journal-postgresql.md` (§7). Aucune décision acceptée n'est modifiée.
@@ -40,7 +40,8 @@ Les faits sont les octets canoniques réels (`Fact::canonical_bytes`) produits p
 **M13b, délai production → validation durable.**
 - Pour deux regroupements : (i) « un fait = une validation » (group commit de M13a) ; (ii) lots de temps de **10, 25 et 50 ms** (les faits produits pendant la fenêtre sont écrits ensemble en une transaction) ;
 - le délai court de l'instant de production du fait (horloge monotone du banc) à la fin de la validation durable ;
-- relevé : médiane et 99e centile du délai, par regroupement, pour 1, 4 et 16 régions productrices.
+- relevé : médiane et 99e centile du délai, par regroupement, pour 1, 4 et 16 régions productrices ;
+- **trois rythmes de production fixés**, d'environ 700, 7 000 et 70 000 faits par seconde, déclarés comme données du profil (aucune valeur codée en dur).
 
 **M13c, compression par bloc.**
 - Blocs : un bloc par (tick, région), avec les vrais octets des faits ;
@@ -55,19 +56,13 @@ Les faits sont les octets canoniques réels (`Fact::canonical_bytes`) produits p
 
 ## 4. Commande `pg_test_fsync` à copier (pour JF)
 
-Elle mesure le temps d'écriture forcée sur le **même système de fichiers que les données** (ext4, disque système `nvme0n1p2`). Elle écrit un fichier d'essai de quelques Mo, puis le laisse ; l'exécution dure environ une minute avec 5 secondes par essai.
+Elle mesure le temps d'écriture forcée sur le **même système de fichiers que les données** (ext4, disque système `nvme0n1p2`). Elle écrit un fichier d'essai de quelques Mo, que `pg_test_fsync` supprime lui-même ; l'exécution dure environ une minute avec 5 secondes par essai.
 
 ```bash
 sudo -u postgres /usr/lib/postgresql/19/bin/pg_test_fsync -f /var/lib/postgresql/pg_test_fsync.out -s 5
 ```
 
-Lire la ligne de la méthode que le serveur utilise (`wal_sync_method`, relevée par le banc : `fdatasync`), dans la section « Compare file sync methods using one 8kB write » : le temps par opération est donné en microsecondes. **`commit_delay` = la moitié de cette valeur, en microsecondes** [@postgresqlwalconfig]. Pour supprimer le fichier d'essai après coup :
-
-```bash
-sudo rm /var/lib/postgresql/pg_test_fsync.out
-```
-
-JF reporte la valeur dans `tests/g1-storage/stockage-m13.json` (statut : DÉCISION DE CONCEPTION, valeur mesurée, machine et date en note). La mesure s'applique avec `ALTER SYSTEM` puis rechargement, ou par `SET` de session si le réglage le permet ; le banc relève la valeur effectivement active.
+Lire la ligne de la méthode que le serveur utilise (`wal_sync_method`, relevée par le banc : `fdatasync`), dans la section « Compare file sync methods using one 8kB write » : le temps par opération est donné en microsecondes. **`commit_delay` = la moitié de cette valeur, en microsecondes** [@postgresqlwalconfig]. JF reporte la valeur dans `tests/g1-storage/stockage-m13.json` (statut : DÉCISION DE CONCEPTION, valeur mesurée, machine et date en note). La mesure s'applique avec `ALTER SYSTEM` puis rechargement, ou par `SET` de session si le réglage le permet ; le banc relève la valeur effectivement active.
 
 ### 4 bis. Relevé de JF du 2026-11-25 et droit de régler `commit_delay`
 
@@ -117,9 +112,9 @@ Extension du crate `g1_storage` (banc et rapport) ; la compression zstd demande 
 ## 8. Questions fermées pour JF
 
 - **Q-M13-1** : valides-tu le plan des trois mesures et leurs paramètres (§3) ? oui / non
-- **Q-M13-2** : acceptes-tu l'ajout d'une dépendance zstd pour M13c ? oui / non
-- **Q-M13-3** : les lots de temps de 10, 25 et 50 ms suffisent-ils, ou en ajoutes-tu ? suffisent / ajouter : …
-- **Q-M13-4** : lances-tu `pg_test_fsync` (§4) et reportes-tu la valeur dans le profil ? oui / non
+- **Q-M13-2** : acceptes-tu l'ajout d'une dépendance zstd pour M13c ? **oui** (JF, 2026-11-25), dans `g1_storage` seulement
+- **Q-M13-3** : les lots de temps de 10, 25 et 50 ms suffisent-ils, ou en ajoutes-tu ? **suffisent** (JF, 2026-11-25)
+- **Q-M13-4** : lances-tu `pg_test_fsync` (§4) et reportes-tu la valeur dans le profil ? **fait** (§4 bis)
 
 ## 9. Non-objectifs
 
