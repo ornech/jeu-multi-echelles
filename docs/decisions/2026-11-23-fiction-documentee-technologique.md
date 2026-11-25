@@ -1,7 +1,7 @@
 # Décision : la fiction documentée s'étend à la technologie, sous condition
 
 - **Date** : 2026-11-23
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-25-valeurs-de-catalogue-sans-source.md` (T1, condition 3)
 - **Modifie** : `2026-11-22-constitution-et-frontiere-des-regles.md` (R5) ; `CLAUDE.md` (« Portée du réalisme ») (modifiés à l'acceptation, 2026-11-25, selon la section 5)
 - **Concerne** : `2026-11-20-materiaux-et-reparations.md` ; `2026-11-20-cadre-etendue-epoque.md` ; `docs/sources.bib`
 - **Origine** : décision de JF du 2026-11-23 (mine de minerai brut sur un astéroïde de classe S)

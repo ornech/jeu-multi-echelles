@@ -1,7 +1,7 @@
 # Décision : systèmes du vaisseau et dégradation
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-20-materiaux-et-reparations.md`
+- **Statut** : acceptée, modifiée par `2026-11-20-materiaux-et-reparations.md`, `2026-11-25-standardisation-des-modules.md`
 - **Concerne** : gestion du vaisseau ; modèle de croyances (A8) ; multi-résolution (A3) ; provenance (A9) ; `2026-11-20-facteurs-humains.md`
 
 ## 1. Découpage

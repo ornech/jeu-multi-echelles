@@ -121,6 +121,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | --- | --- |
 | vaisseau | `Vessel` |
 | système / composant | `VesselSystem` / `Component` |
+| module de vaisseau (équipement interchangeable monté sur un vaisseau ; sa fiche est le modèle d'équipement) | `VesselModule` |
 | avant-poste | `Outpost` |
 | station | `Station` |
 | signature | `Signature` |

@@ -17,7 +17,7 @@ Formats : Markdown = le pourquoi, Gherkin (`.feature`) = ce qui est attendu, tes
 L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : aucun travail dessus.
 
 ## Règles non négociables
-- Règles de jeu : constitution et frontière `regles/` / `.feature` / décision dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`. Aucune règle sans source ; seule exception : la fiction documentée, provisoire (voir « Portée du réalisme »).
+- Règles de jeu : constitution et frontière `regles/` / `.feature` / décision dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`. Aucune règle sans source ; exceptions : la fiction documentée, provisoire (voir « Portée du réalisme »), et les valeurs de catalogue, dont la source est facultative mais le statut obligatoire (`docs/decisions/2026-11-25-valeurs-de-catalogue-sans-source.md`).
 - Aucune donnée du monde codée en dur : catalogues (types de vaisseaux, modèles de robots, catégories…) et état initial sont des données, transmises au noyau sous forme de faits de définition. Leur format et leur stockage (fichiers, base de données alimentée depuis des fichiers) ne sont pas décidés : ne pas les fixer sans décision de JF.
 - Chaque valeur du monde déclare son statut : RÉEL, PROJECTION, FICTION DOCUMENTÉE PROVISOIRE, SOURCE À VÉRIFIER, DÉCISION DE CONCEPTION ou CHOIX FICTIF.
 - Toute simplification est marquée provisoire : champ `provisoire` et phénomène qui la remplacera dans les données, étiquette `@simplification` dans le `.feature`. La règle est écrite sous sa forme définitive ; seule son entrée vient d'une source provisoire, remplaçable sans toucher au reste.

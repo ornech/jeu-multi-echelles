@@ -26,7 +26,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-moral-loyaute-remuneration.md | Moral, loyauté, rémunération | acceptée |
 | 2026-11-20-recrutement-autoselection.md | Recrutement par autosélection, matérialisation des PNJ | acceptée |
 | 2026-11-20-facteurs-humains.md | Fatigue, quarts, gradient d'autorité | acceptée |
-| 2026-11-20-systemes-vaisseau.md | Systèmes du vaisseau et dégradation | acceptée, modifiée par 2026-11-20-materiaux-et-reparations.md |
+| 2026-11-20-systemes-vaisseau.md | Systèmes du vaisseau et dégradation | acceptée, modifiée par 2026-11-20-materiaux-et-reparations.md, 2026-11-25-standardisation-des-modules.md |
 | 2026-11-20-materiaux-et-reparations.md | Matériaux durables, réparations de fortune | acceptée |
 | 2026-11-20-mel-et-depart.md | MEL et décision de départ | acceptée |
 | 2026-11-20-identite-vaisseau.md | Identité du vaisseau | acceptée |
@@ -57,7 +57,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-dialogues-generes.md | Dialogues générés par un petit modèle | proposée |
 | 2026-11-21-securite-dialogues-generes.md | Sécurité des dialogues générés (R1 à R7) | proposée |
 | 2026-11-21-modele-des-connaissances.md | Modèle des connaissances (3 couches, 5 invariants) | proposée |
-| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md |
+| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md, 2026-11-25-valeurs-de-catalogue-sans-source.md |
 | 2026-11-22-methode-juste-a-temps.md | Spécification juste à temps, plafond de 3 000 mots, outil d'état abandonné | acceptée |
 | 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée |
 | 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md |
@@ -71,7 +71,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-version-installee-a-la-creation-du-robot.md | `robot.creation.completed` cite la version de modèle installée (lien obligatoire) | acceptée |
 | 2026-11-22-le-vaisseau-cite-son-lieu.md | `vessel.registration.completed` cite un lieu existant au lieu de le créer (CONSTITUER_LIEU vaisseau 1,1, lieu 0,1) | acceptée |
 | 2026-11-22-transport-et-format-du-protocole.md | WebSocket sur TLS 1.3, JSON, forme canonique JCS, signature Ed25519, protection contre le rejeu, vues seules (ferme les points ouverts de frontiere-client) | acceptée |
-| 2026-11-23-fiction-documentee-technologique.md | Extension de la fiction documentée à la technologie (base sourcée, facteur explicite, statut par valeur) ; statuts des valeurs de catalogue | acceptée |
+| 2026-11-23-fiction-documentee-technologique.md | Extension de la fiction documentée à la technologie (base sourcée, facteur explicite, statut par valeur) ; statuts des valeurs de catalogue | acceptée, modifiée par 2026-11-25-valeurs-de-catalogue-sans-source.md |
 | 2026-11-23-mecanisme-graines.md | Mécanisme de graines : projet d'une organisation, état final et plan d'étapes, cycle de vie, préhistoire en accéléré ; gelée jusqu'à G1 | acceptée, provisoire, modifiée par 2026-11-25-graines-plan-et-executants.md |
 | 2026-11-23-statuts-organisations.md | Statuts minimaux des organisations : dirigeant unique, règles statutaires condition → action, champ d'action ; gelée jusqu'à G1 | acceptée, provisoire, modifiée par 2026-11-25-type-de-commandement.md, 2026-11-25-statuts-propriete-consequences.md |
 | 2026-11-23-garde-fous-et-tests-massif.md | Garde-fous contre le code fantôme et le legacy ; recommandations sur les mondes massifs traduites en tests | proposée |
@@ -86,3 +86,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-graines-plan-et-executants.md | Graine = plan d'étapes avec exécutants et conditions de bifurcation (modifie mecanisme-graines) | proposée |
 | 2026-11-25-franchissement-porte-g1.md | Franchissement de la porte G1 : critères révisés, preuve et état de chacun, M13 reportée, restes de la phase 1 avec destination, mise à jour de la feuille de route | acceptée |
 | 2026-11-25-racine-de-hasard.md | « Graine » = mécanisme ; le générateur devient « racine de hasard » | proposée |
+| 2026-11-25-standardisation-des-modules.md | Modules de vaisseau standardisés, compatibles avec tout vaisseau (modifie systemes-vaisseau) | acceptée |
+| 2026-11-25-valeurs-de-catalogue-sans-source.md | Valeur de catalogue sans source, statut obligatoire (modifie fiction-documentee-technologique, R1) | acceptée |
