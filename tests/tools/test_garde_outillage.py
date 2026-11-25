@@ -10,7 +10,10 @@ REPO = Path(__file__).resolve().parent.parent.parent
 GUARD = REPO / "tools" / "garde_outillage.sh"
 
 
-def run_guard(toolchain, track_lock=True, crates=None):
+ROOT = "[profile.dev]\noverflow-checks = true\n[profile.release]\noverflow-checks = true\n[profile.test]\noverflow-checks = true\n[profile.bench]\noverflow-checks = true\n"
+
+
+def run_guard(toolchain, track_lock=True, crates=None, root_manifest=ROOT):
     """Lance le contrôle sur un dépôt fabriqué ; toolchain None = fichier absent."""
     with tempfile.TemporaryDirectory(prefix="garde-outillage-") as tmp:
         root = Path(tmp)
@@ -18,6 +21,7 @@ def run_guard(toolchain, track_lock=True, crates=None):
         if toolchain is not None:
             (root / "rust-toolchain.toml").write_text(toolchain, encoding="utf-8")
         (root / "Cargo.lock").write_text("# lock\n", encoding="utf-8")
+        (root / "Cargo.toml").write_text(root_manifest, encoding="utf-8")
         for name, manifest in (crates or {}).items():
             (root / "crates" / name).mkdir(parents=True)
             (root / "crates" / name / "Cargo.toml").write_text(manifest, encoding="utf-8")
@@ -61,6 +65,16 @@ class LintInheritanceTests(unittest.TestCase):
     def test_bench_that_allows_floats_fails(self):
         result = run_guard(TOOLCHAIN, crates={"g1_bench": "[package]\nname = \"g1_bench\"\n"})
         self.assertNotEqual(result.returncode, 0)
+
+
+class OverflowProfilesTests(unittest.TestCase):
+    def test_a_profile_without_overflow_checks_fails(self):
+        for profile in ("dev", "release", "test", "bench"):
+            manifest = ROOT.replace(
+                f"[profile.{profile}]\noverflow-checks = true\n", f"[profile.{profile}]\n"
+            )
+            result = run_guard(TOOLCHAIN, root_manifest=manifest)
+            self.assertNotEqual(result.returncode, 0, profile)
 
 
 class LockedBuildTests(unittest.TestCase):

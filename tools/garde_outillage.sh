@@ -21,6 +21,14 @@ fi
 
 # SD-T12: every crate inherits the workspace lints; g1_bench alone is a documented exception
 # and keeps denying float arithmetic.
+# SD-T04: overflow checks are explicit in every profile.
+for profile in dev release test bench; do
+  if ! awk -v p="[profile.$profile]" '$0==p{f=1;next} /^\[/{f=0} f&&/^overflow-checks = true$/{ok=1} END{exit !ok}' Cargo.toml; then
+    echo "ECHEC SD-T04 : [profile.$profile] ne fixe pas overflow-checks = true"
+    exit 1
+  fi
+done
+
 shopt -s nullglob
 for manifest in crates/*/Cargo.toml; do
   crate="$(basename "$(dirname "$manifest")")"
@@ -34,4 +42,4 @@ for manifest in crates/*/Cargo.toml; do
     exit 1
   fi
 done
-echo "Garde outillage : chaîne d'outils exacte, Cargo.lock suivi (SD-T07), lints hérités (SD-T12) OK"
+echo "Garde outillage : chaîne d'outils exacte, Cargo.lock suivi (SD-T07), lints hérités (SD-T12), débordements contrôlés (SD-T04) OK"

@@ -33,4 +33,25 @@ for faulty in float_arithmetic unsafe_block unsafe_allow; do
     echo "ECHEC : le fichier fautif $faulty.rs passe clippy"; exit 1
   fi
 done
-echo "Garde lints : flottants et unsafe refusés dans le noyau (SD-T01, SD-T06) OK"
+
+# SD-T03: an overflow at run time fails the release tests. Only the faulty test is run (filter
+# "overflows") and the heavy dev-dependencies are cut from the copy; serde_json stays so that the
+# unit tests of the kernel compile.
+fresh_copy
+sed -i "/^\[dev-dependencies\]/,\$d" "$tmp/ws/crates/kernel/Cargo.toml"
+printf '[dev-dependencies]\nserde_json = "1.0.154"\n\n[lints]\nworkspace = true\n' >> "$tmp/ws/crates/kernel/Cargo.toml"
+release_tests() {
+  (cd "$tmp/ws" && CARGO_TARGET_DIR="$tmp/target" cargo test -p kernel --lib --release --offline -- overflows >"$tmp/out" 2>&1)
+}
+if ! release_tests; then
+  echo "ECHEC SD-T03 : la copie saine du noyau échoue aux tests en release"; cat "$tmp/out"; exit 1
+fi
+cp "$root/tests/negative/overflow_runtime.rs" "$tmp/ws/crates/kernel/src/overflow_runtime.rs"
+printf '#[cfg(test)]\nmod overflow_runtime;\n' >> "$tmp/ws/crates/kernel/src/lib.rs"
+if release_tests; then
+  echo "ECHEC SD-T03 : le débordement à l'exécution ne fait pas échouer cargo test --release"; exit 1
+fi
+if ! grep -q "overflow" "$tmp/out"; then
+  echo "ECHEC SD-T03 : l'échec n'est pas un débordement"; cat "$tmp/out"; exit 1
+fi
+echo "Garde lints : flottants, unsafe dans le noyau et débordement refusés (SD-T01, SD-T03, SD-T06) OK"

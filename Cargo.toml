@@ -9,3 +9,17 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 float_arithmetic = "deny"
+
+# Overflow checks stay on in every profile, release included (SD-T03, SD-T04): a counted quantity
+# (currency, headcount, stock) that overflows must stop the program, never wrap silently.
+[profile.dev]
+overflow-checks = true
+
+[profile.release]
+overflow-checks = true
+
+[profile.test]
+overflow-checks = true
+
+[profile.bench]
+overflow-checks = true
