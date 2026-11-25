@@ -1,7 +1,7 @@
 # Décision : forme de calcul d'une règle (formule déclarative restreinte)
 
 - **Date** : 2026-11-25
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Concerne** : `2026-11-25-admission-des-regles.md` (A1, A3) ; `2026-11-25-typologie-des-regles.md` ; `specs/noyau/definition-des-regles.md` (section 7, question 1)
 - **Origine** : réponse de JF du 2026-11-25 (« formule déclarative restreinte »)
 
