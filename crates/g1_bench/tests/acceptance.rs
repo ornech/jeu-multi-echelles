@@ -103,7 +103,7 @@ fn given_determinism_fault(world: &mut BenchWorld) {
     world.fault = Some(Fault::Determinism);
 }
 
-#[given("le même profil avec une autre graine")]
+#[given("le même profil avec une autre racine de hasard")]
 fn given_other_seed(world: &mut BenchWorld) {
     let mut raw: Value = serde_json::from_str(&world.profile_text).expect("profile");
     raw["params"]["seed"] = 2.into();
@@ -134,7 +134,7 @@ fn then_tombstone_cost(world: &mut BenchWorld) {
     assert!(bytes > 0, "{bytes}");
 }
 
-#[given("un profil de charge sans graine")]
+#[given("un profil de charge sans racine de hasard")]
 fn given_profile_without_seed(world: &mut BenchWorld) {
     let mut raw: Value = serde_json::from_str(&profile_text("p1-petit")).expect("profile");
     raw["params"]
@@ -238,7 +238,7 @@ fn then_conserves(world: &mut BenchWorld) {
     assert!(!world.level().exclusions.contains(&"conservation"));
 }
 
-#[then("deux exécutions de même graine donnent des FactLog identiques octet par octet")]
+#[then("deux exécutions de même racine de hasard donnent des FactLog identiques octet par octet")]
 fn then_deterministic(world: &mut BenchWorld) {
     assert!(!world.level().exclusions.contains(&"determinism"));
 }
@@ -272,7 +272,7 @@ fn then_reports_determinism(world: &mut BenchWorld) {
     );
 }
 
-#[then("le rapport contient le profil, la machine, la version du dépôt et la graine")]
+#[then("le rapport contient le profil, la machine, la version du dépôt et la racine de hasard")]
 fn then_report_content(world: &mut BenchWorld) {
     let r = world.report();
     assert_eq!(r["profile"]["name"], "p1-petit");

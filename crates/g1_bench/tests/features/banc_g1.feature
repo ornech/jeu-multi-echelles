@@ -14,7 +14,7 @@ Fonctionnalité: Banc d'essai G1
       Étant donné le profil de charge "p1-petit"
       Quand le banc exécute le palier
       Alors le bilan de chaque unité est nul à chaque tick
-      Et deux exécutions de même graine donnent des FactLog identiques octet par octet
+      Et deux exécutions de même racine de hasard donnent des FactLog identiques octet par octet
       Et les durées de l'exécution sont retenues
 
     Exemple: Une exécution dont la conservation est faussée est exclue
@@ -74,13 +74,13 @@ Fonctionnalité: Banc d'essai G1
     Exemple: Le rapport consigne profil, machine, version et dispersion
       Étant donné le profil de charge "p1-petit"
       Quand le banc exécute le palier avec 5 répétitions
-      Alors le rapport contient le profil, la machine, la version du dépôt et la graine
+      Alors le rapport contient le profil, la machine, la version du dépôt et la racine de hasard
       Et chaque mesure de durée porte sa médiane, son minimum et son maximum
       Et une dispersion supérieure à 20 % entre minimum et maximum est signalée
 
     Exemple: Un profil modifié change le rapport
       Étant donné le profil de charge "p1-petit"
-      Et le même profil avec une autre graine
+      Et le même profil avec une autre racine de hasard
       Quand le banc exécute le palier pour chacun des deux profils
       Alors les deux rapports diffèrent par leur profil
 
@@ -91,7 +91,7 @@ Fonctionnalité: Banc d'essai G1
       Et le rapport ne contient aucun verdict de franchissement de porte
 
     Exemple: Un profil invalide est refusé
-      Étant donné un profil de charge sans graine
+      Étant donné un profil de charge sans racine de hasard
       Quand le banc exécute le palier
       Alors le banc refuse avec le motif "profil invalide"
       Et aucune mesure n'est produite
