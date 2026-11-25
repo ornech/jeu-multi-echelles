@@ -72,7 +72,7 @@ Un changement de forme crée une nouvelle version. Un changement de valeur de pa
 
 ## 7. Questions ouvertes pour JF
 
-1. **Expression du calcul.** Une règle dynamique (usure d'un réacteur) a besoin d'une forme : formule sur des propriétés, table, ou autre. Cette spécification ne la fixe pas. Piège : sans réponse, la règle de G2 ne peut pas s'écrire. À poser avec la première règle, sur un cas concret.
+1. **Expression du calcul.** Tranchée le 2026-11-25 par JF : formule déclarative restreinte (décision `2026-11-25-forme-de-calcul-des-regles.md`, proposée). Syntaxe à spécifier avec la première règle.
 2. **Prise en charge d'un PNJ** par un joueur (D1) : hors de ce module.
 
 ## 8. Scénarios d'acceptation (à écrire en `.feature` après validation)
