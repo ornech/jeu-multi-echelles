@@ -1,12 +1,12 @@
 # Décision : franchissement de la porte G1
 
 - **Date** : 2026-11-25
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-11-25)
 - **Origine** : décisions de JF du 2026-11-25 (révision unique des cibles ; M13 reportée)
-- **Modifie** : `docs/feuille-de-route.md`, phase 1, critères de la porte G1 (mise à jour préparée en section 5, **non appliquée**)
+- **Modifie** : `docs/feuille-de-route.md`, phase 1, critères de la porte G1 (mise à jour de la section 5, appliquée)
 - **Rapports** : rapport du banc G1 daté du 2026-11-23 et rapport du banc de stockage M12 daté du 2026-11-24, tous deux dans `docs/` (fichiers `docs/rapport-banc-g1-*.md`)
 
-Cette décision ne conclut pas à la place de JF : elle consigne, pour chaque critère, la preuve identifiable et l'état. JF accepte, ou non, le franchissement.
+Cette décision consigne, pour chaque critère, la preuve identifiable et l'état. JF l'a acceptée le 2026-11-25 (réponses en section 7).
 
 ## 1. Révision unique des cibles (décidée le 2026-11-25)
 
@@ -52,9 +52,9 @@ M13 n'est **pas** un critère de G1. **Déclencheur** : le code du FactLog durab
 | Points ouverts de l'étape 13 (lien `ReasonId` et registre, `components` non lus, purge des composants externes) | Phase 2, au premier code qui les exige | **Q7.** Reportes-tu ces trois points à la phase 2 ? oui / non |
 | Persistance, origine du temps du monde, déclencheur de M13, mesure réelle du mois de rejeu | Sujet « Persistance » de la feuille de route (déjà planifié) | Aucune question |
 
-## 5. Mise à jour préparée de la feuille de route (non appliquée)
+## 5. Mise à jour de la feuille de route (appliquée le 2026-11-25 après l'acceptation)
 
-À appliquer dans `docs/feuille-de-route.md` **après** l'acceptation, et seulement alors :
+Appliquée dans `docs/feuille-de-route.md` avec les réponses de la section 7 :
 
 1. **En-tête** : ajouter la ligne « Mise à jour : 2026-11-25, porte G1 franchie (`docs/decisions/2026-11-25-franchissement-porte-g1.md`). »
 2. **Phase en cours** : phase 2 (première règle sourcée) ; étape 15 terminée.
@@ -70,3 +70,14 @@ M13 n'est **pas** un critère de G1. **Déclencheur** : le code du FactLog durab
 - **Q1.** Faut-il constater une exécution verte de l'intégration continue sur le commit de cette décision avant l'acceptation ? oui / non (le commit n'est pas poussé par Claude)
 - **Q2 à Q7** : voir le tableau de la section 4.
 - **Q8.** Acceptes-tu le franchissement de G1, avec les états du tableau de la section 2 (dont les critères 6 « sur estimation » et 3 sous réserve) ? oui / non
+
+## 7. Réponses de JF (2026-11-25)
+
+- **Q1.** Non bloquant : JF pousse lui-même ; la CI sur le commit `5e733a0` se constate ensuite. Réserve du critère 3 maintenue jusque-là.
+- **Q2.** Oui : seuils de Q3 (HC-T03, T05, T06, T10) confirmés.
+- **Q3.** Oui : HC-T15 reporté à la phase 2, à traiter tôt, avant la première règle qui tire au hasard.
+- **Q4.** Non : l'outillage du dépôt (étape 14) est traité maintenant, hors critère de G1 ; questions Q6, Q7 et Q15 de `specs/noyau/outillage-du-depot.md` à poser à JF.
+- **Q5.** Oui : TL-T07, T08, TL-T03a/b et Q10 reportés à la phase 4.
+- **Q6.** Dégel **par étapes**, non en bloc : l'ordre et le déclencheur de chaque étape restent à fixer ; jusque-là le gel s'applique à ce qui n'est pas dégelé.
+- **Q7.** JF ne sait pas ; tranché par Claude (signalé au compte rendu) : les trois points sont reportés à la phase 2, au premier code qui les exige, sans scénario. Ce sont des manques, non du code actif ; commenter du code est interdit par `CLAUDE.md`.
+- **Q8.** Oui : franchissement de G1 accepté, avec les états de la section 2.

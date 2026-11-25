@@ -1,6 +1,6 @@
 # Feuille de route — jeu de stratégie multi-échelles
 
-Mise à jour : 2026-11-23 · Phase en cours : **1. Noyau minimal**
+Mise à jour : 2026-11-25 · Phase en cours : **2. Première règle sourcée** · Porte G1 franchie le 2026-11-25 (`docs/decisions/2026-11-25-franchissement-porte-g1.md`)
 
 Le projet avance en sept phases, numérotées de 0 à 6. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
@@ -37,18 +37,20 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 | Mine : production de minerai brut (`crates/kernel/src/mine.rs`) | 2 | Panne saisie à la main (`break_down`), faute de hasard à compteur (étape 6) ; scénario 4 en `@wip` |
 | Serveur et client du squelette (TLS, authentification, protocole) | 5 | Le temps vient de l'horloge serveur (`tick_at`), faute de boucle de ticks logiques (étape 8) ; origine du temps non persistée (dette ci-dessus) |
 | Journal de bord, chargeur de monde, catalogue | 1 et 2 | Chaînage SHA-256 JI-I2 fait (2026-11-23, en-tête provisoire `UNSEEDED`, enveloppe réduite) ; pas d'instantané ni de rejeu (étape 10) |
-| Décisions « mécanisme de graines » et « statuts d'organisations » (acceptées, provisoires) | 6 et sujet « Organisations » | Gelées jusqu'à G1 ; `specs/graines/graines.feature` n'est pas branché au harnais ; conflit de terme « graine » (glossaire : sens du générateur) à régler à l'ouverture du sujet |
+| Décisions « mécanisme de graines » et « statuts d'organisations » (acceptées, provisoires) | 6 et sujet « Organisations » | Gel de G1 levé par étapes (2026-11-25) ; `specs/graines/graines.feature` n'est pas branché au harnais ; conflit de terme « graine » (glossaire : sens du générateur) à régler à l'ouverture du sujet |
 
-**Gel jusqu'à G1** : graines, préhistoire, statuts d'organisations, toute seconde organisation, extension du client, nouvelle règle de jeu. Seules les étapes 5 à 15 avancent.
+**Gel** : G1 franchie le 2026-11-25. Le dégel se fait **par étapes** (réponse de JF, `docs/decisions/2026-11-25-franchissement-porte-g1.md`, section 7) : graines, préhistoire, statuts d'organisations, seconde organisation, extension du client, nouvelles règles de jeu. Ordre et déclencheur de chaque étape : à fixer par JF. Jusqu'à cette fixation, la dérogation du 2026-11-25 (`2026-11-25-statuts-propriete-consequences.md`) reste seule en vigueur.
 
-**Travaux du dégel du squelette** (déclencheur : dégel après G1) :
+**Travaux du dégel du squelette** (déclencheur : étape de dégel concernée) :
 
 - Nommage des affirmations : préfixe `claim.` et fait comparé en donnée, avec contrôles du chargeur (`docs/decisions/2026-11-24-nommage-des-affirmations.md`, proposée).
+- Graines : conflit de terme avec le glossaire (sens du générateur) ; `specs/graines/graines.feature` à brancher au harnais.
+- Préhistoire et organisations (statuts, seconde organisation).
 
 ## Étape en cours
 
-- Phase : 1
-- Étape : étape 15 (banc G1) ; audit du 2026-11-23 (`docs/audit-exigences-tests-2026-11-23.md`) traité pour la conservation (report à la phase 3) ; spécifications des étapes 6, 8 et 10 corrigées le 2026-11-24
+- Phase : 2 (G1 franchie le 2026-11-25)
+- Étape : étape 14 (outillage du dépôt, à valider par JF) ; étape 15 terminée ; audit du 2026-11-23 (`docs/audit-exigences-tests-2026-11-23.md`) traité pour la conservation (report à la phase 3) ; spécifications des étapes 6, 8 et 10 corrigées le 2026-11-24
 
 ### De la décision au code
 
@@ -68,7 +70,7 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 | 12 | Conservation : plan, code et tests, avant l'étape 15 (critère G1, CO-T11 ; test reporté au monde jouet : CO-T13) | specs/noyau/conservation.md | code fait 2026-11-23 (`Ledger`, motifs, unités) ; CO-T12 et CO-T13 testés sur le monde jouet ; CO-T17 confirmé par JF le 2026-11-23 ; périmètre G1 : CO-I1, I2, I6, I7. Report à la phase 3 (porte G3), confirmé par JF le 2026-11-23 : CO-I3 à I5, I8 à I10, CO-T02 à T06, T09, T14 à T16, T19, T20 (provenance, obligations, affichage décimal), faute de règle économique définie ; voir `specs/noyau/conservation.md`, section 10 |
 | 13 | Entités (identifiants) : spécifiées au moment où le monde jouet les exige | specs/noyau/entites.md | spécification découpée le 2026-11-23 (2 612 mots, `entites.md` : identifiants, blocs, cycle de vie, échéances) ; propriété et transferts dans `entites-propriete.md` (gelé jusqu'à G1) ; Q6 (faits de création et de disparition) et Q10 (glossaire) validées par JF le 2026-11-23, termes ajoutés au glossaire ; `entites.md` et plan de code validés par JF le 2026-11-23 ; lot 1 (allocation des identifiants : EN-T01, T03 à T06, T27, T29, T31) fait  ; lot 2 (cycle de vie, pierres tombales, maximum par région : EN-T02, T07, T22, indicateur T28) fait  ; lot 3 (tables de composants, échéances, ensemble actif : EN-T08, T15 à T19, T22, T24) fait ; lot 4 (faits `entity.created`, `entity.destroyed`, `region.id_block_assigned`, schémas, `EntityState`, instantané : EN-T09, T10, T20, T21, T23, T25, T30) fait ; lot 5 (clôture, 2026-11-23) : chaque exigence EN-T a son test, sauf EN-T28 (coût mémoire réel des pierres tombales, mesuré au banc G1, étape 15 ; indicateur de taille testé) ; étape terminée sauf points ouverts : lien entre `ReasonId` et l'identifiant textuel du registre (EN-I10), `components` des faits de création non lus par l'état, purge des tables de composants externes à la disparition |
 | 14 | Structure du dépôt : spécifiée au moment où le code l'exige | specs/noyau/structure-du-depot.md, specs/noyau/outillage-du-depot.md | découpée le 2026-11-23 (1 920 et 2 137 mots), sans changement d'exigence ; outillage à valider par JF |
-| 15 | Banc d'essai G1, puis porte G1 | specs/noyau/banc-g1.md | spécification, `.feature` et plan de code validés par JF le 2026-11-23 ; crate `g1_bench` codée (règles 1 à 5, 14 scénarios, mutations vérifiées) ; contrôles de dépôt BG-T01a à d (`tools/garde_banc.sh`, sur le lot à commiter) et BG-T02 dans `tools/verifier.sh` ; état du dépôt consigné par le rapport (BG-I6, BG-T13) ; chargement ancré (M4) et vérification du préfixe par région (M11) mesurés ; rapport produit sur arbre propre (commit `ba1b47e`, exécution du 2026-11-23 : `docs/rapport-banc-g1-2026-11-23.md`, mesures d'application refaites) ; reste : JF fixe les cibles de la porte G1 (BG-I5 : le banc ne conclut pas), précision de la cible « rejeu depuis instantané d'un mois » ; garanties de durée et de portabilité (conservation de 10 ans sur 20 graines bloquante, empreinte de référence figée, CI Rust) : spécification `specs/noyau/garanties-de-duree-g1.md` validée par JF le 2026-11-24, tests écrits et verts (conservation de 10 ans sur 20 graines lancée par `tools/verifier.sh`, empreintes de référence figées, flux de travail `.github/workflows/rust.yml`) ; flux de travail exécuté sur GitHub le 2026-11-24 (révision `b75d716`) : vert en debug et en release, empreintes de référence retrouvées (GD-I3 et GD-I4 constatés) ; l'ARM est reporté |
+| 15 | Banc d'essai G1, puis porte G1 | specs/noyau/banc-g1.md | spécification, `.feature` et plan de code validés par JF le 2026-11-23 ; crate `g1_bench` codée (règles 1 à 5, 14 scénarios, mutations vérifiées) ; contrôles de dépôt BG-T01a à d (`tools/garde_banc.sh`, sur le lot à commiter) et BG-T02 dans `tools/verifier.sh` ; état du dépôt consigné par le rapport (BG-I6, BG-T13) ; chargement ancré (M4) et vérification du préfixe par région (M11) mesurés ; rapport produit sur arbre propre (commit `ba1b47e`, exécution du 2026-11-23 : `docs/rapport-banc-g1-2026-11-23.md`, mesures d'application refaites) ; reste : JF fixe les cibles de la porte G1 (BG-I5 : le banc ne conclut pas), précision de la cible « rejeu depuis instantané d'un mois » ; garanties de durée et de portabilité (conservation de 10 ans sur 20 graines bloquante, empreinte de référence figée, CI Rust) : spécification `specs/noyau/garanties-de-duree-g1.md` validée par JF le 2026-11-24, tests écrits et verts (conservation de 10 ans sur 20 graines lancée par `tools/verifier.sh`, empreintes de référence figées, flux de travail `.github/workflows/rust.yml`) ; flux de travail exécuté sur GitHub le 2026-11-24 (révision `b75d716`) : vert en debug et en release, empreintes de référence retrouvées (GD-I3 et GD-I4 constatés) ; l'ARM est reporté ; **terminée : porte G1 franchie le 2026-11-25** (`docs/decisions/2026-11-25-franchissement-porte-g1.md`) ; rejeu d'un mois jugé sur estimation (35 à 60 s), mesure réelle reportée à la persistance |
 | 16 | En parallèle : prototype papier de la boucle de jeu et des objectifs du joueur (docs/prototype-papier.md), avant tout nouveau détail sur le robot | docs/prototype-papier.md | rédigé, proposé le 2026-11-25 (`docs/prototype-papier.md`, annexe `docs/prototype-papier-cartes.md`) ; décisions proposées associées : `docs/decisions/2026-11-25-point-de-depart-capitaine.md`, `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` |
 
 ### Sujets planifiés (décidés par JF le 2026-11-22, non spécifiés)
@@ -106,18 +108,19 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 - **Objectif** : un squelette qui marche (hasard, temps, FactLog, monde jouet minimal, de bout en bout), sans interface, puis la porte G1 ; méthode : `docs/decisions/2026-11-22-methode-juste-a-temps.md`.
 - **Livrables** : boucle de ticks logiques ; hasard à compteur ; entités = identifiants ; journal de faits et instantanés ; régimes temporels ; règles « jouets » sans prétention de réalisme.
 - **Exigences couvertes** : A1, A2, A4, A6, A7, A12 (noyau : aucune chaîne affichable).
-- **Porte G1** :
+- **Porte G1** (franchie le 2026-11-25 ; preuve et état de chaque critère : `docs/decisions/2026-11-25-franchissement-porte-g1.md`, section 2) :
   - même graine = même FactLog ;
   - le rejeu depuis un instantané donne le même état que le rejeu complet ;
   - les invariants de conservation tiennent sur une longue exécution : 10 ans du monde sur 20 graines, avec une version d'un an du monde en intégration continue ;
-  - le banc d'essai de charge atteint les cibles suivantes : 100 000 entités ; 10 ans du monde en une heure au plus sur la machine de référence (à nommer) ; rejeu complet au moins aussi rapide que la génération ; rejeu depuis un instantané d'un mois du monde en une minute au plus.
-  - Ces valeurs sont des hypothèses de travail, révisables une seule fois par une décision enregistrée à la fin du premier banc d'essai.
+  - le banc d'essai de charge atteint les cibles suivantes : 100 000 entités ; rejeu complet au moins aussi rapide que la génération ; rejeu depuis un instantané d'un mois du monde en une minute au plus.
+  - Révision unique faite le 2026-11-25 : « 10 ans du monde en une heure au plus » retiré (remplacé par la décision D3, préhistoire en un à deux jours) ; machine de référence : portable de JF (Intel Core i5-11400H, 12 fils, 31 Go, Ubuntu 22.04.5).
   - Réponses de JF du 2026-11-24 : la conservation de 10 ans sur 20 graines est **bloquante** pour G1 ; l'évolution de format (convertisseur v1 vers v2 des faits, `docs/decisions/2026-11-20-format-des-faits.md` §4) est **reportée à G2** et n'est pas exigée pour G1 . Le coût du stockage durable (écriture du FactLog dans une base, goulot d'étranglement possible) avait d'abord été **renvoyé à la phase 2** (réponse de JF du 2026-11-24, commit `032263a`) ; **cette décision est inversée le même jour** par la demande de JF « support du FactLog dans PostgreSQL » : le banc G1 mesure ce coût (mesure M12, `specs/noyau/banc-g1-stockage.md`, à valider) sur un schéma provisoire réservé au banc ; le schéma définitif n'est pas décidé et sera tranché après les mesures (`docs/decisions/2026-11-24-support-du-journal-postgresql.md`, proposée). Le coût du stockage durable n'est donc plus un livrable de la phase 2.
+  - Reports consignés le 2026-11-25 : HC-T15 (batterie TestU01) à la phase 2, à traiter tôt, avant la première règle qui tire au hasard ; TL-T07, T08, TL-T03a/b et Q10 à la phase 4 ; points ouverts de l'étape 13 à la phase 2, au premier code qui les exige ; M13 : déclencheur le code du FactLog durable ; mesure réelle du rejeu d'un mois à la persistance ; seuils des tests du hasard (Q3) confirmés par JF.
 
 ### Phase 2 — Première règle sourcée
 
 - **Objectif** : prouver la chaîne source → règle → validation.
-- **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) . (Le coût du stockage durable du FactLog, un temps renvoyé ici, est mesuré dès la phase 1 par M12 du banc G1 : voir la phase 1, réponses de JF du 2026-11-24 ; le schéma définitif reste à décider par JF.)
+- **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) . (Le coût du stockage durable est mesuré par M12 ; le schéma définitif reste à décider par JF.)
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** :
   - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`) ;
