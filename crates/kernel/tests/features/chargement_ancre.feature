@@ -9,7 +9,7 @@
 # Hors périmètre : canonicalisation directe (spécification séparée), arbre de Merkle (reporté),
 # vérification par segments (B2, différée), conservation de la tête attendue (persistance, Q1),
 # déclenchement de la vérification du préfixe (serveur, Q2).
-# Le test de propriété sur N graines (CA-T01, CA-T09, CA-T11) reste un test Rust ; les exemples ci-dessous
+# Le test de propriété sur N racines de hasard (CA-T01, CA-T09, CA-T11) reste un test Rust ; les exemples ci-dessous
 # en fixent un cas lisible.
 
 Fonctionnalité: Chargement d'un instantané ancré au point de contrôle

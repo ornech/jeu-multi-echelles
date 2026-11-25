@@ -70,7 +70,7 @@ Fonctionnalité: Production d'une mine de minerai brut sur un astéroïde de cla
   Règle: La version atomique concorde avec la version détaillée à 5 % près (DÉCISION DE CONCEPTION)
 
     Exemple: Un an de production
-      Étant donné une même graine pour les deux versions
+      Étant donné une même racine de hasard pour les deux versions
       Quand on simule un an du monde en version détaillée
       Et on simule un an du monde en version atomique
       Alors l'écart de production est inférieur ou égal à 5 %
