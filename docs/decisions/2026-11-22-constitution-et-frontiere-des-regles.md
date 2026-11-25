@@ -1,7 +1,7 @@
 # Décision : constitution et frontière des règles de jeu
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée, modifiée par `2026-11-23-fiction-documentee-technologique.md` (R5), `2026-11-25-valeurs-de-catalogue-sans-source.md` (R1, valeurs de catalogue)
+- **Statut** : acceptée, modifiée par `2026-11-23-fiction-documentee-technologique.md` (R5), `2026-11-25-valeurs-de-catalogue-sans-source.md` (R1, valeurs de catalogue), `2026-11-25-sourcage-par-question.md` (R1, remplacée)
 - **Concerne** : `CLAUDE.md` (règles non négociables, ligne sur les règles de jeu) ; `docs/architecture.md` (principes) ; `.claude/rules/regles-de-jeu.md` ; `.claude/agents/verificateur-sources.md` ; `specs/_gabarit-regle.md` ; `docs/feuille-de-route.md` (porte G2) ; `docs/decisions/2026-11-22-methode-juste-a-temps.md` (section 6, formats)
 - **Origine** : décisions de JF du 2026-11-22
 - **Remplace** : aucune décision. La constitution des règles n'avait jamais été consignée ici : elle était répétée, avec des écarts, dans six fichiers.
@@ -12,7 +12,7 @@ Six fichiers énonçaient chacun une version de la règle « aucune règle de je
 
 ## 2. Constitution des règles de jeu
 
-**R1. Aucune règle de jeu sans source.** Une source se cite par sa clé de `docs/sources.bib` suivie de la page. La notice complète n'existe que dans `docs/sources.bib` ; jamais de titre en texte libre.
+**R1. (remplacée par `2026-11-25-sourcage-par-question.md` : le sourçage d'un point sans source est décidé par JF sur question.) Ancien énoncé : aucune règle de jeu sans source.** Une source se cite par sa clé de `docs/sources.bib` suivie de la page. La notice complète n'existe que dans `docs/sources.bib` ; jamais de titre en texte libre.
 
 **R2. Aucune référence inventée.** Une source non vérifiée porte le statut a-verifier.
 
