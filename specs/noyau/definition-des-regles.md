@@ -1,6 +1,6 @@
 # Composant : définition et admission des règles
 
-- Statut : à valider par JF
+- Statut : validée par JF le 2026-11-25 ; scénarios : `crates/kernel/tests/features/definition_des_regles.feature` (à valider)
 - Date : 2026-11-25
 - Porte visée : phase 2 (première règle sourcée, porte G2)
 - Origine : décisions acceptées du 2026-11-25 : `typologie-des-regles`, `admission-des-regles`, `source-et-citation-des-regles`, `decisions-pnj-par-regle`, `catalogue-des-types-de-faits` ; réponses de JF du 2026-11-25
