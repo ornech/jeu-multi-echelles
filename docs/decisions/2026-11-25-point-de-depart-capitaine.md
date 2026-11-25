@@ -29,4 +29,5 @@ Confiscation des postes du sommet par les joueurs les plus anciens. Pas de garde
 - Le point de départ est toujours de petite échelle et au milieu d'une situation en cours (`2026-11-20-liberte-d-action.md`).
 - Le robot de base doit rester accessible depuis ce point de départ (`2026-11-22-personnage-unique-et-journal-transmis.md`, point 7).
 - Un nouveau départ après une fin de lignée (`2026-11-22-nouveau-depart-apres-fin-de-lignee.md`) reste à préciser pour ce point de départ : non tranché ici.
+- Point ouvert : avec un départ en capitaine, un joueur endetté pourrait provoquer sa fin de lignée pour recevoir un nouveau vaisseau sans dette ; à trancher avec `2026-11-22-nouveau-depart-apres-fin-de-lignee.md` (« Risque d'abus »).
 - Tant que cette décision n'est pas acceptée, le texte remplacé ne fait plus foi mais aucun texte accepté ne le remplace : JF accepte ou rétablit.

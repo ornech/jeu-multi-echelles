@@ -10,9 +10,9 @@ Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. F
 | F2 | Crédits < 3 | hausse des droits d'escale | payer ; négocier (moyen) ; faire escale ailleurs |
 | F3 | Effectifs < 3 | transporter des recrues depuis Mars | accepter ; refuser |
 | F4 | Tirage | contrôle d'arrivée renforcé | s'y soumettre ; corrompre l'inspecteur (moyen) |
-| F5 | Tirage | un cargo de la fondation ne répond plus | signaler ; partir à sa recherche (élevé, prime possible) |
+| F5 | Tirage | un cargo de la fondation ne répond plus, entre Deimos et l'orbite basse | signaler ; partir à sa recherche (élevé, prime possible) |
 | F6 | Tirage | la police demande de transporter un détenu | accepter ; refuser |
-| F7 | Tirage | pièces de la mine à livrer d'urgence | accepter (prime) ; refuser |
+| F7 | Tirage | pièces à livrer d'urgence à la station de Deimos | accepter (prime) ; refuser |
 | F8 | Tirage | renouvellement du contrat | accepter les conditions ; renégocier (moyen) ; approcher la compagnie rivale |
 
 ## Horde (vue par un capitaine allié)
@@ -25,16 +25,16 @@ Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. F
 | H4 | Tirage | la compagnie rivale offre de payer l'attaque des cargos de la fondation | accepter seul ; porter l'offre à l'assemblée du port libre ; refuser |
 | H5 | Tirage | un équipier est accusé d'avoir caché du butin | appliquer les articles ; le défendre (réputation en jeu) |
 | H6 | Tirage | cargo intercepté | aborder (élevé) ; exiger la reddition (moyen) ; renoncer |
-| H7 | Tirage | revendre le butin à Stickney | entrer soi-même (contrôle d'arrivée : risque de saisie du robot) ; passer par un intermédiaire des docks (moyen) |
+| H7 | Tirage | revendre le butin à Stickney (expédition Mars–ceinture) | entrer soi-même (contrôle d'arrivée : risque de saisie du robot) ; passer par un intermédiaire des docks (moyen) |
 | H8 | Tirage | équipier blessé au combat, indemnité due | payer sur le fonds commun ; contester (vote) |
 
 ## Bord (pendant le transit)
 
-Elles appliquent des décisions acceptées, données entre crochets. Les valeurs sont CHOIX FICTIF. B1 se joue au départ de Stickney, hors tirage (voir section 7 du document principal).
+Elles appliquent des décisions acceptées, données entre crochets. Les valeurs sont CHOIX FICTIF. Elles servent en transit dans les deux modes (section 2 du document principal). B1 se joue au départ, hors tirage.
 
 | N° | Déclencheur | Situation | Options |
 | --- | --- | --- | --- |
-| B1 | Départ | un équipement en panne, hors de la MEL ou en limite | partir quand même ; rester et réparer (1 tour) [`2026-11-20-mel-et-depart.md`] |
+| B1 | Départ | un équipement en panne, hors de la MEL ou en limite | partir quand même ; rester et réparer (affaire à quai, 2 h) [`2026-11-20-mel-et-depart.md`] |
 | B2 | Tirage | alarme dont la fiabilité est douteuse | la croire (détour, carburant) ; l'ignorer (moyen) [`2026-11-20-mel-et-depart.md`, §2] |
 | B3 | Tirage | réclamation de l'équipage sur la paie | céder ; négocier ; sanctionner [`2026-11-20-moral-loyaute-remuneration.md`] |
 | B4 | Tirage | le second conteste une décision | maintenir ; suivre son avis [`2026-11-20-mel-et-depart.md`, §4, gradient d'autorité] |
