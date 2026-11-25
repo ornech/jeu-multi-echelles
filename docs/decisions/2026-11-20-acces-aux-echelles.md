@@ -1,7 +1,7 @@
 # Décision : accès aux échelles supérieures par la position acquise
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : remplacée par 2026-11-25-point-de-depart-capitaine.md
 - **Concerne** : `docs/experience-joueur.md` (question 1.2)
 
 ## Décision

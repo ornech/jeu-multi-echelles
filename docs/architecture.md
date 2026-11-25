@@ -31,7 +31,7 @@ Un jeu de stratégie géopolitique avec une dimension tactique, massivement mult
 | --- | --- | --- |
 | Lieu | tout le système solaire ; la tranche verticale se limite à une station et deux factions | `2026-11-20-cadre-etendue-epoque.md` |
 | Époque | plusieurs générations après les premières colonies ; institutions actuelles transposables | idem |
-| Propulsion | fusion à poussée continue, accélération de référence 0,1 g (hypothèse technologique) | `2026-11-20-valeur-de-k.md` |
+| Propulsion | fusion à poussée continue, accélération maximale continue 1 g, pointes à 3 g (fiction documentée provisoire, proposée) | `2026-11-25-acceleration-des-vaisseaux.md` |
 | Espèces | aucune espèce extraterrestre intelligente ; vie extraterrestre possible sous des formes peu élaborées | `2026-11-20-cadre-especes.md` |
 | Peuples et langues | populations humaines divergentes (autochtones, créoles), langages de machines | idem |
 | Communications | réseaux de données à portée limitée ; entre zones, délai de la lumière ; zones sans couverture | `2026-11-20-reseaux-portee-limitee.md` |
@@ -116,13 +116,13 @@ Références : [@sterman2000business], [@braudel1949mediterranee], [@nunn2008lon
 - **Dilatation locale du temps** en surcharge [@ccp2011tidi].
 - **Délais d'information** : règle de jeu. Entre zones, délais physiques ; partout, délais organisationnels et sociaux.
 
-Durées de référence (0,1 g, poussée continue, t = 2 √(d / a)) :
+Durées de référence (1 g, poussée continue, t = 2 √(d / a) ; `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md`, proposée) :
 
 | Trajet | Temps du monde | Temps réel |
 | --- | --- | --- |
-| Terre–Mars (distance moyenne) | environ 11 jours | environ 11 h |
-| Terre–Lune | environ 11 h | environ 27 min |
-| Stations voisines (environ 10 000 km) | environ 1 h 50 | environ 4 min 30 |
+| Terre–Mars (distance moyenne) | environ 3,5 jours | environ 3,5 h |
+| Terre–Lune | environ 6,6 min | environ 16 s |
+| Stations voisines (environ 10 000 km) | environ 34 min | environ 1 min 25 |
 
 ## 8. Connaissance, provenance, langues
 
@@ -301,7 +301,7 @@ Tests d'acceptation de l'architecture. Rédaction détaillée : `specs/cas-usage
 Détail : `docs/experience-joueur.md`.
 
 - Un seul personnage incarné. Changement de personnage uniquement par transmission du journal de bord, à un PNJ lié, consentant, par un canal disponible.
-- Accès aux échelles supérieures par la position acquise ; point de départ choisi, toujours de petite échelle, au milieu d'une situation en cours.
+- Accès aux échelles supérieures par la position acquise ; point de départ : capitaine d'un petit vaisseau, avec 2 à 4 équipiers PNJ et son robot, au milieu d'une situation en cours (`docs/decisions/2026-11-25-point-de-depart-capitaine.md`, proposée).
 - Mort rare, jamais instantanée (incapacité, fenêtre de secours, acte délibéré ou abandon) [@dupuy1990attrition].
 - Personnage déconnecté : reste dans le monde ; arrestation suspendue jusqu'à la reconnexion ; ne peut pas être tué avant d'avoir pu réagir.
 - Objectifs nés de la situation : obligations, attentes, occasions, menaces, ambitions déclarées ; le répétitif se délègue.

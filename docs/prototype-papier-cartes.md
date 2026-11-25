@@ -1,0 +1,83 @@
+# Prototype papier : cartes de situation
+
+Annexe de `docs/prototype-papier.md`. Toutes les cartes sont **CHOIX FICTIF**. Forme : déclencheur | situation | options (niveau de risque). Une option sans niveau de risque se résout sans dé. « Tirage » : la carte n'a pas de déclencheur de ressource.
+
+## Fondation (vue par un capitaine sous contrat)
+
+| N° | Déclencheur | Situation | Options |
+| --- | --- | --- | --- |
+| F1 | Approvisionnements < 3 | transport urgent de vivres demandé | accepter (prime, un autre contrat est retardé) ; refuser |
+| F2 | Crédits < 3 | hausse des droits d'escale | payer ; négocier (moyen) ; faire escale ailleurs |
+| F3 | Effectifs < 3 | transporter des recrues depuis Mars | accepter ; refuser |
+| F4 | Tirage | contrôle d'arrivée renforcé | s'y soumettre ; corrompre l'inspecteur (moyen) |
+| F5 | Tirage | un cargo de la fondation ne répond plus | signaler ; partir à sa recherche (élevé, prime possible) |
+| F6 | Tirage | la police demande de transporter un détenu | accepter ; refuser |
+| F7 | Tirage | pièces de la mine à livrer d'urgence | accepter (prime) ; refuser |
+| F8 | Tirage | renouvellement du contrat | accepter les conditions ; renégocier (moyen) ; approcher la compagnie rivale |
+
+## Horde (vue par un capitaine allié)
+
+| N° | Déclencheur | Situation | Options |
+| --- | --- | --- | --- |
+| H1 | Carburant et pièces < 3 | vote de l'équipage : abordage ou achat au port libre | voter l'abordage (élevé) ; voter l'achat (coûte du butin) |
+| H2 | Butin < 3 | grogne de l'équipage | proposer une cible risquée (élevé) ; avancer de l'argent sur ses fonds ; laisser partir les mécontents |
+| H3 | Membres < 3 | recrutement au port libre | recruter un inconnu (moyen) ; recruter un déserteur de la fondation (informations, moyen) |
+| H4 | Tirage | la compagnie rivale offre de payer l'attaque des cargos de la fondation | accepter seul ; porter l'offre à l'assemblée du port libre ; refuser |
+| H5 | Tirage | un équipier est accusé d'avoir caché du butin | appliquer les articles ; le défendre (réputation en jeu) |
+| H6 | Tirage | cargo intercepté | aborder (élevé) ; exiger la reddition (moyen) ; renoncer |
+| H7 | Tirage | revendre le butin à Stickney | entrer soi-même (contrôle d'arrivée : risque de saisie du robot) ; passer par un intermédiaire des docks (moyen) |
+| H8 | Tirage | équipier blessé au combat, indemnité due | payer sur le fonds commun ; contester (vote) |
+
+## Bord (pendant le transit)
+
+Elles appliquent des décisions acceptées, données entre crochets. Les valeurs sont CHOIX FICTIF. B1 se joue au départ de Stickney, hors tirage (voir section 7 du document principal).
+
+| N° | Déclencheur | Situation | Options |
+| --- | --- | --- | --- |
+| B1 | Départ | un équipement en panne, hors de la MEL ou en limite | partir quand même ; rester et réparer (1 tour) [`2026-11-20-mel-et-depart.md`] |
+| B2 | Tirage | alarme dont la fiabilité est douteuse | la croire (détour, carburant) ; l'ignorer (moyen) [`2026-11-20-mel-et-depart.md`, §2] |
+| B3 | Tirage | réclamation de l'équipage sur la paie | céder ; négocier ; sanctionner [`2026-11-20-moral-loyaute-remuneration.md`] |
+| B4 | Tirage | le second conteste une décision | maintenir ; suivre son avis [`2026-11-20-mel-et-depart.md`, §4, gradient d'autorité] |
+| B5 | Tirage | consommation de carburant supérieure à la prévision | réduire la poussée (trajet plus long) ; maintenir (moyen) |
+| B6 | Tirage | un vaisseau inconnu suit la trajectoire | changer de cap ; appeler ; ignorer (moyen) |
+| B7 | Tirage | vol constaté dans la soute | enquêter (moyen) ; fermer les yeux ; fouiller l'équipage (loyauté −1) |
+| B8 | Tirage | message reçu avec retard (délai de communication) | agir sur l'information ; attendre une confirmation |
+
+## Syndicat des dockers
+
+| N° | Déclencheur | Situation | Options |
+| --- | --- | --- | --- |
+| S1 | Caisse < 3 | collecte | cotiser ; refuser (réputation dockers −1) |
+| S2 | Soutien < 3 | menace de grève, déchargements bloqués (voir C3) | attendre ; décharger ailleurs ; payer des briseurs de grève (moyen) |
+| S3 | Adhérents < 3 | recrutement parmi les équipages de passage | laisser recruter son équipage ; s'y opposer (moral −1) |
+| S4 | Tirage | rumeur : la grève serait financée par la compagnie rivale | enquêter (moyen) ; diffuser la rumeur ; l'ignorer |
+| S5 | Tirage | docks bloqués, prix des vivres en hausse pour les visiteurs | payer ; se fournir au marché noir (moyen) |
+| S6 | Tirage | un délégué arrêté demande à être exfiltré | accepter (élevé) ; refuser |
+| S7 | Tirage | la direction et le syndicat négocient | servir d'intermédiaire ; rester à l'écart |
+| S8 | Tirage | contrebande tolérée aux docks contre une part | y participer (moyen) ; la dénoncer |
+
+## Compagnie minière rivale
+
+| N° | Déclencheur | Situation | Options |
+| --- | --- | --- | --- |
+| C1 | Minerai livré < 3 | elle cherche des transporteurs | contrat mieux payé : accepter (rompt le contrat avec la fondation) ; refuser |
+| C2 | Contrats < 3 | elle achète les horaires des cargos de la fondation | vendre (moyen) ; refuser ; prévenir la direction |
+| C3 | Crédits < 3 | matériel à bas prix d'origine douteuse | acheter (moyen : pièce non conforme) ; refuser |
+| C4 | Tirage | elle cherche un intermédiaire vers la horde | accepter ; refuser ; informer la police |
+| C5 | Tirage | indices de sabotage à la mine de la fondation | enquêter (moyen) ; signaler ; se taire |
+| C6 | Tirage | elle cherche un informateur à Stickney | accepter ; refuser |
+| C7 | Tirage | elle veut racheter un contrat de minerai | faciliter contre commission ; s'y opposer |
+| C8 | Tirage | conflit de concession sur un astéroïde, témoin requis | témoigner pour la fondation ; pour la compagnie (contre paiement) ; refuser |
+
+## Personnel (filtré par l'ambition)
+
+| N° | Déclencheur | Situation | Options |
+| --- | --- | --- | --- |
+| P1 | Tirage | un supérieur offre un meilleur contrat contre un service douteux | accepter ; refuser |
+| P2 | Tirage | un ancien camarade réapparaît avec une dette | payer ; refuser ; l'utiliser |
+| P3 | Tirage | vaisseau d'occasion à vendre | acheter (crédits) ; s'associer (moyen) |
+| P4 | Tirage | rumeur sur soi, vraie ou fausse | démentir ; ignorer ; retourner la rumeur (moyen) |
+| P5 | Tirage | association proposée pour une contrebande | accepter (moyen) ; refuser |
+| P6 | Tirage | le robot consigne au Logbook un fait compromettant | annoter ; laisser tel quel (annotation décidée, `2026-11-21-journal-original-copie-acces.md`) |
+| P7 | Tirage | offre de rachat de sa dette par un tiers | accepter (nouveau créancier) ; refuser |
+| P8 | Tirage | mission proposée dans la zone frontière | accepter (élevé) ; refuser |

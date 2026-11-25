@@ -11,7 +11,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-langue-et-conventions.md | Langue du code, glossaire | remplacée par 2026-11-21-conventions-rust.md |
 | 2026-11-20-licence.md | Licence | acceptée, provisoire |
 | 2026-11-20-role-du-joueur.md | Personnage incarné (1.1) | acceptée, modifiée par 2026-11-20-transmission-journal.md |
-| 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | acceptée |
+| 2026-11-20-acces-aux-echelles.md | Accès aux échelles (1.2) | remplacée par 2026-11-25-point-de-depart-capitaine.md |
 | 2026-11-20-mort-et-persistance.md | Mort et persistance (1.3) | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-succession-et-captivite.md |
 | 2026-11-20-journal-de-bord.md | Journal de bord (remplace le carnet) | acceptée, modifiée par 2026-11-20-transmission-journal.md, 2026-11-21-journal-original-copie-acces.md, 2026-11-22-consignation-reactive-du-robot.md, 2026-11-22-auteurs-du-journal.md, 2026-11-22-entrees-structurees-du-journal.md |
 | 2026-11-20-rythme-et-temps.md | Rythme, rapport k (1.5) | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
@@ -19,7 +19,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-gouvernance-statuts.md | Gouvernance par statuts (1.6) | acceptée |
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md |
-| 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée |
+| 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | remplacée par 2026-11-25-acceleration-des-vaisseaux.md |
 | 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md |
 | 2026-11-20-authentification.md | Authentification et sessions | acceptée |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
@@ -78,3 +78,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-24-support-du-journal-postgresql.md | Support durable du FactLog : PostgreSQL installé nativement pour le banc (installation de production non décidée) ; état en mémoire, ajouts seuls, aucun accès du noyau au stockage ; schéma définitif non décidé, mesuré par M12 | proposée |
 | 2026-11-25-granularite-et-forme-des-faits.md | Granularité des faits (un fait par événement qui compte, groupes de PNJ), événement collectif en un seul fait, option arbre de Merkle (forme a ou b à trancher), politique de volume sans agrégation avec perte ; rien n'est codé | proposée |
 | 2026-11-24-nommage-des-affirmations.md | Nommage des types affirmables : préfixe `claim.`, fait comparé en donnée, contrôles du chargeur ; effectif au dégel du squelette après G1 | proposée |
+| 2026-11-25-point-de-depart-capitaine.md | Point de départ unique : capitaine d'un petit vaisseau, 2 à 4 équipiers PNJ et son robot (remplace acces-aux-echelles) | proposée |
+| 2026-11-25-acceleration-des-vaisseaux.md | Accélération 1 g continu, pointes à 3 g, régime au choix du capitaine (fiction documentée provisoire ; remplace valeur-de-k ; dépend de fiction-documentee-technologique) | proposée |
