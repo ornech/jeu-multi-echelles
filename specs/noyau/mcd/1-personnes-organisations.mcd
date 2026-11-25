@@ -2,7 +2,7 @@
 % Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Contraintes (non dessinées, testées dans le noyau) :
-%  - des statuts régissent un équipage ou une organisation, exactement l'un des deux ;
+%  - des statuts régissent une organisation (RÉGIR_ORGANISATION) ; plus aucun équipage (décision proposée `2026-11-25-statuts-propriete-consequences.md`) ;
 %  - un captif l'est d'un équipage ou d'une organisation, au plus l'un des deux ;
 %  - un personnage exerce au plus une fonction : autorité dans un équipage, autorité dans une organisation, ou commandement (COMMANDER, vue 2a) ;
 %  - un seul chef par équipage ou organisation ; plusieurs intérimaires possibles ;
@@ -11,7 +11,6 @@
 
 :
 ÉQUIPAGE: id équipage
-RÉGIR_ÉQUIPAGE, 01 STATUTS, 11 ÉQUIPAGE
 :
 :
 

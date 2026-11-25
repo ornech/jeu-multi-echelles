@@ -1,7 +1,7 @@
 # Décision : statuts minimaux des organisations
 
 - **Date** : 2026-11-23
-- **Statut** : acceptée, provisoire
+- **Statut** : acceptée, provisoire, modifiée par 2026-11-25-type-de-commandement.md, 2026-11-25-statuts-propriete-consequences.md
 - **Gel** : aucune spécification ni aucun code sur ce sujet avant la porte G1 (décision de JF, 2026-11-23).
 
 ## Décision

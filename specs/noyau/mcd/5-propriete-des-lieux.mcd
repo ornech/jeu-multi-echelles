@@ -1,0 +1,19 @@
+% Vue 5 : propriété des lieux.
+% Statut : vue 5 validée par JF le 2026-11-22 (séries de questions), refondue le 2026-11-25 (décision proposée `2026-11-25-statuts-propriete-consequences.md`, en attente de validation). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Contraintes (non dessinées, testées dans le noyau) :
+%  - un lieu a au plus un propriétaire : un personnage ou une organisation, jamais les deux (le lieu sans propriétaire est la question ouverte Q1) ;
+%  - le lieu constitué par un vaisseau (CONSTITUER_LIEU, vue 2a) n'a pas de lien de possession propre : son propriétaire est celui du vaisseau, par déduction.
+% Notes :
+%  - les statuts applicables dans un lieu ne sont stockés nulle part : ils se déduisent du propriétaire (ses propres statuts si c'est une organisation, ceux de l'organisation à laquelle il est affilié si c'est un personnage) et de l'imbrication (CONTENIR_LIEU) ;
+%  - en cas de conflit entre lieux imbriqués, la règle du niveau supérieur l'emporte ; un vaisseau amarré est un lieu distinct, non contenu dans la station ; aucun arbitrage par le moteur.
+
+CONTENIR_LIEU, 01 LIEU, 0N LIEU
+LIEU: id lieu
+POSSÉDER_LIEU_PAR_PERSONNAGE, 01 LIEU, 0N PERSONNAGE
+PERSONNAGE: id personnage
+
+:
+:
+POSSÉDER_LIEU_PAR_ORGANISATION, 01 LIEU, 0N ORGANISATION
+ORGANISATION: id organisation

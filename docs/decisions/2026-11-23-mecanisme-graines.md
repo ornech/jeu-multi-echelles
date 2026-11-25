@@ -1,7 +1,7 @@
 # Décision : mécanisme de graines
 
 - **Date** : 2026-11-23
-- **Statut** : acceptée, provisoire
+- **Statut** : acceptée, provisoire, modifiée par 2026-11-25-graines-plan-et-executants.md
 - **Gel** : aucune spécification ni aucun code sur ce sujet avant la porte G1 (décision de JF, 2026-11-23).
 
 ## Contexte

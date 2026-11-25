@@ -35,7 +35,18 @@
         }
       ]
     },
-    "controler_lieu": {
+    "posseder_lieu_par_organisation": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "posseder_lieu_par_personnage": {
       "anyOf": [
         {
           "type": "integer",
@@ -54,7 +65,8 @@
   "x-scope": "world",
   "x-references": {
     "contenir_lieu": "lieu",
-    "controler_lieu": "organisation"
+    "posseder_lieu_par_organisation": "organisation",
+    "posseder_lieu_par_personnage": "personnage"
   },
   "x-unique": []
 }

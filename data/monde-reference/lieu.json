@@ -6,11 +6,13 @@
     "quartier": "quartier-des-quais",
     "archetype": "station-relais",
     "contenir_lieu": null,
-    "controler_lieu": null
+    "posseder_lieu_par_organisation": null,
+    "posseder_lieu_par_personnage": null
   },
   {
     "id": 2,
     "contenir_lieu": null,
-    "controler_lieu": null
+    "posseder_lieu_par_organisation": null,
+    "posseder_lieu_par_personnage": null
   }
 ]

@@ -18,25 +18,15 @@
           "type": "null"
         }
       ]
-    },
-    "regir_equipage": {
-      "type": "integer",
-      "minimum": 0
     }
   },
   "required": [
-    "id",
-    "regir_equipage"
+    "id"
   ],
   "additionalProperties": false,
   "x-scope": "world",
   "x-references": {
-    "preter_allegeance_equipage": "organisation",
-    "regir_equipage": "statuts"
+    "preter_allegeance_equipage": "organisation"
   },
-  "x-unique": [
-    [
-      "regir_equipage"
-    ]
-  ]
+  "x-unique": []
 }

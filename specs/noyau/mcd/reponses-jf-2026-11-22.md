@@ -112,3 +112,10 @@ Périmètre : tout le schéma actuel (15 entités, 25 associations) est validé 
 
 ## Série 20 (validation finale)
 - Vues 1, 2a, 2b, 3, 4, 5 : validées par JF.
+
+## Série 21 (2026-11-25)
+Choix de JF du 2026-11-25, consignés dans la décision proposée `2026-11-25-statuts-propriete-consequences.md` :
+- Vue 1 : RÉGIR_ÉQUIPAGE supprimée ; les statuts ne régissent plus que des organisations.
+- Vue 5, renommée « propriété des lieux » (`5-propriete-des-lieux.mcd`) : CONTRÔLER_LIEU, ÉDICTER, RÈGLEMENT et S_APPLIQUER supprimés ; CONTENIR_LIEU conservée ; POSSÉDER_LIEU_PAR_PERSONNAGE et POSSÉDER_LIEU_PAR_ORGANISATION ajoutées (01 LIEU, 0N de l'autre côté).
+- Règle : un lieu a au plus un propriétaire (personnage ou organisation, jamais les deux). Le lieu sans propriétaire est la question ouverte Q1. Le lieu constitué par un vaisseau n'a pas de lien propre : son propriétaire est celui du vaisseau (vue 2a). Les statuts applicables se déduisent du propriétaire, de l'affiliation et de l'imbrication ; le niveau supérieur l'emporte en cas de conflit.
+- Les anciennes séries 17 et 18 (règlement édicté, contrôle d'un lieu) sont remplacées sur ces points.

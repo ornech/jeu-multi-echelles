@@ -30,8 +30,7 @@ Conventions :
 
 | Association | Fait créateur | Fait terminateur | Source |
 |---|---|---|---|
-| RÉGIR_ÉQUIPAGE | fondation : non nommé | révision des statuts : non nommé | GS ; DJF s3 |
-| RÉGIR_ORGANISATION | fondation : non nommé | révision des statuts : non nommé | GS ; DJF s3 |
+| RÉGIR_ORGANISATION | fondation : non nommé | révision des statuts : non nommé | GS ; DJF s3 ; DJF s21 (les statuts ne régissent plus d'équipage) |
 | CAPTURER_PAR_ÉQUIPAGE | non nommé | non nommé | SC 7 à 12 ; DJF s5 |
 | CAPTURER_PAR_ORGANISATION | non nommé | non nommé | SC 7 à 12 ; DJF s5 |
 | DÉTENIR_AUTORITÉ_ÉQUIPAGE | nomination, élection, héritage : non nommé | destitution, fin de mandat : non nommé ; `character.death.occurred` | GS ; PU 4 ; DJF s6 ; rejet `organization.authority_not_conferred` |
@@ -92,14 +91,13 @@ Conventions :
 
 La fidélité du robot n'a ni association ni fait : elle se déduit (robot, journal servi, détenteur des droits ; RV 4). La copie du robot est une notion dérivée : les entrées du journal servi jusqu'à la date de synchronisation portée par SERVIR_JOURNAL ; elle n'est pas une entité (DJF s9, RV 4).
 
-### Vue 5 : juridiction (`5-juridiction.mcd`)
+### Vue 5 : propriété des lieux (`5-propriete-des-lieux.mcd`)
 
 | Association | Fait créateur | Fait terminateur | Source |
 |---|---|---|---|
 | CONTENIR_LIEU | non nommé (génération du lieu) | aucun | GL ; DJF s18 |
-| CONTRÔLER_LIEU | non nommé | non nommé | DJF s18 |
-| ÉDICTER | non nommé (le règlement naît édicté) | aucun | DJF s18 |
-| S_APPLIQUER | non nommé | non nommé | DJF s18 |
+| POSSÉDER_LIEU_PAR_PERSONNAGE | non nommé | non nommé | DJF s21 ; `2026-11-25-statuts-propriete-consequences.md` (proposée) |
+| POSSÉDER_LIEU_PAR_ORGANISATION | non nommé | non nommé | DJF s21 ; `2026-11-25-statuts-propriete-consequences.md` (proposée) |
 
 ## 3. Exigences et tests candidats
 
@@ -107,7 +105,7 @@ Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un t
 
 **Vue 1**
 
-- **MCD-1.** Des statuts régissent un équipage ou une organisation, exactement l'un des deux. *Test : enregistrer des statuts liés aux deux, puis à aucun : les deux cas sont refusés ; un lien à un seul est accepté.*
+- **MCD-1.** Des statuts régissent une organisation ; aucun équipage n'a de statuts (décision proposée `2026-11-25-statuts-propriete-consequences.md`). *Test : des statuts sans organisation : refus ; avec une organisation : accepté.*
 - **MCD-2.** Un captif l'est d'un équipage ou d'une organisation, au plus l'un des deux. *Test : capturer un personnage par un équipage, puis tenter de le capturer aussi par une organisation : refus.*
 - **MCD-3.** Un personnage exerce au plus une fonction : autorité dans un équipage, autorité dans une organisation, ou commandement (un ou plusieurs vaisseaux comptent pour une fonction). *Test : nommer chef d'une organisation un commandant : refus ; lui faire commander deux vaisseaux : accepté ; ajouter une autorité d'équipage : refus.*
 - **MCD-4.** Un seul chef par équipage ou organisation ; plusieurs intérimaires possibles. *Test : nommer un second chef : refus ; nommer deux intérimaires : accepté.*
@@ -145,8 +143,8 @@ Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un t
 
 **Vue 5**
 
-- **MCD-24.** Les règlements des lieux englobants s'appliquent aux lieux contenus (cumul). *Test : un règlement sur la station s'applique à un quai qu'elle contient ; un règlement du quai ne s'applique pas à la station.*
-- **MCD-25.** Chaque règlement est édicté par exactement une organisation et s'applique à au moins un lieu. *Test : créer un règlement sans organisation ou sans lieu : refus.*
+- **MCD-24.** Un lieu a au plus un propriétaire : un personnage ou une organisation, jamais les deux. *Test : un lieu lié à un personnage et à une organisation : refus ; un seul lien : accepté ; aucun lien : accepté (Q1).*
+- **MCD-25.** Le lieu constitué par un vaisseau n'a pas de lien de possession propre ; son propriétaire est celui du vaisseau. *Test : lier un propriétaire au lieu d'un vaisseau : refus.*
 
 **Transversale**
 
@@ -177,6 +175,6 @@ Le code, les schémas et les `.feature` ne sont pas modifiés ici ; un `.feature
 
 ## 5. Questions ouvertes
 
-- **Arbitrage entre niveaux de juridiction** (guilde, État) : règle de jeu à sourcer, hors de ce document. Déclencheur : première règle qui fait appliquer deux règlements en conflit.
+- **Statuts applicables en cas de conflit entre niveaux** : réglé par la décision proposée `2026-11-25-statuts-propriete-consequences.md` ; restent ouvertes Q1 et Q2.
 - **Nature du journal secret (C5).** Le journal secret du cas C5 et la falsification par second journal s'opposent à PLACER_ORIGINAL (0,1 par vaisseau) : où se trouve ce journal, est-ce un second original, un autre type de document, un objet du monde ? Déclencheur : la règle de falsification.
 - **Robot hors du vaisseau.** Le robot consigne-t-il un fait du vaisseau (par exemple un décollage) s'il n'est ni à bord ni relié au vaisseau par un chemin d'interfaces (`2026-11-21-acces-interfaces-topologie.md`, A8) ? Déclencheur : la règle de synchronisation du robot (SERVIR_JOURNAL).

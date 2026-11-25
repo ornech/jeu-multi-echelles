@@ -29,7 +29,7 @@ Les vues sont écrites dans la notation de Mocodo 4.3.3 : premier attribut = ide
 
 ### 2.3 Choix que le MLD révèle (à valider par JF)
 
-Le MLD complet est dans [specs/noyau/mld/mld.txt](mld/mld.txt) (tables d'entités et 2 tables d'association : RELIER et S_APPLIQUER ; décompte exact dans le fichier). Ce que Mocodo a décidé sans que le MCD le dise :
+Le MLD complet est dans [specs/noyau/mld/mld.txt](mld/mld.txt) (tables d'entités et 1 table d'association : RELIER ; décompte exact dans le fichier). Ce que Mocodo a décidé sans que le MCD le dise :
 
 | # | Constat | Conséquence retenue |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Règles de génération, par colonne du TSV :
 | attribut ordinaire | nom en ASCII minuscules, espaces en « _ » (`etablissement`, `identite_permanente`) | chaîne non vide, facultative (Q2) |
 | clé étrangère « ex » (M2) | nom de l'association | chaîne non vide ; obligatoire si `!` |
 
-Chaque schéma porte `additionalProperties: false`. L'ensemble des clés de la clé primaire composite (RELIER, S_APPLIQUER) est obligatoire. Les types sont les seuls que le TSV permet de déduire (le MCD n'a pas de types de données) ; si JF veut des types plus fins (entier pour `tick`, énumération pour `catégorie`), ils s'écrivent dans le MCD (`attribut [TYPE]`, syntaxe de Mocodo) et le MLD les reprend.
+Chaque schéma porte `additionalProperties: false`. L'ensemble des clés de la clé primaire composite (RELIER) est obligatoire. Les types sont les seuls que le TSV permet de déduire (le MCD n'a pas de types de données) ; si JF veut des types plus fins (entier pour `tick`, énumération pour `catégorie`), ils s'écrivent dans le MCD (`attribut [TYPE]`, syntaxe de Mocodo) et le MLD les reprend.
 
 Écart avec la consigne : les clés JSON ne reprennent pas verbatim les noms du MLD (M5 : `id lieu 1`, `id lieu 2` seraient illisibles). Le TSV garde les noms Mocodo ; le générateur applique la table ci-dessus.
 

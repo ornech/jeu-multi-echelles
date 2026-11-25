@@ -31,7 +31,6 @@ ENTRÉE	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	ÉCRIRE_PERSONN
 ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT		
 ÉQUIPAGE	id équipage	!		primary_key	True					
 ÉQUIPAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	PRÊTER_ALLÉGEANCE_ÉQUIPAGE		
-ÉQUIPAGE	id statuts	!	1	foreign_key	False	STATUTS	STATUTS	RÉGIR_ÉQUIPAGE		
 ÊTRE_AFFIRMABLE	id type de fait	!		primary_foreign_key	True	TYPE_AFFIRMABLE	TYPE_AFFIRMABLE	ÊTRE_AFFIRMABLE		
 ÊTRE_AFFIRMABLE	id catégorie	!		primary_foreign_key	True	CATÉGORIE_D_ENTRÉE	CATÉGORIE_D_ENTRÉE	ÊTRE_AFFIRMABLE		
 INTERFACE	id interface	!		primary_key	True					
@@ -46,7 +45,8 @@ LIEU	établissement			normal_attribute	False
 LIEU	quartier			normal_attribute	False					
 LIEU	archétype			normal_attribute	False					
 LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU		
-LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	CONTRÔLER_LIEU		
+LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_LIEU_PAR_ORGANISATION		
+LIEU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_LIEU_PAR_PERSONNAGE		
 MÉMOIRE	id mémoire	!		primary_key	True					
 MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
 MODÈLE_DE_FOREUSE	id modèle de foreuse	!		primary_key	True					
@@ -100,11 +100,6 @@ PIÈCE	id pièce	!		primary_key	True
 PIÈCE	type			normal_attribute	False					
 PIÈCE	contenu			normal_attribute	False					
 PIÈCE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	JOINDRE_PIÈCE		
-RÈGLEMENT	id règlement	!		primary_key	True					
-RÈGLEMENT	type			normal_attribute	False					
-RÈGLEMENT	paramètres			normal_attribute	False					
-RÈGLEMENT	tick d'entrée en vigueur			normal_attribute	False					
-RÈGLEMENT	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	ÉDICTER		
 RÈGLE_DE_CONSIGNATION	id règle de consignation	!		primary_key	True					
 RÈGLE_DE_CONSIGNATION	type de fait			normal_attribute	False					
 RÈGLE_DE_CONSIGNATION	identifiant de message			normal_attribute	False					
@@ -142,8 +137,6 @@ SYSTÈME	id système prévu	!		foreign_key	False	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU
 SYSTÈME_PRÉVU	id système prévu	!		primary_key	True					
 SYSTÈME_PRÉVU	catégorie de système			normal_attribute	False					
 SYSTÈME_PRÉVU	id type de vaisseau	!		foreign_key	False	TYPE_DE_VAISSEAU	TYPE_DE_VAISSEAU	PRÉVOIR_SYSTÈME		
-S_APPLIQUER	id règlement	!		primary_foreign_key	True	RÈGLEMENT	RÈGLEMENT	S_APPLIQUER		
-S_APPLIQUER	id lieu	!		primary_foreign_key	True	LIEU	LIEU	S_APPLIQUER		
 TYPE_AFFIRMABLE	id type de fait	!		primary_key	True					
 TYPE_AFFIRMABLE	désignation			normal_attribute	False					
 TYPE_DE_VAISSEAU	id type de vaisseau	!		primary_key	True					
