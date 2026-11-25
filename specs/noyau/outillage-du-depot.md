@@ -1,6 +1,6 @@
 # Composant du noyau : outillage du dépôt
 
-- Statut : à valider par JF (contenu déplacé de `specs/noyau/structure-du-depot.md` le 2026-11-23 ; validé par JF le 2026-11-21 avec réserves ; aucune exigence, aucun identifiant ni critère modifié)
+- Statut : validée par JF le 2026-11-25 (réponses Q6, Q7, Q15 ; SD-T08 reporté, voir Q7) ; contenu déplacé de `specs/noyau/structure-du-depot.md` le 2026-11-23 ; validé par JF le 2026-11-21 avec réserves ; aucune exigence, aucun identifiant ni critère modifié)
 - Date : 2026-11-21 (déplacement : 2026-11-23)
 - Porte visée : G1
 
@@ -17,7 +17,7 @@ Fixer l'outillage de vérification (chaîne d'outils, format, lints, profils, co
 
 ### 2.1 Outillage
 
-- `rust-toolchain.toml` : version exacte de la chaîne d'outils (valeur : Q6), composants `rustfmt` et `clippy`.
+- `rust-toolchain.toml` : version exacte de la chaîne d'outils (1.100.0, Q6), cible `thumbv7em-none-eabi` en `targets` (Q15), composants `rustfmt` et `clippy`.
 - `rustfmt.toml` : options standard, sans réglage non nécessaire.
 - Lints dans `[workspace.lints]`, hérités par chaque crate (`[lints] workspace = true`) : `unsafe_code = "forbid"` ; `clippy::float_arithmetic = "deny"`. Les interdictions d'horloge, de fichier, de réseau et de `HashMap` ne reposent pas sur des lints : elles résultent de `no_std` pour l'importation directe, et de SD-T17 pour `extern crate std;` (à vérifier).
 - Profils : `overflow-checks = true` explicite dans `[profile.release]`, et dans `[profile.bench]` (qui hérite de release) ; le profil `dev` l'active par défaut, sa valeur est aussi écrite explicitement.
@@ -25,7 +25,7 @@ Fixer l'outillage de vérification (chaîne d'outils, format, lints, profils, co
   - `cargo fmt --all --check`
   - `cargo clippy --workspace --all-targets --locked -- -D warnings`
   - `cargo test --workspace --locked` puis `cargo test --workspace --release --locked` (profils dev puis release)
-  - `cargo build -p kernel --locked --target <cible sans std>` (nom de la cible : à vérifier, Q15). Avec `-p kernel` seul, jamais `--workspace` : les autres crates utilisent `std` (unification des fonctionnalités, voir section 6).
+  - `cargo build -p kernel --locked --target <cible sans std>` (`thumbv7em-none-eabi`, Q15). Avec `-p kernel` seul, jamais `--workspace` : les autres crates utilisent `std` (unification des fonctionnalités, voir section 6).
 
 ### 2.2 Dépendances externes
 
@@ -53,9 +53,9 @@ Les tests « négatifs » utilisent les fichiers de `tests/negative/` : copiés 
 | `SD-T04` | garde-fou 2 (SD-I4) | Le `Cargo.toml` racine porte `overflow-checks = true` explicitement dans les profils `dev`, `release`, `test` et `bench`. | propriété |
 | `SD-T06` | garde-fou 5 (SD-I6) | Un fichier fautif contenant un bloc `unsafe` fait échouer la compilation ; un second, qui ajoute `#![allow(unsafe_code)]`, échoue aussi. | négatif |
 | `SD-T07` | garde-fou 6 (SD-I7) | `rust-toolchain.toml` existe et fixe une version exacte ; `Cargo.lock` est suivi par git ; `cargo build --workspace --locked` réussit ; avec une dépendance modifiée sans mise à jour du verrou, il échoue. | propriété / négatif |
-| `SD-T08` | garde-fou 7 | L'intégration continue exécute la suite de tests sur au moins deux systèmes d'exploitation (Q7) et l'empreinte du journal d'une exécution de référence (graine fixe) est identique entre eux. | métamorphique |
+| `SD-T08` | garde-fou 7 | **Reporté** (Q7 : Linux seul pour l'instant ; à reprendre quand un second système sera décidé). L'intégration continue exécute la suite de tests sur au moins deux systèmes d'exploitation (Q7) et l'empreinte du journal d'une exécution de référence (graine fixe) est identique entre eux. | métamorphique |
 | `SD-T12` | conventions Rust (SD-I2) | Un fichier fautif mal formaté fait échouer `cargo fmt --all --check` ; chaque `Cargo.toml` de crate du noyau contient `[lints]` avec `workspace = true`. | négatif / propriété |
-| `SD-T17` | garde-fou « noyau `no_std` » (SD-I1) | Le noyau se compile pour une cible sans bibliothèque standard (nom de la cible : à vérifier, Q15), avec `cargo build -p kernel` seul (pas `--workspace`), ce qui prouve l'absence de dépendance à `std`, y compris `extern crate std;`, directe ou transitive. | propriété |
+| `SD-T17` | garde-fou « noyau `no_std` » (SD-I1) | Le noyau se compile pour une cible sans bibliothèque standard (`thumbv7em-none-eabi`, Q15), avec `cargo build -p kernel` seul (pas `--workspace`), ce qui prouve l'absence de dépendance à `std`, y compris `extern crate std;`, directe ou transitive. | propriété |
 
 Les tests SD-T05, SD-T09 à SD-T11, SD-T13 à SD-T16 et SD-T18 sont dans `specs/noyau/structure-du-depot.md`.
 
@@ -72,17 +72,17 @@ Les tests SD-T05, SD-T09 à SD-T11, SD-T13 à SD-T16 et SD-T18 sont dans `specs/
 
 ## 7. Questions ouvertes
 
-Chaque question porte son état : validée par JF (en bloc), fermée par décision de JF, ou ouverte (Q6, Q7, Q15, reprises en section 10). Les questions Q1, Q2, Q3, Q8, Q10, Q13 et Q16 sont dans `specs/noyau/structure-du-depot.md`.
+Chaque question porte son état : validée par JF (en bloc), fermée par décision de JF, ou fermée par JF le 2026-11-25 (Q6, Q7, Q15). Les questions Q1, Q2, Q3, Q8, Q10, Q13 et Q16 sont dans `specs/noyau/structure-du-depot.md`.
 
 - **Q4** (validée par JF le 2026-11-21, en bloc) Portée de `clippy.toml` et des lints du noyau, réduite à ce qui reste : `float_arithmetic` pour le noyau, avec exception documentée pour `g1_bench` (flottants de mesure). Les interdictions d'horloge, de fichier, de réseau relèvent de `no_std` (D1). À vérifier : le comportement des lints avec plusieurs fichiers de configuration (non consulté). Bloque : SD-T01.
 - **Q5** (validée par JF le 2026-11-21, en bloc) Dépendances candidates, sans trancher, existence et versions à vérifier : SHA-256 (par exemple `sha2`) ; sérialisation JSON (par exemple `serde`, `serde_json`), la canonicalisation (clés triées, entiers seulement) pouvant être écrite en interne ; Philox 4×64-10 (écriture interne avec vecteurs de référence, ou crate existant) ; tests par propriétés (par exemple `proptest`) ; banc de mesure (par exemple `criterion`, réservé au banc). Critère d'admission proposé : compatible `no_std` (`default-features = false`), sans flottant ni `unsafe` dans les chemins utilisés ; maintenance à apprécier. Le banc `criterion` (std) reste réservé à `g1_bench`. Bloque : `[dependencies]`, SD-T10.
-- **Q6** (ouverte, réserve) Version exacte de la chaîne d'outils, édition Rust, version minimale supportée. Proposition : dernière version stable au jour de création, fixée par une décision. Bloque : `rust-toolchain.toml`, SD-T07.
-- **Q7** (ouverte, réserve) Systèmes d'exploitation de SD-T08 et service d'intégration continue. Proposition : Linux et un second système (Windows ou macOS) ; service à choisir. Bloque : SD-T08.
+- **Q6** (fermée par JF le 2026-11-25) Chaîne d'outils : version exacte 1.100.0 (celle qui compile déjà), édition 2024, `resolver = "3"` déjà en place. Toute montée de version est une décision à écrire. La CI installe exactement cette version. Débloque : `rust-toolchain.toml`, SD-T07.
+- **Q7** (fermée par JF le 2026-11-25) Linux seul pour l'instant, sur le service GitHub Actions existant. SD-T08 (deux systèmes) est donc **reporté**, non satisfait ; piège consigné : la portabilité entre systèmes se découvrira tard.
 - **Q9** (validée par JF le 2026-11-21, en bloc) Niveau de chaque lint (`deny` ou `forbid`). Proposition : `forbid` pour `unsafe_code` ; `deny` pour `float_arithmetic`. Bloque : SD-T06.
 - **Q11** (validée par JF le 2026-11-21, en bloc) Interdiction des types flottants `f32` / `f64` en tant que valeurs : `float_arithmetic` vise l'arithmétique, pas la présence du type, et `core` contient ces types. Proposition : accepter cette limite (SD-T01 ne couvre que l'arithmétique), sauf mécanisme vérifié. Bloque : couverture complète de SD-I3.
 - **Q12** Fermée par D1 : sans `HashMap` ni `HashSet` dans un noyau `no_std`, un lint d'itération sur types à hachage est sans objet.
 - **Q14** (fermée par décision de JF le 2026-11-21) La suite de tests s'exécute-t-elle en profil dev et en profil release ? Réponse : oui, dans les deux profils (section 2.1).
-- **Q15** (ouverte, réserve) Nom de la cible de compilation sans `std` pour SD-T17 : à vérifier (documentation de `rustup` et de la plateforme de cibles de Rust, non consultée). Ajouter : valeur du champ `resolver` du `Cargo.toml` racine (proposition : explicite, version moderne ; à vérifier, documentation non consultée). Bloque : SD-T17.
+- **Q15** (fermée par JF le 2026-11-25) Cible sans `std` : `thumbv7em-none-eabi` (32 bits ; une dépendance à `usize` ou atomiques 64 bits peut y échouer sans lien avec `std`). `resolver` explicite, valeur `3`. Existence de la cible avec cette chaîne : à vérifier à l'installation.
 
 ## 8. Sources
 
@@ -101,9 +101,7 @@ Ligne (e) (`disallowed_types` pour `HashMap` / `HashSet`) : sans objet depuis D1
 
 ## 10. Réserves à la validation
 
-- **Q6 version de la chaîne d'outils** (version exacte, édition, version minimale) : ouverte. Bloque `rust-toolchain.toml` et SD-T07.
-- **Q7 systèmes d'exploitation et service d'intégration continue** : ouverte. Bloque SD-T08.
-- **Q15 nom de la cible sans `std` et valeur du champ `resolver`** : ouverte. Bloque SD-T17.
+- **SD-T08 reporté** : second système d'exploitation non décidé (Q7).
 - **Sources techniques (a) à (f)** (section 8) : toutes au statut a-verifier ; rien n'est marqué vérifié.
 - **Comportement de `extern crate std;`** dans un crate `no_std` : connaissance générale de l'assistant, à vérifier.
 - **Unification des fonctionnalités de Cargo** et rôle du champ `resolver` : documentation non consultée, à vérifier.
