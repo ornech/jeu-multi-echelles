@@ -1,6 +1,6 @@
 # Règle : droits de douane à l'importation et part contournée
 
-- Statut : proposée, à valider par JF
+- Statut : validée par JF le 2026-11-25
 - Date : 2026-11-25
 - Porte visée : G2 (première règle sourcée). Cas d'usage : `specs/cas-usage/C7-embargo.md`
 - Type : conséquence (typologie du 2026-11-25). Forme : `docs/decisions/2026-11-25-forme-de-calcul-des-regles.md`
@@ -60,7 +60,7 @@ Le tarif lui-même (taux par produit et origine) n'est pas un paramètre de la r
 
 ## Validation
 
-Scénarios dans `crates/kernel/tests/features/droits_de_douane.feature` (à écrire après validation de cette spécification). Motifs à reproduire :
+Scénarios dans `crates/kernel/tests/features/droits_de_douane.feature` (écrit le 2026-11-25, à valider par JF). Motifs à reproduire :
 
 | Id | Motif | Origine |
 | --- | --- | --- |
@@ -76,4 +76,4 @@ L'activité touche le joueur de deux façons : décréter un tarif (décision de
 
 ## Questions ouvertes
 
-1. Qui émet `goods.flow.arrived` : le noyau (hypothèse), ou une règle de transport à spécifier plus tard ?
+1. Qui émet `goods.flow.arrived` : le noyau (hypothèse retenue à la validation, à confirmer avec la règle de transport).
