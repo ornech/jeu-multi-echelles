@@ -393,6 +393,41 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | spécification de mine (valeurs entières lues du catalogue pour une mine) | `MineSpec` |
 | état de mine (réserve, stock, expédié, pièces, état de la foreuse) | `MineState` |
 
+## Chargeur de règles
+
+Statut : provisoire, introduits avec `specs/noyau/chargeur-de-regles.md`. Distinct du chargeur des données du monde (`loader`).
+
+| Français | Anglais |
+| --- | --- |
+| chargeur de règles (lit un fichier de règle, vérifie sa forme, fournit l'évaluateur ; hors du noyau) | `rule_loader` |
+| fichier de règle (un fichier TOML de `regles/` par règle) | `rule file` |
+| définition de règle (contenu du fait `rule.defined` produit à partir d'un fichier) | `RuleDefinition` |
+| type de règle (dynamique, conséquence, information, décision d'acteur) | `RuleType` |
+| paramètre de règle (valeur entière nommée, avec unité et statut) | `Parameter` |
+| étape de calcul (nom produit et son expression, évaluée dans l'ordre) | `Step` |
+| expression (arbre syntaxique d'une expression infixe) | `Expr` |
+| entrées d'évaluation (propriétés lues et tables du monde) | `Inputs` |
+| refus de chargement (code d'erreur et nom en cause) | `LoadError` |
+| erreur d'évaluation (règle, version, étape, cause) | `EvalError` |
+
+## Règle des droits de douane (`import_duty`)
+
+Statut : provisoire, introduits avec `regles/import_duty.toml` (`specs/regles/droits-de-douane-et-contournement.md`).
+
+| Français | Anglais |
+| --- | --- |
+| droits de douane à l'importation (clé de la règle) | `import_duty` |
+| masse du flux | `mass` |
+| classe de produit | `product_class` |
+| classe d'origine (colonie nationale ou étrangère) | `origin_class` |
+| taux de droit du tarif en vigueur (fait décrété du monde) | `tariff_rate` |
+| unité de masse du tarif | `tariff_unit` |
+| échelle des proportions en pour mille | `per_mille` |
+| part contournée du flux | `evasion_share` |
+| masse contournée | `evaded_mass` |
+| masse déclarée | `declared_mass` |
+| droit dû | `duty_due` |
+
 ## Entités : allocation et faits d'entité
 
 Statut : provisoire, introduits avec l'étape 13 (`specs/noyau/entites.md`).

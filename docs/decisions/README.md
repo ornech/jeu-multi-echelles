@@ -99,3 +99,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-sources-aide-non-bloquante.md | sources.bib et le vérificateur sont une aide, jamais un critère de porte (modifie G2) | acceptée |
 | 2026-11-26-syntaxe-forme-de-calcul.md | Fichiers de règles en TOML ; forme de calcul en expression infixe sans littéral numérique | acceptée |
 | 2026-11-26-format-des-fichiers-de-regles.md | Fichiers de règles en TOML (remplace F3 du catalogue des types de faits) | proposée |
+| 2026-11-26-dependance-toml-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `toml` (hors noyau) | proposée |

@@ -25,7 +25,7 @@ Un fichier TOML par règle, dans `regles/`. Le nom du fichier est la clé de la 
 | `type` | `dynamic`, `consequence`, `information` ou `actor_decision` | oui |
 | `reads`, `writes` | listes de noms de propriétés | oui (peut être vide) |
 | `emits`, `consumes` | types de faits avec version : `"duty.assessed@1"` | oui (peut être vide) |
-| `[source]` | clé de `docs/sources.bib`, page facultative, statut de la forme | oui |
+| `[source]` | `key` (clé de `docs/sources.bib`), `page` facultative, `status` (statut de la forme) | oui |
 | `[[parameters]]` | `name`, `value` (entier), `unit`, `status`, `provisional`, `replaced_by` (exigé si `provisional`) | autant que de paramètres |
 | `[[steps]]` | `name`, `expr` : une expression par nom produit, dans l'ordre d'évaluation | au moins une |
 | `outputs` | noms d'étapes dont la valeur est produite par la règle | oui |
@@ -58,7 +58,7 @@ Opérations admises dans cette version, celles qu'exigent les deux règles de G2
 
 - Entiers signés de 64 bits. Chaque `+ - *` est contrôlé : un dépassement est une erreur d'évaluation, jamais un enroulement silencieux.
 - L'évaluation est pure : mêmes entrées, même résultat, aucun hasard (K4), aucune lecture hors des noms déclarés.
-- Une erreur d'évaluation nomme la règle, sa version, l'étape et la cause (code d'erreur, jamais une chaîne affichable : A12).
+- Une erreur d'évaluation nomme la règle, sa version, l'étape et la cause (code d'erreur, jamais une chaîne affichable : A12). Codes : `division_par_zero`, `depassement`, `cle_absente`, `propriete_absente` (une propriété lue manque aux entrées).
 
 ## 5. Refus au chargement
 
@@ -68,10 +68,11 @@ Le chargeur refuse le fichier et nomme la cause par un code d'erreur :
 | --- | --- |
 | `toml_invalide` | fichier illisible ou non TOML |
 | `champ_manquant`, `champ_inconnu` | champ obligatoire absent ; champ non prévu à la section 2 |
+| `champ_invalide` | valeur d'un autre genre que celui de la section 2 (texte, entier non négatif, liste), `type` hors liste, nom de paramètre ou d'étape hors grammaire |
 | `flottant` | une valeur est un flottant (K2, F1) |
 | `litteral_numerique` | un chiffre dans une expression hors d'un nom (F3) |
 | `nom_non_declare` | un nom qui n'est ni propriété lue, ni paramètre, ni étape précédente (K4) |
-| `nom_en_double` | deux paramètres ou étapes de même nom, ou une étape portant le nom d'une propriété ou d'un paramètre |
+| `nom_en_double` | deux paramètres ou étapes de même nom, ou une étape ou un paramètre portant le nom d'une propriété lue, ou une étape le nom d'un paramètre |
 | `operation_inconnue` | appel d'une opération hors de la section 3 |
 | `expression_invalide` | erreur de grammaire ; arité fausse d'une opération |
 | `provisoire_sans_remplacement` | `provisional` vrai sans `replaced_by` (A3, C1) |
@@ -105,8 +106,13 @@ Le chargeur renvoie, pour un fichier valide, la structure du contenu de `rule.de
 | CR-T04 | un dépassement d'entier est une erreur d'évaluation, jamais un résultat | exemple |
 | CR-T05 | aucun refus ni erreur ne dépend d'une chaîne affichable | propriété |
 | CR-T06 | le chargeur ne dépend d'aucun crate du noyau en sens inverse (le noyau ne lit aucun fichier) | structure |
+| CR-T07 | chaque fichier de `regles/` est accepté et son nom est la clé de la règle | structure |
 
 ## 9. Questions closes
 
 1. Format TOML : décision `2026-11-26-format-des-fichiers-de-regles.md` (remplace F3 du catalogue des types de faits ; proposée).
 2. Opérations : `floor_div` et `lookup` seules, `min`, `max` et `seuil` attendent une règle qui les exige.
+
+## 10. Réalisation
+
+Crate `crates/rule_loader` (bibliothèque `std`), scénarios dans `crates/rule_loader/tests/features/`. Dépendance externe : `toml` (décision `2026-11-26-dependance-toml-du-chargeur-de-regles.md`). Le noyau ne dépend pas de ce crate (CR-T06). L'évaluateur y reste tant qu'aucun module du moteur ne l'appelle ; son placement `no_std` se décide avec ce module.

@@ -1,0 +1,19 @@
+[package]
+name = "rule_loader"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Reads the rule files (specs/noyau/chargeur-de-regles.md, section 10).
+toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+
+[dev-dependencies]
+cucumber = "0.23.0"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+
+[[test]]
+name = "acceptance"
+harness = false
+
+[lints]
+workspace = true

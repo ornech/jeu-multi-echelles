@@ -1,0 +1,56 @@
+# Droits de douane à l'importation et part contournée.
+# Spécification : specs/regles/droits-de-douane-et-contournement.md (validée par JF le 2026-11-25).
+# Format : specs/noyau/chargeur-de-regles.md. Le tarif est un fait décrété du monde (tariff_rate),
+# jamais une valeur de la règle.
+
+key = "import_duty"
+version = 1
+entry_tick = 0
+type = "consequence"
+reads = ["mass", "product_class", "origin_class", "tariff_rate"]
+writes = ["duty_due", "evaded_mass"]
+emits = ["duty.assessed@1", "goods.flow.evaded@1"]
+consumes = ["goods.flow.arrived@1", "tariff.decreed@1"]
+outputs = ["evaded_mass", "declared_mass", "duty_due"]
+
+# Heckscher, Part II, chap. I (tarifs) et III (contournement). Pages non localisées.
+[source]
+key = "heckscher1922continental"
+status = "SOURCE À VÉRIFIER"
+
+# Tarifs français de 1802 et 1806, exprimés par 100 kg (même source, page non localisée).
+[[parameters]]
+name = "tariff_unit"
+value = 100
+unit = "kg"
+status = "SOURCE À VÉRIFIER"
+provisional = false
+
+# Échelle des proportions entières.
+[[parameters]]
+name = "per_mille"
+value = 1000
+unit = "pour mille"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# La source fonde l'existence du contournement, pas sa proportion.
+[[parameters]]
+name = "evasion_share"
+value = 200
+unit = "pour mille"
+status = "DÉCISION DE CONCEPTION"
+provisional = true
+replaced_by = "proportion issue d'une série sourcée de contrebande, ou règle liant la part contournée à l'écart de prix"
+
+[[steps]]
+name = "evaded_mass"
+expr = "floor_div(mass * evasion_share, per_mille)"
+
+[[steps]]
+name = "declared_mass"
+expr = "mass - evaded_mass"
+
+[[steps]]
+name = "duty_due"
+expr = "floor_div(declared_mass * tariff_rate, tariff_unit)"
