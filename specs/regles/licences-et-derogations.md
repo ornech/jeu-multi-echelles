@@ -1,6 +1,6 @@
 # Règle : licences et dérogations
 
-- Statut : proposée, à valider par JF
+- Statut : validée par JF le 2026-11-26
 - Date : 2026-11-25
 - Porte visée : G2 (première règle sourcée). Cas d'usage : `specs/cas-usage/C7-embargo.md`
 - Type : décision d'acteur (typologie du 2026-11-25 ; décisions des PNJ : `docs/decisions/2026-11-25-decisions-pnj-par-regle.md`, D2). Forme : `docs/decisions/2026-11-25-forme-de-calcul-des-regles.md`
@@ -29,7 +29,7 @@ Lues : statut de l'autorité (table critère → décision), classe du demandeur
 
 ### Forme de calcul
 
-Consultation d'une table (opération `lookup` de la forme restreinte) : (statut de l'autorité, classe du demandeur, classe de produit) → accordée ou refusée. La table est une donnée du monde (le statut de l'organisation), jamais une valeur de la règle ; la règle ne contient aucun nombre.
+Consultation d'une table (opération `lookup` de la forme restreinte) : (classe du demandeur, classe de produit, classe d'origine) dans la table du statut de l'autorité → accordée (1) ou refusée (0). Une combinaison absente de la table est une erreur, sans valeur de repli. La table est une donnée du monde (le statut de l'organisation), jamais une valeur de la règle ; la règle ne contient aucun nombre.
 
 ### Paramètres
 
@@ -45,7 +45,7 @@ Aucun. Les valeurs du statut (qui obtient une licence) sont des données du mond
 - Source principale : `heckscher1922continental`, Part II, chap. V, section « Disappearance of the French Colonial Empire » (une phrase : les licences prolongent la politique des Orders in Council après leur annulation de 1809 ; lecture par résumé, le chapitre ne dit ni qui accorde, ni selon quels critères) : page à préciser ; JF a écarté la recherche des pages le 2026-11-25 (décision `sourcage-par-question`, Q3).
 - Fiction documentée, provisoire : non.
 - Passage du texte au modèle : repris, l'existence d'un régime de licences discrétionnaires qui maintient la politique quand l'interdiction générale est levée. Simplifié : la décision suit une table du statut, sans négociation ni contrepartie. Simplification provisoire : remplacée par une décision qui pèse contreparties, faveurs et pressions (modèle de négociation de l'autorité). Non repris : le nombre de licences, les contreparties exigées, le détail des conditions (hors périmètre de cette version).
-- Statut de la source : `heckscher1922continental` est a-verifier ; lecture partielle le 2026-11-25 (Part II chap. V). Cas historique rattaché : Blocus continental, avec la règle sœur `import_duty` (DD-M1 à DD-M3) ; le cas compte quatre motifs (décision `motifs-par-cas-et-pages-facultatives`, proposée).
+- Statut de la source : `heckscher1922continental` est a-verifier ; lecture partielle le 2026-11-25 (Part II chap. V). Cas historique rattaché : Blocus continental, avec la règle sœur `import_duty` (DD-M1 à DD-M3) ; le cas compte quatre motifs (décision `motifs-par-cas-et-pages-facultatives`).
 
 ## Validation
 
@@ -63,6 +63,6 @@ Le joueur choisit de demander une licence, ou de s'en passer (conformité, déto
 
 ## Questions ouvertes
 
-1. Motifs : cette règle porte LI-M1 seul ; R4 est satisfaite au niveau du cas (quatre motifs avec `import_duty`), sous réserve de l'acceptation de la décision `2026-11-26-motifs-par-cas-et-pages-facultatives.md`. Le critère de la table du statut est une décision de conception.
+1. Motifs : cette règle porte LI-M1 seul ; R4 est satisfaite au niveau du cas (quatre motifs avec `import_duty` : décision `2026-11-26-motifs-par-cas-et-pages-facultatives.md`). Le critère de la table du statut est une décision de conception.
 2. Effet d'une licence sur le droit : la règle `import_duty` (validée) ne lit pas les licences. Faire dispenser une licence du droit modifierait cette spécification : décision de JF.
 3. Qui émet `licence.requested` pour un PNJ demandeur : une règle de décision du demandeur, à spécifier plus tard.

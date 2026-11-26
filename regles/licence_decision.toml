@@ -1,0 +1,24 @@
+# Décision d'une autorité sur une demande de licence.
+# Spécification : specs/regles/licences-et-derogations.md (validée par JF le 2026-11-26).
+# Format : specs/noyau/chargeur-de-regles.md. La table licence_statute est le statut de l'autorité,
+# une donnée du monde : la règle ne contient aucune valeur. request_state vaut 1 (licence accordée)
+# ou 0 (licence refusée). Une combinaison absente de la table est une erreur d'évaluation.
+
+key = "licence_decision"
+version = 1
+entry_tick = 0
+type = "actor_decision"
+reads = ["licence_statute", "requester_class", "product_class", "origin_class"]
+writes = ["request_state"]
+emits = ["licence.granted@1", "licence.denied@1"]
+consumes = ["licence.requested@1"]
+outputs = ["request_state"]
+
+# Heckscher, Part II, chap. V (les licences prolongent la politique). Page non localisée.
+[source]
+key = "heckscher1922continental"
+status = "SOURCE À VÉRIFIER"
+
+[[steps]]
+name = "request_state"
+expr = "lookup(licence_statute, requester_class, product_class, origin_class)"

@@ -1,6 +1,6 @@
 # language: fr
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9. Origine : specs/regles/licences-et-derogations.md
-# (proposée), motif LI-M1. Chaque règle porte @wip jusqu'à son code ; JF ajoute la marque de validation après relecture.
+# (validée par JF le 2026-11-26), motif LI-M1. Chaque règle porte @wip jusqu'à son code ; JF ajoute la marque de validation après relecture.
 
 Fonctionnalité: Décision d'une autorité sur une demande de licence
   Une autorité décide d'accorder ou de refuser une licence selon son statut, la classe du demandeur et la classe de produit.

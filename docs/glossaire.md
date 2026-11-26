@@ -428,6 +428,17 @@ Statut : provisoire, introduits avec `regles/import_duty.toml` (`specs/regles/dr
 | masse déclarée | `declared_mass` |
 | droit dû | `duty_due` |
 
+## Règle des licences (`licence_decision`)
+
+Statut : provisoire, introduits avec `regles/licence_decision.toml` (`specs/regles/licences-et-derogations.md`).
+
+| Français | Anglais |
+| --- | --- |
+| décision d'une autorité sur une demande de licence (clé de la règle) | `licence_decision` |
+| statut de l'autorité (table : demandeur, produit, origine → décision) | `licence_statute` |
+| classe du demandeur | `requester_class` |
+| état de la demande (1 accordée, 0 refusée) | `request_state` |
+
 ## Entités : allocation et faits d'entité
 
 Statut : provisoire, introduits avec l'étape 13 (`specs/noyau/entites.md`).
