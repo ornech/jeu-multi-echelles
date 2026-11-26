@@ -2,7 +2,7 @@
 
 Mise à jour : 2026-11-25 · Phase en cours : **2. Première règle sourcée** · Porte G1 franchie le 2026-11-25 (`docs/decisions/2026-11-25-franchissement-porte-g1.md`)
 
-Mise à jour : 2026-11-26, client Godot (`docs/decisions/2026-11-26-client-godot.md`).
+Mise à jour : 2026-11-26, client Godot (`docs/decisions/2026-11-26-client-godot.md`) ; carte du système, ordre des lots et dérogation de phase (`docs/decisions/2026-11-26-carte-3d-et-priorites.md`).
 
 Le projet avance en sept phases, numérotées de 0 à 6. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
@@ -83,7 +83,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | --- | --- | --- | --- |
 | Frontière client | Avant les règles de lecture du journal (règles 4 à 6 de `journal_de_bord.feature`) | Le client n'envoie que des intentions et des requêtes, ne reçoit que la perception de son personnage et traduit lui-même les identifiants de message : à inscrire comme règles vérifiables | `2026-11-20-frontiere-client.md` (principe, A15) |
 | Technologie du client | Phase 5 (2D ou 3D, place éventuelle du noyau embarqué) ; moteur décidé : Godot, GDScript | 2D en couches ou 3D orthographique ; place éventuelle du noyau embarqué | `2026-11-26-client-godot.md` |
-| Persistance | Quand la tranche verticale doit survivre à un redémarrage du serveur | Stockage du journal de faits, instantanés, vues de lecture | `2026-11-20-format-des-faits.md` |
+| Persistance | Quand la tranche verticale doit survivre à un redémarrage du serveur | Stockage du journal de faits, instantanés, vues de lecture | `2026-11-20-format-des-faits.md` ; persistance minimale : déclencheur avancé par `2026-11-26-carte-3d-et-priorites.md` |
 | Origine du temps du monde (dette) | Avec la persistance | L'horloge monotone du serveur repart à 0 à chaque redémarrage, donc le tick aussi : il faudra une origine du temps du monde persistée (JF, 2026-11-22) | `specs/noyau/temps-logique-et-ticks.md` |
 | Organisations | Phase de conception dédiée, avant tout code touchant une seconde organisation | (a) modèle minimal : équipage, statuts, désignation, avec les règles de `succession.feature` ; (b) peuplement initial du monde : générateur, données sourcées ; (c) dynamique : modèles de décision par type, niveau de détail selon la présence des joueurs | `2026-11-20-gouvernance-statuts.md`, `2026-11-20-postes-competences-organisations.md` |
 | Vue MCD cargaison | Première règle de commerce ou manifeste, selon ce qui vient en premier | Vue du MCD pour la cargaison : soute, espaces cargo disponibles, caissons, volume transportable. Méthode : série de questions fermées à JF, comme pour le MCD de la tranche verticale. Tant qu'elle n'est pas faite, la catégorie d'entrée `cargo` ne liste aucun type affirmable (`value.transferred` est un transfert d'argent, pas un mouvement de cargaison) | `docs/decisions/` : décision sur les catégories d'entrée du journal (à lier lors de l'ouverture du sujet) |
@@ -124,6 +124,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 - **Objectif** : prouver la chaîne source → règle → validation.
 - **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) . (Le coût du stockage durable est mesuré par M12 ; le schéma définitif reste à décider par JF.)
 - **Travaux anticipés sous dérogation** (hors porte G2) : vues du client Godot, puis connexion au serveur (`2026-11-26-client-godot.md`).
+- **Travaux anticipés sous dérogation** (hors porte G2) : carte du système, stations et vaisseaux sur la carte, persistance minimale du FactLog (`2026-11-26-carte-3d-et-priorites.md`).
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** :
   - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, motifs comptés par cas) ;

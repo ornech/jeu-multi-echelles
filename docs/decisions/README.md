@@ -101,3 +101,6 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-format-des-fichiers-de-regles.md | Fichiers de règles en TOML (remplace F3 du catalogue des types de faits) | proposée |
 | 2026-11-26-dependance-toml-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `toml` (hors noyau) | proposée |
 | 2026-11-26-client-godot.md | Client en Godot et GDScript ; vues existantes du serveur construites avant la phase 5 (modifie frontiere-client §3) | acceptée |
+| 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée |
+| 2026-11-26-stockage-des-donnees-astronomiques.md | Données astronomiques dans PostgreSQL, alimentées depuis une copie datée en fichiers | acceptée |
+| 2026-11-26-carte-3d-et-priorites.md | Carte 3D du système sous Godot (outil de développement), ordre des lots et dérogation de phase | acceptée |
