@@ -2,6 +2,8 @@
 
 Mise à jour : 2026-11-25 · Phase en cours : **2. Première règle sourcée** · Porte G1 franchie le 2026-11-25 (`docs/decisions/2026-11-25-franchissement-porte-g1.md`)
 
+Mise à jour : 2026-11-26, client Godot (`docs/decisions/2026-11-26-client-godot.md`).
+
 Le projet avance en sept phases, numérotées de 0 à 6. Chacune se termine par une porte dont les critères sont des tests : on passe à la phase suivante quand la porte est franchie, pas à une date.
 
 Les références A1 à A10 et B1 à B6 renvoient aux exigences de calcul de `docs/architecture.md`.
@@ -39,7 +41,7 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 | Journal de bord, chargeur de monde, catalogue | 1 et 2 | Chaînage SHA-256 JI-I2 fait (2026-11-23, en-tête provisoire `UNSEEDED`, enveloppe réduite) ; pas d'instantané ni de rejeu (étape 10) |
 | Décisions « mécanisme de graines » et « statuts d'organisations » (acceptées, provisoires) | 6 et sujet « Organisations » | Gel de G1 levé par étapes (2026-11-25) ; `specs/graines/graines.feature` n'est pas branché au harnais ; conflit de terme réglé le 2026-11-25 (`2026-11-25-racine-de-hasard.md`, proposée) |
 
-**Gel** : G1 franchie le 2026-11-25. Le dégel se fait **par étapes** (réponse de JF, `docs/decisions/2026-11-25-franchissement-porte-g1.md`, section 7) : graines, préhistoire, statuts d'organisations, seconde organisation, extension du client, nouvelles règles de jeu. Ordre et déclencheur de chaque étape : à fixer par JF. Jusqu'à cette fixation, la dérogation du 2026-11-25 (`2026-11-25-statuts-propriete-consequences.md`) reste seule en vigueur.
+**Gel** : G1 franchie le 2026-11-25. Le dégel se fait **par étapes** (réponse de JF, `docs/decisions/2026-11-25-franchissement-porte-g1.md`, section 7) : graines, préhistoire, statuts d'organisations, seconde organisation, extension du client, nouvelles règles de jeu. L'étape « extension du client » est dégelée par `2026-11-26-client-godot.md`, dans les limites de sa dérogation (C3). Ordre et déclencheur des autres étapes : à fixer par JF.
 
 **Travaux du dégel du squelette** (déclencheur : étape de dégel concernée) :
 
@@ -80,7 +82,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Sujet | À traiter | Reste à décider | Décision liée |
 | --- | --- | --- | --- |
 | Frontière client | Avant les règles de lecture du journal (règles 4 à 6 de `journal_de_bord.feature`) | Le client n'envoie que des intentions et des requêtes, ne reçoit que la perception de son personnage et traduit lui-même les identifiants de message : à inscrire comme règles vérifiables | `2026-11-20-frontiere-client.md` (principe, A15) |
-| Technologie du client | Phase 5 (choix du moteur de client, selon la décision liée) | Godot, et place éventuelle du noyau embarqué | `2026-11-20-frontiere-client.md` (§3) |
+| Technologie du client | Phase 5 (2D ou 3D, place éventuelle du noyau embarqué) ; moteur décidé : Godot, GDScript | 2D en couches ou 3D orthographique ; place éventuelle du noyau embarqué | `2026-11-26-client-godot.md` |
 | Persistance | Quand la tranche verticale doit survivre à un redémarrage du serveur | Stockage du journal de faits, instantanés, vues de lecture | `2026-11-20-format-des-faits.md` |
 | Origine du temps du monde (dette) | Avec la persistance | L'horloge monotone du serveur repart à 0 à chaque redémarrage, donc le tick aussi : il faudra une origine du temps du monde persistée (JF, 2026-11-22) | `specs/noyau/temps-logique-et-ticks.md` |
 | Organisations | Phase de conception dédiée, avant tout code touchant une seconde organisation | (a) modèle minimal : équipage, statuts, désignation, avec les règles de `succession.feature` ; (b) peuplement initial du monde : générateur, données sourcées ; (c) dynamique : modèles de décision par type, niveau de détail selon la présence des joueurs | `2026-11-20-gouvernance-statuts.md`, `2026-11-20-postes-competences-organisations.md` |
@@ -121,6 +123,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 
 - **Objectif** : prouver la chaîne source → règle → validation.
 - **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) . (Le coût du stockage durable est mesuré par M12 ; le schéma définitif reste à décider par JF.)
+- **Travaux anticipés sous dérogation** (hors porte G2) : vues du client Godot, puis connexion au serveur (`2026-11-26-client-godot.md`).
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** :
   - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, motifs comptés par cas) ;
@@ -146,7 +149,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 ### Phase 5 — Tranche verticale jouable
 
 - **Objectif** : jouer, à plusieurs.
-- **Livrables** : serveur faisant autorité ; client minimal, moteur choisi par prototypes (Godot 4 ou client web) ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
+- **Livrables** : serveur faisant autorité ; client minimal sous Godot 4 (GDScript), rendu 2D ou 3D orthographique choisi par prototypes ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
 - **Exigences couvertes** : A12 (client) ; B4 si les performances l'exigent.
 - **Porte G5** :
   - C1 à C5 sont jouables de bout en bout par quelques joueurs, C4 (enquêter sur son propre raid) et C5 (mission confiée à l'équipage) compris ;
@@ -188,5 +191,5 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Dérive de l'agent IA                   | code sans spécification, règle sans source, raccourcis non demandés | plan validé avant code ; sous-agent vérificateur de sources ; hooks bloquants quand le code arrive |
 | Sources introuvables ou inexploitables | aucun cas historique ne permet de valider une règle                 | choisir une autre source ou simplifier la règle, et le documenter dans `docs/decisions/`           |
 | Non-déterminisme                       | deux exécutions de même racine de hasard divergent                            | test de reproductibilité obligatoire dès la phase 1                                                |
-| Démotivation faute de visuel           | phases 1 à 4 sans interface de jeu                                  | outil d'observation dès la phase 2 (courbes, journal lisible)                                      |
+| Démotivation faute de visuel           | phases 1 à 4 sans interface de jeu                                  | outil d'observation dès la phase 2 (courbes, journal lisible) ; vues Godot anticipées sous dérogation |
 | Couplage entre échelles incohérent     | résultats agrégés et détaillés qui se contredisent                  | invariants de conservation ; modèles de substitution calibrés sur le moteur détaillé (B1)          |

@@ -1,7 +1,7 @@
 # Décision : frontière du client et choix du moteur
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-26-client-godot.md`
 - **Modifie** : `2026-11-20-internationalisation.md` (emplacement des fichiers `.po`)
 - **Concerne** : architecture (section 4) ; exigences A12, A15 ; `2026-11-20-interface-visualisation.md` ; `2026-11-20-generation-des-lieux.md`
 

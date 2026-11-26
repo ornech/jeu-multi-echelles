@@ -63,7 +63,7 @@ Principes :
 
 ```mermaid
 flowchart TB
-    C["Clients (moteur choisi en phase 5)<br/>affichage, saisie des intentions"]
+    C["Clients (Godot 4, GDScript)<br/>affichage, saisie des intentions"]
     subgraph S["Serveur faisant autorité"]
         B["Bulles<br/>(scènes jouées à vitesse humaine)"]
         F["Canal de faits<br/>faits horodatés, format versionné"]
@@ -86,8 +86,8 @@ flowchart TB
 
 - **Noyau** : bibliothèque Rust déterministe, sans interface, testable seule (`docs/decisions/2026-11-21-langage-du-noyau.md`).
 - **Serveur** : exécute le noyau ; monde découpé en régions.
-- **Client** : client mince ; ne consomme que des projections et des fiches définies par des schémas JSON ; moteur choisi en phase 5 entre Godot 4 (.NET) et un client web (`docs/decisions/2026-11-20-frontiere-client.md`).
-- **Écartés** : Unreal, Unity, Stride, Bevy (voir la décision ci-dessus).
+- **Client** : client mince ; ne consomme que des projections et des fiches définies par des schémas JSON ; Godot 4, GDScript (`docs/decisions/2026-11-20-frontiere-client.md`, `docs/decisions/2026-11-26-client-godot.md`).
+- **Écartés** : Unreal, Unity, Stride, Bevy (`docs/decisions/2026-11-20-frontiere-client.md`).
 
 ## 5. Canal de faits et journal
 
@@ -312,8 +312,7 @@ Détail : `docs/experience-joueur.md`.
 - Interaction : dialogue avec les PNJ (3.6), déroulement d'une bulle tactique (3.8) ; direction artistique, 2D ou 3D orthographique (prototypes en phase 5).
 - Prix d'un robot de base ; calibrage des obligations périodiques au rythme k = 24.
 - Représentation des actes graves (PEGI). La frontière de sécurité de la tromperie entre joueurs est décidée (`docs/decisions/2026-11-20-authentification.md`).
-- Extraction des chaînes C# pour gettext.
-- Moteur du client : Godot 4 (.NET) ou client web, par prototypes en phase 5 ; accès par navigateur souhaitable, non obligatoire.
+- Accès au client par navigateur : souhaitable, non obligatoire ; export navigateur sous GDScript non vérifié.
 - Cibles du banc d'essai de charge (porte G1).
 - Nombre maximal d'étiquettes de provenance (paramètre de conception, 8 proposé).
 

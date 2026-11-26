@@ -229,6 +229,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | nœud (une étape dans le graphe) ; équivalent anglais proposé, à valider par JF | `node` |
 | détail (d'une étape) (bloc de la Vue d'ensemble listant l'état, le fichier et les réserves ouvertes d'une étape) ; équivalent anglais proposé, à valider par JF | `detail` |
 | mise en évidence (des arcs d'une étape à l'activation de son nœud) ; équivalent anglais proposé, à valider par JF | `highlight` |
+| outil d'observation (outil de développement qui montre la vérité du monde ; ce n'est pas un client ; `specs/noyau/outil-observation.md`) ; équivalent anglais validé par JF le 2026-11-26 avec la spécification | `observer` |
+| liste d'intentions (entrée de l'outil d'observation : intentions datées d'un tick, chacune avec son personnage) ; équivalent anglais validé par JF le 2026-11-26 avec la spécification | `intent_list` |
+| chronologie (suite, dans l'ordre de traitement, des intentions acceptées et refusées) ; équivalent anglais validé par JF le 2026-11-26 avec la spécification | `timeline` |
 | liste des besoins (un besoin par ligne « En tant que…, je veux…, afin de… », avec identifiant ; `docs/decisions/2026-11-22-methode-juste-a-temps.md`) ; équivalent anglais validé par JF le 2026-11-22 | `backlog` |
 | scénario (exemple exécutable de comportement attendu, écrit en Gherkin ; plan du scénario avec tableau d'exemples) ; équivalent anglais validé par JF le 2026-11-22 | `scenario` |
 | Gherkin (format des fichiers `.feature`, première ligne `# language: fr`) | `Gherkin` |
