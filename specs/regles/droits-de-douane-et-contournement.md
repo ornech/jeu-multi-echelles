@@ -39,7 +39,7 @@ Règle d'arrondi par défaut proposée pour le noyau : vers le bas, déclarée d
 
 | Paramètre | Valeur | Statut | Provisoire |
 | --- | --- | --- | --- |
-| unité de masse du tarif | 100 kg | RÉEL (tarifs français de 1802 et 1806, exprimés par 100 kg) ; page non localisée, relecture écartée par JF le 2026-11-25 | non |
+| unité de masse du tarif | 100 kg | SOURCE À VÉRIFIER (tarifs français de 1802 et 1806, exprimés par 100 kg) ; page non localisée, relecture écartée par JF le 2026-11-25 | non |
 | part contournée du flux | 200 pour mille (valeur au choix de Claude, déléguée par JF le 2026-11-25) | DÉCISION DE CONCEPTION ; sourçage écarté par JF le 2026-11-25 | oui : remplacée par une proportion issue d'une série sourcée de contrebande (ou d'une règle liant la part contournée à l'écart de prix) |
 
 Le tarif lui-même (taux par produit et origine) n'est pas un paramètre de la règle : c'est un fait décrété par la juridiction, donc une donnée du monde. Les valeurs historiques entrent dans les scénarios comme faits de départ.
@@ -55,7 +55,7 @@ Le tarif lui-même (taux par produit et origine) n'est pas un paramètre de la r
 - Source principale : `heckscher1922continental`, Part II, chap. I, section « French customs policy » (tarifs de 1802, 1803, 1806) : page à préciser.
 - Source secondaire : même ouvrage, Part II, chap. III, section « Colonial carrying trade » (évasions « the number of which was legion ») : page à préciser. Elle fonde l'existence du contournement, pas sa proportion.
 - Fiction documentée, provisoire : non. La part contournée est une simplification provisoire au sens de CLAUDE.md (la règle est écrite sous sa forme définitive ; seule la valeur d'entrée est provisoire). R5 ne s'applique pas : elle exclut les comportements économiques.
-- Passage du texte au modèle : repris, le droit calculé par unité de masse et différencié par origine, qui monte d'un tarif à l'autre ; le contournement massif. Simplifiés : une seule part contournée, indépendante du niveau du droit ; une seule monnaie par juridiction. Non repris : remboursement des droits à la réexportation (3,5 % conservés), hors périmètre de cette version.
+- Passage du texte au modèle : repris, le droit calculé par unité de masse et différencié par origine, qui monte d'un tarif à l'autre ; le contournement massif. Simplifiés : une seule part contournée, indépendante du niveau du droit ; une seule monnaie par juridiction. Ces deux simplifications sont provisoires : la part indépendante du niveau du droit sera remplacée par une règle liant la part contournée à l'écart de prix ; la monnaie unique, par les monnaies et changes de chaque juridiction. Le `.feature` porte `@simplification` sur la première (DD-M3) ; la seconde est sans effet sur les scénarios (une seule monnaie). Non repris : remboursement des droits à la réexportation (3,5 % conservés), hors périmètre de cette version.
 - Statut des sources : `heckscher1922continental` est a-verifier ; texte en ligne lu en partie le 2026-11-25 (chapitres de la Part II seulement). Les pages exactes ne sont pas localisées : JF a écarté leur recherche le 2026-11-25 (décision `sourcage-par-question`, Q3).
 
 ## Validation

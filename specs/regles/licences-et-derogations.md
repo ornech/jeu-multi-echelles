@@ -44,7 +44,7 @@ Aucun. Les valeurs du statut (qui obtient une licence) sont des données du mond
 
 - Source principale : `heckscher1922continental`, Part II, chap. V (les licences prolongent la politique après l'abrogation de 1809) : page à préciser ; JF a écarté la recherche des pages le 2026-11-25 (décision `sourcage-par-question`, Q3).
 - Fiction documentée, provisoire : non.
-- Passage du texte au modèle : repris, l'existence d'un régime de licences discrétionnaires qui maintient la politique quand l'interdiction générale est levée. Simplifié : la décision suit une table du statut, sans négociation ni contrepartie. Non repris : le nombre de licences, les contreparties exigées, le détail des conditions (non lus).
+- Passage du texte au modèle : repris, l'existence d'un régime de licences discrétionnaires qui maintient la politique quand l'interdiction générale est levée. Simplifié : la décision suit une table du statut, sans négociation ni contrepartie. Simplification provisoire : remplacée par une décision qui pèse contreparties, faveurs et pressions (modèle de négociation de l'autorité). Non repris : le nombre de licences, les contreparties exigées, le détail des conditions (non lus).
 - Statut de la source : `heckscher1922continental` est a-verifier ; lecture partielle le 2026-11-25.
 
 ## Validation
