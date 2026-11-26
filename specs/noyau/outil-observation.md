@@ -60,7 +60,7 @@ Un tableau JSON. Chaque élément reprend la forme `intent` du message `intent.s
 ]
 ```
 
-- Les cinq champs sont obligatoires ; tout autre champ est refusé.
+- Tous les champs de l'exemple sont obligatoires ; tout autre champ est refusé.
 - `logbook` est obligatoire ici : la déduction du journal détenu reste au serveur seul.
 - Les ticks ne décroissent jamais. Le couple (`character`, `intent_id`) ne se répète pas.
 - Seul type admis : `logbook.entry.add` version 1.
