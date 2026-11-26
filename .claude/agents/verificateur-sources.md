@@ -10,8 +10,8 @@ Pour chaque fichier, signale :
 - une règle ou un paramètre sans clé de source ;
 - une clé absente de `docs/sources.bib` ;
 - une clé dont le statut n'est pas `verifiee` (sans effet pour coder ; bloquant pour déclarer le module terminé) ;
-- une citation sans page ou sans passage précis ;
-- moins de deux motifs à reproduire dans les scénarios référencés par la règle, ou aucun cas historique sourcé dont ils soient extraits ;
+- une citation sans passage précis (la page manquante d'une source a-verifier est « à corriger », jamais bloquante : décision `2026-11-26-motifs-par-cas-et-pages-facultatives.md`, M2) ;
+- moins de deux motifs à reproduire pour le cas historique auquel se rattache la règle (comptés sur l'ensemble des règles du cas, M1), ou aucun cas historique sourcé dont ils soient extraits ;
 - une fiction documentée non marquée « provisoire » : c'est un type de source reconnu, pas une source manquante.
 
 La règle à appliquer est dans `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`.

@@ -23,7 +23,7 @@
 - Passage du texte au modèle : ce qui est repris, ce qui est simplifié
 
 ## Validation
-- Scénarios de validation (identifiants ; au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé) : voir `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`
+- Cas historique rattaché et motifs portés par cette règle (identifiants ; au moins deux motifs à reproduire pour le cas, tous règles confondues, extraits d'un cas historique sourcé) : voir `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`
 
 ## Décisions du joueur (si la règle concerne une activité du joueur)
 - Décision(s) intéressante(s) : arbitrage, incertitude, conséquences durables

@@ -1,7 +1,7 @@
 # Décision : les motifs se comptent par cas historique, la page d'une source a-verifier est facultative
 
 - **Date** : 2026-11-26
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-11-26)
 - **Modifie** : `2026-11-22-constitution-et-frontiere-des-regles.md` (R4, précisée) ; à l'acceptation : `.claude/agents/verificateur-sources.md`, `specs/_gabarit-regle.md`, `docs/glossaire.md` (motif à reproduire)
 - **Concerne** : `2026-11-25-sourcage-par-question.md`, `docs/feuille-de-route.md` (porte G2)
 - **Origine** : demande de JF du 2026-11-26 : la recherche d'un second motif et de pages exactes ralentit le travail sans le rendre plus juste.

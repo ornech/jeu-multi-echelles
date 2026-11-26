@@ -232,7 +232,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | liste des besoins (un besoin par ligne « En tant que…, je veux…, afin de… », avec identifiant ; `docs/decisions/2026-11-22-methode-juste-a-temps.md`) ; équivalent anglais validé par JF le 2026-11-22 | `backlog` |
 | scénario (exemple exécutable de comportement attendu, écrit en Gherkin ; plan du scénario avec tableau d'exemples) ; équivalent anglais validé par JF le 2026-11-22 | `scenario` |
 | Gherkin (format des fichiers `.feature`, première ligne `# language: fr`) | `Gherkin` |
-| motif à reproduire (régularité observée dans un cas historique sourcé, que la règle doit reproduire ; validation, au sens de [@grimm2005pattern] ; au moins deux par règle) ; à ne pas confondre avec « motif nommé » | `pattern` |
+| motif à reproduire (régularité observée dans un cas historique sourcé, que la règle doit reproduire ; validation, au sens de [@grimm2005pattern] ; au moins deux par cas historique, toutes règles confondues) ; à ne pas confondre avec « motif nommé » | `pattern` |
 | motif nommé (identifiant d'un registre qui qualifie une création, une destruction ou une disparition d'entité ; noyau, `specs/noyau/`) ; à ne pas confondre avec « motif à reproduire » | `reason` |
 | motif admis en genèse (motif nommé que son fait de définition marque comme pouvant accompagner un fait de création soumis par `from_genesis` ; liste dans les données du catalogue, jamais dans le code) | `genesis_admitted` |
 
