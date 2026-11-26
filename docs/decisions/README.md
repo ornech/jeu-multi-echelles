@@ -92,9 +92,10 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-admission-des-regles.md | Admission d'une règle : propriétés déclarées, propriétaire unique par variable, paramètres de donnée, versions datées | acceptée |
 | 2026-11-25-source-et-citation-des-regles.md | Source et statut déclarés par forme et par paramètre ; règles liées par type de fait, jamais par nom | acceptée |
 | 2026-11-25-decisions-pnj-par-regle.md | Les décisions des PNJ sont des faits émis par des règles du moteur ; les joueurs restent en intentions (modifie format-des-faits) | acceptée |
-| 2026-11-25-catalogue-des-types-de-faits.md | Un type de fait par phénomène, évolution par version du type ; règles en fichiers du dépôt chargées comme faits de définition | acceptée |
+| 2026-11-25-catalogue-des-types-de-faits.md | Un type de fait par phénomène, évolution par version du type ; règles en fichiers du dépôt chargées comme faits de définition | acceptée, modifiée par 2026-11-26-format-des-fichiers-de-regles.md |
 | 2026-11-25-forme-de-calcul-des-regles.md | Forme de calcul d'une règle : formule déclarative restreinte sur propriétés et paramètres, opérations admises au départ | acceptée |
 | 2026-11-25-sourcage-par-question.md | Sourçage décidé par JF sur question (remplace R1) | acceptée |
 | 2026-11-26-motifs-par-cas-et-pages-facultatives.md | Motifs comptés par cas historique ; page facultative pour une source a-verifier (précise R4) | acceptée |
 | 2026-11-26-sources-aide-non-bloquante.md | sources.bib et le vérificateur sont une aide, jamais un critère de porte (modifie G2) | acceptée |
 | 2026-11-26-syntaxe-forme-de-calcul.md | Fichiers de règles en TOML ; forme de calcul en expression infixe sans littéral numérique | acceptée |
+| 2026-11-26-format-des-fichiers-de-regles.md | Fichiers de règles en TOML (remplace F3 du catalogue des types de faits) | proposée |

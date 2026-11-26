@@ -25,7 +25,7 @@ Hors périmètre : l'expression du calcul d'une règle (section 7), le schéma J
 
 ## 3. Ce que contient une règle
 
-Une règle tient en un seul fichier JSON versionné dans le dépôt (décision `catalogue-des-types-de-faits`, F3), chargé comme un seul fait `rule.defined` (F4). Elle déclare :
+Une règle tient en un seul fichier TOML versionné dans le dépôt (décision `format-des-fichiers-de-regles`, qui remplace F3 de `catalogue-des-types-de-faits`), chargé comme un seul fait `rule.defined` (F4). Elle déclare :
 
 1. une clé stable, une version, le tick d'entrée en vigueur ;
 2. son type (un seul des quatre) ;

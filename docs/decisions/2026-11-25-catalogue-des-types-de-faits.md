@@ -1,7 +1,7 @@
 # Décision : catalogue des types de faits, version des types, format et chargement des règles
 
 - **Date** : 2026-11-25
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par 2026-11-26-format-des-fichiers-de-regles.md
 - **Concerne** : `2026-11-25-source-et-citation-des-regles.md` (C4) ; `2026-11-25-admission-des-regles.md` (A4) ; `2026-11-20-format-des-faits.md` (section 4, évolution)
 - **Origine** : réponses de JF du 2026-11-25 (situations de jeu concrètes)
 

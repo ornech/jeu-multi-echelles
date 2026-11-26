@@ -1,6 +1,6 @@
 # Composant : chargeur de règles (fichier TOML → fait `rule.defined`)
 
-- Statut : proposée, à valider par JF
+- Statut : validée par JF le 2026-11-26 (accord donné en demandant la suite du travail ; opérations `min`, `max`, `seuil` différées)
 - Date : 2026-11-26
 - Porte visée : phase 2 (première règle sourcée, porte G2)
 - Origine : décisions acceptées `2026-11-25-forme-de-calcul-des-regles.md` (K1 à K4) et `2026-11-26-syntaxe-forme-de-calcul.md` (F1 à F4) ; `specs/noyau/definition-des-regles.md` (validée : contenu d'une règle, contrôles au chargement)
@@ -106,7 +106,7 @@ Le chargeur renvoie, pour un fichier valide, la structure du contenu de `rule.de
 | CR-T05 | aucun refus ni erreur ne dépend d'une chaîne affichable | propriété |
 | CR-T06 | le chargeur ne dépend d'aucun crate du noyau en sens inverse (le noyau ne lit aucun fichier) | structure |
 
-## 9. Questions ouvertes pour JF
+## 9. Questions closes
 
-1. **Format JSON ou TOML.** La décision `2026-11-25-catalogue-des-types-de-faits.md` (F3, acceptée) écrit « JSON comme `data/catalogue/` » ; F4 dit que le format de fichier reste secondaire. Le choix TOML du 2026-11-26 la contredit sur la lettre. Faut-il la changer (`/changer-decision`) ?
-2. **Opérations admises.** Cette spécification n'admet que `floor_div` et `lookup` (juste-à-temps). Confirmer que `min`, `max` et `seuil` attendent une règle qui les exige.
+1. Format TOML : décision `2026-11-26-format-des-fichiers-de-regles.md` (remplace F3 du catalogue des types de faits ; proposée).
+2. Opérations : `floor_div` et `lookup` seules, `min`, `max` et `seuil` attendent une règle qui les exige.
