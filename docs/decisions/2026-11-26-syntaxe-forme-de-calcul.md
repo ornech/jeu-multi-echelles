@@ -1,7 +1,7 @@
 # Décision : syntaxe de la forme de calcul et format des fichiers de règles
 
 - **Date** : 2026-11-26
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-11-26)
 - **Précise** : `2026-11-25-forme-de-calcul-des-regles.md` (section 3, « ce que cette décision ne dit pas ») ; aucune décision acceptée n'est modifiée
 - **Origine** : réponses de JF du 2026-11-26 (expression infixe textuelle ; TOML)
 
