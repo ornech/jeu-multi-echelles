@@ -42,7 +42,7 @@ Aucun. Les valeurs du statut (qui obtient une licence) sont des données du mond
 
 ## Sources
 
-- Source principale : `heckscher1922continental`, Part II, chap. V (les licences prolongent la politique après l'abrogation de 1809) : page à préciser ; JF a écarté la recherche des pages le 2026-11-25 (décision `sourcage-par-question`, Q3).
+- Source principale : `heckscher1922continental`, Part II, chap. V, section « Disappearance of the French Colonial Empire » (une phrase : les licences prolongent la politique des Orders in Council après leur annulation de 1809 ; lecture par résumé, le chapitre ne dit ni qui accorde, ni selon quels critères) : page à préciser ; JF a écarté la recherche des pages le 2026-11-25 (décision `sourcage-par-question`, Q3).
 - Fiction documentée, provisoire : non.
 - Passage du texte au modèle : repris, l'existence d'un régime de licences discrétionnaires qui maintient la politique quand l'interdiction générale est levée. Simplifié : la décision suit une table du statut, sans négociation ni contrepartie. Simplification provisoire : remplacée par une décision qui pèse contreparties, faveurs et pressions (modèle de négociation de l'autorité). Non repris : le nombre de licences, les contreparties exigées, le détail des conditions (non lus).
 - Statut de la source : `heckscher1922continental` est a-verifier ; lecture partielle le 2026-11-25.
@@ -53,7 +53,7 @@ Scénarios dans `crates/kernel/tests/features/licences.feature` (à écrire apr�
 
 | Id | Motif | Origine |
 | --- | --- | --- |
-| LI-M1 | Après l'abrogation de l'interdiction générale, la politique se maintient : l'autorité n'accorde la licence qu'aux demandeurs que son statut désigne | Heckscher, Part II, chap. V |
+| LI-M1 | Après l'annulation de la mesure générale, la politique se maintient par la manière d'accorder les licences (« their policy was continued without any change by the manner in which licences were granted ») | Heckscher, Part II, chap. V, section « Disappearance of the French Colonial Empire » |
 
 Tests techniques : reproductibilité, émission refusée pour un autre émetteur que la règle, refus au chargement d'une forme qui contiendrait un nombre.
 
@@ -63,6 +63,6 @@ Le joueur choisit de demander une licence, ou de s'en passer (conformité, déto
 
 ## Questions ouvertes
 
-1. Motifs : seul LI-M1 est tiré du texte lu. La constitution demande au moins deux motifs sourcés par règle. Choix pour JF : lire un passage supplémentaire de Heckscher (Part II, chap. V) pour en tirer un second, ou compter les motifs de la règle sœur (trois, du même cas historique) pour le cas historique entier.
+1. Motifs : seul LI-M1 est tiré du texte lu, et le chapitre V ne contient qu'une phrase sur les licences (relu le 2026-11-26). Le critère de la table du statut est une décision de conception, pas un fait du texte. La constitution demande au moins deux motifs sourcés par règle. Choix pour JF : lire un passage supplémentaire de Heckscher (Part II, chap. V) pour en tirer un second, ou compter les motifs de la règle sœur (trois, du même cas historique) pour le cas historique entier.
 2. Effet d'une licence sur le droit : la règle `import_duty` (validée) ne lit pas les licences. Faire dispenser une licence du droit modifierait cette spécification : décision de JF.
 3. Qui émet `licence.requested` pour un PNJ demandeur : une règle de décision du demandeur, à spécifier plus tard.
