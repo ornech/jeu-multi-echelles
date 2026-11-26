@@ -1,9 +1,15 @@
-//! Infix expression of a calculation step (specification, section 3).
+//! Infix expression of a calculation step (specs/noyau/chargeur-de-regles.md, section 3).
 
-use crate::load::{LoadCause, LoadError};
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
+use core::iter::Peekable;
+use serde::Serialize;
 
 /// Syntax tree of an expression. There is no numeric literal: a number is a parameter.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Expr {
     Name(String),
     Add(Box<Expr>, Box<Expr>),
@@ -11,6 +17,15 @@ pub enum Expr {
     Mul(Box<Expr>, Box<Expr>),
     FloorDiv(Box<Expr>, Box<Expr>),
     Lookup { table: String, keys: Vec<Expr> },
+}
+
+/// Why a text is not an expression.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExprError {
+    NumericLiteral,
+    Invalid,
+    /// A call to an operation outside the list; carries its name.
+    UnknownOperation(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,7 +40,7 @@ enum Token {
 }
 
 /// True when `text` is a name of the grammar: a lowercase letter, then lowercase letters, digits or `_`.
-pub(crate) fn is_name(text: &str) -> bool {
+pub fn is_name(text: &str) -> bool {
     text.starts_with(|c: char| c.is_ascii_lowercase()) && text.chars().all(is_name_char)
 }
 
@@ -33,11 +48,7 @@ fn is_name_char(c: char) -> bool {
     c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'
 }
 
-fn invalid() -> LoadError {
-    LoadError::new(LoadCause::InvalidExpression)
-}
-
-fn tokenize(text: &str) -> Result<Vec<Token>, LoadError> {
+fn tokenize(text: &str) -> Result<Vec<Token>, ExprError> {
     let mut tokens = Vec::new();
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
@@ -49,7 +60,7 @@ fn tokenize(text: &str) -> Result<Vec<Token>, LoadError> {
             '-' => Token::Minus,
             '*' => Token::Star,
             c if c.is_whitespace() => continue,
-            c if c.is_ascii_digit() => return Err(LoadError::new(LoadCause::NumericLiteral)),
+            c if c.is_ascii_digit() => return Err(ExprError::NumericLiteral),
             c if c.is_ascii_lowercase() => {
                 let mut name = String::from(c);
                 while let Some(next) = chars.next_if(|&n| is_name_char(n)) {
@@ -57,31 +68,31 @@ fn tokenize(text: &str) -> Result<Vec<Token>, LoadError> {
                 }
                 Token::Name(name)
             }
-            _ => return Err(invalid()),
+            _ => return Err(ExprError::Invalid),
         });
     }
     Ok(tokens)
 }
 
 /// Parses a whole expression; any trailing token is an error.
-pub(crate) fn parse(text: &str) -> Result<Expr, LoadError> {
+pub fn parse_expr(text: &str) -> Result<Expr, ExprError> {
     let mut parser = Parser {
         tokens: tokenize(text)?.into_iter().peekable(),
     };
     let expr = parser.expr()?;
     match parser.tokens.next() {
         None => Ok(expr),
-        Some(_) => Err(invalid()),
+        Some(_) => Err(ExprError::Invalid),
     }
 }
 
 struct Parser {
-    tokens: std::iter::Peekable<std::vec::IntoIter<Token>>,
+    tokens: Peekable<vec::IntoIter<Token>>,
 }
 
 impl Parser {
     /// `expr = term { ("+" | "-") term }`, left associative.
-    fn expr(&mut self) -> Result<Expr, LoadError> {
+    fn expr(&mut self) -> Result<Expr, ExprError> {
         let mut left = self.term()?;
         while let Some(op) = self
             .tokens
@@ -98,7 +109,7 @@ impl Parser {
     }
 
     /// `term = factor { "*" factor }`.
-    fn term(&mut self) -> Result<Expr, LoadError> {
+    fn term(&mut self) -> Result<Expr, ExprError> {
         let mut left = self.factor()?;
         while self.tokens.next_if_eq(&Token::Star).is_some() {
             left = Expr::Mul(Box::new(left), Box::new(self.factor()?));
@@ -107,7 +118,7 @@ impl Parser {
     }
 
     /// `factor = name | "(" expr ")" | call`.
-    fn factor(&mut self) -> Result<Expr, LoadError> {
+    fn factor(&mut self) -> Result<Expr, ExprError> {
         match self.tokens.next() {
             Some(Token::Name(name)) => {
                 if self.tokens.next_if_eq(&Token::Open).is_some() {
@@ -121,14 +132,14 @@ impl Parser {
                 self.expect(&Token::Close)?;
                 Ok(inner)
             }
-            _ => Err(invalid()),
+            _ => Err(ExprError::Invalid),
         }
     }
 
     /// Arguments of a call, the opening parenthesis already read.
-    fn call(&mut self, operation: String) -> Result<Expr, LoadError> {
+    fn call(&mut self, operation: String) -> Result<Expr, ExprError> {
         if !matches!(operation.as_str(), "floor_div" | "lookup") {
-            return Err(LoadError::about(LoadCause::UnknownOperation, &operation));
+            return Err(ExprError::UnknownOperation(operation));
         }
         let mut arguments = vec![self.expr()?];
         while self.tokens.next_if_eq(&Token::Comma).is_some() {
@@ -139,23 +150,23 @@ impl Parser {
         match (operation.as_str(), arguments.next()) {
             ("floor_div", Some(dividend)) => match (arguments.next(), arguments.next()) {
                 (Some(divisor), None) => Ok(Expr::FloorDiv(Box::new(dividend), Box::new(divisor))),
-                _ => Err(invalid()),
+                _ => Err(ExprError::Invalid),
             },
             ("lookup", Some(Expr::Name(table))) => {
                 let keys: Vec<Expr> = arguments.collect();
                 if keys.is_empty() {
-                    return Err(invalid());
+                    return Err(ExprError::Invalid);
                 }
                 Ok(Expr::Lookup { table, keys })
             }
-            _ => Err(invalid()),
+            _ => Err(ExprError::Invalid),
         }
     }
 
-    fn expect(&mut self, token: &Token) -> Result<(), LoadError> {
+    fn expect(&mut self, token: &Token) -> Result<(), ExprError> {
         self.tokens
             .next_if_eq(token)
             .map(|_| ())
-            .ok_or_else(invalid)
+            .ok_or(ExprError::Invalid)
     }
 }

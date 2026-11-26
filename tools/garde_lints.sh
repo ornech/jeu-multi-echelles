@@ -11,6 +11,8 @@ fresh_copy() {
   rm -rf "$tmp/ws"
   mkdir -p "$tmp/ws/crates"
   cp -r "$root/crates/kernel" "$tmp/ws/crates/kernel"
+  # The loader is only a dev-dependency of the kernel and is not copied.
+  sed -i '/^rule_loader = /d' "$tmp/ws/crates/kernel/Cargo.toml"
   cp "$root/rust-toolchain.toml" "$root/rustfmt.toml" "$root/Cargo.lock" "$tmp/ws/"
   # Same workspace lints as the repository, kernel only.
   sed 's#^members = .*#members = ["crates/kernel"]#' "$root/Cargo.toml" > "$tmp/ws/Cargo.toml"

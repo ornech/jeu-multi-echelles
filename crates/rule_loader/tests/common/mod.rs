@@ -7,13 +7,12 @@ entry_tick = 0
 type = "consequence"
 reads = ["mass", "rate", "product", "origin", "tariff_table"]
 writes = ["duty"]
-emits = ["duty.assessed@1"]
 consumes = ["goods.flow.arrived@1"]
-outputs = ["evaded", "declared", "duty"]
+trigger = "goods.flow.arrived@1"
 
 [source]
 key = "test_source"
-status = "CHOIX FICTIF"
+status = "DÉCISION DE CONCEPTION"
 
 [[parameters]]
 name = "per_mille"
@@ -47,6 +46,10 @@ expr = "mass - evaded"
 [[steps]]
 name = "duty"
 expr = "floor_div(declared * rate, tariff_unit)"
+
+[[emissions]]
+fact = "duty.assessed@1"
+fields = { declared_mass = "declared", duty = "duty" }
 "#;
 
 /// Replaces exactly one occurrence, so that a test never runs on an unchanged file by mistake.

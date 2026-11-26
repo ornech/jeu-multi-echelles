@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/duty.assessed.v1.schema.json",
+  "title": "duty.assessed",
+  "description": "The duty on a flow was assessed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "duty_due",
+    "declared_mass"
+  ],
+  "properties": {
+    "duty_due": {
+      "type": "integer",
+      "description": "Duty due, in the currency unit of the tariff."
+    },
+    "declared_mass": {
+      "type": "integer",
+      "description": "Mass on which the duty was assessed."
+    }
+  }
+}

@@ -1,7 +1,7 @@
 # Décision : admission d'une règle par le moteur
 
 - **Date** : 2026-11-25
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-26-proprietaire-de-variable-regle-ou-fait.md` (A2) et `2026-11-26-version-de-regle-avant-premier-monde.md` (A3)
 - **Concerne** : `2026-11-25-typologie-des-regles.md` ; `2026-11-22-constitution-et-frontiere-des-regles.md` ; `2026-11-25-valeurs-de-catalogue-sans-source.md`
 - **Origine** : réponses de JF du 2026-11-25 (situations de jeu concrètes)
 

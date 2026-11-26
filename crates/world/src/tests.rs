@@ -54,11 +54,11 @@ fn assert_at(e: &LoadError, cause: Cause, file_end: &str, line: usize, column: &
     assert_eq!(l.column.as_deref(), Some(column));
 }
 
-fn kinds(facts: &[FactPayload]) -> Vec<&'static str> {
+fn kinds(facts: &[FactPayload]) -> Vec<&str> {
     facts.iter().map(FactPayload::fact_type).collect()
 }
 
-fn creation_types(facts: &[FactPayload]) -> Vec<&'static str> {
+fn creation_types(facts: &[FactPayload]) -> Vec<&str> {
     kinds(facts)
         .into_iter()
         .filter(|k| k.ends_with(".creation.completed") || k.ends_with(".registration.completed"))

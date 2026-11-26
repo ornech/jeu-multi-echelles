@@ -1,17 +1,27 @@
 //! Entry point of the kernel: records facts of the world; a robot reacts to
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
+use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError};
 use crate::entry::{self, EntryError};
+#[cfg(feature = "test-support")]
+use crate::fact::Producer;
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal};
+use crate::rule::{
+    AdmissionError, AdmissionNotice, EvalError, FactTypeDefinition, RuleDefinition, Rulebook, admit,
+};
+#[cfg(feature = "test-support")]
+use crate::rule::{DeclaredFact, Emitter, TypeRef};
+#[cfg(feature = "test-support")]
+use alloc::collections::{BTreeMap, VecDeque};
 
 /// Why a write produced no fact.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +36,19 @@ pub enum SubmitError {
     Entry(EntryError),
     /// A definition fact of the catalogue was refused by the validator.
     Definition(DefinitionError),
+    /// A batch of fact types and rules was refused: nothing of it is recorded.
+    Admission(AdmissionError),
+    /// The fact type, in this version, has no recorded definition.
+    UndefinedFactType,
+    /// The fields of the fact are not exactly those of its type definition.
+    FieldsMismatch,
+}
+
+/// A recorded source fact, and the rules that failed on it or on the facts it led to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Injection {
+    pub fact_id: String,
+    pub errors: Vec<EvalError>,
 }
 
 /// Why a genesis was refused. `index` is the position of the fact in the
@@ -303,6 +326,106 @@ impl Kernel {
             .expect("just recorded"))
     }
 
+    /// Records the fact types and rule versions of one batch at `tick`, emitted by the world
+    /// engine, once the whole batch is admitted together with the definitions already recorded:
+    /// types first, then rules, all or none (specs/noyau/application-des-regles.md, 3.2).
+    pub fn record_rules(
+        &mut self,
+        tick: u64,
+        types: Vec<FactTypeDefinition>,
+        rules: Vec<RuleDefinition>,
+    ) -> Result<Vec<AdmissionNotice>, SubmitError> {
+        let book = Rulebook::from_facts(self.log.iter());
+        let notices = admit(&book, &types, &rules).map_err(SubmitError::Admission)?;
+        let types = types
+            .into_iter()
+            .map(|definition| FactPayload::FactTypeDefined(Box::new(definition)));
+        let rules = rules
+            .into_iter()
+            .map(|rule| FactPayload::RuleDefined(Box::new(rule)));
+        self.log
+            .append_all(tick, None, None, types.chain(rules).collect())
+            .map_err(SubmitError::Log)?;
+        Ok(notices)
+    }
+
+    /// Records a source fact of a declared type at `tick`, written by `emitter`, then applies
+    /// the rules to it and to the facts they produce, breadth first. Test support only: no
+    /// production actor writes a source fact yet.
+    #[cfg(feature = "test-support")]
+    pub fn inject_source_fact(
+        &mut self,
+        tick: u64,
+        emitter: Emitter,
+        fact: TypeRef,
+        fields: BTreeMap<String, i64>,
+    ) -> Result<Injection, SubmitError> {
+        let book = Rulebook::from_facts(self.log.iter());
+        let definition = book
+            .definition(&fact)
+            .ok_or(SubmitError::UndefinedFactType)?;
+        if !definition.emitters.contains(&emitter) {
+            return Err(SubmitError::EmitterNotAllowed);
+        }
+        if !fields.keys().eq(definition.fields.keys()) {
+            return Err(SubmitError::FieldsMismatch);
+        }
+        let source = FactPayload::Declared(DeclaredFact { fact, fields });
+        let fact_id = self
+            .log
+            .append(tick, None, source)
+            .map_err(SubmitError::Log)?
+            .id()
+            .to_string();
+        let errors = self.apply_rules(book, &fact_id)?;
+        Ok(Injection { fact_id, errors })
+    }
+
+    /// Applies the rules to a recorded fact, then to each fact they record, in recording order
+    /// (specs/noyau/application-des-regles.md, 3.4 and 3.5). `book` holds the facts recorded
+    /// before it; a fact enters the book once its rules have read the tables.
+    #[cfg(feature = "test-support")]
+    fn apply_rules(
+        &mut self,
+        mut book: Rulebook,
+        first: &str,
+    ) -> Result<Vec<EvalError>, SubmitError> {
+        let mut errors = Vec::new();
+        let mut pending = VecDeque::from([first.to_string()]);
+        while let Some(id) = pending.pop_front() {
+            let trigger = self
+                .log
+                .iter()
+                .find(|f| f.id() == id)
+                .expect("recorded")
+                .clone();
+            let productions = book.react(&trigger);
+            book.record(&trigger);
+            for production in productions {
+                match production {
+                    Ok(production) => {
+                        let producer = Producer::Rule {
+                            key: production.rule,
+                            version: production.version,
+                        };
+                        let payloads = production
+                            .facts
+                            .into_iter()
+                            .map(FactPayload::Declared)
+                            .collect();
+                        let recorded = self
+                            .log
+                            .append_all(trigger.tick(), Some(id.clone()), Some(producer), payloads)
+                            .map_err(SubmitError::Log)?;
+                        pending.extend(recorded);
+                    }
+                    Err(error) => errors.push(error),
+                }
+            }
+        }
+        Ok(errors)
+    }
+
     /// The robot of the vessel concerned records the fact if its protocol says
     /// so: an entry with the robot as author and the fact as cause. No delay,
     /// no text: a message identifier with parameters.
@@ -340,7 +463,10 @@ impl Kernel {
             | FactPayload::EntityCreated { .. }
             | FactPayload::EntityDestroyed { .. }
             | FactPayload::RegionIdBlockAssigned { .. }
-            | FactPayload::RegionCheckpointed { .. } => return Ok(()),
+            | FactPayload::RegionCheckpointed { .. }
+            | FactPayload::RuleDefined(_)
+            | FactPayload::FactTypeDefined(_)
+            | FactPayload::Declared(_) => return Ok(()),
         };
         let fact_type = fact.fact_type();
         // The protocol is the one of the version installed on the robot,

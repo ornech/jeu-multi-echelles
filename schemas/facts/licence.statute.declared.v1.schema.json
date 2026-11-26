@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/licence.statute.declared.v1.schema.json",
+  "title": "licence.statute.declared",
+  "description": "The statute of an authority on one kind of licence was declared.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "licence_statute": {
+      "value": "decision",
+      "keys": [
+        "authority",
+        "requester_class",
+        "product",
+        "origin"
+      ]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authority",
+    "requester_class",
+    "product",
+    "origin",
+    "decision"
+  ],
+  "properties": {
+    "authority": {
+      "type": "integer",
+      "description": "Identifier of the authority."
+    },
+    "requester_class": {
+      "type": "integer",
+      "description": "Requester class code."
+    },
+    "product": {
+      "type": "integer",
+      "description": "Product class code."
+    },
+    "origin": {
+      "type": "integer",
+      "description": "Origin class code."
+    },
+    "decision": {
+      "type": "integer",
+      "description": "1 granted, 0 denied."
+    }
+  }
+}

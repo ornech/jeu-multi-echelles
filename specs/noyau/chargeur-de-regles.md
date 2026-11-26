@@ -1,13 +1,13 @@
 # Composant : chargeur de règles (fichier TOML → fait `rule.defined`)
 
-- Statut : validée par JF le 2026-11-26 (accord donné en demandant la suite du travail ; opérations `min`, `max`, `seuil` différées)
+- Statut : validée par JF le 2026-11-26 (accord donné en demandant la suite du travail ; opérations `min`, `max`, `seuil` différées) ; modifications du 2026-11-26 (déclencheur, émissions, placement de l'analyseur) validées par JF le 2026-11-26, réalisées
 - Date : 2026-11-26
 - Porte visée : phase 2 (première règle sourcée, porte G2)
 - Origine : décisions acceptées `2026-11-25-forme-de-calcul-des-regles.md` (K1 à K4) et `2026-11-26-syntaxe-forme-de-calcul.md` (F1 à F4) ; `specs/noyau/definition-des-regles.md` (validée : contenu d'une règle, contrôles au chargement)
 
 ## 1. Objet
 
-Lire un fichier de `regles/`, en vérifier la syntaxe et la forme, et produire le contenu du fait `rule.defined` que le noyau recevra. Le chargeur est extérieur au noyau (le noyau ne lit jamais de fichier). Il fournit aussi l'évaluateur d'expression que le moteur applique à chaque tick.
+Lire un fichier de `regles/`, en vérifier la syntaxe et la forme, et produire le contenu du fait `rule.defined` que le noyau recevra. Le chargeur est extérieur au noyau (le noyau ne lit jamais de fichier). L'analyseur et l'évaluateur d'expression sont des composants du noyau (F4) ; le moteur les applique selon `specs/noyau/application-des-regles.md`.
 
 Partage des contrôles (un fait à un seul endroit) :
 - le chargeur contrôle ce que le fichier seul permet de dire : syntaxe TOML, structure, noms déclarés, absence de littéral numérique, de flottant et d'opération inconnue ;
@@ -24,11 +24,25 @@ Un fichier TOML par règle, dans `regles/`. Le nom du fichier est la clé de la 
 | `key`, `version`, `entry_tick` | clé stable, version, tick d'entrée en vigueur (entiers) | oui |
 | `type` | `dynamic`, `consequence`, `information` ou `actor_decision` | oui |
 | `reads`, `writes` | listes de noms de propriétés | oui (peut être vide) |
-| `emits`, `consumes` | types de faits avec version : `"duty.assessed@1"` | oui (peut être vide) |
+| `consumes` | types de faits lus, avec version : `"goods.flow.arrived@1"` | oui |
+| `trigger` | le type de fait, avec version, qui déclenche la règle ; il figure dans `consumes` | oui |
 | `[source]` | `key` (clé de `docs/sources.bib`), `page` facultative, `status` (statut de la forme) | oui |
 | `[[parameters]]` | `name`, `value` (entier), `unit`, `status`, `provisional`, `replaced_by` (exigé si `provisional`) | autant que de paramètres |
 | `[[steps]]` | `name`, `expr` : une expression par nom produit, dans l'ordre d'évaluation | au moins une |
-| `outputs` | noms d'étapes dont la valeur est produite par la règle | oui |
+| `[[emissions]]` | `fact` (type avec version), `fields` (facultatif), `when` ou `unless` (facultatif, un seul des deux) | au moins une |
+
+Une émission déclare un fait que la règle produit :
+
+- `fields` associe chaque champ du fait à une étape ou à une propriété simple lue ;
+- `when = "x"` : le fait n'est produit que si `x` vaut 1 ; `unless = "x"` : que si `x` vaut 0 ;
+- un même type peut figurer dans plusieurs émissions ;
+- chaque nom de `writes` est une étape, citée par un champ ou une condition.
+
+```toml
+[[emissions]]
+fact = "licence.denied@1"
+unless = "request_state"
+```
 
 Les commentaires TOML portent la source et le statut de chaque valeur (CLAUDE.md) ; le champ `status` du paramètre en est la forme lisible par machine.
 
@@ -58,7 +72,8 @@ Opérations admises dans cette version, celles qu'exigent les deux règles de G2
 
 - Entiers signés de 64 bits. Chaque `+ - *` est contrôlé : un dépassement est une erreur d'évaluation, jamais un enroulement silencieux.
 - L'évaluation est pure : mêmes entrées, même résultat, aucun hasard (K4), aucune lecture hors des noms déclarés.
-- Une erreur d'évaluation nomme la règle, sa version, l'étape et la cause (code d'erreur, jamais une chaîne affichable : A12). Codes : `division_par_zero`, `depassement`, `cle_absente`, `propriete_absente` (une propriété lue manque aux entrées).
+- L'évaluation rend les faits à produire (type, version, valeurs des champs), dans l'ordre des émissions du fichier.
+- Une erreur d'évaluation nomme la règle, sa version, l'étape ou l'émission et la cause (code d'erreur, jamais une chaîne affichable : A12). Codes : `division_par_zero`, `depassement`, `cle_absente`, `propriete_absente` (une propriété lue manque aux entrées), `condition_non_booleenne` (une condition vaut autre chose que 0 ou 1).
 
 ## 5. Refus au chargement
 
@@ -68,7 +83,7 @@ Le chargeur refuse le fichier et nomme la cause par un code d'erreur :
 | --- | --- |
 | `toml_invalide` | fichier illisible ou non TOML |
 | `champ_manquant`, `champ_inconnu` | champ obligatoire absent ; champ non prévu à la section 2 |
-| `champ_invalide` | valeur d'un autre genre que celui de la section 2 (texte, entier non négatif, liste), `type` hors liste, nom de paramètre ou d'étape hors grammaire |
+| `champ_invalide` | valeur d'un autre genre que celui de la section 2 (texte, entier non négatif, liste), `type` hors liste, nom de paramètre ou d'étape hors grammaire, liste d'émissions vide, `when` et `unless` dans la même émission |
 | `flottant` | une valeur est un flottant (K2, F1) |
 | `litteral_numerique` | un chiffre dans une expression hors d'un nom (F3) |
 | `nom_non_declare` | un nom qui n'est ni propriété lue, ni paramètre, ni étape précédente (K4) |
@@ -76,13 +91,19 @@ Le chargeur refuse le fichier et nomme la cause par un code d'erreur :
 | `operation_inconnue` | appel d'une opération hors de la section 3 |
 | `expression_invalide` | erreur de grammaire ; arité fausse d'une opération |
 | `provisoire_sans_remplacement` | `provisional` vrai sans `replaced_by` (A3, C1) |
-| `sortie_inconnue` | `outputs` cite un nom qui n'est pas une étape |
+| `sortie_inconnue` | un champ ou une condition d'émission cite un nom qui n'est ni une étape ni une propriété lue |
+| `declencheur_non_lu` | `trigger` ne figure pas dans `consumes` |
+| `ecriture_sans_fait` | un nom de `writes` n'est pas une étape, ou aucune émission ne le cite |
+| `forme_fictive_hors_exception` | le statut de la source est CHOIX FICTIF : une forme fictive n'est admise que sous une exception consignée (C2), qui porte son propre statut (FICTION DOCUMENTÉE PROVISOIRE) |
+| `json_invalide` | le texte d'un schéma de type de fait n'est pas un objet JSON |
 
-Un fichier ne produit un `rule.defined` que s'il passe tous les contrôles ; il n'y a pas de chargement partiel.
+Un refus qui porte sur un paramètre nomme ce paramètre. Un fichier ne produit un `rule.defined` que s'il passe tous les contrôles ; il n'y a pas de chargement partiel.
 
 ## 6. Sortie
 
 Le chargeur renvoie, pour un fichier valide, la structure du contenu de `rule.defined` : les champs de la section 2 et l'arbre syntaxique de chaque expression. Le même fichier donne toujours la même structure, dans le même ordre (déterminisme). L'arbre, et non le texte, est ce que le noyau évalue et conserve dans le FactLog.
+
+Le chargeur lit aussi le texte d'un schéma de `schemas/facts/` et rend la définition de son type de fait (`specs/noyau/application-des-regles.md`, section 3.1). Nom et version viennent de `$id`, les émetteurs de `x-emitters`, les variables apportées de `x-variables` ; un champ dont le type n'est pas `integer` est marqué comme tel, jamais converti. Les refus reprennent les codes de la section 5.
 
 ## 7. Scénarios d'acceptation (à écrire en `.feature` après validation)
 
@@ -94,7 +115,11 @@ Le chargeur renvoie, pour un fichier valide, la structure du contenu de `rule.de
 6. une étape qui lit une étape postérieure : refus `nom_non_declare` ;
 7. un paramètre provisoire sans `replaced_by` : refus `provisoire_sans_remplacement` ;
 8. une division par zéro à l'évaluation : erreur d'évaluation nommant l'étape ;
-9. `lookup` sur une clé absente : erreur d'évaluation, aucune valeur de repli.
+9. `lookup` sur une clé absente : erreur d'évaluation, aucune valeur de repli ;
+10. une émission qui cite un nom inconnu : refus `sortie_inconnue` ;
+11. un déclencheur absent de `consumes` : refus `declencheur_non_lu` ;
+12. un nom écrit qu'aucune émission ne cite : refus `ecriture_sans_fait` ;
+13. selon la valeur de la condition, un fait ou l'autre est rendu ; une valeur de 2 donne `condition_non_booleenne`.
 
 ## 8. Tests techniques
 
@@ -105,8 +130,10 @@ Le chargeur renvoie, pour un fichier valide, la structure du contenu de `rule.de
 | CR-T03 | la conservation `déclarée + contournée = masse` tient pour la forme du droit de douane, quelles que soient les entrées | propriété |
 | CR-T04 | un dépassement d'entier est une erreur d'évaluation, jamais un résultat | exemple |
 | CR-T05 | aucun refus ni erreur ne dépend d'une chaîne affichable | propriété |
-| CR-T06 | le chargeur ne dépend d'aucun crate du noyau en sens inverse (le noyau ne lit aucun fichier) | structure |
+| CR-T06 | le chargeur ne figure pas parmi les dépendances du noyau, hors dépendances de test (le noyau ne lit aucun fichier) | structure |
 | CR-T07 | chaque fichier de `regles/` est accepté et son nom est la clé de la règle | structure |
+| CR-T08 | un schéma donne la définition de son type ; un schéma incohérent est refusé ; chaque schéma de `schemas/facts/` se charge sous le nom de son fichier | exemple, structure |
+| CR-T09 | une forme de statut CHOIX FICTIF est refusée, la fiction documentée est admise ; un refus de paramètre le nomme | exemple |
 
 ## 9. Questions closes
 
@@ -115,4 +142,4 @@ Le chargeur renvoie, pour un fichier valide, la structure du contenu de `rule.de
 
 ## 10. Réalisation
 
-Crate `crates/rule_loader` (bibliothèque `std`), scénarios dans `crates/rule_loader/tests/features/`. Dépendance externe : `toml` (décision `2026-11-26-dependance-toml-du-chargeur-de-regles.md`). Le noyau ne dépend pas de ce crate (CR-T06). L'évaluateur y reste tant qu'aucun module du moteur ne l'appelle ; son placement `no_std` se décide avec ce module.
+Crate `crates/rule_loader` (bibliothèque `std`), scénarios dans `crates/rule_loader/tests/features/`. Dépendances externes : `toml` (décision `2026-11-26-dependance-toml-du-chargeur-de-regles.md`) et `serde_json` pour les schémas (décision `2026-11-26-dependance-serde-json-du-chargeur-de-regles.md`, proposée). L'arbre d'expression, son analyseur et l'évaluateur sont dans le noyau (`no_std`) ; le chargeur dépend du noyau, jamais l'inverse (CR-T06).

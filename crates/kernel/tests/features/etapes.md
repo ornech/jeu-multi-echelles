@@ -72,3 +72,14 @@ Les étapes de commandement (D) et de captivité n'ont pas de fait ni de nom arr
 ## Étapes du chargement ancré (`chargement_ancre.feature`)
 
 Les étapes sont dans `crates/kernel/tests/anchored/mod.rs` et n'appellent que l'API publique du noyau. Le journal est construit par ajouts simples : un fait par tick, le point de contrôle à l'indice du nombre de faits du préfixe. Une altération remplace un fait par celui d'un journal parallèle identique jusqu'à lui (même prédécesseur, autre contenu), via `facts_mut` sous la fonctionnalité `test-support`. Les nombres de faits acceptent les espaces de milliers (« 5 000 »). Le test de propriété sur N racines de hasard reste dans `snapshot.rs` (CA-T01 à CA-T11).
+
+## Étapes des règles (`definition_des_regles.feature`, `droits_de_douane.feature`, `licences.feature`)
+
+Les étapes sont dans `crates/kernel/tests/rules/mod.rs`.
+
+- **Règles d'essai** (`definition_des_regles.feature`) : chaque `Étant donné` décrit une règle ou un type de fait d'essai, gardé en brouillon. « Le moteur charge les règles » écrit le texte TOML de chaque brouillon, le lit avec le chargeur de règles, puis enregistre le tout par `Kernel::record_rules`. Un type d'essai `test.event.occurred` (champ `amount`) sert de déclencheur à défaut d'un autre, et chaque brouillon reçoit son type de sortie. « Le chargement est refusé » couvre le refus du chargeur comme celui de l'admission ; la même phrase sert au chargement d'un instantané.
+- **Rejeu** : le monde avance aux ticks 0, 50, 99, 100, 150 et 200. Les faits sont recopiés dans un second FactLog, où l'instantané du tick 150 ajoute son point de contrôle.
+- **Règles de `regles/`** : le fichier de règle et les schémas `schemas/facts/` des types qu'il cite sont lus par le chargeur. Tout fait lu par un `Alors` est vérifié contre son schéma.
+- **Faits sources** : ils sont injectés par `Kernel::inject_source_fact` (fonctionnalité `test-support`), avec l'émetteur que leur schéma autorise. Un fait de flux doit produire un droit puis une masse contournée.
+- **Valeurs** : les noms des scénarios (produit, origine, autorité) sont traduits en codes entiers par une table propre au test. La part contournée et les tarifs cités sont comparés au paramètre de la règle, dont l'unité est vérifiée ; un tarif est décrété par un fait `tariff.decreed`.
+- **Licences** : le statut déclaré refuse le sucre d'origine étrangère et accorde le coton de même origine, pour qu'un refus vienne du statut et non d'une absence de licence. « Aucune interdiction générale d'importer en vigueur » ne crée aucun fait.

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/tariff.decreed.v1.schema.json",
+  "title": "tariff.decreed",
+  "description": "A tariff rate was decreed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "x-variables": {
+    "tariff_table": {
+      "value": "rate",
+      "keys": [
+        "jurisdiction",
+        "product",
+        "origin"
+      ]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "jurisdiction",
+    "product",
+    "origin",
+    "rate"
+  ],
+  "properties": {
+    "jurisdiction": {
+      "type": "integer",
+      "description": "Identifier of the jurisdiction."
+    },
+    "product": {
+      "type": "integer",
+      "description": "Product class code."
+    },
+    "origin": {
+      "type": "integer",
+      "description": "Origin class code."
+    },
+    "rate": {
+      "type": "integer",
+      "description": "Rate, per tariff unit of the rule that reads it."
+    }
+  }
+}

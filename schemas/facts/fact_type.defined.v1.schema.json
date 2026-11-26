@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/fact_type.defined.v1.schema.json",
+  "title": "fact_type.defined",
+  "description": "Definition of a version of a fact type usable by rules, built from its schema.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "version",
+    "emitters",
+    "fields",
+    "variables"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the defined type."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of the defined type."
+    },
+    "emitters": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "intent-validator",
+          "world-engine",
+          "bubble"
+        ]
+      },
+      "description": "Actors allowed to emit the type."
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "integer",
+          "other"
+        ]
+      },
+      "description": "Payload fields and their nature."
+    },
+    "variables": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "keys"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "description": "World variables the type brings."
+    }
+  }
+}

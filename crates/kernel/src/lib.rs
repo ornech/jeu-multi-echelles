@@ -25,6 +25,7 @@ mod query;
 mod regimes;
 mod registry;
 mod rng;
+mod rule;
 mod snapshot;
 mod time;
 
@@ -44,7 +45,7 @@ pub use fact::{
 pub use fact_log::{FactLog, FactLogError};
 pub use intent::{Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
-pub use kernel::{GenesisError, IntentStatus, Kernel, SubmitError};
+pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, SubmitError};
 pub use ledger::{Ledger, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
 pub use protocol::ParamSource;
@@ -60,6 +61,12 @@ pub use registry::ParamKind;
 pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,
+};
+pub use rule::{
+    AdmissionCause, AdmissionError, AdmissionNotice, Condition, DeclaredFact, Emission, Emitter,
+    EvalCause, EvalError, EvalSite, Evaluation, Expr, ExprError, FactTypeDefinition, FieldKind,
+    Inputs, Parameter, ProducedFact, RuleDefinition, RuleProduction, RuleType, Rulebook, Source,
+    Step, TypeRef, VariableBinding, admit, evaluate, is_name, parse_expr,
 };
 pub use snapshot::{
     AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/goods.flow.arrived.v1.schema.json",
+  "title": "goods.flow.arrived",
+  "description": "A flow of goods arrived at a border.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "flow_mass": {
+      "value": "mass"
+    },
+    "flow_product_class": {
+      "value": "product"
+    },
+    "flow_origin_class": {
+      "value": "origin"
+    },
+    "flow_jurisdiction": {
+      "value": "jurisdiction"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mass",
+    "product",
+    "origin",
+    "jurisdiction"
+  ],
+  "properties": {
+    "mass": {
+      "type": "integer",
+      "description": "Mass of the flow, in the mass unit of the world data."
+    },
+    "product": {
+      "type": "integer",
+      "description": "Product class code."
+    },
+    "origin": {
+      "type": "integer",
+      "description": "Origin class code."
+    },
+    "jurisdiction": {
+      "type": "integer",
+      "description": "Identifier of the jurisdiction of arrival."
+    }
+  }
+}

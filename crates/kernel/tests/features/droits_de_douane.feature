@@ -2,13 +2,12 @@
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md. Origine : specs/regles/droits-de-douane-et-contournement.md
 # (validée par JF le 2026-11-25), motifs DD-M1 à DD-M3. Source : heckscher1922continental (a-verifier), Part II, chap. I et III.
 # Unité du tarif : 100 kg. Taux en francs par 100 kg (sucre brun : 50 national et 75 étranger en 1802-1803 ; 80 et 100 en 1806).
-# Chaque règle porte @wip jusqu'à son code ; JF ajoute la marque de validation après relecture.
+# JF ajoute la marque de validation après relecture.
 
 Fonctionnalité: Droits de douane à l'importation et part contournée
   Un flux qui franchit la frontière d'une juridiction ayant décrété un tarif paie un droit sur sa part déclarée.
   Le tarif est un fait décrété du monde, jamais une valeur de la règle.
 
-  @wip
   Règle: Le droit monte d'un tarif décrété à l'autre (DD-M1)
 
     Exemple: Le même flux de sucre brun national paie plus sous le tarif de 1806 que sous celui de 1802
@@ -19,7 +18,6 @@ Fonctionnalité: Droits de douane à l'importation et part contournée
       Alors le droit dû sous le tarif de 1802 est de 4 000 francs
       Et le droit dû sous le tarif de 1806 est de 6 400 francs
 
-  @wip
   Règle: À tarif égal en vigueur, un flux étranger paie plus qu'un flux national (DD-M2)
 
     Exemple: Sucre brun sous le tarif de 1802
@@ -30,7 +28,7 @@ Fonctionnalité: Droits de douane à l'importation et part contournée
       Alors le droit dû pour le flux national est de 4 000 francs
       Et le droit dû pour le flux étranger est de 6 000 francs
 
-  @wip @simplification
+  @simplification
   Règle: Une part du flux contourne le droit et la masse totale se conserve (DD-M3)
     # Simplification provisoire : la part contournée (200 pour mille) est une décision de conception,
     # remplaçable par une série sourcée de contrebande sans toucher à la règle.

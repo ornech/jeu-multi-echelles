@@ -1,6 +1,6 @@
 # Composant : définition et admission des règles
 
-- Statut : validée par JF le 2026-11-25 ; scénarios : `crates/kernel/tests/features/definition_des_regles.feature` (à valider)
+- Statut : validée par JF le 2026-11-25 ; modifications du 2026-11-26 (propriétaire d'une variable, type sans lecteur, déclencheur) validées par JF le 2026-11-26 ; scénarios : `crates/kernel/tests/features/definition_des_regles.feature` (à valider)
 - Date : 2026-11-25
 - Porte visée : phase 2 (première règle sourcée, porte G2)
 - Origine : décisions acceptées du 2026-11-25 : `typologie-des-regles`, `admission-des-regles`, `source-et-citation-des-regles`, `decisions-pnj-par-regle`, `catalogue-des-types-de-faits` ; réponses de JF du 2026-11-25
@@ -30,7 +30,7 @@ Une règle tient en un seul fichier TOML versionné dans le dépôt (décision `
 1. une clé stable, une version, le tick d'entrée en vigueur ;
 2. son type (un seul des quatre) ;
 3. les propriétés qu'elle lit et celles qu'elle écrit (A1) ;
-4. les types de faits qu'elle émet et ceux qu'elle lit, avec la version lue de chaque type (A2, C3, F2) ;
+4. le type de fait qui la déclenche, les types qu'elle émet et ceux qu'elle lit, avec la version de chaque type (A2, C3, F2 ; `specs/noyau/chargeur-de-regles.md`, section 2) ;
 5. la source et le statut de sa forme (C1) ;
 6. ses paramètres, chacun avec valeur, unité, statut et, s'il est provisoire, le phénomène qui le remplacera (A3, C1) ;
 7. sa forme de calcul (section 7).
@@ -44,22 +44,27 @@ Le moteur refuse de démarrer, et nomme la cause, dans chacun des cas suivants. 
 | Contrôle | Cas refusé | Origine |
 | --- | --- | --- |
 | propriété lue | une feuille de catalogue n'a pas la propriété que la règle lit | A1 |
-| propriété écrite | une variable a zéro ou deux règles propriétaires | A2 |
+| propriétaire d'une variable | une variable lue ou écrite, hors propriété de catalogue, a zéro ou deux propriétaires (règle qui l'écrit, ou type de fait qui l'apporte ; les versions d'une même règle ou d'un même type comptent pour un) | A2, décision `2026-11-26-proprietaire-de-variable-regle-ou-fait.md` |
 | paramètre | un nombre figure dans la forme au lieu d'un paramètre ; un paramètre sans statut ; un paramètre provisoire sans phénomène de remplacement | A3, C1 |
 | forme fictive | forme fictive qui ne relève d'aucune exception consignée | C2 |
 | type de fait sans émetteur | un type que ni une règle, ni le validateur d'intentions, ni le noyau n'émet | C4, D4 |
-| type de fait sans lecteur | un type que personne ne lit | C4 |
 | émetteur non autorisé | un fait émis par une règle hors de ses types déclarés | D3 |
 | version de règle | deux versions d'une même règle avec le même tick d'entrée ; une version sans tick | A4 |
 | version de type | une règle déclare lire une version de type qui n'existe pas | F2 |
 
-Avertissement, sans refus : une règle lit la version v1 d'un type alors qu'une version plus récente existe (F2). L'avertissement nomme la règle, le type et les deux versions.
+Avertissements, sans refus :
+
+- une règle lit la version v1 d'un type alors qu'une version plus récente existe (F2) ; l'avertissement nomme la règle, le type et les deux versions ;
+- aucune règle ne lit un type de fait (C4, décision `2026-11-26-fait-sans-lecteur-avertissement.md`) ; l'avertissement nomme le type.
+
+Les contrôles propres à l'application d'une règle (champs émis, lecture des variables, cycles) sont dans `specs/noyau/application-des-regles.md`, section 3.2.
 
 ## 5. Catalogue des types de faits et émetteurs
 
 Le catalogue des types de faits est l'ensemble des schémas existants dans `schemas/facts/` ; aucun index séparé (réponse de JF). Le contrôle C4 le lit :
 
 - les émetteurs d'un type viennent de `x-emitters` dans son schéma ;
+- les variables qu'il apporte viennent de `x-variables` dans son schéma : pour chaque nom de variable, le champ qui porte sa valeur et, pour une table, les champs qui forment ses clés ;
 - les lecteurs viennent des déclarations des règles.
 
 Un type né d'un ordre du joueur (exemple : démarrage des moteurs) déclare l'émetteur « validateur d'intentions » dans `x-emitters`. Il n'est donc pas exempté de C4. Qui émet le fait « ordre reçu » reste supposé être le validateur ; à confirmer à la spécification du validateur.
@@ -80,11 +85,11 @@ Un changement de forme crée une nouvelle version. Un changement de valeur de pa
 Liste, sans Gherkin tant que la spécification n'est pas validée :
 
 1. une règle qui lit une propriété absente du catalogue : démarrage refusé, la feuille est nommée ;
-2. deux règles qui écrivent la même variable : démarrage refusé ;
+2. une variable avec deux propriétaires, ou sans propriétaire : démarrage refusé ; une variable apportée par un seul type de fait est acceptée ;
 3. un nombre écrit dans la forme au lieu d'un paramètre : démarrage refusé ;
 4. un paramètre provisoire sans phénomène de remplacement : démarrage refusé ;
 5. un type de fait que personne n'émet : démarrage refusé ; un type émis par le validateur d'intentions est accepté ;
-6. un type de fait que personne ne lit : démarrage refusé ;
+6. un type de fait que personne ne lit : chargement accepté, avertissement nommant le type ;
 7. une règle qui lit v1 d'un type ayant une v2 : avertissement nommant la règle et le type ;
 8. deux versions de règle, rejeu complet et rejeu depuis instantané : même état à chaque tick ;
 9. une règle de décision d'acteur : ses faits portent la clé et la version de la règle.

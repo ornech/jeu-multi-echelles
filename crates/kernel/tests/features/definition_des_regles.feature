@@ -2,11 +2,12 @@
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md. Origine : specs/noyau/definition-des-regles.md
 # (validée par JF le 2026-11-25), section 4 (contrôles au chargement) et section 6 (version datée).
 # Décisions : typologie-des-regles, admission-des-regles (A1 à A4), source-et-citation-des-regles (C1 à C4),
-# decisions-pnj-par-regle (D2 à D4), catalogue-des-types-de-faits (F2 à F4), toutes du 2026-11-25.
+# decisions-pnj-par-regle (D2 à D4), catalogue-des-types-de-faits (F2, F4), toutes du 2026-11-25.
+# Modifiées le 2026-11-26 : proprietaire-de-variable-regle-ou-fait (A2), fait-sans-lecteur-avertissement (C4).
 #
 # Vocabulaire : « règle » = règle déclarée chargée comme fait `rule.defined` ; « refus » = le moteur refuse de démarrer
 # et nomme la cause (aucune valeur de repli).
-# Toutes les règles portent @wip jusqu'à leur code ; JF ajoute la marque de validation après relecture.
+# Restent @wip : les règles A1 et D3, sans code. JF ajoute la marque de validation après relecture.
 # Les règles de jeu citées ici sont des règles d'essai : aucune valeur du monde n'est posée par ce fichier.
 #
 # Hors périmètre : expression du calcul d'une règle (question ouverte), schéma définitif de `rule.defined`,
@@ -32,8 +33,7 @@ Fonctionnalité: Définition et admission des règles
       Quand le moteur charge les règles
       Alors le chargement est accepté
 
-  @wip
-  Règle: Chaque variable du monde a exactement une règle propriétaire (A2)
+  Règle: Chaque variable du monde a exactement un propriétaire, règle ou type de fait (A2)
 
     Exemple: Deux règles écrivent la même variable
       Étant donné deux règles qui écrivent la variable « usure »
@@ -41,12 +41,26 @@ Fonctionnalité: Définition et admission des règles
       Alors le chargement est refusé
       Et le refus nomme la variable « usure » et les deux règles
 
-    Exemple: Aucune règle n'écrit une variable déclarée
-      Étant donné une variable « usure » déclarée et lue par une règle
+    Exemple: Une variable lue n'a aucun propriétaire
+      Étant donné une variable « usure » lue par une règle
       Et aucune règle qui écrit la variable « usure »
+      Et aucun type de fait qui apporte la variable « usure »
       Quand le moteur charge les règles
       Alors le chargement est refusé
       Et le refus nomme la variable « usure »
+
+    Exemple: Un type de fait apporte la variable lue
+      Étant donné une variable « usure » lue par une règle
+      Et un seul type de fait qui apporte la variable « usure »
+      Quand le moteur charge les règles
+      Alors le chargement est accepté
+
+    Exemple: Une règle écrit une variable qu'un type de fait apporte déjà
+      Étant donné un type de fait qui apporte la variable « usure »
+      Et une règle qui écrit la variable « usure »
+      Quand le moteur charge les règles
+      Alors le chargement est refusé
+      Et le refus nomme la variable « usure », le type de fait et la règle
 
     Exemple: Une règle écrit, une autre lit
       Étant donné une règle qui écrit la variable « usure »
@@ -54,7 +68,6 @@ Fonctionnalité: Définition et admission des règles
       Quand le moteur charge les règles
       Alors le chargement est accepté
 
-  @wip
   Règle: Un nombre est un paramètre de donnée avec son statut (A3, C1)
 
     Exemple: Nombre écrit dans la forme
@@ -79,7 +92,6 @@ Fonctionnalité: Définition et admission des règles
       Quand le moteur charge les règles
       Alors le chargement est accepté
 
-  @wip
   Règle: Une forme fictive n'est admise que sous une exception consignée (C2)
 
     Exemple: Forme fictive hors exception
@@ -92,8 +104,7 @@ Fonctionnalité: Définition et admission des règles
       Quand le moteur charge les règles
       Alors le chargement est accepté
 
-  @wip
-  Règle: Tout type de fait a un émetteur et un lecteur (C4, D4)
+  Règle: Tout type de fait a un émetteur ; un type sans lecteur est signalé (C4, D4)
 
     Exemple: Type de fait que personne n'émet
       Étant donné un type de fait lu par une règle et émis par personne
@@ -110,8 +121,8 @@ Fonctionnalité: Définition et admission des règles
     Exemple: Type de fait que personne ne lit
       Étant donné un type de fait émis par une règle et lu par personne
       Quand le moteur charge les règles
-      Alors le chargement est refusé
-      Et le refus nomme le type de fait
+      Alors le chargement est accepté
+      Et un avertissement nomme le type de fait
 
   @wip
   Règle: Une règle n'émet que les types de faits qu'elle déclare (D3)
@@ -122,7 +133,6 @@ Fonctionnalité: Définition et admission des règles
       Alors le fait est rejeté
       Et le rejet nomme le type « b »
 
-  @wip
   Règle: Les versions de types de faits sont déclarées et signalées (F2)
 
     Exemple: Version de type inexistante
@@ -138,7 +148,6 @@ Fonctionnalité: Définition et admission des règles
       Alors le chargement est accepté
       Et un avertissement nomme la règle, le type de fait et les versions 1 et 2
 
-  @wip
   Règle: Les versions d'une règle sont datées et rejouées à l'identique (A4)
 
     Exemple: Deux versions de règle au même tick d'entrée
@@ -155,7 +164,6 @@ Fonctionnalité: Définition et admission des règles
       Et les faits avant le tick 100 portent la première version
       Et les faits à partir du tick 100 portent la seconde version
 
-  @wip
   Règle: Un fait émis par une règle porte sa clé et sa version (D2)
 
     Exemple: Fait d'une règle de décision d'acteur

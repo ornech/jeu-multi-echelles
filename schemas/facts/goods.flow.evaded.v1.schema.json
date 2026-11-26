@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/goods.flow.evaded.v1.schema.json",
+  "title": "goods.flow.evaded",
+  "description": "A share of a flow evaded the border.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "evaded_mass"
+  ],
+  "properties": {
+    "evaded_mass": {
+      "type": "integer",
+      "description": "Mass that evaded the border."
+    }
+  }
+}

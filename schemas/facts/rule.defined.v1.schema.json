@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/rule.defined.v1.schema.json",
+  "title": "rule.defined",
+  "description": "Definition of a version of a rule, as the loader read it from its file.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "key",
+    "version",
+    "entry_tick",
+    "rule_type",
+    "reads",
+    "writes",
+    "consumes",
+    "trigger",
+    "source",
+    "parameters",
+    "steps",
+    "emissions"
+  ],
+  "properties": {
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Key of the rule."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Version of the rule."
+    },
+    "entry_tick": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "First tick at which the version is in force."
+    },
+    "rule_type": {
+      "enum": [
+        "dynamic",
+        "consequence",
+        "information",
+        "actor_decision"
+      ],
+      "description": "Kind of rule."
+    },
+    "reads": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "World variables read."
+    },
+    "writes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "World variables written."
+    },
+    "consumes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/type_ref"
+      },
+      "description": "Fact types read."
+    },
+    "trigger": {
+      "$ref": "#/$defs/type_ref",
+      "description": "Fact type that triggers the rule."
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "page",
+        "status"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "description": "Source of the form of the rule."
+    },
+    "parameters": {
+      "type": "array",
+      "description": "Named values of the rule.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value",
+          "unit",
+          "status",
+          "provisional",
+          "replaced_by"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "provisional": {
+            "type": "boolean"
+          },
+          "replaced_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "description": "Calculation steps, in order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "expr"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expr": {
+            "$ref": "#/$defs/expr"
+          }
+        }
+      }
+    },
+    "emissions": {
+      "type": "array",
+      "description": "Facts the rule produces, in order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fact",
+          "fields",
+          "condition"
+        ],
+        "properties": {
+          "fact": {
+            "$ref": "#/$defs/type_ref"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "condition": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "when"
+                ],
+                "properties": {
+                  "when": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "unless"
+                ],
+                "properties": {
+                  "unless": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "type_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "expr": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "add"
+          ],
+          "properties": {
+            "add": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sub"
+          ],
+          "properties": {
+            "sub": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "mul"
+          ],
+          "properties": {
+            "mul": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "floor_div"
+          ],
+          "properties": {
+            "floor_div": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lookup"
+          ],
+          "properties": {
+            "lookup": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "table",
+                "keys"
+              ],
+              "properties": {
+                "table": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "keys": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/expr"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

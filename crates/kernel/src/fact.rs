@@ -1,6 +1,7 @@
 //! Facts: the subset of the envelope needed so far
 //! (`schemas/facts/envelope.schema.json`).
 
+use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -11,6 +12,7 @@ use crate::canonical::{self, CanonicalError};
 use crate::journal::Hash;
 use crate::protocol::ParamSource;
 use crate::registry::ParamKind;
+use crate::rule::{DeclaredFact, FactTypeDefinition, RuleDefinition};
 
 /// Entity identifier: 64-bit unsigned integer (`specs/noyau/entites.md`, EN-E01).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -190,6 +192,37 @@ impl EntryWire {
         })
     }
 }
+
+/// Types whose shape the kernel defines: no definition declares them again, and no rule
+/// handles them.
+pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
+    "logbook.entry.recorded",
+    "vessel.departure.occurred",
+    "place.creation.completed",
+    "character.creation.completed",
+    "vessel.registration.completed",
+    "logbook.creation.completed",
+    "robot.creation.completed",
+    "equipment.model.defined",
+    "vessel.type.defined",
+    "robot.model.defined",
+    "asteroid.defined",
+    "drill.model.defined",
+    "mine.model.defined",
+    "parts_source.defined",
+    "robot.model_version.defined",
+    "logbook.entry_category.defined",
+    "interface.type.defined",
+    "world.creation_reason.defined",
+    "entity.created",
+    "entity.destroyed",
+    "region.id_block_assigned",
+    "robot.model_version.installed",
+    "character.control.assigned",
+    "region.checkpointed",
+    "rule.defined",
+    "fact_type.defined",
+];
 
 /// Typed payload: one variant per fact type and version.
 ///
@@ -401,6 +434,12 @@ pub enum FactPayload {
         account: String,
         reason: String,
     },
+    /// `rule.defined` v1: one version of a rule (specs/noyau/chargeur-de-regles.md, section 6).
+    RuleDefined(Box<RuleDefinition>),
+    /// `fact_type.defined` v1: one version of a fact type usable by rules.
+    FactTypeDefined(Box<FactTypeDefinition>),
+    /// A fact of a type declared by `fact_type.defined`; its name and version are its own.
+    Declared(DeclaredFact),
 }
 
 /// Mirror of `FactPayload` used only to read it: externally tagged, with the
@@ -675,7 +714,7 @@ impl FactPayload {
     }
 
     /// Fact type name (`domain.object.past_verb`).
-    pub fn fact_type(&self) -> &'static str {
+    pub fn fact_type(&self) -> &str {
         match self {
             FactPayload::LogbookEntryRecorded { .. } => "logbook.entry.recorded",
             FactPayload::VesselDepartureOccurred { .. } => "vessel.departure.occurred",
@@ -701,12 +740,19 @@ impl FactPayload {
             FactPayload::RobotModelVersionInstalled { .. } => "robot.model_version.installed",
             FactPayload::CharacterControlAssigned { .. } => "character.control.assigned",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
+            FactPayload::RuleDefined(_) => "rule.defined",
+            FactPayload::FactTypeDefined(_) => "fact_type.defined",
+            FactPayload::Declared(declared) => &declared.fact.name,
         }
     }
 
-    /// Every type written so far is at version 1.
+    /// The version of a declared type is its own; every type with a shape in the kernel is at
+    /// version 1.
     pub fn type_version(&self) -> u32 {
-        1
+        match self {
+            FactPayload::Declared(declared) => declared.fact.version,
+            _ => 1,
+        }
     }
 
     /// `system` for the checkpoint, `world` for every other type so far.
@@ -812,7 +858,7 @@ pub struct CheckpointData {
 /// part of the contract: every payload type can carry one (JI-I10).
 pub trait Payload: Serialize + Clone + core::fmt::Debug + PartialEq + Eq {
     /// Fact type name (`domain.object.past_verb`).
-    fn fact_type(&self) -> &'static str;
+    fn fact_type(&self) -> &str;
     /// Version of the type, written in the envelope.
     fn type_version(&self) -> u32;
     fn kind(&self) -> FactKind;
@@ -823,7 +869,7 @@ pub trait Payload: Serialize + Clone + core::fmt::Debug + PartialEq + Eq {
 }
 
 impl Payload for FactPayload {
-    fn fact_type(&self) -> &'static str {
+    fn fact_type(&self) -> &str {
         FactPayload::fact_type(self)
     }
     fn type_version(&self) -> u32 {
@@ -855,6 +901,16 @@ impl Payload for FactPayload {
     }
 }
 
+/// What produced a fact (`produced_by` of the envelope).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Producer {
+    /// Identifier of an intention.
+    Intent(String),
+    /// A rule, in the version that was applied.
+    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+    Rule { key: String, version: u64 },
+}
+
 /// A recorded fact. Fields are private-by-API: the log only hands out `&Fact`,
 /// so a recorded fact is never modified (JI-I1).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -864,7 +920,7 @@ pub struct Fact<P = FactPayload> {
     pub(crate) sequence: u32,
     pub(crate) executor: Option<EntityId>,
     pub(crate) causation: Option<String>,
-    pub(crate) produced_by: Option<String>,
+    pub(crate) produced_by: Option<Producer>,
     pub(crate) payload: P,
     /// Hash of the previous fact of the region; for the first one, the hash of
     /// the journal header (JI-I2).
@@ -907,7 +963,16 @@ impl<P: Payload> Fact<P> {
         out.push_str(",\"prev_hash\":");
         canonical::write_string(&self.prev_hash.to_hex(), &mut out);
         out.push_str(",\"produced_by\":");
-        write_optional_string(self.produced_by.as_deref(), &mut out);
+        match &self.produced_by {
+            Some(Producer::Rule { key, version }) => {
+                out.push_str("{\"key\":");
+                canonical::write_string(key, &mut out);
+                out.push_str(",\"kind\":\"rule\",\"version\":");
+                canonical::write_int(*version, &mut out);
+                out.push('}');
+            }
+            _ => write_optional_string(self.produced_by(), &mut out),
+        }
         out.push_str(",\"sequence\":");
         canonical::write_int(self.sequence, &mut out);
         out.push_str(",\"tick\":");
@@ -947,12 +1012,23 @@ impl<P: Payload> Fact<P> {
     /// Identifier of the intention that produced this fact, if any
     /// (`produced_by` of the envelope, kind `player_intent`/`npc_intent`).
     pub fn produced_by(&self) -> Option<&str> {
-        self.produced_by.as_deref()
+        match &self.produced_by {
+            Some(Producer::Intent(id)) => Some(id),
+            _ => None,
+        }
+    }
+    /// Key and version of the rule that produced this fact, if any (`produced_by` of the
+    /// envelope, kind `rule`).
+    pub fn produced_by_rule(&self) -> Option<(&str, u64)> {
+        match &self.produced_by {
+            Some(Producer::Rule { key, version }) => Some((key, *version)),
+            _ => None,
+        }
     }
     pub fn payload(&self) -> &P {
         &self.payload
     }
-    pub fn fact_type(&self) -> &'static str {
+    pub fn fact_type(&self) -> &str {
         self.payload.fact_type()
     }
 }

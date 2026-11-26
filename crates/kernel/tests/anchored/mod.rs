@@ -315,8 +315,16 @@ fn load_twice_with_origin_head(world: &mut KernelWorld) {
     ));
 }
 
+/// The same sentence closes a snapshot load and a rule load.
 #[then("le chargement est refusé")]
 fn load_is_refused(world: &mut KernelWorld) {
+    if let Some(loading) = world.rules.loading() {
+        assert!(
+            !matches!(loading, crate::rules::Loading::Accepted(_)),
+            "{loading:?}"
+        );
+        return;
+    }
     assert!(scenario(world).outcome.as_ref().unwrap().is_err());
 }
 

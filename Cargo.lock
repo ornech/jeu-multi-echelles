@@ -1211,6 +1211,7 @@ dependencies = [
  "cucumber",
  "jsonschema",
  "kernel",
+ "rule_loader",
  "serde",
  "serde_json",
  "sha2",
@@ -1831,6 +1832,8 @@ name = "rule_loader"
 version = "0.1.0"
 dependencies = [
  "cucumber",
+ "kernel",
+ "serde_json",
  "tokio",
  "toml",
 ]

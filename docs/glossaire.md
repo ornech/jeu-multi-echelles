@@ -365,7 +365,7 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | rejet d'une intention, avec son motif `domaine.cause` (méthode `reason()`) | `IntentRejection` |
 | soumission d'une intention au validateur ; produit un fait ou un rejet | `submit_intent` |
 | paramètres exacts de chaque type affirmable (registre en données ; provisoire) | `CLAIM_PARAMS` |
-| identifiant de l'intention qui a produit un fait ; distinct de la causalité, qui désigne un fait | `produced_by` |
+| producteur d'un fait : identifiant de l'intention, ou clé et version de la règle ; distinct de la causalité, qui désigne un fait | `produced_by` |
 | rejet d'une entrée du journal (auteur inconnu ou de mauvais genre, forme interdite, catégorie inconnue, type non affirmable, journal inconnu) | `EntryError` |
 
 ## Catalogue du monde
@@ -406,7 +406,7 @@ Statut : provisoire, introduits avec `specs/noyau/chargeur-de-regles.md`. Distin
 
 | Français | Anglais |
 | --- | --- |
-| chargeur de règles (lit un fichier de règle, vérifie sa forme, fournit l'évaluateur ; hors du noyau) | `rule_loader` |
+| chargeur de règles (lit un fichier de règle et vérifie sa forme ; hors du noyau, qui porte la définition et l'évaluateur) | `rule_loader` |
 | fichier de règle (un fichier TOML de `regles/` par règle) | `rule file` |
 | définition de règle (contenu du fait `rule.defined` produit à partir d'un fichier) | `RuleDefinition` |
 | type de règle (dynamique, conséquence, information, décision d'acteur) | `RuleType` |
@@ -415,7 +415,15 @@ Statut : provisoire, introduits avec `specs/noyau/chargeur-de-regles.md`. Distin
 | expression (arbre syntaxique d'une expression infixe) | `Expr` |
 | entrées d'évaluation (propriétés lues et tables du monde) | `Inputs` |
 | refus de chargement (code d'erreur et nom en cause) | `LoadError` |
-| erreur d'évaluation (règle, version, étape, cause) | `EvalError` |
+| erreur d'évaluation (règle, version, étape ou émission, cause) | `EvalError` |
+| type de fait cité avec sa version | `TypeRef` |
+| émission déclarée par une règle (type, champs, condition) | `Emission` |
+| condition d'une émission | `Condition` |
+| résultat d'une évaluation (valeurs des étapes et faits rendus) | `Evaluation` |
+| fait rendu par une évaluation (type et valeurs des champs) | `ProducedFact` |
+| lieu d'une erreur d'évaluation (étape ou émission) | `EvalSite` |
+| cause d'une erreur d'évaluation | `EvalCause` |
+| refus d'un texte d'expression | `ExprError` |
 
 ## Règle des droits de douane (`import_duty`)
 
@@ -424,10 +432,7 @@ Statut : provisoire, introduits avec `regles/import_duty.toml` (`specs/regles/dr
 | Français | Anglais |
 | --- | --- |
 | droits de douane à l'importation (clé de la règle) | `import_duty` |
-| masse du flux | `mass` |
-| classe de produit | `product_class` |
-| classe d'origine (colonie nationale ou étrangère) | `origin_class` |
-| taux de droit du tarif en vigueur (fait décrété du monde) | `tariff_rate` |
+| taux de droit lu dans le tarif en vigueur | `tariff_rate` |
 | unité de masse du tarif | `tariff_unit` |
 | échelle des proportions en pour mille | `per_mille` |
 | part contournée du flux | `evasion_share` |
@@ -442,9 +447,54 @@ Statut : provisoire, introduits avec `regles/licence_decision.toml` (`specs/regl
 | Français | Anglais |
 | --- | --- |
 | décision d'une autorité sur une demande de licence (clé de la règle) | `licence_decision` |
-| statut de l'autorité (table : demandeur, produit, origine → décision) | `licence_statute` |
+| statut de l'autorité (table : autorité, demandeur, produit, origine → décision) | `licence_statute` |
 | classe du demandeur | `requester_class` |
 | état de la demande (1 accordée, 0 refusée) | `request_state` |
+
+## Application des règles
+
+Statut : provisoire, introduits avec `specs/noyau/application-des-regles.md`.
+
+| Français | Anglais |
+| --- | --- |
+| type de fait déclencheur d'une règle | `trigger` |
+| fait qu'une règle produit, tel que son fichier le déclare | `emissions` |
+| champs d'un fait émis | `fields` |
+| conditions d'une émission (si, sauf si) | `when`, `unless` |
+| définition d'un type de fait (fait chargé avant les règles) | `fact_type.defined` |
+| variables du monde qu'un type de fait apporte | `x-variables` |
+| masse d'un flux arrivé | `flow_mass` |
+| classe de produit d'un flux arrivé | `flow_product_class` |
+| classe d'origine d'un flux arrivé | `flow_origin_class` |
+| juridiction d'arrivée d'un flux | `flow_jurisdiction` |
+| tarif en vigueur (table : juridiction, produit, origine → taux) | `tariff_table` |
+| autorité saisie d'une demande de licence | `request_authority` |
+| classe de produit d'une demande de licence | `request_product_class` |
+| classe d'origine d'une demande de licence | `request_origin_class` |
+| déclaration du statut d'une autorité sur les licences (fait source) | `licence.statute.declared` |
+| définition d'un type de fait, telle que le noyau la reçoit | `FactTypeDefinition` |
+| acteur autorisé à émettre un fait (émetteur d'un type) | `Emitter` |
+| nature d'un champ d'un type de fait (entier ou autre) | `FieldKind` |
+| liaison d'une variable apportée par un type de fait : champ de la valeur, champs des clés | `VariableBinding` |
+| fait d'un type défini par une donnée, aux champs entiers | `DeclaredFact` |
+| définition d'une règle enregistrée au FactLog | `rule.defined` |
+| contrôles d'un lot de définitions avant tout enregistrement | admission |
+| refus d'un lot de définitions, avec sa cause et les noms en cause | `AdmissionError`, `AdmissionCause` |
+| avertissement d'admission, qui ne refuse pas | `AdmissionNotice` |
+| règles, types de faits et valeurs de table tirés des faits enregistrés | `Rulebook` |
+| faits qu'une règle produit pour un fait déclencheur (clé, version, faits) | `RuleProduction` |
+| lecture d'un schéma de type de fait par le chargeur de règles | `load_fact_type` |
+| enregistrement d'un lot de types de faits et de règles | `record_rules` |
+| injection d'un fait source ou déclencheur par les tests | `inject_source_fact`, `Injection` |
+| producteur d'un fait : intention ou version de règle | `Producer` |
+| règle qui a produit un fait (clé et version) | `produced_by_rule` |
+| arrivée d'un flux de marchandises à une frontière (masse, produit, origine, juridiction) | `goods.flow.arrived` (`mass`, `product`, `origin`, `jurisdiction`) |
+| décret d'un taux de tarif (juridiction, produit, origine, taux) | `tariff.decreed` (`rate`) |
+| liquidation d'un droit de douane (droit dû, masse déclarée) | `duty.assessed` (`duty_due`, `declared_mass`) |
+| contournement d'une part d'un flux | `goods.flow.evaded` (`evaded_mass`) |
+| demande de licence (autorité, classe du demandeur, produit, origine) | `licence.requested` (`authority`, `requester_class`, `product`, `origin`) |
+| décision d'une autorité sur une licence (1 accordée, 0 refusée) | `decision` |
+| licence accordée, licence refusée | `licence.granted`, `licence.denied` |
 
 ## Entités : allocation et faits d'entité
 

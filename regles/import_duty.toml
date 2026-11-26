@@ -1,17 +1,16 @@
 # Droits de douane à l'importation et part contournée.
 # Spécification : specs/regles/droits-de-douane-et-contournement.md (validée par JF le 2026-11-25).
-# Format : specs/noyau/chargeur-de-regles.md. Le tarif est un fait décrété du monde (tariff_rate),
-# jamais une valeur de la règle.
+# Format : specs/noyau/chargeur-de-regles.md. Le tarif est un fait décrété du monde (table
+# tariff_table), jamais une valeur de la règle.
 
 key = "import_duty"
 version = 1
 entry_tick = 0
 type = "consequence"
-reads = ["mass", "product_class", "origin_class", "tariff_rate"]
+reads = ["flow_mass", "flow_product_class", "flow_origin_class", "flow_jurisdiction", "tariff_table"]
 writes = ["duty_due", "evaded_mass"]
-emits = ["duty.assessed@1", "goods.flow.evaded@1"]
 consumes = ["goods.flow.arrived@1", "tariff.decreed@1"]
-outputs = ["evaded_mass", "declared_mass", "duty_due"]
+trigger = "goods.flow.arrived@1"
 
 # Heckscher, Part II, chap. I (tarifs) et III (contournement). Pages non localisées.
 [source]
@@ -45,12 +44,24 @@ replaced_by = "proportion issue d'une série sourcée de contrebande, ou règle 
 
 [[steps]]
 name = "evaded_mass"
-expr = "floor_div(mass * evasion_share, per_mille)"
+expr = "floor_div(flow_mass * evasion_share, per_mille)"
 
 [[steps]]
 name = "declared_mass"
-expr = "mass - evaded_mass"
+expr = "flow_mass - evaded_mass"
+
+[[steps]]
+name = "tariff_rate"
+expr = "lookup(tariff_table, flow_jurisdiction, flow_product_class, flow_origin_class)"
 
 [[steps]]
 name = "duty_due"
 expr = "floor_div(declared_mass * tariff_rate, tariff_unit)"
+
+[[emissions]]
+fact = "duty.assessed@1"
+fields = { duty_due = "duty_due", declared_mass = "declared_mass" }
+
+[[emissions]]
+fact = "goods.flow.evaded@1"
+fields = { evaded_mass = "evaded_mass" }

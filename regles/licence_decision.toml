@@ -8,11 +8,10 @@ key = "licence_decision"
 version = 1
 entry_tick = 0
 type = "actor_decision"
-reads = ["licence_statute", "requester_class", "product_class", "origin_class"]
+reads = ["licence_statute", "request_authority", "requester_class", "request_product_class", "request_origin_class"]
 writes = ["request_state"]
-emits = ["licence.granted@1", "licence.denied@1"]
-consumes = ["licence.requested@1"]
-outputs = ["request_state"]
+consumes = ["licence.requested@1", "licence.statute.declared@1"]
+trigger = "licence.requested@1"
 
 # Heckscher, Part II, chap. V (les licences prolongent la politique). Page non localisée.
 [source]
@@ -21,4 +20,12 @@ status = "SOURCE À VÉRIFIER"
 
 [[steps]]
 name = "request_state"
-expr = "lookup(licence_statute, requester_class, product_class, origin_class)"
+expr = "lookup(licence_statute, request_authority, requester_class, request_product_class, request_origin_class)"
+
+[[emissions]]
+fact = "licence.granted@1"
+when = "request_state"
+
+[[emissions]]
+fact = "licence.denied@1"
+unless = "request_state"

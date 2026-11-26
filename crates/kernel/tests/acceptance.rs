@@ -4,6 +4,7 @@
 
 mod anchored;
 mod common;
+mod rules;
 
 use std::collections::BTreeMap;
 
@@ -46,6 +47,8 @@ struct KernelWorld {
     parts_before: u64,
     /// Anchored-load steps: the log, its snapshot and the last outcome.
     anchored: Option<anchored::Anchored>,
+    /// Rule steps: the rules of the scenario and what they produced.
+    rules: rules::Rules,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -80,6 +83,7 @@ impl Default for KernelWorld {
             reserve_before: 0,
             parts_before: 0,
             anchored: None,
+            rules: rules::Rules::default(),
         }
     }
 }

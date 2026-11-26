@@ -1,58 +1,12 @@
 //! From the text of a rule file to a `RuleDefinition` (specification, sections 2, 5 and 6).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use kernel::{
+    Condition, Emission, Expr, ExprError, Parameter, RuleDefinition, RuleType, Source, Step,
+    TypeRef, is_name, parse_expr,
+};
 use toml::{Table, Value};
-
-use crate::expr::{self, Expr};
-
-/// Content of the `rule.defined` fact. Lists keep the order of the file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RuleDefinition {
-    pub key: String,
-    pub version: u64,
-    pub entry_tick: u64,
-    pub rule_type: RuleType,
-    pub reads: Vec<String>,
-    pub writes: Vec<String>,
-    pub emits: Vec<String>,
-    pub consumes: Vec<String>,
-    pub source: Source,
-    pub parameters: Vec<Parameter>,
-    pub steps: Vec<Step>,
-    pub outputs: Vec<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RuleType {
-    Dynamic,
-    Consequence,
-    Information,
-    ActorDecision,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Source {
-    pub key: String,
-    pub page: Option<String>,
-    pub status: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Parameter {
-    pub name: String,
-    pub value: i64,
-    pub unit: String,
-    pub status: String,
-    pub provisional: bool,
-    pub replaced_by: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Step {
-    pub name: String,
-    pub expr: Expr,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoadCause {
@@ -68,6 +22,10 @@ pub enum LoadCause {
     InvalidExpression,
     ProvisionalWithoutReplacement,
     UnknownOutput,
+    TriggerNotConsumed,
+    WriteWithoutFact,
+    FictiveForm,
+    InvalidJson,
 }
 
 impl LoadCause {
@@ -86,6 +44,10 @@ impl LoadCause {
             Self::InvalidExpression => "expression_invalide",
             Self::ProvisionalWithoutReplacement => "provisoire_sans_remplacement",
             Self::UnknownOutput => "sortie_inconnue",
+            Self::TriggerNotConsumed => "declencheur_non_lu",
+            Self::WriteWithoutFact => "ecriture_sans_fait",
+            Self::FictiveForm => "forme_fictive_hors_exception",
+            Self::InvalidJson => "json_invalide",
         }
     }
 }
@@ -95,6 +57,8 @@ impl LoadCause {
 pub struct LoadError {
     pub cause: LoadCause,
     pub subject: Option<String>,
+    /// The parameter at fault, when the refusal concerns one.
+    pub parameter: Option<String>,
 }
 
 impl LoadError {
@@ -102,6 +66,7 @@ impl LoadError {
         Self {
             cause,
             subject: None,
+            parameter: None,
         }
     }
 
@@ -109,6 +74,7 @@ impl LoadError {
         Self {
             cause,
             subject: Some(subject.to_owned()),
+            parameter: None,
         }
     }
 }
@@ -128,8 +94,12 @@ pub fn load(text: &str) -> Result<RuleDefinition, LoadError> {
     let rule_type = rule_type(&file.text("type")?)?;
     let reads = file.texts("reads")?;
     let writes = file.texts("writes")?;
-    let emits = file.fact_types("emits")?;
-    let consumes = file.fact_types("consumes")?;
+    let consumes = file
+        .texts("consumes")?
+        .iter()
+        .map(|text| type_ref(text, "consumes"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let trigger = type_ref(&file.text("trigger")?, "trigger")?;
     let source = source(file.table("source")?)?;
     let parameters = file
         .tables("parameters")?
@@ -144,16 +114,24 @@ pub fn load(text: &str) -> Result<RuleDefinition, LoadError> {
     if raw_steps.is_empty() {
         return Err(LoadError::about(LoadCause::MissingField, "steps"));
     }
-    let outputs = file.texts("outputs")?;
+    let emissions = file
+        .required_tables("emissions")?
+        .into_iter()
+        .map(emission)
+        .collect::<Result<Vec<_>, _>>()?;
+    if emissions.is_empty() {
+        return Err(LoadError::about(LoadCause::InvalidField, "emissions"));
+    }
     file.finish()?;
 
     let steps = steps(&reads, &parameters, raw_steps)?;
-    if let Some(output) = outputs
-        .iter()
-        .find(|output| !steps.iter().any(|step| &step.name == *output))
-    {
-        return Err(LoadError::about(LoadCause::UnknownOutput, output));
+    if !consumes.contains(&trigger) {
+        return Err(LoadError::about(
+            LoadCause::TriggerNotConsumed,
+            &trigger.name,
+        ));
     }
+    check_outputs(&reads, &writes, &steps, &emissions)?;
     Ok(RuleDefinition {
         key,
         version,
@@ -161,12 +139,12 @@ pub fn load(text: &str) -> Result<RuleDefinition, LoadError> {
         rule_type,
         reads,
         writes,
-        emits,
         consumes,
+        trigger,
         source,
         parameters,
         steps,
-        outputs,
+        emissions,
     })
 }
 
@@ -189,6 +167,23 @@ fn rule_type(text: &str) -> Result<RuleType, LoadError> {
     }
 }
 
+/// A fact type with its version, such as `duty.assessed@1`.
+fn type_ref(text: &str, field: &str) -> Result<TypeRef, LoadError> {
+    text.split_once('@')
+        .filter(|(name, _)| !name.is_empty())
+        .and_then(|(name, version)| {
+            Some(TypeRef {
+                name: name.to_owned(),
+                version: version.parse().ok()?,
+            })
+        })
+        .ok_or_else(|| LoadError::about(LoadCause::InvalidField, field))
+}
+
+/// The form of a rule is never a fictive choice: a fictive form is admitted only as a
+/// documented exception, which has its own status.
+const FICTIVE_STATUS: &str = "CHOIX FICTIF";
+
 fn source(mut fields: Fields) -> Result<Source, LoadError> {
     let source = Source {
         key: fields.text("key")?,
@@ -196,12 +191,23 @@ fn source(mut fields: Fields) -> Result<Source, LoadError> {
         status: fields.text("status")?,
     };
     fields.finish()?;
+    if source.status == FICTIVE_STATUS {
+        return Err(LoadError::about(LoadCause::FictiveForm, "source"));
+    }
     Ok(source)
 }
 
 fn parameter(mut fields: Fields) -> Result<Parameter, LoadError> {
+    let name = fields.name("name")?;
+    parameter_body(name.clone(), fields).map_err(|error| LoadError {
+        parameter: Some(name),
+        ..error
+    })
+}
+
+fn parameter_body(name: String, mut fields: Fields) -> Result<Parameter, LoadError> {
     let parameter = Parameter {
-        name: fields.name("name")?,
+        name,
         value: fields.integer("value")?,
         unit: fields.text("unit")?,
         status: fields.text("status")?,
@@ -228,6 +234,25 @@ fn raw_step(mut fields: Fields) -> Result<(String, String), LoadError> {
     Ok(step)
 }
 
+fn emission(mut fields: Fields) -> Result<Emission, LoadError> {
+    let fact = type_ref(&fields.text("fact")?, "fact")?;
+    let values = fields.text_map("fields")?;
+    let when = fields.optional_text("when")?;
+    let unless = fields.optional_text("unless")?;
+    fields.finish()?;
+    let condition = match (when, unless) {
+        (None, None) => None,
+        (Some(name), None) => Some(Condition::When(name)),
+        (None, Some(name)) => Some(Condition::Unless(name)),
+        (Some(_), Some(_)) => return Err(LoadError::about(LoadCause::InvalidField, "unless")),
+    };
+    Ok(Emission {
+        fact,
+        fields: values,
+        condition,
+    })
+}
+
 /// Parses the expressions in file order: each one reads properties, parameters and earlier steps.
 fn steps(
     reads: &[String],
@@ -244,7 +269,7 @@ fn steps(
     let mut known: BTreeSet<String> = declared.into_iter().map(str::to_owned).collect();
     let mut steps = Vec::with_capacity(raw_steps.len());
     for (name, text) in raw_steps {
-        let expr = expr::parse(&text)?;
+        let expr = parse_expr(&text).map_err(expression_refusal)?;
         check_names(&expr, &known, &properties)?;
         if !known.insert(name.clone()) {
             return Err(LoadError::about(LoadCause::DuplicateName, &name));
@@ -252,6 +277,14 @@ fn steps(
         steps.push(Step { name, expr });
     }
     Ok(steps)
+}
+
+fn expression_refusal(error: ExprError) -> LoadError {
+    match error {
+        ExprError::NumericLiteral => LoadError::new(LoadCause::NumericLiteral),
+        ExprError::Invalid => LoadError::new(LoadCause::InvalidExpression),
+        ExprError::UnknownOperation(name) => LoadError::about(LoadCause::UnknownOperation, &name),
+    }
 }
 
 fn check_names(
@@ -273,6 +306,61 @@ fn check_names(
             }
             keys.iter()
                 .try_for_each(|key| check_names(key, known, properties))
+        }
+    }
+}
+
+/// Emissions cite steps or simple read properties; every written name is a step that they cite.
+fn check_outputs(
+    reads: &[String],
+    writes: &[String],
+    steps: &[Step],
+    emissions: &[Emission],
+) -> Result<(), LoadError> {
+    let mut tables = BTreeSet::new();
+    for step in steps {
+        collect_tables(&step.expr, &mut tables);
+    }
+    let is_step = |name: &String| steps.iter().any(|step| &step.name == name);
+    let is_value =
+        |name: &String| is_step(name) || (reads.contains(name) && !tables.contains(name.as_str()));
+    let cited: Vec<&String> = emissions
+        .iter()
+        .flat_map(|emission| {
+            let condition = emission
+                .condition
+                .as_ref()
+                .map(|condition| match condition {
+                    Condition::When(name) | Condition::Unless(name) => name,
+                });
+            emission.fields.values().chain(condition)
+        })
+        .collect();
+    if let Some(name) = cited.iter().find(|name| !is_value(name)) {
+        return Err(LoadError::about(LoadCause::UnknownOutput, name));
+    }
+    if let Some(name) = writes
+        .iter()
+        .find(|name| !is_step(name) || !cited.contains(name))
+    {
+        return Err(LoadError::about(LoadCause::WriteWithoutFact, name));
+    }
+    Ok(())
+}
+
+/// Names used as the table of a lookup.
+fn collect_tables<'a>(expr: &'a Expr, tables: &mut BTreeSet<&'a str>) {
+    match expr {
+        Expr::Name(_) => {}
+        Expr::Add(a, b) | Expr::Sub(a, b) | Expr::Mul(a, b) | Expr::FloorDiv(a, b) => {
+            collect_tables(a, tables);
+            collect_tables(b, tables);
+        }
+        Expr::Lookup { table, keys } => {
+            tables.insert(table);
+            for key in keys {
+                collect_tables(key, tables);
+            }
         }
     }
 }
@@ -307,7 +395,7 @@ impl Fields {
 
     fn name(&mut self, field: &str) -> Result<String, LoadError> {
         let text = self.text(field)?;
-        if expr::is_name(&text) {
+        if is_name(&text) {
             Ok(text)
         } else {
             Err(LoadError::about(LoadCause::InvalidField, field))
@@ -347,9 +435,25 @@ impl Fields {
         if !self.0.contains_key(field) {
             return Ok(Vec::new());
         }
+        self.required_tables(field)
+    }
+
+    fn required_tables(&mut self, field: &str) -> Result<Vec<Fields>, LoadError> {
         self.array(field)?
             .into_iter()
             .map(|item| as_table(item, field))
+            .collect()
+    }
+
+    /// An optional table whose values are texts; absent means empty.
+    fn text_map(&mut self, field: &str) -> Result<BTreeMap<String, String>, LoadError> {
+        let Some(value) = self.0.remove(field) else {
+            return Ok(BTreeMap::new());
+        };
+        as_table(value, field)?
+            .0
+            .into_iter()
+            .map(|(key, value)| Ok((key, as_text(value, field)?)))
             .collect()
     }
 
@@ -358,20 +462,6 @@ impl Fields {
             .into_iter()
             .map(|item| as_text(item, field))
             .collect()
-    }
-
-    /// Fact types with their version, such as `duty.assessed@1`.
-    fn fact_types(&mut self, field: &str) -> Result<Vec<String>, LoadError> {
-        let types = self.texts(field)?;
-        let versioned = |text: &String| {
-            text.split_once('@')
-                .is_some_and(|(name, version)| !name.is_empty() && version.parse::<u32>().is_ok())
-        };
-        if types.iter().all(versioned) {
-            Ok(types)
-        } else {
-            Err(LoadError::about(LoadCause::InvalidField, field))
-        }
     }
 }
 

@@ -89,8 +89,8 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-standardisation-des-modules.md | Modules de vaisseau standardisés, compatibles avec tout vaisseau (modifie systemes-vaisseau) | acceptée |
 | 2026-11-25-valeurs-de-catalogue-sans-source.md | Valeur de catalogue sans source, statut obligatoire (modifie fiction-documentee-technologique, R1) | acceptée |
 | 2026-11-25-typologie-des-regles.md | Quatre types de règles (dynamique, conséquence, information, décision d'acteur) ; faisabilité hors typologie ; statuts = paramètres | acceptée |
-| 2026-11-25-admission-des-regles.md | Admission d'une règle : propriétés déclarées, propriétaire unique par variable, paramètres de donnée, versions datées | acceptée |
-| 2026-11-25-source-et-citation-des-regles.md | Source et statut déclarés par forme et par paramètre ; règles liées par type de fait, jamais par nom | acceptée |
+| 2026-11-25-admission-des-regles.md | Admission d'une règle : propriétés déclarées, propriétaire unique par variable, paramètres de donnée, versions datées | acceptée, modifiée par 2026-11-26-proprietaire-de-variable-regle-ou-fait.md, 2026-11-26-version-de-regle-avant-premier-monde.md |
+| 2026-11-25-source-et-citation-des-regles.md | Source et statut déclarés par forme et par paramètre ; règles liées par type de fait, jamais par nom | acceptée, modifiée par 2026-11-26-fait-sans-lecteur-avertissement.md |
 | 2026-11-25-decisions-pnj-par-regle.md | Les décisions des PNJ sont des faits émis par des règles du moteur ; les joueurs restent en intentions (modifie format-des-faits) | acceptée |
 | 2026-11-25-catalogue-des-types-de-faits.md | Un type de fait par phénomène, évolution par version du type ; règles en fichiers du dépôt chargées comme faits de définition | acceptée, modifiée par 2026-11-26-format-des-fichiers-de-regles.md |
 | 2026-11-25-forme-de-calcul-des-regles.md | Forme de calcul d'une règle : formule déclarative restreinte sur propriétés et paramètres, opérations admises au départ | acceptée |
@@ -100,7 +100,11 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-syntaxe-forme-de-calcul.md | Fichiers de règles en TOML ; forme de calcul en expression infixe sans littéral numérique | acceptée |
 | 2026-11-26-format-des-fichiers-de-regles.md | Fichiers de règles en TOML (remplace F3 du catalogue des types de faits) | proposée |
 | 2026-11-26-dependance-toml-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `toml` (hors noyau) | proposée |
+| 2026-11-26-dependance-serde-json-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `serde_json` (hors noyau) | proposée |
 | 2026-11-26-client-godot.md | Client en Godot et GDScript ; vues existantes du serveur construites avant la phase 5 (modifie frontiere-client §3) | acceptée |
 | 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée |
 | 2026-11-26-stockage-des-donnees-astronomiques.md | Données astronomiques dans PostgreSQL, alimentées depuis une copie datée en fichiers | acceptée |
 | 2026-11-26-carte-3d-et-priorites.md | Carte 3D du système sous Godot (outil de développement), ordre des lots et dérogation de phase | acceptée |
+| 2026-11-26-proprietaire-de-variable-regle-ou-fait.md | Chaque variable du monde a un seul propriétaire : une règle ou un type de fait source (remplace A2 de l'admission) | acceptée |
+| 2026-11-26-fait-sans-lecteur-avertissement.md | Un type de fait que personne ne lit est admis avec un avertissement (remplace une partie de C4) | acceptée |
+| 2026-11-26-version-de-regle-avant-premier-monde.md | Changer la forme d'une règle crée une version dès que celle-ci est enregistrée dans un monde sauvegardé (précise A3) | acceptée |

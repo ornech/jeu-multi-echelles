@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/licence.requested.v1.schema.json",
+  "title": "licence.requested",
+  "description": "A licence was requested from an authority.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "x-variables": {
+    "request_authority": {
+      "value": "authority"
+    },
+    "requester_class": {
+      "value": "requester_class"
+    },
+    "request_product_class": {
+      "value": "product"
+    },
+    "request_origin_class": {
+      "value": "origin"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "authority",
+    "requester_class",
+    "product",
+    "origin"
+  ],
+  "properties": {
+    "authority": {
+      "type": "integer",
+      "description": "Identifier of the authority."
+    },
+    "requester_class": {
+      "type": "integer",
+      "description": "Requester class code."
+    },
+    "product": {
+      "type": "integer",
+      "description": "Product class code."
+    },
+    "origin": {
+      "type": "integer",
+      "description": "Origin class code."
+    }
+  }
+}

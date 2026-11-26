@@ -1,7 +1,7 @@
 # Décision : source, statut et citation entre règles
 
 - **Date** : 2026-11-25
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-26-fait-sans-lecteur-avertissement.md` (C4, type sans lecteur)
 - **Concerne** : `2026-11-25-admission-des-regles.md` ; `2026-11-22-constitution-et-frontiere-des-regles.md` ; `2026-11-25-valeurs-de-catalogue-sans-source.md`
 - **Origine** : réponses de JF du 2026-11-25 (situations de jeu concrètes)
 

@@ -6,7 +6,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::fact::{CheckpointData, EntityId, Fact, FactPayload, Payload};
+use crate::fact::{CheckpointData, EntityId, Fact, FactPayload, Payload, Producer};
 use crate::journal::{ChainBreak, Hash, JournalHeader, verify_chain};
 use crate::time::WorldTime;
 
@@ -101,7 +101,37 @@ impl<P: Payload> FactLog<P> {
         intent_id: String,
         payload: P,
     ) -> Result<&Fact<P>, FactLogError> {
-        self.append_full(tick, executor, None, Some(intent_id), payload)
+        self.append_full(
+            tick,
+            executor,
+            None,
+            Some(Producer::Intent(intent_id)),
+            payload,
+        )
+    }
+
+    /// Appends at `tick` the facts of one operation, in order, and returns their identifiers:
+    /// all of them, or none. They share their cause and their producer, and have no executor.
+    pub(crate) fn append_all(
+        &mut self,
+        tick: u64,
+        causation: Option<String>,
+        produced_by: Option<Producer>,
+        payloads: Vec<P>,
+    ) -> Result<Vec<String>, FactLogError> {
+        let (len, head) = (self.facts.len(), self.head);
+        let mut ids = Vec::with_capacity(payloads.len());
+        for payload in payloads {
+            match self.append_full(tick, None, causation.clone(), produced_by.clone(), payload) {
+                Ok(fact) => ids.push(String::from(fact.id())),
+                Err(error) => {
+                    self.facts.truncate(len);
+                    self.head = head;
+                    return Err(error);
+                }
+            }
+        }
+        Ok(ids)
     }
 
     fn append_full(
@@ -109,7 +139,7 @@ impl<P: Payload> FactLog<P> {
         tick: u64,
         executor: Option<EntityId>,
         causation: Option<String>,
-        produced_by: Option<String>,
+        produced_by: Option<Producer>,
         payload: P,
     ) -> Result<&Fact<P>, FactLogError> {
         if let Some(last) = self.facts.last()
@@ -419,5 +449,23 @@ mod tests {
         assert_eq!(log, before);
         // A new tick restarts at 0.
         assert_eq!(log.append(6, None, entry(2)).unwrap().sequence(), 0);
+    }
+
+    #[test]
+    fn a_batch_is_recorded_whole_or_not_at_all() {
+        let mut log = FactLog::new("r1");
+        log.append(5, None, entry(1)).unwrap();
+        log.facts[0].sequence = MAX_SEQUENCE - 1;
+        let before = log.clone();
+        // The first fact of the batch fits, the second one does not.
+        assert_eq!(
+            log.append_all(5, None, None, alloc::vec![entry(2), entry(3)]),
+            Err(FactLogError::SequenceOverflow)
+        );
+        assert_eq!(log, before);
+        let ids = log
+            .append_all(6, None, None, alloc::vec![entry(2), entry(3)])
+            .unwrap();
+        assert_eq!(ids, [log.facts[1].id(), log.facts[2].id()]);
     }
 }
