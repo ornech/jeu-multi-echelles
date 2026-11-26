@@ -57,7 +57,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-dialogues-generes.md | Dialogues générés par un petit modèle | proposée |
 | 2026-11-21-securite-dialogues-generes.md | Sécurité des dialogues générés (R1 à R7) | proposée |
 | 2026-11-21-modele-des-connaissances.md | Modèle des connaissances (3 couches, 5 invariants) | proposée |
-| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md, 2026-11-25-valeurs-de-catalogue-sans-source.md, 2026-11-25-sourcage-par-question.md |
+| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md, 2026-11-25-valeurs-de-catalogue-sans-source.md, 2026-11-25-sourcage-par-question.md, 2026-11-26-motifs-par-cas-et-pages-facultatives.md (proposée) |
 | 2026-11-22-methode-juste-a-temps.md | Spécification juste à temps, plafond de 3 000 mots, outil d'état abandonné | acceptée |
 | 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée |
 | 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md |
@@ -95,3 +95,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-catalogue-des-types-de-faits.md | Un type de fait par phénomène, évolution par version du type ; règles en fichiers du dépôt chargées comme faits de définition | acceptée |
 | 2026-11-25-forme-de-calcul-des-regles.md | Forme de calcul d'une règle : formule déclarative restreinte sur propriétés et paramètres, opérations admises au départ | acceptée |
 | 2026-11-25-sourcage-par-question.md | Sourçage décidé par JF sur question (remplace R1) | acceptée |
+| 2026-11-26-motifs-par-cas-et-pages-facultatives.md | Motifs comptés par cas historique ; page facultative pour une source a-verifier (précise R4) | proposée |
