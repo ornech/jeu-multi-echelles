@@ -123,8 +123,8 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 - **Livrables** : marché d'une station (prix, stocks) ; cohortes statistiques ; une règle économique sourcée ; lots Monte-Carlo ; outil d'observation (journaux lisibles, courbes) . (Le coût du stockage durable est mesuré par M12 ; le schéma définitif reste à décider par JF.)
 - **Exigences couvertes** : A3, A5, A7.
 - **Porte G2** :
-  - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`) ;
-  - le sous-agent `verificateur-sources` ne signale rien de bloquant.
+  - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, motifs comptés par cas) ;
+  - le rapport de `verificateur-sources` est joint au compte rendu à titre d'information ; il ne conditionne pas la porte (`docs/decisions/2026-11-26-sources-aide-non-bloquante.md`).
 
 ### Phase 3 — Croyances, provenance, actions
 

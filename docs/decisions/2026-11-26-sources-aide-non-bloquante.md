@@ -1,7 +1,7 @@
 # Décision : `sources.bib` et le vérificateur de sources sont une aide, jamais un critère de porte
 
 - **Date** : 2026-11-26
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-11-26)
 - **Modifie** : `docs/feuille-de-route.md` (porte G2, second critère) ; `.claude/agents/verificateur-sources.md` (gravité des constats)
 - **Concerne** : `2026-11-22-constitution-et-frontiere-des-regles.md` (R2 et R6, inchangées), `2026-11-25-sourcage-par-question.md`, `2026-11-26-motifs-par-cas-et-pages-facultatives.md`
 - **Origine** : demande de JF du 2026-11-26 : « sources.bib ne doit pas être bloquant, c'est une aide, pas une vérité absolue qui détermine le passage ou non d'une porte ».

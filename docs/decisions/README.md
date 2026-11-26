@@ -96,4 +96,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-forme-de-calcul-des-regles.md | Forme de calcul d'une règle : formule déclarative restreinte sur propriétés et paramètres, opérations admises au départ | acceptée |
 | 2026-11-25-sourcage-par-question.md | Sourçage décidé par JF sur question (remplace R1) | acceptée |
 | 2026-11-26-motifs-par-cas-et-pages-facultatives.md | Motifs comptés par cas historique ; page facultative pour une source a-verifier (précise R4) | acceptée |
-| 2026-11-26-sources-aide-non-bloquante.md | sources.bib et le vérificateur sont une aide, jamais un critère de porte (modifie G2) | proposée |
+| 2026-11-26-sources-aide-non-bloquante.md | sources.bib et le vérificateur sont une aide, jamais un critère de porte (modifie G2) | acceptée |
