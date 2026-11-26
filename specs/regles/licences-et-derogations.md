@@ -1,0 +1,68 @@
+# Règle : licences et dérogations
+
+- Statut : proposée, à valider par JF
+- Date : 2026-11-25
+- Porte visée : G2 (première règle sourcée). Cas d'usage : `specs/cas-usage/C7-embargo.md`
+- Type : décision d'acteur (typologie du 2026-11-25 ; décisions des PNJ : `docs/decisions/2026-11-25-decisions-pnj-par-regle.md`, D2). Forme : `docs/decisions/2026-11-25-forme-de-calcul-des-regles.md`
+- Clé de la règle : `licence_decision` ; version 1
+- Règle sœur : `specs/regles/droits-de-douane-et-contournement.md` (conséquence).
+
+## Vue d'ensemble
+
+- Objet : une autorité (PNJ) décide d'accorder ou de refuser une licence qui dispense un flux de marchandise de la restriction de sa juridiction.
+- Entités et variables d'état : l'autorité et son statut (organisation), le demandeur, la demande (produit, origine, masse), la licence accordée ou refusée.
+- Échelles touchées : individu (le demandeur), organisation (l'autorité et son statut), géopolitique (la politique de la juridiction).
+- Régime temporel : sans mémoire ; une décision par demande.
+- Déclenchement : fait `licence.requested` (à définir), émis par le validateur d'intentions à partir de l'intention d'un joueur, ou par une règle pour un PNJ demandeur.
+
+## Concepts
+
+- Ce qui émerge : une politique maintenue sans interdiction générale (le régime de licences prolonge la restriction), la faveur et la corruption possibles, la dépendance du marchand à l'autorité. Rien de cela n'est codé ici.
+- Ce que les acteurs perçoivent : la décision de l'autorité ; le critère exact du statut n'est connu du demandeur que par ce qu'il en a appris (croyance).
+- Part d'aléa : aucune.
+
+## Détails
+
+### Propriétés
+
+Lues : statut de l'autorité (table critère → décision), classe du demandeur, classe de produit, classe d'origine. Écrites : l'état de la demande (un seul propriétaire, cette règle : A2).
+
+### Forme de calcul
+
+Consultation d'une table (opération `lookup` de la forme restreinte) : (statut de l'autorité, classe du demandeur, classe de produit) → accordée ou refusée. La table est une donnée du monde (le statut de l'organisation), jamais une valeur de la règle ; la règle ne contient aucun nombre.
+
+### Paramètres
+
+Aucun. Les valeurs du statut (qui obtient une licence) sont des données du monde, déclarées par chaque scénario ou par l'état initial.
+
+### Faits produits
+
+- `licence.granted` et `licence.denied` (à définir) : décision pour la demande ; faits `world` avec `produced_by` = (`licence_decision`, 1), émetteur : cette règle (D2).
+- Lu : `licence.requested` (à définir). Aucun n'existe dans `schemas/facts/` : ils sont créés avec le code, après validation (C4).
+
+## Sources
+
+- Source principale : `heckscher1922continental`, Part II, chap. V (les licences prolongent la politique après l'abrogation de 1809) : page à préciser ; JF a écarté la recherche des pages le 2026-11-25 (décision `sourcage-par-question`, Q3).
+- Fiction documentée, provisoire : non.
+- Passage du texte au modèle : repris, l'existence d'un régime de licences discrétionnaires qui maintient la politique quand l'interdiction générale est levée. Simplifié : la décision suit une table du statut, sans négociation ni contrepartie. Non repris : le nombre de licences, les contreparties exigées, le détail des conditions (non lus).
+- Statut de la source : `heckscher1922continental` est a-verifier ; lecture partielle le 2026-11-25.
+
+## Validation
+
+Scénarios dans `crates/kernel/tests/features/licences.feature` (à écrire après validation de cette spécification).
+
+| Id | Motif | Origine |
+| --- | --- | --- |
+| LI-M1 | Après l'abrogation de l'interdiction générale, la politique se maintient : l'autorité n'accorde la licence qu'aux demandeurs que son statut désigne | Heckscher, Part II, chap. V |
+
+Tests techniques : reproductibilité, émission refusée pour un autre émetteur que la règle, refus au chargement d'une forme qui contiendrait un nombre.
+
+## Décisions du joueur
+
+Le joueur choisit de demander une licence, ou de s'en passer (conformité, détour ou fraude : C7, E6). La décision de l'autorité est automatique (PNJ).
+
+## Questions ouvertes
+
+1. Motifs : seul LI-M1 est tiré du texte lu. La constitution demande au moins deux motifs sourcés par règle. Choix pour JF : lire un passage supplémentaire de Heckscher (Part II, chap. V) pour en tirer un second, ou compter les motifs de la règle sœur (trois, du même cas historique) pour le cas historique entier.
+2. Effet d'une licence sur le droit : la règle `import_duty` (validée) ne lit pas les licences. Faire dispenser une licence du droit modifierait cette spécification : décision de JF.
+3. Qui émet `licence.requested` pour un PNJ demandeur : une règle de décision du demandeur, à spécifier plus tard.
