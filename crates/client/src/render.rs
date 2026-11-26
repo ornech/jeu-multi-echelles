@@ -1,10 +1,9 @@
 //! Views and refusals as French text (A12). Nothing here is a game rule: the server's answer is
 //! turned into sentences by the catalogue, and an identifier without translation is reported.
 
+use po_catalog::{Catalog, Rendered};
 use protocol::message::{Author, Content, Entry, Outcome, ServerMessage, ViewContent};
 use serde_json::Value;
-
-use crate::catalog::{Catalog, Rendered};
 
 /// An entity parameter `{"id", "name"}` shows its name (world data, not translated); a text
 /// stays text.

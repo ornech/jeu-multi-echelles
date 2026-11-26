@@ -1,4 +1,5 @@
-//! French catalogue (`locale/fr.po`), embedded at build time (A12).
+//! Reader of the `.po` catalogues, with the French one (`locale/fr.po`) embedded at build
+//! time (A12). Shared by the tools that display text.
 
 use std::collections::HashMap;
 

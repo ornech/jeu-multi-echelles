@@ -1,0 +1,15 @@
+[package]
+name = "observer"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kernel = { path = "../kernel" }
+world = { path = "../world" }
+po_catalog = { path = "../po_catalog" }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+clap = { version = "=4.6.9", features = ["derive"] }
+
+[lints]
+workspace = true

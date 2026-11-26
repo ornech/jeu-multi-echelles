@@ -338,6 +338,7 @@ dependencies = [
  "ed25519-dalek",
  "futures-util",
  "kernel",
+ "po_catalog",
  "protocol",
  "rcgen",
  "rustls",
@@ -1442,6 +1443,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "observer"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "kernel",
+ "po_catalog",
+ "serde",
+ "serde_json",
+ "world",
+]
+
+[[package]]
 name = "oid-registry"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1584,6 +1597,10 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "po_catalog"
+version = "0.1.0"
 
 [[package]]
 name = "postgres"

@@ -4,11 +4,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use client::catalog::Catalog;
 use client::render::render;
 use client::session::Session;
 use ed25519_dalek::SigningKey;
 use kernel::{EntityId, Intent, IntentRejection, Kernel, LogbookView, PositionView, QueryRefusal};
+use po_catalog::Catalog;
 use protocol::signing::encode_device_key;
 use rustls::pki_types::CertificateDer;
 use serde_json::json;

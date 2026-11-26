@@ -159,7 +159,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | refus du chargeur : personnage sans nom | `Cause::CharacterWithoutName` |
 | clé d'appareil du client (fichier en mode 0600) | `KeyError`, `generate`, `load` (crate `client`) |
 | identifiant d'intention tiré par le client (128 bits) | `new_intent_id` |
-| catalogue de traduction du client (lit `locale/fr.po`) | `Catalog` (crate `client`) |
+| catalogue de traduction (lit `locale/fr.po` ; partagé par le client et l'outil d'observation) | `Catalog` (crate `po_catalog`) |
 | texte affiché par le client, avec la liste des identifiants sans traduction | `Rendered` |
 | session ouverte par le client (TLS 1.3 épinglé, WebSocket, `hello`, `auth.response`) | `Session` (crate `client`) |
 | erreur de session du client (connexion, refus avant ouverture, réponse inattendue) | `ClientError` (crate `client`) |
@@ -232,6 +232,10 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | outil d'observation (outil de développement qui montre la vérité du monde ; ce n'est pas un client ; `specs/noyau/outil-observation.md`) ; équivalent anglais validé par JF le 2026-11-26 avec la spécification | `observer` |
 | liste d'intentions (entrée de l'outil d'observation : intentions datées d'un tick, chacune avec son personnage) ; équivalent anglais validé par JF le 2026-11-26 avec la spécification | `intent_list` |
 | chronologie (suite, dans l'ordre de traitement, des intentions acceptées et refusées) ; équivalent anglais validé par JF le 2026-11-26 avec la spécification | `timeline` |
+| intention de la liste (tick, personnage, identifiant, entrée à ajouter) (proposé) | `ListedIntent` (crate `observer`) |
+| refus d'une liste d'intentions en entier (proposé) | `ListError` (crate `observer`) |
+| page produite par l'outil d'observation, avec les identifiants sans traduction (proposé) | `Page`, `observe` (crate `observer`) |
+| raison pour laquelle aucune page n'a été écrite (proposé) | `RunError` (crate `observer`) |
 | liste des besoins (un besoin par ligne « En tant que…, je veux…, afin de… », avec identifiant ; `docs/decisions/2026-11-22-methode-juste-a-temps.md`) ; équivalent anglais validé par JF le 2026-11-22 | `backlog` |
 | scénario (exemple exécutable de comportement attendu, écrit en Gherkin ; plan du scénario avec tableau d'exemples) ; équivalent anglais validé par JF le 2026-11-22 | `scenario` |
 | Gherkin (format des fichiers `.feature`, première ligne `# language: fr`) | `Gherkin` |

@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use client::catalog::{Catalog, Rendered};
 use client::render::render;
 use client::session::{ClientError, Session};
 use client::{key, params};
+use po_catalog::{Catalog, Rendered};
 use protocol::message::ServerMessage;
 use protocol::signing::encode_device_key;
 use rustls::pki_types::CertificateDer;

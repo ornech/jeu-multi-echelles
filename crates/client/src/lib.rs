@@ -1,6 +1,5 @@
 //! Skeleton client: device key handling and intent identifiers. No game rule here.
 
-pub mod catalog;
 pub mod intent_id;
 pub mod key;
 pub mod params;

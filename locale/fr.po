@@ -119,3 +119,105 @@ msgstr "Clé publique à enrôler côté serveur : {public}"
 
 msgid "client.certificate_unreadable"
 msgstr "Certificat du serveur illisible : {path}"
+
+msgid "category.navigation"
+msgstr "Navigation"
+
+msgid "category.damage"
+msgstr "Avarie"
+
+msgid "category.cargo"
+msgstr "Chargement"
+
+msgid "category.watch"
+msgstr "Veille"
+
+msgid "observer.title"
+msgstr "Observation du monde"
+
+msgid "observer.summary.title"
+msgstr "Résumé"
+
+msgid "observer.summary.region"
+msgstr "Région : {region}"
+
+msgid "observer.summary.facts"
+msgstr "Faits : {count}"
+
+msgid "observer.summary.first_tick"
+msgstr "Premier tick : {tick}"
+
+msgid "observer.summary.last_tick"
+msgstr "Dernier tick : {tick}"
+
+msgid "observer.summary.accepted"
+msgstr "Intentions acceptées : {count}"
+
+msgid "observer.summary.refused"
+msgstr "Intentions refusées : {count}"
+
+msgid "observer.genesis.title"
+msgstr "Monde initial"
+
+msgid "observer.genesis.group"
+msgstr "{type} : {count}"
+
+msgid "observer.timeline.title"
+msgstr "Chronologie"
+
+msgid "observer.timeline.empty"
+msgstr "La chronologie est vide : aucune intention."
+
+msgid "observer.timeline.accepted"
+msgstr "Tick {tick}, rang {rank}, auteur {author} : {fact}"
+
+msgid "observer.timeline.refused"
+msgstr "Tick {tick}, personnage {character}, intention {type} refusée : {reason}"
+
+msgid "observer.note.claim"
+msgstr "Une entrée de personnage est une affirmation : le moteur ne vérifie jamais qu'elle est vraie."
+
+msgid "observer.fact.logbook_entry"
+msgstr "Entrée au journal de bord {logbook}, catégorie « {category} », affirmation : {claim}"
+
+msgid "observer.entity.named"
+msgstr "{name} ({id})"
+
+msgid "observer.entity.unnamed"
+msgstr "n° {id}"
+
+msgid "observer.value.none"
+msgstr "aucun"
+
+msgid "observer.value.yes"
+msgstr "oui"
+
+msgid "observer.value.no"
+msgstr "non"
+
+msgid "observer.error.world"
+msgstr "Le monde n'a pas pu être chargé : {cause} {location}"
+
+msgid "observer.error.intents_unreadable"
+msgstr "La liste d'intentions est illisible ou n'est pas du JSON."
+
+msgid "observer.error.intents_not_array"
+msgstr "La liste d'intentions doit être un tableau JSON."
+
+msgid "observer.error.intent_malformed"
+msgstr "Intention n° {index} : un champ est absent, en trop ou mal formé."
+
+msgid "observer.error.intent_type"
+msgstr "Intention n° {index} : type ou version d'intention non admis."
+
+msgid "observer.error.intent_tick"
+msgstr "Intention n° {index} : le tick est inférieur au précédent."
+
+msgid "observer.error.intent_repeated"
+msgstr "Intention n° {index} : ce personnage a déjà utilisé cet identifiant d'intention."
+
+msgid "observer.error.page_unwritable"
+msgstr "La page ne peut pas être écrite : {path}"
+
+msgid "observer.warning.missing_translation"
+msgstr "Identifiant sans traduction : {id}"

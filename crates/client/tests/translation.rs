@@ -1,8 +1,8 @@
 //! Every refusal reason the client can receive has a French translation (A12): a reason
 //! without translation is a test error, never a raw identifier on screen.
 
-use client::catalog::Catalog;
 use kernel::{IntentRejection, QueryRefusal};
+use po_catalog::Catalog;
 
 fn untranslated(ids: impl IntoIterator<Item = &'static str>) -> Vec<&'static str> {
     let catalog = Catalog::french();
