@@ -54,7 +54,7 @@ Un bien ni produit ni en stock manque donc entièrement. Un bien sans poids déc
 3. Candidats au départ : `N × X × V / ((1000 − S) × 1000)`, un seul arrondi.
 4. Excès de troubles : `Y = G − Ru − T`, borné entre 0 et `1000 − T` ; niveau de troubles `1000 × Y / (1000 − T)`.
 
-La règle calcule qui veut partir ; le composant fait partir ceux qui le peuvent. Dans cet incrément, tous les candidats partent : entrée provisoire (transport illimité, aucune interdiction), remplacée par la règle de migration (`docs/feuille-de-route.md`, « Sujets planifiés »), sans changer la formule.
+La règle calcule qui veut partir ; le composant fait partir ceux qui le peuvent. Dans cet incrément, tous les candidats partent : les partants sortent du monde. La migration, qui devait limiter ces départs, est supprimée (JF, 2026-11-27, `docs/decisions/2026-11-27-demographie-remplace-la-migration.md`) ; une limite viendrait d'une force présente (R).
 
 Les candidatures se répètent à chaque période sur l'effectif restant tant que le grief dépasse le seuil. La part D vaut `1000 × départs réels / effectif` de la période précédente, 0 à la première période ou pour un effectif nul.
 
