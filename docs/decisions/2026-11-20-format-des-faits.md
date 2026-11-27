@@ -1,7 +1,7 @@
 # Décision : format v1 des faits, modèle d'émission, montée en charge
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée, modifiée par `2026-11-20-arbitrages-cas-usage.md`, `2026-11-20-faits-systeme-et-securite.md`, `2026-11-20-regions-et-bulles.md`, `2026-11-21-journal-en-tete-et-numero-d-ordre.md`, `2026-11-25-decisions-pnj-par-regle.md` (section 2, principe d'émission)
+- **Statut** : acceptée, modifiée par `2026-11-20-arbitrages-cas-usage.md`, `2026-11-20-faits-systeme-et-securite.md`, `2026-11-20-regions-et-bulles.md`, `2026-11-21-journal-en-tete-et-numero-d-ordre.md`, `2026-11-25-decisions-pnj-par-regle.md` (section 2, principe d'émission), `2026-11-27-faits-conserves-et-acces-du-joueur.md` (§4.4, suppression des anciens faits)
 - **Concerne** : `docs/architecture.md` (sections 4, 5, 12) ; `schemas/facts/`, `schemas/intents/` ; `docs/feuille-de-route.md` (porte G1)
 
 ## 1. Enveloppe commune

@@ -1,7 +1,7 @@
 # Décision : durée de conservation des faits et accès du joueur
 
 - **Date** : 2026-11-27
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Modifie** : `2026-11-20-format-des-faits.md` §4.4 (archivage sans suppression)
 - **Modifie aussi** : `2026-11-25-granularite-et-forme-des-faits.md` §4 (proposée : « sans suppression »)
 - **Touche** : `2026-11-24-support-du-journal-postgresql.md` (proposée : la base ne reçoit que des ajouts)
@@ -84,5 +84,9 @@ Aucun code n'est écrit par cette décision.
 | §4.1, suppression | confirmé : seulement après un instantané vérifié |
 | découpage | la suppression d'abord ; résumés par semaine et réglages d'accès dans des spécifications suivantes, avant tout monde durable |
 
-Les autres points des §4 et §7 restent ouverts. Mise en œuvre de la suppression : `specs/noyau/suppression-des-faits.md`.
+| acte d'un personnage | tout fait produit directement par une intention |
+| définitions de départ | faits ordinaires, supprimés comme les autres |
+| acceptation | JF accepte la décision (choix « Valider, accepter, coder ») |
+
+Les points §4.3, §4.6 et §4.7 et les deux autres points du §7 n'ont pas été discutés un à un : ils sont à confirmer avec leur spécification. Mise en œuvre de la suppression : `specs/noyau/suppression-des-faits.md`.
 

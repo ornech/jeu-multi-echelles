@@ -1,6 +1,6 @@
 # Composant du noyau : journal et instantanés
 
-- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; mis en conformité avec le code construit le 2026-11-24 (colonne « État » du §5 et rapports ouverts du §9) : aucune exigence ni aucune valeur du monde modifiée
+- Statut : validé par JF le 2026-11-21, avec réserves (voir la section Réserves à la validation) ; mis en conformité avec le code construit le 2026-11-24 (colonne « État » du §5 et rapports ouverts du §9) : aucune exigence ni aucune valeur du monde modifiée ; JI-I1, JI-I2 et JI-T03 amendés le 2026-11-27 (`specs/noyau/suppression-des-faits.md`, validée par JF)
 - Date : 2026-11-21
 - Porte visée : G1
 
@@ -34,8 +34,8 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 
 ## 4. Invariants
 
-- **JI-I1** Un fait inscrit n'est jamais modifié ni supprimé.
-- **JI-I2** Chaque fait désigne l'empreinte du fait précédent de sa région (le premier, celle de l'en-tête) ; toute altération rompt la chaîne.
+- **JI-I1** Un fait inscrit n'est jamais modifié. Seule la suppression des faits ordinaires (`specs/noyau/suppression-des-faits.md`) en retire.
+- **JI-I2** Chaque fait désigne l'empreinte du fait précédent de sa région (le premier, celle de l'en-tête) ; toute altération rompt la chaîne. Après une suppression, la chaîne se vérifie sur la partie continue, et la mémoire par son empreinte (`specs/noyau/suppression-des-faits.md`).
 - **JI-I3** La sérialisation est canonique : un même fait donne les mêmes octets sur toute plate-forme.
 - **JI-I4** Le rejeu n'utilise que le journal, la racine de hasard et les données de règles ; ni horloge, ni état externe.
 - **JI-I5** Seul l'émetteur autorisé par le genre d'un fait peut l'inscrire (`system` : moteur du monde, passerelle de sessions ou validateur selon le fait ; `admin` : signé).
@@ -52,7 +52,7 @@ Format fixé par décision : JSON canonique (UTF-8, clés triées, entiers seule
 | --- | --- | --- | --- | --- |
 | JI-T01 | JI-I3 | Pour 1 000 faits tirés au hasard, deux sérialisations donnent les mêmes octets, y compris après permutation de l'ordre des clés d'entrée. | propriété | réalisé (`canonical.rs`) |
 | JI-T02 | JI-I2 | Altérer un octet d'un fait quelconque d'un journal de N racines de hasard est détecté par la vérification de chaîne, en désignant ce fait. | propriété | réalisé (`fact_log.rs`) |
-| JI-T03 | JI-I1 | Toute tentative de modifier ou supprimer un fait inscrit est refusée et le journal reste identique. | négatif | réalisé (`fact_log.rs`) |
+| JI-T03 | JI-I1 | Toute tentative de modifier un fait inscrit, ou d'en retirer un hors de la suppression des faits ordinaires, est refusée et le journal reste identique. | négatif | réalisé (`fact_log.rs`) |
 | JI-T04 | G1 « même racine de hasard = même journal » | Deux exécutions de même racine de hasard d'un monde jouet sur N racines de hasard produisent des journaux identiques octet par octet. | porte | réalisé (`crates/toy-world/tests/toy_world.rs`), N racines de hasard ; reconduit sur 20 racines de hasard et 10 ans par GD-T04 et GD-T06 (`garanties-de-duree-g1.md`) |
 | JI-T05 | G1 « rejeu complet » | Le rejeu complet d'un journal de N racines de hasard reproduit l'état final de la génération, à la même empreinte d'état. | porte | réalisé (`snapshot.rs`) |
 | JI-T06 | G1 « rejeu depuis instantané » | Pour N racines de hasard et plusieurs ticks d'instantané tirés au hasard, rejeu depuis l'instantané puis suite du journal donne le même état final que le rejeu complet. | porte, métamorphique | réalisé (`snapshot.rs`) |

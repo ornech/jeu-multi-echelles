@@ -20,7 +20,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-cadre-especes.md | Cadre : pas d'extraterrestres intelligents | acceptée |
 | 2026-11-20-cadre-etendue-epoque.md | Cadre : système solaire, fusion, époque | acceptée, modifiée par 2026-11-20-valeur-de-k.md, 2026-11-25-acceleration-des-vaisseaux.md |
 | 2026-11-20-valeur-de-k.md | k = 24, accélération 0,1 g, longévité | acceptée, modifiée par 2026-11-25-acceleration-des-vaisseaux.md (accélération de référence) |
-| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md, 2026-11-25-decisions-pnj-par-regle.md |
+| 2026-11-20-format-des-faits.md | Format v1 des faits, émission, montée en charge | acceptée, modifiée par 2026-11-20-arbitrages-cas-usage.md, 2026-11-20-faits-systeme-et-securite.md, 2026-11-20-regions-et-bulles.md, 2026-11-21-journal-en-tete-et-numero-d-ordre.md, 2026-11-21-hasard-ordre-et-identifiants.md, 2026-11-25-decisions-pnj-par-regle.md, 2026-11-27-faits-conserves-et-acces-du-joueur.md |
 | 2026-11-20-authentification.md | Authentification et sessions | acceptée |
 | 2026-11-20-postes-competences-organisations.md | Postes, compétences, organisations, recrutement | acceptée, modifiée par 2026-11-20-recrutement-autoselection.md |
 | 2026-11-20-moral-loyaute-remuneration.md | Moral, loyauté, rémunération | acceptée |
@@ -117,7 +117,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-marche-de-depart-a-l-amorcage.md | Le marché de départ entre au lancement ; départ déséquilibré (modifie aucune-donnee-du-monde, amorçage) | proposée |
 | 2026-11-27-minimum-vital-des-stations.md | Une station produit son minimum vital (vivres, eau, énergie) ; le reste est importé par transport ; le blocus est une graine | proposée |
 | 2026-11-27-graines-ordres-obeissance-et-blocus.md | Un ordre et une mutinerie sont des graines ; les exécutants PNJ obéissent ; étape « maintenir » ; règles du blocus (modifie delegation-ordres et mecanisme-graines) | proposée |
-| 2026-11-27-faits-conserves-et-acces-du-joueur.md | Les faits ordinaires anciens sont supprimés ; résumés et mémoire du monde ; accès du joueur réglable (modifie format-des-faits §4.4) | proposée |
+| 2026-11-27-faits-conserves-et-acces-du-joueur.md | Les faits ordinaires anciens sont supprimés ; résumés et mémoire du monde ; accès du joueur réglable (modifie format-des-faits §4.4) | acceptée |
 | 2026-11-27-reports-avant-porte-g2.md | Courbes avant G2 ; cohortes et Monte-Carlo en phase 3, convertisseur de format à la première version 2 | acceptée |
 | 2026-11-27-franchissement-porte-g2.md | Franchissement de la porte G2 : preuve par motif, mutations, réserves, restes de la phase 2 avec destination | acceptée |
 | 2026-11-27-dependances-du-stockage-du-monde.md | Dépendances du crate world_db : postgres et sha2 | proposée |

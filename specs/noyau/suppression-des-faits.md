@@ -1,9 +1,9 @@
 # Composant du noyau : suppression des anciens faits
 
-- Statut : à valider par JF
+- Statut : validée par JF le 2026-11-27 (questions fermées)
 - Date : 2026-11-27
 - Porte visée : G3
-- Met en œuvre `docs/decisions/2026-11-27-faits-conserves-et-acces-du-joueur.md` (proposée) : **aucun code avant son acceptation**
+- Met en œuvre `docs/decisions/2026-11-27-faits-conserves-et-acces-du-joueur.md` (acceptée le 2026-11-27)
 - Complète `specs/noyau/etat-en-memoire.md` ; réutilise `specs/noyau/chargement-ancre.md` ; amende `specs/noyau/journal-et-instantanes.md` (section 7)
 
 ## 1. Objet
@@ -160,7 +160,7 @@ Tout refus laisse le noyau et le FactLog inchangés.
 
 ## 7. Amendements à `specs/noyau/journal-et-instantanes.md`
 
-Appliqués à la validation de la présente spécification :
+Appliqués le 2026-11-27, à la validation de la présente spécification :
 
 | Élément | Nouvelle rédaction |
 | --- | --- |
@@ -170,14 +170,9 @@ Appliqués à la validation de la présente spécification :
 
 La mémoire des intentions traitées reste le FactLog (`squelette-protocole.md`, section 3, inchangée) : les actes sont conservés.
 
-## 8. Questions ouvertes et choix à confirmer
+## 8. Questions ouvertes
 
-Choix de Claude, à confirmer à la validation :
-
-1. Un acte d'un personnage est un fait produit par une intention.
-2. Les définitions de départ sont des faits ordinaires.
-3. La liste de conservation n'est donnée qu'à l'amorçage ; son changement en cours de partie viendra avec les réglages de l'administrateur.
-4. L'âge d'un fait se mesure depuis l'instantané vérifié.
+Choix de Claude validés par JF avec la spécification : un acte d'un personnage est un fait produit par une intention ; les définitions de départ sont des faits ordinaires ; la liste de conservation n'est donnée qu'à l'amorçage, son changement en cours de partie viendra avec les réglages de l'administrateur ; l'âge d'un fait se mesure depuis l'instantané vérifié.
 
 Choix techniques (tranchés par Claude, signalés) : l'empreinte de la mémoire est dans l'état, sans nouveau type de fait ; la vérification relit la valeur en mémoire, faute de persistance ; aucune bibliothèque nouvelle.
 
