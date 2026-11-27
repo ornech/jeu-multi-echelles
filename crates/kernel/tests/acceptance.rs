@@ -6,6 +6,8 @@ mod anchored;
 mod common;
 mod market_steps;
 mod market_support;
+mod population_steps;
+mod population_support;
 mod rules;
 
 use std::collections::BTreeMap;
@@ -53,6 +55,8 @@ struct KernelWorld {
     rules: rules::Rules,
     /// Station market steps.
     markets: market_steps::Markets,
+    /// Population steps.
+    populations: population_steps::Populations,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -89,6 +93,7 @@ impl Default for KernelWorld {
             anchored: None,
             rules: rules::Rules::default(),
             markets: market_steps::Markets::default(),
+            populations: population_steps::Populations::default(),
         }
     }
 }

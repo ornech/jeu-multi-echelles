@@ -20,7 +20,6 @@ Fonctionnalité: Consommation d'un marché selon la population
     Et une ligne de textile au prix de 15000, de sensibilité de prix 100, qui produit 57000 par période
     Et une ligne de sucre au prix de 15000, de sensibilité de prix 300, qui produit 57000 par période
 
-  @wip
   Règle: La population qui consomme un bien fixe sa consommation de référence (CH-S1)
 
     @simplification
@@ -53,7 +52,6 @@ Fonctionnalité: Consommation d'un marché selon la population
       Quand une autre cohorte de 100 travailleurs est déclarée dans la station
       Alors la déclaration est refusée avec le motif "cohort_exists"
 
-  @wip
   Règle: La population ne change que par un mouvement enregistré (CH-S2)
 
     @simplification
@@ -78,7 +76,6 @@ Fonctionnalité: Consommation d'un marché selon la population
       Alors le mouvement de population est refusé avec le motif "cohort_insufficient_headcount"
       Et l'effectif des travailleurs est 40000
 
-  @wip
   Règle: Une station ne compte que les catégories de l'organisation au pouvoir (CH-S3)
 
     Exemple: Une catégorie de l'organisation au pouvoir est admise
@@ -90,7 +87,6 @@ Fonctionnalité: Consommation d'un marché selon la population
       Quand une cohorte de 100 mineurs est déclarée dans la station
       Alors la déclaration est refusée avec le motif "cohort_foreign_category"
 
-  @wip
   Règle: Une station peuplée a une ligne pour chaque bien consommé (CH-S4)
 
     Exemple: Une cohorte dont chaque bien a une ligne est admise

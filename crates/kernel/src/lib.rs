@@ -21,6 +21,7 @@ mod kernel;
 mod ledger;
 mod market;
 mod mine;
+mod population;
 mod protocol;
 mod query;
 mod regimes;
@@ -50,6 +51,7 @@ pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, Submi
 pub use ledger::{Ledger, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use market::{Market, MarketError, MarketLine};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
+pub use population::{Cohort, Population, PopulationError};
 pub use protocol::ParamSource;
 pub use query::{
     AuthorView, ClaimView, ContentView, EntryView, LogbookView, NamedEntity, ParamView,

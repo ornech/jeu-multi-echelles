@@ -216,6 +216,14 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "world.creation_reason.defined",
     "ledger.reason.defined",
     "market.good.defined",
+    "organization.declared",
+    "place.authority.declared",
+    "population.category.defined",
+    "population.consumption.defined",
+    "cohort.declared",
+    "cohort.members.moved",
+    "cohort.members.entered",
+    "cohort.members.left",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -413,6 +421,59 @@ pub enum FactPayload {
         unit: String,
         reason: String,
     },
+    /// `organization.declared` v1.
+    OrganizationDeclared {
+        organization: EntityId,
+        /// Identifier without spaces, never a displayed string (A12).
+        name: String,
+        organization_type: String,
+    },
+    /// `place.authority.declared` v1: the organization in power at a place.
+    PlaceAuthorityDeclared {
+        place: EntityId,
+        organization: String,
+    },
+    /// `population.category.defined` v1: `category` is the class code facts carry.
+    PopulationCategoryDefined {
+        category: i64,
+        designation: String,
+        organization: String,
+        reason: String,
+    },
+    /// `population.consumption.defined` v1: what 1 000 residents of a category consume of a
+    /// good per period.
+    PopulationConsumptionDefined {
+        category: i64,
+        good: i64,
+        per_thousand: i64,
+        period_ms: i64,
+        reason: String,
+    },
+    /// `cohort.declared` v1.
+    CohortDeclared {
+        cohort: EntityId,
+        station: EntityId,
+        category: i64,
+        headcount: i64,
+    },
+    /// `cohort.members.moved` v1: residents go from a cohort to another.
+    CohortMembersMoved {
+        from: EntityId,
+        to: EntityId,
+        count: i64,
+    },
+    /// `cohort.members.entered` v1: residents appear, under a ledger reason.
+    CohortMembersEntered {
+        cohort: EntityId,
+        count: i64,
+        ledger_reason: String,
+    },
+    /// `cohort.members.left` v1: residents vanish, under a ledger reason.
+    CohortMembersLeft {
+        cohort: EntityId,
+        count: i64,
+        ledger_reason: String,
+    },
     /// `region.checkpointed` v1 (kind `system`): the checkpoint of a region,
     /// last fact of its tick (JI-I10). `state_hash` is the SHA-256, in
     /// lowercase hexadecimal, of the canonical state alone (JI-I9, D4).
@@ -608,6 +669,57 @@ enum FactPayloadByType {
         unit: String,
         reason: String,
     },
+    #[serde(rename = "organization.declared")]
+    OrganizationDeclared {
+        organization: EntityId,
+        name: String,
+        organization_type: String,
+    },
+    #[serde(rename = "place.authority.declared")]
+    PlaceAuthorityDeclared {
+        place: EntityId,
+        organization: String,
+    },
+    #[serde(rename = "population.category.defined")]
+    PopulationCategoryDefined {
+        category: i64,
+        designation: String,
+        organization: String,
+        reason: String,
+    },
+    #[serde(rename = "population.consumption.defined")]
+    PopulationConsumptionDefined {
+        category: i64,
+        good: i64,
+        per_thousand: i64,
+        period_ms: i64,
+        reason: String,
+    },
+    #[serde(rename = "cohort.declared")]
+    CohortDeclared {
+        cohort: EntityId,
+        station: EntityId,
+        category: i64,
+        headcount: i64,
+    },
+    #[serde(rename = "cohort.members.moved")]
+    CohortMembersMoved {
+        from: EntityId,
+        to: EntityId,
+        count: i64,
+    },
+    #[serde(rename = "cohort.members.entered")]
+    CohortMembersEntered {
+        cohort: EntityId,
+        count: i64,
+        ledger_reason: String,
+    },
+    #[serde(rename = "cohort.members.left")]
+    CohortMembersLeft {
+        cohort: EntityId,
+        count: i64,
+        ledger_reason: String,
+    },
     #[serde(rename = "character.control.assigned")]
     CharacterControlAssigned {
         character: EntityId,
@@ -765,6 +877,14 @@ impl FactPayload {
             FactPayload::WorldCreationReasonDefined { .. } => "world.creation_reason.defined",
             FactPayload::LedgerReasonDefined { .. } => "ledger.reason.defined",
             FactPayload::MarketGoodDefined { .. } => "market.good.defined",
+            FactPayload::OrganizationDeclared { .. } => "organization.declared",
+            FactPayload::PlaceAuthorityDeclared { .. } => "place.authority.declared",
+            FactPayload::PopulationCategoryDefined { .. } => "population.category.defined",
+            FactPayload::PopulationConsumptionDefined { .. } => "population.consumption.defined",
+            FactPayload::CohortDeclared { .. } => "cohort.declared",
+            FactPayload::CohortMembersMoved { .. } => "cohort.members.moved",
+            FactPayload::CohortMembersEntered { .. } => "cohort.members.entered",
+            FactPayload::CohortMembersLeft { .. } => "cohort.members.left",
             FactPayload::EntityCreated { .. } => "entity.created",
             FactPayload::EntityDestroyed { .. } => "entity.destroyed",
             FactPayload::RegionIdBlockAssigned { .. } => "region.id_block_assigned",
@@ -829,7 +949,9 @@ impl FactPayload {
             | FactPayload::LogbookEntryCategoryDefined { reason, .. }
             | FactPayload::InterfaceTypeDefined { reason, .. }
             | FactPayload::LedgerReasonDefined { reason, .. }
-            | FactPayload::MarketGoodDefined { reason, .. } => Some(reason),
+            | FactPayload::MarketGoodDefined { reason, .. }
+            | FactPayload::PopulationCategoryDefined { reason, .. }
+            | FactPayload::PopulationConsumptionDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -856,6 +978,30 @@ impl FactPayload {
         )
     }
 
+    /// Whether this declares a part of the population of the starting state: what a genesis
+    /// admits of the population.
+    pub fn is_population_declaration(&self) -> bool {
+        matches!(
+            self,
+            FactPayload::OrganizationDeclared { .. }
+                | FactPayload::PlaceAuthorityDeclared { .. }
+                | FactPayload::PopulationCategoryDefined { .. }
+                | FactPayload::PopulationConsumptionDefined { .. }
+                | FactPayload::CohortDeclared { .. }
+        )
+    }
+
+    /// Whether the population component validates this fact: a declaration or a movement.
+    pub fn is_population(&self) -> bool {
+        self.is_population_declaration()
+            || matches!(
+                self,
+                FactPayload::CohortMembersMoved { .. }
+                    | FactPayload::CohortMembersEntered { .. }
+                    | FactPayload::CohortMembersLeft { .. }
+            )
+    }
+
     /// Whether the schema of this type lists `intent-validator` in
     /// `x-emitters`.
     pub fn is_emitted_by_intent_validator(&self) -> bool {
@@ -867,6 +1013,7 @@ impl FactPayload {
     pub fn is_emitted_by_world_engine(&self) -> bool {
         self.is_creation()
             || self.is_definition()
+            || self.is_population()
             || matches!(
                 self,
                 FactPayload::VesselDepartureOccurred { .. }

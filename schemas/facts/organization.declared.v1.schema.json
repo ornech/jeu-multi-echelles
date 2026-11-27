@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/organization.declared.v1.schema.json",
+  "title": "organization.declared",
+  "description": "Declaration of an organization.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "organization",
+    "name",
+    "organization_type"
+  ],
+  "properties": {
+    "organization": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Identifier of the organization."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique name, an identifier without spaces (A12)."
+    },
+    "organization_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Type of the organization."
+    }
+  }
+}

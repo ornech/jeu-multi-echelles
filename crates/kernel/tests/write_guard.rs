@@ -9,12 +9,13 @@ const ALLOWED: [&str; 3] = ["from_genesis", "submit_intent", "advance_to"];
 
 /// What marks a write to the log of the kernel, directly or through a private writer
 /// (white space removed: a chained call may span lines).
-const WRITES: [&str; 8] = [
+const WRITES: [&str; 9] = [
     "self.log.append",
     "record_creation",
     "record_definition",
     "record_component",
     "record_source",
+    "record_population",
     "admit_and_record",
     "self.reach(",
     "self.apply_genesis(",

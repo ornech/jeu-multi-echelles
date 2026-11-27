@@ -9,7 +9,7 @@ use crate::market_support::{self as support, Line, TICK_MS};
 use crate::{KernelWorld, assert_conforms_to_schema};
 
 /// One period of the scenarios: a week of the world.
-const PERIOD_MS: i64 = 7 * 24 * 3_600_000;
+pub const PERIOD_MS: i64 = 7 * 24 * 3_600_000;
 const STATION: i64 = 1;
 
 /// State of the market scenarios.
@@ -23,11 +23,19 @@ pub struct Markets {
     changes: Vec<(u64, i64, i64)>,
 }
 
-fn good(name: &str) -> i64 {
+pub fn good(name: &str) -> i64 {
     match name {
         "textile" => 1,
         "sucre" => 2,
         other => panic!("unknown good {other}"),
+    }
+}
+
+/// Gives the world a kernel with the market types and rules, once.
+pub fn ensure_market(world: &mut KernelWorld) {
+    if !world.markets.ready {
+        world.kernel = support::kernel_with(support::rules());
+        world.markets.ready = true;
     }
 }
 
@@ -52,10 +60,7 @@ fn common_data(world: &mut KernelWorld, step: &Step) {
     regex = r"^une ligne de (\w+) au prix de (\d+), de sensibilité de prix (\d+), qui produit (\d+) par période$"
 )]
 fn line(world: &mut KernelWorld, name: String, price: i64, sensitivity: i64, production: i64) {
-    if !world.markets.ready {
-        world.kernel = support::kernel_with(support::rules());
-        world.markets.ready = true;
-    }
+    ensure_market(world);
     let common = |title: &str| world.markets.common[title];
     let line = Line {
         station: STATION,

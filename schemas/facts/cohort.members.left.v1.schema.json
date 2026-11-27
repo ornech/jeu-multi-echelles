@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.members.left.v1.schema.json",
+  "title": "cohort.members.left",
+  "description": "Residents leave the world.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cohort",
+    "count",
+    "ledger_reason"
+  ],
+  "properties": {
+    "cohort": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cohort left."
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Residents leaving."
+    },
+    "ledger_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the destruction."
+    }
+  }
+}

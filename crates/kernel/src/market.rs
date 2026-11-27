@@ -8,6 +8,7 @@ use serde::{Serialize, Serializer};
 
 use crate::fact::{Fact, FactPayload};
 use crate::ledger::LedgerRegistry;
+use crate::population::Population;
 use crate::rule::{DeclaredFact, TypeRef};
 use crate::snapshot::{ApplyError, RegionState};
 use crate::time::TickDuration;
@@ -114,9 +115,9 @@ pub struct Market {
     lines: BTreeMap<(i64, i64), MarketLine>,
 }
 
-/// Canonical bytes accept text keys only: a map with composite keys is written as pairs.
-fn as_pairs<S: Serializer>(
-    map: &BTreeMap<(i64, i64), MarketLine>,
+/// Canonical bytes accept text keys only: a map with other keys is written as pairs.
+pub(crate) fn as_pairs<K: Serialize, V: Serialize, S: Serializer>(
+    map: &BTreeMap<K, V>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     serializer.collect_seq(map)
@@ -396,8 +397,9 @@ impl Market {
     }
 
     /// The earliest deadline reached at `tick`; at the same instant, the lowest station then
-    /// good.
-    pub(crate) fn next_due(&self, tick: u64) -> Option<ComponentFact> {
+    /// good. Its reference demand is the one the consuming cohorts give, or the one of the
+    /// line when the station has none.
+    pub(crate) fn next_due(&self, tick: u64, population: &Population) -> Option<ComponentFact> {
         let (deadline, (station, good), line) = self
             .lines
             .iter()
@@ -414,7 +416,12 @@ impl Market {
                     ("station", station),
                     ("good", good),
                     ("price", line.price),
-                    ("reference_demand", line.reference_demand),
+                    (
+                        "reference_demand",
+                        population
+                            .reference_demand(station, good)
+                            .unwrap_or(line.reference_demand),
+                    ),
                     ("reference_price", line.reference_price),
                     ("demand_sensitivity", line.demand_sensitivity),
                 ],

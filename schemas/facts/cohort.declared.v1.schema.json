@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.declared.v1.schema.json",
+  "title": "cohort.declared",
+  "description": "Declaration of a cohort: residents of one category in one station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cohort",
+    "station",
+    "category",
+    "headcount"
+  ],
+  "properties": {
+    "cohort": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Identifier of the cohort."
+    },
+    "station": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Station."
+    },
+    "category": {
+      "type": "integer",
+      "description": "Class code of the category."
+    },
+    "headcount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of residents, created under the population.initial ledger reason."
+    }
+  }
+}

@@ -13,6 +13,7 @@ use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::ledger::LedgerRegistry;
 use crate::market::{ComponentFact, Market, MarketError};
+use crate::population::{Population, PopulationError, Surroundings};
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal};
 #[cfg(feature = "test-support")]
@@ -46,6 +47,8 @@ pub enum SubmitError {
     FieldsMismatch,
     /// The station market refused the fact.
     Market(MarketError),
+    /// The population refused the fact.
+    Population(PopulationError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -70,8 +73,8 @@ pub struct Reactions {
 pub enum GenesisError {
     /// The log already holds facts: a genesis only starts an empty log.
     LogNotEmpty,
-    /// The fact is of no family a genesis admits: definition, creation, fact type, rule
-    /// or market line declaration.
+    /// The fact is of no family a genesis admits: definition, creation, fact type, rule,
+    /// market line declaration or population declaration.
     NotAGenesisFact { index: usize },
     /// A creation reason is defined with a reason other than the bootstrap one.
     ReasonNotBootstrap { index: usize },
@@ -85,12 +88,14 @@ pub enum GenesisError {
     },
     /// A creation fact was refused by the validator.
     Creation { index: usize, cause: CreationError },
-    /// A batch of types and rules (`index`: its first fact) or a market line was refused.
+    /// A batch of types and rules (`index`: its first fact), a market line or a population
+    /// declaration was refused.
     Submission { index: usize, cause: SubmitError },
 }
 
 impl GenesisError {
-    /// Code of the refusals `specs/noyau/marche-au-lancement.md` and the market name.
+    /// Code of the refusals `specs/noyau/marche-au-lancement.md`, the market and the
+    /// population name.
     pub fn code(&self) -> Option<&'static str> {
         match self {
             Self::Definition {
@@ -103,6 +108,10 @@ impl GenesisError {
             } => Some("market_good_exists"),
             Self::Submission {
                 cause: SubmitError::Market(error),
+                ..
+            } => Some(error.code()),
+            Self::Submission {
+                cause: SubmitError::Population(error),
                 ..
             } => Some(error.code()),
             _ => None,
@@ -148,8 +157,8 @@ impl Kernel {
 
     /// Production entry point for the first facts of a world: a new kernel
     /// whose log starts with `facts`, all at tick 0. Only definition facts,
-    /// creation facts, fact types, rules and market line declarations are
-    /// admitted; a creation reason is defined only with the bootstrap reason;
+    /// creation facts, fact types, rules, market line declarations and population
+    /// declarations are admitted; a creation reason is defined only with the bootstrap reason;
     /// each fact goes through its usual validator, consecutive types and rules
     /// as one batch. On the first refusal no kernel is returned (nothing is
     /// kept).
@@ -208,7 +217,10 @@ impl Kernel {
         {
             return Err(GenesisError::ReasonNotAdmitted { index });
         }
-        if payload.is_definition() {
+        if payload.is_population_declaration() {
+            self.record_population(0, payload)
+                .map_err(|cause| GenesisError::Submission { index, cause })?;
+        } else if payload.is_definition() {
             self.record_definition(0, payload)
                 .map_err(|cause| GenesisError::Definition { index, cause })?;
         } else if payload.is_creation() {
@@ -276,6 +288,31 @@ impl Kernel {
         self.apply_rules(&mut book, &mut market, &registry, &fact_id)
             .map_err(SubmitError::Log)?;
         Ok(fact_id)
+    }
+
+    /// Records a population fact at `tick`, emitted by the world engine, once the component
+    /// accepts it (specs/noyau/cohortes.md, section 3.4).
+    fn record_population(
+        &mut self,
+        tick: u64,
+        payload: FactPayload,
+    ) -> Result<String, SubmitError> {
+        let market = self.market();
+        let catalog = Catalog::from_log(&self.log);
+        let entities = creation::known(&self.log);
+        let around = Surroundings {
+            market: &market,
+            catalog: &catalog,
+            entities: &entities,
+        };
+        self.population()
+            .check(&payload, &around)
+            .map_err(SubmitError::Population)?;
+        let fact = self
+            .log
+            .append(tick, None, payload)
+            .map_err(SubmitError::Log)?;
+        Ok(fact.id().to_string())
     }
 
     pub fn fact_log(&self) -> &FactLog {
@@ -444,7 +481,9 @@ impl Kernel {
         self.reach(tick).map_err(SubmitError::Log)?;
         // Every world fact goes through the protocol of the robot, creation
         // facts included: `react` decides, by its exhaustive match.
-        let id = if payload.is_definition() {
+        let id = if payload.is_population() {
+            self.record_population(tick, payload)?
+        } else if payload.is_definition() {
             self.record_definition(tick, payload)
                 .map_err(SubmitError::Definition)?
                 .id()
@@ -531,12 +570,14 @@ impl Kernel {
     /// Runs the deadlines reached at `tick`: called before any write at that tick.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
         let mut market = self.market();
-        if market.next_due(tick).is_none() {
+        // No rule emits a population fact: it does not change along these deadlines.
+        let population = self.population();
+        if market.next_due(tick, &population).is_none() {
             return Ok(());
         }
         let mut book = Rulebook::from_facts(self.log.iter());
         let registry = self.ledger_registry();
-        while let Some(due) = market.next_due(tick) {
+        while let Some(due) = market.next_due(tick, &population) {
             let id = self.record_component(&mut market, due)?;
             self.apply_rules(&mut book, &mut market, &registry, &id)?;
         }
@@ -545,6 +586,10 @@ impl Kernel {
 
     fn market(&self) -> Market {
         Market::from_facts(self.log.iter()).expect("only accepted facts are recorded")
+    }
+
+    fn population(&self) -> Population {
+        Population::from_facts(self.log.iter()).expect("only accepted facts are recorded")
     }
 
     fn record_component(
@@ -694,6 +739,14 @@ impl Kernel {
             | FactPayload::WorldCreationReasonDefined { .. }
             | FactPayload::LedgerReasonDefined { .. }
             | FactPayload::MarketGoodDefined { .. }
+            | FactPayload::OrganizationDeclared { .. }
+            | FactPayload::PlaceAuthorityDeclared { .. }
+            | FactPayload::PopulationCategoryDefined { .. }
+            | FactPayload::PopulationConsumptionDefined { .. }
+            | FactPayload::CohortDeclared { .. }
+            | FactPayload::CohortMembersMoved { .. }
+            | FactPayload::CohortMembersEntered { .. }
+            | FactPayload::CohortMembersLeft { .. }
             | FactPayload::RobotModelVersionInstalled { .. }
             | FactPayload::EntityCreated { .. }
             | FactPayload::EntityDestroyed { .. }

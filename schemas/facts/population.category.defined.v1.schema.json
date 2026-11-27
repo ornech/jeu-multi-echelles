@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/population.category.defined.v1.schema.json",
+  "title": "population.category.defined",
+  "description": "Definition of a social category of population.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "designation",
+    "organization",
+    "reason"
+  ],
+  "properties": {
+    "category": {
+      "type": "integer",
+      "description": "Class code of the category."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "organization": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the organization that defines the category."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

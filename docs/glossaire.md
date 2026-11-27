@@ -573,3 +573,17 @@ Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md`.
 | motif comptable (motif nommé d'une création ou d'une destruction de quantités, défini en données) | `ledger reason` |
 | règle active (règle désignée en données, par sa clé et sa version, pour entrer au lancement) | `active rule` |
 | ligne de départ (ligne de marché de l'état initial, déclarée à l'amorçage) | `starting line` |
+
+## Population
+
+Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.
+
+| Français | Anglais |
+| --- | --- |
+| population d'une région (état tenu par le composant : organisations, catégories, cohortes) | `Population` |
+| organisation au pouvoir (organisation qui exerce le pouvoir sur un lieu, distincte de son propriétaire) | `PlaceAuthority` |
+| catégorie de population (catégorie sociale définie par une organisation) | `PopulationCategory` |
+| effectif (nombre entier d'habitants d'une cohorte) | `headcount` |
+| consommation par habitant (quantité d'un bien pour 1 000 habitants et par période) | `PerCapitaConsumption` |
+| cohorte consommatrice (cohorte dont la catégorie déclare une consommation du bien) | `consuming cohort` |
+| mouvement de population (déplacement, entrée ou sortie d'habitants) | `PopulationMovement` |

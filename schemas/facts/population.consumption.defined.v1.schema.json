@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/population.consumption.defined.v1.schema.json",
+  "title": "population.consumption.defined",
+  "description": "What the residents of a category consume of a good.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "good",
+    "per_thousand",
+    "period_ms",
+    "reason"
+  ],
+  "properties": {
+    "category": {
+      "type": "integer",
+      "description": "Class code of the category."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "per_thousand": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Quantity for 1000 residents and per period, in the unit of the good."
+    },
+    "period_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Period, in milliseconds of the world."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}
