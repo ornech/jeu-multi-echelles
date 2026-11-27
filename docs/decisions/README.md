@@ -116,6 +116,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-donnees-du-monde-dans-postgresql.md | Catalogue, monde de référence et marché dans PostgreSQL, alimentés depuis des fichiers (modifie aucune-donnee-du-monde §4) | proposée |
 | 2026-11-27-marche-de-depart-a-l-amorcage.md | Le marché de départ entre au lancement ; départ déséquilibré (modifie aucune-donnee-du-monde, amorçage) | proposée |
 | 2026-11-27-minimum-vital-des-stations.md | Une station produit son minimum vital (vivres, eau, énergie) ; le reste est importé par transport ; le blocus est une graine | proposée |
+| 2026-11-27-graines-ordres-obeissance-et-blocus.md | Un ordre et une mutinerie sont des graines ; les exécutants PNJ obéissent ; étape « maintenir » ; règles du blocus (modifie delegation-ordres et mecanisme-graines) | proposée |
 | 2026-11-27-reports-avant-porte-g2.md | Courbes avant G2 ; cohortes et Monte-Carlo en phase 3, convertisseur de format à la première version 2 | acceptée |
 | 2026-11-27-franchissement-porte-g2.md | Franchissement de la porte G2 : preuve par motif, mutations, réserves, restes de la phase 2 avec destination | acceptée |
 | 2026-11-27-dependances-du-stockage-du-monde.md | Dépendances du crate world_db : postgres et sha2 | proposée |
