@@ -31,7 +31,8 @@ pub(crate) struct LiveState {
     /// Positions of the entries of each logbook, in recording order.
     logbooks: BTreeMap<EntityId, Vec<usize>>,
     /// Stations changed since their population checks last passed (section 3.4). A cache of
-    /// what is left to check: every other station passes them.
+    /// what is left to check: every other station passes them once the deadlines reached are
+    /// run, as they are before any write.
     unsettled: BTreeSet<EntityId>,
 }
 
@@ -50,12 +51,6 @@ impl LiveState {
         self.population.follow(fact);
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
-        // A line that opens or moves its deadline changes what its station must satisfy.
-        if let FactPayload::Declared(declared) = fact.payload()
-            && let Some(station) = Market::station_rescheduled(declared)
-        {
-            self.unsettled.insert(station);
-        }
     }
 
     pub(crate) fn intent(&self, id: &str) -> Option<usize> {
@@ -316,8 +311,7 @@ mod probe {
                 ("population indexes", live.population.indexes_hold()),
                 (
                     "settled stations",
-                    live.population
-                        .settled_stations_pass(&live.market, &live.unsettled),
+                    live.population.settled_stations_pass(&live.unsettled),
                 ),
             ];
             match checks.iter().find(|(_, holds)| !holds) {

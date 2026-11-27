@@ -6,7 +6,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use serde::{Serialize, Serializer};
 
-use crate::fact::{EntityId, Fact, FactPayload};
+use crate::fact::{Fact, FactPayload};
 use crate::ledger::LedgerRegistry;
 use crate::population::Population;
 use crate::rule::{DeclaredFact, TypeRef};
@@ -217,15 +217,6 @@ impl Market {
     pub(crate) fn follow(&mut self, fact: &Fact) {
         self.record_fact(fact)
             .expect("only accepted facts are recorded");
-    }
-
-    /// The station whose line a fact opens or reschedules.
-    pub(crate) fn station_rescheduled(fact: &DeclaredFact) -> Option<EntityId> {
-        if ![LINE_DECLARED, PERIOD_DUE].contains(&fact.fact.name.as_str()) {
-            return None;
-        }
-        let station = field(fact, "station").ok()?;
-        u64::try_from(station).ok().map(EntityId)
     }
 
     fn record_fact(&mut self, fact: &Fact) -> Result<(), MarketError> {

@@ -76,38 +76,6 @@ fn refused(kernel: &mut Kernel, tick: u64, fact: kernel::FactPayload) -> &'stati
 }
 
 #[test]
-fn em_t08_deadlines_moved_apart_refuse_the_next_population_fact() {
-    // Station 1 consumes two goods at periods of 2 and 4 ticks: same first deadline only.
-    let mut kernel = two_stations(&[(1, 1, 2), (1, 2, 4), (2, 1, 2)]);
-    let society = [
-        consumption(1, 1, 1_000, 2 * TICK_MS),
-        consumption(1, 2, 1_000, 4 * TICK_MS),
-        consumption(2, 1, 1_000, 2 * TICK_MS),
-        cohort(101, 1, 1, 100),
-        cohort(202, 2, 2, 100),
-        entered(202, 1),
-    ];
-    for fact in society {
-        record(&mut kernel, 0, fact).expect("accepted while the deadlines coincide");
-    }
-    // Tick 2: the lines of station 1 move to ticks 4 and 6. The next population fact is
-    // refused, even though it concerns station 2, and so are those after it.
-    for _ in 0..2 {
-        assert_eq!(
-            refused(&mut kernel, 2, entered(202, 1)),
-            "cohort_deadline_mismatch"
-        );
-    }
-    // Tick 4: both lines of station 1 are due at tick 6 again.
-    kernel.advance_to(4).expect("a later tick");
-    record(&mut kernel, 4, entered(202, 1)).expect("the deadlines coincide again");
-    assert_eq!(
-        refused(&mut kernel, 6, entered(101, 1)),
-        "cohort_deadline_mismatch"
-    );
-}
-
-#[test]
 fn em_t08_a_definition_is_judged_on_every_station_it_reaches() {
     let mut kernel = two_stations(&[(1, 1, 2), (1, 2, 2), (2, 2, 2)]);
     // Station 1 consumes with departure data; category 2 has none and lives in both stations.

@@ -1,5 +1,5 @@
 //! Technical guarantees of the cohorts (`specs/noyau/cohortes.md`, section 5, CH-T02, CH-T03
-//! and CH-T05 to CH-T08); the other criteria belong to the loader and the database. Every name
+//! and CH-T05 to CH-T09); the other criteria belong to the loader and the database. Every name
 //! and value here is test data.
 
 mod market_support;
@@ -206,6 +206,53 @@ fn refused(kernel: &mut Kernel, fact: FactPayload, code: &str) {
         other => panic!("{fact:?}: {other:?}"),
     }
     assert_eq!(kernel.fact_log(), &before);
+}
+
+/// CH-T09 (CH-I10): the goods consumed in a station share one period, even while the deadlines
+/// of its lines still coincide.
+#[test]
+fn ch_t09_a_station_consumes_all_its_goods_at_one_period() {
+    let mut kernel = kernel_with(rules());
+    define_population_reasons(&mut kernel);
+    for fact in [place(1), place(2), good(1), good(2)] {
+        record(&mut kernel, 0, fact).expect("accepted");
+    }
+    // Good 2 has twice the period of good 1 in station 1, with the same first deadline;
+    // station 2 has only good 2.
+    for (station, good, period_ms) in [(1, 1, PERIOD), (1, 2, 2 * PERIOD), (2, 2, 2 * PERIOD)] {
+        let line = Line {
+            period_ms,
+            ..line(station, good)
+        };
+        declare(&mut kernel, 0, &line).expect("accepted line");
+    }
+    for fact in [
+        organization(35, ORGANIZATION),
+        authority(1, ORGANIZATION),
+        authority(2, ORGANIZATION),
+        category(1, ORGANIZATION),
+        category(2, ORGANIZATION),
+        category(3, ORGANIZATION),
+        consumption(1, 1, 10, PERIOD),
+        consumption(2, 2, 10, 2 * PERIOD),
+        cohort(101, 1, 1, 50),
+    ] {
+        record(&mut kernel, 0, fact).expect("accepted");
+    }
+    // A second category of the station, then a second good of the category already there.
+    let k = &mut kernel;
+    refused(k, cohort(102, 1, 2, 50), "cohort_period_mismatch");
+    refused(
+        k,
+        consumption(1, 2, 10, 2 * PERIOD),
+        "cohort_period_mismatch",
+    );
+    // Another station keeps its own period.
+    record(k, 0, cohort(202, 2, 2, 50)).expect("accepted");
+    // A category that consumes both goods enters no station.
+    record(k, 0, consumption(3, 1, 10, PERIOD)).expect("accepted");
+    record(k, 0, consumption(3, 2, 10, 2 * PERIOD)).expect("accepted");
+    refused(k, cohort(103, 1, 3, 1), "cohort_period_mismatch");
 }
 
 /// CH-T05: every refusal of section 3.4, the state unchanged.

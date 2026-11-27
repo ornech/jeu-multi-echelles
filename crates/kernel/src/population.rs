@@ -433,15 +433,19 @@ impl Population {
         Ok(())
     }
 
-    /// In each station, the consumed lines reach their deadlines together.
+    /// In each station, the consumed goods share one period and their lines reach their
+    /// deadlines together.
     fn deadlines_match(&self, market: &Market) -> Result<(), PopulationError> {
         let stations: BTreeSet<EntityId> = self.cohorts.values().map(|c| c.station).collect();
         for station in stations {
             let Ok(number) = i64::try_from(station.0) else {
                 continue;
             };
-            let deadlines: BTreeSet<Option<i64>> = self
-                .consumed_in(station)
+            let consumed = self.consumed_in(station);
+            if consumed.values().collect::<BTreeSet<_>>().len() > 1 {
+                return Err(PopulationError::PeriodMismatch);
+            }
+            let deadlines: BTreeSet<Option<i64>> = consumed
                 .keys()
                 .filter_map(|good| market.line(number, *good))
                 .map(|line| line.next_deadline_ms)
@@ -1041,13 +1045,11 @@ impl Population {
         residents == self.residents && assessed == self.assessed && born == self.born
     }
 
-    /// Whether every station outside `unsettled` passes the checks of the population.
+    /// Whether every station outside `unsettled` passes the demand and departure checks. Its
+    /// deadlines are not looked at: an advance stopped by a failed write leaves them apart
+    /// until the next one, which runs before any check.
     #[cfg(feature = "test-support")]
-    pub(crate) fn settled_stations_pass(
-        &self,
-        market: &Market,
-        unsettled: &BTreeSet<EntityId>,
-    ) -> bool {
+    pub(crate) fn settled_stations_pass(&self, unsettled: &BTreeSet<EntityId>) -> bool {
         let settled = self
             .residents
             .keys()
@@ -1055,9 +1057,7 @@ impl Population {
             .copied()
             .collect();
         let part = self.excerpt(&settled);
-        part.demands_fit().is_ok()
-            && part.departures_whole().is_ok()
-            && part.deadlines_match(market).is_ok()
+        part.demands_fit().is_ok() && part.departures_whole().is_ok()
     }
 
     /// Applies an accepted fact.
