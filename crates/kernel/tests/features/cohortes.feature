@@ -21,6 +21,7 @@ Fonctionnalité: Consommation d'un marché selon la population
     Et une ligne de sucre au prix de 15000, de sensibilité de prix 300, qui produit 57000 par période
 
   Règle: La population qui consomme un bien fixe sa consommation de référence (CH-S1)
+    # Validée par JF le 2026-11-27
 
     @simplification
     Exemple: La somme des cohortes remplace la valeur de la ligne
@@ -53,6 +54,7 @@ Fonctionnalité: Consommation d'un marché selon la population
       Alors la déclaration est refusée avec le motif "cohort_exists"
 
   Règle: La population ne change que par un mouvement enregistré (CH-S2)
+    # Validée par JF le 2026-11-27
 
     @simplification
     Exemple: Une arrivée compte à l'échéance suivante
@@ -77,6 +79,7 @@ Fonctionnalité: Consommation d'un marché selon la population
       Et l'effectif des travailleurs est 40000
 
   Règle: Une station ne compte que les catégories de l'organisation au pouvoir (CH-S3)
+    # Validée par JF le 2026-11-27
 
     Exemple: Une catégorie de l'organisation au pouvoir est admise
       Quand une cohorte de 100 travailleurs est déclarée dans la station
@@ -88,6 +91,7 @@ Fonctionnalité: Consommation d'un marché selon la population
       Alors la déclaration est refusée avec le motif "cohort_foreign_category"
 
   Règle: Une station peuplée a une ligne pour chaque bien consommé (CH-S4)
+    # Validée par JF le 2026-11-27
 
     Exemple: Une cohorte dont chaque bien a une ligne est admise
       Quand une cohorte de 100 cadres est déclarée dans la station

@@ -20,6 +20,7 @@ Fonctionnalité: Départ des habitants privés
       | cadres       | 1700    | 1700  |
 
   Règle: La privation mesure la part du besoin non consommée (DP-S1)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné ces paramètres de départ
@@ -71,6 +72,7 @@ Fonctionnalité: Départ des habitants privés
       Alors la déclaration est refusée avec le motif "population_bad_weight"
 
   Règle: Au-delà de son seuil, une cohorte perd des membres à chaque période (DP-S2)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné ces paramètres de départ
@@ -110,6 +112,7 @@ Fonctionnalité: Départ des habitants privés
       Et l'effectif des cadres est 9942
 
   Règle: Les troubles commencent avant les départs (DP-S3)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné ces paramètres de départ
@@ -135,6 +138,7 @@ Fonctionnalité: Départ des habitants privés
       Alors le niveau de troubles des travailleurs est 0
 
   Règle: Le manque pèse d'abord sur les derniers servis (DP-S4)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné ces paramètres de départ
@@ -165,6 +169,7 @@ Fonctionnalité: Départ des habitants privés
       Et la privation des travailleurs est 0
 
   Règle: Les départs peuvent en entraîner d'autres (DP-S5)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné des poids égaux pour le textile et le sucre
