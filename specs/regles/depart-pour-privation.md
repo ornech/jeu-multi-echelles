@@ -1,6 +1,6 @@
 # Règle : départ d'une cohorte pour privation
 
-- Statut : proposée (rédigée par Claude sur les réponses de JF du 2026-11-27 ; à valider)
+- Statut : validée par JF le 2026-11-27, avec la modification sur la production acceptée le même jour
 - Date : 2026-11-27
 - Porte visée : G3 ; ne compte pour aucune porte tant qu'aucun cas historique n'y est rattaché
 - Suppose : `specs/noyau/cohortes.md` (à coder d'abord), `specs/noyau/marche-de-station.md`
@@ -29,12 +29,12 @@ Toutes les proportions sont des entiers en pour mille. Chaque quotient est arron
 
 ### Entrée : la privation (calculée par le composant)
 
-1. Pour chaque bien consommé par une catégorie et ayant une ligne de marché dans la station : le besoin d'un rang est la somme des `effectif × quantité pour 1 000 habitants` de ses cohortes.
+1. Pour chaque bien consommé par une catégorie (il a toujours une ligne dans la station) : le besoin d'un rang est la somme des `effectif × quantité pour 1 000 habitants` de ses cohortes.
 2. La quantité consommée par la station pendant la période sert les rangs de service dans l'ordre croissant : chaque rang reçoit au plus son besoin. Les cohortes d'un même rang subissent la même privation.
 3. Privation du bien : `1000 × (besoin − reçu) / besoin`, nulle si le besoin est nul.
 4. Privation H de la cohorte : moyenne des privations par bien, pondérée par les poids de sa catégorie ; nulle si la somme des poids est nulle.
 
-Un bien sans ligne dans la station n'entre pas dans la moyenne. Un bien sans poids déclaré pèse 0. Une baisse d'achat due au prix compte comme une privation (JF, 2026-11-27).
+Un bien ni produit ni en stock manque donc entièrement. Un bien sans poids déclaré pèse 0. Une baisse d'achat due au prix compte comme une privation (JF, 2026-11-27).
 
 ### Formule (règle `cohort_departure`)
 

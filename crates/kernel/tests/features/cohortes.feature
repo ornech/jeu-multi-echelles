@@ -1,8 +1,8 @@
 # language: fr
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9. Origine : specs/noyau/cohortes.md
-# (proposée). Source de la forme de calcul : aucune ; sourçage écarté par JF le 2026-11-27 (DÉCISION DE CONCEPTION).
+# (validée par JF le 2026-11-27). Source de la forme de calcul : aucune ; sourçage écarté par JF le 2026-11-27 (DÉCISION DE CONCEPTION).
 # Effectifs, quantités, prix et durées des exemples : CHOIX FICTIF. Une période dure une semaine du monde.
-# JF ajoute la marque de validation après relecture.
+# Scénarios validés par JF le 2026-11-27 ; la marque de validation suit le code et ses mutations.
 
 Fonctionnalité: Consommation d'un marché selon la population
   Les cohortes d'une station fixent la consommation de référence de son marché ; leurs effectifs ne changent que
@@ -17,6 +17,8 @@ Fonctionnalité: Consommation d'un marché selon la population
       | catégorie    | textile | sucre |
       | travailleurs | 1000    | 1500  |
       | cadres       | 1700    | 1700  |
+    Et une ligne de textile au prix de 15000, de sensibilité de prix 100, qui produit 57000 par période
+    Et une ligne de sucre au prix de 15000, de sensibilité de prix 300, qui produit 57000 par période
 
   @wip
   Règle: La population qui consomme un bien fixe sa consommation de référence (CH-S1)
@@ -25,20 +27,17 @@ Fonctionnalité: Consommation d'un marché selon la population
     Exemple: La somme des cohortes remplace la valeur de la ligne
       Étant donné une cohorte de 40000 travailleurs dans la station
       Et une cohorte de 10000 cadres dans la station
-      Et une ligne de textile au prix de 15000, de sensibilité de prix 100, qui produit 57000 par période
       Quand le temps du monde avance de 1 périodes
       Alors la consommation de référence du textile à cette échéance est 57000
 
     @simplification
     Exemple: Sans cohorte, la ligne garde sa valeur
-      Étant donné une ligne de textile au prix de 15000, de sensibilité de prix 100, qui produit 57000 par période
       Quand le temps du monde avance de 1 périodes
       Alors la consommation de référence du textile à cette échéance est 60000
 
     @simplification
     Exemple: Une station vidée de ses habitants ne consomme plus
       Étant donné une cohorte de 0 travailleurs dans la station
-      Et une ligne de textile au prix de 15000, de sensibilité de prix 100, qui produit 57000 par période
       Quand le temps du monde avance de 1 périodes
       Alors la consommation de référence du textile à cette échéance est 0
 
@@ -46,7 +45,6 @@ Fonctionnalité: Consommation d'un marché selon la population
     Exemple: Un seul arrondi, sur la somme
       Étant donné une cohorte de 1 travailleurs dans la station
       Et une cohorte de 1 cadres dans la station
-      Et une ligne de sucre au prix de 15000, de sensibilité de prix 300, qui produit 57000 par période
       Quand le temps du monde avance de 1 périodes
       Alors la consommation de référence du sucre à cette échéance est 3
 
@@ -62,7 +60,6 @@ Fonctionnalité: Consommation d'un marché selon la population
     Exemple: Une arrivée compte à l'échéance suivante
       Étant donné une cohorte de 40000 travailleurs dans la station
       Et une cohorte de 10000 cadres dans la station
-      Et une ligne de textile au prix de 15000, de sensibilité de prix 100, qui produit 57000 par période
       Et l'arrivée de 1000 travailleurs
       Quand le temps du monde avance de 1 périodes
       Alors la consommation de référence du textile à cette échéance est 58000
@@ -93,3 +90,14 @@ Fonctionnalité: Consommation d'un marché selon la population
       Quand une cohorte de 100 mineurs est déclarée dans la station
       Alors la déclaration est refusée avec le motif "cohort_foreign_category"
 
+  @wip
+  Règle: Une station peuplée a une ligne pour chaque bien consommé (CH-S4)
+
+    Exemple: Une cohorte dont chaque bien a une ligne est admise
+      Quand une cohorte de 100 cadres est déclarée dans la station
+      Alors l'effectif des cadres est 100
+
+    Exemple: Une cohorte dont un bien n'a pas de ligne est refusée
+      Étant donné des foreurs de l'organisation qui consomment un bien sans ligne
+      Quand une cohorte de 100 foreurs est déclarée dans la station
+      Alors la déclaration est refusée avec le motif "cohort_missing_line"

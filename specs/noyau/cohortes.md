@@ -1,6 +1,6 @@
 # Composant : cohortes et consommation de référence
 
-- Statut : proposée (rédigée par Claude sur les réponses de JF du 2026-11-27 ; à valider)
+- Statut : validée par JF le 2026-11-27, avec la modification sur la production acceptée le même jour
 - Date : 2026-11-27
 - Porte visée : G3 (premier incrément des exigences A3 ; A5 non couverte)
 - Suppose : `specs/noyau/marche-de-station.md`, `specs/noyau/marche-au-lancement.md`, `specs/noyau/conservation.md`
@@ -102,6 +102,7 @@ Ordre d'amorçage, inséré dans celui de `specs/noyau/marche-au-lancement.md` :
 | `cohort_exists` | identifiant déjà pris, ou seconde cohorte de la même catégorie dans la station |
 | `cohort_unknown_station` | station, ou lieu d'un pouvoir, qui n'est pas un lieu créé |
 | `cohort_foreign_category` | catégorie d'une autre organisation que celle au pouvoir, ou station sans organisation au pouvoir |
+| `cohort_missing_line` | un bien consommé par la catégorie n'a pas de ligne dans la station, à la déclaration d'une cohorte ou d'une consommation |
 | `cohort_period_mismatch` | une cohorte consommatrice et une ligne de la station n'ont pas la même période |
 | `cohort_unknown` | mouvement d'une cohorte inconnue |
 | `cohort_bad_count` | effectif déclaré négatif, ou mouvement d'un nombre nul ou négatif |
@@ -135,6 +136,7 @@ Réponses de JF du 2026-11-27 : le joueur n'accède jamais aux données d'une co
 - **CH-I5** L'ordre de déclaration des cohortes ne change pas la consommation de référence.
 - **CH-I6** Aucun nom de catégorie ni d'organisation de la section 3.1 dans le code hors tests.
 - **CH-I8** La catégorie de chaque cohorte relève de l'organisation au pouvoir dans sa station.
+- **CH-I9** Dans chaque station peuplée, chaque bien consommé a une ligne ; sa production peut être nulle (JF, 2026-11-27 : la station doit produire ce que ses habitants consomment).
 - **CH-I7** Aucun fait de population n'est de nature `perception` : aucune donnée de cohorte n'atteint un personnage par ce composant.
 
 ## 5. Critères d'acceptation
@@ -150,14 +152,14 @@ Réponses de JF du 2026-11-27 : le joueur n'accède jamais aux données d'une co
 | CH-T07 | section 3.3 | Le garde d'écriture n'admet aucune écriture publique de mouvement. | négatif |
 | CH-T08 | CH-I7 | Le schéma de chaque fait de population n'admet que la nature `world`. | négatif |
 
-Les scénarios CH-S1 à CH-S3 portent la consommation de référence, les mouvements et les catégories de l'organisation au pouvoir. CH-I8 est couvert par CH-S3 et CH-T05.
+Les scénarios CH-S1 à CH-S4 portent la consommation de référence, les mouvements, les catégories de l'organisation au pouvoir et les lignes exigées. CH-I8 et CH-I9 sont couverts par CH-S3, CH-S4 et CH-T05.
 
 ## 6. Cas limites
 
 | Cas | Traitement |
 | --- | --- |
 | toutes les cohortes consommatrices à zéro | consommation de référence nulle ; le prix suit la règle |
-| cohorte dans une station sans marché | elle existe, sans effet |
+| station sans marché | seules les cohortes d'une catégorie sans consommation y sont admises |
 | catégorie sans consommation | ses cohortes ne sont consommatrices d'aucun bien |
 | mouvement à zéro après le départ de tous | la cohorte reste, d'effectif nul |
 
