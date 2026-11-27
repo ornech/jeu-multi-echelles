@@ -1,5 +1,6 @@
-//! Builds the facts from validated data: definition facts, then creation
-//! facts. Pure: no disk, no clock, no randomness; same data, same facts.
+//! Builds the facts from validated data: definition facts, ledger reasons, goods, fact
+//! types and rules, creation facts, then market lines. Pure: no disk, no clock, no
+//! randomness; same data, same facts.
 
 use std::collections::BTreeMap;
 
@@ -7,6 +8,7 @@ use kernel::{BOOTSTRAP_REASON, FactPayload};
 use serde_json::{Value, json};
 
 use crate::error::{Cause, LoadError};
+use crate::market;
 use crate::sources::{Sources, Table};
 
 const EMPTY: &[Value] = &[];
@@ -20,34 +22,37 @@ fn file<'a>(map: &'a BTreeMap<String, Table>, name: &str) -> &'a str {
 }
 
 /// A malformed value, located by table and row.
-struct Row<'a> {
-    file: &'a str,
-    line: usize,
-    row: &'a Value,
+pub(crate) struct Row<'a> {
+    pub(crate) file: &'a str,
+    pub(crate) line: usize,
+    pub(crate) row: &'a Value,
 }
 
 impl Row<'_> {
-    fn bad(&self, col: &str) -> LoadError {
+    pub(crate) fn bad(&self, col: &str) -> LoadError {
         LoadError::at(Cause::FactMalformed, self.file, Some(self.line), Some(col))
     }
 
-    fn text(&self, col: &str) -> Result<String, LoadError> {
+    pub(crate) fn text(&self, col: &str) -> Result<String, LoadError> {
         self.row[col]
             .as_str()
             .map(str::to_string)
             .ok_or_else(|| self.bad(col))
     }
 
-    fn id(&self, col: &str) -> Result<u64, LoadError> {
+    pub(crate) fn id(&self, col: &str) -> Result<u64, LoadError> {
         self.row[col].as_u64().ok_or_else(|| self.bad(col))
     }
 
-    fn number(&self, col: &str) -> Result<u64, LoadError> {
+    pub(crate) fn number(&self, col: &str) -> Result<u64, LoadError> {
         self.id(col)
     }
 }
 
-fn each<'a>(map: &'a BTreeMap<String, Table>, name: &'a str) -> impl Iterator<Item = Row<'a>> + 'a {
+pub(crate) fn each<'a>(
+    map: &'a BTreeMap<String, Table>,
+    name: &'a str,
+) -> impl Iterator<Item = Row<'a>> + 'a {
     let f = file(map, name);
     rows(map, name).iter().enumerate().map(move |(i, row)| Row {
         file: f,
@@ -56,7 +61,7 @@ fn each<'a>(map: &'a BTreeMap<String, Table>, name: &'a str) -> impl Iterator<It
     })
 }
 
-fn same(row: &Value, col: &str, value: &str) -> bool {
+pub(crate) fn same(row: &Value, col: &str, value: &str) -> bool {
     row[col].as_str() == Some(value)
 }
 
@@ -72,7 +77,7 @@ fn admitted_at_genesis(r: &Row) -> Result<bool, LoadError> {
     }
 }
 
-fn typed(fact_type: &str, payload: Value) -> Result<FactPayload, LoadError> {
+pub(crate) fn typed(fact_type: &str, payload: Value) -> Result<FactPayload, LoadError> {
     FactPayload::deserialize_typed(fact_type, 1, &payload)
         .map_err(|_| LoadError::new(Cause::FactMalformed))
 }
@@ -246,7 +251,7 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
 }
 
 /// Rows of a world table by ascending id.
-fn by_id<'a>(w: &'a BTreeMap<String, Table>, name: &'a str) -> Vec<Row<'a>> {
+pub(crate) fn by_id<'a>(w: &'a BTreeMap<String, Table>, name: &'a str) -> Vec<Row<'a>> {
     let mut v: Vec<Row> = each(w, name).collect();
     v.sort_by_key(|r| r.row["id"].as_u64());
     v
@@ -363,7 +368,8 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
     Ok(out)
 }
 
-/// Definition facts, then creation facts, in the order the kernel expects.
+/// The facts of the genesis, in the order the kernel expects
+/// (specs/noyau/marche-au-lancement.md, section 3.2).
 pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     // The reason of the genesis facts is the first one the catalogue marks as
     // admitted at genesis (never chosen by its name).
@@ -375,6 +381,10 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     }
     let reason = reason.ok_or_else(|| LoadError::new(Cause::NoCreationReason))?;
     let mut facts = definitions(src, &reason)?;
+    facts.extend(market::ledger_reasons(src, &reason)?);
+    facts.extend(market::goods(src, &reason)?);
+    facts.extend(market::rules(src)?);
     facts.extend(creations(src, &reason)?);
+    facts.extend(market::lines(src)?);
     Ok(facts)
 }

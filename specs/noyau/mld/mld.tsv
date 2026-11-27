@@ -83,6 +83,8 @@ MODÈLE_D_ÉQUIPEMENT	id modèle d équipement	!		primary_key	True
 MODÈLE_D_ÉQUIPEMENT	désignation			normal_attribute	False					
 MODÈLE_D_ÉQUIPEMENT	catégorie de système			normal_attribute	False					
 MODÈLE_D_ÉQUIPEMENT	état initial			normal_attribute	False					
+MOTIF_COMPTABLE	id motif comptable	!		primary_key	True					
+MOTIF_COMPTABLE	désignation			normal_attribute	False					
 MOTIF_DE_CRÉATION	id motif	!		primary_key	True					
 MOTIF_DE_CRÉATION	désignation			normal_attribute	False					
 MOTIF_DE_CRÉATION	admis en genèse			normal_attribute	False					
@@ -117,6 +119,8 @@ PIÈCE	id pièce	!		primary_key	True
 PIÈCE	type			normal_attribute	False					
 PIÈCE	contenu			normal_attribute	False					
 PIÈCE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	JOINDRE_PIÈCE		
+RÈGLE_ACTIVE	id règle active	!		primary_key	True					
+RÈGLE_ACTIVE	version			normal_attribute	False					
 RÈGLE_DE_CONSIGNATION	id règle de consignation	!		primary_key	True					
 RÈGLE_DE_CONSIGNATION	type de fait			normal_attribute	False					
 RÈGLE_DE_CONSIGNATION	identifiant de message			normal_attribute	False					

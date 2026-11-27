@@ -214,6 +214,8 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "logbook.entry_category.defined",
     "interface.type.defined",
     "world.creation_reason.defined",
+    "ledger.reason.defined",
+    "market.good.defined",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -395,6 +397,20 @@ pub enum FactPayload {
         designation: String,
         /// Whether facts submitted at genesis may carry this reason.
         genesis_admitted: bool,
+        reason: String,
+    },
+    /// `ledger.reason.defined` v1: `ledger_reason` is the reason of creation or
+    /// destruction of quantities; `reason` is the creation reason of this fact.
+    LedgerReasonDefined {
+        ledger_reason: String,
+        designation: String,
+        reason: String,
+    },
+    /// `market.good.defined` v1: `good` is the class code market facts carry.
+    MarketGoodDefined {
+        good: i64,
+        designation: String,
+        unit: String,
         reason: String,
     },
     /// `region.checkpointed` v1 (kind `system`): the checkpoint of a region,
@@ -579,6 +595,19 @@ enum FactPayloadByType {
         genesis_admitted: bool,
         reason: String,
     },
+    #[serde(rename = "ledger.reason.defined")]
+    LedgerReasonDefined {
+        ledger_reason: String,
+        designation: String,
+        reason: String,
+    },
+    #[serde(rename = "market.good.defined")]
+    MarketGoodDefined {
+        good: i64,
+        designation: String,
+        unit: String,
+        reason: String,
+    },
     #[serde(rename = "character.control.assigned")]
     CharacterControlAssigned {
         character: EntityId,
@@ -734,6 +763,8 @@ impl FactPayload {
             FactPayload::LogbookEntryCategoryDefined { .. } => "logbook.entry_category.defined",
             FactPayload::InterfaceTypeDefined { .. } => "interface.type.defined",
             FactPayload::WorldCreationReasonDefined { .. } => "world.creation_reason.defined",
+            FactPayload::LedgerReasonDefined { .. } => "ledger.reason.defined",
+            FactPayload::MarketGoodDefined { .. } => "market.good.defined",
             FactPayload::EntityCreated { .. } => "entity.created",
             FactPayload::EntityDestroyed { .. } => "entity.destroyed",
             FactPayload::RegionIdBlockAssigned { .. } => "region.id_block_assigned",
@@ -796,7 +827,9 @@ impl FactPayload {
             | FactPayload::PartsSourceDefined { reason, .. }
             | FactPayload::RobotModelVersionDefined { reason, .. }
             | FactPayload::LogbookEntryCategoryDefined { reason, .. }
-            | FactPayload::InterfaceTypeDefined { reason, .. } => Some(reason),
+            | FactPayload::InterfaceTypeDefined { reason, .. }
+            | FactPayload::LedgerReasonDefined { reason, .. }
+            | FactPayload::MarketGoodDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -817,6 +850,8 @@ impl FactPayload {
                 | FactPayload::LogbookEntryCategoryDefined { .. }
                 | FactPayload::InterfaceTypeDefined { .. }
                 | FactPayload::WorldCreationReasonDefined { .. }
+                | FactPayload::LedgerReasonDefined { .. }
+                | FactPayload::MarketGoodDefined { .. }
                 | FactPayload::RobotModelVersionInstalled { .. }
         )
     }

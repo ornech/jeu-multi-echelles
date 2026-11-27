@@ -6,12 +6,12 @@ mod market_support;
 use std::collections::BTreeMap;
 
 use kernel::{
-    EvalCause, Fact, FactLog, FactPayload, Kernel, LedgerRegistry, Market, MarketError,
-    RuleDefinition, Snapshot, SubmitError, WorldTime, philox4x64_10, replay, replay_from_snapshot,
+    EvalCause, Fact, FactLog, FactPayload, Kernel, Market, MarketError, RuleDefinition, Snapshot,
+    SubmitError, WorldTime, philox4x64_10, replay, replay_from_snapshot,
 };
 use market_support::{
-    Line, TICK_MS, declare, facts_of, fields, inject, kernel_with, market, rule_file, rules,
-    set_production, types,
+    Line, REASONS, TICK_MS, declare, define_reasons, facts_of, fields, inject, kernel_with, market,
+    rule_file, rules, set_production, types,
 };
 
 /// Reproducible pseudo-random samples (no global generator).
@@ -361,19 +361,13 @@ fn ms_t06_each_refusal_leaves_the_log_unchanged() {
         });
     }
     // Each of the three reasons is required.
-    let reasons = [
-        "market.initial_stock",
-        "market.production",
-        "market.consumption",
-    ];
-    for missing in reasons {
-        let registry = reasons
-            .iter()
-            .filter(|reason| **reason != missing)
-            .fold(LedgerRegistry::new(), |r, reason| r.with_reason(reason));
-        kernel.set_ledger_registry(registry);
+    for missing in REASONS {
+        let others: Vec<&str> = REASONS.into_iter().filter(|r| *r != missing).collect();
+        let mut partial = Kernel::new("r1");
+        define_reasons(&mut partial, &others);
+        partial.record_rules(0, types(), rules()).unwrap();
         assert_refused(
-            &mut kernel,
+            &mut partial,
             MarketError::UnknownReason,
             "unknown_reason",
             |k| declare(k, 1, &fresh),
@@ -412,7 +406,7 @@ fn ms_t06_a_definition_lacking_a_field_is_refused() {
         .unwrap();
     set.fields.remove("production");
     let mut kernel = Kernel::new("r1");
-    kernel.set_ledger_registry(market_support::registry());
+    define_reasons(&mut kernel, &REASONS);
     kernel.record_rules(0, definitions, Vec::new()).unwrap();
     declare(&mut kernel, 0, &line(1, 1, 10)).unwrap();
     let error = MarketError::MissingField;

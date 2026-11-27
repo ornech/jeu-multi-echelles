@@ -27,7 +27,7 @@ CATALOGUE_TABLES = {
     "PARAMÈTRE_AFFIRMABLE", "PARAMÈTRE_DE_MESSAGE", "RÈGLE_DE_CONSIGNATION", "SYSTÈME_PRÉVU",
     "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
-    "BIEN",
+    "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -37,6 +37,7 @@ INTEGER_ATTRIBUTES = {
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
     ("VALEUR_SOURCÉE", "valeur"),
     ("BIEN", "code"),
+    ("RÈGLE_ACTIVE", "version"),
     ("LIGNE_DE_MARCHÉ", "stock initial"),
     ("LIGNE_DE_MARCHÉ", "prix initial"),
     ("LIGNE_DE_MARCHÉ", "production par période"),

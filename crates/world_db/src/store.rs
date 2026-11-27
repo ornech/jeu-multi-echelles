@@ -164,10 +164,11 @@ fn rows(transaction: &mut Transaction<'_>, name: &str) -> Result<Vec<Value>, DbE
 }
 
 /// Reads the whole world in one read-only transaction, so that a concurrent import never mixes
-/// two states. The table schemas come from the repository.
+/// two states. The table schemas, rules and fact types come from the repository.
 pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
     let layout = Layout::under(root);
     let schemas = world::read_schemas(&layout)?;
+    let definitions = world::read_definitions(&layout)?;
     let mut client: Client = config.connect()?;
     let mut transaction = client
         .build_transaction()
@@ -211,6 +212,7 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
             schemas,
             catalogue,
             world: world_tables,
+            definitions,
         },
         time,
     })

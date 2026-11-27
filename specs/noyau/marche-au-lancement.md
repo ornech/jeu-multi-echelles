@@ -1,6 +1,6 @@
 # Composant : marché de départ au lancement
 
-- Statut : proposée, à valider par JF
+- Statut : validée par JF le 2026-11-27 (questions fermées : table des motifs comptables ; seules les règles du marché entrent au lancement)
 - Date : 2026-11-27
 - Porte visée : G2 (préalable à la version 2 de l'outil d'observation)
 - Décision servie : `docs/decisions/2026-11-27-marche-de-depart-a-l-amorcage.md` (proposée)
@@ -26,11 +26,12 @@ Hors périmètre : courbes (spécification suivante), changement de production e
 | --- | --- | --- |
 | entrée | `data/catalogue/bien.json` | les biens |
 | entrée | `data/catalogue/motif_comptable.json` | les motifs de création et de destruction de quantités |
+| entrée | `data/catalogue/regle_active.json` | les règles qui entrent au lancement : clé et version |
 | entrée | `data/monde-reference/ligne_de_marche.json` | les lignes de marché de départ |
-| entrée | `regles/*.toml`, `schemas/facts/` | règles et types de faits, lus dans le dépôt quelle que soit l'origine des données |
+| entrée | `regles/*.toml`, `schemas/facts/` | texte des règles et types de faits, lus dans le dépôt quelle que soit l'origine des données |
 | sortie | FactLog au tick 0 | motifs, biens, types de faits, règles, lignes de marché, après les définitions et créations actuelles |
 
-La vue `specs/noyau/mcd/9-marche.mcd` reçoit l'entité MOTIF_COMPTABLE (identifiant, désignation).
+La vue `specs/noyau/mcd/9-marche.mcd` reçoit les entités MOTIF_COMPTABLE (identifiant, désignation) et RÈGLE_ACTIVE (clé de la règle, version).
 
 ### 3.1 Données de départ
 
@@ -47,7 +48,7 @@ Lignes de la station B1 (lieu 1) :
 
 | Champ | Textile | Sucre |
 | --- | --- | --- |
-| identifiant | 9 | 10 |
+| identifiant | 31 | 32 |
 | stock initial (kg) | 228 000 | 228 000 |
 | prix initial (millièmes de crédit par kg) | 15 000 | 15 000 |
 | production par période (kg) | 57 000 | 45 600 |
@@ -59,7 +60,9 @@ Lignes de la station B1 (lieu 1) :
 | durée de période (ms du monde) | 604 800 000 | 604 800 000 |
 | première échéance (ms du monde) | 604 800 000 | 604 800 000 |
 
-Les identifiants 9 et 10 suivent ceux du monde de référence. Motifs comptables : `market.initial_stock`, `market.production`, `market.consumption`.
+Les identifiants 31 et 32 suivent le plus grand identifiant du monde de référence. Motifs comptables : `market.initial_stock`, `market.production`, `market.consumption`.
+
+Règles actives : `station_demand` version 1, `station_price` version 1.
 
 ### 3.2 Faits d'amorçage
 
@@ -67,8 +70,10 @@ Deux faits de définition nouveaux, en version 1, avec leur schéma :
 
 | Type | Champs |
 | --- | --- |
-| `ledger.reason.defined` | motif, désignation, motif d'amorçage |
-| `market.good.defined` | code, désignation, unité, motif d'amorçage |
+| `ledger.reason.defined` | motif comptable, désignation, motif de création |
+| `market.good.defined` | code, désignation, unité, motif de création |
+
+Comme toute définition du catalogue, ces deux faits portent le motif de création du chargement (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`, point 6 : le motif d'amorçage est réservé aux motifs de création).
 
 Les types de faits, les règles et les lignes empruntent les faits existants (`fact_type.defined`, `rule.defined` sous leurs noms du noyau, et `market.line.declared`).
 
@@ -76,11 +81,11 @@ Ordre : définitions actuelles ; motifs comptables ; biens ; types de faits et r
 
 ### 3.3 Ce que le chargeur transmet
 
-- Toutes les règles de `regles/`, par nom de fichier croissant.
+- Les règles désignées par la table des règles actives, dans l'ordre de ses lignes : chacune est lue dans `regles/<clé>.toml`, dont la clé et la version doivent être celles de la ligne.
 - Les types de faits que ces règles lisent ou émettent, et ceux du composant de marché, dont le noyau publie la liste.
 - Une ligne par ligne de la table : la station est `tenir_marche`, le bien le code du bien désigné par `porter_sur_bien`.
 
-Le chargeur ne contient ni nom de règle, ni bien, ni motif.
+Le chargeur ne contient ni nom de règle, ni bien, ni motif. Une règle présente dans `regles/` et absente de la table n'entre pas dans le monde.
 
 ### 3.4 Amorçage du noyau
 
@@ -93,6 +98,7 @@ Le point d'entrée d'amorçage admet en plus les quatre familles ci-dessus, au t
 | `market_unknown_good` | ligne d'un bien non défini |
 | `market_unknown_station` | station qui n'est pas un lieu créé |
 | `market_incomplete_line` | attribut de ligne absent (refus du chargeur) |
+| `world_rule_unavailable` | règle active sans fichier lisible, ou dont la clé ou la version diffèrent (refus du chargeur) |
 
 Les autres refus sont ceux de l'admission des règles, du chargeur de règles et du composant.
 
@@ -103,6 +109,14 @@ Les autres refus sont ceux de l'admission des règles, du chargeur de règles et
 Le garde d'écriture du noyau admet `advance_to` en troisième écriture publique, avec l'amorçage et la soumission d'intention. L'écriture d'un fait source (`market.production.set`, ligne en cours de partie) reste réservée aux tests.
 
 Le serveur ne change pas : ses échéances sont traitées à la soumission suivante, avec le même résultat qu'une avance régulière (MS-I6).
+
+### 3.6 Précisions apportées par le code (2026-11-27)
+
+- L'écriture d'un lot de types et de règles en cours de partie était publique et échappait au garde d'écriture ; elle est réservée aux tests.
+- Des types et des règles qui se suivent dans l'amorçage forment un lot d'admission.
+- Les contrôles « station créée » et « bien défini » portent sur les lignes de l'amorçage.
+- Un schéma de type de fait absent arrête le chargement (`world.unreadable`, fichier nommé) ; un refus du chargeur de règles garde son code.
+- Dans l'outil d'observation, les faits d'une échéance traitée à la soumission d'une intention figurent dans l'élément de cette intention, dans l'ordre du FactLog. À traiter par la version 2 de l'outil.
 
 ## 4. Invariants
 
@@ -116,7 +130,7 @@ Le serveur ne change pas : ses échéances sont traitées à la soumission suiva
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| ML-T01 | section 3.2 | Le monde de référence se charge avec deux biens, quatre règles et deux lignes, dans l'ordre décrit. | exemple |
+| ML-T01 | section 3.2 | Le monde de référence se charge avec deux biens, deux règles et deux lignes, dans l'ordre décrit. | exemple |
 | ML-T02 | section 3.5 | Après 52 périodes, le prix du textile est resté à 15 000 et celui du sucre vaut la valeur du scénario de simulation à 80 %. | exemple |
 | ML-T03 | ML-I1 | Le rejeu du FactLog après avance donne le même état de marché. | métamorphique |
 | ML-T04 | ML-I2 | Deux chargements et la même avance donnent les mêmes octets ; la base et les fichiers aussi. | propriété |
@@ -133,7 +147,6 @@ Le serveur ne change pas : ses échéances sont traitées à la soumission suiva
 ## 7. Questions ouvertes
 
 - Le composant de marché emploie la durée de tick par défaut du noyau ; la durée de tick écrite en données n'est pas transmise au noyau. Elles sont égales aujourd'hui ; à traiter avant toute autre durée.
-- Les règles de douane et de licence entrent au lancement sans qu'aucun fait ne les déclenche.
 
 ## 8. Sources
 

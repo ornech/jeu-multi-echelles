@@ -5,13 +5,15 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-const DATA_DIRECTORIES: [&str; 6] = [
+const DATA_DIRECTORIES: [&str; 8] = [
     "data/catalogue",
     "data/monde-reference",
     "data/monde-reference/parametres",
     "schemas/tables",
     "schemas/parametres",
     "schemas/sql",
+    "schemas/facts",
+    "regles",
 ];
 
 pub fn repository() -> PathBuf {

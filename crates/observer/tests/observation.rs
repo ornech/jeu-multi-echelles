@@ -12,11 +12,13 @@ use po_catalog::Catalog;
 use serde_json::{Value, json};
 
 const FRENCH: &str = include_str!("../../../locale/fr.po");
-const DATA_DIRECTORIES: [&str; 4] = [
+const DATA_DIRECTORIES: [&str; 6] = [
     "data/catalogue",
     "data/monde-reference",
     "schemas/tables",
     "schemas/parametres",
+    "schemas/facts",
+    "regles",
 ];
 
 fn repository() -> PathBuf {

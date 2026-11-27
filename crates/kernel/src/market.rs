@@ -44,6 +44,10 @@ pub enum MarketError {
     Overflow,
     /// The type definition of the fact lacks a field the market needs.
     MissingField,
+    /// A starting line names a good that is not defined.
+    UnknownGood,
+    /// A starting line names a station that is not a created place.
+    UnknownStation,
 }
 
 impl MarketError {
@@ -61,6 +65,8 @@ impl MarketError {
             Self::UnexpectedPrice => "market_unexpected_price",
             Self::Overflow => "depassement",
             Self::MissingField => "champs_non_conformes",
+            Self::UnknownGood => "market_unknown_good",
+            Self::UnknownStation => "market_unknown_station",
         }
     }
 }
@@ -117,7 +123,6 @@ fn as_pairs<S: Serializer>(
 }
 
 /// A fact the market component records itself.
-#[cfg_attr(not(feature = "test-support"), allow(dead_code))]
 pub(crate) struct ComponentFact {
     pub(crate) tick: u64,
     pub(crate) cause: String,
@@ -150,13 +155,48 @@ fn line_key(fact: &DeclaredFact) -> Result<(i64, i64), MarketError> {
 }
 
 impl Market {
+    /// The fact types of the component, which a world with a market must define.
+    pub fn fact_types() -> [TypeRef; 6] {
+        [
+            LINE_DECLARED,
+            PRODUCTION_SET,
+            PERIOD_DUE,
+            DEMAND_ASSESSED,
+            FLOWS_APPLIED,
+            PRICE_ASSESSED,
+        ]
+        .map(|name| TypeRef {
+            name: name.to_string(),
+            version: VERSION,
+        })
+    }
+
+    /// The fact that opens a line, from its fields.
+    pub fn declaration(fields: BTreeMap<String, i64>) -> FactPayload {
+        FactPayload::Declared(DeclaredFact {
+            fact: TypeRef {
+                name: LINE_DECLARED.to_string(),
+                version: VERSION,
+            },
+            fields,
+        })
+    }
+
+    pub(crate) fn is_declaration(fact: &TypeRef) -> bool {
+        fact.name == LINE_DECLARED && fact.version == VERSION
+    }
+
+    /// Station and good a declaration names.
+    pub(crate) fn declared_line(fact: &DeclaredFact) -> Result<(i64, i64), MarketError> {
+        line_key(fact)
+    }
+
     /// The line of a good in a station.
     pub fn line(&self, station: i64, good: i64) -> Option<&MarketLine> {
         self.lines.get(&(station, good))
     }
 
     /// The market a sequence of recorded facts gives.
-    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
     pub(crate) fn from_facts<'a>(
         facts: impl Iterator<Item = &'a Fact>,
     ) -> Result<Self, MarketError> {
@@ -175,13 +215,11 @@ impl Market {
     }
 
     /// Whether only the component records facts of this type.
-    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
     pub(crate) fn is_component_type(fact: &TypeRef) -> bool {
         fact.name == PERIOD_DUE || fact.name == FLOWS_APPLIED
     }
 
     /// Whether the market accepts a fact not yet recorded, written at `tick` with `cause`.
-    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
     pub(crate) fn check(
         &self,
         fact: &DeclaredFact,
@@ -359,7 +397,6 @@ impl Market {
 
     /// The earliest deadline reached at `tick`; at the same instant, the lowest station then
     /// good.
-    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
     pub(crate) fn next_due(&self, tick: u64) -> Option<ComponentFact> {
         let (deadline, (station, good), line) = self
             .lines
@@ -387,7 +424,6 @@ impl Market {
 
     /// The flows answering the demand fact `id`, recorded at `tick`: what is available is
     /// consumed up to the demand, the rest of the demand is lost.
-    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
     pub(crate) fn flows(&self, id: &str, tick: u64) -> Option<ComponentFact> {
         let ((station, good), line, quantity) =
             self.lines

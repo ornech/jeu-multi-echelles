@@ -183,6 +183,13 @@ create table monde."modele_de_robot" (
   primary key ("id")
 );
 
+create table monde."motif_comptable" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  primary key ("id")
+);
+
 create table monde."motif_de_creation" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -246,6 +253,13 @@ create table monde."piece" (
   "type" text check (length("type") > 0),
   "contenu" text check (length("contenu") > 0),
   "joindre_piece" bigint not null check ("joindre_piece" >= 0),
+  primary key ("id")
+);
+
+create table monde."regle_active" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "version" bigint check ("version" >= 0),
   primary key ("id")
 );
 

@@ -6,27 +6,24 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
-use crate::creation::{self, CreationError};
+use crate::creation::{self, CreationError, EntityKind};
 use crate::entry::{self, EntryError};
-#[cfg(feature = "test-support")]
-use crate::fact::Producer;
-use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams};
+use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
-#[cfg(feature = "test-support")]
 use crate::ledger::LedgerRegistry;
-use crate::market::MarketError;
-#[cfg(feature = "test-support")]
-use crate::market::{ComponentFact, Market};
+use crate::market::{ComponentFact, Market, MarketError};
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal};
+#[cfg(feature = "test-support")]
+use crate::rule::TypeRef;
 use crate::rule::{
-    AdmissionError, AdmissionNotice, EvalError, FactTypeDefinition, RuleDefinition, Rulebook, admit,
+    AdmissionError, AdmissionNotice, DeclaredFact, Emitter, EvalError, FactTypeDefinition,
+    RuleDefinition, Rulebook, admit,
 };
 #[cfg(feature = "test-support")]
-use crate::rule::{DeclaredFact, Emitter, TypeRef};
-#[cfg(feature = "test-support")]
-use alloc::collections::{BTreeMap, VecDeque};
+use alloc::collections::BTreeMap;
+use alloc::collections::VecDeque;
 
 /// Why a write produced no fact.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -73,7 +70,8 @@ pub struct Reactions {
 pub enum GenesisError {
     /// The log already holds facts: a genesis only starts an empty log.
     LogNotEmpty,
-    /// The fact is neither a definition fact nor a creation fact.
+    /// The fact is of no family a genesis admits: definition, creation, fact type, rule
+    /// or market line declaration.
     NotAGenesisFact { index: usize },
     /// A creation reason is defined with a reason other than the bootstrap one.
     ReasonNotBootstrap { index: usize },
@@ -87,6 +85,29 @@ pub enum GenesisError {
     },
     /// A creation fact was refused by the validator.
     Creation { index: usize, cause: CreationError },
+    /// A batch of types and rules (`index`: its first fact) or a market line was refused.
+    Submission { index: usize, cause: SubmitError },
+}
+
+impl GenesisError {
+    /// Code of the refusals `specs/noyau/marche-au-lancement.md` and the market name.
+    pub fn code(&self) -> Option<&'static str> {
+        match self {
+            Self::Definition {
+                cause: DefinitionError::LedgerReasonExists,
+                ..
+            } => Some("ledger_reason_exists"),
+            Self::Definition {
+                cause: DefinitionError::GoodExists,
+                ..
+            } => Some("market_good_exists"),
+            Self::Submission {
+                cause: SubmitError::Market(error),
+                ..
+            } => Some(error.code()),
+            _ => None,
+        }
+    }
 }
 
 /// Result of [`Kernel::intent_status`].
@@ -100,15 +121,20 @@ pub enum IntentStatus<'a> {
     Different(&'a Fact),
 }
 
+/// A run of fact types and rules of a genesis, admitted together.
+#[derive(Default)]
+struct Batch {
+    /// Position of its first fact; `None` while the run is empty.
+    first: Option<usize>,
+    types: Vec<FactTypeDefinition>,
+    rules: Vec<RuleDefinition>,
+}
+
 /// Fact log of one region, and the robots that react to its facts.
 #[derive(Clone, Debug)]
 pub struct Kernel {
     log: FactLog,
-    /// Declared reasons (data); the market needs its own to open a line.
-    #[cfg(feature = "test-support")]
-    registry: LedgerRegistry,
     /// Failures not yet reported to a caller.
-    #[cfg(feature = "test-support")]
     unreported: Reactions,
 }
 
@@ -116,18 +142,17 @@ impl Kernel {
     pub fn new(region: &str) -> Self {
         Kernel {
             log: FactLog::new(region),
-            #[cfg(feature = "test-support")]
-            registry: LedgerRegistry::new(),
-            #[cfg(feature = "test-support")]
             unreported: Reactions::default(),
         }
     }
 
     /// Production entry point for the first facts of a world: a new kernel
-    /// whose log starts with `facts`, all at tick 0. Only definition and
-    /// creation facts are admitted; a creation reason is defined only with the
-    /// bootstrap reason; each fact goes through its usual validator. On the
-    /// first refusal no kernel is returned (nothing is kept).
+    /// whose log starts with `facts`, all at tick 0. Only definition facts,
+    /// creation facts, fact types, rules and market line declarations are
+    /// admitted; a creation reason is defined only with the bootstrap reason;
+    /// each fact goes through its usual validator, consecutive types and rules
+    /// as one batch. On the first refusal no kernel is returned (nothing is
+    /// kept).
     pub fn from_genesis(region: &str, facts: Vec<FactPayload>) -> Result<Kernel, GenesisError> {
         let mut kernel = Kernel::new(region);
         kernel.apply_genesis(facts)?;
@@ -138,28 +163,119 @@ impl Kernel {
         if self.log.iter().next().is_some() {
             return Err(GenesisError::LogNotEmpty);
         }
+        // Types and rules wait for the end of their run: they are admitted together.
+        let mut batch = Batch::default();
         for (index, payload) in facts.into_iter().enumerate() {
-            if let FactPayload::WorldCreationReasonDefined { reason, .. } = &payload
-                && reason != BOOTSTRAP_REASON
-            {
-                return Err(GenesisError::ReasonNotBootstrap { index });
+            match payload {
+                FactPayload::FactTypeDefined(definition) => {
+                    batch.first.get_or_insert(index);
+                    batch.types.push(*definition);
+                }
+                FactPayload::RuleDefined(rule) => {
+                    batch.first.get_or_insert(index);
+                    batch.rules.push(*rule);
+                }
+                other => {
+                    self.apply_batch(core::mem::take(&mut batch))?;
+                    self.apply_genesis_fact(index, other)?;
+                }
             }
-            if let Some(reason) = payload.creation_reason()
-                && !catalog::Catalog::from_log(&self.log).reason_admitted_at_genesis(reason)
-            {
-                return Err(GenesisError::ReasonNotAdmitted { index });
-            }
-            if payload.is_definition() {
-                self.record_definition(0, payload)
-                    .map_err(|cause| GenesisError::Definition { index, cause })?;
-            } else if payload.is_creation() {
-                self.record_creation(0, payload)
-                    .map_err(|cause| GenesisError::Creation { index, cause })?;
-            } else {
-                return Err(GenesisError::NotAGenesisFact { index });
+        }
+        self.apply_batch(batch)
+    }
+
+    fn apply_batch(&mut self, batch: Batch) -> Result<(), GenesisError> {
+        let Some(index) = batch.first else {
+            return Ok(());
+        };
+        self.admit_and_record(0, batch.types, batch.rules)
+            .map(drop)
+            .map_err(|cause| GenesisError::Submission { index, cause })
+    }
+
+    fn apply_genesis_fact(
+        &mut self,
+        index: usize,
+        payload: FactPayload,
+    ) -> Result<(), GenesisError> {
+        if let FactPayload::WorldCreationReasonDefined { reason, .. } = &payload
+            && reason != BOOTSTRAP_REASON
+        {
+            return Err(GenesisError::ReasonNotBootstrap { index });
+        }
+        if let Some(reason) = payload.creation_reason()
+            && !Catalog::from_log(&self.log).reason_admitted_at_genesis(reason)
+        {
+            return Err(GenesisError::ReasonNotAdmitted { index });
+        }
+        if payload.is_definition() {
+            self.record_definition(0, payload)
+                .map_err(|cause| GenesisError::Definition { index, cause })?;
+        } else if payload.is_creation() {
+            self.record_creation(0, payload)
+                .map_err(|cause| GenesisError::Creation { index, cause })?;
+        } else {
+            match payload {
+                FactPayload::Declared(line) if Market::is_declaration(&line.fact) => self
+                    .open_starting_line(line)
+                    .map_err(|cause| GenesisError::Submission { index, cause })?,
+                _ => return Err(GenesisError::NotAGenesisFact { index }),
             }
         }
         Ok(())
+    }
+
+    /// A line of the starting state: its station is a created place and its good is defined,
+    /// then it passes the checks of any source fact.
+    fn open_starting_line(&mut self, line: DeclaredFact) -> Result<(), SubmitError> {
+        let (station, good) = Market::declared_line(&line).map_err(SubmitError::Market)?;
+        let station = u64::try_from(station).ok().map(EntityId);
+        if station.and_then(|id| creation::known(&self.log).get(&id).copied())
+            != Some(EntityKind::Place)
+        {
+            return Err(SubmitError::Market(MarketError::UnknownStation));
+        }
+        if !Catalog::from_log(&self.log).has_good(good) {
+            return Err(SubmitError::Market(MarketError::UnknownGood));
+        }
+        self.record_source(0, Emitter::WorldEngine, line).map(drop)
+    }
+
+    /// Records a source fact of a declared type at `tick`, written by `emitter`, then applies
+    /// the rules to it and to the facts they produce. Returns its identifier.
+    fn record_source(
+        &mut self,
+        tick: u64,
+        emitter: Emitter,
+        source: DeclaredFact,
+    ) -> Result<String, SubmitError> {
+        let mut book = Rulebook::from_facts(self.log.iter());
+        let definition = book
+            .definition(&source.fact)
+            .ok_or(SubmitError::UndefinedFactType)?;
+        if !definition.emitters.contains(&emitter) || Market::is_component_type(&source.fact) {
+            return Err(SubmitError::EmitterNotAllowed);
+        }
+        if !source.fields.keys().eq(definition.fields.keys()) {
+            return Err(SubmitError::FieldsMismatch);
+        }
+        let registry = self.ledger_registry();
+        let mut market = self.market();
+        market
+            .check(&source, None, tick, &registry)
+            .map_err(SubmitError::Market)?;
+        let fact_id = self
+            .log
+            .append(tick, None, FactPayload::Declared(source.clone()))
+            .map_err(SubmitError::Log)?
+            .id()
+            .to_string();
+        market
+            .record(&source, None, &fact_id)
+            .map_err(SubmitError::Market)?;
+        self.apply_rules(&mut book, &mut market, &registry, &fact_id)
+            .map_err(SubmitError::Log)?;
+        Ok(fact_id)
     }
 
     pub fn fact_log(&self) -> &FactLog {
@@ -277,7 +393,7 @@ impl Kernel {
             category,
             claim,
         } = &intent.body;
-        #[cfg(feature = "test-support")]
+        // The deadlines reached at this tick run before the intention.
         self.reach(tick).map_err(IntentRejection::Log)?;
         intent::validate(&self.log, intent, *logbook, category, claim)?;
         let payload = FactPayload::LogbookEntryRecorded {
@@ -356,9 +472,9 @@ impl Kernel {
             .expect("just recorded"))
     }
 
-    /// Records the fact types and rule versions of one batch at `tick`, emitted by the world
-    /// engine, once the whole batch is admitted together with the definitions already recorded:
-    /// types first, then rules, all or none (specs/noyau/application-des-regles.md, 3.2).
+    /// Records a batch of fact types and rule versions during play. Test support only: in
+    /// production, rules enter the world at genesis.
+    #[cfg(feature = "test-support")]
     pub fn record_rules(
         &mut self,
         tick: u64,
@@ -366,8 +482,19 @@ impl Kernel {
         rules: Vec<RuleDefinition>,
     ) -> Result<Vec<AdmissionNotice>, SubmitError> {
         // The deadlines reached run under the rules recorded before this batch.
-        #[cfg(feature = "test-support")]
         self.reach(tick).map_err(SubmitError::Log)?;
+        self.admit_and_record(tick, types, rules)
+    }
+
+    /// Records the fact types and rule versions of one batch at `tick`, emitted by the world
+    /// engine, once the whole batch is admitted together with the definitions already recorded:
+    /// types first, then rules, all or none (specs/noyau/application-des-regles.md, 3.2).
+    fn admit_and_record(
+        &mut self,
+        tick: u64,
+        types: Vec<FactTypeDefinition>,
+        rules: Vec<RuleDefinition>,
+    ) -> Result<Vec<AdmissionNotice>, SubmitError> {
         let book = Rulebook::from_facts(self.log.iter());
         let notices = admit(&book, &types, &rules).map_err(SubmitError::Admission)?;
         let types = types
@@ -382,42 +509,44 @@ impl Kernel {
         Ok(notices)
     }
 
-    /// Gives the kernel the declared reasons (data). Test support only.
-    #[cfg(feature = "test-support")]
-    pub fn set_ledger_registry(&mut self, registry: LedgerRegistry) {
-        self.registry = registry;
-    }
-
     /// Advances the world to `tick`: processes each market deadline reached, in order, at its
-    /// own tick (specs/noyau/marche-de-station.md, section 3.2). Test support only: no
-    /// production actor declares a market line yet.
-    #[cfg(feature = "test-support")]
+    /// own tick (specs/noyau/marche-de-station.md, section 3.2), and returns what failed on
+    /// the deadlines since the last report. A tick before the last fact is refused.
     pub fn advance_to(&mut self, tick: u64) -> Result<Reactions, SubmitError> {
+        if let Some(last) = self.log.iter().next_back().map(Fact::tick)
+            && tick < last
+        {
+            let error = FactLogError::TickWentBackwards { last, given: tick };
+            return Err(SubmitError::Log(error));
+        }
         self.reach(tick).map_err(SubmitError::Log)?;
         Ok(core::mem::take(&mut self.unreported))
     }
 
+    /// The ledger reasons the log defines.
+    fn ledger_registry(&self) -> LedgerRegistry {
+        Catalog::from_log(&self.log).ledger_registry()
+    }
+
     /// Runs the deadlines reached at `tick`: called before any write at that tick.
-    #[cfg(feature = "test-support")]
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
         let mut market = self.market();
         if market.next_due(tick).is_none() {
             return Ok(());
         }
         let mut book = Rulebook::from_facts(self.log.iter());
+        let registry = self.ledger_registry();
         while let Some(due) = market.next_due(tick) {
             let id = self.record_component(&mut market, due)?;
-            self.apply_rules(&mut book, &mut market, &id)?;
+            self.apply_rules(&mut book, &mut market, &registry, &id)?;
         }
         Ok(())
     }
 
-    #[cfg(feature = "test-support")]
     fn market(&self) -> Market {
         Market::from_facts(self.log.iter()).expect("only accepted facts are recorded")
     }
 
-    #[cfg(feature = "test-support")]
     fn record_component(
         &mut self,
         market: &mut Market,
@@ -442,7 +571,7 @@ impl Kernel {
 
     /// Records a source fact of a declared type at `tick`, written by `emitter`, then applies
     /// the rules to it and to the facts they produce, breadth first. Test support only: no
-    /// production actor writes a source fact yet.
+    /// production actor writes a source fact during play yet.
     #[cfg(feature = "test-support")]
     pub fn inject_source_fact(
         &mut self,
@@ -452,32 +581,7 @@ impl Kernel {
         fields: BTreeMap<String, i64>,
     ) -> Result<Injection, SubmitError> {
         self.reach(tick).map_err(SubmitError::Log)?;
-        let mut book = Rulebook::from_facts(self.log.iter());
-        let definition = book
-            .definition(&fact)
-            .ok_or(SubmitError::UndefinedFactType)?;
-        if !definition.emitters.contains(&emitter) || Market::is_component_type(&fact) {
-            return Err(SubmitError::EmitterNotAllowed);
-        }
-        if !fields.keys().eq(definition.fields.keys()) {
-            return Err(SubmitError::FieldsMismatch);
-        }
-        let source = DeclaredFact { fact, fields };
-        let mut market = self.market();
-        market
-            .check(&source, None, tick, &self.registry)
-            .map_err(SubmitError::Market)?;
-        let fact_id = self
-            .log
-            .append(tick, None, FactPayload::Declared(source.clone()))
-            .map_err(SubmitError::Log)?
-            .id()
-            .to_string();
-        market
-            .record(&source, None, &fact_id)
-            .map_err(SubmitError::Market)?;
-        self.apply_rules(&mut book, &mut market, &fact_id)
-            .map_err(SubmitError::Log)?;
+        let fact_id = self.record_source(tick, emitter, DeclaredFact { fact, fields })?;
         let Reactions { errors, refusals } = core::mem::take(&mut self.unreported);
         Ok(Injection {
             fact_id,
@@ -490,11 +594,11 @@ impl Kernel {
     /// order (specs/noyau/application-des-regles.md, 3.4 and 3.5); the market answers a demand
     /// with its flows in the same queue. `book` holds the facts recorded before the first one; a
     /// fact enters the book once its rules have read the tables.
-    #[cfg(feature = "test-support")]
     fn apply_rules(
         &mut self,
         book: &mut Rulebook,
         market: &mut Market,
+        registry: &LedgerRegistry,
         first: &str,
     ) -> Result<(), FactLogError> {
         let mut pending = VecDeque::from([first.to_string()]);
@@ -520,7 +624,7 @@ impl Kernel {
                         let mut accepted = Vec::new();
                         for fact in production.facts {
                             match trial
-                                .check(&fact, Some(&id), trigger.tick(), &self.registry)
+                                .check(&fact, Some(&id), trigger.tick(), registry)
                                 .and_then(|()| trial.record(&fact, Some(&id), ""))
                             {
                                 Ok(()) => accepted.push(fact),
@@ -588,6 +692,8 @@ impl Kernel {
             | FactPayload::LogbookEntryCategoryDefined { .. }
             | FactPayload::InterfaceTypeDefined { .. }
             | FactPayload::WorldCreationReasonDefined { .. }
+            | FactPayload::LedgerReasonDefined { .. }
+            | FactPayload::MarketGoodDefined { .. }
             | FactPayload::RobotModelVersionInstalled { .. }
             | FactPayload::EntityCreated { .. }
             | FactPayload::EntityDestroyed { .. }

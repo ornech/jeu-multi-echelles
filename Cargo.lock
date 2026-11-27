@@ -2837,6 +2837,7 @@ version = "0.1.0"
 dependencies = [
  "jsonschema",
  "kernel",
+ "rule_loader",
  "serde_json",
 ]
 

@@ -1,0 +1,5 @@
+[
+  { "id": "market.initial_stock", "designation": "ledger_reason.market.initial_stock" },
+  { "id": "market.production", "designation": "ledger_reason.market.production" },
+  { "id": "market.consumption", "designation": "ledger_reason.market.consumption" }
+]

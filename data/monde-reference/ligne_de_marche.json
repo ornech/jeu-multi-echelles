@@ -1,0 +1,32 @@
+[
+  {
+    "id": 31,
+    "porter_sur_bien": "textile",
+    "tenir_marche": 1,
+    "stock_initial": 228000,
+    "prix_initial": 15000,
+    "production_par_periode": 57000,
+    "consommation_de_reference": 57000,
+    "prix_de_reference": 15000,
+    "sensibilite_de_la_consommation": 500,
+    "couverture": 4,
+    "sensibilite_du_prix": 100,
+    "duree_de_periode": 604800000,
+    "premiere_echeance": 604800000
+  },
+  {
+    "id": 32,
+    "porter_sur_bien": "sugar",
+    "tenir_marche": 1,
+    "stock_initial": 228000,
+    "prix_initial": 15000,
+    "production_par_periode": 45600,
+    "consommation_de_reference": 57000,
+    "prix_de_reference": 15000,
+    "sensibilite_de_la_consommation": 500,
+    "couverture": 4,
+    "sensibilite_du_prix": 300,
+    "duree_de_periode": 604800000,
+    "premiere_echeance": 604800000
+  }
+]

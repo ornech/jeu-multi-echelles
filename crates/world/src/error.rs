@@ -65,6 +65,12 @@ pub enum Cause {
     ValueWithoutStatusOrSource,
     /// A value cannot become the field of its fact.
     FactMalformed,
+    /// A starting market line lacks an attribute.
+    MarketIncompleteLine,
+    /// An active rule has no file, or its file has another key or version.
+    RuleUnavailable,
+    /// The rule loader refused an active rule or one of the fact types.
+    RuleRefused(rule_loader::LoadError),
     /// The kernel refused the facts.
     Genesis(GenesisError),
 }
@@ -98,6 +104,9 @@ impl Cause {
             Cause::CharacterWithoutName => "world.character_without_name",
             Cause::ValueWithoutStatusOrSource => "world.value_without_status_or_source",
             Cause::FactMalformed => "world.fact_malformed",
+            Cause::MarketIncompleteLine => "market_incomplete_line",
+            Cause::RuleUnavailable => "world_rule_unavailable",
+            Cause::RuleRefused(error) => error.cause.code(),
             Cause::Genesis(_) => "world.genesis_refused",
         }
     }

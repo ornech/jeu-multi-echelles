@@ -16,6 +16,7 @@ MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation
 MODÈLE_DE_MINE: id modèle de mine, désignation
 MODÈLE_DE_ROBOT: id modèle de robot, désignation
 MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de système, état initial
+MOTIF_COMPTABLE: id motif comptable, désignation
 MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
 ORGANISATION: id organisation, type
@@ -24,6 +25,7 @@ PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
 PERSONNAGE: id personnage, nom, statut, état
 PIÈCE: id pièce, type, contenu
 ROBOT: id robot, modules
+RÈGLE_ACTIVE: id règle active, version
 RÈGLE_DE_CONSIGNATION: id règle de consignation, type de fait, identifiant de message
 SEGMENT_TRAJECTOIRE: id segment, tick de début, état cinématique, manœuvre
 SOURCE_DE_PIÈCES: id source de pièces, désignation

@@ -111,10 +111,10 @@ L'état d'une ligne (stock, prix, production, références, sensibilités, couve
 
 - `market.period.due` et `market.flows.applied` sont réservés au composant : leur écriture par un autre chemin est refusée (émetteur non autorisé).
 - Tout fait écrit à un tick traite d'abord les échéances atteintes. Les échecs de règle et les refus survenus à cette occasion sont remis à l'appelant à la prochaine avance du temps ou à la prochaine écriture d'un fait source.
-- Le registre des motifs est une donnée remise au noyau, hors du FactLog ; le rejeu ne le consulte pas.
+- Le registre des motifs se déduit des faits `ledger.reason.defined` (`specs/noyau/marche-au-lancement.md`) ; le rejeu de l'état du marché ne le consulte pas.
 - Les stocks sont portés par les lignes de marché, non par le grand livre de `specs/noyau/conservation.md`, faute d'unités de biens déclarées. La conservation est vérifiée sur les faits des flux (MS-T02).
 - Une définition de type privée d'un champ attendu fait refuser le fait (`champs_non_conformes`).
-- L'avance du temps et l'écriture des lignes ne sont ouvertes qu'aux tests : aucun acteur de production n'écrit encore de fait source.
+- L'avance du temps est ouverte en production et les lignes de départ entrent à l'amorçage (`specs/noyau/marche-au-lancement.md`). L'écriture d'un fait source en cours de partie reste réservée aux tests.
 
 ## 4. Invariants
 

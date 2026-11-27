@@ -9,7 +9,9 @@
 %  - au plus une ligne de marché par couple lieu et bien ; le lieu d'une ligne est une station ;
 %  - quantités et prix entiers (prix en millièmes de crédit), durées en millisecondes du monde, couverture en périodes, sensibilités en pour mille ;
 %  - tous les attributs d'une ligne sont obligatoires ;
-%  - une ligne décrit l'état initial : le stock et le prix courants viennent des faits du monde.
+%  - une ligne décrit l'état initial : le stock et le prix courants viennent des faits du monde ;
+%  - un motif comptable nomme pourquoi une quantité apparaît ou disparaît ; il diffère d'un motif de création d'entité ;
+%  - une règle active désigne par sa clé et sa version une règle de `regles/` qui entre au lancement.
 
 BIEN: id bien, code, désignation, unité
 PORTER_SUR_BIEN, 11 LIGNE_DE_MARCHÉ, 0N BIEN
@@ -17,3 +19,7 @@ LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production p
 TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
 :
 LIEU: id lieu
+
+MOTIF_COMPTABLE: id motif comptable, désignation
+:
+RÈGLE_ACTIVE: id règle active, version

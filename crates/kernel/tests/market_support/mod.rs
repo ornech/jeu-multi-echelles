@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use kernel::{
-    Emitter, FactPayload, FactTypeDefinition, Injection, Kernel, LedgerRegistry, Market,
+    BOOTSTRAP_REASON, Emitter, FactPayload, FactTypeDefinition, Injection, Kernel, Market,
     RuleDefinition, SubmitError, TypeRef, replay,
 };
 
@@ -48,17 +48,35 @@ pub fn rules() -> Vec<RuleDefinition> {
     vec![rule_file("station_demand"), rule_file("station_price")]
 }
 
-pub fn registry() -> LedgerRegistry {
-    LedgerRegistry::new()
-        .with_reason("market.initial_stock")
-        .with_reason("market.production")
-        .with_reason("market.consumption")
+/// The ledger reasons a market line needs.
+pub const REASONS: [&str; 3] = [
+    "market.initial_stock",
+    "market.production",
+    "market.consumption",
+];
+
+/// Records the creation reason of the tests, then `reasons` as ledger reasons.
+pub fn define_reasons(kernel: &mut Kernel, reasons: &[&str]) {
+    let creation = FactPayload::WorldCreationReasonDefined {
+        creation_reason: "test".into(),
+        designation: "reason.test".into(),
+        genesis_admitted: false,
+        reason: BOOTSTRAP_REASON.into(),
+    };
+    let ledger = reasons.iter().map(|id| FactPayload::LedgerReasonDefined {
+        ledger_reason: (*id).into(),
+        designation: format!("ledger_reason.{id}"),
+        reason: "test".into(),
+    });
+    for fact in std::iter::once(creation).chain(ledger) {
+        kernel.record_world_fact(0, fact).expect("a new reason");
+    }
 }
 
 /// A kernel with the market types, `rules` and the market reasons.
 pub fn kernel_with(rules: Vec<RuleDefinition>) -> Kernel {
     let mut kernel = Kernel::new("r1");
-    kernel.set_ledger_registry(registry());
+    define_reasons(&mut kernel, &REASONS);
     kernel
         .record_rules(0, types(), rules)
         .expect("admitted batch");

@@ -66,7 +66,8 @@ fn code(result: Result<(), DbError>) -> &'static str {
     result.expect_err("a refusal").code()
 }
 
-// WD-T01 (WD-I1): the database and the files give the same fact log.
+// WD-T01 (WD-I1) and ML-T04 (ML-I2): the database and the files give the same fact log, at
+// the start and after the same advance.
 #[test]
 #[ignore = "needs the PostgreSQL test database"]
 fn the_database_gives_the_same_facts_as_the_files() {
@@ -75,8 +76,13 @@ fn the_database_gives_the_same_facts_as_the_files() {
     let files = read_world(&repository(), &Origin::Files).expect("files");
     let stored = read(&config, &repository()).expect("database");
     assert_eq!(files.time, stored.time);
-    let from_files = world::load_sources("r1", &files.sources).expect("loaded");
-    let from_database = world::load_sources("r1", &stored.sources).expect("loaded");
+    let mut from_files = world::load_sources("r1", &files.sources).expect("loaded");
+    let mut from_database = world::load_sources("r1", &stored.sources).expect("loaded");
+    assert_eq!(from_files.fact_log(), from_database.fact_log());
+    // A year of weekly deadlines, in ticks of one minute.
+    let year = 52 * 7 * 24 * 60;
+    from_files.advance_to(year).expect("advance");
+    from_database.advance_to(year).expect("advance");
     assert_eq!(from_files.fact_log(), from_database.fact_log());
     assert_eq!(
         from_files.fact_log().head(),

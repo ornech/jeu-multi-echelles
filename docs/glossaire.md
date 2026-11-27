@@ -564,3 +564,6 @@ Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md`.
 | sensibilité du prix (vitesse à laquelle le prix d'un bien réagit au stock) | `price sensitivity` |
 | couverture de stock (nombre de périodes de demande que la réserve voulue doit couvrir) | `coverage` |
 | réserve voulue | `desired stock` |
+| motif comptable (motif nommé d'une création ou d'une destruction de quantités, défini en données) | `ledger reason` |
+| règle active (règle désignée en données, par sa clé et sa version, pour entrer au lancement) | `active rule` |
+| ligne de départ (ligne de marché de l'état initial, déclarée à l'amorçage) | `starting line` |

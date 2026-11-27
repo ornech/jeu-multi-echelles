@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::error::{Cause, LoadError};
 
-/// The three directories the loader reads.
+/// The directories the loader reads.
 #[derive(Clone, Debug)]
 pub struct Layout {
     pub schemas: PathBuf,
@@ -18,6 +18,10 @@ pub struct Layout {
     pub parameters: PathBuf,
     /// Directory of the hand-written schemas of the parameters.
     pub parameter_schemas: PathBuf,
+    /// Rule files: `<key>.toml`.
+    pub rules: PathBuf,
+    /// Fact type schemas: `<name>.v<version>.schema.json`.
+    pub fact_schemas: PathBuf,
 }
 
 impl Layout {
@@ -29,6 +33,8 @@ impl Layout {
             world: root.join("data/monde-reference"),
             parameters: root.join("data/monde-reference/parametres"),
             parameter_schemas: root.join("schemas/parametres"),
+            rules: root.join("regles"),
+            fact_schemas: root.join("schemas/facts"),
         }
     }
 }
@@ -40,13 +46,33 @@ pub struct Table {
     pub rows: Vec<Value>,
 }
 
-/// Everything read, by table name (the file stem). Fields are public so that
+/// A text file of the repository, read as it is.
+#[derive(Clone, Debug)]
+pub struct TextFile {
+    pub file: String,
+    pub text: String,
+}
+
+/// The rules and fact types of the repository. They are read from files wherever the rows
+/// come from.
+#[derive(Clone, Debug, Default)]
+pub struct Definitions {
+    /// Rule files, by rule key (the file stem).
+    pub rules: BTreeMap<String, TextFile>,
+    /// Fact type schemas, by `<name>.v<version>`.
+    pub fact_schemas: BTreeMap<String, TextFile>,
+    /// Directory of the fact type schemas, to name a missing one.
+    pub fact_schema_directory: PathBuf,
+}
+
+/// Everything read, tables by name (the file stem). Fields are public so that
 /// a test can alter the data in memory before checking it.
 #[derive(Clone, Debug, Default)]
 pub struct Sources {
     pub schemas: BTreeMap<String, Value>,
     pub catalogue: BTreeMap<String, Table>,
     pub world: BTreeMap<String, Table>,
+    pub definitions: Definitions,
 }
 
 pub(crate) fn read_json(path: &Path) -> Result<Value, LoadError> {
@@ -56,17 +82,54 @@ pub(crate) fn read_json(path: &Path) -> Result<Value, LoadError> {
     serde_json::from_str(&text).map_err(|_| LoadError::at(Cause::NotJson, &file, None, None))
 }
 
-fn json_files(dir: &Path) -> Result<Vec<PathBuf>, LoadError> {
-    // A missing directory is an empty set of tables (Q9: absent = empty).
+/// The files of `dir` with the extension `extension`, sorted.
+fn files(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, LoadError> {
+    // A missing directory is an empty set of files (Q9: absent = empty).
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Ok(Vec::new());
     };
     let mut files: Vec<PathBuf> = entries
         .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .filter(|p| p.extension().is_some_and(|e| e == extension))
         .collect();
     files.sort();
     Ok(files)
+}
+
+fn json_files(dir: &Path) -> Result<Vec<PathBuf>, LoadError> {
+    files(dir, "json")
+}
+
+/// The files of `dir` ending in `suffix`, by their name without it.
+fn read_texts(
+    dir: &Path,
+    extension: &str,
+    suffix: &str,
+) -> Result<BTreeMap<String, TextFile>, LoadError> {
+    let mut texts = BTreeMap::new();
+    for path in files(dir, extension)? {
+        let file = path.display().to_string();
+        let Some(name) = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_suffix(suffix))
+        else {
+            continue;
+        };
+        let text = std::fs::read_to_string(&path)
+            .map_err(|_| LoadError::at(Cause::Unreadable, &file, None, None))?;
+        texts.insert(name.to_string(), TextFile { file, text });
+    }
+    Ok(texts)
+}
+
+/// Reads the rule files and the fact type schemas of `layout`.
+pub fn read_definitions(layout: &Layout) -> Result<Definitions, LoadError> {
+    Ok(Definitions {
+        rules: read_texts(&layout.rules, "toml", ".toml")?,
+        fact_schemas: read_texts(&layout.fact_schemas, "json", ".schema.json")?,
+        fact_schema_directory: layout.fact_schemas.clone(),
+    })
 }
 
 fn table_name(path: &Path) -> String {
@@ -112,12 +175,13 @@ pub fn read_schemas(layout: &Layout) -> Result<BTreeMap<String, Value>, LoadErro
     Ok(schemas)
 }
 
-/// Reads the schemas, then the catalogue and the world.
+/// Reads the schemas, then the catalogue, the world, the rules and the fact types.
 pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
     let schemas = read_schemas(layout)?;
     Ok(Sources {
         catalogue: read_tables(&layout.catalogue, "catalogue", &schemas)?,
         world: read_tables(&layout.world, "world", &schemas)?,
+        definitions: read_definitions(layout)?,
         schemas,
     })
 }

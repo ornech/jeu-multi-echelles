@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.good.defined.v1.schema.json",
+  "title": "market.good.defined",
+  "description": "Definition of a good a market line can hold.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "good",
+    "designation",
+    "unit",
+    "reason"
+  ],
+  "properties": {
+    "good": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Class code of the good, as market facts carry it."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key of the indivisible unit (A12)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

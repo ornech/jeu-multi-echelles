@@ -1,13 +1,24 @@
 //! Guard: in production (without `test-support`), no public function of the
-//! kernel writes a world fact, except `from_genesis` and `submit_intent`.
+//! kernel writes a world fact, except `from_genesis`, `submit_intent` and
+//! `advance_to` (specs/noyau/marche-au-lancement.md, section 3.5).
 //! Same principle as the literal guard (`guard.rs`): the source of `src` is
 //! read as text; a public function is one declared `pub fn` (not
 //! `pub(crate)`) and not gated by `#[cfg(feature = "test-support")]`.
 
-const ALLOWED: [&str; 2] = ["from_genesis", "submit_intent"];
+const ALLOWED: [&str; 3] = ["from_genesis", "submit_intent", "advance_to"];
 
-/// What marks a write to the log of the kernel.
-const WRITES: [&str; 3] = ["self.log.append", "record_creation", "record_definition"];
+/// What marks a write to the log of the kernel, directly or through a private writer
+/// (white space removed: a chained call may span lines).
+const WRITES: [&str; 8] = [
+    "self.log.append",
+    "record_creation",
+    "record_definition",
+    "record_component",
+    "record_source",
+    "admit_and_record",
+    "self.reach(",
+    "self.apply_genesis(",
+];
 
 /// Source text up to its first `#[cfg(test)]`, comments removed.
 fn code_of(text: &str) -> String {
@@ -62,6 +73,7 @@ fn offending(files: &[(String, String)]) -> Vec<String> {
                     }
                 }
             }
+            body.retain(|c| !c.is_whitespace());
             if !gated
                 && !ALLOWED.contains(&name.as_str())
                 && WRITES.iter().any(|w| body.contains(w))

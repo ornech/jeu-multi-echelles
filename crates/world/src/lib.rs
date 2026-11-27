@@ -1,10 +1,11 @@
-//! World loader: reads `data/catalogue/` and `data/monde-reference/`, checks
-//! them against `schemas/tables/`, turns them into facts and submits them to
+//! World loader: reads `data/catalogue/`, `data/monde-reference/`, `regles/` and
+//! `schemas/facts/`, checks the tables against `schemas/tables/`, turns all into facts and submits them to
 //! the kernel (`Kernel::from_genesis`). The kernel never reads a file; this
 //! crate is the only one that does, and the kernel does not depend on it.
 
 mod error;
 mod facts;
+mod market;
 mod sources;
 mod time;
 mod validate;
@@ -14,7 +15,9 @@ mod tests;
 
 pub use error::{Cause, LoadError, Location};
 pub use facts::build_facts;
-pub use sources::{Layout, Sources, Table, read_schemas, read_sources};
+pub use sources::{
+    Definitions, Layout, Sources, Table, TextFile, read_definitions, read_schemas, read_sources,
+};
 pub use time::{TimeParameters, check_time, read_time};
 pub use validate::validate;
 

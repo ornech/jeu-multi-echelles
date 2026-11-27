@@ -1,0 +1,14 @@
+[
+  {
+    "id": "textile",
+    "code": 1,
+    "designation": "good.textile",
+    "unite": "unit.kilogram"
+  },
+  {
+    "id": "sugar",
+    "code": 2,
+    "designation": "good.sugar",
+    "unite": "unit.kilogram"
+  }
+]
