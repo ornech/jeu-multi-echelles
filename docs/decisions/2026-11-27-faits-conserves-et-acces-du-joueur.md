@@ -74,3 +74,15 @@ JF n'a pas été interrogé sur ces points, ou n'y a pas répondu.
 - Ce que l'administrateur ne peut pas changer.
 
 Aucun code n'est écrit par cette décision.
+
+## 8. Réponses de JF du 2026-11-27 (questions fermées, après la rédaction)
+
+| Point | Réponse |
+| --- | --- |
+| §4.2, mémoire du monde | confirmé : actes des personnages, transactions d'argent, Logbook et événements notables, sans limite de durée |
+| §7, événements notables | les départs pour privation ; la liste est en données |
+| §4.1, suppression | confirmé : seulement après un instantané vérifié |
+| découpage | la suppression d'abord ; résumés par semaine et réglages d'accès dans des spécifications suivantes, avant tout monde durable |
+
+Les autres points des §4 et §7 restent ouverts. Mise en œuvre de la suppression : `specs/noyau/suppression-des-faits.md`.
+
