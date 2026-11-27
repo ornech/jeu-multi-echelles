@@ -113,3 +113,6 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-carte-tous-les-satellites.md | Tous les satellites des planètes sur la carte ; masse absente négligée ; affichage optimisé (modifie donnees-astronomiques, carte-fichiers-locaux) | proposée |
 | 2026-11-27-positions-au-temps-zero.md | Positions des corps au temps du monde 0 : date astronomique commune et figée, indépendante du calendrier du jeu | acceptée |
 | 2026-11-27-avance-du-temps-etape-quand.md | L'avance du temps du monde est une étape « Quand » d'un scénario (modifie workflow-gherkin §2) | proposée |
+| 2026-11-27-donnees-du-monde-dans-postgresql.md | Catalogue, monde de référence et marché dans PostgreSQL, alimentés depuis des fichiers (modifie aucune-donnee-du-monde §4) | proposée |
+| 2026-11-27-marche-de-depart-a-l-amorcage.md | Le marché de départ entre au lancement ; départ déséquilibré (modifie aucune-donnee-du-monde, amorçage) | proposée |
+| 2026-11-27-reports-avant-porte-g2.md | Courbes avant G2 ; cohortes, Monte-Carlo et convertisseur de format après G2 | proposée |
