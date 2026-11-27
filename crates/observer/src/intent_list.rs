@@ -43,6 +43,10 @@ pub enum ListError {
     RepeatedId {
         index: usize,
     },
+    /// The tick is after the end of the requested duration.
+    AfterHorizon {
+        index: usize,
+    },
 }
 
 impl ListError {
@@ -55,6 +59,7 @@ impl ListError {
             ListError::UnknownType { .. } => "observer.error.intent_type",
             ListError::DecreasingTick { .. } => "observer.error.intent_tick",
             ListError::RepeatedId { .. } => "observer.error.intent_repeated",
+            ListError::AfterHorizon { .. } => "observer.error.intent_after_end",
         }
     }
 
@@ -64,7 +69,8 @@ impl ListError {
             ListError::Malformed { index }
             | ListError::UnknownType { index }
             | ListError::DecreasingTick { index }
-            | ListError::RepeatedId { index } => Some(index),
+            | ListError::RepeatedId { index }
+            | ListError::AfterHorizon { index } => Some(index),
         }
     }
 }

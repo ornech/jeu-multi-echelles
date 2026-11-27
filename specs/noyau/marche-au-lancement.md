@@ -116,7 +116,7 @@ Le serveur ne change pas : ses échéances sont traitées à la soumission suiva
 - Des types et des règles qui se suivent dans l'amorçage forment un lot d'admission.
 - Les contrôles « station créée » et « bien défini » portent sur les lignes de l'amorçage.
 - Un schéma de type de fait absent arrête le chargement (`world.unreadable`, fichier nommé) ; un refus du chargeur de règles garde son code.
-- Dans l'outil d'observation, les faits d'une échéance traitée à la soumission d'une intention figurent dans l'élément de cette intention, dans l'ordre du FactLog. À traiter par la version 2 de l'outil.
+- Dans l'outil d'observation, les faits d'une échéance traitée à la soumission d'une intention figurent dans l'élément de cette intention, dans l'ordre du FactLog. Traité par la version 2 de l'outil (`specs/noyau/outil-observation-courbes.md`).
 
 ## 4. Invariants
 

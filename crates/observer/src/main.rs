@@ -16,6 +16,9 @@ struct Cli {
     /// Intention list (JSON).
     #[arg(long)]
     intents: PathBuf,
+    /// Weeks of world time to reach once the intentions are played.
+    #[arg(long)]
+    weeks: Option<u64>,
     /// HTML page to write (replaced if it exists).
     #[arg(long)]
     out: PathBuf,
@@ -25,7 +28,15 @@ fn main() -> ExitCode {
     let cli = Cli::parse();
     let catalog = Catalog::french();
     let origin = cli.origin.origin();
-    match observer::run(&cli.data, &origin, &cli.intents, &cli.out, &catalog) {
+    let run = observer::run(
+        &cli.data,
+        &origin,
+        &cli.intents,
+        cli.weeks,
+        &cli.out,
+        &catalog,
+    );
+    match run {
         Ok(missing) => {
             for id in missing {
                 let warning = catalog.render("observer.warning.missing_translation", &[("id", id)]);

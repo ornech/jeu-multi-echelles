@@ -236,6 +236,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | refus d'une liste d'intentions en entier (proposé) | `ListError` (crate `observer`) |
 | page produite par l'outil d'observation, avec les identifiants sans traduction (proposé) | `Page`, `observe` (crate `observer`) |
 | raison pour laquelle aucune page n'a été écrite (proposé) | `RunError` (crate `observer`) |
+| courbe (évolution du prix et du stock d'une ligne de marché au fil du temps du monde ; `specs/noyau/outil-observation-courbes.md`) ; équivalent anglais validé par JF le 2026-11-27 avec la spécification | `curve` |
+| durée observée (temps du monde jusqu'auquel l'outil d'observation fait avancer le monde) ; équivalent anglais validé par JF le 2026-11-27 avec la spécification | `horizon` |
+| faits du temps qui passe (faits postérieurs à la genèse qu'aucune intention n'a produits) (proposé) | `elapsed` (crate `observer`) |
 | liste des besoins (un besoin par ligne « En tant que…, je veux…, afin de… », avec identifiant ; `docs/decisions/2026-11-22-methode-juste-a-temps.md`) ; équivalent anglais validé par JF le 2026-11-22 | `backlog` |
 | scénario (exemple exécutable de comportement attendu, écrit en Gherkin ; plan du scénario avec tableau d'exemples) ; équivalent anglais validé par JF le 2026-11-22 | `scenario` |
 | Gherkin (format des fichiers `.feature`, première ligne `# language: fr`) | `Gherkin` |

@@ -3,6 +3,7 @@
 - Statut : validée par JF le 2026-11-26 (aucune courbe en version 1 ; liste d'intentions dans la forme du protocole)
 - Date : 2026-11-26
 - Porte visée : phase 2 (livrable « outil d'observation », porte G2)
+- Complétée par : `specs/noyau/outil-observation-courbes.md` (version 2 : durée, courbes, faits du temps)
 - Origine : `docs/feuille-de-route.md`, phase 2 ; choix de JF du 2026-11-26 (page HTML ; spécification courte par incrément)
 
 ## 1. Objet

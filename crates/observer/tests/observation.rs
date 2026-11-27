@@ -1,5 +1,5 @@
-//! Acceptance tests of the observation tool (`specs/noyau/outil-observation.md`, section 5),
-//! on the reference world.
+//! Acceptance tests of the observation tool (`specs/noyau/outil-observation.md` and
+//! `outil-observation-courbes.md`, section 5), on the reference world.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
@@ -7,11 +7,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use kernel::{Intent, IntentBody, Kernel};
-use observer::{Page, REGION, observe, parse};
+use observer::{Page, REGION, RunError, observe, parse};
 use po_catalog::Catalog;
 use serde_json::{Value, json};
 
 const FRENCH: &str = include_str!("../../../locale/fr.po");
+/// Ticks of one week of world time, one tick lasting one minute.
+const WEEK: u64 = 10_080;
+/// Station B1, and the codes of its two goods.
+const STATION: u64 = 1;
+const TEXTILE: u64 = 1;
+const SUGAR: u64 = 2;
 const DATA_DIRECTORIES: [&str; 6] = [
     "data/catalogue",
     "data/monde-reference",
@@ -68,8 +74,12 @@ fn text(list: &[Value]) -> String {
 }
 
 fn page(list: &[Value], catalog: &Catalog) -> Page {
+    page_over(list, None, catalog)
+}
+
+fn page_over(list: &[Value], weeks: Option<u64>, catalog: &Catalog) -> Page {
     let intentions = parse(&text(list)).expect("a valid list");
-    observe(reference_world(), &intentions, catalog)
+    observe(reference_world(), &intentions, weeks, catalog).expect("a page")
 }
 
 /// The oracle: the same intentions submitted straight to the kernel. Returns the kernel and, for
@@ -395,11 +405,12 @@ fn visible_text(html: &str) -> Vec<String> {
         .collect()
 }
 
-// OBS-T05 (A12, OBS-I4).
-#[test]
-fn every_text_comes_from_the_catalogue_or_is_data_or_an_identifier() {
-    let list = mixed();
-    let (kernel, _) = submitted(&list);
+/// Every text of the page comes from the catalogue, the data or an identifier.
+fn assert_texts_are_known(list: &[Value], weeks: Option<u64>) {
+    let (mut kernel, _) = submitted(list);
+    if let Some(weeks) = weeks {
+        kernel.advance_to(weeks * WEEK).expect("time advances");
+    }
     let mut allowed = BTreeSet::from([REGION.to_owned(), "logbook.entry.add".to_owned()]);
     for fact in kernel.fact_log().iter() {
         allowed.insert(fact.fact_type().to_owned());
@@ -407,7 +418,7 @@ fn every_text_comes_from_the_catalogue_or_is_data_or_an_identifier() {
         let payload = serde_json::to_value(fact.payload()).expect("a payload");
         keys_and_strings(&payload, &mut allowed);
     }
-    let html = page(&list, &tagged()).html;
+    let html = page_over(list, weeks, &tagged()).html;
     let mut markers = 0;
     for node in visible_text(&html) {
         markers += node.matches('\u{2039}').count();
@@ -421,6 +432,12 @@ fn every_text_comes_from_the_catalogue_or_is_data_or_an_identifier() {
         }
     }
     assert!(markers > 0);
+}
+
+// OBS-T05 (A12, OBS-I4).
+#[test]
+fn every_text_comes_from_the_catalogue_or_is_data_or_an_identifier() {
+    assert_texts_are_known(&mixed(), None);
 }
 
 // OBS-T06 (OBS-I5).
@@ -511,10 +528,14 @@ fn a_fact_type_with_a_sentence_is_shown_by_it() {
 /// Runs the command on a list that must be refused and checks the message and the absence of
 /// a page.
 fn assert_refused(root: &Path, data: &Path, list: &str, expected: &str) {
+    assert_refused_with(root, data, list, &["--from-files"], expected);
+}
+
+fn assert_refused_with(root: &Path, data: &Path, list: &str, options: &[&str], expected: &str) {
     let intents = root.join("intents.json");
     std::fs::write(&intents, list).expect("the list");
     let out = root.join("page.html");
-    let output = command(data, &intents, &out);
+    let output = command_with(data, &intents, &out, options);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "accepted: {list}");
     assert_eq!(stderr.trim_end(), expected.trim_end(), "{list}");
@@ -675,4 +696,293 @@ fn the_database_is_the_default_origin_and_has_no_fallback() {
         expected.text.trim_end()
     );
     assert!(!out.exists());
+}
+
+/// The block of one market line.
+fn block(html: &str, station: u64, good: u64) -> &str {
+    let open = format!("<article data-station=\"{station}\" data-good=\"{good}\">");
+    let (_, rest) = html.split_once(&open).expect("a block for the line");
+    rest.split_once("</article>").expect("a closed block").0
+}
+
+/// The values table of a line: week, tick, price, stock.
+fn rows(block: &str) -> Vec<[u64; 4]> {
+    let (_, body) = block.split_once("<tbody>").expect("a table");
+    body.split("<tr>")
+        .skip(1)
+        .map(|row| {
+            let cells: Vec<u64> = row
+                .split("<td>")
+                .skip(1)
+                .map(|cell| {
+                    let value = cell.split('<').next().expect("a closed cell");
+                    value.parse().expect("an integer")
+                })
+                .collect();
+            cells.try_into().expect("four cells")
+        })
+        .collect()
+}
+
+// OBS-T10 (specs/noyau/outil-observation-courbes.md, section 3.2).
+#[test]
+fn fifty_two_weeks_give_one_point_a_week_for_each_good() {
+    let catalog = Catalog::french();
+    let html = page_over(&[], Some(52), &catalog).html;
+    for (good, last_price) in [(TEXTILE, 15_000), (SUGAR, 20_965)] {
+        let rows = rows(block(&html, STATION, good));
+        assert_eq!(rows.len(), 53);
+        for (week, row) in (0..).zip(&rows) {
+            assert_eq!(row[..2], [week, week * WEEK]);
+        }
+        assert_eq!(rows[0][2..], [15_000, 228_000]);
+        assert_eq!(rows[52][2], last_price);
+    }
+    // By station then good, between the summary and the initial world.
+    let at = |text: &str| html.find(text).expect("a part of the page");
+    let order = [
+        sentence(&catalog, "observer.summary.title"),
+        sentence(&catalog, "observer.curve.title"),
+        "data-good=\"1\"".to_owned(),
+        "data-good=\"2\"".to_owned(),
+        sentence(&catalog, "observer.genesis.title"),
+        sentence(&catalog, "observer.timeline.title"),
+        sentence(&catalog, "observer.elapsed.title"),
+    ];
+    assert!(order.map(|text| at(&text)).is_sorted());
+    let textile = block(&html, STATION, TEXTILE);
+    for expected in [
+        "Textile, station Relais des Quais (1)",
+        "Prix, en millièmes de crédit par kilogramme",
+        "Stock, unité : kilogramme",
+        "maximum : 15000",
+        "maximum : 228000",
+        "semaine 0<",
+        "semaine 52<",
+    ] {
+        assert!(textile.contains(expected), "{expected}");
+    }
+}
+
+// OBS-T11 (OBS-I2).
+#[test]
+fn every_fact_of_an_advance_appears_once_in_its_place() {
+    let list = [
+        intention(1, 3, "a1", 6, "navigation"),
+        intention(WEEK + 1, 3, "a2", 6, "navigation"),
+    ];
+    let (mut kernel, outcomes) = submitted(&list);
+    assert_eq!(outcomes, [None, None]);
+    kernel.advance_to(2 * WEEK).expect("time advances");
+    let genesis = reference_world().fact_log().len();
+    let after: Vec<_> = kernel.fact_log().iter().skip(genesis).collect();
+    let ids = |intended: bool| -> Vec<&str> {
+        after
+            .iter()
+            .filter(|f| f.produced_by().is_some() == intended)
+            .map(|f| f.id())
+            .collect()
+    };
+
+    let html = page_over(&list, Some(2), &Catalog::french()).html;
+    let mut shown = attributes(&html, "data-fact");
+    shown.sort_unstable();
+    let mut expected = fact_ids(&kernel);
+    expected.sort_unstable();
+    assert_eq!(shown, expected);
+
+    let (timeline, elapsed) = halves(&html)
+        .1
+        .split_once("<details class=\"elapsed\">")
+        .expect("the block of the elapsed facts");
+    assert_eq!(attributes(timeline, "data-fact"), ids(true));
+    for item in timeline.split("<li data-intent=").skip(1) {
+        assert_eq!(attributes(item, "data-fact").len(), 1);
+    }
+    assert!(!ids(false).is_empty());
+    assert_eq!(attributes(elapsed, "data-fact"), ids(false));
+
+    // Without such a fact, the section is absent.
+    let quiet = page_over(&list[..1], None, &Catalog::french()).html;
+    assert!(!quiet.contains("class=\"elapsed\""));
+}
+
+// OBS-T12 (section 3.1).
+#[test]
+fn an_intention_after_the_end_or_a_duration_beyond_counting_is_refused() {
+    let root = workspace("t12");
+    let data = repository();
+    let list = text(&[
+        intention(WEEK, 3, "a1", 6, "navigation"),
+        intention(WEEK + 1, 3, "a2", 6, "navigation"),
+    ]);
+    assert_refused_with(
+        &root,
+        &data,
+        &list,
+        &["--from-files", "--weeks", "1"],
+        &message("observer.error.intent_after_end", "2"),
+    );
+    // One week more than the ticks can count, and the largest value of the option.
+    for weeks in [u64::MAX / WEEK + 1, u64::MAX] {
+        assert_refused_with(
+            &root,
+            &data,
+            "[]",
+            &["--from-files", "--weeks", &weeks.to_string()],
+            &message("observer.error.duration", ""),
+        );
+    }
+    // The tick that ends the duration is inside it.
+    let intentions = parse(&list).expect("a valid list");
+    let catalog = Catalog::french();
+    assert!(observe(reference_world(), &intentions[..1], Some(1), &catalog).is_ok());
+    assert!(matches!(
+        observe(reference_world(), &intentions, Some(1), &catalog),
+        Err(RunError::List(_))
+    ));
+}
+
+// OBS-T13 (section 3.1, and section 6: a single point, a duration of zero).
+#[test]
+fn without_a_duration_each_line_keeps_its_starting_point() {
+    for weeks in [None, Some(0)] {
+        let list = if weeks.is_none() { mixed() } else { Vec::new() };
+        let html = page_over(&list, weeks, &Catalog::french()).html;
+        for good in [TEXTILE, SUGAR] {
+            let block = block(&html, STATION, good);
+            assert_eq!(rows(block), [[0, 0, 15_000, 228_000]]);
+            assert_eq!(block.matches("<circle ").count(), 2);
+            assert!(!block.contains("<polyline"));
+        }
+        assert!(!html.contains("class=\"elapsed\""));
+    }
+}
+
+// OBS-T14 (OBS-I3, I5, I7, I8).
+#[test]
+fn pages_over_a_year_are_identical_inert_and_drawn_in_integers() {
+    let pages: Vec<String> = ["first", "second"]
+        .into_iter()
+        .map(|run| {
+            let root = workspace(&format!("t14_{run}"));
+            copy_data(&root);
+            let intents = root.join(format!("{run}.json"));
+            std::fs::write(&intents, text(&mixed())).expect("the list");
+            let out = root.join(format!("{run}.html"));
+            let options = ["--from-files", "--weeks", "52"];
+            assert!(
+                command_with(&root, &intents, &out, &options)
+                    .status
+                    .success()
+            );
+            std::fs::read_to_string(out).expect("the page")
+        })
+        .collect();
+    assert_eq!(pages[0], pages[1]);
+    let html = &pages[0];
+    for forbidden in ["<script", "http", "src=", "href=", "url(", "@import"] {
+        assert!(!html.contains(forbidden), "{forbidden}");
+    }
+    for good in [TEXTILE, SUGAR] {
+        assert_eq!(block(html, STATION, good).matches("<svg ").count(), 2);
+    }
+    let mut checked = 0;
+    for name in [
+        "viewBox", "width", "height", "points", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r",
+    ] {
+        for value in attributes(html, name) {
+            for number in value.split([' ', ',']) {
+                assert!(number.parse::<u32>().is_ok(), "{name}: {value}");
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 4 * 53);
+    // Every drawing shows where zero is.
+    assert_eq!(attributes(html, "y1"), ["170"; 4]);
+    // The starting point of the textile price, at the top left, then one point a week.
+    let drawn = attributes(block(html, STATION, TEXTILE), "points");
+    assert!(drawn[0].starts_with("10,30 21,30 "), "{}", drawn[0]);
+    assert!(drawn[0].ends_with(" 590,30"), "{}", drawn[0]);
+}
+
+// OBS-T15 (A12).
+#[test]
+fn every_text_of_a_year_comes_from_the_catalogue_or_is_data_or_an_identifier() {
+    assert_texts_are_known(&mixed(), Some(52));
+}
+
+/// Rewrites the starting lines of a copied world.
+fn change_lines(root: &Path, change: impl FnOnce(&mut Vec<Value>)) {
+    let path = root.join("data/monde-reference/ligne_de_marche.json");
+    let text = std::fs::read_to_string(&path).expect("the lines");
+    let mut lines: Vec<Value> = serde_json::from_str(&text).expect("a list of lines");
+    change(&mut lines);
+    std::fs::write(&path, Value::Array(lines).to_string()).expect("the lines are written");
+}
+
+// OBS-T16 (section 3.1).
+#[test]
+fn a_market_refusal_during_the_advance_stops_the_tool() {
+    let root = workspace("t16");
+    copy_data(&root);
+    change_lines(&root, |lines| lines[0]["stock_initial"] = json!(i64::MAX));
+    let mut kernel = world::load(REGION, &world::Layout::under(&root)).expect("the world loads");
+    let reactions = kernel.advance_to(WEEK).expect("time advances");
+    let failures = reactions.errors.len() + reactions.refusals.len();
+    assert!(failures > 0);
+    let expected = Catalog::french().render(
+        "observer.error.time_advance",
+        &[
+            ("failures", reactions.errors.len().to_string()),
+            ("refusals", reactions.refusals.len().to_string()),
+        ],
+    );
+    assert_refused_with(
+        &root,
+        &root,
+        "[]",
+        &["--from-files", "--weeks", "1"],
+        &expected.text,
+    );
+    // The same failure reached by an intention, without a duration.
+    let list = text(&[intention(WEEK, 3, "a1", 6, "navigation")]);
+    assert_refused(&root, &root, &list, &expected.text);
+}
+
+// Section 6: no market line, and a value that stays at zero.
+#[test]
+fn a_world_without_a_line_and_a_line_at_zero_are_drawn_as_such() {
+    let catalog = Catalog::french();
+    let root = workspace("curve_limits");
+    copy_data(&root);
+    let intents = root.join("intents.json");
+    std::fs::write(&intents, "[]").expect("the list");
+    let out = root.join("page.html");
+    let options = ["--from-files", "--weeks", "2"];
+    let run = || {
+        assert!(
+            command_with(&root, &intents, &out, &options)
+                .status
+                .success()
+        );
+        std::fs::read_to_string(&out).expect("the page")
+    };
+
+    change_lines(&root, |lines| {
+        lines.truncate(1);
+        lines[0]["stock_initial"] = json!(0);
+        lines[0]["production_par_periode"] = json!(0);
+    });
+    let html = run();
+    let textile = block(&html, STATION, TEXTILE);
+    assert!(rows(textile).iter().all(|row| row[3] == 0));
+    assert_eq!(attributes(textile, "points")[1], "10,170 300,170 590,170");
+
+    change_lines(&root, |lines| lines.clear());
+    let html = run();
+    assert!(html.contains(&sentence(&catalog, "observer.curve.empty")));
+    assert!(!html.contains("<article"));
+    assert!(!html.contains("class=\"elapsed\""));
 }

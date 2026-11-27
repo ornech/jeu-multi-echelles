@@ -10,8 +10,9 @@ use kernel::{
 use po_catalog::Catalog;
 use serde_json::Value;
 
-use crate::REGION;
-use crate::intent_list::{INTENT_TYPE, ListedIntent};
+use crate::curve::{self, Point};
+use crate::intent_list::{INTENT_TYPE, ListError, ListedIntent};
+use crate::{REGION, RunError, horizon};
 
 /// Payload fields whose integer values are entity identifiers.
 const ENTITY_FIELDS: [&str; 15] = [
@@ -37,7 +38,13 @@ const STYLE: &str =
 li{margin:.3rem 0}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:0 1rem;margin:.2rem 0}
 dd{margin:0}
-summary{cursor:pointer}";
+summary{cursor:pointer}
+svg{display:block;max-width:100%;height:auto}
+polyline{fill:none;stroke:currentColor;stroke-width:2}
+line{stroke:currentColor;stroke-opacity:.3}
+circle,text{fill:currentColor}
+figure{margin:.5rem 0}
+td,th{padding:0 .8rem;text-align:right}";
 
 /// The page and the identifiers that had no translation, sorted.
 #[derive(Debug)]
@@ -52,20 +59,43 @@ enum Step {
     Refused { reason: &'static str },
 }
 
-/// Submits the intentions in order and writes the page (specification section 3.2).
-pub fn observe(mut kernel: Kernel, intentions: &[ListedIntent], catalog: &Catalog) -> Page {
+/// Submits the intentions in order, advances world time to `weeks` weeks if given, and writes
+/// the page. No page when the duration cannot be reached.
+pub fn observe(
+    mut kernel: Kernel,
+    intentions: &[ListedIntent],
+    weeks: Option<u64>,
+    catalog: &Catalog,
+) -> Result<Page, RunError> {
+    let end = match weeks {
+        Some(weeks) => Some(horizon(weeks).ok_or(RunError::Duration)?),
+        None => None,
+    };
+    if let Some(end) = end
+        && let Some(position) = intentions.iter().position(|i| i.tick > end)
+    {
+        return Err(RunError::List(ListError::AfterHorizon {
+            index: position + 1,
+        }));
+    }
     let genesis = kernel.fact_log().len();
     let steps: Vec<Step> = intentions
         .iter()
         .map(|intention| submit(&mut kernel, intention))
         .collect();
+    // Without a duration, this only collects what failed on the deadlines the intentions reached.
+    if let Some(end) = end.or_else(|| intentions.last().map(|i| i.tick)) {
+        advance(&mut kernel, end)?;
+    }
     let facts: Vec<&Fact> = kernel.fact_log().iter().collect();
     let mut writer = Writer::new(catalog, &facts);
 
     let mut body = element("h1", &writer.sentence("observer.title", &[]));
     body.push_str(&writer.summary(&facts, &steps));
+    body.push_str(&writer.curves(&facts));
     body.push_str(&writer.genesis(&facts[..genesis]));
     body.push_str(&writer.timeline(&facts, intentions, &steps));
+    body.push_str(&writer.elapsed(&facts[genesis..]));
 
     let title = catalog.get("observer.title").unwrap_or("observer.title");
     let html = format!(
@@ -74,10 +104,23 @@ pub fn observe(mut kernel: Kernel, intentions: &[ListedIntent], catalog: &Catalo
          <title>{}</title>\n<style>\n{STYLE}\n</style>\n</head>\n<body>\n{body}</body>\n</html>\n",
         escape(title)
     );
-    Page {
+    Ok(Page {
         html,
         missing: writer.missing.into_iter().collect(),
+    })
+}
+
+fn advance(kernel: &mut Kernel, tick: u64) -> Result<(), RunError> {
+    let reactions = kernel
+        .advance_to(tick)
+        .expect("no fact is after the end of the observation");
+    if reactions.errors.is_empty() && reactions.refusals.is_empty() {
+        return Ok(());
     }
+    Err(RunError::TimeAdvance {
+        failures: reactions.errors.len(),
+        refusals: reactions.refusals.len(),
+    })
 }
 
 /// Submits one intention as the server would: the character is the session character and
@@ -136,12 +179,15 @@ struct Writer<'a> {
     names: BTreeMap<EntityId, String>,
     /// Translation key of each logbook entry category, from its definition fact.
     categories: BTreeMap<String, String>,
+    /// Translation keys of the name and the unit of each market good, by its code.
+    goods: BTreeMap<i64, (String, String)>,
 }
 
 impl<'a> Writer<'a> {
     fn new(catalog: &'a Catalog, facts: &[&Fact]) -> Self {
         let mut names = BTreeMap::new();
         let mut categories = BTreeMap::new();
+        let mut goods = BTreeMap::new();
         for fact in facts {
             match fact.payload() {
                 FactPayload::PlaceCreationCompleted {
@@ -173,6 +219,14 @@ impl<'a> Writer<'a> {
                 } => {
                     categories.insert(category.clone(), designation.clone());
                 }
+                FactPayload::MarketGoodDefined {
+                    good,
+                    designation,
+                    unit,
+                    ..
+                } => {
+                    goods.insert(*good, (designation.clone(), unit.clone()));
+                }
                 _ => {}
             }
         }
@@ -181,6 +235,7 @@ impl<'a> Writer<'a> {
             missing: BTreeSet::new(),
             names,
             categories,
+            goods,
         }
     }
 
@@ -365,6 +420,101 @@ impl<'a> Writer<'a> {
         self.section("observer.summary.title", &element("ul", &items))
     }
 
+    /// One block per market line, by station then good: two drawings and the same values.
+    fn curves(&mut self, facts: &[&Fact]) -> String {
+        let curves = curve::curves(facts);
+        let content: String = curves
+            .iter()
+            .map(|(&(station, good), points)| self.line(station, good, points))
+            .collect();
+        let content = if content.is_empty() {
+            element("p", &self.sentence("observer.curve.empty", &[]))
+        } else {
+            content
+        };
+        self.section("observer.curve.title", &content)
+    }
+
+    fn line(&mut self, station: i64, good: i64, points: &[Point]) -> String {
+        // The kernel opens no line for an undefined good or station.
+        let (designation, unit) = self.goods[&good].clone();
+        let name = self.sentence(&designation, &[]);
+        let unit = self.sentence(&unit, &[]);
+        let place = self.entity(EntityId(station.unsigned_abs()));
+        let heading = self.sentence("observer.curve.line", &[("good", name), ("station", place)]);
+        let price = self.sentence("observer.curve.price", &[("unit", unit.clone())]);
+        let stock = self.sentence("observer.curve.stock", &[("unit", unit)]);
+        let prices: Vec<(u64, i64)> = points.iter().map(|p| (p.tick, p.price)).collect();
+        let stocks: Vec<(u64, i64)> = points.iter().map(|p| (p.tick, p.stock)).collect();
+        let mut content = element("h3", &heading);
+        content.push_str(&self.figure(&price, &prices));
+        content.push_str(&self.figure(&stock, &stocks));
+
+        let titles = [
+            self.sentence("observer.curve.column.week", &[]),
+            self.sentence("observer.curve.column.tick", &[]),
+            price,
+            stock,
+        ];
+        let head: String = titles.iter().map(|title| element("th", title)).collect();
+        let rows: String = points
+            .iter()
+            .map(|p| {
+                let cells = [
+                    curve::week(p.tick).to_string(),
+                    p.tick.to_string(),
+                    p.price.to_string(),
+                    p.stock.to_string(),
+                ];
+                let cells: String = cells.iter().map(|cell| element("td", cell)).collect();
+                element("tr", &cells)
+            })
+            .collect();
+        let table = element("thead", &element("tr", &head)) + &element("tbody", &rows);
+        let summary = element("summary", &self.sentence("observer.curve.values", &[]));
+        content.push_str(&format!(
+            "<details class=\"values\">{summary}{}</details>\n",
+            element("table", &table)
+        ));
+        format!("<article data-station=\"{station}\" data-good=\"{good}\">\n{content}</article>\n")
+    }
+
+    fn figure(&mut self, caption: &str, values: &[(u64, i64)]) -> String {
+        let largest = curve::largest(values).to_string();
+        let max = self.sentence("observer.curve.max", &[("value", largest)]);
+        let mut week = |point: Option<&(u64, i64)>| {
+            let week = point.map_or(0, |(tick, _)| curve::week(*tick));
+            self.sentence("observer.curve.week", &[("week", week.to_string())])
+        };
+        let first = week(values.first());
+        let last = week(values.last());
+        let drawing = curve::drawing(values, &max, &first, &last);
+        element("figure", &(element("figcaption", caption) + &drawing))
+    }
+
+    /// The facts after the genesis that no intention produced, collapsed.
+    fn elapsed(&mut self, facts: &[&Fact]) -> String {
+        let facts: Vec<&&Fact> = facts.iter().filter(|f| f.produced_by().is_none()).collect();
+        if facts.is_empty() {
+            return String::new();
+        }
+        let count = facts.len().to_string();
+        let summary = self.sentence("observer.elapsed.summary", &[("count", count)]);
+        let items: String = facts.into_iter().map(|fact| self.item(fact)).collect();
+        let inner = element("summary", &summary) + &element("ol", &items);
+        let block = format!("<details class=\"elapsed\">{inner}</details>\n");
+        self.section("observer.elapsed.title", &block)
+    }
+
+    /// A fact of a list: its sentence alone.
+    fn item(&mut self, fact: &Fact) -> String {
+        format!(
+            "<li data-fact=\"{}\">{}</li>\n",
+            escape(fact.id()),
+            self.fact(fact)
+        )
+    }
+
     /// The genesis facts grouped by type, in order of first appearance, collapsed.
     fn genesis(&mut self, facts: &[&Fact]) -> String {
         let mut groups: Vec<(&str, Vec<&Fact>)> = Vec::new();
@@ -383,16 +533,7 @@ impl<'a> Writer<'a> {
                     ("count", group.len().to_string()),
                 ],
             );
-            let items: String = group
-                .into_iter()
-                .map(|fact| {
-                    format!(
-                        "<li data-fact=\"{}\">{}</li>\n",
-                        escape(fact.id()),
-                        self.fact(fact)
-                    )
-                })
-                .collect();
+            let items: String = group.into_iter().map(|fact| self.item(fact)).collect();
             let inner = element("summary", &summary) + &element("ol", &items);
             content.push_str(&element("details", &inner));
         }
@@ -405,8 +546,10 @@ impl<'a> Writer<'a> {
         let mut items = String::new();
         for (position, (intention, step)) in intentions.iter().zip(steps).enumerate() {
             let inner = match step {
+                // The deadlines the intention reached are recorded before its own fact.
                 Step::Accepted { first, end } => facts[*first..*end]
                     .iter()
+                    .filter(|fact| fact.produced_by().is_some())
                     .map(|fact| self.accepted(fact))
                     .collect(),
                 Step::Refused { reason } => {

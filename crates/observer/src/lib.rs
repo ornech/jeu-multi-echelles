@@ -1,12 +1,14 @@
-//! Observation tool (`specs/noyau/outil-observation.md`): loads a world, plays a list of
-//! intentions on the kernel and writes one HTML page showing the truth of the world. A
-//! development tool, never a game surface.
+//! Observation tool (`specs/noyau/outil-observation.md`, `outil-observation-courbes.md`): loads
+//! a world, plays a list of intentions on the kernel, advances world time and writes one HTML
+//! page showing the truth of the world. A development tool, never a game surface.
 
+mod curve;
 mod intent_list;
 mod page;
 
 use std::path::{Path, PathBuf};
 
+use kernel::TickDuration;
 use po_catalog::Catalog;
 
 pub use intent_list::{ListError, ListedIntent, parse};
@@ -15,12 +17,27 @@ pub use page::{Page, observe};
 /// Region of the loaded world, the same as the server's.
 pub const REGION: &str = "r1";
 
+/// A week of world time, in milliseconds.
+const WEEK_MS: u64 = 604_800_000;
+
+/// The tick that ends `weeks` weeks of world time; `None` if no tick can count that far.
+fn horizon(weeks: u64) -> Option<u64> {
+    weeks.checked_mul(WEEK_MS / TickDuration::REGION_DEFAULT_MS)
+}
+
 /// Why no page was written.
 #[derive(Debug)]
 pub enum RunError {
     World(world::LoadError),
     Database(world_db::DbError),
     List(ListError),
+    /// The requested duration has more ticks than an integer can count.
+    Duration,
+    /// Rule failures and market refusals met while world time advanced.
+    TimeAdvance {
+        failures: usize,
+        refusals: usize,
+    },
     PageUnwritable(PathBuf),
 }
 
@@ -59,6 +76,14 @@ impl RunError {
                 let index = error.index().map(|i| i.to_string()).unwrap_or_default();
                 catalog.render(error.id(), &[("index", index)])
             }
+            RunError::Duration => catalog.render("observer.error.duration", &[]),
+            RunError::TimeAdvance { failures, refusals } => catalog.render(
+                "observer.error.time_advance",
+                &[
+                    ("failures", failures.to_string()),
+                    ("refusals", refusals.to_string()),
+                ],
+            ),
             RunError::PageUnwritable(path) => catalog.render(
                 "observer.error.page_unwritable",
                 &[("path", path.display().to_string())],
@@ -76,12 +101,14 @@ fn unreadable_world(error: world_db::DbError) -> RunError {
     }
 }
 
-/// Loads the world of the repository `data` from `origin`, plays the intentions of the file `intents` and writes the page
-/// to `out`, the only file written (OBS-I1). Returns the identifiers that had no translation.
+/// Loads the world of the repository `data` from `origin`, plays the intentions of the file
+/// `intents`, advances world time to `weeks` weeks if given, and writes the page to `out`, the
+/// only file written (OBS-I1). Returns the identifiers that had no translation.
 pub fn run(
     data: &Path,
     origin: &world_db::Origin,
     intents: &Path,
+    weeks: Option<u64>,
     out: &Path,
     catalog: &Catalog,
 ) -> Result<Vec<String>, RunError> {
@@ -90,7 +117,7 @@ pub fn run(
     let text =
         std::fs::read_to_string(intents).map_err(|_| RunError::List(ListError::Unreadable))?;
     let intentions = parse(&text).map_err(RunError::List)?;
-    let page = observe(kernel, &intentions, catalog);
+    let page = observe(kernel, &intentions, weeks, catalog)?;
     std::fs::write(out, page.html).map_err(|_| RunError::PageUnwritable(out.to_owned()))?;
     Ok(page.missing)
 }

@@ -195,6 +195,60 @@ msgstr "oui"
 msgid "observer.value.no"
 msgstr "non"
 
+msgid "observer.curve.title"
+msgstr "Courbes du marché"
+
+msgid "observer.curve.empty"
+msgstr "Aucune ligne de marché."
+
+msgid "observer.curve.line"
+msgstr "{good}, station {station}"
+
+msgid "observer.curve.price"
+msgstr "Prix, en millièmes de crédit par {unit}"
+
+msgid "observer.curve.stock"
+msgstr "Stock, unité : {unit}"
+
+msgid "observer.curve.max"
+msgstr "maximum : {value}"
+
+msgid "observer.curve.week"
+msgstr "semaine {week}"
+
+msgid "observer.curve.values"
+msgstr "Valeurs"
+
+msgid "observer.curve.column.week"
+msgstr "Semaine"
+
+msgid "observer.curve.column.tick"
+msgstr "Tick"
+
+msgid "observer.elapsed.title"
+msgstr "Faits du temps qui passe"
+
+msgid "observer.elapsed.summary"
+msgstr "Faits : {count}"
+
+msgid "good.textile"
+msgstr "Textile"
+
+msgid "good.sugar"
+msgstr "Sucre"
+
+msgid "unit.kilogram"
+msgstr "kilogramme"
+
+msgid "observer.error.duration"
+msgstr "La durée demandée dépasse ce que l'outil peut compter."
+
+msgid "observer.error.intent_after_end"
+msgstr "Intention n° {index} : le tick dépasse la fin de la durée demandée."
+
+msgid "observer.error.time_advance"
+msgstr "L'avance du temps a échoué (échecs de règle : {failures}, refus du marché : {refusals}). Aucune page n'est écrite."
+
 msgid "observer.error.world"
 msgstr "Le monde n'a pas pu être chargé : {cause} {location}"
 
