@@ -19,6 +19,7 @@ Le blocus est une graine (`2026-11-27-minimum-vital-des-stations.md`). La défin
 5. La **mutinerie est une graine**. Elle peut naître d'un grief perçu (par exemple des rations manquantes), ou être lancée par un joueur. Elle prend si assez de membres la rejoignent ; ceux qui la rejoignent quittent la graine d'origine.
 6. Un PNJ qui désapprouve un ordre au moment où il le reçoit **proteste puis obéit**. S'y opposer demande un mouvement collectif.
 7. Un capitaine joueur reste libre de ses actes.
+8. Un personnage seul peut lancer une graine contre celle qu'il exécute, seulement si elle est **discrète** (fuite, détournement, sabotage). Un refus ouvert demande un groupe.
 
 ## 3. Décision (choix de JF) : le blocus
 
@@ -51,7 +52,6 @@ Les cas d'usage qui montrent un refus individuel (`C6-depart-sous-menace.md`, va
 
 ## 6. Questions ouvertes
 
-- Graine d'une seule personne : fuir avec l'argent confié est une graine (point 4), alors que s'opposer à un ordre demande un mouvement collectif (point 6). Un personnage seul peut-il lancer une graine contre celle qu'il exécute ?
 - Déclencheurs d'un grief et d'une occasion ; seuil d'adhésion à la mutinerie.
 - Résolution du combat.
 
