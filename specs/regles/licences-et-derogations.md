@@ -49,7 +49,7 @@ Aucun. Les valeurs du statut (qui obtient une licence) sont des données du mond
 
 ## Validation
 
-Scénarios dans `crates/kernel/tests/features/licences.feature` (écrit le 2026-11-26, à valider par JF).
+Scénarios dans `crates/kernel/tests/features/licences.feature` (écrit le 2026-11-26, validé par JF le 2026-11-27).
 
 | Id | Motif | Origine |
 | --- | --- | --- |

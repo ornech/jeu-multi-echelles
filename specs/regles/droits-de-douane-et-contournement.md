@@ -60,7 +60,7 @@ Le tarif lui-même (taux par produit et origine) n'est pas un paramètre de la r
 
 ## Validation
 
-Scénarios dans `crates/kernel/tests/features/droits_de_douane.feature` (écrit le 2026-11-25, à valider par JF). Motifs à reproduire :
+Scénarios dans `crates/kernel/tests/features/droits_de_douane.feature` (écrit le 2026-11-25, validé par JF le 2026-11-27). Motifs à reproduire :
 
 | Id | Motif | Origine |
 | --- | --- | --- |
