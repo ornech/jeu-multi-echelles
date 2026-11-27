@@ -1,7 +1,7 @@
 # Décision : livrables de phase 2 reportés après la porte G2
 
 - **Date** : 2026-11-27
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-11-27)
 - **Concerne** : `docs/feuille-de-route.md` (phase 2)
 - **Origine** : accord de JF du 2026-11-27 sur la recommandation faite après le codage du marché de station ; rédaction de Claude
 
@@ -12,7 +12,7 @@
    - les cohortes statistiques (exigences A3 et A5) ;
    - les lots Monte-Carlo (exigence A7) ;
    - le convertisseur de format des faits, version 1 vers version 2 (`2026-11-20-format-des-faits.md`, §4), reporté à G2 le 2026-11-24 : aucune version 2 n'existe.
-3. La phase de rattachement de ces livrables est à fixer au franchissement de G2.
+3. Rattachement (JF, 2026-11-27) : les cohortes et les lots Monte-Carlo vont en phase 3, la porte G3 les exigeant ; le convertisseur est écrit à la première version 2 d'un fait.
 
 ## 2. Ce qui ne change pas
 
@@ -26,4 +26,4 @@
 | rien n'est écrit sans besoin présent | les exigences A3, A5 et A7 restent sans preuve à la fin de la phase 2 |
 | G2 plus proche | les cohortes arrivent avec la phase suivante, déjà chargée |
 
-À l'acceptation, la feuille de route est mise à jour.
+La feuille de route est mise à jour (2026-11-27).

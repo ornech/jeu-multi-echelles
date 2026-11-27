@@ -53,9 +53,9 @@ Le tarif lui-même (taux par produit et origine) n'est pas un paramètre de la r
 ## Sources
 
 - Source principale : `heckscher1922continental`, Part II, chap. I, section « French customs policy » (tarifs de 1802, 1803, 1806) : page à préciser.
-- Source secondaire : même ouvrage, Part II, chap. III, section « Colonial carrying trade » (évasions « the number of which was legion ») : page à préciser. Elle fonde l'existence du contournement, pas sa proportion.
+- Contournement (existence et proportion) : source `aucune` ; DÉCISION DE CONCEPTION, provisoire ; sourçage écarté par JF le 2026-11-27. La phrase auparavant citée (Part II, chap. III, « Colonial carrying trade ») porte sur des transporteurs neutres contournant les règles maritimes britanniques, non sur les douanes françaises : citation retirée.
 - Fiction documentée, provisoire : non. La part contournée est une simplification provisoire au sens de CLAUDE.md (la règle est écrite sous sa forme définitive ; seule la valeur d'entrée est provisoire). R5 ne s'applique pas : elle exclut les comportements économiques.
-- Passage du texte au modèle : repris, le droit calculé par unité de masse et différencié par origine, qui monte d'un tarif à l'autre ; le contournement massif. Simplifiés : une seule part contournée, indépendante du niveau du droit ; une seule monnaie par juridiction. Ces deux simplifications sont provisoires : la part indépendante du niveau du droit sera remplacée par une règle liant la part contournée à l'écart de prix ; la monnaie unique, par les monnaies et changes de chaque juridiction. Le `.feature` porte `@simplification` sur la première (DD-M3) ; la seconde est sans effet sur les scénarios (une seule monnaie). Non repris : remboursement des droits à la réexportation (3,5 % conservés), hors périmètre de cette version.
+- Passage du texte au modèle : repris, le droit calculé par unité de masse et différencié par origine, qui monte d'un tarif à l'autre. Simplifiés : une seule part contournée, indépendante du niveau du droit ; une seule monnaie par juridiction. Ces deux simplifications sont provisoires : la part indépendante du niveau du droit sera remplacée par une règle liant la part contournée à l'écart de prix ; la monnaie unique, par les monnaies et changes de chaque juridiction. Le `.feature` porte `@simplification` sur la première (DD-M3) ; la seconde est sans effet sur les scénarios (une seule monnaie). Non repris : remboursement des droits à la réexportation (3,5 % conservés), hors périmètre de cette version.
 - Statut des sources : `heckscher1922continental` est a-verifier ; texte en ligne lu en partie le 2026-11-25 (chapitres de la Part II seulement). Les pages exactes ne sont pas localisées : JF a écarté leur recherche le 2026-11-25 (décision `sourcage-par-question`, Q3).
 
 ## Validation
@@ -66,7 +66,7 @@ Scénarios dans `crates/kernel/tests/features/droits_de_douane.feature` (écrit 
 | --- | --- | --- |
 | DD-M1 | Escalade : le même flux paie un droit plus élevé sous le tarif de 1806 que sous celui de 1802-1803 | Heckscher, Part II, chap. I |
 | DD-M2 | Différence d'origine : à tarif égal, un flux étranger paie plus qu'un flux national | idem |
-| DD-M3 | Contournement : une part du flux ne paie rien ; le total se conserve | Heckscher, Part II, chap. III |
+| DD-M3 | Contournement : une part du flux ne paie rien ; le total se conserve | aucune : décision de conception (JF, 2026-11-27) ; ne compte pas comme motif d'un cas historique |
 
 Les valeurs de scénario pour M1 et M2 viennent du texte (par exemple sucre brun : 50 et 75 francs par 100 kg en 1802-1803, 80 et 100 en 1806). Les valeurs de M3 dépendent du paramètre provisoire. Tests techniques : conservation de la masse (déclarée + contournée = flux), reproductibilité, refus au chargement d'une forme qui contiendrait un nombre.
 

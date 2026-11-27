@@ -12,7 +12,7 @@ writes = ["duty_due", "evaded_mass"]
 consumes = ["goods.flow.arrived@1", "tariff.decreed@1"]
 trigger = "goods.flow.arrived@1"
 
-# Heckscher, Part II, chap. I (tarifs) et III (contournement). Pages non localisées.
+# Heckscher, Part II, chap. I (tarifs). Page non localisée.
 [source]
 key = "heckscher1922continental"
 status = "SOURCE À VÉRIFIER"
@@ -33,7 +33,7 @@ unit = "pour mille"
 status = "DÉCISION DE CONCEPTION"
 provisional = false
 
-# La source fonde l'existence du contournement, pas sa proportion.
+# Contournement (existence et proportion) : source aucune, sourçage écarté par JF le 2026-11-27.
 [[parameters]]
 name = "evasion_share"
 value = 200

@@ -1,6 +1,6 @@
 # Feuille de route — jeu de stratégie multi-échelles
 
-Mise à jour : 2026-11-25 · Phase en cours : **2. Première règle sourcée** · Porte G1 franchie le 2026-11-25 (`docs/decisions/2026-11-25-franchissement-porte-g1.md`)
+Mise à jour : 2026-11-27 · Phase en cours : **3. Croyances, provenance, actions** · Porte G2 franchie le 2026-11-27 (`docs/decisions/2026-11-27-franchissement-porte-g2.md`) · Porte G1 franchie le 2026-11-25 (`docs/decisions/2026-11-25-franchissement-porte-g1.md`)
 
 Mise à jour : 2026-11-26, client Godot (`docs/decisions/2026-11-26-client-godot.md`) ; carte du système, ordre des lots et dérogation de phase (`docs/decisions/2026-11-26-carte-3d-et-priorites.md`).
 
@@ -51,8 +51,8 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 
 ## Étape en cours
 
-- Phase : 2 (G1 franchie le 2026-11-25)
-- Étape : étape 14 (outillage du dépôt, plan de code validé, lots 1 à 6 sur 6 faits (cible SD-T17 déclarée dans la chaîne d'outils et la CI) (le dépôt était déjà conforme à `cargo fmt` : pas de commit de mise en forme)) ; étape 15 terminée ; audit du 2026-11-23 (`docs/audit-exigences-tests-2026-11-23.md`) traité pour la conservation (report à la phase 3) ; spécifications des étapes 6, 8 et 10 corrigées le 2026-11-24
+- Phase : 3 (G2 franchie le 2026-11-27)
+- Étape : aucune étape de la phase 3 n'est ouverte ; la première spécification est à choisir par JF. Le tableau ci-dessous donne l'état des étapes de la phase 1 et de l'outillage ; points restés ouverts : `docs/decisions/2026-11-27-franchissement-porte-g2.md`, section 6
 
 ### De la décision au code
 
@@ -144,15 +144,16 @@ Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technolog
 - **Travaux anticipés sous dérogation** (hors porte G2) : vues du client Godot, puis connexion au serveur (`2026-11-26-client-godot.md`).
 - **Travaux anticipés sous dérogation** (hors porte G2) : carte du système, stations et vaisseaux sur la carte, persistance minimale du FactLog (`2026-11-26-carte-3d-et-priorites.md`).
 - **Exigences couvertes** : A3, A5, A7.
-- **Porte G2** :
+- **Porte G2** (franchie le 2026-11-27 ; preuve, réserves et restes : `docs/decisions/2026-11-27-franchissement-porte-g2.md`) :
   - la règle reproduit au moins deux motifs à reproduire, extraits d'au moins un cas historique sourcé (scénarios ; `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, motifs comptés par cas) ;
-  - le rapport de `verificateur-sources` est joint au compte rendu à titre d'information ; il ne conditionne pas la porte (`docs/decisions/2026-11-26-sources-aide-non-bloquante.md`).
+  - le rapport de `verificateur-sources` est joint au compte rendu à titre d'information ; il ne conditionne pas la porte (`docs/decisions/2026-11-26-sources-aide-non-bloquante.md`). Écart consigné : rapport non produit à G2 (JF, 2026-11-27).
+- **Reportés après G2** (JF, 2026-11-27, `docs/decisions/2026-11-27-reports-avant-porte-g2.md`) : cohortes (A3, A5) et lots Monte-Carlo (A7) en phase 3 ; convertisseur de format des faits à la première version 2 d'un fait ; HC-T15 avant la première règle qui tire au hasard.
 
 ### Phase 3 — Croyances, provenance, actions
 
 - **Objectif** : rendre possibles l'enquête, le secret et le blanchiment.
-- **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs (y compris les mécanismes de conservation reportés de la phase 1 : affaires, arrondi, regroupement, étiquettes, obligations, affichage décimal ; ils exigent d'abord une règle économique sourcée) ; les dix primitives d'action ; générateur de fiches de lieux et schéma des fiches.
-- **Exigences couvertes** : A8, A9, A10, A11, A13, A14.
+- **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs (y compris les mécanismes de conservation reportés de la phase 1 : affaires, arrondi, regroupement, étiquettes, obligations, affichage décimal ; ils exigent d'abord une règle économique sourcée) ; les dix primitives d'action ; générateur de fiches de lieux et schéma des fiches ; cohortes statistiques et lots Monte-Carlo (reportés de la phase 2).
+- **Exigences couvertes** : A3, A5, A7 (reportées de la phase 2), A8, A9, A10, A11, A13, A14.
 - **Porte G3** : C2 (argent du braquage), C3 (grève financée) et C5 (mission confiée à l'équipage) passent comme scénarios rejoués en lot, sans interface. C6, C7 et C10 passent aussi à cette porte, dans les mêmes conditions.
 
 ### Phase 4 — Tactique et synchronisation
