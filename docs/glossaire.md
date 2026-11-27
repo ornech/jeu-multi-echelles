@@ -543,7 +543,7 @@ Statut : provisoire, introduits avec `specs/noyau/carte-affichage.md`. Outil de 
 
 ## Marché de station
 
-Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md` (proposée).
+Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md`.
 
 | Français | Anglais |
 | --- | --- |
@@ -558,10 +558,9 @@ Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md` (propos�
 | demande (quantité voulue à une échéance) | `demand` |
 | consommation (quantité retirée du stock à une échéance) | `consumption` |
 | demande non servie | `unmet demand` |
-| barème de demande (quantité demandée selon le prix) | `demand schedule` |
-| couverture de stock (durée de demande que le stock désiré doit couvrir) | `stock coverage` |
-| stock désiré | `desired stock` |
-| courbe d'effet sur le prix (coefficient de prix selon le ratio de stock) | `price effect` |
-| délai d'ajustement du prix | `adjustment delay` |
-| table de règle (courbe écrite dans le fichier d'une règle) | `rule table` |
-
+| consommation de référence (quantité demandée au prix de référence) | `reference demand` |
+| prix de référence | `reference price` |
+| sensibilité de la consommation (recul de la demande quand le prix monte) | `demand sensitivity` |
+| sensibilité du prix (vitesse à laquelle le prix d'un bien réagit au stock) | `price sensitivity` |
+| couverture de stock (nombre de périodes de demande que la réserve voulue doit couvrir) | `coverage` |
+| réserve voulue | `desired stock` |
