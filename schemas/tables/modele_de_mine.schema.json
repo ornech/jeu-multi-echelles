@@ -41,5 +41,8 @@
       "kind": "required",
       "column": "designation"
     }
-  ]
+  ],
+  "x-cited-units": {
+    "stocker_jours": "jour"
+  }
 }

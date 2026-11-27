@@ -9,7 +9,7 @@
 - COHORTE (_id cohorte_, effectif, statut, source, #id lieu!, #id catégorie de population!)
 - COMPOSANT (_id composant_, état, #id lieu?, #id modèle d équipement!, #id système?)
 - CONSOMMER (_#id catégorie de population_, _#id bien_, quantité pour mille habitants, durée de période, poids de privation, statut, source)
-- EMPORTER (_#id système prévu_, _#id modèle d équipement_, quantité)
+- EMPORTER (_#id système prévu_, _#id modèle d équipement_, quantité, statut, source)
 - ENTRÉE (_id entrée_, catégorie, contenu, tick, #id journal!, #id personnage?, #id robot?)
 - ÉQUIPAGE (_id équipage_, #id organisation?)
 - ÊTRE_AFFIRMABLE (_#id type de fait_, _#id catégorie_)

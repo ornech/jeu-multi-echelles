@@ -6,7 +6,8 @@
 %  - toute valeur du monde de la mine est une VALEUR_SOURCÉE : un entier, une unité, un statut et une source ;
 %  - statuts admis : RÉEL, PROJECTION, FICTION DOCUMENTÉE PROVISOIRE, SOURCE À VÉRIFIER, DÉCISION DE CONCEPTION, CHOIX FICTIF ;
 %  - la source est une clé de `docs/sources.bib`, ou « aucune » pour une décision de conception ;
-%  - masses en grammes, durées en millisecondes du monde, rendement en grammes par heure : entiers ;
+%  - masses en grammes (`g`), durées en millisecondes du monde (`ms`), rendement en grammes par heure (`g/h`) : entiers ;
+%  - autres unités : facteur de fiabilité `facteur`, pièces `lot`, stock de mine `jour` ; une unité différente est refusée, sans conversion (specs/noyau/controles-des-donnees-du-monde.md, section 3.5) ;
 %  - la source provisoire de pièces est remplaçable sans toucher au reste : on change la ligne de SOURCE_DE_PIÈCES ;
 %  - l'état d'une mine (stock, panne, pièces restantes) n'est pas du catalogue : il viendra des faits du monde.
 

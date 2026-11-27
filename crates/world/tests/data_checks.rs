@@ -193,7 +193,8 @@ fn qd_t04_an_incomplete_market_line_keeps_its_code() {
     assert_eq!(refused(&s).cause, Cause::MarketIncompleteLine);
 }
 
-const SOURCED_TABLES: [&str; 4] = [
+const SOURCED_TABLES: [&str; 5] = [
+    "emporter",
     "ligne_de_marche",
     "categorie_de_population",
     "consommation_par_habitant",
@@ -202,7 +203,7 @@ const SOURCED_TABLES: [&str; 4] = [
 
 /// QD-T05
 #[test]
-fn qd_t05_a_market_or_population_row_declares_its_status_and_source() {
+fn qd_t05_a_market_population_or_equipment_row_declares_its_status_and_source() {
     for table in SOURCED_TABLES {
         for column in ["statut", "source"] {
             let mut s = sources();
@@ -267,7 +268,6 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("personnage", "statut", 2),
             column_notice("robot", "installer_version_tick_d_installation", 1),
             column_notice("type_affirmable", "designation", 2),
-            column_notice("valeur_sourcee", "unite", 8),
         ]
     );
     assert_eq!(
@@ -351,5 +351,136 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 8);
+    assert_eq!(all.len(), 7);
+}
+
+/// Asserts a refusal and its place: cause, file, 1-based line and column.
+fn assert_refused_at(s: &Sources, cause: Cause, table: &str, line: usize, column: &str) {
+    let error = refused(s);
+    assert_eq!(error.cause, cause, "{table}.{column}");
+    let at = error.location.expect("a location");
+    assert!(at.file.ends_with(&format!("{table}.json")), "{}", at.file);
+    assert_eq!(at.line, Some(line), "{table}.{column}");
+    assert_eq!(at.column.as_deref(), Some(column), "{table}");
+}
+
+/// The columns citing a sourced value, with the expected unit (section 3.5).
+const CITED_UNITS: [(&str, &str, &str); 8] = [
+    ("asteroide", "contenir_reserve", "g"),
+    ("modele_de_foreuse", "rendre", "g/h"),
+    ("modele_de_foreuse", "durer_entre_pannes", "ms"),
+    ("modele_de_foreuse", "durer_reparation", "ms"),
+    ("modele_de_foreuse", "multiplier_fiabilite", "facteur"),
+    ("modele_de_foreuse", "consommer_pieces", "lot"),
+    ("source_de_pieces", "approvisionner", "lot"),
+    ("modele_de_mine", "stocker_jours", "jour"),
+];
+
+/// QD-T11
+#[test]
+fn qd_t11_a_value_in_another_unit_is_refused() {
+    for (table, column, unit) in CITED_UNITS {
+        let mut s = sources();
+        let cited = first(&mut s, table)[column].clone();
+        let values = rows(&mut s, "valeur_sourcee");
+        let position = values.iter().position(|v| v["id"] == cited);
+        let position = position.expect("the cited value");
+        assert_eq!(values[position]["unite"], json!(unit), "{table}.{column}");
+        values[position]["unite"] = json!("t");
+        assert_refused_at(
+            &s,
+            Cause::ConstraintViolation,
+            "valeur_sourcee",
+            position + 1,
+            "unite",
+        );
+    }
+}
+
+/// QD-T12
+#[test]
+fn qd_t12_a_system_planned_for_another_vessel_type_is_refused() {
+    let mut s = sources();
+    let mut other_type = rows(&mut s, "type_de_vaisseau")[0].clone();
+    other_type["id"] = json!("tanker");
+    rows(&mut s, "type_de_vaisseau").push(other_type);
+    let realised = first(&mut s, "systeme")["concretiser_systeme"].clone();
+    let planned = rows(&mut s, "systeme_prevu");
+    let mut other_planned = planned
+        .iter()
+        .find(|p| p["id"] == realised)
+        .expect("the planned system")
+        .clone();
+    other_planned["id"] = json!("tanker.planned");
+    other_planned["prevoir_systeme"] = json!("tanker");
+    planned.push(other_planned);
+    // The same equipment is planned, so that the category and the components still match.
+    let mut carried: Vec<Value> = rows(&mut s, "emporter")
+        .iter()
+        .filter(|e| e["systeme_prevu"] == realised)
+        .cloned()
+        .collect();
+    for row in &mut carried {
+        row["systeme_prevu"] = json!("tanker.planned");
+    }
+    rows(&mut s, "emporter").extend(carried);
+    load_sources("r1", &s).expect("a second type changes nothing by itself");
+    first(&mut s, "systeme")["concretiser_systeme"] = json!("tanker.planned");
+    assert_refused_at(
+        &s,
+        Cause::ConstraintViolation,
+        "systeme",
+        1,
+        "concretiser_systeme",
+    );
+}
+
+/// QD-T13 (QD-I2): the composite keys the kernel does not refuse itself.
+#[test]
+fn qd_t13_a_repeated_composite_key_is_refused_with_its_position() {
+    let mut s = sources();
+    let copy = rows(&mut s, "etre_affirmable")[0].clone();
+    rows(&mut s, "etre_affirmable").push(copy);
+    let line = rows(&mut s, "etre_affirmable").len();
+    assert_refused_at(
+        &s,
+        Cause::DuplicateIdentifier,
+        "etre_affirmable",
+        line,
+        "type_affirmable",
+    );
+
+    let mut s = sources();
+    for _ in 0..2 {
+        rows(&mut s, "relier").push(json!({"interface": 8, "interface_2": 8}));
+    }
+    assert_refused_at(&s, Cause::DuplicateIdentifier, "relier", 2, "interface");
+}
+
+/// QD-T14
+#[test]
+fn qd_t14_a_text_holding_the_null_character_is_refused() {
+    let mut s = sources();
+    first(&mut s, "lieu").insert("quartier".into(), json!("a\u{0}b"));
+    assert_refused_at(&s, Cause::ConstraintViolation, "lieu", 1, "quartier");
+}
+
+/// QD-T15 and QD-T06: the time parameters declare their status and source, which change nothing.
+#[test]
+fn qd_t15_the_time_parameters_declare_their_status_and_source() {
+    let layout = Layout::under(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let reference = world::read_time(&layout).expect("the reference parameters");
+    let data = |status: &str, source: &str| json!({"k": 24, "duree_tick_region_ms": 60_000, "statut": status, "source": source});
+    let altered = world::check_time(&layout, &data("PROJECTION", "another"), "temps.json");
+    assert_eq!(altered.expect("accepted"), reference);
+    for column in ["statut", "source"] {
+        let mut missing = data("CHOIX FICTIF", "aucune");
+        missing.as_object_mut().expect("an object").remove(column);
+        let error = world::check_time(&layout, &missing, "temps.json").unwrap_err();
+        assert_eq!(error.cause, Cause::ValueWithoutStatusOrSource, "{column}");
+        let at = error.location.expect("a location");
+        assert_eq!(at.column.as_deref(), Some(column));
+    }
+    let unknown = world::check_time(&layout, &data("INVENTÉ", "aucune"), "temps.json");
+    assert_eq!(unknown.unwrap_err().cause, Cause::SchemaViolation);
 }

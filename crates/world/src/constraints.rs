@@ -1,11 +1,11 @@
-//! The constraints the table schemas declare in `x-constraints`
-//! (specs/noyau/controles-des-donnees-du-monde.md, sections 3.1 to 3.3). The database applies the
-//! same list. They are applied last, once the kernel has accepted the facts: data refused for
-//! another cause keeps that cause.
+//! The checks of specs/noyau/controles-des-donnees-du-monde.md, sections 3.1 to 3.5: the
+//! constraints the table schemas declare in `x-constraints`, which the database applies too, then
+//! those the database does not carry or does not locate. They are applied last, once the kernel
+//! has accepted the facts: data refused for another cause keeps that cause.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::error::{Cause, LoadError};
 use crate::sources::{Sources, Table};
@@ -107,25 +107,110 @@ fn violation<'a>(
     verdict(holds, column)
 }
 
+/// The columns citing a sourced value, as (table, column, expected unit), from `x-cited-units`.
+pub(crate) fn cited_units(src: &Sources) -> impl Iterator<Item = (&str, &str, &Value)> {
+    src.schemas.iter().flat_map(|(table, schema)| {
+        let units = schema["x-cited-units"].as_object().into_iter().flatten();
+        units.map(move |(column, unit)| (table.as_str(), column.as_str(), unit))
+    })
+}
+
+/// What the checks crossing tables need.
+struct Crossed<'a> {
+    /// The units expected of each cited value, by value identifier.
+    units: BTreeMap<String, Vec<&'a Value>>,
+    /// The vessel type of each planned system, by planned system identifier.
+    planned: BTreeMap<String, &'a Value>,
+    /// The type of each vessel, by vessel identifier.
+    vessels: BTreeMap<String, &'a Value>,
+}
+
+impl<'a> Crossed<'a> {
+    fn of(src: &'a Sources) -> Self {
+        let tables = tables(src);
+        let rows = |name: &str| tables.get(name).into_iter().flat_map(|t| &t.rows);
+        let by_id = |name: &str, column: &str| {
+            rows(name)
+                .map(|row| (row["id"].to_string(), &row[column]))
+                .collect()
+        };
+        let mut units: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
+        for (table, column, unit) in cited_units(src) {
+            for row in rows(table) {
+                if let Some(value) = given(row, column) {
+                    units.entry(value.to_string()).or_default().push(unit);
+                }
+            }
+        }
+        Crossed {
+            units,
+            planned: by_id("systeme_prevu", "prevoir_systeme"),
+            vessels: by_id("vaisseau", "etre_de_type"),
+        }
+    }
+
+    /// The column of `row` that contradicts another table, if any.
+    fn violation(&self, table: &str, row: &Value) -> Option<&'static str> {
+        match table {
+            // A value is compared as it is written: nothing is converted.
+            "valeur_sourcee" => {
+                let expected = self.units.get(&row["id"].to_string())?;
+                let differs = expected.iter().any(|unit| **unit != row["unite"]);
+                differs.then_some("unite")
+            }
+            "systeme" => {
+                let planned = row["concretiser_systeme"].to_string();
+                let vessel = row["comprendre_systeme"].to_string();
+                let differs = self.planned.get(&planned)? != self.vessels.get(&vessel)?;
+                differs.then_some("concretiser_systeme")
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The first text of `row` holding the null character, which the database cannot store.
+fn null_character(row: &Value) -> Option<&str> {
+    let columns = row.as_object()?;
+    let found = columns
+        .iter()
+        .find(|(_, value)| value.as_str().is_some_and(|text| text.contains('\0')))?;
+    Some(found.0)
+}
+
 /// Checks every row of every table, by table name then row, and returns the first violation.
 pub(crate) fn check(src: &Sources) -> Result<(), LoadError> {
+    let crossed = Crossed::of(src);
     for (name, table) in tables(src) {
-        let constraints = src.schemas[name]["x-constraints"]
+        let schema = &src.schemas[name];
+        let constraints = schema["x-constraints"]
             .as_array()
             .map_or(&[][..], Vec::as_slice);
         let mut seen = vec![Seen::new(); constraints.len()];
+        // A composite primary key is a unicity too; a single identifier is checked earlier.
+        let key = strings(&schema["x-primary-key"]).filter(|columns| columns.len() > 1);
+        let unique = key.map(|columns| json!({"kind": "unique", "columns": columns}));
+        let mut keys = Seen::new();
         for (index, row) in table.rows.iter().enumerate() {
+            let refused = |(cause, column): (Cause, &str)| {
+                LoadError::at(cause, &table.file, Some(index + 1), Some(column))
+            };
             for (constraint, seen) in constraints.iter().zip(&mut seen) {
                 let outcome = violation(constraint, row, seen)
                     .ok_or_else(|| LoadError::new(Cause::SchemaInvalid))?;
-                if let Some((cause, column)) = outcome {
-                    return Err(LoadError::at(
-                        cause,
-                        &table.file,
-                        Some(index + 1),
-                        Some(column),
-                    ));
+                if let Some(found) = outcome {
+                    return Err(refused(found));
                 }
+            }
+            if let Some(unique) = &unique {
+                let outcome = violation(unique, row, &mut keys)
+                    .ok_or_else(|| LoadError::new(Cause::SchemaInvalid))?;
+                if let Some((_, column)) = outcome {
+                    return Err(refused((Cause::DuplicateIdentifier, column)));
+                }
+            }
+            if let Some(column) = null_character(row).or_else(|| crossed.violation(name, row)) {
+                return Err(refused((Cause::ConstraintViolation, column)));
             }
         }
     }

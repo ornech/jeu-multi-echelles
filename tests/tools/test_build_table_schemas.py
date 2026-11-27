@@ -66,6 +66,21 @@ class RuleTests(unittest.TestCase):
         for name, schema in schemas.items():
             self.assertEqual(schema["x-constraints"], bts.CONSTRAINTS.get(name, []), name)
 
+    # QD-T11: the expected units are declared once, in the citing table.
+    def test_expected_units_are_in_the_committed_schemas(self):
+        files = bts.generate(bts.TSV.read_text(encoding="utf-8"))
+        schemas = {n.removesuffix(".schema.json"): json.loads(text) for n, text in files.items()}
+        self.assertLessEqual(set(bts.CITED_UNITS), set(schemas))
+        for name, schema in schemas.items():
+            self.assertEqual(schema.get("x-cited-units", {}), bts.CITED_UNITS.get(name, {}), name)
+            cited = [c for c, target in schema["x-references"].items() if target == "valeur_sourcee"]
+            self.assertEqual(sorted(schema.get("x-cited-units", {})), sorted(cited), name)
+
+    # QD-T15: the hand-written schema of the time parameters lists the same statuses.
+    def test_the_time_parameters_know_the_same_statuses(self):
+        schema = json.loads((REPO / "schemas/parametres/temps.schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["statut"]["enum"], bts.STATUSES)
+
     def test_every_committed_name_is_ascii(self):
         for text in bts.generate(bts.TSV.read_text(encoding="utf-8")).values():
             for name in json.loads(text)["properties"]:

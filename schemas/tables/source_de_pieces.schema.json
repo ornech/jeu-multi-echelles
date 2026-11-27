@@ -35,5 +35,8 @@
       "kind": "required",
       "column": "designation"
     }
-  ]
+  ],
+  "x-cited-units": {
+    "approvisionner": "lot"
+  }
 }

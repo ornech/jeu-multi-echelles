@@ -267,7 +267,7 @@ fn the_tick_follows_the_time_parameters_of_the_data() {
     .unwrap();
     std::fs::write(
         data.join("temps.json"),
-        r#"{"k": 48, "duree_tick_region_ms": 30000}"#,
+        r#"{"k": 48, "duree_tick_region_ms": 30000, "statut": "CHOIX FICTIF", "source": "aucune"}"#,
     )
     .unwrap();
     let mut layout = world::Layout::under(&root);

@@ -39,6 +39,16 @@ pub fn check_time(layout: &Layout, data: &Value, file: &str) -> Result<TimeParam
             (!col.is_empty()).then_some(col),
         ));
     }
+    for key in ["statut", "source"] {
+        if data.get(key).is_none() {
+            return Err(LoadError::at(
+                Cause::ValueWithoutStatusOrSource,
+                file,
+                None,
+                Some(key),
+            ));
+        }
+    }
     let number = |key: &str| {
         data[key]
             .as_u64()

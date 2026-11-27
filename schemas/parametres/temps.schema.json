@@ -5,7 +5,9 @@
   "type": "object",
   "properties": {
     "k": { "type": "integer", "minimum": 1 },
-    "duree_tick_region_ms": { "type": "integer", "minimum": 1 }
+    "duree_tick_region_ms": { "type": "integer", "minimum": 1 },
+    "statut": { "enum": ["RÉEL", "PROJECTION", "FICTION DOCUMENTÉE PROVISOIRE", "SOURCE À VÉRIFIER", "DÉCISION DE CONCEPTION", "CHOIX FICTIF"] },
+    "source": { "type": "string", "minLength": 1 }
   },
   "required": ["k", "duree_tick_region_ms"],
   "additionalProperties": false

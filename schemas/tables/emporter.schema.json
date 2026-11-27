@@ -15,6 +15,14 @@
     "quantite": {
       "type": "integer",
       "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
@@ -36,6 +44,17 @@
     {
       "kind": "required",
       "column": "quantite"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
     },
     {
       "kind": "greater_than",

@@ -1,5 +1,6 @@
 % Vue 7 : catalogue du monde (définitions partagées, versions, liens instance -> modèle).
 % Statut : validée par JF le 2026-11-22. Syntaxe Mocodo 4.3.3.
+% Modification : attributs `statut` et `source` ajoutés à EMPORTER (specs/noyau/controles-des-donnees-du-monde.md, validée par JF le 2026-11-27).
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Principe : docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md. Chaque définition complète devient un fait de définition.
 % Contraintes et notes :
@@ -12,10 +13,11 @@
 %  - la catégorie d'un système réel se lit par son système prévu (SYSTÈME n'a pas d'attribut catégorie) ;
 %  - le type d'un fait affirmable ou consigné est le nom d'un schéma de `schemas/facts/` ;
 %  - nature d'un paramètre : identifiant d'entité d'un genre donné, ou texte ; source d'un paramètre de message : champ `base` du fait, ou tick ;
+%  - statut et source d'un équipement emporté valent pour toutes les valeurs de la ligne ;
 %  - MEL et cargaison viendront plus tard, juste à temps.
 
 MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de système, état initial
-EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODÈLE_D_ÉQUIPEMENT: quantité
+EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODÈLE_D_ÉQUIPEMENT: quantité, statut, source
 SYSTÈME_PRÉVU: id système prévu, catégorie de système
 PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N TYPE_DE_VAISSEAU
 TYPE_DE_VAISSEAU: id type de vaisseau, désignation

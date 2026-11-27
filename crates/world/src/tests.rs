@@ -566,7 +566,10 @@ fn the_reference_world_gives_k_24_and_a_one_minute_region_tick() {
 
 #[test]
 fn another_value_in_the_data_gives_another_time() {
-    let layout = time_layout("autre", r#"{"k": 48, "duree_tick_region_ms": 1000}"#);
+    let layout = time_layout(
+        "autre",
+        r#"{"k": 48, "duree_tick_region_ms": 1000, "statut": "CHOIX FICTIF", "source": "aucune"}"#,
+    );
     let t = crate::read_time(&layout).unwrap();
     assert_eq!((t.k, t.region_tick_ms), (48, 1000));
 }

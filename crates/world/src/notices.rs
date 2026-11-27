@@ -7,7 +7,7 @@ use std::fmt;
 
 use serde_json::Value;
 
-use crate::constraints::tables;
+use crate::constraints::{cited_units, tables};
 use crate::sources::Sources;
 
 /// One piece of unloaded data. Displayed as codes and names only (A12).
@@ -81,7 +81,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "source",
         ],
     ),
-    ("emporter", &["quantite"]),
+    ("emporter", &["quantite", "statut", "source"]),
     ("etre_affirmable", &[]),
     ("interface", &["etre_d_un_type_d_interface"]),
     ("journal", &["detenir_droits", "placer_original"]),
@@ -178,23 +178,11 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "pavillon",
         ],
     ),
-    ("valeur_sourcee", &["valeur", "statut", "source"]),
+    ("valeur_sourcee", &["valeur", "unite", "statut", "source"]),
     (
         "version_de_modele_de_robot",
         &["numero_de_version", "versionner"],
     ),
-];
-
-/// Columns through which a model cites a sourced value.
-const VALUE_CITATIONS: [(&str, &str); 8] = [
-    ("asteroide", "contenir_reserve"),
-    ("modele_de_foreuse", "rendre"),
-    ("modele_de_foreuse", "durer_entre_pannes"),
-    ("modele_de_foreuse", "multiplier_fiabilite"),
-    ("modele_de_foreuse", "durer_reparation"),
-    ("modele_de_foreuse", "consommer_pieces"),
-    ("modele_de_mine", "stocker_jours"),
-    ("source_de_pieces", "approvisionner"),
 ];
 
 /// The values the column `column` of `table` gives.
@@ -219,9 +207,8 @@ struct Loaded {
 impl Loaded {
     fn of(src: &Sources) -> Self {
         Loaded {
-            values: VALUE_CITATIONS
-                .iter()
-                .flat_map(|(table, column)| cited(src, table, column))
+            values: cited_units(src)
+                .flat_map(|(table, column, _)| cited(src, table, column))
                 .collect(),
             claimable: cited(src, "etre_affirmable", "type_affirmable"),
             ports: cited(src, "robot", "equiper_robot"),

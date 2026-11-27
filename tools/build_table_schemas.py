@@ -14,7 +14,9 @@ Compléments aux règles de la section 3.2 (écarts signalés à JF) :
 - chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur, et
   `x-primary-key` (colonnes de la clé primaire), lu par `tools/build_world_sql.py` ;
 - les contraintes de `specs/noyau/controles-des-donnees-du-monde.md` (section 3.1) sont déclarées ici seulement
-  (CONSTRAINTS) et écrites dans `x-constraints`, que lisent le chargeur et `tools/build_world_sql.py`.
+  (CONSTRAINTS) et écrites dans `x-constraints`, que lisent le chargeur et `tools/build_world_sql.py` ;
+- les unités attendues (section 3.5 de la même spécification) sont déclarées de même (CITED_UNITS) et écrites dans
+  `x-cited-units`, que lit le chargeur seul : la base ne porte pas un contrôle entre deux tables.
 """
 
 import json
@@ -142,7 +144,7 @@ CONSTRAINTS = {
         SOURCED,
         bound("greater_than", "duree_de_periode", 0),
     ],
-    "emporter": [*required("quantite"), bound("greater_than", "quantite", 0)],
+    "emporter": [*required("quantite"), SOURCED, bound("greater_than", "quantite", 0)],
     "entree": [columns_rule("exactly_one", "ecrire_personnage", "ecrire_robot")],
     "lieu": [
         columns_rule("at_most_one", "posseder_lieu_par_organisation", "posseder_lieu_par_personnage"),
@@ -187,9 +189,23 @@ CONSTRAINTS = {
     "vaisseau": [
         *required("identite_permanente", "nom", "pavillon"),
         columns_rule("exactly_one", "posseder_par_organisation", "posseder_par_personnage"),
+        pair("differs", "amarrer", "constituer_lieu"),
     ],
     "valeur_sourcee": [*required("valeur", "unite"), SOURCED],
-    "version_de_modele_de_robot": required("numero_de_version"),
+    "version_de_modele_de_robot": [
+        *required("numero_de_version"), columns_rule("unique", "versionner", "numero_de_version"),
+    ],
+}
+
+# Unités attendues des colonnes qui citent une valeur sourcée (section 3.5) : {nom de schéma: {colonne: unité}}.
+CITED_UNITS = {
+    "asteroide": {"contenir_reserve": "g"},
+    "modele_de_foreuse": {
+        "rendre": "g/h", "durer_entre_pannes": "ms", "durer_reparation": "ms", "multiplier_fiabilite": "facteur",
+        "consommer_pieces": "lot",
+    },
+    "modele_de_mine": {"stocker_jours": "jour"},
+    "source_de_pieces": {"approvisionner": "lot"},
 }
 
 
@@ -298,7 +314,10 @@ def build_schema(table, rows):
         unknown = [c for c in constraint_columns(constraint) if c not in properties]
         if unknown:
             raise SchemaError(f"{table} : contrainte sur des colonnes absentes : {unknown}")
-    return {
+    units = CITED_UNITS.get(table_name(table), {})
+    if unknown := [c for c in units if references.get(c) != "valeur_sourcee"]:
+        raise SchemaError(f"{table} : unités sur des colonnes qui ne citent aucune valeur : {unknown}")
+    schema = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": table_name(table),
         "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
@@ -312,6 +331,9 @@ def build_schema(table, rows):
         "x-unique": [cols for _, cols in sorted(unique.items())],
         "x-constraints": constraints,
     }
+    if units:
+        schema["x-cited-units"] = units
+    return schema
 
 
 def generate(tsv_text):

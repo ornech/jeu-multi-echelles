@@ -43,5 +43,8 @@
       "kind": "required",
       "column": "classe_spectrale"
     }
-  ]
+  ],
+  "x-cited-units": {
+    "contenir_reserve": "g"
+  }
 }

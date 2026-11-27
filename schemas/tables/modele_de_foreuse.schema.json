@@ -59,5 +59,12 @@
       "kind": "required",
       "column": "designation"
     }
-  ]
+  ],
+  "x-cited-units": {
+    "rendre": "g/h",
+    "durer_entre_pannes": "ms",
+    "durer_reparation": "ms",
+    "multiplier_fiabilite": "facteur",
+    "consommer_pieces": "lot"
+  }
 }

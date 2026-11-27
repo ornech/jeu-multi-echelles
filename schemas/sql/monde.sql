@@ -123,8 +123,11 @@ create table monde."emporter" (
   "systeme_prevu" text not null check (length("systeme_prevu") > 0),
   "modele_d_equipement" text not null check (length("modele_d_equipement") > 0),
   "quantite" bigint not null check ("quantite" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
   primary key ("systeme_prevu", "modele_d_equipement"),
   unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   check ("quantite" > 0)
 );
 
@@ -502,7 +505,8 @@ create table monde."vaisseau" (
   unique ("constituer_lieu"),
   unique ("exploiter"),
   unique ("rang"),
-  check (num_nonnulls("posseder_par_organisation", "posseder_par_personnage") = 1)
+  check (num_nonnulls("posseder_par_organisation", "posseder_par_personnage") = 1),
+  check ("amarrer" <> "constituer_lieu")
 );
 
 create table monde."valeur_sourcee" (
@@ -523,7 +527,8 @@ create table monde."version_de_modele_de_robot" (
   "numero_de_version" bigint not null check ("numero_de_version" >= 0),
   "versionner" text not null check (length("versionner") > 0),
   primary key ("id"),
-  unique ("rang")
+  unique ("rang"),
+  unique ("versionner", "numero_de_version")
 );
 
 create table monde."parametre" (

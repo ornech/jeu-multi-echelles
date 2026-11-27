@@ -51,6 +51,8 @@ CONSOMMER	source			association_attribute	False			CONSOMMER
 EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
 EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
 EMPORTER	quantité			association_attribute	False			EMPORTER		
+EMPORTER	statut			association_attribute	False			EMPORTER		
+EMPORTER	source			association_attribute	False			EMPORTER		
 ENTRÉE	id entrée	!		primary_key	True					
 ENTRÉE	catégorie			normal_attribute	False					
 ENTRÉE	contenu			normal_attribute	False					

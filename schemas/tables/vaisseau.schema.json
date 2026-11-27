@@ -130,6 +130,11 @@
         "posseder_par_organisation",
         "posseder_par_personnage"
       ]
+    },
+    {
+      "kind": "differs",
+      "column": "amarrer",
+      "other": "constituer_lieu"
     }
   ]
 }
