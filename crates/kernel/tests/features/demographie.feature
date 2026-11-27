@@ -21,6 +21,7 @@ Fonctionnalité: Démographie des habitants d'une station
     Et des poids égaux pour le textile et le sucre
 
   Règle: Les habitants se renouvellent (DM-S1)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné ces paramètres de départ
@@ -60,6 +61,7 @@ Fonctionnalité: Démographie des habitants d'une station
       Alors la déclaration est refusée avec le motif "population_bad_demography"
 
   Règle: Les enfants consomment et suivent les adultes qui partent (DM-S2)
+    # Validée par JF le 2026-11-27
 
     @simplification
     Exemple: Un enfant compte pour sa part dans la consommation
@@ -100,6 +102,7 @@ Fonctionnalité: Démographie des habitants d'une station
       Alors la déclaration est refusée avec le motif "population_missing_demography"
 
   Règle: Une crise fait baisser les naissances (DM-S3)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné ces paramètres de départ
@@ -128,6 +131,7 @@ Fonctionnalité: Démographie des habitants d'une station
       Alors les naissances des travailleurs à cette période sont 253
 
   Règle: Les naissances manquées se rattrapent en partie après la crise (DM-S4)
+    # Validée par JF le 2026-11-27
 
     Contexte:
       Étant donné ces paramètres de départ

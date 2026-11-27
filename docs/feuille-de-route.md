@@ -52,7 +52,7 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 ## Étape en cours
 
 - Phase : 3 (G2 franchie le 2026-11-27)
-- Étape : cohortes (`specs/noyau/cohortes.md`) puis départ pour privation (`specs/regles/depart-pour-privation.md`) : spécifications validées par JF le 2026-11-27 ; code des cohortes fait le 2026-11-27 (CH-T01 à T08, scénarios CH-S1 à S4, marqués validés par JF) ; code du départ pour privation fait le 2026-11-27 (DP-T01 à T05, scénarios DP-S1 à S5, marqués validés par JF) ; démographie (`specs/regles/demographie.md`) : spécification et scénarios validés par JF, code fait le 2026-11-27 (DM-T01 à T09, scénarios DM-S1 à S4, marques de validation à poser par JF) ; module suivant : à choisir par JF. Le tableau ci-dessous donne l'état des étapes de la phase 1 et de l'outillage ; points restés ouverts : `docs/decisions/2026-11-27-franchissement-porte-g2.md`, section 6
+- Étape : cohortes (`specs/noyau/cohortes.md`) puis départ pour privation (`specs/regles/depart-pour-privation.md`) : spécifications validées par JF le 2026-11-27 ; code des cohortes fait le 2026-11-27 (CH-T01 à T08, scénarios CH-S1 à S4, marqués validés par JF) ; code du départ pour privation fait le 2026-11-27 (DP-T01 à T05, scénarios DP-S1 à S5, marqués validés par JF) ; démographie (`specs/regles/demographie.md`) : spécification et scénarios validés par JF, code fait le 2026-11-27 (DM-T01 à T09, scénarios DM-S1 à S4, marqués validés par JF) ; module suivant : à choisir par JF. Le tableau ci-dessous donne l'état des étapes de la phase 1 et de l'outillage ; points restés ouverts : `docs/decisions/2026-11-27-franchissement-porte-g2.md`, section 6
 
 ### De la décision au code
 
