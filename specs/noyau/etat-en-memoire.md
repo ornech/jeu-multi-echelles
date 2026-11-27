@@ -1,6 +1,6 @@
 # Composant du noyau : état courant en mémoire
 
-- Statut : à valider par JF
+- Statut : validée par JF le 2026-11-27 ; §3.4 et EM-T08 corrigés le même jour pendant le code (Claude, à confirmer)
 - Date : 2026-11-27
 - Porte visée : G3 (préalable au transport de marchandises)
 - Suppose : `specs/noyau/journal-et-instantanes.md`, `specs/noyau/marche-de-station.md`, `specs/noyau/cohortes.md`, `specs/noyau/application-des-regles.md`
@@ -90,7 +90,7 @@ Pendant l'application des règles, un fait qui doit être refusé ou accepté se
 
 Aujourd'hui, chaque fait de population est essayé sur une copie de toute la population, puis trois contrôles parcourent toutes les stations : demandes représentables, paramètres de départ complets, échéances communes. Ils ne porteront que sur les stations que le fait peut modifier, dans le même ordre, avec les mêmes codes de refus, l'état restant inchangé sur un refus.
 
-Une station dont une ligne de marché a été déclarée depuis son dernier contrôle est contrôlée au fait de population suivant, même s'il ne la modifie pas : c'est le refus que le code actuel produit.
+Une station dont les échéances ont changé depuis son dernier contrôle (ligne ouverte ou échéance passée) est contrôlée au fait de population suivant, même s'il ne la modifie pas : c'est le refus que le code actuel produit lorsqu'une station consomme deux biens de périodes différentes, d'abord à la même échéance.
 
 ## 4. Invariants
 
@@ -116,7 +116,7 @@ Un support de test, absent de la production, compte les faits que le noyau relit
 | EM-T05 | EM-I5 | Pour chaque opération de la section 3.2, le nombre de faits relus est le même sur un monde d'une semaine et sur un monde de 52 semaines : zéro, ou le nombre de faits rendus. | propriété |
 | EM-T06 | EM-I6 | Pour N suites tirées au hasard, chaque index égale sa reconstruction. | propriété |
 | EM-T07 | EM-I4 | La forme canonique et l'empreinte d'état du marché et de la population sont celles du code actuel. | métamorphique |
-| EM-T08 | EM-I1, §3.4 | Chaque refus de population garde son code, y compris une ligne déclarée après les cohortes à une autre échéance, refusée au fait de population suivant. | négatif |
+| EM-T08 | EM-I1, §3.4 | Chaque refus de population garde son code, y compris celui d'une station dont les échéances se sont écartées depuis son dernier contrôle, rendu au fait de population suivant. | négatif |
 | EM-T09 | EM-I8 | Un fait source qui alimente une table et déclenche une règle qui la lit donne la même production qu'aujourd'hui. | propriété |
 | EM-T10 | noyau, EM-I7 | Même racine de hasard et mêmes appels : même FactLog. | métamorphique |
 

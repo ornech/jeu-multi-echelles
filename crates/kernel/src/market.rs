@@ -2,11 +2,11 @@
 //! that advance at each deadline (specs/noyau/marche-de-station.md). It holds no world value and
 //! no demand or price formula: demand and price come from rules.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use serde::{Serialize, Serializer};
 
-use crate::fact::{Fact, FactPayload};
+use crate::fact::{EntityId, Fact, FactPayload};
 use crate::ledger::LedgerRegistry;
 use crate::population::Population;
 use crate::rule::{DeclaredFact, TypeRef};
@@ -88,6 +88,16 @@ enum Awaiting {
     Price(String),
 }
 
+impl Awaiting {
+    /// Identifier of the fact whose answer is awaited.
+    fn answered_by(&self) -> Option<&str> {
+        match self {
+            Self::Demand(id) | Self::Price(id) | Self::Flows { demand: id, .. } => Some(id),
+            Self::Nothing => None,
+        }
+    }
+}
+
 /// State of one line, derived from the recorded facts alone.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct MarketLine {
@@ -113,6 +123,12 @@ pub struct MarketLine {
 pub struct Market {
     #[serde(serialize_with = "as_pairs")]
     lines: BTreeMap<(i64, i64), MarketLine>,
+    /// Index: the next deadline of each line that has one, then station and good.
+    #[serde(skip)]
+    due: BTreeSet<(i64, (i64, i64))>,
+    /// Index: the line awaiting the answer to a fact, by the identifier of that fact.
+    #[serde(skip)]
+    waiting: BTreeMap<String, (i64, i64)>,
 }
 
 /// Canonical bytes accept text keys only: a map with other keys is written as pairs.
@@ -197,15 +213,19 @@ impl Market {
         self.lines.get(&(station, good))
     }
 
-    /// The market a sequence of recorded facts gives.
-    pub(crate) fn from_facts<'a>(
-        facts: impl Iterator<Item = &'a Fact>,
-    ) -> Result<Self, MarketError> {
-        let mut market = Self::default();
-        for fact in facts {
-            market.record_fact(fact)?;
+    /// Takes into account a fact recorded after those the market was built from.
+    pub(crate) fn follow(&mut self, fact: &Fact) {
+        self.record_fact(fact)
+            .expect("only accepted facts are recorded");
+    }
+
+    /// The station whose line a fact opens or reschedules.
+    pub(crate) fn station_rescheduled(fact: &DeclaredFact) -> Option<EntityId> {
+        if ![LINE_DECLARED, PERIOD_DUE].contains(&fact.fact.name.as_str()) {
+            return None;
         }
-        Ok(market)
+        let station = field(fact, "station").ok()?;
+        u64::try_from(station).ok().map(EntityId)
     }
 
     fn record_fact(&mut self, fact: &Fact) -> Result<(), MarketError> {
@@ -322,89 +342,155 @@ impl Market {
                     declaration: id.to_string(),
                     awaiting: Awaiting::Nothing,
                 };
-                self.lines.insert(line_key(fact)?, line);
+                self.put(line_key(fact)?, line);
             }
             PRODUCTION_SET => {
-                self.named_line(fact)?.production = field(fact, "production")?;
+                let key = line_key(fact)?;
+                self.change(key, |line| {
+                    line.production = field(fact, "production")?;
+                    Ok(())
+                })?;
             }
             PERIOD_DUE => {
-                let line = self.named_line(fact)?;
-                line.next_deadline_ms = line
-                    .next_deadline_ms
-                    .and_then(|deadline| deadline.checked_add(line.period_ms));
-                line.awaiting = Awaiting::Demand(id.to_string());
+                self.change(line_key(fact)?, |line| {
+                    line.next_deadline_ms = line
+                        .next_deadline_ms
+                        .and_then(|deadline| deadline.checked_add(line.period_ms));
+                    line.awaiting = Awaiting::Demand(id.to_string());
+                    Ok(())
+                })?;
             }
             DEMAND_ASSESSED => {
                 let key = self
                     .awaiting_demand(cause)
                     .ok_or(MarketError::UnexpectedDemand)?;
                 let quantity = field(fact, "quantity")?;
-                if let Some(line) = self.lines.get_mut(&key) {
+                self.change(key, |line| {
                     line.awaiting = Awaiting::Flows {
                         demand: id.to_string(),
                         quantity,
                     };
-                }
+                    Ok(())
+                })?;
             }
             FLOWS_APPLIED => {
                 let produced = field(fact, "produced")?;
                 let consumed = field(fact, "consumed")?;
                 let opening = field(fact, "opening_stock")?;
-                let line = self.named_line(fact)?;
-                line.stock = opening
-                    .checked_add(produced)
-                    .and_then(|available| available.checked_sub(consumed))
-                    .ok_or(MarketError::Overflow)?;
-                line.awaiting = Awaiting::Price(id.to_string());
+                self.change(line_key(fact)?, |line| {
+                    line.stock = opening
+                        .checked_add(produced)
+                        .and_then(|available| available.checked_sub(consumed))
+                        .ok_or(MarketError::Overflow)?;
+                    line.awaiting = Awaiting::Price(id.to_string());
+                    Ok(())
+                })?;
             }
             PRICE_ASSESSED => {
                 let key = self
                     .awaiting_price(cause)
                     .ok_or(MarketError::UnexpectedPrice)?;
                 let price = field(fact, "price")?;
-                if let Some(line) = self.lines.get_mut(&key) {
+                self.change(key, |line| {
                     line.price = price;
                     line.awaiting = Awaiting::Nothing;
-                }
+                    Ok(())
+                })?;
             }
             _ => {}
         }
         Ok(())
     }
 
-    fn named_line(&mut self, fact: &DeclaredFact) -> Result<&mut MarketLine, MarketError> {
-        self.lines
-            .get_mut(&line_key(fact)?)
-            .ok_or(MarketError::UnknownLine)
+    /// Adds or replaces a line, and indexes it.
+    fn put(&mut self, key: (i64, i64), line: MarketLine) {
+        if let Some(old) = self.lines.remove(&key) {
+            self.unindex(key, &old);
+        }
+        self.index(key, &line);
+        self.lines.insert(key, line);
+    }
+
+    /// Changes a line, keeping the indexes in step; a refused change leaves the line as it was.
+    fn change(
+        &mut self,
+        key: (i64, i64),
+        apply: impl FnOnce(&mut MarketLine) -> Result<(), MarketError>,
+    ) -> Result<(), MarketError> {
+        let old = self.lines.get(&key).ok_or(MarketError::UnknownLine)?;
+        let mut line = old.clone();
+        apply(&mut line)?;
+        self.put(key, line);
+        Ok(())
+    }
+
+    fn index(&mut self, key: (i64, i64), line: &MarketLine) {
+        if let Some(deadline) = line.next_deadline_ms {
+            self.due.insert((deadline, key));
+        }
+        if let Some(id) = line.awaiting.answered_by() {
+            self.waiting.insert(id.to_string(), key);
+        }
+    }
+
+    fn unindex(&mut self, key: (i64, i64), line: &MarketLine) {
+        if let Some(deadline) = line.next_deadline_ms {
+            self.due.remove(&(deadline, key));
+        }
+        if let Some(id) = line.awaiting.answered_by() {
+            self.waiting.remove(id);
+        }
+    }
+
+    /// Whether the indexes are those the lines give.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn indexes_hold(&self) -> bool {
+        let mut rebuilt = Market::default();
+        for (key, line) in &self.lines {
+            rebuilt.put(*key, line.clone());
+        }
+        rebuilt == *self
+    }
+
+    /// A market holding only the lines these facts and the answer to `cause` touch: enough to
+    /// judge them one after the other.
+    pub(crate) fn excerpt(&self, facts: &[DeclaredFact], cause: Option<&str>) -> Market {
+        let mut keys: BTreeSet<(i64, i64)> = facts
+            .iter()
+            .filter_map(|fact| line_key(fact).ok())
+            .collect();
+        keys.extend(cause.and_then(|id| self.waiting.get(id)));
+        let mut part = Market::default();
+        for key in keys {
+            if let Some(line) = self.lines.get(&key) {
+                part.put(key, line.clone());
+            }
+        }
+        part
+    }
+
+    /// The line awaiting an answer to `cause`, with what it holds.
+    fn answering(&self, cause: &str) -> Option<((i64, i64), &MarketLine)> {
+        let key = *self.waiting.get(cause)?;
+        Some((key, self.lines.get(&key)?))
     }
 
     fn awaiting_demand(&self, cause: Option<&str>) -> Option<(i64, i64)> {
-        self.lines
-            .iter()
-            .find_map(|(key, line)| match &line.awaiting {
-                Awaiting::Demand(due) if Some(due.as_str()) == cause => Some(*key),
-                _ => None,
-            })
+        let (key, line) = self.answering(cause?)?;
+        matches!(line.awaiting, Awaiting::Demand(_)).then_some(key)
     }
 
     fn awaiting_price(&self, cause: Option<&str>) -> Option<(i64, i64)> {
-        self.lines
-            .iter()
-            .find_map(|(key, line)| match &line.awaiting {
-                Awaiting::Price(flows) if Some(flows.as_str()) == cause => Some(*key),
-                _ => None,
-            })
+        let (key, line) = self.answering(cause?)?;
+        matches!(line.awaiting, Awaiting::Price(_)).then_some(key)
     }
 
     /// The earliest deadline reached at `tick`; at the same instant, the lowest station then
     /// good. Its reference demand is the one the consuming cohorts give, or the one of the
     /// line when the station has none.
     pub(crate) fn next_due(&self, tick: u64, population: &Population) -> Option<ComponentFact> {
-        let (deadline, (station, good), line) = self
-            .lines
-            .iter()
-            .filter_map(|(key, line)| Some((line.next_deadline_ms?, *key, line)))
-            .min_by_key(|(deadline, key, _)| (*deadline, *key))?;
+        let &(deadline, (station, good)) = self.due.first()?;
+        let line = self.lines.get(&(station, good))?;
         // A declared deadline is positive: it is after the declaration.
         let due_tick = u64::try_from(deadline / TICK_MS).ok()?;
         (due_tick <= tick).then(|| ComponentFact {
@@ -432,15 +518,10 @@ impl Market {
     /// The flows answering the demand fact `id`, recorded at `tick`: what is available is
     /// consumed up to the demand, the rest of the demand is lost.
     pub(crate) fn flows(&self, id: &str, tick: u64) -> Option<ComponentFact> {
-        let ((station, good), line, quantity) =
-            self.lines
-                .iter()
-                .find_map(|(key, line)| match &line.awaiting {
-                    Awaiting::Flows { demand, quantity } if demand == id => {
-                        Some((*key, line, *quantity))
-                    }
-                    _ => None,
-                })?;
+        let ((station, good), line) = self.answering(id)?;
+        let Awaiting::Flows { quantity, .. } = line.awaiting else {
+            return None;
+        };
         // The demand was accepted only if this sum fits.
         let available = line.stock.checked_add(line.production)?;
         let consumed = quantity.min(available);

@@ -51,7 +51,8 @@ pub(super) enum Reading<'a> {
 }
 
 impl Rulebook {
-    /// The book a sequence of recorded facts gives.
+    /// The book a sequence of recorded facts gives: what the live rules are compared with.
+    #[cfg(feature = "test-support")]
     pub(crate) fn from_facts<'a>(facts: impl Iterator<Item = &'a Fact>) -> Self {
         let mut book = Self::default();
         for fact in facts {

@@ -227,6 +227,15 @@ pub struct Population {
     carried: BTreeMap<EntityId, Carried>,
     #[serde(serialize_with = "as_pairs")]
     pending: BTreeMap<EntityId, Pending>,
+    /// Index: the cohorts of each station.
+    #[serde(skip)]
+    residents: BTreeMap<EntityId, BTreeSet<EntityId>>,
+    /// Index: the cohort whose departure assessment answers a due fact.
+    #[serde(skip)]
+    assessed: BTreeMap<String, EntityId>,
+    /// Index: the cohort whose demography assessment answers a due fact.
+    #[serde(skip)]
+    born: BTreeMap<String, EntityId>,
 }
 
 /// What the component reads of the rest of the world to check a fact.
@@ -353,12 +362,20 @@ impl Population {
         mouths.checked_mul(i128::from(per_thousand))
     }
 
+    /// The cohorts of a station, by ascending identifier.
+    fn of_station(&self, station: EntityId) -> impl Iterator<Item = (&EntityId, &Cohort)> {
+        self.residents
+            .get(&station)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| Some((id, self.cohorts.get(id)?)))
+    }
+
     /// One rounding, on the sum.
     fn demand(&self, station: EntityId, good: i64) -> Option<Result<i64, PopulationError>> {
         let mut consuming = self
-            .cohorts
-            .values()
-            .filter(|cohort| cohort.station == station)
+            .of_station(station)
+            .map(|(_, cohort)| cohort)
             .filter_map(|cohort| {
                 let consumption = self.consumptions.get(&(cohort.category, good))?;
                 Some(self.need_of(cohort, consumption.per_thousand))
@@ -394,9 +411,8 @@ impl Population {
 
     /// The goods the cohorts of a station consume, with the period they consume them at.
     fn consumed_in(&self, station: EntityId) -> BTreeMap<i64, i64> {
-        self.cohorts
-            .values()
-            .filter(|cohort| cohort.station == station)
+        self.of_station(station)
+            .map(|(_, cohort)| cohort)
             .flat_map(|cohort| self.consumed_by(cohort.category))
             .map(|(consumption, good)| (good, consumption.period_ms))
             .collect()
@@ -447,7 +463,7 @@ impl Population {
         let mut privations = BTreeMap::new();
         for (good, consumed) in supplies {
             let mut needs: BTreeMap<i64, i128> = BTreeMap::new();
-            for cohort in self.cohorts.values().filter(|c| c.station == station) {
+            for (_, cohort) in self.of_station(station) {
                 if let (Some(departure), Some(consumption)) = (
                     self.departures.get(&cohort.category),
                     self.consumptions.get(&(cohort.category, *good)),
@@ -530,9 +546,7 @@ impl Population {
             return Vec::new();
         }
         let privations = self.privations(place, &supplies);
-        self.cohorts
-            .iter()
-            .filter(|(_, cohort)| cohort.station == place)
+        self.of_station(place)
             .filter_map(|(id, cohort)| {
                 let departure = self.departures.get(&cohort.category)?;
                 let privation = self.privation_of(cohort.category, departure.rank, &privations);
@@ -578,9 +592,7 @@ impl Population {
         let Some(&period_ms) = self.consumed_in(place).values().next() else {
             return Vec::new();
         };
-        self.cohorts
-            .iter()
-            .filter(|(_, cohort)| cohort.station == place)
+        self.of_station(place)
             .filter_map(|(id, cohort)| {
                 let demography = self.demographies.get(&cohort.category)?;
                 let evaluation = self.evaluations.get(id).filter(|e| e.tick == tick)?;
@@ -705,6 +717,7 @@ impl Population {
         &self,
         payload: &FactPayload,
         around: &Surroundings,
+        unsettled: &mut BTreeSet<EntityId>,
     ) -> Result<(), PopulationError> {
         match payload {
             FactPayload::OrganizationDeclared {
@@ -878,9 +891,8 @@ impl Population {
                 }
                 if self.cohorts.contains_key(cohort)
                     || self
-                        .cohorts
-                        .values()
-                        .any(|c| c.station == *station && c.category == *category)
+                        .of_station(*station)
+                        .any(|(_, c)| c.category == *category)
                 {
                     return Err(PopulationError::CohortExists);
                 }
@@ -931,12 +943,121 @@ impl Population {
             }
             _ => {}
         }
-        // A headcount or a demand out of range refuses the fact, the state unchanged.
-        let mut next = self.clone();
+        // A headcount or a demand out of range refuses the fact, the state unchanged. Only
+        // the stations the fact changes, and those changed since their last check, can fail.
+        let changed = self.stations_changed_by(payload);
+        let mut examined = changed.clone();
+        examined.extend(unsettled.iter());
+        let mut next = self.excerpt(&examined);
         next.record(payload)?;
         next.demands_fit()?;
         next.departures_whole()?;
-        next.deadlines_match(around.market)
+        next.deadlines_match(around.market)?;
+        // What passed needs no new check; what the fact changes is not recorded yet.
+        unsettled.retain(|station| changed.contains(station));
+        Ok(())
+    }
+
+    /// The stations whose checks a fact may change: those of the cohorts it declares or
+    /// moves, and those of the cohorts of a category it gives data to.
+    pub(crate) fn stations_changed_by(&self, payload: &FactPayload) -> BTreeSet<EntityId> {
+        let station_of = |cohort: &EntityId| self.cohorts.get(cohort).map(|c| c.station);
+        match payload {
+            FactPayload::CohortDeclared { station, .. } => BTreeSet::from([*station]),
+            FactPayload::CohortChildrenDeclared { cohort, .. }
+            | FactPayload::CohortMembersEntered { cohort, .. }
+            | FactPayload::CohortMembersLeft { cohort, .. }
+            | FactPayload::CohortChildrenLeft { cohort, .. }
+            | FactPayload::CohortDemographyApplied { cohort, .. } => {
+                station_of(cohort).into_iter().collect()
+            }
+            FactPayload::CohortMembersMoved { from, to, .. } => {
+                [from, to].into_iter().filter_map(station_of).collect()
+            }
+            FactPayload::PopulationConsumptionDefined { category, .. }
+            | FactPayload::PopulationDepartureDefined { category, .. }
+            | FactPayload::PopulationDemographyDefined { category, .. } => self
+                .cohorts
+                .values()
+                .filter(|cohort| cohort.category == *category)
+                .map(|cohort| cohort.station)
+                .collect(),
+            _ => BTreeSet::new(),
+        }
+    }
+
+    /// A population holding the data of the categories and only the cohorts of `stations`:
+    /// what the checks of those stations read.
+    fn excerpt(&self, stations: &BTreeSet<EntityId>) -> Population {
+        let mut part = Population {
+            categories: self.categories.clone(),
+            consumptions: self.consumptions.clone(),
+            departures: self.departures.clone(),
+            demographies: self.demographies.clone(),
+            ..Population::default()
+        };
+        for station in stations {
+            for (id, cohort) in self.of_station(*station) {
+                part.settle(*id, *cohort);
+                if self.declared_children.contains(id) {
+                    part.declared_children.insert(*id);
+                }
+                if let Some(carried) = self.carried.get(id) {
+                    part.carried.insert(*id, *carried);
+                }
+            }
+        }
+        part
+    }
+
+    fn settle(&mut self, id: EntityId, cohort: Cohort) {
+        self.residents.entry(cohort.station).or_default().insert(id);
+        self.cohorts.insert(id, cohort);
+    }
+
+    /// Whether the indexes are those the cohorts and what they await give.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn indexes_hold(&self) -> bool {
+        let mut residents: BTreeMap<EntityId, BTreeSet<EntityId>> = BTreeMap::new();
+        for (id, cohort) in &self.cohorts {
+            residents.entry(cohort.station).or_default().insert(*id);
+        }
+        let assessed: BTreeMap<String, EntityId> = self
+            .evaluations
+            .iter()
+            .filter_map(|(id, evaluation)| match &evaluation.awaiting {
+                Awaiting::Assessment(due) => Some((due.clone(), *id)),
+                _ => None,
+            })
+            .collect();
+        let born: BTreeMap<String, EntityId> = self
+            .pending
+            .iter()
+            .filter_map(|(id, pending)| match pending {
+                Pending::Assessment(due) => Some((due.clone(), *id)),
+                _ => None,
+            })
+            .collect();
+        residents == self.residents && assessed == self.assessed && born == self.born
+    }
+
+    /// Whether every station outside `unsettled` passes the checks of the population.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn settled_stations_pass(
+        &self,
+        market: &Market,
+        unsettled: &BTreeSet<EntityId>,
+    ) -> bool {
+        let settled = self
+            .residents
+            .keys()
+            .filter(|station| !unsettled.contains(station))
+            .copied()
+            .collect();
+        let part = self.excerpt(&settled);
+        part.demands_fit().is_ok()
+            && part.departures_whole().is_ok()
+            && part.deadlines_match(market).is_ok()
     }
 
     /// Applies an accepted fact.
@@ -1050,7 +1171,7 @@ impl Population {
                     headcount: *headcount,
                     children: 0,
                 };
-                self.cohorts.insert(*cohort, declared);
+                self.settle(*cohort, declared);
             }
             FactPayload::CohortChildrenDeclared { cohort, children } => {
                 let declared = self.cohort_mut(*cohort)?;
@@ -1114,10 +1235,14 @@ impl Population {
                         self.count_departure(*cohort, *count, fact.causation());
                     }
                     FactPayload::CohortDemographyApplied { cohort, .. } => {
-                        if let Some(Pending::Application { outcome, .. }) =
-                            self.pending.remove(cohort)
-                        {
-                            self.carried.insert(*cohort, outcome.carried);
+                        match self.pending.remove(cohort) {
+                            Some(Pending::Application { outcome, .. }) => {
+                                self.carried.insert(*cohort, outcome.carried);
+                            }
+                            Some(Pending::Assessment(due)) => {
+                                self.born.remove(&due);
+                            }
+                            None => {}
                         }
                     }
                     _ => {}
@@ -1157,16 +1282,22 @@ impl Population {
                         unrest: None,
                         awaiting: Awaiting::Assessment(fact.id().to_string()),
                     };
-                    self.evaluations.insert(EntityId(cohort), evaluation);
+                    self.assessed
+                        .insert(fact.id().to_string(), EntityId(cohort));
+                    if let Some(Evaluation {
+                        awaiting: Awaiting::Assessment(due),
+                        ..
+                    }) = self.evaluations.insert(EntityId(cohort), evaluation)
+                    {
+                        self.assessed.remove(&due);
+                    }
                 }
             }
             DEPARTURE_ASSESSED => {
-                let answered = self.evaluations.values_mut().find(|evaluation| {
-                    matches!(&evaluation.awaiting,
-                        Awaiting::Assessment(due) if Some(due.as_str()) == fact.causation())
-                });
-                if let (Some(evaluation), Some(candidates), Some(unrest)) =
-                    (answered, field("candidates"), field("unrest"))
+                if let (Some(due), Some(candidates), Some(unrest)) =
+                    (fact.causation(), field("candidates"), field("unrest"))
+                    && let Some(cohort) = self.assessed.remove(due)
+                    && let Some(evaluation) = self.evaluations.get_mut(&cohort)
                 {
                     evaluation.unrest = Some(unrest);
                     evaluation.awaiting = Awaiting::Departure {
@@ -1178,19 +1309,23 @@ impl Population {
             demography::DUE => {
                 if let Some(cohort) = field("cohort").and_then(|id| u64::try_from(id).ok()) {
                     let due = Pending::Assessment(fact.id().to_string());
-                    self.pending.insert(EntityId(cohort), due);
+                    self.born.insert(fact.id().to_string(), EntityId(cohort));
+                    if let Some(Pending::Assessment(old)) =
+                        self.pending.insert(EntityId(cohort), due)
+                    {
+                        self.born.remove(&old);
+                    }
                 }
             }
             demography::ASSESSED => {
-                let answered = self.pending.values_mut().find(|pending| {
-                    matches!(pending,
-                        Pending::Assessment(due) if Some(due.as_str()) == fact.causation())
-                });
-                if let (Some(pending), Some(outcome)) = (answered, Outcome::read(declared)) {
-                    *pending = Pending::Application {
+                if let (Some(due), Some(outcome)) = (fact.causation(), Outcome::read(declared))
+                    && let Some(cohort) = self.born.remove(due)
+                {
+                    let application = Pending::Application {
                         assessment: fact.id().to_string(),
                         outcome,
                     };
+                    self.pending.insert(cohort, application);
                 }
             }
             _ => {}
@@ -1242,17 +1377,6 @@ impl Population {
             carried.leave(count, before);
         }
         Ok(())
-    }
-
-    /// The population a sequence of recorded facts gives.
-    pub(crate) fn from_facts<'a>(
-        facts: impl Iterator<Item = &'a Fact>,
-    ) -> Result<Self, PopulationError> {
-        let mut population = Self::default();
-        for fact in facts {
-            population.record_fact(fact)?;
-        }
-        Ok(population)
     }
 }
 

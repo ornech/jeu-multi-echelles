@@ -1,14 +1,12 @@
-//! Queries: pure reads of the fact log that write no fact and return views, never raw facts
+//! Queries: pure reads of what the facts give; they write no fact and return views, never raw facts
 //! (`specs/noyau/squelette-protocole.md`; A15). They take `&Kernel`, so they cannot write.
 
 use alloc::collections::BTreeMap;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::creation::{self, EntityKind};
-use crate::entry;
-use crate::fact::{ClaimValue, EntityId, EntryContent, FactPayload, MessageParams};
-use crate::fact_log::FactLog;
+use crate::creation::{Entities, EntityKind};
+use crate::fact::{ClaimValue, EntityId, EntryContent, Fact, FactPayload, MessageParams};
 
 /// Why a query returned no view. An identifier (`domain.cause`), never a text (A12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,42 +101,37 @@ pub struct LogbookView {
     pub entries: Vec<EntryView>,
 }
 
-/// Logbook of which `reader` holds the rights, if any (first one created).
-pub(crate) fn logbook_held_by(log: &FactLog, reader: EntityId) -> Option<EntityId> {
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::LogbookCreationCompleted {
-            logbook,
-            rights_holder,
-            ..
-        } if *rights_holder == reader => Some(*logbook),
-        _ => None,
-    })
-}
-
 /// Reads a logbook: rights first, then place. Without `logbook`, the one `reader` holds.
 /// Without rights holder status, the refusal is the same whether the logbook exists or not.
-pub(crate) fn read_logbook(
-    log: &FactLog,
+pub(crate) fn read_logbook<'a>(
+    entities: &Entities,
+    entries: impl Fn(EntityId) -> &'a [usize],
+    fact: impl Fn(usize) -> &'a Fact,
     reader: EntityId,
     logbook: Option<EntityId>,
 ) -> Result<LogbookView, QueryRefusal> {
-    let Some(logbook) = logbook.or_else(|| logbook_held_by(log, reader)) else {
+    let Some(logbook) = logbook.or_else(|| entities.logbook_held_by(reader)) else {
         return Err(QueryRefusal::ReaderNotRightsHolder);
     };
-    if creation::rights_holder_of(log, logbook) != Some(reader) {
+    if entities.rights_holder_of(logbook) != Some(reader) {
         return Err(QueryRefusal::ReaderNotRightsHolder);
     }
-    let here = creation::location_of(log, reader);
-    if here.is_none() || here != creation::original_place(log, logbook) {
+    let here = entities.location_of(reader);
+    if here.is_none() || here != entities.original_place(logbook) {
         return Err(QueryRefusal::OriginalUnreachable);
     }
     let named = |id: EntityId| {
-        creation::name_of(log, id)
-            .map(|name| NamedEntity { id, name })
+        entities
+            .name_of(id)
+            .map(|name| NamedEntity {
+                id,
+                name: name.to_string(),
+            })
             .ok_or(QueryRefusal::EntityUnnamed)
     };
-    let mut entries = Vec::new();
-    for (index, fact) in entry::entries_of(log, logbook).enumerate() {
+    let mut views = Vec::new();
+    for (index, position) in entries(logbook).iter().enumerate() {
+        let fact = fact(*position);
         let FactPayload::LogbookEntryRecorded {
             category,
             author,
@@ -174,7 +167,7 @@ pub(crate) fn read_logbook(
                 },
             ),
         };
-        entries.push(EntryView {
+        views.push(EntryView {
             index: index as u64,
             category: category.clone(),
             tick: fact.tick(),
@@ -182,15 +175,23 @@ pub(crate) fn read_logbook(
             content,
         });
     }
-    Ok(LogbookView { entries })
+    Ok(LogbookView { entries: views })
 }
 
 /// Place of a character, from its creation fact (no movement fact exists yet).
-pub(crate) fn where_am_i(log: &FactLog, character: EntityId) -> Result<PositionView, QueryRefusal> {
-    if creation::known(log).get(&character) != Some(&EntityKind::Character) {
+pub(crate) fn where_am_i(
+    entities: &Entities,
+    character: EntityId,
+) -> Result<PositionView, QueryRefusal> {
+    if entities.known().get(&character) != Some(&EntityKind::Character) {
         return Err(QueryRefusal::UnknownCharacter);
     }
-    let place = creation::location_of(log, character).ok_or(QueryRefusal::UnknownCharacter)?;
-    let name = creation::place_name(log, place).ok_or(QueryRefusal::PlaceUnnamed)?;
+    let place = entities
+        .location_of(character)
+        .ok_or(QueryRefusal::UnknownCharacter)?;
+    let name = entities
+        .place_name(place)
+        .ok_or(QueryRefusal::PlaceUnnamed)?
+        .to_string();
     Ok(PositionView { place, name })
 }

@@ -6,21 +6,22 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
-use crate::creation::{self, CreationError, EntityKind};
+use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::ledger::LedgerRegistry;
+use crate::live::LiveLog;
 use crate::market::{ComponentFact, Market, MarketError};
-use crate::population::{Population, PopulationError, Surroundings};
+use crate::population::{Population, PopulationError};
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal};
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
 use crate::rule::{
     AdmissionError, AdmissionNotice, DeclaredFact, Emitter, EvalError, FactTypeDefinition,
-    RuleDefinition, Rulebook, admit,
+    RuleDefinition, admit,
 };
 #[cfg(feature = "test-support")]
 use alloc::collections::BTreeMap;
@@ -139,10 +140,10 @@ struct Batch {
     rules: Vec<RuleDefinition>,
 }
 
-/// Fact log of one region, and the robots that react to its facts.
+/// Fact log of one region, what it gives, and the robots that react to its facts.
 #[derive(Clone, Debug)]
 pub struct Kernel {
-    log: FactLog,
+    log: LiveLog,
     /// Failures not yet reported to a caller.
     unreported: Reactions,
 }
@@ -150,7 +151,7 @@ pub struct Kernel {
 impl Kernel {
     pub fn new(region: &str) -> Self {
         Kernel {
-            log: FactLog::new(region),
+            log: LiveLog::new(region),
             unreported: Reactions::default(),
         }
     }
@@ -169,7 +170,7 @@ impl Kernel {
     }
 
     fn apply_genesis(&mut self, facts: Vec<FactPayload>) -> Result<(), GenesisError> {
-        if self.log.iter().next().is_some() {
+        if self.log.len() != 0 {
             return Err(GenesisError::LogNotEmpty);
         }
         // Types and rules wait for the end of their run: they are admitted together.
@@ -213,7 +214,7 @@ impl Kernel {
             return Err(GenesisError::ReasonNotBootstrap { index });
         }
         if let Some(reason) = payload.creation_reason()
-            && !Catalog::from_log(&self.log).reason_admitted_at_genesis(reason)
+            && !self.catalog().reason_admitted_at_genesis(reason)
         {
             return Err(GenesisError::ReasonNotAdmitted { index });
         }
@@ -242,12 +243,11 @@ impl Kernel {
     fn open_starting_line(&mut self, line: DeclaredFact) -> Result<(), SubmitError> {
         let (station, good) = Market::declared_line(&line).map_err(SubmitError::Market)?;
         let station = u64::try_from(station).ok().map(EntityId);
-        if station.and_then(|id| creation::known(&self.log).get(&id).copied())
-            != Some(EntityKind::Place)
-        {
+        let known = self.entities().known();
+        if station.and_then(|id| known.get(&id).copied()) != Some(EntityKind::Place) {
             return Err(SubmitError::Market(MarketError::UnknownStation));
         }
-        if !Catalog::from_log(&self.log).has_good(good) {
+        if !self.catalog().has_good(good) {
             return Err(SubmitError::Market(MarketError::UnknownGood));
         }
         self.record_source(0, Emitter::WorldEngine, line).map(drop)
@@ -261,7 +261,8 @@ impl Kernel {
         emitter: Emitter,
         source: DeclaredFact,
     ) -> Result<String, SubmitError> {
-        let mut book = Rulebook::from_facts(self.log.iter());
+        let position = self.log.len();
+        let book = self.log.rules_before(position);
         let definition = book
             .definition(&source.fact)
             .ok_or(SubmitError::UndefinedFactType)?;
@@ -274,21 +275,19 @@ impl Kernel {
         if !source.fields.keys().eq(definition.fields.keys()) {
             return Err(SubmitError::FieldsMismatch);
         }
-        let registry = self.ledger_registry();
-        let mut market = self.market();
-        market
+        let registry = self.catalog().ledger_registry();
+        // The line the fact names, if any: enough to judge it.
+        self.market()
+            .excerpt(core::slice::from_ref(&source), None)
             .check(&source, None, tick, &registry)
             .map_err(SubmitError::Market)?;
-        let fact_id = self
+        let fact = self
             .log
-            .append(tick, None, FactPayload::Declared(source.clone()))
+            .append(tick, None, FactPayload::Declared(source))
             .map_err(SubmitError::Log)?
-            .id()
-            .to_string();
-        market
-            .record(&source, None, &fact_id)
-            .map_err(SubmitError::Market)?;
-        self.apply_rules(&mut book, &mut market, &registry, &fact_id)
+            .clone();
+        let fact_id = fact.id().to_string();
+        self.apply_rules(&registry, position, fact)
             .map_err(SubmitError::Log)?;
         Ok(fact_id)
     }
@@ -300,16 +299,8 @@ impl Kernel {
         tick: u64,
         payload: FactPayload,
     ) -> Result<String, SubmitError> {
-        let market = self.market();
-        let catalog = Catalog::from_log(&self.log);
-        let entities = creation::known(&self.log);
-        let around = Surroundings {
-            market: &market,
-            catalog: &catalog,
-            entities: &entities,
-        };
-        self.population()
-            .check(&payload, &around)
+        self.log
+            .check_population(&payload)
             .map_err(SubmitError::Population)?;
         let fact = self
             .log
@@ -318,8 +309,24 @@ impl Kernel {
         Ok(fact.id().to_string())
     }
 
+    pub(crate) fn catalog(&self) -> &Catalog {
+        &self.log.state().catalog
+    }
+
+    fn entities(&self) -> &Entities {
+        &self.log.state().entities
+    }
+
+    fn market(&self) -> &Market {
+        &self.log.state().market
+    }
+
+    fn population(&self) -> &Population {
+        &self.log.state().population
+    }
+
     pub fn fact_log(&self) -> &FactLog {
-        &self.log
+        self.log.as_fact_log()
     }
 
     /// Crate-private: only `from_genesis` and the test-support entry point
@@ -331,7 +338,7 @@ impl Kernel {
         tick: u64,
         payload: FactPayload,
     ) -> Result<&Fact, CreationError> {
-        creation::validate(&self.log, &payload)?;
+        creation::validate(self.entities(), self.catalog(), &payload)?;
         self.log
             .append(tick, None, payload)
             .map_err(CreationError::Log)
@@ -339,13 +346,13 @@ impl Kernel {
 
     /// Records a definition fact of the catalogue at `tick`, emitted by the
     /// world engine. It enters the log only if it is new and what it cites is
-    /// defined; the catalogue is then read back from the log.
+    /// defined; the live catalogue then holds it.
     pub(crate) fn record_definition(
         &mut self,
         tick: u64,
         payload: FactPayload,
     ) -> Result<&Fact, DefinitionError> {
-        catalog::validate(&self.log, &payload)?;
+        catalog::validate(self.catalog(), self.entities(), &payload)?;
         self.log
             .append(tick, None, payload)
             .map_err(DefinitionError::Log)
@@ -353,13 +360,13 @@ impl Kernel {
 
     /// Place where a character or a robot is, from the creation facts.
     pub fn location_of(&self, entity: EntityId) -> Option<EntityId> {
-        creation::location_of(&self.log, entity)
+        self.entities().location_of(entity)
     }
 
     /// Logbook whose original is placed in `vessel`, deduced from the
     /// creation facts.
     pub fn logbook_of_vessel(&self, vessel: EntityId) -> Option<EntityId> {
-        creation::logbook_of_vessel(&self.log, vessel)
+        self.entities().logbook_of_vessel(vessel)
     }
 
     /// Records an entry written by a character or a robot. Test support only:
@@ -369,7 +376,7 @@ impl Kernel {
     #[cfg(feature = "test-support")]
     pub fn record_entry(&mut self, tick: u64, payload: FactPayload) -> Result<&Fact, SubmitError> {
         self.reach(tick).map_err(SubmitError::Log)?;
-        entry::validate(&self.log, &payload).map_err(SubmitError::Entry)?;
+        entry::validate(self.entities(), self.catalog(), &payload).map_err(SubmitError::Entry)?;
         let author = match &payload {
             FactPayload::LogbookEntryRecorded { author, .. } => Some(*author),
             _ => None,
@@ -381,14 +388,7 @@ impl Kernel {
 
     /// The character an account controls, from the assignment facts. Pure: writes nothing.
     pub fn controlled_character(&self, account: &str) -> Option<EntityId> {
-        self.log.iter().find_map(|f| match f.payload() {
-            FactPayload::CharacterControlAssigned {
-                character,
-                account: a,
-                ..
-            } if a == account => Some(*character),
-            _ => None,
-        })
+        self.entities().controlled_by(account)
     }
 
     /// Status of an intention identifier in the fact log
@@ -396,13 +396,10 @@ impl Kernel {
     /// memory of intentions, so a caller that resubmits after a lost answer is recognised
     /// even across sessions and restarts. The tick is not compared.
     pub fn intent_status(&self, intent: &Intent) -> IntentStatus<'_> {
-        let Some(fact) = self
-            .log
-            .iter()
-            .find(|f| f.produced_by() == Some(intent.intent_id.as_str()))
-        else {
+        let Some(position) = self.log.state().intent(&intent.intent_id) else {
             return IntentStatus::Unknown;
         };
+        let fact = self.log.fact(position);
         let IntentBody::LogbookEntryAdd {
             logbook,
             category,
@@ -435,7 +432,14 @@ impl Kernel {
         } = &intent.body;
         // The deadlines reached at this tick run before the intention.
         self.reach(tick).map_err(IntentRejection::Log)?;
-        intent::validate(&self.log, intent, *logbook, category, claim)?;
+        intent::validate(
+            self.entities(),
+            self.catalog(),
+            intent,
+            *logbook,
+            category,
+            claim,
+        )?;
         let payload = FactPayload::LogbookEntryRecorded {
             logbook: *logbook,
             category: category.clone(),
@@ -458,17 +462,17 @@ impl Kernel {
     /// Robot serving the logbook whose original is in `vessel`, deduced from
     /// the creation facts.
     pub fn serving_robot(&self, vessel: EntityId) -> Option<EntityId> {
-        creation::serving_robot(&self.log, vessel)
+        self.entities().serving_robot(vessel)
     }
 
     /// Rights holder to whom `robot` is loyal, deduced (MCD-21).
     pub fn loyal_to(&self, robot: EntityId) -> Option<EntityId> {
-        creation::loyal_to(&self.log, robot)
+        self.entities().loyal_to(robot)
     }
 
     /// Berth of a vessel that has not left it yet, from the creation facts.
     pub fn moored_at(&self, vessel: EntityId) -> Option<EntityId> {
-        creation::moored_at(&self.log, vessel)
+        self.entities().moored_at(vessel)
     }
 
     /// Records a fact of the world at `tick`, as the world engine does (no
@@ -506,12 +510,11 @@ impl Kernel {
                 .id()
                 .to_string()
         };
-        self.react(&id)?;
-        Ok(self
-            .log
-            .iter()
-            .find(|f| f.id() == id)
-            .expect("just recorded"))
+        // The fact just recorded is the last one: the robot reacts to it.
+        let position = self.log.len() - 1;
+        debug_assert_eq!(self.log.last().id(), id);
+        self.react()?;
+        Ok(self.log.fact(position))
     }
 
     /// Records a batch of fact types and rule versions during play. Test support only: in
@@ -537,8 +540,9 @@ impl Kernel {
         types: Vec<FactTypeDefinition>,
         rules: Vec<RuleDefinition>,
     ) -> Result<Vec<AdmissionNotice>, SubmitError> {
-        let book = Rulebook::from_facts(self.log.iter());
-        let notices = admit(&book, &types, &rules).map_err(SubmitError::Admission)?;
+        let position = self.log.len();
+        let book = self.log.rules_before(position);
+        let notices = admit(book, &types, &rules).map_err(SubmitError::Admission)?;
         let types = types
             .into_iter()
             .map(|definition| FactPayload::FactTypeDefined(Box::new(definition)));
@@ -555,7 +559,7 @@ impl Kernel {
     /// own tick (specs/noyau/marche-de-station.md, section 3.2), and returns what failed on
     /// the deadlines since the last report. A tick before the last fact is refused.
     pub fn advance_to(&mut self, tick: u64) -> Result<Reactions, SubmitError> {
-        if let Some(last) = self.log.iter().next_back().map(Fact::tick)
+        if let Some(last) = self.log.last_tick()
             && tick < last
         {
             let error = FactLogError::TickWentBackwards { last, given: tick };
@@ -565,101 +569,73 @@ impl Kernel {
         Ok(core::mem::take(&mut self.unreported))
     }
 
-    /// The ledger reasons the log defines.
-    fn ledger_registry(&self) -> LedgerRegistry {
-        Catalog::from_log(&self.log).ledger_registry()
-    }
-
     /// Runs the deadlines reached at `tick`: called before any write at that tick. Once the
     /// deadlines of a station at a tick are processed, its cohorts are evaluated.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
-        let mut market = self.market();
-        let mut population = self.population();
-        if market.next_due(tick, &population).is_none() {
+        if self.market().next_due(tick, self.population()).is_none() {
             return Ok(());
         }
-        let mut book = Rulebook::from_facts(self.log.iter());
-        let registry = self.ledger_registry();
-        let mut seen = self.log.iter().count();
-        while let Some(due) = market.next_due(tick, &population) {
+        let registry = self.catalog().ledger_registry();
+        while let Some(due) = self.market().next_due(tick, self.population()) {
             let at = due.tick;
             let station = due.fact.fields.get("station").copied();
-            let id = self.record_component(&mut market, due)?;
-            self.apply_rules(&mut book, &mut market, &registry, &id)?;
-            self.follow(&mut population, &mut seen);
-            let more = market.next_due(tick, &population).is_some_and(|next| {
-                next.tick == at && next.fact.fields.get("station").copied() == station
-            });
+            self.record_component_and_apply(&registry, due)?;
+            let more = self
+                .market()
+                .next_due(tick, self.population())
+                .is_some_and(|next| {
+                    next.tick == at && next.fact.fields.get("station").copied() == station
+                });
             let Some(station) = station.filter(|_| !more) else {
                 continue;
             };
             // All are measured before anyone leaves.
-            for evaluation in population.evaluations_due(station, at) {
+            for evaluation in self.population().evaluations_due(station, at) {
                 let cohort = evaluation.fact.fields.get("cohort").copied();
-                let id = self.record_component(&mut market, evaluation)?;
-                self.apply_rules(&mut book, &mut market, &registry, &id)?;
-                self.follow(&mut population, &mut seen);
-                if let Some((cause, left)) = cohort.and_then(|id| population.departure_due(id)) {
+                self.record_component_and_apply(&registry, evaluation)?;
+                if let Some((cause, left)) =
+                    cohort.and_then(|id| self.population().departure_due(id))
+                {
                     for departed in left {
                         self.log
                             .append_caused_by(at, None, Some(cause.clone()), departed)?;
                     }
-                    self.follow(&mut population, &mut seen);
                 }
             }
             // Births and deaths follow the departures: they concern those who stay.
-            for due in population.demography_due(station, at) {
+            for due in self.population().demography_due(station, at) {
                 let cohort = due.fact.fields.get("cohort").copied();
-                let id = self.record_component(&mut market, due)?;
-                self.apply_rules(&mut book, &mut market, &registry, &id)?;
-                self.follow(&mut population, &mut seen);
+                self.record_component_and_apply(&registry, due)?;
                 if let Some((cause, applied)) =
-                    cohort.and_then(|id| population.demography_applied(id))
+                    cohort.and_then(|id| self.population().demography_applied(id))
                 {
                     self.log.append_caused_by(at, None, Some(cause), applied)?;
-                    self.follow(&mut population, &mut seen);
                 }
             }
         }
         Ok(())
     }
 
-    /// Brings the population up to date with the facts recorded after the `seen` first ones.
-    fn follow(&self, population: &mut Population, seen: &mut usize) {
-        for fact in self.log.iter().skip(*seen) {
-            population.follow(fact);
-            *seen += 1;
-        }
-    }
-
-    fn market(&self) -> Market {
-        Market::from_facts(self.log.iter()).expect("only accepted facts are recorded")
-    }
-
-    fn population(&self) -> Population {
-        Population::from_facts(self.log.iter()).expect("only accepted facts are recorded")
-    }
-
-    fn record_component(
+    /// Records a fact a component writes, then applies the rules to it.
+    fn record_component_and_apply(
         &mut self,
-        market: &mut Market,
+        registry: &LedgerRegistry,
         component: ComponentFact,
-    ) -> Result<String, FactLogError> {
-        let cause = component.cause;
-        let id = self
-            .log
+    ) -> Result<(), FactLogError> {
+        let position = self.log.len();
+        let fact = self.record_component(component)?;
+        self.apply_rules(registry, position, fact)
+    }
+
+    fn record_component(&mut self, component: ComponentFact) -> Result<Fact, FactLogError> {
+        self.log
             .append_caused_by(
                 component.tick,
                 None,
-                Some(cause.clone()),
-                FactPayload::Declared(component.fact.clone()),
-            )?
-            .id()
-            .to_string();
-        market
-            .record(&component.fact, Some(&cause), &id)
-            .expect("the component records what the market accepts");
-        Ok(id)
+                Some(component.cause),
+                FactPayload::Declared(component.fact),
+            )
+            .cloned()
     }
 
     /// Records a source fact of a declared type at `tick`, written by `emitter`, then applies
@@ -683,27 +659,22 @@ impl Kernel {
         })
     }
 
-    /// Applies the rules to a recorded fact, then to each fact recorded in turn, in recording
-    /// order (specs/noyau/application-des-regles.md, 3.4 and 3.5); the market answers a demand
-    /// with its flows in the same queue. `book` holds the facts recorded before the first one; a
-    /// fact enters the book once its rules have read the tables.
+    /// Applies the rules to the fact recorded at `position`, then to each fact recorded in
+    /// turn, in recording order (specs/noyau/application-des-regles.md, 3.4 and 3.5); the
+    /// market answers a demand with its flows in the same queue. A fact enters the rules once
+    /// its own rules have read the tables.
     fn apply_rules(
         &mut self,
-        book: &mut Rulebook,
-        market: &mut Market,
         registry: &LedgerRegistry,
-        first: &str,
+        position: usize,
+        first: Fact,
     ) -> Result<(), FactLogError> {
-        let mut pending = VecDeque::from([first.to_string()]);
-        while let Some(id) = pending.pop_front() {
-            let trigger = self
-                .log
-                .iter()
-                .find(|f| f.id() == id)
-                .expect("recorded")
-                .clone();
-            let productions = book.react(&trigger);
-            book.record(&trigger);
+        let mut pending = VecDeque::from([(position, first)]);
+        while let Some((position, trigger)) = pending.pop_front() {
+            let productions = self.log.rules_before(position).react(&trigger);
+            // The next rules read the tables with this fact.
+            self.log.rules_before(position + 1);
+            let id = trigger.id();
             for production in productions {
                 match production {
                     Ok(production) => {
@@ -713,40 +684,32 @@ impl Kernel {
                         };
                         // A fact the market refuses is not recorded; each accepted one counts
                         // for the next.
-                        let mut trial = market.clone();
+                        let mut trial = self.market().excerpt(&production.facts, Some(id));
                         let mut accepted = Vec::new();
                         for fact in production.facts {
                             match trial
-                                .check(&fact, Some(&id), trigger.tick(), registry)
-                                .and_then(|()| trial.record(&fact, Some(&id), ""))
+                                .check(&fact, Some(id), trigger.tick(), registry)
+                                .and_then(|()| trial.record(&fact, Some(id), ""))
                             {
-                                Ok(()) => accepted.push(fact),
+                                Ok(()) => accepted.push(FactPayload::Declared(fact)),
                                 Err(refusal) => self.unreported.refusals.push(refusal),
                             }
                         }
-                        let payloads = accepted
-                            .iter()
-                            .cloned()
-                            .map(FactPayload::Declared)
-                            .collect();
+                        let first = self.log.len();
                         let recorded = self.log.append_all(
                             trigger.tick(),
-                            Some(id.clone()),
+                            Some(id.to_string()),
                             Some(producer),
-                            payloads,
+                            accepted,
                         )?;
-                        for (fact, recorded_id) in accepted.iter().zip(&recorded) {
-                            market
-                                .record(fact, Some(&id), recorded_id)
-                                .expect("accepted by the market");
-                        }
-                        pending.extend(recorded);
+                        pending.extend((first..).zip(recorded));
                     }
                     Err(error) => self.unreported.errors.push(error),
                 }
             }
-            if let Some(flows) = market.flows(&id, trigger.tick()) {
-                pending.push_back(self.record_component(market, flows)?);
+            if let Some(flows) = self.market().flows(id, trigger.tick()) {
+                let position = self.log.len();
+                pending.push_back((position, self.record_component(flows)?));
             }
         }
         Ok(())
@@ -756,12 +719,8 @@ impl Kernel {
     /// so: an entry with the robot as author and the fact as cause. No delay,
     /// no text: a message identifier with parameters.
     #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
-    fn react(&mut self, fact_id: &str) -> Result<(), SubmitError> {
-        let fact = self
-            .log
-            .iter()
-            .find(|f| f.id() == fact_id)
-            .expect("recorded");
+    fn react(&mut self) -> Result<(), SubmitError> {
+        let fact = self.log.last();
         let tick = fact.tick();
         // No wildcard arm: a new variant does not compile until it is decided
         // here whether it triggers a reaction.
@@ -811,17 +770,21 @@ impl Kernel {
             | FactPayload::Declared(_) => return Ok(()),
         };
         let fact_type = fact.fact_type();
+        let fact_id = String::from(fact.id());
         // The protocol is the one of the version installed on the robot,
-        // read from the catalogue (itself read from the log).
+        // as the catalogue defines it.
         let (Some(robot), Some(logbook)) = (
-            creation::serving_robot(&self.log, vessel),
-            creation::logbook_of_vessel(&self.log, vessel),
+            self.entities().serving_robot(vessel),
+            self.entities().logbook_of_vessel(vessel),
         ) else {
             return Ok(());
         };
-        let rule = creation::installed_version_of(&self.log, robot)
-            .and_then(|v| Catalog::from_log(&self.log).version(&v).cloned())
-            .and_then(|v| v.protocol.into_iter().find(|l| l.fact_type == fact_type));
+        let rule = self
+            .entities()
+            .installed_version_of(robot)
+            .and_then(|v| self.catalog().version(v))
+            .and_then(|v| v.protocol.iter().find(|l| l.fact_type == fact_type))
+            .cloned();
         let Some(rule) = rule else {
             return Ok(());
         };
@@ -845,11 +808,37 @@ impl Kernel {
                 params,
             },
         };
-        entry::validate(&self.log, &payload).map_err(SubmitError::Entry)?;
+        entry::validate(self.entities(), self.catalog(), &payload).map_err(SubmitError::Entry)?;
         self.log
-            .append_caused_by(tick, Some(robot), Some(String::from(fact_id)), payload)
+            .append_caused_by(tick, Some(robot), Some(fact_id), payload)
             .map_err(SubmitError::Log)?;
         Ok(())
+    }
+
+    /// Test support: the number of recorded facts the kernel has read back (EM-I5).
+    #[cfg(feature = "test-support")]
+    pub fn reread_facts(&self) -> usize {
+        self.log.reread_facts()
+    }
+
+    /// Test support: compares the live state with a replay of the log and each index with
+    /// what it indexes; names the first part that differs (EM-I2, EM-I6).
+    #[cfg(feature = "test-support")]
+    pub fn check_live_state(&self) -> Result<(), &'static str> {
+        self.log.check_live_state()
+    }
+
+    /// Test support: makes every write fail after `writes` more of them; `None` lifts it.
+    #[cfg(feature = "test-support")]
+    pub fn fail_writes_after(&mut self, writes: Option<usize>) {
+        self.log.fail_writes_after(writes)
+    }
+
+    /// Test support: replaces the live state by the one a replay of the log gives, as a
+    /// kernel built again from its facts would hold it.
+    #[cfg(feature = "test-support")]
+    pub fn rebuild_live_state(&mut self) {
+        self.log.rebuild_live_state()
     }
 
     /// Query: the logbook `reader` may read (the one he holds when `logbook` is `None`), as a
@@ -859,23 +848,33 @@ impl Kernel {
         reader: EntityId,
         logbook: Option<EntityId>,
     ) -> Result<LogbookView, QueryRefusal> {
-        query::read_logbook(&self.log, reader, logbook)
+        query::read_logbook(
+            self.entities(),
+            |logbook| self.log.state().entries_of(logbook),
+            |position| self.log.fact(position),
+            reader,
+            logbook,
+        )
     }
 
     /// The logbook `character` holds the rights of, if any (the deduction the read uses).
     pub fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
-        query::logbook_held_by(&self.log, character)
+        self.entities().logbook_held_by(character)
     }
 
     /// Query: the place where `character` is.
     pub fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
-        query::where_am_i(&self.log, character)
+        query::where_am_i(self.entities(), character)
     }
 
     /// Entries of `logbook`, in recording order. A query: it writes no fact.
     /// The logbook is a view of the fact log.
     pub fn logbook_entries(&self, logbook: EntityId) -> impl Iterator<Item = &Fact> {
-        entry::entries_of(&self.log, logbook)
+        self.log
+            .state()
+            .entries_of(logbook)
+            .iter()
+            .map(|position| self.log.fact(*position))
     }
 }
 

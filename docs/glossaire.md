@@ -14,6 +14,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | journal de faits | `FactLog` |
 | état courant (tout ce que le noyau déduit des faits, tenu en mémoire, égal à leur rejeu) | `LiveState` |
 | faits relus (compteur du support de test) | `reread_facts` |
+| FactLog d'une région avec son état courant (seul chemin d'écriture du noyau) | `LiveLog` |
 | instantané | `Snapshot` |
 | en-tête de journal | `JournalHeader` |
 | point de contrôle | `Checkpoint` |

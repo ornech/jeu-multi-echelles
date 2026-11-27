@@ -6,7 +6,6 @@
 //! (the draw of a breakdown) are not in this module yet: a breakdown is
 //! entered by the caller with [`MineState::break_down`].
 
-use crate::catalog::Catalog;
 use crate::kernel::Kernel;
 
 const MS_PER_HOUR: u128 = 3_600_000;
@@ -144,14 +143,14 @@ impl MineState {
 
 impl Kernel {
     /// The specification of a mine model on an asteroid, with a parts source,
-    /// read from the definition facts of the log.
+    /// as the definition facts of the log give them.
     pub fn mine_spec(
         &self,
         mine_model: &str,
         asteroid: &str,
         parts_source: &str,
     ) -> Option<MineSpec> {
-        let catalog = Catalog::from_log(self.fact_log());
+        let catalog = self.catalog();
         let mine = catalog.mine_model(mine_model)?;
         let drill = catalog.drill_model(&mine.drill_model)?;
         Some(MineSpec {

@@ -6,9 +6,9 @@
 use alloc::string::String;
 
 use crate::catalog::Catalog;
-use crate::creation;
+use crate::creation::Entities;
 use crate::fact::{Claim, ClaimValue, EntityId};
-use crate::fact_log::{FactLog, FactLogError};
+use crate::fact_log::FactLogError;
 use crate::registry::ParamKind;
 
 /// An authenticated intention. Authentication (session and proof) is done by
@@ -67,7 +67,8 @@ impl IntentRejection {
 /// Validates `logbook.entry.add`, in the decided order. The truth of the
 /// claim is never checked (last step of the order).
 pub(crate) fn validate(
-    log: &FactLog,
+    entities: &Entities,
+    catalog: &Catalog,
     intent: &Intent,
     logbook: EntityId,
     category: &str,
@@ -79,16 +80,15 @@ pub(crate) fn validate(
     }
     // 2. Rights before place: the refusal reveals nothing of the location, and a nonexistent
     // logbook has no rights holder, so it gets the very same refusal (no existence oracle).
-    if creation::rights_holder_of(log, logbook) != Some(intent.character) {
+    if entities.rights_holder_of(logbook) != Some(intent.character) {
         return Err(IntentRejection::AuthorNotRightsHolder);
     }
     // 3. The author is where the original is (interface of its vessel).
-    let here = creation::location_of(log, intent.character);
-    if here.is_none() || here != creation::original_place(log, logbook) {
+    let here = entities.location_of(intent.character);
+    if here.is_none() || here != entities.original_place(logbook) {
         return Err(IntentRejection::OriginalUnreachable);
     }
     // 4. Known category, claimable type.
-    let catalog = Catalog::from_log(log);
     if !catalog.has_category(category) {
         return Err(IntentRejection::UnknownCategory);
     }
@@ -101,7 +101,7 @@ pub(crate) fn validate(
     if claim.params.len() != expected.len() {
         return Err(IntentRejection::ClaimMalformed);
     }
-    let known = creation::known(log);
+    let known = entities.known();
     for param in expected {
         let well_typed = match (claim.params.get(param.name.as_str()), &param.kind) {
             (Some(ClaimValue::Entity(id)), ParamKind::Entity(entity_kind)) => {

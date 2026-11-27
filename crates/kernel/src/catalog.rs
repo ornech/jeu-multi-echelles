@@ -1,20 +1,19 @@
-//! The catalogue of the world, rebuilt from the definition facts of the log.
+//! The catalogue of the world, deduced from the definition facts of the log.
 //!
 //! No world data lives in this crate: reasons, interface types, entry
 //! categories and claimable types, equipment models, vessel types, robot
 //! models and their versions all enter the log as definition facts
 //! (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`).
-//! As for the entities (`creation::known`), nothing is stored beside the log:
-//! the catalogue is read back from it each time, so replaying the log alone
-//! gives the catalogue again.
+//! As for the entities (`creation::Entities`), nothing is stored beside the log:
+//! replaying the log alone gives the catalogue again.
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::creation::{self, EntityKind};
+use crate::creation::{Entities, EntityKind};
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
-use crate::fact_log::{FactLog, FactLogError};
+use crate::fact_log::FactLogError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
 
 /// Reason carried by the facts that define the creation reasons themselves:
@@ -137,16 +136,8 @@ impl Catalog {
         self.goods.contains(&good)
     }
 
-    /// Replays the definition facts of the log, in order.
-    pub(crate) fn from_log(log: &FactLog) -> Catalog {
-        let mut catalog = Catalog::default();
-        for fact in log.iter() {
-            catalog.apply(fact.payload());
-        }
-        catalog
-    }
-
-    fn apply(&mut self, payload: &FactPayload) {
+    /// Takes into account a recorded fact: only definition facts change the catalogue.
+    pub(crate) fn apply(&mut self, payload: &FactPayload) {
         match payload {
             FactPayload::WorldCreationReasonDefined {
                 creation_reason,
@@ -332,8 +323,11 @@ impl Catalog {
 }
 
 /// Accepts a definition fact only if it is new and what it cites is defined.
-pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), DefinitionError> {
-    let catalog = Catalog::from_log(log);
+pub(crate) fn validate(
+    catalog: &Catalog,
+    entities: &Entities,
+    payload: &FactPayload,
+) -> Result<(), DefinitionError> {
     let check_reason = |reason: &str| {
         if catalog.has_reason(reason) {
             Ok(())
@@ -489,14 +483,15 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Defin
             robot,
             model_version,
         } => {
-            if creation::known(log).get(robot) != Some(&EntityKind::Robot) {
+            if entities.known().get(robot) != Some(&EntityKind::Robot) {
                 return Err(DefinitionError::UnknownRobot);
             }
             let new = catalog
                 .version(model_version)
                 .ok_or(DefinitionError::UnknownModelVersion)?;
-            let current = creation::installed_version_of(log, *robot)
-                .and_then(|v| catalog.version(&v))
+            let current = entities
+                .installed_version_of(*robot)
+                .and_then(|v| catalog.version(v))
                 .ok_or(DefinitionError::UnknownModelVersion)?;
             if new.robot_model != current.robot_model {
                 return Err(DefinitionError::ModelMismatch);

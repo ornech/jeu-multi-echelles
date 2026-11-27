@@ -20,6 +20,7 @@ mod intent;
 mod journal;
 mod kernel;
 mod ledger;
+mod live;
 mod market;
 mod mine;
 mod population;

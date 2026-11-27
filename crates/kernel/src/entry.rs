@@ -1,10 +1,10 @@
 //! Validator of logbook entries (MCD-19): who writes which form, in which
-//! category, claiming which type. Reads the creation facts of the log.
+//! category, claiming which type. Reads the entities and the catalogue.
 
 use crate::catalog::Catalog;
-use crate::creation::{self, EntityKind};
-use crate::fact::{EntityId, EntryContent, FactPayload};
-use crate::fact_log::{FactLog, FactLogError};
+use crate::creation::{Entities, EntityKind};
+use crate::fact::{EntryContent, FactPayload};
+use crate::fact_log::FactLogError;
 
 /// Why an entry was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,7 +28,11 @@ pub enum EntryError {
 }
 
 /// Accepts the entry only if it respects MCD-19.
-pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), EntryError> {
+pub(crate) fn validate(
+    entities: &Entities,
+    catalog: &Catalog,
+    payload: &FactPayload,
+) -> Result<(), EntryError> {
     let FactPayload::LogbookEntryRecorded {
         logbook,
         category,
@@ -38,12 +42,11 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Entry
     else {
         return Err(EntryError::NotAnEntry);
     };
-    let kinds = creation::known(log);
+    let kinds = entities.known();
     if kinds.get(logbook) != Some(&EntityKind::Logbook) {
         return Err(EntryError::UnknownLogbook);
     }
     let author_kind = kinds.get(author).ok_or(EntryError::UnknownAuthor)?;
-    let catalog = Catalog::from_log(log);
     if !catalog.has_category(category) {
         return Err(EntryError::UnknownCategory);
     }
@@ -61,15 +64,4 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Entry
         (EntityKind::Robot | EntityKind::Character, _) => Err(EntryError::WrongForm),
         _ => Err(EntryError::AuthorNotCharacterOrRobot),
     }
-}
-
-/// Entries of `logbook`, in recording order (a view of the log).
-pub(crate) fn entries_of(
-    log: &FactLog,
-    logbook: EntityId,
-) -> impl Iterator<Item = &crate::fact::Fact> {
-    log.iter().filter(move |fact| {
-        matches!(fact.payload(),
-            FactPayload::LogbookEntryRecorded { logbook: l, .. } if *l == logbook)
-    })
 }

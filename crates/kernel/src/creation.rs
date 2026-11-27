@@ -1,7 +1,7 @@
 //! Validator of creation facts (MCD-26) and creation-derived queries.
 //!
-//! The entities known are rebuilt from the creation facts of the log: no
-//! separate state, one source of truth (the log).
+//! The entities are deduced from the creation facts alone, one at a time as they are
+//! recorded: one source of truth (the log).
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::catalog::Catalog;
 use crate::fact::{EntityId, FactPayload, Owner};
-use crate::fact_log::{FactLog, FactLogError};
+use crate::fact_log::FactLogError;
 
 /// Kind of an entity known to the validator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -67,44 +67,236 @@ pub enum CreationError {
 
 type Known = BTreeMap<EntityId, EntityKind>;
 
-/// Every entity created so far, by kind.
-pub(crate) fn known(log: &FactLog) -> Known {
-    let mut map = Known::new();
-    for fact in log.iter() {
-        match fact.payload() {
-            FactPayload::PlaceCreationCompleted { place, .. } => {
-                map.insert(*place, EntityKind::Place);
-            }
-            FactPayload::CharacterCreationCompleted { character, .. } => {
-                map.insert(*character, EntityKind::Character);
-            }
-            FactPayload::VesselRegistrationCompleted {
-                vessel, systems, ..
-            } => {
-                // Its place is cited, not created: it is already known.
-                map.insert(*vessel, EntityKind::Vessel);
-                for s in systems {
-                    map.insert(s.system, EntityKind::System);
-                    for c in &s.components {
-                        map.insert(c.component, EntityKind::Component);
-                    }
+/// What the creation facts give, entity by entity. When several facts answer a question, the
+/// first one recorded decides, except for the berth and the installed version, which later
+/// facts replace. A link with its position also orders two refusals.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Entities {
+    known: Known,
+    /// Place of a character or a robot.
+    locations: BTreeMap<EntityId, EntityId>,
+    /// Proper noun of a place.
+    place_names: BTreeMap<EntityId, String>,
+    /// Proper noun of a character or a vessel.
+    names: BTreeMap<EntityId, String>,
+    /// Berth of the vessels that have not left it.
+    berths: BTreeMap<EntityId, EntityId>,
+    /// Places a vessel registration constitutes.
+    constituted: BTreeSet<EntityId>,
+    /// Place each vessel constitutes.
+    vessel_places: BTreeMap<EntityId, EntityId>,
+    /// Logbook whose original is in each vessel.
+    vessel_logbooks: BTreeMap<EntityId, (usize, EntityId)>,
+    /// Vessel holding the original of each logbook.
+    originals: BTreeMap<EntityId, EntityId>,
+    /// Rights holder of each logbook.
+    holders: BTreeMap<EntityId, EntityId>,
+    /// Logbook each rights holder holds.
+    held: BTreeMap<EntityId, (usize, EntityId)>,
+    /// Robot serving each logbook.
+    robots: BTreeMap<EntityId, EntityId>,
+    /// Logbook each robot serves.
+    served: BTreeMap<EntityId, EntityId>,
+    /// Model version installed on each robot.
+    versions: BTreeMap<EntityId, String>,
+    /// Character each account controls.
+    accounts: BTreeMap<String, (usize, EntityId)>,
+    /// Characters an account controls, with the assignment.
+    controlled: BTreeMap<EntityId, usize>,
+}
+
+impl Entities {
+    /// Takes into account the fact recorded at `position`.
+    pub(crate) fn apply(&mut self, position: usize, payload: &FactPayload) {
+        match payload {
+            FactPayload::PlaceCreationCompleted { place, name, .. } => {
+                self.known.insert(*place, EntityKind::Place);
+                if let Some(name) = name {
+                    self.place_names
+                        .entry(*place)
+                        .or_insert_with(|| name.clone());
                 }
             }
-            FactPayload::LogbookCreationCompleted { logbook, .. } => {
-                map.insert(*logbook, EntityKind::Logbook);
+            FactPayload::CharacterCreationCompleted {
+                character,
+                name,
+                place,
+                ..
+            } => {
+                self.known.insert(*character, EntityKind::Character);
+                self.locations.entry(*character).or_insert(*place);
+                self.names.entry(*character).or_insert_with(|| name.clone());
+            }
+            FactPayload::VesselRegistrationCompleted {
+                vessel,
+                name,
+                place,
+                moored_at,
+                systems,
+                ..
+            } => {
+                // Its place is cited, not created: it is already known.
+                self.known.insert(*vessel, EntityKind::Vessel);
+                for s in systems {
+                    self.known.insert(s.system, EntityKind::System);
+                    for c in &s.components {
+                        self.known.insert(c.component, EntityKind::Component);
+                    }
+                }
+                self.names.entry(*vessel).or_insert_with(|| name.clone());
+                self.place_names
+                    .entry(*place)
+                    .or_insert_with(|| name.clone());
+                self.berths.insert(*vessel, *moored_at);
+                self.constituted.insert(*place);
+                self.vessel_places.entry(*vessel).or_insert(*place);
+            }
+            FactPayload::VesselDepartureOccurred { vessel, .. } => {
+                self.berths.remove(vessel);
+            }
+            FactPayload::LogbookCreationCompleted {
+                logbook,
+                rights_holder,
+                original_vessel,
+                ..
+            } => {
+                self.known.insert(*logbook, EntityKind::Logbook);
+                self.vessel_logbooks
+                    .entry(*original_vessel)
+                    .or_insert((position, *logbook));
+                self.originals.entry(*logbook).or_insert(*original_vessel);
+                self.holders.entry(*logbook).or_insert(*rights_holder);
+                self.held
+                    .entry(*rights_holder)
+                    .or_insert((position, *logbook));
             }
             FactPayload::RobotCreationCompleted {
                 robot,
+                logbook,
+                place,
                 interface_port,
+                model_version,
                 ..
             } => {
-                map.insert(*robot, EntityKind::Robot);
-                map.insert(*interface_port, EntityKind::InterfacePort);
+                self.known.insert(*robot, EntityKind::Robot);
+                self.known
+                    .insert(*interface_port, EntityKind::InterfacePort);
+                self.locations.entry(*robot).or_insert(*place);
+                self.robots.entry(*logbook).or_insert(*robot);
+                self.served.entry(*robot).or_insert(*logbook);
+                self.versions.insert(*robot, model_version.clone());
+            }
+            FactPayload::RobotModelVersionInstalled {
+                robot,
+                model_version,
+            } => {
+                self.versions.insert(*robot, model_version.clone());
+            }
+            FactPayload::CharacterControlAssigned {
+                character, account, ..
+            } => {
+                self.accounts
+                    .entry(account.clone())
+                    .or_insert((position, *character));
+                self.controlled.entry(*character).or_insert(position);
             }
             _ => {}
         }
     }
-    map
+
+    /// Every entity created so far, by kind.
+    pub(crate) fn known(&self) -> &Known {
+        &self.known
+    }
+
+    /// Place of a character or a robot: the one its creation fact gave.
+    pub(crate) fn location_of(&self, entity: EntityId) -> Option<EntityId> {
+        self.locations.get(&entity).copied()
+    }
+
+    /// Proper noun of a place: the name of its creation fact, or else the name of the vessel
+    /// that constitutes it (a vessel's place bears the vessel's name: one source).
+    pub(crate) fn place_name(&self, place: EntityId) -> Option<&str> {
+        self.place_names.get(&place).map(String::as_str)
+    }
+
+    /// Proper noun of a citable entity (character, vessel or place): its creation fact's name,
+    /// or else the name of the vessel that constitutes the place. `None` for any other entity.
+    pub(crate) fn name_of(&self, entity: EntityId) -> Option<&str> {
+        self.names
+            .get(&entity)
+            .map(String::as_str)
+            .or_else(|| self.place_name(entity))
+    }
+
+    /// Berth of a vessel: the one of its registration, until it departs.
+    pub(crate) fn moored_at(&self, vessel: EntityId) -> Option<EntityId> {
+        self.berths.get(&vessel).copied()
+    }
+
+    /// Logbook whose original is placed in `vessel` (PLACER_ORIGINAL).
+    pub(crate) fn logbook_of_vessel(&self, vessel: EntityId) -> Option<EntityId> {
+        self.vessel_logbooks
+            .get(&vessel)
+            .map(|(_, logbook)| *logbook)
+    }
+
+    /// Logbook of which `reader` holds the rights, if any (first one created).
+    pub(crate) fn logbook_held_by(&self, reader: EntityId) -> Option<EntityId> {
+        self.held.get(&reader).map(|(_, logbook)| *logbook)
+    }
+
+    /// Robot that serves the logbook whose original is in `vessel`: vessel ->
+    /// logbook (logbook creation fact) -> robot (robot creation fact).
+    pub(crate) fn serving_robot(&self, vessel: EntityId) -> Option<EntityId> {
+        self.robots.get(&self.logbook_of_vessel(vessel)?).copied()
+    }
+
+    /// Rights holder to whom `robot` is loyal: robot -> logbook served ->
+    /// rights holder. Deduced; no loyalty fact exists (MCD-21).
+    pub(crate) fn loyal_to(&self, robot: EntityId) -> Option<EntityId> {
+        self.rights_holder_of(*self.served.get(&robot)?)
+    }
+
+    /// Rights holder of a logbook (`logbook.creation.completed`).
+    pub(crate) fn rights_holder_of(&self, logbook: EntityId) -> Option<EntityId> {
+        self.holders.get(&logbook).copied()
+    }
+
+    /// Place of the vessel that holds the original of a logbook. The interface
+    /// of the vessel is deduced from it (MCD-16): no interface fact exists.
+    pub(crate) fn original_place(&self, logbook: EntityId) -> Option<EntityId> {
+        self.vessel_places
+            .get(self.originals.get(&logbook)?)
+            .copied()
+    }
+
+    /// Model version installed on a robot: the one of its creation fact, then the
+    /// last `robot.model_version.installed` fact.
+    pub(crate) fn installed_version_of(&self, robot: EntityId) -> Option<&str> {
+        self.versions.get(&robot).map(String::as_str)
+    }
+
+    /// The character an account controls.
+    pub(crate) fn controlled_by(&self, account: &str) -> Option<EntityId> {
+        self.accounts.get(account).map(|(_, character)| *character)
+    }
+}
+
+/// Of two links already taken, the refusal of the one recorded first; the first of the two
+/// when one fact took both.
+fn already_taken(
+    first: Option<usize>,
+    second: Option<usize>,
+    errors: [CreationError; 2],
+) -> Result<(), CreationError> {
+    let [of_first, of_second] = errors;
+    match (first, second) {
+        (Some(a), Some(b)) if b < a => Err(of_second),
+        (Some(_), _) => Err(of_first),
+        (None, Some(_)) => Err(of_second),
+        (None, None) => Ok(()),
+    }
 }
 
 fn require(
@@ -138,9 +330,12 @@ fn check_reason(catalog: &Catalog, reason: &str) -> Result<(), CreationError> {
 
 /// Accepts the fact only if all its mandatory links designate existing
 /// entities of the right kind and its constraints hold.
-pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), CreationError> {
-    let known = known(log);
-    let catalog = Catalog::from_log(log);
+pub(crate) fn validate(
+    entities: &Entities,
+    catalog: &Catalog,
+    payload: &FactPayload,
+) -> Result<(), CreationError> {
+    let known = entities.known();
     match payload {
         FactPayload::PlaceCreationCompleted {
             place,
@@ -148,10 +343,10 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             name: _,
             reason,
         } => {
-            check_reason(&catalog, reason)?;
-            fresh(&known, *place)?;
+            check_reason(catalog, reason)?;
+            fresh(known, *place)?;
             if let Some(outer) = enclosing_place {
-                require(&known, *outer, EntityKind::Place, "enclosing_place")?;
+                require(known, *outer, EntityKind::Place, "enclosing_place")?;
             }
             Ok(())
         }
@@ -161,9 +356,9 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             reason,
             ..
         } => {
-            check_reason(&catalog, reason)?;
-            fresh(&known, *character)?;
-            require(&known, *place, EntityKind::Place, "place")
+            check_reason(catalog, reason)?;
+            fresh(known, *character)?;
+            require(known, *place, EntityKind::Place, "place")
         }
         FactPayload::VesselRegistrationCompleted {
             vessel,
@@ -175,17 +370,17 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             reason,
             ..
         } => {
-            check_reason(&catalog, reason)?;
+            check_reason(catalog, reason)?;
             match owner {
-                Owner::Character(c) => require(&known, *c, EntityKind::Character, "owner")?,
+                Owner::Character(c) => require(known, *c, EntityKind::Character, "owner")?,
                 // No organisation creation fact in the slice: none exists.
                 Owner::Organisation(_) => {
                     return Err(CreationError::UnknownEntity { link: "owner" });
                 }
             }
-            require(&known, *moored_at, EntityKind::Place, "moored_at")?;
-            require(&known, *place, EntityKind::Place, "place")?;
-            if constituted(log, *place) {
+            require(known, *moored_at, EntityKind::Place, "moored_at")?;
+            require(known, *place, EntityKind::Place, "place")?;
+            if entities.constituted.contains(place) {
                 return Err(CreationError::PlaceAlreadyConstituted);
             }
             let planned = catalog
@@ -199,7 +394,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
                 all.extend(s.components.iter().map(|c| c.component));
             }
             for id in all {
-                fresh(&known, id)?;
+                fresh(known, id)?;
                 if !ids.insert(id) {
                     // A component in two systems (MCD-10), or a repeated id.
                     return Err(CreationError::IdentifierTaken(id));
@@ -238,27 +433,22 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             account,
             reason,
         } => {
-            check_reason(&catalog, reason)?;
+            check_reason(catalog, reason)?;
             if account.is_empty() {
                 return Err(CreationError::EmptyAccount);
             }
-            require(&known, *character, EntityKind::Character, "character")?;
-            for fact in log.iter() {
-                if let FactPayload::CharacterControlAssigned {
-                    character: c,
-                    account: a,
-                    ..
-                } = fact.payload()
-                {
-                    if a == account {
-                        return Err(CreationError::AccountAlreadyControls);
-                    }
-                    if c == character {
-                        return Err(CreationError::CharacterAlreadyControlled);
-                    }
-                }
-            }
-            Ok(())
+            require(known, *character, EntityKind::Character, "character")?;
+            already_taken(
+                entities
+                    .accounts
+                    .get(account)
+                    .map(|(position, _)| *position),
+                entities.controlled.get(character).copied(),
+                [
+                    CreationError::AccountAlreadyControls,
+                    CreationError::CharacterAlreadyControlled,
+                ],
+            )
         }
         FactPayload::LogbookCreationCompleted {
             logbook,
@@ -266,36 +456,34 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             original_vessel,
             reason,
         } => {
-            check_reason(&catalog, reason)?;
-            fresh(&known, *logbook)?;
+            check_reason(catalog, reason)?;
+            fresh(known, *logbook)?;
             require(
-                &known,
+                known,
                 *rights_holder,
                 EntityKind::Character,
                 "rights_holder",
             )?;
             require(
-                &known,
+                known,
                 *original_vessel,
                 EntityKind::Vessel,
                 "original_vessel",
             )?;
-            for fact in log.iter() {
-                if let FactPayload::LogbookCreationCompleted {
-                    rights_holder: h,
-                    original_vessel: v,
-                    ..
-                } = fact.payload()
-                {
-                    if h == rights_holder {
-                        return Err(CreationError::HolderAlreadyHoldsLogbook);
-                    }
-                    if v == original_vessel {
-                        return Err(CreationError::VesselAlreadyHoldsOriginal);
-                    }
-                }
-            }
-            Ok(())
+            already_taken(
+                entities
+                    .held
+                    .get(rights_holder)
+                    .map(|(position, _)| *position),
+                entities
+                    .vessel_logbooks
+                    .get(original_vessel)
+                    .map(|(position, _)| *position),
+                [
+                    CreationError::HolderAlreadyHoldsLogbook,
+                    CreationError::VesselAlreadyHoldsOriginal,
+                ],
+            )
         }
         FactPayload::RobotCreationCompleted {
             robot,
@@ -306,187 +494,21 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Creat
             model_version,
             reason,
         } => {
-            check_reason(&catalog, reason)?;
+            check_reason(catalog, reason)?;
             if !catalog.has_interface_type(interface_type) {
                 return Err(CreationError::UnknownInterfaceType);
             }
             if catalog.version(model_version).is_none() {
                 return Err(CreationError::UnknownModelVersion);
             }
-            fresh(&known, *robot)?;
-            fresh(&known, *interface_port)?;
+            fresh(known, *robot)?;
+            fresh(known, *interface_port)?;
             if robot == interface_port {
                 return Err(CreationError::IdentifierTaken(*robot));
             }
-            require(&known, *logbook, EntityKind::Logbook, "logbook")?;
-            require(&known, *place, EntityKind::Place, "place")
+            require(known, *logbook, EntityKind::Logbook, "logbook")?;
+            require(known, *place, EntityKind::Place, "place")
         }
         _ => Err(CreationError::NotACreationFact),
     }
-}
-
-/// Model version installed on a robot: the one of its creation fact, then the
-/// last `robot.model_version.installed` fact.
-pub(crate) fn installed_version_of(log: &FactLog, robot: EntityId) -> Option<String> {
-    let mut version = None;
-    for fact in log.iter() {
-        match fact.payload() {
-            FactPayload::RobotCreationCompleted {
-                robot: r,
-                model_version,
-                ..
-            } if *r == robot => version = Some(model_version.clone()),
-            FactPayload::RobotModelVersionInstalled {
-                robot: r,
-                model_version,
-            } if *r == robot => version = Some(model_version.clone()),
-            _ => {}
-        }
-    }
-    version
-}
-
-/// Place of a character or a robot: the one its creation fact gave.
-pub(crate) fn location_of(log: &FactLog, entity: EntityId) -> Option<EntityId> {
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::CharacterCreationCompleted {
-            character, place, ..
-        } if *character == entity => Some(*place),
-        FactPayload::RobotCreationCompleted { robot, place, .. } if *robot == entity => {
-            Some(*place)
-        }
-        _ => None,
-    })
-}
-
-/// Proper noun of a place: the name of its creation fact, or else the name of the vessel
-/// that constitutes it (a vessel's place bears the vessel's name: one source).
-pub(crate) fn place_name(log: &FactLog, place: EntityId) -> Option<String> {
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::PlaceCreationCompleted { place: p, name, .. } if *p == place => name.clone(),
-        FactPayload::VesselRegistrationCompleted { place: p, name, .. } if *p == place => {
-            Some(name.clone())
-        }
-        _ => None,
-    })
-}
-
-/// Proper noun of a citable entity (character, vessel or place): its creation fact's name, or
-/// else the name of the vessel that constitutes the place. `None` for any other entity.
-pub(crate) fn name_of(log: &FactLog, entity: EntityId) -> Option<String> {
-    log.iter()
-        .find_map(|fact| match fact.payload() {
-            FactPayload::CharacterCreationCompleted {
-                character, name, ..
-            } if *character == entity => Some(name.clone()),
-            FactPayload::VesselRegistrationCompleted { vessel, name, .. } if *vessel == entity => {
-                Some(name.clone())
-            }
-            _ => None,
-        })
-        .or_else(|| place_name(log, entity))
-}
-
-/// Berth of a vessel: the one of its registration, until it departs.
-pub(crate) fn moored_at(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
-    let mut berth = None;
-    for fact in log.iter() {
-        match fact.payload() {
-            FactPayload::VesselRegistrationCompleted {
-                vessel: v,
-                moored_at,
-                ..
-            } if *v == vessel => {
-                berth = Some(*moored_at);
-            }
-            FactPayload::VesselDepartureOccurred { vessel: v, .. } if *v == vessel => {
-                berth = None;
-            }
-            _ => {}
-        }
-    }
-    berth
-}
-
-/// Whether a vessel registration already constitutes `place`.
-fn constituted(log: &FactLog, place: EntityId) -> bool {
-    log.iter().any(|f| {
-        matches!(f.payload(),
-            FactPayload::VesselRegistrationCompleted { place: p, .. } if *p == place)
-    })
-}
-
-/// Logbook whose original is placed in `vessel` (PLACER_ORIGINAL).
-pub(crate) fn logbook_of_vessel(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::LogbookCreationCompleted {
-            logbook,
-            original_vessel,
-            ..
-        } if *original_vessel == vessel => Some(*logbook),
-        _ => None,
-    })
-}
-
-/// Robot that serves the logbook whose original is in `vessel`: vessel ->
-/// logbook (logbook creation fact) -> robot (robot creation fact). No
-/// parallel state: the chain is read from the log each time.
-pub(crate) fn serving_robot(log: &FactLog, vessel: EntityId) -> Option<EntityId> {
-    let served = logbook_of_vessel(log, vessel)?;
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::RobotCreationCompleted { robot, logbook, .. } if *logbook == served => {
-            Some(*robot)
-        }
-        _ => None,
-    })
-}
-
-/// Rights holder to whom `robot` is loyal: robot -> logbook served ->
-/// rights holder. Deduced; no loyalty fact exists (MCD-21).
-pub(crate) fn loyal_to(log: &FactLog, robot: EntityId) -> Option<EntityId> {
-    let served = log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::RobotCreationCompleted {
-            robot: r, logbook, ..
-        } if *r == robot => Some(*logbook),
-        _ => None,
-    })?;
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::LogbookCreationCompleted {
-            logbook,
-            rights_holder,
-            ..
-        } if *logbook == served => Some(*rights_holder),
-        _ => None,
-    })
-}
-
-/// Rights holder of a logbook (`logbook.creation.completed`).
-pub(crate) fn rights_holder_of(log: &FactLog, logbook: EntityId) -> Option<EntityId> {
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::LogbookCreationCompleted {
-            logbook: l,
-            rights_holder,
-            ..
-        } if *l == logbook => Some(*rights_holder),
-        _ => None,
-    })
-}
-
-/// Place of the vessel that holds the original of a logbook. The interface
-/// of the vessel is deduced from it (MCD-16): no interface fact exists.
-pub(crate) fn original_place(log: &FactLog, logbook: EntityId) -> Option<EntityId> {
-    let vessel = log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::LogbookCreationCompleted {
-            logbook: l,
-            original_vessel,
-            ..
-        } if *l == logbook => Some(*original_vessel),
-        _ => None,
-    })?;
-    log.iter().find_map(|fact| match fact.payload() {
-        FactPayload::VesselRegistrationCompleted {
-            vessel: v, place, ..
-        } if *v == vessel => Some(*place),
-        _ => None,
-    })
 }
