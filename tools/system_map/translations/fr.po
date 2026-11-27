@@ -1,0 +1,268 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+
+msgid "window.title"
+msgstr "Carte du système"
+
+msgid "body.sun"
+msgstr "Soleil"
+
+msgid "body.mercury"
+msgstr "Mercure"
+
+msgid "body.venus"
+msgstr "Vénus"
+
+msgid "body.earth"
+msgstr "Terre"
+
+msgid "body.mars"
+msgstr "Mars"
+
+msgid "body.jupiter"
+msgstr "Jupiter"
+
+msgid "body.saturn"
+msgstr "Saturne"
+
+msgid "body.uranus"
+msgstr "Uranus"
+
+msgid "body.neptune"
+msgstr "Neptune"
+
+msgid "body.moon"
+msgstr "Lune"
+
+msgid "body.phobos"
+msgstr "Phobos"
+
+msgid "body.deimos"
+msgstr "Deimos"
+
+msgid "type.star"
+msgstr "étoile"
+
+msgid "type.planet"
+msgstr "planète"
+
+msgid "type.satellite"
+msgstr "satellite"
+
+msgid "type.asteroid"
+msgstr "astéroïde"
+
+msgid "ui.search"
+msgstr "Rechercher un corps"
+
+msgid "ui.date"
+msgstr "Date (TDB)"
+
+msgid "ui.date_invalid"
+msgstr "Date invalide (AAAA-MM-JJ)"
+
+msgid "ui.step.year_back"
+msgstr "− 1 an"
+
+msgid "ui.step.month_back"
+msgstr "− 1 mois"
+
+msgid "ui.step.day_back"
+msgstr "− 1 j"
+
+msgid "ui.step.day_forward"
+msgstr "+ 1 j"
+
+msgid "ui.step.month_forward"
+msgstr "+ 1 mois"
+
+msgid "ui.step.year_forward"
+msgstr "+ 1 an"
+
+msgid "ui.mention_computed"
+msgstr "positions calculées (orbite à deux corps)"
+
+msgid "ui.mention_sizes"
+msgstr "tailles non à l'échelle"
+
+msgid "filter.type.star"
+msgstr "Étoiles"
+
+msgid "filter.type.planet"
+msgstr "Planètes"
+
+msgid "filter.type.satellite"
+msgstr "Satellites"
+
+msgid "filter.type.asteroid"
+msgstr "Astéroïdes"
+
+msgid "filter.asteroid_orbits"
+msgstr "Toutes les orbites d'astéroïdes"
+
+msgid "filter.major_names"
+msgstr "Noms des étoiles, planètes et satellites"
+
+msgid "filter.asteroid_names"
+msgstr "Noms des astéroïdes"
+
+msgid "group.identity"
+msgstr "Corps"
+
+msgid "group.orbit"
+msgstr "Orbite"
+
+msgid "group.size"
+msgstr "Taille"
+
+msgid "group.rotation"
+msgstr "Rotation"
+
+msgid "group.composition"
+msgstr "Composition"
+
+msgid "group.simplifications"
+msgstr "Simplifications provisoires"
+
+msgid "label.name"
+msgstr "Nom"
+
+msgid "label.type"
+msgstr "Type"
+
+msgid "label.centre"
+msgstr "Corps central"
+
+msgid "label.orbit"
+msgstr "Éléments orbitaux"
+
+msgid "label.a_km"
+msgstr "Demi-grand axe (km)"
+
+msgid "label.e"
+msgstr "Excentricité"
+
+msgid "label.i_deg"
+msgstr "Inclinaison (°)"
+
+msgid "label.node_deg"
+msgstr "Longitude du nœud ascendant (°)"
+
+msgid "label.peri_arg_deg"
+msgstr "Argument du périastre (°)"
+
+msgid "label.mean_anomaly_deg"
+msgstr "Anomalie moyenne (°)"
+
+msgid "label.mean_motion_deg_per_day"
+msgstr "Mouvement moyen (°/jour)"
+
+msgid "label.frame"
+msgstr "Repère"
+
+msgid "label.epoch_jd_tdb"
+msgstr "Époque (jour julien TDB)"
+
+msgid "label.epoch_offset"
+msgstr "Écart à l'époque (jours)"
+
+msgid "label.radius"
+msgstr "Rayons"
+
+msgid "label.radii_km"
+msgstr "Rayons (km)"
+
+msgid "label.mean_radius_km"
+msgstr "Rayon moyen (km)"
+
+msgid "label.period_hours"
+msgstr "Période de rotation (heures)"
+
+msgid "label.albedo"
+msgstr "Albédo"
+
+msgid "label.spectral_class_smass"
+msgstr "Classe spectrale SMASS"
+
+msgid "label.spectral_class_tholen"
+msgstr "Classe spectrale Tholen"
+
+msgid "label.source_key"
+msgstr "Source (clé)"
+
+msgid "label.source_file"
+msgstr "Source (fichier)"
+
+msgid "label.source_date"
+msgstr "Consultée le"
+
+msgid "label.source_status"
+msgstr "Statut"
+
+msgid "simplification.two_body_propagation"
+msgstr "Position par une orbite à deux corps"
+
+msgid "simplification.planet_at_system_barycentre"
+msgstr "Planète placée sur l'orbite du barycentre de son système"
+
+msgid "value.absent"
+msgstr "absente"
+
+msgid "format.row"
+msgstr "{label} : {value}"
+
+msgid "format.replaced_by"
+msgstr "sera remplacée par : {phenomenon}"
+
+msgid "format.distance"
+msgstr "{au} au — {km} km"
+
+msgid "distance.camera"
+msgstr "Caméra → {body} : {distance}"
+
+msgid "distance.measured"
+msgstr "{from} ↔ {to} : {distance}"
+
+msgid "refusal.file_missing"
+msgstr "Export introuvable : {path}"
+
+msgid "refusal.file_unreadable"
+msgstr "Export illisible : {path}"
+
+msgid "refusal.invalid_json"
+msgstr "Export illisible : JSON invalide à la ligne {line}"
+
+msgid "refusal.invalid_field"
+msgstr "Export illisible : champ absent ou invalide : {field}"
+
+msgid "refusal.format_version"
+msgstr "Version de format non prise en charge : {version}"
+
+msgid "refusal.unknown_centre"
+msgstr "Corps central inconnu pour {body} : {centre}"
+
+msgid "refusal.centre_cycle"
+msgstr "Cycle de corps centraux passant par {body}"
+
+msgid "refusal.planet_epochs"
+msgstr "Les orbites des planètes n'ont pas la même époque : {body}"
+
+msgid "refusal.no_planet"
+msgstr "Aucune planète dans l'export"
+
+msgid "refusal.star_count"
+msgstr "Il faut exactement une étoile sans orbite ; nombre trouvé : {count}"
+
+msgid "refusal.missing_orbit"
+msgstr "Orbite absente pour {body}"
+
+msgid "refusal.body_type"
+msgstr "Type de corps inconnu pour {body} : {type}"
+
+msgid "refusal.orbit_frame"
+msgstr "Repère d'orbite inconnu pour {body} : {frame}"
+
+msgid "refusal.au_missing"
+msgstr "Constante au_m absente"

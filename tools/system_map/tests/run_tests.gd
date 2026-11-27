@@ -1,0 +1,857 @@
+extends SceneTree
+## Acceptance tests of the system map (specs/noyau/carte-affichage.md, section 5).
+## Every export is built here with obviously fictitious bodies and values.
+## Run: godot --headless --path tools/system_map --script res://tests/run_tests.gd
+
+const Texts := preload("res://scripts/texts.gd")
+const ExportLoader := preload("res://scripts/export_loader.gd")
+const MapState := preload("res://scripts/map_state.gd")
+const MapView := preload("res://scripts/map_view.gd")
+const Orbit := preload("res://scripts/orbit.gd")
+const Calendar := preload("res://scripts/calendar.gd")
+const Listing := preload("res://scripts/listing.gd")
+const BodySheet := preload("res://scripts/body_sheet.gd")
+const Distances := preload("res://scripts/distances.gd")
+const Main := preload("res://scripts/main.gd")
+
+const TESTS := [
+	"test_refusals", "test_positions", "test_dates", "test_opening", "test_markers",
+	"test_navigation", "test_orbits", "test_search", "test_filters", "test_sheet",
+	"test_distances", "test_texts",
+]
+## Epoch of the hand-computed positions.
+const HAND_EPOCH := 2000000.5
+## 2000-01-01 at 00:00.
+const VIEW_EPOCH := 2451544.5
+const SIZE := Vector2(800, 600)
+
+var texts := Texts.new()
+var folder: DirAccess
+var written := 0
+var app: Control
+var failures: Array[String] = []
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	root.size = Vector2i(1400, 900)
+	folder = DirAccess.create_temp("system_map_tests")
+	for test in TESTS:
+		var finished: Variant = await call(test)
+		if finished != true:
+			failures.append("interrupted")
+		if not failures.is_empty():
+			printerr("FAILED %s\n  %s" % [test, "\n  ".join(failures)])
+			_close()
+			quit(1)
+			return
+		print("ok ", test)
+	_close()
+	print("system_map tests: OK")
+	quit(0)
+
+
+# CAR-T01
+func test_refusals() -> bool:
+	var missing: String = folder.get_current_dir().path_join("absent.json")
+	await _refused(missing, "refusal.file_missing", {"path": missing})
+	await _refused(_write_raw("{\n\"corps\": ,\n}"), "refusal.invalid_json", {"line": 2})
+
+	var data := _view_data()
+	data.version_format = 2
+	await _refused(_write(data), "refusal.format_version", {"version": 2.0})
+
+	data = _view_data()
+	_body(data, "zz_alpha").centre = "zz_nowhere"
+	await _refused(_write(data), "refusal.unknown_centre",
+			{"body": "zz_alpha", "centre": "zz_nowhere"})
+
+	data = _view_data()
+	_body(data, "zz_alpha").centre = "zz_moon"
+	await _refused(_write(data), "refusal.centre_cycle", {"body": "zz_alpha"})
+
+	data = _view_data()
+	_body(data, "zz_beta").orbit.epoch_jd_tdb = VIEW_EPOCH + 1
+	await _refused(_write(data), "refusal.planet_epochs", {"body": "zz_beta"})
+
+	data = _view_data()
+	_body(data, "zz_alpha").type = "asteroid"
+	_body(data, "zz_beta").type = "asteroid"
+	await _refused(_write(data), "refusal.no_planet", {})
+
+	data = _view_data()
+	_body(data, "zz_star").orbit = _orbit(5, 0)
+	await _refused(_write(data), "refusal.star_count", {"count": 0})
+
+	data = _view_data()
+	data.corps.append({"id": "zz_second_star", "type": "star"})
+	await _refused(_write(data), "refusal.star_count", {"count": 2})
+
+	data = _view_data()
+	_body(data, "zz_rock").erase("orbit")
+	await _refused(_write(data), "refusal.missing_orbit", {"body": "zz_rock"})
+
+	data = _view_data()
+	_body(data, "zz_rock").type = "comet"
+	await _refused(_write(data), "refusal.body_type", {"body": "zz_rock", "type": "comet"})
+
+	data = _view_data()
+	_body(data, "zz_rock").orbit.frame = "zz_frame"
+	await _refused(_write(data), "refusal.orbit_frame",
+			{"body": "zz_rock", "frame": "zz_frame"})
+
+	data = _view_data()
+	data.constantes = []
+	await _refused(_write(data), "refusal.au_missing", {})
+
+	data = _view_data()
+	_body(data, "zz_rock").orbit.erase("a_km")
+	await _refused(_write(data), "refusal.invalid_field", {"field": "zz_rock.orbit.a_km"})
+
+	data = _view_data()
+	await _open(data)
+	var expected: Array = data.corps.map(func(body: Dictionary) -> String: return body.id)
+	expected.sort()
+	expect(app.refusal_label == null, "a valid export is refused")
+	expect(app.state != null and Array(app.state.model.ids) == expected, "bodies are missing")
+	var listed := _listed()
+	listed.sort()
+	expect(listed == expected, "the list misses bodies: %s" % [listed])
+
+	expect(Main.path_from_arguments(PackedStringArray(["--export", "/zz/e.json"])) == "/zz/e.json",
+			"--export is ignored")
+	var repository: String = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	expect(Main.path_from_arguments(PackedStringArray())
+			== repository.path_join("data/astronomy/map_export.json"), "wrong default path")
+	return true
+
+
+# CAR-T02
+func test_positions() -> bool:
+	var model := _load(_hand_data())
+	var cases := [
+		["zz_circle", 0.0, [1000.0, 0.0, 0.0]],
+		["zz_circle", 90.0, [0.0, 1000.0, 0.0]],
+		["zz_circle", -90.0, [0.0, -1000.0, 0.0]],
+		["zz_ellipse", 0.0, [-1000.0, 1732.0508075688772, 0.0]],
+		["zz_sharp", 0.0, [-400.0, 377.4917217635375, 0.0]],
+		["zz_tilted", 0.0, [-500.0, 0.0, 866.0254037844386]],
+		["zz_up", 90.0, [0.0, 0.0, 1000.0]],
+		["zz_moon", 0.0, [990.0, 0.0, 0.0]],
+		["zz_late", 0.0, [1000.0, 10.0, 0.0]],
+		["zz_star", 12345.0, [0.0, 0.0, 0.0]],
+	]
+	for case in cases:
+		var found := Orbit.position(model, case[0], HAND_EPOCH + case[1])
+		for axis in 3:
+			expect(absf(found[axis] - case[2][axis]) < 1e-6, "%s at %+d d: %s instead of %s"
+					% [case[0], case[1], found, case[2]])
+	return true
+
+
+# CAR-T03
+func test_dates() -> bool:
+	var steps := [
+		["2001-01-31", "month", 1, "2001-02-28"],
+		["2000-01-31", "month", 1, "2000-02-29"],
+		["1900-01-31", "month", 1, "1900-02-28"],
+		["2000-03-31", "month", -1, "2000-02-29"],
+		["2000-02-29", "year", 1, "2001-02-28"],
+		["2001-02-28", "year", -1, "2000-02-28"],
+		["1999-12-31", "day", 1, "2000-01-01"],
+		["2000-03-01", "day", -1, "2000-02-29"],
+		["2000-01-15", "month", -1, "1999-12-15"],
+		["1999-12-15", "month", 1, "2000-01-15"],
+		["9999-12-31", "day", 1, "9999-12-31"],
+		["9999-12-01", "month", 1, "9999-12-01"],
+		["0000-01-01", "year", -1, "0000-01-01"],
+	]
+	for step in steps:
+		var moved := Calendar.step(Calendar.to_jd(Calendar.parse(step[0])), step[1], step[2])
+		var found := Calendar.format(Calendar.from_jd(moved))
+		expect(found == step[3], "%s %s %+d: %s" % [step[0], step[1], step[2], found])
+	expect(Calendar.to_jd(Calendar.parse("2000-01-01")) == 2451544.5, "wrong Julian day")
+	expect(Calendar.to_jd(Calendar.parse("1858-11-17")) == 2400000.5, "wrong Julian day")
+	for invalid in ["2001-02-29", "2001-13-01", "2001-1-01", "abc", "", "2001-00-10", "2001-04-00"]:
+		expect(Calendar.parse(invalid).is_empty(), "accepted date: " + invalid)
+
+	await _open(_view_data())
+	app.date_edit.text_submitted.emit("2001-01-31")
+	expect(app.state.date_text() == "2001-01-31" and app.date_error.text.is_empty(),
+			"typed date ignored")
+	app.date_edit.text_submitted.emit("2001-02-30")
+	expect(app.state.date_text() == "2001-01-31", "an invalid input changes the date")
+	expect(app.date_edit.text == "2001-01-31", "the displayed date changed")
+	expect(app.date_error.text == texts.text("ui.date_invalid"), "invalid input not signalled")
+	var buttons := [
+		["ui.step.month_forward", "2001-02-28"], ["ui.step.day_forward", "2001-03-01"],
+		["ui.step.year_forward", "2002-03-01"], ["ui.step.day_back", "2002-02-28"],
+		["ui.step.month_back", "2002-01-28"], ["ui.step.year_back", "2001-01-28"],
+	]
+	for button in buttons:
+		app.step_buttons[button[0]].pressed.emit()
+		expect(app.date_edit.text == button[1],
+				"%s gives %s" % [button[0], app.date_edit.text])
+	expect(app.date_error.text.is_empty(), "the error message stays")
+	return true
+
+
+# CAR-T04
+func test_opening() -> bool:
+	var data := _view_data()
+	for body in data.corps:
+		if body.has("orbit"):
+			body.orbit.epoch_jd_tdb = 2451545.25
+	await _open(data)
+	expect(app.date_edit.text == "2000-01-01", "opens at " + app.date_edit.text)
+	expect(app.state.jd == 2451544.5, "does not open at 00:00")
+	expect(_sheet_value("group.orbit", "label.epoch_offset") == "", "the star has an offset")
+	app.state.activate("zz_alpha", false)
+	expect(_sheet_value("group.orbit", "label.epoch_offset") == "-0.75", "wrong offset")
+
+	data = _view_data()
+	_body(data, "zz_rock").orbit.epoch_jd_tdb = VIEW_EPOCH - 10
+	_body(data, "zz_moon").orbit.epoch_jd_tdb = VIEW_EPOCH + 10
+	await _open(data)
+	for case in [["zz_alpha", "+0"], ["zz_rock", "+10"], ["zz_moon", "-10"]]:
+		app.state.activate(case[0], false)
+		var found := _sheet_value("group.orbit", "label.epoch_offset")
+		expect(found == case[1], "offset of %s: %s" % [case[0], found])
+	return true
+
+
+# CAR-T05
+func test_markers() -> bool:
+	var data := _view_data()
+	data.corps.append(_satellite("zz_hidden", "zz_alpha", _orbit(0.001, 0)))
+	for id in ["zz_twin_b", "zz_twin_a"]:
+		data.corps.append({"id": id, "type": "asteroid", "centre": "zz_star",
+				"name": id, "orbit": _orbit(12000, 45)})
+	var state := MapState.new(_load(data))
+	var diameters := {"star": 24.0, "planet": 14.0, "satellite": 9.0, "asteroid": 5.0}
+	for centred in ["zz_star", "zz_alpha", "zz_moon", "zz_rock"]:
+		state.activate(centred, false)
+		for distance in [0.00001, 0.001, 1.0, 80.0, 200.0]:
+			state.distance_au = distance
+			var markers := MapView.markers(state, SIZE)
+			expect(markers.any(func(m: Dictionary) -> bool: return m.id == centred),
+					"%s has no marker at %s au" % [centred, distance])
+			for marker in markers:
+				expect(marker.diameter == diameters[marker.type],
+						"%s: diameter %s at %s au" % [marker.id, marker.diameter, distance])
+
+	state.activate("zz_star", false)
+	state.distance_au = 80.0
+	state.asteroid_names = true
+	var found := MapView.markers(state, SIZE)
+	var planet := _marker(found, "zz_alpha")
+	expect(MapView.pick(found, _marker(found, "zz_hidden").position) == "zz_alpha",
+			"the covered satellite gets the click")
+	expect(planet.name_shown and not _marker(found, "zz_hidden").name_shown,
+			"the covered name is shown")
+	expect(MapView.pick(found, _marker(found, "zz_twin_b").position) == "zz_twin_a",
+			"the first identifier does not get the click")
+	expect(_marker(found, "zz_twin_a").name_shown and not _marker(found, "zz_twin_b").name_shown,
+			"wrong name hidden between two asteroids")
+	var order := found.map(func(m: Dictionary) -> int:
+		return state.settings.type_priority.find(m.type))
+	var sorted := order.duplicate()
+	sorted.sort()
+	expect(order == sorted, "markers are not ordered by type priority")
+	state.click(planet.position, false, SIZE)
+	expect(state.selected_id == "zz_alpha", "the click does not select the front body")
+	return true
+
+
+# CAR-T06
+func test_navigation() -> bool:
+	await _open(_view_data())
+	var state: RefCounted = app.state
+	var canvas: Control = app.canvas
+	expect(canvas.size.x > 300 and canvas.size.y > 300, "view too small: %s" % canvas.size)
+	expect(state.selected_id == "zz_star" and state.measured_id.is_empty(), "wrong opening")
+	expect(state.distance_au == 80.0 and state.pitch_deg > 0.0, "wrong opening camera")
+	_expect_centred("zz_star")
+
+	_click(_marker(MapView.markers(state, canvas.size), "zz_beta").position, false)
+	expect(state.selected_id == "zz_beta", "the click on a marker does not select")
+	_expect_centred("zz_beta")
+	expect(_selected_rows() == ["zz_beta"], "the list does not follow the selection")
+
+	_click_row("zz_alpha", false)
+	expect(state.selected_id == "zz_alpha", "the click in the list does not select")
+	_expect_centred("zz_alpha")
+
+	var before := Orbit.position(state.model, "zz_alpha", state.jd)
+	app.step_buttons["ui.step.month_forward"].pressed.emit()
+	expect(Orbit.position(state.model, "zz_alpha", state.jd) != before, "the body did not move")
+	_expect_centred("zz_alpha")
+	app.date_edit.text_submitted.emit("2003-07-09")
+	_expect_centred("zz_alpha")
+
+	var view := _view_state()
+	_click(Vector2(2, 2), false)
+	_click(Vector2(2, 2), true)
+	expect(_view_state() == view, "a click in the void changes something")
+
+	app.date_edit.text_submitted.emit("2000-01-01")
+	_click(_marker(MapView.markers(state, canvas.size), "zz_moon").position, true)
+	expect(state.measured_id == "zz_moon" and state.selected_id == "zz_alpha",
+			"Shift+click on a marker does not only measure")
+	_hold_shift(true)
+	_click_row("zz_rock", true)
+	_hold_shift(false)
+	expect(state.measured_id == "zz_rock" and state.selected_id == "zz_alpha",
+			"Shift+click in the list does not only measure")
+
+	var yaw: float = state.yaw_deg
+	var pitch: float = state.pitch_deg
+	var start: Vector2 = _marker(MapView.markers(state, canvas.size), "zz_moon").position
+	_button(MOUSE_BUTTON_LEFT, true, start, false)
+	var motion := InputEventMouseMotion.new()
+	motion.position = start + Vector2(40, 20)
+	motion.relative = Vector2(40, 20)
+	canvas._gui_input(motion)
+	_button(MOUSE_BUTTON_LEFT, false, motion.position, false)
+	expect(state.yaw_deg != yaw and state.pitch_deg != pitch, "dragging does not rotate")
+	expect(state.selected_id == "zz_alpha" and state.measured_id == "zz_rock",
+			"dragging selects")
+	_expect_centred("zz_alpha")
+
+	var distance: float = state.distance_au
+	_button(MOUSE_BUTTON_WHEEL_UP, true, start, false)
+	expect(state.distance_au < distance, "wheel up does not move closer")
+	_button(MOUSE_BUTTON_WHEEL_DOWN, true, start, false)
+	expect(is_equal_approx(state.distance_au, distance), "wheel down does not move away")
+	for _step in 300:
+		_button(MOUSE_BUTTON_WHEEL_UP, true, start, false)
+	expect(state.distance_au == 0.00001, "lower zoom bound: %s" % state.distance_au)
+	_expect_centred("zz_alpha")
+	for _step in 300:
+		_button(MOUSE_BUTTON_WHEEL_DOWN, true, start, false)
+	expect(state.distance_au == 200.0, "upper zoom bound: %s" % state.distance_au)
+	_expect_centred("zz_alpha")
+	return true
+
+
+# CAR-T07
+func test_orbits() -> bool:
+	var data := _view_data()
+	_body(data, "zz_alpha").orbit = _orbit(10000, 33, 0.4, 20, 40, 50)
+	var model := _load(data)
+	var state := MapState.new(model)
+	for id in ["zz_alpha", "zz_moon", "zz_rock"]:
+		for jd in [VIEW_EPOCH, VIEW_EPOCH + 1234.0]:
+			var line := Orbit.line(model.bodies[id].orbit, jd, 180)
+			expect(line.size() == 181 * 3, "wrong number of points")
+			var at := Orbit.position(model, id, jd)
+			var parent := Orbit.position(model, model.bodies[id].centre, jd)
+			for axis in 3:
+				expect(absf(line[90 * 3 + axis] - (at[axis] - parent[axis])) < 1e-6,
+						"the line of %s misses the body" % id)
+
+	for jd in [VIEW_EPOCH, VIEW_EPOCH + 77.0]:
+		state.jd = jd
+		for case in [["zz_star", 80.0], ["zz_alpha", 5.0], ["zz_alpha", 0.001],
+				["zz_moon", 0.00001], ["zz_rock", 20.0]]:
+			state.activate(case[0], false)
+			state.distance_au = case[1]
+			var markers := MapView.markers(state, SIZE)
+			for id in MapView.orbit_ids(state):
+				var marker := _marker(markers, id)
+				if marker.is_empty() or not Rect2(Vector2.ZERO, SIZE).has_point(marker.position):
+					continue
+				var local := Orbit.line(model.bodies[id].orbit, jd, MapView.segments(state, id))
+				var strips := MapView.orbit_strips(state, SIZE, id, local)
+				expect(strips.any(func(strip: PackedVector2Array) -> bool:
+					return Array(strip).any(func(point: Vector2) -> bool:
+						return point.distance_to(marker.position) < 0.01)),
+						"the drawn orbit of %s misses it, centred on %s" % [id, case[0]])
+
+	state.activate("zz_star", false)
+	expect(MapView.orbit_ids(state) == ["zz_alpha", "zz_beta", "zz_moon"],
+			"opening orbits: %s" % [MapView.orbit_ids(state)])
+	state.activate("zz_rock", false)
+	expect(MapView.orbit_ids(state) == ["zz_alpha", "zz_beta", "zz_moon", "zz_rock"],
+			"the selected asteroid orbit is missing")
+	state.activate("zz_star", false)
+	state.all_asteroid_orbits = true
+	expect(MapView.orbit_ids(state)
+			== ["zz_alpha", "zz_beta", "zz_moon", "zz_pebble", "zz_rock"],
+			"the filter does not draw all asteroid orbits")
+	state.set_type_shown("asteroid", false)
+	state.set_type_shown("planet", false)
+	expect(MapView.orbit_ids(state) == ["zz_moon"], "orbits of hidden types are drawn")
+	return true
+
+
+# CAR-T08
+func test_search() -> bool:
+	var data := _view_data()
+	data.corps = data.corps.filter(func(body: Dictionary) -> bool: return body.type != "asteroid")
+	var names := ["zz Zèbre", "(10) Alpha", "zz abri", "Ébène", "(2) Beta", "zz Écho"]
+	for index in names.size():
+		data.corps.append({"id": "zz_a%d" % index, "type": "asteroid", "centre": "zz_star",
+				"name": names[index], "orbit": _orbit(15000, index * 30)})
+	_body(data, "zz_beta").erase("name")
+	await _open(data)
+	var shown := func() -> Array:
+		return range(app.body_list.item_count).map(func(i: int) -> String:
+			return app.body_list.get_item_text(i))
+	var expected := ["Zz star", "Zz alpha", "zz_beta", "Zz moon",
+			"(2) Beta", "(10) Alpha", "Ébène", "zz abri", "zz Écho", "zz Zèbre"]
+	expect(shown.call() == expected, "list: %s" % [shown.call()])
+	for case in [["ebe", ["Ébène"]], ["EBÈ", ["Ébène"]], ["ZEBRE", ["zz Zèbre"]],
+			["alpha", ["Zz alpha", "(10) Alpha"]], ["qqq", []], ["", expected]]:
+		app.search_edit.text = case[0]
+		app.search_edit.text_changed.emit(case[0])
+		expect(shown.call() == case[1], "search %s: %s" % [case[0], shown.call()])
+	return true
+
+
+# CAR-T09
+func test_filters() -> bool:
+	await _open(_view_data())
+	var state: RefCounted = app.state
+	var opening := {"star": true, "planet": true, "satellite": true, "asteroid": true,
+			"asteroid_orbits": false, "major_names": true, "asteroid_names": false}
+	for filter_name in opening:
+		expect(app.filters[filter_name].button_pressed == opening[filter_name],
+				"opening state of " + filter_name)
+	expect(_names_shown() == ["zz_alpha", "zz_beta", "zz_moon", "zz_star"],
+			"opening names: %s" % [_names_shown()])
+	expect(not "zz_rock" in MapView.orbit_ids(state), "asteroid orbits drawn at opening")
+
+	var all_markers := _positions()
+	var all_rows := _listed()
+	for type in ["star", "planet", "satellite", "asteroid"]:
+		app.filters[type].button_pressed = false
+		var left := _positions()
+		for id in all_markers:
+			var hidden: bool = state.model.bodies[id].type == type
+			expect(left.has(id) != hidden, "marker of %s without %s" % [id, type])
+			expect(hidden or left.get(id) == all_markers[id], "%s moved" % id)
+			expect(_listed().has(id) != hidden, "row of %s without %s" % [id, type])
+			expect(not (hidden and id in MapView.orbit_ids(state)), "orbit of " + id)
+			expect(not (hidden and id in _names_shown()), "name of " + id)
+		app.filters[type].button_pressed = true
+		expect(_positions() == all_markers and _listed() == all_rows, "not restored: " + type)
+
+	app.filters.asteroid_orbits.button_pressed = true
+	expect("zz_rock" in MapView.orbit_ids(state) and "zz_pebble" in MapView.orbit_ids(state),
+			"asteroid orbit filter without effect")
+	app.filters.asteroid_orbits.button_pressed = false
+	expect(not "zz_rock" in MapView.orbit_ids(state), "asteroid orbits stay")
+
+	app.filters.asteroid_names.button_pressed = true
+	expect("zz_rock" in _names_shown() and "zz_pebble" in _names_shown(),
+			"asteroid names not shown")
+	app.filters.asteroid_names.button_pressed = false
+	_click_row("zz_rock", false)
+	expect(_names_shown().has("zz_rock") and not _names_shown().has("zz_pebble"),
+			"the selected asteroid name is not the only asteroid name")
+	app.filters.major_names.button_pressed = false
+	expect(_names_shown() == ["zz_rock"], "names: %s" % [_names_shown()])
+	_click_row("zz_alpha", false)
+	expect(_names_shown() == ["zz_alpha"], "the selected name is hidden")
+	app.filters.major_names.button_pressed = true
+
+	state.activate("zz_moon", true)
+	var view := _view_state()
+	var sheet: String = app.sheet_label.text
+	var moon: Vector2 = _positions().zz_moon
+	app.filters.planet.button_pressed = false
+	expect(_view_state() == view, "hiding the selected type changes selection or camera")
+	expect(app.sheet_label.text == sheet, "hiding the selected type changes the sheet")
+	expect(_positions().zz_moon == moon, "hiding the selected type moves the centre")
+	app.filters.planet.button_pressed = true
+	app.filters.satellite.button_pressed = false
+	expect(state.measured_id.is_empty(), "the measure of a hidden type stays")
+	expect(not app.distance_label.text.contains("↔"), "the measured distance stays")
+	return true
+
+
+# CAR-T10
+func test_sheet() -> bool:
+	var data := _view_data()
+	var rock := _body(data, "zz_rock")
+	rock.orbit = _orbit(15000.5, 180, 0.125, 12.5, 33.25, 44.75)
+	rock.orbit.mean_motion_deg_per_day = 0.000000123
+	rock.size = {"mean_radius_km": 12.5, "source": "zz_src"}
+	rock.composition = {"albedo": 0.04, "spectral_class_smass": "Cb", "source": "zz_src"}
+	_body(data, "zz_moon").size = {"radii_km": [3.5, 2.25, 1.125], "source": "zz_src"}
+	_body(data, "zz_moon").rotation = {"period_hours": -7.75, "source": "zz_src"}
+	await _open(data)
+
+	app.state.activate("zz_rock", false)
+	app.step_buttons["ui.step.day_forward"].pressed.emit()
+	var expected := {
+		"group.identity": {"label.name": "Zz Roc", "label.type": texts.text("type.asteroid"),
+			"label.centre": "Zz star"},
+		"group.orbit": {"label.a_km": "15000.5", "label.e": "0.125", "label.i_deg": "12.5",
+			"label.node_deg": "33.25", "label.peri_arg_deg": "44.75",
+			"label.mean_anomaly_deg": "180.0", "label.mean_motion_deg_per_day": "1.23e-07",
+			"label.frame": "ecliptic_j2000", "label.epoch_jd_tdb": "2451544.5",
+			"label.epoch_offset": "+1"},
+		"group.size": {"label.mean_radius_km": "12.5"},
+		"group.rotation": {"label.period_hours": "absente"},
+		"group.composition": {"label.albedo": "0.04", "label.spectral_class_smass": "Cb",
+			"label.spectral_class_tholen": "absente"},
+		"group.simplifications": {"simplification.two_body_propagation":
+			"sera remplacée par : zz replacement"},
+	}
+	var source := {"label.source_key": "zzcle", "label.source_file": "zz.file",
+			"label.source_date": "1999-09-09", "label.source_status": "CHOIX FICTIF"}
+	for title in ["group.orbit", "group.size", "group.composition"]:
+		expected[title].merge(source)
+	var found := _sheet()
+	expect(found == expected, "sheet of zz_rock:\n  %s\n  instead of\n  %s" % [found, expected])
+	var shown: String = app.sheet_label.text
+	for line in ["Albédo : 0.04", "Classe spectrale Tholen : absente", "Statut : CHOIX FICTIF",
+			"sera remplacée par : zz replacement", "Nom : Zz Roc"]:
+		expect(shown.contains(line), "missing on screen: " + line)
+
+	app.state.activate("zz_moon", false)
+	expect(_sheet_value("group.size", "label.radii_km") == "3.5 ; 2.25 ; 1.125", "radii")
+	expect(_sheet_value("group.rotation", "label.period_hours") == "-7.75", "rotation")
+	expect(_sheet_value("group.rotation", "label.source_key") == "zzcle", "rotation source")
+	expect(_sheet_value("group.composition", "label.albedo") == "absente", "absent albedo")
+	expect(_sheet_value("group.composition", "label.source_key") == "",
+			"an absent group has a source")
+	expect(not _sheet().has("group.simplifications"), "simplification of another body")
+
+	app.state.activate("zz_alpha", false)
+	expect(_sheet().get("group.simplifications", {}).keys()
+			== ["simplification.planet_at_system_barycentre"], "wrong simplifications")
+
+	app.state.activate("zz_star", false)
+	expect(_sheet_value("group.identity", "label.centre") == "absente", "centre of the star")
+	expect(_sheet()["group.orbit"] == {"label.orbit": "absente"}, "orbit of the star")
+	expect(_sheet_value("group.size", "label.radius") == "absente", "absent radius")
+	return true
+
+
+# CAR-T11
+func test_distances() -> bool:
+	var data := _hand_data()
+	var state := MapState.new(_load(data))
+	expect(Distances.text(state, texts, 1000.0) == "0.500000 au — 1000 km",
+			Distances.text(state, texts, 1000.0))
+	for case in [[123456.7, "123457"], [0.00001, "0.0000100000"], [9.999999, "10.0000"],
+			[1234567.0, "1234570"], [1.0, "1.00000"], [0.0, "0.00000"]]:
+		expect(Distances.significant(case[0], 6) == case[1],
+				"%s gives %s" % [case[0], Distances.significant(case[0], 6)])
+	state.jd = HAND_EPOCH
+	expect(absf(Distances.between(state, "zz_star", "zz_moon") - 990.0) < 1e-6, "satellite")
+	expect(absf(Distances.between(state, "zz_circle", "zz_moon") - 10.0) < 1e-6, "satellite")
+	state.jd = HAND_EPOCH + 90
+	expect(absf(Distances.between(state, "zz_circle", "zz_up") - 1414.2135623730951) < 1e-6,
+			"distance in three dimensions")
+
+	await _open(data)
+	var camera := "Caméra → Zz star : 80.0000 au — 160000 km"
+	expect(app.distance_label.text == camera, app.distance_label.text)
+	app.date_edit.text_submitted.emit(Calendar.format(Calendar.from_jd(HAND_EPOCH)))
+	app.state.activate("zz_circle", true)
+	app.step_buttons["ui.step.day_forward"].pressed.emit()
+	var measured := camera + "\nZz star ↔ Zz circle : 0.500000 au — 1000 km"
+	expect(app.distance_label.text == measured, app.distance_label.text)
+	return true
+
+
+# CAR-T12
+func test_texts() -> bool:
+	var files: Array[String] = ["res://main.tscn"]
+	for file in DirAccess.get_files_at("res://scripts"):
+		if file.ends_with(".gd"):
+			files.append("res://scripts/" + file)
+	expect(files.size() > 5, "scripts not found")
+	var key := RegEx.create_from_string(
+			"^(ui|label|group|refusal|type|format|filter|distance|value|simplification|body|window)"
+			+ "\\.[a-z0-9_.]*[a-z0-9_]$")
+	var words := RegEx.create_from_string("[A-Za-zÀ-ÿ]{2,}\\s+[A-Za-zÀ-ÿ]{2,}")
+	var accented := RegEx.create_from_string("[^\\x00-\\x7F]")
+	# A literal assigned to a displayed property; "\n".join(...) only joins texts.
+	var displayed := RegEx.create_from_string(
+			"(^|\\.)(text|placeholder_text|tooltip_text|title)\\s*=\\s*\"(?!\\\\n\"\\.join)[^\"]")
+	var keys := {}
+	for path in files:
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			var read := _read_line(line)
+			expect(displayed.search(read.code.strip_edges()) == null,
+					"%s: hardcoded text: %s" % [path, line.strip_edges()])
+			for literal in read.literals:
+				expect(words.search(literal) == null and accented.search(literal) == null,
+						"%s: hardcoded text: %s" % [path, literal])
+				if key.search(literal) != null:
+					keys[literal] = true
+	expect(keys.size() > 40, "too few keys found: %d" % keys.size())
+	var entry: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
+			ProjectSettings.globalize_path("res://").path_join("../astro/entry.json").simplify_path()))
+	for body in entry.corps:
+		keys["body." + body.id] = true
+	for simplification in entry.provisoire:
+		keys["simplification." + simplification.id] = true
+	for type in ["star", "planet", "satellite", "asteroid"]:
+		keys["type." + type] = true
+		keys["filter.type." + type] = true
+	for used in keys:
+		expect(texts.has(used), "key absent from the .po file: " + used)
+
+	await _open(_view_data())
+	for id in app.state.model.ids:
+		app.state.activate(id, false)
+		app.state.activate("zz_star", true)
+		app._refresh()
+	app.date_edit.text_submitted.emit("zz")
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	return true
+
+
+# --- Assertions and application ---
+
+func expect(condition: bool, message: String) -> void:
+	if not condition:
+		failures.append(message)
+
+
+func _open(data: Dictionary) -> void:
+	await _open_path(_write(data))
+
+
+func _open_path(path: String) -> void:
+	_close()
+	app = load("res://main.tscn").instantiate()
+	app.export_path = path
+	root.add_child(app)
+	await process_frame
+	await process_frame
+
+
+func _close() -> void:
+	if app != null:
+		app.free()
+		app = null
+
+
+func _refused(path: String, key: String, args: Dictionary) -> void:
+	await _open_path(path)
+	var expected := texts.text(key, args)
+	expect(app.refusal_label != null and app.refusal_label.text == expected,
+			"expected refusal: %s, found: %s" % [expected,
+			"none" if app.refusal_label == null else app.refusal_label.text])
+	expect(app.state == null and app.canvas == null and app.body_list == null,
+			"a refused export shows bodies: " + key)
+
+
+func _button(index: MouseButton, pressed: bool, at: Vector2, shift: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = index
+	event.pressed = pressed
+	event.position = at
+	event.shift_pressed = shift
+	app.canvas._gui_input(event)
+
+
+func _click(at: Vector2, shift: bool) -> void:
+	_button(MOUSE_BUTTON_LEFT, true, at, shift)
+	_button(MOUSE_BUTTON_LEFT, false, at, shift)
+
+
+func _click_row(id: String, shift: bool) -> void:
+	expect(Input.is_key_pressed(KEY_SHIFT) == shift, "Shift key not simulated")
+	var index := _listed().find(id)
+	expect(index >= 0, "no row for " + id)
+	if index >= 0:
+		app.body_list.item_clicked.emit(index, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+
+
+func _hold_shift(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_SHIFT
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _listed() -> Array:
+	return range(app.body_list.item_count).map(func(index: int) -> String:
+		return app.body_list.get_item_metadata(index))
+
+
+func _selected_rows() -> Array:
+	return Array(app.body_list.get_selected_items()).map(func(index: int) -> String:
+		return app.body_list.get_item_metadata(index))
+
+
+func _view_state() -> Array:
+	var state: RefCounted = app.state
+	return [state.selected_id, state.measured_id, state.jd, state.distance_au,
+			state.yaw_deg, state.pitch_deg]
+
+
+func _positions() -> Dictionary:
+	var found := {}
+	for marker in MapView.markers(app.state, app.canvas.size):
+		found[marker.id] = marker.position
+	return found
+
+
+func _names_shown() -> Array:
+	var found: Array = []
+	for marker in MapView.markers(app.state, app.canvas.size):
+		if marker.name_shown:
+			found.append(marker.id)
+	found.sort()
+	return found
+
+
+func _expect_centred(id: String) -> void:
+	var marker := _marker(MapView.markers(app.state, app.canvas.size), id)
+	expect(not marker.is_empty() and marker.position.distance_to(app.canvas.size / 2.0) < 0.01,
+			"%s is not at the centre: %s" % [id, marker.get("position")])
+
+
+func _marker(markers: Array, id: String) -> Dictionary:
+	for marker in markers:
+		if marker.id == id:
+			return marker
+	return {}
+
+
+## Sheet of the selected body as {section key: {label key: value}}.
+func _sheet() -> Dictionary:
+	var found := {}
+	for section in BodySheet.sections(app.state, texts):
+		var rows := {}
+		for row in section.rows:
+			rows[row[0]] = row[1]
+		found[section.title] = rows
+	return found
+
+
+## Empty when the row is not there.
+func _sheet_value(section: String, label: String) -> String:
+	return _sheet().get(section, {}).get(label, "")
+
+
+## Code of a line without its comment, and the string literals it holds.
+func _read_line(line: String) -> Dictionary:
+	var literals: Array[String] = []
+	var literal := ""
+	var inside := false
+	var index := 0
+	while index < line.length():
+		var character := line[index]
+		if inside:
+			if character == "\\":
+				literal += line.substr(index, 2)
+				index += 1
+			elif character == "\"":
+				literals.append(literal)
+				inside = false
+			else:
+				literal += character
+		elif character == "\"":
+			inside = true
+			literal = ""
+		elif character == "#":
+			break
+		index += 1
+	return {"code": line.substr(0, index), "literals": literals}
+
+
+# --- Fictitious exports ---
+
+func _body(data: Dictionary, id: String) -> Dictionary:
+	for body in data.corps:
+		if body.id == id:
+			return body
+	return {}
+
+
+func _write(data: Dictionary) -> String:
+	return _write_raw(JSON.stringify(data, "", true, true))
+
+
+func _write_raw(content: String) -> String:
+	written += 1
+	var path: String = folder.get_current_dir().path_join("export_%d.json" % written)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(content)
+	file.close()
+	return path
+
+
+func _load(data: Dictionary) -> Dictionary:
+	var result := ExportLoader.load_file(_write(data))
+	expect(result.has("model"), "fixture refused: %s" % result)
+	return result.get("model", {})
+
+
+func _data(au_m: String, bodies: Array) -> Dictionary:
+	return {
+		"version_format": 1,
+		"sources": [{"id": "zz_src", "cle": "zzcle", "fichier": "zz.file", "sha256": "0",
+				"consultee_le": "1999-09-09", "statut": "CHOIX FICTIF"}],
+		"constantes": [{"id": "au_m", "valeur": au_m, "statut": "CHOIX FICTIF", "cle": "zzcle"}],
+		"provisoire": [
+			{"id": "two_body_propagation", "remplace_par": "zz replacement",
+				"concerne": ["zz_rock"]},
+			{"id": "planet_at_system_barycentre", "remplace_par": "zz other",
+				"concerne": ["zz_alpha"]},
+		],
+		"corps": bodies,
+	}
+
+
+func _orbit(a: float, mean_anomaly: float, e := 0.0, i := 0.0, node := 0.0, peri := 0.0,
+		motion := 1.0, epoch := VIEW_EPOCH) -> Dictionary:
+	return {"frame": "ecliptic_j2000", "epoch_jd_tdb": epoch, "a_km": a, "e": e, "i_deg": i,
+			"node_deg": node, "peri_arg_deg": peri, "mean_anomaly_deg": mean_anomaly,
+			"mean_motion_deg_per_day": motion, "source": "zz_src"}
+
+
+func _planet(id: String, orbit: Dictionary) -> Dictionary:
+	return {"id": id, "type": "planet", "centre": "zz_star", "orbit": orbit,
+			"name": id.replace("zz_", "Zz ")}
+
+
+func _satellite(id: String, centre: String, orbit: Dictionary) -> Dictionary:
+	return {"id": id, "type": "satellite", "centre": centre, "orbit": orbit,
+			"name": id.replace("zz_", "Zz ")}
+
+
+## Bodies far enough from each other to be told apart at the opening view.
+func _view_data() -> Dictionary:
+	return _data("1000000", [
+		{"id": "zz_star", "type": "star", "name": "Zz star"},
+		_planet("zz_alpha", _orbit(10000, 0)),
+		_planet("zz_beta", _orbit(10000, 90)),
+		_satellite("zz_moon", "zz_alpha", _orbit(2000, 180)),
+		{"id": "zz_rock", "type": "asteroid", "centre": "zz_star", "name": "Zz Roc",
+			"orbit": _orbit(15000, 180)},
+		{"id": "zz_pebble", "type": "asteroid", "centre": "zz_star", "name": "Zz Gravier",
+			"orbit": _orbit(15000, 270)},
+	])
+
+
+## Orbits whose positions are computed by hand.
+func _hand_data() -> Dictionary:
+	var at_epoch := func(a: float, mean: float, e := 0.0, i := 0.0, node := 0.0,
+			peri := 0.0) -> Dictionary:
+		return _orbit(a, mean, e, i, node, peri, 1.0, HAND_EPOCH)
+	return _data("2000000", [
+		{"id": "zz_star", "type": "star", "name": "Zz star"},
+		_planet("zz_circle", at_epoch.call(1000, 0)),
+		_planet("zz_ellipse", at_epoch.call(2000, 90.0 - rad_to_deg(0.5), 0.5)),
+		_planet("zz_sharp", at_epoch.call(1000, 60.0 - rad_to_deg(0.9 * sqrt(3.0) / 2.0), 0.9)),
+		_planet("zz_tilted", at_epoch.call(1000, 0, 0.0, 60, 90, 90)),
+		_planet("zz_up", at_epoch.call(1000, 0, 0.0, 90, 90)),
+		_satellite("zz_moon", "zz_circle", at_epoch.call(10, 180)),
+		_satellite("zz_late", "zz_circle", _orbit(10, 180, 0.0, 0.0, 0.0, 0.0, 9.0, HAND_EPOCH + 10)),
+	])

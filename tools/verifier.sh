@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single pre-commit command: Rust tests, Python tests, documentation check.
+# Single pre-commit command: Rust tests, Python tests, system map tests, documentation check.
 # Never masks a failure. Prints the number of tests of each suite.
 # Run from anywhere: bash tools/verifier.sh
 set -euo pipefail
@@ -125,6 +125,20 @@ set -e
 n=$(echo "$out" | sed -n 's/^Ran \([0-9]*\) test.*/\1/p')
 echo "Python : ${n:-0} test(s)"
 if [ "$code" -ne 0 ] && [ "${n:-}" != "0" ]; then echo "$out"; echo "ECHEC Python"; exit 1; fi
+
+# 2a. System map (specs/noyau/carte-affichage.md, section 7): Godot 4.7.2 is required, its absence fails.
+command -v godot >/dev/null 2>&1 || { echo "ECHEC carte : commande « godot » introuvable (Godot 4.7.2 attendu)"; exit 1; }
+godot_version=$(godot --version 2>/dev/null || true)
+case "$godot_version" in
+  4.7.2.*) ;;
+  *) echo "ECHEC carte : Godot 4.7.2 attendu, version trouvée : « $godot_version »"; exit 1 ;;
+esac
+out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 godot --headless --path tools/system_map --script res://tests/run_tests.gd 2>&1) || { echo "$out"; echo "ECHEC carte : tests Godot"; exit 1; }
+# The exit status alone is not trusted: the success marker is required and no script error is accepted.
+if ! grep -q '^system_map tests: OK$' <<<"$out" || grep -qE 'SCRIPT ERROR|Parse Error' <<<"$out"; then
+  echo "$out"; echo "ECHEC carte : tests Godot"; exit 1
+fi
+echo "Carte : Godot $godot_version, tests réussis"
 
 # 3. Documentation.
 docs_output="$(python3 tools/check_docs.py)"

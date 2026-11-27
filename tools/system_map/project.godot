@@ -1,0 +1,25 @@
+; System map: development tool reading the astronomical export (specs/noyau/carte-affichage.md).
+
+config_version=5
+
+[application]
+
+config/name="system_map"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7")
+
+[debug]
+
+; The map writes no file.
+file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false
+
+[display]
+
+window/size/viewport_width=1400
+window/size/viewport_height=900
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+shader_compiler/shader_cache/enabled=false

@@ -2,7 +2,8 @@
 """List the test identifiers (XX-Tnn) of specs/noyau/*.md that no test or scenario cites.
 
 Informational: always exits 0. An identifier counts as cited when it appears in a
-`.rs` or `.feature` file under crates/, or in a Python test under tests/tools/. A citation does not prove that the test is
+`.rs` or `.feature` file under crates/, in a Python test under tests/tools/, or in a
+GDScript file under tools/system_map/. A citation does not prove that the test is
 as strong as the requirement: it only proves that someone linked the two.
 """
 
@@ -53,6 +54,7 @@ def main():
     specs = {p.name: p.read_text(encoding="utf-8") for p in sorted((REPO / "specs/noyau").glob("*.md"))}
     sources = [p for pattern in ("*.rs", "*.feature") for p in (REPO / "crates").rglob(pattern)]
     sources += (REPO / "tests/tools").glob("test_*.py")
+    sources += (REPO / "tools/system_map").rglob("*.gd")
     code = [p.read_text(encoding="utf-8", errors="ignore") for p in sources]
     lines, missing, total = report(specs, code)
     print(f"Exigences sans test (information, ne bloque pas) : {missing} sur {total}")

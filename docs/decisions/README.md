@@ -102,9 +102,12 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-dependance-toml-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `toml` (hors noyau) | proposée |
 | 2026-11-26-dependance-serde-json-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `serde_json` (hors noyau) | proposée |
 | 2026-11-26-client-godot.md | Client en Godot et GDScript ; vues existantes du serveur construites avant la phase 5 (modifie frontiere-client §3) | acceptée |
-| 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée |
-| 2026-11-26-stockage-des-donnees-astronomiques.md | Données astronomiques dans PostgreSQL, alimentées depuis une copie datée en fichiers | acceptée |
-| 2026-11-26-carte-3d-et-priorites.md | Carte 3D du système sous Godot (outil de développement), ordre des lots et dérogation de phase | acceptée |
+| 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
+| 2026-11-26-stockage-des-donnees-astronomiques.md | Données astronomiques dans PostgreSQL, alimentées depuis une copie datée en fichiers | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
+| 2026-11-26-carte-3d-et-priorites.md | Carte 3D du système sous Godot (outil de développement), ordre des lots et dérogation de phase | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
+| 2026-11-26-orbites-horizons.md | Orbites des planètes et des satellites tirées de l'interface Horizons (modifie donnees-astronomiques §3 et §4) | abandonnée |
 | 2026-11-26-proprietaire-de-variable-regle-ou-fait.md | Chaque variable du monde a un seul propriétaire : une règle ou un type de fait source (remplace A2 de l'admission) | acceptée |
 | 2026-11-26-fait-sans-lecteur-avertissement.md | Un type de fait que personne ne lit est admis avec un avertissement (remplace une partie de C4) | acceptée |
 | 2026-11-26-version-de-regle-avant-premier-monde.md | Changer la forme d'une règle crée une version dès que celle-ci est enregistrée dans un monde sauvegardé (précise A3) | acceptée |
+| 2026-11-26-carte-fichiers-locaux-export-direct.md | Carte alimentée par des fichiers locaux ; planètes et satellites tirés de SPICE ; PostgreSQL après la carte (modifie donnees-astronomiques, stockage, carte-3d) | acceptée |
+| 2026-11-26-carte-tous-les-satellites.md | Tous les satellites des planètes sur la carte ; masse absente négligée ; affichage optimisé (modifie donnees-astronomiques, carte-fichiers-locaux) | proposée |

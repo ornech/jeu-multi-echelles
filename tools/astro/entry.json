@@ -1,0 +1,32 @@
+{
+  "fichiers": [
+    {"id": "de440s", "nom": "de440s.bsp", "cle": "naifgenerickernels", "consultee_le": "2026-11-26", "sha256": "c1c7feeab882263fc493a9d5a5b2ddd71b54826cdf65d8d17a76126b260a49f2", "statut": "RÉEL"},
+    {"id": "mar099s", "nom": "mar099s.bsp", "cle": "naifgenerickernels", "consultee_le": "2026-11-26", "sha256": "997dc93ba640e476da7a494d2237dcdeb145e528db37be8ccee588c615e4e1ff", "statut": "RÉEL"},
+    {"id": "pck00011", "nom": "pck00011.tpc", "cle": "naifgenerickernels", "consultee_le": "2026-11-26", "sha256": "3dff7b1dbeceaa01f25467767d3fa25816051c85d162d1edf04acb310ee28bb1", "statut": "RÉEL"},
+    {"id": "sbdb", "nom": "sbdb.json", "cle": "jplsbdbqueryapi", "consultee_le": "2026-11-26", "sha256": "3f31f39f2fdfee8cd0c4066c8ffc196bcfd46d823e68bf57e5c2b7d42295191d", "statut": "RÉEL"}
+  ],
+  "constantes": [
+    {"id": "au_m", "valeur": "149597870700", "statut": "RÉEL", "cle": "jplastropar"},
+    {"id": "obliquity_arcsec", "valeur": "84381.448", "statut": "DÉCISION DE CONCEPTION"}
+  ],
+  "provisoire": [
+    {"id": "two_body_propagation", "remplace_par": "éphémérides précises", "concerne": "*"},
+    {"id": "planet_at_system_barycentre", "remplace_par": "position de la planète autour du barycentre", "concerne": ["earth", "mars", "jupiter", "saturn", "uranus", "neptune"]}
+  ],
+  "noyau_physique": "pck00011",
+  "asteroides": {"source": "sbdb", "centre": "sun"},
+  "corps": [
+    {"id": "sun", "type": "star", "physical_code": 10},
+    {"id": "mercury", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 199, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GM1"]]}, "physical_code": 199},
+    {"id": "venus", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 299, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GM2"]]}, "physical_code": 299},
+    {"id": "earth", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 3, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GMB"]]}, "physical_code": 399},
+    {"id": "mars", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 4, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GM4"]]}, "physical_code": 499},
+    {"id": "jupiter", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 5, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GM5"]]}, "physical_code": 599},
+    {"id": "saturn", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 6, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GM6"]]}, "physical_code": 699},
+    {"id": "uranus", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 7, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GM7"]]}, "physical_code": 799},
+    {"id": "neptune", "type": "planet", "centre": "sun", "orbit": {"file": "de440s", "target": 8, "center": 10, "gm": [["de440s", "GMS"], ["de440s", "GM8"]]}, "physical_code": 899},
+    {"id": "moon", "type": "satellite", "centre": "earth", "orbit": {"file": "de440s", "target": 301, "center": 399, "gm": [["de440s", "GMB"]]}, "physical_code": 301},
+    {"id": "phobos", "type": "satellite", "centre": "mars", "orbit": {"file": "mar099s", "target": 401, "center": 499, "gm": [["mar099s", "499"], ["mar099s", "401"]]}, "physical_code": 401},
+    {"id": "deimos", "type": "satellite", "centre": "mars", "orbit": {"file": "mar099s", "target": 402, "center": 499, "gm": [["mar099s", "499"], ["mar099s", "402"]]}, "physical_code": 402}
+  ]
+}

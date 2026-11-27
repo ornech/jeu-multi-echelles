@@ -1,7 +1,7 @@
 # Décision : données astronomiques dans PostgreSQL, alimentées depuis des fichiers
 
 - **Date** : 2026-11-26
-- **Statut** : acceptée (JF, 2026-11-26)
+- **Statut** : acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md (JF, 2026-11-26)
 - **Origine** : choix de JF, 2026-11-26 (question fermée : « PostgreSQL dès maintenant ») ; rédaction de Claude
 - **Précise** : `2026-11-24-support-du-journal-postgresql.md` (§6 : stockage des données du monde non décidé), pour les seules données astronomiques
 - **Raison** : requêtes sur la sélection et possibilité de volumes plus grands, dès le premier lot.

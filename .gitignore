@@ -17,3 +17,6 @@ specs/noyau/mcd/*_geo.json
 # Local configuration of the storage bench (never tracked: it holds a password)
 *.local.json
 jdme/
+
+# Astronomical data and map export (licence still open: never tracked)
+data/astronomy/

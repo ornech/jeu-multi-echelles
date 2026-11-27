@@ -513,3 +513,55 @@ Statut : provisoire, introduits avec l'étape 13 (`specs/noyau/entites.md`).
 | refus de cycle de vie (région pleine, entité non vivante, quantités détenues) | `LifecycleError` |
 | table d'un composant (état des entités, ordonnée par identifiant) | `ComponentTable` |
 | échéance de réveil (tick local à partir duquel une entité est active) | `deadline`, `schedule`, `active_at` |
+
+## Données astronomiques de la carte
+
+Statut : provisoire, introduits avec `specs/noyau/import-astronomique.md`. Outil de développement, hors du noyau.
+
+| Français | Anglais |
+| --- | --- |
+| corps céleste (étoile, planète, satellite ou astéroïde de la carte) | `body` |
+| éléments orbitaux (forme, orientation et position sur une orbite elliptique, mouvement moyen) | `orbital elements` |
+| époque (date à laquelle les éléments orbitaux sont donnés) | `epoch` |
+| export de la carte (fichier JSON lu par la carte) | `map export` |
+| fichier d'entrée de l'import (fichiers, constantes, simplifications, corps) | `entry file` |
+| trajectoire binaire SPICE (fichier `.bsp`) et l'un de ses segments | `SPK`, `segment` |
+| fichier texte d'affectations SPICE (`.tpc`) | `text kernel` |
+
+## Affichage de la carte
+
+Statut : provisoire, introduits avec `specs/noyau/carte-affichage.md`. Outil de développement, hors du noyau.
+
+| Français | Anglais |
+| --- | --- |
+| marqueur (rond de taille constante à l'écran qui représente un corps) | `marker` |
+| corps centré (corps au centre de la vue ; dans cette version, le corps sélectionné) | `centred body` |
+| corps mesuré (second corps d'une mesure de distance) | `measured body` |
+| écart à l'époque (jours, signés, entre la date affichée et l'époque d'un corps) | `epoch offset` |
+| réglages d'affichage (tailles, couleurs, caméra : données du projet de la carte) | `display settings` |
+| paramètre gravitationnel (km³/s²) | `GM` |
+
+## Marché de station
+
+Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md` (proposée).
+
+| Français | Anglais |
+| --- | --- |
+| marché d'une station | `Market` |
+| ligne de marché (un bien dans une station : stock, prix, production, période) | `MarketLine` |
+| bien (classe de marchandise comptée en stock) | `Good` |
+| stock | `Stock` |
+| prix affiché (prix en vigueur d'une ligne de marché) | `Price` |
+| échéance de marché (instant du monde où une ligne avance d'une période) | `period due` |
+| période de marché | `period` |
+| production (quantité créée à chaque échéance) | `production` |
+| demande (quantité voulue à une échéance) | `demand` |
+| consommation (quantité retirée du stock à une échéance) | `consumption` |
+| demande non servie | `unmet demand` |
+| barème de demande (quantité demandée selon le prix) | `demand schedule` |
+| couverture de stock (durée de demande que le stock désiré doit couvrir) | `stock coverage` |
+| stock désiré | `desired stock` |
+| courbe d'effet sur le prix (coefficient de prix selon le ratio de stock) | `price effect` |
+| délai d'ajustement du prix | `adjustment delay` |
+| table de règle (courbe écrite dans le fichier d'une règle) | `rule table` |
+

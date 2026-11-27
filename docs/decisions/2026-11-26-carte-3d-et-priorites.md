@@ -1,7 +1,7 @@
 # Décision : carte 3D du système sous Godot, ordre des travaux et dérogation de phase
 
 - **Date** : 2026-11-26
-- **Statut** : acceptée (JF, 2026-11-26)
+- **Statut** : acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md (JF, 2026-11-26)
 - **Origine** : demande de JF du 2026-11-26 (persistance, carte, objets sur la carte, règles) et réponses aux questions fermées du même jour ; rédaction de Claude
 - **Complète** : `2026-11-26-client-godot.md` (C3 et C4) ; suppose son acceptation
 - **Gel** : dérogation confirmée par JF le 2026-11-26, consignée dans `docs/feuille-de-route.md`
