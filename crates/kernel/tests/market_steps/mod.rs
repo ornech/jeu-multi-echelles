@@ -61,10 +61,51 @@ fn common_data(world: &mut KernelWorld, step: &Step) {
 )]
 fn line(world: &mut KernelWorld, name: String, price: i64, sensitivity: i64, production: i64) {
     ensure_market(world);
+    let demand_sensitivity = world.markets.common["sensibilité de la consommation"];
+    open_line(
+        world,
+        &name,
+        price,
+        sensitivity,
+        demand_sensitivity,
+        production,
+    );
+}
+
+#[given(
+    regex = r"^une ligne de (\w+) au prix de (\d+), de sensibilité de prix (\d+) et de consommation (\d+), qui produit (\d+) par période$"
+)]
+fn line_with_consumption(
+    world: &mut KernelWorld,
+    name: String,
+    price: i64,
+    sensitivity: i64,
+    demand_sensitivity: i64,
+    production: i64,
+) {
+    ensure_market(world);
+    open_line(
+        world,
+        &name,
+        price,
+        sensitivity,
+        demand_sensitivity,
+        production,
+    );
+}
+
+fn open_line(
+    world: &mut KernelWorld,
+    name: &str,
+    price: i64,
+    sensitivity: i64,
+    demand_sensitivity: i64,
+    production: i64,
+) {
     let common = |title: &str| world.markets.common[title];
     let line = Line {
         station: STATION,
-        good: good(&name),
+        good: good(name),
         initial_stock: common("stock initial"),
         initial_price: price,
         production,
@@ -72,7 +113,7 @@ fn line(world: &mut KernelWorld, name: String, price: i64, sensitivity: i64, pro
         first_deadline_ms: PERIOD_MS,
         reference_demand: common("consommation de référence"),
         reference_price: common("prix de référence"),
-        demand_sensitivity: common("sensibilité de la consommation"),
+        demand_sensitivity,
         coverage: common("couverture"),
         price_sensitivity: sensitivity,
     };
@@ -109,7 +150,10 @@ fn time_advances(world: &mut KernelWorld, periods: u64) {
         .expect("advance");
     assert_eq!(reactions, kernel::Reactions::default());
     for fact in world.kernel.fact_log().iter() {
-        if fact.fact_type().starts_with("market.") {
+        if ["market.", "cohort."]
+            .iter()
+            .any(|family| fact.fact_type().starts_with(family))
+        {
             assert_conforms_to_schema(fact);
         }
     }

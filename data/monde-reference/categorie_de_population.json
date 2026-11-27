@@ -3,12 +3,24 @@
     "id": "worker",
     "code": 1,
     "designation": "population.worker",
-    "organisation": "regie_test_b1"
+    "organisation": "regie_test_b1",
+    "rang_de_service": 1,
+    "seuil_de_troubles": 150,
+    "seuil_de_depart": 300,
+    "rythme_de_depart": 30,
+    "poids_de_contagion": 0,
+    "motif_de_depart": "population.emigration"
   },
   {
     "id": "manager",
     "code": 2,
     "designation": "population.manager",
-    "organisation": "regie_test_b1"
+    "organisation": "regie_test_b1",
+    "rang_de_service": 1,
+    "seuil_de_troubles": 50,
+    "seuil_de_depart": 150,
+    "rythme_de_depart": 50,
+    "poids_de_contagion": 0,
+    "motif_de_depart": "population.emigration"
   }
 ]

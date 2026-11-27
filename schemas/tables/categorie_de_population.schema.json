@@ -16,9 +16,40 @@
       "type": "string",
       "minLength": 1
     },
+    "rang_de_service": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seuil_de_troubles": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seuil_de_depart": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rythme_de_depart": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "poids_de_contagion": {
+      "type": "integer",
+      "minimum": 0
+    },
     "organisation": {
       "type": "string",
       "minLength": 1
+    },
+    "motif_de_depart": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -30,6 +61,8 @@
   "x-primary-key": [
     "id"
   ],
-  "x-references": {},
+  "x-references": {
+    "motif_de_depart": "motif_comptable"
+  },
   "x-unique": []
 }

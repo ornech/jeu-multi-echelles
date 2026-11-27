@@ -18,6 +18,8 @@ const OTHER: &str = "other_authority";
 pub struct Populations {
     /// Code of the last refused population fact.
     refusal: Option<&'static str>,
+    /// The kernel has the departure types and rule.
+    departures_ready: bool,
 }
 
 fn category(name: &str) -> i64 {
@@ -163,6 +165,94 @@ fn headcount(world: &mut KernelWorld, name: String, expected: i64) {
         .cohort(EntityId(cohort_of(&name)))
         .expect("a cohort");
     assert_eq!(cohort.headcount, expected);
+}
+
+/// Parameters of departure, one category per row of the table.
+fn departures(world: &mut KernelWorld, step: &Step) -> Vec<FactPayload> {
+    if !world.populations.departures_ready {
+        support::record_departure_rule(&mut world.kernel);
+        world.populations.departures_ready = true;
+    }
+    let table = step.table.as_ref().expect("a table");
+    let titles = &table.rows[0];
+    table.rows[1..]
+        .iter()
+        .map(|row| {
+            let values: BTreeMap<&str, &str> = titles
+                .iter()
+                .map(String::as_str)
+                .zip(row.iter().map(String::as_str))
+                .collect();
+            let number = |title: &str| values[title].parse().expect("an integer");
+            support::departure(
+                category(values["catégorie"]),
+                [
+                    number("rang"),
+                    number("seuil de troubles"),
+                    number("seuil de départ"),
+                    number("rythme"),
+                    number("contagion"),
+                ],
+            )
+        })
+        .collect()
+}
+
+#[given("ces paramètres de départ")]
+fn departure_parameters(world: &mut KernelWorld, step: &Step) {
+    for fact in departures(world, step) {
+        record(world, fact);
+    }
+}
+
+#[when("ces paramètres de départ sont déclarés")]
+fn departure_parameters_declared(world: &mut KernelWorld, step: &Step) {
+    for fact in departures(world, step) {
+        submit(world, fact);
+    }
+}
+
+fn weights(world: &mut KernelWorld, name: &str, textile: i64, sugar: i64) {
+    for (good, weight) in [("textile", textile), ("sucre", sugar)] {
+        let fact = support::weight(category(name), market_steps::good(good), weight);
+        record(world, fact);
+    }
+}
+
+#[given("des poids égaux pour le textile et le sucre")]
+fn equal_weights(world: &mut KernelWorld) {
+    for name in ["travailleurs", "cadres"] {
+        weights(world, name, 1, 1);
+    }
+}
+
+#[given(regex = r"^(?:que )?les (travailleurs) pondèrent le textile à (\d+) et le sucre à (\d+)$")]
+fn category_weights(world: &mut KernelWorld, name: String, textile: i64, sugar: i64) {
+    weights(world, &name, textile, sugar);
+}
+
+#[when(regex = r"^les (travailleurs) pondèrent le textile à (-\d+)$")]
+fn negative_weight(world: &mut KernelWorld, name: String, weight: i64) {
+    let good = market_steps::good("textile");
+    submit(world, support::weight(category(&name), good, weight));
+}
+
+#[then(regex = r"^la privation des (travailleurs|cadres) est (\d+)$")]
+fn privation(world: &mut KernelWorld, name: String, expected: i64) {
+    let wanted = i64::try_from(cohort_of(&name)).expect("a small identifier");
+    let due = market_support::facts_of(&world.kernel, "cohort.period.due")
+        .rfind(|fields| fields["cohort"] == wanted)
+        .expect("an evaluation");
+    assert_eq!(due["privation"], expected);
+}
+
+#[then(regex = r"^le niveau de troubles des (travailleurs|cadres) est (\d+)$")]
+fn unrest(world: &mut KernelWorld, name: String, expected: i64) {
+    let population = support::population(&world.kernel);
+    assert_eq!(
+        population.unrest(EntityId(cohort_of(&name))),
+        Some(expected)
+    );
 }
 
 #[then(

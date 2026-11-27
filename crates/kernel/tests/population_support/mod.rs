@@ -3,9 +3,12 @@
 
 #![allow(dead_code)]
 
-use kernel::{EntityId, FactPayload, Kernel, LedgerDirection, Population, SubmitError, replay};
+use kernel::{
+    EntityId, FactPayload, FactTypeDefinition, Kernel, LedgerDirection, Population, SubmitError,
+    replay,
+};
 
-use crate::market_support::ledger_reason;
+use crate::market_support::{ledger_reason, rule_file};
 
 /// The organization in power at the station of the tests.
 pub const ORGANIZATION: &str = "test_authority";
@@ -80,6 +83,58 @@ pub fn consumption(category: i64, good: i64, per_thousand: i64, period_ms: i64) 
         period_ms,
         reason: "test".into(),
     }
+}
+
+/// The departure data of a category: rank, unrest and departure thresholds, rate, contagion.
+pub fn departure(category: i64, values: [i64; 5]) -> FactPayload {
+    let [
+        rank,
+        unrest_threshold,
+        departure_threshold,
+        departure_rate,
+        contagion,
+    ] = values;
+    FactPayload::PopulationDepartureDefined {
+        category,
+        rank,
+        unrest_threshold,
+        departure_threshold,
+        departure_rate,
+        contagion,
+        departure_reason: DEPARTURE.into(),
+        reason: "test".into(),
+    }
+}
+
+pub fn weight(category: i64, good: i64, weight: i64) -> FactPayload {
+    FactPayload::PopulationWeightDefined {
+        category,
+        good,
+        weight,
+        reason: "test".into(),
+    }
+}
+
+/// The fact types of the departures, from `schemas/facts/`.
+pub fn departure_types() -> Vec<FactTypeDefinition> {
+    Population::fact_types()
+        .iter()
+        .map(|fact| {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
+                "../../schemas/facts/{}.v{}.schema.json",
+                fact.name, fact.version
+            ));
+            let schema = std::fs::read_to_string(&path).expect("a schema");
+            rule_loader::load_fact_type(&schema).expect("loadable schema")
+        })
+        .collect()
+}
+
+/// Records the types of the departures and the rule of `regles/`.
+pub fn record_departure_rule(kernel: &mut Kernel) {
+    kernel
+        .record_rules(0, departure_types(), vec![rule_file("cohort_departure")])
+        .expect("admitted batch");
 }
 
 pub fn cohort(id: u64, station: u64, category: i64, headcount: i64) -> FactPayload {

@@ -1,0 +1,99 @@
+# Départ d'une cohorte pour privation.
+# Spécification : specs/regles/depart-pour-privation.md (validée par JF le 2026-11-27).
+# Format : specs/noyau/chargeur-de-regles.md. Seuils, rythme et contagion viennent de la catégorie.
+
+key = "cohort_departure"
+version = 1
+entry_tick = 0
+type = "dynamic"
+reads = ["cohort_headcount", "cohort_privation", "cohort_share_left", "cohort_unrest_threshold", "cohort_departure_threshold", "cohort_departure_rate", "cohort_contagion"]
+writes = ["departure_candidates", "unrest_level"]
+consumes = ["cohort.period.due@1"]
+trigger = "cohort.period.due@1"
+
+# Grief et risque : Epstein, document de travail, p. 3 à 5 ; passage au modèle dans la spécification.
+[source]
+key = "epstein2001civil"
+page = "3-5"
+status = "SOURCE À VÉRIFIER"
+
+# Échelle des proportions entières.
+[[parameters]]
+name = "per_mille"
+value = 1000
+unit = "pour mille"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Constante de calcul : aucun nombre n'est écrit dans une expression.
+[[parameters]]
+name = "zero"
+value = 0
+unit = "unité"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+[[parameters]]
+name = "legitimacy"
+value = 0
+unit = "pour mille"
+status = "CHOIX FICTIF"
+provisional = true
+replaced_by = "légitimité de l'autorité"
+
+[[parameters]]
+name = "departure_risk"
+value = 0
+unit = "pour mille"
+status = "CHOIX FICTIF"
+provisional = true
+replaced_by = "présence d'une force"
+
+[[parameters]]
+name = "protest_risk"
+value = 0
+unit = "pour mille"
+status = "CHOIX FICTIF"
+provisional = true
+replaced_by = "présence d'une force"
+
+[[steps]]
+name = "grievance"
+expr = "floor_div(cohort_privation * (per_mille - legitimacy), per_mille) + floor_div(cohort_contagion * cohort_share_left, per_mille)"
+
+[[steps]]
+name = "departure_cap"
+expr = "per_mille - cohort_departure_threshold"
+
+[[steps]]
+name = "departure_gap"
+expr = "max(zero, grievance - departure_risk - cohort_departure_threshold)"
+
+# Le plus petit de l'écart et du plafond.
+[[steps]]
+name = "departure_excess"
+expr = "departure_gap + departure_cap - max(departure_gap, departure_cap)"
+
+[[steps]]
+name = "departure_candidates"
+expr = "floor_div(cohort_headcount * departure_excess * cohort_departure_rate, departure_cap * per_mille)"
+
+[[steps]]
+name = "unrest_cap"
+expr = "per_mille - cohort_unrest_threshold"
+
+[[steps]]
+name = "unrest_gap"
+expr = "max(zero, grievance - protest_risk - cohort_unrest_threshold)"
+
+[[steps]]
+name = "unrest_excess"
+expr = "unrest_gap + unrest_cap - max(unrest_gap, unrest_cap)"
+
+[[steps]]
+name = "unrest_level"
+expr = "floor_div(per_mille * unrest_excess, unrest_cap)"
+
+[[emissions]]
+fact = "cohort.departure.assessed@1"
+fields = { candidates = "departure_candidates", unrest = "unrest_level" }

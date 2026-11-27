@@ -55,6 +55,12 @@ INTEGER_ATTRIBUTES = {
     ("COHORTE", "effectif"),
     ("CONSOMMER", "quantité pour mille habitants"),
     ("CONSOMMER", "durée de période"),
+    ("CONSOMMER", "poids de privation"),
+    ("CATÉGORIE_DE_POPULATION", "rang de service"),
+    ("CATÉGORIE_DE_POPULATION", "seuil de troubles"),
+    ("CATÉGORIE_DE_POPULATION", "seuil de départ"),
+    ("CATÉGORIE_DE_POPULATION", "rythme de départ"),
+    ("CATÉGORIE_DE_POPULATION", "poids de contagion"),
 }
 # Tables du monde dont l'identifiant est une chaîne (specs/noyau/cohortes.md, section 3.1).
 TEXT_ID_TABLES = {"CATÉGORIE_DE_POPULATION"}

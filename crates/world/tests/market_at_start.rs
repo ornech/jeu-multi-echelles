@@ -8,8 +8,8 @@ use std::path::Path;
 
 use kernel::{
     Claim, ClaimParams, ClaimValue, DeclaredFact, EntityId, Fact, FactLog, FactPayload,
-    GenesisError, Intent, IntentBody, Kernel, Market, Snapshot, SubmitError, TickDuration, TypeRef,
-    WorldTime, replay, replay_from_snapshot,
+    GenesisError, Intent, IntentBody, Kernel, Market, Population, Snapshot, SubmitError,
+    TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
 };
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, build_facts, load_sources, read_sources};
@@ -77,19 +77,21 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 7],
+        families[start..start + 9],
         [
             "ledger.reason.defined",
             "market.good.defined",
             "organization.declared",
             "population.category.defined",
             "population.consumption.defined",
+            "population.departure.defined",
+            "population.weight.defined",
             "fact_type.defined",
             "rule.defined",
         ]
     );
     assert!(families[..start].iter().all(|t| t.ends_with(".defined")));
-    assert_eq!(families[start + 7], "place.creation.completed");
+    assert_eq!(families[start + 9], "place.creation.completed");
     assert_eq!(
         families[families.len() - 3..],
         [
@@ -98,7 +100,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "cohort.declared",
         ]
     );
-    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 4);
+    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 5);
     assert_eq!(payloads(&kernel, "market.good.defined").len(), 2);
     let rules: Vec<(String, u64)> = payloads(&kernel, "rule.defined")
         .into_iter()
@@ -109,7 +111,11 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .collect();
     assert_eq!(
         rules,
-        [("station_demand".into(), 1), ("station_price".into(), 1)]
+        [
+            ("station_demand".into(), 1),
+            ("station_price".into(), 1),
+            ("cohort_departure".into(), 1)
+        ]
     );
     let lines: Vec<i64> = payloads(&kernel, "market.line.declared")
         .into_iter()
@@ -244,6 +250,14 @@ fn ml_t05_the_refusals_of_the_component_and_of_the_admission_stop_the_launch() {
 
     let mut s = sources();
     s.catalogue.remove("motif_comptable");
+    // The population cites ledger reasons: without them, nobody lives here.
+    for table in [
+        "cohorte",
+        "consommation_par_habitant",
+        "categorie_de_population",
+    ] {
+        s.world.remove(table);
+    }
     assert_eq!(genesis_code(&refusal(&s)), Some("unknown_reason"));
 
     let mut facts = reference_facts();
@@ -331,10 +345,10 @@ fn only_the_active_rules_enter_the_world() {
     s.catalogue.remove("regle_active");
     let kernel = loaded(&s);
     assert!(payloads(&kernel, "rule.defined").is_empty());
-    // The types of the market component enter all the same.
+    // The types of the market and population components enter all the same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
-        Market::fact_types().len()
+        Market::fact_types().len() + Population::fact_types().len()
     );
 }
 
@@ -404,10 +418,11 @@ fn ml_t07_an_intention_after_a_deadline_records_the_deadline_first() {
         .collect();
     let (entry, deadlines) = recorded.split_last().expect("facts");
     assert_eq!(*entry, ("logbook.entry.recorded", tick));
-    // Four facts per line, at the tick of the deadline.
-    assert_eq!(deadlines.len(), 8);
+    // Four facts per line, then two per cohort of the station, at the tick of the deadline.
+    assert_eq!(deadlines.len(), 12);
     assert!(deadlines.iter().all(|(_, at)| *at == tick_of_period(1)));
-    assert!(deadlines.iter().all(|(t, _)| t.starts_with("market.")));
+    assert!(deadlines[..8].iter().all(|(t, _)| t.starts_with("market.")));
+    assert!(deadlines[8..].iter().all(|(t, _)| t.starts_with("cohort.")));
     // The same deadlines as a plain advance (MS-I6).
     let market_of_advance = market(&advanced(1));
     assert_eq!(market(&kernel), market_of_advance);
@@ -455,7 +470,7 @@ fn ml_i5_the_code_names_no_rule_and_no_good() {
         .flat_map(|table| &s.catalogue[*table].rows)
         .map(|row| format!("\"{}\"", row["id"].as_str().expect("an identifier")))
         .collect();
-    assert_eq!(ids.len(), 4);
+    assert_eq!(ids.len(), 5);
     let mut read = 0;
     for directory in ["src", "../kernel/src"] {
         let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join(directory)];

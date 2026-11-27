@@ -1,10 +1,12 @@
-//! The population at the start of the world (`specs/noyau/cohortes.md`, section 5). CH-T04 is
-//! carried by the database tests (`crates/world_db/tests/database.rs`).
+//! The population at the start of the world (`specs/noyau/cohortes.md`, section 5, and the data
+//! of `specs/regles/depart-pour-privation.md`). CH-T04 is carried by the database tests
+//! (`crates/world_db/tests/database.rs`).
 
 use std::path::Path;
 
 use kernel::{Cohort, EntityId, Fact, FactPayload, Kernel, Population, TickDuration, replay};
-use world::{Layout, Sources, load_sources, read_sources};
+use serde_json::Value;
+use world::{Cause, Layout, LoadError, Sources, load_sources, read_sources};
 
 const PERIOD_MS: u64 = 604_800_000;
 const STATION: i64 = 1;
@@ -98,6 +100,112 @@ fn the_value_of_a_line_is_ignored_in_a_populated_station() {
             panic!("{payload:?}");
         };
         assert_eq!(due.fields["reference_demand"], 57_000);
+    }
+}
+
+/// The departure data of the reference world: parameters, weights and the active rule.
+#[test]
+fn the_reference_world_loads_its_departure_data_and_nobody_leaves_in_a_year() {
+    let mut kernel = loaded();
+    let parameters: Vec<[i64; 6]> = payloads(&kernel, "population.departure.defined")
+        .into_iter()
+        .map(|payload| match payload {
+            FactPayload::PopulationDepartureDefined {
+                category,
+                rank,
+                unrest_threshold,
+                departure_threshold,
+                departure_rate,
+                contagion,
+                departure_reason,
+                ..
+            } => {
+                assert_eq!(departure_reason, "population.emigration");
+                [
+                    *category,
+                    *rank,
+                    *unrest_threshold,
+                    *departure_threshold,
+                    *departure_rate,
+                    *contagion,
+                ]
+            }
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // Categories by ascending identifier: managers before workers.
+    assert_eq!(
+        parameters,
+        [[2, 1, 50, 150, 50, 0], [1, 1, 150, 300, 30, 0]]
+    );
+    assert_eq!(payloads(&kernel, "population.weight.defined").len(), 4);
+
+    let tick = 52 * PERIOD_MS / TickDuration::REGION_DEFAULT_MS;
+    let reactions = kernel.advance_to(tick).expect("advance");
+    assert!(reactions.errors.is_empty(), "{:?}", reactions.errors);
+    assert_eq!(payloads(&kernel, "cohort.period.due").len(), 2 * 52);
+    assert_eq!(payloads(&kernel, "cohort.departure.assessed").len(), 2 * 52);
+    assert_eq!(payloads(&kernel, "cohort.members.left").len(), 0);
+}
+
+fn category<'a>(sources: &'a mut Sources, id: &str) -> &'a mut serde_json::Map<String, Value> {
+    sources
+        .world
+        .get_mut("categorie_de_population")
+        .expect("the categories")
+        .rows
+        .iter_mut()
+        .find(|row| row["id"] == id)
+        .and_then(Value::as_object_mut)
+        .expect("a category")
+}
+
+fn refusal(sources: &Sources) -> LoadError {
+    load_sources("r1", sources).expect_err("a refused world")
+}
+
+const DEPARTURE_COLUMNS: [&str; 6] = [
+    "rang_de_service",
+    "seuil_de_troubles",
+    "seuil_de_depart",
+    "rythme_de_depart",
+    "poids_de_contagion",
+    "motif_de_depart",
+];
+
+/// A category gives its six departure columns or none.
+#[test]
+fn partial_departure_columns_are_refused() {
+    for column in DEPARTURE_COLUMNS {
+        let mut s = sources();
+        let id = s.world["categorie_de_population"].rows[0]["id"]
+            .as_str()
+            .expect("an id")
+            .to_string();
+        category(&mut s, &id).remove(column);
+        let error = refusal(&s);
+        assert!(matches!(error.cause, Cause::FactMalformed), "{error:?}");
+        let at = error.location.expect("a location");
+        assert_eq!(at.column.as_deref(), Some(column));
+    }
+}
+
+/// In a station, every consuming category leaves or none does.
+#[test]
+fn a_station_mixing_categories_with_and_without_departure_is_refused() {
+    let mut s = sources();
+    let id = s.world["categorie_de_population"].rows[0]["id"]
+        .as_str()
+        .expect("an id")
+        .to_string();
+    for column in DEPARTURE_COLUMNS {
+        category(&mut s, &id).remove(column);
+    }
+    match refusal(&s).cause {
+        Cause::Genesis(refused) => {
+            assert_eq!(refused.code(), Some("population_missing_departure"));
+        }
+        other => panic!("{other:?}"),
     }
 }
 

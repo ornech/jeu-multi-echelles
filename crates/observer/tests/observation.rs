@@ -423,10 +423,11 @@ fn assert_texts_are_known(list: &[Value], weeks: Option<u64>) {
     for node in visible_text(&html) {
         markers += node.matches('\u{2039}').count();
         for piece in node.split(['\u{2039}', '\u{203a}']) {
-            let piece = piece.trim();
+            // The page escapes the apostrophes of the data.
+            let piece = &piece.trim().replace("&#39;", "'");
             let digits = piece.chars().all(|c| c.is_ascii_digit());
             assert!(
-                digits || allowed.contains(piece),
+                digits || allowed.contains(piece.as_str()),
                 "text outside the catalogue: {piece:?}"
             );
         }

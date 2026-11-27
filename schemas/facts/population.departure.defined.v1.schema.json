@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/population.departure.defined.v1.schema.json",
+  "title": "population.departure.defined",
+  "description": "When the residents of a category leave.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "rank",
+    "unrest_threshold",
+    "departure_threshold",
+    "departure_rate",
+    "contagion",
+    "departure_reason",
+    "reason"
+  ],
+  "properties": {
+    "category": {
+      "type": "integer",
+      "description": "Class code of the category."
+    },
+    "rank": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Rank of service, lowest first."
+    },
+    "unrest_threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999,
+      "description": "Deprivation above which unrest starts, per mille."
+    },
+    "departure_threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999,
+      "description": "Deprivation above which residents want to leave, per mille."
+    },
+    "departure_rate": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Largest share leaving per period, per mille."
+    },
+    "contagion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Weight of the share that just left, per mille."
+    },
+    "departure_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the departures."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

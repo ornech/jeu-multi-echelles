@@ -3,11 +3,12 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kernel::{FactPayload, Market, RuleDefinition};
+use kernel::{FactPayload, Market, Population, RuleDefinition};
 use serde_json::json;
 
 use crate::error::{Cause, LoadError};
 use crate::facts::{Row, by_id, each, same, typed};
+use crate::population;
 use crate::sources::{Sources, TextFile};
 
 pub(crate) fn ledger_reasons(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
@@ -65,12 +66,16 @@ fn active_rule(src: &Sources, row: &Row) -> Result<RuleDefinition, LoadError> {
     Ok(rule)
 }
 
-/// The fact types the active rules and the market component use, then the rules in table
-/// order.
+/// The fact types the active rules, the market component and, with departure data, the
+/// population component use, then the rules in table order.
 pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let rules = each(&src.catalogue, "regle_active")
         .map(|row| active_rule(src, &row))
         .collect::<Result<Vec<_>, _>>()?;
+    let departures = population::has_departures(src)
+        .then(Population::fact_types)
+        .into_iter()
+        .flatten();
     let types: BTreeSet<(String, u32)> = rules
         .iter()
         .flat_map(|rule| {
@@ -78,6 +83,7 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
             rule.consumes.iter().chain(emitted).cloned()
         })
         .chain(Market::fact_types())
+        .chain(departures)
         .map(|t| (t.name, t.version))
         .collect();
     let mut facts = Vec::new();

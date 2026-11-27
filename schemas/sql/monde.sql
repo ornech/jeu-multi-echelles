@@ -51,7 +51,13 @@ create table monde."categorie_de_population" (
   "id" text not null check (length("id") > 0),
   "code" bigint check ("code" >= 0),
   "designation" text check (length("designation") > 0),
+  "rang_de_service" bigint check ("rang_de_service" >= 0),
+  "seuil_de_troubles" bigint check ("seuil_de_troubles" >= 0),
+  "seuil_de_depart" bigint check ("seuil_de_depart" >= 0),
+  "rythme_de_depart" bigint check ("rythme_de_depart" >= 0),
+  "poids_de_contagion" bigint check ("poids_de_contagion" >= 0),
   "organisation" text not null check (length("organisation") > 0),
+  "motif_de_depart" text check (length("motif_de_depart") > 0),
   primary key ("id")
 );
 
@@ -80,6 +86,7 @@ create table monde."consommation_par_habitant" (
   "bien" text not null check (length("bien") > 0),
   "quantite_pour_mille_habitants" bigint check ("quantite_pour_mille_habitants" >= 0),
   "duree_de_periode" bigint check ("duree_de_periode" >= 0),
+  "poids_de_privation" bigint check ("poids_de_privation" >= 0),
   primary key ("categorie_de_population", "bien")
 );
 
@@ -453,6 +460,9 @@ alter table monde."annotation" add foreign key ("rediger_annotation")
 
 alter table monde."asteroide" add foreign key ("contenir_reserve")
   references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."categorie_de_population" add foreign key ("motif_de_depart")
+  references monde."motif_comptable" ("id") deferrable initially deferred;
 
 alter table monde."cohorte" add foreign key ("habiter")
   references monde."lieu" ("id") deferrable initially deferred;

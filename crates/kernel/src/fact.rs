@@ -221,6 +221,8 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "place.authority.declared",
     "population.category.defined",
     "population.consumption.defined",
+    "population.departure.defined",
+    "population.weight.defined",
     "cohort.declared",
     "cohort.members.moved",
     "cohort.members.entered",
@@ -449,6 +451,26 @@ pub enum FactPayload {
         good: i64,
         per_thousand: i64,
         period_ms: i64,
+        reason: String,
+    },
+    /// `population.departure.defined` v1: when the residents of a category leave, thresholds
+    /// and shares per mille.
+    PopulationDepartureDefined {
+        category: i64,
+        rank: i64,
+        unrest_threshold: i64,
+        departure_threshold: i64,
+        departure_rate: i64,
+        contagion: i64,
+        departure_reason: String,
+        reason: String,
+    },
+    /// `population.weight.defined` v1: how much a good weighs in the deprivation of a
+    /// category.
+    PopulationWeightDefined {
+        category: i64,
+        good: i64,
+        weight: i64,
         reason: String,
     },
     /// `cohort.declared` v1.
@@ -698,6 +720,24 @@ enum FactPayloadByType {
         period_ms: i64,
         reason: String,
     },
+    #[serde(rename = "population.departure.defined")]
+    PopulationDepartureDefined {
+        category: i64,
+        rank: i64,
+        unrest_threshold: i64,
+        departure_threshold: i64,
+        departure_rate: i64,
+        contagion: i64,
+        departure_reason: String,
+        reason: String,
+    },
+    #[serde(rename = "population.weight.defined")]
+    PopulationWeightDefined {
+        category: i64,
+        good: i64,
+        weight: i64,
+        reason: String,
+    },
     #[serde(rename = "cohort.declared")]
     CohortDeclared {
         cohort: EntityId,
@@ -884,6 +924,8 @@ impl FactPayload {
             FactPayload::PlaceAuthorityDeclared { .. } => "place.authority.declared",
             FactPayload::PopulationCategoryDefined { .. } => "population.category.defined",
             FactPayload::PopulationConsumptionDefined { .. } => "population.consumption.defined",
+            FactPayload::PopulationDepartureDefined { .. } => "population.departure.defined",
+            FactPayload::PopulationWeightDefined { .. } => "population.weight.defined",
             FactPayload::CohortDeclared { .. } => "cohort.declared",
             FactPayload::CohortMembersMoved { .. } => "cohort.members.moved",
             FactPayload::CohortMembersEntered { .. } => "cohort.members.entered",
@@ -954,7 +996,9 @@ impl FactPayload {
             | FactPayload::LedgerReasonDefined { reason, .. }
             | FactPayload::MarketGoodDefined { reason, .. }
             | FactPayload::PopulationCategoryDefined { reason, .. }
-            | FactPayload::PopulationConsumptionDefined { reason, .. } => Some(reason),
+            | FactPayload::PopulationConsumptionDefined { reason, .. }
+            | FactPayload::PopulationDepartureDefined { reason, .. }
+            | FactPayload::PopulationWeightDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -990,6 +1034,8 @@ impl FactPayload {
                 | FactPayload::PlaceAuthorityDeclared { .. }
                 | FactPayload::PopulationCategoryDefined { .. }
                 | FactPayload::PopulationConsumptionDefined { .. }
+                | FactPayload::PopulationDepartureDefined { .. }
+                | FactPayload::PopulationWeightDefined { .. }
                 | FactPayload::CohortDeclared { .. }
         )
     }

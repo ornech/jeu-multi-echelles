@@ -19,7 +19,6 @@ Fonctionnalité: Départ des habitants privés
       | travailleurs | 1000    | 1000  |
       | cadres       | 1700    | 1700  |
 
-  @wip
   Règle: La privation mesure la part du besoin non consommée (DP-S1)
 
     Contexte:
@@ -71,7 +70,6 @@ Fonctionnalité: Départ des habitants privés
       Quand les travailleurs pondèrent le textile à -1
       Alors la déclaration est refusée avec le motif "population_bad_weight"
 
-  @wip
   Règle: Au-delà de son seuil, une cohorte perd des membres à chaque période (DP-S2)
 
     Contexte:
@@ -111,7 +109,6 @@ Fonctionnalité: Départ des habitants privés
       Alors l'effectif des travailleurs est 40000
       Et l'effectif des cadres est 9942
 
-  @wip
   Règle: Les troubles commencent avant les départs (DP-S3)
 
     Contexte:
@@ -137,7 +134,6 @@ Fonctionnalité: Départ des habitants privés
       Quand le temps du monde avance de 1 périodes
       Alors le niveau de troubles des travailleurs est 0
 
-  @wip
   Règle: Le manque pèse d'abord sur les derniers servis (DP-S4)
 
     Contexte:
@@ -168,7 +164,6 @@ Fonctionnalité: Départ des habitants privés
       Alors la privation des cadres est 0
       Et la privation des travailleurs est 0
 
-  @wip
   Règle: Les départs peuvent en entraîner d'autres (DP-S5)
 
     Contexte:

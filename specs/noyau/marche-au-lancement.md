@@ -62,7 +62,7 @@ Lignes de la station B1 (lieu 1) :
 
 Les identifiants 31 et 32 suivent le plus grand identifiant du monde de référence. Motifs comptables : `market.initial_stock`, `market.production`, `market.consumption`.
 
-Règles actives : `station_demand` version 1, `station_price` version 1.
+Règles actives : `station_demand` version 1, `station_price` version 1 ; puis `cohort_departure` version 1, ajoutée par JF le 2026-11-27 (`specs/regles/depart-pour-privation.md`).
 
 ### 3.2 Faits d'amorçage
 
@@ -130,7 +130,7 @@ Le serveur ne change pas : ses échéances sont traitées à la soumission suiva
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| ML-T01 | section 3.2 | Le monde de référence se charge avec deux biens, deux règles et deux lignes, dans l'ordre décrit. | exemple |
+| ML-T01 | section 3.2 | Le monde de référence se charge avec deux biens, les règles actives et deux lignes, dans l'ordre décrit. | exemple |
 | ML-T02 | section 3.5 | Après 52 périodes, le prix du textile est resté à 15 000 et celui du sucre vaut la valeur du scénario de simulation à 80 %. | exemple |
 | ML-T03 | ML-I1 | Le rejeu du FactLog après avance donne le même état de marché. | métamorphique |
 | ML-T04 | ML-I2 | Deux chargements et la même avance donnent les mêmes octets ; la base et les fichiers aussi. | propriété |

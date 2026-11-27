@@ -1,4 +1,5 @@
-//! The facts of the starting population (specs/noyau/cohortes.md, section 3.3). No
+//! The facts of the starting population (specs/noyau/cohortes.md, section 3.3, and
+//! specs/regles/depart-pour-privation.md). No
 //! organization, category or good is named here: the data says which ones. Each group follows
 //! its ascending identifiers.
 
@@ -32,7 +33,51 @@ fn code_of(
         .number("code")
 }
 
-/// The organizations, then the categories, then what their residents consume.
+/// Field of the departure fact, column of the category that gives it. A category gives them
+/// all or none.
+const DEPARTURE_COLUMNS: [(&str, &str); 5] = [
+    ("rank", "rang_de_service"),
+    ("unrest_threshold", "seuil_de_troubles"),
+    ("departure_threshold", "seuil_de_depart"),
+    ("departure_rate", "rythme_de_depart"),
+    ("contagion", "poids_de_contagion"),
+];
+const DEPARTURE_REASON_COLUMN: &str = "motif_de_depart";
+const WEIGHT_COLUMN: &str = "poids_de_privation";
+
+fn given(row: &Row, column: &str) -> bool {
+    !row.row[column].is_null()
+}
+
+fn leaves(row: &Row) -> bool {
+    DEPARTURE_COLUMNS
+        .iter()
+        .map(|(_, column)| *column)
+        .chain([DEPARTURE_REASON_COLUMN])
+        .any(|column| given(row, column))
+}
+
+/// Whether some category of the data gives departure data.
+pub(crate) fn has_departures(src: &Sources) -> bool {
+    each(&src.world, "categorie_de_population").any(|row| leaves(&row))
+}
+
+fn departure(row: &Row, reason: &str) -> Result<FactPayload, LoadError> {
+    let mut fields = serde_json::Map::new();
+    for (field, column) in DEPARTURE_COLUMNS {
+        fields.insert(field.into(), row.number(column)?.into());
+    }
+    fields.insert("category".into(), row.number("code")?.into());
+    fields.insert(
+        "departure_reason".into(),
+        row.text(DEPARTURE_REASON_COLUMN)?.into(),
+    );
+    fields.insert("reason".into(), reason.into());
+    typed("population.departure.defined", fields.into())
+}
+
+/// The organizations, then the categories, what their residents consume, when they leave and
+/// what each good weighs for them.
 pub(crate) fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     let mut facts = Vec::new();
     for r in by_id(&src.world, "organisation") {
@@ -42,7 +87,8 @@ pub(crate) fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload
                    "organization_type": r.text("type")?}),
         )?);
     }
-    for r in by_name(&src.world, "categorie_de_population") {
+    let categories = by_name(&src.world, "categorie_de_population");
+    for r in &categories {
         facts.push(typed(
             "population.category.defined",
             json!({"category": r.number("code")?, "designation": r.text("designation")?,
@@ -56,6 +102,7 @@ pub(crate) fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload
             r.row["bien"].as_str(),
         )
     });
+    let mut weights = Vec::new();
     for r in consumptions {
         let category = code_of(
             &src.world,
@@ -64,6 +111,13 @@ pub(crate) fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload
             "categorie_de_population",
         )?;
         let good = code_of(&src.catalogue, "bien", &r, "bien")?;
+        if given(&r, WEIGHT_COLUMN) {
+            weights.push(typed(
+                "population.weight.defined",
+                json!({"category": category, "good": good,
+                       "weight": r.number(WEIGHT_COLUMN)?, "reason": reason}),
+            )?);
+        }
         facts.push(typed(
             "population.consumption.defined",
             json!({"category": category, "good": good,
@@ -71,6 +125,10 @@ pub(crate) fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload
                    "period_ms": r.number("duree_de_periode")?, "reason": reason}),
         )?);
     }
+    for r in categories.iter().filter(|r| leaves(r)) {
+        facts.push(departure(r, reason)?);
+    }
+    facts.append(&mut weights);
     Ok(facts)
 }
 

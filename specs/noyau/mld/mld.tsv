@@ -19,7 +19,13 @@ BIEN	unité			normal_attribute	False
 CATÉGORIE_DE_POPULATION	id catégorie de population	!		primary_key	True					
 CATÉGORIE_DE_POPULATION	code			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	désignation			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	rang de service			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	seuil de troubles			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	seuil de départ			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	rythme de départ			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	poids de contagion			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	DÉFINIR		
+CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_DÉPART		
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
 COHORTE	id cohorte	!		primary_key	True					
@@ -35,6 +41,7 @@ CONSOMMER	id catégorie de population	!		primary_foreign_key	True	CATÉGORIE_DE_
 CONSOMMER	id bien	!		primary_foreign_key	True	BIEN	BIEN	CONSOMMER		
 CONSOMMER	quantité pour mille habitants			association_attribute	False			CONSOMMER		
 CONSOMMER	durée de période			association_attribute	False			CONSOMMER		
+CONSOMMER	poids de privation			association_attribute	False			CONSOMMER		
 EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
 EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
 EMPORTER	quantité			association_attribute	False			EMPORTER		

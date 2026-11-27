@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.departure.assessed.v1.schema.json",
+  "title": "cohort.departure.assessed",
+  "description": "The residents wanting to leave and the unrest were assessed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "candidates",
+    "unrest"
+  ],
+  "properties": {
+    "candidates": {
+      "type": "integer",
+      "description": "Residents wanting to leave."
+    },
+    "unrest": {
+      "type": "integer",
+      "description": "Unrest level, per mille."
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/population.weight.defined.v1.schema.json",
+  "title": "population.weight.defined",
+  "description": "How much a good weighs in the deprivation of a category.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "good",
+    "weight",
+    "reason"
+  ],
+  "properties": {
+    "category": {
+      "type": "integer",
+      "description": "Class code of the category."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "weight": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Weight in the weighted mean."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

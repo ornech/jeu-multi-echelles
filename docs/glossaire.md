@@ -588,3 +588,13 @@ Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.
 | consommation par habitant (quantité d'un bien pour 1 000 habitants et par période) | `PerCapitaConsumption` |
 | cohorte consommatrice (cohorte dont la catégorie déclare une consommation du bien) | `consuming cohort` |
 | mouvement de population (déplacement, entrée ou sortie d'habitants) | `PopulationMovement` |
+| privation (part non servie du besoin d'une cohorte, en pour mille) | `privation` |
+| poids de privation (importance d'un bien dans la privation d'une catégorie) | `privation weight` |
+| rang de service (ordre dans lequel les catégories sont servies, le plus petit d'abord) | `service rank` |
+| troubles (mécontentement d'une cohorte, en pour mille) | `unrest` |
+| seuil de troubles (grief à partir duquel les troubles commencent) | `unrest threshold` |
+| seuil de départ, ou seuil de cohésion (grief à partir duquel des membres veulent partir) | `departure threshold` |
+| rythme de départ (part maximale qui veut partir en une période) | `departure rate` |
+| contagion (poids des départs récents dans le grief) | `contagion` |
+| part partie (part de la cohorte partie à la période précédente, en pour mille) | `share left` |
+| candidats au départ (membres qui veulent partir à une évaluation) | `departure candidates` |

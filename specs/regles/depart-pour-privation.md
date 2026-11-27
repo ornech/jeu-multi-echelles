@@ -1,6 +1,6 @@
 # Règle : départ d'une cohorte pour privation
 
-- Statut : validée par JF le 2026-11-27, avec la modification sur la production acceptée le même jour
+- Statut : validée par JF le 2026-11-27, avec la modification sur la production acceptée le même jour ; arrondi du besoin, interdiction du mélange, activation et stockage tranchés par JF le 2026-11-27 (questions fermées)
 - Date : 2026-11-27
 - Porte visée : G3 ; ne compte pour aucune porte tant qu'aucun cas historique n'y est rattaché
 - Suppose : `specs/noyau/cohortes.md` (à coder d'abord), `specs/noyau/marche-de-station.md`
@@ -29,7 +29,7 @@ Toutes les proportions sont des entiers en pour mille. Chaque quotient est arron
 
 ### Entrée : la privation (calculée par le composant)
 
-1. Pour chaque bien consommé par une catégorie (il a toujours une ligne dans la station) : le besoin d'un rang est la somme des `effectif × quantité pour 1 000 habitants` de ses cohortes.
+1. Pour chaque bien consommé par une catégorie (il a toujours une ligne dans la station) : le besoin d'un rang est le quotient par 1 000, arrondi vers le bas, de la somme des `effectif × quantité pour 1 000 habitants` de ses cohortes. Il est entier, dans l'unité du bien : un rang entièrement servi n'est jamais privé.
 2. La quantité consommée par la station pendant la période sert les rangs de service dans l'ordre croissant : chaque rang reçoit au plus son besoin. Les cohortes d'un même rang subissent la même privation.
 3. Privation du bien : `1000 × (besoin − reçu) / besoin`, nulle si le besoin est nul.
 4. Privation H de la cohorte : moyenne des privations par bien, pondérée par les poids de sa catégorie ; nulle si la somme des poids est nulle.
@@ -81,7 +81,19 @@ Légitimité et risques valent 0 tant qu'aucune règle ne les calcule ; ils sero
 | `cohort.departure.assessed` | candidats au départ, niveau de troubles | règle |
 | `cohort.members.left` | cohorte, nombre, motif `population.emigration` | composant, si des candidats peuvent partir |
 
-Tous en version 1, de nature `world`. Les données vont dans `data/monde-reference/depart_de_population.json` et `poids_de_privation.json` ; le motif `population.emigration` (destruction) entre au registre. Les cohortes se traitent par identifiant croissant. Les départs comptent à partir des échéances suivantes. Une catégorie sans `population.departure.defined` ne subit pas la règle.
+Tous en version 1, de nature `world` ; les deux définitions portent aussi le motif de création du chargement. Les cohortes se traitent par identifiant croissant. Les départs comptent à partir des échéances suivantes. Une catégorie sans `population.departure.defined` ne subit pas la règle.
+
+Dans une station, les catégories **consommatrices** de ses cohortes (celles qui déclarent au moins une consommation) ont toutes des paramètres de départ, ou aucune : le mélange est refusé.
+
+### Données, stockage et activation
+
+Aucun fichier nouveau (JF, 2026-11-27) :
+
+- `data/monde-reference/categorie_de_population.json` reçoit les colonnes facultatives `rang_de_service`, `seuil_de_troubles`, `seuil_de_depart`, `rythme_de_depart`, `poids_de_contagion` et `motif_de_depart` : toutes les six, ou aucune ;
+- `data/monde-reference/consommation_par_habitant.json` reçoit la colonne facultative `poids_de_privation` ; un poids ne se donne en données que pour un bien consommé ;
+- le motif `population.emigration` (destruction) entre au registre des motifs comptables ;
+- vue `specs/noyau/mcd/10-population.mcd` : attributs facultatifs sur CATÉGORIE_DE_POPULATION et sur CONSOMMER, association facultative vers MOTIF_COMPTABLE pour le motif de départ ;
+- la règle `cohort_departure` version 1 entre dans les règles actives : le monde de référence la subit.
 
 ### Refus et cas limites
 
@@ -91,10 +103,21 @@ Tous en version 1, de nature `world`. Les données vont dans `data/monde-referen
 | `population_bad_weight` | poids négatif |
 | `population_departure_exists` | seconde définition pour une catégorie, ou pour un couple catégorie et bien |
 | `population_unknown_category` | catégorie non définie |
+| `population_missing_departure` | dans une station, une catégorie consommatrice a des paramètres de départ et une autre non |
+| `market_unknown_good` | poids d'un bien non défini |
+| `unknown_reason` | motif de départ absent du registre, ou qui n'est pas de destruction |
 | lignes d'une station consommées par ses cohortes à des échéances différentes | refus `cohort_deadline_mismatch` |
 | échéance de marché sans flux (règle de demande en échec) | aucune évaluation de la station pour cette période |
 | règle de départ absente ou en échec | aucun départ ; l'erreur remonte à l'appelant |
 | candidats calculés inférieurs à 1 | aucun candidat (simplification provisoire, remplacée par un tirage, A5) |
+
+### Choix techniques (tranchés par Claude, signalés)
+
+- Une station est évaluée quand tous les biens consommés par ses cohortes ont eu leurs flux à ce tick ; une station dont aucune cohorte ne consomme n'est jamais évaluée.
+- La part D vaut 0 si la période précédente n'a pas été évaluée.
+- `min(a, b)` s'écrit `a + b − max(a, b)` : l'opération `min` reste différée dans le chargeur de règles.
+- Les refus `cohort_deadline_mismatch` et `population_missing_departure` sont contrôlés à chaque déclaration qui pourrait les créer ; à l'amorçage, les paramètres de départ précèdent donc les cohortes.
+- Les types de faits du composant entrent au lancement quand des paramètres de départ existent dans les données.
 
 ## Sources
 

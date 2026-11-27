@@ -2,5 +2,6 @@
   { "id": "market.initial_stock", "designation": "ledger_reason.market.initial_stock", "sens": "creation" },
   { "id": "market.production", "designation": "ledger_reason.market.production", "sens": "creation" },
   { "id": "market.consumption", "designation": "ledger_reason.market.consumption", "sens": "destruction" },
-  { "id": "population.initial", "designation": "ledger_reason.population.initial", "sens": "creation" }
+  { "id": "population.initial", "designation": "ledger_reason.population.initial", "sens": "creation" },
+  { "id": "population.emigration", "designation": "ledger_reason.population.emigration", "sens": "destruction" }
 ]

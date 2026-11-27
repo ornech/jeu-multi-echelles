@@ -4,7 +4,7 @@ ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
 BIEN: id bien, code, désignation, unité
-CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation
+CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
 COHORTE: id cohorte, effectif
 COMPOSANT: id composant, état
@@ -54,7 +54,7 @@ COMPRENDRE_SYSTÈME, 11 SYSTÈME, 1N VAISSEAU
 CONCERNER, 11 ALARME, 0N COMPOSANT
 CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N SYSTÈME_PRÉVU
 CONSIGNER_SELON, 11 RÈGLE_DE_CONSIGNATION, 0N VERSION_DE_MODÈLE_DE_ROBOT
-CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période
+CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation
 CONSOMMER_PIÈCES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 CONSTITUER_LIEU, 11 VAISSEAU, 01 LIEU
 CONTENIR_ENTRÉE, 11 ENTRÉE, 0N JOURNAL
@@ -79,6 +79,7 @@ INSTALLER_MODÈLE, 11 COMPOSANT, 0N MODÈLE_D_ÉQUIPEMENT
 INSTALLER_VERSION, 11 ROBOT, 0N VERSION_DE_MODÈLE_DE_ROBOT: tick d installation
 INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME
 JOINDRE_PIÈCE, 11 PIÈCE, 0N JOURNAL
+MOTIF_DE_DÉPART, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
 MULTIPLIER_FIABILITÉ, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 PLACER_ORIGINAL, 11 JOURNAL, 01 VAISSEAU
 PORTER_MÉMOIRE, 01 MÉMOIRE, 01 ROBOT

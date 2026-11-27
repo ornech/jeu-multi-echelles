@@ -265,7 +265,10 @@ impl Kernel {
         let definition = book
             .definition(&source.fact)
             .ok_or(SubmitError::UndefinedFactType)?;
-        if !definition.emitters.contains(&emitter) || Market::is_component_type(&source.fact) {
+        if !definition.emitters.contains(&emitter)
+            || Market::is_component_type(&source.fact)
+            || Population::is_component_type(&source.fact)
+        {
             return Err(SubmitError::EmitterNotAllowed);
         }
         if !source.fields.keys().eq(definition.fields.keys()) {
@@ -567,21 +570,50 @@ impl Kernel {
         Catalog::from_log(&self.log).ledger_registry()
     }
 
-    /// Runs the deadlines reached at `tick`: called before any write at that tick.
+    /// Runs the deadlines reached at `tick`: called before any write at that tick. Once the
+    /// deadlines of a station at a tick are processed, its cohorts are evaluated.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
         let mut market = self.market();
-        // No rule emits a population fact: it does not change along these deadlines.
-        let population = self.population();
+        let mut population = self.population();
         if market.next_due(tick, &population).is_none() {
             return Ok(());
         }
         let mut book = Rulebook::from_facts(self.log.iter());
         let registry = self.ledger_registry();
+        let mut seen = self.log.iter().count();
         while let Some(due) = market.next_due(tick, &population) {
+            let at = due.tick;
+            let station = due.fact.fields.get("station").copied();
             let id = self.record_component(&mut market, due)?;
             self.apply_rules(&mut book, &mut market, &registry, &id)?;
+            self.follow(&mut population, &mut seen);
+            let more = market.next_due(tick, &population).is_some_and(|next| {
+                next.tick == at && next.fact.fields.get("station").copied() == station
+            });
+            let Some(station) = station.filter(|_| !more) else {
+                continue;
+            };
+            // All are measured before anyone leaves.
+            for evaluation in population.evaluations_due(station, at) {
+                let cohort = evaluation.fact.fields.get("cohort").copied();
+                let id = self.record_component(&mut market, evaluation)?;
+                self.apply_rules(&mut book, &mut market, &registry, &id)?;
+                self.follow(&mut population, &mut seen);
+                if let Some((cause, left)) = cohort.and_then(|id| population.departure_due(id)) {
+                    self.log.append_caused_by(at, None, Some(cause), left)?;
+                    self.follow(&mut population, &mut seen);
+                }
+            }
         }
         Ok(())
+    }
+
+    /// Brings the population up to date with the facts recorded after the `seen` first ones.
+    fn follow(&self, population: &mut Population, seen: &mut usize) {
+        for fact in self.log.iter().skip(*seen) {
+            population.follow(fact);
+            *seen += 1;
+        }
     }
 
     fn market(&self) -> Market {
@@ -743,6 +775,8 @@ impl Kernel {
             | FactPayload::PlaceAuthorityDeclared { .. }
             | FactPayload::PopulationCategoryDefined { .. }
             | FactPayload::PopulationConsumptionDefined { .. }
+            | FactPayload::PopulationDepartureDefined { .. }
+            | FactPayload::PopulationWeightDefined { .. }
             | FactPayload::CohortDeclared { .. }
             | FactPayload::CohortMembersMoved { .. }
             | FactPayload::CohortMembersEntered { .. }

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.period.due.v1.schema.json",
+  "title": "cohort.period.due",
+  "description": "A cohort is evaluated at the end of a period.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "cohort_headcount": {
+      "value": "headcount"
+    },
+    "cohort_privation": {
+      "value": "privation"
+    },
+    "cohort_share_left": {
+      "value": "share_left"
+    },
+    "cohort_unrest_threshold": {
+      "value": "unrest_threshold"
+    },
+    "cohort_departure_threshold": {
+      "value": "departure_threshold"
+    },
+    "cohort_departure_rate": {
+      "value": "departure_rate"
+    },
+    "cohort_contagion": {
+      "value": "contagion"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cohort",
+    "headcount",
+    "privation",
+    "share_left",
+    "unrest_threshold",
+    "departure_threshold",
+    "departure_rate",
+    "contagion"
+  ],
+  "properties": {
+    "cohort": {
+      "type": "integer",
+      "description": "Entity identifier of the cohort."
+    },
+    "headcount": {
+      "type": "integer",
+      "description": "Residents at the evaluation."
+    },
+    "privation": {
+      "type": "integer",
+      "description": "Deprivation of the cohort, per mille."
+    },
+    "share_left": {
+      "type": "integer",
+      "description": "Share that left at the previous period, per mille."
+    },
+    "unrest_threshold": {
+      "type": "integer",
+      "description": "Unrest threshold of the category, per mille."
+    },
+    "departure_threshold": {
+      "type": "integer",
+      "description": "Departure threshold of the category, per mille."
+    },
+    "departure_rate": {
+      "type": "integer",
+      "description": "Largest share leaving per period, per mille."
+    },
+    "contagion": {
+      "type": "integer",
+      "description": "Weight of the share that just left, per mille."
+    }
+  }
+}
