@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+
+msgid "window.title"
+msgstr "Client"
+
+msgid "panel.error.unreadable"
+msgstr "Cette vue est illisible."
+
+msgid "panel.error.unknown_view"
+msgstr "Aucun panneau ne sait afficher cette vue."
+
+msgid "panel.error.invalid_view"
+msgstr "Cette vue n'est pas conforme à ce que le panneau attend."
+
+msgid "panel.warning.missing_translation"
+msgstr "Identifiant sans traduction : {id}"
+
+msgid "view.position"
+msgstr "Vous êtes à {name}."
+
+msgid "view.logbook.empty"
+msgstr "Le journal est vide."
+
+msgid "view.logbook.entry"
+msgstr "{index}. [{category}, tick {tick}] {author} : {text}"
+
+msgid "view.logbook.author.character"
+msgstr "{name}"
+
+msgid "view.logbook.author.robot"
+msgstr "un robot"
+
+msgid "category.navigation"
+msgstr "Navigation"
+
+msgid "category.damage"
+msgstr "Avarie"
+
+msgid "category.cargo"
+msgstr "Chargement"
+
+msgid "category.watch"
+msgstr "Veille"
+
+msgid "fact.vessel.departure.occurred"
+msgstr "Le vaisseau {vessel} a quitté la base {base}."
+
+msgid "fact.vessel.arrival.occurred"
+msgstr "Le vaisseau {vessel} est arrivé à la base {base}."

@@ -1,0 +1,74 @@
+extends Control
+## PanelHost: a screen area. It receives a view, loads the panel registered under its name and
+## lets it show its data (specs/noyau/client-panneaux.md, sections 3.1 and 3.2). It knows no
+## field proper to a view.
+
+const PanelRegistry := preload("res://scripts/panel_registry.gd")
+const Texts := preload("res://scripts/texts.gd")
+const ViewPanel := preload("res://scripts/view_panel.gd")
+
+const UNREADABLE := "panel.error.unreadable"
+const UNKNOWN_VIEW := "panel.error.unknown_view"
+const INVALID_VIEW := "panel.error.invalid_view"
+
+var texts: Texts
+## View name to panel scene.
+var registry: Dictionary = PanelRegistry.PANELS.duplicate()
+## The panel shown, or null.
+var panel: ViewPanel
+## The identifier of the refusal shown, or empty.
+var refusal := ""
+
+
+func _init() -> void:
+	clip_contents = true
+
+
+## Shows the view held by a JSON file.
+func show_file(path: String) -> void:
+	var file := FileAccess.open(path, FileAccess.READ)
+	var json := JSON.new()
+	if file == null or json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
+		_refuse(UNREADABLE)
+		return
+	show_view(json.data)
+
+
+## Replaces what the area shows with the panel of `view`, a `view` message of the protocol.
+func show_view(view: Dictionary) -> void:
+	var name: Variant = view.get("view")
+	if not ViewPanel.is_constant(view.get("type"), "view") or not name is String \
+			or not registry.has(name):
+		_refuse(UNKNOWN_VIEW)
+		return
+	var candidate: ViewPanel = registry[name].instantiate()
+	if not candidate.conforms(view):
+		candidate.free()
+		_refuse(INVALID_VIEW)
+		return
+	_clear()
+	panel = candidate
+	_fill(panel)
+	panel.display(view, texts)
+
+
+func _refuse(id: String) -> void:
+	_clear()
+	refusal = id
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = texts.text(id)
+	_fill(label)
+
+
+func _fill(child: Control) -> void:
+	add_child(child)
+	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _clear() -> void:
+	panel = null
+	refusal = ""
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()

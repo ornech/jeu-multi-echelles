@@ -1,0 +1,7 @@
+extends RefCounted
+## PanelRegistry: the scene of the panel of each view. The only place that names the panels.
+
+const PANELS := {
+	"logbook": preload("res://panels/logbook_panel.tscn"),
+	"position": preload("res://panels/position_panel.tscn"),
+}

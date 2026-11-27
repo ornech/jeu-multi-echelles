@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Single pre-commit command: Rust tests, Python tests, system map tests, documentation check.
+# Single pre-commit command: Rust tests, Python tests, system map and client tests, documentation
+# check.
 # Never masks a failure. Prints the number of tests of each suite.
 # Run from anywhere: bash tools/verifier.sh
 set -euo pipefail
@@ -139,6 +140,13 @@ if ! grep -q '^system_map tests: OK$' <<<"$out" || grep -qE 'SCRIPT ERROR|Parse 
   echo "$out"; echo "ECHEC carte : tests Godot"; exit 1
 fi
 echo "Carte : Godot $godot_version, tests réussis"
+
+# 2b. Client panels (specs/noyau/client-panneaux.md, section 5), same Godot version.
+out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 godot --headless --path client --script res://tests/run_tests.gd 2>&1) || { echo "$out"; echo "ECHEC client : tests Godot"; exit 1; }
+if ! grep -q '^client tests: OK$' <<<"$out" || grep -qE 'SCRIPT ERROR|Parse Error' <<<"$out"; then
+  echo "$out"; echo "ECHEC client : tests Godot"; exit 1
+fi
+echo "Client : Godot $godot_version, tests réussis"
 
 # 3. Documentation.
 docs_output="$(python3 tools/check_docs.py)"

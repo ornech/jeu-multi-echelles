@@ -95,6 +95,23 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Paramètre `base` | À l'ouverture du sujet | Question ouverte : `base` (départ et arrivée) devient-il une entité lieu ? | `specs/noyau/catalogue-du-monde.md` |
 | Positions orbitales et navigation (JF, 2026-11-27) | Au premier besoin d'une position par le moteur, et au plus tard avec le module de navigation | (a) calcul déterministe des positions (C12, Q3) ; (b) format des orbites transmises au noyau par des faits de définition ; (c) autres questions ouvertes de C12 | `2026-11-27-positions-au-temps-zero.md` |
 
+### Client Godot : sujets écartés du premier incrément des panneaux (JF, 2026-11-27)
+
+Le premier incrément (`specs/noyau/client-panneaux.md`) montre les deux vues existantes dans une seule zone d'écran, à partir de fichiers d'exemple. La dérogation de `2026-11-26-client-godot.md` (C3) n'autorise ni nouvelle vue, ni intention, ni changement de protocole : un sujet marqué « nouvelle décision » en exige une de JF. Aucune spécification ni aucun code avant le déclencheur.
+
+| Sujet | À traiter | Reste à décider | Décision nécessaire |
+| --- | --- | --- | --- |
+| Connexion au serveur | Après les panneaux (C4, point 3) | Signature Ed25519 absente de Godot ; motif d'un refus perdu à la fermeture (constats de `2026-11-26-client-godot.md`) | couverte par C3 |
+| Panneau des marchés et cours des prix, filtrables | Quand une règle dit qui connaît quel prix (A15) | Vue servie par le serveur et son schéma ; filtre par station (aucun marchand n'existe dans le marché) ; ancienneté et fiabilité affichées | nouvelle décision |
+| Carte du monde connu | Au premier besoin, après les croyances (phase 3) | Ce que le personnage connaît des lieux et des positions ; distincte de la carte du système, outil qui montre les données de référence | nouvelle décision |
+| MFD d'un vaisseau | Quand le serveur fournit l'état perçu des composants | Vues des postes, alarmes, calques (`2026-11-20-interface-visualisation.md`, §2 et §5) | nouvelle décision |
+| Panneau ouvert depuis un objet du monde | Avec le décor | La liste des actions possibles vient du serveur et n'existe pas (`2026-11-20-frontiere-client.md`, §1) | nouvelle décision |
+| Actions depuis un panneau (intentions) | Après la connexion | Quelles intentions, dans quel ordre | nouvelle décision |
+| Navigation entre panneaux, plusieurs zones à la fois, filtres | Au troisième panneau | Disposition, choix du panneau par le joueur, filtre demandé au serveur ou appliqué aux données reçues | à préciser à l'ouverture |
+| Version d'une vue | À la première version 2 d'une vue | Le message de vue ne porte pas de version (question Q1 de la spécification) | changement de protocole |
+
+Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technologie du client » ci-dessus.
+
 ## Phases
 
 ### Phase 0 — Fondations

@@ -1,0 +1,78 @@
+extends "res://scripts/view_panel.gd"
+## Panel of the view `logbook`: the entries the character may read, in the order received.
+
+
+func conforms(view: Dictionary) -> bool:
+	return is_view(view, "logbook", ["entries"]) and view.entries is Array \
+			and view.entries.all(_is_entry)
+
+
+func display(view: Dictionary, texts: Texts) -> void:
+	if view.entries.is_empty():
+		add_line(texts.text("view.logbook.empty"))
+	for entry: Dictionary in view.entries:
+		add_line(texts.text("view.logbook.entry", {
+			"index": int(entry.index),
+			"category": texts.text("category." + entry.category),
+			"tick": int(entry.tick),
+			"author": _author(entry.author, texts),
+			"text": _content(entry.content, texts),
+		}))
+
+
+func _author(author: Variant, texts: Texts) -> String:
+	if author is String:
+		return texts.text("view.logbook.author.robot")
+	return texts.text("view.logbook.author.character", {"name": author.name})
+
+
+func _content(content: Dictionary, texts: Texts) -> String:
+	if content.has("claim"):
+		return _sentence("fact." + content.claim.type, content.claim.params, texts)
+	return _sentence(content.message_id, content.params, texts)
+
+
+func _sentence(id: String, params: Dictionary, texts: Texts) -> String:
+	var shown := {}
+	for name: String in params:
+		shown[name] = _shown(params[name])
+	return texts.text(id, shown)
+
+
+## A parameter: a text as it is, a named entity by its name, a whole number without decimals.
+func _shown(value: Variant) -> String:
+	if value is String:
+		return value
+	if value is Dictionary and is_name(value.get("name")):
+		return value.name
+	if value is float and value == floorf(value):
+		return str(int(value))
+	return JSON.stringify(value)
+
+
+func _is_entry(entry: Variant) -> bool:
+	return has_exactly(entry, ["index", "category", "tick", "author", "content"]) \
+			and is_count(entry.index) and is_name(entry.category) and is_count(entry.tick) \
+			and _is_author(entry.author) and _is_content(entry.content)
+
+
+func _is_author(author: Variant) -> bool:
+	if author is String:
+		return author == "robot"
+	return has_exactly(author, ["character", "name"]) \
+			and is_count(author.character) and is_name(author.name)
+
+
+func _is_content(content: Variant) -> bool:
+	if has_exactly(content, ["claim"]):
+		var claim: Variant = content.claim
+		return has_exactly(claim, ["type", "params"]) and is_name(claim.type) \
+				and claim.params is Dictionary and claim.params.values().all(_is_claim_param)
+	return has_exactly(content, ["message_id", "params"]) \
+			and is_name(content.message_id) and content.params is Dictionary
+
+
+func _is_claim_param(value: Variant) -> bool:
+	if value is String:
+		return true
+	return has_exactly(value, ["id", "name"]) and is_count(value.id) and is_name(value.name)

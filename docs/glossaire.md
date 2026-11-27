@@ -150,6 +150,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | forme canonique (sérialisation normalisée du message, objet de la signature) | `CanonicalForm` |
 | requête (lecture sans effet sur le monde ; n'émet aucun fait) | `Query` |
 | vue (projection destinée au client, schéma de `schemas/views/`) | `View` |
+| panneau (élément d'affichage du client, chargé selon le nom de la vue qu'il montre ; `specs/noyau/client-panneaux.md`) ; équivalent anglais validé par JF le 2026-11-27 | `ViewPanel` |
+| zone d'écran (reçoit une vue et charge son panneau) ; équivalent anglais validé par JF le 2026-11-27 avec la spécification | `PanelHost` |
+| registre des panneaux (associe un nom de vue à la scène de son panneau) ; équivalent anglais validé par JF le 2026-11-27 avec la spécification | `PanelRegistry` |
 | vue « où suis-je » (lieu et nom propre du lieu) | `PositionView` |
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
 | entité nommée dans une vue (identifiant et nom propre, donnée du monde non traduite) | `NamedEntity` |

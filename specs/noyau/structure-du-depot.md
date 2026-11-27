@@ -44,6 +44,7 @@ tests/
   negative/                # fichiers volontairement fautifs, hors de tout crate (Q3)
   tools/                   # vérifications de structure (scripts ou tests), commandes explicites
 regles/                    # données des règles sourcées, HORS des crates
+client/                    # client Godot, hors de l'espace de travail Rust (specs/noyau/client-panneaux.md)
 ```
 
 Le noyau lit les données de règles par l'intermédiaire d'une interface de `ports/`, jamais par un chemin de fichier. Les fichiers de `regles/` ne sont inclus dans aucun crate.
