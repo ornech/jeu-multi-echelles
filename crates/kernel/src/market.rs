@@ -1,0 +1,440 @@
+//! Station market: one line per station and good, with an integer stock and a displayed price
+//! that advance at each deadline (specs/noyau/marche-de-station.md). It holds no world value and
+//! no demand or price formula: demand and price come from rules.
+
+use alloc::collections::BTreeMap;
+use alloc::string::{String, ToString};
+use serde::{Serialize, Serializer};
+
+use crate::fact::{Fact, FactPayload};
+use crate::ledger::LedgerRegistry;
+use crate::rule::{DeclaredFact, TypeRef};
+use crate::snapshot::{ApplyError, RegionState};
+use crate::time::TickDuration;
+
+const LINE_DECLARED: &str = "market.line.declared";
+const PRODUCTION_SET: &str = "market.production.set";
+const PERIOD_DUE: &str = "market.period.due";
+const DEMAND_ASSESSED: &str = "market.demand.assessed";
+const FLOWS_APPLIED: &str = "market.flows.applied";
+const PRICE_ASSESSED: &str = "market.price.assessed";
+const VERSION: u32 = 1;
+
+/// Creation and destruction reasons a line needs in the reason registry.
+const REASONS: [&str; 3] = [
+    "market.initial_stock",
+    "market.production",
+    "market.consumption",
+];
+
+const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
+
+/// Why the market refused a fact.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MarketError {
+    LineExists,
+    NegativeQuantity,
+    BadPeriod,
+    DeadlinePast,
+    BadReference,
+    UnknownReason,
+    UnknownLine,
+    UnexpectedDemand,
+    UnexpectedPrice,
+    Overflow,
+    /// The type definition of the fact lacks a field the market needs.
+    MissingField,
+}
+
+impl MarketError {
+    /// Error code of the specification, sections 3.1 and 3.4.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::LineExists => "market_line_exists",
+            Self::NegativeQuantity => "market_negative_quantity",
+            Self::BadPeriod => "market_bad_period",
+            Self::DeadlinePast => "market_deadline_past",
+            Self::BadReference => "market_bad_reference",
+            Self::UnknownReason => "unknown_reason",
+            Self::UnknownLine => "market_unknown_line",
+            Self::UnexpectedDemand => "market_unexpected_demand",
+            Self::UnexpectedPrice => "market_unexpected_price",
+            Self::Overflow => "depassement",
+            Self::MissingField => "champs_non_conformes",
+        }
+    }
+}
+
+/// What a line waits for in the chain of its current deadline.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Awaiting {
+    Nothing,
+    /// The demand answering this `market.period.due` fact.
+    Demand(String),
+    /// The flows answering this demand fact.
+    Flows {
+        demand: String,
+        quantity: i64,
+    },
+    /// The price answering this `market.flows.applied` fact.
+    Price(String),
+}
+
+/// State of one line, derived from the recorded facts alone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MarketLine {
+    pub stock: i64,
+    /// Displayed price.
+    pub price: i64,
+    pub production: i64,
+    pub reference_demand: i64,
+    pub reference_price: i64,
+    pub demand_sensitivity: i64,
+    pub coverage: i64,
+    pub price_sensitivity: i64,
+    pub period_ms: i64,
+    /// `None` once the next deadline no longer fits world time.
+    pub next_deadline_ms: Option<i64>,
+    /// Identifier of the declaration fact, cause of each deadline.
+    declaration: String,
+    awaiting: Awaiting,
+}
+
+/// The lines of a region, by station then good.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Market {
+    #[serde(serialize_with = "as_pairs")]
+    lines: BTreeMap<(i64, i64), MarketLine>,
+}
+
+/// Canonical bytes accept text keys only: a map with composite keys is written as pairs.
+fn as_pairs<S: Serializer>(
+    map: &BTreeMap<(i64, i64), MarketLine>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(map)
+}
+
+/// A fact the market component records itself.
+#[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+pub(crate) struct ComponentFact {
+    pub(crate) tick: u64,
+    pub(crate) cause: String,
+    pub(crate) fact: DeclaredFact,
+}
+
+fn declared(name: &str, fields: &[(&str, i64)]) -> DeclaredFact {
+    DeclaredFact {
+        fact: TypeRef {
+            name: name.to_string(),
+            version: VERSION,
+        },
+        fields: fields
+            .iter()
+            .map(|(field, value)| (field.to_string(), *value))
+            .collect(),
+    }
+}
+
+fn field(fact: &DeclaredFact, name: &str) -> Result<i64, MarketError> {
+    fact.fields
+        .get(name)
+        .copied()
+        .ok_or(MarketError::MissingField)
+}
+
+/// Station and good of a fact that names a line.
+fn line_key(fact: &DeclaredFact) -> Result<(i64, i64), MarketError> {
+    Ok((field(fact, "station")?, field(fact, "good")?))
+}
+
+impl Market {
+    /// The line of a good in a station.
+    pub fn line(&self, station: i64, good: i64) -> Option<&MarketLine> {
+        self.lines.get(&(station, good))
+    }
+
+    /// The market a sequence of recorded facts gives.
+    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+    pub(crate) fn from_facts<'a>(
+        facts: impl Iterator<Item = &'a Fact>,
+    ) -> Result<Self, MarketError> {
+        let mut market = Self::default();
+        for fact in facts {
+            market.record_fact(fact)?;
+        }
+        Ok(market)
+    }
+
+    fn record_fact(&mut self, fact: &Fact) -> Result<(), MarketError> {
+        match fact.payload() {
+            FactPayload::Declared(declared) => self.record(declared, fact.causation(), fact.id()),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether only the component records facts of this type.
+    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+    pub(crate) fn is_component_type(fact: &TypeRef) -> bool {
+        fact.name == PERIOD_DUE || fact.name == FLOWS_APPLIED
+    }
+
+    /// Whether the market accepts a fact not yet recorded, written at `tick` with `cause`.
+    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+    pub(crate) fn check(
+        &self,
+        fact: &DeclaredFact,
+        cause: Option<&str>,
+        tick: u64,
+        registry: &LedgerRegistry,
+    ) -> Result<(), MarketError> {
+        if fact.fact.version != VERSION {
+            return Ok(());
+        }
+        match fact.fact.name.as_str() {
+            LINE_DECLARED => self.check_declaration(fact, tick, registry),
+            PRODUCTION_SET => {
+                if !self.lines.contains_key(&line_key(fact)?) {
+                    return Err(MarketError::UnknownLine);
+                }
+                not_negative(fact, &["production"])
+            }
+            DEMAND_ASSESSED => {
+                let line = self
+                    .awaiting_demand(cause)
+                    .and_then(|key| self.lines.get(&key))
+                    .ok_or(MarketError::UnexpectedDemand)?;
+                not_negative(fact, &["quantity"])?;
+                line.stock
+                    .checked_add(line.production)
+                    .map(drop)
+                    .ok_or(MarketError::Overflow)
+            }
+            PRICE_ASSESSED => {
+                self.awaiting_price(cause)
+                    .ok_or(MarketError::UnexpectedPrice)?;
+                not_negative(fact, &["price"])
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn check_declaration(
+        &self,
+        fact: &DeclaredFact,
+        tick: u64,
+        registry: &LedgerRegistry,
+    ) -> Result<(), MarketError> {
+        if self.lines.contains_key(&line_key(fact)?) {
+            return Err(MarketError::LineExists);
+        }
+        not_negative(
+            fact,
+            &[
+                "initial_stock",
+                "initial_price",
+                "production",
+                "reference_demand",
+                "demand_sensitivity",
+                "price_sensitivity",
+            ],
+        )?;
+        let period = field(fact, "period_ms")?;
+        let first = field(fact, "first_deadline_ms")?;
+        if period <= 0 || period % TICK_MS != 0 || first % TICK_MS != 0 {
+            return Err(MarketError::BadPeriod);
+        }
+        if i128::from(first) <= i128::from(tick) * i128::from(TICK_MS) {
+            return Err(MarketError::DeadlinePast);
+        }
+        if field(fact, "reference_price")? <= 0 || field(fact, "coverage")? <= 0 {
+            return Err(MarketError::BadReference);
+        }
+        if !REASONS.iter().all(|reason| registry.has_reason(reason)) {
+            return Err(MarketError::UnknownReason);
+        }
+        Ok(())
+    }
+
+    /// Applies an accepted fact: `cause` and `id` are those of its envelope.
+    pub(crate) fn record(
+        &mut self,
+        fact: &DeclaredFact,
+        cause: Option<&str>,
+        id: &str,
+    ) -> Result<(), MarketError> {
+        if fact.fact.version != VERSION {
+            return Ok(());
+        }
+        match fact.fact.name.as_str() {
+            LINE_DECLARED => {
+                let line = MarketLine {
+                    stock: field(fact, "initial_stock")?,
+                    price: field(fact, "initial_price")?,
+                    production: field(fact, "production")?,
+                    reference_demand: field(fact, "reference_demand")?,
+                    reference_price: field(fact, "reference_price")?,
+                    demand_sensitivity: field(fact, "demand_sensitivity")?,
+                    coverage: field(fact, "coverage")?,
+                    price_sensitivity: field(fact, "price_sensitivity")?,
+                    period_ms: field(fact, "period_ms")?,
+                    next_deadline_ms: Some(field(fact, "first_deadline_ms")?),
+                    declaration: id.to_string(),
+                    awaiting: Awaiting::Nothing,
+                };
+                self.lines.insert(line_key(fact)?, line);
+            }
+            PRODUCTION_SET => {
+                self.named_line(fact)?.production = field(fact, "production")?;
+            }
+            PERIOD_DUE => {
+                let line = self.named_line(fact)?;
+                line.next_deadline_ms = line
+                    .next_deadline_ms
+                    .and_then(|deadline| deadline.checked_add(line.period_ms));
+                line.awaiting = Awaiting::Demand(id.to_string());
+            }
+            DEMAND_ASSESSED => {
+                let key = self
+                    .awaiting_demand(cause)
+                    .ok_or(MarketError::UnexpectedDemand)?;
+                let quantity = field(fact, "quantity")?;
+                if let Some(line) = self.lines.get_mut(&key) {
+                    line.awaiting = Awaiting::Flows {
+                        demand: id.to_string(),
+                        quantity,
+                    };
+                }
+            }
+            FLOWS_APPLIED => {
+                let produced = field(fact, "produced")?;
+                let consumed = field(fact, "consumed")?;
+                let opening = field(fact, "opening_stock")?;
+                let line = self.named_line(fact)?;
+                line.stock = opening
+                    .checked_add(produced)
+                    .and_then(|available| available.checked_sub(consumed))
+                    .ok_or(MarketError::Overflow)?;
+                line.awaiting = Awaiting::Price(id.to_string());
+            }
+            PRICE_ASSESSED => {
+                let key = self
+                    .awaiting_price(cause)
+                    .ok_or(MarketError::UnexpectedPrice)?;
+                let price = field(fact, "price")?;
+                if let Some(line) = self.lines.get_mut(&key) {
+                    line.price = price;
+                    line.awaiting = Awaiting::Nothing;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn named_line(&mut self, fact: &DeclaredFact) -> Result<&mut MarketLine, MarketError> {
+        self.lines
+            .get_mut(&line_key(fact)?)
+            .ok_or(MarketError::UnknownLine)
+    }
+
+    fn awaiting_demand(&self, cause: Option<&str>) -> Option<(i64, i64)> {
+        self.lines
+            .iter()
+            .find_map(|(key, line)| match &line.awaiting {
+                Awaiting::Demand(due) if Some(due.as_str()) == cause => Some(*key),
+                _ => None,
+            })
+    }
+
+    fn awaiting_price(&self, cause: Option<&str>) -> Option<(i64, i64)> {
+        self.lines
+            .iter()
+            .find_map(|(key, line)| match &line.awaiting {
+                Awaiting::Price(flows) if Some(flows.as_str()) == cause => Some(*key),
+                _ => None,
+            })
+    }
+
+    /// The earliest deadline reached at `tick`; at the same instant, the lowest station then
+    /// good.
+    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+    pub(crate) fn next_due(&self, tick: u64) -> Option<ComponentFact> {
+        let (deadline, (station, good), line) = self
+            .lines
+            .iter()
+            .filter_map(|(key, line)| Some((line.next_deadline_ms?, *key, line)))
+            .min_by_key(|(deadline, key, _)| (*deadline, *key))?;
+        // A declared deadline is positive: it is after the declaration.
+        let due_tick = u64::try_from(deadline / TICK_MS).ok()?;
+        (due_tick <= tick).then(|| ComponentFact {
+            tick: due_tick,
+            cause: line.declaration.clone(),
+            fact: declared(
+                PERIOD_DUE,
+                &[
+                    ("station", station),
+                    ("good", good),
+                    ("price", line.price),
+                    ("reference_demand", line.reference_demand),
+                    ("reference_price", line.reference_price),
+                    ("demand_sensitivity", line.demand_sensitivity),
+                ],
+            ),
+        })
+    }
+
+    /// The flows answering the demand fact `id`, recorded at `tick`: what is available is
+    /// consumed up to the demand, the rest of the demand is lost.
+    #[cfg_attr(not(feature = "test-support"), allow(dead_code))]
+    pub(crate) fn flows(&self, id: &str, tick: u64) -> Option<ComponentFact> {
+        let ((station, good), line, quantity) =
+            self.lines
+                .iter()
+                .find_map(|(key, line)| match &line.awaiting {
+                    Awaiting::Flows { demand, quantity } if demand == id => {
+                        Some((*key, line, *quantity))
+                    }
+                    _ => None,
+                })?;
+        // The demand was accepted only if this sum fits.
+        let available = line.stock.checked_add(line.production)?;
+        let consumed = quantity.min(available);
+        Some(ComponentFact {
+            tick,
+            cause: id.to_string(),
+            fact: declared(
+                FLOWS_APPLIED,
+                &[
+                    ("station", station),
+                    ("good", good),
+                    ("opening_stock", line.stock),
+                    ("produced", line.production),
+                    ("demanded", quantity),
+                    ("consumed", consumed),
+                    ("unmet", quantity - consumed),
+                    ("price", line.price),
+                    ("coverage", line.coverage),
+                    ("price_sensitivity", line.price_sensitivity),
+                ],
+            ),
+        })
+    }
+}
+
+fn not_negative(fact: &DeclaredFact, names: &[&str]) -> Result<(), MarketError> {
+    for name in names {
+        if field(fact, name)? < 0 {
+            return Err(MarketError::NegativeQuantity);
+        }
+    }
+    Ok(())
+}
+
+impl RegionState for Market {
+    fn apply(&mut self, fact: &Fact) -> Result<(), ApplyError> {
+        self.record_fact(fact)
+            .map_err(|error| ApplyError(error.code()))
+    }
+}

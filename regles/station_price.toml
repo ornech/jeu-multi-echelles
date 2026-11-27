@@ -1,0 +1,69 @@
+# Prix d'un bien dans une station selon le stock.
+# Spécification : specs/regles/prix-de-station.md (validée par JF le 2026-11-27).
+# Format : specs/noyau/chargeur-de-regles.md. Couverture et sensibilité sont des données de la ligne.
+
+key = "station_price"
+version = 1
+entry_tick = 0
+type = "dynamic"
+reads = ["flows_opening_stock", "flows_demand", "flows_price", "flows_coverage", "flows_price_sensitivity"]
+writes = ["new_price"]
+consumes = ["market.flows.applied@1"]
+trigger = "market.flows.applied@1"
+
+# Sourçage écarté par JF le 2026-11-27.
+[source]
+key = "aucune"
+status = "DÉCISION DE CONCEPTION"
+
+# Échelle des proportions entières.
+[[parameters]]
+name = "per_mille"
+value = 1000
+unit = "pour mille"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Constantes de calcul : aucun nombre n'est écrit dans une expression.
+[[parameters]]
+name = "zero"
+value = 0
+unit = "unité"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+[[parameters]]
+name = "one"
+value = 1
+unit = "unité"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Sans prix minimal assez haut, un prix tombé près de zéro ne remonterait plus.
+[[parameters]]
+name = "price_floor"
+value = 1000
+unit = "millième de crédit"
+status = "DÉCISION DE CONCEPTION"
+provisional = true
+replaced_by = "coût de production"
+
+[[steps]]
+name = "desired_stock"
+expr = "flows_demand * flows_coverage"
+
+[[steps]]
+name = "stock_gap"
+expr = "max(zero - per_mille, floor_div((desired_stock - flows_opening_stock) * per_mille, max(one, desired_stock)))"
+
+[[steps]]
+name = "change"
+expr = "floor_div(floor_div(flows_price * stock_gap, per_mille) * flows_price_sensitivity, per_mille)"
+
+[[steps]]
+name = "new_price"
+expr = "max(price_floor, flows_price + change)"
+
+[[emissions]]
+fact = "market.price.assessed@1"
+fields = { price = "new_price" }

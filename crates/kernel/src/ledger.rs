@@ -41,6 +41,11 @@ impl LedgerRegistry {
         self.reasons.insert(String::from(reason));
         self
     }
+
+    /// Whether a creation or destruction reason is declared.
+    pub fn has_reason(&self, reason: &str) -> bool {
+        self.reasons.contains(reason)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,7 +148,7 @@ impl Ledger {
         reason: &str,
     ) -> Result<(), LedgerError> {
         self.check_amount(unit, amount)?;
-        if !self.registry.reasons.contains(reason) {
+        if !self.registry.has_reason(reason) {
             return Err(LedgerError::UnknownReason);
         }
         let account = self
@@ -175,7 +180,7 @@ impl Ledger {
         reason: &str,
     ) -> Result<(), LedgerError> {
         self.check_amount(unit, amount)?;
-        if !self.registry.reasons.contains(reason) {
+        if !self.registry.has_reason(reason) {
             return Err(LedgerError::UnknownReason);
         }
         let account = self

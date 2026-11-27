@@ -1,0 +1,49 @@
+# Consommation d'une station selon le prix.
+# Spécification : specs/regles/consommation-selon-le-prix.md (validée par JF le 2026-11-27).
+# Format : specs/noyau/chargeur-de-regles.md. Les données de la ligne viennent de l'échéance.
+
+key = "station_demand"
+version = 1
+entry_tick = 0
+type = "dynamic"
+reads = ["due_price", "due_reference_demand", "due_reference_price", "due_demand_sensitivity"]
+writes = ["quantity_demanded"]
+consumes = ["market.period.due@1"]
+trigger = "market.period.due@1"
+
+# Sourçage écarté par JF le 2026-11-27.
+[source]
+key = "aucune"
+status = "DÉCISION DE CONCEPTION"
+
+# Échelle des proportions entières.
+[[parameters]]
+name = "per_mille"
+value = 1000
+unit = "pour mille"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Constante de calcul : aucun nombre n'est écrit dans une expression.
+[[parameters]]
+name = "zero"
+value = 0
+unit = "unité"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+[[steps]]
+name = "demand_gap"
+expr = "floor_div(due_reference_demand * (due_price - due_reference_price), due_reference_price)"
+
+[[steps]]
+name = "drop"
+expr = "floor_div(demand_gap * due_demand_sensitivity, per_mille)"
+
+[[steps]]
+name = "quantity_demanded"
+expr = "max(zero, due_reference_demand - drop)"
+
+[[emissions]]
+fact = "market.demand.assessed@1"
+fields = { quantity = "quantity_demanded" }

@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.line.declared.v1.schema.json",
+  "title": "market.line.declared",
+  "description": "A market line is opened for a good in a station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "good",
+    "initial_stock",
+    "initial_price",
+    "production",
+    "period_ms",
+    "first_deadline_ms",
+    "reference_demand",
+    "reference_price",
+    "demand_sensitivity",
+    "coverage",
+    "price_sensitivity"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "initial_stock": {
+      "type": "integer",
+      "description": "Opening stock, in the indivisible unit of the good."
+    },
+    "initial_price": {
+      "type": "integer",
+      "description": "Opening displayed price, in thousandths of a credit per market unit."
+    },
+    "production": {
+      "type": "integer",
+      "description": "Quantity produced per period."
+    },
+    "period_ms": {
+      "type": "integer",
+      "description": "Duration of a period, in world milliseconds."
+    },
+    "first_deadline_ms": {
+      "type": "integer",
+      "description": "World time of the first deadline, in milliseconds."
+    },
+    "reference_demand": {
+      "type": "integer",
+      "description": "Quantity demanded per period at the reference price."
+    },
+    "reference_price": {
+      "type": "integer",
+      "description": "Price at which the reference demand holds."
+    },
+    "demand_sensitivity": {
+      "type": "integer",
+      "description": "Fall of the demand for a price gap, per mille."
+    },
+    "coverage": {
+      "type": "integer",
+      "description": "Periods of demand the station wants in stock."
+    },
+    "price_sensitivity": {
+      "type": "integer",
+      "description": "Change of the price for a stock gap, per mille per period."
+    }
+  }
+}

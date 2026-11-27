@@ -1,0 +1,161 @@
+//! A kernel with a station market, for the acceptance steps and the technical guarantees: fact
+//! types of `schemas/facts/`, rules of `regles/` read by the loader.
+
+#![allow(dead_code)]
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use kernel::{
+    Emitter, FactPayload, FactTypeDefinition, Injection, Kernel, LedgerRegistry, Market,
+    RuleDefinition, SubmitError, TypeRef, replay,
+};
+
+pub const TICK_MS: i64 = 60_000;
+
+const TYPES: [&str; 6] = [
+    "market.line.declared",
+    "market.production.set",
+    "market.period.due",
+    "market.demand.assessed",
+    "market.flows.applied",
+    "market.price.assessed",
+];
+
+fn repository_file(path: &str) -> String {
+    let full = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path);
+    std::fs::read_to_string(&full).unwrap_or_else(|error| panic!("{}: {error}", full.display()))
+}
+
+pub fn types() -> Vec<FactTypeDefinition> {
+    TYPES
+        .iter()
+        .map(|name| {
+            let schema = repository_file(&format!("schemas/facts/{name}.v1.schema.json"));
+            rule_loader::load_fact_type(&schema).expect("loadable schema")
+        })
+        .collect()
+}
+
+/// A rule of `regles/`, by its key.
+pub fn rule_file(key: &str) -> RuleDefinition {
+    rule_loader::load(&repository_file(&format!("regles/{key}.toml"))).expect("loadable rule")
+}
+
+pub fn rules() -> Vec<RuleDefinition> {
+    vec![rule_file("station_demand"), rule_file("station_price")]
+}
+
+pub fn registry() -> LedgerRegistry {
+    LedgerRegistry::new()
+        .with_reason("market.initial_stock")
+        .with_reason("market.production")
+        .with_reason("market.consumption")
+}
+
+/// A kernel with the market types, `rules` and the market reasons.
+pub fn kernel_with(rules: Vec<RuleDefinition>) -> Kernel {
+    let mut kernel = Kernel::new("r1");
+    kernel.set_ledger_registry(registry());
+    kernel
+        .record_rules(0, types(), rules)
+        .expect("admitted batch");
+    kernel
+}
+
+/// The data of a line declaration.
+#[derive(Clone, Copy, Debug)]
+pub struct Line {
+    pub station: i64,
+    pub good: i64,
+    pub initial_stock: i64,
+    pub initial_price: i64,
+    pub production: i64,
+    pub period_ms: i64,
+    pub first_deadline_ms: i64,
+    pub reference_demand: i64,
+    pub reference_price: i64,
+    pub demand_sensitivity: i64,
+    pub coverage: i64,
+    pub price_sensitivity: i64,
+}
+
+impl Line {
+    pub fn fields(&self) -> BTreeMap<String, i64> {
+        fields(&[
+            ("station", self.station),
+            ("good", self.good),
+            ("initial_stock", self.initial_stock),
+            ("initial_price", self.initial_price),
+            ("production", self.production),
+            ("period_ms", self.period_ms),
+            ("first_deadline_ms", self.first_deadline_ms),
+            ("reference_demand", self.reference_demand),
+            ("reference_price", self.reference_price),
+            ("demand_sensitivity", self.demand_sensitivity),
+            ("coverage", self.coverage),
+            ("price_sensitivity", self.price_sensitivity),
+        ])
+    }
+}
+
+pub fn fields(pairs: &[(&str, i64)]) -> BTreeMap<String, i64> {
+    pairs
+        .iter()
+        .map(|(name, value)| (String::from(*name), *value))
+        .collect()
+}
+
+pub fn inject(
+    kernel: &mut Kernel,
+    tick: u64,
+    name: &str,
+    fields: BTreeMap<String, i64>,
+) -> Result<Injection, SubmitError> {
+    let fact = TypeRef {
+        name: name.into(),
+        version: 1,
+    };
+    kernel.inject_source_fact(tick, Emitter::WorldEngine, fact, fields)
+}
+
+pub fn declare(kernel: &mut Kernel, tick: u64, line: &Line) -> Result<Injection, SubmitError> {
+    inject(kernel, tick, "market.line.declared", line.fields())
+}
+
+pub fn set_production(
+    kernel: &mut Kernel,
+    tick: u64,
+    station: i64,
+    good: i64,
+    production: i64,
+) -> Result<Injection, SubmitError> {
+    let values = [
+        ("station", station),
+        ("good", good),
+        ("production", production),
+    ];
+    inject(kernel, tick, "market.production.set", fields(&values))
+}
+
+/// The market a full replay of the log gives.
+pub fn market(kernel: &Kernel) -> Market {
+    replay(Market::default(), kernel.fact_log()).expect("replay")
+}
+
+/// The fields of each fact of a declared type, in log order.
+pub fn facts_of<'a>(
+    kernel: &'a Kernel,
+    name: &'a str,
+) -> impl DoubleEndedIterator<Item = &'a BTreeMap<String, i64>> {
+    kernel
+        .fact_log()
+        .facts()
+        .iter()
+        .filter_map(move |fact| match fact.payload() {
+            FactPayload::Declared(declared) if declared.fact.name == name => Some(&declared.fields),
+            _ => None,
+        })
+}

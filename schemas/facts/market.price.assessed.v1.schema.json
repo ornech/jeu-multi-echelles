@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.price.assessed.v1.schema.json",
+  "title": "market.price.assessed",
+  "description": "The displayed price of a market line was assessed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "price"
+  ],
+  "properties": {
+    "price": {
+      "type": "integer",
+      "description": "New displayed price, in thousandths of a credit per market unit."
+    }
+  }
+}

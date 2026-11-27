@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.flows.applied.v1.schema.json",
+  "title": "market.flows.applied",
+  "description": "The production and consumption of a period were applied to the stock.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "flows_opening_stock": {
+      "value": "opening_stock"
+    },
+    "flows_demand": {
+      "value": "demanded"
+    },
+    "flows_price": {
+      "value": "price"
+    },
+    "flows_coverage": {
+      "value": "coverage"
+    },
+    "flows_price_sensitivity": {
+      "value": "price_sensitivity"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "good",
+    "opening_stock",
+    "produced",
+    "demanded",
+    "consumed",
+    "unmet",
+    "price",
+    "coverage",
+    "price_sensitivity"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "opening_stock": {
+      "type": "integer",
+      "description": "Stock at the start of the period."
+    },
+    "produced": {
+      "type": "integer",
+      "description": "Quantity produced."
+    },
+    "demanded": {
+      "type": "integer",
+      "description": "Quantity demanded."
+    },
+    "consumed": {
+      "type": "integer",
+      "description": "Quantity consumed."
+    },
+    "unmet": {
+      "type": "integer",
+      "description": "Demand not served, lost."
+    },
+    "price": {
+      "type": "integer",
+      "description": "Displayed price at the start of the period."
+    },
+    "coverage": {
+      "type": "integer",
+      "description": "Periods of demand the station wants in stock."
+    },
+    "price_sensitivity": {
+      "type": "integer",
+      "description": "Change of the price for a stock gap, per mille per period."
+    }
+  }
+}

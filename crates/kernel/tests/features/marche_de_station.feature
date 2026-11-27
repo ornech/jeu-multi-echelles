@@ -13,7 +13,6 @@ Fonctionnalité: Prix et consommation d'un marché de station
       | stock initial | consommation de référence | prix de référence | sensibilité de la consommation | couverture |
       | 228000        | 57000                     | 15000             | 500                            | 4          |
 
-  @wip
   Règle: Une coupure d'approvisionnement fait monter le prix (MP-S1)
 
     @simplification
@@ -29,7 +28,6 @@ Fonctionnalité: Prix et consommation d'un marché de station
       Quand le temps du monde avance de 4 périodes
       Alors le prix affiché du textile est 16120
 
-  @wip
   Règle: Le prix revient quand l'approvisionnement revient (MP-S2)
 
     @simplification
@@ -45,7 +43,6 @@ Fonctionnalité: Prix et consommation d'un marché de station
       Quand le temps du monde avance de 572 périodes
       Alors le prix affiché du textile est 15000
 
-  @wip
   Règle: À manque égal, le bien le plus sensible renchérit plus vite (MP-S3)
 
     @simplification
@@ -64,7 +61,6 @@ Fonctionnalité: Prix et consommation d'un marché de station
       Alors le prix affiché du textile est 15000
       Et le prix affiché du sucre est 15000
 
-  @wip
   Règle: La consommation recule quand le prix monte (MP-S4)
 
     @simplification

@@ -83,3 +83,16 @@ Les étapes sont dans `crates/kernel/tests/rules/mod.rs`.
 - **Faits sources** : ils sont injectés par `Kernel::inject_source_fact` (fonctionnalité `test-support`), avec l'émetteur que leur schéma autorise. Un fait de flux doit produire un droit puis une masse contournée.
 - **Valeurs** : les noms des scénarios (produit, origine, autorité) sont traduits en codes entiers par une table propre au test. La part contournée et les tarifs cités sont comparés au paramètre de la règle, dont l'unité est vérifiée ; un tarif est décrété par un fait `tariff.decreed`.
 - **Licences** : le statut déclaré refuse le sucre d'origine étrangère et accorde le coton de même origine, pour qu'un refus vienne du statut et non d'une absence de licence. « Aucune interdiction générale d'importer en vigueur » ne crée aucun fait.
+
+## Étapes du marché de station (`marche_de_station.feature`)
+
+Définies dans `crates/kernel/tests/market_steps/mod.rs`. La première ligne de marché décrite enregistre les types de `schemas/facts/`, les règles de `regles/` et les motifs du marché ; la station est unique, une période dure une semaine et la première échéance tombe à la fin de la première période.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `des lignes de marché ayant ces données communes` (table) | aucun : les données sont reprises par chaque ligne décrite ensuite |
+| `une ligne de B au prix de P, de sensibilité de prix S, qui produit Q par période` | `market.line.declared` au tick 0 |
+| `la production de B rétablie à Q après N périodes` | `market.production.set` au tick de la N-ième échéance, écrit pendant l'avance du temps, après cette échéance |
+| `le temps du monde avance de N périodes` | avance du temps jusqu'à la N-ième échéance ; aucun échec de règle ni refus n'est admis |
+| `le prix affiché du B est P`, `le stock de B est Q` | état de la ligne, obtenu par rejeu complet |
+| `la demande de B de la période est D` | dernier `market.flows.applied` du bien |

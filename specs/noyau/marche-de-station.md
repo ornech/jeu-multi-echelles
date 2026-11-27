@@ -107,6 +107,15 @@ Un fait de règle refusé n'est pas enregistré ; l'appelant reçoit l'erreur ty
 
 L'état d'une ligne (stock, prix, production, références, sensibilités, couverture, période, prochaine échéance) se déduit des seuls faits enregistrés et figure dans l'instantané et l'empreinte d'état. Le rejeu n'engendre aucune échéance et n'exécute aucune règle.
 
+### 3.6 Précisions apportées par le code (2026-11-27)
+
+- `market.period.due` et `market.flows.applied` sont réservés au composant : leur écriture par un autre chemin est refusée (émetteur non autorisé).
+- Tout fait écrit à un tick traite d'abord les échéances atteintes. Les échecs de règle et les refus survenus à cette occasion sont remis à l'appelant à la prochaine avance du temps ou à la prochaine écriture d'un fait source.
+- Le registre des motifs est une donnée remise au noyau, hors du FactLog ; le rejeu ne le consulte pas.
+- Les stocks sont portés par les lignes de marché, non par le grand livre de `specs/noyau/conservation.md`, faute d'unités de biens déclarées. La conservation est vérifiée sur les faits des flux (MS-T02).
+- Une définition de type privée d'un champ attendu fait refuser le fait (`champs_non_conformes`).
+- L'avance du temps et l'écriture des lignes ne sont ouvertes qu'aux tests : aucun acteur de production n'écrit encore de fait source.
+
 ## 4. Invariants
 
 - **MS-I1** Stocks, flux et prix sont des entiers.

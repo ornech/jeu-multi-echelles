@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.demand.assessed.v1.schema.json",
+  "title": "market.demand.assessed",
+  "description": "The quantity demanded for a period was assessed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "quantity"
+  ],
+  "properties": {
+    "quantity": {
+      "type": "integer",
+      "description": "Quantity demanded."
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.production.set.v1.schema.json",
+  "title": "market.production.set",
+  "description": "The production of a market line changes from the next deadline.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "good",
+    "production"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "production": {
+      "type": "integer",
+      "description": "Quantity produced per period."
+    }
+  }
+}

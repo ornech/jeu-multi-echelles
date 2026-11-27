@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.period.due.v1.schema.json",
+  "title": "market.period.due",
+  "description": "A market line reached a deadline.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "due_price": {
+      "value": "price"
+    },
+    "due_reference_demand": {
+      "value": "reference_demand"
+    },
+    "due_reference_price": {
+      "value": "reference_price"
+    },
+    "due_demand_sensitivity": {
+      "value": "demand_sensitivity"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "good",
+    "price",
+    "reference_demand",
+    "reference_price",
+    "demand_sensitivity"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "price": {
+      "type": "integer",
+      "description": "Displayed price at the deadline."
+    },
+    "reference_demand": {
+      "type": "integer",
+      "description": "Quantity demanded per period at the reference price."
+    },
+    "reference_price": {
+      "type": "integer",
+      "description": "Price at which the reference demand holds."
+    },
+    "demand_sensitivity": {
+      "type": "integer",
+      "description": "Fall of the demand for a price gap, per mille."
+    }
+  }
+}
