@@ -14,8 +14,8 @@ mod tests;
 
 pub use error::{Cause, LoadError, Location};
 pub use facts::build_facts;
-pub use sources::{Layout, Sources, Table, read_sources};
-pub use time::{TimeParameters, read_time};
+pub use sources::{Layout, Sources, Table, read_schemas, read_sources};
+pub use time::{TimeParameters, check_time, read_time};
 pub use validate::validate;
 
 use kernel::Kernel;

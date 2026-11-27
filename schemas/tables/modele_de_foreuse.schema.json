@@ -43,6 +43,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {
     "consommer_pieces": "valeur_sourcee",
     "durer_entre_pannes": "valeur_sourcee",

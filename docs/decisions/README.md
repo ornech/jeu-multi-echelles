@@ -116,3 +116,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-donnees-du-monde-dans-postgresql.md | Catalogue, monde de référence et marché dans PostgreSQL, alimentés depuis des fichiers (modifie aucune-donnee-du-monde §4) | proposée |
 | 2026-11-27-marche-de-depart-a-l-amorcage.md | Le marché de départ entre au lancement ; départ déséquilibré (modifie aucune-donnee-du-monde, amorçage) | proposée |
 | 2026-11-27-reports-avant-porte-g2.md | Courbes avant G2 ; cohortes, Monte-Carlo et convertisseur de format après G2 | proposée |
+| 2026-11-27-dependances-du-stockage-du-monde.md | Dépendances du crate world_db : postgres et sha2 | proposée |

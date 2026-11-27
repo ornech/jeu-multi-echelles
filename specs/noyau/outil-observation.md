@@ -34,6 +34,8 @@ Hors périmètre : courbes (version 2, section 8), injection de faits du monde (
 
 Commande : `cargo run -p observer -- --data <racine> --intents <liste> --out <page>`.
 
+Depuis le 2026-11-27, les données du monde sont lues dans la base, ou dans les fichiers avec `--from-files` (`specs/noyau/stockage-du-monde-postgresql.md`, section 3.3).
+
 ### 3.1 Liste d'intentions
 
 Un tableau JSON. Chaque élément reprend la forme `intent` du message `intent.submit` (`specs/noyau/squelette-protocole.md`, section 3), avec le tick et le personnage que le serveur fournirait. C'est une entrée d'outil : elle ne sert pas de format de données du monde sans une décision.

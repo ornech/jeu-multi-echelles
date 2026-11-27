@@ -22,6 +22,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {},
   "x-unique": []
 }

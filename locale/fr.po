@@ -198,6 +198,9 @@ msgstr "non"
 msgid "observer.error.world"
 msgstr "Le monde n'a pas pu être chargé : {cause} {location}"
 
+msgid "observer.error.database"
+msgstr "La base du monde ne peut pas être lue : {cause} {location}"
+
 msgid "observer.error.intents_unreadable"
 msgstr "La liste d'intentions est illisible ou n'est pas du JSON."
 

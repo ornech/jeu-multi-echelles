@@ -32,6 +32,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {
     "classer_en": "categorie_d_entree",
     "consigner_selon": "version_de_modele_de_robot"

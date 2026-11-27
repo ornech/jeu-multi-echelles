@@ -29,6 +29,7 @@ class RuleTests(unittest.TestCase):
         s = self.schema(row("T", "id t", "!", nature="primary_key"))
         self.assertEqual(s["properties"]["id"], {"type": "integer", "minimum": 0})
         self.assertEqual(s["required"], ["id"])
+        self.assertEqual(s["x-primary-key"], ["id"])
         self.assertFalse(s["additionalProperties"])
 
     def test_mandatory_foreign_key_is_required_and_optional_one_accepts_null(self):

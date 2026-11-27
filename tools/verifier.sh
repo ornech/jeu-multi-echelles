@@ -172,4 +172,7 @@ python3 tools/build_mld.py --check || { echo "ECHEC MLD : régénérer avec pyth
 # 6. Table schemas: schemas/tables/ must match what tools/build_table_schemas.py produces from the MLD.
 python3 tools/build_table_schemas.py --check || { echo "ECHEC schémas de table : régénérer avec python3 tools/build_table_schemas.py"; exit 1; }
 
+# 7. World SQL definition: schemas/sql/monde.sql must match the table schemas (WD-T07). No server is needed.
+python3 tools/build_world_sql.py --check || { echo "ECHEC définition SQL : régénérer avec python3 tools/build_world_sql.py"; exit 1; }
+
 echo "Vérification complète : OK"

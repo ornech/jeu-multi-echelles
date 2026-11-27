@@ -27,6 +27,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {
     "decrire_parametre": "type_affirmable"
   },

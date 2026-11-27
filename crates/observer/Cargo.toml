@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 kernel = { path = "../kernel" }
 world = { path = "../world" }
+world_db = { path = "../world_db" }
 po_catalog = { path = "../po_catalog" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"

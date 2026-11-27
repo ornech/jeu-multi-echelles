@@ -23,6 +23,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {
     "prevoir_systeme": "type_de_vaisseau"
   },

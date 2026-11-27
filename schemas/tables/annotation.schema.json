@@ -32,6 +32,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {
     "annoter": "entree",
     "rediger_annotation": "personnage"

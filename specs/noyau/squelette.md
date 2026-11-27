@@ -149,7 +149,7 @@ echo "$DEMO"
 cargo build -p server -p client
 ./target/debug/client keygen --out "$DEMO/device.key"          # affiche la clé publique
 ./target/debug/server enroll --enrolments "$DEMO/enrolments.jsonl" --account compte-test --public-key <clé affichée>
-./target/debug/server run --data . --listen 127.0.0.1:8443 \
+./target/debug/server run --data . --from-files --listen 127.0.0.1:8443 \
   --enrolments "$DEMO/enrolments.jsonl" --cert-out "$DEMO/cert.pem"
 ```
 

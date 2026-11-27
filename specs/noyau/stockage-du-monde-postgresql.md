@@ -1,6 +1,6 @@
 # Composant : stockage des données du monde dans PostgreSQL
 
-- Statut : proposée, à valider par JF
+- Statut : validée par JF le 2026-11-27
 - Date : 2026-11-27
 - Porte visée : G2 (préalable à la version 2 de l'outil d'observation)
 - Décision servie : `docs/decisions/2026-11-27-donnees-du-monde-dans-postgresql.md` (proposée)
@@ -83,12 +83,34 @@ Nouveau crate `crates/world_db` (bibliothèque et commande), qui dépend de `cra
 | `pg_world_missing` | schéma `monde` absent |
 | `pg_world_incomplete` | table attendue absente |
 | `value_out_of_range` | entier au-delà de la capacité de `bigint`, à l'import |
+| `pg_query_failed` | ordre refusé par le serveur, désigné par son seul code SQLSTATE (ajouté au codage) |
 
 Les autres refus sont ceux du chargeur. Aucun texte affichable (A12) ; le mot de passe ne figure ni dans un message ni dans un journal d'exécution.
 
 ### 3.6 Mise en place sur un poste
 
-Un compte PostgreSQL non superutilisateur `jdme_world`, propriétaire des bases `jdme_world` (jeu) et `jdme_world_test` (tests) ; configuration en droits 0600. Les commandes, à copier-coller, sont fournies avec le code.
+Un compte PostgreSQL non superutilisateur `jdme_world`, propriétaire des bases `jdme_world` (jeu) et `jdme_world_test` (tests) ; configuration en droits 0600. À copier-coller depuis la racine du dépôt, une seule fois :
+
+```bash
+PW=$(openssl rand -hex 24)
+printf "create role jdme_world login password '%s';\n" "$PW" | sudo -u postgres psql -q
+sudo -u postgres createdb -O jdme_world jdme_world
+sudo -u postgres createdb -O jdme_world jdme_world_test
+mkdir -p ~/.config/jdme
+for DB in world:jdme_world world-test:jdme_world_test; do
+  ( umask 077; printf '{"host":"127.0.0.1","port":5432,"dbname":"%s","user":"jdme_world","password":"%s"}\n' "${DB#*:}" "$PW" > ~/.config/jdme/"${DB%:*}".json )
+done
+unset PW
+```
+
+Puis, à chaque modification des fichiers de données :
+
+```bash
+cargo run -p world_db -- import --data .
+cargo run -p world_db -- check --data .
+```
+
+Tests qui demandent la base : `cargo test -p world_db -- --ignored`.
 
 ## 4. Invariants
 

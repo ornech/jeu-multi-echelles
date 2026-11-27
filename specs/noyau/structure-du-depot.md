@@ -39,6 +39,7 @@ crates/
   g1_bench/                # crate de banc G1, séparé ; dépend du noyau, jamais l'inverse
     Cargo.toml
     src/main.rs
+  world_db/                # données du monde dans PostgreSQL (specs/noyau/stockage-du-monde-postgresql.md) ; ni le noyau ni le chargeur n'en dépendent
 tests/
   negative/                # fichiers volontairement fautifs, hors de tout crate (Q3)
   tools/                   # vérifications de structure (scripts ou tests), commandes explicites

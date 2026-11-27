@@ -118,7 +118,7 @@ impl LoadError {
         }
     }
 
-    pub(crate) fn at(cause: Cause, file: &str, line: Option<usize>, column: Option<&str>) -> Self {
+    pub fn at(cause: Cause, file: &str, line: Option<usize>, column: Option<&str>) -> Self {
         LoadError {
             cause,
             location: Some(Location {

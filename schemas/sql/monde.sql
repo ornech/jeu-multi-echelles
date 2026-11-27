@@ -1,0 +1,596 @@
+-- Engendré par tools/build_world_sql.py depuis schemas/tables/, ne pas modifier.
+
+create schema monde;
+
+create table monde."alarme" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "niveau" text check (length("niveau") > 0),
+  "tick" text check (length("tick") > 0),
+  "concerner" bigint not null check ("concerner" >= 0),
+  primary key ("id")
+);
+
+create table monde."annotation" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "note" text check (length("note") > 0),
+  "tick" text check (length("tick") > 0),
+  "annoter" bigint not null check ("annoter" >= 0),
+  "rediger_annotation" bigint not null check ("rediger_annotation" >= 0),
+  primary key ("id")
+);
+
+create table monde."asteroide" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  "classe_spectrale" text check (length("classe_spectrale") > 0),
+  "contenir_reserve" text not null check (length("contenir_reserve") > 0),
+  primary key ("id")
+);
+
+create table monde."bien" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "code" bigint check ("code" >= 0),
+  "designation" text check (length("designation") > 0),
+  "unite" text check (length("unite") > 0),
+  primary key ("id")
+);
+
+create table monde."categorie_d_entree" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  primary key ("id")
+);
+
+create table monde."composant" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "etat" text check (length("etat") > 0),
+  "deposer_composant" bigint check ("deposer_composant" >= 0),
+  "installer_modele" text not null check (length("installer_modele") > 0),
+  "integrer_composant" bigint check ("integrer_composant" >= 0),
+  primary key ("id")
+);
+
+create table monde."emporter" (
+  "rang" bigint not null check ("rang" >= 0),
+  "systeme_prevu" text not null check (length("systeme_prevu") > 0),
+  "modele_d_equipement" text not null check (length("modele_d_equipement") > 0),
+  "quantite" bigint check ("quantite" >= 0),
+  primary key ("systeme_prevu", "modele_d_equipement")
+);
+
+create table monde."entree" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "categorie" text check (length("categorie") > 0),
+  "contenu" text check (length("contenu") > 0),
+  "tick" text check (length("tick") > 0),
+  "contenir_entree" bigint not null check ("contenir_entree" >= 0),
+  "ecrire_personnage" bigint check ("ecrire_personnage" >= 0),
+  "ecrire_robot" bigint check ("ecrire_robot" >= 0),
+  primary key ("id")
+);
+
+create table monde."equipage" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "preter_allegeance_equipage" bigint check ("preter_allegeance_equipage" >= 0),
+  primary key ("id")
+);
+
+create table monde."etre_affirmable" (
+  "rang" bigint not null check ("rang" >= 0),
+  "type_affirmable" text not null check (length("type_affirmable") > 0),
+  "categorie_d_entree" text not null check (length("categorie_d_entree") > 0),
+  primary key ("type_affirmable", "categorie_d_entree")
+);
+
+create table monde."interface" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "equiper_lieu" bigint check ("equiper_lieu" >= 0),
+  "etre_d_un_type_d_interface" text not null check (length("etre_d_un_type_d_interface") > 0),
+  primary key ("id")
+);
+
+create table monde."journal" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "detenir_droits" bigint not null check ("detenir_droits" >= 0),
+  "placer_original" bigint not null check ("placer_original" >= 0),
+  primary key ("id"),
+  unique ("detenir_droits"),
+  unique ("placer_original")
+);
+
+create table monde."lieu" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "nom" text check (length("nom") > 0),
+  "etablissement" text check (length("etablissement") > 0),
+  "quartier" text check (length("quartier") > 0),
+  "archetype" text check (length("archetype") > 0),
+  "contenir_lieu" bigint check ("contenir_lieu" >= 0),
+  "posseder_lieu_par_organisation" bigint check ("posseder_lieu_par_organisation" >= 0),
+  "posseder_lieu_par_personnage" bigint check ("posseder_lieu_par_personnage" >= 0),
+  primary key ("id")
+);
+
+create table monde."ligne_de_marche" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "stock_initial" bigint check ("stock_initial" >= 0),
+  "prix_initial" bigint check ("prix_initial" >= 0),
+  "production_par_periode" bigint check ("production_par_periode" >= 0),
+  "duree_de_periode" bigint check ("duree_de_periode" >= 0),
+  "premiere_echeance" bigint check ("premiere_echeance" >= 0),
+  "consommation_de_reference" bigint check ("consommation_de_reference" >= 0),
+  "prix_de_reference" bigint check ("prix_de_reference" >= 0),
+  "sensibilite_de_la_consommation" bigint check ("sensibilite_de_la_consommation" >= 0),
+  "couverture" bigint check ("couverture" >= 0),
+  "sensibilite_du_prix" bigint check ("sensibilite_du_prix" >= 0),
+  "porter_sur_bien" text not null check (length("porter_sur_bien") > 0),
+  "tenir_marche" bigint not null check ("tenir_marche" >= 0),
+  primary key ("id")
+);
+
+create table monde."memoire" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "se_trouver_memoire" bigint check ("se_trouver_memoire" >= 0),
+  primary key ("id")
+);
+
+create table monde."modele_d_equipement" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  "categorie_de_systeme" text check (length("categorie_de_systeme") > 0),
+  "etat_initial" text check (length("etat_initial") > 0),
+  primary key ("id")
+);
+
+create table monde."modele_de_foreuse" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  "consommer_pieces" text not null check (length("consommer_pieces") > 0),
+  "durer_entre_pannes" text not null check (length("durer_entre_pannes") > 0),
+  "durer_reparation" text not null check (length("durer_reparation") > 0),
+  "multiplier_fiabilite" text not null check (length("multiplier_fiabilite") > 0),
+  "rendre" text not null check (length("rendre") > 0),
+  primary key ("id")
+);
+
+create table monde."modele_de_mine" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  "stocker_jours" text not null check (length("stocker_jours") > 0),
+  "equiper_mine" text not null check (length("equiper_mine") > 0),
+  primary key ("id")
+);
+
+create table monde."modele_de_robot" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  primary key ("id")
+);
+
+create table monde."motif_de_creation" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  "admis_en_genese" bigint check ("admis_en_genese" >= 0),
+  primary key ("id")
+);
+
+create table monde."organisation" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "type" text check (length("type") > 0),
+  "regir_organisation" bigint not null check ("regir_organisation" >= 0),
+  primary key ("id"),
+  unique ("regir_organisation")
+);
+
+create table monde."parametre_affirmable" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "nom" text check (length("nom") > 0),
+  "nature" text check (length("nature") > 0),
+  "decrire_parametre" text not null check (length("decrire_parametre") > 0),
+  primary key ("id")
+);
+
+create table monde."parametre_de_message" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "nom" text check (length("nom") > 0),
+  "source" text check (length("source") > 0),
+  "definir_message" text not null check (length("definir_message") > 0),
+  primary key ("id")
+);
+
+create table monde."personnage" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "nom" text check (length("nom") > 0),
+  "statut" text check (length("statut") > 0),
+  "etat" text check (length("etat") > 0),
+  "appartenir_equipage" bigint check ("appartenir_equipage" >= 0),
+  "capturer_par_organisation" bigint check ("capturer_par_organisation" >= 0),
+  "capturer_par_equipage" bigint check ("capturer_par_equipage" >= 0),
+  "controler" text check (length("controler") > 0),
+  "detenir_autorite_organisation" bigint check ("detenir_autorite_organisation" >= 0),
+  "detenir_autorite_organisation_fonction" text check (length("detenir_autorite_organisation_fonction") > 0),
+  "detenir_autorite_organisation_duree" text check (length("detenir_autorite_organisation_duree") > 0),
+  "detenir_autorite_equipage" bigint check ("detenir_autorite_equipage" >= 0),
+  "detenir_autorite_equipage_fonction" text check (length("detenir_autorite_equipage_fonction") > 0),
+  "detenir_autorite_equipage_duree" text check (length("detenir_autorite_equipage_duree") > 0),
+  "preter_allegeance_personnage" bigint check ("preter_allegeance_personnage" >= 0),
+  "se_trouver_personnage" bigint not null check ("se_trouver_personnage" >= 0),
+  primary key ("id"),
+  unique ("controler")
+);
+
+create table monde."piece" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "type" text check (length("type") > 0),
+  "contenu" text check (length("contenu") > 0),
+  "joindre_piece" bigint not null check ("joindre_piece" >= 0),
+  primary key ("id")
+);
+
+create table monde."regle_de_consignation" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "type_de_fait" text check (length("type_de_fait") > 0),
+  "identifiant_de_message" text check (length("identifiant_de_message") > 0),
+  "classer_en" text not null check (length("classer_en") > 0),
+  "consigner_selon" text not null check (length("consigner_selon") > 0),
+  primary key ("id")
+);
+
+create table monde."relier" (
+  "rang" bigint not null check ("rang" >= 0),
+  "interface" bigint not null check ("interface" >= 0),
+  "interface_2" bigint not null check ("interface_2" >= 0),
+  primary key ("interface", "interface_2")
+);
+
+create table monde."robot" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "modules" text check (length("modules") > 0),
+  "installer_version" text not null check (length("installer_version") > 0),
+  "installer_version_tick_d_installation" bigint check ("installer_version_tick_d_installation" >= 0),
+  "porter_memoire" bigint check ("porter_memoire" >= 0),
+  "servir_journal" bigint not null check ("servir_journal" >= 0),
+  "servir_journal_date_de_synchronisation" text check (length("servir_journal_date_de_synchronisation") > 0),
+  "se_trouver_robot" bigint not null check ("se_trouver_robot" >= 0),
+  "equiper_robot" bigint not null check ("equiper_robot" >= 0),
+  primary key ("id"),
+  unique ("porter_memoire"),
+  unique ("servir_journal"),
+  unique ("equiper_robot")
+);
+
+create table monde."segment_trajectoire" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "tick_de_debut" text check (length("tick_de_debut") > 0),
+  "etat_cinematique" text check (length("etat_cinematique") > 0),
+  "manœuvre" text check (length("manœuvre") > 0),
+  "en_vol" bigint check ("en_vol" >= 0),
+  "suivre" bigint not null check ("suivre" >= 0),
+  primary key ("id"),
+  unique ("en_vol")
+);
+
+create table monde."source_de_pieces" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  "approvisionner" text not null check (length("approvisionner") > 0),
+  primary key ("id")
+);
+
+create table monde."statuts" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "chef" text check (length("chef") > 0),
+  "interim" text check (length("interim") > 0),
+  "succession" text check (length("succession") > 0),
+  "admission" text check (length("admission") > 0),
+  "revision" text check (length("revision") > 0),
+  primary key ("id")
+);
+
+create table monde."systeme" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "comprendre_systeme" bigint not null check ("comprendre_systeme" >= 0),
+  "concretiser_systeme" text not null check (length("concretiser_systeme") > 0),
+  primary key ("id")
+);
+
+create table monde."systeme_prevu" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "categorie_de_systeme" text check (length("categorie_de_systeme") > 0),
+  "prevoir_systeme" text not null check (length("prevoir_systeme") > 0),
+  primary key ("id")
+);
+
+create table monde."type_affirmable" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  primary key ("id")
+);
+
+create table monde."type_d_interface" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  primary key ("id")
+);
+
+create table monde."type_de_vaisseau" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text check (length("designation") > 0),
+  primary key ("id")
+);
+
+create table monde."vaisseau" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "identite_permanente" text check (length("identite_permanente") > 0),
+  "nom" text check (length("nom") > 0),
+  "pavillon" text check (length("pavillon") > 0),
+  "amarrer" bigint check ("amarrer" >= 0),
+  "commander" bigint check ("commander" >= 0),
+  "constituer_lieu" bigint not null check ("constituer_lieu" >= 0),
+  "exploiter" bigint check ("exploiter" >= 0),
+  "posseder_par_organisation" bigint check ("posseder_par_organisation" >= 0),
+  "posseder_par_personnage" bigint check ("posseder_par_personnage" >= 0),
+  "etre_de_type" text not null check (length("etre_de_type") > 0),
+  primary key ("id"),
+  unique ("constituer_lieu"),
+  unique ("exploiter")
+);
+
+create table monde."valeur_sourcee" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "valeur" bigint check ("valeur" >= 0),
+  "unite" text check (length("unite") > 0),
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
+  primary key ("id")
+);
+
+create table monde."version_de_modele_de_robot" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "numero_de_version" bigint check ("numero_de_version" >= 0),
+  "versionner" text not null check (length("versionner") > 0),
+  primary key ("id")
+);
+
+create table monde."parametre" (
+  "nom" text primary key,
+  "contenu" json not null
+);
+
+create table monde."import" (
+  "fichier" text primary key,
+  "empreinte" text not null
+);
+
+alter table monde."alarme" add foreign key ("concerner")
+  references monde."composant" ("id") deferrable initially deferred;
+
+alter table monde."annotation" add foreign key ("annoter")
+  references monde."entree" ("id") deferrable initially deferred;
+
+alter table monde."annotation" add foreign key ("rediger_annotation")
+  references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."asteroide" add foreign key ("contenir_reserve")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."composant" add foreign key ("deposer_composant")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."composant" add foreign key ("installer_modele")
+  references monde."modele_d_equipement" ("id") deferrable initially deferred;
+
+alter table monde."composant" add foreign key ("integrer_composant")
+  references monde."systeme" ("id") deferrable initially deferred;
+
+alter table monde."emporter" add foreign key ("systeme_prevu")
+  references monde."systeme_prevu" ("id") deferrable initially deferred;
+
+alter table monde."emporter" add foreign key ("modele_d_equipement")
+  references monde."modele_d_equipement" ("id") deferrable initially deferred;
+
+alter table monde."entree" add foreign key ("contenir_entree")
+  references monde."journal" ("id") deferrable initially deferred;
+
+alter table monde."entree" add foreign key ("ecrire_personnage")
+  references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."entree" add foreign key ("ecrire_robot")
+  references monde."robot" ("id") deferrable initially deferred;
+
+alter table monde."equipage" add foreign key ("preter_allegeance_equipage")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."etre_affirmable" add foreign key ("type_affirmable")
+  references monde."type_affirmable" ("id") deferrable initially deferred;
+
+alter table monde."etre_affirmable" add foreign key ("categorie_d_entree")
+  references monde."categorie_d_entree" ("id") deferrable initially deferred;
+
+alter table monde."interface" add foreign key ("equiper_lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."interface" add foreign key ("etre_d_un_type_d_interface")
+  references monde."type_d_interface" ("id") deferrable initially deferred;
+
+alter table monde."journal" add foreign key ("detenir_droits")
+  references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."journal" add foreign key ("placer_original")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."lieu" add foreign key ("contenir_lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."lieu" add foreign key ("posseder_lieu_par_organisation")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."lieu" add foreign key ("posseder_lieu_par_personnage")
+  references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."ligne_de_marche" add foreign key ("porter_sur_bien")
+  references monde."bien" ("id") deferrable initially deferred;
+
+alter table monde."ligne_de_marche" add foreign key ("tenir_marche")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."memoire" add foreign key ("se_trouver_memoire")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."modele_de_foreuse" add foreign key ("consommer_pieces")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."modele_de_foreuse" add foreign key ("durer_entre_pannes")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."modele_de_foreuse" add foreign key ("durer_reparation")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."modele_de_foreuse" add foreign key ("multiplier_fiabilite")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."modele_de_foreuse" add foreign key ("rendre")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."modele_de_mine" add foreign key ("stocker_jours")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."modele_de_mine" add foreign key ("equiper_mine")
+  references monde."modele_de_foreuse" ("id") deferrable initially deferred;
+
+alter table monde."organisation" add foreign key ("regir_organisation")
+  references monde."statuts" ("id") deferrable initially deferred;
+
+alter table monde."parametre_affirmable" add foreign key ("decrire_parametre")
+  references monde."type_affirmable" ("id") deferrable initially deferred;
+
+alter table monde."parametre_de_message" add foreign key ("definir_message")
+  references monde."regle_de_consignation" ("id") deferrable initially deferred;
+
+alter table monde."personnage" add foreign key ("appartenir_equipage")
+  references monde."equipage" ("id") deferrable initially deferred;
+
+alter table monde."personnage" add foreign key ("capturer_par_organisation")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."personnage" add foreign key ("capturer_par_equipage")
+  references monde."equipage" ("id") deferrable initially deferred;
+
+alter table monde."personnage" add foreign key ("detenir_autorite_organisation")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."personnage" add foreign key ("detenir_autorite_equipage")
+  references monde."equipage" ("id") deferrable initially deferred;
+
+alter table monde."personnage" add foreign key ("preter_allegeance_personnage")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."personnage" add foreign key ("se_trouver_personnage")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."piece" add foreign key ("joindre_piece")
+  references monde."journal" ("id") deferrable initially deferred;
+
+alter table monde."regle_de_consignation" add foreign key ("classer_en")
+  references monde."categorie_d_entree" ("id") deferrable initially deferred;
+
+alter table monde."regle_de_consignation" add foreign key ("consigner_selon")
+  references monde."version_de_modele_de_robot" ("id") deferrable initially deferred;
+
+alter table monde."relier" add foreign key ("interface")
+  references monde."interface" ("id") deferrable initially deferred;
+
+alter table monde."relier" add foreign key ("interface_2")
+  references monde."interface" ("id") deferrable initially deferred;
+
+alter table monde."robot" add foreign key ("installer_version")
+  references monde."version_de_modele_de_robot" ("id") deferrable initially deferred;
+
+alter table monde."robot" add foreign key ("porter_memoire")
+  references monde."memoire" ("id") deferrable initially deferred;
+
+alter table monde."robot" add foreign key ("servir_journal")
+  references monde."journal" ("id") deferrable initially deferred;
+
+alter table monde."robot" add foreign key ("se_trouver_robot")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."robot" add foreign key ("equiper_robot")
+  references monde."interface" ("id") deferrable initially deferred;
+
+alter table monde."segment_trajectoire" add foreign key ("en_vol")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."segment_trajectoire" add foreign key ("suivre")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."source_de_pieces" add foreign key ("approvisionner")
+  references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."systeme" add foreign key ("comprendre_systeme")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."systeme" add foreign key ("concretiser_systeme")
+  references monde."systeme_prevu" ("id") deferrable initially deferred;
+
+alter table monde."systeme_prevu" add foreign key ("prevoir_systeme")
+  references monde."type_de_vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("amarrer")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("commander")
+  references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("constituer_lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("exploiter")
+  references monde."equipage" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("posseder_par_organisation")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("posseder_par_personnage")
+  references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("etre_de_type")
+  references monde."type_de_vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."version_de_modele_de_robot" add foreign key ("versionner")
+  references monde."modele_de_robot" ("id") deferrable initially deferred;

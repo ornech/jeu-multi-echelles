@@ -98,8 +98,9 @@ fn read_tables(
     Ok(tables)
 }
 
-/// Reads the schemas, then the catalogue and the world.
-pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
+/// Reads the table schemas of `layout`, by table name. They are a format contract of the
+/// repository, wherever the rows come from.
+pub fn read_schemas(layout: &Layout) -> Result<BTreeMap<String, Value>, LoadError> {
     let mut schemas = BTreeMap::new();
     for path in json_files(&layout.schemas)? {
         let name = table_name(&path)
@@ -108,6 +109,12 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
             .unwrap_or_default();
         schemas.insert(name, read_json(&path)?);
     }
+    Ok(schemas)
+}
+
+/// Reads the schemas, then the catalogue and the world.
+pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
+    let schemas = read_schemas(layout)?;
     Ok(Sources {
         catalogue: read_tables(&layout.catalogue, "catalogue", &schemas)?,
         world: read_tables(&layout.world, "world", &schemas)?,

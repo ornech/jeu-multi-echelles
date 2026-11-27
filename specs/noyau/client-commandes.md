@@ -31,7 +31,7 @@ target/debug/server enroll --account compte-test --public-key "$PUB" --enrolment
 
 Il faut un dossier neuf : `keygen` n'écrase jamais une clé existante (si `/tmp/demo` existe déjà, le supprimer ou en choisir un autre).
 
-Terminal 1 : `target/debug/server run --data . --enrolments /tmp/demo/enrol.jsonl --cert-out /tmp/demo/cert.der`
+Terminal 1 : `target/debug/server run --data . --from-files --enrolments /tmp/demo/enrol.jsonl --cert-out /tmp/demo/cert.der`
 
 Terminal 2 (`C="target/debug/client --key /tmp/demo/alma.key"`, `L="--trust /tmp/demo/cert.der"`) :
 

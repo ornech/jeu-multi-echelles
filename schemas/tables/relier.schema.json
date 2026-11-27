@@ -19,6 +19,10 @@
   ],
   "additionalProperties": false,
   "x-scope": "world",
+  "x-primary-key": [
+    "interface",
+    "interface_2"
+  ],
   "x-references": {
     "interface": "interface",
     "interface_2": "interface"

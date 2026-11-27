@@ -63,6 +63,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {
     "contenir_lieu": "lieu",
     "posseder_lieu_par_organisation": "organisation",

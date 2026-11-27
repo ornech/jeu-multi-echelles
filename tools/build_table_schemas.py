@@ -8,7 +8,8 @@ Compléments aux règles de la section 3.2 (écarts signalés à JF) :
 - une table du catalogue (CATALOGUE_TABLES) a des identifiants et des clés étrangères en chaînes non vides ;
 - une colonne de clé primaire composite se nomme d'après la table visée (`systeme_prevu`, `modele_d_equipement`), suivie de `_2` si la table est visée deux fois (RELIER) ;
 - les attributs entiers sont listés dans INTEGER_ATTRIBUTES, le TSV n'ayant pas de types ;
-- chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur.
+- chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur, et
+  `x-primary-key` (colonnes de la clé primaire), lu par `tools/build_world_sql.py`.
 """
 
 import json
@@ -79,7 +80,7 @@ def type_for(table, target_is_catalogue_or_text, integer):
 
 
 def build_schema(table, rows):
-    properties, required, references, unique = {}, [], {}, {}
+    properties, required, references, unique, primary = {}, [], {}, {}, []
     composite = any(r["nature"] == "primary_foreign_key" for r in rows)
 
     def add(key, schema, mandatory):
@@ -94,6 +95,7 @@ def build_schema(table, rows):
         if nature == "primary_key":
             kind = {"type": "string", "minLength": 1} if table in CATALOGUE_TABLES else {"type": "integer", "minimum": 0}
             add("id", kind, True)
+            primary.append("id")
         elif nature == "primary_foreign_key":
             target = r["adjacent source"]
             key = ascii_name(target)
@@ -102,6 +104,7 @@ def build_schema(table, rows):
                 rank += 1
                 key = f"{ascii_name(target)}_{rank}"
             add(key, type_for(table, target in CATALOGUE_TABLES, False), True)
+            primary.append(key)
             references[key] = ascii_name(target)
         elif nature in ("foreign_key", "ex_foreign_key"):
             key = ascii_name(r["association name"])
@@ -133,6 +136,7 @@ def build_schema(table, rows):
         "required": required,
         "additionalProperties": False,
         "x-scope": "catalogue" if table in CATALOGUE_TABLES else "world",
+        "x-primary-key": primary,
         "x-references": references,
         "x-unique": [cols for _, cols in sorted(unique.items())],
     }

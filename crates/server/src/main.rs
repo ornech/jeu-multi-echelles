@@ -35,6 +35,8 @@ enum Command {
         /// Repository root holding `data/`, `schemas/` and `regles/`.
         #[arg(long)]
         data: PathBuf,
+        #[command(flatten)]
+        origin: world_db::OriginArgs,
         #[arg(long, default_value = "127.0.0.1:8443")]
         listen: String,
         #[arg(long)]
@@ -55,10 +57,11 @@ fn main() -> ExitCode {
             .map_err(|e| e.to_string()),
         Command::Run {
             data,
+            origin,
             listen,
             enrolments,
             cert_out,
-        } => run(data, listen, enrolments, cert_out),
+        } => run(data, origin.origin(), listen, enrolments, cert_out),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -71,14 +74,15 @@ fn main() -> ExitCode {
 
 fn run(
     data: PathBuf,
+    origin: world_db::Origin,
     listen: String,
     enrolments: PathBuf,
     cert_out: PathBuf,
 ) -> Result<(), String> {
-    let layout = world::Layout::under(&data);
+    let world_data = world_db::read_world(&data, &origin).map_err(|e| e.to_string())?;
     // k and the region tick duration are world data, not options.
-    let time = WorldTime::from(world::read_time(&layout).map_err(|e| format!("{e:?}"))?);
-    let kernel = world::load("r1", &layout).map_err(|e| format!("{e:?}"))?;
+    let time = WorldTime::from(world_data.time);
+    let kernel = world::load_sources("r1", &world_data.sources).map_err(|e| format!("{e:?}"))?;
     // An enrolled account must control a character of the world: otherwise the start is refused.
     let enrolments =
         server::enrollment::load_for_world(&enrolments, &kernel).map_err(|e| e.to_string())?;

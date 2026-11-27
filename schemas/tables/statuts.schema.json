@@ -34,6 +34,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {},
   "x-unique": []
 }

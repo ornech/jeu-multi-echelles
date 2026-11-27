@@ -285,7 +285,12 @@ fn files(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 }
 
 fn command(data: &Path, intents: &Path, out: &Path) -> Output {
+    command_with(data, intents, out, &["--from-files"])
+}
+
+fn command_with(data: &Path, intents: &Path, out: &Path, origin: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_observer"))
+        .args(origin)
         .arg("--data")
         .arg(data)
         .arg("--intents")
@@ -635,5 +640,37 @@ fn an_unusable_input_or_output_gives_a_message_and_no_page() {
     let output = command(&root, &intents, &out);
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("world.not_json"));
+    assert!(!out.exists());
+}
+
+// WD-T10 (specs/noyau/stockage-du-monde-postgresql.md, section 3.3): the two origins exclude
+// each other, and an unreadable database never falls back to the files.
+#[test]
+fn the_database_is_the_default_origin_and_has_no_fallback() {
+    let catalog = Catalog::french();
+    let root = workspace("origin");
+    copy_data(&root);
+    let intents = root.join("intents.json");
+    std::fs::write(&intents, "[]").expect("the list");
+    let out = root.join("page.html");
+    let absent = root.join("absent.json");
+    let absent = absent.to_str().expect("a path");
+
+    let both = ["--from-files", "--pg-config", absent];
+    assert!(!command_with(&root, &intents, &out, &both).status.success());
+
+    let output = command_with(&root, &intents, &out, &["--pg-config", absent]);
+    assert!(!output.status.success());
+    let expected = catalog.render(
+        "observer.error.database",
+        &[
+            ("cause", "pg_config_unreadable".to_owned()),
+            ("location", absent.to_owned()),
+        ],
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr).trim_end(),
+        expected.text.trim_end()
+    );
     assert!(!out.exists());
 }

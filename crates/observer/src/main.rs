@@ -11,6 +11,8 @@ struct Cli {
     /// Root holding the schemas, the catalogue and the reference world.
     #[arg(long)]
     data: PathBuf,
+    #[command(flatten)]
+    origin: world_db::OriginArgs,
     /// Intention list (JSON).
     #[arg(long)]
     intents: PathBuf,
@@ -22,7 +24,8 @@ struct Cli {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let catalog = Catalog::french();
-    match observer::run(&cli.data, &cli.intents, &cli.out, &catalog) {
+    let origin = cli.origin.origin();
+    match observer::run(&cli.data, &origin, &cli.intents, &cli.out, &catalog) {
         Ok(missing) => {
             for id in missing {
                 let warning = catalog.render("observer.warning.missing_translation", &[("id", id)]);

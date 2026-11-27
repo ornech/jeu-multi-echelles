@@ -1453,6 +1453,7 @@ dependencies = [
  "serde",
  "serde_json",
  "world",
+ "world_db",
 ]
 
 [[package]]
@@ -2030,6 +2031,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite",
  "world",
+ "world_db",
 ]
 
 [[package]]
@@ -2836,6 +2838,18 @@ dependencies = [
  "jsonschema",
  "kernel",
  "serde_json",
+]
+
+[[package]]
+name = "world_db"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "kernel",
+ "postgres",
+ "serde_json",
+ "sha2",
+ "world",
 ]
 
 [[package]]

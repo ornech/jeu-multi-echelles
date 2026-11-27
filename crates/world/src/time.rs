@@ -2,6 +2,8 @@
 //! (`data/monde-reference/parametres/temps.json`), checked by a schema, never
 //! command-line options and never constants of the code.
 
+use serde_json::Value;
+
 use crate::error::{Cause, LoadError};
 use crate::sources::{Layout, read_json};
 
@@ -16,18 +18,23 @@ pub struct TimeParameters {
 
 /// Reads and checks `temps.json` of `layout`. Both files must exist: there is no default.
 pub fn read_time(layout: &Layout) -> Result<TimeParameters, LoadError> {
-    let schema = read_json(&layout.parameter_schemas.join("temps.schema.json"))?;
     let file = layout.parameters.join("temps.json");
     let data = read_json(&file)?;
+    check_time(layout, &data, &file.display().to_string())
+}
+
+/// Checks time parameters already read against the schema of `layout`; `file` names their
+/// origin in errors.
+pub fn check_time(layout: &Layout, data: &Value, file: &str) -> Result<TimeParameters, LoadError> {
+    let schema = read_json(&layout.parameter_schemas.join("temps.schema.json"))?;
     let validator =
         jsonschema::draft202012::new(&schema).map_err(|_| LoadError::new(Cause::SchemaInvalid))?;
-    let file = file.display().to_string();
-    if let Some(e) = validator.iter_errors(&data).next() {
+    if let Some(e) = validator.iter_errors(data).next() {
         let path = e.instance_path().to_string();
         let col = path.trim_start_matches('/');
         return Err(LoadError::at(
             Cause::SchemaViolation,
-            &file,
+            file,
             None,
             (!col.is_empty()).then_some(col),
         ));
@@ -35,7 +42,7 @@ pub fn read_time(layout: &Layout) -> Result<TimeParameters, LoadError> {
     let number = |key: &str| {
         data[key]
             .as_u64()
-            .ok_or_else(|| LoadError::at(Cause::FactMalformed, &file, None, Some(key)))
+            .ok_or_else(|| LoadError::at(Cause::FactMalformed, file, None, Some(key)))
     };
     Ok(TimeParameters {
         k: number("k")?,

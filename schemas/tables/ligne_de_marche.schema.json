@@ -64,6 +64,9 @@
   ],
   "additionalProperties": false,
   "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
   "x-references": {
     "porter_sur_bien": "bien",
     "tenir_marche": "lieu"
