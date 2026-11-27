@@ -12,6 +12,10 @@ ASTÉROÏDE	id astéroïde	!		primary_key	True
 ASTÉROÏDE	désignation			normal_attribute	False					
 ASTÉROÏDE	classe spectrale			normal_attribute	False					
 ASTÉROÏDE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	CONTENIR_RÉSERVE		
+BIEN	id bien	!		primary_key	True					
+BIEN	code			normal_attribute	False					
+BIEN	désignation			normal_attribute	False					
+BIEN	unité			normal_attribute	False					
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
 COMPOSANT	id composant	!		primary_key	True					
@@ -47,6 +51,19 @@ LIEU	archétype			normal_attribute	False
 LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU		
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_LIEU_PAR_ORGANISATION		
 LIEU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_LIEU_PAR_PERSONNAGE		
+LIGNE_DE_MARCHÉ	id ligne de marché	!		primary_key	True					
+LIGNE_DE_MARCHÉ	stock initial			normal_attribute	False					
+LIGNE_DE_MARCHÉ	prix initial			normal_attribute	False					
+LIGNE_DE_MARCHÉ	production par période			normal_attribute	False					
+LIGNE_DE_MARCHÉ	durée de période			normal_attribute	False					
+LIGNE_DE_MARCHÉ	première échéance			normal_attribute	False					
+LIGNE_DE_MARCHÉ	consommation de référence			normal_attribute	False					
+LIGNE_DE_MARCHÉ	prix de référence			normal_attribute	False					
+LIGNE_DE_MARCHÉ	sensibilité de la consommation			normal_attribute	False					
+LIGNE_DE_MARCHÉ	couverture			normal_attribute	False					
+LIGNE_DE_MARCHÉ	sensibilité du prix			normal_attribute	False					
+LIGNE_DE_MARCHÉ	id bien	!		foreign_key	False	BIEN	BIEN	PORTER_SUR_BIEN		
+LIGNE_DE_MARCHÉ	id lieu	!		foreign_key	False	LIEU	LIEU	TENIR_MARCHÉ		
 MÉMOIRE	id mémoire	!		primary_key	True					
 MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
 MODÈLE_DE_FOREUSE	id modèle de foreuse	!		primary_key	True					

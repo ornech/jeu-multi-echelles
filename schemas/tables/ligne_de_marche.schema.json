@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ligne_de_marche",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stock_initial": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "prix_initial": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "production_par_periode": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duree_de_periode": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "premiere_echeance": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "consommation_de_reference": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "prix_de_reference": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sensibilite_de_la_consommation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "couverture": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sensibilite_du_prix": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "porter_sur_bien": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenir_marche": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "porter_sur_bien",
+    "tenir_marche"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-references": {
+    "porter_sur_bien": "bien",
+    "tenir_marche": "lieu"
+  },
+  "x-unique": []
+}

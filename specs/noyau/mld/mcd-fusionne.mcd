@@ -3,6 +3,7 @@
 ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
+BIEN: id bien, code, désignation, unité
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
 COMPOSANT: id composant, état
 ENTRÉE: id entrée, catégorie, contenu, tick
@@ -10,6 +11,7 @@ INTERFACE: id interface
 JOUEUR: id compte
 JOURNAL: id journal
 LIEU: id lieu, nom, établissement, quartier, archétype
+LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix
 MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation
 MODÈLE_DE_MINE: id modèle de mine, désignation
 MODÈLE_DE_ROBOT: id modèle de robot, désignation
@@ -72,6 +74,7 @@ JOINDRE_PIÈCE, 11 PIÈCE, 0N JOURNAL
 MULTIPLIER_FIABILITÉ, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 PLACER_ORIGINAL, 11 JOURNAL, 01 VAISSEAU
 PORTER_MÉMOIRE, 01 MÉMOIRE, 01 ROBOT
+PORTER_SUR_BIEN, 11 LIGNE_DE_MARCHÉ, 0N BIEN
 POSSÉDER_LIEU_PAR_ORGANISATION, 01 LIEU, 0N ORGANISATION
 POSSÉDER_LIEU_PAR_PERSONNAGE, 01 LIEU, 0N PERSONNAGE
 POSSÉDER_PAR_ORGANISATION, 01 VAISSEAU, 0N ORGANISATION
@@ -89,6 +92,7 @@ SE_TROUVER_PERSONNAGE, 11 PERSONNAGE, 0N LIEU
 SE_TROUVER_ROBOT, 11 ROBOT, 0N LIEU
 STOCKER_JOURS, 11 MODÈLE_DE_MINE, 0N VALEUR_SOURCÉE
 SUIVRE, 11 SEGMENT_TRAJECTOIRE, 0N VAISSEAU
+TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
 VERSIONNER, 11 VERSION_DE_MODÈLE_DE_ROBOT, 0N MODÈLE_DE_ROBOT
 ÉCRIRE_PERSONNAGE, 01 ENTRÉE, 0N PERSONNAGE
 ÉCRIRE_ROBOT, 01 ENTRÉE, 0N ROBOT

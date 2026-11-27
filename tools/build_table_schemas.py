@@ -7,7 +7,7 @@ sans option, le script les réécrit.
 Compléments aux règles de la section 3.2 (écarts signalés à JF) :
 - une table du catalogue (CATALOGUE_TABLES) a des identifiants et des clés étrangères en chaînes non vides ;
 - une colonne de clé primaire composite se nomme d'après la table visée (`systeme_prevu`, `modele_d_equipement`), suivie de `_2` si la table est visée deux fois (RELIER) ;
-- trois attributs sont des entiers (INTEGER_ATTRIBUTES), le TSV n'ayant pas de types ;
+- les attributs entiers sont listés dans INTEGER_ATTRIBUTES, le TSV n'ayant pas de types ;
 - chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur.
 """
 
@@ -26,6 +26,7 @@ CATALOGUE_TABLES = {
     "PARAMÈTRE_AFFIRMABLE", "PARAMÈTRE_DE_MESSAGE", "RÈGLE_DE_CONSIGNATION", "SYSTÈME_PRÉVU",
     "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
+    "BIEN",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -34,6 +35,17 @@ INTEGER_ATTRIBUTES = {
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
     ("VALEUR_SOURCÉE", "valeur"),
+    ("BIEN", "code"),
+    ("LIGNE_DE_MARCHÉ", "stock initial"),
+    ("LIGNE_DE_MARCHÉ", "prix initial"),
+    ("LIGNE_DE_MARCHÉ", "production par période"),
+    ("LIGNE_DE_MARCHÉ", "durée de période"),
+    ("LIGNE_DE_MARCHÉ", "première échéance"),
+    ("LIGNE_DE_MARCHÉ", "consommation de référence"),
+    ("LIGNE_DE_MARCHÉ", "prix de référence"),
+    ("LIGNE_DE_MARCHÉ", "sensibilité de la consommation"),
+    ("LIGNE_DE_MARCHÉ", "couverture"),
+    ("LIGNE_DE_MARCHÉ", "sensibilité du prix"),
 }
 
 
