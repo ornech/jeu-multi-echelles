@@ -43,13 +43,18 @@ fn config(target: &Target) -> Result<PgConfig, DbError> {
 fn run(command: Command) -> Result<bool, DbError> {
     match command {
         Command::Import(target) => {
-            world_db::import(&config(&target)?, &target.data)?;
+            for notice in world_db::import(&config(&target)?, &target.data)? {
+                eprintln!("{notice}");
+            }
             Ok(true)
         }
         Command::Check(target) => {
             let drifts = world_db::check(&config(&target)?, &target.data)?;
             for drift in &drifts {
                 eprintln!("{} {}", drift.kind.code(), drift.file);
+            }
+            for notice in world_db::file_notices(&target.data) {
+                eprintln!("{notice}");
             }
             Ok(drifts.is_empty())
         }

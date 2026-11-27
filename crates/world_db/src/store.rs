@@ -5,7 +5,7 @@ use std::path::Path;
 
 use postgres::{Client, IsolationLevel, Transaction};
 use serde_json::Value;
-use world::{Cause, Layout, LoadError, Sources, Table};
+use world::{Cause, Layout, LoadError, Notice, Sources, Table};
 
 use crate::config::PgConfig;
 use crate::error::DbError;
@@ -62,7 +62,8 @@ fn check_range(sources: &Sources) -> Result<(), DbError> {
 
 /// Rebuilds the `monde` schema from the files under `root`, in one transaction. The files are
 /// first checked as a loading would check them: refused data never reaches the database (WD-I3).
-pub fn import(config: &PgConfig, root: &Path) -> Result<(), DbError> {
+/// Returns what the loading leaves out of the imported data.
+pub fn import(config: &PgConfig, root: &Path) -> Result<Vec<Notice>, DbError> {
     let layout = Layout::under(root);
     let sources = world::read_sources(&layout)?;
     check_range(&sources)?;
@@ -94,7 +95,18 @@ pub fn import(config: &PgConfig, root: &Path) -> Result<(), DbError> {
         )?;
     }
     transaction.commit()?;
-    Ok(())
+    Ok(world::notices(&sources))
+}
+
+/// What a loading leaves out of the files under `root`; nothing for data a loading refuses, which
+/// the drift of the files already shows.
+pub fn file_notices(root: &Path) -> Vec<Notice> {
+    match world::read_sources(&Layout::under(root)) {
+        Ok(sources) if world::load_sources(CHECK_REGION, &sources).is_ok() => {
+            world::notices(&sources)
+        }
+        _ => Vec::new(),
+    }
 }
 
 /// `name` comes from a table schema of the repository: the loader refuses any other file.

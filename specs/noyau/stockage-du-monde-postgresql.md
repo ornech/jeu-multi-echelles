@@ -43,8 +43,9 @@ Hors périmètre : support durable du FactLog, données astronomiques, installat
 | clé primaire (`x-primary-key`, ajoutée au générateur de schémas) | `primary key` |
 | `x-references` | clé étrangère, contrôlée à la fin de la transaction |
 | `x-unique` | `unique` |
+| `x-constraints` (`specs/noyau/controles-des-donnees-du-monde.md`, section 3.1) | `not null`, `unique` ou `check` |
 
-Chaque table porte en plus la colonne `rang`, entière et obligatoire : la position de la ligne dans son fichier.
+Chaque table porte en plus la colonne `rang`, entière, obligatoire et unique : la position de la ligne dans son fichier.
 
 Deux tables hors MLD : `monde.parametre` (nom, contenu en type `json`, qui conserve le texte) pour les fichiers de `data/monde-reference/parametres/` ; `monde.import` (empreinte SHA-256 de chaque fichier importé et de la définition des tables).
 
@@ -56,7 +57,7 @@ Commande : `cargo run -p world_db -- import --data <racine> [--pg-config <fichie
 2. En **une seule transaction** : supprimer le schéma `monde`, le recréer depuis `monde.sql`, insérer toutes les lignes, les paramètres et les empreintes.
 3. Une erreur annule la transaction : la base reste dans son état précédent.
 
-La base est entièrement dérivée : l'import la reconstruit sans condition. Aucune autre commande n'écrit dans la base.
+La base est entièrement dérivée : l'import la reconstruit sans condition. Aucune autre commande n'écrit dans la base. L'import et `check` écrivent aussi les signalements de données non chargées (`specs/noyau/controles-des-donnees-du-monde.md`, section 3.4).
 
 `cargo run -p world_db -- check --data <racine>` compare les empreintes de la base à celles des fichiers, définition des tables (`schemas/sql/monde.sql`) comprise (choix de JF du 2026-11-27), et sort en erreur en nommant les fichiers ajoutés, retirés ou modifiés.
 

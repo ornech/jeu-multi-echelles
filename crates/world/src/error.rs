@@ -63,6 +63,8 @@ pub enum Cause {
     CharacterWithoutName,
     /// A sourced value has no status or no source (a value of the world is never anonymous).
     ValueWithoutStatusOrSource,
+    /// A row breaks a constraint its table schema declares.
+    ConstraintViolation,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// A starting market line lacks an attribute.
@@ -103,6 +105,7 @@ impl Cause {
             Cause::PlaceWithoutName => "world.place_without_name",
             Cause::CharacterWithoutName => "world.character_without_name",
             Cause::ValueWithoutStatusOrSource => "world.value_without_status_or_source",
+            Cause::ConstraintViolation => "world.constraint_violation",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::MarketIncompleteLine => "market_incomplete_line",
             Cause::RuleUnavailable => "world_rule_unavailable",

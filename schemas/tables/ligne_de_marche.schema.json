@@ -48,6 +48,14 @@
       "type": "integer",
       "minimum": 0
     },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
     "porter_sur_bien": {
       "type": "string",
       "minLength": 1
@@ -71,5 +79,85 @@
     "porter_sur_bien": "bien",
     "tenir_marche": "lieu"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "stock_initial"
+    },
+    {
+      "kind": "required",
+      "column": "prix_initial"
+    },
+    {
+      "kind": "required",
+      "column": "production_par_periode"
+    },
+    {
+      "kind": "required",
+      "column": "duree_de_periode"
+    },
+    {
+      "kind": "required",
+      "column": "premiere_echeance"
+    },
+    {
+      "kind": "required",
+      "column": "consommation_de_reference"
+    },
+    {
+      "kind": "required",
+      "column": "prix_de_reference"
+    },
+    {
+      "kind": "required",
+      "column": "sensibilite_de_la_consommation"
+    },
+    {
+      "kind": "required",
+      "column": "couverture"
+    },
+    {
+      "kind": "required",
+      "column": "sensibilite_du_prix"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "unique",
+      "columns": [
+        "tenir_marche",
+        "porter_sur_bien"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_de_periode",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "premiere_echeance",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "prix_de_reference",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "couverture",
+      "value": 0
+    }
+  ]
 }

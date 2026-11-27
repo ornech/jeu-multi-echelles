@@ -110,5 +110,26 @@
     [
       "exploiter"
     ]
+  ],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "identite_permanente"
+    },
+    {
+      "kind": "required",
+      "column": "nom"
+    },
+    {
+      "kind": "required",
+      "column": "pavillon"
+    },
+    {
+      "kind": "exactly_one",
+      "columns": [
+        "posseder_par_organisation",
+        "posseder_par_personnage"
+      ]
+    }
   ]
 }

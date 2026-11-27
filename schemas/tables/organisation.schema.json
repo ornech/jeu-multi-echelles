@@ -40,5 +40,15 @@
     [
       "regir_organisation"
     ]
+  ],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "nom"
+    },
+    {
+      "kind": "required",
+      "column": "type"
+    }
   ]
 }

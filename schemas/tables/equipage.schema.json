@@ -31,5 +31,6 @@
   "x-references": {
     "preter_allegeance_equipage": "organisation"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

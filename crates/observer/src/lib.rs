@@ -101,9 +101,18 @@ fn unreadable_world(error: world_db::DbError) -> RunError {
     }
 }
 
+/// What a run that wrote its page has to report.
+#[derive(Debug)]
+pub struct Report {
+    /// Identifiers that had no translation.
+    pub missing: Vec<String>,
+    /// World data the loading left out.
+    pub notices: Vec<world::Notice>,
+}
+
 /// Loads the world of the repository `data` from `origin`, plays the intentions of the file
 /// `intents`, advances world time to `weeks` weeks if given, and writes the page to `out`, the
-/// only file written (OBS-I1). Returns the identifiers that had no translation.
+/// only file written (OBS-I1).
 pub fn run(
     data: &Path,
     origin: &world_db::Origin,
@@ -111,7 +120,7 @@ pub fn run(
     weeks: Option<u64>,
     out: &Path,
     catalog: &Catalog,
-) -> Result<Vec<String>, RunError> {
+) -> Result<Report, RunError> {
     let world_data = world_db::read_world(data, origin).map_err(unreadable_world)?;
     let kernel = world::load_sources(REGION, &world_data.sources).map_err(RunError::World)?;
     let text =
@@ -119,5 +128,8 @@ pub fn run(
     let intentions = parse(&text).map_err(RunError::List)?;
     let page = observe(kernel, &intentions, weeks, catalog)?;
     std::fs::write(out, page.html).map_err(|_| RunError::PageUnwritable(out.to_owned()))?;
-    Ok(page.missing)
+    Ok(Report {
+        missing: page.missing,
+        notices: world::notices(&world_data.sources),
+    })
 }

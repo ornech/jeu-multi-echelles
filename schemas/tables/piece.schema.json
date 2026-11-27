@@ -33,5 +33,6 @@
   "x-references": {
     "joindre_piece": "journal"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

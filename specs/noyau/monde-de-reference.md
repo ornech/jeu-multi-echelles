@@ -65,6 +65,8 @@ Règles de génération, par colonne du TSV :
 
 Chaque schéma porte `additionalProperties: false`. L'ensemble des clés de la clé primaire composite (RELIER) est obligatoire. Les types sont les seuls que le TSV permet de déduire (le MCD n'a pas de types de données) ; si JF veut des types plus fins (entier pour `tick`, énumération pour `catégorie`), ils s'écrivent dans le MCD (`attribut [TYPE]`, syntaxe de Mocodo) et le MLD les reprend.
 
+Chaque schéma porte aussi ses contraintes (`x-constraints`, `specs/noyau/controles-des-donnees-du-monde.md`).
+
 Compléments choisis par JF le 2026-11-27 : les ticks (ALARME, ANNOTATION, ENTRÉE, SEGMENT_TRAJECTOIRE) et la date de synchronisation de ROBOT sont des entiers ≥ 0 ; la ligature « œ » s'écrit « oe » dans les noms.
 
 Écart avec la consigne : les clés JSON ne reprennent pas verbatim les noms du MLD (M5 : `id lieu 1`, `id lieu 2` seraient illisibles). Le TSV garde les noms Mocodo ; le générateur applique la table ci-dessus.

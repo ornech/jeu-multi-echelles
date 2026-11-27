@@ -9,6 +9,7 @@
 %  - au plus une ligne de marché par couple lieu et bien ; le lieu d'une ligne est une station ;
 %  - quantités et prix entiers (prix en millièmes de crédit), durées en millisecondes du monde, couverture en périodes, sensibilités en pour mille ;
 %  - tous les attributs d'une ligne sont obligatoires ;
+%  - le statut et la source d'une ligne valent pour toutes ses valeurs (specs/noyau/controles-des-donnees-du-monde.md) ;
 %  - une ligne décrit l'état initial : le stock et le prix courants viennent des faits du monde ;
 %  - un motif comptable nomme pourquoi une quantité apparaît ou disparaît ; il diffère d'un motif de création d'entité ;
 %  - le sens d'un motif comptable est « creation » ou « destruction » (choisi par JF le 2026-11-27) ;
@@ -16,7 +17,7 @@
 
 BIEN: id bien, code, désignation, unité
 PORTER_SUR_BIEN, 11 LIGNE_DE_MARCHÉ, 0N BIEN
-LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix
+LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
 TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
 :
 LIEU: id lieu

@@ -160,6 +160,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | refus : une entité citée par une entrée n'a pas de nom | `QueryRefusal::EntityUnnamed` (`entity.unnamed`) |
 | journal détenu par un personnage (défaut de l'écriture et de la lecture) | `logbook_held_by` |
 | refus du chargeur : personnage sans nom | `Cause::CharacterWithoutName` |
+| refus du chargeur : contrainte d'une table violée (`specs/noyau/controles-des-donnees-du-monde.md`) | `Cause::ConstraintViolation` |
+| signalement (donnée non chargée : fiche ou information qui ne devient aucun fait ; ne refuse rien) | `Notice`, `notices` (crate `world`) |
 | clé d'appareil du client (fichier en mode 0600) | `KeyError`, `generate`, `load` (crate `client`) |
 | identifiant d'intention tiré par le client (128 bits) | `new_intent_id` |
 | catalogue de traduction (lit `locale/fr.po` ; partagé par le client et l'outil d'observation) | `Catalog` (crate `po_catalog`) |

@@ -27,5 +27,6 @@
     "type_affirmable": "type_affirmable",
     "categorie_d_entree": "categorie_d_entree"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

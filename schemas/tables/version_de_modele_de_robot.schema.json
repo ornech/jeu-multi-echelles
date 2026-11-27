@@ -29,5 +29,11 @@
   "x-references": {
     "versionner": "modele_de_robot"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "numero_de_version"
+    }
+  ]
 }

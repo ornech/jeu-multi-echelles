@@ -30,5 +30,19 @@
     "id"
   ],
   "x-references": {},
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    },
+    {
+      "kind": "required",
+      "column": "categorie_de_systeme"
+    },
+    {
+      "kind": "required",
+      "column": "etat_initial"
+    }
+  ]
 }

@@ -31,5 +31,16 @@
     "systeme_prevu": "systeme_prevu",
     "modele_d_equipement": "modele_d_equipement"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "quantite"
+    },
+    {
+      "kind": "greater_than",
+      "column": "quantite",
+      "value": 0
+    }
+  ]
 }

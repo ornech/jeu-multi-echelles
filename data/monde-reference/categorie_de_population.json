@@ -9,7 +9,9 @@
     "seuil_de_depart": 300,
     "rythme_de_depart": 30,
     "poids_de_contagion": 0,
-    "motif_de_depart": "population.emigration"
+    "motif_de_depart": "population.emigration",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   },
   {
     "id": "manager",
@@ -21,6 +23,8 @@
     "seuil_de_depart": 150,
     "rythme_de_depart": 50,
     "poids_de_contagion": 0,
-    "motif_de_depart": "population.emigration"
+    "motif_de_depart": "population.emigration",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

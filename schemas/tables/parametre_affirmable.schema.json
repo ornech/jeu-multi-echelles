@@ -33,5 +33,23 @@
   "x-references": {
     "decrire_parametre": "type_affirmable"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "nom"
+    },
+    {
+      "kind": "required",
+      "column": "nature"
+    },
+    {
+      "kind": "value_or_prefix",
+      "column": "nature",
+      "values": [
+        "text"
+      ],
+      "prefix": "entity:"
+    }
+  ]
 }

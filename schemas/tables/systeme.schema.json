@@ -31,5 +31,6 @@
     "comprendre_systeme": "vaisseau",
     "concretiser_systeme": "systeme_prevu"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

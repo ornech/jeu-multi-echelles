@@ -4,16 +4,16 @@ ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
 BIEN: id bien, code, désignation, unité
-CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion
+CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, statut, source
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
-COHORTE: id cohorte, effectif
+COHORTE: id cohorte, effectif, statut, source
 COMPOSANT: id composant, état
 ENTRÉE: id entrée, catégorie, contenu, tick
 INTERFACE: id interface
 JOUEUR: id compte
 JOURNAL: id journal
 LIEU: id lieu, nom, établissement, quartier, archétype
-LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix
+LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
 MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation
 MODÈLE_DE_MINE: id modèle de mine, désignation
 MODÈLE_DE_ROBOT: id modèle de robot, désignation
@@ -54,7 +54,7 @@ COMPRENDRE_SYSTÈME, 11 SYSTÈME, 1N VAISSEAU
 CONCERNER, 11 ALARME, 0N COMPOSANT
 CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N SYSTÈME_PRÉVU
 CONSIGNER_SELON, 11 RÈGLE_DE_CONSIGNATION, 0N VERSION_DE_MODÈLE_DE_ROBOT
-CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation
+CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation, statut, source
 CONSOMMER_PIÈCES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 CONSTITUER_LIEU, 11 VAISSEAU, 01 LIEU
 CONTENIR_ENTRÉE, 11 ENTRÉE, 0N JOURNAL

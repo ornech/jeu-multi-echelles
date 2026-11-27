@@ -27,5 +27,6 @@
     "interface": "interface",
     "interface_2": "interface"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

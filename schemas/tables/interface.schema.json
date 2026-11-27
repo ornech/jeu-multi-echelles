@@ -37,5 +37,6 @@
     "equiper_lieu": "lieu",
     "etre_d_un_type_d_interface": "type_d_interface"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

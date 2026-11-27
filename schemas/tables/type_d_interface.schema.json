@@ -22,5 +22,11 @@
     "id"
   ],
   "x-references": {},
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    }
+  ]
 }

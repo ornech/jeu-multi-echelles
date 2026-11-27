@@ -1,0 +1,288 @@
+//! Data that becomes no fact and enters no check of the loader
+//! (specs/noyau/controles-des-donnees-du-monde.md, section 3.4): signalled, never refused. The
+//! lists below say what the loader reads; whatever is filled and not listed is signalled.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use serde_json::Value;
+
+use crate::constraints::tables;
+use crate::sources::Sources;
+
+/// One piece of unloaded data. Displayed as codes and names only (A12).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// A whole row. `position` is its 0-based rank in the table (column `rang`).
+    Row { table: String, position: usize },
+    /// A filled column, in `rows` rows that are otherwise loaded.
+    Column {
+        table: String,
+        column: String,
+        rows: usize,
+    },
+}
+
+impl fmt::Display for Notice {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Notice::Row { table, position } => {
+                write!(f, "world.row_not_loaded {table} {position}")
+            }
+            Notice::Column {
+                table,
+                column,
+                rows,
+            } => write!(f, "world.column_not_loaded {table} {column} {rows}"),
+        }
+    }
+}
+
+/// The columns the loader reads, by table, primary keys apart. A table absent from this list is
+/// not loaded at all, `statuts` excepted (a status is cited by its identifier alone).
+pub(crate) const READ: &[(&str, &[&str])] = &[
+    (
+        "asteroide",
+        &["designation", "classe_spectrale", "contenir_reserve"],
+    ),
+    ("bien", &["code", "designation", "unite"]),
+    ("categorie_d_entree", &["designation"]),
+    (
+        "categorie_de_population",
+        &[
+            "code",
+            "designation",
+            "organisation",
+            "rang_de_service",
+            "seuil_de_troubles",
+            "seuil_de_depart",
+            "rythme_de_depart",
+            "poids_de_contagion",
+            "motif_de_depart",
+            "statut",
+            "source",
+        ],
+    ),
+    (
+        "cohorte",
+        &["effectif", "habiter", "relever_de", "statut", "source"],
+    ),
+    (
+        "composant",
+        &["etat", "installer_modele", "integrer_composant"],
+    ),
+    (
+        "consommation_par_habitant",
+        &[
+            "quantite_pour_mille_habitants",
+            "duree_de_periode",
+            "poids_de_privation",
+            "statut",
+            "source",
+        ],
+    ),
+    ("emporter", &["quantite"]),
+    ("etre_affirmable", &[]),
+    ("interface", &["etre_d_un_type_d_interface"]),
+    ("journal", &["detenir_droits", "placer_original"]),
+    ("lieu", &["contenir_lieu", "nom", "organisation_au_pouvoir"]),
+    (
+        "ligne_de_marche",
+        &[
+            "tenir_marche",
+            "porter_sur_bien",
+            "stock_initial",
+            "prix_initial",
+            "production_par_periode",
+            "duree_de_periode",
+            "premiere_echeance",
+            "consommation_de_reference",
+            "prix_de_reference",
+            "sensibilite_de_la_consommation",
+            "couverture",
+            "sensibilite_du_prix",
+            "statut",
+            "source",
+        ],
+    ),
+    (
+        "modele_d_equipement",
+        &["designation", "categorie_de_systeme", "etat_initial"],
+    ),
+    (
+        "modele_de_foreuse",
+        &[
+            "designation",
+            "rendre",
+            "durer_entre_pannes",
+            "multiplier_fiabilite",
+            "durer_reparation",
+            "consommer_pieces",
+        ],
+    ),
+    (
+        "modele_de_mine",
+        &["designation", "equiper_mine", "stocker_jours"],
+    ),
+    ("modele_de_robot", &["designation"]),
+    ("motif_comptable", &["designation", "sens"]),
+    ("motif_de_creation", &["designation", "admis_en_genese"]),
+    ("organisation", &["nom", "type"]),
+    (
+        "parametre_affirmable",
+        &["nom", "nature", "decrire_parametre"],
+    ),
+    (
+        "parametre_de_message",
+        &["nom", "source", "definir_message"],
+    ),
+    ("personnage", &["nom", "controler", "se_trouver_personnage"]),
+    (
+        "regle_de_consignation",
+        &[
+            "type_de_fait",
+            "identifiant_de_message",
+            "consigner_selon",
+            "classer_en",
+        ],
+    ),
+    ("regle_active", &["version"]),
+    (
+        "robot",
+        &[
+            "equiper_robot",
+            "servir_journal",
+            "se_trouver_robot",
+            "installer_version",
+        ],
+    ),
+    ("source_de_pieces", &["designation", "approvisionner"]),
+    ("systeme", &["comprendre_systeme", "concretiser_systeme"]),
+    (
+        "systeme_prevu",
+        &["categorie_de_systeme", "prevoir_systeme"],
+    ),
+    ("type_affirmable", &[]),
+    ("type_d_interface", &["designation"]),
+    ("type_de_vaisseau", &["designation"]),
+    (
+        "vaisseau",
+        &[
+            "posseder_par_personnage",
+            "posseder_par_organisation",
+            "amarrer",
+            "constituer_lieu",
+            "etre_de_type",
+            "identite_permanente",
+            "nom",
+            "pavillon",
+        ],
+    ),
+    ("valeur_sourcee", &["valeur", "statut", "source"]),
+    (
+        "version_de_modele_de_robot",
+        &["numero_de_version", "versionner"],
+    ),
+];
+
+/// Columns through which a model cites a sourced value.
+const VALUE_CITATIONS: [(&str, &str); 8] = [
+    ("asteroide", "contenir_reserve"),
+    ("modele_de_foreuse", "rendre"),
+    ("modele_de_foreuse", "durer_entre_pannes"),
+    ("modele_de_foreuse", "multiplier_fiabilite"),
+    ("modele_de_foreuse", "durer_reparation"),
+    ("modele_de_foreuse", "consommer_pieces"),
+    ("modele_de_mine", "stocker_jours"),
+    ("source_de_pieces", "approvisionner"),
+];
+
+/// The values the column `column` of `table` gives.
+fn cited(src: &Sources, table: &str, column: &str) -> BTreeSet<String> {
+    tables(src)
+        .get(table)
+        .into_iter()
+        .flat_map(|t| &t.rows)
+        .map(|row| &row[column])
+        .filter(|v| !v.is_null())
+        .map(Value::to_string)
+        .collect()
+}
+
+/// Decides whether a row of a read table becomes a fact or enters a check.
+struct Loaded {
+    values: BTreeSet<String>,
+    claimable: BTreeSet<String>,
+    ports: BTreeSet<String>,
+}
+
+impl Loaded {
+    fn of(src: &Sources) -> Self {
+        Loaded {
+            values: VALUE_CITATIONS
+                .iter()
+                .flat_map(|(table, column)| cited(src, table, column))
+                .collect(),
+            claimable: cited(src, "etre_affirmable", "type_affirmable"),
+            ports: cited(src, "robot", "equiper_robot"),
+        }
+    }
+
+    fn row(&self, table: &str, row: &Value) -> bool {
+        match table {
+            "valeur_sourcee" => self.values.contains(&row["id"].to_string()),
+            "type_affirmable" => self.claimable.contains(&row["id"].to_string()),
+            "parametre_affirmable" => self
+                .claimable
+                .contains(&row["decrire_parametre"].to_string()),
+            "composant" => !row["integrer_composant"].is_null(),
+            "interface" => self.ports.contains(&row["id"].to_string()),
+            _ => true,
+        }
+    }
+}
+
+/// The unloaded data of `src`, by table name: rows by position, then columns by name. Meant
+/// for data a loading accepts.
+pub fn notices(src: &Sources) -> Vec<Notice> {
+    let read: BTreeMap<&str, &[&str]> = READ.iter().copied().collect();
+    let loaded = Loaded::of(src);
+    let mut notices = Vec::new();
+    for (name, table) in tables(src) {
+        let keys = &src.schemas[name]["x-primary-key"];
+        let is_key = |column: &str| {
+            keys.as_array()
+                .is_some_and(|k| k.iter().any(|k| k == column))
+        };
+        let mut columns: BTreeMap<&str, usize> = BTreeMap::new();
+        for (position, row) in table.rows.iter().enumerate() {
+            let filled = row
+                .as_object()
+                .into_iter()
+                .flatten()
+                .filter(|(column, value)| !value.is_null() && !is_key(column))
+                .map(|(column, _)| column.as_str());
+            let row_loaded = match read.get(name) {
+                Some(_) => loaded.row(name, row),
+                // A status without attribute holds nothing to load.
+                None => name == "statuts" && filled.clone().next().is_none(),
+            };
+            if !row_loaded {
+                notices.push(Notice::Row {
+                    table: name.to_string(),
+                    position,
+                });
+            } else if let Some(known) = read.get(name) {
+                for column in filled.filter(|c| !known.contains(c)) {
+                    *columns.entry(column).or_default() += 1;
+                }
+            }
+        }
+        notices.extend(columns.into_iter().map(|(column, rows)| Notice::Column {
+            table: name.to_string(),
+            column: column.to_string(),
+            rows,
+        }));
+    }
+    notices
+}

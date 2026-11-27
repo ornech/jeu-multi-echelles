@@ -31,5 +31,6 @@
   "x-references": {
     "se_trouver_memoire": "lieu"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

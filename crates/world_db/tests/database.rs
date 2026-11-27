@@ -62,7 +62,7 @@ fn rewrite(root: &Path, file: &str, from: &str, to: &str) {
     std::fs::write(path, text.replace(from, to)).expect("written");
 }
 
-fn code(result: Result<(), DbError>) -> &'static str {
+fn code<T: std::fmt::Debug>(result: Result<T, DbError>) -> &'static str {
     result.expect_err("a refusal").code()
 }
 
@@ -213,5 +213,128 @@ fn a_missing_schema_or_table_is_refused() {
         let error = read(&config, &repository()).expect_err(table);
         assert_eq!(error.code(), "pg_world_incomplete");
         assert_eq!(error.location(), table);
+    }
+}
+
+// QD-T03 (QD-I2): the database refuses the violation of each form of constraint.
+#[test]
+#[ignore = "needs the PostgreSQL test database"]
+fn the_database_refuses_each_form_of_constraint() {
+    let (_guard, config) = database();
+    import(&config, &repository()).expect("imported");
+    let mut client = config.connect().expect("the server");
+    // SQLSTATE: not null 23502, unique 23505, check 23514.
+    for (statement, state) in [
+        ("update monde.bien set unite = null", "23502"),
+        ("update monde.cohorte set statut = null", "23502"),
+        ("update monde.lieu set rang = 0", "23505"),
+        ("update monde.bien set code = 1", "23505"),
+        (
+            "update monde.ligne_de_marche set porter_sur_bien = 'sugar'",
+            "23505",
+        ),
+        ("update monde.cohorte set statut = 'x'", "23514"),
+        (
+            "update monde.vaisseau set posseder_par_organisation = 35",
+            "23514",
+        ),
+        (
+            "update monde.lieu set posseder_lieu_par_organisation = 35, \
+             posseder_lieu_par_personnage = 3",
+            "23514",
+        ),
+        (
+            "update monde.categorie_de_population set seuil_de_depart = null",
+            "23514",
+        ),
+        (
+            "update monde.categorie_de_population set rang_de_service = 0",
+            "23514",
+        ),
+        (
+            "update monde.categorie_de_population set seuil_de_depart = 1000",
+            "23514",
+        ),
+        (
+            "update monde.categorie_de_population set rythme_de_depart = 1001",
+            "23514",
+        ),
+        (
+            "update monde.categorie_de_population set seuil_de_troubles = 999",
+            "23514",
+        ),
+        ("update monde.lieu set contenir_lieu = id", "23514"),
+        (
+            "update monde.personnage set detenir_autorite_equipage_fonction = 'x'",
+            "23514",
+        ),
+        ("update monde.motif_comptable set sens = 'x'", "23514"),
+        (
+            "update monde.parametre_affirmable set nature = 'entity:'",
+            "23514",
+        ),
+        (
+            "update monde.import set empreinte = 'x' where fichier = 'schemas/sql/monde.sql'",
+            "23514",
+        ),
+    ] {
+        let mut transaction = client.transaction().expect("a transaction");
+        let error = transaction
+            .batch_execute(statement)
+            .expect_err("a violation");
+        assert_eq!(
+            error.code().map(|c| c.code()),
+            Some(state),
+            "{statement}: {error}"
+        );
+    }
+}
+
+// QD-T09: the files and the database give the same notices, rows included.
+#[test]
+#[ignore = "needs the PostgreSQL test database"]
+fn the_database_gives_the_same_notices_as_the_files() {
+    let (_guard, config) = database();
+    let root = copy_of_repository("notices");
+    std::fs::write(
+        root.join("data/monde-reference/equipage.json"),
+        r#"[{"id": 900}, {"id": 901}]"#,
+    )
+    .expect("added");
+    let imported = import(&config, &root).expect("imported");
+    let files = read_world(&root, &Origin::Files).expect("files");
+    let stored = read(&config, &root).expect("database");
+    let from_files = world::notices(&files.sources);
+    assert_eq!(from_files, world::notices(&stored.sources));
+    assert_eq!(from_files, imported);
+    assert!(
+        from_files
+            .iter()
+            .any(|n| n.to_string() == "world.row_not_loaded equipage 1")
+    );
+}
+
+// QD-T10: both commands write the notices on the error output and succeed.
+#[test]
+#[ignore = "needs the PostgreSQL test database"]
+fn the_commands_signal_the_unloaded_data_and_succeed() {
+    let (_guard, _config) = database();
+    for command in ["import", "check"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_world_db"))
+            .arg(command)
+            .arg("--data")
+            .arg(repository())
+            .arg("--pg-config")
+            .arg(default_path("world-test.json"))
+            .output()
+            .expect("the command starts");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{command}: {stderr}");
+        assert!(
+            stderr
+                .lines()
+                .any(|line| line == "world.column_not_loaded lieu quartier 1"),
+            "{command}: {stderr}"
+        );
     }
 }

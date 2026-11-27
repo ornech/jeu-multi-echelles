@@ -24,12 +24,16 @@ CATÉGORIE_DE_POPULATION	seuil de troubles			normal_attribute	False
 CATÉGORIE_DE_POPULATION	seuil de départ			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	rythme de départ			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	poids de contagion			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	statut			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	source			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	DÉFINIR		
 CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_DÉPART		
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
 COHORTE	id cohorte	!		primary_key	True					
 COHORTE	effectif			normal_attribute	False					
+COHORTE	statut			normal_attribute	False					
+COHORTE	source			normal_attribute	False					
 COHORTE	id lieu	!		foreign_key	False	LIEU	LIEU	HABITER		
 COHORTE	id catégorie de population	!		foreign_key	False	CATÉGORIE_DE_POPULATION	CATÉGORIE_DE_POPULATION	RELEVER_DE		
 COMPOSANT	id composant	!		primary_key	True					
@@ -42,6 +46,8 @@ CONSOMMER	id bien	!		primary_foreign_key	True	BIEN	BIEN	CONSOMMER
 CONSOMMER	quantité pour mille habitants			association_attribute	False			CONSOMMER		
 CONSOMMER	durée de période			association_attribute	False			CONSOMMER		
 CONSOMMER	poids de privation			association_attribute	False			CONSOMMER		
+CONSOMMER	statut			association_attribute	False			CONSOMMER		
+CONSOMMER	source			association_attribute	False			CONSOMMER		
 EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
 EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
 EMPORTER	quantité			association_attribute	False			EMPORTER		
@@ -82,6 +88,8 @@ LIGNE_DE_MARCHÉ	prix de référence			normal_attribute	False
 LIGNE_DE_MARCHÉ	sensibilité de la consommation			normal_attribute	False					
 LIGNE_DE_MARCHÉ	couverture			normal_attribute	False					
 LIGNE_DE_MARCHÉ	sensibilité du prix			normal_attribute	False					
+LIGNE_DE_MARCHÉ	statut			normal_attribute	False					
+LIGNE_DE_MARCHÉ	source			normal_attribute	False					
 LIGNE_DE_MARCHÉ	id bien	!		foreign_key	False	BIEN	BIEN	PORTER_SUR_BIEN		
 LIGNE_DE_MARCHÉ	id lieu	!		foreign_key	False	LIEU	LIEU	TENIR_MARCHÉ		
 MÉMOIRE	id mémoire	!		primary_key	True					

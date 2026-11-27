@@ -140,5 +140,45 @@
     [
       "controler"
     ]
+  ],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "nom"
+    },
+    {
+      "kind": "at_most_one",
+      "columns": [
+        "capturer_par_organisation",
+        "capturer_par_equipage"
+      ]
+    },
+    {
+      "kind": "at_most_one",
+      "columns": [
+        "detenir_autorite_organisation",
+        "detenir_autorite_equipage"
+      ]
+    },
+    {
+      "kind": "only_with",
+      "column": "detenir_autorite_organisation_fonction",
+      "other": "detenir_autorite_organisation"
+    },
+    {
+      "kind": "only_with",
+      "column": "detenir_autorite_organisation_duree",
+      "other": "detenir_autorite_organisation"
+    },
+    {
+      "kind": "only_with",
+      "column": "detenir_autorite_equipage_fonction",
+      "other": "detenir_autorite_equipage"
+    },
+    {
+      "kind": "only_with",
+      "column": "detenir_autorite_equipage_duree",
+      "other": "detenir_autorite_equipage"
+    }
   ]
 }

@@ -3,9 +3,11 @@
 //! the kernel (`Kernel::from_genesis`). The kernel never reads a file; this
 //! crate is the only one that does, and the kernel does not depend on it.
 
+mod constraints;
 mod error;
 mod facts;
 mod market;
+mod notices;
 mod population;
 mod sources;
 mod time;
@@ -16,6 +18,7 @@ mod tests;
 
 pub use error::{Cause, LoadError, Location};
 pub use facts::build_facts;
+pub use notices::{Notice, notices};
 pub use sources::{
     Definitions, Layout, Sources, Table, TextFile, read_definitions, read_schemas, read_sources,
 };
@@ -24,12 +27,16 @@ pub use validate::validate;
 
 use kernel::Kernel;
 
-/// Checks `sources`, builds the facts and submits them. Nothing is submitted
-/// when the data is refused.
+/// Checks `sources`, builds the facts and submits them, then applies the constraints of the
+/// table schemas. Nothing is submitted when the data fails the first checks, and no kernel is
+/// returned when it is refused.
 pub fn load_sources(region: &str, sources: &Sources) -> Result<Kernel, LoadError> {
     validate(sources)?;
     let facts = build_facts(sources)?;
-    Kernel::from_genesis(region, facts).map_err(|e| LoadError::new(Cause::Genesis(e)))
+    let kernel =
+        Kernel::from_genesis(region, facts).map_err(|e| LoadError::new(Cause::Genesis(e)))?;
+    constraints::check(sources)?;
+    Ok(kernel)
 }
 
 /// Reads the files of `layout`, then loads them.

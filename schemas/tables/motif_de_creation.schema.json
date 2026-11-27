@@ -26,5 +26,19 @@
     "id"
   ],
   "x-references": {},
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    },
+    {
+      "kind": "one_of",
+      "column": "admis_en_genese",
+      "values": [
+        0,
+        1
+      ]
+    }
+  ]
 }

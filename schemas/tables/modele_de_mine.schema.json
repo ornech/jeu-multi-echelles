@@ -35,5 +35,11 @@
     "stocker_jours": "valeur_sourcee",
     "equiper_mine": "modele_de_foreuse"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    }
+  ]
 }

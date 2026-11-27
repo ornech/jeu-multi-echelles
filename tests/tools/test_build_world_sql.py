@@ -57,6 +57,65 @@ class RuleTests(unittest.TestCase):
         self.assertIn(key, sql)
         self.assertLess(sql.index('create table monde."z"'), sql.index(key))
 
+    # QD-T01: each form of constraint has its SQL.
+    def test_each_form_of_constraint_is_written(self):
+        names = ["id", "a", "b", "statut", "source"]
+        schema = table({n: INTEGER if n in ("id", "a", "b") else TEXT for n in names})
+        pair = {"column": "a", "other": "b"}
+        schema["x-constraints"] = [
+            {"kind": "required", "column": "a"},
+            {"kind": "sourced", "values": ["CHOIX FICTIF", "L'AUTRE"]},
+            {"kind": "unique", "columns": ["a", "b"]},
+            {"kind": "exactly_one", "columns": ["a", "b"]},
+            {"kind": "at_most_one", "columns": ["a", "b"]},
+            {"kind": "all_or_none", "columns": ["a", "b"]},
+            {"kind": "greater_than", "column": "a", "value": 0},
+            {"kind": "less_than", "column": "a", "value": 1000},
+            {"kind": "at_most", "column": "a", "value": 7},
+            {"kind": "not_above", **pair},
+            {"kind": "differs", **pair},
+            {"kind": "only_with", **pair},
+            {"kind": "one_of", "column": "a", "values": [0, 1]},
+            {"kind": "value_or_prefix", "column": "source", "values": ["text"], "prefix": "entity:"},
+        ]
+        sql = self.sql(t=schema)
+        for line in [
+            '"a" bigint not null check ("a" >= 0)',
+            '"statut" text not null',
+            '"source" text not null',
+            """check ("statut" in ('CHOIX FICTIF', 'L''AUTRE'))""",
+            'unique ("rang")',
+            'unique ("a", "b")',
+            'check (num_nonnulls("a", "b") = 1)',
+            'check (num_nonnulls("a", "b") <= 1)',
+            'check (num_nonnulls("a", "b") in (0, 2))',
+            'check ("a" > 0)',
+            'check ("a" < 1000)',
+            'check ("a" <= 7)',
+            'check ("a" <= "b")',
+            'check ("a" <> "b")',
+            'check ("a" is null or "b" is not null)',
+            'check ("a" in (0, 1))',
+            """check ("source" in ('text') or (starts_with("source", 'entity:') and length("source") > 7))""",
+        ]:
+            self.assertIn(line, sql)
+
+    def test_an_unknown_form_of_constraint_is_refused(self):
+        schema = table({"id": INTEGER})
+        schema["x-constraints"] = [{"kind": "new", "column": "id"}]
+        with self.assertRaises(bws.SqlError):
+            self.sql(t=schema)
+
+    # QD-T01: the columns of the database alone.
+    def test_the_tables_of_the_database_alone_are_constrained(self):
+        sql = self.sql(lieu=table({"id": INTEGER}))
+        for line in [
+            '"nom" text primary key check (length("nom") > 0)',
+            '"fichier" text primary key check (length("fichier") > 0)',
+            """check ("empreinte" ~ '^[0-9a-f]{64}$')""",
+        ]:
+            self.assertIn(line, sql)
+
     def test_parameters_keep_their_text_and_imports_their_fingerprint(self):
         sql = self.sql(lieu=table({"id": INTEGER}))
         self.assertIn('"contenu" json not null', sql)

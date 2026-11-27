@@ -12,6 +12,14 @@
       "type": "integer",
       "minimum": 0
     },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
     "habiter": {
       "type": "integer",
       "minimum": 0
@@ -35,5 +43,29 @@
     "habiter": "lieu",
     "relever_de": "categorie_de_population"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "effectif"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "unique",
+      "columns": [
+        "habiter",
+        "relever_de"
+      ]
+    }
+  ]
 }

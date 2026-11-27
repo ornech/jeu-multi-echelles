@@ -37,8 +37,12 @@ fn main() -> ExitCode {
         &catalog,
     );
     match run {
-        Ok(missing) => {
-            for id in missing {
+        Ok(report) => {
+            // Codes, not sentences: they go out as they are.
+            for notice in report.notices {
+                eprintln!("{notice}");
+            }
+            for id in report.missing {
                 let warning = catalog.render("observer.warning.missing_translation", &[("id", id)]);
                 eprintln!("{}", warning.text);
             }

@@ -53,5 +53,18 @@
     "installer_modele": "modele_d_equipement",
     "integrer_composant": "systeme"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "etat"
+    },
+    {
+      "kind": "exactly_one",
+      "columns": [
+        "deposer_composant",
+        "integrer_composant"
+      ]
+    }
+  ]
 }

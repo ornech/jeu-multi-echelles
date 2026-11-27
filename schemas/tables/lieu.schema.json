@@ -82,5 +82,19 @@
     "posseder_lieu_par_organisation": "organisation",
     "posseder_lieu_par_personnage": "personnage"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "at_most_one",
+      "columns": [
+        "posseder_lieu_par_organisation",
+        "posseder_lieu_par_personnage"
+      ]
+    },
+    {
+      "kind": "differs",
+      "column": "contenir_lieu",
+      "other": "id"
+    }
+  ]
 }

@@ -53,6 +53,19 @@ class RuleTests(unittest.TestCase):
     def test_a_ligature_is_written_in_ascii(self):
         self.assertIn("manoeuvre", self.schema(row("T", "manœuvre"))["properties"])
 
+    def test_a_constraint_on_an_absent_column_is_refused(self):
+        rows = [dict(zip(HEADER.rstrip("\n").split("\t"), row("BIEN", "id bien", "!", nature="primary_key")))]
+        with self.assertRaises(bts.SchemaError):
+            bts.build_schema("BIEN", rows)
+
+    # QD-T01 (QD-I1)
+    def test_every_declared_constraint_is_in_the_committed_schemas(self):
+        files = bts.generate(bts.TSV.read_text(encoding="utf-8"))
+        schemas = {n.removesuffix(".schema.json"): json.loads(text) for n, text in files.items()}
+        self.assertLessEqual(set(bts.CONSTRAINTS), set(schemas))
+        for name, schema in schemas.items():
+            self.assertEqual(schema["x-constraints"], bts.CONSTRAINTS.get(name, []), name)
+
     def test_every_committed_name_is_ascii(self):
         for text in bts.generate(bts.TSV.read_text(encoding="utf-8")).values():
             for name in json.loads(text)["properties"]:

@@ -26,5 +26,23 @@
     "id"
   ],
   "x-references": {},
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    },
+    {
+      "kind": "required",
+      "column": "sens"
+    },
+    {
+      "kind": "one_of",
+      "column": "sens",
+      "values": [
+        "creation",
+        "destruction"
+      ]
+    }
+  ]
 }

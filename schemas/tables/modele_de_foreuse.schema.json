@@ -53,5 +53,11 @@
     "multiplier_fiabilite": "valeur_sourcee",
     "rendre": "valeur_sourcee"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    }
+  ]
 }

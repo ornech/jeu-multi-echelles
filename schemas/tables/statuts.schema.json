@@ -38,5 +38,6 @@
     "id"
   ],
   "x-references": {},
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

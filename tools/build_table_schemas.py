@@ -12,7 +12,9 @@ Compléments aux règles de la section 3.2 (écarts signalés à JF) :
 - les tables du monde à identifiant en chaîne (TEXT_ID_TABLES), les références écrites par un nom (NAME_REFERENCES) et les
   tables renommées (TABLE_NAMES) sont les écarts demandés par `specs/noyau/cohortes.md` ;
 - chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur, et
-  `x-primary-key` (colonnes de la clé primaire), lu par `tools/build_world_sql.py`.
+  `x-primary-key` (colonnes de la clé primaire), lu par `tools/build_world_sql.py` ;
+- les contraintes de `specs/noyau/controles-des-donnees-du-monde.md` (section 3.1) sont déclarées ici seulement
+  (CONSTRAINTS) et écrites dans `x-constraints`, que lisent le chargeur et `tools/build_world_sql.py`.
 """
 
 import json
@@ -77,6 +79,126 @@ NAME_REFERENCES = {
 }
 # Tables dont le fichier ne porte pas le nom de la relation du MLD.
 TABLE_NAMES = {"CONSOMMER": "consommation_par_habitant"}
+
+# Statuts d'une valeur du monde (CLAUDE.md).
+STATUSES = [
+    "RÉEL", "PROJECTION", "FICTION DOCUMENTÉE PROVISOIRE", "SOURCE À VÉRIFIER", "DÉCISION DE CONCEPTION",
+    "CHOIX FICTIF",
+]
+
+
+def required(*columns):
+    return [{"kind": "required", "column": c} for c in columns]
+
+
+def columns_rule(kind, *columns):
+    return {"kind": kind, "columns": list(columns)}
+
+
+def bound(kind, column, value):
+    return {"kind": kind, "column": column, "value": value}
+
+
+def pair(kind, column, other):
+    return {"kind": kind, "column": column, "other": other}
+
+
+def one_of(column, *values):
+    return {"kind": "one_of", "column": column, "values": list(values)}
+
+
+# Statut et source obligatoires, statut parmi les six.
+SOURCED = {"kind": "sourced", "values": STATUSES}
+
+DEPARTURE = [
+    "rang_de_service", "seuil_de_troubles", "seuil_de_depart", "rythme_de_depart", "poids_de_contagion",
+    "motif_de_depart",
+]
+MARKET_VALUES = [
+    "stock_initial", "prix_initial", "production_par_periode", "duree_de_periode", "premiere_echeance",
+    "consommation_de_reference", "prix_de_reference", "sensibilite_de_la_consommation", "couverture",
+    "sensibilite_du_prix",
+]
+
+# Contraintes de specs/noyau/controles-des-donnees-du-monde.md, section 3.1 : {nom de schéma: contraintes}.
+CONSTRAINTS = {
+    "asteroide": required("designation", "classe_spectrale"),
+    "bien": [*required("code", "designation", "unite"), columns_rule("unique", "code")],
+    "categorie_d_entree": required("designation"),
+    "categorie_de_population": [
+        *required("code", "designation"),
+        SOURCED,
+        columns_rule("unique", "code"),
+        columns_rule("all_or_none", *DEPARTURE),
+        bound("greater_than", "rang_de_service", 0),
+        pair("not_above", "seuil_de_troubles", "seuil_de_depart"),
+        bound("less_than", "seuil_de_depart", 1000),
+        bound("at_most", "rythme_de_depart", 1000),
+    ],
+    "cohorte": [*required("effectif"), SOURCED, columns_rule("unique", "habiter", "relever_de")],
+    "composant": [*required("etat"), columns_rule("exactly_one", "deposer_composant", "integrer_composant")],
+    "consommation_par_habitant": [
+        *required("quantite_pour_mille_habitants", "duree_de_periode"),
+        SOURCED,
+        bound("greater_than", "duree_de_periode", 0),
+    ],
+    "emporter": [*required("quantite"), bound("greater_than", "quantite", 0)],
+    "entree": [columns_rule("exactly_one", "ecrire_personnage", "ecrire_robot")],
+    "lieu": [
+        columns_rule("at_most_one", "posseder_lieu_par_organisation", "posseder_lieu_par_personnage"),
+        pair("differs", "contenir_lieu", "id"),
+    ],
+    "ligne_de_marche": [
+        *required(*MARKET_VALUES),
+        SOURCED,
+        columns_rule("unique", "tenir_marche", "porter_sur_bien"),
+        bound("greater_than", "duree_de_periode", 0),
+        bound("greater_than", "premiere_echeance", 0),
+        bound("greater_than", "prix_de_reference", 0),
+        bound("greater_than", "couverture", 0),
+    ],
+    "modele_d_equipement": required("designation", "categorie_de_systeme", "etat_initial"),
+    "modele_de_foreuse": required("designation"),
+    "modele_de_mine": required("designation"),
+    "modele_de_robot": required("designation"),
+    "motif_comptable": [*required("designation", "sens"), one_of("sens", "creation", "destruction")],
+    "motif_de_creation": [*required("designation"), one_of("admis_en_genese", 0, 1)],
+    "organisation": required("nom", "type"),
+    "parametre_affirmable": [
+        *required("nom", "nature"),
+        {"kind": "value_or_prefix", "column": "nature", "values": ["text"], "prefix": "entity:"},
+    ],
+    "parametre_de_message": [*required("nom", "source"), one_of("source", "base", "tick")],
+    "personnage": [
+        *required("nom"),
+        columns_rule("at_most_one", "capturer_par_organisation", "capturer_par_equipage"),
+        columns_rule("at_most_one", "detenir_autorite_organisation", "detenir_autorite_equipage"),
+        pair("only_with", "detenir_autorite_organisation_fonction", "detenir_autorite_organisation"),
+        pair("only_with", "detenir_autorite_organisation_duree", "detenir_autorite_organisation"),
+        pair("only_with", "detenir_autorite_equipage_fonction", "detenir_autorite_equipage"),
+        pair("only_with", "detenir_autorite_equipage_duree", "detenir_autorite_equipage"),
+    ],
+    "regle_active": required("version"),
+    "regle_de_consignation": required("type_de_fait", "identifiant_de_message"),
+    "source_de_pieces": required("designation"),
+    "systeme_prevu": required("categorie_de_systeme"),
+    "type_d_interface": required("designation"),
+    "type_de_vaisseau": required("designation"),
+    "vaisseau": [
+        *required("identite_permanente", "nom", "pavillon"),
+        columns_rule("exactly_one", "posseder_par_organisation", "posseder_par_personnage"),
+    ],
+    "valeur_sourcee": [*required("valeur", "unite"), SOURCED],
+    "version_de_modele_de_robot": required("numero_de_version"),
+}
+
+
+def constraint_columns(constraint):
+    """Colonnes citées par une contrainte."""
+    if constraint["kind"] == "sourced":
+        return ["statut", "source"]
+    named = [constraint[key] for key in ("column", "other") if key in constraint]
+    return constraint.get("columns", named)
 
 
 class SchemaError(Exception):
@@ -171,6 +293,11 @@ def build_schema(table, rows):
             raise SchemaError(f"{table} : nature inconnue « {nature} »")
     if composite and "id" in properties:
         raise SchemaError(f"{table} : clé primaire simple et composite à la fois")
+    constraints = CONSTRAINTS.get(table_name(table), [])
+    for constraint in constraints:
+        unknown = [c for c in constraint_columns(constraint) if c not in properties]
+        if unknown:
+            raise SchemaError(f"{table} : contrainte sur des colonnes absentes : {unknown}")
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": table_name(table),
@@ -183,6 +310,7 @@ def build_schema(table, rows):
         "x-primary-key": primary,
         "x-references": references,
         "x-unique": [cols for _, cols in sorted(unique.items())],
+        "x-constraints": constraints,
     }
 
 

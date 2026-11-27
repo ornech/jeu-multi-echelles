@@ -12,7 +12,9 @@
     "couverture": 4,
     "sensibilite_du_prix": 100,
     "duree_de_periode": 604800000,
-    "premiere_echeance": 604800000
+    "premiere_echeance": 604800000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   },
   {
     "id": 32,
@@ -27,6 +29,8 @@
     "couverture": 4,
     "sensibilite_du_prix": 300,
     "duree_de_periode": 604800000,
-    "premiere_echeance": 604800000
+    "premiere_echeance": 604800000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

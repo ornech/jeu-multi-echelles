@@ -23,6 +23,14 @@
     "poids_de_privation": {
       "type": "integer",
       "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
@@ -39,5 +47,31 @@
     "categorie_de_population": "categorie_de_population",
     "bien": "bien"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "quantite_pour_mille_habitants"
+    },
+    {
+      "kind": "required",
+      "column": "duree_de_periode"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_de_periode",
+      "value": 0
+    }
+  ]
 }

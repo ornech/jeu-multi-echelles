@@ -33,5 +33,6 @@
   "x-references": {
     "concerner": "composant"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

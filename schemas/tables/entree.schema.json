@@ -61,5 +61,14 @@
     "ecrire_personnage": "personnage",
     "ecrire_robot": "robot"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "exactly_one",
+      "columns": [
+        "ecrire_personnage",
+        "ecrire_robot"
+      ]
+    }
+  ]
 }

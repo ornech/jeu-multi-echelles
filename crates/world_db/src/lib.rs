@@ -14,7 +14,7 @@ use world::{Layout, Sources, TimeParameters};
 
 pub use config::{PgConfig, default_path};
 pub use error::DbError;
-pub use store::{Drift, DriftKind, check, import, read};
+pub use store::{Drift, DriftKind, check, file_notices, import, read};
 
 /// Name of the configuration file of the game database.
 pub const CONFIG_NAME: &str = "world.json";

@@ -39,5 +39,6 @@
     "annoter": "entree",
     "rediger_annotation": "personnage"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

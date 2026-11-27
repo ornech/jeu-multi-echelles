@@ -33,5 +33,23 @@
   "x-references": {
     "definir_message": "regle_de_consignation"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "nom"
+    },
+    {
+      "kind": "required",
+      "column": "source"
+    },
+    {
+      "kind": "one_of",
+      "column": "source",
+      "values": [
+        "base",
+        "tick"
+      ]
+    }
+  ]
 }

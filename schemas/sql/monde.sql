@@ -8,7 +8,8 @@ create table monde."alarme" (
   "niveau" text check (length("niveau") > 0),
   "tick" bigint check ("tick" >= 0),
   "concerner" bigint not null check ("concerner" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."annotation" (
@@ -18,84 +19,113 @@ create table monde."annotation" (
   "tick" bigint check ("tick" >= 0),
   "annoter" bigint not null check ("annoter" >= 0),
   "rediger_annotation" bigint not null check ("rediger_annotation" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."asteroide" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  "classe_spectrale" text check (length("classe_spectrale") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "classe_spectrale" text not null check (length("classe_spectrale") > 0),
   "contenir_reserve" text not null check (length("contenir_reserve") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."bien" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "code" bigint check ("code" >= 0),
-  "designation" text check (length("designation") > 0),
-  "unite" text check (length("unite") > 0),
-  primary key ("id")
+  "code" bigint not null check ("code" >= 0),
+  "designation" text not null check (length("designation") > 0),
+  "unite" text not null check (length("unite") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  unique ("code")
 );
 
 create table monde."categorie_d_entree" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  primary key ("id")
+  "designation" text not null check (length("designation") > 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."categorie_de_population" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "code" bigint check ("code" >= 0),
-  "designation" text check (length("designation") > 0),
+  "code" bigint not null check ("code" >= 0),
+  "designation" text not null check (length("designation") > 0),
   "rang_de_service" bigint check ("rang_de_service" >= 0),
   "seuil_de_troubles" bigint check ("seuil_de_troubles" >= 0),
   "seuil_de_depart" bigint check ("seuil_de_depart" >= 0),
   "rythme_de_depart" bigint check ("rythme_de_depart" >= 0),
   "poids_de_contagion" bigint check ("poids_de_contagion" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
   "organisation" text not null check (length("organisation") > 0),
   "motif_de_depart" text check (length("motif_de_depart") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("code"),
+  check (num_nonnulls("rang_de_service", "seuil_de_troubles", "seuil_de_depart", "rythme_de_depart", "poids_de_contagion", "motif_de_depart") in (0, 6)),
+  check ("rang_de_service" > 0),
+  check ("seuil_de_troubles" <= "seuil_de_depart"),
+  check ("seuil_de_depart" < 1000),
+  check ("rythme_de_depart" <= 1000)
 );
 
 create table monde."cohorte" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
-  "effectif" bigint check ("effectif" >= 0),
+  "effectif" bigint not null check ("effectif" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
   "habiter" bigint not null check ("habiter" >= 0),
   "relever_de" text not null check (length("relever_de") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("habiter", "relever_de")
 );
 
 create table monde."composant" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
-  "etat" text check (length("etat") > 0),
+  "etat" text not null check (length("etat") > 0),
   "deposer_composant" bigint check ("deposer_composant" >= 0),
   "installer_modele" text not null check (length("installer_modele") > 0),
   "integrer_composant" bigint check ("integrer_composant" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check (num_nonnulls("deposer_composant", "integrer_composant") = 1)
 );
 
 create table monde."consommation_par_habitant" (
   "rang" bigint not null check ("rang" >= 0),
   "categorie_de_population" text not null check (length("categorie_de_population") > 0),
   "bien" text not null check (length("bien") > 0),
-  "quantite_pour_mille_habitants" bigint check ("quantite_pour_mille_habitants" >= 0),
-  "duree_de_periode" bigint check ("duree_de_periode" >= 0),
+  "quantite_pour_mille_habitants" bigint not null check ("quantite_pour_mille_habitants" >= 0),
+  "duree_de_periode" bigint not null check ("duree_de_periode" >= 0),
   "poids_de_privation" bigint check ("poids_de_privation" >= 0),
-  primary key ("categorie_de_population", "bien")
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("categorie_de_population", "bien"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("duree_de_periode" > 0)
 );
 
 create table monde."emporter" (
   "rang" bigint not null check ("rang" >= 0),
   "systeme_prevu" text not null check (length("systeme_prevu") > 0),
   "modele_d_equipement" text not null check (length("modele_d_equipement") > 0),
-  "quantite" bigint check ("quantite" >= 0),
-  primary key ("systeme_prevu", "modele_d_equipement")
+  "quantite" bigint not null check ("quantite" >= 0),
+  primary key ("systeme_prevu", "modele_d_equipement"),
+  unique ("rang"),
+  check ("quantite" > 0)
 );
 
 create table monde."entree" (
@@ -107,21 +137,25 @@ create table monde."entree" (
   "contenir_entree" bigint not null check ("contenir_entree" >= 0),
   "ecrire_personnage" bigint check ("ecrire_personnage" >= 0),
   "ecrire_robot" bigint check ("ecrire_robot" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check (num_nonnulls("ecrire_personnage", "ecrire_robot") = 1)
 );
 
 create table monde."equipage" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
   "preter_allegeance_equipage" bigint check ("preter_allegeance_equipage" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."etre_affirmable" (
   "rang" bigint not null check ("rang" >= 0),
   "type_affirmable" text not null check (length("type_affirmable") > 0),
   "categorie_d_entree" text not null check (length("categorie_d_entree") > 0),
-  primary key ("type_affirmable", "categorie_d_entree")
+  primary key ("type_affirmable", "categorie_d_entree"),
+  unique ("rang")
 );
 
 create table monde."interface" (
@@ -129,7 +163,8 @@ create table monde."interface" (
   "id" bigint not null check ("id" >= 0),
   "equiper_lieu" bigint check ("equiper_lieu" >= 0),
   "etre_d_un_type_d_interface" text not null check (length("etre_d_un_type_d_interface") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."journal" (
@@ -139,7 +174,8 @@ create table monde."journal" (
   "placer_original" bigint not null check ("placer_original" >= 0),
   primary key ("id"),
   unique ("detenir_droits"),
-  unique ("placer_original")
+  unique ("placer_original"),
+  unique ("rang")
 );
 
 create table monde."lieu" (
@@ -153,120 +189,146 @@ create table monde."lieu" (
   "organisation_au_pouvoir" text check (length("organisation_au_pouvoir") > 0),
   "posseder_lieu_par_organisation" bigint check ("posseder_lieu_par_organisation" >= 0),
   "posseder_lieu_par_personnage" bigint check ("posseder_lieu_par_personnage" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check (num_nonnulls("posseder_lieu_par_organisation", "posseder_lieu_par_personnage") <= 1),
+  check ("contenir_lieu" <> "id")
 );
 
 create table monde."ligne_de_marche" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
-  "stock_initial" bigint check ("stock_initial" >= 0),
-  "prix_initial" bigint check ("prix_initial" >= 0),
-  "production_par_periode" bigint check ("production_par_periode" >= 0),
-  "duree_de_periode" bigint check ("duree_de_periode" >= 0),
-  "premiere_echeance" bigint check ("premiere_echeance" >= 0),
-  "consommation_de_reference" bigint check ("consommation_de_reference" >= 0),
-  "prix_de_reference" bigint check ("prix_de_reference" >= 0),
-  "sensibilite_de_la_consommation" bigint check ("sensibilite_de_la_consommation" >= 0),
-  "couverture" bigint check ("couverture" >= 0),
-  "sensibilite_du_prix" bigint check ("sensibilite_du_prix" >= 0),
+  "stock_initial" bigint not null check ("stock_initial" >= 0),
+  "prix_initial" bigint not null check ("prix_initial" >= 0),
+  "production_par_periode" bigint not null check ("production_par_periode" >= 0),
+  "duree_de_periode" bigint not null check ("duree_de_periode" >= 0),
+  "premiere_echeance" bigint not null check ("premiere_echeance" >= 0),
+  "consommation_de_reference" bigint not null check ("consommation_de_reference" >= 0),
+  "prix_de_reference" bigint not null check ("prix_de_reference" >= 0),
+  "sensibilite_de_la_consommation" bigint not null check ("sensibilite_de_la_consommation" >= 0),
+  "couverture" bigint not null check ("couverture" >= 0),
+  "sensibilite_du_prix" bigint not null check ("sensibilite_du_prix" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
   "porter_sur_bien" text not null check (length("porter_sur_bien") > 0),
   "tenir_marche" bigint not null check ("tenir_marche" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("tenir_marche", "porter_sur_bien"),
+  check ("duree_de_periode" > 0),
+  check ("premiere_echeance" > 0),
+  check ("prix_de_reference" > 0),
+  check ("couverture" > 0)
 );
 
 create table monde."memoire" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
   "se_trouver_memoire" bigint check ("se_trouver_memoire" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."modele_d_equipement" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  "categorie_de_systeme" text check (length("categorie_de_systeme") > 0),
-  "etat_initial" text check (length("etat_initial") > 0),
-  primary key ("id")
+  "designation" text not null check (length("designation") > 0),
+  "categorie_de_systeme" text not null check (length("categorie_de_systeme") > 0),
+  "etat_initial" text not null check (length("etat_initial") > 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."modele_de_foreuse" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
+  "designation" text not null check (length("designation") > 0),
   "consommer_pieces" text not null check (length("consommer_pieces") > 0),
   "durer_entre_pannes" text not null check (length("durer_entre_pannes") > 0),
   "durer_reparation" text not null check (length("durer_reparation") > 0),
   "multiplier_fiabilite" text not null check (length("multiplier_fiabilite") > 0),
   "rendre" text not null check (length("rendre") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."modele_de_mine" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
+  "designation" text not null check (length("designation") > 0),
   "stocker_jours" text not null check (length("stocker_jours") > 0),
   "equiper_mine" text not null check (length("equiper_mine") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."modele_de_robot" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  primary key ("id")
+  "designation" text not null check (length("designation") > 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."motif_comptable" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  "sens" text check (length("sens") > 0),
-  primary key ("id")
+  "designation" text not null check (length("designation") > 0),
+  "sens" text not null check (length("sens") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("sens" in ('creation', 'destruction'))
 );
 
 create table monde."motif_de_creation" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
+  "designation" text not null check (length("designation") > 0),
   "admis_en_genese" bigint check ("admis_en_genese" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check ("admis_en_genese" in (0, 1))
 );
 
 create table monde."organisation" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
-  "nom" text check (length("nom") > 0),
-  "type" text check (length("type") > 0),
+  "nom" text not null check (length("nom") > 0),
+  "type" text not null check (length("type") > 0),
   "regir_organisation" bigint not null check ("regir_organisation" >= 0),
   primary key ("id"),
   unique ("nom"),
-  unique ("regir_organisation")
+  unique ("regir_organisation"),
+  unique ("rang")
 );
 
 create table monde."parametre_affirmable" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "nom" text check (length("nom") > 0),
-  "nature" text check (length("nature") > 0),
+  "nom" text not null check (length("nom") > 0),
+  "nature" text not null check (length("nature") > 0),
   "decrire_parametre" text not null check (length("decrire_parametre") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check ("nature" in ('text') or (starts_with("nature", 'entity:') and length("nature") > 7))
 );
 
 create table monde."parametre_de_message" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "nom" text check (length("nom") > 0),
-  "source" text check (length("source") > 0),
+  "nom" text not null check (length("nom") > 0),
+  "source" text not null check (length("source") > 0),
   "definir_message" text not null check (length("definir_message") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang"),
+  check ("source" in ('base', 'tick'))
 );
 
 create table monde."personnage" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
-  "nom" text check (length("nom") > 0),
+  "nom" text not null check (length("nom") > 0),
   "statut" text check (length("statut") > 0),
   "etat" text check (length("etat") > 0),
   "appartenir_equipage" bigint check ("appartenir_equipage" >= 0),
@@ -282,7 +344,14 @@ create table monde."personnage" (
   "preter_allegeance_personnage" bigint check ("preter_allegeance_personnage" >= 0),
   "se_trouver_personnage" bigint not null check ("se_trouver_personnage" >= 0),
   primary key ("id"),
-  unique ("controler")
+  unique ("controler"),
+  unique ("rang"),
+  check (num_nonnulls("capturer_par_organisation", "capturer_par_equipage") <= 1),
+  check (num_nonnulls("detenir_autorite_organisation", "detenir_autorite_equipage") <= 1),
+  check ("detenir_autorite_organisation_fonction" is null or "detenir_autorite_organisation" is not null),
+  check ("detenir_autorite_organisation_duree" is null or "detenir_autorite_organisation" is not null),
+  check ("detenir_autorite_equipage_fonction" is null or "detenir_autorite_equipage" is not null),
+  check ("detenir_autorite_equipage_duree" is null or "detenir_autorite_equipage" is not null)
 );
 
 create table monde."piece" (
@@ -291,31 +360,35 @@ create table monde."piece" (
   "type" text check (length("type") > 0),
   "contenu" text check (length("contenu") > 0),
   "joindre_piece" bigint not null check ("joindre_piece" >= 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."regle_active" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "version" bigint check ("version" >= 0),
-  primary key ("id")
+  "version" bigint not null check ("version" >= 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."regle_de_consignation" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "type_de_fait" text check (length("type_de_fait") > 0),
-  "identifiant_de_message" text check (length("identifiant_de_message") > 0),
+  "type_de_fait" text not null check (length("type_de_fait") > 0),
+  "identifiant_de_message" text not null check (length("identifiant_de_message") > 0),
   "classer_en" text not null check (length("classer_en") > 0),
   "consigner_selon" text not null check (length("consigner_selon") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."relier" (
   "rang" bigint not null check ("rang" >= 0),
   "interface" bigint not null check ("interface" >= 0),
   "interface_2" bigint not null check ("interface_2" >= 0),
-  primary key ("interface", "interface_2")
+  primary key ("interface", "interface_2"),
+  unique ("rang")
 );
 
 create table monde."robot" (
@@ -332,7 +405,8 @@ create table monde."robot" (
   primary key ("id"),
   unique ("porter_memoire"),
   unique ("servir_journal"),
-  unique ("equiper_robot")
+  unique ("equiper_robot"),
+  unique ("rang")
 );
 
 create table monde."segment_trajectoire" (
@@ -344,15 +418,17 @@ create table monde."segment_trajectoire" (
   "en_vol" bigint check ("en_vol" >= 0),
   "suivre" bigint not null check ("suivre" >= 0),
   primary key ("id"),
-  unique ("en_vol")
+  unique ("en_vol"),
+  unique ("rang")
 );
 
 create table monde."source_de_pieces" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
+  "designation" text not null check (length("designation") > 0),
   "approvisionner" text not null check (length("approvisionner") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."statuts" (
@@ -363,7 +439,8 @@ create table monde."statuts" (
   "succession" text check (length("succession") > 0),
   "admission" text check (length("admission") > 0),
   "revision" text check (length("revision") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."systeme" (
@@ -371,44 +448,49 @@ create table monde."systeme" (
   "id" bigint not null check ("id" >= 0),
   "comprendre_systeme" bigint not null check ("comprendre_systeme" >= 0),
   "concretiser_systeme" text not null check (length("concretiser_systeme") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."systeme_prevu" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "categorie_de_systeme" text check (length("categorie_de_systeme") > 0),
+  "categorie_de_systeme" text not null check (length("categorie_de_systeme") > 0),
   "prevoir_systeme" text not null check (length("prevoir_systeme") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."type_affirmable" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
   "designation" text check (length("designation") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."type_d_interface" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  primary key ("id")
+  "designation" text not null check (length("designation") > 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."type_de_vaisseau" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "designation" text check (length("designation") > 0),
-  primary key ("id")
+  "designation" text not null check (length("designation") > 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."vaisseau" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
-  "identite_permanente" text check (length("identite_permanente") > 0),
-  "nom" text check (length("nom") > 0),
-  "pavillon" text check (length("pavillon") > 0),
+  "identite_permanente" text not null check (length("identite_permanente") > 0),
+  "nom" text not null check (length("nom") > 0),
+  "pavillon" text not null check (length("pavillon") > 0),
   "amarrer" bigint check ("amarrer" >= 0),
   "commander" bigint check ("commander" >= 0),
   "constituer_lieu" bigint not null check ("constituer_lieu" >= 0),
@@ -418,35 +500,40 @@ create table monde."vaisseau" (
   "etre_de_type" text not null check (length("etre_de_type") > 0),
   primary key ("id"),
   unique ("constituer_lieu"),
-  unique ("exploiter")
+  unique ("exploiter"),
+  unique ("rang"),
+  check (num_nonnulls("posseder_par_organisation", "posseder_par_personnage") = 1)
 );
 
 create table monde."valeur_sourcee" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "valeur" bigint check ("valeur" >= 0),
-  "unite" text check (length("unite") > 0),
-  "statut" text check (length("statut") > 0),
-  "source" text check (length("source") > 0),
-  primary key ("id")
+  "valeur" bigint not null check ("valeur" >= 0),
+  "unite" text not null check (length("unite") > 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
 create table monde."version_de_modele_de_robot" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "numero_de_version" bigint check ("numero_de_version" >= 0),
+  "numero_de_version" bigint not null check ("numero_de_version" >= 0),
   "versionner" text not null check (length("versionner") > 0),
-  primary key ("id")
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."parametre" (
-  "nom" text primary key,
+  "nom" text primary key check (length("nom") > 0),
   "contenu" json not null
 );
 
 create table monde."import" (
-  "fichier" text primary key,
-  "empreinte" text not null
+  "fichier" text primary key check (length("fichier") > 0),
+  "empreinte" text not null check ("empreinte" ~ '^[0-9a-f]{64}$')
 );
 
 alter table monde."alarme" add foreign key ("concerner")

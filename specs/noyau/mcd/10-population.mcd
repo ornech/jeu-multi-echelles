@@ -6,6 +6,7 @@
 %  - un lieu a au plus une organisation au pouvoir, distincte de son propriétaire ;
 %  - une désignation est une clé de libellé (A12) ; le code d'une catégorie est le code de classe entier que portent les faits, unique dans le monde ;
 %  - la catégorie d'une cohorte relève de l'organisation au pouvoir dans son lieu ; au plus une cohorte par couple lieu et catégorie ;
+%  - statut et source d'une catégorie, d'une consommation et d'une cohorte valent pour toutes les valeurs de la ligne (specs/noyau/controles-des-donnees-du-monde.md) ;
 %  - effectifs et quantités entiers ; durée en millisecondes du monde ; quantité dans l'unité du bien, pour mille habitants et par période ;
 %  - dans les données, l'organisation d'un lieu et d'une catégorie est désignée par son nom ;
 %  - une cohorte décrit l'état initial : les effectifs courants viennent des faits du monde ;
@@ -18,11 +19,11 @@ HABITER, 11 COHORTE, 0N LIEU
 
 ORGANISATION: id organisation
 DÉFINIR, 11 CATÉGORIE_DE_POPULATION, 0N ORGANISATION
-COHORTE: id cohorte, effectif
+COHORTE: id cohorte, effectif, statut, source
 
 BIEN: id bien
-CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation
-CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion
+CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation, statut, source
+CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, statut, source
 RELEVER_DE, 11 COHORTE, 0N CATÉGORIE_DE_POPULATION
 
 MOTIF_COMPTABLE: id motif comptable

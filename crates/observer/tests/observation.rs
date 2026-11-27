@@ -313,6 +313,24 @@ fn command_with(data: &Path, intents: &Path, out: &Path, origin: &[&str]) -> Out
         .expect("the tool starts")
 }
 
+// QD-T10 (specs/noyau/controles-des-donnees-du-monde.md, section 3.4): unloaded data goes to
+// the error output of a successful run.
+#[test]
+fn a_run_signals_the_unloaded_data_and_succeeds() {
+    let root = workspace("notices");
+    let intents = root.join("intents.json");
+    std::fs::write(&intents, "[]").expect("the list");
+    let output = command(&repository(), &intents, &root.join("page.html"));
+    assert!(output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr
+            .lines()
+            .any(|line| line == "world.column_not_loaded lieu quartier 1"),
+        "{stderr}"
+    );
+}
+
 // OBS-T03 (OBS-I3): neither the paths nor the moment of the run change the page.
 #[test]
 fn the_same_inputs_give_the_same_page() {

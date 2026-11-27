@@ -83,6 +83,9 @@ fn run(
     // k and the region tick duration are world data, not options.
     let time = WorldTime::from(world_data.time);
     let kernel = world::load_sources("r1", &world_data.sources).map_err(|e| format!("{e:?}"))?;
+    for notice in world::notices(&world_data.sources) {
+        eprintln!("{notice}");
+    }
     // An enrolled account must control a character of the world: otherwise the start is refused.
     let enrolments =
         server::enrollment::load_for_world(&enrolments, &kernel).map_err(|e| e.to_string())?;

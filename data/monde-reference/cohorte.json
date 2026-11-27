@@ -3,12 +3,16 @@
     "id": 33,
     "effectif": 40000,
     "habiter": 1,
-    "relever_de": "worker"
+    "relever_de": "worker",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   },
   {
     "id": 34,
     "effectif": 10000,
     "habiter": 1,
-    "relever_de": "manager"
+    "relever_de": "manager",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

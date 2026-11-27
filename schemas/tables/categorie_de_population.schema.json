@@ -36,6 +36,14 @@
       "type": "integer",
       "minimum": 0
     },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
     "organisation": {
       "type": "string",
       "minLength": 1
@@ -64,5 +72,63 @@
   "x-references": {
     "motif_de_depart": "motif_comptable"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "code"
+    },
+    {
+      "kind": "required",
+      "column": "designation"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "unique",
+      "columns": [
+        "code"
+      ]
+    },
+    {
+      "kind": "all_or_none",
+      "columns": [
+        "rang_de_service",
+        "seuil_de_troubles",
+        "seuil_de_depart",
+        "rythme_de_depart",
+        "poids_de_contagion",
+        "motif_de_depart"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "rang_de_service",
+      "value": 0
+    },
+    {
+      "kind": "not_above",
+      "column": "seuil_de_troubles",
+      "other": "seuil_de_depart"
+    },
+    {
+      "kind": "less_than",
+      "column": "seuil_de_depart",
+      "value": 1000
+    },
+    {
+      "kind": "at_most",
+      "column": "rythme_de_depart",
+      "value": 1000
+    }
+  ]
 }

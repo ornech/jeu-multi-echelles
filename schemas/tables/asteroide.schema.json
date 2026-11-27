@@ -33,5 +33,15 @@
   "x-references": {
     "contenir_reserve": "valeur_sourcee"
   },
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    },
+    {
+      "kind": "required",
+      "column": "classe_spectrale"
+    }
+  ]
 }

@@ -4,27 +4,35 @@
     "bien": "textile",
     "quantite_pour_mille_habitants": 1000,
     "duree_de_periode": 604800000,
-    "poids_de_privation": 1
+    "poids_de_privation": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   },
   {
     "categorie_de_population": "worker",
     "bien": "sugar",
     "quantite_pour_mille_habitants": 1000,
     "duree_de_periode": 604800000,
-    "poids_de_privation": 1
+    "poids_de_privation": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   },
   {
     "categorie_de_population": "manager",
     "bien": "textile",
     "quantite_pour_mille_habitants": 1700,
     "duree_de_periode": 604800000,
-    "poids_de_privation": 1
+    "poids_de_privation": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   },
   {
     "categorie_de_population": "manager",
     "bien": "sugar",
     "quantite_pour_mille_habitants": 1700,
     "duree_de_periode": 604800000,
-    "poids_de_privation": 1
+    "poids_de_privation": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]
