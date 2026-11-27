@@ -112,3 +112,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-carte-fichiers-locaux-export-direct.md | Carte alimentée par des fichiers locaux ; planètes et satellites tirés de SPICE ; PostgreSQL après la carte (modifie donnees-astronomiques, stockage, carte-3d) | acceptée |
 | 2026-11-26-carte-tous-les-satellites.md | Tous les satellites des planètes sur la carte ; masse absente négligée ; affichage optimisé (modifie donnees-astronomiques, carte-fichiers-locaux) | proposée |
 | 2026-11-27-positions-au-temps-zero.md | Positions des corps au temps du monde 0 : date astronomique commune et figée, indépendante du calendrier du jeu | acceptée |
+| 2026-11-27-avance-du-temps-etape-quand.md | L'avance du temps du monde est une étape « Quand » d'un scénario (modifie workflow-gherkin §2) | proposée |
