@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::message::Signed;
 
 /// Domain-separation prefix: a signature made for this protocol is valid for no other use of the key.
-pub const DOMAIN_PREFIX: &[u8] = b"jdme/1/frame\n";
+pub const DOMAIN_PREFIX: &[u8] = b"sillage/1/frame\n";
 
 /// Why a verification or a decoding failed. No text: the server maps these to reasons.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

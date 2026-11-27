@@ -118,3 +118,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-reports-avant-porte-g2.md | Courbes avant G2 ; cohortes et Monte-Carlo en phase 3, convertisseur de format à la première version 2 | acceptée |
 | 2026-11-27-franchissement-porte-g2.md | Franchissement de la porte G2 : preuve par motif, mutations, réserves, restes de la phase 2 avec destination | acceptée |
 | 2026-11-27-dependances-du-stockage-du-monde.md | Dépendances du crate world_db : postgres et sha2 | proposée |
+| 2026-11-27-nom-du-jeu-sillage.md | Le jeu s'appelle Sillage ; préfixe technique `jdme` remplacé par `sillage` | proposée |

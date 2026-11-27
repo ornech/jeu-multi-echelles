@@ -19,7 +19,7 @@ Principe de la décision proposée, rappelé : l'état vit en mémoire dans le n
 | Sens | Nom | Contenu |
 | --- | --- | --- |
 | entrée | profil de stockage | fichier de données sous `tests/g1-storage/` : paramètres du monde jouet (régions, détenteurs, ticks, racine de hasard), nombre de répétitions, grille du §3 ; **aucune valeur codée en dur** (BG-I3) |
-| entrée | connexion | fichier de configuration hors dépôt (hôte, port, base, utilisateur, mot de passe), `--pg-config` ou `$XDG_CONFIG_HOME/jdme/g1-storage.json` |
+| entrée | connexion | fichier de configuration hors dépôt (hôte, port, base, utilisateur, mot de passe), `--pg-config` ou `$XDG_CONFIG_HOME/sillage/g1-storage.json` |
 | sortie | rapport | un fichier JSON canonique par exécution et un résumé en Markdown dans `docs/` : les mesures du §4, la grille, la machine, la base, le commit |
 
 Les faits sont les **octets canoniques réels** (`Fact::canonical_bytes`) des régions que le banc produit avec le monde jouet, dans l'ordre de chaque région ; leur empreinte est `Fact::hash`, SHA-256 de ces octets. Le banc ne les modifie pas.

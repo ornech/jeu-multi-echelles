@@ -1,6 +1,6 @@
 # Composant : protocole du squelette (messages, connexion, forme canonique, rejeu, vues)
 
-- Statut : validée par JF le 2026-11-22, après ses corrections (répétition de l'offre dans la preuve ; refus identiques sans oracle d'existence ; vue « où suis-je » sans lieu englobant)
+- Statut : validée par JF le 2026-11-22, après ses corrections (répétition de l'offre dans la preuve ; refus identiques sans oracle d'existence ; vue « où suis-je » sans lieu englobant) ; préfixe de signature passé de `jdme` à `sillage` à sa demande le 2026-11-27 (`docs/decisions/2026-11-27-nom-du-jeu-sillage.md`)
 - Date : 2026-11-22
 - Porte visée : G1
 - Origine : décisions de JF du 2026-11-22 ; `docs/decisions/2026-11-22-transport-et-format-du-protocole.md` (proposée) ; suite de `specs/noyau/squelette.md`
@@ -75,7 +75,7 @@ Un refus ne porte que son motif : ni le champ fautif, ni la valeur attendue, ni 
 
 `proof` et tout champ de transport hors de cet objet n'y figurent pas. Corps de `query` (décision de JF) : une énumération sur `view`, avec `request` ; `{ view: "position" }`, ou `{ view: "logbook", logbook? }` : sans numéro, le journal dont le personnage détient les droits ; avec numéro, un journal désigné, soumis à la règle de lecture. Tout autre champ ou valeur est refusé (`protocol.malformed`). La forme canonique est une fonction du crate `protocol` sur le type Rust du message : elle ne lit pas les octets reçus et ne dépend ni de la trame WebSocket, ni de la mise en page du JSON, ni du format négocié. Si le format devient binaire, la forme canonique reste celle-là (le binaire se reconvertit vers la valeur de l'objet signé avant canonisation).
 
-**Signature.** Ed25519 (rfc8032, `a-verifier`) sur les octets `"jdme/1/frame\n"` suivis de la forme canonique. Le préfixe sépare le domaine : une signature faite pour ce protocole ne vaut pour aucun autre usage de la clé.
+**Signature.** Ed25519 (rfc8032, `a-verifier`) sur les octets `"sillage/1/frame\n"` suivis de la forme canonique. Le préfixe sépare le domaine : une signature faite pour ce protocole ne vaut pour aucun autre usage de la clé.
 
 **Vérification par le serveur**, dans cet ordre, au premier échec le refus correspondant est renvoyé et rien d'autre n'a lieu :
 

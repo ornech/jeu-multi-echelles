@@ -1,6 +1,6 @@
 //! Tests that need a PostgreSQL server (`specs/noyau/stockage-du-monde-postgresql.md`,
 //! section 5). They are ignored by default and only ever touch the test database:
-//! `cargo test -p world_db -- --ignored`, with `$XDG_CONFIG_HOME/jdme/world-test.json`.
+//! `cargo test -p world_db -- --ignored`, with `$XDG_CONFIG_HOME/sillage/world-test.json`.
 
 mod support;
 
@@ -12,7 +12,7 @@ use world_db::{
     DbError, DriftKind, Origin, PgConfig, check, default_path, import, read, read_world,
 };
 
-const TEST_DATABASE: &str = "jdme_world_test";
+const TEST_DATABASE: &str = "sillage_world_test";
 
 /// The tests share one schema: they run one at a time.
 fn database() -> (MutexGuard<'static, ()>, PgConfig) {

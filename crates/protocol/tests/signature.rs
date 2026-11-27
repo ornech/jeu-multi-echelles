@@ -110,7 +110,11 @@ fn a_proof_is_not_valid_under_another_prefix() {
     use ed25519_dalek::Signer;
     let k = key(1);
     let canonical = canonical_bytes(V, SESSION, 1, &submit());
-    for prefix in [&b"jdme/1/other\n"[..], &b""[..], &b"jdme/2/frame\n"[..]] {
+    for prefix in [
+        &b"sillage/1/other\n"[..],
+        &b""[..],
+        &b"sillage/2/frame\n"[..],
+    ] {
         let mut bytes = prefix.to_vec();
         bytes.extend(&canonical);
         let proof =

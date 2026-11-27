@@ -20,10 +20,10 @@ Le compte `g1_bench` n'est pas superutilisateur (c'est le comportement par défa
 **3. Écrire le fichier de configuration (port 5432)**
 
 ```bash
-mkdir -p ~/.config/jdme
+mkdir -p ~/.config/sillage
 read -s -p "Mot de passe g1_bench : " G1_PW; echo
-printf '{"host":"127.0.0.1","port":5432,"dbname":"g1_bench","user":"g1_bench","password":"%s"}\n' "$G1_PW" > ~/.config/jdme/g1-storage.json
-chmod 600 ~/.config/jdme/g1-storage.json
+printf '{"host":"127.0.0.1","port":5432,"dbname":"g1_bench","user":"g1_bench","password":"%s"}\n' "$G1_PW" > ~/.config/sillage/g1-storage.json
+chmod 600 ~/.config/sillage/g1-storage.json
 unset G1_PW
 ```
 

@@ -183,7 +183,7 @@ impl PgConfig {
     }
 }
 
-/// `$XDG_CONFIG_HOME/jdme/g1-storage.json`, else `~/.config/jdme/g1-storage.json`; an empty variable is
+/// `$XDG_CONFIG_HOME/sillage/g1-storage.json`, else `~/.config/sillage/g1-storage.json`; an empty variable is
 /// ignored.
 pub fn default_path(xdg: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
     let base = match (
@@ -194,5 +194,5 @@ pub fn default_path(xdg: Option<&str>, home: Option<&str>) -> Option<PathBuf> {
         (None, Some(home)) => PathBuf::from(home).join(".config"),
         (None, None) => return None,
     };
-    Some(base.join("jdme").join("g1-storage.json"))
+    Some(base.join("sillage").join("g1-storage.json"))
 }

@@ -34,7 +34,7 @@ impl fmt::Debug for PgConfig {
     }
 }
 
-/// `$XDG_CONFIG_HOME/jdme/<name>`, or `$HOME/.config/jdme/<name>` when the variable is unset.
+/// `$XDG_CONFIG_HOME/sillage/<name>`, or `$HOME/.config/sillage/<name>` when the variable is unset.
 pub fn default_path(name: &str) -> PathBuf {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
@@ -42,7 +42,7 @@ pub fn default_path(name: &str) -> PathBuf {
         .unwrap_or_else(|| {
             PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config")
         });
-    base.join("jdme").join(name)
+    base.join("sillage").join(name)
 }
 
 fn is_loopback(host: &str) -> bool {

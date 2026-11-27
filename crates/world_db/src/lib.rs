@@ -37,7 +37,7 @@ pub enum Origin {
 /// Command-line options shared by the programs that load a world.
 #[derive(Clone, Debug, clap::Args)]
 pub struct OriginArgs {
-    /// Database connection file; default `$XDG_CONFIG_HOME/jdme/world.json`.
+    /// Database connection file; default `$XDG_CONFIG_HOME/sillage/world.json`.
     #[arg(long)]
     pg_config: Option<PathBuf>,
     /// Reads the JSON files instead of the database (tests, machines without a server).

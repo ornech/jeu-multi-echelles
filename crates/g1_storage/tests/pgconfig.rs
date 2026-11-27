@@ -148,15 +148,15 @@ fn no_message_and_no_debug_output_ever_carries_the_password() {
 fn the_default_path_follows_xdg_then_the_home_directory() {
     assert_eq!(
         default_path(Some("/x/cfg"), Some("/home/u")),
-        Some(PathBuf::from("/x/cfg/jdme/g1-storage.json"))
+        Some(PathBuf::from("/x/cfg/sillage/g1-storage.json"))
     );
     assert_eq!(
         default_path(None, Some("/home/u")),
-        Some(PathBuf::from("/home/u/.config/jdme/g1-storage.json"))
+        Some(PathBuf::from("/home/u/.config/sillage/g1-storage.json"))
     );
     assert_eq!(
         default_path(Some(""), Some("/home/u")),
-        Some(PathBuf::from("/home/u/.config/jdme/g1-storage.json"))
+        Some(PathBuf::from("/home/u/.config/sillage/g1-storage.json"))
     );
     assert_eq!(default_path(None, None), None);
 }

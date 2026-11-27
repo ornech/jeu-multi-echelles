@@ -1,6 +1,6 @@
 # Composant : stockage des données du monde dans PostgreSQL
 
-- Statut : validée par JF le 2026-11-27
+- Statut : validée par JF le 2026-11-27 ; noms techniques passés de `jdme` à `sillage` à sa demande le même jour (`docs/decisions/2026-11-27-nom-du-jeu-sillage.md`)
 - Date : 2026-11-27
 - Porte visée : G2 (préalable à la version 2 de l'outil d'observation)
 - Décision servie : `docs/decisions/2026-11-27-donnees-du-monde-dans-postgresql.md` (proposée)
@@ -25,7 +25,7 @@ Hors périmètre : support durable du FactLog, données astronomiques, installat
 | Sens | Nom | Contenu |
 | --- | --- | --- |
 | entrée | dossier de données | la racine : schémas de table, catalogue, monde de référence, paramètres |
-| entrée | connexion | fichier de configuration hors dépôt : hôte, port, base, utilisateur, mot de passe ; `--pg-config`, sinon `$XDG_CONFIG_HOME/jdme/world.json` |
+| entrée | connexion | fichier de configuration hors dépôt : hôte, port, base, utilisateur, mot de passe ; `--pg-config`, sinon `$XDG_CONFIG_HOME/sillage/world.json` |
 | sortie | définition des tables | `schemas/sql/monde.sql`, engendré et suivi par git |
 | sortie | base | schéma PostgreSQL `monde` |
 | sortie | sources du chargeur | la même structure en mémoire que la lecture des fichiers |
@@ -89,16 +89,16 @@ Les autres refus sont ceux du chargeur. Aucun texte affichable (A12) ; le mot de
 
 ### 3.6 Mise en place sur un poste
 
-Un compte PostgreSQL non superutilisateur `jdme_world`, propriétaire des bases `jdme_world` (jeu) et `jdme_world_test` (tests) ; configuration en droits 0600. À copier-coller depuis la racine du dépôt, une seule fois :
+Un compte PostgreSQL non superutilisateur `sillage_world`, propriétaire des bases `sillage_world` (jeu) et `sillage_world_test` (tests) ; configuration en droits 0600. À copier-coller depuis la racine du dépôt, une seule fois :
 
 ```bash
 PW=$(openssl rand -hex 24)
-printf "create role jdme_world login password '%s';\n" "$PW" | sudo -u postgres psql -q
-sudo -u postgres createdb -O jdme_world jdme_world
-sudo -u postgres createdb -O jdme_world jdme_world_test
-mkdir -p ~/.config/jdme
-for DB in world:jdme_world world-test:jdme_world_test; do
-  ( umask 077; printf '{"host":"127.0.0.1","port":5432,"dbname":"%s","user":"jdme_world","password":"%s"}\n' "${DB#*:}" "$PW" > ~/.config/jdme/"${DB%:*}".json )
+printf "create role sillage_world login password '%s';\n" "$PW" | sudo -u postgres psql -q
+sudo -u postgres createdb -O sillage_world sillage_world
+sudo -u postgres createdb -O sillage_world sillage_world_test
+mkdir -p ~/.config/sillage
+for DB in world:sillage_world world-test:sillage_world_test; do
+  ( umask 077; printf '{"host":"127.0.0.1","port":5432,"dbname":"%s","user":"sillage_world","password":"%s"}\n' "${DB#*:}" "$PW" > ~/.config/sillage/"${DB%:*}".json )
 done
 unset PW
 ```

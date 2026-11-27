@@ -34,11 +34,11 @@ sudo -u postgres createdb --owner g1_bench g1_bench
 Fichier de configuration (hors dépôt, droits 0600), sans éditeur interactif, mot de passe lu sans écho :
 
 ```bash
-mkdir -p ~/.config/jdme
+mkdir -p ~/.config/sillage
 read -r -s -p "Mot de passe g1_bench : " G1_PW; echo
-printf '{"host":"127.0.0.1","port":5432,"dbname":"g1_bench","user":"g1_bench","password":"%s"}\n' "$G1_PW" > ~/.config/jdme/g1-storage.json
+printf '{"host":"127.0.0.1","port":5432,"dbname":"g1_bench","user":"g1_bench","password":"%s"}\n' "$G1_PW" > ~/.config/sillage/g1-storage.json
 unset G1_PW
-chmod 600 ~/.config/jdme/g1-storage.json
+chmod 600 ~/.config/sillage/g1-storage.json
 ```
 
 Essai court : `cargo run --release -p g1_storage -- --profile tests/g1-storage/stockage-p1.json --short-trial 2000` (chemin différent : option `--pg-config <chemin>`).

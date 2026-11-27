@@ -23,7 +23,7 @@ Les hypothèses de travail (validation synchrone, table partitionnée par régio
 | Sens | Nom | Contenu |
 | --- | --- | --- |
 | entrée | profil | fichier de données sous `tests/g1-storage/` (nouveau fichier `stockage-m13.json`), même format que `stockage-p1.json` ; **aucune valeur codée en dur** dans le banc |
-| entrée | connexion | celle de M12 (`~/.config/jdme/g1-storage.json`) |
+| entrée | connexion | celle de M12 (`~/.config/sillage/g1-storage.json`) |
 | entrée | valeur de `commit_delay` | **mesurée avant** par `pg_test_fsync` (§4), reportée par JF dans le profil |
 | sortie | rapport | un JSON canonique par exécution et un résumé Markdown dans `docs/`, au format du rapport M12 |
 

@@ -19,7 +19,7 @@ struct Target {
     /// Repository root holding `data/` and `schemas/`.
     #[arg(long)]
     data: PathBuf,
-    /// Connection file; default `$XDG_CONFIG_HOME/jdme/world.json`.
+    /// Connection file; default `$XDG_CONFIG_HOME/sillage/world.json`.
     #[arg(long)]
     pg_config: Option<PathBuf>,
 }
