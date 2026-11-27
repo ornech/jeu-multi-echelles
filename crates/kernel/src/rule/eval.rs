@@ -159,6 +159,7 @@ fn value_of(expr: &Expr, values: &Values, inputs: &Inputs) -> Result<i64, EvalCa
         Expr::Sub(a, b) => of(a)?.checked_sub(of(b)?).ok_or(EvalCause::Overflow),
         Expr::Mul(a, b) => of(a)?.checked_mul(of(b)?).ok_or(EvalCause::Overflow),
         Expr::FloorDiv(a, b) => floor_div(of(a)?, of(b)?),
+        Expr::Max(a, b) => Ok(of(a)?.max(of(b)?)),
         Expr::Lookup { table, keys } => {
             let key = keys.iter().map(of).collect::<Result<Vec<_>, _>>()?;
             inputs

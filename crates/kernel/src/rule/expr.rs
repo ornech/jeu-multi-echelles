@@ -16,6 +16,7 @@ pub enum Expr {
     Sub(Box<Expr>, Box<Expr>),
     Mul(Box<Expr>, Box<Expr>),
     FloorDiv(Box<Expr>, Box<Expr>),
+    Max(Box<Expr>, Box<Expr>),
     Lookup { table: String, keys: Vec<Expr> },
 }
 
@@ -86,6 +87,18 @@ pub fn parse_expr(text: &str) -> Result<Expr, ExprError> {
     }
 }
 
+/// An operation of exactly two arguments, the first one already taken.
+fn binary(
+    operation: fn(Box<Expr>, Box<Expr>) -> Expr,
+    first: Expr,
+    mut others: impl Iterator<Item = Expr>,
+) -> Result<Expr, ExprError> {
+    match (others.next(), others.next()) {
+        (Some(second), None) => Ok(operation(Box::new(first), Box::new(second))),
+        _ => Err(ExprError::Invalid),
+    }
+}
+
 struct Parser {
     tokens: Peekable<vec::IntoIter<Token>>,
 }
@@ -138,7 +151,7 @@ impl Parser {
 
     /// Arguments of a call, the opening parenthesis already read.
     fn call(&mut self, operation: String) -> Result<Expr, ExprError> {
-        if !matches!(operation.as_str(), "floor_div" | "lookup") {
+        if !matches!(operation.as_str(), "floor_div" | "lookup" | "max") {
             return Err(ExprError::UnknownOperation(operation));
         }
         let mut arguments = vec![self.expr()?];
@@ -148,10 +161,8 @@ impl Parser {
         self.expect(&Token::Close)?;
         let mut arguments = arguments.into_iter();
         match (operation.as_str(), arguments.next()) {
-            ("floor_div", Some(dividend)) => match (arguments.next(), arguments.next()) {
-                (Some(divisor), None) => Ok(Expr::FloorDiv(Box::new(dividend), Box::new(divisor))),
-                _ => Err(ExprError::Invalid),
-            },
+            ("floor_div", Some(first)) => binary(Expr::FloorDiv, first, arguments),
+            ("max", Some(first)) => binary(Expr::Max, first, arguments),
             ("lookup", Some(Expr::Name(table))) => {
                 let keys: Vec<Expr> = arguments.collect();
                 if keys.is_empty() {

@@ -354,3 +354,23 @@ fn cr_t09_a_refused_parameter_is_named() {
         assert_eq!(error.parameter.as_deref(), Some("per_mille"), "{to}");
     }
 }
+
+// CR-T10
+#[test]
+fn cr_t10_max_gives_the_greater_value_and_takes_two_arguments() {
+    let text = replace_once(REFERENCE, "\"mass - evaded\"", "\"max(mass, evaded)\"");
+    let rule = load(&text).expect("accepted");
+    for mass in MASSES {
+        for share in MASSES {
+            let mut grid = inputs(mass, 50);
+            grid.properties.insert("rate".to_owned(), share);
+            let evaluation = values(&rule, &grid);
+            let (evaded, greater) = (evaluation.steps[0].1, evaluation.steps[1].1);
+            assert_eq!(greater, i64::max(mass, evaded), "mass {mass}");
+        }
+    }
+    for wrong in ["\"max(mass)\"", "\"max(mass, mass, mass)\""] {
+        let error = load(&replace_once(REFERENCE, "\"mass - evaded\"", wrong)).expect_err(wrong);
+        assert_eq!(error.cause, LoadCause::InvalidExpression, "{wrong}");
+    }
+}

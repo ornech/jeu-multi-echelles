@@ -254,7 +254,8 @@ fn misused<'a>(expr: &'a Expr, tables: &BTreeMap<&str, usize>) -> Option<&'a str
         Expr::Add(left, right)
         | Expr::Sub(left, right)
         | Expr::Mul(left, right)
-        | Expr::FloorDiv(left, right) => misused(left, tables).or_else(|| misused(right, tables)),
+        | Expr::FloorDiv(left, right)
+        | Expr::Max(left, right) => misused(left, tables).or_else(|| misused(right, tables)),
         Expr::Lookup { table, keys } => {
             if tables.get(table.as_str()) != Some(&keys.len()) {
                 return Some(table);

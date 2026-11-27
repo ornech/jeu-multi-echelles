@@ -295,7 +295,11 @@ fn check_names(
     match expr {
         Expr::Name(name) if known.contains(name) => Ok(()),
         Expr::Name(name) => Err(LoadError::about(LoadCause::UndeclaredName, name)),
-        Expr::Add(a, b) | Expr::Sub(a, b) | Expr::Mul(a, b) | Expr::FloorDiv(a, b) => {
+        Expr::Add(a, b)
+        | Expr::Sub(a, b)
+        | Expr::Mul(a, b)
+        | Expr::FloorDiv(a, b)
+        | Expr::Max(a, b) => {
             check_names(a, known, properties)?;
             check_names(b, known, properties)
         }
@@ -352,7 +356,11 @@ fn check_outputs(
 fn collect_tables<'a>(expr: &'a Expr, tables: &mut BTreeSet<&'a str>) {
     match expr {
         Expr::Name(_) => {}
-        Expr::Add(a, b) | Expr::Sub(a, b) | Expr::Mul(a, b) | Expr::FloorDiv(a, b) => {
+        Expr::Add(a, b)
+        | Expr::Sub(a, b)
+        | Expr::Mul(a, b)
+        | Expr::FloorDiv(a, b)
+        | Expr::Max(a, b) => {
             collect_tables(a, tables);
             collect_tables(b, tables);
         }
