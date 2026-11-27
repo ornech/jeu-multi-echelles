@@ -143,3 +143,37 @@ Le chargeur lit aussi le texte d'un schéma de `schemas/facts/` et rend la défi
 ## 10. Réalisation
 
 Crate `crates/rule_loader` (bibliothèque `std`), scénarios dans `crates/rule_loader/tests/features/`. Dépendances externes : `toml` (décision `2026-11-26-dependance-toml-du-chargeur-de-regles.md`) et `serde_json` pour les schémas (décision `2026-11-26-dependance-serde-json-du-chargeur-de-regles.md`, proposée). L'arbre d'expression, son analyseur et l'évaluateur sont dans le noyau (`no_std`) ; le chargeur dépend du noyau, jamais l'inverse (CR-T06).
+
+## 11. Extension pour le marché de station (proposée le 2026-11-27, à valider par JF)
+
+Exigée par les règles `station_demand` et `station_price` (`specs/regles/consommation-selon-le-prix.md`, `specs/regles/prix-de-station.md`). Les sections précédentes restent en vigueur ; `seuil` reste différé.
+
+### 11.1 Opérations `min` et `max`
+
+`min(a, b)` rend le plus petit de deux entiers, `max(a, b)` le plus grand ; exactement deux arguments. Elles sont admises par K3 et entrent dans le noyau avec cette spécification et leurs tests. La grammaire devient `op = "floor_div" | "lookup" | "min" | "max"`.
+
+### 11.2 Table de règle
+
+Une courbe qui appartient à la règle est écrite dans son fichier, avec sa source, et non transmise comme un fait du monde.
+
+| Champ de `[[tables]]` (facultatif) | Contenu |
+| --- | --- |
+| `name` | nom, même grammaire qu'un paramètre, unique parmi les propriétés lues, paramètres, étapes et tables |
+| `points` | liste non vide de couples d'entiers `[clé, valeur]`, clés strictement croissantes |
+| `unit`, `status`, `provisional`, `replaced_by` | comme pour un paramètre |
+
+Un nom de table de règle n'est admis que comme premier argument de `lookup`, avec une seule clé. Une clé absente donne `cle_absente`. Le contenu de `rule.defined` porte les tables ; une table ou une valeur modifiée exige une nouvelle version, comme un paramètre.
+
+Refus : `flottant` ; `nom_en_double` ; `champ_invalide` (liste vide, couple mal formé, clés non strictement croissantes) ; `provisoire_sans_remplacement` ; côté moteur, `nature_incompatible` pour tout autre emploi.
+
+### 11.3 Tests
+
+| Id | Garantie | Nature |
+| --- | --- | --- |
+| CR-T10 | `min` et `max` rendent le résultat d'une référence sur une grille d'entiers, bornes comprises ; une autre arité est refusée | propriété, négatif |
+| CR-T11 | une table de règle est chargée, consultée à chacune de ses clés, et une clé absente donne `cle_absente` | exemple |
+| CR-T12 | chaque cas de refus de 11.2 rend son code | négatif |
+| CR-T13 | un rejeu redonne les mêmes tables de règle | métamorphique |
+
+Le scénario 5 de la section 7, qui prend `min` pour exemple d'opération refusée, prendra `seuil` : le `.feature` concerné ne sera modifié qu'avec l'accord explicite de JF.
+
