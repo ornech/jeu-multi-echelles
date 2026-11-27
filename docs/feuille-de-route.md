@@ -94,6 +94,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Client du squelette : dossier par défaut (dette) | Au vrai client (phase 5) | Dossier par défaut pour la clé et le certificat (0700 pour le dossier, 0600 pour les fichiers) (JF, 2026-11-22) | `specs/noyau/squelette-protocole.md` §8 |
 | Paramètre `base` | À l'ouverture du sujet | Question ouverte : `base` (départ et arrivée) devient-il une entité lieu ? | `specs/noyau/catalogue-du-monde.md` |
 | Positions orbitales et navigation (JF, 2026-11-27) | Au premier besoin d'une position par le moteur, et au plus tard avec le module de navigation | (a) calcul déterministe des positions (C12, Q3) ; (b) format des orbites transmises au noyau par des faits de définition ; (c) autres questions ouvertes de C12 | `2026-11-27-positions-au-temps-zero.md` |
+| Application par la force : à contrôler (JF, 2026-11-27) | À la première règle d'interdiction, de contrebande, de douane perçue ou de patrouille, et au plus tard avec C7 (porte G3) | Règle à contrôler : un décret ne bloque rien à lui seul ; seule une force présente arrête des marchandises, au risque de ceux qui tentent de passer ; chacun décide selon ce qu'il croit de cette force. Restent à préciser : ce qui compte comme force, l'effet d'un texte sans force (obéissance volontaire, bluff), repérage et issue d'une tentative, remplacement de la part contournée fixe (DD-M3) | aucune : pas encore décidée |
 
 ### Client Godot : sujets écartés du premier incrément des panneaux (JF, 2026-11-27)
 

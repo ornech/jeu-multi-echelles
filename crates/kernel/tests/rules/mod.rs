@@ -837,10 +837,6 @@ fn licence_statute(world: &mut KernelWorld) {
     }
 }
 
-/// No fact decrees a general ban: the sentence states that none was recorded.
-#[given("aucune interdiction générale d'importer en vigueur")]
-fn no_general_ban(_world: &mut KernelWorld) {}
-
 #[when(
     regex = r"^un demandeur national demande une licence pour du (sucre|coton) d'origine étrangère$"
 )]
