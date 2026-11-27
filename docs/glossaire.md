@@ -600,3 +600,25 @@ Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.
 | contagion (poids des départs récents dans le grief) | `contagion` |
 | part partie (part de la cohorte partie à la période précédente, en pour mille) | `share left` |
 | candidats au départ (membres qui veulent partir à une évaluation) | `departure candidates` |
+
+## Démographie
+
+Statut : provisoire, introduits avec `specs/regles/demographie.md`.
+
+| Français | Anglais |
+| --- | --- |
+| démographie (données d'une catégorie sur les naissances, la croissance et la mort de ses habitants) | `Demography` |
+| adultes (habitants comptés par l'effectif d'une cohorte) | `adults` |
+| enfants (second effectif d'une cohorte, qui consomme une part et ne se déplace pas seul) | `children` |
+| taux de naissance (naissances pour 1000 adultes et par an) | `birth rate` |
+| taux de mort (morts pour 1000 habitants et par an) | `death rate` |
+| années d'enfance (durée moyenne avant l'âge adulte) | `childhood years` |
+| consommation d'un enfant (part de la consommation d'un adulte, en pour mille) | `child consumption` |
+| passage à l'âge adulte (enfants qui deviennent des adultes) | `coming of age` |
+| surmortalité (morts ajoutées au taux de mort, nulle à ce stade) | `excess mortality` |
+| seuil de crise des naissances (privation au-delà de laquelle les naissances baissent) | `birth crisis threshold` |
+| naissances à rattraper (naissances manquées en crise qui peuvent encore avoir lieu) | `birth debt` |
+| part rattrapable (part des naissances manquées qui s'ajoute aux naissances à rattraper) | `recoverable share` |
+| rythme de rattrapage (part des naissances à rattraper rendue par période sans crise) | `catch-up rate` |
+| état gardé d'une période à l'autre (naissances à rattraper et restes de calcul) | `Carried` |
+| flux d'une période (naissances, morts et passages d'une évaluation) | `Outcome` |

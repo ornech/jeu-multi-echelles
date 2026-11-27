@@ -748,7 +748,7 @@ fn rows(block: &str) -> Vec<[u64; 4]> {
 fn fifty_two_weeks_give_one_point_a_week_for_each_good() {
     let catalog = Catalog::french();
     let html = page_over(&[], Some(52), &catalog).html;
-    for (good, last_price) in [(TEXTILE, 15_000), (SUGAR, 20_965)] {
+    for (good, last_price) in [(TEXTILE, 15_007), (SUGAR, 20_977)] {
         let rows = rows(block(&html, STATION, good));
         assert_eq!(rows.len(), 53);
         for (week, row) in (0..).zip(&rows) {
@@ -774,7 +774,7 @@ fn fifty_two_weeks_give_one_point_a_week_for_each_good() {
         "Textile, station Relais des Quais (1)",
         "Prix, en millièmes de crédit par kilogramme",
         "Stock, unité : kilogramme",
-        "maximum : 15000",
+        "maximum : 15007",
         "maximum : 228000",
         "semaine 0<",
         "semaine 52<",
@@ -920,9 +920,10 @@ fn pages_over_a_year_are_identical_inert_and_drawn_in_integers() {
     assert!(checked > 4 * 53);
     // Every drawing shows where zero is.
     assert_eq!(attributes(html, "y1"), ["170"; 4]);
-    // The starting point of the textile price, at the top left, then one point a week.
+    // The textile price, barely under its maximum at the start, which it reaches at the end;
+    // one point a week.
     let drawn = attributes(block(html, STATION, TEXTILE), "points");
-    assert!(drawn[0].starts_with("10,30 21,30 "), "{}", drawn[0]);
+    assert!(drawn[0].starts_with("10,31 21,31 "), "{}", drawn[0]);
     assert!(drawn[0].ends_with(" 590,30"), "{}", drawn[0]);
 }
 

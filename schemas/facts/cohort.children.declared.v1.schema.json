@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.children.declared.v1.schema.json",
+  "title": "cohort.children.declared",
+  "description": "Children appear in a cohort.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cohort",
+    "children"
+  ],
+  "properties": {
+    "cohort": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cohort of the children."
+    },
+    "children": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Children declared."
+    }
+  }
+}

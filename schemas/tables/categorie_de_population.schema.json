@@ -36,6 +36,34 @@
       "type": "integer",
       "minimum": 0
     },
+    "taux_de_naissance": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "taux_de_mort": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "annees_d_enfance": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "consommation_d_un_enfant": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "seuil_de_crise_des_naissances": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "part_rattrapable": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rythme_de_rattrapage": {
+      "type": "integer",
+      "minimum": 0
+    },
     "statut": {
       "type": "string",
       "minLength": 1
@@ -58,6 +86,28 @@
           "type": "null"
         }
       ]
+    },
+    "motif_de_mort": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "motif_de_naissance": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -70,7 +120,9 @@
     "id"
   ],
   "x-references": {
-    "motif_de_depart": "motif_comptable"
+    "motif_de_depart": "motif_comptable",
+    "motif_de_mort": "motif_comptable",
+    "motif_de_naissance": "motif_comptable"
   },
   "x-unique": [],
   "x-constraints": [
@@ -128,6 +180,55 @@
     {
       "kind": "at_most",
       "column": "rythme_de_depart",
+      "value": 1000
+    },
+    {
+      "kind": "all_or_none",
+      "columns": [
+        "taux_de_naissance",
+        "taux_de_mort",
+        "annees_d_enfance",
+        "consommation_d_un_enfant",
+        "seuil_de_crise_des_naissances",
+        "part_rattrapable",
+        "rythme_de_rattrapage",
+        "motif_de_naissance",
+        "motif_de_mort"
+      ]
+    },
+    {
+      "kind": "at_most",
+      "column": "taux_de_naissance",
+      "value": 1000
+    },
+    {
+      "kind": "at_most",
+      "column": "taux_de_mort",
+      "value": 1000
+    },
+    {
+      "kind": "greater_than",
+      "column": "annees_d_enfance",
+      "value": 0
+    },
+    {
+      "kind": "at_most",
+      "column": "consommation_d_un_enfant",
+      "value": 1000
+    },
+    {
+      "kind": "less_than",
+      "column": "seuil_de_crise_des_naissances",
+      "value": 1000
+    },
+    {
+      "kind": "at_most",
+      "column": "part_rattrapable",
+      "value": 1000
+    },
+    {
+      "kind": "at_most",
+      "column": "rythme_de_rattrapage",
       "value": 1000
     }
   ]

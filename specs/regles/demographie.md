@@ -1,10 +1,10 @@
 # Règle : démographie d'une cohorte
 
-- Statut : proposée, à valider par JF ; choix de fond pris par JF le 2026-11-27 (questions fermées)
+- Statut : validée par JF le 2026-11-27 (choix de fond et validation par questions fermées)
 - Date : 2026-11-27
 - Porte visée : G3 ; ne compte pour aucune porte tant qu'aucun cas historique n'y est rattaché
 - Suppose : `specs/noyau/cohortes.md`, `specs/regles/depart-pour-privation.md`
-- Décision servie : `docs/decisions/2026-11-27-demographie-remplace-la-migration.md` (proposée)
+- Décision servie : `docs/decisions/2026-11-27-demographie-remplace-la-migration.md` (acceptée)
 - Règle : `regles/cohort_demography.toml` (créée après validation)
 - Scénarios : `crates/kernel/tests/features/demographie.feature`
 
@@ -26,12 +26,14 @@
 
 Les **adultes** sont l'effectif actuel de la cohorte. Les **enfants** sont un second effectif de la même cohorte. Les **naissances à rattraper** sont les naissances manquées en crise qui pourront encore avoir lieu.
 
-### Consommation et départs avec des enfants
+### Consommation, départs et arrivées
 
 - Un enfant consomme une part de la consommation d'un adulte, en pour mille, donnée par sa catégorie.
 - Consommation de référence d'un bien, et besoin d'un rang : somme des `(adultes × 1000 + enfants × part) × quantité pour 1000 habitants`, divisée par 1 000 000, arrondie vers le bas une seule fois. Sans enfants, la valeur est celle d'aujourd'hui.
 - Les enfants partent dans la même proportion que les adultes partis pour privation : `enfants × adultes partis / adultes avant le départ`, arrondi vers le bas. Si tous les adultes partent, tous les enfants partent.
 - La part partie, qui nourrit la contagion, ne compte que les adultes.
+- À chaque départ d'adultes, pour privation ou par mouvement, les naissances à rattraper perdent la même proportion : `D × adultes partis / adultes avant le départ`, arrondi vers le bas, est retiré (JF, 2026-11-27). Si tous les adultes partent, la dette est nulle.
+- Les adultes qui arrivent n'apportent aucune naissance à rattraper.
 
 ### Formule (règle `cohort_demography`)
 
@@ -110,7 +112,7 @@ Tous en version 1, de nature `world` ; la définition porte aussi le motif de cr
 | `cohort_children_exists` | seconde déclaration d'enfants |
 | `cohort_unknown`, `population_unknown_category`, `unknown_reason` | comme pour les cohortes |
 | station non évaluée à une période | aucune démographie pour cette période |
-| aucun adulte | aucune naissance ; la dette est gardée ; les enfants vieillissent |
+| aucun adulte | aucune naissance ; la dette qui reste est gardée ; les enfants vieillissent |
 | règle absente ou en échec | rien ne change ; l'erreur remonte à l'appelant |
 
 ### Simplifications provisoires
@@ -122,18 +124,23 @@ Tous en version 1, de nature `world` ; la définition porte aussi le motif de cr
 | passage à l'âge adulte par fraction, sans âge individuel | classes d'âge |
 | surmortalité nulle | règle d'émeute |
 | crise mesurée par la seule privation | crise tenant compte des violences |
+| naissances à rattraper jamais oubliées avec le temps, ni réduites par les morts | classes d'âge |
 
 ### Choix techniques (tranchés par Claude, signalés)
 
 - La démographie suit les départs : elle s'applique à ceux qui restent, avec la privation mesurée avant les départs.
 - Les restes et la dette font partie de l'état : rejeu et instantané les redonnent.
 - La durée d'une année est un paramètre de la règle (365,25 jours).
+- La dette diminue à l'application du fait de départ d'adultes, sans fait propre : le rejeu la redonne.
 
 ## Sources
 
-- Aucune : forme et valeurs sont des décisions de conception et des choix fictifs.
+- Statut de la règle : SOURCE À VÉRIFIER (JF, 2026-11-27).
+- Source principale : `sobotka2011recession`, page non relevée. Entrée de bibliographie au statut a-verifier ; texte non lu, seuls des résumés ont été vus le 2026-11-27.
+- Source complémentaire : `preston2001demography`, chapitre de projection par cohortes, même statut.
 - Fiction documentée, provisoire : non.
-- Statut de la règle : à fixer par JF à la validation.
+- Passage du texte au modèle : le bilan des naissances, des morts et du vieillissement relève de la seconde source ; la baisse des naissances en crise et leur report sont tirés de la première, qui étudie des récessions économiques dans des pays développés, non des pénuries de biens. La formule (baisse proportionnelle à l'excès de privation, dette rendue par fraction, dette emportée par les partants) et toutes les valeurs ne viennent d'aucune source : choix fictifs.
+- Reste à faire : lire les textes, relever les pages, et confirmer que le rattrapage après la crise y est établi.
 
 ## Validation
 
@@ -155,5 +162,6 @@ Aucune directe : le joueur agit sur l'approvisionnement et en voit les effets. L
 | DM-T06 | Sur 520 périodes à effectif d'adultes constant, les naissances cumulées valent la partie entière de la somme exacte. | propriété |
 | DM-T07 | Sans donnée de démographie, les faits sont ceux d'avant cette règle. | métamorphique |
 | DM-T08 | Le monde de référence demande 57 000 à la première échéance, et chaque effectif varie de moins de 1 % en 52 semaines. | exemple |
+| DM-T09 | Un départ d'adultes, de l'une ou l'autre origine, retire la même part des naissances à rattraper ; une arrivée n'en ajoute aucune. | propriété |
 
 Les scénarios DM-S1 à DM-S4 portent le renouvellement, les enfants à charge, la crise des naissances et le rattrapage.

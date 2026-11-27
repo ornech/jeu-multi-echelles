@@ -11,6 +11,7 @@ extern crate alloc;
 mod canonical;
 mod catalog;
 mod creation;
+mod demography;
 mod entity;
 mod entry;
 mod fact;

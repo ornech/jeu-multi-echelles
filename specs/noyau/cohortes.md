@@ -34,7 +34,7 @@ Hors périmètre : seuil de cohésion et départs qu'il provoque (`specs/regles/
 | `data/monde-reference/lieu.json` | ajout du champ `organisation_au_pouvoir` : nom d'une organisation, ou nul |
 | `data/monde-reference/categorie_de_population.json` | identifiant, code, désignation (clé de libellé), nom de l'organisation |
 | `data/monde-reference/consommation_par_habitant.json` | catégorie, bien, quantité pour 1 000 habitants et par période, durée de la période |
-| `data/monde-reference/cohorte.json` | identifiant, lieu, catégorie, effectif |
+| `data/monde-reference/cohorte.json` | identifiant, lieu, catégorie, effectif ; enfants, facultatif (`specs/regles/demographie.md`) |
 | `data/catalogue/motif_comptable.json` | ajout du sens de chaque motif (création ou destruction) et du motif `population.initial` (création) |
 
 Statut de toutes les valeurs : CHOIX FICTIF, sans source (`docs/decisions/2026-11-25-valeurs-de-catalogue-sans-source.md`) ; l'organisation de test et ses catégories sont provisoires.
@@ -43,15 +43,15 @@ Organisation de test : identifiant 35, nom `regie_test_b1`, type `test`, statuts
 
 | Catégorie | Code | Désignation | Effectif à B1 | Identifiant de cohorte |
 | --- | --- | --- | --- | --- |
-| `worker` (travailleurs) | 1 | `population.worker` | 40 000 | 33 |
-| `manager` (cadres) | 2 | `population.manager` | 10 000 | 34 |
+| `worker` (travailleurs) | 1 | `population.worker` | 36 000 | 33 |
+| `manager` (cadres) | 2 | `population.manager` | 9 000 | 34 |
 
 | Catégorie | Textile, kg pour 1 000 habitants | Sucre, kg pour 1 000 habitants | Période |
 | --- | --- | --- | --- |
 | `worker` | 1 000 | 1 000 | 604 800 000 ms |
 | `manager` | 1 700 | 1 700 | 604 800 000 ms |
 
-La consommation de référence de chaque bien à B1 vaut ainsi 57 000 kg par semaine, comme les lignes de marché actuelles : le comportement du marché de référence ne change pas.
+Avec les enfants de ces cohortes (`specs/regles/demographie.md`, valeurs du monde de référence), la consommation de référence de chaque bien à B1 vaut 57 000 kg à la première échéance, comme les lignes de marché ; elle suit ensuite la population.
 
 ### 3.2 Consommation de référence
 
@@ -59,7 +59,7 @@ La consommation de référence de chaque bien à B1 vaut ainsi 57 000 kg par sem
 
 1. Les cohortes **consommatrices** sont celles de la station dont la catégorie déclare une consommation de ce bien, effectif nul compris.
 2. S'il n'y en a aucune, la consommation de référence est celle de la ligne.
-3. Sinon, elle vaut le quotient entier, arrondi vers le bas, de la somme des `effectif × quantité pour 1 000 habitants` par 1 000. Un seul arrondi, sur la somme. La valeur de la ligne est alors ignorée.
+3. Sinon, elle vaut le quotient entier, arrondi vers le bas, de la somme des `effectif × quantité pour 1 000 habitants` par 1 000. Un seul arrondi, sur la somme. La valeur de la ligne est alors ignorée. La part des enfants dans cette somme est donnée par `specs/regles/demographie.md`.
 4. `market.period.due` porte la valeur retenue. Les règles `station_demand` et `station_price` ne changent pas.
 
 La valeur de la ligne est une simplification provisoire, employée tant que la station n'a pas d'habitants déclarés. La somme est une DÉCISION DE CONCEPTION, source `aucune`, sourçage écarté par JF le 2026-11-27 ; simplification provisoire, remplacée par un modèle de demande fondé. Le `.feature` porte `@simplification`.
@@ -144,7 +144,7 @@ Réponses de JF du 2026-11-27 : le joueur n'accède jamais aux données d'une co
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| CH-T01 | section 3.1 | Le monde de référence se charge avec l'organisation de test, deux catégories et deux cohortes, et chaque échéance de B1 porte 57 000. | exemple |
+| CH-T01 | section 3.1 | Le monde de référence se charge avec l'organisation de test, deux catégories et deux cohortes, et la première échéance de B1 porte 57 000. | exemple |
 | CH-T02 | CH-I1 | Après une suite de mouvements, acceptés et refusés, le total suit les entrées et les sorties. | propriété |
 | CH-T03 | CH-I3 | Le rejeu et l'instantané redonnent les mêmes effectifs et la même empreinte. | métamorphique |
 | CH-T04 | section 3.1 | La base et les fichiers donnent les mêmes octets de FactLog. | propriété |

@@ -62,10 +62,19 @@ create table monde."categorie_de_population" (
   "seuil_de_depart" bigint check ("seuil_de_depart" >= 0),
   "rythme_de_depart" bigint check ("rythme_de_depart" >= 0),
   "poids_de_contagion" bigint check ("poids_de_contagion" >= 0),
+  "taux_de_naissance" bigint check ("taux_de_naissance" >= 0),
+  "taux_de_mort" bigint check ("taux_de_mort" >= 0),
+  "annees_d_enfance" bigint check ("annees_d_enfance" >= 0),
+  "consommation_d_un_enfant" bigint check ("consommation_d_un_enfant" >= 0),
+  "seuil_de_crise_des_naissances" bigint check ("seuil_de_crise_des_naissances" >= 0),
+  "part_rattrapable" bigint check ("part_rattrapable" >= 0),
+  "rythme_de_rattrapage" bigint check ("rythme_de_rattrapage" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   "organisation" text not null check (length("organisation") > 0),
   "motif_de_depart" text check (length("motif_de_depart") > 0),
+  "motif_de_mort" text check (length("motif_de_mort") > 0),
+  "motif_de_naissance" text check (length("motif_de_naissance") > 0),
   primary key ("id"),
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
@@ -74,13 +83,22 @@ create table monde."categorie_de_population" (
   check ("rang_de_service" > 0),
   check ("seuil_de_troubles" <= "seuil_de_depart"),
   check ("seuil_de_depart" < 1000),
-  check ("rythme_de_depart" <= 1000)
+  check ("rythme_de_depart" <= 1000),
+  check (num_nonnulls("taux_de_naissance", "taux_de_mort", "annees_d_enfance", "consommation_d_un_enfant", "seuil_de_crise_des_naissances", "part_rattrapable", "rythme_de_rattrapage", "motif_de_naissance", "motif_de_mort") in (0, 9)),
+  check ("taux_de_naissance" <= 1000),
+  check ("taux_de_mort" <= 1000),
+  check ("annees_d_enfance" > 0),
+  check ("consommation_d_un_enfant" <= 1000),
+  check ("seuil_de_crise_des_naissances" < 1000),
+  check ("part_rattrapable" <= 1000),
+  check ("rythme_de_rattrapage" <= 1000)
 );
 
 create table monde."cohorte" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
   "effectif" bigint not null check ("effectif" >= 0),
+  "enfants" bigint check ("enfants" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   "habiter" bigint not null check ("habiter" >= 0),
@@ -554,6 +572,12 @@ alter table monde."asteroide" add foreign key ("contenir_reserve")
   references monde."valeur_sourcee" ("id") deferrable initially deferred;
 
 alter table monde."categorie_de_population" add foreign key ("motif_de_depart")
+  references monde."motif_comptable" ("id") deferrable initially deferred;
+
+alter table monde."categorie_de_population" add foreign key ("motif_de_mort")
+  references monde."motif_comptable" ("id") deferrable initially deferred;
+
+alter table monde."categorie_de_population" add foreign key ("motif_de_naissance")
   references monde."motif_comptable" ("id") deferrable initially deferred;
 
 alter table monde."cohorte" add foreign key ("habiter")

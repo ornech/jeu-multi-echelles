@@ -48,7 +48,7 @@ L'ordre devient : résumé, **courbes**, monde initial, chronologie des intentio
 
 ### 3.3 Précisions apportées par le code (2026-11-27)
 
-- « Un fait modifie son stock ou son prix » s'entend de tout fait de flux ou de prix de la ligne, même à valeur égale : le textile, stable, a un point par échéance.
+- « Un fait modifie son stock ou son prix » s'entend de tout fait de flux ou de prix de la ligne, même à valeur égale : le textile, presque stable, a un point par échéance.
 - Les unités écrites suivent l'unité du bien déclarée en données.
 - Sans l'option, un échec survenu sur une échéance atteinte par une intention arrête aussi l'outil.
 - Chaque dessin porte un trait au niveau zéro.
@@ -64,7 +64,7 @@ Ceux de la version 1, `OBS-I2` se lisant : chaque fait figure une fois, dans le 
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| `OBS-T10` | §3.2 | Sur 52 semaines, chaque bien a 53 points ; le dernier prix du textile est 15 000 et celui du sucre 20 965. | exemple |
+| `OBS-T10` | §3.2 | Sur 52 semaines, chaque bien a 53 points ; le dernier prix du textile est 15 007 et celui du sucre 20 977 (démographie comprise, JF, 2026-11-27). | exemple |
 | `OBS-T11` | OBS-I2 | Avec une intention après une échéance, chaque fait figure une fois, l'élément de l'intention n'a que son fait, les autres sont dans le bloc du temps, dans l'ordre. | propriété |
 | `OBS-T12` | §3.1 | Intention après la fin et durée trop grande : refus traduit, aucune page. | négatif |
 | `OBS-T13` | §3.1 | Sans l'option, aucune échéance au-delà des intentions : chaque ligne n'a que son point de départ. | exemple |

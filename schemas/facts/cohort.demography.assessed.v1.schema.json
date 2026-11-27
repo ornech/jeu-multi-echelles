@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.demography.assessed.v1.schema.json",
+  "title": "cohort.demography.assessed",
+  "description": "The births, deaths and coming of age of a period were assessed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "births",
+    "adult_deaths",
+    "child_deaths",
+    "coming_of_age",
+    "birth_debt",
+    "birth_rest",
+    "adult_death_rest",
+    "child_death_rest",
+    "coming_of_age_rest"
+  ],
+  "properties": {
+    "births": {
+      "type": "integer",
+      "description": "Children born."
+    },
+    "adult_deaths": {
+      "type": "integer",
+      "description": "Adults dying."
+    },
+    "child_deaths": {
+      "type": "integer",
+      "description": "Children dying."
+    },
+    "coming_of_age": {
+      "type": "integer",
+      "description": "Children becoming adults."
+    },
+    "birth_debt": {
+      "type": "integer",
+      "description": "Births that may still be caught up, billionths of a person."
+    },
+    "birth_rest": {
+      "type": "integer",
+      "description": "Fraction of birth carried over, billionths."
+    },
+    "adult_death_rest": {
+      "type": "integer",
+      "description": "Fraction of adult death carried over, billionths."
+    },
+    "child_death_rest": {
+      "type": "integer",
+      "description": "Fraction of child death carried over, billionths."
+    },
+    "coming_of_age_rest": {
+      "type": "integer",
+      "description": "Fraction of coming of age carried over, billionths."
+    }
+  }
+}

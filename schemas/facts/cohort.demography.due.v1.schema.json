@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.demography.due.v1.schema.json",
+  "title": "cohort.demography.due",
+  "description": "The births and deaths of a cohort are evaluated at the end of a period.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "demography_adults": {
+      "value": "adults"
+    },
+    "demography_children": {
+      "value": "children"
+    },
+    "demography_privation": {
+      "value": "privation"
+    },
+    "demography_period_ms": {
+      "value": "period_ms"
+    },
+    "demography_birth_rate": {
+      "value": "birth_rate"
+    },
+    "demography_death_rate": {
+      "value": "death_rate"
+    },
+    "demography_childhood_years": {
+      "value": "childhood_years"
+    },
+    "demography_birth_crisis_threshold": {
+      "value": "birth_crisis_threshold"
+    },
+    "demography_recoverable_share": {
+      "value": "recoverable_share"
+    },
+    "demography_catch_up_rate": {
+      "value": "catch_up_rate"
+    },
+    "demography_birth_debt": {
+      "value": "birth_debt"
+    },
+    "demography_birth_rest": {
+      "value": "birth_rest"
+    },
+    "demography_adult_death_rest": {
+      "value": "adult_death_rest"
+    },
+    "demography_child_death_rest": {
+      "value": "child_death_rest"
+    },
+    "demography_coming_of_age_rest": {
+      "value": "coming_of_age_rest"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cohort",
+    "adults",
+    "children",
+    "privation",
+    "period_ms",
+    "birth_rate",
+    "death_rate",
+    "childhood_years",
+    "birth_crisis_threshold",
+    "recoverable_share",
+    "catch_up_rate",
+    "birth_debt",
+    "birth_rest",
+    "adult_death_rest",
+    "child_death_rest",
+    "coming_of_age_rest"
+  ],
+  "properties": {
+    "cohort": {
+      "type": "integer",
+      "description": "Entity identifier of the cohort."
+    },
+    "adults": {
+      "type": "integer",
+      "description": "Adults after the departures."
+    },
+    "children": {
+      "type": "integer",
+      "description": "Children after the departures."
+    },
+    "privation": {
+      "type": "integer",
+      "description": "Deprivation of the period, per mille."
+    },
+    "period_ms": {
+      "type": "integer",
+      "description": "Length of the period, world milliseconds."
+    },
+    "birth_rate": {
+      "type": "integer",
+      "description": "Births per thousand adults and per year."
+    },
+    "death_rate": {
+      "type": "integer",
+      "description": "Deaths per thousand residents and per year."
+    },
+    "childhood_years": {
+      "type": "integer",
+      "description": "Years a child takes to come of age."
+    },
+    "birth_crisis_threshold": {
+      "type": "integer",
+      "description": "Deprivation above which births fall, per mille."
+    },
+    "recoverable_share": {
+      "type": "integer",
+      "description": "Share of the missed births that may happen later, per mille."
+    },
+    "catch_up_rate": {
+      "type": "integer",
+      "description": "Share of the birth debt caught up per period without crisis, per mille."
+    },
+    "birth_debt": {
+      "type": "integer",
+      "description": "Births that may still be caught up, billionths of a person."
+    },
+    "birth_rest": {
+      "type": "integer",
+      "description": "Fraction of birth carried over, billionths."
+    },
+    "adult_death_rest": {
+      "type": "integer",
+      "description": "Fraction of adult death carried over, billionths."
+    },
+    "child_death_rest": {
+      "type": "integer",
+      "description": "Fraction of child death carried over, billionths."
+    },
+    "coming_of_age_rest": {
+      "type": "integer",
+      "description": "Fraction of coming of age carried over, billionths."
+    }
+  }
+}

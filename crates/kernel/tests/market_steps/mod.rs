@@ -21,6 +21,15 @@ pub struct Markets {
     ready: bool,
     /// Production changes to come: period, good, quantity.
     changes: Vec<(u64, i64, i64)>,
+    /// Periods the world time has advanced.
+    elapsed: u64,
+}
+
+impl Markets {
+    /// The tick the world has reached.
+    pub fn tick(&self) -> u64 {
+        tick_of_period(self.elapsed)
+    }
 }
 
 pub fn good(name: &str) -> i64 {
@@ -128,8 +137,14 @@ fn production_restored(world: &mut KernelWorld, name: String, production: i64, p
         .push((period, good(&name), production));
 }
 
+#[given(regex = r"^le temps du monde avancé de (\d+) périodes?$")]
+fn time_has_advanced(world: &mut KernelWorld, periods: u64) {
+    time_advances(world, periods);
+}
+
 #[when(regex = r"^le temps du monde avance de (\d+) périodes?$")]
 fn time_advances(world: &mut KernelWorld, periods: u64) {
+    world.markets.elapsed += periods;
     for (period, good, production) in std::mem::take(&mut world.markets.changes) {
         let done = support::set_production(
             &mut world.kernel,
@@ -146,7 +161,7 @@ fn time_advances(world: &mut KernelWorld, periods: u64) {
     }
     let reactions = world
         .kernel
-        .advance_to(tick_of_period(periods))
+        .advance_to(world.markets.tick())
         .expect("advance");
     assert_eq!(reactions, kernel::Reactions::default());
     for fact in world.kernel.fact_log().iter() {

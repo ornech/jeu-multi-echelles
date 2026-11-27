@@ -1,7 +1,8 @@
 [
   {
     "id": 33,
-    "effectif": 40000,
+    "effectif": 36000,
+    "enfants": 8000,
     "habiter": 1,
     "relever_de": "worker",
     "statut": "CHOIX FICTIF",
@@ -9,7 +10,8 @@
   },
   {
     "id": 34,
-    "effectif": 10000,
+    "effectif": 9000,
+    "enfants": 2000,
     "habiter": 1,
     "relever_de": "manager",
     "statut": "CHOIX FICTIF",

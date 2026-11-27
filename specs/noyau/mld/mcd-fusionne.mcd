@@ -4,9 +4,9 @@ ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
 BIEN: id bien, code, désignation, unité
-CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, statut, source
+CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
-COHORTE: id cohorte, effectif, statut, source
+COHORTE: id cohorte, effectif, enfants, statut, source
 COMPOSANT: id composant, état
 ENTRÉE: id entrée, catégorie, contenu, tick
 INTERFACE: id interface
@@ -80,6 +80,8 @@ INSTALLER_VERSION, 11 ROBOT, 0N VERSION_DE_MODÈLE_DE_ROBOT: tick d installation
 INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME
 JOINDRE_PIÈCE, 11 PIÈCE, 0N JOURNAL
 MOTIF_DE_DÉPART, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
+MOTIF_DE_MORT, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
+MOTIF_DE_NAISSANCE, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
 MULTIPLIER_FIABILITÉ, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 PLACER_ORIGINAL, 11 JOURNAL, 01 VAISSEAU
 PORTER_MÉMOIRE, 01 MÉMOIRE, 01 ROBOT

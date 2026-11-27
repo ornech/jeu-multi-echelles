@@ -119,4 +119,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-franchissement-porte-g2.md | Franchissement de la porte G2 : preuve par motif, mutations, réserves, restes de la phase 2 avec destination | acceptée |
 | 2026-11-27-dependances-du-stockage-du-monde.md | Dépendances du crate world_db : postgres et sha2 | proposée |
 | 2026-11-27-nom-du-jeu-sillage.md | Le jeu s'appelle Sillage ; préfixe technique `jdme` remplacé par `sillage` | proposée |
-| 2026-11-27-demographie-remplace-la-migration.md | La disparition remplace la migration ; naissances, morts et enfants ; remigration par l'organisation plus tard | proposée |
+| 2026-11-27-demographie-remplace-la-migration.md | La disparition remplace la migration ; naissances, morts et enfants ; remigration par l'organisation plus tard | acceptée |

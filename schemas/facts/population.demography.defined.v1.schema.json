@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/population.demography.defined.v1.schema.json",
+  "title": "population.demography.defined",
+  "description": "How the residents of a category are born, grow up and die.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "birth_rate",
+    "death_rate",
+    "childhood_years",
+    "child_consumption",
+    "birth_crisis_threshold",
+    "recoverable_share",
+    "catch_up_rate",
+    "birth_reason",
+    "death_reason",
+    "reason"
+  ],
+  "properties": {
+    "category": {
+      "type": "integer",
+      "description": "Class code of the category."
+    },
+    "birth_rate": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Births per thousand adults and per year."
+    },
+    "death_rate": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Deaths per thousand residents and per year."
+    },
+    "childhood_years": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Years a child takes to come of age."
+    },
+    "child_consumption": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Share of an adult a child consumes, per mille."
+    },
+    "birth_crisis_threshold": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999,
+      "description": "Deprivation above which births fall, per mille."
+    },
+    "recoverable_share": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Share of the missed births that may happen later, per mille."
+    },
+    "catch_up_rate": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "description": "Share of the birth debt caught up per period without crisis, per mille."
+    },
+    "birth_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the births."
+    },
+    "death_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the deaths."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

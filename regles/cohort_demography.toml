@@ -1,0 +1,188 @@
+# Naissances, morts et passage à l'âge adulte d'une cohorte.
+# Spécification : specs/regles/demographie.md (validée par JF le 2026-11-27).
+# Format : specs/noyau/chargeur-de-regles.md. Taux, seuils et parts viennent de la catégorie.
+# Les flux et ce qui est gardé d'une période à l'autre sont en milliardièmes de personne.
+
+key = "cohort_demography"
+version = 1
+entry_tick = 0
+type = "dynamic"
+reads = ["demography_adults", "demography_children", "demography_privation", "demography_period_ms", "demography_birth_rate", "demography_death_rate", "demography_childhood_years", "demography_birth_crisis_threshold", "demography_recoverable_share", "demography_catch_up_rate", "demography_birth_debt", "demography_birth_rest", "demography_adult_death_rest", "demography_child_death_rest", "demography_coming_of_age_rest"]
+writes = ["births", "adult_deaths", "child_deaths", "coming_of_age", "birth_debt", "birth_rest", "adult_death_rest", "child_death_rest", "coming_of_age_rest"]
+consumes = ["cohort.demography.due@1"]
+trigger = "cohort.demography.due@1"
+
+# Baisse et report des naissances en crise : Sobotka, Skirbekk et Philipov, texte non lu ;
+# bilan des naissances, des morts et du vieillissement : preston2001demography, texte non lu.
+# La formule et les valeurs sont des choix fictifs : voir la spécification.
+[source]
+key = "sobotka2011recession"
+status = "SOURCE À VÉRIFIER"
+
+# Échelle des proportions entières.
+[[parameters]]
+name = "per_mille"
+value = 1000
+unit = "pour mille"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Échelle de la part d'année.
+[[parameters]]
+name = "million"
+value = 1000000
+unit = "millionièmes"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Échelle des flux de personnes.
+[[parameters]]
+name = "billion"
+value = 1000000000
+unit = "milliardièmes"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Constantes de calcul : aucun nombre n'est écrit dans une expression.
+[[parameters]]
+name = "zero"
+value = 0
+unit = "unité"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+[[parameters]]
+name = "one"
+value = 1
+unit = "unité"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+# Année du monde : 365,25 jours.
+[[parameters]]
+name = "year_ms"
+value = 31557600000
+unit = "ms"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+[[parameters]]
+name = "excess_mortality"
+value = 0
+unit = "pour mille par an"
+status = "CHOIX FICTIF"
+provisional = true
+replaced_by = "règle d'émeute"
+
+# Part de l'année écoulée, en millionièmes.
+[[steps]]
+name = "year_share"
+expr = "floor_div(demography_period_ms * million, year_ms)"
+
+[[steps]]
+name = "normal_births"
+expr = "demography_adults * demography_birth_rate * year_share"
+
+[[steps]]
+name = "crisis_excess"
+expr = "max(zero, demography_privation - demography_birth_crisis_threshold)"
+
+[[steps]]
+name = "missed_births"
+expr = "floor_div(normal_births * crisis_excess, per_mille - demography_birth_crisis_threshold)"
+
+[[steps]]
+name = "debt_with_missed"
+expr = "demography_birth_debt + floor_div(missed_births * demography_recoverable_share, per_mille)"
+
+# Le plus petit de l'excès et de un : 1 en crise, 0 sinon.
+[[steps]]
+name = "crisis"
+expr = "crisis_excess + one - max(crisis_excess, one)"
+
+[[steps]]
+name = "adults_present"
+expr = "demography_adults + one - max(demography_adults, one)"
+
+[[steps]]
+name = "catch_up"
+expr = "floor_div(debt_with_missed * demography_catch_up_rate, per_mille) * (one - crisis) * adults_present"
+
+[[steps]]
+name = "birth_debt"
+expr = "debt_with_missed - catch_up"
+
+# Naissances : les personnes entières naissent, le reste est gardé.
+[[steps]]
+name = "birth_total"
+expr = "normal_births - missed_births + catch_up + demography_birth_rest"
+
+[[steps]]
+name = "births"
+expr = "floor_div(birth_total, billion)"
+
+[[steps]]
+name = "birth_rest"
+expr = "birth_total - births * billion"
+
+# Les morts ne dépassent pas les présents.
+[[steps]]
+name = "mortality"
+expr = "demography_death_rate + excess_mortality"
+
+[[steps]]
+name = "adult_death_total"
+expr = "demography_adults * mortality * year_share + demography_adult_death_rest"
+
+[[steps]]
+name = "adult_death_whole"
+expr = "floor_div(adult_death_total, billion)"
+
+[[steps]]
+name = "adult_death_rest"
+expr = "adult_death_total - adult_death_whole * billion"
+
+[[steps]]
+name = "adult_deaths"
+expr = "adult_death_whole + demography_adults - max(adult_death_whole, demography_adults)"
+
+[[steps]]
+name = "child_death_total"
+expr = "demography_children * mortality * year_share + demography_child_death_rest"
+
+[[steps]]
+name = "child_death_whole"
+expr = "floor_div(child_death_total, billion)"
+
+[[steps]]
+name = "child_death_rest"
+expr = "child_death_total - child_death_whole * billion"
+
+[[steps]]
+name = "child_deaths"
+expr = "child_death_whole + demography_children - max(child_death_whole, demography_children)"
+
+# Les morts d'abord : le passage ne dépasse pas les enfants qui restent.
+[[steps]]
+name = "coming_of_age_total"
+expr = "floor_div(demography_children * year_share * per_mille, demography_childhood_years) + demography_coming_of_age_rest"
+
+[[steps]]
+name = "coming_of_age_whole"
+expr = "floor_div(coming_of_age_total, billion)"
+
+[[steps]]
+name = "coming_of_age_rest"
+expr = "coming_of_age_total - coming_of_age_whole * billion"
+
+[[steps]]
+name = "children_left"
+expr = "demography_children - child_deaths"
+
+[[steps]]
+name = "coming_of_age"
+expr = "coming_of_age_whole + children_left - max(coming_of_age_whole, children_left)"
+
+[[emissions]]
+fact = "cohort.demography.assessed@1"
+fields = { births = "births", adult_deaths = "adult_deaths", child_deaths = "child_deaths", coming_of_age = "coming_of_age", birth_debt = "birth_debt", birth_rest = "birth_rest", adult_death_rest = "adult_death_rest", child_death_rest = "child_death_rest", coming_of_age_rest = "coming_of_age_rest" }

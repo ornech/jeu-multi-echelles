@@ -5,7 +5,7 @@
 
 use kernel::{
     EntityId, FactPayload, FactTypeDefinition, Kernel, LedgerDirection, Population, SubmitError,
-    replay,
+    TypeRef, replay,
 };
 
 use crate::market_support::{ledger_reason, rule_file};
@@ -17,12 +17,16 @@ pub const INITIAL: &str = "population.initial";
 /// Ledger reasons of the movements of the tests.
 pub const ARRIVAL: &str = "test.arrival";
 pub const DEPARTURE: &str = "test.departure";
+pub const BIRTH: &str = "test.birth";
+pub const DEATH: &str = "test.death";
 
 /// The ledger reasons of the population, with their direction.
-pub const REASONS: [(&str, LedgerDirection); 3] = [
+pub const REASONS: [(&str, LedgerDirection); 5] = [
     (INITIAL, LedgerDirection::Creation),
     (ARRIVAL, LedgerDirection::Creation),
     (DEPARTURE, LedgerDirection::Destruction),
+    (BIRTH, LedgerDirection::Creation),
+    (DEATH, LedgerDirection::Destruction),
 ];
 
 /// Defines the ledger reasons of the population, after those of the market.
@@ -115,9 +119,52 @@ pub fn weight(category: i64, good: i64, weight: i64) -> FactPayload {
     }
 }
 
+/// The demography of a category: births and deaths per thousand and per year, years of
+/// childhood, consumption of a child, birth crisis threshold, recoverable share and catch-up.
+pub fn demography(category: i64, values: [i64; 7]) -> FactPayload {
+    let [
+        birth_rate,
+        death_rate,
+        childhood_years,
+        child_consumption,
+        birth_crisis_threshold,
+        recoverable_share,
+        catch_up_rate,
+    ] = values;
+    FactPayload::PopulationDemographyDefined {
+        category,
+        birth_rate,
+        death_rate,
+        childhood_years,
+        child_consumption,
+        birth_crisis_threshold,
+        recoverable_share,
+        catch_up_rate,
+        birth_reason: BIRTH.into(),
+        death_reason: DEATH.into(),
+        reason: "test".into(),
+    }
+}
+
+pub fn children(cohort: u64, children: i64) -> FactPayload {
+    FactPayload::CohortChildrenDeclared {
+        cohort: EntityId(cohort),
+        children,
+    }
+}
+
 /// The fact types of the departures, from `schemas/facts/`.
 pub fn departure_types() -> Vec<FactTypeDefinition> {
-    Population::fact_types()
+    types(&Population::fact_types())
+}
+
+/// The fact types of the demography, from `schemas/facts/`.
+pub fn demography_types() -> Vec<FactTypeDefinition> {
+    types(&Population::demography_fact_types())
+}
+
+fn types(facts: &[TypeRef]) -> Vec<FactTypeDefinition> {
+    facts
         .iter()
         .map(|fact| {
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
@@ -134,6 +181,13 @@ pub fn departure_types() -> Vec<FactTypeDefinition> {
 pub fn record_departure_rule(kernel: &mut Kernel) {
     kernel
         .record_rules(0, departure_types(), vec![rule_file("cohort_departure")])
+        .expect("admitted batch");
+}
+
+/// Records the types of the demography and the rule of `regles/`.
+pub fn record_demography_rule(kernel: &mut Kernel) {
+    kernel
+        .record_rules(0, demography_types(), vec![rule_file("cohort_demography")])
         .expect("admitted batch");
 }
 

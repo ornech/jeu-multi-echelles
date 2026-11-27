@@ -223,7 +223,11 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "population.consumption.defined",
     "population.departure.defined",
     "population.weight.defined",
+    "population.demography.defined",
     "cohort.declared",
+    "cohort.children.declared",
+    "cohort.children.left",
+    "cohort.demography.applied",
     "cohort.members.moved",
     "cohort.members.entered",
     "cohort.members.left",
@@ -472,6 +476,39 @@ pub enum FactPayload {
         good: i64,
         weight: i64,
         reason: String,
+    },
+    /// `population.demography.defined` v1: births and deaths per thousand and per year,
+    /// length of childhood, and shares per mille.
+    PopulationDemographyDefined {
+        category: i64,
+        birth_rate: i64,
+        death_rate: i64,
+        childhood_years: i64,
+        child_consumption: i64,
+        birth_crisis_threshold: i64,
+        recoverable_share: i64,
+        catch_up_rate: i64,
+        birth_reason: String,
+        death_reason: String,
+        reason: String,
+    },
+    /// `cohort.children.declared` v1: children appear in a cohort.
+    CohortChildrenDeclared { cohort: EntityId, children: i64 },
+    /// `cohort.children.left` v1: children vanish with the adults who leave.
+    CohortChildrenLeft {
+        cohort: EntityId,
+        count: i64,
+        ledger_reason: String,
+    },
+    /// `cohort.demography.applied` v1: the births, deaths and coming of age of a period.
+    CohortDemographyApplied {
+        cohort: EntityId,
+        births: i64,
+        adult_deaths: i64,
+        child_deaths: i64,
+        coming_of_age: i64,
+        birth_reason: String,
+        death_reason: String,
     },
     /// `cohort.declared` v1.
     CohortDeclared {
@@ -738,6 +775,38 @@ enum FactPayloadByType {
         weight: i64,
         reason: String,
     },
+    #[serde(rename = "population.demography.defined")]
+    PopulationDemographyDefined {
+        category: i64,
+        birth_rate: i64,
+        death_rate: i64,
+        childhood_years: i64,
+        child_consumption: i64,
+        birth_crisis_threshold: i64,
+        recoverable_share: i64,
+        catch_up_rate: i64,
+        birth_reason: String,
+        death_reason: String,
+        reason: String,
+    },
+    #[serde(rename = "cohort.children.declared")]
+    CohortChildrenDeclared { cohort: EntityId, children: i64 },
+    #[serde(rename = "cohort.children.left")]
+    CohortChildrenLeft {
+        cohort: EntityId,
+        count: i64,
+        ledger_reason: String,
+    },
+    #[serde(rename = "cohort.demography.applied")]
+    CohortDemographyApplied {
+        cohort: EntityId,
+        births: i64,
+        adult_deaths: i64,
+        child_deaths: i64,
+        coming_of_age: i64,
+        birth_reason: String,
+        death_reason: String,
+    },
     #[serde(rename = "cohort.declared")]
     CohortDeclared {
         cohort: EntityId,
@@ -926,6 +995,10 @@ impl FactPayload {
             FactPayload::PopulationConsumptionDefined { .. } => "population.consumption.defined",
             FactPayload::PopulationDepartureDefined { .. } => "population.departure.defined",
             FactPayload::PopulationWeightDefined { .. } => "population.weight.defined",
+            FactPayload::PopulationDemographyDefined { .. } => "population.demography.defined",
+            FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
+            FactPayload::CohortChildrenLeft { .. } => "cohort.children.left",
+            FactPayload::CohortDemographyApplied { .. } => "cohort.demography.applied",
             FactPayload::CohortDeclared { .. } => "cohort.declared",
             FactPayload::CohortMembersMoved { .. } => "cohort.members.moved",
             FactPayload::CohortMembersEntered { .. } => "cohort.members.entered",
@@ -998,7 +1071,8 @@ impl FactPayload {
             | FactPayload::PopulationCategoryDefined { reason, .. }
             | FactPayload::PopulationConsumptionDefined { reason, .. }
             | FactPayload::PopulationDepartureDefined { reason, .. }
-            | FactPayload::PopulationWeightDefined { reason, .. } => Some(reason),
+            | FactPayload::PopulationWeightDefined { reason, .. }
+            | FactPayload::PopulationDemographyDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1036,7 +1110,9 @@ impl FactPayload {
                 | FactPayload::PopulationConsumptionDefined { .. }
                 | FactPayload::PopulationDepartureDefined { .. }
                 | FactPayload::PopulationWeightDefined { .. }
+                | FactPayload::PopulationDemographyDefined { .. }
                 | FactPayload::CohortDeclared { .. }
+                | FactPayload::CohortChildrenDeclared { .. }
         )
     }
 

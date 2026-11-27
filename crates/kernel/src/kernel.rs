@@ -600,7 +600,23 @@ impl Kernel {
                 self.apply_rules(&mut book, &mut market, &registry, &id)?;
                 self.follow(&mut population, &mut seen);
                 if let Some((cause, left)) = cohort.and_then(|id| population.departure_due(id)) {
-                    self.log.append_caused_by(at, None, Some(cause), left)?;
+                    for departed in left {
+                        self.log
+                            .append_caused_by(at, None, Some(cause.clone()), departed)?;
+                    }
+                    self.follow(&mut population, &mut seen);
+                }
+            }
+            // Births and deaths follow the departures: they concern those who stay.
+            for due in population.demography_due(station, at) {
+                let cohort = due.fact.fields.get("cohort").copied();
+                let id = self.record_component(&mut market, due)?;
+                self.apply_rules(&mut book, &mut market, &registry, &id)?;
+                self.follow(&mut population, &mut seen);
+                if let Some((cause, applied)) =
+                    cohort.and_then(|id| population.demography_applied(id))
+                {
+                    self.log.append_caused_by(at, None, Some(cause), applied)?;
                     self.follow(&mut population, &mut seen);
                 }
             }
@@ -777,6 +793,10 @@ impl Kernel {
             | FactPayload::PopulationConsumptionDefined { .. }
             | FactPayload::PopulationDepartureDefined { .. }
             | FactPayload::PopulationWeightDefined { .. }
+            | FactPayload::PopulationDemographyDefined { .. }
+            | FactPayload::CohortChildrenDeclared { .. }
+            | FactPayload::CohortChildrenLeft { .. }
+            | FactPayload::CohortDemographyApplied { .. }
             | FactPayload::CohortDeclared { .. }
             | FactPayload::CohortMembersMoved { .. }
             | FactPayload::CohortMembersEntered { .. }

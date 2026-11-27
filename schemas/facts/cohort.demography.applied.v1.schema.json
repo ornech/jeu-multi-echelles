@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cohort.demography.applied.v1.schema.json",
+  "title": "cohort.demography.applied",
+  "description": "A cohort had its births, deaths and coming of age.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cohort",
+    "births",
+    "adult_deaths",
+    "child_deaths",
+    "coming_of_age",
+    "birth_reason",
+    "death_reason"
+  ],
+  "properties": {
+    "cohort": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Cohort concerned."
+    },
+    "births": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Children born."
+    },
+    "adult_deaths": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Adults dying."
+    },
+    "child_deaths": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Children dying."
+    },
+    "coming_of_age": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Children becoming adults."
+    },
+    "birth_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the births."
+    },
+    "death_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the deaths."
+    }
+  }
+}

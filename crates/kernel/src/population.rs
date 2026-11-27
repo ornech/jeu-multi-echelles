@@ -2,8 +2,9 @@
 //! cohorts, whose headcounts set the reference demand of their station market
 //! (specs/noyau/cohortes.md). At the end of a period it measures the privation of each
 //! cohort; a rule says who wants to leave, and the component makes them leave
-//! (specs/regles/depart-pour-privation.md). It names no organization, category or good: the
-//! data says which ones.
+//! (specs/regles/depart-pour-privation.md). It then has those who stay born, grow up and die
+//! (specs/regles/demographie.md). It names no organization, category or good: the data says
+//! which ones.
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
@@ -12,6 +13,7 @@ use serde::Serialize;
 
 use crate::catalog::Catalog;
 use crate::creation::EntityKind;
+use crate::demography::{self, Carried, Demography, Outcome, Pending};
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::ledger::LedgerDirection;
 use crate::market::{ComponentFact, Market, as_pairs};
@@ -32,6 +34,9 @@ const FLOWS_APPLIED: &str = "market.flows.applied";
 const VERSION: u32 = 1;
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
+
+/// A child consumes a share of an adult: needs are counted in thousandths of a resident.
+const MOUTHS: i128 = RESIDENTS * PER_MILLE;
 
 /// Ledger reason under which a declared headcount is created.
 const INITIAL_REASON: &str = "population.initial";
@@ -68,10 +73,16 @@ pub enum PopulationError {
     MissingDeparture,
     /// The lines the cohorts of a station consume do not share their deadlines.
     DeadlineMismatch,
+    BadDemography,
+    DemographyExists,
+    /// A demography needs the departure data of its category, which give the privation.
+    DemographyWithoutDeparture,
+    MissingDemography,
+    ChildrenExists,
 }
 
 impl PopulationError {
-    /// Error code of the specifications of the cohorts and of the departures.
+    /// Error code of the specifications of the cohorts, the departures and the demography.
     pub fn code(self) -> &'static str {
         match self {
             Self::OrganizationExists => "organization_exists",
@@ -98,6 +109,11 @@ impl PopulationError {
             Self::DepartureExists => "population_departure_exists",
             Self::MissingDeparture => "population_missing_departure",
             Self::DeadlineMismatch => "cohort_deadline_mismatch",
+            Self::BadDemography => "population_bad_demography",
+            Self::DemographyExists => "population_demography_exists",
+            Self::DemographyWithoutDeparture => "population_demography_without_departure",
+            Self::MissingDemography => "population_missing_demography",
+            Self::ChildrenExists => "cohort_children_exists",
         }
     }
 }
@@ -157,18 +173,20 @@ enum Awaiting {
 struct Evaluation {
     tick: u64,
     headcount: i64,
+    privation: i64,
     /// Residents who left because of it.
     departed: i64,
     unrest: Option<i64>,
     awaiting: Awaiting,
 }
 
-/// Residents of one category in one station.
+/// Residents of one category in one station: `headcount` adults, and their children.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Cohort {
     pub station: EntityId,
     pub category: i64,
     pub headcount: i64,
+    pub children: i64,
 }
 
 /// The population of a region, derived from the recorded facts alone.
@@ -200,6 +218,15 @@ pub struct Population {
     supplies: BTreeMap<(i64, i64), Supply>,
     #[serde(serialize_with = "as_pairs")]
     evaluations: BTreeMap<EntityId, Evaluation>,
+    /// By category.
+    #[serde(serialize_with = "as_pairs")]
+    demographies: BTreeMap<i64, Demography>,
+    /// The cohorts whose children were declared.
+    declared_children: BTreeSet<EntityId>,
+    #[serde(serialize_with = "as_pairs")]
+    carried: BTreeMap<EntityId, Carried>,
+    #[serde(serialize_with = "as_pairs")]
+    pending: BTreeMap<EntityId, Pending>,
 }
 
 /// What the component reads of the rest of the world to check a fact.
@@ -251,6 +278,14 @@ fn known(reason: bool) -> Result<(), PopulationError> {
     }
 }
 
+/// What is left of `present` residents once `count` are gone.
+fn remaining(present: i64, count: i64) -> Result<i64, PopulationError> {
+    present
+        .checked_sub(count)
+        .filter(|left| *left >= 0)
+        .ok_or(PopulationError::InsufficientHeadcount)
+}
+
 fn positive(count: i64) -> Result<(), PopulationError> {
     if count > 0 {
         Ok(())
@@ -277,9 +312,17 @@ impl Population {
         })
     }
 
+    /// The fact types of the component that a world with a demography must define.
+    pub fn demography_fact_types() -> [TypeRef; 2] {
+        [demography::DUE, demography::ASSESSED].map(|name| TypeRef {
+            name: name.to_string(),
+            version: VERSION,
+        })
+    }
+
     /// Whether only the component records facts of this type.
     pub(crate) fn is_component_type(fact: &TypeRef) -> bool {
-        fact.name == PERIOD_DUE
+        fact.name == PERIOD_DUE || fact.name == demography::DUE
     }
 
     /// The unrest level of a cohort at its last evaluation; `None` before the first
@@ -296,6 +339,20 @@ impl Population {
             .map(|demand| demand.expect("every accepted fact keeps the demand in range"))
     }
 
+    /// What a cohort asks for `per_thousand` residents, in thousandths of a resident times the
+    /// quantity: an adult counts whole, a child for the share of its category. `None` when it
+    /// no longer fits.
+    fn need_of(&self, cohort: &Cohort, per_thousand: i64) -> Option<i128> {
+        let share = self
+            .demographies
+            .get(&cohort.category)
+            .map_or(0, |demography| demography.child_consumption);
+        // 64-bit integers: their products by a share and their sum fit 128 bits.
+        let mouths = i128::from(cohort.headcount) * PER_MILLE
+            + i128::from(cohort.children) * i128::from(share);
+        mouths.checked_mul(i128::from(per_thousand))
+    }
+
     /// One rounding, on the sum.
     fn demand(&self, station: EntityId, good: i64) -> Option<Result<i64, PopulationError>> {
         let mut consuming = self
@@ -304,15 +361,14 @@ impl Population {
             .filter(|cohort| cohort.station == station)
             .filter_map(|cohort| {
                 let consumption = self.consumptions.get(&(cohort.category, good))?;
-                // Two 64-bit integers: their product fits 128 bits.
-                Some(i128::from(cohort.headcount) * i128::from(consumption.per_thousand))
+                Some(self.need_of(cohort, consumption.per_thousand))
             })
             .peekable();
         consuming.peek()?;
         Some(
             consuming
-                .try_fold(0_i128, i128::checked_add)
-                .and_then(|sum| i64::try_from(sum / RESIDENTS).ok())
+                .try_fold(0_i128, |sum, need| sum.checked_add(need?))
+                .and_then(|sum| i64::try_from(sum / MOUTHS).ok())
                 .ok_or(PopulationError::Overflow),
         )
     }
@@ -397,13 +453,14 @@ impl Population {
                     self.consumptions.get(&(cohort.category, *good)),
                 ) {
                     // Every accepted fact keeps the demand of the station in range.
-                    *needs.entry(departure.rank).or_default() +=
-                        i128::from(cohort.headcount) * i128::from(consumption.per_thousand);
+                    *needs.entry(departure.rank).or_default() += self
+                        .need_of(cohort, consumption.per_thousand)
+                        .expect("a demand in range");
                 }
             }
             let mut left = i128::from(*consumed);
             for (rank, sum) in needs {
-                let need = sum / RESIDENTS;
+                let need = sum / MOUTHS;
                 let received = need.min(left);
                 left -= received;
                 let privation = if need == 0 {
@@ -511,9 +568,95 @@ impl Population {
             .collect()
     }
 
+    /// The evaluations of the births and deaths of a station, by ascending cohort, for the
+    /// cohorts measured at `tick` whose category has a demography.
+    pub(crate) fn demography_due(&self, station: i64, tick: u64) -> Vec<ComponentFact> {
+        let Ok(number) = u64::try_from(station) else {
+            return Vec::new();
+        };
+        let place = EntityId(number);
+        let Some(&period_ms) = self.consumed_in(place).values().next() else {
+            return Vec::new();
+        };
+        self.cohorts
+            .iter()
+            .filter(|(_, cohort)| cohort.station == place)
+            .filter_map(|(id, cohort)| {
+                let demography = self.demographies.get(&cohort.category)?;
+                let evaluation = self.evaluations.get(id).filter(|e| e.tick == tick)?;
+                let fields = [
+                    ("cohort", i64::try_from(id.0).ok()?),
+                    ("adults", cohort.headcount),
+                    ("children", cohort.children),
+                    ("privation", evaluation.privation),
+                    ("period_ms", period_ms),
+                    ("birth_rate", demography.birth_rate),
+                    ("death_rate", demography.death_rate),
+                    ("childhood_years", demography.childhood_years),
+                    ("birth_crisis_threshold", demography.birth_crisis_threshold),
+                    ("recoverable_share", demography.recoverable_share),
+                    ("catch_up_rate", demography.catch_up_rate),
+                ];
+                let carried = self.carried.get(id).copied().unwrap_or_default();
+                self.component_fact(*id, tick, demography::DUE, fields, carried.fields())
+            })
+            .collect()
+    }
+
+    /// A fact the component writes about a cohort, caused by its declaration.
+    fn component_fact<const N: usize, const M: usize>(
+        &self,
+        cohort: EntityId,
+        tick: u64,
+        name: &str,
+        fields: [(&str, i64); N],
+        more: [(&str, i64); M],
+    ) -> Option<ComponentFact> {
+        Some(ComponentFact {
+            tick,
+            cause: self.declarations.get(&cohort)?.clone(),
+            fact: DeclaredFact {
+                fact: TypeRef {
+                    name: name.to_string(),
+                    version: VERSION,
+                },
+                fields: fields
+                    .into_iter()
+                    .chain(more)
+                    .map(|(name, value)| (name.to_string(), value))
+                    .collect(),
+            },
+        })
+    }
+
+    /// The application the assessment of a cohort calls for, with the identifier of that
+    /// assessment.
+    pub(crate) fn demography_applied(&self, cohort: i64) -> Option<(String, FactPayload)> {
+        let id = EntityId(u64::try_from(cohort).ok()?);
+        let Pending::Application {
+            assessment,
+            outcome,
+        } = self.pending.get(&id)?
+        else {
+            return None;
+        };
+        let demography = self.demographies.get(&self.cohorts.get(&id)?.category)?;
+        let applied = FactPayload::CohortDemographyApplied {
+            cohort: id,
+            births: outcome.births,
+            adult_deaths: outcome.adult_deaths,
+            child_deaths: outcome.child_deaths,
+            coming_of_age: outcome.coming_of_age,
+            birth_reason: demography.birth_reason.clone(),
+            death_reason: demography.death_reason.clone(),
+        };
+        Some((assessment.clone(), applied))
+    }
+
     /// The departure the assessment of a cohort calls for, with the identifier of that
-    /// assessment: every candidate leaves, as far as the cohort has residents.
-    pub(crate) fn departure_due(&self, cohort: i64) -> Option<(String, FactPayload)> {
+    /// assessment: every candidate leaves, as far as the cohort has residents, and the
+    /// children in the same proportion.
+    pub(crate) fn departure_due(&self, cohort: i64) -> Option<(String, Vec<FactPayload>)> {
         let id = EntityId(u64::try_from(cohort).ok()?);
         let Awaiting::Departure {
             assessment,
@@ -526,11 +669,19 @@ impl Population {
         let count = (*candidates).min(cohort.headcount);
         let departure = self.departures.get(&cohort.category)?;
         (count > 0).then(|| {
-            let left = FactPayload::CohortMembersLeft {
+            let mut left = Vec::from([FactPayload::CohortMembersLeft {
                 cohort: id,
                 count,
                 ledger_reason: departure.departure_reason.clone(),
-            };
+            }]);
+            let children = demography::share(cohort.children, count, cohort.headcount);
+            if children > 0 {
+                left.push(FactPayload::CohortChildrenLeft {
+                    cohort: id,
+                    count: children,
+                    ledger_reason: departure.departure_reason.clone(),
+                });
+            }
             (assessment.clone(), left)
         })
     }
@@ -661,6 +812,60 @@ impl Population {
                 if self.weights.contains_key(&(*category, *good)) {
                     return Err(PopulationError::DepartureExists);
                 }
+            }
+            FactPayload::PopulationDemographyDefined {
+                category,
+                birth_rate,
+                death_rate,
+                childhood_years,
+                child_consumption,
+                birth_crisis_threshold,
+                recoverable_share,
+                catch_up_rate,
+                birth_reason,
+                death_reason,
+                reason,
+            } => {
+                around.creation_reason(reason)?;
+                if !self.categories.contains_key(category) {
+                    return Err(PopulationError::UnknownCategory);
+                }
+                if self.demographies.contains_key(category) {
+                    return Err(PopulationError::DemographyExists);
+                }
+                if !self.departures.contains_key(category) {
+                    return Err(PopulationError::DemographyWithoutDeparture);
+                }
+                let per_mille = [
+                    birth_rate,
+                    death_rate,
+                    child_consumption,
+                    recoverable_share,
+                    catch_up_rate,
+                ];
+                if per_mille
+                    .iter()
+                    .any(|value| !(0..=PER_MILLE).contains(&i128::from(**value)))
+                    || *childhood_years <= 0
+                    || !(0..PER_MILLE).contains(&i128::from(*birth_crisis_threshold))
+                {
+                    return Err(PopulationError::BadDemography);
+                }
+                around.ledger_reason(birth_reason, LedgerDirection::Creation)?;
+                around.ledger_reason(death_reason, LedgerDirection::Destruction)?;
+            }
+            FactPayload::CohortChildrenDeclared { cohort, children } => {
+                let declared = self.cohort(*cohort).ok_or(PopulationError::UnknownCohort)?;
+                if *children < 0 {
+                    return Err(PopulationError::BadCount);
+                }
+                if self.declared_children.contains(cohort) {
+                    return Err(PopulationError::ChildrenExists);
+                }
+                if !self.demographies.contains_key(&declared.category) {
+                    return Err(PopulationError::MissingDemography);
+                }
+                around.ledger_reason(INITIAL_REASON, LedgerDirection::Creation)?;
             }
             FactPayload::CohortDeclared {
                 cohort,
@@ -807,6 +1012,32 @@ impl Population {
             } => {
                 self.weights.insert((*category, *good), *weight);
             }
+            FactPayload::PopulationDemographyDefined {
+                category,
+                birth_rate,
+                death_rate,
+                childhood_years,
+                child_consumption,
+                birth_crisis_threshold,
+                recoverable_share,
+                catch_up_rate,
+                birth_reason,
+                death_reason,
+                ..
+            } => {
+                let demography = Demography {
+                    birth_rate: *birth_rate,
+                    death_rate: *death_rate,
+                    childhood_years: *childhood_years,
+                    child_consumption: *child_consumption,
+                    birth_crisis_threshold: *birth_crisis_threshold,
+                    recoverable_share: *recoverable_share,
+                    catch_up_rate: *catch_up_rate,
+                    birth_reason: birth_reason.clone(),
+                    death_reason: death_reason.clone(),
+                };
+                self.demographies.insert(*category, demography);
+            }
             FactPayload::CohortDeclared {
                 cohort,
                 station,
@@ -817,8 +1048,39 @@ impl Population {
                     station: *station,
                     category: *category,
                     headcount: *headcount,
+                    children: 0,
                 };
                 self.cohorts.insert(*cohort, declared);
+            }
+            FactPayload::CohortChildrenDeclared { cohort, children } => {
+                let declared = self.cohort_mut(*cohort)?;
+                declared.children = declared
+                    .children
+                    .checked_add(*children)
+                    .ok_or(PopulationError::Overflow)?;
+                self.declared_children.insert(*cohort);
+            }
+            FactPayload::CohortChildrenLeft { cohort, count, .. } => {
+                let left = self.cohort_mut(*cohort)?;
+                left.children = remaining(left.children, *count)?;
+            }
+            FactPayload::CohortDemographyApplied {
+                cohort,
+                births,
+                adult_deaths,
+                child_deaths,
+                coming_of_age,
+                ..
+            } => {
+                let applied = self.cohort_mut(*cohort)?;
+                // Deaths first: those who come of age are among the children left.
+                applied.headcount = remaining(applied.headcount, *adult_deaths)?
+                    .checked_add(*coming_of_age)
+                    .ok_or(PopulationError::Overflow)?;
+                applied.children =
+                    remaining(remaining(applied.children, *child_deaths)?, *coming_of_age)?
+                        .checked_add(*births)
+                        .ok_or(PopulationError::Overflow)?;
             }
             FactPayload::CohortMembersMoved { from, to, count } => {
                 self.leave(*from, *count)?;
@@ -851,6 +1113,13 @@ impl Population {
                     FactPayload::CohortMembersLeft { cohort, count, .. } => {
                         self.count_departure(*cohort, *count, fact.causation());
                     }
+                    FactPayload::CohortDemographyApplied { cohort, .. } => {
+                        if let Some(Pending::Application { outcome, .. }) =
+                            self.pending.remove(cohort)
+                        {
+                            self.carried.insert(*cohort, outcome.carried);
+                        }
+                    }
                     _ => {}
                 }
                 Ok(())
@@ -875,13 +1144,15 @@ impl Population {
                 }
             }
             PERIOD_DUE => {
-                if let (Some(cohort), Some(headcount)) = (
+                if let (Some(cohort), Some(headcount), Some(privation)) = (
                     field("cohort").and_then(|id| u64::try_from(id).ok()),
                     field("headcount"),
+                    field("privation"),
                 ) {
                     let evaluation = Evaluation {
                         tick: fact.tick(),
                         headcount,
+                        privation,
                         departed: 0,
                         unrest: None,
                         awaiting: Awaiting::Assessment(fact.id().to_string()),
@@ -901,6 +1172,24 @@ impl Population {
                     evaluation.awaiting = Awaiting::Departure {
                         assessment: fact.id().to_string(),
                         candidates,
+                    };
+                }
+            }
+            demography::DUE => {
+                if let Some(cohort) = field("cohort").and_then(|id| u64::try_from(id).ok()) {
+                    let due = Pending::Assessment(fact.id().to_string());
+                    self.pending.insert(EntityId(cohort), due);
+                }
+            }
+            demography::ASSESSED => {
+                let answered = self.pending.values_mut().find(|pending| {
+                    matches!(pending,
+                        Pending::Assessment(due) if Some(due.as_str()) == fact.causation())
+                });
+                if let (Some(pending), Some(outcome)) = (answered, Outcome::read(declared)) {
+                    *pending = Pending::Application {
+                        assessment: fact.id().to_string(),
+                        outcome,
                     };
                 }
             }
@@ -937,16 +1226,21 @@ impl Population {
         Ok(())
     }
 
-    fn leave(&mut self, cohort: EntityId, count: i64) -> Result<(), PopulationError> {
-        let cohort = self
-            .cohorts
+    fn cohort_mut(&mut self, cohort: EntityId) -> Result<&mut Cohort, PopulationError> {
+        self.cohorts
             .get_mut(&cohort)
-            .ok_or(PopulationError::UnknownCohort)?;
-        cohort.headcount = cohort
-            .headcount
-            .checked_sub(count)
-            .filter(|left| *left >= 0)
-            .ok_or(PopulationError::InsufficientHeadcount)?;
+            .ok_or(PopulationError::UnknownCohort)
+    }
+
+    /// Adults leave a cohort, by departure or movement: the births it may still catch up leave
+    /// with them.
+    fn leave(&mut self, cohort: EntityId, count: i64) -> Result<(), PopulationError> {
+        let leaving = self.cohort_mut(cohort)?;
+        let before = leaving.headcount;
+        leaving.headcount = remaining(before, count)?;
+        if let Some(carried) = self.carried.get_mut(&cohort) {
+            carried.leave(count, before);
+        }
         Ok(())
     }
 

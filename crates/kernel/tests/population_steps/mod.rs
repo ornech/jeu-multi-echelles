@@ -1,5 +1,5 @@
-//! Steps of the cohort scenarios (`cohortes.feature`), on top of the market steps: lines and
-//! time advance are theirs.
+//! Steps of the population scenarios (`cohortes.feature`, `depart_pour_privation.feature`,
+//! `demographie.feature`), on top of the market steps: lines and time advance are theirs.
 
 use std::collections::BTreeMap;
 
@@ -20,6 +20,10 @@ pub struct Populations {
     refusal: Option<&'static str>,
     /// The kernel has the departure types and rule.
     departures_ready: bool,
+    /// The kernel has the demography types and rule.
+    demography_ready: bool,
+    /// The categories that declare consumptions.
+    categories: Vec<String>,
 }
 
 fn category(name: &str) -> i64 {
@@ -82,6 +86,10 @@ fn consumptions(world: &mut KernelWorld, step: &Step) {
             .zip(row.iter().map(String::as_str))
             .collect();
         let code = category(values["catégorie"]);
+        world
+            .populations
+            .categories
+            .push(values["catégorie"].into());
         record(world, support::category(code, ORGANIZATION));
         for good in ["textile", "sucre"] {
             let quantity = values[good].parse().expect("an integer");
@@ -221,8 +229,8 @@ fn weights(world: &mut KernelWorld, name: &str, textile: i64, sugar: i64) {
 
 #[given("des poids égaux pour le textile et le sucre")]
 fn equal_weights(world: &mut KernelWorld) {
-    for name in ["travailleurs", "cadres"] {
-        weights(world, name, 1, 1);
+    for name in world.populations.categories.clone() {
+        weights(world, &name, 1, 1);
     }
 }
 
@@ -253,6 +261,96 @@ fn unrest(world: &mut KernelWorld, name: String, expected: i64) {
         population.unrest(EntityId(cohort_of(&name))),
         Some(expected)
     );
+}
+
+/// Demography of the categories, one per row of the table.
+fn demographies(world: &mut KernelWorld, step: &Step) -> Vec<FactPayload> {
+    if !world.populations.demography_ready {
+        support::record_demography_rule(&mut world.kernel);
+        world.populations.demography_ready = true;
+    }
+    let table = step.table.as_ref().expect("a table");
+    let titles = &table.rows[0];
+    table.rows[1..]
+        .iter()
+        .map(|row| {
+            let values: BTreeMap<&str, &str> = titles
+                .iter()
+                .map(String::as_str)
+                .zip(row.iter().map(String::as_str))
+                .collect();
+            let number = |title: &str| values[title].parse().expect("an integer");
+            support::demography(
+                category(values["catégorie"]),
+                [
+                    number("naissances"),
+                    number("morts"),
+                    number("années d'enfance"),
+                    number("consommation d'un enfant"),
+                    number("seuil de crise"),
+                    number("part rattrapable"),
+                    number("rattrapage"),
+                ],
+            )
+        })
+        .collect()
+}
+
+#[given("ces paramètres de démographie")]
+fn demography_parameters(world: &mut KernelWorld, step: &Step) {
+    for fact in demographies(world, step) {
+        record(world, fact);
+    }
+}
+
+#[when("ces paramètres de démographie sont déclarés")]
+fn demography_parameters_declared(world: &mut KernelWorld, step: &Step) {
+    for fact in demographies(world, step) {
+        submit(world, fact);
+    }
+}
+
+#[given(regex = r"^(\d+) enfants parmi les (travailleurs)$")]
+fn children_of_a_cohort(world: &mut KernelWorld, children: i64, name: String) {
+    record(world, support::children(cohort_of(&name), children));
+}
+
+#[when(regex = r"^(\d+) enfants sont déclarés parmi les (travailleurs)$")]
+fn children_declared(world: &mut KernelWorld, children: i64, name: String) {
+    submit(world, support::children(cohort_of(&name), children));
+}
+
+#[given(regex = r"^le départ du monde de (\d+) (travailleurs)$")]
+fn departure_from_the_world(world: &mut KernelWorld, count: i64, name: String) {
+    let fact = support::left(cohort_of(&name), count);
+    support::record(&mut world.kernel, world.markets.tick(), fact).expect("accepted departure");
+}
+
+#[then(regex = r"^le nombre d'enfants des (travailleurs) est (\d+)$")]
+fn children_count(world: &mut KernelWorld, name: String, expected: i64) {
+    let population = support::population(&world.kernel);
+    let cohort = population
+        .cohort(EntityId(cohort_of(&name)))
+        .expect("a cohort");
+    assert_eq!(cohort.children, expected);
+}
+
+#[then(regex = r"^les naissances des (travailleurs) à cette période sont (\d+)$")]
+fn births_of_the_period(world: &mut KernelWorld, name: String, expected: i64) {
+    let wanted = EntityId(cohort_of(&name));
+    let births = world
+        .kernel
+        .fact_log()
+        .iter()
+        .rev()
+        .find_map(|fact| match fact.payload() {
+            FactPayload::CohortDemographyApplied { cohort, births, .. } if *cohort == wanted => {
+                Some(*births)
+            }
+            _ => None,
+        })
+        .expect("a period applied");
+    assert_eq!(births, expected);
 }
 
 #[then(

@@ -24,14 +24,24 @@ CATÉGORIE_DE_POPULATION	seuil de troubles			normal_attribute	False
 CATÉGORIE_DE_POPULATION	seuil de départ			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	rythme de départ			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	poids de contagion			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	taux de naissance			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	taux de mort			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	années d enfance			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	consommation d un enfant			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	seuil de crise des naissances			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	part rattrapable			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	rythme de rattrapage			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	statut			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	source			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	DÉFINIR		
 CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_DÉPART		
+CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_MORT		
+CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_NAISSANCE		
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
 COHORTE	id cohorte	!		primary_key	True					
 COHORTE	effectif			normal_attribute	False					
+COHORTE	enfants			normal_attribute	False					
 COHORTE	statut			normal_attribute	False					
 COHORTE	source			normal_attribute	False					
 COHORTE	id lieu	!		foreign_key	False	LIEU	LIEU	HABITER		

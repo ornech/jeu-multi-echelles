@@ -77,7 +77,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 9],
+        families[start..start + 10],
         [
             "ledger.reason.defined",
             "market.good.defined",
@@ -86,21 +86,23 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "population.consumption.defined",
             "population.departure.defined",
             "population.weight.defined",
+            "population.demography.defined",
             "fact_type.defined",
             "rule.defined",
         ]
     );
     assert!(families[..start].iter().all(|t| t.ends_with(".defined")));
-    assert_eq!(families[start + 9], "place.creation.completed");
+    assert_eq!(families[start + 10], "place.creation.completed");
     assert_eq!(
-        families[families.len() - 3..],
+        families[families.len() - 4..],
         [
             "market.line.declared",
             "place.authority.declared",
             "cohort.declared",
+            "cohort.children.declared",
         ]
     );
-    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 5);
+    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 7);
     assert_eq!(payloads(&kernel, "market.good.defined").len(), 2);
     let rules: Vec<(String, u64)> = payloads(&kernel, "rule.defined")
         .into_iter()
@@ -114,7 +116,8 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         [
             ("station_demand".into(), 1),
             ("station_price".into(), 1),
-            ("cohort_departure".into(), 1)
+            ("cohort_departure".into(), 1),
+            ("cohort_demography".into(), 1)
         ]
     );
     let lines: Vec<i64> = payloads(&kernel, "market.line.declared")
@@ -132,13 +135,13 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
     }
 }
 
-/// ML-T02: textile is produced as it is consumed, sugar at 80 %. The sugar price is the one
-/// of the design simulation at 80 % and a price sensitivity of 300.
+/// ML-T02: textile is produced as it is first consumed, sugar at 80 %. The demography of the
+/// reference world moves the demand slightly, hence the textile price.
 #[test]
-fn ml_t02_after_a_year_textile_is_stable_and_sugar_has_risen() {
+fn ml_t02_after_a_year_textile_has_barely_moved_and_sugar_has_risen() {
     let market = market(&advanced(52));
-    assert_eq!(market.line(STATION, TEXTILE).unwrap().price, 15_000);
-    assert_eq!(market.line(STATION, SUGAR).unwrap().price, 20_965);
+    assert_eq!(market.line(STATION, TEXTILE).unwrap().price, 15_007);
+    assert_eq!(market.line(STATION, SUGAR).unwrap().price, 20_977);
 }
 
 /// ML-T03 (ML-I1)
@@ -348,7 +351,9 @@ fn only_the_active_rules_enter_the_world() {
     // The types of the market and population components enter all the same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
-        Market::fact_types().len() + Population::fact_types().len()
+        Market::fact_types().len()
+            + Population::fact_types().len()
+            + Population::demography_fact_types().len()
     );
 }
 
@@ -418,8 +423,9 @@ fn ml_t07_an_intention_after_a_deadline_records_the_deadline_first() {
         .collect();
     let (entry, deadlines) = recorded.split_last().expect("facts");
     assert_eq!(*entry, ("logbook.entry.recorded", tick));
-    // Four facts per line, then two per cohort of the station, at the tick of the deadline.
-    assert_eq!(deadlines.len(), 12);
+    // Four facts per line, then two per cohort for its departure and three for its
+    // demography, at the tick of the deadline.
+    assert_eq!(deadlines.len(), 18);
     assert!(deadlines.iter().all(|(_, at)| *at == tick_of_period(1)));
     assert!(deadlines[..8].iter().all(|(t, _)| t.starts_with("market.")));
     assert!(deadlines[8..].iter().all(|(t, _)| t.starts_with("cohort.")));
@@ -470,7 +476,7 @@ fn ml_i5_the_code_names_no_rule_and_no_good() {
         .flat_map(|table| &s.catalogue[*table].rows)
         .map(|row| format!("\"{}\"", row["id"].as_str().expect("an identifier")))
         .collect();
-    assert_eq!(ids.len(), 5);
+    assert_eq!(ids.len(), 6);
     let mut read = 0;
     for directory in ["src", "../kernel/src"] {
         let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join(directory)];

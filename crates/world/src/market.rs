@@ -66,14 +66,18 @@ fn active_rule(src: &Sources, row: &Row) -> Result<RuleDefinition, LoadError> {
     Ok(rule)
 }
 
-/// The fact types the active rules, the market component and, with departure data, the
-/// population component use, then the rules in table order.
+/// The fact types the active rules, the market component and, with departure or demography
+/// data, the population component use, then the rules in table order.
 pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let rules = each(&src.catalogue, "regle_active")
         .map(|row| active_rule(src, &row))
         .collect::<Result<Vec<_>, _>>()?;
     let departures = population::has_departures(src)
         .then(Population::fact_types)
+        .into_iter()
+        .flatten();
+    let demography = population::has_demography(src)
+        .then(Population::demography_fact_types)
         .into_iter()
         .flatten();
     let types: BTreeSet<(String, u32)> = rules
@@ -84,6 +88,7 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
         })
         .chain(Market::fact_types())
         .chain(departures)
+        .chain(demography)
         .map(|t| (t.name, t.version))
         .collect();
     let mut facts = Vec::new();

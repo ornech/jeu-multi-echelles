@@ -1,7 +1,7 @@
 # Décision : la disparition remplace la migration ; une démographie est introduite
 
 - **Date** : 2026-11-27
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Origine** : proposition de JF du 2026-11-27, puis choix par questions fermées ; rédaction de Claude
 - **Modifie** : `docs/feuille-de-route.md` (sujets planifiés)
 - **Concerne** : `specs/regles/depart-pour-privation.md`

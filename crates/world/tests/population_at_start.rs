@@ -1,6 +1,6 @@
 //! The population at the start of the world (`specs/noyau/cohortes.md`, section 5, and the data
-//! of `specs/regles/depart-pour-privation.md`). CH-T04 is carried by the database tests
-//! (`crates/world_db/tests/database.rs`).
+//! of `specs/regles/depart-pour-privation.md` and `specs/regles/demographie.md`). CH-T04 is
+//! carried by the database tests (`crates/world_db/tests/database.rs`).
 
 use std::path::Path;
 
@@ -40,6 +40,7 @@ fn ch_t01_the_reference_world_loads_its_population_and_sets_the_reference_demand
         ("population.consumption.defined", 4),
         ("place.authority.declared", 1),
         ("cohort.declared", 2),
+        ("cohort.children.declared", 2),
     ] {
         assert_eq!(payloads(&kernel, fact_type).len(), count, "{fact_type}");
     }
@@ -55,13 +56,16 @@ fn ch_t01_the_reference_world_loads_its_population_and_sets_the_reference_demand
         other => panic!("{other:?}"),
     }
     let population = replay(Population::default(), kernel.fact_log()).expect("replay");
-    let cohort = |category, headcount| Cohort {
+    let cohort = |category, headcount, children| Cohort {
         station: EntityId(1),
         category,
         headcount,
+        children,
     };
-    assert_eq!(population.cohort(EntityId(33)), Some(&cohort(1, 40_000)));
-    assert_eq!(population.cohort(EntityId(34)), Some(&cohort(2, 10_000)));
+    let workers = cohort(1, 36_000, 8_000);
+    let managers = cohort(2, 9_000, 2_000);
+    assert_eq!(population.cohort(EntityId(33)), Some(&workers));
+    assert_eq!(population.cohort(EntityId(34)), Some(&managers));
 
     let weeks = 52;
     let tick = weeks * PERIOD_MS / TickDuration::REGION_DEFAULT_MS;
@@ -78,10 +82,47 @@ fn ch_t01_the_reference_world_loads_its_population_and_sets_the_reference_demand
         .collect();
     assert_eq!(demands.len(), 2 * 52);
     for good in GOODS {
-        let of_good = demands.iter().filter(|(g, _)| *g == good);
-        assert!(of_good.clone().all(|(_, demand)| *demand == 57_000));
-        assert_eq!(of_good.count(), 52);
+        let mut of_good = demands.iter().filter(|(g, _)| *g == good);
+        assert_eq!(of_good.next(), Some(&(good, 57_000)));
+        assert_eq!(of_good.count(), 51);
     }
+}
+
+/// DM-T08: the reference world asks for 57,000 at its first deadline, and every headcount
+/// moves by less than 1 % in 52 weeks.
+#[test]
+fn dm_t08_the_reference_population_is_nearly_stable_for_a_year() {
+    let mut kernel = loaded();
+    let counts = |kernel: &Kernel| -> Vec<i64> {
+        replay(Population::default(), kernel.fact_log())
+            .expect("replay")
+            .cohorts()
+            .flat_map(|(_, cohort)| [cohort.headcount, cohort.children])
+            .collect()
+    };
+    let start = counts(&kernel);
+    assert_eq!(start, [36_000, 8_000, 9_000, 2_000]);
+    for week in 1..=52 {
+        let tick = week * PERIOD_MS / TickDuration::REGION_DEFAULT_MS;
+        let reactions = kernel.advance_to(tick).expect("advance");
+        assert!(reactions.errors.is_empty(), "{:?}", reactions.errors);
+        if week == 1 {
+            for payload in payloads(&kernel, "market.period.due") {
+                let FactPayload::Declared(due) = payload else {
+                    panic!("{payload:?}");
+                };
+                assert_eq!(due.fields["reference_demand"], 57_000);
+            }
+        }
+        for (now, initial) in counts(&kernel).into_iter().zip(&start) {
+            assert!(
+                (now - initial).abs() * 100 < *initial,
+                "week {week}: {now} for {initial}"
+            );
+        }
+    }
+    assert_eq!(payloads(&kernel, "cohort.demography.applied").len(), 2 * 52);
+    assert_ne!(counts(&kernel), start);
 }
 
 /// CH-I4 at the start: the value of the lines is ignored where cohorts consume.
@@ -101,6 +142,52 @@ fn the_value_of_a_line_is_ignored_in_a_populated_station() {
         };
         assert_eq!(due.fields["reference_demand"], 57_000);
     }
+}
+
+/// The demography data of the reference world: parameters, reasons and the active rule.
+#[test]
+fn the_reference_world_loads_its_demography_data() {
+    let kernel = loaded();
+    let parameters: Vec<[i64; 8]> = payloads(&kernel, "population.demography.defined")
+        .into_iter()
+        .map(|payload| match payload {
+            FactPayload::PopulationDemographyDefined {
+                category,
+                birth_rate,
+                death_rate,
+                childhood_years,
+                child_consumption,
+                birth_crisis_threshold,
+                recoverable_share,
+                catch_up_rate,
+                birth_reason,
+                death_reason,
+                ..
+            } => {
+                assert_eq!(birth_reason, "population.birth");
+                assert_eq!(death_reason, "population.death");
+                [
+                    *category,
+                    *birth_rate,
+                    *death_rate,
+                    *childhood_years,
+                    *child_consumption,
+                    *birth_crisis_threshold,
+                    *recoverable_share,
+                    *catch_up_rate,
+                ]
+            }
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    // Categories by ascending identifier: managers before workers.
+    assert_eq!(
+        parameters,
+        [
+            [2, 15, 12, 18, 500, 50, 500, 10],
+            [1, 15, 12, 18, 500, 150, 500, 10]
+        ]
+    );
 }
 
 /// The departure data of the reference world: parameters, weights and the active rule.
@@ -190,6 +277,35 @@ fn partial_departure_columns_are_refused() {
     }
 }
 
+const DEMOGRAPHY_COLUMNS: [&str; 9] = [
+    "taux_de_naissance",
+    "taux_de_mort",
+    "annees_d_enfance",
+    "consommation_d_un_enfant",
+    "seuil_de_crise_des_naissances",
+    "part_rattrapable",
+    "rythme_de_rattrapage",
+    "motif_de_naissance",
+    "motif_de_mort",
+];
+
+/// A category gives its nine demography columns or none.
+#[test]
+fn partial_demography_columns_are_refused() {
+    for column in DEMOGRAPHY_COLUMNS {
+        let mut s = sources();
+        let id = s.world["categorie_de_population"].rows[0]["id"]
+            .as_str()
+            .expect("an id")
+            .to_string();
+        category(&mut s, &id).remove(column);
+        let error = refusal(&s);
+        assert!(matches!(error.cause, Cause::FactMalformed), "{error:?}");
+        let at = error.location.expect("a location");
+        assert_eq!(at.column.as_deref(), Some(column));
+    }
+}
+
 /// In a station, every consuming category leaves or none does.
 #[test]
 fn a_station_mixing_categories_with_and_without_departure_is_refused() {
@@ -198,9 +314,18 @@ fn a_station_mixing_categories_with_and_without_departure_is_refused() {
         .as_str()
         .expect("an id")
         .to_string();
-    for column in DEPARTURE_COLUMNS {
-        category(&mut s, &id).remove(column);
+    // The demography goes too: it requires the departure data.
+    for column in DEPARTURE_COLUMNS.iter().chain(&DEMOGRAPHY_COLUMNS) {
+        category(&mut s, &id).remove(*column);
     }
+    s.world
+        .get_mut("cohorte")
+        .expect("the cohorts")
+        .rows
+        .iter_mut()
+        .for_each(|row| {
+            row.as_object_mut().expect("a row").remove("enfants");
+        });
     match refusal(&s).cause {
         Cause::Genesis(refused) => {
             assert_eq!(refused.code(), Some("population_missing_departure"));

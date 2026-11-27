@@ -131,7 +131,7 @@ Le serveur ne change pas : ses échéances sont traitées à la soumission suiva
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
 | ML-T01 | section 3.2 | Le monde de référence se charge avec deux biens, les règles actives et deux lignes, dans l'ordre décrit. | exemple |
-| ML-T02 | section 3.5 | Après 52 périodes, le prix du textile est resté à 15 000 et celui du sucre vaut la valeur du scénario de simulation à 80 %. | exemple |
+| ML-T02 | section 3.5 | Après 52 périodes du monde de référence, démographie comprise, le prix du textile vaut 15 007 et celui du sucre 20 977 (JF, 2026-11-27). | exemple |
 | ML-T03 | ML-I1 | Le rejeu du FactLog après avance donne le même état de marché. | métamorphique |
 | ML-T04 | ML-I2 | Deux chargements et la même avance donnent les mêmes octets ; la base et les fichiers aussi. | propriété |
 | ML-T05 | section 3.4 | Chaque code de refus est obtenu et aucun noyau n'est produit. | négatif |

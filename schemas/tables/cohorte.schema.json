@@ -12,6 +12,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "enfants": {
+      "type": "integer",
+      "minimum": 0
+    },
     "statut": {
       "type": "string",
       "minLength": 1
