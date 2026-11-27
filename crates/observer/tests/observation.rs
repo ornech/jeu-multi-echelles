@@ -957,6 +957,8 @@ fn a_world_without_a_line_and_a_line_at_zero_are_drawn_as_such() {
     let catalog = Catalog::french();
     let root = workspace("curve_limits");
     copy_data(&root);
+    // A cohort requires a line for every good it consumes: nobody lives here.
+    std::fs::write(root.join("data/monde-reference/cohorte.json"), "[]").expect("no cohort");
     let intents = root.join("intents.json");
     std::fs::write(&intents, "[]").expect("the list");
     let out = root.join("page.html");

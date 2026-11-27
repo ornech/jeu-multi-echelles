@@ -16,7 +16,7 @@ pub(crate) fn ledger_reasons(src: &Sources, reason: &str) -> Result<Vec<FactPayl
             typed(
                 "ledger.reason.defined",
                 json!({"ledger_reason": r.text("id")?, "designation": r.text("designation")?,
-                       "reason": reason}),
+                       "direction": r.text("sens")?, "reason": reason}),
             )
         })
         .collect()

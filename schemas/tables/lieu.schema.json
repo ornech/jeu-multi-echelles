@@ -35,6 +35,17 @@
         }
       ]
     },
+    "organisation_au_pouvoir": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "posseder_lieu_par_organisation": {
       "anyOf": [
         {

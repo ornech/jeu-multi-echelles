@@ -35,7 +35,7 @@ Hors périmètre : seuil de cohésion et départs qu'il provoque (`specs/regles/
 | `data/monde-reference/categorie_de_population.json` | identifiant, code, désignation (clé de libellé), nom de l'organisation |
 | `data/monde-reference/consommation_par_habitant.json` | catégorie, bien, quantité pour 1 000 habitants et par période, durée de la période |
 | `data/monde-reference/cohorte.json` | identifiant, lieu, catégorie, effectif |
-| `data/catalogue/motif_comptable.json` | ajout du motif `population.initial` (création) |
+| `data/catalogue/motif_comptable.json` | ajout du sens de chaque motif (création ou destruction) et du motif `population.initial` (création) |
 
 Statut de toutes les valeurs : CHOIX FICTIF, sans source (`docs/decisions/2026-11-25-valeurs-de-catalogue-sans-source.md`) ; l'organisation de test et ses catégories sont provisoires.
 
@@ -121,6 +121,7 @@ Organisations, pouvoirs, catégories, consommations et effectifs se déduisent d
 Les tables nouvelles suivent `specs/noyau/stockage-du-monde-postgresql.md`. Modifications du modèle de données :
 
 - vue 1 : l'entité ORGANISATION reçoit l'attribut `nom`, unique ;
+- vue 9 : l'entité MOTIF_COMPTABLE reçoit l'attribut `sens`, création ou destruction (choisi par JF le 2026-11-27, question fermée) ; le fait `ledger.reason.defined` le porte, en version 1 amendée, aucun FactLog n'étant conservé ;
 - vue nouvelle `specs/noyau/mcd/10-population.mcd` : CATÉGORIE_DE_POPULATION (identifiant, code, désignation), COHORTE (identifiant, effectif) ; EXERCER_LE_POUVOIR (un lieu a au plus une organisation au pouvoir), DÉFINIR (chaque catégorie relève d'une organisation), HABITER (cohorte, lieu), RELEVER_DE (cohorte, catégorie), CONSOMMER (catégorie, bien : quantité pour 1 000 habitants, période).
 
 ### 3.7 Ce que le joueur peut savoir

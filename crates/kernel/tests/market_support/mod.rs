@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use kernel::{
-    BOOTSTRAP_REASON, Emitter, FactPayload, FactTypeDefinition, Injection, Kernel, Market,
-    RuleDefinition, SubmitError, TypeRef, replay,
+    BOOTSTRAP_REASON, Emitter, FactPayload, FactTypeDefinition, Injection, Kernel, LedgerDirection,
+    Market, RuleDefinition, SubmitError, TypeRef, replay,
 };
 
 pub const TICK_MS: i64 = 60_000;
@@ -55,6 +55,25 @@ pub const REASONS: [&str; 3] = [
     "market.consumption",
 ];
 
+/// The definition of a ledger reason, under the creation reason of the tests.
+pub fn ledger_reason(id: &str, direction: LedgerDirection) -> FactPayload {
+    FactPayload::LedgerReasonDefined {
+        ledger_reason: id.into(),
+        designation: format!("ledger_reason.{id}"),
+        direction,
+        reason: "test".into(),
+    }
+}
+
+/// Of the market reasons, consumption alone destroys.
+pub fn direction_of(market_reason: &str) -> LedgerDirection {
+    if market_reason == "market.consumption" {
+        LedgerDirection::Destruction
+    } else {
+        LedgerDirection::Creation
+    }
+}
+
 /// Records the creation reason of the tests, then `reasons` as ledger reasons.
 pub fn define_reasons(kernel: &mut Kernel, reasons: &[&str]) {
     let creation = FactPayload::WorldCreationReasonDefined {
@@ -63,11 +82,7 @@ pub fn define_reasons(kernel: &mut Kernel, reasons: &[&str]) {
         genesis_admitted: false,
         reason: BOOTSTRAP_REASON.into(),
     };
-    let ledger = reasons.iter().map(|id| FactPayload::LedgerReasonDefined {
-        ledger_reason: (*id).into(),
-        designation: format!("ledger_reason.{id}"),
-        reason: "test".into(),
-    });
+    let ledger = reasons.iter().map(|id| ledger_reason(id, direction_of(id)));
     for fact in std::iter::once(creation).chain(ledger) {
         kernel.record_world_fact(0, fact).expect("a new reason");
     }

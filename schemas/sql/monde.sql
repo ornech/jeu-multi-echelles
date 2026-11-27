@@ -46,6 +46,24 @@ create table monde."categorie_d_entree" (
   primary key ("id")
 );
 
+create table monde."categorie_de_population" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "code" bigint check ("code" >= 0),
+  "designation" text check (length("designation") > 0),
+  "organisation" text not null check (length("organisation") > 0),
+  primary key ("id")
+);
+
+create table monde."cohorte" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "effectif" bigint check ("effectif" >= 0),
+  "habiter" bigint not null check ("habiter" >= 0),
+  "relever_de" text not null check (length("relever_de") > 0),
+  primary key ("id")
+);
+
 create table monde."composant" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -54,6 +72,15 @@ create table monde."composant" (
   "installer_modele" text not null check (length("installer_modele") > 0),
   "integrer_composant" bigint check ("integrer_composant" >= 0),
   primary key ("id")
+);
+
+create table monde."consommation_par_habitant" (
+  "rang" bigint not null check ("rang" >= 0),
+  "categorie_de_population" text not null check (length("categorie_de_population") > 0),
+  "bien" text not null check (length("bien") > 0),
+  "quantite_pour_mille_habitants" bigint check ("quantite_pour_mille_habitants" >= 0),
+  "duree_de_periode" bigint check ("duree_de_periode" >= 0),
+  primary key ("categorie_de_population", "bien")
 );
 
 create table monde."emporter" (
@@ -116,6 +143,7 @@ create table monde."lieu" (
   "quartier" text check (length("quartier") > 0),
   "archetype" text check (length("archetype") > 0),
   "contenir_lieu" bigint check ("contenir_lieu" >= 0),
+  "organisation_au_pouvoir" text check (length("organisation_au_pouvoir") > 0),
   "posseder_lieu_par_organisation" bigint check ("posseder_lieu_par_organisation" >= 0),
   "posseder_lieu_par_personnage" bigint check ("posseder_lieu_par_personnage" >= 0),
   primary key ("id")
@@ -187,6 +215,7 @@ create table monde."motif_comptable" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
   "designation" text check (length("designation") > 0),
+  "sens" text check (length("sens") > 0),
   primary key ("id")
 );
 
@@ -201,9 +230,11 @@ create table monde."motif_de_creation" (
 create table monde."organisation" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
+  "nom" text check (length("nom") > 0),
   "type" text check (length("type") > 0),
   "regir_organisation" bigint not null check ("regir_organisation" >= 0),
   primary key ("id"),
+  unique ("nom"),
   unique ("regir_organisation")
 );
 
@@ -423,6 +454,12 @@ alter table monde."annotation" add foreign key ("rediger_annotation")
 alter table monde."asteroide" add foreign key ("contenir_reserve")
   references monde."valeur_sourcee" ("id") deferrable initially deferred;
 
+alter table monde."cohorte" add foreign key ("habiter")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."cohorte" add foreign key ("relever_de")
+  references monde."categorie_de_population" ("id") deferrable initially deferred;
+
 alter table monde."composant" add foreign key ("deposer_composant")
   references monde."lieu" ("id") deferrable initially deferred;
 
@@ -431,6 +468,12 @@ alter table monde."composant" add foreign key ("installer_modele")
 
 alter table monde."composant" add foreign key ("integrer_composant")
   references monde."systeme" ("id") deferrable initially deferred;
+
+alter table monde."consommation_par_habitant" add foreign key ("categorie_de_population")
+  references monde."categorie_de_population" ("id") deferrable initially deferred;
+
+alter table monde."consommation_par_habitant" add foreign key ("bien")
+  references monde."bien" ("id") deferrable initially deferred;
 
 alter table monde."emporter" add foreign key ("systeme_prevu")
   references monde."systeme_prevu" ("id") deferrable initially deferred;

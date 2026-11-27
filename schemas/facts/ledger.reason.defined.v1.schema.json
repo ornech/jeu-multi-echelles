@@ -14,6 +14,7 @@
   "required": [
     "ledger_reason",
     "designation",
+    "direction",
     "reason"
   ],
   "properties": {
@@ -26,6 +27,13 @@
       "type": "string",
       "minLength": 1,
       "description": "Label key (A12)."
+    },
+    "direction": {
+      "enum": [
+        "creation",
+        "destruction"
+      ],
+      "description": "Whether the reason makes quantities appear or vanish."
     },
     "reason": {
       "type": "string",

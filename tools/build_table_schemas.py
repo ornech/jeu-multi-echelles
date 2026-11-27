@@ -8,6 +8,9 @@ Compléments aux règles de la section 3.2 (écarts signalés à JF) :
 - une table du catalogue (CATALOGUE_TABLES) a des identifiants et des clés étrangères en chaînes non vides ;
 - une colonne de clé primaire composite se nomme d'après la table visée (`systeme_prevu`, `modele_d_equipement`), suivie de `_2` si la table est visée deux fois (RELIER) ;
 - les attributs entiers sont listés dans INTEGER_ATTRIBUTES, le TSV n'ayant pas de types ;
+- un attribut marqué unique dans le MCD entre dans `x-unique` ;
+- les tables du monde à identifiant en chaîne (TEXT_ID_TABLES), les références écrites par un nom (NAME_REFERENCES) et les
+  tables renommées (TABLE_NAMES) sont les écarts demandés par `specs/noyau/cohortes.md` ;
 - chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur, et
   `x-primary-key` (colonnes de la clé primaire), lu par `tools/build_world_sql.py`.
 """
@@ -48,7 +51,21 @@ INTEGER_ATTRIBUTES = {
     ("LIGNE_DE_MARCHÉ", "sensibilité de la consommation"),
     ("LIGNE_DE_MARCHÉ", "couverture"),
     ("LIGNE_DE_MARCHÉ", "sensibilité du prix"),
+    ("CATÉGORIE_DE_POPULATION", "code"),
+    ("COHORTE", "effectif"),
+    ("CONSOMMER", "quantité pour mille habitants"),
+    ("CONSOMMER", "durée de période"),
 }
+# Tables du monde dont l'identifiant est une chaîne (specs/noyau/cohortes.md, section 3.1).
+TEXT_ID_TABLES = {"CATÉGORIE_DE_POPULATION"}
+# Associations écrites dans les données sous le nom de l'organisation visée, sans clé étrangère : le noyau refuse un nom
+# non déclaré (specs/noyau/cohortes.md, sections 3.1 et 3.4). (table, association) -> colonne.
+NAME_REFERENCES = {
+    ("LIEU", "EXERCER_LE_POUVOIR"): "organisation_au_pouvoir",
+    ("CATÉGORIE_DE_POPULATION", "DÉFINIR"): "organisation",
+}
+# Tables dont le fichier ne porte pas le nom de la relation du MLD.
+TABLE_NAMES = {"CONSOMMER": "consommation_par_habitant"}
 
 
 class SchemaError(Exception):
@@ -59,6 +76,10 @@ def ascii_name(text):
     """Nom en ASCII minuscules, séparé par « _ »."""
     stripped = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
     return stripped.lower().replace(" ", "_").replace("'", "_")
+
+
+def table_name(table):
+    return TABLE_NAMES.get(table, ascii_name(table))
 
 
 def read_rows(tsv_text):
@@ -94,7 +115,8 @@ def build_schema(table, rows):
     for r in rows:
         nature, optional = r["nature"], r["optionality"] == "?"
         if nature == "primary_key":
-            kind = {"type": "string", "minLength": 1} if table in CATALOGUE_TABLES else {"type": "integer", "minimum": 0}
+            text = table in CATALOGUE_TABLES | TEXT_ID_TABLES
+            kind = {"type": "string", "minLength": 1} if text else {"type": "integer", "minimum": 0}
             add("id", kind, True)
             primary.append("id")
         elif nature == "primary_foreign_key":
@@ -104,13 +126,18 @@ def build_schema(table, rows):
             while key in properties:  # association réflexive (RELIER) : « interface », « interface_2 »
                 rank += 1
                 key = f"{ascii_name(target)}_{rank}"
-            add(key, type_for(table, target in CATALOGUE_TABLES, False), True)
+            add(key, type_for(table, target in CATALOGUE_TABLES | TEXT_ID_TABLES, False), True)
             primary.append(key)
             references[key] = ascii_name(target)
+        elif nature == "foreign_key" and (table, r["association name"]) in NAME_REFERENCES:
+            schema = {"type": "string", "minLength": 1}
+            if optional:
+                schema = {"anyOf": [schema, {"type": "null"}]}
+            add(NAME_REFERENCES[table, r["association name"]], schema, not optional)
         elif nature in ("foreign_key", "ex_foreign_key"):
             key = ascii_name(r["association name"])
             target = r["adjacent source"]
-            text = nature == "ex_foreign_key" or target in CATALOGUE_TABLES
+            text = nature == "ex_foreign_key" or target in CATALOGUE_TABLES | TEXT_ID_TABLES
             schema = type_for(table, text, False)
             if optional:
                 schema = {"anyOf": [schema, {"type": "null"}]}
@@ -123,14 +150,17 @@ def build_schema(table, rows):
             key = ascii_name(r["association name"]) + "_" + ascii_name(r["attribute"])
             add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
         elif nature in ("normal_attribute", "association_attribute"):
-            add(ascii_name(r["attribute"]), type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
+            key = ascii_name(r["attribute"])
+            add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
+            if r["unicities"] and nature == "normal_attribute":
+                unique.setdefault(r["unicities"], []).append(key)
         else:
             raise SchemaError(f"{table} : nature inconnue « {nature} »")
     if composite and "id" in properties:
         raise SchemaError(f"{table} : clé primaire simple et composite à la fois")
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": ascii_name(table),
+        "title": table_name(table),
         "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
         "type": "object",
         "properties": properties,
@@ -154,7 +184,7 @@ def generate(tsv_text):
     files = {}
     for table, rows in sorted(by_table.items()):
         schema = build_schema(table, rows)
-        files[f"{ascii_name(table)}.schema.json"] = json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
+        files[f"{table_name(table)}.schema.json"] = json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
     return files
 
 

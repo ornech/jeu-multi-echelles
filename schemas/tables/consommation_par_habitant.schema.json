@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "consommation_par_habitant",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "categorie_de_population": {
+      "type": "string",
+      "minLength": 1
+    },
+    "bien": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quantite_pour_mille_habitants": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duree_de_periode": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "categorie_de_population",
+    "bien"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "categorie_de_population",
+    "bien"
+  ],
+  "x-references": {
+    "categorie_de_population": "categorie_de_population",
+    "bien": "bien"
+  },
+  "x-unique": []
+}

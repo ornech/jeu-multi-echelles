@@ -77,18 +77,28 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 4],
+        families[start..start + 7],
         [
             "ledger.reason.defined",
             "market.good.defined",
+            "organization.declared",
+            "population.category.defined",
+            "population.consumption.defined",
             "fact_type.defined",
             "rule.defined",
         ]
     );
     assert!(families[..start].iter().all(|t| t.ends_with(".defined")));
-    assert_eq!(families[start + 4], "place.creation.completed");
-    assert_eq!(families.last(), Some(&"market.line.declared"));
-    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 3);
+    assert_eq!(families[start + 7], "place.creation.completed");
+    assert_eq!(
+        families[families.len() - 3..],
+        [
+            "market.line.declared",
+            "place.authority.declared",
+            "cohort.declared",
+        ]
+    );
+    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 4);
     assert_eq!(payloads(&kernel, "market.good.defined").len(), 2);
     let rules: Vec<(String, u64)> = payloads(&kernel, "rule.defined")
         .into_iter()
@@ -420,6 +430,8 @@ fn an_advance_to_an_earlier_tick_is_refused() {
 fn an_advance_records_exactly_the_deadlines_reached() {
     let mut s = sources();
     s.world.remove("ligne_de_marche");
+    // A cohort requires a line for every good it consumes.
+    s.world.remove("cohorte");
     let mut empty = loaded(&s);
     let start = empty.fact_log().len();
     empty.advance_to(tick_of_period(10)).expect("advance");

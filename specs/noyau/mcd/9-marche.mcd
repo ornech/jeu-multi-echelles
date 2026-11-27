@@ -11,6 +11,7 @@
 %  - tous les attributs d'une ligne sont obligatoires ;
 %  - une ligne décrit l'état initial : le stock et le prix courants viennent des faits du monde ;
 %  - un motif comptable nomme pourquoi une quantité apparaît ou disparaît ; il diffère d'un motif de création d'entité ;
+%  - le sens d'un motif comptable est « creation » ou « destruction » (choisi par JF le 2026-11-27) ;
 %  - une règle active désigne par sa clé et sa version une règle de `regles/` qui entre au lancement.
 
 BIEN: id bien, code, désignation, unité
@@ -20,6 +21,6 @@ TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
 :
 LIEU: id lieu
 
-MOTIF_COMPTABLE: id motif comptable, désignation
+MOTIF_COMPTABLE: id motif comptable, désignation, sens
 :
 RÈGLE_ACTIVE: id règle active, version

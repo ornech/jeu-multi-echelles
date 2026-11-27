@@ -571,6 +571,7 @@ Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md`.
 | couverture de stock (nombre de périodes de demande que la réserve voulue doit couvrir) | `coverage` |
 | réserve voulue | `desired stock` |
 | motif comptable (motif nommé d'une création ou d'une destruction de quantités, défini en données) | `ledger reason` |
+| sens d'un motif comptable (création ou destruction de quantités ; un fait ne cite qu'un motif du bon sens) | `LedgerDirection` |
 | règle active (règle désignée en données, par sa clé et sa version, pour entrer au lancement) | `active rule` |
 | ligne de départ (ligne de marché de l'état initial, déclarée à l'amorçage) | `starting line` |
 

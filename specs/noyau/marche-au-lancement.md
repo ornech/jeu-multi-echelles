@@ -31,7 +31,7 @@ Hors périmètre : courbes (spécification suivante), changement de production e
 | entrée | `regles/*.toml`, `schemas/facts/` | texte des règles et types de faits, lus dans le dépôt quelle que soit l'origine des données |
 | sortie | FactLog au tick 0 | motifs, biens, types de faits, règles, lignes de marché, après les définitions et créations actuelles |
 
-La vue `specs/noyau/mcd/9-marche.mcd` reçoit les entités MOTIF_COMPTABLE (identifiant, désignation) et RÈGLE_ACTIVE (clé de la règle, version).
+La vue `specs/noyau/mcd/9-marche.mcd` reçoit les entités MOTIF_COMPTABLE (identifiant, désignation, sens ajouté par `specs/noyau/cohortes.md`, section 3.6) et RÈGLE_ACTIVE (clé de la règle, version).
 
 ### 3.1 Données de départ
 
@@ -70,7 +70,7 @@ Deux faits de définition nouveaux, en version 1, avec leur schéma :
 
 | Type | Champs |
 | --- | --- |
-| `ledger.reason.defined` | motif comptable, désignation, motif de création |
+| `ledger.reason.defined` | motif comptable, désignation, sens (création ou destruction), motif de création |
 | `market.good.defined` | code, désignation, unité, motif de création |
 
 Comme toute définition du catalogue, ces deux faits portent le motif de création du chargement (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`, point 6 : le motif d'amorçage est réservé aux motifs de création).

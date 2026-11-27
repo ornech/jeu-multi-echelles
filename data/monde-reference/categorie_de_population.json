@@ -1,0 +1,14 @@
+[
+  {
+    "id": "worker",
+    "code": 1,
+    "designation": "population.worker",
+    "organisation": "regie_test_b1"
+  },
+  {
+    "id": "manager",
+    "code": 2,
+    "designation": "population.manager",
+    "organisation": "regie_test_b1"
+  }
+]

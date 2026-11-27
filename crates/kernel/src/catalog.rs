@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 use crate::creation::{self, EntityKind};
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::ledger::LedgerRegistry;
+use crate::ledger::{LedgerDirection, LedgerRegistry};
 
 /// Reason carried by the facts that define the creation reasons themselves:
 /// the only bootstrap exception (point 6 of the decision). It is a logical
@@ -113,7 +113,7 @@ pub(crate) struct Catalog {
     /// Parts sources, with their initial stock in lots.
     parts_sources: BTreeMap<String, u64>,
     /// Reasons of creation and destruction of quantities.
-    ledger_reasons: BTreeSet<String>,
+    ledger_reasons: BTreeMap<String, LedgerDirection>,
     /// Class codes of the goods.
     goods: BTreeSet<i64>,
 }
@@ -122,10 +122,15 @@ impl Catalog {
     /// The ledger registry the defined reasons give.
     pub(crate) fn ledger_registry(&self) -> LedgerRegistry {
         self.ledger_reasons
-            .iter()
+            .keys()
             .fold(LedgerRegistry::new(), |registry, reason| {
                 registry.with_reason(reason)
             })
+    }
+
+    /// Whether a ledger reason creates or destroys; `None` when it is not defined.
+    pub(crate) fn ledger_direction(&self, reason: &str) -> Option<LedgerDirection> {
+        self.ledger_reasons.get(reason).copied()
     }
 
     pub(crate) fn has_good(&self, good: i64) -> bool {
@@ -154,8 +159,13 @@ impl Catalog {
             FactPayload::InterfaceTypeDefined { interface_type, .. } => {
                 self.interface_types.insert(interface_type.clone());
             }
-            FactPayload::LedgerReasonDefined { ledger_reason, .. } => {
-                self.ledger_reasons.insert(ledger_reason.clone());
+            FactPayload::LedgerReasonDefined {
+                ledger_reason,
+                direction,
+                ..
+            } => {
+                self.ledger_reasons
+                    .insert(ledger_reason.clone(), *direction);
             }
             FactPayload::MarketGoodDefined { good, .. } => {
                 self.goods.insert(*good);
@@ -363,7 +373,7 @@ pub(crate) fn validate(log: &FactLog, payload: &FactPayload) -> Result<(), Defin
             ..
         } => {
             check_reason(reason)?;
-            if catalog.ledger_reasons.contains(ledger_reason) {
+            if catalog.ledger_reasons.contains_key(ledger_reason) {
                 return Err(DefinitionError::LedgerReasonExists);
             }
             Ok(())

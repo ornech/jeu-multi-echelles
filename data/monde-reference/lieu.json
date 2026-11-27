@@ -7,12 +7,14 @@
     "archetype": "station-relais",
     "contenir_lieu": null,
     "posseder_lieu_par_organisation": null,
-    "posseder_lieu_par_personnage": null
+    "posseder_lieu_par_personnage": null,
+    "organisation_au_pouvoir": "regie_test_b1"
   },
   {
     "id": 2,
     "contenir_lieu": null,
     "posseder_lieu_par_organisation": null,
-    "posseder_lieu_par_personnage": null
+    "posseder_lieu_par_personnage": null,
+    "organisation_au_pouvoir": null
   }
 ]

@@ -11,6 +11,10 @@
     "designation": {
       "type": "string",
       "minLength": 1
+    },
+    "sens": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [

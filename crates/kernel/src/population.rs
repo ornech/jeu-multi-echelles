@@ -10,6 +10,7 @@ use serde::Serialize;
 use crate::catalog::Catalog;
 use crate::creation::EntityKind;
 use crate::fact::{EntityId, Fact, FactPayload};
+use crate::ledger::LedgerDirection;
 use crate::market::{Market, as_pairs};
 use crate::snapshot::{ApplyError, RegionState};
 
@@ -135,8 +136,13 @@ impl Surroundings<'_> {
         known(self.catalog.has_reason(reason))
     }
 
-    fn ledger_reason(&self, reason: &str) -> Result<(), PopulationError> {
-        known(self.catalog.ledger_registry().has_reason(reason))
+    /// The ledger reason is defined for this direction.
+    fn ledger_reason(
+        &self,
+        reason: &str,
+        direction: LedgerDirection,
+    ) -> Result<(), PopulationError> {
+        known(self.catalog.ledger_direction(reason) == Some(direction))
     }
 
     /// The station has a line of the good, at the period of the consumption.
@@ -332,7 +338,7 @@ impl Population {
                 for (consumption, good) in self.consumed_by(*category) {
                     around.line(*station, good, consumption.period_ms)?;
                 }
-                around.ledger_reason(INITIAL_REASON)?;
+                around.ledger_reason(INITIAL_REASON, LedgerDirection::Creation)?;
             }
             FactPayload::CohortMembersMoved { from, to, count } => {
                 let leaving = self.headcount_of(*from)?;
@@ -352,7 +358,7 @@ impl Population {
             } => {
                 self.headcount_of(*cohort)?;
                 positive(*count)?;
-                around.ledger_reason(ledger_reason)?;
+                around.ledger_reason(ledger_reason, LedgerDirection::Creation)?;
             }
             FactPayload::CohortMembersLeft {
                 cohort,
@@ -361,7 +367,7 @@ impl Population {
             } => {
                 let present = self.headcount_of(*cohort)?;
                 positive(*count)?;
-                around.ledger_reason(ledger_reason)?;
+                around.ledger_reason(ledger_reason, LedgerDirection::Destruction)?;
                 if present < *count {
                     return Err(PopulationError::InsufficientHeadcount);
                 }

@@ -10,7 +10,7 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::fact::EntityId;
 
@@ -46,6 +46,14 @@ impl LedgerRegistry {
     pub fn has_reason(&self, reason: &str) -> bool {
         self.reasons.contains(reason)
     }
+}
+
+/// Whether a ledger reason makes quantities appear or vanish (data).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerDirection {
+    Creation,
+    Destruction,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

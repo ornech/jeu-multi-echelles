@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cohorte",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "effectif": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "habiter": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "relever_de": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "habiter",
+    "relever_de"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "habiter": "lieu",
+    "relever_de": "categorie_de_population"
+  },
+  "x-unique": []
+}

@@ -3,7 +3,9 @@
 
 #![allow(dead_code)]
 
-use kernel::{EntityId, FactPayload, Kernel, Population, SubmitError, replay};
+use kernel::{EntityId, FactPayload, Kernel, LedgerDirection, Population, SubmitError, replay};
+
+use crate::market_support::ledger_reason;
 
 /// The organization in power at the station of the tests.
 pub const ORGANIZATION: &str = "test_authority";
@@ -13,14 +15,17 @@ pub const INITIAL: &str = "population.initial";
 pub const ARRIVAL: &str = "test.arrival";
 pub const DEPARTURE: &str = "test.departure";
 
+/// The ledger reasons of the population, with their direction.
+pub const REASONS: [(&str, LedgerDirection); 3] = [
+    (INITIAL, LedgerDirection::Creation),
+    (ARRIVAL, LedgerDirection::Creation),
+    (DEPARTURE, LedgerDirection::Destruction),
+];
+
 /// Defines the ledger reasons of the population, after those of the market.
 pub fn define_population_reasons(kernel: &mut Kernel) {
-    for reason in [INITIAL, ARRIVAL, DEPARTURE] {
-        let fact = FactPayload::LedgerReasonDefined {
-            ledger_reason: reason.into(),
-            designation: format!("ledger_reason.{reason}"),
-            reason: "test".into(),
-        };
+    for (reason, direction) in REASONS {
+        let fact = ledger_reason(reason, direction);
         kernel.record_world_fact(0, fact).expect("a new reason");
     }
 }

@@ -60,6 +60,25 @@ fn build_index(src: &Sources) -> Result<Index, LoadError> {
             }
         }
     }
+    // World tables whose identifiers are texts are cited as catalogue rows are.
+    for (name, t) in &src.world {
+        if src.schemas[name]["properties"]["id"]["type"] != "string" {
+            continue;
+        }
+        let ids = catalogue.entry(name.clone()).or_default();
+        for (i, row) in t.rows.iter().enumerate() {
+            if let Some(id) = row.get("id").and_then(Value::as_str)
+                && !ids.insert(id.to_string())
+            {
+                return Err(LoadError::at(
+                    Cause::DuplicateIdentifier,
+                    &t.file,
+                    Some(i + 1),
+                    Some("id"),
+                ));
+            }
+        }
+    }
     let mut world: BTreeMap<u64, String> = BTreeMap::new();
     for (name, t) in &src.world {
         for (i, row) in t.rows.iter().enumerate() {

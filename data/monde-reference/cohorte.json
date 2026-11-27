@@ -1,0 +1,14 @@
+[
+  {
+    "id": 33,
+    "effectif": 40000,
+    "habiter": 1,
+    "relever_de": "worker"
+  },
+  {
+    "id": 34,
+    "effectif": 10000,
+    "habiter": 1,
+    "relever_de": "manager"
+  }
+]

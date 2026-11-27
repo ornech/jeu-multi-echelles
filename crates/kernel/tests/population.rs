@@ -8,13 +8,17 @@ mod population_support;
 use std::collections::BTreeMap;
 
 use kernel::{
-    BOOTSTRAP_REASON, EntityId, FactLog, FactPayload, GenesisError, Kernel, Market, Population,
-    Snapshot, SubmitError, WorldTime, philox4x64_10, replay, replay_from_snapshot, state_hash,
+    BOOTSTRAP_REASON, EntityId, FactLog, FactPayload, GenesisError, Kernel, LedgerDirection,
+    Market, Population, Snapshot, SubmitError, WorldTime, philox4x64_10, replay,
+    replay_from_snapshot, state_hash,
 };
-use market_support::{Line, REASONS, TICK_MS, declare, facts_of, kernel_with, rules, types};
+use market_support::{
+    Line, REASONS, TICK_MS, declare, direction_of, facts_of, kernel_with, ledger_reason, rules,
+    types,
+};
 use population_support::{
-    ARRIVAL, ORGANIZATION, authority, category, cohort, consumption, define_population_reasons,
-    entered, good, left, moved, organization, place, population, record,
+    ARRIVAL, DEPARTURE, INITIAL, ORGANIZATION, authority, category, cohort, consumption,
+    define_population_reasons, entered, good, left, moved, organization, place, population, record,
 };
 
 const OTHER: &str = "other_authority";
@@ -266,8 +270,11 @@ fn ch_t05_each_refusal_has_its_code_and_changes_nothing() {
     refused(k, moved(101, 101, 1), "cohort_same");
     refused(k, moved(101, 102, 51), "cohort_insufficient_headcount");
     refused(k, left(101, 51), "cohort_insufficient_headcount");
-    for fact in [entered(101, 1), left(101, 1)] {
-        refused(k, with_reason(fact, "test.undefined"), "unknown_reason");
+    // An undefined reason, then a reason of the other direction.
+    for (fact, other_direction) in [(entered(101, 1), DEPARTURE), (left(101, 1), ARRIVAL)] {
+        for reason in ["test.undefined", other_direction] {
+            refused(k, with_reason(fact.clone(), reason), "unknown_reason");
+        }
     }
     // A headcount, then a demand, out of range.
     refused(k, entered(102, i64::MAX), "depassement");
@@ -311,6 +318,10 @@ fn ch_t05_declarations_check_periods_and_reasons() {
     ] {
         record(&mut partial, 0, fact).unwrap();
     }
+    refused(&mut partial, cohort(101, 1, 1, 1), "unknown_reason");
+    // With that reason defined as a destruction.
+    let wrong = ledger_reason(INITIAL, LedgerDirection::Destruction);
+    record(&mut partial, 0, wrong).unwrap();
     refused(&mut partial, cohort(101, 1, 1, 1), "unknown_reason");
 }
 
@@ -397,13 +408,16 @@ fn genesis() -> Vec<FactPayload> {
         creation("start", true),
         creation("test", true),
     ];
-    for id in REASONS.into_iter().chain(["population.initial", ARRIVAL]) {
-        facts.push(FactPayload::LedgerReasonDefined {
-            ledger_reason: id.into(),
-            designation: id.into(),
-            reason: "test".into(),
-        });
-    }
+    facts.extend(
+        REASONS
+            .into_iter()
+            .map(|id| ledger_reason(id, direction_of(id))),
+    );
+    facts.extend(
+        population_support::REASONS
+            .into_iter()
+            .map(|(id, direction)| ledger_reason(id, direction)),
+    );
     facts.extend([good(1), organization(35, ORGANIZATION)]);
     facts.extend([category(1, ORGANIZATION), consumption(1, 1, 1_000, PERIOD)]);
     facts.extend(

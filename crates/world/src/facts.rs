@@ -1,6 +1,6 @@
-//! Builds the facts from validated data: definition facts, ledger reasons, goods, fact
-//! types and rules, creation facts, then market lines. Pure: no disk, no clock, no
-//! randomness; same data, same facts.
+//! Builds the facts from validated data: definition facts, ledger reasons, goods, population
+//! definitions, fact types and rules, creation facts, market lines, then residents. Pure: no
+//! disk, no clock, no randomness; same data, same facts.
 
 use std::collections::BTreeMap;
 
@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::error::{Cause, LoadError};
 use crate::market;
+use crate::population;
 use crate::sources::{Sources, Table};
 
 const EMPTY: &[Value] = &[];
@@ -369,7 +370,8 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
 }
 
 /// The facts of the genesis, in the order the kernel expects
-/// (specs/noyau/marche-au-lancement.md, section 3.2).
+/// (specs/noyau/marche-au-lancement.md, section 3.2, and specs/noyau/cohortes.md,
+/// section 3.3).
 pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     // The reason of the genesis facts is the first one the catalogue marks as
     // admitted at genesis (never chosen by its name).
@@ -383,8 +385,10 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let mut facts = definitions(src, &reason)?;
     facts.extend(market::ledger_reasons(src, &reason)?);
     facts.extend(market::goods(src, &reason)?);
+    facts.extend(population::definitions(src, &reason)?);
     facts.extend(market::rules(src)?);
     facts.extend(creations(src, &reason)?);
     facts.extend(market::lines(src)?);
+    facts.extend(population::residents(src)?);
     Ok(facts)
 }

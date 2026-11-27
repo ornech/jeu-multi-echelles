@@ -1,0 +1,24 @@
+% Vue 10 : population (organisation au pouvoir, catégories sociales, consommation par habitant, cohortes).
+% Statut : structure validée par JF le 2026-11-27 avec specs/noyau/cohortes.md (section 3.6). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composant : specs/noyau/cohortes.md.
+% Contraintes et notes :
+%  - un lieu a au plus une organisation au pouvoir, distincte de son propriétaire ;
+%  - une désignation est une clé de libellé (A12) ; le code d'une catégorie est le code de classe entier que portent les faits, unique dans le monde ;
+%  - la catégorie d'une cohorte relève de l'organisation au pouvoir dans son lieu ; au plus une cohorte par couple lieu et catégorie ;
+%  - effectifs et quantités entiers ; durée en millisecondes du monde ; quantité dans l'unité du bien, pour mille habitants et par période ;
+%  - dans les données, l'organisation d'un lieu et d'une catégorie est désignée par son nom ;
+%  - une cohorte décrit l'état initial : les effectifs courants viennent des faits du monde.
+
+EXERCER_LE_POUVOIR, 01 LIEU, 0N ORGANISATION
+LIEU: id lieu
+HABITER, 11 COHORTE, 0N LIEU
+
+ORGANISATION: id organisation
+DÉFINIR, 11 CATÉGORIE_DE_POPULATION, 0N ORGANISATION
+COHORTE: id cohorte, effectif
+
+BIEN: id bien
+CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période
+CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation
+RELEVER_DE, 11 COHORTE, 0N CATÉGORIE_DE_POPULATION

@@ -6,6 +6,7 @@
 mod error;
 mod facts;
 mod market;
+mod population;
 mod sources;
 mod time;
 mod validate;

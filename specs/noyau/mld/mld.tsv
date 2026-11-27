@@ -16,13 +16,25 @@ BIEN	id bien	!		primary_key	True
 BIEN	code			normal_attribute	False					
 BIEN	désignation			normal_attribute	False					
 BIEN	unité			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	id catégorie de population	!		primary_key	True					
+CATÉGORIE_DE_POPULATION	code			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	désignation			normal_attribute	False					
+CATÉGORIE_DE_POPULATION	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	DÉFINIR		
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
+COHORTE	id cohorte	!		primary_key	True					
+COHORTE	effectif			normal_attribute	False					
+COHORTE	id lieu	!		foreign_key	False	LIEU	LIEU	HABITER		
+COHORTE	id catégorie de population	!		foreign_key	False	CATÉGORIE_DE_POPULATION	CATÉGORIE_DE_POPULATION	RELEVER_DE		
 COMPOSANT	id composant	!		primary_key	True					
 COMPOSANT	état			normal_attribute	False					
 COMPOSANT	id lieu	?		foreign_key	False	LIEU	LIEU	DÉPOSER_COMPOSANT		
 COMPOSANT	id modèle d équipement	!		foreign_key	False	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	INSTALLER_MODÈLE		
 COMPOSANT	id système	?		foreign_key	False	SYSTÈME	SYSTÈME	INTÉGRER_COMPOSANT		
+CONSOMMER	id catégorie de population	!		primary_foreign_key	True	CATÉGORIE_DE_POPULATION	CATÉGORIE_DE_POPULATION	CONSOMMER		
+CONSOMMER	id bien	!		primary_foreign_key	True	BIEN	BIEN	CONSOMMER		
+CONSOMMER	quantité pour mille habitants			association_attribute	False			CONSOMMER		
+CONSOMMER	durée de période			association_attribute	False			CONSOMMER		
 EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
 EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
 EMPORTER	quantité			association_attribute	False			EMPORTER		
@@ -49,6 +61,7 @@ LIEU	établissement			normal_attribute	False
 LIEU	quartier			normal_attribute	False					
 LIEU	archétype			normal_attribute	False					
 LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU		
+LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	EXERCER_LE_POUVOIR		
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_LIEU_PAR_ORGANISATION		
 LIEU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_LIEU_PAR_PERSONNAGE		
 LIGNE_DE_MARCHÉ	id ligne de marché	!		primary_key	True					
@@ -85,12 +98,14 @@ MODÈLE_D_ÉQUIPEMENT	catégorie de système			normal_attribute	False
 MODÈLE_D_ÉQUIPEMENT	état initial			normal_attribute	False					
 MOTIF_COMPTABLE	id motif comptable	!		primary_key	True					
 MOTIF_COMPTABLE	désignation			normal_attribute	False					
+MOTIF_COMPTABLE	sens			normal_attribute	False					
 MOTIF_DE_CRÉATION	id motif	!		primary_key	True					
 MOTIF_DE_CRÉATION	désignation			normal_attribute	False					
 MOTIF_DE_CRÉATION	admis en genèse			normal_attribute	False					
 ORGANISATION	id organisation	!		primary_key	True					
+ORGANISATION	nom		1	normal_attribute	False					
 ORGANISATION	type			normal_attribute	False					
-ORGANISATION	id statuts	!	1	foreign_key	False	STATUTS	STATUTS	RÉGIR_ORGANISATION		
+ORGANISATION	id statuts	!	2	foreign_key	False	STATUTS	STATUTS	RÉGIR_ORGANISATION		
 PARAMÈTRE_AFFIRMABLE	id paramètre affirmable	!		primary_key	True					
 PARAMÈTRE_AFFIRMABLE	nom			normal_attribute	False					
 PARAMÈTRE_AFFIRMABLE	nature			normal_attribute	False					

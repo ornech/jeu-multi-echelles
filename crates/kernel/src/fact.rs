@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::canonical::{self, CanonicalError};
 use crate::journal::Hash;
+use crate::ledger::LedgerDirection;
 use crate::protocol::ParamSource;
 use crate::registry::ParamKind;
 use crate::rule::{DeclaredFact, FactTypeDefinition, RuleDefinition};
@@ -412,6 +413,7 @@ pub enum FactPayload {
     LedgerReasonDefined {
         ledger_reason: String,
         designation: String,
+        direction: LedgerDirection,
         reason: String,
     },
     /// `market.good.defined` v1: `good` is the class code market facts carry.
@@ -660,6 +662,7 @@ enum FactPayloadByType {
     LedgerReasonDefined {
         ledger_reason: String,
         designation: String,
+        direction: LedgerDirection,
         reason: String,
     },
     #[serde(rename = "market.good.defined")]
