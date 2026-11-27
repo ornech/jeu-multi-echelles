@@ -82,7 +82,7 @@ Les étapes sont dans `crates/kernel/tests/rules/mod.rs`.
 - **Règles de `regles/`** : le fichier de règle et les schémas `schemas/facts/` des types qu'il cite sont lus par le chargeur. Tout fait lu par un `Alors` est vérifié contre son schéma.
 - **Faits sources** : ils sont injectés par `Kernel::inject_source_fact` (fonctionnalité `test-support`), avec l'émetteur que leur schéma autorise. Un fait de flux doit produire un droit puis une masse contournée.
 - **Valeurs** : les noms des scénarios (produit, origine, autorité) sont traduits en codes entiers par une table propre au test. La part contournée et les tarifs cités sont comparés au paramètre de la règle, dont l'unité est vérifiée ; un tarif est décrété par un fait `tariff.decreed`.
-- **Licences** : le statut déclaré refuse le sucre d'origine étrangère et accorde le coton de même origine, pour qu'un refus vienne du statut et non d'une absence de licence. « Aucune interdiction générale d'importer en vigueur » ne crée aucun fait.
+- **Licences** : le statut déclaré refuse le sucre d'origine étrangère et accorde le coton de même origine, pour qu'un refus vienne du statut et non d'une absence de licence.
 
 ## Étapes du marché de station (`marche_de_station.feature`)
 

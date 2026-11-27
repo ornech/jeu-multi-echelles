@@ -52,7 +52,7 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 ## Étape en cours
 
 - Phase : 3 (G2 franchie le 2026-11-27)
-- Étape : aucune étape de la phase 3 n'est ouverte ; la première spécification est à choisir par JF. Le tableau ci-dessous donne l'état des étapes de la phase 1 et de l'outillage ; points restés ouverts : `docs/decisions/2026-11-27-franchissement-porte-g2.md`, section 6
+- Étape : cohortes (`specs/noyau/cohortes.md`) puis départ pour privation (`specs/regles/depart-pour-privation.md`) : spécifications rédigées, en attente de validation par JF. Le tableau ci-dessous donne l'état des étapes de la phase 1 et de l'outillage ; points restés ouverts : `docs/decisions/2026-11-27-franchissement-porte-g2.md`, section 6
 
 ### De la décision au code
 
@@ -95,6 +95,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Paramètre `base` | À l'ouverture du sujet | Question ouverte : `base` (départ et arrivée) devient-il une entité lieu ? | `specs/noyau/catalogue-du-monde.md` |
 | Positions orbitales et navigation (JF, 2026-11-27) | Au premier besoin d'une position par le moteur, et au plus tard avec le module de navigation | (a) calcul déterministe des positions (C12, Q3) ; (b) format des orbites transmises au noyau par des faits de définition ; (c) autres questions ouvertes de C12 | `2026-11-27-positions-au-temps-zero.md` |
 | Application par la force : à contrôler (JF, 2026-11-27) | À la première règle d'interdiction, de contrebande, de douane perçue ou de patrouille, et au plus tard avec C7 (porte G3) | Règle à contrôler : un décret ne bloque rien à lui seul ; seule une force présente arrête des marchandises, au risque de ceux qui tentent de passer ; chacun décide selon ce qu'il croit de cette force. Restent à préciser : ce qui compte comme force, l'effet d'un texte sans force (obéissance volontaire, bluff), repérage et issue d'une tentative, remplacement de la part contournée fixe (DD-M3) | aucune : pas encore décidée |
+| Migration concrète (JF, 2026-11-27, annoncée comme proche) | Première règle après le départ pour privation | Transport de voyageurs à places limitées ; choix de la destination, où les arrivées créent une nouvelle tension ; règles de police et de douane : une organisation peut interdire ou limiter les voyages de ses résidents, un voyage pouvant servir de prétexte pour émigrer (effet réel : ligne précédente) ; facteur de stress et peut-être qualité de vie, qui se dégradent quand une grande partie d'une population veut partir sans le pouvoir. Restent à préciser : catégorie d'accueil sous une autre organisation, attribution des places, sort des candidats en attente, stress et qualité de vie en une ou deux variables, sources | `specs/regles/depart-pour-privation.md` |
 
 ### Client Godot : sujets écartés du premier incrément des panneaux (JF, 2026-11-27)
 
