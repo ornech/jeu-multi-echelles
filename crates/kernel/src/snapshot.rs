@@ -44,6 +44,10 @@ pub enum SnapshotError {
     Chain(ChainBreak),
     /// A fact was refused by the state.
     Apply(ApplyError),
+    /// The kept facts of the log do not match the memory fingerprint of the snapshot.
+    MemoryMismatch,
+    /// The log lost facts: it cannot be replayed from its first one.
+    ReplayAfterDeletion,
 }
 
 /// SHA-256 of the canonical JSON of the state alone.
@@ -88,6 +92,12 @@ impl<S: Clone + Serialize> Snapshot<S> {
 
     pub fn state(&self) -> &S {
         &self.state
+    }
+
+    /// Test support: lets a test damage the state held.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn state_mut(&mut self) -> &mut S {
+        &mut self.state
     }
 
     pub fn checkpoint_id(&self) -> &str {
@@ -147,6 +157,9 @@ pub fn replay<P: Payload, S: RegionState<P>>(
     initial: S,
     log: &FactLog<P>,
 ) -> Result<S, SnapshotError> {
+    if log.has_lost_facts() {
+        return Err(SnapshotError::ReplayAfterDeletion);
+    }
     log.verify().map_err(SnapshotError::Chain)?;
     let mut state = initial;
     apply_all(&mut state, log.facts())?;
@@ -185,7 +198,7 @@ pub enum PrefixStatus {
 }
 
 /// Position of the checkpoint designated by the snapshot, found by tick.
-fn checkpoint_position<P: Payload>(
+pub(crate) fn checkpoint_position<P: Payload>(
     snapshot_tick: u64,
     checkpoint_id: &str,
     facts: &[Fact<P>],
@@ -241,15 +254,8 @@ pub fn load_anchored<P: Payload, S: RegionState<P> + Clone>(
     }
     // The suffix, from the checkpoint to the expected head (CA-I2). A break is
     // reported with its index in the log, not in the verified stretch.
-    verify_chain_from(facts[index].prev_hash(), &facts[index..], expected_head).map_err(|brk| {
-        SnapshotError::Chain(match brk {
-            ChainBreak::Fact { index: i, id } => ChainBreak::Fact {
-                index: index + i,
-                id,
-            },
-            other => other,
-        })
-    })?;
+    verify_chain_from(facts[index].prev_hash(), &facts[index..], expected_head)
+        .map_err(|brk| SnapshotError::Chain(brk.shifted(index)))?;
     let mut state = snapshot.state.clone();
     apply_all(&mut state, &facts[index + 1..])?;
     Ok(AnchoredLoad {

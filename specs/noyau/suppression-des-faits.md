@@ -1,6 +1,6 @@
 # Composant du noyau : suppression des anciens faits
 
-- Statut : validée par JF le 2026-11-27 (questions fermées)
+- Statut : validée par JF le 2026-11-27 (questions fermées) ; code fait le 2026-11-28
 - Date : 2026-11-27
 - Porte visée : G3
 - Met en œuvre `docs/decisions/2026-11-27-faits-conserves-et-acces-du-joueur.md` (acceptée le 2026-11-27)

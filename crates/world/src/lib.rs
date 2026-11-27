@@ -9,6 +9,7 @@ mod facts;
 mod market;
 mod notices;
 mod population;
+mod retention;
 mod sources;
 mod time;
 mod validate;
@@ -19,6 +20,7 @@ mod tests;
 pub use error::{Cause, LoadError, Location};
 pub use facts::build_facts;
 pub use notices::{Notice, notices};
+pub use retention::{KeptSort, RetentionParameters, check_retention};
 pub use sources::{
     Definitions, Layout, Sources, Table, TextFile, read_definitions, read_schemas, read_sources,
 };

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "conservation",
+  "description": "Paramètres de conservation des faits (suppression-des-faits.md, section 3.2) : durée de garde des faits ordinaires en jours réels et sortes de faits conservées sans limite. Écrit à la main : ce n'est pas une table du MCD.",
+  "type": "object",
+  "properties": {
+    "duree_faits_ordinaires_jours_reels": { "type": "integer", "minimum": 1 },
+    "sortes_conservees": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type_de_fait": { "type": "string", "minLength": 1 },
+          "motif_comptable": { "type": "string", "minLength": 1 }
+        },
+        "required": ["type_de_fait"],
+        "additionalProperties": false
+      }
+    },
+    "statut": { "enum": ["RÉEL", "PROJECTION", "FICTION DOCUMENTÉE PROVISOIRE", "SOURCE À VÉRIFIER", "DÉCISION DE CONCEPTION", "CHOIX FICTIF"] },
+    "source": { "type": "string", "minLength": 1 }
+  },
+  "required": ["duree_faits_ordinaires_jours_reels", "sortes_conservees"],
+  "additionalProperties": false
+}

@@ -7,7 +7,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::fact::{CheckpointData, EntityId, Fact, FactPayload, Payload, Producer};
-use crate::journal::{ChainBreak, Hash, JournalHeader, verify_chain};
+use crate::journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 use crate::time::WorldTime;
 
 /// Why an append was refused.
@@ -35,6 +35,9 @@ pub struct FactLog<P = FactPayload> {
     facts: Vec<Fact<P>>,
     /// Hash of the last fact (of the header while the log is empty).
     head: Hash,
+    /// `None` while no fact was removed. Otherwise the tick and order number of the first
+    /// fact of the continuous part: the facts before it are kept ones, chained to nothing.
+    continuous_from: Option<(u64, u32)>,
 }
 
 impl<P: Payload> FactLog<P> {
@@ -51,6 +54,7 @@ impl<P: Payload> FactLog<P> {
             header,
             facts: Vec::new(),
             head: header.hash(),
+            continuous_from: None,
         }
     }
 
@@ -63,9 +67,71 @@ impl<P: Payload> FactLog<P> {
         self.head
     }
 
-    /// Verifies the whole chain; on a break, designates the altered fact.
+    /// Verifies the whole chain; on a break, designates the altered fact. After a deletion,
+    /// the chain of the continuous part only: the kept facts before it are proven by the
+    /// memory fingerprint of a snapshot.
     pub fn verify(&self) -> Result<(), ChainBreak> {
-        verify_chain(&self.header, &self.facts, self.head)
+        let Some(from) = self.continuous_part()? else {
+            return verify_chain(&self.header, &self.facts, self.head);
+        };
+        let part = &self.facts[from..];
+        verify_chain_from(part[0].prev_hash(), part, self.head).map_err(|brk| brk.shifted(from))
+    }
+
+    /// Whether facts were removed.
+    pub(crate) fn has_lost_facts(&self) -> bool {
+        self.continuous_from.is_some()
+    }
+
+    /// Index of the first fact of the continuous part; `None` while no fact was removed. A
+    /// break when that fact is no longer there.
+    pub(crate) fn continuous_part(&self) -> Result<Option<usize>, ChainBreak> {
+        let Some(first) = self.continuous_from else {
+            return Ok(None);
+        };
+        let from = self.facts.partition_point(|f| (f.tick, f.sequence) < first);
+        let key = |fact: &Fact<P>| (fact.tick, fact.sequence);
+        if self.facts.get(from).is_some_and(|fact| key(fact) == first) {
+            return Ok(Some(from));
+        }
+        // Designates the fact found in its place; the last one if the log stops before it.
+        let index = from.min(self.facts.len().saturating_sub(1));
+        Err(self
+            .facts
+            .get(index)
+            .map_or(ChainBreak::Header, |fact| ChainBreak::Fact {
+                index,
+                id: fact.id.clone(),
+            }))
+    }
+
+    /// The fact of a tick and order number, if the log still has it.
+    pub(crate) fn find(&self, tick: u64, sequence: u32) -> Option<&Fact<P>> {
+        self.facts
+            .binary_search_by_key(&(tick, sequence), |f| (f.tick, f.sequence))
+            .ok()
+            .map(|index| &self.facts[index])
+    }
+
+    /// Removes, among the facts before `boundary`, those `keep` refuses, and returns how many.
+    pub(crate) fn remove_before(
+        &mut self,
+        boundary: usize,
+        keep: impl Fn(&Fact<P>) -> bool,
+    ) -> usize {
+        // The fact at the boundary starts the continuous part.
+        let Some(first) = self.facts.get(boundary).map(|f| (f.tick, f.sequence)) else {
+            return 0;
+        };
+        let rest = self.facts.split_off(boundary);
+        self.facts.retain(keep);
+        let kept = self.facts.len();
+        self.facts.extend(rest);
+        let removed = boundary - kept;
+        if removed > 0 {
+            self.continuous_from = Some(first);
+        }
+        removed
     }
 
     /// Appends a fact at `tick` and returns it. The identifier is
@@ -203,7 +269,7 @@ impl<P: Payload> FactLog<P> {
     /// Tests only (unit tests and the `test-support` feature): lets a test
     /// forge an altered log. Never part of a normal build.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn facts_mut(&mut self) -> &mut [Fact<P>] {
+    pub fn facts_mut(&mut self) -> &mut Vec<Fact<P>> {
         &mut self.facts
     }
 

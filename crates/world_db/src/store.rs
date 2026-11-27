@@ -175,6 +175,20 @@ fn rows(transaction: &mut Transaction<'_>, name: &str) -> Result<Vec<Value>, DbE
         .collect()
 }
 
+/// The content of the world parameter `name`; `None` when the world has none.
+fn parameter(transaction: &mut Transaction<'_>, name: &str) -> Result<Option<Value>, DbError> {
+    let row = transaction.query_opt(
+        "select contenu::text from monde.\"parametre\" where nom = $1",
+        &[&name],
+    )?;
+    row.map(|row| {
+        let text: String = row.get(0);
+        serde_json::from_str(&text)
+            .map_err(|_| LoadError::at(Cause::NotJson, "monde.parametre", None, None).into())
+    })
+    .transpose()
+}
+
 /// Reads the whole world in one read-only transaction, so that a concurrent import never mixes
 /// two states. The table schemas, rules and fact types come from the repository.
 pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
@@ -207,17 +221,14 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
         }
     }
     require(&tables, "parametre")?;
-    let row = transaction.query_opt(
-        "select contenu::text from monde.\"parametre\" where nom = 'temps'",
-        &[],
-    )?;
     let place = "monde.parametre";
-    let text: String = row
-        .ok_or_else(|| LoadError::at(Cause::Unreadable, place, None, None))?
-        .get(0);
-    let data: Value = serde_json::from_str(&text)
-        .map_err(|_| LoadError::at(Cause::NotJson, place, None, None))?;
+    let data = parameter(&mut transaction, "temps")?
+        .ok_or_else(|| LoadError::at(Cause::Unreadable, place, None, None))?;
     let time = world::check_time(&layout, &data, place)?;
+    let retention = match parameter(&mut transaction, "conservation")? {
+        Some(data) => Some(world::check_retention(&layout, &data, place, time.k)?),
+        None => None,
+    };
     transaction.commit()?;
     Ok(WorldData {
         sources: Sources {
@@ -225,6 +236,7 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
             catalogue,
             world: world_tables,
             definitions,
+            retention,
         },
         time,
     })

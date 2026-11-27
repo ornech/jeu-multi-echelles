@@ -216,6 +216,8 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "interface.type.defined",
     "world.creation_reason.defined",
     "ledger.reason.defined",
+    "retention.duration.defined",
+    "retention.kind.defined",
     "market.good.defined",
     "organization.declared",
     "place.authority.declared",
@@ -412,6 +414,15 @@ pub enum FactPayload {
         designation: String,
         /// Whether facts submitted at genesis may carry this reason.
         genesis_admitted: bool,
+        reason: String,
+    },
+    /// `retention.duration.defined` v1: the world time ordinary facts are kept.
+    RetentionDurationDefined { duration_ms: i64, reason: String },
+    /// `retention.kind.defined` v1: a sort of facts kept for good, a fact type and, if given,
+    /// the ledger reason it is restricted to.
+    RetentionKindDefined {
+        fact_type: String,
+        ledger_reason: Option<String>,
         reason: String,
     },
     /// `ledger.reason.defined` v1: `ledger_reason` is the reason of creation or
@@ -717,6 +728,14 @@ enum FactPayloadByType {
         genesis_admitted: bool,
         reason: String,
     },
+    #[serde(rename = "retention.duration.defined")]
+    RetentionDurationDefined { duration_ms: i64, reason: String },
+    #[serde(rename = "retention.kind.defined")]
+    RetentionKindDefined {
+        fact_type: String,
+        ledger_reason: Option<String>,
+        reason: String,
+    },
     #[serde(rename = "ledger.reason.defined")]
     LedgerReasonDefined {
         ledger_reason: String,
@@ -988,6 +1007,8 @@ impl FactPayload {
             FactPayload::InterfaceTypeDefined { .. } => "interface.type.defined",
             FactPayload::WorldCreationReasonDefined { .. } => "world.creation_reason.defined",
             FactPayload::LedgerReasonDefined { .. } => "ledger.reason.defined",
+            FactPayload::RetentionDurationDefined { .. } => "retention.duration.defined",
+            FactPayload::RetentionKindDefined { .. } => "retention.kind.defined",
             FactPayload::MarketGoodDefined { .. } => "market.good.defined",
             FactPayload::OrganizationDeclared { .. } => "organization.declared",
             FactPayload::PlaceAuthorityDeclared { .. } => "place.authority.declared",
@@ -1067,12 +1088,24 @@ impl FactPayload {
             | FactPayload::LogbookEntryCategoryDefined { reason, .. }
             | FactPayload::InterfaceTypeDefined { reason, .. }
             | FactPayload::LedgerReasonDefined { reason, .. }
+            | FactPayload::RetentionDurationDefined { reason, .. }
+            | FactPayload::RetentionKindDefined { reason, .. }
             | FactPayload::MarketGoodDefined { reason, .. }
             | FactPayload::PopulationCategoryDefined { reason, .. }
             | FactPayload::PopulationConsumptionDefined { reason, .. }
             | FactPayload::PopulationDepartureDefined { reason, .. }
             | FactPayload::PopulationWeightDefined { reason, .. }
             | FactPayload::PopulationDemographyDefined { reason, .. } => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// The ledger reason a movement of quantities carries.
+    pub(crate) fn ledger_reason(&self) -> Option<&str> {
+        match self {
+            FactPayload::CohortChildrenLeft { ledger_reason, .. }
+            | FactPayload::CohortMembersEntered { ledger_reason, .. }
+            | FactPayload::CohortMembersLeft { ledger_reason, .. } => Some(ledger_reason),
             _ => None,
         }
     }
@@ -1095,6 +1128,8 @@ impl FactPayload {
                 | FactPayload::WorldCreationReasonDefined { .. }
                 | FactPayload::LedgerReasonDefined { .. }
                 | FactPayload::MarketGoodDefined { .. }
+                | FactPayload::RetentionDurationDefined { .. }
+                | FactPayload::RetentionKindDefined { .. }
                 | FactPayload::RobotModelVersionInstalled { .. }
         )
     }

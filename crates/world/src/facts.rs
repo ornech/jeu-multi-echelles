@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::error::{Cause, LoadError};
 use crate::market;
 use crate::population;
+use crate::retention;
 use crate::sources::{Sources, Table};
 
 const EMPTY: &[Value] = &[];
@@ -387,6 +388,8 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(market::goods(src, &reason)?);
     facts.extend(population::definitions(src, &reason)?);
     facts.extend(market::rules(src)?);
+    // After the rules, which declare types; before the facts the kept sorts cover.
+    facts.extend(retention::definitions(src, &reason)?);
     facts.extend(creations(src, &reason)?);
     facts.extend(market::lines(src)?);
     facts.extend(population::residents(src)?);

@@ -10,54 +10,100 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use crate::catalog::Catalog;
+use serde::Serialize;
+
+use crate::catalog::{Catalog, DefinitionError};
 use crate::creation::Entities;
-use crate::fact::{EntityId, Fact, FactPayload, Producer};
+use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
+use crate::journal::{Hash, verify_chain_from};
+use crate::kernel_snapshot::{KernelSnapshot, KernelState, RetentionError, VerifiedSnapshot};
 use crate::market::Market;
 use crate::population::{Population, PopulationError, Surroundings};
+use crate::retention::Retention;
 use crate::rule::Rulebook;
+use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchored};
+use crate::time::{TickDuration, WorldTime};
+
+const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
+
+/// Where a fact stands in the log, whatever facts around it are deleted: its tick and its
+/// order number in the tick.
+pub(crate) type FactKey = (u64, u32);
+
+fn key_of(fact: &Fact) -> FactKey {
+    (fact.tick(), fact.sequence())
+}
 
 /// What the facts of a log give. The rules are kept apart, in [`LiveLog`]: a fact enters them
 /// only once its own rules have read the tables.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub(crate) struct LiveState {
     pub(crate) catalog: Catalog,
     pub(crate) entities: Entities,
     pub(crate) market: Market,
     pub(crate) population: Population,
-    /// Position of the first fact each intention produced.
-    intents: BTreeMap<String, usize>,
-    /// Positions of the entries of each logbook, in recording order.
-    logbooks: BTreeMap<EntityId, Vec<usize>>,
+    pub(crate) retention: Retention,
+    /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
+    /// orders two refusals.
+    recorded: usize,
+    /// The first fact each intention produced.
+    #[serde(skip)]
+    intents: BTreeMap<String, FactKey>,
+    /// The entries of each logbook, in recording order.
+    #[serde(skip)]
+    logbooks: BTreeMap<EntityId, Vec<FactKey>>,
     /// Stations changed since their population checks last passed (section 3.4). A cache of
     /// what is left to check: every other station passes them once the deadlines reached are
     /// run, as they are before any write.
+    #[serde(skip)]
     unsettled: BTreeSet<EntityId>,
 }
 
 impl LiveState {
-    /// Takes into account the fact recorded at `position`.
-    fn follow(&mut self, position: usize, fact: &Fact) {
-        if let Some(intent) = fact.produced_by() {
-            self.intents.entry(intent.to_string()).or_insert(position);
+    /// Takes into account the next recorded fact.
+    pub(crate) fn follow(&mut self, fact: &Fact) {
+        // A checkpoint changes nothing, so that a snapshot need not count its own.
+        if fact.payload().as_checkpoint().is_some() {
+            return;
         }
+        self.index(fact);
+        self.retention.follow(fact);
         self.catalog.apply(fact.payload());
-        self.entities.apply(position, fact.payload());
-        if let FactPayload::LogbookEntryRecorded { logbook, .. } = fact.payload() {
-            self.logbooks.entry(*logbook).or_default().push(position);
-        }
+        self.entities.apply(self.recorded, fact.payload());
+        self.recorded += 1;
         self.market.follow(fact);
         self.population.follow(fact);
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }
 
-    pub(crate) fn intent(&self, id: &str) -> Option<usize> {
+    /// The indexes of the facts a kernel hands back.
+    fn index(&mut self, fact: &Fact) {
+        if let Some(intent) = fact.produced_by() {
+            self.intents
+                .entry(intent.to_string())
+                .or_insert(key_of(fact));
+        }
+        if let FactPayload::LogbookEntryRecorded { logbook, .. } = fact.payload() {
+            self.logbooks
+                .entry(*logbook)
+                .or_default()
+                .push(key_of(fact));
+        }
+    }
+
+    /// Test support: changes a part of the state a snapshot holds.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn damage(&mut self) {
+        self.recorded += 1;
+    }
+
+    pub(crate) fn intent(&self, id: &str) -> Option<FactKey> {
         self.intents.get(id).copied()
     }
 
-    pub(crate) fn entries_of(&self, logbook: EntityId) -> &[usize] {
+    pub(crate) fn entries_of(&self, logbook: EntityId) -> &[FactKey] {
         self.logbooks.get(&logbook).map_or(&[], Vec::as_slice)
     }
 
@@ -119,11 +165,20 @@ impl LiveLog {
         self.facts.facts().last().map(Fact::tick)
     }
 
-    /// A recorded fact the kernel hands to its caller.
+    /// A recorded fact a write of the test support hands back.
+    #[cfg(feature = "test-support")]
     pub(crate) fn fact(&self, position: usize) -> &Fact {
-        #[cfg(feature = "test-support")]
         self.probe.count_read();
         &self.facts.facts()[position]
+    }
+
+    /// A fact an index of the state designates, which the kernel hands to its caller.
+    pub(crate) fn indexed(&self, (tick, sequence): FactKey) -> &Fact {
+        #[cfg(feature = "test-support")]
+        self.probe.count_read();
+        self.facts
+            .find(tick, sequence)
+            .expect("an index designates a fact of the log")
     }
 
     /// The rules recorded by the facts before `position`, which never goes backwards.
@@ -141,6 +196,14 @@ impl LiveLog {
         payload: &FactPayload,
     ) -> Result<(), PopulationError> {
         self.state.check_population(payload)
+    }
+
+    /// Whether a retention definition not yet recorded is accepted.
+    pub(crate) fn check_retention(&mut self, payload: &FactPayload) -> Result<(), DefinitionError> {
+        self.rules_before(self.len());
+        self.state
+            .retention
+            .validate(&self.state.catalog, &self.rules, payload)
     }
 
     pub(crate) fn append(
@@ -205,6 +268,107 @@ impl LiveLog {
         self.facts.facts().last().expect("a fact was just recorded")
     }
 
+    /// Records the checkpoint of `tick` and returns the snapshot bound to it.
+    pub(crate) fn snapshot(&mut self, tick: u64) -> Result<KernelSnapshot, RetentionError> {
+        self.rules_before(self.len());
+        let mut state = KernelState {
+            state: self.state.clone(),
+            rules: self.rules.clone(),
+        };
+        // The log gives them back.
+        state.state.intents.clear();
+        state.state.logbooks.clear();
+        let time = WorldTime(
+            i64::try_from(tick)
+                .unwrap_or(i64::MAX)
+                .saturating_mul(TICK_MS),
+        );
+        let mut taken = Err(SnapshotError::CheckpointMissing);
+        self.write(|facts| {
+            taken = Snapshot::take(facts, tick, time, &state);
+            Ok(())
+        })
+        .map_err(|error| RetentionError::Snapshot(SnapshotError::Log(error)))?;
+        taken.map(KernelSnapshot).map_err(RetentionError::Snapshot)
+    }
+
+    /// Verifies that `snapshot` and the log give back the state (section 3.6).
+    pub(crate) fn verify(
+        &self,
+        snapshot: &KernelSnapshot,
+    ) -> Result<VerifiedSnapshot, RetentionError> {
+        authenticate(snapshot, &self.facts, self.facts.head())?;
+        Ok(VerifiedSnapshot {
+            checkpoint_id: snapshot.checkpoint_id().to_string(),
+            region_tick: snapshot.region_tick(),
+            state_hash: snapshot.state_hash(),
+        })
+    }
+
+    /// Removes the ordinary facts older than the duration of the world before the checkpoint
+    /// of `snapshot`, and returns how many (section 3.7).
+    pub(crate) fn delete_old_facts(
+        &mut self,
+        snapshot: &VerifiedSnapshot,
+    ) -> Result<usize, RetentionError> {
+        let duration = self
+            .state
+            .retention
+            .duration_ms()
+            .ok_or(RetentionError::Undefined)?;
+        let facts = self.facts.facts();
+        let index = checkpoint_position(snapshot.region_tick, &snapshot.checkpoint_id, facts)
+            .map_err(RetentionError::Snapshot)?;
+        let carried = facts[index].payload().as_checkpoint();
+        if carried.is_none_or(|c| c.state_hash != snapshot.state_hash.to_hex()) {
+            return Err(RetentionError::Snapshot(SnapshotError::StateHashMismatch));
+        }
+        let old = |fact: &Fact| {
+            let age = i128::from(snapshot.region_tick) - i128::from(fact.tick());
+            age * i128::from(TICK_MS) > i128::from(duration)
+        };
+        // A duration is positive: the checkpoint is never old.
+        let boundary = facts.partition_point(old);
+        self.rules_before(self.len());
+        let retention = &self.state.retention;
+        let removed = self
+            .facts
+            .remove_before(boundary, |fact| retention.keeps(fact));
+        if removed > 0 {
+            self.followed = self.len();
+            self.booked = self.len();
+            // An entry of an ordinary sort leaves the logbook with its fact.
+            for entries in self.state.logbooks.values_mut() {
+                entries.retain(|&(tick, sequence)| self.facts.find(tick, sequence).is_some());
+            }
+        }
+        Ok(removed)
+    }
+
+    /// The log of a kernel started again from `snapshot` (section 3.8).
+    pub(crate) fn restore(
+        snapshot: &KernelSnapshot,
+        facts: FactLog,
+        expected_head: Hash,
+    ) -> Result<LiveLog, RetentionError> {
+        let KernelState { mut state, rules } = authenticate(snapshot, &facts, expected_head)?;
+        state.intents.clear();
+        state.logbooks.clear();
+        for fact in facts.facts() {
+            state.index(fact);
+        }
+        let len = facts.len();
+        Ok(LiveLog {
+            facts,
+            state,
+            followed: len,
+            rules,
+            booked: len,
+            #[cfg(feature = "test-support")]
+            probe: probe::Probe::default(),
+        })
+    }
+
     /// The single way to write: the state follows what the log accepted.
     fn write(
         &mut self,
@@ -214,11 +378,45 @@ impl LiveLog {
         self.probe.allow_write()?;
         let written = append(&mut self.facts);
         for position in self.followed..self.facts.len() {
-            self.state.follow(position, &self.facts.facts()[position]);
+            self.state.follow(&self.facts.facts()[position]);
         }
         self.followed = self.facts.len();
         written
     }
+}
+
+/// The state `snapshot` and `log` give at `expected_head`, once the three conditions of
+/// section 3.6 hold: the state is the one of the checkpoint, the kept facts before it are
+/// those of the state, and the continuous part of the log is chained up to the head.
+fn authenticate(
+    snapshot: &KernelSnapshot,
+    log: &FactLog,
+    expected_head: Hash,
+) -> Result<KernelState, RetentionError> {
+    let refused = RetentionError::Snapshot;
+    let loaded = load_anchored(&snapshot.0, log, expected_head).map_err(refused)?;
+    let facts = log.facts();
+    let index = checkpoint_position(snapshot.region_tick(), snapshot.checkpoint_id(), facts)
+        .map_err(refused)?;
+    let retention = &snapshot.0.state().state.retention;
+    let part = log
+        .continuous_part()
+        .map_err(|brk| refused(SnapshotError::Chain(brk)))?;
+    let (from, start) = match part {
+        Some(from) => {
+            let from = from.min(index);
+            (from, facts[from].prev_hash())
+        }
+        None => (0, log.header().hash()),
+    };
+    verify_chain_from(start, &facts[from..index], facts[index].prev_hash())
+        .map_err(|brk| refused(SnapshotError::Chain(brk.shifted(from))))?;
+    if !facts[..from].iter().all(|fact| retention.keeps(fact))
+        || retention.memory_of(facts[..index].iter()) != retention.memory()
+    {
+        return Err(refused(SnapshotError::MemoryMismatch));
+    }
+    Ok(loaded.state)
 }
 
 /// Test support of section 5 of the specification: counts the facts read back, compares the
@@ -228,7 +426,7 @@ mod probe {
     use core::sync::atomic::{AtomicUsize, Ordering};
 
     use super::{LiveLog, LiveState};
-    use crate::fact_log::FactLogError;
+    use crate::fact_log::{FactLog, FactLogError};
     use crate::rule::Rulebook;
 
     #[derive(Debug, Default)]
@@ -269,6 +467,11 @@ mod probe {
             self.probe.reads.load(Ordering::Relaxed)
         }
 
+        /// Lets a test damage the log.
+        pub(crate) fn fact_log_mut(&mut self) -> &mut FactLog {
+            &mut self.facts
+        }
+
         pub(crate) fn fail_writes_after(&mut self, writes: Option<usize>) {
             self.probe.writes_left = writes;
         }
@@ -282,8 +485,8 @@ mod probe {
 
         fn replayed(&self) -> LiveState {
             let mut state = LiveState::default();
-            for (position, fact) in self.facts.iter().enumerate() {
-                state.follow(position, fact);
+            for fact in self.facts.iter() {
+                state.follow(fact);
             }
             state
         }

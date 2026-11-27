@@ -7,6 +7,7 @@ use alloc::vec::Vec;
 
 use crate::creation::{Entities, EntityKind};
 use crate::fact::{ClaimValue, EntityId, EntryContent, Fact, FactPayload, MessageParams};
+use crate::live::FactKey;
 
 /// Why a query returned no view. An identifier (`domain.cause`), never a text (A12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,8 +106,8 @@ pub struct LogbookView {
 /// Without rights holder status, the refusal is the same whether the logbook exists or not.
 pub(crate) fn read_logbook<'a>(
     entities: &Entities,
-    entries: impl Fn(EntityId) -> &'a [usize],
-    fact: impl Fn(usize) -> &'a Fact,
+    entries: impl Fn(EntityId) -> &'a [FactKey],
+    fact: impl Fn(FactKey) -> &'a Fact,
     reader: EntityId,
     logbook: Option<EntityId>,
 ) -> Result<LogbookView, QueryRefusal> {

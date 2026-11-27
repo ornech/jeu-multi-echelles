@@ -77,7 +77,7 @@ Comme toute définition du catalogue, ces deux faits portent le motif de créati
 
 Les types de faits, les règles et les lignes empruntent les faits existants (`fact_type.defined`, `rule.defined` sous leurs noms du noyau, et `market.line.declared`).
 
-Ordre : définitions actuelles ; motifs comptables ; biens ; types de faits et règles, en un seul lot ; créations actuelles ; lignes de marché par identifiant croissant.
+Ordre : définitions actuelles ; motifs comptables ; biens ; types de faits et règles, en un seul lot ; définitions de conservation (ajoutées le 2026-11-28, `specs/noyau/suppression-des-faits.md`, section 3.3) ; créations actuelles ; lignes de marché par identifiant croissant.
 
 ### 3.3 Ce que le chargeur transmet
 

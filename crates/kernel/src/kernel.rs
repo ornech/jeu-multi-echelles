@@ -11,6 +11,8 @@ use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
+use crate::journal::Hash;
+use crate::kernel_snapshot::{KernelSnapshot, RetentionError, VerifiedSnapshot};
 use crate::ledger::LedgerRegistry;
 use crate::live::LiveLog;
 use crate::market::{ComponentFact, Market, MarketError};
@@ -107,6 +109,26 @@ impl GenesisError {
                 cause: DefinitionError::GoodExists,
                 ..
             } => Some("market_good_exists"),
+            Self::Definition {
+                cause: DefinitionError::UnknownReason,
+                ..
+            } => Some("unknown_reason"),
+            Self::Definition {
+                cause: DefinitionError::RetentionBadDuration,
+                ..
+            } => Some("retention_bad_duration"),
+            Self::Definition {
+                cause: DefinitionError::RetentionDurationExists,
+                ..
+            } => Some("retention_duration_exists"),
+            Self::Definition {
+                cause: DefinitionError::RetentionKindExists,
+                ..
+            } => Some("retention_kind_exists"),
+            Self::Definition {
+                cause: DefinitionError::RetentionUnknownType,
+                ..
+            } => Some("retention_unknown_type"),
             Self::Submission {
                 cause: SubmitError::Market(error),
                 ..
@@ -329,6 +351,54 @@ impl Kernel {
         self.log.as_fact_log()
     }
 
+    /// Test support: lets a test damage the log of a kernel.
+    #[cfg(feature = "test-support")]
+    pub fn fact_log_mut(&mut self) -> &mut FactLog {
+        self.log.fact_log_mut()
+    }
+
+    /// Takes the snapshot of the kernel at `tick`, whose checkpoint closes the tick
+    /// (specs/noyau/suppression-des-faits.md, section 3.5). The time is first advanced to
+    /// `tick` by the caller, which receives the reactions.
+    pub fn snapshot(&mut self, tick: u64) -> Result<KernelSnapshot, RetentionError> {
+        if self.market().next_due(tick, self.population()).is_some() {
+            return Err(RetentionError::DeadlinesPending);
+        }
+        if self.unreported != Reactions::default() {
+            return Err(RetentionError::ReactionsPending);
+        }
+        self.log.snapshot(tick)
+    }
+
+    /// Verifies that `snapshot` gives back its state (section 3.6).
+    pub fn verify_snapshot(
+        &self,
+        snapshot: &KernelSnapshot,
+    ) -> Result<VerifiedSnapshot, RetentionError> {
+        self.log.verify(snapshot)
+    }
+
+    /// Removes the old ordinary facts a verified snapshot covers, and returns how many
+    /// (section 3.7).
+    pub fn delete_old_facts(
+        &mut self,
+        snapshot: &VerifiedSnapshot,
+    ) -> Result<usize, RetentionError> {
+        self.log.delete_old_facts(snapshot)
+    }
+
+    /// A kernel started again from a snapshot, the log and its head (section 3.8).
+    pub fn restore(
+        snapshot: &KernelSnapshot,
+        log: FactLog,
+        expected_head: Hash,
+    ) -> Result<Kernel, RetentionError> {
+        Ok(Kernel {
+            log: LiveLog::restore(snapshot, log, expected_head)?,
+            unreported: Reactions::default(),
+        })
+    }
+
     /// Crate-private: only `from_genesis` and the test-support entry point
     /// write creation facts. Records a creation fact at `tick`, emitted by the world engine. The
     /// fact enters the log only if it carries all its mandatory links and
@@ -352,7 +422,11 @@ impl Kernel {
         tick: u64,
         payload: FactPayload,
     ) -> Result<&Fact, DefinitionError> {
-        catalog::validate(self.catalog(), self.entities(), &payload)?;
+        match payload {
+            FactPayload::RetentionDurationDefined { .. }
+            | FactPayload::RetentionKindDefined { .. } => self.log.check_retention(&payload)?,
+            _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
+        }
         self.log
             .append(tick, None, payload)
             .map_err(DefinitionError::Log)
@@ -396,10 +470,10 @@ impl Kernel {
     /// memory of intentions, so a caller that resubmits after a lost answer is recognised
     /// even across sessions and restarts. The tick is not compared.
     pub fn intent_status(&self, intent: &Intent) -> IntentStatus<'_> {
-        let Some(position) = self.log.state().intent(&intent.intent_id) else {
+        let Some(key) = self.log.state().intent(&intent.intent_id) else {
             return IntentStatus::Unknown;
         };
-        let fact = self.log.fact(position);
+        let fact = self.log.indexed(key);
         let IntentBody::LogbookEntryAdd {
             logbook,
             category,
@@ -745,6 +819,8 @@ impl Kernel {
             | FactPayload::InterfaceTypeDefined { .. }
             | FactPayload::WorldCreationReasonDefined { .. }
             | FactPayload::LedgerReasonDefined { .. }
+            | FactPayload::RetentionDurationDefined { .. }
+            | FactPayload::RetentionKindDefined { .. }
             | FactPayload::MarketGoodDefined { .. }
             | FactPayload::OrganizationDeclared { .. }
             | FactPayload::PlaceAuthorityDeclared { .. }
@@ -851,7 +927,7 @@ impl Kernel {
         query::read_logbook(
             self.entities(),
             |logbook| self.log.state().entries_of(logbook),
-            |position| self.log.fact(position),
+            |key| self.log.indexed(key),
             reader,
             logbook,
         )
@@ -874,7 +950,7 @@ impl Kernel {
             .state()
             .entries_of(logbook)
             .iter()
-            .map(|position| self.log.fact(*position))
+            .map(|key| self.log.indexed(*key))
     }
 }
 

@@ -10,6 +10,7 @@
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
+use serde::Serialize;
 
 use crate::creation::{Entities, EntityKind};
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
@@ -54,25 +55,33 @@ pub enum DefinitionError {
     ModelMismatch,
     /// A mine model cites a drill model that is not defined.
     UnknownDrillModel,
+    /// A duration of ordinary facts that is not positive.
+    RetentionBadDuration,
+    /// The duration of ordinary facts is defined twice.
+    RetentionDurationExists,
+    /// A kept sort of facts is defined twice.
+    RetentionKindExists,
+    /// A kept sort names a fact type the kernel does not know.
+    RetentionUnknownType,
     Log(FactLogError),
 }
 
 /// An equipment model of the catalogue.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct EquipmentModel {
     pub category: String,
     pub initial_state: String,
 }
 
 /// A robot model version: its model and its whole protocol.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct ModelVersion {
     pub robot_model: String,
     pub protocol: Vec<ProtocolLine>,
 }
 
 /// A drill model of the catalogue (integer units: g/h, ms, lots).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct DrillModel {
     pub yield_g_per_h: u64,
     pub base_mtbf_ms: u64,
@@ -82,21 +91,21 @@ pub(crate) struct DrillModel {
 }
 
 /// A mine model: its drill model and the stock capacity in days of production.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct MineModel {
     pub drill_model: String,
     pub stock_days: u64,
 }
 
 /// An asteroid of the catalogue: its class and its finite reserve, in grams.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Asteroid {
     pub spectral_class: String,
     pub reserve_g: u64,
 }
 
 /// Everything the definition facts of a log define.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Catalog {
     /// Creation reasons, with whether genesis admits them.
     reasons: BTreeMap<String, bool>,

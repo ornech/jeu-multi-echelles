@@ -81,6 +81,19 @@ pub enum ChainBreak {
     NotCanonical(CanonicalError),
 }
 
+impl ChainBreak {
+    /// The same break, in a log that holds the verified stretch from `offset`.
+    pub(crate) fn shifted(self, offset: usize) -> ChainBreak {
+        match self {
+            ChainBreak::Fact { index, id } => ChainBreak::Fact {
+                index: offset + index,
+                id,
+            },
+            other => other,
+        }
+    }
+}
+
 /// Verifies a chain: the header, then every fact, then the recorded head.
 /// `head` is the hash of the last fact (the hash of the header when there is none).
 pub fn verify_chain<P: Payload>(

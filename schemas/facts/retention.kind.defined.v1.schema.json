@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/retention.kind.defined.v1.schema.json",
+  "title": "retention.kind.defined",
+  "description": "A sort of facts kept for good, from this definition on.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "fact_type",
+    "reason"
+  ],
+  "properties": {
+    "fact_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Fact type kept."
+    },
+    "ledger_reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "Ledger reason the sort is restricted to; absent or null: every fact of the type."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

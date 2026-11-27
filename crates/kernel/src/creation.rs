@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::Catalog;
 use crate::fact::{EntityId, FactPayload, Owner};
 use crate::fact_log::FactLogError;
+use crate::market::as_pairs;
 
 /// Kind of an entity known to the validator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -70,38 +71,52 @@ type Known = BTreeMap<EntityId, EntityKind>;
 /// What the creation facts give, entity by entity. When several facts answer a question, the
 /// first one recorded decides, except for the berth and the installed version, which later
 /// facts replace. A link with its position also orders two refusals.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Entities {
+    #[serde(serialize_with = "as_pairs")]
     known: Known,
     /// Place of a character or a robot.
+    #[serde(serialize_with = "as_pairs")]
     locations: BTreeMap<EntityId, EntityId>,
     /// Proper noun of a place.
+    #[serde(serialize_with = "as_pairs")]
     place_names: BTreeMap<EntityId, String>,
     /// Proper noun of a character or a vessel.
+    #[serde(serialize_with = "as_pairs")]
     names: BTreeMap<EntityId, String>,
     /// Berth of the vessels that have not left it.
+    #[serde(serialize_with = "as_pairs")]
     berths: BTreeMap<EntityId, EntityId>,
     /// Places a vessel registration constitutes.
     constituted: BTreeSet<EntityId>,
     /// Place each vessel constitutes.
+    #[serde(serialize_with = "as_pairs")]
     vessel_places: BTreeMap<EntityId, EntityId>,
     /// Logbook whose original is in each vessel.
+    #[serde(serialize_with = "as_pairs")]
     vessel_logbooks: BTreeMap<EntityId, (usize, EntityId)>,
     /// Vessel holding the original of each logbook.
+    #[serde(serialize_with = "as_pairs")]
     originals: BTreeMap<EntityId, EntityId>,
     /// Rights holder of each logbook.
+    #[serde(serialize_with = "as_pairs")]
     holders: BTreeMap<EntityId, EntityId>,
     /// Logbook each rights holder holds.
+    #[serde(serialize_with = "as_pairs")]
     held: BTreeMap<EntityId, (usize, EntityId)>,
     /// Robot serving each logbook.
+    #[serde(serialize_with = "as_pairs")]
     robots: BTreeMap<EntityId, EntityId>,
     /// Logbook each robot serves.
+    #[serde(serialize_with = "as_pairs")]
     served: BTreeMap<EntityId, EntityId>,
     /// Model version installed on each robot.
+    #[serde(serialize_with = "as_pairs")]
     versions: BTreeMap<EntityId, String>,
     /// Character each account controls.
     accounts: BTreeMap<String, (usize, EntityId)>,
     /// Characters an account controls, with the assignment.
+    #[serde(serialize_with = "as_pairs")]
     controlled: BTreeMap<EntityId, usize>,
 }
 

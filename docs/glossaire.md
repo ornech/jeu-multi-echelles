@@ -23,6 +23,16 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | état de vérification du préfixe (engagé, non vérifié) | `PrefixStatus` |
 | vérification du préfixe (de l'en-tête au `prev_hash` du point de contrôle) | `verify_prefix` |
 | suite (faits postérieurs au point de contrôle) | `Suffix` |
+| suppression des anciens faits (module) | `retention` |
+| fait conservé (acte d'un personnage, ou fait d'une sorte conservée) | `kept fact` |
+| fait ordinaire (tout autre fait, supprimable) | `ordinary fact` |
+| sorte de faits conservée (type de fait, motif comptable facultatif) | `KeptSort` |
+| durée de garde des faits ordinaires (temps du monde dans le noyau) | `retention duration` |
+| empreinte de la mémoire (empreinte chaînée des faits conservés) | `memory fingerprint` |
+| partie continue (du FactLog après suppression, chaînée jusqu'à la tête) | `continuous part` |
+| instantané du noyau (état d'un noyau à un point de contrôle) | `KernelSnapshot` |
+| instantané vérifié (condition de toute suppression) | `VerifiedSnapshot` |
+| restauration (noyau repris depuis un instantané et le FactLog) | `restore` |
 | tête attendue (empreinte de chaîne fournie par l'appelant) | `ExpectedHead` |
 | empreinte (SHA-256 d'une sérialisation canonique) | `Digest` |
 | émetteur | `Emitter` |

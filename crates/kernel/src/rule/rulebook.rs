@@ -74,6 +74,11 @@ impl Rulebook {
             .collect()
     }
 
+    /// Whether a fact type of this name is recorded, in any version.
+    pub(crate) fn declares(&self, name: &str) -> bool {
+        self.types.keys().any(|(declared, _)| declared == name)
+    }
+
     pub(crate) fn definition(&self, fact: &TypeRef) -> Option<&FactTypeDefinition> {
         self.types.get(&(fact.name.clone(), fact.version))
     }

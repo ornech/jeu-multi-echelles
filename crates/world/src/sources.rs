@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::error::{Cause, LoadError};
+use crate::retention::{RetentionParameters, read_retention};
 
 /// The directories the loader reads.
 #[derive(Clone, Debug)]
@@ -14,7 +15,7 @@ pub struct Layout {
     pub schemas: PathBuf,
     pub catalogue: PathBuf,
     pub world: PathBuf,
-    /// Directory of the world parameters (not tables): `temps.json`.
+    /// Directory of the world parameters (not tables): `temps.json`, `conservation.json`.
     pub parameters: PathBuf,
     /// Directory of the hand-written schemas of the parameters.
     pub parameter_schemas: PathBuf,
@@ -73,6 +74,8 @@ pub struct Sources {
     pub catalogue: BTreeMap<String, Table>,
     pub world: BTreeMap<String, Table>,
     pub definitions: Definitions,
+    /// Which facts are kept and for how long; `None`: the world never deletes a fact.
+    pub retention: Option<RetentionParameters>,
 }
 
 pub(crate) fn read_json(path: &Path) -> Result<Value, LoadError> {
@@ -80,6 +83,40 @@ pub(crate) fn read_json(path: &Path) -> Result<Value, LoadError> {
     let text = std::fs::read_to_string(path)
         .map_err(|_| LoadError::at(Cause::Unreadable, &file, None, None))?;
     serde_json::from_str(&text).map_err(|_| LoadError::at(Cause::NotJson, &file, None, None))
+}
+
+/// Checks a parameter already read against its schema, `schema` among the parameter schemas of
+/// `layout`, then that it carries a status and a source. `file` names its origin in errors.
+pub(crate) fn check_parameter(
+    layout: &Layout,
+    schema: &str,
+    data: &Value,
+    file: &str,
+) -> Result<(), LoadError> {
+    let schema = read_json(&layout.parameter_schemas.join(schema))?;
+    let validator =
+        jsonschema::draft202012::new(&schema).map_err(|_| LoadError::new(Cause::SchemaInvalid))?;
+    if let Some(e) = validator.iter_errors(data).next() {
+        let path = e.instance_path().to_string();
+        let col = path.trim_start_matches('/');
+        return Err(LoadError::at(
+            Cause::SchemaViolation,
+            file,
+            None,
+            (!col.is_empty()).then_some(col),
+        ));
+    }
+    for key in ["statut", "source"] {
+        if data.get(key).is_none() {
+            return Err(LoadError::at(
+                Cause::ValueWithoutStatusOrSource,
+                file,
+                None,
+                Some(key),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The files of `dir` with the extension `extension`, sorted.
@@ -182,6 +219,7 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
         catalogue: read_tables(&layout.catalogue, "catalogue", &schemas)?,
         world: read_tables(&layout.world, "world", &schemas)?,
         definitions: read_definitions(layout)?,
+        retention: read_retention(layout)?,
         schemas,
     })
 }
