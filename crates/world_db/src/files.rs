@@ -1,4 +1,4 @@
-//! The data files an import covers, their text and their fingerprints.
+//! The files an import covers, their text and their fingerprints.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -7,6 +7,9 @@ use sha2::{Digest, Sha256};
 use world::{Cause, Layout, LoadError};
 
 use crate::error::DbError;
+
+/// The table definition, relative to the data root.
+pub const DEFINITION: &str = "schemas/sql/monde.sql";
 
 fn unreadable(path: &Path) -> DbError {
     DbError::Load(LoadError::at(
@@ -45,12 +48,13 @@ pub fn parameters(layout: &Layout) -> Result<BTreeMap<String, String>, DbError> 
         .collect()
 }
 
-/// SHA-256 of every imported file, by path relative to `root`.
+/// SHA-256 of every imported file and of the table definition, by path relative to `root`.
 pub fn fingerprints(root: &Path) -> Result<BTreeMap<String, String>, DbError> {
     let layout = Layout::under(root);
     [&layout.catalogue, &layout.world, &layout.parameters]
         .into_iter()
         .flat_map(|directory| json_files(directory))
+        .chain([root.join(DEFINITION)])
         .map(|path| {
             let bytes = std::fs::read(&path).map_err(|_| unreadable(&path))?;
             let relative = path.strip_prefix(root).unwrap_or(&path);
@@ -61,4 +65,17 @@ pub fn fingerprints(root: &Path) -> Result<BTreeMap<String, String>, DbError> {
             Ok((relative.display().to_string(), digest))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // WD-T05 (section 3.2): the table definition is fingerprinted with the data files.
+    #[test]
+    fn the_table_definition_is_fingerprinted() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let files = fingerprints(&root).expect("fingerprints");
+        assert!(files.contains_key("schemas/sql/monde.sql"));
+    }
 }

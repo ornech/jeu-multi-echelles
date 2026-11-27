@@ -46,7 +46,7 @@ Hors périmètre : support durable du FactLog, données astronomiques, installat
 
 Chaque table porte en plus la colonne `rang`, entière et obligatoire : la position de la ligne dans son fichier.
 
-Deux tables hors MLD : `monde.parametre` (nom, contenu en type `json`, qui conserve le texte) pour les fichiers de `data/monde-reference/parametres/` ; `monde.import` (empreinte SHA-256 de chaque fichier importé).
+Deux tables hors MLD : `monde.parametre` (nom, contenu en type `json`, qui conserve le texte) pour les fichiers de `data/monde-reference/parametres/` ; `monde.import` (empreinte SHA-256 de chaque fichier importé et de la définition des tables).
 
 ### 3.2 Import
 
@@ -58,7 +58,7 @@ Commande : `cargo run -p world_db -- import --data <racine> [--pg-config <fichie
 
 La base est entièrement dérivée : l'import la reconstruit sans condition. Aucune autre commande n'écrit dans la base.
 
-`cargo run -p world_db -- check --data <racine>` compare les empreintes de la base à celles des fichiers et sort en erreur en nommant les fichiers ajoutés, retirés ou modifiés.
+`cargo run -p world_db -- check --data <racine>` compare les empreintes de la base à celles des fichiers, définition des tables (`schemas/sql/monde.sql`) comprise (choix de JF du 2026-11-27), et sort en erreur en nommant les fichiers ajoutés, retirés ou modifiés.
 
 ### 3.3 Lecture au lancement
 
@@ -131,7 +131,7 @@ Tests qui demandent la base : `cargo test -p world_db -- --ignored`.
 | WD-T02 | WD-I2 | Deux imports successifs donnent le même contenu. | propriété, avec base |
 | WD-T03 | WD-I2 | Un import qui échoue à mi-course laisse la base précédente. | négatif, avec base |
 | WD-T04 | WD-I3 | Chaque refus du chargeur essayé laisse la base intacte. | négatif, avec base |
-| WD-T05 | section 3.2 | `check` nomme un fichier ajouté, retiré ou modifié après l'import. | exemple, avec base |
+| WD-T05 | section 3.2 | `check` nomme un fichier ajouté, retiré ou modifié après l'import, définition des tables comprise. | exemple, avec base |
 | WD-T06 | section 3.5 | Schéma absent et table absente arrêtent le lancement avec leur code. | négatif, avec base |
 | WD-T07 | WD-I4 | Un `monde.sql` périmé fait échouer le contrôle ; chaque ligne du tableau 3.1 a un exemple. | exemple |
 | WD-T08 | section 3.5 | Configuration illisible, trop ouverte, invalide ou distante, et serveur injoignable, sont refusés sans afficher le mot de passe. | négatif |
@@ -147,7 +147,7 @@ Tests qui demandent la base : `cargo test -p world_db -- --ignored`.
 
 ## 7. Questions ouvertes
 
-- Les types non déclarés par le MCD restent `text`. À préciser table par table quand une règle en lira un ; ne bloque aucun test.
+- Les types non déclarés par le MCD restent `text`. À préciser table par table quand une règle en lira un ; ne bloque aucun test. Exception choisie par JF le 2026-11-27, avant tout usage : les ticks et la date de synchronisation du robot sont des entiers.
 - Vérification automatique avec un serveur (intégration continue) : à étudier avec le support durable du FactLog ; ne bloque aucun test.
 
 ## 8. Sources

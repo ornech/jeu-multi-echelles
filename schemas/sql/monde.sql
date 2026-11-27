@@ -6,7 +6,7 @@ create table monde."alarme" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
   "niveau" text check (length("niveau") > 0),
-  "tick" text check (length("tick") > 0),
+  "tick" bigint check ("tick" >= 0),
   "concerner" bigint not null check ("concerner" >= 0),
   primary key ("id")
 );
@@ -15,7 +15,7 @@ create table monde."annotation" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
   "note" text check (length("note") > 0),
-  "tick" text check (length("tick") > 0),
+  "tick" bigint check ("tick" >= 0),
   "annoter" bigint not null check ("annoter" >= 0),
   "rediger_annotation" bigint not null check ("rediger_annotation" >= 0),
   primary key ("id")
@@ -103,7 +103,7 @@ create table monde."entree" (
   "id" bigint not null check ("id" >= 0),
   "categorie" text check (length("categorie") > 0),
   "contenu" text check (length("contenu") > 0),
-  "tick" text check (length("tick") > 0),
+  "tick" bigint check ("tick" >= 0),
   "contenir_entree" bigint not null check ("contenir_entree" >= 0),
   "ecrire_personnage" bigint check ("ecrire_personnage" >= 0),
   "ecrire_robot" bigint check ("ecrire_robot" >= 0),
@@ -326,7 +326,7 @@ create table monde."robot" (
   "installer_version_tick_d_installation" bigint check ("installer_version_tick_d_installation" >= 0),
   "porter_memoire" bigint check ("porter_memoire" >= 0),
   "servir_journal" bigint not null check ("servir_journal" >= 0),
-  "servir_journal_date_de_synchronisation" text check (length("servir_journal_date_de_synchronisation") > 0),
+  "servir_journal_date_de_synchronisation" bigint check ("servir_journal_date_de_synchronisation" >= 0),
   "se_trouver_robot" bigint not null check ("se_trouver_robot" >= 0),
   "equiper_robot" bigint not null check ("equiper_robot" >= 0),
   primary key ("id"),
@@ -338,9 +338,9 @@ create table monde."robot" (
 create table monde."segment_trajectoire" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
-  "tick_de_debut" text check (length("tick_de_debut") > 0),
+  "tick_de_debut" bigint check ("tick_de_debut" >= 0),
   "etat_cinematique" text check (length("etat_cinematique") > 0),
-  "manœuvre" text check (length("manœuvre") > 0),
+  "manoeuvre" text check (length("manoeuvre") > 0),
   "en_vol" bigint check ("en_vol" >= 0),
   "suivre" bigint not null check ("suivre" >= 0),
   primary key ("id"),

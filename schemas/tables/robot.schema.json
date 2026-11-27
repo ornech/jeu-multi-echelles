@@ -36,8 +36,8 @@
       "minimum": 0
     },
     "servir_journal_date_de_synchronisation": {
-      "type": "string",
-      "minLength": 1
+      "type": "integer",
+      "minimum": 0
     },
     "se_trouver_robot": {
       "type": "integer",

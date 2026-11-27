@@ -9,14 +9,14 @@
       "minimum": 0
     },
     "tick_de_debut": {
-      "type": "string",
-      "minLength": 1
+      "type": "integer",
+      "minimum": 0
     },
     "etat_cinematique": {
       "type": "string",
       "minLength": 1
     },
-    "manœuvre": {
+    "manoeuvre": {
       "type": "string",
       "minLength": 1
     },

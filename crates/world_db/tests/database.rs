@@ -169,6 +169,7 @@ fn the_check_names_added_removed_and_changed_files() {
     );
     std::fs::remove_file(root.join("data/monde-reference/robot.json")).expect("removed");
     std::fs::write(root.join("data/monde-reference/equipage.json"), "[]").expect("added");
+    rewrite(&root, "schemas/sql/monde.sql", "ne pas modifier", "changed");
     let drifts: Vec<(String, DriftKind)> = check(&config, &root)
         .expect("checked")
         .into_iter()
@@ -189,6 +190,7 @@ fn the_check_names_added_removed_and_changed_files() {
                 "data/monde-reference/robot.json".to_owned(),
                 DriftKind::Removed
             ),
+            ("schemas/sql/monde.sql".to_owned(), DriftKind::Changed),
         ]
     );
 }

@@ -70,7 +70,7 @@ pub fn import(config: &PgConfig, root: &Path) -> Result<(), DbError> {
     world::read_time(&layout)?;
     let parameters = files::parameters(&layout)?;
     let fingerprints = files::fingerprints(root)?;
-    let path = root.join("schemas/sql/monde.sql");
+    let path = root.join(files::DEFINITION);
     let definition = std::fs::read_to_string(&path)
         .map_err(|_| LoadError::at(Cause::Unreadable, &path.display().to_string(), None, None))?;
 

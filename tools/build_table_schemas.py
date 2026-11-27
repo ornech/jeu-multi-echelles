@@ -61,6 +61,11 @@ INTEGER_ATTRIBUTES = {
     ("CATÉGORIE_DE_POPULATION", "seuil de départ"),
     ("CATÉGORIE_DE_POPULATION", "rythme de départ"),
     ("CATÉGORIE_DE_POPULATION", "poids de contagion"),
+    ("ALARME", "tick"),
+    ("ANNOTATION", "tick"),
+    ("ENTRÉE", "tick"),
+    ("SEGMENT_TRAJECTOIRE", "tick de début"),
+    ("ROBOT", "date de synchronisation"),
 }
 # Tables du monde dont l'identifiant est une chaîne (specs/noyau/cohortes.md, section 3.1).
 TEXT_ID_TABLES = {"CATÉGORIE_DE_POPULATION"}
@@ -80,7 +85,9 @@ class SchemaError(Exception):
 
 def ascii_name(text):
     """Nom en ASCII minuscules, séparé par « _ »."""
-    stripped = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    # A ligature does not decompose: it is spelled out.
+    decomposed = unicodedata.normalize("NFD", text.replace("œ", "oe"))
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
     return stripped.lower().replace(" ", "_").replace("'", "_")
 
 

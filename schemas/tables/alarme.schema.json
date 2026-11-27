@@ -13,8 +13,8 @@
       "minLength": 1
     },
     "tick": {
-      "type": "string",
-      "minLength": 1
+      "type": "integer",
+      "minimum": 0
     },
     "concerner": {
       "type": "integer",

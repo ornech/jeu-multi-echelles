@@ -1,5 +1,6 @@
 """Tests de tools/build_table_schemas.py : règles de génération et fraîcheur des schémas."""
 
+import json
 import sys
 import tempfile
 import unittest
@@ -48,6 +49,26 @@ class RuleTests(unittest.TestCase):
         )
         self.assertIn("identite_permanente", s["properties"])
         self.assertEqual(s["properties"]["installer_version_tick_d_installation"]["type"], "string")
+
+    def test_a_ligature_is_written_in_ascii(self):
+        self.assertIn("manoeuvre", self.schema(row("T", "manœuvre"))["properties"])
+
+    def test_every_committed_name_is_ascii(self):
+        for text in bts.generate(bts.TSV.read_text(encoding="utf-8")).values():
+            for name in json.loads(text)["properties"]:
+                self.assertTrue(name.isascii(), name)
+
+    def test_ticks_and_the_synchronisation_date_are_integers(self):
+        schemas = bts.generate(bts.TSV.read_text(encoding="utf-8"))
+        for table, column in (
+            ("alarme", "tick"),
+            ("annotation", "tick"),
+            ("entree", "tick"),
+            ("segment_trajectoire", "tick_de_debut"),
+            ("robot", "servir_journal_date_de_synchronisation"),
+        ):
+            schema = json.loads(schemas[f"{table}.schema.json"])["properties"][column]
+            self.assertEqual(schema, {"type": "integer", "minimum": 0}, f"{table}.{column}")
 
     def test_ex_foreign_key_is_a_string(self):
         s = self.schema(row("T", "id compte", "?", "1", "ex_foreign_key", "JOUEUR", "CONTRÔLER"))
