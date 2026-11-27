@@ -125,7 +125,7 @@ Ces critères cadrent le futur scénario de comportement et le banc de performan
 ## 12. Questions ouvertes
 
 - **Q1 — Portée des objets mobiles.** Quels corps sont des entités de jeu navigables (planètes, lunes, astéroïdes sélectionnés) et lesquels restent des agrégats de région ?
-- **Q2 — Fidélité future.** Le cadre se situe plusieurs générations après les premières colonies. Les éléments orbitaux réels de l'époque actuelle servent-ils seulement de distribution initiale, ou une source/projection adaptée à l'époque du jeu est-elle requise ?
+- **Q2 — Fidélité future.** Fermée par décision de JF du 2026-11-27 : les positions des éléments actuels, ramenés à une date commune, sont celles du temps du monde 0, sans projection vers l'époque du jeu (`docs/decisions/2026-11-27-positions-au-temps-zero.md`).
 - **Q3 — Modèle de propagation.** Pour les objets sans rencontre active, valide-t-on une orbite à deux corps évaluée directement à la date demandée ? Quelle précision et quelle limite temporelle accepte-t-on ?
 - **Q4 — Corrections de trajectoire.** Quelles manœuvres sont accessibles au joueur et comment leurs consommations sont-elles calculées ?
 - **Q5 — Densité des rencontres.** Quelle méthode candidate réduit les objets à vérifier près d'un trajet sans parcourir tout le catalogue ? À décider au module de navigation et à mesurer.
