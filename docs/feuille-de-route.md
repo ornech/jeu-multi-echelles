@@ -93,6 +93,7 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Client du squelette : aide et arguments (dette) | Au vrai client (phase 5) | Aide et erreurs d'arguments traduites, sans texte anglais de clap (JF, 2026-11-22) | `specs/noyau/client-commandes.md` |
 | Client du squelette : dossier par défaut (dette) | Au vrai client (phase 5) | Dossier par défaut pour la clé et le certificat (0700 pour le dossier, 0600 pour les fichiers) (JF, 2026-11-22) | `specs/noyau/squelette-protocole.md` §8 |
 | Paramètre `base` | À l'ouverture du sujet | Question ouverte : `base` (départ et arrivée) devient-il une entité lieu ? | `specs/noyau/catalogue-du-monde.md` |
+| Positions orbitales et navigation (JF, 2026-11-27) | Au premier besoin d'une position par le moteur, et au plus tard avec le module de navigation | (a) calcul déterministe des positions (C12, Q3) ; (b) format des orbites transmises au noyau par des faits de définition ; (c) autres questions ouvertes de C12 | `2026-11-27-positions-au-temps-zero.md` |
 
 ## Phases
 
