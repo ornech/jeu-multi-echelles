@@ -9,6 +9,7 @@ Fonctionnalité: Droits de douane à l'importation et part contournée
   Le tarif est un fait décrété du monde, jamais une valeur de la règle.
 
   Règle: Le droit monte d'un tarif décrété à l'autre (DD-M1)
+    # Validée par JF le 2026-11-27
 
     Exemple: Le même flux de sucre brun national paie plus sous le tarif de 1806 que sous celui de 1802
       Étant donné une part contournée de 200 pour mille
@@ -19,6 +20,7 @@ Fonctionnalité: Droits de douane à l'importation et part contournée
       Et le droit dû sous le tarif de 1806 est de 6 400 francs
 
   Règle: À tarif égal en vigueur, un flux étranger paie plus qu'un flux national (DD-M2)
+    # Validée par JF le 2026-11-27
 
     Exemple: Sucre brun sous le tarif de 1802
       Étant donné une part contournée de 200 pour mille
@@ -30,6 +32,7 @@ Fonctionnalité: Droits de douane à l'importation et part contournée
 
   @simplification
   Règle: Une part du flux contourne le droit et la masse totale se conserve (DD-M3)
+    # Validée par JF le 2026-11-27
     # Simplification provisoire : le contournement et sa part (200 pour mille) sont une décision de conception
     # sans source (sourçage écarté par JF le 2026-11-27), remplaçable sans toucher à la règle.
 

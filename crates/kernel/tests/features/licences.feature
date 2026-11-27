@@ -6,6 +6,7 @@ Fonctionnalité: Décision d'une autorité sur une demande de licence
   Une autorité décide d'accorder ou de refuser une licence selon son statut, la classe du demandeur et la classe de produit.
 
   Règle: Après l'annulation de la mesure générale, la politique se maintient par les licences (LI-M1)
+    # Validée par JF le 2026-11-27
     # Le titre énonce le motif ; les exemples ne montrent que la consultation du statut. Une interdiction
     # n'a d'effet qu'appliquée par une force (docs/feuille-de-route.md, sujets planifiés).
 
