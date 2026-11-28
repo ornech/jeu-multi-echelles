@@ -57,13 +57,13 @@ Tirées de l'export astronomique, dont les éléments des deux lunes sont à la 
 | Corps | Orbite autour de | Rayon (m) | Mouvement moyen (ndeg/jour) | Phase initiale (ndeg) |
 | --- | --- | --- | --- | --- |
 | `mars` | corps central | — | — | — |
-| `phobos` | `mars` | 9 378 562 | 1 128 844 759 280 | 42 245 105 582 |
-| `deimos` | `mars` | 23 458 413 | 285 161 888 990 | 197 050 705 314 |
+| `phobos` | `mars` | 9 378 562 | 1 127 970 594 380 | 42 245 105 582 |
+| `deimos` | `mars` | 23 458 413 | 285 137 431 840 | 197 050 705 314 |
 
 Calcul :
 
 1. Rayon : demi-grand axe de l'export, arrondi au mètre.
-2. Mouvement moyen : tiré de la période de rotation de l'export (360 × 24 / période en heures), arrondi au nanodegré par jour.
+2. Mouvement moyen : celui de l'export, arrondi au nanodegré par jour.
 3. Phase initiale : position elliptique du corps à la date commune, projetée sur le plan de l'orbite de Deimos ; angle compté depuis le nœud ascendant de cette orbite sur l'écliptique J2000, dans le sens du mouvement.
 
 Un outil de développement, `build_orbits.py`, calcule ces lignes depuis l'export et vérifie sur demande que le fichier concorde. Il n'est pas lancé par le noyau ni par le serveur.
@@ -73,7 +73,7 @@ Statut : RÉEL, source `naifgenerickernels`, avec la marque provisoire.
 Constats sur ces valeurs :
 
 - au temps 0, l'écart angulaire des deux lunes est d'environ 155° : la ligne droite entre elles traverse Mars ;
-- les deux lunes montrent toujours la même face à Mars : leur rotation donne leur mouvement à long terme. L'élément instantané de l'export (environ 1 127,97° par jour pour Phobos, 285,14° pour Deimos) s'en écarterait d'environ 319° et 9° par an.
+- le mouvement moyen de l'export est un élément instantané à la date commune ; la période de rotation, dans le même export, donne environ 1 128,84° par jour pour Phobos (contre 1 127,97°) et 285,16° pour Deimos (contre 285,14°). L'écart au ciel réel grandit donc avec le temps, surtout pour Phobos.
 
 ### 3.3 Faits
 
@@ -174,16 +174,16 @@ Calculées le 2026-11-28 hors du noyau, à partir des valeurs de la section 3.2.
 | Temps du monde (ms) | Distance (m) |
 | --- | --- |
 | 0 | 32 193 291 |
-| 3 600 000 | 29 256 507 |
-| 86 400 000 | 16 173 332 |
-| 31 557 600 000 | 32 415 579 |
+| 3 600 000 | 29 260 544 |
+| 86 400 000 | 16 278 538 |
+| 31 557 600 000 | 28 083 750 |
 
 | Départ | Heure (ms) | Durée à 9 810 mm/s² (ms) |
 | --- | --- | --- |
-| Deimos vers Phobos | 0 | 3 388 150 |
-| Deimos vers Phobos | 3 600 000 | 3 099 938 |
-| Deimos vers Phobos | 86 400 000 | 2 396 050 |
-| Phobos vers Deimos | 0 | 3 649 296 |
+| Deimos vers Phobos | 0 | 3 388 389 |
+| Deimos vers Phobos | 3 600 000 | 3 100 556 |
+| Deimos vers Phobos | 86 400 000 | 2 396 140 |
+| Phobos vers Deimos | 0 | 3 649 294 |
 
 Sur dix heures et quart de départs, les durées vont de 39,9 à 61,0 minutes du monde.
 
@@ -261,7 +261,7 @@ PO-T12 et PO-T13 lisent l'export, absent du dépôt : ils s'exécutent là où i
 | --- | --- |
 | calcul de la durée d'un trajet | dans le noyau (`docs/decisions/2026-11-28-duree-de-trajet-dans-le-noyau.md`) |
 | valeurs dérivées des fichiers astronomiques | admises dans le dépôt privé (`docs/decisions/2026-11-28-orbites-derivees-au-depot.md`) ; l'export reste hors du dépôt |
-| mouvement moyen | tiré de la rotation |
+| mouvement moyen | valeur instantanée de l'export, comme la carte ; la dérive aux dates lointaines est acceptée |
 | plan commun, phase initiale, statut, fichier et vue du modèle de données | comme écrits |
 
 Choix techniques tranchés par Claude, signalés : bornes de précision, seuil de 10 ms, 64 reprises, arrondi de la durée vers le haut, codes de refus, noms des faits.
