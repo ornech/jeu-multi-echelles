@@ -598,6 +598,10 @@ Statut : provisoire, introduits avec `specs/noyau/carte-affichage.md`. Outil de 
 | écart à l'époque (jours, signés, entre la date affichée et l'époque d'un corps) | `epoch offset` |
 | réglages d'affichage (tailles, couleurs, caméra : données du projet de la carte) | `display settings` |
 | paramètre gravitationnel (km³/s²) | `GM` |
+| palier de détail (diamètre minimal des corps affichés, selon la distance de la caméra) | `detail tier` |
+| corps retenu (corps dont la carte calcule la position pour l'image) | `kept body` |
+| plafond de corps retenus (nombre maximal de corps retenus) | `kept body budget` |
+| taille estimée (taille tirée de l'éclat et d'un albédo tiré, provisoire) | `estimated size` |
 | petit corps (astéroïde, géocroiseur, comète, troyen de Jupiter ou objet transneptunien) | `small body` |
 | lune de taille connue (satellite dont l'export donne une taille) | `sized satellite` |
 | grande lune (satellite d'un rayon moyen d'au moins 200 km, réglage d'affichage) | `major satellite` |

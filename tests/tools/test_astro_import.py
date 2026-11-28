@@ -1,4 +1,4 @@
-"""Acceptance tests AST-T01 to AST-T16 of specs/noyau/import-astronomique.md.
+"""Acceptance tests AST-T01 to AST-T17 of specs/noyau/import-astronomique.md.
 
 Every body and value below is deliberately fictitious.
 """
@@ -690,7 +690,7 @@ class SmallBodies(ImportCase):
     # AST-T14
     def test_t14_exported_mass_is_the_body_alone(self):
         document, bodies = self.export()
-        self.assertEqual(document["version_format"], 2)
+        self.assertEqual(document["version_format"], 3)
         self.assertEqual(bodies["ast-7001"]["gm"], {"km3_s2": 0.5, "source": "rocks"})
         self.assertNotIn("gm", bodies["com-7002"])
         self.assertEqual(bodies["zedstar"]["gm"], {"km3_s2": 60000.0, "source": "orbits"})
@@ -700,6 +700,92 @@ class SmallBodies(ImportCase):
     def test_t14_declared_mass_absent_from_the_file_is_refused(self):
         self.fixture.entry["corps"][0]["mass"] = ["orbits", "955"]
         self.assert_refused("955")
+
+
+# AST-T17
+class EstimatedSizes(ImportCase):
+    """Rows 7001 (diameter 50) and 7002 (no diameter) with a magnitude column."""
+
+    def setUp(self):
+        super().setUp()
+        rocks = self.fixture.contents["rocks"]
+        rocks["fields"] = rocks["fields"] + ["H", "class"]
+        rocks["data"] = [row + ["5.0", "ZAB"] for row in rocks["data"]]
+        self.fixture.entry["petits_corps"]["fichiers"][0]["taille_estimee"] = True
+        self.fixture.entry["estimation"] = {
+            "constante_km": 1000, "seuil_h": 2, "albedo_brillant": [0.25, 0.25],
+            "albedo_autre": [0.01, 0.01], "cle_de_tirage": "zed",
+            "statut": "DÉCISION DE CONCEPTION",
+        }
+        self.fixture.entry["provisoire"].append(
+            {"id": "zed_estimate", "remplace_par": "zed", "concerne": "estimated_sizes"}
+        )
+        self.fixture.prepare()
+
+    def size_of(self, magnitude):
+        self.fixture.contents["rocks"]["data"][1][16] = magnitude
+        self.fixture.prepare()
+        return self.export()[1]["ast-7002"].get("size")
+
+    def test_t17_the_range_follows_the_magnitude_threshold_included(self):
+        # 1000 / sqrt(albedo) * 10^(-H/5), halved.
+        for magnitude, albedo, radius in (
+            ("0", 0.25, 1000.0), ("5", 0.01, 500.0), ("2", 0.01, 1990.53585277),
+        ):
+            with self.subTest(magnitude):
+                self.assertEqual(self.size_of(magnitude), {
+                    "mean_radius_km": radius, "statut": "DÉCISION DE CONCEPTION",
+                    "estimated_from": {"h": float(magnitude), "albedo": albedo},
+                })
+
+    def test_t17_the_draw_of_a_body_is_fixed_by_the_key(self):
+        self.fixture.entry["estimation"]["albedo_autre"] = [0.1, 0.5]
+        size = self.size_of("5")
+        # SHA-256 of "zed:ast-7002" gives u = 0.938726805278744.
+        self.assertEqual(size["estimated_from"]["albedo"], 0.475490722111)
+        self.assertEqual(size["mean_radius_km"], 72.5101795761)
+        self.assertEqual(self.size_of("5"), size)
+        self.fixture.entry["estimation"]["cle_de_tirage"] = "other"
+        self.assertNotEqual(self.size_of("5"), size)
+
+    def test_t17_only_a_missing_diameter_is_estimated_and_listed(self):
+        document, bodies = self.export()
+        self.assertEqual(bodies["ast-7001"]["size"],
+                         {"mean_radius_km": 25.0, "source": "rocks"})
+        self.assertNotIn("composition", bodies["ast-7002"])
+        listed = {p["id"]: p["concerne"] for p in document["provisoire"]}
+        self.assertEqual(listed["zed_estimate"], ["ast-7002"])
+
+    def test_t17_no_magnitude_no_comet_and_no_other_family(self):
+        self.assertIsNone(self.size_of(None))
+        self.fixture.contents["rocks"]["data"][1][17] = "ZCM"
+        self.fixture.contents["rocks"]["data"][1][16] = "5"
+        self.fixture.prepare()
+        self.assertNotIn("size", self.export()[1]["com-7002"])
+        self.fixture.contents["rocks"]["data"][1][17] = "ZAB"
+        del self.fixture.entry["petits_corps"]["fichiers"][0]["taille_estimee"]
+        self.fixture.prepare()
+        self.assertNotIn("size", self.export()[1]["ast-7002"])
+
+    def test_t17_incomplete_or_inconsistent_data_is_refused(self):
+        cases = {
+            "missing field estimation": lambda e: e.pop("estimation"),
+            "missing field cle_de_tirage": lambda e: e["estimation"].pop("cle_de_tirage"),
+            "unknown status": lambda e: e["estimation"].update(statut="ZED"),
+            "must be positive": lambda e: e["estimation"].update(constante_km=0),
+            "albedo_autre is not a range":
+                lambda e: e["estimation"].update(albedo_autre=[0.2, 0.1]),
+            "albedo_brillant is not a range":
+                lambda e: e["estimation"].update(albedo_brillant=[0, 0.5]),
+            "must hold a minimum and a maximum":
+                lambda e: e["estimation"].update(albedo_brillant=[0.5]),
+        }
+        for expected, change in cases.items():
+            with self.subTest(expected):
+                saved = copy.deepcopy(self.fixture.entry)
+                change(self.fixture.entry)
+                self.assert_refused(expected)
+                self.fixture.entry = saved
 
 
 # AST-T15

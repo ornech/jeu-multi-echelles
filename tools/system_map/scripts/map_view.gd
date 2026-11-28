@@ -4,7 +4,6 @@ extends RefCounted
 ## centred body, until they become screen coordinates. The vertical axis of the
 ## view is ecliptic north (+z). No display node here.
 
-const Orbit := preload("res://scripts/orbit.gd")
 const World := preload("res://scripts/world.gd")
 
 
@@ -77,17 +76,17 @@ static func markers(state: RefCounted, size: Vector2) -> Array:
 	var view := camera(state, size)
 	var margin: float = state.settings.camera.screen_margin_px
 	var area := Rect2(Vector2.ZERO, size).grow(margin)
-	var centre := Orbit.position(state.model, state.selected_id, state.jd)
+	var centre: PackedFloat64Array = state.position(state.selected_id)
 	var symbols: Array = []
 	var discs: Array = []
 	var by_type := {}
-	for id in state.model.ids:
+	for id in state.choice().ids:
 		by_type.get_or_add(state.model.bodies[id].type, []).append(id)
 	for type in state.settings.type_priority:
 		if not state.shown_types[type]:
 			continue
 		for id in by_type.get(type, []):
-			var at := Orbit.position(state.model, id, state.jd)
+			var at: PackedFloat64Array = state.position(id)
 			var point := view_coordinates(
 					view, at[0] - centre[0], at[1] - centre[1], at[2] - centre[2])
 			if point[2] < view.near:
@@ -182,8 +181,8 @@ static func pick(front_first: Array, point: Vector2) -> String:
 ## Bodies whose orbit is drawn in a view of the given size.
 static func orbit_ids(state: RefCounted, size: Vector2) -> Array:
 	var view := camera(state, size)
-	var centre := Orbit.position(state.model, state.selected_id, state.jd)
-	return state.model.ids.filter(func(id: String) -> bool:
+	var centre: PackedFloat64Array = state.position(state.selected_id)
+	return state.choice().ids.filter(func(id: String) -> bool:
 		var body: Dictionary = state.model.bodies[id]
 		if not body.has("orbit") or not state.shown_types[body.type]:
 			return false
@@ -200,7 +199,7 @@ static func orbit_ids(state: RefCounted, size: Vector2) -> Array:
 static func _orbit_extent(state: RefCounted, view: Dictionary, centre: PackedFloat64Array,
 		id: String) -> Dictionary:
 	var body: Dictionary = state.model.bodies[id]
-	var parent := Orbit.position(state.model, body.centre, state.jd)
+	var parent: PackedFloat64Array = state.position(body.centre)
 	var point := view_coordinates(view, parent[0] - centre[0], parent[1] - centre[1],
 			parent[2] - centre[2])
 	return {"depth": point[2], "reach": body.orbit.a_km * (1.0 + body.orbit.e)}
@@ -225,8 +224,7 @@ static func segments(state: RefCounted, id: String, size: Vector2) -> int:
 	if state.is_small(id) and id != state.selected_id:
 		most = settings.small_body_orbit_points
 	var view := camera(state, size)
-	var extent := _orbit_extent(
-			state, view, Orbit.position(state.model, state.selected_id, state.jd), id)
+	var extent := _orbit_extent(state, view, state.position(state.selected_id), id)
 	if extent.depth <= extent.reach:
 		return most
 	var radius_px: float = view.focal * extent.reach / (extent.depth - extent.reach)
@@ -241,8 +239,8 @@ static func segments(state: RefCounted, id: String, size: Vector2) -> int:
 static func orbit_strips(state: RefCounted, size: Vector2, id: String,
 		local: PackedFloat64Array) -> Array[PackedVector2Array]:
 	var view := camera(state, size)
-	var centre := Orbit.position(state.model, state.selected_id, state.jd)
-	var parent := Orbit.position(state.model, state.model.bodies[id].centre, state.jd)
+	var centre: PackedFloat64Array = state.position(state.selected_id)
+	var parent: PackedFloat64Array = state.position(state.model.bodies[id].centre)
 	var offset := PackedFloat64Array([
 		parent[0] - centre[0], parent[1] - centre[1], parent[2] - centre[2]])
 	var area := Rect2(Vector2.ZERO, size).grow(state.settings.camera.screen_margin_px)

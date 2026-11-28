@@ -102,7 +102,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-dependance-toml-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `toml` (hors noyau) | proposée |
 | 2026-11-26-dependance-serde-json-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `serde_json` (hors noyau) | proposée |
 | 2026-11-26-client-godot.md | Client en Godot et GDScript ; vues existantes du serveur construites avant la phase 5 (modifie frontiere-client §3) | acceptée |
-| 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md, 2026-11-27-positions-au-temps-zero.md, 2026-11-26-carte-tous-les-satellites.md, 2026-11-28-complements-de-l-export-astronomique.md, 2026-11-28-orbites-derivees-au-depot.md |
+| 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md, 2026-11-27-positions-au-temps-zero.md, 2026-11-26-carte-tous-les-satellites.md, 2026-11-28-complements-de-l-export-astronomique.md, 2026-11-28-orbites-derivees-au-depot.md, 2026-11-28-taille-estimee-des-transneptuniens.md |
 | 2026-11-26-stockage-des-donnees-astronomiques.md | Données astronomiques dans PostgreSQL, alimentées depuis une copie datée en fichiers | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
 | 2026-11-26-carte-3d-et-priorites.md | Carte 3D du système sous Godot (outil de développement), ordre des lots et dérogation de phase | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
 | 2026-11-26-orbites-horizons.md | Orbites des planètes et des satellites tirées de l'interface Horizons (modifie donnees-astronomiques §3 et §4) | abandonnée |
@@ -137,3 +137,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-approche-et-controle-de-station.md | Contrôle de station : docks, séquence d'approche et d'amarrage, distances | proposée |
 | 2026-11-28-cometes-et-pluton.md | Export astronomique : comètes gardées parmi les géocroiseurs avec leur type ; Pluton tiré des fichiers locaux (modifie complements-de-l-export à l'acceptation) | acceptée |
 | 2026-11-28-prehistoire-sans-graines.md | La préhistoire démarre sans graine sur le monde de référence, en deux briques (modifie mecanisme-graines) | acceptée |
+| 2026-11-28-taille-estimee-des-transneptuniens.md | Taille des transneptuniens sans diamètre estimée par un albédo tiré selon leur éclat, marquée provisoire (modifie donnees-astronomiques, §2, à l'acceptation) | acceptée |

@@ -35,8 +35,14 @@
     {"id": "two_body_propagation", "remplace_par": "éphémérides précises", "concerne": "*"},
     {"id": "planet_at_system_barycentre", "remplace_par": "position de la planète autour du barycentre", "concerne": ["earth", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"]},
     {"id": "satellite_mass_neglected", "remplace_par": "masse du satellite publiée par la source", "concerne": "satellites_without_mass"},
-    {"id": "simple_composition_category", "remplace_par": "composition tirée de sources, par constituant", "concerne": "categorised"}
+    {"id": "simple_composition_category", "remplace_par": "composition tirée de sources, par constituant", "concerne": "categorised"},
+    {"id": "estimated_size_from_brightness", "remplace_par": "diamètre mesuré", "concerne": "estimated_sizes"}
   ],
+  "estimation": {
+    "constante_km": 1329, "seuil_h": 2,
+    "albedo_brillant": [0.4, 1.0], "albedo_autre": [0.04, 0.2],
+    "cle_de_tirage": "taille-estimee-v1", "statut": "DÉCISION DE CONCEPTION"
+  },
   "noyau_physique": "pck00011",
   "petits_corps": {
     "centre": "sun",
@@ -46,7 +52,7 @@
       {"source": "sbdb-main-belt", "type": "asteroid"},
       {"source": "sbdb-neo", "type": "near_earth_asteroid"},
       {"source": "sbdb-trojans", "type": "jupiter_trojan"},
-      {"source": "sbdb-tno", "type": "trans_neptunian"}
+      {"source": "sbdb-tno", "type": "trans_neptunian", "taille_estimee": true}
     ]
   },
   "corps": [

@@ -6,6 +6,8 @@ const Calendar := preload("res://scripts/calendar.gd")
 const MapView := preload("res://scripts/map_view.gd")
 const WorldLoader := preload("res://scripts/world_loader.gd")
 const History := preload("res://scripts/history.gd")
+const Orbit := preload("res://scripts/orbit.gd")
+const Detail := preload("res://scripts/detail.gd")
 
 const SETTINGS_PATH := "res://display_settings.json"
 
@@ -40,8 +42,15 @@ var search := ""
 var distance_au: float
 var yaw_deg: float
 var pitch_deg: float
+## Positions computed for the displayed date, by body.
+var positions := {}
+var _positions_jd := NAN
 ## Mean radii already computed, by body.
 var _radii := {}
+var _by_size := {}
+## The last choice of kept bodies, and what it was made from.
+var _choice := {}
+var _choice_key: Array = []
 
 
 func _init(loaded_model: Dictionary) -> void:
@@ -97,6 +106,59 @@ func advance(seconds: float) -> bool:
 	if target >= end:
 		playing = false
 	return true
+
+
+## Position of a body at the displayed date, computed once for it.
+func position(id: String) -> PackedFloat64Array:
+	if jd != _positions_jd:
+		positions.clear()
+		_positions_jd = jd
+	if not positions.has(id):
+		var point := PackedFloat64Array([0.0, 0.0, 0.0])
+		if id != model.star_id:
+			var body: Dictionary = model.bodies[id]
+			var centre := position(body.centre)
+			point = Orbit.point_at(body.orbit, Orbit.anomaly_at(body.orbit, jd))
+			for axis in 3:
+				point[axis] += centre[axis]
+		positions[id] = point
+	return positions[id]
+
+
+## Kept bodies of the image (Detail.choose). Turning the view changes nothing.
+func choice() -> Dictionary:
+	var key := [jd, distance_au, selected_id, measured_id, shown_types.values(),
+			world.entries.keys(), settings.detail.hash()]
+	if key != _choice_key:
+		_choice = Detail.choose(self)
+		_choice_key = key
+	return _choice
+
+
+## The bodies with an orbit, largest first, then by identifier, those without a
+## size last: parallel lists computed once, "id", "type", "centre",
+## "diameter_km", "periapsis_km" and "apoapsis_km".
+func by_size() -> Dictionary:
+	if _by_size.is_empty():
+		var ids: Array = model.ids.filter(func(id: String) -> bool:
+			return model.bodies[id].has("orbit"))
+		ids.sort_custom(func(a: String, b: String) -> bool:
+			var first := radius_km(a)
+			var second := radius_km(b)
+			return a < b if first == second else first > second)
+		_by_size = {
+			"id": PackedStringArray(ids), "type": PackedStringArray(),
+			"centre": PackedStringArray(), "diameter_km": PackedFloat64Array(),
+			"periapsis_km": PackedFloat64Array(), "apoapsis_km": PackedFloat64Array(),
+		}
+		for id in ids:
+			var body: Dictionary = model.bodies[id]
+			_by_size.type.append(body.type)
+			_by_size.centre.append(body.centre)
+			_by_size.diameter_km.append(2.0 * radius_km(id))
+			_by_size.periapsis_km.append(body.orbit.a_km * (1.0 - body.orbit.e))
+			_by_size.apoapsis_km.append(body.orbit.a_km * (1.0 + body.orbit.e))
+	return _by_size
 
 
 ## Signed days between the displayed date and the epoch of a body with an orbit.

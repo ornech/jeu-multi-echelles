@@ -216,6 +216,24 @@ msgstr "Rayons (km)"
 msgid "label.mean_radius_km"
 msgstr "Rayon moyen (km)"
 
+msgid "label.estimated_radius_km"
+msgstr "Rayon moyen estimé (km)"
+
+msgid "label.magnitude_h"
+msgstr "Éclat (magnitude H)"
+
+msgid "label.drawn_albedo"
+msgstr "Albédo tiré"
+
+msgid "detail.all"
+msgstr "toutes tailles"
+
+msgid "detail.min_diameter"
+msgstr "corps de plus de {km} km"
+
+msgid "detail.capped"
+msgstr "{tier} — plafond atteint"
+
 msgid "label.period_hours"
 msgstr "Période de rotation (heures)"
 
@@ -251,6 +269,9 @@ msgstr "Masse du satellite négligée dans le calcul de son orbite"
 
 msgid "simplification.simple_composition_category"
 msgstr "Composition résumée par une seule catégorie"
+
+msgid "simplification.estimated_size_from_brightness"
+msgstr "Taille estimée d'après l'éclat"
 
 msgid "value.absent"
 msgstr "absente"

@@ -1,13 +1,12 @@
 extends RefCounted
 ## Distances shown by the map.
 
-const Orbit := preload("res://scripts/orbit.gd")
 
 
 ## Between the centres of two bodies at the displayed date, in km.
 static func between(state: RefCounted, first: String, second: String) -> float:
-	var a := Orbit.position(state.model, first, state.jd)
-	var b := Orbit.position(state.model, second, state.jd)
+	var a: PackedFloat64Array = state.position(first)
+	var b: PackedFloat64Array = state.position(second)
 	var x := a[0] - b[0]
 	var y := a[1] - b[1]
 	var z := a[2] - b[2]

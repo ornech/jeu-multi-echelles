@@ -4,7 +4,6 @@ extends RefCounted
 const TITLES := {"station": "group.station", "vessel": "group.vessel"}
 
 const Listing := preload("res://scripts/listing.gd")
-const Orbit := preload("res://scripts/orbit.gd")
 
 
 ## Keys of the shown entries matching the search, each station followed by its vessels.
@@ -36,7 +35,7 @@ static func markers(state: RefCounted, view: Dictionary, centre: PackedFloat64Ar
 		var entry: Dictionary = state.world.entries[key]
 		var row: int = stacked.get(entry.body, 0)
 		stacked[entry.body] = row + 1
-		var at := Orbit.position(state.model, entry.body, state.jd)
+		var at: PackedFloat64Array = state.position(entry.body)
 		var point: PackedFloat64Array = MapView.view_coordinates(
 				view, at[0] - centre[0], at[1] - centre[1], at[2] - centre[2])
 		if point[2] < view.near:

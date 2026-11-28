@@ -1,5 +1,6 @@
 extends SceneTree
-## Acceptance tests of the system map (specs/noyau/carte-affichage.md, section 5).
+## Acceptance tests of the system map (specs/noyau/carte-affichage.md and
+## specs/noyau/carte-paliers-de-detail.md, section 5).
 ## Every export is built here with obviously fictitious bodies and values.
 ## Run: godot --headless --path tools/system_map --script res://tests/run_tests.gd
 
@@ -15,10 +16,13 @@ const Distances := preload("res://scripts/distances.gd")
 const Main := preload("res://scripts/main.gd")
 const History := preload("res://scripts/history.gd")
 const HistoryLoader := preload("res://scripts/history_loader.gd")
+const Detail := preload("res://scripts/detail.gd")
 
 const SMALL_TYPES := [
 	"asteroid", "near_earth_asteroid", "comet", "jupiter_trojan", "trans_neptunian",
 ]
+## Kilometres in an astronomical unit, for the fixtures of the detail tiers.
+const AU_KM := 149597870.7
 ## Radius that makes a body sized without ever showing as a disc.
 const SPECK_KM := 1e-8
 const TESTS := [
@@ -29,6 +33,8 @@ const TESTS := [
 	"test_true_size", "test_default_orbits", "test_work_budget", "test_names",
 	"test_fact_filters", "test_fact_click", "test_station_values", "test_station_curves",
 	"test_history_bounds", "test_history_refusals", "test_without_history",
+	"test_tiers", "test_reach", "test_kept_budget", "test_computed_positions",
+	"test_always_kept", "test_detail_mention", "test_estimated_size",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -267,6 +273,7 @@ func test_markers() -> bool:
 		data.corps.append({"id": id, "type": "asteroid", "centre": "zz_star",
 				"name": id, "orbit": _orbit(12000, 45)})
 	var state := MapState.new(_load(data))
+	_show_every_body(state)
 	var diameters := {"star": 24.0, "planet": 14.0, "satellite": 9.0, "asteroid": 5.0,
 			"comet": 5.0, "trans_neptunian": 5.0}
 	for centred in ["zz_star", "zz_alpha", "zz_moon", "zz_rock"]:
@@ -381,6 +388,7 @@ func test_orbits() -> bool:
 	_body(data, "zz_alpha").orbit = _orbit(10000, 33, 0.4, 20, 40, 50)
 	var model := _load(data)
 	var state := MapState.new(model)
+	_show_every_body(state)
 	for id in ["zz_alpha", "zz_moon", "zz_rock"]:
 		for jd in [VIEW_EPOCH, VIEW_EPOCH + 1234.0]:
 			var line := Orbit.line(model.bodies[id].orbit, jd, 180)
@@ -606,6 +614,7 @@ func test_sheet() -> bool:
 func test_distances() -> bool:
 	var data := _hand_data()
 	var state := MapState.new(_load(data))
+	_show_every_body(state)
 	expect(Distances.text(state, texts, 1000.0) == "0.500000 au — 1000 km",
 			Distances.text(state, texts, 1000.0))
 	for case in [[123456.7, "123457"], [0.00001, "0.0000100000"], [9.999999, "10.0000"],
@@ -974,6 +983,7 @@ func test_default_orbits() -> bool:
 	data.corps.append(_sized(_satellite("zz_low", "zz_alpha", _orbit(500, 10)), 0.001))
 	data.corps.append(_sized(_satellite("zz_wide", "zz_alpha", _orbit(800, 10, 0.5)), 0.001))
 	var state := MapState.new(_load(data))
+	_show_every_body(state)
 	var drawn := func() -> Array: return MapView.orbit_ids(state, SIZE)
 	expect(drawn.call() == ["zz_alpha", "zz_beta", "zz_moon", "zz_wide"],
 			"drawn at opening: %s" % [drawn.call()])
@@ -1480,13 +1490,220 @@ func _history_data() -> Dictionary:
 
 # --- Assertions and application ---
 
+# PAL-T01
+func test_tiers() -> bool:
+	var bodies: Array = [{"id": "zz_star", "type": "star"}, _planet("zz_alpha", _orbit(AU_KM, 0))]
+	# Diameters on and just under each threshold, and no size.
+	var radii := {"zz_a": 50.0, "zz_b": 49.999, "zz_c": 10.0, "zz_d": 9.999}
+	for index in SMALL_TYPES.size():
+		for id in radii:
+			var body := _small("%s%d" % [id, index], SMALL_TYPES[index], _orbit(2.0 * AU_KM, 0))
+			bodies.append(_sized(body, radii[id]))
+	bodies.append(_small("zz_e0", "comet", _orbit(2.0 * AU_KM, 0)))
+	bodies.append(_satellite("zz_f0", "zz_alpha", _orbit(1000, 0)))
+	var state := MapState.new(_load(_data("149597870700", bodies)))
+	state.settings.detail.reach_factor = 1e18
+	var cases := [[200.0, "a"], [5.0, "a"], [4.999, "abc"], [0.5, "abc"], [0.499, "abcdef"]]
+	for case in cases:
+		state.distance_au = case[0]
+		var expected: Array = state.model.ids.filter(func(id: String) -> bool:
+			return id in ["zz_star", "zz_alpha"] or id[3] in case[1])
+		expect(state.choice().ids == expected,
+				"kept at %s au: %s" % [case[0], state.choice().ids])
+	return true
+
+
+# PAL-T02
+func test_reach() -> bool:
+	var bodies: Array = [{"id": "zz_star", "type": "star"},
+			_planet("zz_alpha", _orbit(AU_KM, 0)), _planet("zz_beta", _orbit(5.0 * AU_KM, 0))]
+	var small := {
+		"zz_near": _orbit(1.1 * AU_KM, 0), "zz_far": _orbit(3.0 * AU_KM, 0),
+		"zz_cross": _orbit(3.0 * AU_KM, 0, 0.7), "zz_inner": _orbit(0.3 * AU_KM, 0),
+	}
+	for id in small:
+		bodies.append(_sized(_small(id, "asteroid", small[id]), 50.0))
+	for moon in [["zz_own", "zz_alpha", 0.001], ["zz_outer", "zz_alpha", 0.3],
+			["zz_other", "zz_beta", 0.001]]:
+		bodies.append(_sized(_satellite(moon[0], moon[1], _orbit(moon[2] * AU_KM, 0)), 15.0))
+	var state := MapState.new(_load(_data("149597870700", bodies)))
+	state.activate("zz_alpha", false)
+	var always := ["zz_alpha", "zz_beta", "zz_star"]
+	# Five times the camera distance: 0.25 au around a body 1 au from the star.
+	state.distance_au = 0.05
+	var near: Array = always + ["zz_cross", "zz_near", "zz_own"]
+	near.sort()
+	expect(state.choice().ids == near, "kept from near: %s" % [state.choice().ids])
+	state.distance_au = 1.0
+	var far := Array(state.model.ids)
+	expect(state.choice().ids == far, "kept from farther: %s" % [state.choice().ids])
+	return true
+
+
+# PAL-T03
+func test_kept_budget() -> bool:
+	var bodies: Array = [{"id": "zz_star", "type": "star"}, _planet("zz_alpha", _orbit(10000, 0))]
+	for body in [["zz_d", 100.0], ["zz_c", 200.0], ["zz_b", 200.0], ["zz_a", 300.0]]:
+		bodies.append(_sized(_small(body[0], "asteroid", _orbit(15000, 0)), body[1]))
+	bodies.append(_small("zz_0", "asteroid", _orbit(15000, 0)))
+	var state := MapState.new(_load(_data("149597870700", bodies)))
+	state.settings.detail.tiers = [{"from_au": 0.0, "min_diameter_km": 0.0}]
+	state.settings.detail.reach_factor = 1e18
+	var cases := [[2, [], true], [3, ["zz_a"], true], [4, ["zz_a", "zz_b"], true],
+			[6, ["zz_a", "zz_b", "zz_c", "zz_d"], true],
+			[7, ["zz_0", "zz_a", "zz_b", "zz_c", "zz_d"], false]]
+	for case in cases:
+		state.settings.detail.kept_body_budget = case[0]
+		var expected: Array = ["zz_alpha", "zz_star"] + case[1]
+		expected.sort()
+		var choice: Dictionary = state.choice()
+		expect(choice.ids == expected and choice.capped == case[2],
+				"budget %d: %s, capped %s" % [case[0], choice.ids, choice.capped])
+		expect(Detail.choose(state).ids == choice.ids, "two choices differ")
+		state.rotate(40, 25)
+		expect(state.choice().ids == choice.ids, "turning the view changes the choice")
+	return true
+
+
+# PAL-T04
+func test_computed_positions() -> bool:
+	var bodies: Array = [{"id": "zz_star", "type": "star"}]
+	for index in 8:
+		bodies.append(_planet("zz_p%d" % index, _orbit((index + 1) * AU_KM, index * 40)))
+	for index in 400:
+		var moon := _satellite("zz_m%03d" % index, "zz_p%d" % (index % 8),
+				_orbit(100000.0 + index * 5000.0, index * 7))
+		bodies.append(_sized(moon, 250.0 if index < 8 else 5.0))
+	for index in 9591:
+		var body := _small("zz_s%04d" % index, SMALL_TYPES[index % SMALL_TYPES.size()],
+				_orbit((1.0 + index % 40 * 0.1) * AU_KM, index * 3))
+		bodies.append(_sized(body, 5.0 + index % 300))
+	await _open_with_tiers(_data("149597870700", bodies))
+	var state: RefCounted = app.state
+	var size: Vector2 = app.canvas.size
+	var budget: int = state.settings.detail.kept_body_budget
+	state.satellite_orbits = true
+	state.small_body_orbits = true
+	state.small_body_names = true
+	var capped := 0
+	for case in [["zz_star", 80.0], ["zz_star", 1.0], ["zz_p1", 0.4], ["zz_p1", 0.001]]:
+		state.activate(case[0], false)
+		state.distance_au = case[1]
+		state.jd += 1.0
+		MapView.markers(state, size)
+		for id in MapView.orbit_ids(state, size):
+			var line := Orbit.line(state.model.bodies[id].orbit, state.jd,
+					MapView.segments(state, id, size))
+			MapView.orbit_strips(state, size, id, line)
+		app._refresh()
+		# Here the bodies kept in any case are fewer than the budget.
+		expect(state.positions.size() <= budget,
+				"%d positions at %s au" % [state.positions.size(), case[1]])
+		capped += 1 if state.choice().capped else 0
+	expect(capped > 0, "the fixture never reaches the budget")
+	# Every position goes through the state, which counts them.
+	for file in DirAccess.get_files_at("res://scripts"):
+		if file.ends_with(".gd"):
+			var source := FileAccess.get_file_as_string("res://scripts/" + file)
+			expect(not source.contains("Orbit.position("), file + " computes positions apart")
+	return true
+
+
+# PAL-T05
+func test_always_kept() -> bool:
+	var data := _view_data()
+	data.corps.append(_sized(_satellite("zz_major", "zz_beta", _orbit(3000, 0)), 200.0))
+	data.corps.append(_sized(_satellite("zz_minor", "zz_beta", _orbit(4000, 0)), 1.0))
+	data.corps.append(_satellite("zz_port", "zz_beta", _orbit(5000, 0)))
+	await _open_with_tiers(data)
+	var state: RefCounted = app.state
+	state.world = {"keys": [], "entries": {"station:1": {"body": "zz_port"}}}
+	state.settings.detail.tiers = [{"from_au": 0.0, "min_diameter_km": 1000.0}]
+	state.settings.detail.kept_body_budget = 1
+	var base := ["zz_alpha", "zz_beta", "zz_major", "zz_port", "zz_star"]
+	expect(state.choice().ids == base, "kept in any case: %s" % [state.choice().ids])
+	state.activate("zz_pebble", false)
+	state.activate("zz_minor", true)
+	var chosen: Array = base + ["zz_minor", "zz_pebble"]
+	chosen.sort()
+	expect(state.choice().ids == chosen, "selected and measured: %s" % [state.choice().ids])
+	state.world = {"keys": [], "entries": {}}
+	state.activate("zz_star", false)
+	state.measured_id = ""
+	app._refresh()
+	expect(not "zz_rock" in state.choice().ids, "the rock is kept unasked")
+	expect("zz_rock" in _listed(), "a body not kept leaves the list")
+	_click_row("zz_rock", false)
+	expect(state.selected_id == "zz_rock" and "zz_rock" in state.choice().ids,
+			"a body chosen in the list is not kept")
+	expect(MapView.markers(state, app.canvas.size).any(
+			func(m: Dictionary) -> bool: return m.id == "zz_rock"), "no marker for it")
+	return true
+
+
+# PAL-T06
+func test_detail_mention() -> bool:
+	await _open_with_tiers(_view_data())
+	var state: RefCounted = app.state
+	for case in [[80.0, "100"], [1.0, "20"], [0.1, ""]]:
+		state.distance_au = case[0]
+		app._refresh()
+		var expected: String = texts.text("detail.all") if case[1].is_empty() \
+				else texts.text("detail.min_diameter", {"km": case[1]})
+		expect(app.detail_label.text == expected, "at %s au: %s" % [case[0], app.detail_label.text])
+	state.settings.detail.reach_factor = 1e18
+	state.settings.detail.kept_body_budget = 1
+	app._refresh()
+	expect(app.detail_label.text == texts.text("detail.capped",
+			{"tier": texts.text("detail.all")}), app.detail_label.text)
+	expect(app.detail_label.is_visible_in_tree(), "the tier is not shown")
+	return true
+
+
+# PAL-T07
+func test_estimated_size() -> bool:
+	var data := _view_data()
+	_body(data, "zz_rock").size = {"mean_radius_km": 62.5, "statut": "DÉCISION DE CONCEPTION",
+			"estimated_from": {"h": 5.5, "albedo": 0.125}}
+	await _open_with_tiers(data)
+	app.state.activate("zz_rock", false)
+	app._refresh()
+	var section: Array = []
+	for found in BodySheet.sections(app.state, texts):
+		if found.title == "group.size":
+			section = found.rows
+	expect(section == [["label.estimated_radius_km", "62.5"], ["label.magnitude_h", "5.5"],
+			["label.drawn_albedo", "0.125"], ["label.source_status", "DÉCISION DE CONCEPTION"]],
+			"estimated size: %s" % [section])
+	expect("zz_rock" in app.state.choice().ids, "an estimated size does not count")
+	_body(data, "zz_rock").size.estimated_from = 3
+	await _refused(_write(data), "refusal.invalid_field",
+			{"field": "zz_rock.size.estimated_from"})
+	return true
+
+
 func expect(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
 
 
+## Opens with every body shown: the detail tiers have their own tests.
 func _open(data: Dictionary) -> void:
 	await _open_path(_write(data))
+	if app.state != null:
+		_show_every_body(app.state)
+		app._refresh()
+
+
+func _open_with_tiers(data: Dictionary) -> void:
+	await _open_path(_write(data))
+
+
+func _show_every_body(state: RefCounted) -> void:
+	state.settings.detail = {
+		"tiers": [{"from_au": 0.0, "min_diameter_km": 0.0}],
+		"reach_factor": 1e18, "kept_body_budget": 1000000,
+	}
 
 
 func _open_path(path: String) -> void:
@@ -1665,7 +1882,7 @@ func _load(data: Dictionary) -> Dictionary:
 
 func _data(au_m: String, bodies: Array) -> Dictionary:
 	return {
-		"version_format": 2,
+		"version_format": 3,
 		"sources": [{"id": "zz_src", "cle": "zzcle", "fichier": "zz.file", "sha256": "0",
 				"consultee_le": "1999-09-09", "statut": "CHOIX FICTIF"}],
 		"constantes": [{"id": "au_m", "valeur": au_m, "statut": "CHOIX FICTIF", "cle": "zzcle"}],

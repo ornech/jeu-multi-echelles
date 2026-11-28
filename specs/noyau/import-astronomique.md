@@ -1,9 +1,9 @@
 # Composant : import des données astronomiques (fichiers locaux vers export JSON)
 
-- Statut : validée par JF le 2026-11-26 ; compléments validés par JF le 2026-11-28
+- Statut : validée par JF le 2026-11-26 ; compléments validés par JF le 2026-11-28 ; taille estimée (§3.7, AST-I2, AST-I3, AST-T17) : validée par JF le 2026-11-28
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
-- Origine : `docs/decisions/2026-11-26-donnees-astronomiques-de-reference.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, `docs/decisions/2026-11-26-carte-tous-les-satellites.md`, `docs/decisions/2026-11-28-complements-de-l-export-astronomique.md`, `docs/decisions/2026-11-28-cometes-et-pluton.md`, réponses de JF du 2026-11-28 (noms des lunes et leur forme, types des petits corps, type de Pluton, contrôles des nouveaux lecteurs, maintien de Daphnis)
+- Origine : `docs/decisions/2026-11-26-donnees-astronomiques-de-reference.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, `docs/decisions/2026-11-26-carte-tous-les-satellites.md`, `docs/decisions/2026-11-28-complements-de-l-export-astronomique.md`, `docs/decisions/2026-11-28-cometes-et-pluton.md`, `docs/decisions/2026-11-28-taille-estimee-des-transneptuniens.md`, réponses de JF du 2026-11-28 (noms des lunes et leur forme, types des petits corps, type de Pluton, contrôles des nouveaux lecteurs, maintien de Daphnis)
 
 ## 1. Objet
 
@@ -23,6 +23,7 @@ Aucune exigence A1 à A15 : l'outil ne touche ni le noyau ni le jeu. Les exigenc
 | orbites, tailles et rotations tirées des fichiers SPICE | AST-T02, AST-T07 à T10 |
 | paramètre gravitationnel publié ; masse absente négligée | AST-T11, AST-T14 |
 | catégorie de composition | AST-T15 |
+| taille estimée des transneptuniens | AST-T17 |
 
 ## 3. Entrées et sorties
 
@@ -129,7 +130,7 @@ Un fichier JSON, corps triés par identifiant, nombres calculés ou convertis ar
 
 ```json
 {
-  "version_format": 2,
+  "version_format": 3,
   "sources": [ { "id": "…", "cle": "…", "fichier": "…", "sha256": "…",
                  "consultee_le": "AAAA-MM-JJ", "statut": "RÉEL" } ],
   "constantes": [ { "id": "au_m", "valeur": "…", "statut": "…", "cle": "…" } ],
@@ -154,11 +155,22 @@ Un fichier JSON, corps triés par identifiant, nombres calculés ou convertis ar
 | `satellite_mass_neglected` | désignés par l'outil : satellites calculés sans paramètre propre |
 | `simple_composition_category` | désignés par l'outil : corps avec `category` |
 
+### 3.7 Taille estimée
+
+Un objet transneptunien de la base sans diamètre et avec une magnitude `H` reçoit une taille estimée (`docs/decisions/2026-11-28-taille-estimee-des-transneptuniens.md`). Sans `H`, il reste sans taille ; aucune autre famille n'est estimée.
+
+- Le fichier d'entrée porte, sous `estimation` : la constante de la relation (km), le seuil de `H`, les deux fourchettes d'albédo, la clé de tirage, le statut.
+- u = les 8 premiers octets de SHA-256 du texte `<clé>:<identifiant>` (UTF-8), lus en entier gros-boutiste, divisés par 2^64.
+- albédo = minimum + (maximum − minimum) × u, dans la fourchette que désigne `H` (brillante : `H` strictement inférieure au seuil).
+- diamètre = constante / √albédo × 10^(−`H`/5) ; `mean_radius_km` en est la moitié.
+- Dans l'export : `"size": { "mean_radius_km": …, "statut": "…", "estimated_from": { "h": …, "albedo": … } }`, sans `source` ; les corps sont listés dans la simplification `estimated_size_from_brightness`, remplacée par un diamètre mesuré. `composition.albedo` n'est pas rempli.
+- `version_format` passe à 3.
+
 ## 4. Invariants
 
 - `AST-I1` Un fichier dont l'empreinte diffère de l'entrée fait refuser l'export.
-- `AST-I2` Une valeur absente reste absente ; rien n'est estimé.
-- `AST-I3` Chaque valeur de corps renvoie à une source portant un statut et une clé ; toute clé citée est présente dans `docs/sources.bib`. Seule exception : `category`, qui porte son statut sans source.
+- `AST-I2` Une valeur absente reste absente ; rien n'est estimé, hormis la taille du §3.7.
+- `AST-I3` Chaque valeur de corps renvoie à une source portant un statut et une clé ; toute clé citée est présente dans `docs/sources.bib`. Seules exceptions : `category` et une taille estimée, qui portent leur statut sans source.
 - `AST-I4` Mêmes entrées, même export, octet pour octet (même machine).
 - `AST-I5` Un échec ne crée ni ne modifie aucun export.
 
@@ -184,6 +196,7 @@ Les tests emploient des fichiers construits par eux, aux corps et valeurs manife
 | AST-T14 | Le paramètre gravitationnel exporté est celui du corps seul, jamais la somme employée pour l'orbite ; absent, le champ est omis. | propriété |
 | AST-T15 | Une catégorie hors liste ou sans statut est refusée ; une catégorie d'un corps absent de l'export est ignorée ; les corps catégorisés sont listés dans la simplification. | négatif |
 | AST-T16 | Aucun fichier `.bsp` n'est lu en un seul bloc, et l'empreinte calculée par parties égale celle du fichier. | garantie |
+| AST-T17 | Seul un transneptunien sans diamètre et avec `H` reçoit une taille : valeur calculée à la main pour une clé connue, fourchette selon `H` seuil compris, même résultat à chaque export, diamètre publié conservé, corps listé dans la simplification ; entrée incomplète ou fourchette inversée : refus. | propriété |
 
 ## 6. Cas limites
 
@@ -208,7 +221,7 @@ Les tests emploient des fichiers construits par eux, aux corps et valeurs manife
 - Calculs flottants hors du noyau : l'exigence de déterminisme du noyau ne s'applique pas.
 - Rayons exportés tels que publiés : aucun rayon moyen calculé pour les planètes et satellites.
 - Saturne : cinq fichiers donnent la même valeur du paramètre de la planète, `sat415` une valeur légèrement différente ; `sat441` est désigné.
-- `version_format` passe à 2 : la carte actuelle refuse cet export. L'export n'est régénéré dans le dépôt de travail qu'avec la carte adaptée.
+- L'export n'est régénéré dans le dépôt de travail qu'avec la carte adaptée à son `version_format`.
 - Le calcul des orbites du catalogue (`tools/build_orbits.py --plane deimos --check`) doit rester conforme après régénération.
 - Glossaire, avant le code : paramètre gravitationnel, catégorie de composition, géocroiseur, troyen de Jupiter, objet transneptunien, comète.
 

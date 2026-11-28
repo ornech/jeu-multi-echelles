@@ -11,6 +11,8 @@ Un projet Godot 4, distinct du client et du prototype, lit l'export de la carte 
 
 Hors périmètre : stations et vaisseaux, connexion au serveur, base de données, noyau, marche arrière, rotation des corps à l'écran, formes réelles, textures.
 
+Les corps réellement dessinés, selon le zoom, sont fixés par `specs/noyau/carte-paliers-de-detail.md`, qui l'emporte sur les §3.3 et 3.5.
+
 ## 2. Exigences couvertes
 
 | Exigence | Critères |
@@ -40,7 +42,7 @@ godot --path tools/system_map -- --export "$PWD/data/astronomy/map_export.json"
 
 Sans `--export`, la carte lit ce même fichier du dépôt. La carte refuse, avec un message nommant la cause et sans rien dessiner :
 
-- un fichier absent ou illisible, ou un `version_format` différent de 2 ;
+- un fichier absent ou illisible, ou un `version_format` différent de 3 ;
 - un corps central inconnu, ou un cycle de corps centraux ;
 - des orbites de planètes d'époques différentes, ou aucune planète ;
 - pas exactement une étoile sans orbite, ou un autre corps sans orbite ;

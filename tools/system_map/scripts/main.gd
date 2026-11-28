@@ -13,6 +13,7 @@ const WorldLoader := preload("res://scripts/world_loader.gd")
 const History := preload("res://scripts/history.gd")
 const HistoryLoader := preload("res://scripts/history_loader.gd")
 const FactFeed := preload("res://scripts/fact_feed.gd")
+const Detail := preload("res://scripts/detail.gd")
 const StationCurves := preload("res://scripts/station_curves.gd")
 
 const DEFAULT_EXPORT := "../../data/astronomy/map_export.json"
@@ -49,6 +50,8 @@ var speed_slider: HSlider
 var speed_label: Label
 var distance_label: Label
 var mention_label: Label
+## Sizes shown by the current detail tier.
+var detail_label: Label
 var sheet_label: Label
 
 
@@ -188,6 +191,8 @@ func _build() -> void:
 	mention_label = _label("\n".join([
 		texts.text("ui.mention_computed"), texts.text("ui.mention_sizes")]))
 	middle.add_child(mention_label)
+	detail_label = _label("")
+	middle.add_child(detail_label)
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.x = 400
@@ -296,6 +301,7 @@ func _refresh() -> void:
 					Distances.between(state, state.selected_id, state.measured_id)),
 		}))
 	distance_label.text = "\n".join(lines)
+	detail_label.text = Detail.text(state, texts)
 	var sheet: Array[String] = History.fact_lines(state, texts)
 	# The values of a station come before what never changes about it.
 	var values := History.station_lines(state, texts)

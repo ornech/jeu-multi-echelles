@@ -22,6 +22,15 @@
   "playback": { "initial_speed": 1000, "max_speed_exponent": 7 },
   "framing": { "orbit_factor": 3, "default_au": 0.01, "major_radius_km": 200 },
   "true_size": { "min_distance_radii": 2 },
+  "detail": {
+    "tiers": [
+      { "from_au": 5, "min_diameter_km": 100 },
+      { "from_au": 0.5, "min_diameter_km": 20 },
+      { "from_au": 0, "min_diameter_km": 0 }
+    ],
+    "reach_factor": 5,
+    "kept_body_budget": 2000
+  },
   "scale_bar": { "max_px": 160, "au_from": 0.1, "margin_px": 16, "tick_px": 8 },
   "feed": { "width_px": 440, "categories_height_px": 160, "mark_color": "#2f5d8a" },
   "curves": {

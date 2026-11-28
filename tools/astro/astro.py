@@ -36,7 +36,7 @@ STATUSES = (
 FRAME = "ecliptic_j2000"
 ALL_ORBITS = "*"
 SBDB_VERSION = "1.0"
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 # Size of the parts in which an orbit file is hashed.
 CHUNK = 1 << 20
 CATEGORIES = ("rocky", "metallic", "icy", "gas_giant", "ice_giant")
@@ -45,6 +45,7 @@ DESIGNATION = re.compile(r"S[/_]?(\d{4})[/_]?([A-Za-z])[/_]?(\d+)")
 # Selections of bodies a simplification may ask for instead of listing them.
 WITHOUT_MASS = "satellites_without_mass"
 CATEGORISED = "categorised"
+ESTIMATED = "estimated_sizes"
 # Export name of each orbital element, with the SBDB column that carries it.
 SMALL_BODY_ELEMENTS = {
     "a_km": "a",
@@ -250,7 +251,45 @@ def group_satellites(group, declared, files, context):
     return bodies, without_mass
 
 
-def small_bodies(name, data, source, kind, rules, au_km):
+def estimation_rule(item, keys):
+    """The checked data of the size estimate (specification, 3.7)."""
+    owner = "estimation"
+    check_provenance(item, owner, keys, key_required=False)
+    rule = {
+        "constant_km": number(require(item, "constante_km", owner), owner),
+        "threshold": number(require(item, "seuil_h", owner), owner),
+        "key": require(item, "cle_de_tirage", owner),
+        "status": item["statut"],
+    }
+    if rule["constant_km"] <= 0:
+        raise AstroError(f"{owner}: constante_km must be positive")
+    for name in ("albedo_brillant", "albedo_autre"):
+        bounds = require(item, name, owner)
+        if not isinstance(bounds, list) or len(bounds) != 2:
+            raise AstroError(f"{owner}: {name} must hold a minimum and a maximum")
+        low, high = (number(bound, owner) for bound in bounds)
+        if not 0 < low <= high:
+            raise AstroError(f"{owner}: {name} is not a range of positive albedos")
+        rule[name] = (low, high)
+    return rule
+
+
+def estimated_size(body_id, magnitude, rule):
+    """Size drawn from the brightness: the same body always gets the same albedo."""
+    digest = hashlib.sha256(f"{rule['key']}:{body_id}".encode()).digest()
+    draw = int.from_bytes(digest[:8], "big") / 2**64
+    bright = magnitude < rule["threshold"]
+    low, high = rule["albedo_brillant" if bright else "albedo_autre"]
+    albedo = number(low + (high - low) * draw, body_id)
+    diameter = rule["constant_km"] / math.sqrt(albedo) * 10.0 ** (-magnitude / 5.0)
+    return {
+        "mean_radius_km": number(diameter / 2.0, body_id),
+        "statut": rule["status"],
+        "estimated_from": {"h": magnitude, "albedo": albedo},
+    }
+
+
+def small_bodies(name, data, source, kind, rules, au_km, estimate=None):
     try:
         document = json.loads(data)
         version = document["signature"]["version"]
@@ -292,6 +331,8 @@ def small_bodies(name, data, source, kind, rules, au_km):
         if "diameter" in values:
             radius = number(values["diameter"], body_id) / 2.0
             body["size"] = {"mean_radius_km": number(radius, body_id), "source": source}
+        elif estimate is not None and not comet and "H" in values:
+            body["size"] = estimated_size(body_id, number(values["H"], body_id), estimate)
         composition = {}
         if "albedo" in values:
             composition["albedo"] = number(values["albedo"], body_id)
@@ -359,7 +400,10 @@ def build(files_directory, epoch, entry, keys):
     for item in require(small, "fichiers", "small bodies"):
         source = require(item, "source", "small bodies")
         kind = require(item, "type", source)
-        bodies += small_bodies(*files.content(source), source, kind, rules, au_km)
+        estimate = None
+        if item.get("taille_estimee"):
+            estimate = estimation_rule(require(entry, "estimation", "entry"), keys)
+        bodies += small_bodies(*files.content(source), source, kind, rules, au_km, estimate)
 
     ids = set()
     for body in bodies:
@@ -374,6 +418,7 @@ def build(files_directory, epoch, entry, keys):
         ALL_ORBITS: [b["id"] for b in bodies if "orbit" in b],
         WITHOUT_MASS: without_mass,
         CATEGORISED: categorise(bodies, entry.get("compositions", [])),
+        ESTIMATED: [b["id"] for b in bodies if "estimated_from" in b.get("size", {})],
     }
     simplifications = []
     for item in require(entry, "provisoire", "entry"):

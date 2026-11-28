@@ -44,12 +44,15 @@ static func sections(state: RefCounted, texts: RefCounted) -> Array:
 	found.append(_section("group.orbit", orbit_rows, body.get("orbit"), model, absent))
 
 	var size: Variant = body.get("size")
-	var size_rows: Array = [["label.radius", absent]]
-	if size != null and size.has("radii_km"):
-		size_rows = [["label.radii_km", value_text(size.radii_km)]]
-	elif size != null and size.has("mean_radius_km"):
-		size_rows = [["label.mean_radius_km", value_text(size.mean_radius_km)]]
-	found.append(_section("group.size", size_rows, size, model, absent))
+	if size != null and size.has("estimated_from"):
+		found.append(_estimated_size(size, absent))
+	else:
+		var size_rows: Array = [["label.radius", absent]]
+		if size != null and size.has("radii_km"):
+			size_rows = [["label.radii_km", value_text(size.radii_km)]]
+		elif size != null and size.has("mean_radius_km"):
+			size_rows = [["label.mean_radius_km", value_text(size.mean_radius_km)]]
+		found.append(_section("group.size", size_rows, size, model, absent))
 
 	var gm: Variant = body.get("gm")
 	found.append(_section("group.gm",
@@ -74,6 +77,15 @@ static func sections(state: RefCounted, texts: RefCounted) -> Array:
 	if not simplifications.is_empty():
 		found.append({"title": "group.simplifications", "rows": simplifications})
 	return found
+
+
+## An estimated size carries what it was drawn from, its status and no source.
+static func _estimated_size(size: Dictionary, absent: String) -> Dictionary:
+	var rows := _rows([["label.estimated_radius_km", "mean_radius_km"]], size, absent)
+	rows.append_array(_rows([["label.magnitude_h", "h"], ["label.drawn_albedo", "albedo"]],
+			size.estimated_from, absent))
+	rows.append_array(_rows([["label.source_status", "statut"]], size, absent))
+	return {"title": "group.size", "rows": rows}
 
 
 ## A design decision: it carries its status and no source.

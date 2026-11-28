@@ -31,7 +31,7 @@ static func _check(data: Variant) -> Dictionary:
 	if not data is Dictionary:
 		return _invalid("version_format")
 	var version: Variant = data.get("version_format")
-	if not (version is float and version == 2.0):
+	if not (version is float and version == 3.0):
 		return _refuse("refusal.format_version", {"version": version})
 	for field in ["sources", "constantes", "provisoire", "corps"]:
 		if not _is_list_of_dictionaries(data.get(field)):
@@ -75,6 +75,9 @@ static func _check(data: Variant) -> Dictionary:
 		for group in OPTIONAL_GROUPS:
 			if body.has(group) and not body[group] is Dictionary:
 				return _invalid(id + "." + group)
+		if body.has("size") and body.size.has("estimated_from") \
+				and not body.size.estimated_from is Dictionary:
+			return _invalid(id + ".size.estimated_from")
 		if body.has("name") and not body.name is String:
 			return _invalid(id + ".name")
 		if body.has("orbit"):
