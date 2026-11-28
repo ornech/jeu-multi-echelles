@@ -19,6 +19,7 @@ pub(crate) fn rank(table: &str) -> Option<u8> {
         "journal" => Some(3),
         "robot" | "interface" => Some(4),
         "caisson" => Some(5),
+        "caisse" => Some(6),
         _ => None,
     }
 }
@@ -213,7 +214,7 @@ impl Index {
 }
 
 /// Catalogue tables, so that an absent file is read as an empty table.
-const CATALOGUE_TABLES: [&str; 20] = [
+const CATALOGUE_TABLES: [&str; 21] = [
     "bien",
     "categorie_d_entree",
     "corps",
@@ -233,6 +234,7 @@ const CATALOGUE_TABLES: [&str; 20] = [
     "type_affirmable",
     "type_de_vaisseau",
     "type_d_interface",
+    "unite",
     "version_de_modele_de_robot",
 ];
 

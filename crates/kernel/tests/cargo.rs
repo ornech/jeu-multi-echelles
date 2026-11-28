@@ -4,275 +4,18 @@
 //! the part of CG-T02 that reads the state bytes is a unit test of the component. Models,
 //! properties and values are those of the tests.
 
+mod cargo_support;
 mod common;
 mod market_support;
 
 use std::collections::BTreeMap;
 
+use cargo_support::*;
 use kernel::{
-    AdmissionCause, Aggregation, CargoContent, CargoError, ComponentSpec, DefinitionError,
-    EntityId, FactPayload, Kernel, Market, Owner, PlannedEquipment, PlannedSystem, RuleDefinition,
-    SubmitError, SystemSpec, TypeRef, philox4x64_10,
+    AdmissionCause, Aggregation, CargoContent, CargoError, DefinitionError, EntityId, FactPayload,
+    Kernel, Market, SubmitError, TypeRef,
 };
-use market_support::{Line, TICK_MS, declare, fields, inject, market};
-
-const MASS: &str = "test_mass";
-const PUSH: &str = "test_push";
-const SPEED: &str = "test_speed";
-const REACH: &str = "test_reach";
-/// The two names the component reads (CG-I8).
-const SLOTS: &str = "container_slots";
-const CAPACITY: &str = "container_capacity";
-const UNIT: &str = "unit.test";
-
-const HOLD: &str = "test_hold";
-const ENGINE: &str = "test_engine";
-const SMALL_ENGINE: &str = "test_small_engine";
-/// Declares nothing, not even the required property.
-const BARE: &str = "test_bare";
-
-// Apart from the identifiers of the containers, which start at 1.
-const OWNER: EntityId = EntityId(5_001);
-const PORTS: [EntityId; 2] = [EntityId(5_002), EntityId(5_003)];
-const CATEGORY: &str = "test_fitting";
-const GOODS: [i64; 2] = [1, 2];
-/// A good counted in another unit than the capacity of a hold.
-const OTHER_UNIT_GOOD: i64 = 3;
-const SLOT_COUNT: i64 = 3;
-const HOLD_CAPACITY: i64 = 500;
-
-fn record(kernel: &mut Kernel, fact: FactPayload) -> Result<(), SubmitError> {
-    kernel.record_world_fact(1, fact).map(drop)
-}
-
-fn accept(kernel: &mut Kernel, facts: Vec<FactPayload>) {
-    for fact in facts {
-        record(kernel, fact).expect("an accepted fact");
-    }
-}
-
-fn property(id: &str, aggregation: Aggregation, required: bool) -> FactPayload {
-    FactPayload::PropertyDefined {
-        property: id.to_string(),
-        designation: format!("property.{id}"),
-        unit: UNIT.to_string(),
-        aggregation,
-        required,
-        reason: common::reason(),
-    }
-}
-
-fn model(id: &str) -> FactPayload {
-    FactPayload::EquipmentModelDefined {
-        equipment_model: id.to_string(),
-        designation: format!("equipment.{id}"),
-        system_category: CATEGORY.to_string(),
-        initial_state: "test_state".to_string(),
-        reason: common::reason(),
-    }
-}
-
-fn value(model: &str, property: &str, value: i64) -> FactPayload {
-    FactPayload::EquipmentPropertyDeclared {
-        equipment_model: model.to_string(),
-        property: property.to_string(),
-        value,
-        reason: common::reason(),
-    }
-}
-
-fn place(id: EntityId) -> FactPayload {
-    FactPayload::PlaceCreationCompleted {
-        place: id,
-        enclosing_place: None,
-        name: Some(format!("place {}", id.0)),
-        reason: common::reason(),
-    }
-}
-
-fn good(good: i64, unit: &str) -> FactPayload {
-    FactPayload::MarketGoodDefined {
-        good,
-        designation: format!("good.{good}"),
-        unit: unit.to_string(),
-        reason: common::reason(),
-    }
-}
-
-/// Properties, models and values, a character and the two ports.
-fn definitions() -> Vec<FactPayload> {
-    vec![
-        property(MASS, Aggregation::Sum, true),
-        property(PUSH, Aggregation::Sum, false),
-        property(SPEED, Aggregation::Minimum, false),
-        property(REACH, Aggregation::Maximum, false),
-        property(SLOTS, Aggregation::Sum, false),
-        property(CAPACITY, Aggregation::Minimum, false),
-        model(HOLD),
-        model(ENGINE),
-        model(SMALL_ENGINE),
-        model(BARE),
-        value(HOLD, MASS, 30),
-        value(HOLD, SLOTS, SLOT_COUNT),
-        value(HOLD, CAPACITY, HOLD_CAPACITY),
-        value(ENGINE, MASS, 40),
-        value(ENGINE, PUSH, 700),
-        value(ENGINE, SPEED, 90),
-        value(ENGINE, REACH, 90),
-        value(SMALL_ENGINE, MASS, 10),
-        value(SMALL_ENGINE, PUSH, 100),
-        value(SMALL_ENGINE, SPEED, 60),
-        value(SMALL_ENGINE, REACH, 60),
-        good(GOODS[0], UNIT),
-        good(GOODS[1], UNIT),
-        good(OTHER_UNIT_GOOD, "unit.other"),
-        place(PORTS[0]),
-        place(PORTS[1]),
-        FactPayload::CharacterCreationCompleted {
-            character: OWNER,
-            name: "owner".to_string(),
-            place: PORTS[0],
-            reason: common::reason(),
-        },
-    ]
-}
-
-/// A kernel with the market and cargo types, `rules` and the definitions of the tests.
-fn world_with(rules: Vec<RuleDefinition>) -> Kernel {
-    let mut kernel = common::kernel_with_catalog();
-    for id in market_support::REASONS {
-        let reason = FactPayload::LedgerReasonDefined {
-            ledger_reason: id.to_string(),
-            designation: format!("ledger_reason.{id}"),
-            direction: market_support::direction_of(id),
-            reason: common::reason(),
-        };
-        accept(&mut kernel, vec![reason]);
-    }
-    accept(&mut kernel, definitions());
-    let mut types = market_support::types();
-    types.extend(market_support::cargo_types());
-    kernel
-        .record_rules(1, types, rules)
-        .expect("admitted batch");
-    kernel
-}
-
-fn world() -> Kernel {
-    world_with(market_support::rules())
-}
-
-/// Registers vessel `id`, berthed at `port`, with `modules`; its components are numbered from
-/// `100 * id` in the order given.
-fn register(
-    kernel: &mut Kernel,
-    id: u64,
-    port: EntityId,
-    modules: &[(&str, u32)],
-) -> Vec<EntityId> {
-    let planned = vec![PlannedSystem {
-        category: CATEGORY.to_string(),
-        equipment: modules
-            .iter()
-            .map(|(model, quantity)| PlannedEquipment {
-                equipment_model: (*model).to_string(),
-                quantity: *quantity,
-            })
-            .collect(),
-    }];
-    let vessel_type = format!("test_type.{id}");
-    let mut next = 100 * id;
-    let components: Vec<ComponentSpec> = modules
-        .iter()
-        .flat_map(|(model, quantity)| (0..*quantity).map(move |_| *model))
-        .map(|model| {
-            next += 1;
-            ComponentSpec {
-                component: EntityId(next),
-                equipment_model: model.to_string(),
-                state: "test_state".to_string(),
-            }
-        })
-        .collect();
-    let ids = components.iter().map(|c| c.component).collect();
-    let hull_place = EntityId(100 * id + 99);
-    accept(
-        kernel,
-        vec![
-            FactPayload::VesselTypeDefined {
-                vessel_type: vessel_type.clone(),
-                designation: format!("vessel.{id}"),
-                planned_systems: planned,
-                reason: common::reason(),
-            },
-            place(hull_place),
-            FactPayload::VesselRegistrationCompleted {
-                vessel: EntityId(id),
-                owner: Owner::Character(OWNER),
-                vessel_type,
-                place: hull_place,
-                moored_at: port,
-                permanent_identity: format!("PI-{id}"),
-                name: format!("vessel {id}"),
-                flag: "reference_flag".to_string(),
-                systems: vec![SystemSpec {
-                    system: EntityId(100 * id + 98),
-                    category: CATEGORY.to_string(),
-                    components,
-                }],
-                reason: common::reason(),
-            },
-        ],
-    );
-    ids
-}
-
-fn container(kernel: &mut Kernel, tick: u64, id: i64, hold: EntityId) -> Result<(), SubmitError> {
-    let hold = i64::try_from(hold.0).expect("small");
-    let values = [("container", id), ("hold_component", hold)];
-    inject(kernel, tick, "cargo.container.declared", fields(&values)).map(drop)
-}
-
-/// A loading or an unloading, as `(container, station, good, quantity)`.
-type Movement = (i64, i64, i64, i64);
-
-fn movement(kernel: &mut Kernel, tick: u64, name: &str, m: Movement) -> Result<(), SubmitError> {
-    let values = [
-        ("container", m.0),
-        ("station", m.1),
-        ("good", m.2),
-        ("quantity", m.3),
-    ];
-    inject(kernel, tick, name, fields(&values)).map(drop)
-}
-
-fn load(kernel: &mut Kernel, tick: u64, m: Movement) -> Result<(), SubmitError> {
-    movement(kernel, tick, "cargo.container.loaded", m)
-}
-
-fn unload(kernel: &mut Kernel, tick: u64, m: Movement) -> Result<(), SubmitError> {
-    movement(kernel, tick, "cargo.container.unloaded", m)
-}
-
-fn line(station: i64, good: i64, initial_stock: i64) -> Line {
-    Line {
-        station,
-        good,
-        initial_stock,
-        initial_price: 1_000,
-        production: 0,
-        period_ms: 4 * TICK_MS,
-        first_deadline_ms: 4 * TICK_MS,
-        reference_demand: 0,
-        reference_price: 1_000,
-        demand_sensitivity: 0,
-        coverage: 1,
-        price_sensitivity: 0,
-    }
-}
-
-const PORT_A: i64 = 5_002;
-const PORT_B: i64 = 5_003;
+use market_support::{Line, declare, market};
 
 /// CG-T02, CG-I4: one component more or less changes the sum with nothing else written; the
 /// query writes no fact and leaves the state as it was.
@@ -323,14 +66,6 @@ fn cg_t03_each_query_refusal() {
     assert_eq!(ask(11, MASS), Err("vessel_property_absent"));
     assert_eq!(ask(10, MASS), Err("vessel_property_incomplete"));
     assert_eq!(ask(12, PUSH), Err("depassement"));
-}
-
-fn sample(seed: u64, i: u64) -> u64 {
-    philox4x64_10([i, 0, 0, 0], [seed, 11])[0]
-}
-
-fn between(seed: u64, i: u64, low: i64, high: i64) -> i64 {
-    low + i64::try_from(sample(seed, i) % u64::try_from(high - low + 1).unwrap()).unwrap()
 }
 
 /// Two vessels, one per port, four lines whose goods are produced and consumed, then random
@@ -438,6 +173,7 @@ fn cg_t04_and_t05_the_books_balance_and_the_bounds_hold_after_every_fact() {
                     *held = Some(CargoContent {
                         good: f["good"],
                         quantity: f["quantity"],
+                        owner: EntityId(f["station"].unsigned_abs()),
                     });
                     loadings += 1;
                 }
@@ -446,6 +182,7 @@ fn cg_t04_and_t05_the_books_balance_and_the_bounds_hold_after_every_fact() {
                     let named = CargoContent {
                         good: f["good"],
                         quantity: f["quantity"],
+                        owner: EntityId(f["station"].unsigned_abs()),
                     };
                     assert_eq!(held, Some(named));
                     unloadings += 1;

@@ -5,6 +5,7 @@
 mod anchored;
 mod cargo_steps;
 mod common;
+mod credit_steps;
 mod market_steps;
 mod market_support;
 mod orbit_steps;
@@ -74,6 +75,7 @@ enum QueryResult {
     Distance(Result<i64, kernel::SpaceError>),
     Travel(Result<kernel::TravelEstimate, kernel::SpaceError>),
     Property(Result<i64, kernel::CargoError>),
+    Affordable(Result<i64, kernel::CreditError>),
 }
 
 impl Default for KernelWorld {
@@ -787,6 +789,7 @@ impl KernelWorld {
             QueryResult::Distance(result) => result.as_ref().err().map(|r| r.code()),
             QueryResult::Travel(result) => result.as_ref().err().map(|r| r.code()),
             QueryResult::Property(result) => result.as_ref().err().map(|r| r.code()),
+            QueryResult::Affordable(result) => result.as_ref().err().map(|r| r.code()),
         }
     }
 }

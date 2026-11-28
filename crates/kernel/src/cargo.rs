@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::catalog::Catalog;
 use crate::creation::Entities;
+use crate::credit::CONTAINER_PURCHASED;
 use crate::fact::{EntityId, FactPayload};
 use crate::market::{Market, MarketLine, as_pairs};
 use crate::population::Population;
@@ -57,6 +58,7 @@ pub enum CargoError {
     UnitMismatch,
     StockInsufficient,
     ContentMismatch,
+    NotOwner,
     Overflow,
     /// The type definition of the fact lacks a field the component needs.
     MissingField,
@@ -86,17 +88,21 @@ impl CargoError {
             Self::UnitMismatch => "cargo_unit_mismatch",
             Self::StockInsufficient => "cargo_stock_insufficient",
             Self::ContentMismatch => "cargo_content_mismatch",
+            Self::NotOwner => "cargo_not_owner",
             Self::Overflow => "depassement",
             Self::MissingField => "champs_non_conformes",
         }
     }
 }
 
-/// What a container holds: one good, in the indivisible unit of that good.
+/// What a container holds: one good, in the indivisible unit of that good, which belongs to a
+/// station (specs/noyau/credits-et-achats.md, section 3.4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct CargoContent {
     pub good: i64,
     pub quantity: i64,
+    /// The only station that may receive it.
+    pub owner: EntityId,
 }
 
 /// A numbered container, always in a hold.
@@ -246,7 +252,7 @@ impl Cargo {
         }
         match fact.fact.name.as_str() {
             CONTAINER_DECLARED => self.check_declaration(fact, around),
-            CONTAINER_LOADED => self.check_loading(fact, around),
+            CONTAINER_LOADED => self.check_loading(fact, around, "station"),
             CONTAINER_UNLOADED => self.check_unloading(fact, around),
             _ => Ok(()),
         }
@@ -271,11 +277,12 @@ impl Cargo {
     }
 
     /// The container a movement names and the line it moves goods with: the vessel of the hold
-    /// is berthed at the station, which has a line for the good.
+    /// is berthed at the station the field `at` names, which has a line for the good.
     fn movement<'a>(
         &'a self,
         fact: &DeclaredFact,
         around: &Around<'a>,
+        at: &str,
     ) -> Result<(&'a CargoContainer, &'a Component, &'a MarketLine), CargoError> {
         let container = entity(field(fact, "container")?)
             .and_then(|id| self.containers.get(&id))
@@ -284,7 +291,7 @@ impl Cargo {
             .components
             .get(&container.hold)
             .ok_or(CargoError::UnknownHold)?;
-        let (station, good) = (field(fact, "station")?, field(fact, "good")?);
+        let (station, good) = (field(fact, at)?, field(fact, "good")?);
         let berth = around.entities.moored_at(hold.vessel);
         if berth.is_none() || berth != entity(station) {
             return Err(CargoError::NotDocked);
@@ -296,8 +303,15 @@ impl Cargo {
         Ok((container, hold, line))
     }
 
-    fn check_loading(&self, fact: &DeclaredFact, around: &Around) -> Result<(), CargoError> {
-        let (container, hold, line) = self.movement(fact, around)?;
+    /// Whether a container can be filled at the station the field `at` names: the station of a
+    /// loading, the seller of a purchase.
+    pub(crate) fn check_loading(
+        &self,
+        fact: &DeclaredFact,
+        around: &Around,
+        at: &str,
+    ) -> Result<(), CargoError> {
+        let (container, hold, line) = self.movement(fact, around, at)?;
         if container.content.is_some() {
             return Err(CargoError::ContainerNotEmpty);
         }
@@ -319,16 +333,17 @@ impl Cargo {
     }
 
     fn check_unloading(&self, fact: &DeclaredFact, around: &Around) -> Result<(), CargoError> {
-        let (container, _, line) = self.movement(fact, around)?;
-        let named = CargoContent {
-            good: field(fact, "good")?,
-            quantity: field(fact, "quantity")?,
-        };
-        if container.content != Some(named) {
-            return Err(CargoError::ContentMismatch);
+        let (container, _, line) = self.movement(fact, around, "station")?;
+        let (good, quantity) = (field(fact, "good")?, field(fact, "quantity")?);
+        let content = container
+            .content
+            .filter(|content| (content.good, content.quantity) == (good, quantity))
+            .ok_or(CargoError::ContentMismatch)?;
+        if entity(field(fact, "station")?) != Some(content.owner) {
+            return Err(CargoError::NotOwner);
         }
         line.stock
-            .checked_add(named.quantity)
+            .checked_add(quantity)
             .map(drop)
             .ok_or(CargoError::Overflow)
     }
@@ -404,16 +419,23 @@ impl Cargo {
                 content: None,
             };
             self.containers.insert(container, empty);
-        } else if name == CONTAINER_LOADED || name == CONTAINER_UNLOADED {
-            let Some(container) = id("container").and_then(|id| self.containers.get_mut(&id))
-            else {
-                return;
+        } else if let Some(container) = id("container").and_then(|id| self.containers.get_mut(&id))
+        {
+            // A loading leaves the goods to its station, a purchase gives them to the buyer.
+            let owner = match name {
+                CONTAINER_LOADED => id("station"),
+                CONTAINER_PURCHASED => id("buyer"),
+                CONTAINER_UNLOADED => None,
+                _ => return,
             };
             let (Ok(good), Ok(quantity)) = (field(fact, "good"), field(fact, "quantity")) else {
                 return;
             };
-            container.content =
-                (name == CONTAINER_LOADED).then_some(CargoContent { good, quantity });
+            container.content = owner.map(|owner| CargoContent {
+                good,
+                quantity,
+                owner,
+            });
         }
     }
 

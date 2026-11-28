@@ -153,6 +153,11 @@ ORGANISATION	id organisation	!		primary_key	True
 ORGANISATION	nom		1	normal_attribute	False					
 ORGANISATION	type			normal_attribute	False					
 ORGANISATION	id statuts	!	2	foreign_key	False	STATUTS	STATUTS	RÉGIR_ORGANISATION		
+OUVRIR_CAISSE	id lieu	!		primary_foreign_key	True	LIEU	LIEU	OUVRIR_CAISSE		
+OUVRIR_CAISSE	id unité	!		primary_foreign_key	True	UNITÉ	UNITÉ	OUVRIR_CAISSE		
+OUVRIR_CAISSE	solde initial			association_attribute	False			OUVRIR_CAISSE		
+OUVRIR_CAISSE	statut			association_attribute	False			OUVRIR_CAISSE		
+OUVRIR_CAISSE	source			association_attribute	False			OUVRIR_CAISSE		
 PARAMÈTRE_AFFIRMABLE	id paramètre affirmable	!		primary_key	True					
 PARAMÈTRE_AFFIRMABLE	nom			normal_attribute	False					
 PARAMÈTRE_AFFIRMABLE	nature			normal_attribute	False					
@@ -231,6 +236,11 @@ TYPE_DE_VAISSEAU	id type de vaisseau	!		primary_key	True
 TYPE_DE_VAISSEAU	désignation			normal_attribute	False					
 TYPE_D_INTERFACE	id type d interface	!		primary_key	True					
 TYPE_D_INTERFACE	désignation			normal_attribute	False					
+UNITÉ	id unité	!		primary_key	True					
+UNITÉ	désignation			normal_attribute	False					
+UNITÉ	décimales			normal_attribute	False					
+UNITÉ	statut			normal_attribute	False					
+UNITÉ	source			normal_attribute	False					
 VAISSEAU	id vaisseau	!		primary_key	True					
 VAISSEAU	identité permanente			normal_attribute	False					
 VAISSEAU	nom			normal_attribute	False					

@@ -1,7 +1,7 @@
 # language: fr
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9. Origine : specs/noyau/credits-et-achats.md
 # (validée par JF le 2026-11-28). Règles de paiement : docs/decisions/2026-11-28-achats-en-credits.md (DÉCISION DE
-# CONCEPTION, provisoire). Stations, stocks, prix, caisses et vaisseau des exemples : CHOIX FICTIF. Quantités en
+# CONCEPTION, provisoire). Scénarios validés par JF le 2026-11-28. Stations, stocks, prix, caisses et vaisseau des exemples : CHOIX FICTIF. Quantités en
 # kilogrammes, montants en crédits (au millième), prix par kilogramme.
 # La réception d'un achat chez l'acheteuse demande l'arrivée d'un vaisseau : elle sera ajoutée avec le vol.
 
@@ -27,8 +27,8 @@ Fonctionnalité: Achats entre stations en crédits
     Et la caisse de "B1" ouverte avec 10000000 crédits
     Et un caisson "C1" vide dans la soute de "Navette"
 
-  @wip
   Règle: Un achat déplace la marchandise d'un côté et les crédits de l'autre, sans en créer (CA-S1)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Exemple: Stickney achète un caisson de sucre à B1
@@ -56,8 +56,8 @@ Fonctionnalité: Achats entre stations en crédits
       Alors la caisse de "Stickney" contient 92,9 crédits
       Et la caisse de "P1" contient 107,1 crédits
 
-  @wip
   Règle: Une station n'achète que ce que sa caisse permet (CA-S2)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Plan du scénario: La quantité que la caisse permet de payer
@@ -89,8 +89,8 @@ Fonctionnalité: Achats entre stations en crédits
       Et le stock de sucre à "B1" est 228000
       Et le caisson "C1" est vide
 
-  @wip
   Règle: Un achat impossible ne déplace rien (CA-S3)
+    # Validée par JF le 2026-11-28
 
     Exemple: Un prix différent du prix affiché est refusé
       Étant donné la caisse de "Stickney" ouverte avec 10000000 crédits
@@ -117,8 +117,8 @@ Fonctionnalité: Achats entre stations en crédits
       Et la caisse de "B1" contient 10000000 crédits
       Et le stock de sucre à "Stickney" est 5000
 
-  @wip
   Règle: Un caisson ne se décharge que chez la propriétaire de son contenu (CA-S4)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Exemple: Un caisson acheté ne revient pas à la vendeuse

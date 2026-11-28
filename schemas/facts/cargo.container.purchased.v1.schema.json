@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.container.purchased.v1.schema.json",
+  "title": "cargo.container.purchased",
+  "description": "A station buys from another what fills an empty container: goods and payment move together.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container",
+    "seller",
+    "buyer",
+    "good",
+    "quantity",
+    "unit_price"
+  ],
+  "properties": {
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier of the container."
+    },
+    "seller": {
+      "type": "integer",
+      "description": "Entity identifier of the selling station."
+    },
+    "buyer": {
+      "type": "integer",
+      "description": "Entity identifier of the buying station."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "quantity": {
+      "type": "integer",
+      "description": "Quantity bought, in the indivisible unit of the good."
+    },
+    "unit_price": {
+      "type": "integer",
+      "description": "Price the seller displays, in thousandths of a credit per unit of the good."
+    }
+  }
+}

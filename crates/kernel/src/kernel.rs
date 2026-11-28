@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use crate::cargo::{Cargo, CargoContainer, CargoError};
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
+use crate::credit::{Credit, CreditError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
@@ -15,7 +16,7 @@ use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
 use crate::ledger::LedgerRegistry;
-use crate::live::LiveLog;
+use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::population::{Population, PopulationError};
 use crate::protocol::ParamSource;
@@ -58,6 +59,8 @@ pub enum SubmitError {
     Space(SpaceError),
     /// The cargo component refused the fact.
     Cargo(CargoError),
+    /// The credit component refused the fact.
+    Credit(CreditError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -150,6 +153,14 @@ impl GenesisError {
             }
             | Self::Submission {
                 cause: SubmitError::Cargo(error),
+                ..
+            } => Some(error.code()),
+            Self::Definition {
+                cause: DefinitionError::Credit(error),
+                ..
+            }
+            | Self::Submission {
+                cause: SubmitError::Credit(error),
                 ..
             } => Some(error.code()),
             Self::Submission {
@@ -281,10 +292,13 @@ impl Kernel {
                 FactPayload::Declared(line) if Market::is_declaration(&line.fact) => self
                     .open_starting_line(line)
                     .map_err(|cause| GenesisError::Submission { index, cause })?,
-                FactPayload::Declared(container) if Cargo::is_declaration(&container.fact) => self
-                    .record_source(0, Emitter::WorldEngine, container)
-                    .map(drop)
-                    .map_err(|cause| GenesisError::Submission { index, cause })?,
+                FactPayload::Declared(fact)
+                    if Cargo::is_declaration(&fact.fact) || Credit::is_opening(&fact.fact) =>
+                {
+                    self.record_source(0, Emitter::WorldEngine, fact)
+                        .map(drop)
+                        .map_err(|cause| GenesisError::Submission { index, cause })?
+                }
                 _ => return Err(GenesisError::NotAGenesisFact { index }),
             }
         }
@@ -338,6 +352,13 @@ impl Kernel {
             .state()
             .check_cargo(&source)
             .map_err(SubmitError::Cargo)?;
+        self.log
+            .state()
+            .check_credit(&source)
+            .map_err(|refusal| match refusal {
+                CreditRefusal::Credit(error) => SubmitError::Credit(error),
+                CreditRefusal::Cargo(error) => SubmitError::Cargo(error),
+            })?;
         let fact = self
             .log
             .append(tick, None, FactPayload::Declared(source))
@@ -503,6 +524,16 @@ impl Kernel {
                     .cargo
                     .check_definition(&payload, self.catalog())
                     .map_err(DefinitionError::Cargo)?;
+            }
+            FactPayload::LedgerUnitDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .credit
+                    .check_definition(&payload)
+                    .map_err(DefinitionError::Credit)?;
             }
             _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
         }
@@ -921,6 +952,7 @@ impl Kernel {
             | FactPayload::PlaceBodyDeclared { .. }
             | FactPayload::PropertyDefined { .. }
             | FactPayload::EquipmentPropertyDeclared { .. }
+            | FactPayload::LedgerUnitDefined { .. }
             | FactPayload::CohortChildrenLeft { .. }
             | FactPayload::CohortDemographyApplied { .. }
             | FactPayload::CohortDeclared { .. }
@@ -1084,6 +1116,24 @@ impl Kernel {
     /// writes no fact (specs/noyau/cargaison.md, section 3.3).
     pub fn vessel_property(&self, vessel: EntityId, property: &str) -> Result<i64, CargoError> {
         self.log.state().cargo.vessel_property(vessel, property)
+    }
+
+    /// Query: the balance of a station, in thousandths of a credit; `None` without an account.
+    pub fn credit_balance(&self, station: EntityId) -> Option<i64> {
+        self.log.state().credit.balance(station)
+    }
+
+    /// Query: how much of a good `buyer` can pay at the price `seller` displays.
+    pub fn affordable_quantity(
+        &self,
+        buyer: EntityId,
+        seller: EntityId,
+        good: i64,
+    ) -> Result<i64, CreditError> {
+        let state = self.log.state();
+        state
+            .credit
+            .affordable_quantity(buyer, seller, good, &state.market)
     }
 
     /// Query: a declared cargo container.

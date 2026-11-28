@@ -130,3 +130,19 @@ Définies dans `crates/kernel/tests/cargo_steps/mod.rs`. Les motifs de création
 | `la quantité totale de sucre est Q` | stocks des stations plus contenus des caissons |
 | `la soute de V porte N caissons` | requête `containers_in` |
 | `le mouvement de cargaison est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes des achats en crédits (`achats_en_credits.feature`)
+
+Définies dans `crates/kernel/tests/credit_steps/mod.rs`, avec les étapes de la cargaison. Les montants s'écrivent en crédits, au millième au plus (« 15,3 ») ; chaque fait enregistré est vérifié contre son schéma.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `à S un stock de sucre de Q affiché à P crédits` | comme le stock de sucre, avec ce prix affiché |
+| `la caisse de S ouverte avec M crédits` | à la première caisse, motif comptable et unité `credit`, types de faits ; puis `credit.account.opened`, accepté |
+| `l'achat par A de Q de sucre à V dans C au prix de P crédits est enregistré` | `cargo.container.purchased`, accepté (étant donné) ou accepté ou refusé (quand) |
+| `la quantité de sucre que A peut payer à V est demandée` | requête `affordable_quantity` |
+| `la quantité payable est Q` | réponse de la requête |
+| `le contenu du caisson C appartient à S` | requête `cargo_container` |
+| `la caisse de S contient M crédits` | requête `credit_balance` |
+| `le total des crédits est M` | somme des soldes des caisses ouvertes par le scénario |
+| `l'achat est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |

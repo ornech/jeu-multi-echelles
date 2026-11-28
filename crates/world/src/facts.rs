@@ -9,6 +9,7 @@ use kernel::{BOOTSTRAP_REASON, FactPayload};
 use serde_json::{Value, json};
 
 use crate::cargo;
+use crate::credit;
 use crate::error::{Cause, LoadError};
 use crate::market;
 use crate::population;
@@ -420,6 +421,8 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let mut facts = definitions(src, &reason)?;
     facts.extend(market::ledger_reasons(src, &reason)?);
     facts.extend(market::goods(src, &reason)?);
+    // After the ledger reasons, one of which opens the accounts.
+    facts.extend(credit::units(src, &reason)?);
     facts.extend(population::definitions(src, &reason)?);
     facts.extend(market::rules(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.
@@ -430,5 +433,7 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     // After the market, which gives the goods and their units, and after every entity, so that
     // an identifier already taken is refused here.
     facts.extend(cargo::containers(src)?);
+    // After the unit of the accounts and the places that hold them.
+    facts.extend(credit::accounts(src)?);
     Ok(facts)
 }

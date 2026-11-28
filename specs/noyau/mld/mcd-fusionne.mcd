@@ -40,6 +40,7 @@ SYSTÈME_PRÉVU: id système prévu, catégorie de système
 TYPE_AFFIRMABLE: id type de fait, désignation
 TYPE_DE_VAISSEAU: id type de vaisseau, désignation
 TYPE_D_INTERFACE: id type d interface, désignation
+UNITÉ: id unité, désignation, décimales, statut, source
 VAISSEAU: id vaisseau, identité permanente, nom, pavillon
 VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
 VERSION_DE_MODÈLE_DE_ROBOT: id version de modèle de robot, numéro de version
@@ -88,6 +89,7 @@ MOTIF_DE_MORT, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
 MOTIF_DE_NAISSANCE, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
 MULTIPLIER_FIABILITÉ, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 ORBITER, 01 CORPS, 0N CORPS
+OUVRIR_CAISSE, 0N LIEU, 0N UNITÉ: solde initial, statut, source
 PLACER_ORIGINAL, 11 JOURNAL, 01 VAISSEAU
 PORTER_MÉMOIRE, 01 MÉMOIRE, 01 ROBOT
 PORTER_SUR_BIEN, 11 LIGNE_DE_MARCHÉ, 0N BIEN

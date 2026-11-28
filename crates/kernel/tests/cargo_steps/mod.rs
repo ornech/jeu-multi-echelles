@@ -13,7 +13,7 @@ use kernel::{
 use crate::{KernelWorld, QueryResult, assert_conforms_to_schema, common, market_support};
 
 /// Class code of the only good of the scenarios.
-const SUGAR: i64 = 2;
+pub(crate) const SUGAR: i64 = 2;
 /// A deadline no scenario reaches.
 const NEVER_MS: i64 = 1_000_000 * market_support::TICK_MS;
 
@@ -25,15 +25,18 @@ pub struct Cargo {
     models: BTreeMap<String, (String, String)>,
     /// Containers the scenario declared or tried to declare.
     containers: Vec<EntityId>,
+    /// Stations whose account the scenario opened, once the credits are defined.
+    pub(crate) accounts: Vec<EntityId>,
+    pub(crate) credits_open: bool,
     /// Stations with a sugar line.
     stations: Vec<i64>,
     market_open: bool,
     /// Code of the refusal of the last movement, and the size of the log before it.
-    refusal: Option<&'static str>,
-    facts_before: usize,
+    pub(crate) refusal: Option<&'static str>,
+    pub(crate) facts_before: usize,
 }
 
-fn record(world: &mut KernelWorld, fact: FactPayload) {
+pub(crate) fn record(world: &mut KernelWorld, fact: FactPayload) {
     world.record(fact);
     let recorded = world.kernel.fact_log().iter().next_back().expect("a fact");
     assert_conforms_to_schema(recorded);
@@ -115,7 +118,7 @@ fn models(world: &mut KernelWorld, step: &Step) {
 }
 
 /// The place of a station, created once.
-fn station(world: &mut KernelWorld, name: &str) -> EntityId {
+pub(crate) fn station(world: &mut KernelWorld, name: &str) -> EntityId {
     world.ensure_catalog();
     let fresh = !world.ids.contains_key(name);
     let place = world.id_of(name);
@@ -236,7 +239,7 @@ fn inject(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)]) -> Result
 }
 
 /// The fact types, the ledger reasons and the good a market line and its cargo need.
-fn open_market(world: &mut KernelWorld) {
+pub(crate) fn open_market(world: &mut KernelWorld) {
     if world.cargo.market_open {
         return;
     }
@@ -273,13 +276,18 @@ fn open_market(world: &mut KernelWorld) {
 
 #[given(expr = "à {string} un stock de sucre de {int}")]
 fn sugar_stock(world: &mut KernelWorld, name: String, quantity: i64) {
+    sugar_line(world, name, quantity, 1_000);
+}
+
+/// A sugar line that never reaches a deadline, at a displayed price.
+pub(crate) fn sugar_line(world: &mut KernelWorld, name: String, quantity: i64, price: i64) {
     let place = i64::try_from(station(world, &name).0).expect("a small identifier");
     open_market(world);
     let line = market_support::Line {
         station: place,
         good: SUGAR,
         initial_stock: quantity,
-        initial_price: 1_000,
+        initial_price: price,
         production: 0,
         period_ms: market_support::TICK_MS,
         first_deadline_ms: NEVER_MS,
@@ -294,7 +302,7 @@ fn sugar_stock(world: &mut KernelWorld, name: String, quantity: i64) {
     world.cargo.stations.push(place);
 }
 
-fn number(world: &mut KernelWorld, name: &str) -> i64 {
+pub(crate) fn number(world: &mut KernelWorld, name: &str) -> i64 {
     i64::try_from(world.id_of(name).0).expect("a small identifier")
 }
 
@@ -312,11 +320,12 @@ fn declare(world: &mut KernelWorld, container: &str, model: &str, vessel: &str) 
 }
 
 /// Injects a cargo fact and keeps the refusal, if any.
-fn attempt(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)]) {
+pub(crate) fn attempt(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)]) {
     world.cargo.facts_before = world.kernel.fact_log().len();
     world.cargo.refusal = match inject(world, name, fields) {
         Ok(()) => None,
         Err(SubmitError::Cargo(refusal)) => Some(refusal.code()),
+        Err(SubmitError::Credit(refusal)) => Some(refusal.code()),
         Err(other) => panic!("{name}: {other:?}"),
     };
 }
@@ -335,7 +344,7 @@ fn movement(world: &mut KernelWorld, name: &str, container: &str, station: &str,
     );
 }
 
-fn accepted(world: &KernelWorld) {
+pub(crate) fn accepted(world: &KernelWorld) {
     assert_eq!(world.cargo.refusal, None, "the setup fact was refused");
 }
 
@@ -375,6 +384,7 @@ fn empty_containers(world: &mut KernelWorld, count: u32, vessel: String) {
     }
 }
 
+#[given(expr = "le chargement de {int} de sucre dans {string} à {string} est enregistré")]
 #[when(expr = "le chargement de {int} de sucre dans {string} à {string} est enregistré")]
 fn loading(world: &mut KernelWorld, quantity: i64, container: String, station: String) {
     movement(
@@ -423,7 +433,7 @@ fn property_value(world: &mut KernelWorld, expected: i64) {
     }
 }
 
-fn stock(world: &KernelWorld, station: i64) -> i64 {
+pub(crate) fn stock(world: &KernelWorld, station: i64) -> i64 {
     market_support::market(&world.kernel)
         .line(station, SUGAR)
         .expect("a sugar line")
@@ -436,7 +446,7 @@ fn stock_is(world: &mut KernelWorld, station: String, expected: i64) {
     assert_eq!(stock(world, station), expected);
 }
 
-fn content(world: &mut KernelWorld, container: &str) -> Option<CargoContent> {
+pub(crate) fn content(world: &mut KernelWorld, container: &str) -> Option<CargoContent> {
     let id = world.id_of(container);
     world
         .kernel
@@ -447,11 +457,8 @@ fn content(world: &mut KernelWorld, container: &str) -> Option<CargoContent> {
 
 #[then(expr = "le caisson {string} contient {int} de sucre")]
 fn container_holds(world: &mut KernelWorld, container: String, quantity: i64) {
-    let expected = CargoContent {
-        good: SUGAR,
-        quantity,
-    };
-    assert_eq!(content(world, &container), Some(expected));
+    let found = content(world, &container).map(|c| (c.good, c.quantity));
+    assert_eq!(found, Some((SUGAR, quantity)));
 }
 
 #[then(expr = "le caisson {string} est vide")]

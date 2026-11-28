@@ -15,6 +15,7 @@ use serde::Serialize;
 use crate::cargo::{self, Cargo, CargoError};
 use crate::catalog::{Catalog, DefinitionError};
 use crate::creation::Entities;
+use crate::credit::{Credit, CreditError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::journal::{Hash, verify_chain_from};
@@ -30,6 +31,24 @@ use crate::space::Space;
 use crate::time::{TickDuration, WorldTime};
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
+
+/// Which component refused a credit fact: a purchase is also a loading.
+pub(crate) enum CreditRefusal {
+    Credit(CreditError),
+    Cargo(CargoError),
+}
+
+impl From<CreditError> for CreditRefusal {
+    fn from(error: CreditError) -> Self {
+        Self::Credit(error)
+    }
+}
+
+impl From<CargoError> for CreditRefusal {
+    fn from(error: CargoError) -> Self {
+        Self::Cargo(error)
+    }
+}
 
 /// Where a fact stands in the log, whatever facts around it are deleted: its tick and its
 /// order number in the tick.
@@ -74,6 +93,8 @@ pub(crate) struct LiveState {
     pub(crate) space: Space,
     #[serde(skip_serializing_if = "Cargo::is_unused")]
     pub(crate) cargo: Cargo,
+    #[serde(skip_serializing_if = "Credit::is_unused")]
+    pub(crate) credit: Credit,
     /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
     /// orders two refusals.
     recorded: usize,
@@ -106,6 +127,7 @@ impl LiveState {
         self.population.follow(fact);
         self.space.follow(fact.payload());
         self.cargo.follow(fact.payload());
+        self.credit.follow(fact.payload());
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }
@@ -141,12 +163,30 @@ impl LiveState {
 
     /// Whether the cargo component accepts a fact not yet recorded.
     pub(crate) fn check_cargo(&self, fact: &DeclaredFact) -> Result<(), CargoError> {
-        let around = cargo::Around {
+        self.cargo.check(fact, &self.around_cargo())
+    }
+
+    /// Whether the account of a station can be opened, or a purchase made: the parties, then
+    /// the loading at the seller, then the payment (specs/noyau/credits-et-achats.md, 3.6).
+    pub(crate) fn check_credit(&self, fact: &DeclaredFact) -> Result<(), CreditRefusal> {
+        if Credit::is_opening(&fact.fact) {
+            self.credit
+                .check_opening(fact, &self.entities, &self.catalog)?;
+        } else if Credit::is_purchase(&fact.fact) {
+            self.credit.check_parties(fact)?;
+            self.cargo
+                .check_loading(fact, &self.around_cargo(), "seller")?;
+            self.credit.check_payment(fact, &self.market)?;
+        }
+        Ok(())
+    }
+
+    fn around_cargo(&self) -> cargo::Around<'_> {
+        cargo::Around {
             entities: &self.entities,
             market: &self.market,
             population: &self.population,
-        };
-        self.cargo.check(fact, &around)
+        }
     }
 
     /// Whether the population component accepts a fact not yet recorded.
@@ -568,6 +608,7 @@ mod probe {
                 ("population", live.population == replayed.population),
                 ("space", live.space == replayed.space),
                 ("containers", live.cargo == replayed.cargo),
+                ("accounts", live.credit == replayed.credit),
                 ("intents", live.intents == replayed.intents),
                 ("logbooks", live.logbooks == replayed.logbooks),
                 ("rules", rules == Rulebook::from_facts(self.facts.iter())),

@@ -45,6 +45,14 @@ pub fn cargo_types() -> Vec<FactTypeDefinition> {
     .collect()
 }
 
+/// The fact types of the credits, which a world with accounts adds to those of the cargo.
+pub fn credit_types() -> Vec<FactTypeDefinition> {
+    ["credit.account.opened", "cargo.container.purchased"]
+        .iter()
+        .map(|name| fact_type(name))
+        .collect()
+}
+
 fn fact_type(name: &str) -> FactTypeDefinition {
     let schema = repository_file(&format!("schemas/facts/{name}.v1.schema.json"));
     rule_loader::load_fact_type(&schema).expect("loadable schema")

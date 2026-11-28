@@ -14,6 +14,7 @@ use serde::Serialize;
 
 use crate::cargo::CargoError;
 use crate::creation::{Entities, EntityKind};
+use crate::credit::CreditError;
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
 use crate::fact_log::FactLogError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
@@ -69,6 +70,8 @@ pub enum DefinitionError {
     Space(SpaceError),
     /// A property definition or declaration was refused.
     Cargo(CargoError),
+    /// A unit definition was refused.
+    Credit(CreditError),
     Log(FactLogError),
 }
 

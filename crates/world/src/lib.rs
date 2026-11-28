@@ -5,6 +5,7 @@
 
 mod cargo;
 mod constraints;
+mod credit;
 mod error;
 mod facts;
 mod market;

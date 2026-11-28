@@ -46,6 +46,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["designation", "classe_spectrale", "contenir_reserve"],
     ),
     ("bien", &["code", "designation", "unite"]),
+    ("caisse", &["solde_initial", "statut", "source"]),
     ("caisson", &["ranger"]),
     ("categorie_d_entree", &["designation"]),
     (
@@ -220,6 +221,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "pavillon",
         ],
     ),
+    ("unite", &["designation", "decimales", "statut", "source"]),
     ("valeur_sourcee", &["valeur", "unite", "statut", "source"]),
     (
         "version_de_modele_de_robot",

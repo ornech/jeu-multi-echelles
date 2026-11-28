@@ -7,6 +7,7 @@ use alloc::string::{String, ToString};
 use serde::{Serialize, Serializer};
 
 use crate::cargo::{CONTAINER_LOADED, CONTAINER_UNLOADED};
+use crate::credit::CONTAINER_PURCHASED;
 use crate::fact::{Fact, FactPayload};
 use crate::ledger::LedgerRegistry;
 use crate::population::Population;
@@ -379,13 +380,19 @@ impl Market {
                 })?;
             }
             // A transfer between the line and a container: it creates and destroys nothing.
-            moved @ (CONTAINER_LOADED | CONTAINER_UNLOADED) => {
+            moved @ (CONTAINER_LOADED | CONTAINER_UNLOADED | CONTAINER_PURCHASED) => {
                 let quantity = field(fact, "quantity")?;
-                self.change(line_key(fact)?, |line| {
-                    let stock = if moved == CONTAINER_LOADED {
-                        line.stock.checked_sub(quantity)
-                    } else {
+                // The goods of a purchase leave the line of the seller.
+                let key = if moved == CONTAINER_PURCHASED {
+                    (field(fact, "seller")?, field(fact, "good")?)
+                } else {
+                    line_key(fact)?
+                };
+                self.change(key, |line| {
+                    let stock = if moved == CONTAINER_UNLOADED {
                         line.stock.checked_add(quantity)
+                    } else {
+                        line.stock.checked_sub(quantity)
                     };
                     line.stock = stock.ok_or(MarketError::Overflow)?;
                     Ok(())

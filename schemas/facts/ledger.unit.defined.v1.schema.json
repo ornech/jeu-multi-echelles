@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/ledger.unit.defined.v1.schema.json",
+  "title": "ledger.unit.defined",
+  "description": "Definition of a unit the ledger counts.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "unit",
+    "designation",
+    "decimals",
+    "reason"
+  ],
+  "properties": {
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the unit."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "decimals": {
+      "type": "integer",
+      "description": "Display scale: decimals of the unit an indivisible amount stands for."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

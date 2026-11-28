@@ -44,6 +44,19 @@ create table monde."bien" (
   unique ("code")
 );
 
+create table monde."caisse" (
+  "rang" bigint not null check ("rang" >= 0),
+  "lieu" bigint not null check ("lieu" >= 0),
+  "unite" text not null check (length("unite") > 0),
+  "solde_initial" bigint not null check ("solde_initial" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("lieu", "unite"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("lieu")
+);
+
 create table monde."caisson" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -560,6 +573,19 @@ create table monde."type_de_vaisseau" (
   unique ("rang")
 );
 
+create table monde."unite" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "decimales" bigint not null check ("decimales" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("decimales" <= 18)
+);
+
 create table monde."vaisseau" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -624,6 +650,12 @@ alter table monde."annotation" add foreign key ("rediger_annotation")
 
 alter table monde."asteroide" add foreign key ("contenir_reserve")
   references monde."valeur_sourcee" ("id") deferrable initially deferred;
+
+alter table monde."caisse" add foreign key ("lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."caisse" add foreign key ("unite")
+  references monde."unite" ("id") deferrable initially deferred;
 
 alter table monde."caisson" add foreign key ("ranger")
   references monde."composant" ("id") deferrable initially deferred;

@@ -629,6 +629,22 @@ Statut : provisoire, introduits avec `specs/noyau/cargaison.md` (validée par JF
 | propriété déclarée (valeur qu'un modèle d'équipement donne à une propriété) | `DeclaredProperty` |
 | agrégation (façon de déduire la propriété d'un ensemble de celles de ses parties) | `Aggregation` |
 
+## Crédits et achats
+
+Statut : provisoire, introduits avec `specs/noyau/credits-et-achats.md` (validée par JF le 2026-11-28). La caisse d'une station est un compte de crédits (`CreditAccount`).
+
+| Français | Anglais |
+| --- | --- |
+| unités, caisses et soldes d'une région (état tenu par le composant) | `Credit` |
+| caisse (compte de crédits d'une station) | `credit account` |
+| solde d'une caisse, en millièmes de crédit | `balance` |
+| solde initial (crédits créés à l'ouverture d'une caisse) | `initial balance` |
+| unité du grand livre (unité comptée, avec ses décimales affichées) | `ledger unit` |
+| achat (contenu d'un caisson payé à la station vendeuse par la station acheteuse) | `Purchase` |
+| acheteuse, vendeuse | `buyer`, `seller` |
+| propriétaire d'un contenu (station au stock de laquelle ce contenu peut revenir) | `owner` |
+| quantité payable (ce que le solde de l'acheteuse permet de payer au prix affiché) | `affordable quantity` |
+
 ## Population
 
 Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.

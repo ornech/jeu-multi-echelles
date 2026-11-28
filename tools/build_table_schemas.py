@@ -34,13 +34,15 @@ CATALOGUE_TABLES = {
     "PARAMÈTRE_AFFIRMABLE", "PARAMÈTRE_DE_MESSAGE", "RÈGLE_DE_CONSIGNATION", "SYSTÈME_PRÉVU",
     "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
-    "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "DÉCLARER",
+    "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "DÉCLARER", "UNITÉ",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
     ("EMPORTER", "quantité"),
     ("PROPRIÉTÉ", "exigée"),
     ("DÉCLARER", "valeur"),
+    ("UNITÉ", "décimales"),
+    ("OUVRIR_CAISSE", "solde initial"),
     ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
@@ -93,7 +95,7 @@ NAME_REFERENCES = {
     ("CATÉGORIE_DE_POPULATION", "DÉFINIR"): "organisation",
 }
 # Tables dont le fichier ne porte pas le nom de la relation du MLD.
-TABLE_NAMES = {"CONSOMMER": "consommation_par_habitant"}
+TABLE_NAMES = {"CONSOMMER": "consommation_par_habitant", "OUVRIR_CAISSE": "caisse"}
 
 # Statuts d'une valeur du monde (CLAUDE.md).
 STATUSES = [
@@ -144,6 +146,7 @@ MARKET_VALUES = [
 CONSTRAINTS = {
     "asteroide": required("designation", "classe_spectrale"),
     "bien": [*required("code", "designation", "unite"), columns_rule("unique", "code")],
+    "caisse": [*required("solde_initial"), SOURCED, columns_rule("unique", "lieu")],
     "categorie_d_entree": required("designation"),
     "categorie_de_population": [
         *required("code", "designation"),
@@ -224,6 +227,7 @@ CONSTRAINTS = {
         columns_rule("exactly_one", "posseder_par_organisation", "posseder_par_personnage"),
         pair("differs", "amarrer", "constituer_lieu"),
     ],
+    "unite": [*required("designation", "decimales"), SOURCED, bound("at_most", "decimales", 18)],
     "valeur_sourcee": [*required("valeur", "unite"), SOURCED],
     "version_de_modele_de_robot": [
         *required("numero_de_version"), columns_rule("unique", "versionner", "numero_de_version"),

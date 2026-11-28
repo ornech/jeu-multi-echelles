@@ -12,6 +12,7 @@ mod canonical;
 mod cargo;
 mod catalog;
 mod creation;
+mod credit;
 mod demography;
 mod entity;
 mod entry;
@@ -41,6 +42,7 @@ pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
+pub use credit::{Credit, CreditError};
 pub use entity::{
     AllocError, BlockAllocator, ComponentTable, EntityError, EntityState, IdBlock, LifecycleError,
     ReasonId, RegionAllocator, RegionEntities, Tombstone, entity_id_from_u128,

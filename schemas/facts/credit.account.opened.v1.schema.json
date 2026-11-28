@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/credit.account.opened.v1.schema.json",
+  "title": "credit.account.opened",
+  "description": "The account of a station is opened with its starting balance.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "station",
+    "initial_balance"
+  ],
+  "properties": {
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "initial_balance": {
+      "type": "integer",
+      "description": "Starting balance, in the indivisible unit of the credit."
+    }
+  }
+}

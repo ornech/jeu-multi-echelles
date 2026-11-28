@@ -238,6 +238,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "place.body.declared",
     "catalog.property.defined",
     "equipment.property.declared",
+    "ledger.unit.defined",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -436,6 +437,13 @@ pub enum FactPayload {
         ledger_reason: String,
         designation: String,
         direction: LedgerDirection,
+        reason: String,
+    },
+    /// `ledger.unit.defined` v1: a unit the ledger counts, with its display scale.
+    LedgerUnitDefined {
+        unit: String,
+        designation: String,
+        decimals: i64,
         reason: String,
     },
     /// `market.good.defined` v1: `good` is the class code market facts carry.
@@ -868,6 +876,13 @@ enum FactPayloadByType {
         required: bool,
         reason: String,
     },
+    #[serde(rename = "ledger.unit.defined")]
+    LedgerUnitDefined {
+        unit: String,
+        designation: String,
+        decimals: i64,
+        reason: String,
+    },
     #[serde(rename = "equipment.property.declared")]
     EquipmentPropertyDeclared {
         equipment_model: String,
@@ -1088,6 +1103,7 @@ impl FactPayload {
             FactPayload::PlaceBodyDeclared { .. } => "place.body.declared",
             FactPayload::PropertyDefined { .. } => "catalog.property.defined",
             FactPayload::EquipmentPropertyDeclared { .. } => "equipment.property.declared",
+            FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
             FactPayload::CohortChildrenLeft { .. } => "cohort.children.left",
             FactPayload::CohortDemographyApplied { .. } => "cohort.demography.applied",
@@ -1169,7 +1185,8 @@ impl FactPayload {
             | FactPayload::PopulationDemographyDefined { reason, .. }
             | FactPayload::SpaceBodyDefined { reason, .. }
             | FactPayload::PropertyDefined { reason, .. }
-            | FactPayload::EquipmentPropertyDeclared { reason, .. } => Some(reason),
+            | FactPayload::EquipmentPropertyDeclared { reason, .. }
+            | FactPayload::LedgerUnitDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1208,6 +1225,7 @@ impl FactPayload {
                 | FactPayload::SpaceBodyDefined { .. }
                 | FactPayload::PropertyDefined { .. }
                 | FactPayload::EquipmentPropertyDeclared { .. }
+                | FactPayload::LedgerUnitDefined { .. }
         )
     }
 
