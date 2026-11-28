@@ -1,9 +1,9 @@
 # Décision : cargaison, service de ravitaillement et seconde station
 
 - **Date** : 2026-11-28
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Concerne** : `2026-11-28-cadrage-du-transport.md` (questions ouvertes de la section 5) ; `2026-11-27-minimum-vital-des-stations.md` (proposée)
-- **Origine** : réponses de JF du 2026-11-28 à des questions fermées ; rédaction de Claude
+- **Origine** : réponses de JF du 2026-11-28 à des questions fermées ; rédaction de Claude ; acceptée par JF le 2026-11-28
 
 Le calibrage du cargo témoin est dans `specs/noyau/calibrage-du-cargo-temoin.md` et n'est pas repris ici.
 
