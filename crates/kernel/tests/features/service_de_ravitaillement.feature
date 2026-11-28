@@ -7,7 +7,7 @@
 # provisoire). Stations, stocks, consommations, prix et caisses des exemples : CHOIX FICTIF. Les quantités et les ticks
 # attendus sont calculés hors du noyau. Chaque station consomme une période à l'échéance du tick 1 ; la réserve normale
 # vaut la consommation par période multipliée par la couverture. Marchandises et carburant en kilogrammes, prix en
-# crédits par kilogramme, un tick par minute. JF ajoute la marque de validation après relecture.
+# crédits par kilogramme, un tick par minute. Scénarios validés par JF le 2026-11-28.
 
 Fonctionnalité: Service de ravitaillement
   Un cargo conduit par un personnage non joueur fait circuler sans joueur les marchandises entre deux stations.
@@ -60,6 +60,7 @@ Fonctionnalité: Service de ravitaillement
     Et 4 caissons vides dans la soute de "Aube"
 
   Règle: Un porteur charge quand l'autre station manque d'au moins le seuil, tous biens réunis (RS-S1)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -95,6 +96,7 @@ Fonctionnalité: Service de ravitaillement
       Et "Aube" est à quai à "B1"
 
   Règle: Un porteur va à vide chercher la marchandise quand elle est à l'autre station (RS-S2)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -135,6 +137,7 @@ Fonctionnalité: Service de ravitaillement
       Et "Aube" est à quai à "B1"
 
   Règle: Chaque caisson reçoit le bien qui manque le plus, sans entamer la réserve de la vendeuse (RS-S3)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -174,6 +177,7 @@ Fonctionnalité: Service de ravitaillement
       Et le stock de textile à "B1" est 20000
 
   Règle: Un porteur ne charge que ce que l'acheteuse peut payer, et part chercher des recettes pour elle si elle ne peut rien payer (RS-S4)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -228,6 +232,7 @@ Fonctionnalité: Service de ravitaillement
       Et "Aube" est à quai à "B1"
 
   Règle: À l'arrivée, la marchandise entre dans le stock de l'acheteuse, caisson par caisson (RS-S5)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -261,6 +266,7 @@ Fonctionnalité: Service de ravitaillement
       Et la quantité totale de sucre est 85000
 
   Règle: Un porteur fait le plein et repart sans intervention (RS-S6)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 5000 kg
