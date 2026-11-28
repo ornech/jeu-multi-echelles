@@ -64,6 +64,11 @@ func _draw() -> void:
 		color.a = settings.orbit_alpha
 		for strip in MapView.orbit_strips(state, size, id, _lines[id][1]):
 			draw_polyline(strip, color, 1.0)
+	var track: Dictionary = settings.track
+	for found in MapView.tracks(state, size):
+		for part in [["travelled", track.travelled_color], ["remaining", track.remaining_color]]:
+			for strip in found[part[0]]:
+				draw_polyline(strip, Color(part[1]), track.width_px)
 	var markers: Array = MapView.markers(state, size)
 	# Back to front, so that the front marker is drawn last.
 	for index in range(markers.size() - 1, -1, -1):
@@ -83,7 +88,7 @@ func _draw() -> void:
 func scale_text(bar: Dictionary) -> String:
 	return texts.text(SCALE_KEYS[bar.unit], {
 		"value": Distances.grouped(bar.value),
-		"body": Listing.display_name(state.model, texts, state.selected_id),
+		"body": state.centre_name(texts),
 	})
 
 

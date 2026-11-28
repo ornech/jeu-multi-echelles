@@ -12,7 +12,7 @@ use crate::credit::{Credit, CreditError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::flight::{Flight, FlightError, VesselState};
+use crate::flight::{Flight, FlightError, FlightProgress, VesselState};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
@@ -1230,6 +1230,19 @@ impl Kernel {
         state
             .flight
             .position(vessel, time_ms, &state.around_flight())
+    }
+
+    /// Query: the progress of the flight of a vessel at a time of its current state; `None`
+    /// when it flies none (specs/noyau/carte-vaisseaux-en-mouvement.md, section 3.1).
+    pub fn flight_progress(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+    ) -> Result<Option<FlightProgress>, FlightError> {
+        let state = self.log.state();
+        state
+            .flight
+            .progress(vessel, time_ms, &state.around_flight())
     }
 
     /// Query: the balance of a station, in thousandths of a credit; `None` without an account.

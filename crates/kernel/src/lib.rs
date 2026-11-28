@@ -58,7 +58,7 @@ pub use fact::{
     PlannedEquipment, PlannedSystem, ProtocolLine, ProtocolParam, SystemSpec,
 };
 pub use fact_log::{FactLog, FactLogError};
-pub use flight::{Flight, FlightError, VesselState};
+pub use flight::{Flight, FlightError, FlightProgress, VesselState};
 pub use intent::{Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};

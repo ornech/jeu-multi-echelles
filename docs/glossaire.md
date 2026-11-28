@@ -582,6 +582,17 @@ Statut : provisoire, introduits avec `specs/noyau/positions-orbitales.md` (valid
 | bascule (instant d'un vol où la poussée change de direction) | `switch instant` |
 | trajectoire (positions et vitesses d'un vol, avant et après la bascule) | `trajectory` |
 
+## Vaisseaux en mouvement
+
+Statut : provisoire, introduits avec `specs/noyau/carte-vaisseaux-en-mouvement.md` (validée par JF le 2026-11-28).
+
+| Français | Anglais |
+| --- | --- |
+| progression d'un vol (heures, points et mouvement d'un vaisseau en vol à une heure) | `flight progress` |
+| trajet dessiné (ligne brisée qui joint les points d'un vol) | `flight track` |
+| étape d'escale (départ, arrivée, amarrage, déchargement, chargement, plein, panne) | `call step` |
+| suivi (caméra qui garde un vaisseau au centre) | `follow` |
+
 ## Affichage de la carte
 
 Statut : provisoire, introduits avec `specs/noyau/carte-affichage.md`. Outil de développement, hors du noyau.

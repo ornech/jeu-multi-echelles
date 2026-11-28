@@ -1,6 +1,7 @@
 extends VBoxContainer
-## The fact feed: every fact of the history, filtered by category and by date. A
-## click places the map at the instant of the fact.
+## The fact feed: every fact of the history, filtered by category, by date and,
+## on demand, by the selected station or vessel. A click places the map at the
+## instant of the fact.
 
 ## A fact was chosen: the map must be drawn again.
 signal chosen
@@ -21,6 +22,8 @@ var uncheck_all: Button
 var from_edit: LineEdit
 var to_edit: LineEdit
 var date_error: Label
+## Keeps to the facts of the selected station or vessel.
+var chosen_box: CheckBox
 var list: ItemList
 ## Index in the history of the fact of each row.
 var rows := PackedInt32Array()
@@ -30,6 +33,8 @@ var _times := PackedInt64Array()
 var _hidden := {}
 var _from := EARLIEST
 var _to := LATEST
+## Key of the object the list keeps to; empty when it keeps to none.
+var _kept := ""
 
 
 func _init(map_state: RefCounted, map_texts: RefCounted) -> void:
@@ -64,6 +69,12 @@ func _init(map_state: RefCounted, map_texts: RefCounted) -> void:
 	to_edit = _date_field(dates, "ui.to")
 	date_error = Label.new()
 	add_child(date_error)
+	chosen_box = CheckBox.new()
+	chosen_box.text = texts.text("ui.chosen_only")
+	chosen_box.toggled.connect(func(kept: bool) -> void:
+		state.chosen_only = kept
+		refresh())
+	add_child(chosen_box)
 	list = ItemList.new()
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list.item_clicked.connect(_on_clicked)
@@ -72,7 +83,9 @@ func _init(map_state: RefCounted, map_texts: RefCounted) -> void:
 
 
 func fill() -> void:
-	rows = History.filtered(state.history, _hidden, _from, _to)
+	_kept = _wanted()
+	rows = History.filtered(state.history, _hidden, _from, _to,
+			{} if _kept.is_empty() else History.subject(state))
 	list.clear()
 	_times.clear()
 	marked = -1
@@ -84,8 +97,17 @@ func fill() -> void:
 	refresh()
 
 
-## Marks the last fact at the displayed date or before.
+func _wanted() -> String:
+	var keeps: bool = state.chosen_only and not History.subject(state).is_empty()
+	return state.selected_object if keeps else ""
+
+
+## Follows the selection, then marks the last fact at the displayed date or before.
 func refresh() -> void:
+	chosen_box.disabled = History.subject(state).is_empty()
+	if _wanted() != _kept:
+		fill()
+		return
 	var row := History.last_at(_times, History.time_of(state, state.jd))
 	if state.selected_fact < 0:
 		list.deselect_all()

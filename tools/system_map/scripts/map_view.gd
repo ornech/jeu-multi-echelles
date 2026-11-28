@@ -5,6 +5,8 @@ extends RefCounted
 ## view is ecliptic north (+z). No display node here.
 
 const World := preload("res://scripts/world.gd")
+const History := preload("res://scripts/history.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 
 static func camera(state: RefCounted, size: Vector2) -> Dictionary:
@@ -76,7 +78,7 @@ static func markers(state: RefCounted, size: Vector2) -> Array:
 	var view := camera(state, size)
 	var margin: float = state.settings.camera.screen_margin_px
 	var area := Rect2(Vector2.ZERO, size).grow(margin)
-	var centre: PackedFloat64Array = state.position(state.selected_id)
+	var centre: PackedFloat64Array = state.centre()
 	var symbols: Array = []
 	var discs: Array = []
 	var by_type := {}
@@ -181,7 +183,7 @@ static func pick(front_first: Array, point: Vector2) -> String:
 ## Bodies whose orbit is drawn in a view of the given size.
 static func orbit_ids(state: RefCounted, size: Vector2) -> Array:
 	var view := camera(state, size)
-	var centre: PackedFloat64Array = state.position(state.selected_id)
+	var centre: PackedFloat64Array = state.centre()
 	return state.choice().ids.filter(func(id: String) -> bool:
 		var body: Dictionary = state.model.bodies[id]
 		if not body.has("orbit") or not state.shown_types[body.type]:
@@ -224,7 +226,7 @@ static func segments(state: RefCounted, id: String, size: Vector2) -> int:
 	if state.is_small(id) and id != state.selected_id:
 		most = settings.small_body_orbit_points
 	var view := camera(state, size)
-	var extent := _orbit_extent(state, view, state.position(state.selected_id), id)
+	var extent := _orbit_extent(state, view, state.centre(), id)
 	if extent.depth <= extent.reach:
 		return most
 	var radius_px: float = view.focal * extent.reach / (extent.depth - extent.reach)
@@ -238,11 +240,42 @@ static func segments(state: RefCounted, id: String, size: Vector2) -> int:
 ## local is the line relative to the central body (Orbit.line).
 static func orbit_strips(state: RefCounted, size: Vector2, id: String,
 		local: PackedFloat64Array) -> Array[PackedVector2Array]:
-	var view := camera(state, size)
-	var centre: PackedFloat64Array = state.position(state.selected_id)
+	var centre: PackedFloat64Array = state.centre()
 	var parent: PackedFloat64Array = state.position(state.model.bodies[id].centre)
-	var offset := PackedFloat64Array([
-		parent[0] - centre[0], parent[1] - centre[1], parent[2] - centre[2]])
+	return _strips(state, camera(state, size), local, PackedFloat64Array([
+		parent[0] - centre[0], parent[1] - centre[1], parent[2] - centre[2]]))
+
+
+## Screen strips of the track of each vessel in flight, split at the vessel:
+## {"id", "travelled", "remaining"}.
+static func tracks(state: RefCounted, size: Vector2) -> Array:
+	var found: Array = []
+	if not state.show_world or state.history.is_empty():
+		return found
+	var view := camera(state, size)
+	var centre: PackedFloat64Array = state.centre()
+	var offset := PackedFloat64Array([-centre[0], -centre[1], -centre[2]])
+	var time := History.time_of(state, state.jd)
+	for key in state.world.keys:
+		if state.world.entries[key].kind != "vessel":
+			continue
+		var at := Traffic.situation(state.history, int(key.get_slice(":", 1)), time)
+		if at.kind != "flying":
+			continue
+		var track := Traffic.track(state, at.flight, time)
+		if track.is_empty():
+			continue
+		found.append({"id": key,
+				"travelled": _strips(state, view, track.travelled, offset),
+				"remaining": _strips(state, view, track.remaining, offset)})
+	return found
+
+
+## Screen strips of a line of points (flat x, y, z) once moved by an offset to be
+## relative to the centre, cut at the near plane and around the view.
+static func _strips(state: RefCounted, view: Dictionary, local: PackedFloat64Array,
+		offset: PackedFloat64Array) -> Array[PackedVector2Array]:
+	var size: Vector2 = view.size
 	var area := Rect2(Vector2.ZERO, size).grow(state.settings.camera.screen_margin_px)
 	var strips: Array[PackedVector2Array] = []
 	var strip := PackedVector2Array()

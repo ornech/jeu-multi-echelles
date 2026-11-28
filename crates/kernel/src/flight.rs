@@ -127,6 +127,29 @@ pub enum VesselState {
     Adrift,
 }
 
+/// How a vessel in flight is getting on
+/// (specs/noyau/carte-vaisseaux-en-mouvement.md, section 3.1). Times are world times.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlightProgress {
+    pub origin: EntityId,
+    pub destination: EntityId,
+    pub departure_ms: i64,
+    /// When the thrust changes direction.
+    pub switch_at_ms: i64,
+    /// Planned arrival.
+    pub arrival_ms: i64,
+    /// When the vessel arrives, or runs dry.
+    pub end_ms: i64,
+    pub runs_dry: bool,
+    pub departure_point: OrbitalPoint,
+    /// Where the vessel is to arrive, in the common plane.
+    pub arrival_point: OrbitalPoint,
+    /// Where the vessel is at the time asked about, or at the end when that is past.
+    pub position: OrbitalPoint,
+    /// (x, y) in mm/s, at the same time.
+    pub velocity_mm_s: (i64, i64),
+}
+
 /// A flight under way: what its departure fixed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Trip {
@@ -762,6 +785,35 @@ impl Flight {
             }
             _ => self.tank(vessel),
         })
+    }
+
+    /// The progress of the flight of a vessel at `time_ms`; `None` when it flies none.
+    pub(crate) fn progress(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+        around: &Around,
+    ) -> Result<Option<FlightProgress>, FlightError> {
+        let vessel = self.asked(vessel, time_ms, around)?;
+        let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
+            return Ok(None);
+        };
+        let (position, velocity_mm_s) = trip.at(time_ms.min(trip.end_ms))?;
+        let trajectory = &trip.trajectory;
+        let arrival_ms = trip.departure_ms + trajectory.duration_ms;
+        Ok(Some(FlightProgress {
+            origin: trip.origin,
+            destination: trip.destination,
+            departure_ms: trip.departure_ms,
+            switch_at_ms: trip.departure_ms + trajectory.switch_ms,
+            arrival_ms,
+            end_ms: trip.end_ms,
+            runs_dry: trip.runs_dry,
+            departure_point: trip.at(trip.departure_ms)?.0,
+            arrival_point: trip.at(arrival_ms)?.0,
+            position,
+            velocity_mm_s,
+        }))
     }
 
     /// Where a vessel stands at `time_ms`, in the common plane.

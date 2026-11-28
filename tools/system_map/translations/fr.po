@@ -959,3 +959,111 @@ msgstr "opérationnel"
 
 msgid "flag.libre"
 msgstr "libre"
+
+msgid "ui.chosen_only"
+msgstr "objet choisi seulement"
+
+msgid "ui.previous_departure"
+msgstr "départ précédent"
+
+msgid "ui.next_departure"
+msgstr "départ suivant"
+
+msgid "dashboard.in_flight"
+msgstr "En vol"
+
+msgid "dashboard.arrived"
+msgstr "Arrivé : {station}, pas encore amarré"
+
+msgid "dashboard.adrift"
+msgstr "À la dérive : aucun marqueur sur la carte"
+
+msgid "dashboard.flight"
+msgstr "Vol"
+
+msgid "dashboard.flight_from"
+msgstr "Parti de : {station}, le {date} à {time}"
+
+msgid "dashboard.flight_to"
+msgstr "Destination : {station}"
+
+msgid "dashboard.speed"
+msgstr "Vitesse : {value} km/s"
+
+msgid "dashboard.switch"
+msgstr "Bascule : le {date} à {time}"
+
+msgid "dashboard.arrival"
+msgstr "Arrivée : le {date} à {time}"
+
+msgid "dashboard.failure"
+msgstr "Panne sèche : le {date} à {time}"
+
+msgid "dashboard.straight_distance"
+msgstr "Distance à vol d'oiseau jusqu'au point d'arrivée : {value} km"
+
+msgid "dashboard.steps"
+msgstr "Étapes"
+
+msgid "dashboard.no_step"
+msgstr "Aucune étape"
+
+msgid "dashboard.docking_note"
+msgstr "amarrage immédiat, sans contrôle d'approche (provisoire)"
+
+msgid "format.step_parts"
+msgstr "{first} · {next}"
+
+msgid "step.depart"
+msgstr "départ"
+
+msgid "step.arrivee"
+msgstr "arrivée"
+
+msgid "step.amarrage"
+msgstr "amarrage"
+
+msgid "step.dechargement"
+msgstr "déchargement"
+
+msgid "step.chargement"
+msgstr "chargement"
+
+msgid "step.plein"
+msgstr "plein"
+
+msgid "step.panne"
+msgstr "panne sèche"
+
+msgid "simplification.bodies_not_avoided"
+msgstr "trajectoire d'un vol"
+
+msgid "value.bodies_not_avoided"
+msgstr "les astres sont ignorés et peuvent être traversés ; remplacée par le contournement"
+
+msgid "simplification.central_gravity_ignored"
+msgstr "gravité"
+
+msgid "value.central_gravity_ignored"
+msgstr "la gravité du corps central est ignorée ; remplacée par une trajectoire sous gravité"
+
+msgid "simplification.constant_acceleration"
+msgstr "poussée"
+
+msgid "value.constant_acceleration"
+msgstr "réglée à tout instant, pivotement à la bascule sans durée ; remplacée par un profil de manœuvres"
+
+msgid "simplification.instant_docking"
+msgstr "amarrage"
+
+msgid "value.instant_docking"
+msgstr "immédiat, sans contrôle ; remplacée par la machine d'approche"
+
+msgid "simplification.surface_landing_ignored"
+msgstr "sol d'un corps central"
+
+msgid "value.surface_landing_ignored"
+msgstr "atterrissage, décollage, atmosphère et pesanteur ignorés ; remplacée par des phases de descente et de montée"
+
+msgid "refusal.history_flight_points"
+msgstr "Histoire non affichée : le vol parti au temps {time} a ses points de départ et d'arrivée confondus."

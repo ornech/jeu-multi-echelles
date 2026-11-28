@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::EntityId;
 use crate::cargo::{CargoContainer, CargoError};
 use crate::fact::Fact;
-use crate::flight::{FlightError, VesselState};
+use crate::flight::{FlightError, FlightProgress, VesselState};
 use crate::live::LiveState;
 use crate::snapshot::{ApplyError, RegionState};
 
@@ -31,6 +31,17 @@ impl Replay {
     /// Query: the fuel on board at a time of the current state of a vessel.
     pub fn fuel_on_board(&self, vessel: EntityId, time_ms: i64) -> Result<i64, FlightError> {
         self.0.flight.fuel(vessel, time_ms, &self.0.around_flight())
+    }
+
+    /// Query: the progress of the flight of a vessel at a time of its current state.
+    pub fn flight_progress(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+    ) -> Result<Option<FlightProgress>, FlightError> {
+        self.0
+            .flight
+            .progress(vessel, time_ms, &self.0.around_flight())
     }
 
     /// Query: the value of a property for a vessel.

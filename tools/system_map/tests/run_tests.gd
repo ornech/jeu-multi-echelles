@@ -17,6 +17,7 @@ const Main := preload("res://scripts/main.gd")
 const History := preload("res://scripts/history.gd")
 const HistoryLoader := preload("res://scripts/history_loader.gd")
 const Detail := preload("res://scripts/detail.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 const SMALL_TYPES := [
 	"asteroid", "near_earth_asteroid", "comet", "jupiter_trojan", "trans_neptunian",
@@ -36,6 +37,8 @@ const TESTS := [
 	"test_dashboard_panel", "test_vessel_dashboard", "test_docked_click",
 	"test_tiers", "test_reach", "test_kept_budget", "test_computed_positions",
 	"test_always_kept", "test_detail_mention", "test_estimated_size",
+	"test_traffic_refusals", "test_traffic_places", "test_tracks", "test_follow",
+	"test_chosen_facts", "test_departure_buttons", "test_flight_tiles", "test_step_labels",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -650,7 +653,7 @@ func test_texts() -> bool:
 	expect(files.size() > 5, "scripts not found")
 	var key := RegEx.create_from_string(
 			"^(ui|label|group|refusal|type|format|filter|distance|value|simplification|body|window"
-			+ "|category|fact|fact_category|tab|dashboard)"
+			+ "|category|fact|fact_category|tab|dashboard|step)"
 			+ "\\.[a-z0-9_.]*[a-z0-9_]$")
 	var words := RegEx.create_from_string("[A-Za-zÀ-ÿ]{2,}\\s+[A-Za-zÀ-ÿ]{2,}")
 	var accented := RegEx.create_from_string("[^\\x00-\\x7F]")
@@ -1451,7 +1454,7 @@ func test_history_refusals() -> bool:
 	await _history_refused(_write_raw("{\n\"faits\": ,\n}"), "refusal.history_unreadable",
 			{"path": ""})
 	var data := _history_data()
-	for version in [1, 3]:
+	for version in [2, 4]:
 		data.version_format = version
 		await _history_refused(_write(data), "refusal.history_version",
 				{"version": float(version)})
@@ -1626,7 +1629,7 @@ func test_vessel_dashboard() -> bool:
 			if each.t_ms <= at:
 				point = each
 		var keys: Array = app.dashboard.shown.map(func(tile: Dictionary) -> String: return tile.key)
-		expect(keys == ["header", "fuel", "cargo", "characteristics", "systems",
+		expect(keys == ["header", "steps", "fuel", "cargo", "characteristics", "systems",
 				"simplifications"], "tiles: %s" % [keys])
 		var header: Array = ["Zz Barque", "ZZ-9 · zz_type", "Propriétaire : Zz Owner",
 				"Pavillon : libre"]
@@ -1730,6 +1733,725 @@ func test_docked_click() -> bool:
 	return true
 
 
+# VM-T04
+func test_traffic_refusals() -> bool:
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	data.version_format = 2
+	await _traffic_refused(data, "refusal.history_version", {"version": 2.0})
+	var flight := [["vaisseaux", 0, "vols", 0]]
+	var point: Array = [["vaisseaux", 0, "vols", 0, "points", 3]]
+	var step := [["faits", 0, "etape"]]
+	var fields := [
+		[["vaisseaux", 0], "vols", null, "vaisseaux"],
+		[["vaisseaux", 0], "vols", [1], "vaisseaux"],
+		[["faits", 0], "vaisseau", "zz", "faits"],
+		[flight[0], "depart_ms", null, "vols"], [flight[0], "bascule_ms", "zz", "vols"],
+		[flight[0], "arrivee_ms", null, "vols"], [flight[0], "fin_ms", 1.5, "vols"],
+		[flight[0], "origine", null, "vols"], [flight[0], "destination", null, "vols"],
+		[flight[0], "panne", 0, "vols"], [flight[0], "point_depart", null, "vols"],
+		[flight[0], "point_arrivee", {"x_m": 1}, "vols"], [flight[0], "points", [], "vols"],
+		[point[0], "x_m", null, "vols.points"], [point[0], "t_ms", null, "vols.points"],
+		[point[0], "vy_mm_s", "zz", "vols.points"],
+		[step[0], "genre", "zz", "etape"], [step[0], "quantite", 1.5, "etape"],
+		[["faits", 0], "etape", 3, "etape"],
+	]
+	for case in fields:
+		data = _traffic_data()
+		_damage(data, case[0], case[1], case[2])
+		await _traffic_refused(data, "refusal.history_field", {"field": case[3]})
+	for case in [[flight[0], "origine", "station"], [flight[0], "destination", "station"],
+			[step[0], "station", "station"], [step[0], "bien", "good"]]:
+		data = _traffic_data()
+		_damage(data, case[0], case[1], 77)
+		await _traffic_refused(data, "refusal.history_unknown_" + case[2], {"id": 77})
+	var day := History.DAY_MS
+	var end: int = _traffic_data().fin_ms
+	var first: Dictionary = _traffic_data().vaisseaux[0].vols[0]
+	var times := [
+		[flight[0], "depart_ms", -1],
+		[["vaisseaux", 0, "vols", 1], "depart_ms", first.depart_ms],
+		[["vaisseaux", 0, "vols", 1], "depart_ms", end + 1],
+		[flight[0], "bascule_ms", first.depart_ms - 1],
+		[flight[0], "bascule_ms", first.arrivee_ms + 1],
+		[flight[0], "fin_ms", first.arrivee_ms + 1],
+		[flight[0], "fin_ms", first.depart_ms - 1],
+		[point[0], "t_ms", first.depart_ms],
+		[["vaisseaux", 0, "vols", 0, "points", 0], "t_ms", first.depart_ms - 1],
+		[["vaisseaux", 0, "vols", 0, "points", 16], "t_ms", first.fin_ms + day],
+	]
+	for case in times:
+		data = _traffic_data()
+		_damage(data, case[0], case[1], case[2])
+		await _traffic_refused(data, "refusal.history_time", {"time": case[2]})
+	# A point after the end of the history, in a flight that passes it.
+	data = _traffic_data()
+	data.vaisseaux[2].vols[-1].points[-1].t_ms = end + 1
+	await _traffic_refused(data, "refusal.history_time", {"time": end + 1})
+	data = _traffic_data()
+	data.vaisseaux[0].vols[0].point_arrivee = data.vaisseaux[0].vols[0].point_depart
+	await _traffic_refused(data, "refusal.history_flight_points",
+			{"time": first.depart_ms})
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# VM-T05
+func test_traffic_places() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 20261129
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	var state: RefCounted = app.state
+	var size: Vector2 = app.canvas.size
+	var row_px: float = state.settings.world_row_px
+	var seen := {}
+	var instants: Array = []
+	for vessel in data.vaisseaux:
+		for flight in vessel.vols:
+			instants.append_array([flight.depart_ms, flight.fin_ms])
+	for draw in 160:
+		var at: int = instants[draw] if draw < instants.size() \
+				else _random_time(random, -History.DAY_MS, data.fin_ms + History.DAY_MS)
+		at = mini(at, data.fin_ms) if draw < instants.size() else at
+		state.jd = History.jd_of(state, at)
+		var markers: Array = MapView.markers(state, size)
+		var there := {}
+		var flying: Array = []
+		for vessel in data.vaisseaux:
+			var id := "vessel:%d" % vessel.id
+			var expected := _expected_place(data, vessel, at)
+			seen[expected.kind] = true
+			var marker := _marker(markers, id)
+			if expected.kind in ["absent", "outside"]:
+				expect(marker.is_empty(), "%s shown at %d" % [id, at])
+			elif expected.kind == "flying":
+				var wanted := _projected(_expected_point(data, expected.flight, at))
+				expect(not marker.is_empty() and marker.position.distance_to(wanted) < 0.01,
+						"%s off its track at %d: %s instead of %s"
+						% [id, at, marker.get("position"), wanted])
+				flying.append(markers.find(marker))
+				if at == expected.flight.depart_ms:
+					var body: String = _station_body(expected.flight.origine)
+					expect(marker.position.distance_to(_projected(state.position(body))) < 0.01,
+							"%s does not leave from the marker of %s" % [id, body])
+			else:
+				there.get_or_add(expected.station, []).append(vessel.id)
+		# A vessel in flight is in front of every other marker.
+		for index in flying:
+			expect(index < flying.size(), "a vessel in flight behind at %d" % at)
+		for station in there:
+			var base := _marker(markers, "station:%d" % station)
+			var ids: Array = there[station]
+			ids.sort()
+			for index in ids.size():
+				var marker := _marker(markers, "vessel:%d" % ids[index])
+				var wanted: Vector2 = base.position + Vector2(0, (index + 1) * row_px)
+				expect(not marker.is_empty() and marker.position.distance_to(wanted) < 0.01,
+						"vessel %d not under station %d at %d" % [ids[index], station, at])
+		for station in [2, 3, 5]:
+			expect(not _marker(markers, "station:%d" % station).is_empty(),
+					"station %d lost at %d" % [station, at])
+	for kind in ["docked", "flying", "arrived", "absent", "outside"]:
+		expect(seen.has(kind), "never drawn: " + kind)
+	# The track ends on the marker of the destination when the vessel arrives there.
+	for vessel in data.vaisseaux:
+		for flight in vessel.vols:
+			if flight.panne or flight.arrivee_ms > data.fin_ms:
+				continue
+			state.jd = History.jd_of(state, flight.arrivee_ms - 1)
+			var found: Array = MapView.tracks(state, size).filter(
+					func(each: Dictionary) -> bool: return each.id == "vessel:%d" % vessel.id)
+			var body: String = _station_body(flight.destination)
+			var last: Vector2 = found[0].remaining[-1][-1]
+			expect(last.distance_to(_projected(state.position(body))) < 0.01,
+					"the track of %d does not end on %s: %s" % [vessel.id, body, last])
+			state.jd = History.jd_of(state, flight.depart_ms)
+			found = MapView.tracks(state, size).filter(
+					func(each: Dictionary) -> bool: return each.id == "vessel:%d" % vessel.id)
+			var start: Vector2 = found[0].travelled[0][0] if not found[0].travelled.is_empty() \
+					else found[0].remaining[0][0]
+			body = _station_body(flight.origine)
+			expect(start.distance_to(_projected(state.position(body))) < 0.01,
+					"the track of %d does not start on %s: %s" % [vessel.id, body, start])
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# VM-T06
+func test_tracks() -> bool:
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	var state: RefCounted = app.state
+	var size: Vector2 = app.canvas.size
+	state.jd = History.jd_of(state, int(5.4 * History.DAY_MS))
+	app._refresh()
+	var tracks: Array = MapView.tracks(state, size)
+	var ids: Array = tracks.map(func(each: Dictionary) -> String: return each.id)
+	ids.sort()
+	expect(ids == ["vessel:4", "vessel:6"], "tracks: %s" % [ids])
+	var markers: Array = MapView.markers(state, size)
+	for track in tracks:
+		var marker := _marker(markers, track.id)
+		expect(not track.travelled.is_empty() and not track.remaining.is_empty()
+				and track.travelled[-1][-1].distance_to(marker.position) < 0.01
+				and track.remaining[0][0].distance_to(marker.position) < 0.01,
+				"the track of %s is not split at its marker" % track.id)
+		var points := 0
+		for part in ["travelled", "remaining"]:
+			for strip in track[part]:
+				points += strip.size()
+		expect(points > 17, "a track of %d points" % points)
+	await process_frame
+	await process_frame
+	app.filters.world.button_pressed = false
+	expect(MapView.tracks(state, size).is_empty()
+			and _marker(MapView.markers(state, size), "vessel:6").is_empty(),
+			"the filter leaves vessels or tracks")
+	app.filters.world.button_pressed = true
+	_click(_marker(MapView.markers(state, size), "vessel:6").position, false)
+	expect(state.selected_object == "vessel:6" and not app.dashboard.tile("flight").is_empty(),
+			"the vessel in flight is not selected: " + state.selected_object)
+	state.jd = History.jd_of(state, 9 * History.DAY_MS)
+	expect(MapView.tracks(state, size).is_empty(), "a track without a flight")
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# VM-T07
+func test_follow() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 77
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	var state: RefCounted = app.state
+	var size: Vector2 = app.canvas.size
+	# Chosen in flight, the vessel is at the centre and its whole track is seen.
+	state.jd = History.jd_of(state, 3 * History.DAY_MS)
+	app._refresh()
+	_click_row("vessel:9", false)
+	_expect_followed(data, 3 * History.DAY_MS)
+	var track: Dictionary = MapView.tracks(state, size)[0]
+	for part in ["travelled", "remaining"]:
+		for strip in track[part]:
+			for point in strip:
+				expect(Rect2(Vector2.ZERO, size).has_point(point), "the track leaves: %s" % point)
+	var seen := {}
+	for draw in 100:
+		var at := _random_time(random, 0, data.fin_ms)
+		state.jd = History.jd_of(state, at)
+		if draw % 7 == 0:
+			state.zoom(random.randi_range(-3, 3))
+		if draw % 5 == 0:
+			state.rotate(random.randi_range(-60, 60), random.randi_range(-30, 30))
+		var kept: Array = [state.yaw_deg, state.pitch_deg]
+		app._refresh()
+		expect([state.yaw_deg, state.pitch_deg] == kept, "following turns the view")
+		seen[_expect_followed(data, at)] = true
+	expect(seen.has("docked") and seen.has("flying"), "followed only %s" % [seen.keys()])
+	# The playback follows too.
+	state.jd = History.jd_of(state, int(1.99 * History.DAY_MS))
+	app._refresh()
+	app.speed_slider.value = state.settings.playback.max_speed_exponent
+	app.play_button.pressed.emit()
+	for frame in 5:
+		app._process(0.01)
+		_expect_followed(data, History.time_of(state, state.jd))
+	app.play_button.pressed.emit()
+	# Another selection ends it.
+	for other in [["station:3", "zz_rock"], ["zz_beta", "zz_beta"]]:
+		_click_row("vessel:9", false)
+		_click_row(other[0], false)
+		for at in [3, 4, 16]:
+			state.jd = History.jd_of(state, at * History.DAY_MS)
+			app._refresh()
+			expect(state.selected_id == other[1], "still following after " + other[0])
+			_expect_centred(other[1])
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# VM-T08
+func test_chosen_facts() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 88
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	var state: RefCounted = app.state
+	var feed: Control = app.feed
+	var box: CheckBox = feed.chosen_box
+	expect(box.disabled and box.text == texts.text("ui.chosen_only"), "the box without an object")
+	box.button_pressed = true
+	expect(feed.list.item_count == data.faits.size(), "the box has an effect without an object")
+	var opening := Calendar.to_jd(Calendar.parse(state.date_text()))
+	var seen := 0
+	for draw in 80:
+		var key: String = ["station:2", "station:5", "vessel:9", "vessel:6",
+				"zz_alpha"][random.randi_range(0, 4)]
+		_click_row(key, false)
+		box.button_pressed = random.randf() < 0.7
+		var hidden := {}
+		for category in feed.categories:
+			var shown := random.randf() < 0.75
+			feed.categories[category].button_pressed = shown
+			if not shown:
+				hidden[category] = true
+		var day := random.randi_range(0, 20)
+		feed.from_edit.text = "" if random.randf() < 0.5 \
+				else Calendar.format(Calendar.from_jd(opening + day))
+		feed.from_edit.text_submitted.emit(feed.from_edit.text)
+		var object := key.contains(":")
+		var expected: Array = []
+		for index in data.faits.size():
+			var fact: Dictionary = data.faits[index]
+			if hidden.has(fact.type.get_slice(".", 0)):
+				continue
+			if feed.from_edit.text != "" and floorf(float(fact.t_ms) / History.DAY_MS) < day:
+				continue
+			if box.button_pressed and object:
+				var id := int(key.get_slice(":", 1))
+				var field := "station" if key.begins_with("station") else "vaisseau"
+				if fact.get(field) != id:
+					continue
+			expected.append(index)
+		expect(box.disabled != object, "the box of " + key)
+		expect(Array(feed.rows) == expected and feed.list.item_count == expected.size(),
+				"%s, box %s: %s instead of %s" % [key, box.button_pressed, feed.rows, expected])
+		if object and box.button_pressed and not expected.is_empty():
+			seen += 1
+			var row := random.randi_range(0, expected.size() - 1)
+			feed.list.item_clicked.emit(row, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+			expect(state.selected_object == key, "a click moves the selection from " + key)
+			expect(History.time_of(state, state.jd) == data.faits[expected[row]].t_ms,
+					"a click without the date")
+	expect(seen > 10, "too few clicks drawn: %d" % seen)
+	# Unchecked, a click selects the station of the fact.
+	feed.check_all.pressed.emit()
+	feed.from_edit.text = ""
+	feed.from_edit.text_submitted.emit("")
+	_click_row("vessel:9", false)
+	box.button_pressed = false
+	feed.list.item_clicked.emit(1, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	expect(state.selected_object == "station:%d" % data.faits[1].station, "not selected")
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# VM-T09
+func test_departure_buttons() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 99
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	var state: RefCounted = app.state
+	_click_row("vessel:9", false)
+	var departures: Array = data.vaisseaux[0].vols.map(
+			func(flight: Dictionary) -> int: return flight.depart_ms)
+	for draw in 60:
+		var at := _random_time(random, 0, data.fin_ms)
+		if draw < departures.size():
+			at = departures[draw]
+		state.jd = History.jd_of(state, at)
+		app._refresh()
+		var side := draw % 2
+		var wanted := -1
+		for departure in departures:
+			if side == 0 and departure < at:
+				wanted = departure
+			if side == 1 and departure > at and wanted < 0:
+				wanted = departure
+		var button: Button = app.dashboard.tile("steps").buttons[side]
+		expect(button.text == texts.text(
+				["ui.previous_departure", "ui.next_departure"][side]), button.text)
+		expect(button.disabled == (wanted < 0), "button %d at %d" % [side, at])
+		if wanted < 0:
+			continue
+		state.playing = true
+		button.pressed.emit()
+		await process_frame
+		expect(not state.playing and History.time_of(state, state.jd) == wanted,
+				"from %d to %d instead of %d" % [at, History.time_of(state, state.jd), wanted])
+		expect(state.selected_object == "vessel:9", "the selection moved")
+		_expect_followed(data, wanted)
+	# From one end to the other by the buttons alone.
+	state.jd = History.jd_of(state, 0)
+	app._refresh()
+	for departure in departures:
+		app.dashboard.tile("steps").buttons[1].pressed.emit()
+		await process_frame
+		expect(History.time_of(state, state.jd) == departure, "missed %d" % departure)
+	expect(app.dashboard.tile("steps").buttons[1].disabled, "a departure after the last")
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# VM-T10
+func test_flight_tiles() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 1010
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	var state: RefCounted = app.state
+	var names := {2: "Zz Quai", 3: "Zz Depot", 5: "Zz Phare", 8: "Zz Away"}
+	var seen := {}
+	for draw in 180:
+		var vessel: Dictionary = data.vaisseaux[draw % 3]
+		var key := "vessel:%d" % vessel.id
+		if state.selected_object != key:
+			_click_row(key, false)
+		var at := _random_time(random, 0, data.fin_ms)
+		state.jd = History.jd_of(state, at)
+		app._refresh()
+		var expected := _expected_place(data, vessel, at)
+		seen[expected.kind] = true
+		var flight_tile := _tile_texts("flight")
+		expect(flight_tile.is_empty() != (expected.kind == "flying"),
+				"flight tile of %s at %d, %s" % [key, at, expected.kind])
+		var header: Array = _tile_texts("header")
+		var simplified := _tile_texts("simplifications").any(func(line: String) -> bool:
+			return line.contains(texts.text("value.bodies_not_avoided")))
+		expect(simplified == (expected.kind == "flying"), "simplifications at %d" % at)
+		match expected.kind:
+			"docked":
+				expect(header.has("À quai : %s" % names[expected.station]), str(header))
+			"flying":
+				expect(header.has("En vol"), str(header))
+				var flight: Dictionary = expected.flight
+				var motion := _expected_motion(flight, at)
+				var left := History.date_and_time(state, flight.depart_ms)
+				var wanted: Array = ["Vol",
+					"Parti de : %s, le %s à %s" % [names[int(flight.origine)], left[0], left[1]],
+					"Vitesse : %s km/s" % History.thousandths(
+							roundi(Vector2(motion[2], motion[3]).length() / 1000.0))]
+				if flight.bascule_ms <= flight.fin_ms:
+					var switch := History.date_and_time(state, flight.bascule_ms)
+					wanted.append("Bascule : le %s à %s" % switch)
+				var over := History.date_and_time(state, flight.fin_ms)
+				wanted.append(("Panne sèche" if flight.panne else "Arrivée")
+						+ " : le %s à %s" % over)
+				wanted.append("Distance à vol d'oiseau jusqu'au point d'arrivée : %s km"
+						% History.whole(roundi(Vector2(
+						flight.point_arrivee.x_m - motion[0],
+						flight.point_arrivee.y_m - motion[1]).length() / 1000.0)))
+				wanted.append("Destination : %s" % names[int(flight.destination)])
+				expect(flight_tile == wanted, "at %d: %s instead of %s" % [at, flight_tile, wanted])
+				for term in ["central_gravity_ignored", "constant_acceleration",
+						"instant_docking", "surface_landing_ignored", "place_at_body_centre"]:
+					expect(_tile_texts("simplifications").any(func(line: String) -> bool:
+						return line.contains(texts.text("value." + term))), "missing " + term)
+			"arrived":
+				expect(header.has("Arrivé : %s, pas encore amarré" % names[expected.station]),
+						str(header))
+			"absent":
+				expect(header.has("À la dérive : aucun marqueur sur la carte"), str(header))
+		var steps: Array = []
+		for fact in data.faits:
+			if fact.t_ms <= at and fact.get("vaisseau") == vessel.id and fact.has("etape"):
+				steps.push_front(_expected_step(state, names, fact))
+		seen["many"] = seen.get("many", false) or steps.size() > 12
+		steps = steps.slice(0, 12)
+		if steps.is_empty():
+			steps = ["Aucune étape"]
+		var wanted_steps: Array = ["Étapes"] + steps + [
+				"amarrage immédiat, sans contrôle d'approche (provisoire)",
+				"départ précédent", "départ suivant"]
+		expect(_tile_texts("steps") == wanted_steps,
+				"steps at %d: %s instead of %s" % [at, _tile_texts("steps"), wanted_steps])
+	for kind in ["docked", "flying", "arrived", "absent", "many"]:
+		expect(seen.get(kind, false), "never drawn: " + kind)
+	# The destination is selected by a click; outside the history, nothing is told.
+	_click_row("vessel:9", false)
+	state.jd = History.jd_of(state, 3 * History.DAY_MS)
+	app._refresh()
+	app.dashboard.tile("flight").buttons[0].pressed.emit()
+	await process_frame
+	expect(state.selected_object == "station:5", "destination: " + state.selected_object)
+	_click_row("vessel:9", false)
+	state.jd = History.jd_of(state, data.fin_ms + History.DAY_MS)
+	app._refresh()
+	expect(app.dashboard.tile("flight").is_empty()
+			and _tile_texts("steps")[1] == texts.text("value.outside_history"),
+			"outside: %s" % [_tile_texts("steps")])
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# VM-T11
+func test_step_labels() -> bool:
+	var labels := {}
+	for kind in HistoryLoader.STEP_KINDS:
+		expect(texts.has("step." + kind), "no label for " + kind)
+		labels[texts.text("step." + kind)] = kind
+	expect(labels.size() == 7, "labels: %s" % [labels.keys()])
+	world_file = _write(_traffic_world())
+	var data := _traffic_data()
+	await _open_traffic(data)
+	var state: RefCounted = app.state
+	var found := {}
+	for vessel in data.vaisseaux:
+		_click_row("vessel:%d" % vessel.id, false)
+		for fact in data.faits:
+			state.jd = History.jd_of(state, fact.t_ms)
+			app._refresh()
+			for row in _tile_texts("steps"):
+				for label in labels:
+					if row.contains(" · " + label):
+						found[labels[label]] = true
+	expect(found.size() == 7, "kinds shown: %s" % [found.keys()])
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# --- Vessels in motion ---
+
+## Two moons of one planet, on tilted orbits.
+func _traffic_view() -> Dictionary:
+	var view := _view_data()
+	view.corps.append(_satellite("zz_second", "zz_alpha",
+			_orbit(3000, 70, 0.0, 30.0, 40.0)))
+	_body(view, "zz_moon").orbit.i_deg = 10.0
+	return view
+
+
+func _traffic_world() -> Dictionary:
+	var world := _world_data()
+	world.stations.append({"id": 5, "nom": "Zz Phare", "corps": "zz_second"})
+	world.vaisseaux.append(
+			{"id": 6, "nom": "Zz Drifter", "immatriculation": "ZZ-6", "station": 2})
+	return world
+
+
+func _open_traffic(data: Dictionary) -> void:
+	history_file = _write(data)
+	await _open(_traffic_view())
+	expect(not app.history_label.visible, "history refused: " + app.history_label.text)
+
+
+func _traffic_refused(data: Dictionary, key: String, args: Dictionary) -> void:
+	await _history_refused(_write(data), key, args, _traffic_view(), 6)
+
+
+## Vessel 9 flies twice between the moons; vessel 6 runs dry on its way to the
+## asteroid; vessel 4 waits to moor, then leaves past the end of the history.
+func _traffic_data() -> Dictionary:
+	var day := History.DAY_MS
+	var data := _history_data()
+	data.stations.append({"id": 5, "nom": "Zz Phare"})
+	var nine := _vessel(9, "Zz Barque", [
+		_vessel_point(0, 2, 12000, []), _vessel_point(2 * day, null, 11000, []),
+		_vessel_point(4 * day, 5, 9000, []), _vessel_point(15 * day, null, 8000, []),
+		_vessel_point(17 * day, 2, 7000, []),
+	])
+	nine.vols = [_flight_row(2, 5, 2 * day, 3 * day, 4 * day, 4 * day),
+			_flight_row(5, 2, 15 * day, 16 * day + 1000, 17 * day, 17 * day)]
+	var six := _vessel(6, "Zz Drifter", [
+		_vessel_point(0, 2, 500, []), _vessel_point(5 * day, null, 400, []),
+	])
+	six.vols = [_flight_row(2, 3, 5 * day, 7 * day, 8 * day, 6 * day)]
+	six.vols[0].panne = true
+	var four := _vessel(4, "Zz Canot", [
+		_vessel_point(0, 2, 900, []), _vessel_point(5 * day, null, 800, []),
+		_vessel_point(7 * day, 3, 700, []), _vessel_point(28 * day, null, 600, []),
+	])
+	four.vols = [_flight_row(2, 3, 5 * day, 5 * day + day / 2, 6 * day, 6 * day),
+			_flight_row(3, 5, 28 * day, 31 * day, 32 * day, 32 * day, data.fin_ms)]
+	data.vaisseaux = [nine, six, four]
+	var facts: Array = [
+		_step_fact(2 * day, "depart", 9, 2),
+		_step_fact(4 * day, "arrivee", 9, 5),
+		_step_fact(4 * day, "amarrage", 9, 5),
+		_step_fact(4 * day, "dechargement", 9, 5, 1, 1500),
+		_step_fact(5 * day, "depart", 6, 2),
+		_step_fact(5 * day, "depart", 4, 2),
+		_step_fact(6 * day, "panne", 6, null),
+		_step_fact(6 * day, "arrivee", 4, 3),
+		_step_fact(7 * day, "amarrage", 4, 3),
+		_step_fact(8 * day, "chargement", 9, 5, 2, 800),
+	]
+	for index in 14:
+		facts.append(_step_fact((9 * day) + index * 3600000, "plein", 9, 5, null, 100 + index))
+	var other := _fact(12 * day, "zzz.vessel.thing", 5)
+	other.vaisseau = 9
+	facts.append(other)
+	facts.append(_fact(13 * day, "yyy.station.thing", 2))
+	facts.append_array([
+		_step_fact(15 * day, "depart", 9, 5),
+		_step_fact(17 * day, "arrivee", 9, 2),
+		_step_fact(28 * day, "depart", 4, 3),
+	])
+	data.faits = facts
+	return data
+
+
+func _step_fact(time: int, kind: String, vessel: int, station: Variant, good: Variant = null,
+		quantity: Variant = null) -> Dictionary:
+	var fact := _fact(time, "zzz.step." + kind, station)
+	fact.vaisseau = vessel
+	fact.etape = {"genre": kind, "station": station}
+	if good != null:
+		fact.etape.bien = good
+	if quantity != null:
+		fact.etape.quantite = quantity
+	return fact
+
+
+## A flight on a bent line of the kernel plane, with 16 equal intervals and the
+## switch, up to its end or the end of the history.
+func _flight_row(origin: int, destination: int, departure: int, switch: int, arrival: int,
+		end: int, history_end := -1) -> Dictionary:
+	var last := end if history_end < 0 else mini(end, history_end)
+	var times: Array = []
+	for index in 17:
+		times.append(departure + (last - departure) * index / 16)
+	if switch <= last and not switch in times:
+		times.append(switch)
+	times.sort()
+	var from := Vector2i(1000000, -2000000)
+	var to := Vector2i(9000000, 4000000)
+	var points: Array = times.map(func(time: int) -> Dictionary:
+		var share := float(time - departure) / (arrival - departure)
+		var bulge := sin(PI * share)
+		return {"t_ms": time,
+				"x_m": roundi(lerpf(from.x, to.x, share) - 1500000.0 * bulge),
+				"y_m": roundi(lerpf(from.y, to.y, share) + 2000000.0 * bulge),
+				"vx_mm_s": 1000000 + roundi(3000000.0 * share),
+				"vy_mm_s": -500000 + roundi(900000.0 * bulge)})
+	return {"depart_ms": departure, "bascule_ms": switch, "arrivee_ms": arrival, "fin_ms": end,
+			"origine": origin, "destination": destination, "panne": false,
+			"point_depart": {"x_m": from.x, "y_m": from.y},
+			"point_arrivee": {"x_m": to.x, "y_m": to.y}, "points": points}
+
+
+## What the table of the specification says of a vessel of the fixture at a time.
+func _expected_place(data: Dictionary, vessel: Dictionary, time: int) -> Dictionary:
+	if time < 0 or time > data.fin_ms:
+		return {"kind": "outside"}
+	var station: Variant = null
+	for point in vessel.points:
+		if point.t_ms <= time:
+			station = point.station
+	if station != null:
+		return {"kind": "docked", "station": station}
+	var flight := {}
+	for each in vessel.vols:
+		if each.depart_ms <= time:
+			flight = each
+	if time < flight.fin_ms:
+		return {"kind": "flying", "flight": flight}
+	if flight.panne:
+		return {"kind": "absent"}
+	return {"kind": "arrived", "station": flight.destination}
+
+
+## Position and velocity between two points of a flight, on straight lines.
+func _expected_motion(flight: Dictionary, time: int) -> Array:
+	var before: Dictionary = flight.points[0]
+	var after: Dictionary = flight.points[0]
+	for point in flight.points:
+		after = point
+		if point.t_ms > time:
+			break
+		before = point
+	var share := 0.0
+	if after.t_ms > before.t_ms:
+		share = clampf(float(time - before.t_ms) / (after.t_ms - before.t_ms), 0.0, 1.0)
+	return ["x_m", "y_m", "vx_mm_s", "vy_mm_s"].map(func(name: String) -> float:
+		return lerpf(before[name], after[name], share))
+
+
+func _station_body(station: int) -> String:
+	return {2: "zz_moon", 3: "zz_rock", 5: "zz_second"}[station]
+
+
+## The point of the map of a flying vessel, from the formula of the specification.
+func _expected_point(data: Dictionary, flight: Dictionary, time: int) -> PackedFloat64Array:
+	var state: RefCounted = app.state
+	var origin := _station_body(flight.origine)
+	var destination := _station_body(flight.destination)
+	var moons := ["zz_moon", "zz_second"]
+	var centre := "zz_alpha" if origin in moons and destination in moons else "zz_star"
+	var relative := func(body: String, at: int) -> Vector3:
+		var jd := History.jd_of(state, at)
+		var found := Orbit.position(state.model, body, jd)
+		var base := Orbit.position(state.model, centre, jd)
+		return Vector3(found[0] - base[0], found[1] - base[1], found[2] - base[2])
+	var start: Vector3 = relative.call(origin, flight.depart_ms)
+	var chord: Vector3 = relative.call(destination, flight.arrivee_ms) - start
+	var tilted := destination if destination != centre else origin
+	var orbit: Dictionary = state.model.bodies[tilted].orbit
+	var inclination := deg_to_rad(orbit.i_deg)
+	var node := deg_to_rad(orbit.node_deg)
+	var normal := Vector3(sin(inclination) * sin(node), -sin(inclination) * cos(node),
+			cos(inclination))
+	normal = (normal - chord * (normal.dot(chord) / chord.length_squared())).normalized()
+	var motion := _expected_motion(flight, time)
+	var line := Vector2(flight.point_arrivee.x_m - flight.point_depart.x_m,
+			flight.point_arrivee.y_m - flight.point_depart.y_m)
+	var from := Vector2(motion[0] - flight.point_depart.x_m,
+			motion[1] - flight.point_depart.y_m)
+	var local := start + chord * (from.dot(line) / line.length_squared()) \
+			+ normal.cross(chord) * (line.cross(from) / line.length_squared())
+	var base := Orbit.position(state.model, centre, History.jd_of(state, time))
+	return PackedFloat64Array([base[0] + local.x, base[1] + local.y, base[2] + local.z])
+
+
+## The screen position of a point of the map in the current view.
+func _projected(at: PackedFloat64Array) -> Vector2:
+	var view: Dictionary = MapView.camera(app.state, app.canvas.size)
+	var centre: PackedFloat64Array = app.state.centre()
+	var screen: PackedFloat64Array = MapView.to_screen(view, MapView.view_coordinates(
+			view, at[0] - centre[0], at[1] - centre[1], at[2] - centre[2]))
+	return Vector2(screen[0], screen[1])
+
+
+## The followed vessel 9 is at the centre in flight, its station body otherwise;
+## returns its situation.
+func _expect_followed(data: Dictionary, time: int) -> String:
+	var expected := _expected_place(data, data.vaisseaux[0], time)
+	if expected.kind == "flying":
+		var marker := _marker(MapView.markers(app.state, app.canvas.size), "vessel:9")
+		expect(not marker.is_empty()
+				and marker.position.distance_to(app.canvas.size / 2.0) < 0.01,
+				"the vessel in flight at %d: %s" % [time, marker.get("position")])
+		var wanted := _expected_point(data, expected.flight, time)
+		var centre: PackedFloat64Array = app.state.centre()
+		expect(absf(centre[0] - wanted[0]) + absf(centre[1] - wanted[1])
+				+ absf(centre[2] - wanted[2]) < 0.01, "centre at %d" % time)
+	elif expected.has("station"):
+		_expect_centred(_station_body(expected.station))
+	return expected.kind
+
+
+## The row of a call step, as the tile writes it.
+func _expected_step(state: RefCounted, names: Dictionary, fact: Dictionary) -> String:
+	var when := History.date_and_time(state, fact.t_ms)
+	var step: Dictionary = fact.etape
+	var parts: Array = ["%s %s" % when, texts.text("step." + step.genre)]
+	if step.station != null:
+		parts.append(names[int(step.station)])
+	if step.has("bien"):
+		parts.append({1: "zz.good.one", 2: "zz.good.two"}[int(step.bien)])
+	if step.has("quantite"):
+		parts.append("%s t" % History.thousandths(int(step.quantite)))
+	return " · ".join(parts)
+
+
 ## The texts of a tile as shown: its title, then its rows and buttons.
 func _tile_texts(key: String) -> Array:
 	var tile: Dictionary = app.dashboard.tile(key)
@@ -1766,9 +2488,10 @@ func _random_time(random: RandomNumberGenerator, first: int, last: int) -> int:
 	return clampi(first + int(random.randf() * (last - first)), first, last)
 
 
-func _history_refused(path: String, key: String, args: Dictionary) -> void:
+func _history_refused(path: String, key: String, args: Dictionary, view := {},
+		entries := 4) -> void:
 	history_file = path
-	await _open(_view_data())
+	await _open(_view_data() if view.is_empty() else view)
 	if args.has("path"):
 		args.path = path
 	var expected := texts.text(key, args)
@@ -1776,7 +2499,8 @@ func _history_refused(path: String, key: String, args: Dictionary) -> void:
 			"expected refusal: %s, found: %s" % [expected, app.history_label.text])
 	expect(app.state.history.is_empty() and app.feed == null,
 			"a refused history is shown: " + key)
-	expect(_listed().size() == 4 + app.state.model.ids.size() and not app.world_label.visible,
+	expect(_listed().size() == entries + app.state.model.ids.size()
+			and not app.world_label.visible,
 			"a refused history loses bodies, stations or vessels: " + key)
 
 
@@ -1799,7 +2523,7 @@ func _history_data() -> Dictionary:
 			{"t_ms": 7 * day, "stock": 90500, "prix": 1100, "non_servie": 20},
 		]}
 	return {
-		"version_format": 2,
+		"version_format": 3,
 		"fin_ms": 30 * day,
 		"stations": [{"id": 2, "nom": "Zz Quai"}, {"id": 3, "nom": "Zz Depot"},
 				{"id": 8, "nom": "Zz Away"}],
@@ -1844,7 +2568,7 @@ func _vessel(id: int, name: String, points: Array) -> Dictionary:
 					module.call("zz_jet", "operational"), module.call("zz_tank", "operational")]},
 			{"categorie": "cargo", "modules": [module.call("zz_hold", "zz_broken")]},
 		],
-		"points": points,
+		"points": points, "vols": [],
 	}
 
 

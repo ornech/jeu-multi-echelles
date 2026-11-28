@@ -11,7 +11,8 @@ var state: RefCounted
 var texts: RefCounted
 ## One entry by tile shown: {"key", "panel", "title": Label, "measures": [{"name",
 ## "value", "delta", "low", "high": Label, "area": Control, "curve"}], "rows":
-## [{"label": Label, "bar": ProgressBar or null}], "buttons": [Button]}.
+## [{"label": Label, "bar": ProgressBar or null}], "buttons": [Button], "actions":
+## what each button does (Board)}.
 var shown: Array = []
 var _layout := ""
 
@@ -67,7 +68,7 @@ func _build(tiles: Array) -> void:
 		if each.key == "header":
 			title.add_theme_font_size_override("font_size", settings.value_font_px)
 		var node := {"key": each.key, "panel": panel, "title": title, "measures": [],
-				"rows": [], "buttons": []}
+				"rows": [], "buttons": [], "actions": each.buttons}
 		for measure in each.measures:
 			node.measures.append(_build_measure(column))
 		for row in each.rows:
@@ -75,17 +76,21 @@ func _build(tiles: Array) -> void:
 			if row.fill >= 0.0:
 				made.bar = _bar(column)
 			node.rows.append(made)
-		for button in each.buttons:
+		for index in each.buttons.size():
 			var pressed := Button.new()
-			pressed.disabled = button.key.is_empty()
-			var key: String = button.key
-			pressed.pressed.connect(func() -> void:
-				state.activate(key, false)
-				# The dashboard is built again once the button is done.
-				chosen.emit.call_deferred())
+			pressed.pressed.connect(func() -> void: _press(node.actions[index]))
 			column.add_child(pressed)
 			node.buttons.append(pressed)
 		shown.append(node)
+
+
+func _press(action: Dictionary) -> void:
+	if action.jump >= 0:
+		state.jump(action.jump)
+	else:
+		state.activate(action.key, false)
+	# The dashboard is built again once the button is done.
+	chosen.emit.call_deferred()
 
 
 func _build_measure(column: VBoxContainer) -> Dictionary:
@@ -132,8 +137,11 @@ func _write(node: Dictionary, data: Dictionary) -> void:
 			made.label.remove_theme_color_override("font_color")
 		if made.bar != null:
 			made.bar.value = row.fill
+	node.actions = data.buttons
 	for index in data.buttons.size():
-		node.buttons[index].text = data.buttons[index].text
+		var button: Dictionary = data.buttons[index]
+		node.buttons[index].text = button.text
+		node.buttons[index].disabled = button.key.is_empty() and button.jump < 0
 
 
 func _draw_curve(area: Control, curve: Dictionary) -> void:

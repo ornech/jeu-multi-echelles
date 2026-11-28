@@ -69,7 +69,7 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 0 mm/s²
       Alors la requête est refusée avec le motif "travel_bad_acceleration"
 
-  Règle: Un trajet reste possible quand la ligne droite traverse la planète (PO-S4)
+  Règle: Un trajet reste possible quand la trajectoire traverse la planète (PO-S4)
     # Validée par JF le 2026-11-28
 
     # Pour ce départ, la trajectoire passe à environ 2350 km du centre de Mars, dont le rayon dépasse 3300 km.

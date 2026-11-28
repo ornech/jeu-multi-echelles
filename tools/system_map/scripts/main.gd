@@ -290,11 +290,12 @@ func _highlight() -> void:
 
 
 func _refresh() -> void:
+	state.follow()
 	_refresh_time()
 	_highlight()
 	var selected := Listing.display_name(state.model, texts, state.selected_id)
 	var lines: Array[String] = [texts.text("distance.camera", {
-		"body": selected,
+		"body": state.centre_name(texts),
 		"distance": Distances.text(state, texts, state.distance_au * state.model.au_km),
 	})]
 	if not state.measured_id.is_empty():

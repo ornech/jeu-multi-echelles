@@ -147,6 +147,7 @@ Les règles énoncées ne changent pas ; seules ces valeurs et deux textes chang
 | vol, FL-S6 | tick 57 | tick 61 |
 | ravitaillement, RS-S2 | tick 73 | tick 76 |
 | ravitaillement, RS-S5 | ticks 100, 101, 116 | ticks 104, 105, 120 |
+| positions, PO-S4, titre de la règle (choix de Claude du 2026-11-29, par délégation de JF) | « quand la ligne droite traverse la planète » | « quand la trajectoire traverse la planète » |
 
 Les résultats des tests sur le monde de référence (prix, dix ans sans joueur) sont à constater avec le code ; un écart sur une valeur confirmée par JF lui sera soumis.
 

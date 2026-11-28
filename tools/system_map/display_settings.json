@@ -39,8 +39,9 @@
     "line_color": "#4dffa6", "axis_color": "#8a8f9c", "mark_color": "#ffd83d",
     "tile_color": "#1c2130", "title_color": "#9fb4d8", "delta_color": "#c9c9c9",
     "alert_color": "#ff8a65", "bar_color": "#4dffa6", "bar_background_color": "#3a4050",
-    "nominal_state": "operational"
+    "step_count": 12, "nominal_state": "operational"
   },
+  "track": { "travelled_color": "#8a8f9c", "remaining_color": "#ff6b4d", "width_px": 1.5 },
   "world_offset_px": [16, 16],
   "world_row_px": 16,
   "background_color": "#05070d",

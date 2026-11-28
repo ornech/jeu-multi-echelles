@@ -1,19 +1,22 @@
 //! History of a world advanced without any player
-//! (`specs/noyau/prehistoire-histoire-et-carte.md`, `carte-tableau-de-bord.md`): every fact of the
-//! FactLog, and the values of each station and vessel after each instant that changes them, all
-//! taken from the FactLog alone (PH-I3).
+//! (`specs/noyau/prehistoire-histoire-et-carte.md`, `carte-tableau-de-bord.md`,
+//! `carte-vaisseaux-en-mouvement.md`): every fact of the FactLog, the values of each station and
+//! vessel after each instant that changes them, and the flights of the vessels, all taken from
+//! the FactLog alone (PH-I3).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, EntityId, Fact, FactPayload, Flight, Market, Owner, Population, RegionState,
-    Replay, SystemSpec, TickDuration, VesselState,
+    Cargo, Credit, EntityId, Fact, FactPayload, Flight, Market, OrbitalPoint, Owner, Population,
+    RegionState, Replay, SystemSpec, TickDuration, VesselState,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 /// Version of the history file.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
+/// Equal intervals between the points of a flight, a setting of the tool.
+const TRACK_INTERVALS: i128 = 16;
 
 // The fact types the launcher reads.
 const PLACE_CREATED: &str = "place.creation.completed";
@@ -27,9 +30,18 @@ const CHARACTER_CREATED: &str = "character.creation.completed";
 const VESSEL_TYPE_DEFINED: &str = "vessel.type.defined";
 const MODEL_DEFINED: &str = "equipment.model.defined";
 const PROPERTY_DEFINED: &str = "catalog.property.defined";
+const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
+const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
+const FLIGHT_EXHAUSTED: &str = "vessel.flight.exhausted";
+const DOCKING_COMPLETED: &str = "vessel.docking.completed";
+const REFUEL_COMPLETED: &str = "vessel.refuel.completed";
+const CONTAINER_PURCHASED: &str = "cargo.container.purchased";
+const CONTAINER_UNLOADED: &str = "cargo.container.unloaded";
 
 /// The payload fields that name the station a fact concerns, the first one found winning.
 const STATION_FIELDS: [&str; 4] = ["station", "place", "seller", "moored_at"];
+/// The field that names a vessel in a declared fact.
+const VESSEL_FIELD: &str = "vessel_id";
 
 #[derive(Serialize)]
 struct History<'a> {
@@ -76,6 +88,51 @@ struct VesselEntry {
     caracteristiques: Vec<Characteristic>,
     systemes: Vec<System>,
     points: Vec<VesselPoint>,
+    vols: Vec<FlightEntry>,
+}
+
+#[derive(Serialize)]
+struct FlightEntry {
+    depart_ms: u64,
+    bascule_ms: u64,
+    /// Planned arrival.
+    arrivee_ms: u64,
+    /// When the vessel arrives, or runs dry.
+    fin_ms: u64,
+    origine: i64,
+    destination: i64,
+    panne: bool,
+    point_depart: Point,
+    point_arrivee: Point,
+    points: Vec<TrackPoint>,
+}
+
+/// A point of the common plane of the kernel, in metres.
+#[derive(Serialize)]
+struct Point {
+    x_m: i64,
+    y_m: i64,
+}
+
+#[derive(Serialize)]
+struct TrackPoint {
+    t_ms: u64,
+    x_m: i64,
+    y_m: i64,
+    vx_mm_s: i64,
+    vy_mm_s: i64,
+}
+
+/// A call step: what a fact makes a vessel do at a station.
+#[derive(Serialize)]
+struct Step {
+    genre: &'static str,
+    /// `None` for a vessel that runs dry.
+    station: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bien: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quantite: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -179,6 +236,9 @@ struct Entry<'a> {
     t_ms: u64,
     r#type: &'a str,
     station: Option<i64>,
+    vaisseau: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    etape: Option<Step>,
     champs: &'a Map<String, Value>,
 }
 
@@ -222,6 +282,8 @@ struct Declarations {
     /// Designation and unit of each property.
     properties: BTreeMap<String, (String, String)>,
     vessels: BTreeMap<i64, Registration>,
+    /// Vessel of each installed component.
+    components: BTreeMap<i64, i64>,
 }
 
 /// What the registration of a vessel says.
@@ -232,6 +294,18 @@ struct Registration {
     flag: String,
     owner: i64,
     systems: Vec<SystemSpec>,
+}
+
+/// The vessel a fact names.
+fn named_vessel(fact: &Fact, fields: &Map<String, Value>) -> Option<i64> {
+    match fact.payload() {
+        FactPayload::VesselRegistrationCompleted { vessel, .. }
+        | FactPayload::VesselDepartureOccurred { vessel, .. } => Some(number(*vessel)),
+        FactPayload::LogbookCreationCompleted {
+            original_vessel, ..
+        } => Some(number(*original_vessel)),
+        _ => integer(fields, VESSEL_FIELD),
+    }
 }
 
 /// An identifier as the history writes it.
@@ -263,6 +337,10 @@ impl Declarations {
                     owner: number(*owner),
                     systems: systems.clone(),
                 };
+                for module in systems.iter().flat_map(|system| &system.components) {
+                    let component = number(module.component);
+                    found.components.insert(component, number(*vessel));
+                }
                 found.vessels.insert(number(*vessel), registration);
             }
             match fact.fact_type() {
@@ -333,6 +411,25 @@ impl Declarations {
             })
             .or(of_cause)
     }
+
+    /// The vessel a fact names, or that carrying the container it names, or that of its cause.
+    /// A container stays in its hold: `replay` may stand at any instant after the fact.
+    fn carrier(
+        &self,
+        fact: &Fact,
+        fields: &Map<String, Value>,
+        replay: &Replay,
+        of_cause: Option<i64>,
+    ) -> Option<i64> {
+        named_vessel(fact, fields)
+            .filter(|vessel| self.vessels.contains_key(vessel))
+            .or_else(|| {
+                let container = integer(fields, "container").and_then(entity)?;
+                let hold = number(replay.cargo_container(container)?.hold);
+                self.components.get(&hold).copied()
+            })
+            .or(of_cause)
+    }
 }
 
 /// What a vessel is at an instant, as the kernel answers.
@@ -374,6 +471,81 @@ fn vessel_point(
     }
 }
 
+/// A time of the world as the history writes it.
+fn instant_of(time_ms: i64) -> u64 {
+    u64::try_from(time_ms).expect("a time of a flight")
+}
+
+/// The flight a vessel starts at `t_ms`, as the kernel answers at each of its points up to the
+/// end of the history.
+fn flight_entry(replay: &Replay, t_ms: u64, vessel: EntityId, end_ms: u64) -> Option<FlightEntry> {
+    let at = |time_ms| replay.flight_progress(vessel, time_ms).ok().flatten();
+    let flight = at(i64::try_from(t_ms).expect("a time within the history"))?;
+    let length = i128::from(flight.end_ms - flight.departure_ms);
+    let mut times: BTreeSet<i64> = (0..=TRACK_INTERVALS)
+        .map(|i| flight.departure_ms + (length * i / TRACK_INTERVALS) as i64)
+        .collect();
+    if flight.switch_at_ms <= flight.end_ms {
+        times.insert(flight.switch_at_ms);
+    }
+    // A flight the history cuts has a last point at its end.
+    let last = i64::try_from(end_ms).expect("a time within the history");
+    if flight.end_ms > last {
+        times.retain(|&time| time <= last);
+        times.insert(last);
+    }
+    let points = times
+        .into_iter()
+        .map(|time| {
+            let found = at(time).expect("a time of the flight");
+            TrackPoint {
+                t_ms: instant_of(time),
+                x_m: found.position.x_m,
+                y_m: found.position.y_m,
+                vx_mm_s: found.velocity_mm_s.0,
+                vy_mm_s: found.velocity_mm_s.1,
+            }
+        })
+        .collect();
+    let point = |found: OrbitalPoint| Point {
+        x_m: found.x_m,
+        y_m: found.y_m,
+    };
+    Some(FlightEntry {
+        depart_ms: instant_of(flight.departure_ms),
+        bascule_ms: instant_of(flight.switch_at_ms),
+        arrivee_ms: instant_of(flight.arrival_ms),
+        fin_ms: instant_of(flight.end_ms),
+        origine: number(flight.origin),
+        destination: number(flight.destination),
+        panne: flight.runs_dry,
+        point_depart: point(flight.departure_point),
+        point_arrivee: point(flight.arrival_point),
+        points,
+    })
+}
+
+/// The call step a fact other than a departure records.
+fn step(kind: &str, fields: &Map<String, Value>) -> Option<Step> {
+    // Kind, field naming the station, whether a good and a quantity go with it.
+    let (genre, place, good, quantity) = match kind {
+        FLIGHT_ARRIVED => ("arrivee", "station", false, false),
+        DOCKING_COMPLETED => ("amarrage", "station", false, false),
+        CONTAINER_UNLOADED => ("dechargement", "station", true, true),
+        CONTAINER_PURCHASED => ("chargement", "seller", true, true),
+        REFUEL_COMPLETED => ("plein", "station", false, true),
+        FLIGHT_EXHAUSTED => ("panne", "", false, false),
+        _ => return None,
+    };
+    let read = |wanted: bool, name| integer(fields, name).filter(|_| wanted);
+    Some(Step {
+        genre,
+        station: integer(fields, place),
+        bien: read(good, "good"),
+        quantite: read(quantity, "quantity"),
+    })
+}
+
 /// The values of the stations and vessels, instant after instant.
 #[derive(Default)]
 struct Values {
@@ -385,6 +557,9 @@ struct Values {
     accounts: BTreeMap<i64, Vec<AccountPoint>>,
     replay: Replay,
     vessels: BTreeMap<i64, Vec<VesselPoint>>,
+    flights: BTreeMap<i64, Vec<FlightEntry>>,
+    /// The call step of each fact taken into account, in their order.
+    steps: Vec<Option<Step>>,
 }
 
 fn entity(id: i64) -> Option<EntityId> {
@@ -392,10 +567,17 @@ fn entity(id: i64) -> Option<EntityId> {
 }
 
 impl Values {
-    /// Takes into account every fact of one instant, then writes the points it changes.
+    fn flying(&self, vessel: EntityId) -> bool {
+        let state = self.replay.vessel_state(vessel);
+        matches!(state, Ok(VesselState::InFlight { .. }))
+    }
+
+    /// Takes into account every fact of one instant, then writes the points it changes. The
+    /// history ends at `end_ms`.
     fn instant(
         &mut self,
         t_ms: u64,
+        end_ms: u64,
         facts: &[&Fact],
         payloads: &[Map<String, Value>],
         declared: &Declarations,
@@ -412,9 +594,29 @@ impl Values {
             self.credit
                 .apply(fact)
                 .expect("the accounts accept every recorded fact");
+            // A programming followed by a flight is a departure.
+            let programmed = (fact.fact_type() == DESTINATION_PROGRAMMED)
+                .then(|| integer(fields, VESSEL_FIELD).and_then(entity))
+                .flatten()
+                .filter(|&vessel| !self.flying(vessel));
             self.replay
                 .apply(fact)
                 .expect("the replay accepts every recorded fact");
+            let departure =
+                programmed.and_then(|v| Some((v, flight_entry(&self.replay, t_ms, v, end_ms)?)));
+            self.steps.push(match departure {
+                Some((vessel, flight)) => {
+                    let station = Some(flight.origine);
+                    self.flights.entry(number(vessel)).or_default().push(flight);
+                    Some(Step {
+                        genre: "depart",
+                        station,
+                        bien: None,
+                        quantite: None,
+                    })
+                }
+                None => step(fact.fact_type(), fields),
+            });
             if let FactPayload::VesselRegistrationCompleted { vessel, .. } = fact.payload() {
                 self.vessels.entry(number(*vessel)).or_default();
             }
@@ -503,6 +705,7 @@ fn vessel_entry(
     declared: &Declarations,
     vessel: i64,
     points: Vec<VesselPoint>,
+    vols: Vec<FlightEntry>,
 ) -> VesselEntry {
     let registration = &declared.vessels[&vessel];
     let id = entity(vessel).expect("a registered vessel");
@@ -550,6 +753,7 @@ fn vessel_entry(
             })
             .collect(),
         points,
+        vols,
     }
 }
 
@@ -574,24 +778,31 @@ pub fn history(facts: &[&Fact], fin_ms: u64) -> Vec<u8> {
     let mut start = 0;
     for instant in facts.chunk_by(|a, b| a.tick() == b.tick()) {
         let end = start + instant.len();
-        values.instant(time(instant[0]), instant, &payloads[start..end], &declared);
+        let t_ms = time(instant[0]);
+        values.instant(t_ms, fin_ms, instant, &payloads[start..end], &declared);
         start = end;
     }
 
-    let mut concerned: BTreeMap<&str, Option<i64>> = BTreeMap::new();
+    // The station and the vessel each fact concerns.
+    let mut concerned: BTreeMap<&str, (Option<i64>, Option<i64>)> = BTreeMap::new();
     let faits = facts
         .iter()
         .zip(&payloads)
-        .map(|(fact, champs)| {
+        .zip(std::mem::take(&mut values.steps))
+        .map(|((fact, champs), etape)| {
             let of_cause = fact
                 .causation()
-                .and_then(|cause| concerned.get(cause).copied().flatten());
-            let station = declared.concerned(champs, of_cause);
-            concerned.insert(fact.id(), station);
+                .and_then(|cause| concerned.get(cause).copied())
+                .unwrap_or_default();
+            let station = declared.concerned(champs, of_cause.0);
+            let vaisseau = declared.carrier(fact, champs, &values.replay, of_cause.1);
+            concerned.insert(fact.id(), (station, vaisseau));
             Entry {
                 t_ms: time(fact),
                 r#type: fact.fact_type(),
                 station,
+                vaisseau,
+                etape,
                 champs,
             }
         })
@@ -599,15 +810,24 @@ pub fn history(facts: &[&Fact], fin_ms: u64) -> Vec<u8> {
 
     let mut vaisseaux = Vec::new();
     for (vessel, points) in std::mem::take(&mut values.vessels) {
-        vaisseaux.push(vessel_entry(&values.replay, &declared, vessel, points));
+        let vols = values.flights.remove(&vessel).unwrap_or_default();
+        let entry = vessel_entry(&values.replay, &declared, vessel, points, vols);
+        vaisseaux.push(entry);
     }
-    // A station where a vessel moors is named even without market, residents or account.
+    // A station a vessel moors at or flies between is named even without market, residents or
+    // account.
     let mut stations = declared.stations.clone();
     stations.extend(
         vaisseaux
             .iter()
             .flat_map(|vessel| &vessel.points)
             .filter_map(|point| point.station),
+    );
+    stations.extend(
+        vaisseaux
+            .iter()
+            .flat_map(|vessel| &vessel.vols)
+            .flat_map(|flight| [flight.origine, flight.destination]),
     );
 
     let document = History {

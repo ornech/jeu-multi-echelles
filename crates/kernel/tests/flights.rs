@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 
 use kernel::{
     AdmissionCause, Aggregation, ComponentSpec, DefinitionError, Emitter, EntityId, FactPayload,
-    FlightError, Kernel, LedgerDirection, Owner, PlannedEquipment, PlannedSystem, SubmitError,
-    SystemSpec, TypeRef, VesselState, philox4x64_10,
+    FlightError, Kernel, LedgerDirection, Owner, PlannedEquipment, PlannedSystem, RegionState,
+    Replay, SubmitError, SystemSpec, TypeRef, VesselState, philox4x64_10,
 };
 use market_support::{FLIGHT_CONVENTION, Line, TICK_MS, declare, fields, inject};
 
@@ -1279,6 +1279,100 @@ fn bl_t07_a_programming_without_a_feasible_duration_is_refused() {
     assert_refused(&mut kernel, 0, "travel_not_converged", |k| {
         program(k, 0, AUBE, remote, 1)
     });
+}
+
+/// Checks the progress of each vessel at random times from `tick` on against the other
+/// queries, and against a replay of the log; returns the answers and the flights seen.
+fn check_progress(kernel: &Kernel, seed: u64, tick: u64) -> (Vec<String>, u64, u64) {
+    let mut replay = Replay::default();
+    for fact in kernel.fact_log().iter() {
+        replay.apply(fact).expect("replayed");
+    }
+    let now = i64::try_from(tick).unwrap() * TICK_MS;
+    let (mut answers, mut flights, mut dry) = (Vec::new(), 0, 0);
+    for vessel in FLEET {
+        let id = EntityId(vessel);
+        for k in 0..4 {
+            let draw = between(seed, 1_000_000 + 16 * tick + 4 * vessel + k, 0, 4_000_000);
+            let time = now + draw;
+            let progress = kernel.flight_progress(id, time).expect("a vessel");
+            assert_eq!(replay.flight_progress(id, time), Ok(progress));
+            answers.push(format!("{progress:?}"));
+            let VesselState::InFlight {
+                origin,
+                destination,
+            } = state(kernel, vessel)
+            else {
+                assert_eq!(progress, None, "vessel {vessel}");
+                continue;
+            };
+            let flight = progress.expect("a flight");
+            flights += 1;
+            dry += u64::from(flight.runs_dry);
+            assert_eq!((flight.origin, flight.destination), (origin, destination));
+            assert!(flight.departure_ms <= flight.switch_at_ms);
+            assert!(flight.switch_at_ms <= flight.arrival_ms);
+            assert!(flight.departure_ms <= flight.end_ms);
+            assert!(flight.end_ms <= flight.arrival_ms);
+            assert!(flight.runs_dry || flight.end_ms == flight.arrival_ms);
+            let at = |time| position(kernel, vessel, time);
+            let pair = |point: kernel::OrbitalPoint| (point.x_m, point.y_m);
+            assert_eq!(pair(flight.position), at(time));
+            assert_eq!(pair(flight.departure_point), at(flight.departure_ms));
+            if !flight.runs_dry {
+                assert_eq!(pair(flight.arrival_point), at(flight.end_ms));
+            }
+            // A second later, the vessel is where its velocity takes it, within the push of
+            // that second.
+            let inside = flight.departure_ms + draw % (flight.end_ms - flight.departure_ms);
+            if inside >= now && inside + 1_000 <= flight.end_ms {
+                let here = kernel
+                    .flight_progress(id, inside)
+                    .expect("a vessel")
+                    .unwrap();
+                let (x, y) = at(inside + 1_000);
+                close("x", x, here.position.x_m + here.velocity_mm_s.0 / 1_000, 8);
+                close("y", y, here.position.y_m + here.velocity_mm_s.1 / 1_000, 8);
+            }
+            assert_eq!(
+                kernel.flight_progress(id, flight.departure_ms - 1),
+                Err(FlightError::BadTime)
+            );
+        }
+    }
+    let nobody = EntityId(1);
+    assert_eq!(
+        kernel.flight_progress(nobody, now),
+        Err(FlightError::UnknownVessel)
+    );
+    (answers, flights, dry)
+}
+
+/// VM-T01 (specs/noyau/carte-vaisseaux-en-mouvement.md, section 3.1): the progress agrees
+/// with the position, is empty out of flight, and the same seed gives the same answers.
+#[test]
+fn vm_t01_the_progress_agrees_with_the_position() {
+    let run = |seed| {
+        let (mut answers, mut flights, mut dry) = (Vec::new(), 0, 0);
+        random_run(seed, 60, &mut |kernel, tick| {
+            let (found, flown, ran_dry) = check_progress(kernel, seed, tick);
+            answers.extend(found);
+            flights += flown;
+            dry += ran_dry;
+        });
+        (answers, flights, dry)
+    };
+    let (mut flights, mut dry) = (0, 0);
+    for seed in 0..6 {
+        let first = run(seed);
+        flights += first.1;
+        dry += first.2;
+        assert_eq!(run(seed), first, "seed {seed}");
+    }
+    assert!(
+        flights > 200 && dry > 20,
+        "{flights} flights seen, {dry} dry"
+    );
 }
 
 /// FL-T14 (FL-I7): the component names no data identifier beyond the convention, and no

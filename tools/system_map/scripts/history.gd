@@ -29,16 +29,36 @@ static func last_at(times: PackedInt64Array, time_ms: int) -> int:
 	return times.bsearch(time_ms, false) - 1
 
 
+## The selected station or vessel the history knows, as {"kind", "id"}; empty
+## otherwise.
+static func subject(state: RefCounted) -> Dictionary:
+	if state.history.is_empty() or state.selected_object.is_empty():
+		return {}
+	var kind: String = state.selected_object.get_slice(":", 0)
+	var id := int(state.selected_object.get_slice(":", 1))
+	var known: Dictionary = state.history.get("%ss" % kind, {})
+	return {"kind": kind, "id": id} if known.has(id) else {}
+
+
 ## Indexes of the facts of the shown categories between two world times, both
-## included, in their order.
-static func filtered(history: Dictionary, hidden: Dictionary, from_ms: int,
-		to_ms: int) -> PackedInt32Array:
+## included, in their order; with a subject, of its facts only.
+static func filtered(history: Dictionary, hidden: Dictionary, from_ms: int, to_ms: int,
+		only := {}) -> PackedInt32Array:
 	var found := PackedInt32Array()
 	for index in history.facts.size():
 		var fact: Dictionary = history.facts[index]
-		if not hidden.has(fact.category) and fact.t_ms >= from_ms and fact.t_ms <= to_ms:
+		if not hidden.has(fact.category) and fact.t_ms >= from_ms and fact.t_ms <= to_ms \
+				and (only.is_empty() or fact[only.kind] == only.id):
 			found.append(index)
 	return found
+
+
+## The departure of a vessel nearest to a time, strictly before it (-1) or after
+## it (1); NONE without one.
+static func departure(vessel: Dictionary, time_ms: int, side: int) -> int:
+	var times: PackedInt64Array = vessel.departures
+	var at := times.bsearch(time_ms) - 1 if side < 0 else times.bsearch(time_ms, false)
+	return times[at] if at >= 0 and at < times.size() else Loader.NONE
 
 
 ## The label of an identifier of the data, or the identifier without one.

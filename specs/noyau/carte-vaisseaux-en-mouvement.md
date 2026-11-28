@@ -1,6 +1,7 @@
 # Composant : vaisseaux en mouvement et suivi sur la carte (outil de développement)
 
 - Statut : validée par JF le 2026-11-28
+- Code : fait le 2026-11-29 (VM-T01 à T11)
 - Date : 2026-11-28
 - Porte visée : aucune (travail anticipé, comme la carte)
 - Décision servie : `docs/decisions/2026-11-28-prehistoire-sans-graines.md` (acceptée)
@@ -41,6 +42,8 @@ Le noyau répond à une requête de plus, sans écrire de fait : la **progressio
 | --- | --- |
 | vaisseau en vol | station de départ (absente pour un départ depuis la dérive), destination, heure de départ, bascule, heure d'arrivée prévue, heure de fin (arrivée ou panne), panne prévue ou non, points de départ et d'arrivée prévue (m), position (m) et vitesse (mm/s) à l'heure demandée |
 | autre état | rien |
+
+Constat fait au code (précision de Claude du 2026-11-29, par délégation de JF) : le moteur n'ouvre aucun vol depuis la dérive. La station de départ est donc toujours présente ; les mentions « ou aucune » et « parti de la dérive » de cette spécification n'ont pas d'objet.
 
 Position et vitesse sont celles de `specs/noyau/trajectoire-a-bascule-libre.md`, section 3.3, avec les mêmes règles d'heure et les mêmes refus que ses autres requêtes. La relecture d'un FactLog répond de même.
 

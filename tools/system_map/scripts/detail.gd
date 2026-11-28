@@ -24,7 +24,7 @@ static func choose(state: RefCounted) -> Dictionary:
 	var reach_km: float = state.settings.detail.reach_factor * state.distance_au \
 			* state.model.au_km
 	var budget: int = state.settings.detail.kept_body_budget
-	var centred: PackedFloat64Array = state.position(state.selected_id)
+	var centred: PackedFloat64Array = state.centre()
 	## Distance from each central body to the centred one.
 	var away := {}
 	var capped := false

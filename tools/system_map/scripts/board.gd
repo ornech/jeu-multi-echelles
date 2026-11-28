@@ -1,11 +1,13 @@
 extends RefCounted
 ## What the dashboard of a station or a vessel shows at the displayed date
-## (specs/noyau/carte-tableau-de-bord.md): a list of tiles. No display node here.
+## (specs/noyau/carte-tableau-de-bord.md, carte-vaisseaux-en-mouvement.md): a list
+## of tiles. No display node here.
 ##
 ## A tile is {"key", "title", "measures": [measure], "rows": [row],
 ## "buttons": [button]}. A row is {"text", "alert", "fill"}, fill being the filled
 ## share of a capacity, negative without one. A button is {"key": the object it
-## selects, empty if the map does not show it, "text"}. A measure is {"name",
+## selects, empty if the map does not show it, "text", "jump": the world time it
+## places the map at, negative for a button that selects}. A measure is {"name",
 ## "value", "delta", "low", "high", "curve": {"t_ms", "values", "lowest",
 ## "highest"}}.
 
@@ -13,26 +15,25 @@ const History := preload("res://scripts/history.gd")
 const Loader := preload("res://scripts/history_loader.gd")
 const Listing := preload("res://scripts/listing.gd")
 const World := preload("res://scripts/world.gd")
+const Traffic := preload("res://scripts/traffic.gd")
 
 ## A value is compared with the one seven days before.
 const DELTA_MS := 7 * History.DAY_MS
 const NO_FILL := -1.0
-
-
-## The selected station or vessel the history knows, as {"kind", "id"}; empty
-## otherwise.
-static func subject(state: RefCounted) -> Dictionary:
-	if state.history.is_empty() or state.selected_object.is_empty():
-		return {}
-	var kind: String = state.selected_object.get_slice(":", 0)
-	var id := int(state.selected_object.get_slice(":", 1))
-	var known: Dictionary = state.history.get("%ss" % kind, {})
-	return {"kind": kind, "id": id} if known.has(id) else {}
+## What a vessel in flight lets see (carte-vaisseaux-en-mouvement.md, 4), the
+## place at the centre of a body being shown for every object.
+const FLIGHT_SIMPLIFICATIONS := [
+	["simplification.bodies_not_avoided", "value.bodies_not_avoided"],
+	["simplification.central_gravity_ignored", "value.central_gravity_ignored"],
+	["simplification.constant_acceleration", "value.constant_acceleration"],
+	["simplification.instant_docking", "value.instant_docking"],
+	["simplification.surface_landing_ignored", "value.surface_landing_ignored"],
+]
 
 
 ## The tiles of the selected object, from top to bottom; none without a subject.
 static func tiles(state: RefCounted, texts: RefCounted) -> Array:
-	var found := subject(state)
+	var found := History.subject(state)
 	if found.is_empty():
 		return []
 	var time := History.time_of(state, state.jd)
@@ -50,6 +51,9 @@ static func tiles(state: RefCounted, texts: RefCounted) -> Array:
 		# The characteristics of the kernel count a module whatever its state.
 		rows.append(["simplification.module_state_ignored",
 				texts.text("value.module_state_ignored")])
+		if state.followed().kind == "flying":
+			for pair in FLIGHT_SIMPLIFICATIONS:
+				rows.append([pair[0], texts.text(pair[1])])
 	list.append(_tile("simplifications", texts.text(notes.title), [],
 			rows.map(func(row: Array) -> Dictionary: return _row(
 					texts.text("format.row", {"label": texts.text(row[0]), "value": row[1]})))))
@@ -183,17 +187,30 @@ static func _vessel(state: RefCounted, texts: RefCounted, id: int, time: int) ->
 				{"flag": History.label(texts, "flag." + vessel.flag, vessel.flag)})),
 	]
 	var buttons: Array = []
+	var situation := Traffic.situation(history, id, time)
 	if not inside:
 		rows.append(_row(outside))
 	elif at < 0:
 		rows.append(_row(texts.text("dashboard.no_value")))
 	elif series.station[at] == Loader.NONE:
-		rows.append(_row(texts.text("dashboard.not_docked")))
+		match situation.kind:
+			"flying":
+				rows.append(_row(texts.text("dashboard.in_flight")))
+			"arrived":
+				rows.append(_row(texts.text("dashboard.arrived",
+						{"station": History.station_name(history, situation.station)})))
+			"adrift":
+				rows.append(_row(texts.text("dashboard.adrift"), true))
+			_:
+				rows.append(_row(texts.text("dashboard.not_docked")))
 	else:
 		var station: int = series.station[at]
 		buttons.append(_button(state, "station:%d" % station, texts.text("dashboard.moored_at",
 				{"station": History.station_name(history, station)})))
 	var list: Array = [_tile("header", vessel.name, [], rows, buttons)]
+	if situation.kind == "flying":
+		list.append(_flight(state, texts, situation.flight, time))
+	list.append(_steps(state, texts, vessel, time))
 
 	var times := PackedInt64Array()
 	var fuel := PackedInt64Array()
@@ -239,6 +256,82 @@ static func _vessel(state: RefCounted, texts: RefCounted, id: int, time: int) ->
 		systems.append(_system(state, texts, system))
 	list.append(_tile("systems", texts.text("dashboard.systems"), [], systems))
 	return list
+
+
+## The flight under way at a time.
+static func _flight(state: RefCounted, texts: RefCounted, flight: Dictionary,
+		time: int) -> Dictionary:
+	var history: Dictionary = state.history
+	var at := Traffic.motion(flight, time)
+	var speed := Vector2(at[2], at[3]).length()
+	var left := History.date_and_time(state, flight.departure)
+	var rows: Array = [
+		_row(texts.text("dashboard.flight_from", {
+			"station": History.station_name(history, flight.origin),
+			"date": left[0], "time": left[1],
+		})),
+		_row(texts.text("dashboard.speed",
+				{"value": History.thousandths(roundi(speed / History.THOUSAND))})),
+	]
+	var moments: Array = []
+	# A vessel that runs dry first never switches.
+	if flight.switch <= flight.end:
+		moments.append(["dashboard.switch", flight.switch])
+	moments.append(["dashboard.failure" if flight.dry else "dashboard.arrival", flight.end])
+	for moment in moments:
+		var when := History.date_and_time(state, moment[1])
+		rows.append(_row(texts.text(moment[0], {"date": when[0], "time": when[1]}),
+				moment[0] == "dashboard.failure"))
+	var across: float = flight.to[0] - at[0]
+	var up: float = flight.to[1] - at[1]
+	rows.append(_row(texts.text("dashboard.straight_distance", {
+		"value": History.whole(roundi(sqrt(across * across + up * up) / History.THOUSAND)),
+	})))
+	return _tile("flight", texts.text("dashboard.flight"), [], rows, [_button(state,
+			"station:%d" % flight.destination, texts.text("dashboard.flight_to",
+			{"station": History.station_name(history, flight.destination)}))])
+
+
+## The last call steps of a vessel at a time or before, the newest first, and the
+## buttons to the departures around it.
+static func _steps(state: RefCounted, texts: RefCounted, vessel: Dictionary,
+		time: int) -> Dictionary:
+	var rows: Array = []
+	if not History.covers(state.history, time):
+		rows.append(_row(texts.text("value.outside_history")))
+	else:
+		var last := History.last_at(vessel.step_times, time)
+		var count: int = state.settings.dashboard.step_count
+		for index in range(last, maxi(last - count, -1), -1):
+			rows.append(_row(_step_text(state, texts, vessel.step_facts[index])))
+		if rows.is_empty():
+			rows.append(_row(texts.text("dashboard.no_step")))
+	rows.append(_row(texts.text("dashboard.docking_note")))
+	var buttons: Array = []
+	for side in [["ui.previous_departure", -1], ["ui.next_departure", 1]]:
+		buttons.append({"key": "", "text": texts.text(side[0]),
+				"jump": History.departure(vessel, time, side[1])})
+	return _tile("steps", texts.text("dashboard.steps"), [], rows, buttons)
+
+
+## When, what, where, and the good and quantity a step has.
+static func _step_text(state: RefCounted, texts: RefCounted, index: int) -> String:
+	var fact: Dictionary = state.history.facts[index]
+	var step: Dictionary = fact.step
+	var when := History.date_and_time(state, fact.t_ms)
+	var parts: Array[String] = [when[0] + " " + when[1], texts.text("step." + step.kind)]
+	if step.station != Loader.NONE:
+		parts.append(History.station_name(state.history, step.station))
+	if step.good != Loader.NONE:
+		var designation: String = state.history.goods[step.good]
+		parts.append(History.label(texts, designation, designation))
+	if step.quantity != Loader.NONE:
+		parts.append(texts.text("format.unit_t",
+				{"value": History.thousandths(step.quantity)}))
+	var line: String = parts[0]
+	for part in parts.slice(1):
+		line = texts.text("format.step_parts", {"first": line, "next": part})
+	return line
 
 
 static func _container(history: Dictionary, texts: RefCounted, vessel: Dictionary,
@@ -290,4 +383,5 @@ static func _row(text: String, alert := false, fill := NO_FILL) -> Dictionary:
 
 
 static func _button(state: RefCounted, key: String, text: String) -> Dictionary:
-	return {"key": key if state.world.entries.has(key) else "", "text": text}
+	return {"key": key if state.world.entries.has(key) else "", "text": text,
+			"jump": Loader.NONE}

@@ -1,6 +1,8 @@
 //! Technical guarantees of the prehistory launcher
-//! (`specs/noyau/prehistoire-histoire-et-carte.md`, section 6, PH-T01 to PH-T06 and PH-T13) and
-//! of the vessels it writes (`specs/noyau/carte-tableau-de-bord.md`, TB-T01 and TB-T09).
+//! (`specs/noyau/prehistoire-histoire-et-carte.md`, section 6, PH-T01 to PH-T06 and PH-T13), of
+//! the vessels it writes (`specs/noyau/carte-tableau-de-bord.md`, TB-T01 and TB-T09) and of
+//! their flights and call steps (`specs/noyau/carte-vaisseaux-en-mouvement.md`, VM-T02 and
+//! VM-T03).
 //! The fictional world is the reference world without its supply service and with a station of
 //! its own, a shortage of sugar and a purchase, then a flight, a refuelling and an unloading;
 //! its values are those of the tests.
@@ -185,7 +187,7 @@ fn ph_t01_the_command_writes_a_history_of_the_requested_duration() {
     // Without options: 520 weeks, in the file of the map.
     assert!(command(&root, &[]).status.success());
     let long = read(&root.join("data/astronomy/map_history.json"));
-    assert_eq!(int(&long, "version_format"), 2);
+    assert_eq!(int(&long, "version_format"), 3);
     assert_eq!(long["fin_ms"], json!(520 * WEEK_MS));
     assert_eq!(array(&long, "stations").len(), 2);
     for series in array(&long, "marches") {
@@ -941,4 +943,292 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
     assert_eq!(loads.first(), Some(&0));
     assert!(loads.contains(&100));
     assert_eq!(loads.last(), Some(&0));
+}
+
+fn reference_world() -> Kernel {
+    world::load(REGION, &world::Layout::under(&repository())).expect("a world")
+}
+
+/// The flights of a history, by departure, with the vessel that flies each.
+fn flights(document: &Value) -> Vec<(u64, &Value)> {
+    let mut found: Vec<(u64, &Value)> = array(document, "vaisseaux")
+        .iter()
+        .flat_map(|vessel| {
+            let id = int(vessel, "id").unsigned_abs();
+            array(vessel, "vols").iter().map(move |flight| (id, flight))
+        })
+        .collect();
+    found.sort_by_key(|(id, flight)| (int(flight, "depart_ms"), *id));
+    found
+}
+
+/// A flight of a history ending at `end_ms` is what a kernel standing at its departure answers,
+/// at each of its points.
+fn check_flight(oracle: &mut Kernel, vessel: u64, flight: &Value, end_ms: u64) {
+    let number = |name| int(flight, name);
+    let departure = number("depart_ms");
+    let tick = departure.unsigned_abs() / TICK_MS;
+    oracle.advance_to(tick).expect("time advances");
+    let id = kernel::EntityId(vessel);
+    let at = |time| {
+        oracle
+            .flight_progress(id, time)
+            .expect("a vessel")
+            .expect("a flight")
+    };
+    let progress = at(departure);
+    assert_eq!(
+        *flight,
+        json!({
+            "depart_ms": progress.departure_ms,
+            "bascule_ms": progress.switch_at_ms,
+            "arrivee_ms": progress.arrival_ms,
+            "fin_ms": progress.end_ms,
+            "origine": progress.origin.0,
+            "destination": progress.destination.0,
+            "panne": progress.runs_dry,
+            "point_depart": {
+                "x_m": progress.departure_point.x_m,
+                "y_m": progress.departure_point.y_m,
+            },
+            "point_arrivee": {
+                "x_m": progress.arrival_point.x_m,
+                "y_m": progress.arrival_point.y_m,
+            },
+            "points": flight["points"],
+        })
+    );
+    // Sixteen equal intervals and the switch, up to the end of the history.
+    let last = i64::try_from(end_ms).expect("a time");
+    let length = progress.end_ms - progress.departure_ms;
+    let mut times: BTreeSet<i64> = (0..=16)
+        .map(|i| progress.departure_ms + length * i / 16)
+        .collect();
+    if progress.switch_at_ms <= progress.end_ms {
+        times.insert(progress.switch_at_ms);
+    }
+    if progress.end_ms > last {
+        times.retain(|&time| time <= last);
+        times.insert(last);
+    }
+    let points = array(flight, "points");
+    let written: Vec<i64> = points.iter().map(|point| int(point, "t_ms")).collect();
+    assert_eq!(written, times.into_iter().collect::<Vec<i64>>());
+    for point in points {
+        let found = at(int(point, "t_ms"));
+        assert_eq!(
+            *point,
+            json!({
+                "t_ms": point["t_ms"],
+                "x_m": found.position.x_m,
+                "y_m": found.position.y_m,
+                "vx_mm_s": found.velocity_mm_s.0,
+                "vy_mm_s": found.velocity_mm_s.1,
+            })
+        );
+    }
+}
+
+// VM-T02 (specs/noyau/carte-vaisseaux-en-mouvement.md, section 3.2, VM-I2).
+#[test]
+fn vm_t02_each_departure_gives_a_flight_whose_points_the_kernel_answers() {
+    let end = 104 * WEEK;
+    let mut kernel = reference_world();
+    kernel.advance_to(end).expect("time advances");
+    let document = built(&kernel, end * TICK_MS);
+    let found = flights(&document);
+    let mut oracle = reference_world();
+    for &(vessel, flight) in &found {
+        check_flight(&mut oracle, vessel, flight, end * TICK_MS);
+    }
+    // One flight for each departure: one for each end, and one for each vessel still flying.
+    let ends = kernel
+        .fact_log()
+        .iter()
+        .filter(|fact| fact.fact_type().starts_with("vessel.flight."))
+        .count();
+    let flying = array(&document, "vaisseaux")
+        .iter()
+        .filter(|vessel| {
+            let id = kernel::EntityId(int(vessel, "id").unsigned_abs());
+            matches!(kernel.vessel_state(id), Ok(VesselState::InFlight { .. }))
+        })
+        .count();
+    assert_eq!(found.len(), ends + flying);
+    assert!(found.len() > 20, "{} flights", found.len());
+    // A history that ends during a flight.
+    let (vessel, flight) = found[3];
+    let cut = int(flight, "depart_ms").unsigned_abs() / TICK_MS + 3;
+    assert!(int(flight, "fin_ms").unsigned_abs() > cut * TICK_MS);
+    let mut kernel = reference_world();
+    kernel.advance_to(cut).expect("time advances");
+    let document = built(&kernel, cut * TICK_MS);
+    let found = flights(&document);
+    let &(id, last) = found.last().expect("a flight");
+    assert_eq!((id, &last["depart_ms"]), (vessel, &flight["depart_ms"]));
+    assert_eq!(
+        array(last, "points").last().expect("a point")["t_ms"],
+        json!(cut * TICK_MS)
+    );
+    check_flight(&mut reference_world(), id, last, cut * TICK_MS);
+}
+
+/// The fictional world where the vessel leaves with too little fuel, then is programmed again
+/// while it drifts.
+fn dry_world() -> (Kernel, u64) {
+    let root = workspace("fictional_dry");
+    fictional_data(&root);
+    change_rows(&root, "plein_initial.json", |rows| {
+        rows[0]["quantite"] = json!(50);
+    });
+    let mut kernel = world::load(REGION, &world::Layout::under(&root)).expect("the world loads");
+    for (tick, destination) in [(WEEK, SECOND), (2 * WEEK, FIRST)] {
+        kernel.advance_to(tick).expect("time advances");
+        let values = [
+            ("vessel_id", VESSEL),
+            ("destination", destination),
+            ("acceleration", 1_000),
+        ];
+        inject(&mut kernel, tick, "vessel.destination.programmed", &values);
+    }
+    kernel.advance_to(3 * WEEK).expect("time advances");
+    (kernel, 3 * WEEK_MS)
+}
+
+/// Checks the vessel and the step of every fact against what the facts alone say, and returns
+/// the kinds of the steps.
+fn check_steps(kernel: &Kernel, end_ms: u64) -> BTreeSet<String> {
+    let document = built(kernel, end_ms);
+    let facts: Vec<&kernel::Fact> = kernel.fact_log().iter().collect();
+    // The departures: the programmings that a flight end answers, and the last one of each
+    // vessel still flying.
+    let mut departures: BTreeSet<String> = facts
+        .iter()
+        .filter(|fact| fact.fact_type().starts_with("vessel.flight."))
+        .map(|fact| fact.causation().expect("a cause").to_owned())
+        .collect();
+    let mut programmed = BTreeMap::new();
+    for fact in &facts {
+        if fact.fact_type() == "vessel.destination.programmed" {
+            programmed.insert(int(&fields_of(fact), "vessel_id"), fact.id());
+        }
+    }
+    for (vessel, id) in programmed {
+        let state = kernel.vessel_state(kernel::EntityId(vessel.unsigned_abs()));
+        if matches!(state, Ok(VesselState::InFlight { .. })) {
+            departures.insert(id.to_owned());
+        }
+    }
+    let mut components = BTreeMap::new();
+    let mut holds = BTreeMap::new();
+    let mut moorings = BTreeMap::new();
+    let mut vessels: BTreeMap<&str, Option<i64>> = BTreeMap::new();
+    let mut kinds = BTreeSet::new();
+    let written = array(&document, "faits");
+    assert_eq!(written.len(), facts.len());
+    for (entry, fact) in written.iter().zip(&facts) {
+        let f = fields_of(fact);
+        if fact.fact_type() == "vessel.registration.completed" {
+            let vessel = int(&f, "vessel");
+            for system in f["systems"].as_array().expect("systems") {
+                for component in array(system, "components") {
+                    components.insert(int(component, "component"), vessel);
+                }
+            }
+            moorings.insert(vessel, f["moored_at"].as_i64());
+        }
+        if fact.fact_type() == "cargo.container.declared" {
+            holds.insert(int(&f, "container"), int(&f, "hold_component"));
+        }
+        let named = ["vessel_id", "vessel", "original_vessel"]
+            .into_iter()
+            .find_map(|field| f[field].as_i64());
+        let vessel = named
+            .or_else(|| {
+                let hold = holds.get(&f["container"].as_i64()?)?;
+                components.get(hold).copied()
+            })
+            .or_else(|| vessels.get(fact.causation()?).copied().flatten());
+        vessels.insert(fact.id(), vessel);
+        assert_eq!(entry["vaisseau"], json!(vessel), "{}", fact.id());
+        let at = |genre: &str, field: &str| json!({"genre": genre, "station": f[field]});
+        let amount = |genre: &str| {
+            let (station, quantity) = (&f["station"], &f["quantity"]);
+            json!({"genre": genre, "station": station, "quantite": quantity})
+        };
+        let goods = |genre: &str, field: &str| {
+            json!({
+                "genre": genre,
+                "station": f[field],
+                "bien": f["good"],
+                "quantite": f["quantity"],
+            })
+        };
+        let expected = match fact.fact_type() {
+            "vessel.destination.programmed" if departures.contains(fact.id()) => {
+                let left = moorings[&int(&f, "vessel_id")];
+                Some(json!({"genre": "depart", "station": left}))
+            }
+            "vessel.flight.arrived" => Some(at("arrivee", "station")),
+            "vessel.docking.completed" => {
+                moorings.insert(int(&f, "vessel_id"), f["station"].as_i64());
+                Some(at("amarrage", "station"))
+            }
+            "cargo.container.unloaded" => Some(goods("dechargement", "station")),
+            "cargo.container.purchased" => Some(goods("chargement", "seller")),
+            "vessel.refuel.completed" => Some(amount("plein")),
+            "vessel.flight.exhausted" => Some(json!({"genre": "panne", "station": null})),
+            _ => None,
+        };
+        assert_eq!(entry.get("etape"), expected.as_ref(), "{}", fact.id());
+        if let Some(step) = expected {
+            assert!(vessel.is_some(), "a step without a vessel: {}", fact.id());
+            kinds.insert(step["genre"].as_str().expect("a kind").to_owned());
+        }
+    }
+    kinds
+}
+
+// VM-T03 (specs/noyau/carte-vaisseaux-en-mouvement.md, section 3.2).
+#[test]
+fn vm_t03_each_fact_has_its_vessel_and_the_steps_are_those_of_the_table() {
+    let mut reference = reference_world();
+    reference.advance_to(104 * WEEK).expect("time advances");
+    let mut kinds = check_steps(&reference, 104 * WEEK_MS);
+
+    let mut fictional = loaded_world("vm03");
+    let mut done = 0;
+    travel(&mut fictional, &mut done, 8 * WEEK);
+    kinds.extend(check_steps(&fictional, 8 * WEEK_MS));
+
+    let (dry, end_ms) = dry_world();
+    let found = check_steps(&dry, end_ms);
+    // One departure only: the programming of a drifting vessel starts no flight.
+    assert_eq!(
+        found,
+        BTreeSet::from(["depart".to_owned(), "panne".to_owned()])
+    );
+    let document = built(&dry, end_ms);
+    let found = flights(&document);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].1["panne"], json!(true));
+    check_flight_of_dry_world(found[0].1);
+    kinds.extend(["depart".to_owned(), "panne".to_owned()]);
+    let all = [
+        "amarrage",
+        "arrivee",
+        "chargement",
+        "dechargement",
+        "depart",
+        "panne",
+        "plein",
+    ];
+    assert_eq!(kinds, all.map(str::to_owned).into());
+}
+
+/// A dry flight stops at its last point, before the planned arrival.
+fn check_flight_of_dry_world(flight: &Value) {
+    let last = array(flight, "points").last().expect("a point");
+    assert_eq!(last["t_ms"], flight["fin_ms"]);
+    assert!(int(flight, "fin_ms") < int(flight, "arrivee_ms"));
 }
