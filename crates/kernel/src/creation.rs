@@ -13,6 +13,7 @@ use crate::catalog::Catalog;
 use crate::fact::{EntityId, FactPayload, Owner};
 use crate::fact_log::FactLogError;
 use crate::market::as_pairs;
+use crate::population::Population;
 
 /// Kind of an entity known to the validator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -363,6 +364,7 @@ fn check_reason(catalog: &Catalog, reason: &str) -> Result<(), CreationError> {
 /// entities of the right kind and its constraints hold.
 pub(crate) fn validate(
     entities: &Entities,
+    population: &Population,
     catalog: &Catalog,
     payload: &FactPayload,
 ) -> Result<(), CreationError> {
@@ -404,9 +406,10 @@ pub(crate) fn validate(
             check_reason(catalog, reason)?;
             match owner {
                 Owner::Character(c) => require(known, *c, EntityKind::Character, "owner")?,
-                // No organisation creation fact in the slice: none exists.
-                Owner::Organisation(_) => {
-                    return Err(CreationError::UnknownEntity { link: "owner" });
+                Owner::Organisation(o) => {
+                    if !population.declares_organization(*o) {
+                        return Err(CreationError::UnknownEntity { link: "owner" });
+                    }
                 }
             }
             require(known, *moored_at, EntityKind::Place, "moored_at")?;

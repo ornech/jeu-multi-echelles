@@ -511,7 +511,7 @@ impl Kernel {
         tick: u64,
         payload: FactPayload,
     ) -> Result<&Fact, CreationError> {
-        creation::validate(self.entities(), self.catalog(), &payload)?;
+        creation::validate(self.entities(), self.population(), self.catalog(), &payload)?;
         self.log
             .append(tick, None, payload)
             .map_err(CreationError::Log)

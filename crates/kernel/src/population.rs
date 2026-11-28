@@ -707,6 +707,10 @@ impl Population {
         self.cohorts.contains_key(&id) || self.organizations.contains_key(&id)
     }
 
+    pub(crate) fn declares_organization(&self, id: EntityId) -> bool {
+        self.organizations.contains_key(&id)
+    }
+
     fn declared_organization(&self, name: &str) -> Result<(), PopulationError> {
         if self.organizations.values().any(|o| o.name == name) {
             Ok(())

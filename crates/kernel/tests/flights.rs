@@ -495,6 +495,46 @@ fn fl_t02_the_control_values_are_found_again() {
     close("y later", y, 35_471_395, 5_000);
 }
 
+/// CN-T02 (specs/noyau/colonie-et-navette.md, section 2): from the surface of a central body
+/// to a moon and back.
+#[test]
+fn cn_t02_a_flight_leaves_the_surface_docks_on_the_moon_and_comes_back() {
+    let surface = 5_006;
+    let mut kernel = world_of(SETUP);
+    accept(
+        &mut kernel,
+        vec![
+            place(surface),
+            FactPayload::PlaceBodyDeclared {
+                place: id(surface),
+                body: "mars".to_string(),
+            },
+        ],
+    );
+    register(&mut kernel, AUBE, surface, &[DRIVE, HOLD]);
+    fill(&mut kernel, 0, AUBE, TANK).expect("filled");
+    program(&mut kernel, 0, AUBE, B1, LIMIT).expect("programmed");
+    // 3 092 750 ms of flight end during tick 52.
+    kernel.advance_to(52).expect("advanced");
+    assert_eq!(
+        state(&kernel, AUBE),
+        VesselState::Moored { station: id(B1) }
+    );
+    program(&mut kernel, 52, AUBE, surface, LIMIT).expect("programmed back");
+    kernel.advance_to(104).expect("advanced");
+    assert_eq!(
+        state(&kernel, AUBE),
+        VesselState::Moored {
+            station: id(surface)
+        }
+    );
+    let arrivals = facts(&kernel, "vessel.flight.arrived");
+    assert_eq!(arrivals.len(), 2, "{arrivals:?}");
+    for (_, arrival) in arrivals {
+        assert!(arrival["burned"] > 0 && arrival["burned"] < TANK);
+    }
+}
+
 /// FL-T03: on random departures, the fuel burned grows with time and stays within the tank.
 #[test]
 fn fl_t03_the_fuel_burned_grows_and_stays_within_the_tank() {

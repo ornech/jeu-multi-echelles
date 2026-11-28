@@ -36,7 +36,6 @@ pub enum SpaceError {
     BadOrbit,
     UnknownPlace,
     UnknownBody,
-    CentralBody,
     PlaceAttached,
     UnattachedPlace,
     SameBody,
@@ -56,7 +55,6 @@ impl SpaceError {
             Self::BadOrbit => "space_bad_orbit",
             Self::UnknownPlace => "space_unknown_place",
             Self::UnknownBody => "space_unknown_body",
-            Self::CentralBody => "space_central_body",
             Self::PlaceAttached => "space_place_attached",
             Self::UnattachedPlace => "travel_unattached_place",
             Self::SameBody => "travel_same_body",
@@ -245,10 +243,8 @@ impl Space {
         if place != Some(EntityKind::Place) {
             return Err(SpaceError::UnknownPlace);
         }
-        match self.bodies.get(body) {
-            None => return Err(SpaceError::UnknownBody),
-            Some(Body { orbit: None, .. }) => return Err(SpaceError::CentralBody),
-            Some(_) => {}
+        if self.bodies.get(body).is_none() {
+            return Err(SpaceError::UnknownBody);
         }
         if self.attachments.contains_key(id) {
             return Err(SpaceError::PlaceAttached);
@@ -304,14 +300,16 @@ impl Space {
             .ok_or(SpaceError::UnattachedPlace)
     }
 
-    /// The orbit of an attached body: an attachment never names a central one.
-    fn orbit(&self, body: &str) -> Result<&Orbit, SpaceError> {
-        self.bodies
+    /// The central body an attached body belongs to, itself when it is central, and its
+    /// orbit, absent when it is central.
+    fn frame<'a>(&'a self, body: &'a str) -> Result<(&'a str, Option<&'a Orbit>), SpaceError> {
+        let orbit = self
+            .bodies
             .get(body)
             .ok_or(SpaceError::UnknownBody)?
             .orbit
-            .as_ref()
-            .ok_or(SpaceError::CentralBody)
+            .as_ref();
+        Ok((orbit.map_or(body, |orbit| &orbit.center), orbit))
     }
 
     pub(crate) fn position(
@@ -321,7 +319,7 @@ impl Space {
     ) -> Result<OrbitalPoint, SpaceError> {
         check_time(time_ms)?;
         let body = self.attached(place.0, place.1)?;
-        point(self.orbit(body)?, time_ms)
+        point(self.frame(body)?.1, time_ms)
     }
 
     pub(crate) fn distance(
@@ -333,11 +331,11 @@ impl Space {
         check_time(time_ms)?;
         let first = self.attached(from.0, from.1)?;
         let second = self.attached(to.0, to.1)?;
-        let (first_orbit, second_orbit) = (self.orbit(first)?, self.orbit(second)?);
-        if first_orbit.center != second_orbit.center {
+        let ((center, start), (other, end)) = (self.frame(first)?, self.frame(second)?);
+        if center != other {
             return Err(SpaceError::DifferentCenter);
         }
-        segment(point(first_orbit, time_ms)?, point(second_orbit, time_ms)?)
+        segment(point(start, time_ms)?, point(end, time_ms)?)
     }
 
     /// Duration of a trip under continuous thrust, to where the destination will be on
@@ -358,8 +356,8 @@ impl Space {
         if first == second {
             return Err(SpaceError::SameBody);
         }
-        let (start, end) = (self.orbit(first)?, self.orbit(second)?);
-        if start.center != end.center {
+        let ((center, start), (other, end)) = (self.frame(first)?, self.frame(second)?);
+        if center != other {
             return Err(SpaceError::DifferentCenter);
         }
         let mut supposed = departure_ms;
@@ -401,16 +399,20 @@ fn check_time(time_ms: i64) -> Result<(), SpaceError> {
 /// Length of a trip: the segment between the departure place at departure and the arrival
 /// place on arrival. Going around a body would replace this function alone.
 fn trip_length(
-    from: &Orbit,
+    from: Option<&Orbit>,
     departure_ms: i64,
-    to: &Orbit,
+    to: Option<&Orbit>,
     arrival_ms: i64,
 ) -> Result<i64, SpaceError> {
     segment(point(from, departure_ms)?, point(to, arrival_ms)?)
 }
 
-/// Where a body stands at a time of 0 or more.
-fn point(orbit: &Orbit, time_ms: i64) -> Result<OrbitalPoint, SpaceError> {
+/// Where a body stands at a time of 0 or more: a central one, which has no orbit, stays at
+/// the origin.
+fn point(orbit: Option<&Orbit>, time_ms: i64) -> Result<OrbitalPoint, SpaceError> {
+    let Some(orbit) = orbit else {
+        return Ok(OrbitalPoint { x_m: 0, y_m: 0 });
+    };
     let travelled = i128::from(orbit.mean_motion_ndeg_per_day) * i128::from(time_ms) / DAY_MS;
     let angle =
         (i128::from(orbit.initial_phase_ndeg) + travelled).rem_euclid(i128::from(FULL_TURN_NDEG));

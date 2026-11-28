@@ -279,9 +279,29 @@ fn mcd7_owner_is_one_of_character_or_organisation_by_type() {
     assert!(obj.contains_key("character"));
 }
 
+/// CN-T03 (specs/noyau/colonie-et-navette.md, section 3).
+#[test]
+fn cn_t03_a_vessel_of_a_declared_organisation_is_registered() {
+    let organisation = EntityId(4_000);
+    let owned = Owner::Organisation(organisation);
+    let mut k = new_kernel();
+    record(&mut k, place()).unwrap();
+    record(&mut k, vessel_place()).unwrap();
+    // Declared after the vessel, it is unknown to it.
+    assert_rejected(&mut k, vessel_with(owned, STATION, systems_of_recipe()));
+    let declared = FactPayload::OrganizationDeclared {
+        organization: organisation,
+        name: "test_authority".into(),
+        organization_type: "test".into(),
+    };
+    record(&mut k, declared).unwrap();
+    record(&mut k, vessel_with(owned, STATION, systems_of_recipe())).unwrap();
+    assert_eq!(k.moored_at(VESSEL), Some(STATION));
+}
+
+/// CN-T03: an organisation never declared owns nothing.
 #[test]
 fn mcd7_an_organisation_owner_is_rejected_as_unknown_entity() {
-    // No organisation creation fact exists in the slice yet.
     let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     assert_rejected(

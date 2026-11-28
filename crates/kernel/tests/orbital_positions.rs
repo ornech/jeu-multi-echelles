@@ -319,6 +319,50 @@ fn po_t08_a_departure_that_never_settles_is_refused_after_sixty_four_tries() {
     assert_eq!(kernel.space_consulted().1 - before, 64);
 }
 
+/// Trip between a central body and the far moon at 1 g, in ms
+/// (specs/noyau/colonie-et-navette.md, section 2).
+const SURFACE_TRIP_MS: i64 = 3_092_750;
+
+/// CN-T01 (specs/noyau/colonie-et-navette.md, section 2): a place on a central body.
+#[test]
+fn cn_t01_a_place_on_a_central_body_stands_at_the_origin_and_trips_from_it_are_estimated() {
+    let mut kernel = world();
+    let twin = EntityId(5);
+    accept(
+        &mut kernel,
+        vec![
+            attach(NOWHERE, "centre"),
+            place(twin),
+            attach(twin, "centre"),
+        ],
+    );
+    let origin = OrbitalPoint { x_m: 0, y_m: 0 };
+    for i in 0..500 {
+        let t = drawn(41, i, HUNDRED_YEARS_MS);
+        assert_eq!(kernel.place_position(NOWHERE, t), Ok(origin));
+        let found = kernel.distance_between(NOWHERE, B, t).unwrap();
+        assert!(found.abs_diff(FAR.0) <= 20, "{t}: {found}");
+        for (from, to) in [(NOWHERE, B), (B, NOWHERE)] {
+            let trip = kernel.travel_estimate(from, to, t, ONE_G).unwrap();
+            assert!(trip.duration_ms.abs_diff(SURFACE_TRIP_MS) <= 20, "{trip:?}");
+            assert_eq!(trip.arrival_ms, t + trip.duration_ms);
+        }
+    }
+    // The central body is its own center: another center stays out of reach.
+    assert_eq!(
+        kernel.distance_between(NOWHERE, ELSEWHERE, 0),
+        Err(SpaceError::DifferentCenter)
+    );
+    assert_eq!(
+        kernel.travel_estimate(NOWHERE, ELSEWHERE, 0, ONE_G),
+        Err(SpaceError::DifferentCenter)
+    );
+    assert_eq!(
+        kernel.travel_estimate(NOWHERE, twin, 0, ONE_G),
+        Err(SpaceError::SameBody)
+    );
+}
+
 /// PO-T09: the refusals of the declarations.
 #[test]
 fn po_t09_each_refused_declaration_has_its_code_and_changes_nothing() {
@@ -348,7 +392,6 @@ fn po_t09_each_refused_declaration_has_its_code_and_changes_nothing() {
         (bad((5, 5, FULL_TURN_NDEG)), "space_bad_orbit"),
         (attach(UNKNOWN, "far"), "space_unknown_place"),
         (attach(NOWHERE, "missing"), "space_unknown_body"),
-        (attach(NOWHERE, "centre"), "space_central_body"),
         (attach(B, "near"), "space_place_attached"),
     ];
     let before = kernel.fact_log().clone();
