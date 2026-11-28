@@ -1,8 +1,9 @@
 //! Technical guarantees of `specs/noyau/vol-et-carburant.md`, section 6, FL-T02 to FL-T11,
-//! FL-T14 and FL-T15. FL-T01 and FL-T13 belong to the loader, and FL-T12 is carried by the
+//! FL-T14 and FL-T15, and BL-T05 to BL-T07 of `specs/noyau/trajectoire-a-bascule-libre.md`.
+//! FL-T01 and FL-T13 belong to the loader, and FL-T12 is carried by the
 //! frozen reference hashes (`live_state_reference.rs`, `canonical_reference.rs`), which this
-//! component leaves unchanged. The vessel has the masses of the specification's control values
-//! (section 3.11); stations and quantities are those of the tests.
+//! component leaves unchanged. The vessel has the masses of the control values (section 3.5 of
+//! the trajectory); stations and quantities are those of the tests.
 
 mod common;
 mod market_support;
@@ -429,32 +430,37 @@ fn between(seed: u64, i: u64, low: i64, high: i64) -> i64 {
     low + i64::try_from(sample % u64::try_from(high - low + 1).unwrap()).unwrap()
 }
 
-const FLIGHT_MS: i64 = 3_388_389;
+const FLIGHT_MS: i64 = 3_600_665;
 
-/// FL-T02: the control values, within the precision of section 3.10.
+/// BL-T05, which holds the control values of FL-T02: the six flight cases, within the
+/// precision of section 3.4 of the trajectory.
 #[test]
-fn fl_t02_the_control_values_are_found_again() {
+fn bl_t05_fl_t02_the_control_values_are_found_again() {
     // Fuel on board, containers loaded, fuel burned on arrival.
     for (on_board, containers, burned) in
-        [(24_000, 0, 2_747), (24_000, 4, 4_055), (2_028, 0, 2_028)]
+        [(24_000, 0, 2_916), (24_000, 4, 4_304), (2_158, 0, 2_158)]
     {
         let mut kernel = world();
         load(&mut kernel, AUBE, containers);
         fill(&mut kernel, 0, AUBE, on_board).expect("filled");
         program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
-        kernel.advance_to(57).expect("advanced");
+        kernel.advance_to(61).expect("advanced");
         let (tick, arrival) = only(&kernel, "vessel.flight.arrived");
-        assert_eq!(tick, 57);
+        assert_eq!(tick, 61);
         close("arrival", arrival["arrived_at"], FLIGHT_MS, 20);
         close("burned", arrival["burned"], burned, 1);
         assert!(arrival["burned"] <= on_board);
     }
     // Fuel on board, time of exhaustion, speed there in m/s.
-    for (on_board, dry_at, speed) in [(2_000, 3_342_490, 450), (1_000, 1_684_945, 16_529)] {
+    for (on_board, dry_at, speed) in [
+        (2_130, 3_556_004, 1_783),
+        (2_000, 3_342_490, 1_358),
+        (1_000, 1_684_944, 16_052),
+    ] {
         let mut kernel = world();
         fill(&mut kernel, 0, AUBE, on_board).expect("filled");
         program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
-        kernel.advance_to(57).expect("advanced");
+        kernel.advance_to(61).expect("advanced");
         assert!(facts(&kernel, "vessel.flight.arrived").is_empty());
         let (_, dry) = only(&kernel, "vessel.flight.exhausted");
         close("dry", dry["dry_at"], dry_at, 20);
@@ -472,9 +478,9 @@ fn fl_t02_the_control_values_are_found_again() {
         1,
     );
     close(
-        "tick 56",
-        24_000 - fuel(&kernel, AUBE, 56 * TICK_MS),
-        2_724,
+        "tick 60",
+        24_000 - fuel(&kernel, AUBE, 60 * TICK_MS),
+        2_915,
         1,
     );
     let mut kernel = world();
@@ -483,16 +489,16 @@ fn fl_t02_the_control_values_are_found_again() {
     kernel.advance_to(29).expect("advanced");
     let (tick, dry) = only(&kernel, "vessel.flight.exhausted");
     assert_eq!(tick, 29);
-    for (name, expected) in [("x", -11_051_090), ("y", 1_152_813)] {
+    for (name, expected) in [("x", -11_085_316), ("y", -112_147)] {
         close(name, dry[name], expected, 500);
     }
-    for (name, expected) in [("velocity_x", 13_503_376), ("velocity_y", 9_532_940)] {
+    for (name, expected) in [("velocity_x", 13_066_564), ("velocity_y", 9_323_258)] {
         close(name, dry[name], expected, 1_000);
     }
     // An hour later: the errors on the position and the speed have grown.
-    let (x, y) = position(&kernel, AUBE, 5_284_945);
-    close("x later", x, 37_561_064, 5_000);
-    close("y later", y, 35_471_395, 5_000);
+    let (x, y) = position(&kernel, AUBE, 5_284_944);
+    close("x later", x, 35_954_316, 5_000);
+    close("y later", y, 33_451_583, 5_000);
 }
 
 /// CN-T02 (specs/noyau/colonie-et-navette.md, section 2): from the surface of a central body
@@ -514,7 +520,7 @@ fn cn_t02_a_flight_leaves_the_surface_docks_on_the_moon_and_comes_back() {
     register(&mut kernel, AUBE, surface, &[DRIVE, HOLD]);
     fill(&mut kernel, 0, AUBE, TANK).expect("filled");
     program(&mut kernel, 0, AUBE, B1, LIMIT).expect("programmed");
-    // 3 092 750 ms of flight end during tick 52.
+    // 3 100 440 ms of flight end during tick 52.
     kernel.advance_to(52).expect("advanced");
     assert_eq!(
         state(&kernel, AUBE),
@@ -543,7 +549,6 @@ fn fl_t03_the_fuel_burned_grows_and_stays_within_the_tank() {
         let mut kernel = world();
         let on_board = between(seed, 0, 1, if seed % 2 == 0 { TANK } else { 3_000 });
         fill(&mut kernel, 0, AUBE, on_board).expect("filled");
-        // Below, some departures do not converge (`positions-orbitales.md`, section 3.6).
         let acceleration = between(seed, 1, 981, LIMIT);
         let destination = if seed % 3 == 0 { R1 } else { P1 };
         program(&mut kernel, 0, AUBE, destination, acceleration).expect("programmed");
@@ -815,18 +820,6 @@ fn fl_t07_a_flight_joins_its_stations_and_a_dry_vessel_goes_straight_on() {
         let found = position(&kernel, AUBE, end);
         close("x", found.0, target.0, 1);
         close("y", found.1, target.1, 1);
-        // The distance to the origin only grows.
-        let away = |p: (i64, i64)| {
-            let (dx, dy) = (i128::from(p.0 - origin.0), i128::from(p.1 - origin.1));
-            (dx * dx + dy * dy).isqrt()
-        };
-        let mut before = 0;
-        for step in 0..=200 {
-            let time = start + (end - start) * step / 200;
-            let distance = away(position(&kernel, AUBE, time));
-            assert!(distance >= before, "seed {seed}, step {step}");
-            before = distance;
-        }
 
         let mut kernel = world();
         fill(&mut kernel, 0, AUBE, between(seed, 2, 1, 900)).expect("filled");
@@ -861,15 +854,15 @@ fn fl_t07_a_flight_joins_its_stations_and_a_dry_vessel_goes_straight_on() {
 fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
     let mut kernel = world();
     register(&mut kernel, 31, B1, &[DRIVE]);
-    // A deadline at the tick of the arrivals, 57.
+    // A deadline at the tick of the arrivals, 61.
     let line = Line {
         station: P1,
         good: GOOD,
         initial_stock: 100,
         initial_price: 1_000,
         production: 1,
-        period_ms: 57 * TICK_MS,
-        first_deadline_ms: 57 * TICK_MS,
+        period_ms: 61 * TICK_MS,
+        first_deadline_ms: 61 * TICK_MS,
         reference_demand: 0,
         reference_price: 1_000,
         demand_sensitivity: 0,
@@ -884,10 +877,10 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
     for vessel in [31, AUBE] {
         program(&mut kernel, 0, vessel, P1, LIMIT).expect("programmed");
     }
-    kernel.advance_to(56).expect("advanced");
+    kernel.advance_to(60).expect("advanced");
     assert!(facts(&kernel, "vessel.flight.arrived").is_empty());
     let before = kernel.fact_log().len();
-    kernel.advance_to(57).expect("advanced");
+    kernel.advance_to(61).expect("advanced");
     let written: Vec<(String, u64, Option<i64>)> = kernel
         .fact_log()
         .iter()
@@ -900,7 +893,7 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
             (fact.fact_type().to_string(), fact.tick(), vessel)
         })
         .collect();
-    assert!(written.iter().all(|(_, tick, _)| *tick == 57));
+    assert!(written.iter().all(|(_, tick, _)| *tick == 61));
     let market = written
         .iter()
         .take_while(|(name, ..)| name.starts_with("market."))
@@ -1216,6 +1209,76 @@ fn fl_t11_queries_change_nothing() {
     assert_eq!(kernel.fact_log(), &log);
     let after = kernel.snapshot(tick).expect("taken").state_hash();
     assert_eq!(after, before);
+}
+
+/// BL-T06 (BL-I4): a flight rebuilt from its facts, or restarted from a snapshot taken before
+/// or after its switch, writes the same facts and answers the same positions.
+#[test]
+fn bl_t06_replay_and_snapshots_around_the_switch_agree() {
+    // The switch of this flight falls during tick 29.
+    for tick in [20, 40] {
+        let mut kernel = world();
+        fill(&mut kernel, 0, AUBE, TANK).expect("filled");
+        program(&mut kernel, 0, AUBE, P1, LIMIT).expect("programmed");
+        kernel.advance_to(tick).expect("advanced");
+        let snapshot = kernel.snapshot(tick).expect("taken");
+        let log = kernel.fact_log().clone();
+        let restored = Kernel::restore(&snapshot, log.clone(), log.head()).expect("restored");
+        let mut replayed = kernel.clone();
+        replayed.rebuild_live_state();
+        let mut others = [restored, replayed];
+        for other in &others {
+            for time in
+                [tick, tick + 5, tick + 15].map(|tick| i64::try_from(tick).unwrap() * TICK_MS)
+            {
+                assert_eq!(
+                    position(other, AUBE, time),
+                    position(&kernel, AUBE, time),
+                    "{time}"
+                );
+            }
+        }
+        kernel.advance_to(200).expect("advanced");
+        let log = kernel.fact_log().clone();
+        let hash = kernel.snapshot(200).expect("taken").state_hash();
+        for other in &mut others {
+            other.advance_to(200).expect("advanced");
+            assert_eq!(other.fact_log(), &log, "snapshot at {tick}");
+            assert_eq!(other.snapshot(200).expect("taken").state_hash(), hash);
+        }
+    }
+}
+
+/// BL-T07 (section 3.4): a programming without a feasible duration is refused and changes
+/// nothing.
+#[test]
+fn bl_t07_a_programming_without_a_feasible_duration_is_refused() {
+    let remote = 5_006;
+    let mut kernel = world_of(SETUP);
+    accept(
+        &mut kernel,
+        vec![
+            FactPayload::SpaceBodyDefined {
+                body: "remote".to_string(),
+                designation: "remote".to_string(),
+                central_body: Some("mars".to_string()),
+                orbit_radius_m: Some(1_000_000_000_000_000_000),
+                mean_motion_ndeg_per_day: Some(1),
+                initial_phase_ndeg: Some(0),
+                reason: common::reason(),
+            },
+            place(remote),
+            FactPayload::PlaceBodyDeclared {
+                place: id(remote),
+                body: "remote".to_string(),
+            },
+        ],
+    );
+    register(&mut kernel, AUBE, B1, &[DRIVE]);
+    fill(&mut kernel, 0, AUBE, TANK).expect("filled");
+    assert_refused(&mut kernel, 0, "travel_not_converged", |k| {
+        program(k, 0, AUBE, remote, 1)
+    });
 }
 
 /// FL-T14 (FL-I7): the component names no data identifier beyond the convention, and no

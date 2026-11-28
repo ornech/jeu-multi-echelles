@@ -39,13 +39,12 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
   Règle: La durée tient compte de l'endroit où sera la destination à l'arrivée (PO-S2)
     # Validée par JF le 2026-11-28
 
-    # Si la destination restait à sa place de départ, le trajet durerait 3623083 ms sur 32193 km.
     @simplification
     Exemple: La destination se rapproche pendant le trajet
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 9810 mm/s²
-      Alors la durée estimée est 3388389 ms, à 20 ms près
-      Et l'arrivée estimée est au temps 3388389, à 20 ms près
-      Et la longueur estimée est 28158 km, à 1 km près
+      Alors la durée estimée est 3600665 ms, à 20 ms près
+      Et l'arrivée estimée est au temps 3600665, à 20 ms près
+      Et la longueur estimée est 27798 km, à 1 km près
       Et la demande n'enregistre aucun fait
 
     Exemple: Un départ avant le temps 0 est refusé
@@ -61,10 +60,10 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
       Alors la durée estimée est <durée> ms, à 20 ms près
 
       Exemples:
-        | accélération | durée   |
-        | 9810         | 3388389 |
-        | 2943         | 5686718 |
-        | 981          | 8531641 |
+        | accélération | durée    |
+        | 9810         | 3600665  |
+        | 2943         | 6515990  |
+        | 981          | 10578739 |
 
     Exemple: Une accélération nulle est refusée
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 0 mm/s²
@@ -73,11 +72,11 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
   Règle: Un trajet reste possible quand la ligne droite traverse la planète (PO-S4)
     # Validée par JF le 2026-11-28
 
-    # Pour ce départ, la ligne droite passe à environ 700 km du centre de Mars, dont le rayon dépasse 3300 km.
+    # Pour ce départ, la trajectoire passe à environ 2350 km du centre de Mars, dont le rayon dépasse 3300 km.
     @simplification
-    Exemple: La ligne droite traverse Mars
+    Exemple: La trajectoire traverse Mars
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 28800000, à 9810 mm/s²
-      Alors la durée estimée est 3656996 ms, à 20 ms près
+      Alors la durée estimée est 3646030 ms, à 20 ms près
 
     Exemple: Un trajet vers la lune d'un autre corps central est refusé
       Étant donné ces corps célestes
@@ -100,4 +99,4 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
     Exemple: Une fois la station rattachée, le trajet est estimé
       Étant donné une station "Q1" rattachée à "phobos"
       Quand un trajet de "B1" à "Q1" est estimé, départ au temps 0, à 9810 mm/s²
-      Alors la durée estimée est 3388389 ms, à 20 ms près
+      Alors la durée estimée est 3600665 ms, à 20 ms près

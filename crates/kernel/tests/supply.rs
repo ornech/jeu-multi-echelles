@@ -216,7 +216,7 @@ fn rs_t02_a_full_cycle_gives_the_expected_facts_at_the_expected_ticks() {
     expected.extend([
         (46, "vessel.refuel.completed", Some(refuel)),
         (46, "vessel.destination.programmed", Some(departure)),
-        // 3 092 750 ms of flight from 2 760 000 ms end during tick 98.
+        // 3 100 440 ms of flight from 2 760 000 ms end during tick 98.
         (98, "vessel.flight.arrived", None),
         (98, "vessel.docking.completed", None),
         (
@@ -318,7 +318,7 @@ fn an_empty_carrier_goes_where_the_goods_are_and_loads_there() {
     // A full tank: nothing to refuel.
     assert!(facts(&kernel, "vessel.refuel.completed").is_empty());
     assert_eq!(facts(&kernel, "vessel.destination.programmed").len(), 1);
-    // 3 092 750 ms of flight from 60 000 ms end during tick 53.
+    // 3 100 440 ms of flight from 60 000 ms end during tick 53.
     kernel.advance_to(53).expect("advanced");
     let due = facts(&kernel, "supply.call.due");
     assert_eq!(due.len(), 2);

@@ -40,6 +40,7 @@ mod snapshot;
 mod space;
 mod supply;
 mod time;
+mod trajectory;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};

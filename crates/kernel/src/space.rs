@@ -1,5 +1,6 @@
-//! Bodies on circular orbits, the places they carry, and the estimate of a trip between two of
-//! those places (specs/noyau/positions-orbitales.md). Integers only; no value of the world.
+//! Bodies on circular orbits, the places they carry, their motion, and the estimate of a trip
+//! between two of those places (specs/noyau/positions-orbitales.md). Integers only; no value
+//! of the world.
 //!
 //! A position is computed when it is read: no fact, no state change, and only the bodies asked
 //! for are consulted (PO-I2, PO-I4).
@@ -12,6 +13,7 @@ use serde::Serialize;
 use crate::creation::EntityKind;
 use crate::fact::{EntityId, FactPayload};
 use crate::market::as_pairs;
+use crate::trajectory::{self, Motion, Trajectory, whole};
 
 use bodies::{Bodies, Body, Orbit};
 
@@ -22,11 +24,11 @@ const FULL_TURN_NDEG: i64 = 4 * QUARTER_TURN_NDEG;
 const RADIANS_PER_NDEG_Q94: u128 = 345_698_074_044_765_396;
 /// Fraction bits of a sine or a cosine.
 const FRACTION: u32 = 62;
-/// Two successive arrivals this close end the search (section 3.6).
-const ARRIVAL_TOLERANCE_MS: i64 = 10;
-const MAX_ITERATIONS: usize = 64;
-/// 4 d / a in seconds squared, with a in mm/s^2 and the result in ms squared.
-const DURATION_FACTOR: i128 = 4_000_000_000;
+/// Fraction bits of a nanodegree kept on an angle.
+const ANGLE_FRACTION: u32 = 20;
+/// Micrometres per second, per metre of radius and nanodegree per day, in units of 2^-94.
+const SPEED_Q94: u128 = RADIANS_PER_NDEG_Q94 * 1_000_000 / 86_400;
+const NM_PER_M: i128 = 1_000_000_000;
 
 /// Why a declaration or a computation was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,8 +81,10 @@ pub struct OrbitalPoint {
 pub struct TravelEstimate {
     pub duration_ms: i64,
     pub arrival_ms: i64,
-    /// Length the duration was computed on.
-    pub length_m: i64,
+    /// When the thrust changes direction, from the departure.
+    pub switch_ms: i64,
+    /// Straight-line distance from the departure point to the arrival point.
+    pub distance_m: i64,
 }
 
 /// The bodies of the world, reachable one at a time by their identifier: nothing can walk
@@ -133,7 +137,7 @@ mod bodies {
     }
 }
 
-/// Test support: what the reads consulted (PO-T05, PO-T08). Not a part of the state.
+/// Test support: what the reads consulted (PO-T05). Not a part of the state.
 #[cfg(feature = "test-support")]
 mod probe {
     use core::sync::atomic::{AtomicUsize, Ordering};
@@ -141,7 +145,6 @@ mod probe {
     #[derive(Debug, Default)]
     pub(super) struct Probe {
         bodies: AtomicUsize,
-        lengths: AtomicUsize,
     }
 
     impl Probe {
@@ -149,16 +152,8 @@ mod probe {
             self.bodies.fetch_add(1, Ordering::Relaxed);
         }
 
-        pub(super) fn count_length(&self) {
-            self.lengths.fetch_add(1, Ordering::Relaxed);
-        }
-
         pub(super) fn bodies(&self) -> usize {
             self.bodies.load(Ordering::Relaxed)
-        }
-
-        pub(super) fn lengths(&self) -> usize {
-            self.lengths.load(Ordering::Relaxed)
         }
     }
 
@@ -166,7 +161,6 @@ mod probe {
         fn clone(&self) -> Self {
             Probe {
                 bodies: AtomicUsize::new(self.bodies()),
-                lengths: AtomicUsize::new(self.lengths()),
             }
         }
     }
@@ -342,15 +336,15 @@ impl Space {
         segment(point(start, time_ms)?, point(end, time_ms)?)
     }
 
-    /// Duration of a trip under continuous thrust, to where the destination will be on
-    /// arrival (section 3.6).
-    pub(crate) fn estimate(
+    /// The trajectory under continuous thrust to where the destination will be on arrival,
+    /// at the velocity it will have (specs/noyau/trajectoire-a-bascule-libre.md).
+    pub(crate) fn trajectory(
         &self,
         from: (EntityId, Option<EntityKind>),
         to: (EntityId, Option<EntityKind>),
         departure_ms: i64,
         acceleration_mm_s2: i64,
-    ) -> Result<TravelEstimate, SpaceError> {
+    ) -> Result<Trajectory, SpaceError> {
         check_time(departure_ms)?;
         if acceleration_mm_s2 <= 0 {
             return Err(SpaceError::BadAcceleration);
@@ -364,31 +358,38 @@ impl Space {
         if center != other {
             return Err(SpaceError::DifferentCenter);
         }
-        let mut supposed = departure_ms;
-        for _ in 0..MAX_ITERATIONS {
-            #[cfg(feature = "test-support")]
-            self.bodies.probe.count_length();
-            let length_m = trip_length(start, departure_ms, end, supposed)?;
-            let duration_ms = duration(length_m, acceleration_mm_s2)?;
+        let arrival = |duration_ms| {
             let arrival_ms = departure_ms
                 .checked_add(duration_ms)
                 .ok_or(SpaceError::Overflow)?;
-            if arrival_ms.abs_diff(supposed) <= ARRIVAL_TOLERANCE_MS.unsigned_abs() {
-                return Ok(TravelEstimate {
-                    duration_ms,
-                    arrival_ms,
-                    length_m,
-                });
-            }
-            supposed = arrival_ms;
-        }
-        Err(SpaceError::NotConverged)
+            motion(end, arrival_ms)
+        };
+        trajectory::solve(motion(start, departure_ms)?, arrival, acceleration_mm_s2)
     }
 
-    /// Test support: bodies consulted and trip lengths computed since the start.
+    pub(crate) fn estimate(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+    ) -> Result<TravelEstimate, SpaceError> {
+        let trajectory = self.trajectory(from, to, departure_ms, acceleration_mm_s2)?;
+        let duration_ms = trajectory.duration_ms;
+        Ok(TravelEstimate {
+            duration_ms,
+            arrival_ms: departure_ms
+                .checked_add(duration_ms)
+                .ok_or(SpaceError::Overflow)?,
+            switch_ms: trajectory.switch_ms,
+            distance_m: segment(trajectory.at(0)?.0, trajectory.at(duration_ms)?.0)?,
+        })
+    }
+
+    /// Test support: bodies consulted since the start.
     #[cfg(feature = "test-support")]
-    pub(crate) fn consulted(&self) -> (usize, usize) {
-        (self.bodies.probe.bodies(), self.bodies.probe.lengths())
+    pub(crate) fn consulted(&self) -> usize {
+        self.bodies.probe.bodies()
     }
 }
 
@@ -400,37 +401,89 @@ fn check_time(time_ms: i64) -> Result<(), SpaceError> {
     }
 }
 
-/// Length of a trip: the segment between the departure place at departure and the arrival
-/// place on arrival. Going around a body would replace this function alone.
-fn trip_length(
-    from: Option<&Orbit>,
-    departure_ms: i64,
-    to: Option<&Orbit>,
-    arrival_ms: i64,
-) -> Result<i64, SpaceError> {
-    segment(point(from, departure_ms)?, point(to, arrival_ms)?)
+/// Position in nanometres at a time of 0 or more, and the cosine and sine of the angle there.
+fn place(orbit: &Orbit, time_ms: i64) -> Result<([i128; 2], [i128; 2]), SpaceError> {
+    let travelled = i128::from(orbit.mean_motion_ndeg_per_day) * i128::from(time_ms);
+    let fraction = ((travelled % DAY_MS) << ANGLE_FRACTION) / DAY_MS;
+    let angle = (i128::from(orbit.initial_phase_ndeg) + travelled / DAY_MS)
+        .rem_euclid(i128::from(FULL_TURN_NDEG));
+    let angle = i64::try_from(angle).map_err(|_| SpaceError::Overflow)?;
+    let (cos, sin) = cos_sin(angle);
+    // What is left of a nanodegree turns the point by an angle too small to need a series.
+    let rest = (fraction.unsigned_abs() * RADIANS_PER_NDEG_Q94) >> (94 - FRACTION + ANGLE_FRACTION);
+    let rest = rest as i128;
+    let turned = [
+        cos - ((sin * rest) >> FRACTION),
+        sin + ((cos * rest) >> FRACTION),
+    ];
+    let mut position = [0; 2];
+    for axis in 0..2 {
+        // A radius times a cosine stays below 2^126.
+        let product = i128::from(orbit.radius_m) * turned[axis];
+        let metres = product >> FRACTION;
+        let part = product - (metres << FRACTION);
+        position[axis] =
+            metres * NM_PER_M + ((part * NM_PER_M + (1 << (FRACTION - 1))) >> FRACTION);
+    }
+    Ok((position, turned))
 }
 
 /// Where a body stands at a time of 0 or more: a central one, which has no orbit, stays at
 /// the origin.
 fn point(orbit: Option<&Orbit>, time_ms: i64) -> Result<OrbitalPoint, SpaceError> {
-    let Some(orbit) = orbit else {
-        return Ok(OrbitalPoint { x_m: 0, y_m: 0 });
-    };
-    let travelled = i128::from(orbit.mean_motion_ndeg_per_day) * i128::from(time_ms) / DAY_MS;
-    let angle =
-        (i128::from(orbit.initial_phase_ndeg) + travelled).rem_euclid(i128::from(FULL_TURN_NDEG));
-    let angle = i64::try_from(angle).map_err(|_| SpaceError::Overflow)?;
-    let (cos, sin) = cos_sin(angle);
-    let half = 1i128 << (FRACTION - 1);
-    let scale = |part: i128| {
-        let metres = (i128::from(orbit.radius_m) * part + half) >> FRACTION;
-        i64::try_from(metres).map_err(|_| SpaceError::Overflow)
+    let position = match orbit {
+        Some(orbit) => place(orbit, time_ms)?.0,
+        None => [0, 0],
     };
     Ok(OrbitalPoint {
-        x_m: scale(cos)?,
-        y_m: scale(sin)?,
+        x_m: whole(position[0], NM_PER_M)?,
+        y_m: whole(position[1], NM_PER_M)?,
     })
+}
+
+/// Position and velocity of a body at a time of 0 or more: tangent to its circle, in the
+/// sense of its motion; a central body is at rest (section 3.1 of the trajectory).
+fn motion(orbit: Option<&Orbit>, time_ms: i64) -> Result<Motion, SpaceError> {
+    let Some(orbit) = orbit else {
+        return Ok(Motion {
+            position_nm: [0, 0],
+            velocity_um_s: [0, 0],
+        });
+    };
+    let (position_nm, [cos, sin]) = place(orbit, time_ms)?;
+    // Radius times mean motion, in um/s.
+    let rate = (u128::from(orbit.mean_motion_ndeg_per_day.unsigned_abs()) * SPEED_Q94) >> 32;
+    let speed = i128::try_from(rate)
+        .ok()
+        .and_then(|rate| rate.checked_mul(i128::from(orbit.radius_m)))
+        .ok_or(SpaceError::Overflow)?
+        >> (94 - 32);
+    let along = |part: i128| {
+        let product = speed.checked_mul(part).ok_or(SpaceError::Overflow)?;
+        whole(product, 1 << FRACTION)
+    };
+    Ok(Motion {
+        position_nm,
+        velocity_um_s: [along(-sin)?, along(cos)?],
+    })
+}
+
+/// Test support of the trajectory: the motion on an orbit given by its radius, mean motion
+/// and initial phase, or at rest at the centre.
+#[cfg(test)]
+pub(crate) fn orbit_motion(
+    orbit: Option<(i64, i64, i64)>,
+    time_ms: i64,
+) -> Result<Motion, SpaceError> {
+    let orbit = orbit.map(
+        |(radius_m, mean_motion_ndeg_per_day, initial_phase_ndeg)| Orbit {
+            center: String::new(),
+            radius_m,
+            mean_motion_ndeg_per_day,
+            initial_phase_ndeg,
+        },
+    );
+    motion(orbit.as_ref(), time_ms)
 }
 
 /// Cosine and sine, in units of 2^-62, of an angle from 0 to a full turn excluded.
@@ -484,13 +537,4 @@ fn segment(a: OrbitalPoint, b: OrbitalPoint) -> Result<i64, SpaceError> {
         .checked_add(square(a.y_m, b.y_m))
         .ok_or(SpaceError::Overflow)?;
     i64::try_from(sum.isqrt()).map_err(|_| SpaceError::Overflow)
-}
-
-/// t = 2 √(d / a), in ms, rounded up.
-fn duration(length_m: i64, acceleration_mm_s2: i64) -> Result<i64, SpaceError> {
-    let acceleration = i128::from(acceleration_mm_s2);
-    let square = (DURATION_FACTOR * i128::from(length_m) + acceleration - 1) / acceleration;
-    let root = square.isqrt();
-    let rounded = if root * root < square { root + 1 } else { root };
-    i64::try_from(rounded).map_err(|_| SpaceError::Overflow)
 }

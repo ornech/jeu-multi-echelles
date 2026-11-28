@@ -1,6 +1,7 @@
 # Composant du noyau : trajectoire à bascule libre
 
 - Statut : validée par JF le 2026-11-28, accord compris pour les scénarios de la section 7
+- Code : fait le 2026-11-29 (BL-T01 à T07, scénarios de la section 7 réussis)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; préalable à la navigation avec rendez-vous
 - Met en œuvre `docs/decisions/2026-11-28-trajectoire-a-bascule-libre.md` (acceptée) et `docs/decisions/2026-11-28-duree-de-trajet-dans-le-noyau.md` (acceptée)

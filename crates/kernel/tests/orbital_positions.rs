@@ -1,6 +1,7 @@
-//! Technical guarantees of `specs/noyau/positions-orbitales.md`, section 5, PO-T01 to PO-T10;
-//! the other criteria belong to the loader and to the tool that computes the orbits. The
-//! orbits are those of section 3.2, under test names; the places are fictitious.
+//! Technical guarantees of `specs/noyau/positions-orbitales.md`, section 5, PO-T01 to PO-T10,
+//! and BL-T01 of `specs/noyau/trajectoire-a-bascule-libre.md`; the other criteria belong to
+//! the loader and to the tool that computes the orbits. The orbits are those of section 3.2,
+//! under test names; the places are fictitious.
 
 mod common;
 
@@ -201,17 +202,19 @@ fn po_t03_the_same_reads_give_the_same_integers_in_any_order() {
             point.y_m,
             distance,
             estimate.duration_ms,
-            estimate.length_m
+            estimate.switch_ms,
+            estimate.distance_m
         ]),
         FROZEN
     );
 }
 
-/// Far position, distance, duration and length at the first and last reference times.
+/// Far position, distance, duration, switch and straight-line distance of the trip at the
+/// first and last reference times.
 #[rustfmt::skip]
-const FROZEN: [[i64; 5]; 2] = [
-    [-22_427_313, -6_878_426, 32_193_289, 3_388_389, 28_157_590],
-    [17_501_687, 15_620_118, 14_178_600, 2_675_294, 17_553_019],
+const FROZEN: [[i64; 6]; 2] = [
+    [-22_427_313, -6_878_426, 32_193_289, 3_600_665, 1_734_824, 27_798_393],
+    [17_501_687, 15_620_118, 14_178_600, 2_447_147, 1_292_910, 17_130_085],
 ];
 
 /// PO-T04 (PO-I2).
@@ -243,9 +246,9 @@ fn po_t05_a_thousand_bodies_change_neither_the_result_nor_what_is_consulted() {
         );
     }
     let consulted = |kernel: &Kernel| {
-        let before = kernel.space_consulted().0;
+        let before = kernel.space_consulted();
         let result = reads(kernel, 86_400_000);
-        (result, kernel.space_consulted().0 - before)
+        (result, kernel.space_consulted() - before)
     };
     let (result, count) = consulted(&small);
     assert_eq!(consulted(&large), (result, count));
@@ -253,30 +256,39 @@ fn po_t05_a_thousand_bodies_change_neither_the_result_nor_what_is_consulted() {
     assert_eq!(count, 5);
 }
 
-/// PO-T06 (section 3.10).
+/// BL-T01, which holds the control durations of PO-T06
+/// (`specs/noyau/trajectoire-a-bascule-libre.md`, section 3.5).
 #[test]
-fn po_t06_the_control_durations_are_found() {
+fn bl_t01_po_t06_the_control_estimates_are_found() {
     let kernel = world();
+    // Departure place, arrival place, departure, acceleration, duration, switch, km.
+    #[rustfmt::skip]
     let cases = [
-        (B, P, 0, 3_388_389),
-        (B, P, 3_600_000, 3_100_556),
-        (B, P, 86_400_000, 2_396_140),
-        (P, B, 0, 3_649_294),
+        (B, P, 0, ONE_G, 3_600_665, 1_734_824, 27_798),
+        (B, P, 3_600_000, ONE_G, 3_355_277, 1_601_742, 23_042),
+        (B, P, 28_800_000, ONE_G, 3_646_030, 1_821_577, 32_797),
+        (B, P, 86_400_000, ONE_G, 2_450_015, 1_213_400, 14_080),
+        (B, P, 0, 2_943, 6_515_990, 3_015_420, 22_043),
+        (B, P, 0, 981, 10_578_739, 4_816_494, 14_724),
+        (P, B, 0, ONE_G, 3_614_637, 1_801_471, 32_658),
     ];
-    for (from, to, departure, expected) in cases {
-        let estimate = kernel
-            .travel_estimate(from, to, departure, ONE_G)
+    for (from, to, departure, acceleration, duration, switch, km) in cases {
+        let found = kernel
+            .travel_estimate(from, to, departure, acceleration)
             .expect("an estimate");
         assert!(
-            estimate.duration_ms.abs_diff(expected) <= 20,
-            "{departure}: {estimate:?}, expected {expected}"
+            found.duration_ms.abs_diff(duration) <= 20
+                && found.switch_ms.abs_diff(switch) <= 20
+                && found.distance_m.abs_diff(km * 1_000) <= 1_000,
+            "{departure} at {acceleration}: {found:?}"
         );
+        assert_eq!(found.arrival_ms, departure + found.duration_ms);
     }
 }
 
 /// PO-T07 (PO-I7).
 #[test]
-fn po_t07_every_departure_converges_to_a_consistent_estimate() {
+fn po_t07_every_departure_has_a_consistent_estimate() {
     let kernel = world();
     for acceleration in [981, 2_943, ONE_G, 29_430] {
         for i in 0..400 {
@@ -286,42 +298,52 @@ fn po_t07_every_departure_converges_to_a_consistent_estimate() {
                 .travel_estimate(from, to, departure, acceleration)
                 .unwrap_or_else(|error| panic!("{departure} at {acceleration}: {error:?}"));
             assert_eq!(e.arrival_ms, departure + e.duration_ms);
-            // The duration is the smallest whole number of ms with t² a >= 4e9 d.
-            let target = 4_000_000_000 * i128::from(e.length_m);
-            let covers = |t: i64| i128::from(t).pow(2) * i128::from(acceleration) >= target;
-            assert!(covers(e.duration_ms) && !covers(e.duration_ms - 1), "{e:?}");
-            // The length joins the departure place to the arrival place near the arrival.
+            assert!((0..=e.duration_ms).contains(&e.switch_ms), "{e:?}");
+            // The distance joins the departure place to the arrival place on arrival.
             let start = kernel.place_position(from, departure).unwrap();
-            let near = (e.arrival_ms - 10..=e.arrival_ms + 10).any(|t| {
-                isqrt_distance(start, kernel.place_position(to, t).unwrap()) == e.length_m
-            });
-            assert!(near, "{departure} at {acceleration}: {e:?}");
+            let end = kernel.place_position(to, e.arrival_ms).unwrap();
+            assert_eq!(
+                e.distance_m,
+                isqrt_distance(start, end),
+                "{departure}: {e:?}"
+            );
         }
     }
 }
 
-/// A departure that never settles at 98 mm/s², found by trying one a minute.
-fn endless_departure(kernel: &Kernel) -> i64 {
-    (0..20_000)
-        .map(|minute| minute * 60_000)
-        .find(|&t| kernel.travel_estimate(B, P, t, 98) == Err(SpaceError::NotConverged))
-        .expect("a departure that does not converge")
+/// A station so far that no duration is feasible at 1 mm/s².
+const REMOTE: EntityId = EntityId(6);
+
+fn remote_world() -> Kernel {
+    let mut kernel = world();
+    accept(
+        &mut kernel,
+        vec![
+            body(
+                "remote",
+                Some("centre"),
+                Some((1_000_000_000_000_000_000, 1, 0)),
+            ),
+            place(REMOTE),
+            attach(REMOTE, "remote"),
+        ],
+    );
+    kernel
 }
 
 /// PO-T08.
 #[test]
-fn po_t08_a_departure_that_never_settles_is_refused_after_sixty_four_tries() {
-    let kernel = world();
-    let departure = endless_departure(&kernel);
-    let before = kernel.space_consulted().1;
-    let result = kernel.travel_estimate(B, P, departure, 98);
+fn po_t08_a_departure_without_a_feasible_duration_is_refused() {
+    let kernel = remote_world();
+    let before = kernel.fact_log().clone();
+    let result = kernel.travel_estimate(B, REMOTE, 0, 1);
     assert_eq!(result, Err(SpaceError::NotConverged));
-    assert_eq!(kernel.space_consulted().1 - before, 64);
+    assert_eq!(kernel.fact_log(), &before);
 }
 
 /// Trip between a central body and the far moon at 1 g, in ms
 /// (specs/noyau/colonie-et-navette.md, section 2).
-const SURFACE_TRIP_MS: i64 = 3_092_750;
+const SURFACE_TRIP_MS: i64 = 3_100_440;
 
 /// CN-T01 (specs/noyau/colonie-et-navette.md, section 2): a place on a central body.
 #[test]
@@ -412,7 +434,7 @@ fn po_t09_each_refused_declaration_has_its_code_and_changes_nothing() {
 /// PO-T09: the refusals of the queries, and the limit cases of section 6.
 #[test]
 fn po_t09_each_refused_query_has_its_code() {
-    let mut kernel = world();
+    let mut kernel = remote_world();
     let travel = |from, to, departure, acceleration| {
         kernel
             .travel_estimate(from, to, departure, acceleration)
@@ -432,10 +454,9 @@ fn po_t09_each_refused_query_has_its_code() {
     assert_eq!(travel(B, P, i64::MAX, ONE_G), Err("depassement"));
     // A very high acceleration still takes a millisecond.
     assert_eq!(travel(B, P, 0, i64::MAX), Ok(1));
-    let endless = endless_departure(&kernel);
     assert_eq!(
         kernel
-            .travel_estimate(B, P, endless, 98)
+            .travel_estimate(B, REMOTE, 0, 1)
             .map_err(SpaceError::code),
         Err("travel_not_converged")
     );
@@ -448,7 +469,8 @@ fn po_t09_each_refused_query_has_its_code() {
     );
     // A very large time is computed without overflow.
     assert!(kernel.distance_between(B, P, i64::MAX).is_ok());
-    // Two bodies on the same circle at the same place: no length, no duration.
+    // Two bodies on the same circle at the same place: the velocities alone set the
+    // duration, here the shortest there is.
     accept(
         &mut kernel,
         vec![
@@ -457,7 +479,8 @@ fn po_t09_each_refused_query_has_its_code() {
         ],
     );
     let twin = kernel.travel_estimate(B, NOWHERE, 0, ONE_G).unwrap();
-    assert_eq!((twin.length_m, twin.duration_ms), (0, 0));
+    assert_eq!(twin.duration_ms, 1);
+    assert!(twin.distance_m <= 2, "{twin:?}");
 }
 
 /// PO-T09: at genesis, a refusal cancels the whole launch and keeps its code.

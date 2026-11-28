@@ -126,7 +126,7 @@ fn arrival_is(world: &mut KernelWorld, expected: i64, tolerance: i64) {
 
 #[then(expr = "la longueur estimée est {int} km, à {int} km près")]
 fn length_is(world: &mut KernelWorld, expected: i64, tolerance: i64) {
-    let found = estimate(world).length_m;
+    let found = estimate(world).distance_m;
     assert_close("length (m)", found, expected * 1_000, tolerance * 1_000);
 }
 

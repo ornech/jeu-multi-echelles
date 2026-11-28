@@ -27,7 +27,7 @@ Aujourd'hui, rattacher un lieu à un corps central est refusé (`space_central_b
 
 Nouvelle simplification provisoire, `surface_landing_ignored` : atterrissage, décollage, atmosphère et pesanteur de Mars ignorés ; remplacée par les phases de descente et de montée. `place_at_body_centre` couvre déjà la position.
 
-Valeur de contrôle : entre la colonie et B1, la distance vaut 23 458 413 m à tout instant ; à 9 810 mm/s², la durée est de 3 092 750 ms (environ 52 minutes). En charge pleine, le vol brûle environ 3,7 t des 24 t du réservoir.
+Valeur de contrôle : entre la colonie et B1, la distance vaut 23 458 413 m à tout instant ; à 9 810 mm/s², la durée est de 3 100 440 ms (environ 52 minutes ; trajectoire à bascule libre, `specs/noyau/trajectoire-a-bascule-libre.md`). En charge pleine, le vol brûle environ 3,7 t des 24 t du réservoir.
 
 Aucun scénario validé n'attend le refus supprimé. Le test technique PO-T09 perd ce cas.
 

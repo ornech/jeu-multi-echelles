@@ -2,6 +2,7 @@
 //! conservation ledger. A flight is computed from the fact that starts it; the engine writes how
 //! it ends. Integers only; no value of the world.
 
+use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 
@@ -16,6 +17,7 @@ use crate::market::{ComponentFact, as_pairs};
 use crate::rule::{DeclaredFact, TypeRef};
 use crate::space::{OrbitalPoint, Space, SpaceError};
 use crate::time::TickDuration;
+use crate::trajectory::Trajectory;
 
 const TANK_FILLED: &str = "vessel.tank.filled";
 pub(crate) const REFUEL_COMPLETED: &str = "vessel.refuel.completed";
@@ -44,8 +46,6 @@ const FRACTION: u32 = 62;
 const ONE: u128 = 1 << FRACTION;
 /// round(ln 2 * 2^62).
 const LN_2: u128 = 3_196_577_161_300_663_915;
-/// Metres per mm/s^2 and ms^2, doubled: a t^2 / 2.
-const HALF_SQUARE_TO_M: i128 = 2_000_000_000;
 
 /// Why a definition, a query or a flight fact was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,17 +135,13 @@ struct Trip {
     origin: EntityId,
     destination: EntityId,
     departure_ms: i64,
-    /// Duration of the whole trip, were the tank large enough.
-    duration_ms: i64,
-    length_m: i64,
+    /// The whole trip, were the tank large enough.
+    trajectory: Trajectory,
     acceleration_mm_s2: i64,
     /// Mass at departure, fuel included.
     mass: i64,
     exhaust_m_s: i64,
     fuel: i64,
-    /// The origin at departure and the destination on arrival, as (x, y) in metres.
-    from: (i64, i64),
-    to: (i64, i64),
     /// When the vessel arrives, or runs dry.
     end_ms: i64,
     runs_dry: bool,
@@ -164,7 +160,8 @@ struct Drift {
 /// What a vessel that is not moored is doing.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 enum Course {
-    Flying(Trip),
+    /// Boxed: a trip is much larger than the other courses.
+    Flying(Box<Trip>),
     /// Arrived, until the engine docks it in the same tick. The arrival fact is the cause.
     Approaching {
         station: EntityId,
@@ -471,7 +468,7 @@ impl Flight {
             around.space.position(place(destination), departure_ms)?;
             return Ok(None);
         };
-        let estimate = around.space.estimate(
+        let trajectory = around.space.trajectory(
             place(origin),
             place(destination),
             departure_ms,
@@ -480,34 +477,28 @@ impl Flight {
         if fuel == 0 {
             return Ok(None);
         }
-        let from = around.space.position(place(origin), departure_ms)?;
-        let to = around
-            .space
-            .position(place(destination), estimate.arrival_ms)?;
+        let duration_ms = trajectory.duration_ms;
         let burn = Burn {
             mass,
             acceleration_mm_s2: acceleration,
             exhaust_m_s,
         };
-        let runs_dry = burn.exceeds(estimate.duration_ms, fuel)?;
+        let runs_dry = burn.exceeds(duration_ms, fuel)?;
         let flown_ms = if runs_dry {
-            burn.dry_after(estimate.duration_ms, fuel)?
+            burn.dry_after(duration_ms, fuel)?
         } else {
-            estimate.duration_ms
+            duration_ms
         };
         let trip = Trip {
             cause: cause.to_string(),
             origin,
             destination,
             departure_ms,
-            duration_ms: estimate.duration_ms,
-            length_m: estimate.length_m,
+            trajectory,
             acceleration_mm_s2: acceleration,
             mass,
             exhaust_m_s,
             fuel,
-            from: (from.x_m, from.y_m),
-            to: (to.x_m, to.y_m),
             end_ms: departure_ms
                 .checked_add(flown_ms)
                 .ok_or(FlightError::Overflow)?,
@@ -578,7 +569,7 @@ impl Flight {
                 self.due
                     .insert((reached.max(tick.saturating_add(1)), vessel));
                 self.since.insert(vessel, trip.departure_ms);
-                self.courses.insert(vessel, Course::Flying(trip));
+                self.courses.insert(vessel, Course::Flying(Box::new(trip)));
                 return Some((vessel, None));
             }
             FLIGHT_ARRIVED => {
@@ -885,48 +876,9 @@ impl Trip {
             .min(self.fuel))
     }
 
-    /// Position, and velocity as (x, y) in mm/s, at a time of the flight (section 3.6).
+    /// Position, and velocity as (x, y) in mm/s, at a time of the flight.
     fn at(&self, time_ms: i64) -> Result<(OrbitalPoint, (i64, i64)), FlightError> {
-        let flown = i128::from(time_ms - self.departure_ms);
-        let duration = i128::from(self.duration_ms);
-        let acceleration = i128::from(self.acceleration_mm_s2);
-        let length = i128::from(self.length_m);
-        let left = (duration - flown).max(0);
-        // Thrust in the first half, braking in the second.
-        let along = |span: i128| {
-            span.checked_mul(span)
-                .and_then(|square| square.checked_mul(acceleration))
-                .map(|product| product / HALF_SQUARE_TO_M)
-                .ok_or(FlightError::Overflow)
-        };
-        let travelled = if flown * 2 <= duration {
-            along(flown)?
-        } else {
-            length - along(left)?
-        }
-        .clamp(0, length);
-        let speed = acceleration * flown.min(left) / 1_000;
-        let dx = i128::from(self.to.0) - i128::from(self.from.0);
-        let dy = i128::from(self.to.1) - i128::from(self.from.1);
-        let span = dx
-            .checked_mul(dx)
-            .zip(dy.checked_mul(dy))
-            .and_then(|(x, y)| x.checked_add(y))
-            .ok_or(FlightError::Overflow)?
-            .isqrt();
-        let narrow = |value: i128| i64::try_from(value).map_err(|_| FlightError::Overflow);
-        let place = |start: i64, delta: i128| {
-            let offset = (delta * travelled).checked_div(length).unwrap_or(0);
-            narrow(i128::from(start) + offset)
-        };
-        let component = |delta: i128| narrow((speed * delta).checked_div(span).unwrap_or(0));
-        Ok((
-            OrbitalPoint {
-                x_m: place(self.from.0, dx)?,
-                y_m: place(self.from.1, dy)?,
-            },
-            (component(dx)?, component(dy)?),
-        ))
+        Ok(self.trajectory.at(time_ms - self.departure_ms)?)
     }
 }
 

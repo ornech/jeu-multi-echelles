@@ -73,18 +73,18 @@ Fonctionnalité: Vol et carburant
     Exemple: Un tick avant l'arrivée, le vaisseau vole encore
       Étant donné le réservoir de "Aube" rempli de 24000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 56
+      Quand le monde avance jusqu'au tick 60
       Alors "Aube" est en vol de "B1" vers "P1"
 
     @simplification
     Exemple: Le vaisseau arrive et s'amarre au même tick
       Étant donné le réservoir de "Aube" rempli de 24000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 57
-      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 57
-      Et l'amarrage de "Aube" à "P1" est enregistré au tick 57
+      Quand le monde avance jusqu'au tick 61
+      Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 61
+      Et l'amarrage de "Aube" à "P1" est enregistré au tick 61
       Et "Aube" est à quai à "P1"
-      Et le réservoir de "Aube" contient 21253 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 21084 kg, à 1 kg près
       Et le carburant à bord et le carburant détruit de "Aube" totalisent 24000 kg
 
     @simplification
@@ -93,9 +93,9 @@ Fonctionnalité: Vol et carburant
       Et à "B1" un stock de sucre de 228000
       Et 4 caissons de la soute de "Aube", chargés chacun de 10000 de sucre à "B1"
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 57
+      Quand le monde avance jusqu'au tick 61
       Alors "Aube" est à quai à "P1"
-      Et le réservoir de "Aube" contient 19945 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 19696 kg, à 1 kg près
       Et la quantité totale de sucre est 228000
 
     @simplification
@@ -120,7 +120,7 @@ Fonctionnalité: Vol et carburant
 
     @simplification
     Exemple: L'acheteuse décharge sa marchandise après l'amarrage
-      Étant donné le monde avancé jusqu'au tick 57
+      Étant donné le monde avancé jusqu'au tick 61
       Quand le déchargement de 10000 de sucre de "C1" à "P1" est enregistré
       Alors le stock de sucre à "P1" est 15000
       Et le caisson "C1" est vide
@@ -141,9 +141,9 @@ Fonctionnalité: Vol et carburant
       Étant donné le réservoir de "Aube" rempli de 1000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Quand le monde avance jusqu'au tick 29
-      Alors la panne sèche de "Aube" est enregistrée au tick 29, à l'heure 1684945 ms à 20 ms près
-      Et la position à la panne est x = -11051090 m et y = 1152813 m, à 500 m près
-      Et la vitesse à la panne est x = 13503376 mm/s et y = 9532940 mm/s, à 1000 mm/s près
+      Alors la panne sèche de "Aube" est enregistrée au tick 29, à l'heure 1684944 ms à 20 ms près
+      Et la position à la panne est x = -11085316 m et y = -112147 m, à 500 m près
+      Et la vitesse à la panne est x = 13066564 mm/s et y = 9323258 mm/s, à 1000 mm/s près
       Et le réservoir de "Aube" contient 0 kg
       Et "Aube" est à la dérive
       Et la destination programmée de "Aube" est "P1"
@@ -154,21 +154,21 @@ Fonctionnalité: Vol et carburant
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Et le monde avancé jusqu'au tick 200
       Quand la position de "Aube" est demandée au temps 5284945
-      Alors la position est x = 37561064 m et y = 35471395 m, à 5000 m près
+      Alors la position est x = 35954316 m et y = 33451583 m, à 5000 m près
       Et "Aube" est à la dérive
 
     @simplification
     Plan du scénario: Au kilogramme près, le vaisseau arrive ou tombe en panne
       Étant donné le réservoir de "Aube" rempli de <plein> kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 57
+      Quand le monde avance jusqu'au tick 61
       Alors "Aube" est <état>
       Et le réservoir de "Aube" contient 0 kg
 
       Exemples:
         | plein | état         |
-        | 2028  | à quai à "P1" |
-        | 2000  | à la dérive   |
+        | 2158  | à quai à "P1" |
+        | 2130  | à la dérive   |
 
     @simplification
     Exemple: À la dérive, la destination se programme et la route ne change pas
@@ -178,7 +178,7 @@ Fonctionnalité: Vol et carburant
       Quand la destination "B1" est programmée pour "Aube" à 9810 mm/s²
       Alors la destination programmée de "Aube" est "B1"
       Et "Aube" est à la dérive
-      Et au temps 5284945, la position de "Aube" est x = 37561064 m et y = 35471395 m, à 5000 m près
+      Et au temps 5284945, la position de "Aube" est x = 35954316 m et y = 33451583 m, à 5000 m près
 
     @simplification
     Exemple: À la dérive, une accélération hors des bornes reste refusée
@@ -262,7 +262,7 @@ Fonctionnalité: Vol et carburant
       Étant donné le réservoir de "Aube" rempli de 0 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Et le plein de 24000 kg de "Aube" à "B1" est enregistré
-      Quand le monde avance jusqu'au tick 57
+      Quand le monde avance jusqu'au tick 61
       Alors "Aube" est à quai à "B1"
       Et le réservoir de "Aube" contient 24000 kg
 

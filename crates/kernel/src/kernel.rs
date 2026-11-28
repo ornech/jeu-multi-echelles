@@ -1170,7 +1170,7 @@ impl Kernel {
     }
 
     /// Query: the estimate of a trip under continuous thrust, the destination being taken
-    /// where it will be on arrival.
+    /// where it will be on arrival, at the velocity it will have.
     pub fn travel_estimate(
         &self,
         from: EntityId,
@@ -1185,10 +1185,9 @@ impl Kernel {
             .estimate(from, to, departure_ms, acceleration_mm_s2)
     }
 
-    /// Test support: bodies consulted and trip lengths computed by the space queries and
-    /// checks (PO-T05, PO-T08).
+    /// Test support: bodies consulted by the space queries and checks (PO-T05).
     #[cfg(feature = "test-support")]
-    pub fn space_consulted(&self) -> (usize, usize) {
+    pub fn space_consulted(&self) -> usize {
         self.log.state().space.consulted()
     }
 
