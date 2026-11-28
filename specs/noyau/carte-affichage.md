@@ -1,6 +1,6 @@
 # Composant : affichage de la carte 3D du système (outil de développement)
 
-- Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes
+- Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes ; échelle et approche automatique (§3.4, 3.7, CAR-T13 et T14) ajoutées le même jour à sa demande
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
 - Origine : `docs/decisions/2026-11-26-carte-3d-et-priorites.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, réponses de JF du 2026-11-26 (date, tailles, contenu, noms)
@@ -23,6 +23,8 @@ Hors périmètre : stations et vaisseaux, connexion au serveur, base de données
 | fiche du corps | CAR-T10 |
 | distances | CAR-T11 |
 | noms et libellés en fichier de traduction | CAR-T12 |
+| CAR-T13 | La barre d'échelle a une longueur ronde, la largeur que cette longueur occupe à la distance du corps centré, au plus le maximum, et nomme ce corps. | propriété |
+| CAR-T14 | Un clic sur un corps, une station ou un vaisseau, dans la vue ou la liste, règle la distance du §3.4 dans les bornes ; une mesure ne la change pas. | propriété |
 
 ## 3. Comportement
 
@@ -81,8 +83,19 @@ Orbites dessinées : planètes et satellites toujours ; un astéroïde seulement
 | --- | --- |
 | glisser avec le bouton gauche | tourne autour du corps centré |
 | molette | rapproche ou éloigne, entre 0,00001 et 200 au |
-| clic sur un marqueur ou une ligne de la liste | sélectionne et centre le corps |
+| clic sur un marqueur ou une ligne de la liste | sélectionne, centre et approche |
 | Maj + clic sur un marqueur ou une ligne | désigne le corps mesuré |
+
+L'approche règle la distance de la caméra selon l'objet cliqué, une station ou un vaisseau valant son corps :
+
+| Corps | Distance |
+| --- | --- |
+| Soleil | celle de l'ouverture |
+| corps qui a des satellites | 3 fois le demi-grand axe du plus lointain |
+| satellite | 3 fois son demi-grand axe |
+| autre | 0,01 au |
+
+Le facteur et la distance par défaut sont des réglages d'affichage ; les bornes du zoom s'appliquent. Désigner un corps mesuré ne change pas la distance.
 
 Un clic dans le vide ne change rien. Le corps centré reste au centre quand la date change. À l'ouverture : Soleil centré et sélectionné, caméra à 80 au, vue plongeante.
 
@@ -104,6 +117,8 @@ Le nom du corps sélectionné reste affiché. Masquer le type d'un corps ne chan
 Pour le corps sélectionné : nom, type, corps central ; éléments orbitaux, repère et époque ; écart entre la date affichée et l'époque, en jours, signé ; rayons ou rayon moyen ; période de rotation ; composition. Chaque groupe montre sa source (clé bibliographique, fichier, date de consultation, statut). Une valeur absente est affichée « absente », jamais remplacée. Les valeurs sont celles de l'export, sans nouvel arrondi. Les simplifications provisoires qui concernent le corps sont listées, avec le phénomène qui les remplacera. Le Soleil, sans orbite, n'a ni époque ni écart.
 
 ### 3.7 Distances
+
+En bas à gauche de la vue, une **barre d'échelle** d'au plus 160 pixels représente une longueur ronde (1, 2 ou 5 fois une puissance de dix), en au à partir de 0,1 au et en km en dessous. La vue étant en perspective, elle vaut à la distance du corps centré, qu'elle nomme.
 
 La carte affiche la distance de la caméra au corps centré, et, quand un corps mesuré est désigné, la distance entre le centre du corps sélectionné et le sien à la date affichée. Chaque distance est donnée en au (6 chiffres significatifs) et en km (entier), avec la valeur `au_m` de l'export.
 

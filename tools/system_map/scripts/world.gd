@@ -1,6 +1,8 @@
 extends RefCounted
 ## Stations and vessels: list rows, screen markers and sheet. No display node here.
 
+const TITLES := {"station": "group.station", "vessel": "group.vessel"}
+
 const Listing := preload("res://scripts/listing.gd")
 const Orbit := preload("res://scripts/orbit.gd")
 
@@ -64,7 +66,7 @@ static func sections(state: RefCounted, texts: RefCounted) -> Array:
 		identity.append(["label.station", state.world.entries[entry.station].name])
 	identity.append(["label.body", Listing.display_name(state.model, texts, entry.body)])
 	return [
-		{"title": "group.identity", "rows": identity},
+		{"title": TITLES[entry.kind], "rows": identity},
 		{"title": "group.simplifications", "rows": [[
 			"simplification.place_at_body_centre",
 			texts.text("value.place_at_body_centre"),

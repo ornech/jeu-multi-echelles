@@ -216,15 +216,7 @@ func _refresh_time() -> void:
 		"time": "%02d:%02d" % [elapsed % 1440 / 60, elapsed % 60],
 	})
 	play_button.text = texts.text("ui.pause" if state.playing else "ui.play")
-	speed_label.text = texts.text("format.speed", {"speed": _grouped(state.speed())})
-
-
-## Digits grouped by three.
-static func _grouped(number: int) -> String:
-	var digits := str(number)
-	for at in range(digits.length() - 3, 0, -3):
-		digits = digits.insert(at, " ")
-	return digits
+	speed_label.text = texts.text("format.speed", {"speed": Distances.grouped(state.speed())})
 
 
 func _fill_list() -> void:

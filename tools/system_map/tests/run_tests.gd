@@ -18,7 +18,7 @@ const TESTS := [
 	"test_refusals", "test_positions", "test_dates", "test_opening", "test_markers",
 	"test_navigation", "test_orbits", "test_search", "test_filters", "test_sheet",
 	"test_distances", "test_texts", "test_world_refusals", "test_world_list",
-	"test_world_markers",
+	"test_world_markers", "test_scale_bar", "test_framing",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -686,7 +686,7 @@ func test_world_list() -> bool:
 	_click_row("vessel:9", false)
 	expect(app.state.selected_id == "zz_moon", "the body of the vessel is not centred")
 	expect(_selected_rows() == ["vessel:9"], "selected rows: %s" % [_selected_rows()])
-	for wanted in ["Zz Barque", "ZZ-9", "Zz Quai"]:
+	for wanted in [texts.text("group.vessel").to_upper(), "Zz Barque", "ZZ-9", "Zz Quai"]:
 		expect(app.sheet_label.text.contains(wanted), "the sheet misses " + wanted)
 
 	app.filters.world.button_pressed = false
@@ -738,6 +738,84 @@ func test_world_markers() -> bool:
 	state.show_world = false
 	expect(MapView.markers(state, SIZE).all(func(marker: Dictionary) -> bool:
 		return not state.world.entries.has(marker.id)), "hidden world markers are drawn")
+	world_file = ""
+	return true
+
+
+# CAR-T13
+func test_scale_bar() -> bool:
+	for case in [[1.0, 1.0], [1.9, 1.0], [2.0, 2.0], [4.9, 2.0], [5.0, 5.0], [99.0, 50.0],
+			[100.0, 100.0], [0.37, 0.2]]:
+		expect(is_equal_approx(MapView.round_below(case[0]), case[1]),
+				"%s rounds to %s" % [case[0], MapView.round_below(case[0])])
+	await _open(_view_data())
+	var state: RefCounted = app.state
+	var units := {}
+	for distance in [0.00001, 0.003, 0.4, 6.0, 80.0, 200.0]:
+		for size in [SIZE, Vector2(1400, 500)]:
+			state.distance_au = distance
+			var bar: Dictionary = MapView.scale_bar(state, size)
+			units[bar.unit] = true
+			var power := pow(10.0, floorf(log(bar.value) / log(10.0) + 1e-9))
+			expect([1, 2, 5].has(roundi(bar.value / power))
+					and is_equal_approx(bar.value / power, roundf(bar.value / power)),
+					"length not round: %s" % bar.value)
+			var km: float = bar.value * (state.model.au_km if bar.unit == "au" else 1.0)
+			expect((bar.unit == "au") == (state.settings.scale_bar.max_px * state.distance_au
+					/ MapView.camera(state, size).focal >= state.settings.scale_bar.au_from),
+					"wrong unit at %s" % distance)
+			var view := MapView.camera(state, size)
+			var right: PackedFloat64Array = view.right
+			var end := MapView.to_screen(view, MapView.view_coordinates(
+					view, right[0] * km, right[1] * km, right[2] * km))
+			expect(absf(end[0] - size.x / 2.0 - bar.pixels) < 1e-3, "wrong width at %s" % distance)
+			expect(bar.pixels <= state.settings.scale_bar.max_px + 1e-6
+					and bar.pixels > state.settings.scale_bar.max_px / 2.5 - 1e-6,
+					"width out of range: %s" % bar.pixels)
+	expect(units.size() == 2, "only one unit was exercised")
+	expect(app.canvas.scale_text({"value": 20000.0, "unit": "km"})
+			== "20 000 km (à la distance de Zz star)", "wrong label")
+	expect(app.canvas.scale_text({"value": 0.5, "unit": "au"})
+			== "0.5 au (à la distance de Zz star)", "wrong label")
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	return true
+
+
+# CAR-T14
+func test_framing() -> bool:
+	world_file = _write(_world_data())
+	await _open(_view_data())
+	var state: RefCounted = app.state
+	var factor: float = state.settings.framing.orbit_factor
+	# zz_moon turns at 2000 km around zz_alpha; one au of the fixture is 1000 km.
+	for case in [["zz_alpha", factor * 2.0], ["zz_moon", factor * 2.0],
+			["zz_beta", state.settings.framing.default_au],
+			["zz_rock", state.settings.framing.default_au],
+			["zz_star", state.settings.camera.initial_distance_au],
+			["station:2", factor * 2.0], ["vessel:9", factor * 2.0]]:
+		state.distance_au = 150.0
+		_click_row(case[0], false)
+		expect(is_equal_approx(state.distance_au, case[1]),
+				"%s framed at %s" % [case[0], state.distance_au])
+
+	_click_row("zz_star", false)
+	var marker := _marker(MapView.markers(state, app.canvas.size), "zz_alpha")
+	_click(marker.position, false)
+	expect(state.selected_id == "zz_alpha" and is_equal_approx(state.distance_au, factor * 2.0),
+			"the click in the view does not frame")
+
+	state.distance_au = 42.0
+	_hold_shift(true)
+	_click_row("zz_beta", true)
+	_hold_shift(false)
+	expect(state.distance_au == 42.0, "measuring moves the camera")
+
+	state.settings.framing.default_au = 0.0
+	_click_row("zz_beta", false)
+	expect(state.distance_au == state.settings.camera.min_distance_au, "below the zoom bounds")
+	state.settings.framing.orbit_factor = 1000000.0
+	_click_row("zz_alpha", false)
+	expect(state.distance_au == state.settings.camera.max_distance_au, "above the zoom bounds")
 	world_file = ""
 	return true
 

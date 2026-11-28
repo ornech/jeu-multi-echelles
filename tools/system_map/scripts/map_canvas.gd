@@ -3,9 +3,12 @@ extends Control
 
 signal changed
 
+const SCALE_KEYS := {"au": "format.scale_au", "km": "format.scale_km"}
+
 const Orbit := preload("res://scripts/orbit.gd")
 const MapView := preload("res://scripts/map_view.gd")
 const Listing := preload("res://scripts/listing.gd")
+const Distances := preload("res://scripts/distances.gd")
 
 var state: RefCounted
 var texts: RefCounted
@@ -75,6 +78,32 @@ func _draw() -> void:
 			draw_string(ThemeDB.fallback_font, marker.position + offset, label,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, int(settings.name_size_px),
 					Color(settings.name_color))
+	_draw_scale_bar()
+
+
+func scale_text(bar: Dictionary) -> String:
+	return texts.text(SCALE_KEYS[bar.unit], {
+		"value": Distances.grouped(bar.value),
+		"body": Listing.display_name(state.model, texts, state.selected_id),
+	})
+
+
+func _draw_scale_bar() -> void:
+	# A view not yet laid out has no scale.
+	if size.y <= 0.0:
+		return
+	var settings: Dictionary = state.settings
+	var bar: Dictionary = MapView.scale_bar(state, size)
+	var margin: float = settings.scale_bar.margin_px
+	var tick: float = settings.scale_bar.tick_px
+	var from := Vector2(margin, size.y - margin)
+	var to := from + Vector2(bar.pixels, 0)
+	var color := Color(settings.name_color)
+	draw_line(from, to, color, 2.0)
+	for end in [from, to]:
+		draw_line(end - Vector2(0, tick / 2.0), end + Vector2(0, tick / 2.0), color, 2.0)
+	draw_string(ThemeDB.fallback_font, from - Vector2(0, tick), scale_text(bar),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, int(settings.name_size_px), color)
 
 
 ## A square for a station, a triangle for a vessel, a disc for a body.

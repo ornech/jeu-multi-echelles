@@ -311,3 +311,15 @@ msgstr "×{speed}"
 
 msgid "format.elapsed"
 msgstr "·   temps du monde {sign}{days} j {time}"
+
+msgid "format.scale_km"
+msgstr "{value} km (à la distance de {body})"
+
+msgid "format.scale_au"
+msgstr "{value} au (à la distance de {body})"
+
+msgid "group.station"
+msgstr "Station"
+
+msgid "group.vessel"
+msgstr "Vaisseau"

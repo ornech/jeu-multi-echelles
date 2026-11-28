@@ -36,3 +36,13 @@ static func _exponent(value: float) -> int:
 	if magnitude < pow(10.0, exponent):
 		return exponent - 1
 	return exponent
+
+
+## Whole digits grouped by three; a number below one as written.
+static func grouped(number: float) -> String:
+	if number < 1.0:
+		return String.num(number, 6)
+	var digits := str(roundi(number))
+	for at in range(digits.length() - 3, 0, -3):
+		digits = digits.insert(at, " ")
+	return digits

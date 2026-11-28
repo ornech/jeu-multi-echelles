@@ -48,6 +48,29 @@ static func to_screen(view: Dictionary, point: PackedFloat64Array) -> PackedFloa
 		view.size.x / 2.0 + point[0] * scale, view.size.y / 2.0 - point[1] * scale])
 
 
+## Round length drawn at the bottom of the view, true at the depth of the centred
+## body: {"pixels", "value", "unit": "au" or "km"}.
+static func scale_bar(state: RefCounted, size: Vector2) -> Dictionary:
+	var view := camera(state, size)
+	var km_per_px: float = view.distance / view.focal
+	var longest: float = state.settings.scale_bar.max_px * km_per_px
+	var au_km: float = state.model.au_km
+	var in_au: bool = longest >= state.settings.scale_bar.au_from * au_km
+	var unit_km := au_km if in_au else 1.0
+	var value := round_below(longest / unit_km)
+	return {"pixels": value * unit_km / km_per_px, "value": value,
+			"unit": "au" if in_au else "km"}
+
+
+## Largest 1, 2 or 5 times a power of ten not above a positive number.
+static func round_below(number: float) -> float:
+	var power := pow(10.0, floorf(log(number) / log(10.0)))
+	for digit in [5.0, 2.0]:
+		if digit * power <= number:
+			return digit * power
+	return power
+
+
 ## Visible markers, front first: stations and vessels, then bodies by type
 ## priority and identifier.
 static func markers(state: RefCounted, size: Vector2) -> Array:

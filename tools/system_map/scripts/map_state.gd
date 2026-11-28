@@ -98,6 +98,28 @@ func activate(key: String, measure: bool) -> void:
 	else:
 		selected_id = id
 		selected_object = "" if entry == null else key
+		frame()
+
+
+## Sets the camera distance that suits the selected body.
+func frame() -> void:
+	var body: Dictionary = model.bodies[selected_id]
+	if selected_id == model.star_id:
+		_set_distance(settings.camera.initial_distance_au)
+		return
+	var widest := 0.0
+	for id in model.ids:
+		var other: Dictionary = model.bodies[id]
+		if other.type == "satellite" and other.centre == selected_id:
+			widest = maxf(widest, other.orbit.a_km)
+	if widest == 0.0 and body.type == "satellite":
+		widest = body.orbit.a_km
+	_set_distance(settings.framing.default_au if widest == 0.0
+			else settings.framing.orbit_factor * widest / model.au_km)
+
+
+func _set_distance(au: float) -> void:
+	distance_au = clampf(au, settings.camera.min_distance_au, settings.camera.max_distance_au)
 
 
 ## Key of the selected list row or marker.
@@ -131,6 +153,4 @@ func rotate(delta_x_px: float, delta_y_px: float) -> void:
 
 ## Positive steps move closer.
 func zoom(steps: int) -> void:
-	var camera: Dictionary = settings.camera
-	distance_au = clampf(distance_au * pow(camera.zoom_factor, -steps),
-			camera.min_distance_au, camera.max_distance_au)
+	_set_distance(distance_au * pow(settings.camera.zoom_factor, -steps))
