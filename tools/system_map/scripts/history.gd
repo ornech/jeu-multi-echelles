@@ -1,6 +1,6 @@
 extends RefCounted
-## What the map reads in a history: times, filtered facts, values at the displayed
-## date, curves and their texts. No display node here.
+## What the map reads in a history: times, filtered facts, numbers and curves. No
+## display node here.
 
 const Calendar := preload("res://scripts/calendar.gd")
 const Distances := preload("res://scripts/distances.gd")
@@ -109,90 +109,19 @@ static func fact_lines(state: RefCounted, texts: RefCounted) -> Array[String]:
 	return lines
 
 
-## The station whose sheet is open, if the history knows it; NO_STATION otherwise.
-static func selected_station(state: RefCounted) -> int:
-	if state.history.is_empty() or not state.selected_object.begins_with("station:"):
-		return Loader.NO_STATION
-	var station := int(state.selected_object.get_slice(":", 1))
-	return station if state.history.stations.has(station) else Loader.NO_STATION
-
-
-## Values of the selected station after every fact of the displayed instant.
-static func station_lines(state: RefCounted, texts: RefCounted) -> Array[String]:
-	var lines: Array[String] = []
-	var station := selected_station(state)
-	if station == Loader.NO_STATION:
-		return lines
-	var history: Dictionary = state.history
-	lines.append(texts.text("group.values").to_upper())
-	var time := time_of(state, state.jd)
-	if not covers(history, time):
-		lines.append(texts.text("value.outside_history"))
-		return lines
-	var markets: Dictionary = history.markets.get(station, {})
-	for good in markets:
-		var series: Dictionary = markets[good]
-		var at := last_at(series.t_ms, time)
-		if at < 0:
-			continue
-		var designation: String = history.goods[good]
-		var values := {
-			"good": label(texts, designation, designation),
-			"stock": thousandths(series.stock[at]), "price": thousandths(series.price[at]),
-			"unmet": thousandths(series.unmet[at]),
-		}
-		lines.append(texts.text("format.market_unmet" if series.unmet[at] != 0
-				else "format.market", values))
-	var residents: Dictionary = history.residents.get(station, {})
-	for category in residents:
-		var series: Dictionary = residents[category]
-		var at := last_at(series.t_ms, time)
-		if at < 0:
-			continue
-		var designation: String = history.categories[category]
-		lines.append(texts.text("format.residents", {
-			"category": label(texts, designation, designation),
-			"adults": whole(series.adults[at]), "children": whole(series.children[at]),
-		}))
-	var account: Dictionary = history.accounts.get(station, {})
-	if not account.is_empty():
-		var at := last_at(account.t_ms, time)
-		if at >= 0:
-			lines.append(texts.text("format.account",
-					{"balance": thousandths(account.balance[at])}))
-	return lines
-
-
-## The curves of a station: for each good, its stock then its price.
-static func curves(history: Dictionary, texts: RefCounted, station: int) -> Array:
-	var found: Array = []
-	var markets: Dictionary = history.markets.get(station, {})
-	for good in markets:
-		var designation: String = history.goods[good]
-		for pair in [["stock", "format.curve_stock"], ["price", "format.curve_price"]]:
-			var value: String = pair[0]
-			var values: PackedInt64Array = markets[good][value]
-			var highest := 0
-			for each in values:
-				highest = maxi(highest, each)
-			found.append({
-				"title": texts.text(pair[1], {
-					"good": label(texts, designation, designation),
-					"highest": thousandths(highest),
-				}),
-				"t_ms": markets[good].t_ms, "values": values, "highest": highest,
-			})
-	return found
-
-
-## Points of a curve in a drawing of the given size: time across the whole
-## history, values upwards from zero.
+## Corners of a curve in a drawing of the given size: time across the whole
+## history, values between the lowest and the highest; a constant curve runs at
+## mid height. As the value shown at a date, each value holds until the next one,
+## the last one until the end of the history: two corners by value.
 static func shape(curve: Dictionary, end_ms: int, size: Vector2) -> PackedVector2Array:
 	var points := PackedVector2Array()
+	var spread: float = curve.highest - curve.lowest
 	for index in curve.t_ms.size():
-		var across: float = float(curve.t_ms[index]) / end_ms if end_ms > 0 else 0.0
-		var up: float = float(curve.values[index]) / curve.highest if curve.highest > 0 else 0.0
-		points.append(Vector2(across * size.x, size.y - up * size.y))
+		var until: int = curve.t_ms[index + 1] if index + 1 < curve.t_ms.size() else end_ms
+		var up: float = (curve.values[index] - curve.lowest) / spread if spread > 0.0 else 0.5
+		for time in [curve.t_ms[index], until]:
+			var across: float = float(time) / end_ms if end_ms > 0 else 0.0
+			points.append(Vector2(across * size.x, size.y - up * size.y))
 	return points
 
 

@@ -165,6 +165,10 @@ fn entity(value: i64) -> Option<EntityId> {
 }
 
 impl Cargo {
+    /// The properties that bound a hold, by a convention between the data and the code.
+    pub const CONTAINER_SLOTS: &str = SLOTS;
+    pub const CONTAINER_CAPACITY: &str = CAPACITY;
+
     /// The fact types of the component, which a world with containers must define.
     pub fn fact_types() -> [TypeRef; 3] {
         [CONTAINER_DECLARED, CONTAINER_LOADED, CONTAINER_UNLOADED].map(|name| TypeRef {

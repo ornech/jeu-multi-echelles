@@ -14,12 +14,14 @@ const History := preload("res://scripts/history.gd")
 const HistoryLoader := preload("res://scripts/history_loader.gd")
 const FactFeed := preload("res://scripts/fact_feed.gd")
 const Detail := preload("res://scripts/detail.gd")
-const StationCurves := preload("res://scripts/station_curves.gd")
+const Dashboard := preload("res://scripts/dashboard.gd")
 
 const DEFAULT_EXPORT := "../../data/astronomy/map_export.json"
 const DEFAULT_WORLD := "../../data/astronomy/map_world.json"
 const DEFAULT_HISTORY := "../../data/astronomy/map_history.json"
 const Calendar := preload("res://scripts/calendar.gd")
+## Width of the sheet when it is not a dashboard.
+const SHEET_WIDTH := 400
 
 ## Set before entering the tree to bypass the command line.
 var export_path := ""
@@ -35,7 +37,8 @@ var world_label: Label
 var history_label: Label
 ## Null without a history.
 var feed: FactFeed
-var curves: StationCurves
+var dashboard: Dashboard
+var sheet_scroll: ScrollContainer
 var canvas: MapCanvas
 var search_edit: LineEdit
 var body_list: ItemList
@@ -194,18 +197,19 @@ func _build() -> void:
 	detail_label = _label("")
 	middle.add_child(detail_label)
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.x = 400
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	columns.add_child(scroll)
+	sheet_scroll = ScrollContainer.new()
+	sheet_scroll.custom_minimum_size.x = SHEET_WIDTH
+	sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	columns.add_child(sheet_scroll)
 	var sheet := VBoxContainer.new()
 	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(sheet)
+	sheet_scroll.add_child(sheet)
 	sheet_label = _label("")
 	sheet.add_child(sheet_label)
 	if not state.history.is_empty():
-		curves = StationCurves.new(state, texts)
-		sheet.add_child(curves)
+		dashboard = Dashboard.new(state, texts)
+		dashboard.chosen.connect(_refresh)
+		sheet.add_child(dashboard)
 
 
 func _show_refusal(label: Label, result: Dictionary) -> void:
@@ -303,11 +307,6 @@ func _refresh() -> void:
 	distance_label.text = "\n".join(lines)
 	detail_label.text = Detail.text(state, texts)
 	var sheet: Array[String] = History.fact_lines(state, texts)
-	# The values of a station come before what never changes about it.
-	var values := History.station_lines(state, texts)
-	if not values.is_empty():
-		sheet.append_array(values)
-		sheet.append("")
 	var sections: Array = BodySheet.sections(state, texts) if state.selected_object.is_empty() \
 			else World.sections(state, texts)
 	for section in sections:
@@ -318,5 +317,8 @@ func _refresh() -> void:
 	sheet_label.text = "\n".join(sheet)
 	if feed != null:
 		feed.refresh()
-		curves.refresh()
+		dashboard.refresh()
+		sheet_label.visible = not dashboard.visible
+		sheet_scroll.custom_minimum_size.x = state.settings.dashboard.width_px \
+				if dashboard.visible else SHEET_WIDTH
 	canvas.queue_redraw()

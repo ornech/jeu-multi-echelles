@@ -41,7 +41,7 @@ Refus, sans écrire de fichier : monde que le chargeur refuse ; durée trop gran
 
 ### 3.2 Fichier d'histoire
 
-JSON, `version_format` 1. Les temps sont en millisecondes depuis le temps du monde 0 ; les quantités et les montants sont entiers.
+JSON, version donnée par `specs/noyau/carte-tableau-de-bord.md`, §3.5. Les temps sont en millisecondes depuis le temps du monde 0 ; les quantités et les montants sont entiers.
 
 | Partie | Contenu |
 | --- | --- |
@@ -73,6 +73,8 @@ L'**état du monde à l'instant du fait** est ce que montre alors la carte : les
 Les libellés des catégories et des types viennent du fichier `.po` de la carte ; sans libellé, l'identifiant est affiché. Les noms de champs et leurs valeurs sont affichés tels quels, comme les données de l'export astronomique.
 
 ### 3.4 Carte : fiche de station
+
+L'affichage décrit ici (valeurs, courbes) et la version du fichier sont remplacés par `specs/noyau/carte-tableau-de-bord.md` ; PH-T09 à T11 y sont adaptés. La lecture et les causes de refus restent en vigueur.
 
 | Élément | Affichage |
 | --- | --- |

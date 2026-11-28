@@ -363,6 +363,12 @@ msgstr "position de la station"
 msgid "value.place_at_body_centre"
 msgstr "au centre de son corps ; remplacée par la position au sol ou en orbite"
 
+msgid "simplification.module_state_ignored"
+msgstr "caractéristiques d'un vaisseau"
+
+msgid "value.module_state_ignored"
+msgstr "l'état d'un module est ignoré, un module hors service compte comme les autres ; remplacée par les effets des pannes et des avaries"
+
 msgid "refusal.world_unreadable"
 msgstr "Monde non affiché : fichier illisible ({path})."
 
@@ -432,32 +438,11 @@ msgstr "AAAA-MM-JJ"
 msgid "group.fact"
 msgstr "Fait choisi"
 
-msgid "group.values"
-msgstr "Valeurs à la date affichée"
-
 msgid "value.outside_history"
 msgstr "Hors de l'histoire calculée : aucune valeur."
 
 msgid "format.fact_row"
 msgstr "{date} {time}  {category} · {type}  {station}"
-
-msgid "format.market"
-msgstr "{good} : stock {stock} t · prix {price} cr/kg"
-
-msgid "format.market_unmet"
-msgstr "{good} : stock {stock} t · prix {price} cr/kg · demande non servie {unmet} t"
-
-msgid "format.residents"
-msgstr "{category} : adultes {adults} · enfants {children}"
-
-msgid "format.account"
-msgstr "Caisse : {balance} cr"
-
-msgid "format.curve_stock"
-msgstr "{good}, stock en t (maximum {highest})"
-
-msgid "format.curve_price"
-msgstr "{good}, prix en cr/kg (maximum {highest})"
 
 msgid "good.textile"
 msgstr "Textile"
@@ -719,3 +704,219 @@ msgstr "type de vaisseau défini"
 
 msgid "fact.world.creation_reason.defined"
 msgstr "motif de création défini"
+
+msgid "format.unit_t"
+msgstr "{value} t"
+
+msgid "format.unit_cr"
+msgstr "{value} cr"
+
+msgid "format.unit_cr_kg"
+msgstr "{value} cr/kg"
+
+msgid "format.unit_people"
+msgstr "{value}"
+
+msgid "dashboard.account"
+msgstr "Caisse"
+
+msgid "dashboard.balance"
+msgstr "Solde"
+
+msgid "dashboard.population"
+msgstr "Population : {category}"
+
+msgid "dashboard.adults"
+msgstr "Adultes"
+
+msgid "dashboard.children"
+msgstr "Enfants"
+
+msgid "dashboard.stock"
+msgstr "Stock"
+
+msgid "dashboard.price"
+msgstr "Prix"
+
+msgid "dashboard.unmet"
+msgstr "Demande non servie : {value} t"
+
+msgid "dashboard.docked"
+msgstr "Vaisseaux à quai"
+
+msgid "dashboard.none_docked"
+msgstr "Aucun"
+
+msgid "dashboard.body"
+msgstr "Station · {body}"
+
+msgid "dashboard.identity"
+msgstr "{registration} · {type}"
+
+msgid "dashboard.owner"
+msgstr "Propriétaire : {owner}"
+
+msgid "dashboard.owner_unknown"
+msgstr "Propriétaire inconnu"
+
+msgid "dashboard.flag"
+msgstr "Pavillon : {flag}"
+
+msgid "dashboard.moored_at"
+msgstr "À quai : {station}"
+
+msgid "dashboard.not_docked"
+msgstr "Pas à quai"
+
+msgid "dashboard.fuel"
+msgstr "Carburant"
+
+msgid "dashboard.on_board"
+msgstr "À bord"
+
+msgid "dashboard.capacity"
+msgstr "Réservoir : {value} t"
+
+msgid "dashboard.cargo"
+msgstr "Soute"
+
+msgid "dashboard.container_empty"
+msgstr "Caisson {number} : vide"
+
+msgid "dashboard.container"
+msgstr "Caisson {number} : {good} · {quantity} t sur {capacity} t · pour {station}"
+
+msgid "dashboard.characteristics"
+msgstr "Caractéristiques"
+
+msgid "dashboard.characteristic"
+msgstr "{name} : {value} {unit}"
+
+msgid "dashboard.systems"
+msgstr "Systèmes"
+
+msgid "dashboard.module"
+msgstr "{count} × {model} ({state})"
+
+msgid "dashboard.delta_up"
+msgstr "▲ +{value} en 7 jours"
+
+msgid "dashboard.delta_down"
+msgstr "▼ -{value} en 7 jours"
+
+msgid "dashboard.delta_same"
+msgstr "= en 7 jours"
+
+msgid "dashboard.low"
+msgstr "min {value}"
+
+msgid "dashboard.high"
+msgstr "max {value}"
+
+msgid "dashboard.no_value"
+msgstr "—"
+
+msgid "vessel_type.light_freighter"
+msgstr "Cargo léger"
+
+msgid "equipment.fusion_reactor"
+msgstr "Réacteur à fusion"
+
+msgid "equipment.thruster"
+msgstr "Propulseur"
+
+msgid "equipment.fuel_tank"
+msgstr "Réservoir"
+
+msgid "equipment.generator"
+msgstr "Générateur"
+
+msgid "equipment.radiator"
+msgstr "Radiateur"
+
+msgid "equipment.recycler"
+msgstr "Recycleur"
+
+msgid "equipment.hull"
+msgstr "Coque"
+
+msgid "equipment.antenna"
+msgstr "Antenne"
+
+msgid "equipment.flight_computer"
+msgstr "Calculateur de vol"
+
+msgid "equipment.hold"
+msgstr "Soute"
+
+msgid "equipment.infirmary"
+msgstr "Infirmerie"
+
+msgid "equipment.airlock_control"
+msgstr "Commande de sas"
+
+msgid "property.mass"
+msgstr "Masse des modules"
+
+msgid "property.thrust"
+msgstr "Poussée"
+
+msgid "property.exhaust_velocity"
+msgstr "Vitesse d'éjection"
+
+msgid "property.fuel_capacity"
+msgstr "Capacité en carburant"
+
+msgid "property.container_capacity"
+msgstr "Capacité d'un caisson"
+
+msgid "property.container_slots"
+msgstr "Emplacements de caisson"
+
+msgid "unit.kilogram"
+msgstr "kg"
+
+msgid "unit.newton"
+msgstr "N"
+
+msgid "unit.metre_per_second"
+msgstr "m/s"
+
+msgid "unit.container"
+msgstr "caisson(s)"
+
+msgid "system_category.propulsion"
+msgstr "Propulsion"
+
+msgid "system_category.power"
+msgstr "Énergie"
+
+msgid "system_category.heat_rejection"
+msgstr "Évacuation de chaleur"
+
+msgid "system_category.life_support"
+msgstr "Support de vie"
+
+msgid "system_category.structure_armor"
+msgstr "Structure et blindage"
+
+msgid "system_category.sensors_comms"
+msgstr "Capteurs et communications"
+
+msgid "system_category.navigation"
+msgstr "Navigation"
+
+msgid "system_category.cargo"
+msgstr "Soute"
+
+msgid "system_category.medical"
+msgstr "Médical"
+
+msgid "system_category.security"
+msgstr "Sécurité"
+
+msgid "state.operational"
+msgstr "opérationnel"
+
+msgid "flag.libre"
+msgstr "libre"

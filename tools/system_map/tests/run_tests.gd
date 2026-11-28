@@ -33,6 +33,7 @@ const TESTS := [
 	"test_true_size", "test_default_orbits", "test_work_budget", "test_names",
 	"test_fact_filters", "test_fact_click", "test_station_values", "test_station_curves",
 	"test_history_bounds", "test_history_refusals", "test_without_history",
+	"test_dashboard_panel", "test_vessel_dashboard", "test_docked_click",
 	"test_tiers", "test_reach", "test_kept_budget", "test_computed_positions",
 	"test_always_kept", "test_detail_mention", "test_estimated_size",
 ]
@@ -649,7 +650,7 @@ func test_texts() -> bool:
 	expect(files.size() > 5, "scripts not found")
 	var key := RegEx.create_from_string(
 			"^(ui|label|group|refusal|type|format|filter|distance|value|simplification|body|window"
-			+ "|category|fact|fact_category|tab)"
+			+ "|category|fact|fact_category|tab|dashboard)"
 			+ "\\.[a-z0-9_.]*[a-z0-9_]$")
 	var words := RegEx.create_from_string("[A-Za-zÀ-ÿ]{2,}\\s+[A-Za-zÀ-ÿ]{2,}")
 	var accented := RegEx.create_from_string("[^\\x00-\\x7F]")
@@ -1184,11 +1185,12 @@ func test_fact_click() -> bool:
 			"the station is not selected: %s" % state.selected_object)
 	_expect_centred("zz_moon")
 	expect(feed.list.get_selected_items() == PackedInt32Array([2]), "the row is not selected")
-	var sheet: String = app.sheet_label.text
+	var sheet := _shown_text()
 	for wanted in ["zzz.second.thing", "Zz Quai", "zz_amount : 12", "zz_list : [1, zz]"]:
 		expect(sheet.contains(wanted), "the sheet misses %s:\n%s" % [wanted, sheet])
 	# Every fact of the instant is taken into account: the state after the last.
-	expect(sheet.contains("stock 90.500 t"), "values before the end of the instant:\n" + sheet)
+	var stock: String = app.dashboard.tile("good:1").measures[0].value.text
+	expect(stock == "90.500 t", "values before the end of the instant: " + stock)
 
 	# A station absent from the map, then no station: the selection stays.
 	for row in [3, 0]:
@@ -1196,10 +1198,10 @@ func test_fact_click() -> bool:
 		feed.list.item_clicked.emit(row, Vector2.ZERO, MOUSE_BUTTON_LEFT)
 		expect(state.selected_object == before, "the selection moved for row %d" % row)
 		expect(History.time_of(state, state.jd) == data.faits[row].t_ms, "wrong instant")
-		expect(app.sheet_label.text.contains(data.faits[row].type), "fields not shown")
+		expect(_shown_text().contains(data.faits[row].type), "fields not shown")
 	_click_row("zz_alpha", false)
-	expect(not app.sheet_label.text.contains("zz_amount")
-			and not app.sheet_label.text.contains(data.faits[0].type),
+	expect(not _shown_text().contains("zz_amount")
+			and not _shown_text().contains(data.faits[0].type),
 			"selecting a body keeps the fact")
 	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
 	world_file = ""
@@ -1207,7 +1209,7 @@ func test_fact_click() -> bool:
 	return true
 
 
-# PH-T09
+# PH-T09, TB-T03
 func test_station_values() -> bool:
 	var random := RandomNumberGenerator.new()
 	random.seed = 7
@@ -1219,61 +1221,94 @@ func test_station_values() -> bool:
 			var model: Dictionary = series.points[0]
 			series.points = []
 			var time := 0
+			var point := {}
 			while time <= end:
-				var point := {"t_ms": time}
+				var next := {"t_ms": time}
 				for name in model:
-					if name != "t_ms":
-						point[name] = random.randi_range(0, 5000000)
-				if point.has("non_servie") and random.randf() < 0.5:
-					point.non_servie = 0
+					if name == "t_ms":
+						continue
+					# A value often stays, so that a week without change occurs.
+					next[name] = point[name] if not point.is_empty() and random.randf() < 0.5 \
+							else random.randi_range(0, 5000000)
+				if next.has("non_servie") and random.randf() < 0.5:
+					next.non_servie = 0
+				point = next
 				series.points.append(point)
 				time += random.randi_range(1, 4) * History.DAY_MS
 	await _open_history(data)
 	var state: RefCounted = app.state
 	_click_row("station:2", false)
-	for draw in 80:
+	var signs := {}
+	for draw in 120:
 		var at := _random_time(random, 0, end)
 		if draw % 10 == 0:
 			at = data.marches[0].points[random.randi_range(0,
 					data.marches[0].points.size() - 1)].t_ms
 		state.jd = History.jd_of(state, at)
 		app._refresh()
-		var lines: Array = app.sheet_label.text.split("\n")
-		var last := func(series: Dictionary) -> Dictionary:
+		var keys: Array = app.dashboard.shown.map(func(tile: Dictionary) -> String: return tile.key)
+		expect(keys == ["header", "account", "residents:1", "good:1", "good:2", "docked",
+				"simplifications"], "tiles: %s" % [keys])
+		expect(_tile_texts("header") == ["Zz Quai", "Station · "
+				+ Listing.display_name(state.model, app.texts, "zz_moon")],
+				"header: %s" % [_tile_texts("header")])
+		var last := func(series: Dictionary, time: int) -> Dictionary:
 			var found := {}
 			for point in series.points:
-				if point.t_ms <= at:
+				if point.t_ms <= time:
 					found = point
 			return found
-		var expected: Array[String] = []
-		for series in data.marches.slice(0, 2):
-			var point: Dictionary = last.call(series)
-			var name := "zz.good.one" if series.bien == 1 else "zz.good.two"
-			var line := "%s : stock %s t · prix %s cr/kg" % [name,
-					History.thousandths(point.stock), History.thousandths(point.prix)]
-			if point.non_servie != 0:
-				line += " · demande non servie %s t" % History.thousandths(point.non_servie)
-			expected.append(line)
-		var residents: Dictionary = last.call(data.populations[0])
-		expected.append("zz.category : adultes %s · enfants %s" % [
-				History.whole(residents.adultes), History.whole(residents.enfants)])
-		expected.append("Caisse : %s cr" % History.thousandths(last.call(data.caisses[0]).solde))
-		for line in expected:
-			expect(lines.has(line), "at %d, the sheet misses %s:\n%s"
-					% [at, line, app.sheet_label.text])
+		var wanted := [
+			["account", 0, data.caisses[0], "solde", "cr", false],
+			["residents:1", 0, data.populations[0], "adultes", "", true],
+			["residents:1", 1, data.populations[0], "enfants", "", true],
+			["good:1", 0, data.marches[0], "stock", "t", false],
+			["good:1", 1, data.marches[0], "prix", "cr/kg", false],
+			["good:2", 0, data.marches[1], "stock", "t", false],
+			["good:2", 1, data.marches[1], "prix", "cr/kg", false],
+		]
+		for case in wanted:
+			var number := func(value: int) -> String:
+				var written: String = History.whole(value) if case[5] else History.thousandths(value)
+				return written if case[4] == "" else "%s %s" % [written, case[4]]
+			var value: int = last.call(case[2], at)[case[3]]
+			var change := ""
+			if at >= 7 * History.DAY_MS:
+				var difference: int = value - int(last.call(case[2], at - 7 * History.DAY_MS)[case[3]])
+				if difference > 0:
+					change = "▲ +%s en 7 jours" % number.call(difference)
+				elif difference < 0:
+					change = "▼ -%s en 7 jours" % number.call(-difference)
+				else:
+					change = "= en 7 jours"
+			signs[change.left(1)] = true
+			var measure: Dictionary = app.dashboard.tile(case[0]).measures[case[1]]
+			expect(measure.value.text == number.call(value) and measure.delta.text == change,
+					"at %d, %s %s: %s, %s instead of %s, %s" % [at, case[0], case[3],
+					measure.value.text, measure.delta.text, number.call(value), change])
+		for good in 2:
+			var unmet: int = last.call(data.marches[good], at).non_servie
+			var rows: Array = app.dashboard.tile("good:%d" % (good + 1)).rows
+			if unmet == 0:
+				expect(rows.is_empty(), "an unmet demand of zero is written")
+			else:
+				expect(rows.size() == 1 and rows[0].label.text == "Demande non servie : %s t"
+						% History.thousandths(unmet) and _alerted(rows[0].label),
+						"unmet demand not set apart at %d" % at)
+	expect(signs.size() == 4, "a kind of change never drawn: %s" % [signs.keys()])
 	expect(History.thousandths(228000) == "228.000" and History.thousandths(5) == "0.005"
 			and History.thousandths(10000000000) == "10 000 000.000", "wrong thousandths")
-	# The sheet of a vessel or of a body holds no value.
-	for key in ["vessel:9", "zz_alpha"]:
-		_click_row(key, false)
-		expect(not app.sheet_label.text.contains("Caisse :") and app.curves.drawings.is_empty(),
-				"values shown for " + key)
+	# The sheet of a body holds no value.
+	_click_row("zz_alpha", false)
+	expect(app.dashboard.shown.is_empty() and not app.sheet_label.text.contains("Caisse"),
+			"values shown for a body")
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
 	world_file = ""
 	history_file = ""
 	return true
 
 
-# PH-T10
+# PH-T10, TB-T04
 func test_station_curves() -> bool:
 	var random := RandomNumberGenerator.new()
 	random.seed = 11
@@ -1283,30 +1318,45 @@ func test_station_curves() -> bool:
 	data.marches[0].points = []
 	for index in 12:
 		data.marches[0].points.append({"t_ms": index * History.DAY_MS,
-				"stock": random.randi_range(100, 9000), "prix": 0, "non_servie": 0})
+				"stock": random.randi_range(100, 9000), "prix": 700, "non_servie": 0})
 	await _open_history(data)
 	var state: RefCounted = app.state
-	expect(app.curves.drawings.is_empty(), "curves without a station")
+	expect(app.dashboard.shown.is_empty(), "a dashboard without a station")
 	_click_row("station:2", false)
-	var drawings: Array = app.curves.drawings
-	expect(drawings.size() == 4, "two curves by good: %d" % drawings.size())
+	var measures: Array = app.dashboard.tile("good:1").measures
+	expect(measures.size() == 2, "two curves by good: %d" % measures.size())
+	var lowest := 9000
 	var highest := 0
 	for point in data.marches[0].points:
+		lowest = mini(lowest, point.stock)
 		highest = maxi(highest, point.stock)
-	expect(drawings[0].title.text == "zz.good.one, stock en t (maximum %s)"
-			% History.thousandths(highest), drawings[0].title.text)
-	expect(drawings[1].title.text == "zz.good.one, prix en cr/kg (maximum 0.000)",
-			drawings[1].title.text)
+	expect(measures[0].name.text == "Stock"
+			and measures[0].low.text == "min %s t" % History.thousandths(lowest)
+			and measures[0].high.text == "max %s t" % History.thousandths(highest),
+			"stock bounds: %s %s" % [measures[0].low.text, measures[0].high.text])
+	expect(measures[1].low.text == "min 0.700 cr/kg" and measures[1].high.text == "max 0.700 cr/kg",
+			"price bounds: %s %s" % [measures[1].low.text, measures[1].high.text])
 	var size := Vector2(300, 100)
-	var shape := History.shape(drawings[0].curve, end, size)
-	expect(shape.size() == 12, "points lost: %d" % shape.size())
-	for index in shape.size():
+	var shape := History.shape(measures[0].curve, end, size)
+	expect(shape.size() == 24, "two corners by point: %d" % shape.size())
+	for index in 12:
 		var point: Dictionary = data.marches[0].points[index]
-		var wanted := Vector2(300.0 * point.t_ms / end, 100.0 - 100.0 * point.stock / highest)
-		expect(shape[index].distance_to(wanted) < 0.01, "point %d at %s" % [index, shape[index]])
-	# From zero: a value of zero lies on the base line.
-	for position in History.shape(drawings[1].curve, end, size):
-		expect(absf(position.y - 100.0) < 0.01, "zero is not at the bottom")
+		var up: float = 100.0 - 100.0 * (point.stock - lowest) / (highest - lowest)
+		var next: int = data.marches[0].points[index + 1].t_ms if index < 11 else end
+		for corner in [[0, point.t_ms], [1, next]]:
+			var found := shape[2 * index + corner[0]]
+			expect(found.distance_to(Vector2(300.0 * corner[1] / end, up)) < 0.01,
+					"point %d at %s" % [index, found])
+	# A constant series runs at mid height.
+	var flat := History.shape(measures[1].curve, end, size)
+	expect(flat.size() == 24, "constant points lost: %d" % flat.size())
+	for position in flat:
+		expect(absf(position.y - 50.0) < 0.01, "a constant curve at %s" % position.y)
+	# A value that never changed is drawn up to the end of the history.
+	var single: Dictionary = app.dashboard.tile("residents:1").measures[0].curve
+	var line := History.shape(single, end, size)
+	expect(line.size() == 2 and line[0].distance_to(Vector2(0, 50)) < 0.01
+			and line[1].distance_to(Vector2(300, 50)) < 0.01, "a single value drawn as %s" % [line])
 	for draw in 30:
 		var at := _random_time(random, 0, end)
 		state.jd = History.jd_of(state, at)
@@ -1317,33 +1367,62 @@ func test_station_curves() -> bool:
 	# The drawings are drawn.
 	await process_frame
 	await process_frame
-	expect(drawings[0].area.size.y > 0, "a curve has no height")
+	expect(measures[0].area.size.y > 0 and measures[0].area.size.x > 0, "a curve has no size")
 	_click_row("station:3", false)
-	expect(app.curves.drawings.is_empty(), "the curves of another station stay")
+	expect(app.dashboard.tile("good:1").is_empty() and not app.dashboard.tile("header").is_empty(),
+			"the tiles of another station stay")
 	world_file = ""
 	history_file = ""
 	return true
 
 
-# PH-T11
+# PH-T11, TB-T07
 func test_history_bounds() -> bool:
 	world_file = _write(_world_data())
 	var data := _history_data()
+	data.vaisseaux[0].points = [_vessel_point(2 * History.DAY_MS, 2, 6000,
+			[_container(38, 1, 1500, 3)])]
 	await _open_history(data)
 	var state: RefCounted = app.state
+	var outside := texts.text("value.outside_history")
+	for key in ["station:2", "vessel:9"]:
+		_click_row(key, false)
+		for at in [-60000, data.fin_ms + 60000]:
+			state.jd = History.jd_of(state, at)
+			app._refresh()
+			var measured := 0
+			for tile in app.dashboard.shown:
+				for measure in tile.measures:
+					measured += 1
+					expect(measure.value.text == outside and measure.delta.text.is_empty(),
+							"%s at %d: %s %s" % [key, at, measure.value.text, measure.delta.text])
+				for row in tile.rows:
+					expect(row.bar == null, "%s shows a filled share at %d" % [key, at])
+			expect(measured > 0, "no measure for " + key)
+			if key == "station:2":
+				expect(_tile_texts("docked").has(outside) and app.dashboard.tile("docked")
+						.buttons.is_empty() and app.dashboard.tile("good:1").rows.is_empty(),
+						"values outside at %d" % at)
+			else:
+				expect(_tile_texts("header").has(outside) and app.dashboard.tile("header")
+						.buttons.is_empty() and _tile_texts("cargo") == ["Soute", outside],
+						"vessel values outside at %d: %s" % [at, _tile_texts("cargo")])
+			expect(History.mark(at, data.fin_ms, 100.0) < 0.0, "a mark outside at %d" % at)
 	_click_row("station:2", false)
-	for at in [-60000, data.fin_ms + 60000]:
-		state.jd = History.jd_of(state, at)
-		app._refresh()
-		expect(app.sheet_label.text.contains(texts.text("value.outside_history")),
-				"outside the history is not said at %d" % at)
-		expect(not app.sheet_label.text.contains("stock ")
-				and not app.sheet_label.text.contains("Caisse :"), "values outside at %d" % at)
-		expect(History.mark(at, data.fin_ms, 100.0) < 0.0, "a mark outside at %d" % at)
 	for at in [0, data.fin_ms]:
 		state.jd = History.jd_of(state, at)
 		app._refresh()
-		expect(app.sheet_label.text.contains("Caisse :"), "no value at %d" % at)
+		var measure: Dictionary = app.dashboard.tile("account").measures[0]
+		expect(measure.value.text.ends_with(" cr"), "no value at %d" % at)
+		expect(measure.delta.text.is_empty() == (at == 0), "change at %d: %s"
+				% [at, measure.delta.text])
+	# Before its first point, a vessel has no value yet.
+	_click_row("vessel:9", false)
+	state.jd = History.jd_of(state, History.DAY_MS)
+	app._refresh()
+	expect(app.dashboard.tile("fuel").measures[0].value.text == "—"
+			and _tile_texts("cargo") == ["Soute", "—"] and _tile_texts("header").has("—"),
+			"values before registration: %s" % _shown_text())
 
 	state.jd = History.jd_of(state, 0)
 	app.speed_slider.value = state.settings.playback.max_speed_exponent
@@ -1365,15 +1444,17 @@ func test_history_bounds() -> bool:
 	return true
 
 
-# PH-T12
+# PH-T12, TB-T08
 func test_history_refusals() -> bool:
 	world_file = _write(_world_data())
 	var absent_end: int = _history_data().fin_ms
 	await _history_refused(_write_raw("{\n\"faits\": ,\n}"), "refusal.history_unreadable",
 			{"path": ""})
 	var data := _history_data()
-	data.version_format = 2
-	await _history_refused(_write(data), "refusal.history_version", {"version": 2.0})
+	for version in [1, 3]:
+		data.version_format = version
+		await _history_refused(_write(data), "refusal.history_version",
+				{"version": float(version)})
 	data = _history_data()
 	data.erase("caisses")
 	await _history_refused(_write(data), "refusal.history_field", {"field": "caisses"})
@@ -1404,9 +1485,57 @@ func test_history_refusals() -> bool:
 	var repeated: int = data.marches[0].points[0].t_ms
 	data.marches[0].points[1].t_ms = repeated
 	await _history_refused(_write(data), "refusal.history_time", {"time": repeated})
+	# The part about the vessels: [path to the damaged place, key, value, field].
+	var fields := [
+		[[], "vaisseaux", null, "vaisseaux"], [[], "types_vaisseau", null, "types_vaisseau"],
+		[[], "modeles", null, "modeles"], [[], "proprietes", null, "proprietes"],
+		[["types_vaisseau", 0], "designation", null, "types_vaisseau"],
+		[["modeles", 0], "id", null, "modeles"],
+		[["proprietes", 0], "unite", null, "proprietes"],
+		[["vaisseaux", 0], "nom", null, "vaisseaux"],
+		[["vaisseaux", 0], "proprietaire", 3, "vaisseaux"],
+		[["vaisseaux", 0], "capacite_reservoir", "zz", "vaisseaux"],
+		[["vaisseaux", 0], "capacite_caisson", 1.5, "vaisseaux"],
+		[["vaisseaux", 0], "points", [1], "vaisseaux"],
+		[["vaisseaux", 0, "caracteristiques", 0], "valeur", null, "caracteristiques"],
+		[["vaisseaux", 0, "systemes", 0], "categorie", null, "systemes"],
+		[["vaisseaux", 0, "systemes", 0, "modules", 0], "etat", null, "modules"],
+		[["vaisseaux", 0, "points", 0], "caissons", null, "points"],
+		[["vaisseaux", 0, "points", 0], "carburant", "zz", "points"],
+		[["vaisseaux", 0, "points", 0, "caissons", 0], "quantite", null, "caissons"],
+	]
+	for case in fields:
+		data = _history_data()
+		_damage(data, case[0], case[1], case[2])
+		await _history_refused(_write(data), "refusal.history_field", {"field": case[3]})
+	var unknown := [
+		[["vaisseaux", 0, "points", 0], "station", "refusal.history_unknown_station"],
+		[["vaisseaux", 0, "points", 0, "caissons", 0], "destinataire",
+				"refusal.history_unknown_station"],
+		[["vaisseaux", 0, "points", 0, "caissons", 0], "bien", "refusal.history_unknown_good"],
+	]
+	for case in unknown:
+		data = _history_data()
+		_damage(data, case[0], case[1], 77)
+		await _history_refused(_write(data), case[2], {"id": 77})
+	for case in [-1, absent_end + 1, 0]:
+		data = _history_data()
+		data.vaisseaux[0].points.append(_vessel_point(case, 2, 0, []))
+		await _history_refused(_write(data), "refusal.history_time", {"time": case})
 	world_file = ""
 	history_file = ""
 	return true
+
+
+## Sets or, with a null value, erases a key at a place of the data.
+func _damage(data: Dictionary, path: Array, key: String, value: Variant) -> void:
+	var place: Variant = data
+	for step in path:
+		place = place[step]
+	if value == null:
+		place.erase(key)
+	else:
+		place[key] = value
 
 
 # PH-T14
@@ -1414,11 +1543,11 @@ func test_without_history() -> bool:
 	world_file = _write(_world_data())
 	history_file = ""
 	await _open(_view_data())
-	expect(app.feed == null and app.curves == null and app.state.history.is_empty()
+	expect(app.feed == null and app.dashboard == null and app.state.history.is_empty()
 			and not app.history_label.visible, "a missing history changes the map")
 	_click_row("station:2", false)
-	expect(not app.sheet_label.text.contains(texts.text("group.values").to_upper()),
-			"values without a history")
+	expect(app.sheet_label.visible and app.sheet_label.text.contains("Zz Quai")
+			and not app.sheet_label.text.contains("Caisse"), "values without a history")
 	var given := PackedStringArray(["--history", "/zz/h.json"])
 	expect(Main.path_from_arguments(given, "--history", Main.DEFAULT_HISTORY) == "/zz/h.json",
 			"--history is ignored")
@@ -1427,6 +1556,209 @@ func test_without_history() -> bool:
 			== repository.path_join("data/astronomy/map_history.json"), "wrong default path")
 	world_file = ""
 	return true
+
+
+# TB-T02
+func test_dashboard_panel() -> bool:
+	world_file = _write(_world_data())
+	history_file = ""
+	await _open(_view_data())
+	var usual: float = app.sheet_scroll.custom_minimum_size.x
+	_click_row("station:2", false)
+	expect(app.sheet_scroll.custom_minimum_size.x == usual and app.sheet_label.visible,
+			"the panel changes without a history")
+	await _open_history(_history_data())
+	var wide: float = app.state.settings.dashboard.width_px
+	expect(wide > usual, "the dashboard is not wider")
+	# Vessel 4 is on the map and unknown to the history.
+	for case in [["zz_alpha", false], ["station:2", true], ["vessel:9", true],
+			["vessel:4", false], ["station:3", true], ["zz_star", false]]:
+		_click_row(case[0], false)
+		await process_frame
+		expect(app.dashboard.visible == case[1] and app.sheet_label.visible != case[1],
+				"wrong panel for " + case[0])
+		expect(app.sheet_scroll.custom_minimum_size.x == (wide if case[1] else usual),
+				"wrong width for %s: %s" % [case[0], app.sheet_scroll.custom_minimum_size.x])
+		expect(not case[1] or app.sheet_scroll.size.x >= wide, "the panel stays narrow")
+		expect(not app.dashboard.tile("simplifications").is_empty() == case[1],
+				"simplifications of " + case[0])
+	_click_row("station:2", false)
+	expect(_shown_text().contains(texts.text("simplification.place_at_body_centre"))
+			and not _shown_text().contains(texts.text("simplification.module_state_ignored")),
+			"simplifications of a station:\n" + _shown_text())
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# TB-T05
+func test_vessel_dashboard() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 5
+	world_file = _write(_world_data())
+	var data := _history_data()
+	var end: int = data.fin_ms
+	var points: Array = []
+	var time := 0
+	while time <= end:
+		var containers: Array = []
+		for id in [38, 39]:
+			var good: Variant = [null, 1, 2][random.randi_range(0, 2)]
+			containers.append(_container(id, good,
+					0 if good == null else random.randi_range(1, 10000),
+					null if good == null else [2, 3, 8][random.randi_range(0, 2)]))
+		points.append(_vessel_point(time, [null, 2, 3, 8][random.randi_range(0, 3)],
+				random.randi_range(0, 24000), containers))
+		time += random.randi_range(1, 3) * History.DAY_MS
+	data.vaisseaux[0].points = points
+	await _open_history(data)
+	var state: RefCounted = app.state
+	_click_row("vessel:9", false)
+	var names := {1: "zz.good.one", 2: "zz.good.two"}
+	var stations := {2: "Zz Quai", 3: "Zz Depot", 8: "Zz Away"}
+	var seen := {}
+	for draw in 80:
+		var at := _random_time(random, 0, end)
+		state.jd = History.jd_of(state, at)
+		app._refresh()
+		var point: Dictionary = {}
+		for each in points:
+			if each.t_ms <= at:
+				point = each
+		var keys: Array = app.dashboard.shown.map(func(tile: Dictionary) -> String: return tile.key)
+		expect(keys == ["header", "fuel", "cargo", "characteristics", "systems",
+				"simplifications"], "tiles: %s" % [keys])
+		var header: Array = ["Zz Barque", "ZZ-9 · zz_type", "Propriétaire : Zz Owner",
+				"Pavillon : libre"]
+		if point.station == null:
+			header.append("Pas à quai")
+		else:
+			header.append("À quai : %s" % stations[point.station])
+			var button: Button = app.dashboard.tile("header").buttons[0]
+			# The map does not show station 8: it cannot be selected.
+			expect(button.disabled == (point.station == 8), "button of %d" % point.station)
+		seen[point.station] = true
+		expect(_tile_texts("header") == header, "header at %d: %s" % [at, _tile_texts("header")])
+		var fuel: Dictionary = app.dashboard.tile("fuel")
+		expect(fuel.measures[0].value.text == "%s t" % History.thousandths(point.carburant),
+				"fuel at %d: %s" % [at, fuel.measures[0].value.text])
+		expect(fuel.rows[0].label.text == "Réservoir : 24.000 t"
+				and absf(fuel.rows[0].bar.value - point.carburant / 24000.0) < 1e-6,
+				"tank at %d: %s" % [at, fuel.rows[0].label.text])
+		var cargo: Array = app.dashboard.tile("cargo").rows
+		expect(cargo.size() == 2, "containers: %d" % cargo.size())
+		for index in 2:
+			var held: Dictionary = point.caissons[index]
+			var line := "Caisson %d : vide" % (index + 1)
+			if held.bien != null:
+				line = "Caisson %d : %s · %s t sur 10.000 t · pour %s" % [index + 1,
+						names[held.bien], History.thousandths(held.quantite),
+						stations[held.destinataire]]
+			expect(cargo[index].label.text == line
+					and absf(cargo[index].bar.value - held.quantite / 10000.0) < 1e-6,
+					"container at %d: %s" % [at, cargo[index].label.text])
+		expect(_tile_texts("characteristics") == ["Caractéristiques", "zz_mass : 60 000 zz.unit",
+				"Poussée : 1 216 440 N"], "characteristics: %s" % [_tile_texts("characteristics")])
+		expect(_tile_texts("systems") == ["Systèmes",
+				"zz_drive : 2 × Propulseur (opérationnel), 1 × zz_tank (opérationnel)",
+				"Soute : 1 × zz_hold (zz_broken)"], "systems: %s" % [_tile_texts("systems")])
+		expect(_tile_texts("simplifications").any(func(line: String) -> bool:
+			return line.contains(texts.text("simplification.module_state_ignored"))),
+				"the state of the modules: %s" % [_tile_texts("simplifications")])
+		var systems: Array = app.dashboard.tile("systems").rows
+		expect(not _alerted(systems[0].label) and _alerted(systems[1].label),
+				"the state that is not nominal is not set apart")
+	expect(seen.size() == 4, "a mooring never drawn: %s" % [seen.keys()])
+	# Without owner or capacities, the dashboard says less.
+	data.vaisseaux[0].proprietaire = null
+	data.vaisseaux[0].capacite_reservoir = null
+	data.vaisseaux[0].capacite_caisson = null
+	data.vaisseaux[0].points = [_vessel_point(0, 2, 5000, [_container(38, 1, 1500, 3)])]
+	await _open_history(data)
+	_click_row("vessel:9", false)
+	expect(_tile_texts("header").has("Propriétaire inconnu"), "owner: %s" % _shown_text())
+	expect(app.dashboard.tile("fuel").rows.is_empty(), "a tank without capacity")
+	expect(app.dashboard.tile("cargo").rows[0].bar == null and _tile_texts("cargo")[1]
+			== "Caisson 1 : zz.good.one · 1.500 t sur — t · pour Zz Depot",
+			"cargo without capacity: %s" % [_tile_texts("cargo")])
+	# A vessel without tank or container has no such tile.
+	data.vaisseaux[0].points = [_vessel_point(0, 2, null, [])]
+	await _open_history(data)
+	_click_row("vessel:9", false)
+	expect(app.dashboard.tile("fuel").is_empty() and app.dashboard.tile("cargo").is_empty(),
+			"tiles of what the vessel lacks")
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# TB-T06
+func test_docked_click() -> bool:
+	world_file = _write(_world_data())
+	var data := _history_data()
+	data.vaisseaux[0].points.append(_vessel_point(7 * History.DAY_MS, 3, 6000, []))
+	await _open_history(data)
+	var state: RefCounted = app.state
+	var docked := func() -> Array:
+		return app.dashboard.tile("docked").buttons.map(func(button: Button) -> Array:
+			return [button.text, button.disabled])
+	_click_row("station:2", false)
+	# The second vessel of the history is not on the map.
+	expect(docked.call() == [["Zz Barque", false], ["Zz Drifter", true]],
+			"moored: %s" % [docked.call()])
+	app.dashboard.tile("docked").buttons[0].pressed.emit()
+	await process_frame
+	expect(state.selected_object == "vessel:9", "not selected: " + state.selected_object)
+	expect(not app.dashboard.tile("fuel").is_empty() and _selected_rows() == ["vessel:9"],
+			"the map does not follow: %s" % [_selected_rows()])
+	app.dashboard.tile("header").buttons[0].pressed.emit()
+	await process_frame
+	expect(state.selected_object == "station:2" and not app.dashboard.tile("account").is_empty(),
+			"not back at the station: " + state.selected_object)
+	state.jd = History.jd_of(state, 8 * History.DAY_MS)
+	app._refresh()
+	expect(docked.call() == [["Zz Drifter", true]], "moored later: %s" % [docked.call()])
+	_click_row("station:3", false)
+	expect(docked.call() == [["Zz Barque", false]], "moored there: %s" % [docked.call()])
+	state.jd = History.jd_of(state, 0)
+	app._refresh()
+	expect(docked.call().is_empty() and _tile_texts("docked").has("Aucun"),
+			"an empty station: %s" % [_tile_texts("docked")])
+	world_file = ""
+	history_file = ""
+	return true
+
+
+## The texts of a tile as shown: its title, then its rows and buttons.
+func _tile_texts(key: String) -> Array:
+	var tile: Dictionary = app.dashboard.tile(key)
+	if tile.is_empty():
+		return []
+	var found: Array = [tile.title.text]
+	for measure in tile.measures:
+		for part in ["name", "value", "delta", "low", "high"]:
+			found.append(measure[part].text)
+	for row in tile.rows:
+		found.append(row.label.text)
+	for button in tile.buttons:
+		found.append(button.text)
+	return found
+
+
+## Everything the right panel writes.
+func _shown_text() -> String:
+	if app.dashboard == null or not app.dashboard.visible:
+		return app.sheet_label.text
+	var found: Array = []
+	for tile in app.dashboard.shown:
+		found.append_array(_tile_texts(tile.key))
+	return "\n".join(found)
+
+
+func _alerted(label: Label) -> bool:
+	return label.has_theme_color_override("font_color") and label.get_theme_color("font_color") \
+			== Color(app.state.settings.dashboard.alert_color)
 
 
 ## A world time between two bounds; the generator draws 32 bits only.
@@ -1467,7 +1799,7 @@ func _history_data() -> Dictionary:
 			{"t_ms": 7 * day, "stock": 90500, "prix": 1100, "non_servie": 20},
 		]}
 	return {
-		"version_format": 1,
+		"version_format": 2,
 		"fin_ms": 30 * day,
 		"stations": [{"id": 2, "nom": "Zz Quai"}, {"id": 3, "nom": "Zz Depot"},
 				{"id": 8, "nom": "Zz Away"}],
@@ -1485,7 +1817,43 @@ func _history_data() -> Dictionary:
 			_fact(7 * day, "zzz.second.thing", 2, {"zz_amount": 12, "zz_list": [1, "zz"]}),
 			_fact(14 * day + 3600000, "yyy.away.thing", 8),
 		],
+		"types_vaisseau": [{"id": "zz_type", "designation": "zz.vessel_type"}],
+		"modeles": [{"id": "zz_jet", "designation": "equipment.thruster"},
+				{"id": "zz_tank", "designation": "zz.equipment.tank"},
+				{"id": "zz_hold", "designation": "zz.equipment.hold"}],
+		"proprietes": [{"id": "zz_mass", "designation": "zz.property", "unite": "zz.unit"},
+				{"id": "zz_thrust", "designation": "property.thrust", "unite": "unit.newton"}],
+		"vaisseaux": [
+			_vessel(9, "Zz Barque", [_vessel_point(0, 2, 12000, [_container(38, null, 0, null)])]),
+			_vessel(6, "Zz Drifter", [_vessel_point(0, 2, 100, [])]),
+		],
 	}
+
+
+func _vessel(id: int, name: String, points: Array) -> Dictionary:
+	var module := func(model: String, state: String) -> Dictionary:
+		return {"id": 1, "modele": model, "etat": state}
+	return {
+		"id": id, "nom": name, "immatriculation": "ZZ-%d" % id, "type": "zz_type",
+		"pavillon": "libre", "proprietaire": "Zz Owner", "capacite_reservoir": 24000,
+		"capacite_caisson": 10000,
+		"caracteristiques": [{"propriete": "zz_mass", "valeur": 60000},
+				{"propriete": "zz_thrust", "valeur": 1216440}],
+		"systemes": [
+			{"categorie": "zz_drive", "modules": [module.call("zz_jet", "operational"),
+					module.call("zz_jet", "operational"), module.call("zz_tank", "operational")]},
+			{"categorie": "cargo", "modules": [module.call("zz_hold", "zz_broken")]},
+		],
+		"points": points,
+	}
+
+
+func _vessel_point(time: int, station: Variant, fuel: Variant, containers: Array) -> Dictionary:
+	return {"t_ms": time, "station": station, "carburant": fuel, "caissons": containers}
+
+
+func _container(id: int, good: Variant, quantity: int, owner: Variant) -> Dictionary:
+	return {"id": id, "bien": good, "quantite": quantity, "destinataire": owner}
 
 
 # --- Assertions and application ---

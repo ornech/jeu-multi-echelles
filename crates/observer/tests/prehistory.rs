@@ -1,14 +1,15 @@
 //! Technical guarantees of the prehistory launcher
-//! (`specs/noyau/prehistoire-histoire-et-carte.md`, section 6, PH-T01 to PH-T06 and PH-T13).
+//! (`specs/noyau/prehistoire-histoire-et-carte.md`, section 6, PH-T01 to PH-T06 and PH-T13) and
+//! of the vessels it writes (`specs/noyau/carte-tableau-de-bord.md`, TB-T01 and TB-T09).
 //! The fictional world is the reference world with a second station, a shortage of sugar and a
-//! purchase; its values are those of the tests.
+//! purchase, then a flight, a refuelling and an unloading; its values are those of the tests.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use kernel::{Emitter, Kernel, Market, RegionState, TypeRef};
+use kernel::{Emitter, Kernel, Market, RegionState, TypeRef, VesselState};
 use observer::{REGION, RunError, history};
 use po_catalog::Catalog;
 use serde_json::{Value, json};
@@ -159,33 +160,7 @@ fn fictional_data(root: &Path) {
 
 /// Twenty weeks of the fictional world, with a purchase in the middle of the third one.
 fn fictional_world(test: &str) -> (Kernel, u64) {
-    let root = workspace(&format!("fictional_{test}"));
-    fictional_data(&root);
-    let mut kernel = world::load(REGION, &world::Layout::under(&root)).expect("the world loads");
-    kernel.advance_to(2 * WEEK + 5).expect("time advances");
-    let mut market = Market::default();
-    for fact in kernel.fact_log().iter() {
-        market.apply(fact).expect("a recorded fact");
-    }
-    let price = market.line(FIRST, 1).expect("a line").price;
-    let fields: BTreeMap<String, i64> = [
-        ("container", 38),
-        ("seller", FIRST),
-        ("buyer", SECOND),
-        ("good", 1),
-        ("quantity", 100),
-        ("unit_price", price),
-    ]
-    .into_iter()
-    .map(|(name, value)| (name.to_owned(), value))
-    .collect();
-    let purchase = TypeRef {
-        name: "cargo.container.purchased".to_owned(),
-        version: 1,
-    };
-    kernel
-        .inject_source_fact(2 * WEEK + 5, Emitter::WorldEngine, purchase, fields)
-        .expect("the purchase is accepted");
+    let mut kernel = loaded_world(test);
     kernel.advance_to(20 * WEEK).expect("time advances");
     (kernel, 20 * WEEK_MS)
 }
@@ -207,7 +182,7 @@ fn ph_t01_the_command_writes_a_history_of_the_requested_duration() {
     // Without options: 520 weeks, in the file of the map.
     assert!(command(&root, &[]).status.success());
     let long = read(&root.join("data/astronomy/map_history.json"));
-    assert_eq!(int(&long, "version_format"), 1);
+    assert_eq!(int(&long, "version_format"), 2);
     assert_eq!(long["fin_ms"], json!(520 * WEEK_MS));
     assert_eq!(array(&long, "stations").len(), 1);
     for series in array(&long, "marches") {
@@ -641,15 +616,6 @@ fn ph_t13_every_category_type_and_designation_of_the_reference_world_has_its_lab
     let mut kernel = world::load(REGION, &world::Layout::under(&repository())).expect("a world");
     kernel.advance_to(520 * WEEK).expect("time advances");
     let document = built(&kernel, 520 * WEEK_MS);
-    let texts = std::fs::read_to_string(repository().join("tools/system_map/translations/fr.po"))
-        .expect("the texts of the map");
-    let labelled: BTreeSet<&str> = texts
-        .split("\n\n")
-        .filter_map(|entry| {
-            let (id, text) = entry.trim().strip_prefix("msgid \"")?.split_once("\"\n")?;
-            (text != "msgstr \"\"").then_some(id)
-        })
-        .collect();
     let mut keys = BTreeSet::new();
     for fact in array(&document, "faits") {
         let kind = fact["type"].as_str().expect("a type");
@@ -668,9 +634,300 @@ fn ph_t13_every_category_type_and_designation_of_the_reference_world_has_its_lab
         }
     }
     assert!(keys.len() > 60, "{} keys", keys.len());
+    expect_labels(&keys);
+}
+
+// TB-T09 (A12): the labels of the map for the vessels of the reference world.
+#[test]
+fn tb_t09_every_vessel_identifier_of_the_reference_world_has_its_label() {
+    let mut kernel = world::load(REGION, &world::Layout::under(&repository())).expect("a world");
+    kernel.advance_to(WEEK).expect("time advances");
+    let document = built(&kernel, WEEK_MS);
+    let text = |value: &Value| value.as_str().expect("a text").to_owned();
+    let mut keys = BTreeSet::new();
+    for part in ["types_vaisseau", "modeles", "proprietes"] {
+        for row in array(&document, part) {
+            keys.insert(text(&row["designation"]));
+            if part == "proprietes" {
+                keys.insert(text(&row["unite"]));
+            }
+        }
+    }
+    for vessel in array(&document, "vaisseaux") {
+        keys.insert(format!("flag.{}", text(&vessel["pavillon"])));
+        for system in array(vessel, "systemes") {
+            keys.insert(format!("system_category.{}", text(&system["categorie"])));
+            for module in array(system, "modules") {
+                keys.insert(format!("state.{}", text(&module["etat"])));
+            }
+        }
+    }
+    for kind in [
+        "vessel_type.",
+        "equipment.",
+        "system_category.",
+        "state.",
+        "flag.",
+    ] {
+        assert!(
+            keys.iter().any(|key| key.starts_with(kind)),
+            "no {kind} key"
+        );
+    }
+    expect_labels(&keys);
+}
+
+/// Every key has a text in the translation file of the map.
+fn expect_labels(keys: &BTreeSet<String>) {
+    let texts = std::fs::read_to_string(repository().join("tools/system_map/translations/fr.po"))
+        .expect("the texts of the map");
+    let labelled: BTreeSet<&str> = texts
+        .split("\n\n")
+        .filter_map(|entry| {
+            let (id, text) = entry.trim().strip_prefix("msgid \"")?.split_once("\"\n")?;
+            (text != "msgstr \"\"").then_some(id)
+        })
+        .collect();
     let missing: Vec<&String> = keys
         .iter()
         .filter(|k| !labelled.contains(k.as_str()))
         .collect();
     assert!(missing.is_empty(), "without a label: {missing:?}");
+}
+
+/// A source fact of the fictional world, injected by the world engine.
+fn inject(kernel: &mut Kernel, tick: u64, name: &str, values: &[(&str, i64)]) {
+    let fields = values
+        .iter()
+        .map(|&(name, value)| (name.to_owned(), value))
+        .collect();
+    let fact = TypeRef {
+        name: name.to_owned(),
+        version: 1,
+    };
+    kernel
+        .inject_source_fact(tick, Emitter::WorldEngine, fact, fields)
+        .unwrap_or_else(|refusal| panic!("{name} at {tick}: {refusal:?}"));
+}
+
+/// The vessel of the reference world.
+const VESSEL: i64 = 5;
+/// When the vessel leaves for the second station, and when it is there again at rest.
+const DEPARTURE: u64 = 3 * WEEK - 60;
+const AT_DOCK: u64 = 5 * WEEK + 7;
+
+/// A fact to inject: its tick, its type and its fields.
+type Step = (u64, &'static str, Vec<(&'static str, i64)>);
+
+/// What is injected into the fictional world of twenty weeks to move the vessel: the departure,
+/// then a refuelling and the unloading of what was bought, at the second station.
+fn voyage() -> [Step; 3] {
+    [
+        (
+            DEPARTURE,
+            "vessel.destination.programmed",
+            vec![
+                ("vessel_id", VESSEL),
+                ("destination", SECOND),
+                ("acceleration", 1_000),
+            ],
+        ),
+        (
+            AT_DOCK,
+            "vessel.refuel.completed",
+            vec![("vessel_id", VESSEL), ("station", SECOND), ("quantity", 1)],
+        ),
+        (
+            AT_DOCK + WEEK,
+            "cargo.container.unloaded",
+            vec![
+                ("container", 38),
+                ("station", SECOND),
+                ("good", 1),
+                ("quantity", 100),
+            ],
+        ),
+    ]
+}
+
+/// Advances a kernel to `tick`, injecting on the way what of the voyage is not yet in it.
+fn travel(kernel: &mut Kernel, done: &mut usize, tick: u64) {
+    let steps = voyage();
+    while let Some((at, name, values)) = steps.get(*done).filter(|step| step.0 <= tick) {
+        inject(kernel, *at, name, values);
+        *done += 1;
+    }
+    kernel.advance_to(tick).expect("time advances");
+}
+
+/// The fictional world of three weeks, with the vessel loaded by the purchase.
+fn loaded_world(test: &str) -> Kernel {
+    let root = workspace(&format!("fictional_{test}"));
+    fictional_data(&root);
+    let mut kernel = world::load(REGION, &world::Layout::under(&root)).expect("the world loads");
+    kernel.advance_to(2 * WEEK + 5).expect("time advances");
+    let mut market = Market::default();
+    for fact in kernel.fact_log().iter() {
+        market.apply(fact).expect("a recorded fact");
+    }
+    let price = market.line(FIRST, 1).expect("a line").price;
+    let values = [
+        ("container", 38),
+        ("seller", FIRST),
+        ("buyer", SECOND),
+        ("good", 1),
+        ("quantity", 100),
+        ("unit_price", price),
+    ];
+    inject(
+        &mut kernel,
+        2 * WEEK + 5,
+        "cargo.container.purchased",
+        &values,
+    );
+    kernel
+}
+
+fn vessel_point_of(kernel: &Kernel, tick: u64) -> Value {
+    let vessel = kernel::EntityId(VESSEL.unsigned_abs());
+    let station = match kernel.vessel_state(vessel).expect("a vessel") {
+        VesselState::Moored { station } => Some(station.0),
+        _ => None,
+    };
+    let time = i64::try_from(tick * TICK_MS).expect("a time");
+    let containers: Vec<Value> = (38..=41)
+        .map(|id| {
+            let container = kernel
+                .cargo_container(kernel::EntityId(id))
+                .expect("a container");
+            let content = container.content;
+            json!({
+                "id": id,
+                "bien": content.map(|c| c.good),
+                "quantite": content.map_or(0, |c| c.quantity),
+                "destinataire": content.map(|c| c.owner.0),
+            })
+        })
+        .collect();
+    json!({
+        "station": station,
+        "carburant": kernel.fuel_on_board(vessel, time).expect("a tank"),
+        "caissons": containers,
+    })
+}
+
+// TB-T01 (specs/noyau/carte-tableau-de-bord.md, section 3.5, TB-I3).
+#[test]
+fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
+    let end = 8 * WEEK;
+    let mut kernel = loaded_world("tb01");
+    let mut done = 0;
+    travel(&mut kernel, &mut done, end);
+    assert_eq!(done, voyage().len());
+    let document = built(&kernel, end * TICK_MS);
+
+    let vessels = array(&document, "vaisseaux");
+    assert_eq!(vessels.len(), 1);
+    let found = &vessels[0];
+    assert_eq!(int(found, "id"), VESSEL);
+    let id = kernel::EntityId(VESSEL.unsigned_abs());
+    // What the registration says.
+    let registration = kernel
+        .fact_log()
+        .iter()
+        .map(fields_of)
+        .find(|f| f["vessel"] == json!(VESSEL) && f["permanent_identity"].is_string())
+        .expect("a registration");
+    for (written, recorded) in [
+        ("nom", "name"),
+        ("immatriculation", "permanent_identity"),
+        ("type", "vessel_type"),
+        ("pavillon", "flag"),
+    ] {
+        assert_eq!(found[written], registration[recorded], "{written}");
+    }
+    let owner = &registration["owner"]["character"];
+    let owner_name = kernel
+        .fact_log()
+        .iter()
+        .map(fields_of)
+        .find(|f| f["character"] == *owner && f["name"].is_string())
+        .expect("the owner")["name"]
+        .clone();
+    assert_eq!(found["proprietaire"], owner_name);
+    let systems = array(found, "systemes");
+    let recorded = registration["systems"].as_array().expect("systems");
+    assert_eq!(systems.len(), recorded.len());
+    for (system, recorded) in systems.iter().zip(recorded) {
+        assert_eq!(system["categorie"], recorded["category"]);
+        let modules = array(system, "modules");
+        let components = recorded["components"].as_array().expect("components");
+        assert_eq!(modules.len(), components.len());
+        for (module, component) in modules.iter().zip(components) {
+            assert_eq!(module["id"], component["component"]);
+            assert_eq!(module["modele"], component["equipment_model"]);
+            assert_eq!(module["etat"], component["state"]);
+        }
+    }
+    // What the kernel computes on the modules.
+    let property = |name: &str| kernel.vessel_property(id, name).expect("a property");
+    assert_eq!(int(found, "capacite_reservoir"), property("fuel_capacity"));
+    assert_eq!(
+        int(found, "capacite_caisson"),
+        property("container_capacity")
+    );
+    let characteristics: BTreeMap<&str, i64> = array(found, "caracteristiques")
+        .iter()
+        .map(|c| {
+            (
+                c["propriete"].as_str().expect("a property"),
+                int(c, "valeur"),
+            )
+        })
+        .collect();
+    let expected = ["exhaust_velocity", "mass", "thrust"].map(|name| (name, property(name)));
+    assert_eq!(characteristics, BTreeMap::from(expected));
+    // Every station of a point is named.
+    let stations: BTreeSet<i64> = array(&document, "stations")
+        .iter()
+        .map(|s| int(s, "id"))
+        .collect();
+
+    // A second kernel, advanced instant after instant, answers what each instant was.
+    let points = array(found, "points");
+    let instants: BTreeSet<u64> = kernel.fact_log().iter().map(|f| f.tick()).collect();
+    let mut oracle = loaded_world("tb01_oracle");
+    let mut done = 0;
+    let mut checked = 0;
+    for &tick in instants.iter().filter(|&&tick| tick >= 2 * WEEK + 5) {
+        travel(&mut oracle, &mut done, tick);
+        let t_ms = tick * TICK_MS;
+        let point = points
+            .iter()
+            .rev()
+            .find(|point| time(point) <= t_ms)
+            .expect("a point");
+        let mut held = point.clone();
+        held.as_object_mut().expect("a point").remove("t_ms");
+        assert_eq!(held, vessel_point_of(&oracle, tick), "at tick {tick}");
+        checked += 1;
+    }
+    assert!(checked > 10, "{checked} instants");
+    let times: Vec<u64> = points.iter().map(time).collect();
+    assert_eq!(times[0], 0);
+    assert!(times.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(times.iter().all(|t| instants.contains(&(t / TICK_MS))));
+    // The world did change what the property is about: moorings, fuel and containers.
+    let moorings: BTreeSet<Option<i64>> = points.iter().map(|p| p["station"].as_i64()).collect();
+    assert_eq!(moorings, BTreeSet::from([None, Some(FIRST), Some(SECOND)]));
+    assert!(moorings.iter().flatten().all(|id| stations.contains(id)));
+    let fuel: BTreeSet<i64> = points.iter().map(|p| int(p, "carburant")).collect();
+    assert!(fuel.len() > 3, "fuel burned and added: {fuel:?}");
+    let loads: Vec<i64> = points
+        .iter()
+        .map(|p| int(&p["caissons"][0], "quantite"))
+        .collect();
+    assert_eq!(loads.first(), Some(&0));
+    assert!(loads.contains(&100));
+    assert_eq!(loads.last(), Some(&0));
 }

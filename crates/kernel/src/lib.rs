@@ -32,6 +32,7 @@ mod protocol;
 mod query;
 mod regimes;
 mod registry;
+mod replay;
 mod retention;
 mod rng;
 mod rule;
@@ -76,6 +77,7 @@ pub use regimes::{
     EvaluationCounter, HalfLife,
 };
 pub use registry::ParamKind;
+pub use replay::Replay;
 pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,

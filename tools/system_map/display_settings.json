@@ -33,9 +33,13 @@
   },
   "scale_bar": { "max_px": 160, "au_from": 0.1, "margin_px": 16, "tick_px": 8 },
   "feed": { "width_px": 440, "categories_height_px": 160, "mark_color": "#2f5d8a" },
-  "curves": {
-    "height_px": 70, "line_width_px": 1.5, "line_color": "#4dffa6", "axis_color": "#5a5a5a",
-    "mark_color": "#ffd83d"
+  "dashboard": {
+    "width_px": 560, "value_font_px": 24, "small_font_px": 12, "curve_height_px": 56,
+    "line_width_px": 1.5, "corner_px": 6, "margin_px": 10, "bar_height_px": 10,
+    "line_color": "#4dffa6", "axis_color": "#8a8f9c", "mark_color": "#ffd83d",
+    "tile_color": "#1c2130", "title_color": "#9fb4d8", "delta_color": "#c9c9c9",
+    "alert_color": "#ff8a65", "bar_color": "#4dffa6", "bar_background_color": "#3a4050",
+    "nominal_state": "operational"
   },
   "world_offset_px": [16, 16],
   "world_row_px": 16,

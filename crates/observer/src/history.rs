@@ -1,15 +1,19 @@
 //! History of a world advanced without any player
-//! (`specs/noyau/prehistoire-histoire-et-carte.md`): every fact of the FactLog, and the values of
-//! each station after each instant that changes them, all taken from the FactLog alone (PH-I3).
+//! (`specs/noyau/prehistoire-histoire-et-carte.md`, `carte-tableau-de-bord.md`): every fact of the
+//! FactLog, and the values of each station and vessel after each instant that changes them, all
+//! taken from the FactLog alone (PH-I3).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kernel::{Credit, EntityId, Fact, Market, Population, RegionState, TickDuration};
+use kernel::{
+    Cargo, Credit, EntityId, Fact, FactPayload, Flight, Market, Owner, Population, RegionState,
+    Replay, SystemSpec, TickDuration, VesselState,
+};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
 /// Version of the history file.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 // The fact types the launcher reads.
 const PLACE_CREATED: &str = "place.creation.completed";
@@ -19,6 +23,10 @@ const LINE_DECLARED: &str = "market.line.declared";
 const FLOWS_APPLIED: &str = "market.flows.applied";
 const COHORT_DECLARED: &str = "cohort.declared";
 const ACCOUNT_OPENED: &str = "credit.account.opened";
+const CHARACTER_CREATED: &str = "character.creation.completed";
+const VESSEL_TYPE_DEFINED: &str = "vessel.type.defined";
+const MODEL_DEFINED: &str = "equipment.model.defined";
+const PROPERTY_DEFINED: &str = "catalog.property.defined";
 
 /// The payload fields that name the station a fact concerns, the first one found winning.
 const STATION_FIELDS: [&str; 4] = ["station", "place", "seller", "moored_at"];
@@ -33,7 +41,77 @@ struct History<'a> {
     marches: Vec<MarketSeries>,
     populations: Vec<PopulationSeries>,
     caisses: Vec<AccountSeries>,
+    types_vaisseau: Vec<Named>,
+    modeles: Vec<Named>,
+    proprietes: Vec<PropertyEntry>,
+    vaisseaux: Vec<VesselEntry>,
     faits: Vec<Entry<'a>>,
+}
+
+/// A catalogue entry the map labels by its designation.
+#[derive(Serialize)]
+struct Named {
+    id: String,
+    designation: String,
+}
+
+#[derive(Serialize)]
+struct PropertyEntry {
+    id: String,
+    designation: String,
+    unite: String,
+}
+
+#[derive(Serialize)]
+struct VesselEntry {
+    id: i64,
+    nom: String,
+    immatriculation: String,
+    r#type: String,
+    pavillon: String,
+    /// `None` for an owner the log does not name.
+    proprietaire: Option<String>,
+    capacite_reservoir: Option<i64>,
+    capacite_caisson: Option<i64>,
+    caracteristiques: Vec<Characteristic>,
+    systemes: Vec<System>,
+    points: Vec<VesselPoint>,
+}
+
+#[derive(Serialize)]
+struct Characteristic {
+    propriete: String,
+    valeur: i64,
+}
+
+#[derive(Serialize)]
+struct System {
+    categorie: String,
+    modules: Vec<Module>,
+}
+
+#[derive(Serialize)]
+struct Module {
+    id: i64,
+    modele: String,
+    etat: String,
+}
+
+#[derive(Serialize)]
+struct VesselPoint {
+    t_ms: u64,
+    /// `None` for a vessel that is not moored.
+    station: Option<i64>,
+    carburant: Option<i64>,
+    caissons: Vec<Container>,
+}
+
+#[derive(PartialEq, Serialize)]
+struct Container {
+    id: i64,
+    bien: Option<i64>,
+    quantite: i64,
+    destinataire: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -139,17 +217,78 @@ struct Declarations {
     accounts: BTreeSet<i64>,
     /// Station of each cohort.
     cohorts: BTreeMap<i64, i64>,
+    vessel_types: BTreeMap<String, String>,
+    models: BTreeMap<String, String>,
+    /// Designation and unit of each property.
+    properties: BTreeMap<String, (String, String)>,
+    vessels: BTreeMap<i64, Registration>,
+}
+
+/// What the registration of a vessel says.
+struct Registration {
+    name: String,
+    permanent_identity: String,
+    vessel_type: String,
+    flag: String,
+    owner: i64,
+    systems: Vec<SystemSpec>,
+}
+
+/// An identifier as the history writes it.
+fn number(id: EntityId) -> i64 {
+    i64::try_from(id.0).expect("an identifier read from a fact fits")
 }
 
 impl Declarations {
     fn read(facts: &[&Fact], payloads: &[Map<String, Value>]) -> Self {
         let mut found = Self::default();
         for (fact, fields) in facts.iter().zip(payloads) {
+            if let FactPayload::VesselRegistrationCompleted {
+                vessel,
+                owner,
+                vessel_type,
+                permanent_identity,
+                name,
+                flag,
+                systems,
+                ..
+            } = fact.payload()
+            {
+                let (Owner::Character(owner) | Owner::Organisation(owner)) = owner;
+                let registration = Registration {
+                    name: name.clone(),
+                    permanent_identity: permanent_identity.clone(),
+                    vessel_type: vessel_type.clone(),
+                    flag: flag.clone(),
+                    owner: number(*owner),
+                    systems: systems.clone(),
+                };
+                found.vessels.insert(number(*vessel), registration);
+            }
             match fact.fact_type() {
                 PLACE_CREATED => {
                     if let Some(place) = integer(fields, "place") {
                         found.names.insert(place, text(fields, "name"));
                     }
+                }
+                CHARACTER_CREATED => {
+                    if let Some(character) = integer(fields, "character") {
+                        found.names.insert(character, text(fields, "name"));
+                    }
+                }
+                VESSEL_TYPE_DEFINED => {
+                    let designation = text(fields, "designation");
+                    let id = text(fields, "vessel_type");
+                    found.vessel_types.insert(id, designation);
+                }
+                MODEL_DEFINED => {
+                    let designation = text(fields, "designation");
+                    let id = text(fields, "equipment_model");
+                    found.models.insert(id, designation);
+                }
+                PROPERTY_DEFINED => {
+                    let labels = (text(fields, "designation"), text(fields, "unit"));
+                    found.properties.insert(text(fields, "property"), labels);
                 }
                 GOOD_DEFINED => {
                     if let Some(good) = integer(fields, "good") {
@@ -196,7 +335,46 @@ impl Declarations {
     }
 }
 
-/// The values of the stations, instant after instant.
+/// What a vessel is at an instant, as the kernel answers.
+fn vessel_point(
+    replay: &Replay,
+    t_ms: u64,
+    vessel: i64,
+    registration: &Registration,
+) -> VesselPoint {
+    let id = entity(vessel).expect("a registered vessel");
+    let station = match replay.vessel_state(id) {
+        Ok(VesselState::Moored { station }) => Some(number(station)),
+        _ => None,
+    };
+    let time = i64::try_from(t_ms).expect("a time within the history");
+    let mut caissons: Vec<Container> = registration
+        .systems
+        .iter()
+        .flat_map(|system| &system.components)
+        .flat_map(|module| replay.containers_in(module.component))
+        .map(|container| {
+            let content = replay
+                .cargo_container(container)
+                .and_then(|found| found.content);
+            Container {
+                id: number(container),
+                bien: content.map(|c| c.good),
+                quantite: content.map_or(0, |c| c.quantity),
+                destinataire: content.map(|c| number(c.owner)),
+            }
+        })
+        .collect();
+    caissons.sort_by_key(|container| container.id);
+    VesselPoint {
+        t_ms,
+        station,
+        carburant: replay.fuel_on_board(id, time).ok(),
+        caissons,
+    }
+}
+
+/// The values of the stations and vessels, instant after instant.
 #[derive(Default)]
 struct Values {
     market: Market,
@@ -205,6 +383,8 @@ struct Values {
     lines: BTreeMap<(i64, i64), Vec<MarketPoint>>,
     residents: BTreeMap<(i64, i64), Vec<PopulationPoint>>,
     accounts: BTreeMap<i64, Vec<AccountPoint>>,
+    replay: Replay,
+    vessels: BTreeMap<i64, Vec<VesselPoint>>,
 }
 
 fn entity(id: i64) -> Option<EntityId> {
@@ -232,6 +412,12 @@ impl Values {
             self.credit
                 .apply(fact)
                 .expect("the accounts accept every recorded fact");
+            self.replay
+                .apply(fact)
+                .expect("the replay accepts every recorded fact");
+            if let FactPayload::VesselRegistrationCompleted { vessel, .. } = fact.payload() {
+                self.vessels.entry(number(*vessel)).or_default();
+            }
             match fact.fact_type() {
                 LINE_DECLARED => {
                     if let (Some(station), Some(good)) =
@@ -298,7 +484,83 @@ impl Values {
                 points.push(AccountPoint { t_ms, solde });
             }
         }
+        for (&vessel, points) in &mut self.vessels {
+            let found = vessel_point(&self.replay, t_ms, vessel, &declared.vessels[&vessel]);
+            if points.last().is_none_or(|last| {
+                (last.station, last.carburant, &last.caissons)
+                    != (found.station, found.carburant, &found.caissons)
+            }) {
+                points.push(found);
+            }
+        }
     }
+}
+
+/// A registered vessel: what its registration says, what the kernel computes on its modules,
+/// and its points.
+fn vessel_entry(
+    replay: &Replay,
+    declared: &Declarations,
+    vessel: i64,
+    points: Vec<VesselPoint>,
+) -> VesselEntry {
+    let registration = &declared.vessels[&vessel];
+    let id = entity(vessel).expect("a registered vessel");
+    let property = |name: &str| replay.vessel_property(id, name).ok();
+    // The capacities are shown with what they bound.
+    let bounds = [
+        Flight::TANK_CAPACITY,
+        Cargo::CONTAINER_CAPACITY,
+        Cargo::CONTAINER_SLOTS,
+    ];
+    VesselEntry {
+        id: vessel,
+        nom: registration.name.clone(),
+        immatriculation: registration.permanent_identity.clone(),
+        r#type: registration.vessel_type.clone(),
+        pavillon: registration.flag.clone(),
+        proprietaire: declared.names.get(&registration.owner).cloned(),
+        capacite_reservoir: property(Flight::TANK_CAPACITY),
+        capacite_caisson: property(Cargo::CONTAINER_CAPACITY),
+        caracteristiques: declared
+            .properties
+            .keys()
+            .filter(|name| !bounds.contains(&name.as_str()))
+            .filter_map(|name| {
+                property(name).map(|valeur| Characteristic {
+                    propriete: name.clone(),
+                    valeur,
+                })
+            })
+            .collect(),
+        systemes: registration
+            .systems
+            .iter()
+            .map(|system| System {
+                categorie: system.category.clone(),
+                modules: system
+                    .components
+                    .iter()
+                    .map(|module| Module {
+                        id: number(module.component),
+                        modele: module.equipment_model.clone(),
+                        etat: module.state.clone(),
+                    })
+                    .collect(),
+            })
+            .collect(),
+        points,
+    }
+}
+
+fn named(entries: &BTreeMap<String, String>) -> Vec<Named> {
+    entries
+        .iter()
+        .map(|(id, designation)| Named {
+            id: id.clone(),
+            designation: designation.clone(),
+        })
+        .collect()
 }
 
 /// The history file of `facts`, a whole FactLog in its order, up to `fin_ms`. Same facts, same
@@ -335,11 +597,23 @@ pub fn history(facts: &[&Fact], fin_ms: u64) -> Vec<u8> {
         })
         .collect();
 
+    let mut vaisseaux = Vec::new();
+    for (vessel, points) in std::mem::take(&mut values.vessels) {
+        vaisseaux.push(vessel_entry(&values.replay, &declared, vessel, points));
+    }
+    // A station where a vessel moors is named even without market, residents or account.
+    let mut stations = declared.stations.clone();
+    stations.extend(
+        vaisseaux
+            .iter()
+            .flat_map(|vessel| &vessel.points)
+            .filter_map(|point| point.station),
+    );
+
     let document = History {
         version_format: VERSION,
         fin_ms,
-        stations: declared
-            .stations
+        stations: stations
             .iter()
             .map(|&id| Station {
                 id,
@@ -386,6 +660,18 @@ pub fn history(facts: &[&Fact], fin_ms: u64) -> Vec<u8> {
             .into_iter()
             .map(|(station, points)| AccountSeries { station, points })
             .collect(),
+        types_vaisseau: named(&declared.vessel_types),
+        modeles: named(&declared.models),
+        proprietes: declared
+            .properties
+            .iter()
+            .map(|(id, (designation, unite))| PropertyEntry {
+                id: id.clone(),
+                designation: designation.clone(),
+                unite: unite.clone(),
+            })
+            .collect(),
+        vaisseaux,
         faits,
     };
     serde_json::to_vec(&document).expect("a history is plain data")

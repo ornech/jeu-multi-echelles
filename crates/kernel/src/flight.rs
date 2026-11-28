@@ -223,6 +223,8 @@ fn integer(id: EntityId) -> i64 {
 impl Flight {
     /// The unit of the tanks, which the data must define.
     pub const TANK_UNIT: &str = UNIT;
+    /// The property that bounds the tanks, by a convention between the data and the code.
+    pub const TANK_CAPACITY: &str = FUEL_CAPACITY;
 
     /// The filling of a tank at the start of the world, to submit as a source fact.
     pub fn tank_filling(vessel: i64, quantity: i64) -> FactPayload {

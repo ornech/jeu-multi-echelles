@@ -738,11 +738,15 @@ Statut : provisoire, introduits avec `specs/regles/demographie.md`.
 
 ## Préhistoire
 
-Statut : provisoire, introduits avec `specs/noyau/prehistoire-histoire-et-carte.md`.
+Statut : provisoire, introduits avec `specs/noyau/prehistoire-histoire-et-carte.md` et `specs/noyau/carte-tableau-de-bord.md`.
 
 | Français | Anglais |
 | --- | --- |
 | préhistoire (temps du monde calculé sans joueur à partir du temps 0 ; aussi la commande qui l'écrit) | `prehistory` |
-| histoire (fichier des faits et des valeurs des stations d'une préhistoire) | `history` |
+| histoire (fichier des faits et des valeurs des stations et des vaisseaux d'une préhistoire) | `history` |
 | fil des faits (liste des faits montrée par la carte) | `fact feed` |
 | station concernée (station qu'un fait nomme, ou celle de sa cohorte ou de sa cause) | `concerned station` |
+| relecture (état du noyau reconstruit en suivant les faits un à un, pour un lecteur) | `replay` |
+| tableau de bord (panneau de la carte qui montre une station ou un vaisseau à la date affichée) | `dashboard` |
+| tuile (cadre titré du tableau de bord) | `tile` |
+| mesure (valeur d'une tuile, avec son écart sur sept jours et sa courbe) | `measure` |
