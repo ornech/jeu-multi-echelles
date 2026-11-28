@@ -15,6 +15,8 @@
 | origine des marchandises | une seconde station complète : habitants, marché et production, avec un surplus à exporter |
 | emplacement des deux stations | Phobos et Deimos |
 | modèle d'orbite du moteur | cercle parcouru à vitesse constante |
+| station B1 | sur Deimos ; la seconde station sur Phobos |
+| Mars entre les deux lunes | ignorée : le trajet reste en ligne droite, simplification marquée provisoire |
 
 ## 2. Conséquences
 
@@ -25,6 +27,7 @@
 5. Chaque station doit être rattachée à un corps ou à une orbite : le monde de référence ne donne aujourd'hui aucune position.
 6. Le cercle est une simplification provisoire, à remplacer par l'orbite à deux corps (ellipse). Excentricités de l'export : 0,015 pour Phobos, 0,0002 pour Deimos.
 7. D'après l'export, avec des orbites circulaires et à 1 g en ligne droite : trajet de 40 à 61 minutes du monde ; la même géométrie revient toutes les 10 h 15 environ. Pendant un trajet, Phobos parcourt 31 à 47° de son orbite et Deimos 8 à 12° : la position à l'arrivée compte.
+8. La ligne droite traverse Mars quand les lunes sont écartées de plus de 150°, environ un sixième du temps. Simplification provisoire, à remplacer par le contournement de la planète.
 
 ## 3. Calibrage du vaisseau (proposition de Claude)
 
@@ -43,9 +46,9 @@ Un seul vaisseau témoin, `light_freighter`. Seules les propriétés que le tran
 
 | Sujet | Reste à décider |
 | --- | --- |
-| positions | précision et limite dans le temps (C12, Q3) ; format des orbites transmises au noyau ; plan commun aux deux lunes (leurs plans diffèrent de 1,7°) ; position au temps du monde 0 avec un cercle (`2026-11-27-positions-au-temps-zero.md`, D1) ; ligne droite qui traverse Mars quand les lunes sont écartées de plus de 150° |
+| positions | précision et limite dans le temps (C12, Q3) ; format des orbites transmises au noyau ; plan commun aux deux lunes (leurs plans diffèrent de 1,7°) ; position au temps du monde 0 avec un cercle (`2026-11-27-positions-au-temps-zero.md`, D1) |
 | caissons | capacité, nombre par soute, remplissage partiel, identité d'un caisson |
-| stations | laquelle des deux lunes porte la station B1 ; surface ou orbite ; population et biens produits de la seconde |
+| stations | surface ou orbite ; nom, population et biens produits de la seconde |
 | carburant | valeurs de consommation et de réservoir |
 | départs | qui décide d'un voyage et selon quoi |
 
