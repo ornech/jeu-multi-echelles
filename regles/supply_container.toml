@@ -1,0 +1,36 @@
+# Quantité achetée pour un caisson.
+# Spécification : specs/regles/quantite-d-un-caisson.md (validée par JF le 2026-11-28).
+# Format : specs/noyau/chargeur-de-regles.md.
+
+key = "supply_container"
+version = 1
+entry_tick = 0
+type = "actor_decision"
+reads = ["supply_shortage", "supply_surplus", "supply_capacity", "supply_affordable"]
+writes = ["supply_quantity"]
+consumes = ["supply.container.due@1"]
+trigger = "supply.container.due@1"
+
+# Règle de conception sans source, sourçage écarté par JF.
+[source]
+key = "aucune"
+status = "DÉCISION DE CONCEPTION"
+
+# Le plus petit du manque et du surplus.
+[[steps]]
+name = "needed"
+expr = "supply_shortage + supply_surplus - max(supply_shortage, supply_surplus)"
+
+# Puis de la capacité du caisson.
+[[steps]]
+name = "fitting"
+expr = "needed + supply_capacity - max(needed, supply_capacity)"
+
+# Puis de la quantité payable.
+[[steps]]
+name = "supply_quantity"
+expr = "fitting + supply_affordable - max(fitting, supply_affordable)"
+
+[[emissions]]
+fact = "supply.container.assessed@1"
+fields = { quantity = "supply_quantity" }

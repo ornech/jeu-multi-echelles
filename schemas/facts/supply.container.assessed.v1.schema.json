@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/supply.container.assessed.v1.schema.json",
+  "title": "supply.container.assessed",
+  "description": "The quantity to buy for a container was assessed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "quantity"
+  ],
+  "properties": {
+    "quantity": {
+      "type": "integer",
+      "description": "Quantity to buy, in the indivisible unit of the good."
+    }
+  }
+}

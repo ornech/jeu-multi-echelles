@@ -62,11 +62,12 @@ fn sf_t12_the_loader_gives_the_duration_in_world_time_and_the_sorts_of_the_file(
             sort("logbook.entry.recorded", None),
             sort("cohort.members.left", Some("population.emigration")),
             sort("cohort.children.left", Some("population.emigration")),
+            sort("cargo.container.purchased", None),
         ]
     );
     let kernel = load_sources("r1", &sources).expect("the reference world loads");
     let facts = definitions(&kernel);
-    assert_eq!(facts.len(), 4);
+    assert_eq!(facts.len(), 5);
     assert!(matches!(
         &facts[0],
         FactPayload::RetentionDurationDefined { duration_ms, .. }

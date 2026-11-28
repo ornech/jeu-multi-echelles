@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/supply.call.assessed.v1.schema.json",
+  "title": "supply.call.assessed",
+  "description": "The decision of a carrier was assessed.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "load",
+    "relocate"
+  ],
+  "properties": {
+    "load": {
+      "type": "integer",
+      "description": "1 to load here, else 0."
+    },
+    "relocate": {
+      "type": "integer",
+      "description": "1 to leave empty for the other station, else 0."
+    }
+  }
+}

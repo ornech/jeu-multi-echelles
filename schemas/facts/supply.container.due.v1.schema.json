@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/supply.container.due.v1.schema.json",
+  "title": "supply.container.due",
+  "description": "A container is about to be filled for the other station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "supply_shortage": {
+      "value": "shortage"
+    },
+    "supply_surplus": {
+      "value": "surplus"
+    },
+    "supply_capacity": {
+      "value": "capacity"
+    },
+    "supply_affordable": {
+      "value": "affordable"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "seller",
+    "buyer",
+    "container",
+    "good",
+    "shortage",
+    "surplus",
+    "capacity",
+    "affordable"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the carrier."
+    },
+    "seller": {
+      "type": "integer",
+      "description": "Entity identifier of the selling station."
+    },
+    "buyer": {
+      "type": "integer",
+      "description": "Entity identifier of the buying station."
+    },
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier of the container."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "shortage": {
+      "type": "integer",
+      "description": "What the buyer lacks of its normal reserve."
+    },
+    "surplus": {
+      "type": "integer",
+      "description": "What the seller holds beyond its normal reserve."
+    },
+    "capacity": {
+      "type": "integer",
+      "description": "Capacity of the container."
+    },
+    "affordable": {
+      "type": "integer",
+      "description": "Quantity the buyer can pay at the displayed price."
+    }
+  }
+}

@@ -289,6 +289,10 @@ impl Space {
         }
     }
 
+    pub(crate) fn is_attached(&self, place: EntityId) -> bool {
+        self.attachments.contains_key(&place)
+    }
+
     /// The body a place is attached to; `place` is the kind of the entity it names.
     fn attached(&self, id: EntityId, place: Option<EntityKind>) -> Result<&str, SpaceError> {
         if place != Some(EntityKind::Place) {

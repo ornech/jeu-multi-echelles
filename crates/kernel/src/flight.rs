@@ -18,11 +18,11 @@ use crate::space::{OrbitalPoint, Space, SpaceError};
 use crate::time::TickDuration;
 
 const TANK_FILLED: &str = "vessel.tank.filled";
-const REFUEL_COMPLETED: &str = "vessel.refuel.completed";
-const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
+pub(crate) const REFUEL_COMPLETED: &str = "vessel.refuel.completed";
+pub(crate) const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
 const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
 const FLIGHT_EXHAUSTED: &str = "vessel.flight.exhausted";
-const DOCKING_COMPLETED: &str = "vessel.docking.completed";
+pub(crate) const DOCKING_COMPLETED: &str = "vessel.docking.completed";
 const VERSION: u32 = 1;
 
 /// The unit of the tanks, the reasons that move fuel and the properties read on a vessel: a
@@ -379,6 +379,50 @@ impl Flight {
         }
     }
 
+    /// The mass of a vessel, load and fuel included, and the acceleration its thrust gives
+    /// that mass.
+    fn thrust_over_mass(
+        &self,
+        vessel: EntityId,
+        around: &Around,
+    ) -> Result<(i64, i64), FlightError> {
+        let cargo = around.cargo;
+        let dry_mass = cargo.vessel_property(vessel, MASS)?;
+        let capacity_unit = cargo.property_unit(CONTAINER_CAPACITY);
+        if capacity_unit.is_some() && capacity_unit != cargo.property_unit(MASS) {
+            return Err(FlightError::UnitMismatch);
+        }
+        let mass = dry_mass
+            .checked_add(cargo.load_of(vessel)?)
+            .and_then(|mass| mass.checked_add(self.tank(vessel)))
+            .ok_or(FlightError::Overflow)?;
+        let thrust = cargo.vessel_property(vessel, THRUST)?;
+        // Thrust in newtons over mass in kilograms, in mm/s^2, rounded down.
+        let pushed = (i128::from(thrust) * 1_000)
+            .checked_div(i128::from(mass))
+            .ok_or(FlightError::Overflow)?;
+        // An acceleration no integer holds is above any limit.
+        Ok((mass, i64::try_from(pushed).unwrap_or(i64::MAX)))
+    }
+
+    /// The highest acceleration a vessel can be programmed at as it is (section 3.4).
+    pub(crate) fn allowed_acceleration(
+        &self,
+        vessel: EntityId,
+        around: &Around,
+    ) -> Result<i64, FlightError> {
+        let limit = self
+            .max_acceleration_mm_s2
+            .ok_or(FlightError::LimitUndefined)?;
+        Ok(self.thrust_over_mass(vessel, around)?.1.min(limit))
+    }
+
+    /// What the tank of a vessel can still receive.
+    pub(crate) fn room(&self, vessel: EntityId, around: &Around) -> Result<i64, FlightError> {
+        let capacity = around.cargo.vessel_property(vessel, FUEL_CAPACITY)?;
+        Ok(capacity - self.tank(vessel))
+    }
+
     /// What a programming fact does: the flight it starts, none for a vessel without fuel,
     /// which only keeps its destination.
     fn plan(
@@ -409,26 +453,12 @@ impl Flight {
         if acceleration <= 0 {
             return Err(FlightError::BadAcceleration);
         }
-        let cargo = around.cargo;
-        let dry_mass = cargo.vessel_property(vessel, MASS)?;
-        let capacity_unit = cargo.property_unit(CONTAINER_CAPACITY);
-        if capacity_unit.is_some() && capacity_unit != cargo.property_unit(MASS) {
-            return Err(FlightError::UnitMismatch);
-        }
-        let fuel = self.tank(vessel);
-        let mass = dry_mass
-            .checked_add(cargo.load_of(vessel)?)
-            .and_then(|mass| mass.checked_add(fuel))
-            .ok_or(FlightError::Overflow)?;
-        let thrust = cargo.vessel_property(vessel, THRUST)?;
-        // Thrust in newtons over mass in kilograms, in mm/s^2, rounded down.
-        let pushed = (i128::from(thrust) * 1_000)
-            .checked_div(i128::from(mass))
-            .ok_or(FlightError::Overflow)?;
-        if i128::from(acceleration) > pushed.min(i128::from(limit)) {
+        let (mass, pushed) = self.thrust_over_mass(vessel, around)?;
+        if acceleration > pushed.min(limit) {
             return Err(FlightError::AccelerationTooHigh);
         }
-        let exhaust_m_s = cargo.vessel_property(vessel, EXHAUST_VELOCITY)?;
+        let fuel = self.tank(vessel);
+        let exhaust_m_s = around.cargo.vessel_property(vessel, EXHAUST_VELOCITY)?;
         let destination = entity(field(fact, "destination")?)
             .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());

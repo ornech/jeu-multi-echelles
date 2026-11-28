@@ -29,7 +29,7 @@ pub struct Cargo {
     pub(crate) accounts: Vec<EntityId>,
     pub(crate) credits_open: bool,
     /// Stations with a sugar line.
-    stations: Vec<i64>,
+    pub(crate) stations: Vec<i64>,
     market_open: bool,
     /// Code of the refusal of the last movement, and the size of the log before it.
     pub(crate) refusal: Option<&'static str>,
@@ -327,6 +327,7 @@ pub(crate) fn attempt(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)
         Err(SubmitError::Cargo(refusal)) => Some(refusal.code()),
         Err(SubmitError::Credit(refusal)) => Some(refusal.code()),
         Err(SubmitError::Flight(refusal)) => Some(refusal.code()),
+        Err(SubmitError::Supply(refusal)) => Some(refusal.code()),
         Err(other) => panic!("{name}: {other:?}"),
     };
 }

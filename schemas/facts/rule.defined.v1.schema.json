@@ -331,6 +331,23 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
+            "max"
+          ],
+          "properties": {
+            "max": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expr"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
             "lookup"
           ],
           "properties": {

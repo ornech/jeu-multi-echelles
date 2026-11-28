@@ -750,3 +750,21 @@ Statut : provisoire, introduits avec `specs/noyau/prehistoire-histoire-et-carte.
 | tableau de bord (panneau de la carte qui montre une station ou un vaisseau à la date affichée) | `dashboard` |
 | tuile (cadre titré du tableau de bord) | `tile` |
 | mesure (valeur d'une tuile, avec son écart sur sept jours et sa courbe) | `measure` |
+
+## Ravitaillement
+
+Statut : provisoire, introduits avec `specs/noyau/service-de-ravitaillement.md` (validée par JF le 2026-11-28).
+
+| Français | Anglais |
+| --- | --- |
+| service de ravitaillement (un porteur et les deux lieux qu'il dessert) | `supply service` |
+| état tenu par le composant (les services d'une région) | `Supply` |
+| porteur (cargo d'un service) | `carrier` |
+| réserve normale (réserve voulue à la consommation de référence) | `normal reserve` |
+| manque (ce qu'il faut au lieu pour sa réserve normale, contenus en caissons déduits) | `shortage` |
+| surplus (stock au-delà de la réserve normale) | `surplus` |
+| quantité chargeable (ce qu'un lieu peut prendre à l'autre, tous biens réunis) | `loadable quantity` |
+| décision d'un porteur libre (charger, aller à vide ou attendre) | `call` |
+| aller à vide (partir chercher une marchandise sans rien porter) | `relocate` |
+| durée par caisson (temps du monde pour charger ou décharger un caisson) | `handling time` |
+

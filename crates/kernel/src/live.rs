@@ -23,12 +23,13 @@ use crate::journal::{Hash, verify_chain_from};
 use crate::kernel_snapshot::{
     Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
 };
-use crate::market::Market;
+use crate::market::{ComponentFact, Market};
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::retention::Retention;
 use crate::rule::{DeclaredFact, RuleDefinition, Rulebook};
 use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchored};
 use crate::space::Space;
+use crate::supply::{self, Supply, SupplyError};
 use crate::time::{TickDuration, WorldTime};
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
@@ -98,6 +99,8 @@ pub(crate) struct LiveState {
     pub(crate) credit: Credit,
     #[serde(skip_serializing_if = "Flight::is_unused")]
     pub(crate) flight: Flight,
+    #[serde(skip_serializing_if = "Supply::is_unused")]
+    pub(crate) supply: Supply,
     /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
     /// orders two refusals.
     recorded: usize,
@@ -140,6 +143,22 @@ impl LiveState {
         if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
             self.entities.set_berth(vessel, berth);
         }
+        let around = supply::Around {
+            entities: &self.entities,
+            market: &self.market,
+            population: &self.population,
+            cargo: &self.cargo,
+            credit: &self.credit,
+            space: &self.space,
+            flight: &self.flight,
+            flying: flight::Around {
+                entities: &self.entities,
+                catalog: &self.catalog,
+                cargo: &self.cargo,
+                space: &self.space,
+            },
+        };
+        self.supply.follow(fact, &around);
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }
@@ -196,6 +215,42 @@ impl LiveState {
     /// Whether the flight component accepts a source fact to record at `tick`.
     pub(crate) fn check_flight(&self, fact: &DeclaredFact, tick: u64) -> Result<(), FlightError> {
         self.flight.check(fact, &self.around_flight(), tick)
+    }
+
+    /// Whether the supply component accepts the declaration of a service not yet recorded.
+    pub(crate) fn check_supply(&self, fact: &DeclaredFact) -> Result<(), SupplyError> {
+        self.supply.check(fact, &self.around_supply())
+    }
+
+    /// The next fact the supply services owe at `tick` or before.
+    pub(crate) fn supply_due(&self, tick: u64) -> Option<ComponentFact> {
+        let accepts = |fact: &DeclaredFact, at| self.accepts(fact, at);
+        self.supply.next_due(tick, &self.around_supply(), accepts)
+    }
+
+    /// Whether the component a fact belongs to accepts it, as for a source fact.
+    fn accepts(&self, fact: &DeclaredFact, tick: u64) -> bool {
+        if Credit::is_purchase(&fact.fact) {
+            self.check_credit(fact).is_ok()
+        } else if Flight::is_flight_type(&fact.fact) {
+            self.check_flight(fact, tick).is_ok()
+        } else {
+            // The cargo component judges its own facts and lets the others pass.
+            self.check_cargo(fact).is_ok()
+        }
+    }
+
+    fn around_supply(&self) -> supply::Around<'_> {
+        supply::Around {
+            entities: &self.entities,
+            market: &self.market,
+            population: &self.population,
+            cargo: &self.cargo,
+            credit: &self.credit,
+            space: &self.space,
+            flight: &self.flight,
+            flying: self.around_flight(),
+        }
     }
 
     /// What the flight component reads outside itself.
@@ -637,6 +692,7 @@ mod probe {
                 ("containers", live.cargo == replayed.cargo),
                 ("accounts", live.credit == replayed.credit),
                 ("flights", live.flight == replayed.flight),
+                ("services", live.supply == replayed.supply),
                 ("intents", live.intents == replayed.intents),
                 ("logbooks", live.logbooks == replayed.logbooks),
                 ("rules", rules == Rulebook::from_facts(self.facts.iter())),

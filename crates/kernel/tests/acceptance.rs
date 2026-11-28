@@ -13,6 +13,7 @@ mod orbit_steps;
 mod population_steps;
 mod population_support;
 mod rules;
+mod supply_steps;
 
 use std::collections::BTreeMap;
 
@@ -1063,8 +1064,8 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
     assert_eq!(mine(world).1.parts_lots, 0);
 }
 
-/// Name of the feature whose world starts at tick 0.
-const FROM_TIME_ZERO: &str = "Vol et carburant";
+/// Names of the features whose world starts at tick 0.
+const FROM_TIME_ZERO: [&str; 2] = ["Vol et carburant", "Service de ravitaillement"];
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;
 /// `-- --tags '@wip'` measures the progress (docs/decisions/2026-11-22-workflow-gherkin.md, section 1).
@@ -1075,9 +1076,10 @@ async fn main() {
         cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
     }
     KernelWorld::cucumber()
-        // The flight examples count the world time from 0: their first fact is at tick 0.
+        // The flight and supply examples count the world time from 0: their first fact is at
+        // tick 0.
         .before(|feature, _, _, world| {
-            if feature.name == FROM_TIME_ZERO {
+            if FROM_TIME_ZERO.contains(&feature.name.as_str()) {
                 world.tick = 0;
             }
             Box::pin(async {})

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/supply.service.declared.v1.schema.json",
+  "title": "supply.service.declared",
+  "description": "A vessel is declared as the carrier of a supply service between two stations.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "first_station",
+    "second_station",
+    "acceleration",
+    "handling_ms"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the carrier."
+    },
+    "first_station": {
+      "type": "integer",
+      "description": "Entity identifier of the first station."
+    },
+    "second_station": {
+      "type": "integer",
+      "description": "Entity identifier of the second station."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Acceleration the service flies at, in mm/s^2."
+    },
+    "handling_ms": {
+      "type": "integer",
+      "description": "World time to load or unload one container, in milliseconds."
+    }
+  }
+}

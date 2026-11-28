@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/supply.call.due.v1.schema.json",
+  "title": "supply.call.due",
+  "description": "A free carrier has to decide whether to load, to move empty or to wait.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "x-variables": {
+    "supply_loadable_here": {
+      "value": "loadable_here"
+    },
+    "supply_loadable_there": {
+      "value": "loadable_there"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "station",
+    "other_station",
+    "loadable_here",
+    "loadable_there"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the carrier."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Station where the carrier is moored."
+    },
+    "other_station": {
+      "type": "integer",
+      "description": "Other station of the service."
+    },
+    "loadable_here": {
+      "type": "integer",
+      "description": "Quantity that can be loaded here for the other station."
+    },
+    "loadable_there": {
+      "type": "integer",
+      "description": "Quantity that can be loaded at the other station for this one."
+    }
+  }
+}

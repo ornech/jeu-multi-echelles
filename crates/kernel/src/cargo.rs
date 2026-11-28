@@ -498,6 +498,44 @@ impl Cargo {
             })
     }
 
+    /// The containers of all the holds of a vessel, by ascending identifier.
+    pub(crate) fn containers_of(&self, vessel: EntityId) -> BTreeSet<EntityId> {
+        self.vessels
+            .get(&vessel)
+            .into_iter()
+            .flatten()
+            .flat_map(|component| self.containers_in(*component))
+            .collect()
+    }
+
+    /// The vessel whose hold carries a container.
+    pub(crate) fn carrier_of(&self, container: EntityId) -> Option<EntityId> {
+        let hold = self.containers.get(&container)?.hold;
+        Some(self.components.get(&hold)?.vessel)
+    }
+
+    /// The capacity of a container, as the model of its hold declares it.
+    pub(crate) fn capacity_of(&self, container: EntityId) -> Option<i64> {
+        let hold = self.containers.get(&container)?.hold;
+        self.value(&self.components.get(&hold)?.model, CAPACITY)
+    }
+
+    /// Whether containers can receive a good: it is counted in the unit of their capacity.
+    pub(crate) fn carries(&self, good: i64) -> bool {
+        self.good_units
+            .get(&good)
+            .is_some_and(|unit| Some(unit.as_str()) == self.property_unit(CAPACITY))
+    }
+
+    /// The quantity of a good that containers hold for a station.
+    pub(crate) fn owned(&self, owner: EntityId, good: i64) -> i64 {
+        self.containers
+            .values()
+            .filter_map(|container| container.content)
+            .filter(|content| (content.owner, content.good) == (owner, good))
+            .fold(0, |total, content| total.saturating_add(content.quantity))
+    }
+
     pub(crate) fn container(&self, id: EntityId) -> Option<&CargoContainer> {
         self.containers.get(&id)
     }

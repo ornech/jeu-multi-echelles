@@ -17,7 +17,7 @@ use crate::time::TickDuration;
 
 const LINE_DECLARED: &str = "market.line.declared";
 const PRODUCTION_SET: &str = "market.production.set";
-const PERIOD_DUE: &str = "market.period.due";
+pub(crate) const PERIOD_DUE: &str = "market.period.due";
 const DEMAND_ASSESSED: &str = "market.demand.assessed";
 const FLOWS_APPLIED: &str = "market.flows.applied";
 const PRICE_ASSESSED: &str = "market.price.assessed";
@@ -213,6 +213,13 @@ impl Market {
     /// The line of a good in a station.
     pub fn line(&self, station: i64, good: i64) -> Option<&MarketLine> {
         self.lines.get(&(station, good))
+    }
+
+    /// The lines of a station, by ascending good.
+    pub(crate) fn lines_of(&self, station: i64) -> impl Iterator<Item = (i64, &MarketLine)> {
+        self.lines
+            .range((station, i64::MIN)..=(station, i64::MAX))
+            .map(|((_, good), line)| (*good, line))
     }
 
     /// Takes into account a fact recorded after those the market was built from.

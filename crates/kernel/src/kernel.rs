@@ -29,6 +29,7 @@ use crate::rule::{
     FactTypeDefinition, RuleDefinition, admit,
 };
 use crate::space::{OrbitalPoint, SpaceError, TravelEstimate};
+use crate::supply::{Supply, SupplyError};
 #[cfg(feature = "test-support")]
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
@@ -64,6 +65,8 @@ pub enum SubmitError {
     Credit(CreditError),
     /// The flight component refused the fact.
     Flight(FlightError),
+    /// The supply component refused the fact.
+    Supply(SupplyError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -172,6 +175,10 @@ impl GenesisError {
             }
             | Self::Submission {
                 cause: SubmitError::Flight(error),
+                ..
+            } => Some(error.code()),
+            Self::Submission {
+                cause: SubmitError::Supply(error),
                 ..
             } => Some(error.code()),
             Self::Submission {
@@ -306,7 +313,8 @@ impl Kernel {
                 FactPayload::Declared(fact)
                     if Cargo::is_declaration(&fact.fact)
                         || Credit::is_opening(&fact.fact)
-                        || Flight::is_tank_filling(&fact.fact) =>
+                        || Flight::is_tank_filling(&fact.fact)
+                        || Supply::is_declaration(&fact.fact) =>
                 {
                     self.record_source(0, Emitter::WorldEngine, fact)
                         .map(drop)
@@ -350,6 +358,7 @@ impl Kernel {
             || Market::is_component_type(&source.fact)
             || Population::is_component_type(&source.fact)
             || Flight::is_component_type(&source.fact)
+            || Supply::is_component_type(&source.fact)
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -377,6 +386,10 @@ impl Kernel {
             .state()
             .check_flight(&source, tick)
             .map_err(SubmitError::Flight)?;
+        self.log
+            .state()
+            .check_supply(&source)
+            .map_err(SubmitError::Supply)?;
         let fact = self
             .log
             .append(tick, None, FactPayload::Declared(source))
@@ -798,17 +811,33 @@ impl Kernel {
 
     /// Runs the deadlines reached at `tick`: called before any write at that tick. Once the
     /// deadlines of a station at a tick are processed, its cohorts are evaluated. The facts
-    /// the flights owe at a tick follow the deadlines of the stations at that tick.
+    /// the flights owe at a tick follow the deadlines of the stations at that tick, and
+    /// what the supply services owe follows both.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
         if self.market().next_due(tick, self.population()).is_none()
             && self.flight().next_due(tick).is_none()
+            && self.log.state().supply_due(tick).is_none()
         {
             return Ok(());
         }
         let registry = self.catalog().ledger_registry();
         loop {
             let station_due = self.market().next_due(tick, self.population());
-            if let Some(flight_due) = self.flight().next_due(tick)
+            let flight_due = self.flight().next_due(tick);
+            let others = [&station_due, &flight_due]
+                .into_iter()
+                .flatten()
+                .map(|due| due.tick)
+                .min();
+            // A service acts at a tick once nothing else is owed at it.
+            let before_others = others.map_or(Some(tick), |other| other.checked_sub(1));
+            if let Some(supply_due) =
+                before_others.and_then(|last| self.log.state().supply_due(last))
+            {
+                self.record_component_and_apply(&registry, supply_due)?;
+                continue;
+            }
+            if let Some(flight_due) = flight_due
                 && station_due
                     .as_ref()
                     .is_none_or(|due| flight_due.tick < due.tick)

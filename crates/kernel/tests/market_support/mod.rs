@@ -68,6 +68,25 @@ pub fn flight_types() -> Vec<FactTypeDefinition> {
     .collect()
 }
 
+/// The fact types of the supply services, which a world with one adds to those of the cargo,
+/// of the credits and of the flights.
+pub fn supply_types() -> Vec<FactTypeDefinition> {
+    [
+        "supply.service.declared",
+        "supply.call.due",
+        "supply.call.assessed",
+        "supply.container.due",
+        "supply.container.assessed",
+    ]
+    .iter()
+    .map(|name| fact_type(name))
+    .collect()
+}
+
+pub fn supply_rules() -> Vec<RuleDefinition> {
+    vec![rule_file("supply_departure"), rule_file("supply_container")]
+}
+
 /// The data identifiers the flight reads by convention (FL-I7): the unit of the tanks, the
 /// reasons that move fuel and the properties of a vessel.
 pub const FLIGHT_CONVENTION: [&str; 9] = [

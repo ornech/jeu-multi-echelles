@@ -1,0 +1,55 @@
+# Décision de départ d'un cargo de ravitaillement.
+# Spécification : specs/regles/depart-de-ravitaillement.md (validée par JF le 2026-11-28).
+# Format : specs/noyau/chargeur-de-regles.md.
+
+key = "supply_departure"
+version = 1
+entry_tick = 0
+type = "actor_decision"
+reads = ["supply_loadable_here", "supply_loadable_there"]
+writes = ["supply_load", "supply_relocate"]
+consumes = ["supply.call.due@1"]
+trigger = "supply.call.due@1"
+
+# Règle de conception sans source, sourçage écarté par JF.
+[source]
+key = "aucune"
+status = "DÉCISION DE CONCEPTION"
+
+[[parameters]]
+name = "departure_threshold"
+value = 10000
+unit = "kg"
+status = "DÉCISION DE CONCEPTION"
+provisional = true
+replaced_by = "choix d'un porteur selon son gain"
+
+# Constante de calcul : aucun nombre n'est écrit dans une expression.
+[[parameters]]
+name = "one"
+value = 1
+unit = "unité"
+status = "DÉCISION DE CONCEPTION"
+provisional = false
+
+[[steps]]
+name = "ratio_here"
+expr = "floor_div(supply_loadable_here, departure_threshold)"
+
+# 1 dès le seuil atteint, sinon 0.
+[[steps]]
+name = "supply_load"
+expr = "one + ratio_here - max(one, ratio_here)"
+
+[[steps]]
+name = "ratio_there"
+expr = "floor_div(supply_loadable_there, departure_threshold)"
+
+# Aller à vide, seulement s'il n'y a pas à charger ici.
+[[steps]]
+name = "supply_relocate"
+expr = "(one - supply_load) * (one + ratio_there - max(one, ratio_there))"
+
+[[emissions]]
+fact = "supply.call.assessed@1"
+fields = { load = "supply_load", relocate = "supply_relocate" }
