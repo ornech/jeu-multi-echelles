@@ -116,12 +116,12 @@ Références : [@sterman2000business], [@braudel1949mediterranee], [@nunn2008lon
 - **Dilatation locale du temps** en surcharge [@ccp2011tidi].
 - **Délais d'information** : règle de jeu. Entre zones, délais physiques ; partout, délais organisationnels et sociaux.
 
-Durées de référence (1 g, poussée continue, t = 2 √(d / a) ; `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md`, proposée) :
+Durées de référence (1 g, poussée continue, t = 2 √(d / a) ; `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md`, acceptée ; ligne Terre–Lune : `docs/decisions/2026-11-28-correction-duree-terre-lune.md`, acceptée) :
 
 | Trajet | Temps du monde | Temps réel |
 | --- | --- | --- |
 | Terre–Mars (distance moyenne) | environ 3,5 jours | environ 3,5 h |
-| Terre–Lune | environ 6,6 min | environ 16 s |
+| Terre–Lune | environ 3 h 30 | environ 8 min 40 |
 | Stations voisines (environ 10 000 km) | environ 34 min | environ 1 min 25 |
 
 ## 8. Connaissance, provenance, langues

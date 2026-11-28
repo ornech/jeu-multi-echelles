@@ -1,7 +1,7 @@
 # Décision : tous les satellites des planètes sur la carte
 
 - **Date** : 2026-11-26
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Origine** : choix de JF du 2026-11-26 (tous les satellites, puis quatre questions fermées) ; rédaction de Claude
 - **Modifie** : `2026-11-26-donnees-astronomiques-de-reference.md` (§1 : liste des satellites et exclusion « autres satellites ») ; `2026-11-26-carte-fichiers-locaux-export-direct.md` (D1 : satellites, fichiers, paramètres gravitationnels). Le reste est inchangé.
 - **Raison du changement** : la carte ne montre de satellites que pour la Terre et Mars.

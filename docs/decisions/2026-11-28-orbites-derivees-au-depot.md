@@ -1,7 +1,7 @@
 # Décision : orbites de Phobos et Deimos admises dans le dépôt privé
 
 - **Date** : 2026-11-28
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Origine** : choix de JF du 2026-11-28 (question fermée) ; rédaction de Claude
 - **Modifie** : `2026-11-26-donnees-astronomiques-de-reference.md` (§5, point « Licence »), à l'acceptation et pour les seules valeurs ci-dessous
 - **Raison du changement** : le monde de référence et ses tests ont besoin de ces valeurs

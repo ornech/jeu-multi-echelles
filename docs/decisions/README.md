@@ -57,7 +57,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-21-dialogues-generes.md | Dialogues générés par un petit modèle | proposée |
 | 2026-11-21-securite-dialogues-generes.md | Sécurité des dialogues générés (R1 à R7) | proposée |
 | 2026-11-21-modele-des-connaissances.md | Modèle des connaissances (3 couches, 5 invariants) | proposée |
-| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md, 2026-11-25-valeurs-de-catalogue-sans-source.md, 2026-11-25-sourcage-par-question.md, 2026-11-26-motifs-par-cas-et-pages-facultatives.md |
+| 2026-11-22-constitution-et-frontiere-des-regles.md | Constitution des règles de jeu, frontière regles/ / .feature / décision | acceptée, modifiée par 2026-11-23-fiction-documentee-technologique.md, 2026-11-25-valeurs-de-catalogue-sans-source.md, 2026-11-25-sourcage-par-question.md, 2026-11-26-motifs-par-cas-et-pages-facultatives.md, 2026-11-28-duree-de-trajet-dans-le-noyau.md |
 | 2026-11-22-methode-juste-a-temps.md | Spécification juste à temps, plafond de 3 000 mots, outil d'état abandonné | acceptée |
 | 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée |
 | 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md |
@@ -79,7 +79,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-granularite-et-forme-des-faits.md | Granularité des faits (un fait par événement qui compte, groupes de PNJ), événement collectif en un seul fait, option arbre de Merkle (forme a ou b à trancher), politique de volume sans agrégation avec perte ; rien n'est codé | proposée |
 | 2026-11-24-nommage-des-affirmations.md | Nommage des types affirmables : préfixe `claim.`, fait comparé en donnée, contrôles du chargeur ; effectif au dégel du squelette après G1 | proposée |
 | 2026-11-25-point-de-depart-capitaine.md | Point de départ unique : capitaine d'un petit vaisseau, 2 à 4 équipiers PNJ et son robot (remplace acces-aux-echelles) | acceptée, modifiée par 2026-11-25-depart-membre-organisation.md |
-| 2026-11-25-acceleration-des-vaisseaux.md | Accélération 1 g continu, pointes à 3 g, régime au choix du capitaine (valeur 1 g : décision de conception provisoire ; modifie valeur-de-k, accélération seulement) | acceptée |
+| 2026-11-25-acceleration-des-vaisseaux.md | Accélération 1 g continu, pointes à 3 g, régime au choix du capitaine (valeur 1 g : décision de conception provisoire ; modifie valeur-de-k, accélération seulement) | acceptée, modifiée par 2026-11-28-correction-duree-terre-lune.md |
 | 2026-11-25-statuts-propriete-consequences.md | Conditions de départ, statuts applicables dans un lieu (propriété, imbrication), alerte du robot, règle de statuts, spectre social, questions ouvertes Q1 à Q4 | proposée |
 | 2026-11-25-type-de-commandement.md | Type de commandement fixé par les statuts de chaque organisation (modifie statuts-organisations) | proposée |
 | 2026-11-25-depart-membre-organisation.md | Le joueur commence membre de l'organisation qu'il choisit (modifie point-de-depart-capitaine) | proposée |
@@ -102,15 +102,15 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-dependance-toml-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `toml` (hors noyau) | proposée |
 | 2026-11-26-dependance-serde-json-du-chargeur-de-regles.md | Le chargeur de règles dépend de la bibliothèque `serde_json` (hors noyau) | proposée |
 | 2026-11-26-client-godot.md | Client en Godot et GDScript ; vues existantes du serveur construites avant la phase 5 (modifie frontiere-client §3) | acceptée |
-| 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md, 2026-11-27-positions-au-temps-zero.md |
+| 2026-11-26-donnees-astronomiques-de-reference.md | Corps, champs et source des données astronomiques de la carte (sélection, JPL) | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md, 2026-11-27-positions-au-temps-zero.md, 2026-11-26-carte-tous-les-satellites.md, 2026-11-28-complements-de-l-export-astronomique.md, 2026-11-28-orbites-derivees-au-depot.md |
 | 2026-11-26-stockage-des-donnees-astronomiques.md | Données astronomiques dans PostgreSQL, alimentées depuis une copie datée en fichiers | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
 | 2026-11-26-carte-3d-et-priorites.md | Carte 3D du système sous Godot (outil de développement), ordre des lots et dérogation de phase | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
 | 2026-11-26-orbites-horizons.md | Orbites des planètes et des satellites tirées de l'interface Horizons (modifie donnees-astronomiques §3 et §4) | abandonnée |
 | 2026-11-26-proprietaire-de-variable-regle-ou-fait.md | Chaque variable du monde a un seul propriétaire : une règle ou un type de fait source (remplace A2 de l'admission) | acceptée, modifiée par 2026-11-28-series-des-regles.md |
 | 2026-11-26-fait-sans-lecteur-avertissement.md | Un type de fait que personne ne lit est admis avec un avertissement (remplace une partie de C4) | acceptée |
 | 2026-11-26-version-de-regle-avant-premier-monde.md | Changer la forme d'une règle crée une version dès que celle-ci est enregistrée dans un monde sauvegardé (précise A3) | acceptée |
-| 2026-11-26-carte-fichiers-locaux-export-direct.md | Carte alimentée par des fichiers locaux ; planètes et satellites tirés de SPICE ; PostgreSQL après la carte (modifie donnees-astronomiques, stockage, carte-3d) | acceptée |
-| 2026-11-26-carte-tous-les-satellites.md | Tous les satellites des planètes sur la carte ; masse absente négligée ; affichage optimisé (modifie donnees-astronomiques, carte-fichiers-locaux) | proposée |
+| 2026-11-26-carte-fichiers-locaux-export-direct.md | Carte alimentée par des fichiers locaux ; planètes et satellites tirés de SPICE ; PostgreSQL après la carte (modifie donnees-astronomiques, stockage, carte-3d) | acceptée, modifiée par 2026-11-26-carte-tous-les-satellites.md |
+| 2026-11-26-carte-tous-les-satellites.md | Tous les satellites des planètes sur la carte ; masse absente négligée ; affichage optimisé (modifie donnees-astronomiques, carte-fichiers-locaux) | acceptée |
 | 2026-11-27-positions-au-temps-zero.md | Positions des corps au temps du monde 0 : date astronomique commune et figée, indépendante du calendrier du jeu | acceptée |
 | 2026-11-27-avance-du-temps-etape-quand.md | L'avance du temps du monde est une étape « Quand » d'un scénario (modifie workflow-gherkin §2) | proposée |
 | 2026-11-27-donnees-du-monde-dans-postgresql.md | Catalogue, monde de référence et marché dans PostgreSQL, alimentés depuis des fichiers (modifie aucune-donnee-du-monde §4) | proposée |
@@ -125,8 +125,8 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-demographie-remplace-la-migration.md | La disparition remplace la migration ; naissances, morts et enfants ; remigration par l'organisation plus tard | acceptée |
 | 2026-11-28-series-des-regles.md | Une règle déclare des séries (totaux par clé et par période) que le noyau tient dans son état (complète faits-conserves ; touche la forme de calcul et le propriétaire d'une variable) | acceptée, modifiée par 2026-11-28-passe-detruit.md |
 | 2026-11-28-passe-detruit.md | Une règle qui réclame un passé que la conservation a pu détruire est refusée ; la suppression rend un résumé des faits non gardés (modifie les séries des règles) | acceptée |
-| 2026-11-28-cadrage-du-transport.md | Transport : carburant compté avec plein provisoire, caissons standardisés, seconde station complète, positions orbitales calculées et traitées avant le transport | proposée |
-| 2026-11-28-correction-duree-terre-lune.md | Durée Terre–Lune à 1 g : environ 3 h 30 et non 6,6 min (modifie acceleration-des-vaisseaux à l'acceptation) | proposée |
-| 2026-11-28-complements-de-l-export-astronomique.md | Export astronomique : géocroiseurs, troyens et transneptuniens avec un seuil par famille, paramètre gravitationnel, catégorie de composition (modifie donnees-astronomiques à l'acceptation) | proposée |
-| 2026-11-28-duree-de-trajet-dans-le-noyau.md | La durée d'un trajet est un calcul du noyau, pas une règle de regles/ (précise la constitution, R3) | proposée |
-| 2026-11-28-orbites-derivees-au-depot.md | Orbites de Phobos et Deimos admises dans le dépôt privé (modifie donnees-astronomiques, §5, à l'acceptation) | proposée |
+| 2026-11-28-cadrage-du-transport.md | Transport : carburant compté avec plein provisoire, caissons standardisés, seconde station complète, positions orbitales calculées et traitées avant le transport | acceptée |
+| 2026-11-28-correction-duree-terre-lune.md | Durée Terre–Lune à 1 g : environ 3 h 30 et non 6,6 min (modifie acceleration-des-vaisseaux à l'acceptation) | acceptée |
+| 2026-11-28-complements-de-l-export-astronomique.md | Export astronomique : géocroiseurs, troyens et transneptuniens avec un seuil par famille, paramètre gravitationnel, catégorie de composition (modifie donnees-astronomiques à l'acceptation) | acceptée |
+| 2026-11-28-duree-de-trajet-dans-le-noyau.md | La durée d'un trajet est un calcul du noyau, pas une règle de regles/ (précise la constitution, R3) | acceptée |
+| 2026-11-28-orbites-derivees-au-depot.md | Orbites de Phobos et Deimos admises dans le dépôt privé (modifie donnees-astronomiques, §5, à l'acceptation) | acceptée |

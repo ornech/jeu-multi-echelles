@@ -1,7 +1,7 @@
 # Décision : carte alimentée par des fichiers locaux, planètes et satellites tirés de SPICE
 
 - **Date** : 2026-11-26
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par 2026-11-26-carte-tous-les-satellites.md (JF, 2026-11-28)
 - **Origine** : choix de JF du 2026-11-26 (D1 à D3) ; détails rédigés par Claude (D4 et D5), acceptés par JF le 2026-11-26
 - **Modifie** : `2026-11-26-donnees-astronomiques-de-reference.md` (§2, §3, §4) ; `2026-11-26-stockage-des-donnees-astronomiques.md` (points 1 et 3) ; `2026-11-26-carte-3d-et-priorites.md` (D1, point 3 ; D2, lot 1). Le reste est inchangé.
 - **Remplace** : `2026-11-26-orbites-horizons.md` (proposée, jamais acceptée)

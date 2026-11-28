@@ -1,7 +1,7 @@
 # Décision : la durée d'un trajet est un calcul du noyau
 
 - **Date** : 2026-11-28
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Origine** : choix de JF du 2026-11-28 (question fermée) ; rédaction de Claude
 - **Précise** : `2026-11-22-constitution-et-frontiere-des-regles.md` (R3)
 - **Concerne** : `specs/noyau/positions-orbitales.md`

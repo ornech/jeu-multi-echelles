@@ -1,7 +1,7 @@
 # Décision : données astronomiques de référence (corps, champs, source)
 
 - **Date** : 2026-11-26
-- **Statut** : acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md (JF, 2026-11-26), 2026-11-27-positions-au-temps-zero.md (JF, 2026-11-27)
+- **Statut** : acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md (JF, 2026-11-26), 2026-11-27-positions-au-temps-zero.md (JF, 2026-11-27), 2026-11-26-carte-tous-les-satellites.md (JF, 2026-11-28), 2026-11-28-complements-de-l-export-astronomique.md (JF, 2026-11-28), 2026-11-28-orbites-derivees-au-depot.md (JF, 2026-11-28)
 - **Origine** : choix de JF, 2026-11-26 (deux séries de questions fermées) ; rédaction de Claude
 - **Concerne** : `specs/cas-usage/C12-navigation-et-objets-mobiles.md` ; `2026-11-25-valeurs-de-catalogue-sans-source.md`
 - **Raison** : afficher au plus tôt une carte du système fondée sur des données réelles, limitées à ce que le jeu utilise.

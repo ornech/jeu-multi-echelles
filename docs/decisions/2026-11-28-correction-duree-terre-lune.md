@@ -1,7 +1,7 @@
 # Décision : durée du trajet Terre–Lune à 1 g (correction)
 
 - **Date** : 2026-11-28
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Modifie** : `2026-11-25-acceleration-des-vaisseaux.md` (tableau « Durées de trajet », ligne Terre–Lune seulement), à l'acceptation
 - **Origine** : erreur constatée par Claude le 2026-11-28 ; correction demandée par JF le même jour (question fermée)
 - **Raison du changement** : la ligne ne suit pas la formule de la décision

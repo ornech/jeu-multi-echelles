@@ -1,7 +1,7 @@
 # Décision : accélération des vaisseaux (1 g continu, pointes à 3 g)
 
 - **Date** : 2026-11-25
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-28-correction-duree-terre-lune.md` (durée Terre–Lune)
 - **Modifie** : `2026-11-20-valeur-de-k.md` (accélération de référence seulement)
 - **Origine** : choix de JF, 2026-11-25
 - **Raison du changement** : à 0,1 g, un trajet Mars–ceinture dure de 7,6 à 11,1 jours du monde, soit autant ou plus qu'une partie du prototype papier (`docs/prototype-papier.md`). JF choisit une accélération plus élevée, avec un arbitrage entre temps et carburant.

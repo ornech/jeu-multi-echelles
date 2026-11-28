@@ -1,7 +1,7 @@
 # Décision : cadrage du transport de marchandises, positions orbitales d'abord
 
 - **Date** : 2026-11-28
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Concerne** : `docs/feuille-de-route.md` (module en cours) ; `specs/noyau/catalogue-des-vaisseaux.md` ; `2026-11-27-minimum-vital-des-stations.md` (proposée) ; `specs/cas-usage/C12-navigation-et-objets-mobiles.md`
 - **Origine** : réponses de JF du 2026-11-28 à des questions fermées (sections 1 et 2) ; rédaction de Claude
 

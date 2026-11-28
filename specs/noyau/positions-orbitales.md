@@ -3,7 +3,7 @@
 - Statut : validée par JF le 2026-11-28
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; préalable au transport de marchandises
-- Met en œuvre `docs/decisions/2026-11-28-cadrage-du-transport.md` (proposée) ; `docs/decisions/2026-11-27-positions-au-temps-zero.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées)
+- Met en œuvre `docs/decisions/2026-11-28-cadrage-du-transport.md`, `docs/decisions/2026-11-27-positions-au-temps-zero.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées)
 - Répond en partie à `specs/cas-usage/C12-navigation-et-objets-mobiles.md` (Q1, Q3)
 
 ## 1. Objet
