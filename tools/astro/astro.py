@@ -8,6 +8,7 @@ import datetime
 import hashlib
 import json
 import math
+import mmap
 import os
 import re
 import sys
@@ -35,8 +36,17 @@ STATUSES = (
 FRAME = "ecliptic_j2000"
 ALL_ORBITS = "*"
 SBDB_VERSION = "1.0"
+FORMAT_VERSION = 2
+# Size of the parts in which an orbit file is hashed.
+CHUNK = 1 << 20
+CATEGORIES = ("rocky", "metallic", "icy", "gas_giant", "ice_giant")
+# Provisional designation as the file tables write it: S, year, planet letter, number.
+DESIGNATION = re.compile(r"S[/_]?(\d{4})[/_]?([A-Za-z])[/_]?(\d+)")
+# Selections of bodies a simplification may ask for instead of listing them.
+WITHOUT_MASS = "satellites_without_mass"
+CATEGORISED = "categorised"
 # Export name of each orbital element, with the SBDB column that carries it.
-ASTEROID_ELEMENTS = {
+SMALL_BODY_ELEMENTS = {
     "a_km": "a",
     "e": "e",
     "i_deg": "i",
@@ -81,8 +91,31 @@ def check_provenance(item, owner, keys, key_required):
         raise AstroError(f"{owner}: key {key} absent from the bibliography")
 
 
+def usual_name(raw):
+    """A provisional designation in its usual form; any other name unchanged."""
+    match = DESIGNATION.fullmatch(raw)
+    if match is None:
+        return raw
+    year, letter, rank = match.groups()
+    return f"S/{year} {letter.upper()} {int(rank)}"
+
+
+def load(path):
+    """Content and fingerprint of a file; an orbit file is mapped, never read in one block."""
+    if path.suffix != ".bsp":
+        data = path.read_bytes()
+        return data, hashlib.sha256(data).hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while part := stream.read(CHUNK):
+            digest.update(part)
+        empty = stream.tell() == 0
+        data = b"" if empty else mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ)
+    return data, digest.hexdigest()
+
+
 class Files:
-    """The pinned files: each one is read once, checked, then parsed from those bytes."""
+    """The pinned files: each one is checked, then parsed from the content that was opened."""
 
     def __init__(self, directory, declarations, keys):
         self.sources, self.contents, self.parsed = [], {}, {}
@@ -93,10 +126,9 @@ class Files:
             check_provenance(item, f"file {file_id}", keys, key_required=True)
             name = require(item, "nom", file_id)
             try:
-                data = (Path(directory) / name).read_bytes()
+                data, fingerprint = load(Path(directory) / name)
             except OSError as error:
                 raise AstroError(f"{name}: cannot be read ({error.strerror})") from error
-            fingerprint = hashlib.sha256(data).hexdigest()
             if fingerprint != require(item, "sha256", file_id):
                 raise AstroError(f"{name}: fingerprint differs from the entry file")
             self.contents[file_id] = (name, data)
@@ -119,6 +151,16 @@ class Files:
             name, data = self.content(file_id)
             self.parsed[file_id] = spk.SpkFile(data, name)
         return self.parsed[file_id]
+
+
+def published_gm(files, body_id, declared):
+    """The body's own parameter as the export field, or None when it is not published."""
+    file_id, key = declared
+    try:
+        value = files.spk(file_id).gm(key)
+    except AstroError as error:
+        raise AstroError(f"{body_id}: {error}") from error
+    return {"km3_s2": number(value, body_id), "source": file_id} if value > 0 else None
 
 
 def entry_body(item, files, physical, physical_id, obliquity, julian_date):
@@ -147,6 +189,11 @@ def entry_body(item, files, physical, physical_id, obliquity, julian_date):
             **{key: number(value, body_id) for key, value in values.items()},
             "source": file_id,
         }
+    declared = item.get("mass")
+    if declared is not None:
+        mass = published_gm(files, body_id, declared)
+        if mass is not None:
+            body["gm"] = mass
     code = item.get("physical_code")
     if code is not None:
         radii = text_kernel.numbers(physical, f"BODY{code}_RADII")
@@ -168,7 +215,42 @@ def entry_body(item, files, physical, physical_id, obliquity, julian_date):
     return body
 
 
-def asteroid_bodies(name, data, source, centre, au_km):
+def group_satellites(group, declared, files, context):
+    """The moons of one file around one planet, and the ids computed without their mass."""
+    file_id = require(group, "fichier", "satellite group")
+    centre = require(group, "centre", file_id)
+    if centre not in declared:
+        raise AstroError(f"{file_id}: unknown central body {centre}")
+    planet = declared[centre]
+    planet_code = require(planet, "physical_code", centre)
+    planet_mass = require(planet, "mass", centre)
+    names = group.get("noms", {})
+    bodies, without_mass = [], []
+    for code in require(group, "codes", file_id):
+        body_id = f"sat-{code}"
+        row = files.spk(file_id).body_row(code)
+        own = [file_id, str(code)] if row is not None and row[1] > 0 else None
+        item = {
+            "id": body_id, "type": "satellite", "centre": centre, "physical_code": code,
+            "orbit": {"file": file_id, "target": code, "center": planet_code,
+                      "gm": [planet_mass] + ([own] if own else [])},
+        }
+        if own:
+            item["mass"] = own
+        else:
+            without_mass.append(body_id)
+        body = entry_body(item, files, *context)
+        if str(code) in names:
+            body["name"] = names[str(code)]
+        elif row is not None:
+            body["name"] = usual_name(row[0])
+        else:
+            raise AstroError(f"{body_id}: missing name")
+        bodies.append(body)
+    return bodies, without_mass
+
+
+def small_bodies(name, data, source, kind, rules, au_km):
     try:
         document = json.loads(data)
         version = document["signature"]["version"]
@@ -187,20 +269,26 @@ def asteroid_bodies(name, data, source, centre, au_km):
             k: v.strip() if isinstance(v, str) else v for k, v in zip(columns, row)
         }
         values = {k: v for k, v in values.items() if v is not None and v != ""}
-        body_id = f"ast-{require(values, 'spkid', f'{name} row {index}')}"
+        spkid = str(require(values, "spkid", f"{name} row {index}"))
+        if spkid in rules["excluded"]:
+            continue
+        comet = values.get("class") in rules["comet_classes"]
+        body_id = f"{'com' if comet else 'ast'}-{spkid}"
         if require(values, "equinox", body_id) != "J2000":
             raise AstroError(f"{body_id}: frame other than J2000")
         orbit = {"frame": FRAME, "epoch_jd_tdb": number(require(values, "epoch", body_id), body_id)}
-        for key, column in ASTEROID_ELEMENTS.items():
+        for key, column in SMALL_BODY_ELEMENTS.items():
             value = number(require(values, column, body_id), body_id)
             orbit[key] = number(value * au_km, body_id) if key == "a_km" else value
         if orbit["a_km"] <= 0 or not 0 <= orbit["e"] < 1:
             raise AstroError(f"{body_id}: the orbit is not closed")
         orbit["source"] = source
-        body = {"id": body_id, "type": "asteroid", "centre": centre}
+        body = {"id": body_id, "type": "comet" if comet else kind, "centre": rules["centre"]}
         if "full_name" in values:
             body["name"] = values["full_name"]
         body["orbit"] = orbit
+        if "GM" in values:
+            body["gm"] = {"km3_s2": number(values["GM"], body_id), "source": source}
         if "diameter" in values:
             radius = number(values["diameter"], body_id) / 2.0
             body["size"] = {"mean_radius_km": number(radius, body_id), "source": source}
@@ -218,6 +306,26 @@ def asteroid_bodies(name, data, source, centre, au_km):
     return bodies
 
 
+def categorise(bodies, items):
+    """Gives their composition category to the exported bodies; returns their ids."""
+    by_id, declared, found = {body["id"]: body for body in bodies}, set(), []
+    for item in items:
+        body_id = require(item, "id", "category")
+        value = require(item, "categorie", body_id)
+        status = require(item, "statut", body_id)
+        if body_id in declared:
+            raise AstroError(f"{body_id}: category declared twice")
+        declared.add(body_id)
+        if value not in CATEGORIES:
+            raise AstroError(f"{body_id}: unknown category {value!r}")
+        if status != DESIGN_DECISION:
+            raise AstroError(f"{body_id}: status of a category must be {DESIGN_DECISION}")
+        if body_id in by_id:
+            by_id[body_id]["category"] = {"value": value, "statut": status}
+            found.append(body_id)
+    return found
+
+
 def build(files_directory, epoch, entry, keys):
     """The export as a dictionary, from the entry data and the pinned files."""
     files = Files(files_directory, require(entry, "fichiers", "entry"), keys)
@@ -233,15 +341,25 @@ def build(files_directory, epoch, entry, keys):
     physical_id = require(entry, "noyau_physique", "entry")
     physical = text_kernel.parse(files.content(physical_id)[1].decode("latin-1"))
     julian_date = epoch.toordinal() + 1721424.5
-    bodies = [
-        entry_body(item, files, physical, physical_id, obliquity, julian_date)
-        for item in require(entry, "corps", "entry")
-    ]
-    asteroids = require(entry, "asteroides", "entry")
-    source = require(asteroids, "source", "asteroids")
-    bodies += asteroid_bodies(
-        *files.content(source), source, require(asteroids, "centre", "asteroids"), au_km
-    )
+    context = (physical, physical_id, obliquity, julian_date)
+    items = require(entry, "corps", "entry")
+    bodies = [entry_body(item, files, *context) for item in items]
+    declared = {item["id"]: item for item in items}
+    without_mass = []
+    for group in entry.get("satellites", []):
+        moons, lacking = group_satellites(group, declared, files, context)
+        bodies += moons
+        without_mass += lacking
+    small = require(entry, "petits_corps", "entry")
+    rules = {
+        "centre": require(small, "centre", "small bodies"),
+        "comet_classes": set(small.get("classes_de_comete", [])),
+        "excluded": {str(spkid) for spkid in small.get("ecartes", [])},
+    }
+    for item in require(small, "fichiers", "small bodies"):
+        source = require(item, "source", "small bodies")
+        kind = require(item, "type", source)
+        bodies += small_bodies(*files.content(source), source, kind, rules, au_km)
 
     ids = set()
     for body in bodies:
@@ -252,12 +370,19 @@ def build(files_directory, epoch, entry, keys):
         if "centre" in body and body["centre"] not in ids:
             raise AstroError(f"{body['id']}: unknown central body {body['centre']}")
 
+    selections = {
+        ALL_ORBITS: [b["id"] for b in bodies if "orbit" in b],
+        WITHOUT_MASS: without_mass,
+        CATEGORISED: categorise(bodies, entry.get("compositions", [])),
+    }
     simplifications = []
     for item in require(entry, "provisoire", "entry"):
         name = require(item, "id", "simplification")
         concerned = require(item, "concerne", name)
-        if concerned == ALL_ORBITS:
-            concerned = [b["id"] for b in bodies if "orbit" in b]
+        if isinstance(concerned, str):
+            if concerned not in selections:
+                raise AstroError(f"{name}: unknown selection {concerned!r}")
+            concerned = selections[concerned]
         unknown = sorted(set(concerned) - ids)
         if unknown:
             raise AstroError(f"{name}: unknown body {unknown[0]}")
@@ -268,7 +393,7 @@ def build(files_directory, epoch, entry, keys):
         })
 
     return {
-        "version_format": 1,
+        "version_format": FORMAT_VERSION,
         "sources": files.sources,
         "constantes": published,
         "provisoire": simplifications,

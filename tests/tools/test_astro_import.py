@@ -1,8 +1,9 @@
-"""Acceptance tests AST-T01 to AST-T08 of specs/noyau/import-astronomique.md.
+"""Acceptance tests AST-T01 to AST-T16 of specs/noyau/import-astronomique.md.
 
 Every body and value below is deliberately fictitious.
 """
 
+import collections
 import contextlib
 import copy
 import datetime
@@ -10,11 +11,13 @@ import hashlib
 import io
 import json
 import math
+import mmap
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO / "tools" / "astro"))
@@ -60,24 +63,35 @@ SBDB = {
 }
 
 
+# A segment given by its stored numbers (type 17 holds twelve of them).
+Raw = collections.namedtuple("Raw", "start end values")
+
+
 def spk_bytes(segments, comments=(), kind=2, frame=1):
-    """A little-endian SPK file; segments are (target, center, [(mid, radius, x, y, z)])."""
+    """A little-endian SPK file.
+
+    segments are (target, center, content[, kind]); content is a Raw, or Chebyshev records
+    (mid, radius, *sets) holding 3 coefficient sets (type 2) or 6 (type 3).
+    """
     comment = ("\0".join(comments) + "\0\x04").encode("latin-1")
     comment_records = [comment[at:at + 1000].ljust(1024, b" ")
                        for at in range(0, len(comment), 1000)]
     summary_record = 2 + len(comment_records)
     address = (summary_record + 1) * 1024 // 8 + 1
     summaries, data = b"", b""
-    for target, center, records in segments:
-        size = 2 + 3 * len(records[0][2])
-        values = []
-        for mid, radius, x, y, z in records:
-            values += [mid, radius, *x, *y, *z]
-        start = records[0][0] - records[0][1]
-        end = records[-1][0] + records[-1][1]
-        values += [start, 2 * records[0][1], size, len(records)]
-        summaries += struct.pack("<dd6i", start, end, target, center, frame, kind,
-                                 address, address + len(values) - 1)
+    for target, center, content, *own in segments:
+        if isinstance(content, Raw):
+            start, end, values = content
+        else:
+            size = 2 + sum(len(s) for s in content[0][2:])
+            values = []
+            for mid, radius, *sets in content:
+                values += [mid, radius] + [c for s in sets for c in s]
+            start = content[0][0] - content[0][1]
+            end = content[-1][0] + content[-1][1]
+            values += [start, 2 * content[0][1], size, len(content)]
+        summaries += struct.pack("<dd6i", start, end, target, center, frame,
+                                 own[0] if own else kind, address, address + len(values) - 1)
         data += struct.pack(f"<{len(values)}d", *values)
         address += len(values)
     head = (b"DAF/SPK " + struct.pack("<ii", 2, 6) + b" " * 60
@@ -118,9 +132,12 @@ class Fixture:
             ],
             "provisoire": [{"id": "zed_rule", "remplace_par": "zed", "concerne": "*"}],
             "noyau_physique": "physics",
-            "asteroides": {"source": "rocks", "centre": "zedstar"},
+            "petits_corps": {
+                "centre": "zedstar", "classes_de_comete": ["ZCM"], "ecartes": [],
+                "fichiers": [{"source": "rocks", "type": "asteroid"}],
+            },
             "corps": [
-                {"id": "zedstar", "type": "star", "physical_code": 900},
+                {"id": "zedstar", "type": "star", "physical_code": 900, "mass": ["orbits", "GM9"]},
                 {"id": "zedplanet", "type": "planet", "centre": "zedstar", "physical_code": 909,
                  "orbit": {"file": "orbits", "target": 9, "center": 900,
                            "gm": [["orbits", "GM9"], ["orbits", "901"]]}},
@@ -218,7 +235,7 @@ class Spk(unittest.TestCase):
 
     def test_t02_other_type_frame_or_date_is_refused(self):
         record = [(0.0, 10.0, [1.0, 0.0], [0.0, 0.0], [0.0, 0.0])]
-        for options, date in (({"kind": 3}, 0.0), ({"frame": 17}, 0.0), ({}, 11.0)):
+        for options, date in (({"kind": 9}, 0.0), ({"frame": 17}, 0.0), ({}, 11.0)):
             with self.subTest(options=options, date=date):
                 file = spk.SpkFile(spk_bytes([(9, 0, record)], **options), "zed.bsp")
                 with self.assertRaisesRegex(AstroError, "zed.bsp"):
@@ -312,7 +329,7 @@ class Refusals(ImportCase):
             "status of a constant": ("unknown status",
                                      lambda f: f.entry["constantes"][0].update(statut="ZED")),
             "unknown source": ("unknown source ghost",
-                               lambda f: f.entry["asteroides"].update(source="ghost")),
+                               lambda f: f.entry["petits_corps"]["fichiers"][0].update(source="ghost")),
             "unknown orbit source": ("unknown source ghost",
                                      lambda f: f.entry["corps"][1]["orbit"].update(file="ghost")),
             "key of a file": ("nokey", lambda f: f.entry["fichiers"][0].update(cle="nokey")),
@@ -476,6 +493,274 @@ class TextKernel(ImportCase):
         _, bodies = self.export()
         self.assertEqual(bodies["zedstar"]["rotation"]["period_hours"], 24.0)
         self.assertEqual(bodies["zedplanet"]["rotation"]["period_hours"], -48.0)
+
+
+# AST-T09
+class Type3(unittest.TestCase):
+    def test_t09_position_and_velocity_come_from_their_own_coefficients(self):
+        # At s = 0.5: x = 1 + 2 s = 2 and vx = 7 + 4 s = 9 (not the slope of x).
+        record = (10.0, 10.0, [1.0, 2.0], [3.0, 0.0], [0.0, 4.0],
+                  [7.0, 4.0], [0.0, 2.0], [5.0, 0.0])
+        file = spk.SpkFile(spk_bytes([(9, 0, [record])], kind=3), "zed.bsp")
+        position, velocity = file.relative_state(9, 0, 15.0)
+        self.assertEqual(position, [2.0, 3.0, 2.0])
+        self.assertEqual(velocity, [9.0, 1.0, 5.0])
+
+
+def precessing(a=1000.0, h=0.0, k=0.0, longitude=0.0, p=0.0, q=0.0, apsides=0.0,
+               motion=0.001, node=0.0, ra=1.5 * math.pi, dec=0.5 * math.pi, center=0):
+    """A type 17 file for body 9; the default pole makes the reference frame J2000."""
+    values = [0.0, a, h, k, longitude, p, q, apsides, motion, node, ra, dec]
+    content = Raw(-1.0e6, 1.0e6, values)
+    return spk.SpkFile(spk_bytes([(9, center, content)], kind=17), "zed.bsp")
+
+
+# AST-T10
+class Type17(unittest.TestCase):
+    def check(self, file, et, position, velocity=None, center=0):
+        found_position, found_velocity = file.relative_state(9, center, et)
+        for found, expected in zip(found_position, position):
+            self.assertAlmostEqual(found, expected, delta=1e-6)
+        if velocity is not None:
+            for found, expected in zip(found_velocity, velocity):
+                self.assertAlmostEqual(found, expected, delta=1e-9)
+
+    def test_t10_circle(self):
+        file = precessing()
+        self.check(file, 0.0, [1000.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+        self.check(file, 500.0 * math.pi, [0.0, 1000.0, 0.0], [-1.0, 0.0, 0.0])
+
+    def test_t10_ellipse(self):
+        # e = 0.5 at periapsis: r = 500, speed = n a sqrt((1 + e) / (1 - e)).
+        self.check(precessing(k=0.5), 0.0, [500.0, 0.0, 0.0], [0.0, math.sqrt(3.0), 0.0])
+
+    def test_t10_apsidal_precession(self):
+        file = precessing(k=0.5, apsides=0.0004)
+        speed = 0.6 * math.sqrt(3.0) + 0.0004 * 500.0
+        self.check(file, 0.0, [500.0, 0.0, 0.0], [0.0, speed, 0.0])
+        # One anomalistic turn later the periapsis has turned by 240 degrees.
+        angle = math.radians(240.0)
+        self.check(file, 2.0 * math.pi / 0.0006,
+                   [500.0 * math.cos(angle), 500.0 * math.sin(angle), 0.0],
+                   [-speed * math.sin(angle), speed * math.cos(angle), 0.0])
+
+    def test_t10_inclined_pole(self):
+        self.check(precessing(ra=0.0, dec=0.0), 0.0, [0.0, 1000.0, 0.0], [0.0, 0.0, 1.0])
+
+    def test_t10_nodal_precession(self):
+        # Inclination 90 degrees: after a quarter turn of the node the argument of
+        # latitude (n - node rate) t is three quarters of a turn.
+        file = precessing(q=1.0, node=0.00025)
+        self.check(file, 0.5 * math.pi / 0.00025, [0.0, 0.0, -1000.0])
+
+    def test_t10_velocity_is_the_derivative_of_the_position(self):
+        file = precessing(h=0.2, k=0.3, longitude=1.0, p=0.4, q=-0.3, apsides=0.0002,
+                          node=-0.00015, ra=0.7, dec=1.1)
+        step = 0.01
+        for et in (0.0, 1234.0, -5678.0):
+            _, velocity = file.relative_state(9, 0, et)
+            before, _ = file.relative_state(9, 0, et - step)
+            after, _ = file.relative_state(9, 0, et + step)
+            for found, low, high in zip(velocity, before, after):
+                self.assertAlmostEqual(found, (high - low) / (2 * step), delta=1e-7)
+
+    def test_t10_center_equal_to_the_planet_needs_no_other_segment(self):
+        self.check(precessing(center=900), 0.0, [1000.0, 0.0, 0.0], center=900)
+
+    def test_t10_open_ellipse_is_refused(self):
+        with self.assertRaisesRegex(AstroError, "zed.bsp"):
+            precessing(h=0.8, k=0.7).relative_state(9, 0, 0.0)
+
+
+TABLE = [
+    "     Zedplanet   9     7.0000000000000D+04   16     15    ZEDMODEL",
+    "     S3000_z_4   911   2.0000000000000E+04    1      8    ZEDMODEL",
+    "     Zedmute     912   0.0000000000000E+00    1      8    ZEDMODEL",
+    "     Zedwrnog    913   0.0000000000000E+00    1      8    ZEDMODEL",
+    "     S3000_z_4   911   9.0000000000000E+04    1      8    ZEDMODEL",
+]
+
+
+class SatelliteCase(ImportCase):
+    """A planet of own mass 70000 (code 9) with a group of moons in a second file."""
+
+    def setUp(self):
+        super().setUp()
+        speed = {code: circle(5.0e3, gm)
+                 for code, gm in ((911, 9.0e4), (912, 7.0e4), (913, 7.0e4))}
+        moons = [(code, 9, records) for code, records in speed.items()]
+        moons.append((914, 9, circle(5.0e3, 7.0e4)))
+        # As in the real files, the moons and the planet are given about the barycentre.
+        at_centre = [(EPOCH_ET, 1000.0, [0.0, 0.0], [0.0, 0.0], [0.0, 0.0])]
+        self.fixture.contents["moons.bsp"] = spk_bytes(
+            [(9, 900, circle(1.0e6, GM)), (909, 9, at_centre)] + moons, TABLE
+        )
+        planet = self.fixture.entry["corps"][1]
+        planet["mass"] = ["moons.bsp", "9"]
+        self.group = {"fichier": "moons.bsp", "centre": "zedplanet",
+                      "codes": [911, 912, 913, 914],
+                      "noms": {"913": "Zedwrong", "914": "S/3000 Z 9"}}
+        self.fixture.entry["satellites"] = [self.group]
+        self.fixture.entry["provisoire"].append({
+            "id": "zed_mass", "remplace_par": "zed", "concerne": "satellites_without_mass",
+        })
+        self.fixture.prepare()
+
+
+# AST-T11 AST-T12
+class Satellites(SatelliteCase):
+    def test_t11_tables_give_names_and_masses_and_the_first_row_wins(self):
+        _, bodies = self.export()
+        self.assertEqual(bodies["sat-911"]["gm"], {"km3_s2": 20000.0, "source": "moons.bsp"})
+        self.assertNotIn("gm", bodies["sat-912"])
+        self.assertNotIn("gm", bodies["sat-914"])
+        # The orbit of 911 uses planet 70000 plus its own 20000; 912 the planet alone.
+        for body_id in ("sat-911", "sat-912"):
+            self.assertAlmostEqual(bodies[body_id]["orbit"]["a_km"], 5.0e3, delta=1e-6)
+            self.assertAlmostEqual(bodies[body_id]["orbit"]["e"], 0.0, delta=1e-9)
+
+    def test_t11_moons_without_mass_are_listed(self):
+        document, _ = self.export()
+        listed = {p["id"]: p["concerne"] for p in document["provisoire"]}
+        self.assertEqual(listed["zed_mass"], ["sat-912", "sat-913", "sat-914"])
+
+    def test_t12_each_code_gives_a_named_satellite(self):
+        _, bodies = self.export()
+        found = {i: b["name"] for i, b in bodies.items() if i.startswith("sat-")}
+        self.assertEqual(found, {"sat-911": "S/3000 Z 4", "sat-912": "Zedmute",
+                                 "sat-913": "Zedwrong", "sat-914": "S/3000 Z 9"})
+        self.assertEqual(bodies["sat-911"]["type"], "satellite")
+        self.assertEqual(bodies["sat-911"]["centre"], "zedplanet")
+        self.assertEqual(bodies["sat-911"]["orbit"]["source"], "moons.bsp")
+
+    def test_t12_provisional_designations_take_their_usual_form(self):
+        for raw, expected in (("S2011_j4", "S/2011 J 4"), ("S2004_s54", "S/2004 S 54"),
+                              ("S/2009_s_2", "S/2009 S 2"), ("S2025_u1", "S/2025 U 1"),
+                              ("S2004_s07", "S/2004 S 7"),
+                              ("Himalia", "Himalia"), ("S2011", "S2011")):
+            self.assertEqual(astro.usual_name(raw), expected)
+
+    def test_t12_absent_repeated_or_unnamed_code_is_refused(self):
+        cases = {
+            "body code 999 absent": lambda g: g["codes"].append(999),
+            "sat-911: identifier used twice": lambda g: g["codes"].append(911),
+            "sat-914: missing name": lambda g: g["noms"].pop("914"),
+            "unknown central body": lambda g: g.update(centre="ghost"),
+            "zedstar: missing field physical_code": lambda g: None,
+        }
+        for expected, change in cases.items():
+            with self.subTest(expected):
+                saved = copy.deepcopy(self.fixture.entry)
+                group = self.fixture.entry["satellites"][0]
+                change(group)
+                if expected.startswith("zedstar"):
+                    group.update(centre="zedstar")
+                    del self.fixture.entry["corps"][0]["physical_code"]
+                self.assert_refused(expected)
+                self.fixture.entry = saved
+
+
+# AST-T13
+class SmallBodies(ImportCase):
+    def setUp(self):
+        super().setUp()
+        rocks = self.fixture.contents["rocks"]
+        rocks["fields"] = rocks["fields"] + ["class", "GM"]
+        rocks["data"] = [row + extra for row, extra in
+                         zip(rocks["data"], (["ZAB", "0.5"], ["ZCM", None]))]
+        far = copy.deepcopy(rocks)
+        far["data"][0][0], far["data"][1][0] = 8001, 8002
+        far["data"][1][16] = "ZAB"
+        self.fixture.contents["far"] = far
+        small = self.fixture.entry["petits_corps"]
+        small["fichiers"].append({"source": "far", "type": "jupiter_trojan"})
+        small["ecartes"] = [8002]
+        self.fixture.prepare()
+
+    def test_t13_type_comes_from_the_file_or_the_comet_class(self):
+        _, bodies = self.export()
+        found = {i: b["type"] for i, b in bodies.items() if "-" in i}
+        self.assertEqual(found, {"ast-7001": "asteroid", "com-7002": "comet",
+                                 "ast-8001": "jupiter_trojan"})
+
+    def test_t13_excluded_identifier_is_not_taken(self):
+        _, bodies = self.export()
+        self.assertNotIn("ast-8002", bodies)
+
+    # AST-T14
+    def test_t14_exported_mass_is_the_body_alone(self):
+        document, bodies = self.export()
+        self.assertEqual(document["version_format"], 2)
+        self.assertEqual(bodies["ast-7001"]["gm"], {"km3_s2": 0.5, "source": "rocks"})
+        self.assertNotIn("gm", bodies["com-7002"])
+        self.assertEqual(bodies["zedstar"]["gm"], {"km3_s2": 60000.0, "source": "orbits"})
+        # The planet's orbit uses two parameters; no mass is declared for the planet.
+        self.assertNotIn("gm", bodies["zedplanet"])
+
+    def test_t14_declared_mass_absent_from_the_file_is_refused(self):
+        self.fixture.entry["corps"][0]["mass"] = ["orbits", "955"]
+        self.assert_refused("955")
+
+
+# AST-T15
+class Categories(ImportCase):
+    def categorise(self, *items):
+        self.fixture.entry["compositions"] = list(items)
+        self.fixture.entry["provisoire"].append(
+            {"id": "zed_category", "remplace_par": "zed", "concerne": "categorised"}
+        )
+
+    def item(self, body_id, **changes):
+        return {"id": body_id, "categorie": "icy",
+                "statut": "DÉCISION DE CONCEPTION", **changes}
+
+    def test_t15_categorised_bodies_carry_their_status_and_are_listed(self):
+        self.categorise(self.item("zedplanet"), self.item("ast-7001"), self.item("ghost"))
+        document, bodies = self.export()
+        self.assertEqual(bodies["zedplanet"]["category"],
+                         {"value": "icy", "statut": "DÉCISION DE CONCEPTION"})
+        self.assertNotIn("category", bodies["zedstar"])
+        self.assertNotIn("ghost", bodies)
+        listed = {p["id"]: p["concerne"] for p in document["provisoire"]}
+        self.assertEqual(listed["zed_category"], ["ast-7001", "zedplanet"])
+
+    def test_t15_unknown_category_or_missing_status_is_refused(self):
+        cases = {
+            "unknown category": [self.item("zedplanet", categorie="wooden")],
+            "missing field statut": [self.item("zedplanet", statut="")],
+            "status of a category": [self.item("zedplanet", statut="RÉEL")],
+            "declared twice": [self.item("zedplanet"), self.item("zedplanet")],
+        }
+        for expected, items in cases.items():
+            with self.subTest(expected):
+                saved = copy.deepcopy(self.fixture.entry)
+                self.categorise(*items)
+                self.assert_refused(expected)
+                self.fixture.entry = saved
+
+
+# AST-T16
+class LargeFiles(ImportCase):
+    def test_t16_orbit_files_are_mapped_and_hashed_in_parts(self):
+        self.fixture.contents["big.bsp"] = self.fixture.contents.pop("orbits")
+        self.fixture.entry["corps"][1]["orbit"].update(
+            file="big.bsp", gm=[["big.bsp", "GM9"], ["big.bsp", "901"]])
+        self.fixture.entry["corps"][0]["mass"] = ["big.bsp", "GM9"]
+        self.fixture.prepare()
+        read_whole = Path.read_bytes
+
+        def guarded(path):
+            self.assertNotEqual(path.suffix, ".bsp", "an orbit file was read in one block")
+            return read_whole(path)
+
+        keys = {"zedkey"}
+        with mock.patch.object(Path, "read_bytes", guarded), \
+                mock.patch.object(astro, "CHUNK", 7):
+            files = astro.Files(self.fixture.files, self.fixture.entry["fichiers"], keys)
+            self.assertIsInstance(files.spk("big.bsp").data, mmap.mmap)
+            self.export()
+        pinned = hashlib.sha256((self.fixture.files / "big.bsp").read_bytes()).hexdigest()
+        self.assertIn(pinned, [s["sha256"] for s in files.sources])
 
 
 if __name__ == "__main__":

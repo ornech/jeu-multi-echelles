@@ -127,7 +127,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-passe-detruit.md | Une règle qui réclame un passé que la conservation a pu détruire est refusée ; la suppression rend un résumé des faits non gardés (modifie les séries des règles) | acceptée |
 | 2026-11-28-cadrage-du-transport.md | Transport : carburant compté avec plein provisoire, caissons standardisés, seconde station complète, positions orbitales calculées et traitées avant le transport | acceptée |
 | 2026-11-28-correction-duree-terre-lune.md | Durée Terre–Lune à 1 g : environ 3 h 30 et non 6,6 min (modifie acceleration-des-vaisseaux à l'acceptation) | acceptée |
-| 2026-11-28-complements-de-l-export-astronomique.md | Export astronomique : géocroiseurs, troyens et transneptuniens avec un seuil par famille, paramètre gravitationnel, catégorie de composition (modifie donnees-astronomiques à l'acceptation) | acceptée |
+| 2026-11-28-complements-de-l-export-astronomique.md | Export astronomique : géocroiseurs, troyens et transneptuniens avec un seuil par famille, paramètre gravitationnel, catégorie de composition (modifie donnees-astronomiques à l'acceptation) | acceptée, modifiée par 2026-11-28-cometes-et-pluton.md |
 | 2026-11-28-duree-de-trajet-dans-le-noyau.md | La durée d'un trajet est un calcul du noyau, pas une règle de regles/ (précise la constitution, R3) | acceptée |
 | 2026-11-28-orbites-derivees-au-depot.md | Orbites de Phobos et Deimos admises dans le dépôt privé (modifie donnees-astronomiques, §5, à l'acceptation) | acceptée |
 | 2026-11-28-choix-du-transport.md | Cargaison en caissons numérotés, service de ravitaillement par un cargo de PNJ, comptoir de Stickney sur Phobos | acceptée, modifiée par 2026-11-28-achats-en-credits.md |
@@ -135,3 +135,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-vol-carburant-et-panne.md | Carburant brûlé au fil du vol, panne sèche et dérive, secours payant spécifié avec la navigation | acceptée |
 | 2026-11-28-arrivee-et-amarrage.md | Destination programmée, arrivée et amarrage automatique | acceptée |
 | 2026-11-28-approche-et-controle-de-station.md | Contrôle de station : docks, séquence d'approche et d'amarrage, distances | proposée |
+| 2026-11-28-cometes-et-pluton.md | Export astronomique : comètes gardées parmi les géocroiseurs avec leur type ; Pluton tiré des fichiers locaux (modifie complements-de-l-export à l'acceptation) | acceptée |

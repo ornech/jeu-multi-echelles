@@ -1,7 +1,7 @@
 # Décision : compléments de l'export astronomique (petits corps, paramètres gravitationnels, composition)
 
 - **Date** : 2026-11-28
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par 2026-11-28-cometes-et-pluton.md (JF, 2026-11-28)
 - **Origine** : demande de JF du 2026-11-28 (éléments manquants dans l'export), puis questions fermées ; rédaction de Claude
 - **Modifie** : `2026-11-26-donnees-astronomiques-de-reference.md` (§1 : exclusion des géocroiseurs, troyens et objets transneptuniens ; §2 : masse et composition), à l'acceptation
 - **Concerne** : `2026-11-26-carte-tous-les-satellites.md` ; `specs/noyau/import-astronomique.md`

@@ -559,6 +559,13 @@ Statut : provisoire, introduits avec `specs/noyau/import-astronomique.md`. Outil
 | fichier d'entrée de l'import (fichiers, constantes, simplifications, corps) | `entry file` |
 | trajectoire binaire SPICE (fichier `.bsp`) et l'un de ses segments | `SPK`, `segment` |
 | fichier texte d'affectations SPICE (`.tpc`) | `text kernel` |
+| géocroiseur (astéroïde dont l'orbite approche celle de la Terre) | `near-Earth asteroid` |
+| troyen de Jupiter (astéroïde qui partage l'orbite de Jupiter) | `Jupiter trojan` |
+| objet transneptunien (corps au-delà de Neptune) | `trans-Neptunian object` |
+| comète (petit corps que la base classe comme tel) | `comet` |
+| groupe de satellites (lunes lues dans un même fichier, autour d'une planète) | `satellite group` |
+| désignation provisoire (nom d'attente d'une lune, tel que « S/2011 J 4 ») | `provisional designation` |
+| catégorie de composition (ce qui domine la surface et les couches externes d'un corps) | `composition category` |
 
 ## Positions orbitales
 

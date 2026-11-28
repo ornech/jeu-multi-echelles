@@ -42,6 +42,9 @@ msgstr "Phobos"
 msgid "body.deimos"
 msgstr "Deimos"
 
+msgid "body.pluto"
+msgstr "Pluton"
+
 msgid "type.star"
 msgstr "étoile"
 
@@ -188,6 +191,12 @@ msgstr "Position par une orbite à deux corps"
 
 msgid "simplification.planet_at_system_barycentre"
 msgstr "Planète placée sur l'orbite du barycentre de son système"
+
+msgid "simplification.satellite_mass_neglected"
+msgstr "Masse du satellite négligée dans le calcul de son orbite"
+
+msgid "simplification.simple_composition_category"
+msgstr "Composition résumée par une seule catégorie"
 
 msgid "value.absent"
 msgstr "absente"
