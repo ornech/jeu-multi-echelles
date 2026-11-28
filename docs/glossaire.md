@@ -552,13 +552,25 @@ Statut : provisoire, introduits avec `specs/noyau/import-astronomique.md`. Outil
 
 | Français | Anglais |
 | --- | --- |
-| corps céleste (étoile, planète, satellite ou astéroïde de la carte) | `body` |
+| corps céleste (étoile, planète, satellite ou astéroïde de la carte ; dans le noyau, corps central ou corps en orbite) | `body` |
 | éléments orbitaux (forme, orientation et position sur une orbite elliptique, mouvement moyen) | `orbital elements` |
 | époque (date à laquelle les éléments orbitaux sont donnés) | `epoch` |
 | export de la carte (fichier JSON lu par la carte) | `map export` |
 | fichier d'entrée de l'import (fichiers, constantes, simplifications, corps) | `entry file` |
 | trajectoire binaire SPICE (fichier `.bsp`) et l'un de ses segments | `SPK`, `segment` |
 | fichier texte d'affectations SPICE (`.tpc`) | `text kernel` |
+
+## Positions orbitales
+
+Statut : provisoire, introduits avec `specs/noyau/positions-orbitales.md` (validée par JF le 2026-11-28).
+
+| Français | Anglais |
+| --- | --- |
+| corps central (sans orbite, centre des orbites de ses lunes) | `central body` |
+| orbite circulaire (rayon, mouvement moyen, phase initiale) | `circular orbit` |
+| rattachement d'un lieu à un corps | `place attachment` |
+| point du plan commun (position d'un corps à un instant) | `orbital point` |
+| estimation de trajet (durée, heure d'arrivée, longueur) | `travel estimate` |
 
 ## Affichage de la carte
 

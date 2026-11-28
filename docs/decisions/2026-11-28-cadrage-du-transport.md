@@ -26,7 +26,7 @@
 4. Les caissons ouvrent la vue « cargaison » du modèle de données, à établir par questions fermées.
 5. Chaque station doit être rattachée à un corps ou à une orbite : le monde de référence ne donne aujourd'hui aucune position.
 6. Le cercle est une simplification provisoire, à remplacer par l'orbite à deux corps (ellipse). Excentricités de l'export : 0,015 pour Phobos, 0,0002 pour Deimos.
-7. D'après l'export, avec des orbites circulaires et à 1 g en ligne droite : trajet de 40 à 61 minutes du monde ; la même géométrie revient toutes les 10 h 15 environ. Pendant un trajet, Phobos parcourt 31 à 47° de son orbite et Deimos 8 à 12° : la position à l'arrivée compte.
+7. D'après l'export, avec des orbites circulaires et à 1 g en ligne droite : trajet de 40 à 61 minutes du monde ; la même géométrie revient toutes les 10 h 15 environ. Pendant un trajet, Phobos parcourt 31 à 48° de son orbite et Deimos 8 à 12° : la position à l'arrivée compte.
 8. La ligne droite traverse Mars quand les lunes sont écartées de plus de 150°, environ un sixième du temps. Simplification provisoire, à remplacer par le contournement de la planète.
 
 ## 3. Calibrage du vaisseau (proposition de Claude)

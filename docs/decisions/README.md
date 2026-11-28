@@ -128,3 +128,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-cadrage-du-transport.md | Transport : carburant compté avec plein provisoire, caissons standardisés, seconde station complète, positions orbitales calculées et traitées avant le transport | proposée |
 | 2026-11-28-correction-duree-terre-lune.md | Durée Terre–Lune à 1 g : environ 3 h 30 et non 6,6 min (modifie acceleration-des-vaisseaux à l'acceptation) | proposée |
 | 2026-11-28-complements-de-l-export-astronomique.md | Export astronomique : géocroiseurs, troyens et transneptuniens avec un seuil par famille, paramètre gravitationnel, catégorie de composition (modifie donnees-astronomiques à l'acceptation) | proposée |
+| 2026-11-28-duree-de-trajet-dans-le-noyau.md | La durée d'un trajet est un calcul du noyau, pas une règle de regles/ (précise la constitution, R3) | proposée |
+| 2026-11-28-orbites-derivees-au-depot.md | Orbites de Phobos et Deimos admises dans le dépôt privé (modifie donnees-astronomiques, §5, à l'acceptation) | proposée |
