@@ -18,7 +18,7 @@ Les compléments sont menés en parallèle du module en cours, pour la carte seu
 | lunes de Jupiter, Saturne, Uranus et Neptune | `2026-11-26-carte-tous-les-satellites.md`, retenue telle quelle |
 | petits corps | ajout des géocroiseurs, des troyens de Jupiter et des objets transneptuniens ; un critère par famille (§3) ; celui de la ceinture principale ne change pas |
 | masse | paramètre gravitationnel (GM) publié, en km³/s², de la planète seule pour une planète à lunes ; aucune masse en kilogrammes n'est calculée ; valeur absente laissée absente |
-| composition | catégorie simple par corps (par exemple rocheux, glacé, gazeux), saisie, statut DÉCISION DE CONCEPTION ; la classe spectrale et l'albédo des astéroïdes restent repris de la base |
+| composition | une catégorie par corps majeur (§4), saisie, statut DÉCISION DE CONCEPTION ; la classe spectrale et l'albédo des astéroïdes restent repris de la base |
 
 Les réserves exploitables restent des valeurs du jeu.
 
@@ -28,37 +28,54 @@ Les réserves exploitables restent des valeurs du jeu.
 | --- | --- | --- | --- | --- |
 | géocroiseurs | 43 403 | 1 266 | diamètre connu supérieur à 1 km | 422 |
 | troyens de Jupiter | 16 692 | 1 879 | diamètre connu supérieur à 100 km | 17 |
-| transneptuniens | 8 429 | 13 | ouvert : 5 dépassent 100 km, 10 dépassent 10 km | — |
+| transneptuniens | 8 429 | 13 | magnitude absolue (H) inférieure à un seuil, à fixer après comptage | — |
 
 Comptage du 2026-11-28 [@jplsbdbqueryapi]. La liste résulte du critère à la date d'extraction ; la copie datée la fige.
 
 Les fichiers locaux actuels donnent le GM de la Terre seule et de la Lune, mais seulement celui du système pour les planètes géantes : leur GM propre reste à trouver dans les fichiers de lunes à télécharger.
 
-## 4. Simplification (proposition de Claude)
+## 4. Composition (choix de JF)
+
+- Cinq catégories : rocheux, métallique, glacé, géante gazeuse, géante de glaces.
+- Critère : la catégorie décrit ce qui domine la surface et les couches externes.
+- Valeurs proposées par Claude à partir de ses connaissances générales, sans source, validées par JF le 2026-11-28 ; statut DÉCISION DE CONCEPTION.
+- Les autres corps restent sans catégorie, le Soleil compris.
+
+| Catégorie | Corps |
+| --- | --- |
+| rocheux | Mercure, Vénus, Terre, Mars ; Lune, Phobos, Deimos, Io ; Cérès, Vesta |
+| métallique | Psyché (nature encore discutée) |
+| glacé | Europe, Ganymède, Callisto ; Mimas, Encelade, Téthys, Dioné, Rhéa, Titan, Japet ; Miranda, Ariel, Umbriel, Titania, Obéron ; Triton ; Pluton, Éris, Haumea, Makémaké |
+| géante gazeuse | Jupiter, Saturne |
+| géante de glaces | Uranus, Neptune |
+
+Un corps de ce tableau n'est décrit que s'il figure dans l'export.
+
+## 5. Simplification (proposition de Claude)
 
 | Simplification provisoire | Phénomène qui la remplacera |
 | --- | --- |
 | `simple_composition_category` : un corps est décrit par une seule catégorie | composition tirée de sources, par constituant |
 
-## 5. Avantages et coûts
+## 6. Avantages et coûts
 
 | Avantage | Coût ou piège |
 | --- | --- |
 | carte plus complète | nouveaux fichiers à télécharger et à figer |
 | GM repris sans conversion ni constante ajoutée | souvent absent pour les petits corps |
-| composition disponible sans recherche | trop grossière pour une règle d'extraction ; saisie lourde pour les nombreuses petites lunes |
+| composition disponible sans recherche | trop grossière pour une règle d'extraction ; seuls les corps majeurs sont décrits |
 | seuil adapté à chaque famille | diamètre inconnu pour une partie des corps, donc écartés par tout seuil |
 
-## 6. Points ouverts
+## 7. Points ouverts
 
 | Point | Bloque |
 | --- | --- |
-| critère des transneptuniens | la liste de cette famille |
+| seuil de magnitude absolue des transneptuniens | la liste de cette famille |
+| Pluton : orbite et rayon tirés des fichiers locaux ou de la base | la spécification d'import |
 | centaures (entre Jupiter et Neptune) : non demandés | rien tant qu'ils restent exclus |
-| liste des catégories de composition, corps à décrire, auteur de la saisie | le champ composition |
 | GM propre des planètes géantes : présence dans les fichiers de lunes à vérifier | ce champ pour ces planètes |
 
-## 7. À faire à l'acceptation
+## 8. À faire à l'acceptation
 
 La ligne Statut de la décision modifiée renvoie à ce fichier.
 
