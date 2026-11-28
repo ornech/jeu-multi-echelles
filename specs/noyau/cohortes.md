@@ -145,7 +145,7 @@ Réponses de JF du 2026-11-27 : le joueur n'accède jamais aux données d'une co
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| CH-T01 | section 3.1 | Le monde de référence se charge avec l'organisation de test, deux catégories et deux cohortes, et la première échéance de B1 porte 57 000. | exemple |
+| CH-T01 | section 3.1 | Le monde de référence se charge avec l'organisation de test, deux catégories, deux cohortes à B1 et deux à la colonie, et la première échéance de B1 porte 57 000. | exemple |
 | CH-T02 | CH-I1 | Après une suite de mouvements, acceptés et refusés, le total suit les entrées et les sorties. | propriété |
 | CH-T03 | CH-I3 | Le rejeu et l'instantané redonnent les mêmes effectifs et la même empreinte. | métamorphique |
 | CH-T04 | section 3.1 | La base et les fichiers donnent les mêmes octets de FactLog. | propriété |

@@ -450,6 +450,9 @@ msgstr "Textile"
 msgid "good.sugar"
 msgstr "Sucre"
 
+msgid "good.metal"
+msgstr "Métaux"
+
 msgid "population.worker"
 msgstr "Ouvriers"
 
@@ -552,11 +555,20 @@ msgstr "monde"
 msgid "fact_category.cargo"
 msgstr "cargaison"
 
+msgid "fact_category.supply"
+msgstr "ravitaillement"
+
 msgid "fact.asteroid.defined"
 msgstr "astéroïde défini"
 
 msgid "fact.cargo.container.declared"
 msgstr "caisson déclaré"
+
+msgid "fact.cargo.container.purchased"
+msgstr "caisson acheté"
+
+msgid "fact.cargo.container.unloaded"
+msgstr "caisson déchargé"
 
 msgid "fact.catalog.property.defined"
 msgstr "propriété définie"
@@ -692,6 +704,33 @@ msgstr "règle définie"
 
 msgid "fact.space.body.defined"
 msgstr "corps spatial défini"
+
+msgid "fact.supply.call.assessed"
+msgstr "escale évaluée"
+
+msgid "fact.supply.call.due"
+msgstr "échéance d'escale"
+
+msgid "fact.supply.container.assessed"
+msgstr "manutention évaluée"
+
+msgid "fact.supply.container.due"
+msgstr "échéance de manutention"
+
+msgid "fact.supply.service.declared"
+msgstr "service de ravitaillement déclaré"
+
+msgid "fact.vessel.destination.programmed"
+msgstr "destination programmée"
+
+msgid "fact.vessel.docking.completed"
+msgstr "amarrage effectué"
+
+msgid "fact.vessel.flight.arrived"
+msgstr "vaisseau arrivé"
+
+msgid "fact.vessel.refuel.completed"
+msgstr "plein effectué"
 
 msgid "fact.vessel.registration.completed"
 msgstr "vaisseau immatriculé"

@@ -77,6 +77,13 @@ DÉCLARER	statut			association_attribute	False			DÉCLARER
 DÉCLARER	source			association_attribute	False			DÉCLARER		
 DÉCLARER	provisoire			association_attribute	False			DÉCLARER		
 DÉCLARER	remplacé par			association_attribute	False			DÉCLARER		
+DESSERVIR	id vaisseau	!		primary_foreign_key	True	VAISSEAU	VAISSEAU	DESSERVIR		
+DESSERVIR	id lieu	!		primary_foreign_key	True	LIEU	LIEU	DESSERVIR		premier lieu
+DESSERVIR	id lieu	!		primary_foreign_key	True	LIEU	LIEU	DESSERVIR		second lieu
+DESSERVIR	accélération			association_attribute	False			DESSERVIR		
+DESSERVIR	durée par caisson			association_attribute	False			DESSERVIR		
+DESSERVIR	statut			association_attribute	False			DESSERVIR		
+DESSERVIR	source			association_attribute	False			DESSERVIR		
 EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
 EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
 EMPORTER	quantité			association_attribute	False			EMPORTER		

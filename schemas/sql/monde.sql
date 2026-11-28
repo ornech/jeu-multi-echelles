@@ -535,6 +535,24 @@ create table monde."segment_trajectoire" (
   unique ("rang")
 );
 
+create table monde."service_de_ravitaillement" (
+  "rang" bigint not null check ("rang" >= 0),
+  "vaisseau" bigint not null check ("vaisseau" >= 0),
+  "premier_lieu" bigint not null check ("premier_lieu" >= 0),
+  "second_lieu" bigint not null check ("second_lieu" >= 0),
+  "acceleration" bigint not null check ("acceleration" >= 0),
+  "duree_par_caisson" bigint not null check ("duree_par_caisson" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("vaisseau", "premier_lieu", "second_lieu"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("vaisseau"),
+  check ("premier_lieu" <> "second_lieu"),
+  check ("acceleration" > 0),
+  check ("duree_par_caisson" > 0)
+);
+
 create table monde."source_de_pieces" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -873,6 +891,15 @@ alter table monde."segment_trajectoire" add foreign key ("en_vol")
 
 alter table monde."segment_trajectoire" add foreign key ("suivre")
   references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."service_de_ravitaillement" add foreign key ("vaisseau")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."service_de_ravitaillement" add foreign key ("premier_lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."service_de_ravitaillement" add foreign key ("second_lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."source_de_pieces" add foreign key ("approvisionner")
   references monde."valeur_sourcee" ("id") deferrable initially deferred;

@@ -1,8 +1,9 @@
 //! Technical guarantees of the prehistory launcher
 //! (`specs/noyau/prehistoire-histoire-et-carte.md`, section 6, PH-T01 to PH-T06 and PH-T13) and
 //! of the vessels it writes (`specs/noyau/carte-tableau-de-bord.md`, TB-T01 and TB-T09).
-//! The fictional world is the reference world with a second station, a shortage of sugar and a
-//! purchase, then a flight, a refuelling and an unloading; its values are those of the tests.
+//! The fictional world is the reference world without its supply service and with a station of
+//! its own, a shortage of sugar and a purchase, then a flight, a refuelling and an unloading;
+//! its values are those of the tests.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Deref;
@@ -18,8 +19,9 @@ use serde_json::{Value, json};
 const WEEK_MS: u64 = 604_800_000;
 const WEEK: u64 = 10_080;
 const TICK_MS: u64 = 60_000;
-/// The station of the reference world and the one the tests add.
+/// The two stations of the reference world and the one the tests add.
 const FIRST: i64 = 1;
+const COLONY: i64 = 42;
 const SECOND: i64 = 900;
 const DATA_DIRECTORIES: [&str; 6] = [
     "data/catalogue",
@@ -130,10 +132,11 @@ fn time(value: &Value) -> u64 {
     value["t_ms"].as_u64().expect("a time")
 }
 
-/// The reference world with a station that has a line and an account, and no more sugar
-/// production in the first one.
+/// The reference world with a station that has a line and an account, no more sugar production
+/// in the first one, and no supply service: only the injected facts move goods.
 fn fictional_data(root: &Path) {
     copy_data(root);
+    change_rows(root, "service_de_ravitaillement.json", |rows| rows.clear());
     change_rows(root, "lieu.json", |rows| {
         let mut place = rows[0].clone();
         place["id"] = json!(SECOND);
@@ -184,11 +187,11 @@ fn ph_t01_the_command_writes_a_history_of_the_requested_duration() {
     let long = read(&root.join("data/astronomy/map_history.json"));
     assert_eq!(int(&long, "version_format"), 2);
     assert_eq!(long["fin_ms"], json!(520 * WEEK_MS));
-    assert_eq!(array(&long, "stations").len(), 1);
+    assert_eq!(array(&long, "stations").len(), 2);
     for series in array(&long, "marches") {
-        let points = array(series, "points");
-        assert_eq!(points.len(), 521);
-        assert_eq!(time(&points[520]), 520 * WEEK_MS);
+        // A point at each deadline; goods bought and unloaded add their own.
+        let times: BTreeSet<u64> = array(series, "points").iter().map(time).collect();
+        assert!((0..=520).all(|week| times.contains(&(week * WEEK_MS))));
     }
     let out = root.join("short.json");
     let out_text = out.to_str().expect("a text path");
@@ -306,6 +309,10 @@ impl Recount {
                 *self.balances.get_mut(&int(f, "seller")).expect("a seller") += quantity * price;
                 let key = (int(f, "seller"), int(f, "good"));
                 self.lines.get_mut(&key).expect("a line").0 -= quantity;
+            }
+            "cargo.container.unloaded" => {
+                let key = (int(f, "station"), int(f, "good"));
+                self.lines.get_mut(&key).expect("a line").0 += int(f, "quantity");
             }
             _ => {}
         }
@@ -441,6 +448,7 @@ fn ph_t04_every_fact_appears_once_in_order_with_its_station() {
         .collect();
     let mut seen: BTreeMap<&str, BTreeSet<Option<i64>>> = BTreeMap::new();
     let mut market_chain: BTreeMap<&str, i64> = BTreeMap::new();
+    let mut population_chain: BTreeMap<&str, i64> = BTreeMap::new();
     for (entry, fact) in written.iter().zip(&facts) {
         assert_eq!(entry["type"], json!(fact.fact_type()));
         assert_eq!(time(entry), fact.tick() * TICK_MS);
@@ -456,18 +464,20 @@ fn ph_t04_every_fact_appears_once_in_order_with_its_station() {
             assert_eq!(station, Some(expected), "{}", fact.id());
             market_chain.insert(fact.id(), expected);
         }
+        // A population fact names its cohort or its station, or answers a fact that does.
         if fact.fact_type().starts_with("cohort.") {
-            let expected = fields["cohort"]
-                .as_i64()
-                .map(|cohort| cohorts[&cohort])
-                .unwrap_or(FIRST);
+            let named = fields["cohort"].as_i64().map(|cohort| cohorts[&cohort]);
+            let expected = named
+                .or_else(|| fields["station"].as_i64())
+                .unwrap_or_else(|| population_chain[fact.causation().expect("a cause")]);
             assert_eq!(station, Some(expected), "{}", fact.id());
+            population_chain.insert(fact.id(), expected);
         }
     }
-    // Both stations, a purchase at the seller's, and facts that concern none.
+    // Every station, a purchase at the seller's, and facts that concern none.
     assert_eq!(
         seen["market.price.assessed"],
-        BTreeSet::from([Some(FIRST), Some(SECOND)])
+        BTreeSet::from([Some(FIRST), Some(COLONY), Some(SECOND)])
     );
     assert_eq!(
         seen["cargo.container.purchased"],
@@ -480,6 +490,7 @@ fn ph_t04_every_fact_appears_once_in_order_with_its_station() {
         array(&document, "stations"),
         &vec![
             json!({"id": FIRST, "nom": "Relais des Quais"}),
+            json!({"id": COLONY, "nom": "Les Serres d'Utopia"}),
             json!({"id": SECOND, "nom": "Quai d'essai"}),
         ]
     );
@@ -827,7 +838,7 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
     let document = built(&kernel, end * TICK_MS);
 
     let vessels = array(&document, "vaisseaux");
-    assert_eq!(vessels.len(), 1);
+    assert_eq!(vessels.len(), 2);
     let found = &vessels[0];
     assert_eq!(int(found, "id"), VESSEL);
     let id = kernel::EntityId(VESSEL.unsigned_abs());

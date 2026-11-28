@@ -13,6 +13,7 @@ Compléments aux règles de la section 3.2 (écarts signalés à JF) :
   tables renommées (TABLE_NAMES) sont les écarts demandés par `specs/noyau/cohortes.md` ;
 - chaque schéma porte `x-references` (colonne → table visée) et `x-unique` (colonnes uniques), lus par le chargeur, et
   `x-primary-key` (colonnes de la clé primaire), lu par `tools/build_world_sql.py` ;
+- la note d'une patte du MCD nomme sa colonne dans une clé composite (`premier_lieu`, `second_lieu`) ;
 - les contraintes de `specs/noyau/controles-des-donnees-du-monde.md` (section 3.1) sont déclarées ici seulement
   (CONSTRAINTS) et écrites dans `x-constraints`, que lisent le chargeur et `tools/build_world_sql.py` ;
 - les unités attendues (section 3.5 de la même spécification) sont déclarées de même (CITED_UNITS) et écrites dans
@@ -46,6 +47,8 @@ INTEGER_ATTRIBUTES = {
     ("OUVRIR_CAISSE", "solde initial"),
     ("LIMITE_DE_VOL", "accélération maximale"),
     ("REMPLIR_AU_DÉPART", "quantité"),
+    ("DESSERVIR", "accélération"),
+    ("DESSERVIR", "durée par caisson"),
     ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
@@ -100,6 +103,7 @@ NAME_REFERENCES = {
 # Tables dont le fichier ne porte pas le nom de la relation du MLD.
 TABLE_NAMES = {
     "CONSOMMER": "consommation_par_habitant", "OUVRIR_CAISSE": "caisse", "REMPLIR_AU_DÉPART": "plein_initial",
+    "DESSERVIR": "service_de_ravitaillement",
 }
 
 # Statuts d'une valeur du monde (CLAUDE.md).
@@ -235,6 +239,14 @@ CONSTRAINTS = {
     "unite": [*required("designation", "decimales"), SOURCED, bound("at_most", "decimales", 18)],
     "limite_de_vol": [*required("acceleration_maximale"), SOURCED, bound("greater_than", "acceleration_maximale", 0)],
     "plein_initial": [*required("quantite"), SOURCED, columns_rule("unique", "vaisseau")],
+    "service_de_ravitaillement": [
+        *required("acceleration", "duree_par_caisson"),
+        SOURCED,
+        columns_rule("unique", "vaisseau"),
+        pair("differs", "premier_lieu", "second_lieu"),
+        bound("greater_than", "acceleration", 0),
+        bound("greater_than", "duree_par_caisson", 0),
+    ],
     "valeur_sourcee": [*required("valeur", "unite"), SOURCED],
     "version_de_modele_de_robot": [
         *required("numero_de_version"), columns_rule("unique", "versionner", "numero_de_version"),
@@ -316,7 +328,8 @@ def build_schema(table, rows):
             primary.append("id")
         elif nature == "primary_foreign_key":
             target = r["adjacent source"]
-            key = ascii_name(target)
+            # The note of a leg names its column.
+            key = ascii_name(r["leg note"] or target)
             rank = 1
             while key in properties:  # association réflexive (RELIER) : « interface », « interface_2 »
                 rank += 1

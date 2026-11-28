@@ -333,6 +333,32 @@ fn component_fact(tick: u64, cause: &str, name: &str, fields: &[(&str, i64)]) ->
 }
 
 impl Supply {
+    /// The declaration of a service at the start of the world, to submit as a source fact.
+    pub fn declaration(
+        vessel: i64,
+        stations: [i64; 2],
+        acceleration: i64,
+        handling_ms: i64,
+    ) -> FactPayload {
+        let fields = [
+            ("vessel_id", vessel),
+            ("first_station", stations[0]),
+            ("second_station", stations[1]),
+            ("acceleration", acceleration),
+            ("handling_ms", handling_ms),
+        ];
+        FactPayload::Declared(DeclaredFact {
+            fact: TypeRef {
+                name: SERVICE_DECLARED.into(),
+                version: VERSION,
+            },
+            fields: fields
+                .into_iter()
+                .map(|(name, value)| (String::from(name), value))
+                .collect(),
+        })
+    }
+
     /// The fact types of the component, which a world with a service must define.
     pub fn fact_types() -> [TypeRef; 5] {
         [

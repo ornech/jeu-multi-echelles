@@ -212,7 +212,7 @@ S'ajoutent les simplifications du trajet (`specs/noyau/positions-orbitales.md`, 
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| FL-T01 | 3.1 | Le monde de référence charge la limite et remplit l'Aube à 24 000 kg. | acceptation |
+| FL-T01 | 3.1 | Le monde de référence charge la limite et remplit l'Aube et la Navette à 24 000 kg chacune. | acceptation |
 | FL-T02 | 3.5, 3.11 | Les cas de contrôle sont retrouvés aux écarts de la section 3.10 près. | exemple |
 | FL-T03 | 3.5 | Sur des départs tirés au hasard, le brûlé croît avec le temps et ne dépasse ni le réservoir ni la masse. | propriété |
 | FL-T04 | FL-I1, FL-I2 | Sur des suites tirées au hasard de pleins et de programmations, le bilan du carburant est nul et borné après chaque fait. | propriété |

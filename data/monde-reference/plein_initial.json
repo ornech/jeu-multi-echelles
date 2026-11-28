@@ -5,5 +5,12 @@
     "quantite": 24000,
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "vaisseau": 44,
+    "unite": "fuel",
+    "quantite": 24000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

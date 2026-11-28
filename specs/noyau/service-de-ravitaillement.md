@@ -1,7 +1,7 @@
 # Composant du noyau : service de ravitaillement
 
 - Statut : validée par JF le 2026-11-28
-- Code : composant, règles, conservation et scénarios faits le 2026-11-28 (scénarios validés par JF le même jour) ; la donnée et son chargement (section 3.1) arrivent avec les données du monde de référence
+- Code : fait le 2026-11-28 (composant, règles, conservation, donnée et chargement ; scénarios validés par JF le même jour)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; troisième spécification du transport de marchandises
 - Met en œuvre `docs/decisions/2026-11-28-choix-du-transport.md`, section 2 (acceptée), `docs/decisions/2026-11-28-achats-en-credits.md` (acceptée) et `docs/decisions/2026-11-28-colonie-agricole-et-metaux.md`, section 4 (acceptée)

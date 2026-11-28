@@ -12,6 +12,7 @@
 - CONSOMMER (_#id catégorie de population_, _#id bien_, quantité pour mille habitants, durée de période, poids de privation, statut, source)
 - CORPS (_id corps_, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par, #id corps 2?)
 - DÉCLARER (_#id modèle d équipement_, _#id propriété_, valeur, statut, source, provisoire, remplacé par)
+- DESSERVIR (_#id vaisseau_, _#id lieu 1_, _#id lieu 2_, accélération, durée par caisson, statut, source)
 - EMPORTER (_#id système prévu_, _#id modèle d équipement_, quantité, statut, source)
 - ENTRÉE (_id entrée_, catégorie, contenu, tick, #id journal!, #id personnage?, #id robot?)
 - ÉQUIPAGE (_id équipage_, #id organisation?)

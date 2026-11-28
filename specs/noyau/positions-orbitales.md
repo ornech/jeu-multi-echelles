@@ -226,7 +226,7 @@ Sur dix heures et quart de départs, les durées vont de 39,9 à 61,0 minutes du
 | PO-T08 | 3.6 | Un départ qui ne converge pas est refusé après 64 reprises. | négatif |
 | PO-T09 | 3.8 | Chaque code de refus est obtenu, l'état restant inchangé. | négatif |
 | PO-T10 | 3.3 | Rejeu complet et rejeu depuis un instantané redonnent corps, rattachements et estimations. | métamorphique |
-| PO-T11 | 3.1, 3.2 | Le monde de référence charge les trois corps et rattache B1 à Deimos ; une ligne sans statut est refusée. | exemple |
+| PO-T11 | 3.1, 3.2 | Le monde de référence charge les trois corps, rattache B1 à Deimos et la colonie à Mars ; une ligne sans statut est refusée. | exemple |
 | PO-T12 | 3.2 | La vérification de `build_orbits.py` réussit sur le fichier livré et échoue si une valeur est modifiée. | négatif |
 | PO-T13 | 3.2 | Les positions au temps 0 diffèrent des positions elliptiques projetées de l'export de moins de 2 % du rayon d'orbite. | propriété |
 

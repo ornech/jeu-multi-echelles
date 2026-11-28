@@ -16,5 +16,23 @@
     "relever_de": "manager",
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "id": 76,
+    "effectif": 7200,
+    "enfants": 1600,
+    "habiter": 42,
+    "relever_de": "worker",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  },
+  {
+    "id": 77,
+    "effectif": 1800,
+    "enfants": 400,
+    "habiter": 42,
+    "relever_de": "manager",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

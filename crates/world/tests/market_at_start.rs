@@ -9,15 +9,17 @@ use std::path::Path;
 use kernel::{
     Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, EntityId, Fact, FactLog,
     FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market, Population, Snapshot,
-    SubmitError, TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
+    SubmitError, Supply, TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
 };
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, build_facts, load_sources, read_sources};
 
 const PERIOD_MS: u64 = 604_800_000;
 const STATION: i64 = 1;
+const COLONY: i64 = 42;
 const TEXTILE: i64 = 1;
 const SUGAR: i64 = 2;
+const METAL: i64 = 3;
 
 fn sources() -> Sources {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -103,7 +105,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
     );
     assert_eq!(families[start + 14], "place.creation.completed");
     assert_eq!(
-        families[families.len() - 7..],
+        families[families.len() - 8..],
         [
             "market.line.declared",
             "place.authority.declared",
@@ -112,10 +114,11 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "cargo.container.declared",
             "credit.account.opened",
             "vessel.tank.filled",
+            "supply.service.declared",
         ]
     );
     assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 11);
-    assert_eq!(payloads(&kernel, "market.good.defined").len(), 2);
+    assert_eq!(payloads(&kernel, "market.good.defined").len(), 3);
     let rules: Vec<(String, u64)> = payloads(&kernel, "rule.defined")
         .into_iter()
         .map(|p| match p {
@@ -134,28 +137,37 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             ("supply_container".into(), 1)
         ]
     );
-    let lines: Vec<i64> = payloads(&kernel, "market.line.declared")
+    let lines: Vec<(i64, i64)> = payloads(&kernel, "market.line.declared")
         .into_iter()
         .map(|p| match p {
-            FactPayload::Declared(line) => line.fields["good"],
+            FactPayload::Declared(line) => (line.fields["station"], line.fields["good"]),
             other => panic!("{other:?}"),
         })
         .collect();
-    assert_eq!(lines, [TEXTILE, SUGAR]);
+    // By line identifier.
+    let expected = [
+        (STATION, TEXTILE, 228_000),
+        (STATION, SUGAR, 228_000),
+        (COLONY, TEXTILE, 45_600),
+        (COLONY, SUGAR, 45_600),
+        (COLONY, METAL, 456_000),
+        (STATION, METAL, 228_000),
+    ];
+    assert_eq!(lines, expected.map(|(station, good, _)| (station, good)));
     let market = market(&kernel);
-    for good in [TEXTILE, SUGAR] {
-        let line = market.line(STATION, good).expect("a line");
-        assert_eq!((line.stock, line.price), (228_000, 15_000));
+    for (station, good, stock) in expected {
+        let line = market.line(station, good).expect("a line");
+        assert_eq!((line.stock, line.price), (stock, 15_000));
     }
 }
 
-/// ML-T02: textile is produced as it is first consumed, sugar at 80 %. The demography of the
-/// reference world moves the demand slightly, hence the textile price.
+/// ML-T02: B1 produces neither textile nor sugar, the shuttle brings both from the colony; each
+/// price has barely moved.
 #[test]
-fn ml_t02_after_a_year_textile_has_barely_moved_and_sugar_has_risen() {
+fn ml_t02_after_a_year_textile_and_sugar_have_barely_moved_at_b1() {
     let market = market(&advanced(52));
-    assert_eq!(market.line(STATION, TEXTILE).unwrap().price, 15_007);
-    assert_eq!(market.line(STATION, SUGAR).unwrap().price, 20_977);
+    assert_eq!(market.line(STATION, TEXTILE).unwrap().price, 15_012);
+    assert_eq!(market.line(STATION, SUGAR).unwrap().price, 15_012);
 }
 
 /// ML-T03 (ML-I1)
@@ -362,8 +374,8 @@ fn only_the_active_rules_enter_the_world() {
     s.catalogue.remove("regle_active");
     let kernel = loaded(&s);
     assert!(payloads(&kernel, "rule.defined").is_empty());
-    // The types of the market, population, cargo, credit and flight components enter all the
-    // same.
+    // The types of the market, population, cargo, credit, flight and supply components enter
+    // all the same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
         Market::fact_types().len()
@@ -372,6 +384,7 @@ fn only_the_active_rules_enter_the_world() {
             + Cargo::fact_types().len()
             + Credit::fact_types().len()
             + Flight::fact_types().len()
+            + Supply::fact_types().len()
     );
 }
 
@@ -441,12 +454,18 @@ fn ml_t07_an_intention_after_a_deadline_records_the_deadline_first() {
         .collect();
     let (entry, deadlines) = recorded.split_last().expect("facts");
     assert_eq!(*entry, ("logbook.entry.recorded", tick));
-    // Four facts per line, then two per cohort for its departure and three for its
-    // demography, at the tick of the deadline.
-    assert_eq!(deadlines.len(), 18);
+    // Station after station, four facts per line, then two per cohort for its departure and
+    // three for its demography; then the call of the carrier, all at the tick of the deadline.
+    assert_eq!(deadlines.len(), 6 * 4 + 4 * 5 + 2);
     assert!(deadlines.iter().all(|(_, at)| *at == tick_of_period(1)));
-    assert!(deadlines[..8].iter().all(|(t, _)| t.starts_with("market.")));
-    assert!(deadlines[8..].iter().all(|(t, _)| t.starts_with("cohort.")));
+    for station in deadlines[..44].chunks(22) {
+        assert!(station[..12].iter().all(|(t, _)| t.starts_with("market.")));
+        assert!(station[12..].iter().all(|(t, _)| t.starts_with("cohort.")));
+    }
+    assert_eq!(
+        [deadlines[44].0, deadlines[45].0],
+        ["supply.call.due", "supply.call.assessed"]
+    );
     // The same deadlines as a plain advance (MS-I6).
     let market_of_advance = market(&advanced(1));
     assert_eq!(market(&kernel), market_of_advance);
@@ -482,7 +501,7 @@ fn an_advance_records_exactly_the_deadlines_reached() {
     assert_eq!(kernel.fact_log().len(), start);
 
     let decade = advanced(520);
-    assert_eq!(payloads(&decade, "market.period.due").len(), 2 * 520);
+    assert_eq!(payloads(&decade, "market.period.due").len(), 6 * 520);
 }
 
 /// ML-I5: the loader and the kernel name no active rule and no good of the data.
@@ -494,7 +513,7 @@ fn ml_i5_the_code_names_no_rule_and_no_good() {
         .flat_map(|table| &s.catalogue[*table].rows)
         .map(|row| format!("\"{}\"", row["id"].as_str().expect("an identifier")))
         .collect();
-    assert_eq!(ids.len(), 8);
+    assert_eq!(ids.len(), 9);
     let mut read = 0;
     for directory in ["src", "../kernel/src"] {
         let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join(directory)];

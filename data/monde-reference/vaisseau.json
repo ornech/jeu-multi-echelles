@@ -8,5 +8,15 @@
     "constituer_lieu": 2,
     "posseder_par_personnage": 3,
     "etre_de_type": "light_freighter"
+  },
+  {
+    "id": 44,
+    "identite_permanente": "NAV-0001",
+    "nom": "Navette",
+    "pavillon": "libre",
+    "amarrer": 42,
+    "constituer_lieu": 43,
+    "posseder_par_organisation": 35,
+    "etre_de_type": "light_freighter"
   }
 ]

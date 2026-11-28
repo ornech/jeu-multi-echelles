@@ -14,6 +14,7 @@ mod notices;
 mod population;
 mod retention;
 mod sources;
+mod supply;
 mod time;
 mod validate;
 

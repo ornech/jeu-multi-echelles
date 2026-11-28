@@ -1,0 +1,13 @@
+% Vue 15 : ravitaillement (un cargo dessert deux lieux).
+% Statut : structure validée par JF le 2026-11-28 avec specs/noyau/service-de-ravitaillement.md (section 3.1). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composant : specs/noyau/service-de-ravitaillement.md.
+% Contraintes et notes :
+%  - au plus un service par vaisseau : l'unicité du vaisseau dans DESSERVIR la garantit, la table portant le nom « service_de_ravitaillement » ;
+%  - la note d'une patte (entre crochets) nomme la colonne : premier lieu et second lieu, distincts ;
+%  - accélération de vol voulue en mm/s² et durée par caisson en millisecondes du monde : entiers positifs ;
+%  - statut obligatoire, source « aucune » admise.
+
+DESSERVIR, 0N VAISSEAU, 0N [premier lieu] LIEU, 0N [second lieu] LIEU: accélération, durée par caisson, statut, source
+VAISSEAU: id vaisseau
+LIEU: id lieu

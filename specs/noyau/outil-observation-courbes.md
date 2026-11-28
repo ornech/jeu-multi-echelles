@@ -64,7 +64,7 @@ Ceux de la version 1, `OBS-I2` se lisant : chaque fait figure une fois, dans le 
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| `OBS-T10` | §3.2 | Sur 52 semaines, chaque bien a 53 points ; le dernier prix du textile est 15 007 et celui du sucre 20 977 (démographie comprise, JF, 2026-11-27). | exemple |
+| `OBS-T10` | §3.2 | Sur 52 semaines, chaque bien a 53 points ; le dernier prix du textile est 15 012 et celui du sucre 15 012 (démographie comprise, JF, 2026-11-28). | exemple |
 | `OBS-T11` | OBS-I2 | Avec une intention après une échéance, chaque fait figure une fois, l'élément de l'intention n'a que son fait, les autres sont dans le bloc du temps, dans l'ordre. | propriété |
 | `OBS-T12` | §3.1 | Intention après la fin et durée trop grande : refus traduit, aucune page. | négatif |
 | `OBS-T13` | §3.1 | Sans l'option, aucune échéance au-delà des intentions : chaque ligne n'a que son point de départ. | exemple |

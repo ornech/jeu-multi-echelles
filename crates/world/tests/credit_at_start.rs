@@ -25,9 +25,10 @@ fn accounts(s: &mut Sources) -> &mut Vec<Value> {
     &mut s.world.get_mut("caisse").expect("the table").rows
 }
 
-/// CA-T01: the account of B1 and no other, with its balance, opened for the reason of the data.
+/// CA-T01: the accounts of B1 and of the colony, with their balance, opened for the reason of
+/// the data.
 #[test]
-fn ca_t01_the_reference_world_opens_the_account_of_b1() {
+fn ca_t01_the_reference_world_opens_the_accounts_of_its_stations() {
     let kernel = world();
     assert_eq!(kernel.credit_balance(EntityId(B1)), Some(B1_BALANCE));
     let opened: Vec<_> = kernel
@@ -40,7 +41,7 @@ fn ca_t01_the_reference_world_opens_the_account_of_b1() {
             _ => None,
         })
         .collect();
-    assert_eq!(opened, [(1, B1_BALANCE)]);
+    assert_eq!(opened, [(1, B1_BALANCE), (42, B1_BALANCE)]);
     let creation = kernel.fact_log().iter().any(|fact| {
         matches!(
             fact.payload(),

@@ -204,6 +204,10 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "installer_version",
         ],
     ),
+    (
+        "service_de_ravitaillement",
+        &["acceleration", "duree_par_caisson", "statut", "source"],
+    ),
     ("source_de_pieces", &["designation", "approvisionner"]),
     ("systeme", &["comprendre_systeme", "concretiser_systeme"]),
     (

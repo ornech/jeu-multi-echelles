@@ -35,7 +35,7 @@ La vue `specs/noyau/mcd/9-marche.mcd` reçoit les entités MOTIF_COMPTABLE (iden
 
 ### 3.1 Données de départ
 
-Statut de toutes les valeurs : CHOIX FICTIF, sans source ; ce sont celles des scénarios du marché, sauf la production de sucre. Simplifications provisoires : production constante (remplacée par une règle de production), consommation de référence fixée en donnée (remplacée par les cohortes, A3).
+Statut de toutes les valeurs : CHOIX FICTIF, sans source ; ce sont celles des scénarios du marché, sauf les productions et les métaux (`docs/decisions/2026-11-28-colonie-agricole-et-metaux.md`, section 3). Simplifications provisoires : production constante (remplacée par une règle de production), consommation de référence fixée en donnée (remplacée par les cohortes, A3 ; pour les métaux, par la consommation de l'industrie et du bâtiment).
 
 Biens (unité : le kilogramme, libellé `unit.kilogram`) :
 
@@ -43,26 +43,27 @@ Biens (unité : le kilogramme, libellé `unit.kilogram`) :
 | --- | --- | --- |
 | `textile` | 1 | `good.textile` |
 | `sugar` | 2 | `good.sugar` |
+| `metal` | 3 | `good.metal` |
 
 Lignes de la station B1 (lieu 1) :
 
-| Champ | Textile | Sucre |
-| --- | --- | --- |
-| identifiant | 31 | 32 |
-| stock initial (kg) | 228 000 | 228 000 |
-| prix initial (millièmes de crédit par kg) | 15 000 | 15 000 |
-| production par période (kg) | 57 000 | 45 600 |
-| consommation de référence (kg) | 57 000 | 57 000 |
-| prix de référence | 15 000 | 15 000 |
-| sensibilité de la consommation (pour mille) | 500 | 500 |
-| couverture (périodes) | 4 | 4 |
-| sensibilité du prix (pour mille) | 100 | 300 |
-| durée de période (ms du monde) | 604 800 000 | 604 800 000 |
-| première échéance (ms du monde) | 604 800 000 | 604 800 000 |
+| Champ | Textile | Sucre | Métaux |
+| --- | --- | --- | --- |
+| identifiant | 31 | 32 | 75 |
+| stock initial (kg) | 228 000 | 228 000 | 228 000 |
+| prix initial (millièmes de crédit par kg) | 15 000 | 15 000 | 15 000 |
+| production par période (kg) | 0 | 0 | 171 000 |
+| consommation de référence (kg) | 57 000 | 57 000 | 57 000 |
+| prix de référence | 15 000 | 15 000 | 15 000 |
+| sensibilité de la consommation (pour mille) | 500 | 500 | 500 |
+| couverture (périodes) | 4 | 4 | 4 |
+| sensibilité du prix (pour mille) | 100 | 300 | 100 |
+| durée de période (ms du monde) | 604 800 000 | 604 800 000 | 604 800 000 |
+| première échéance (ms du monde) | 604 800 000 | 604 800 000 | 604 800 000 |
 
-Les identifiants 31 et 32 suivent le plus grand identifiant du monde de référence. Motifs comptables : `market.initial_stock`, `market.production`, `market.consumption`.
+Les lignes de la colonie des Serres d'Utopia (lieu 42, identifiants 72 à 74) : `specs/noyau/colonie-et-navette.md`. Motifs comptables : `market.initial_stock`, `market.production`, `market.consumption`.
 
-Règles actives : `station_demand` version 1, `station_price` version 1 ; puis `cohort_departure` version 1, ajoutée par JF le 2026-11-27 (`specs/regles/depart-pour-privation.md`).
+Règles actives : `station_demand` version 1, `station_price` version 1 ; puis `cohort_departure` version 1, ajoutée par JF le 2026-11-27 (`specs/regles/depart-pour-privation.md`) ; les règles ajoutées ensuite figurent dans la table, avec leur spécification (`specs/regles/`).
 
 ### 3.2 Faits d'amorçage
 
@@ -130,8 +131,8 @@ Le serveur ne change pas : ses échéances sont traitées à la soumission suiva
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| ML-T01 | section 3.2 | Le monde de référence se charge avec deux biens, les règles actives et deux lignes, dans l'ordre décrit. | exemple |
-| ML-T02 | section 3.5 | Après 52 périodes du monde de référence, démographie comprise, le prix du textile vaut 15 007 et celui du sucre 20 977 (JF, 2026-11-27). | exemple |
+| ML-T01 | section 3.2 | Le monde de référence se charge avec trois biens, les règles actives et six lignes, dans l'ordre décrit. | exemple |
+| ML-T02 | section 3.5 | Après 52 périodes du monde de référence, démographie comprise, le prix du textile vaut 15 012 et celui du sucre 15 012 (JF, 2026-11-28). | exemple |
 | ML-T03 | ML-I1 | Le rejeu du FactLog après avance donne le même état de marché. | métamorphique |
 | ML-T04 | ML-I2 | Deux chargements et la même avance donnent les mêmes octets ; la base et les fichiers aussi. | propriété |
 | ML-T05 | section 3.4 | Chaque code de refus est obtenu et aucun noyau n'est produit. | négatif |

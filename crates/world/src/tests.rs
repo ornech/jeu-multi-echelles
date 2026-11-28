@@ -65,7 +65,7 @@ fn creation_types(facts: &[FactPayload]) -> Vec<&str> {
         .collect()
 }
 
-// W1: the reference world loads, 7 creation facts in order, state rebuilt.
+// W1: the reference world loads, its creation facts in order, state rebuilt.
 #[test]
 fn w1_the_reference_world_loads_in_order() {
     let facts = build_facts(&sources()).unwrap();
@@ -74,8 +74,11 @@ fn w1_the_reference_world_loads_in_order() {
         [
             "place.creation.completed",
             "place.creation.completed",
+            "place.creation.completed",
+            "place.creation.completed",
             "character.creation.completed",
             "character.creation.completed",
+            "vessel.registration.completed",
             "vessel.registration.completed",
             "logbook.creation.completed",
             "robot.creation.completed",
@@ -149,7 +152,7 @@ fn w4_a_missing_mandatory_link_is_refused() {
 #[test]
 fn w5_a_vessel_citing_a_missing_place_is_refused() {
     let mut s = sources();
-    world_row(&mut s, "vaisseau", 5)["constituer_lieu"] = json!(77);
+    world_row(&mut s, "vaisseau", 5)["constituer_lieu"] = json!(9_999);
     let e = refused(&s);
     assert_at(
         &e,
@@ -375,7 +378,7 @@ fn end_to_end_alma_claims_the_arrival() {
     assert_eq!(k.logbook_entries(logbook).count(), 2);
 }
 
-// The place B1 carries its proper noun in its creation fact; the vessel's place carries none.
+// A named place carries its proper noun in its creation fact; a vessel's place carries none.
 #[test]
 fn the_named_place_carries_its_name_and_the_vessel_place_none() {
     let facts = build_facts(&sources()).unwrap();
@@ -388,9 +391,15 @@ fn the_named_place_carries_its_name_and_the_vessel_place_none() {
             _ => None,
         })
         .collect();
+    let named = |name: &str| Some(name.to_string());
     assert_eq!(
         names,
-        vec![(1, Some("Relais des Quais".to_string())), (2, None)]
+        vec![
+            (1, named("Relais des Quais")),
+            (2, None),
+            (42, named("Les Serres d'Utopia")),
+            (43, None),
+        ]
     );
 }
 

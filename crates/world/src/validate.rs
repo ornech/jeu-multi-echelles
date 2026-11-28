@@ -21,6 +21,7 @@ pub(crate) fn rank(table: &str) -> Option<u8> {
         "caisson" => Some(5),
         "caisse" => Some(6),
         "plein_initial" => Some(7),
+        "service_de_ravitaillement" => Some(8),
         _ => None,
     }
 }

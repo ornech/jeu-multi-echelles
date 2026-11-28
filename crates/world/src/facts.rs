@@ -16,6 +16,7 @@ use crate::market;
 use crate::population;
 use crate::retention;
 use crate::sources::{Sources, Table};
+use crate::supply;
 
 const EMPTY: &[Value] = &[];
 
@@ -439,5 +440,7 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(credit::accounts(src)?);
     // After the unit of the tanks and the vessels that carry them.
     facts.extend(flight::tanks(src)?);
+    // After the containers, the accounts and the tanks a service relies on.
+    facts.extend(supply::services(src)?);
     Ok(facts)
 }

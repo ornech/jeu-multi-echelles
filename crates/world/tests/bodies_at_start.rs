@@ -19,7 +19,7 @@ fn world() -> Kernel {
 }
 
 #[test]
-fn po_t11_the_reference_world_loads_its_bodies_and_attaches_b1() {
+fn po_t11_the_reference_world_loads_its_bodies_and_attaches_its_stations() {
     let kernel = world();
     let bodies: Vec<(&str, Option<&str>)> = kernel
         .fact_log()
@@ -48,7 +48,7 @@ fn po_t11_the_reference_world_loads_its_bodies_and_attaches_b1() {
             _ => None,
         })
         .collect();
-    assert_eq!(attached, [(EntityId(B1), "deimos")]);
+    assert_eq!(attached, [(EntityId(B1), "deimos"), (EntityId(42), "mars")]);
     // At time 0, B1 stands where the circle of its moon puts it: at its radius of the centre.
     let point = kernel
         .place_position(EntityId(B1), 0)

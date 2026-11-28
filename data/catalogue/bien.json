@@ -10,5 +10,11 @@
     "code": 2,
     "designation": "good.sugar",
     "unite": "unit.kilogram"
+  },
+  {
+    "id": "metal",
+    "code": 3,
+    "designation": "good.metal",
+    "unite": "unit.kilogram"
   }
 ]

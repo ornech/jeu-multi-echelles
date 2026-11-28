@@ -10,7 +10,10 @@ use world::{Cause, Layout, LoadError, Sources, load_sources, read_sources};
 
 const PERIOD_MS: u64 = 604_800_000;
 const STATION: i64 = 1;
+const COLONY: i64 = 42;
 const GOODS: [i64; 2] = [1, 2];
+/// What the cohorts of each station ask for at the first deadline, of each consumed good.
+const REFERENCE_DEMANDS: [(i64, i64); 2] = [(STATION, 57_000), (COLONY, 11_400)];
 
 fn sources() -> Sources {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -38,9 +41,9 @@ fn ch_t01_the_reference_world_loads_its_population_and_sets_the_reference_demand
         ("organization.declared", 1),
         ("population.category.defined", 2),
         ("population.consumption.defined", 4),
-        ("place.authority.declared", 1),
-        ("cohort.declared", 2),
-        ("cohort.children.declared", 2),
+        ("place.authority.declared", 2),
+        ("cohort.declared", 4),
+        ("cohort.children.declared", 4),
     ] {
         assert_eq!(payloads(&kernel, fact_type).len(), count, "{fact_type}");
     }
@@ -70,26 +73,32 @@ fn ch_t01_the_reference_world_loads_its_population_and_sets_the_reference_demand
     let weeks = 52;
     let tick = weeks * PERIOD_MS / TickDuration::REGION_DEFAULT_MS;
     kernel.advance_to(tick).expect("advance");
-    let demands: Vec<(i64, i64)> = payloads(&kernel, "market.period.due")
+    let demands: Vec<(i64, i64, i64)> = payloads(&kernel, "market.period.due")
         .into_iter()
         .map(|p| match p {
-            FactPayload::Declared(due) => {
-                assert_eq!(due.fields["station"], STATION);
-                (due.fields["good"], due.fields["reference_demand"])
-            }
+            FactPayload::Declared(due) => (
+                due.fields["station"],
+                due.fields["good"],
+                due.fields["reference_demand"],
+            ),
             other => panic!("{other:?}"),
         })
         .collect();
-    assert_eq!(demands.len(), 2 * 52);
-    for good in GOODS {
-        let mut of_good = demands.iter().filter(|(g, _)| *g == good);
-        assert_eq!(of_good.next(), Some(&(good, 57_000)));
-        assert_eq!(of_good.count(), 51);
+    // Three lines per station, a year of weeks.
+    assert_eq!(demands.len(), 6 * 52);
+    for (station, demand) in REFERENCE_DEMANDS {
+        for good in GOODS {
+            let mut of_line = demands
+                .iter()
+                .filter(|(s, g, _)| (*s, *g) == (station, good));
+            assert_eq!(of_line.next(), Some(&(station, good, demand)));
+            assert_eq!(of_line.count(), 51);
+        }
     }
 }
 
-/// DM-T08: the reference world asks for 57,000 at its first deadline, and every headcount
-/// moves by less than 1 % in 52 weeks.
+/// DM-T08: each station of the reference world asks for what its cohorts consume at its first
+/// deadline, and every headcount moves by less than 1 % in 52 weeks.
 #[test]
 fn dm_t08_the_reference_population_is_nearly_stable_for_a_year() {
     let mut kernel = loaded();
@@ -101,18 +110,16 @@ fn dm_t08_the_reference_population_is_nearly_stable_for_a_year() {
             .collect()
     };
     let start = counts(&kernel);
-    assert_eq!(start, [36_000, 8_000, 9_000, 2_000]);
+    assert_eq!(
+        start,
+        [36_000, 8_000, 9_000, 2_000, 7_200, 1_600, 1_800, 400]
+    );
     for week in 1..=52 {
         let tick = week * PERIOD_MS / TickDuration::REGION_DEFAULT_MS;
         let reactions = kernel.advance_to(tick).expect("advance");
         assert!(reactions.errors.is_empty(), "{:?}", reactions.errors);
         if week == 1 {
-            for payload in payloads(&kernel, "market.period.due") {
-                let FactPayload::Declared(due) = payload else {
-                    panic!("{payload:?}");
-                };
-                assert_eq!(due.fields["reference_demand"], 57_000);
-            }
+            assert_reference_demands(&kernel);
         }
         for (now, initial) in counts(&kernel).into_iter().zip(&start) {
             assert!(
@@ -121,7 +128,7 @@ fn dm_t08_the_reference_population_is_nearly_stable_for_a_year() {
             );
         }
     }
-    assert_eq!(payloads(&kernel, "cohort.demography.applied").len(), 2 * 52);
+    assert_eq!(payloads(&kernel, "cohort.demography.applied").len(), 4 * 52);
     assert_ne!(counts(&kernel), start);
 }
 
@@ -136,12 +143,25 @@ fn the_value_of_a_line_is_ignored_in_a_populated_station() {
     kernel
         .advance_to(PERIOD_MS / TickDuration::REGION_DEFAULT_MS)
         .expect("advance");
-    for payload in payloads(&kernel, "market.period.due") {
+    assert_reference_demands(&kernel);
+}
+
+/// The demand of every line of a consumed good is that of the cohorts of its station.
+fn assert_reference_demands(kernel: &Kernel) {
+    let mut read = 0;
+    for payload in payloads(kernel, "market.period.due") {
         let FactPayload::Declared(due) = payload else {
             panic!("{payload:?}");
         };
-        assert_eq!(due.fields["reference_demand"], 57_000);
+        if !GOODS.contains(&due.fields["good"]) {
+            continue;
+        }
+        let station = due.fields["station"];
+        let found = (station, due.fields["reference_demand"]);
+        assert!(REFERENCE_DEMANDS.contains(&found), "{found:?}");
+        read += 1;
     }
+    assert_eq!(read, 4);
 }
 
 /// The demography data of the reference world: parameters, reasons and the active rule.
@@ -230,8 +250,8 @@ fn the_reference_world_loads_its_departure_data_and_nobody_leaves_in_a_year() {
     let tick = 52 * PERIOD_MS / TickDuration::REGION_DEFAULT_MS;
     let reactions = kernel.advance_to(tick).expect("advance");
     assert!(reactions.errors.is_empty(), "{:?}", reactions.errors);
-    assert_eq!(payloads(&kernel, "cohort.period.due").len(), 2 * 52);
-    assert_eq!(payloads(&kernel, "cohort.departure.assessed").len(), 2 * 52);
+    assert_eq!(payloads(&kernel, "cohort.period.due").len(), 4 * 52);
+    assert_eq!(payloads(&kernel, "cohort.departure.assessed").len(), 4 * 52);
     assert_eq!(payloads(&kernel, "cohort.members.left").len(), 0);
 }
 

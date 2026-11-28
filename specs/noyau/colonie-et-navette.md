@@ -1,7 +1,7 @@
 # Monde de référence : la colonie agricole, les métaux et la Navette
 
 - Statut : validée par JF le 2026-11-28
-- Code : lot 1 de la section 8 fait le 2026-11-28 (CN-T01 à T03)
+- Code : fait le 2026-11-28 (lots 1 à 3 de la section 8, CN-T01 à T06)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; préalable au service de ravitaillement
 - Met en œuvre `docs/decisions/2026-11-28-colonie-agricole-et-metaux.md` (acceptée) : valeurs et leurs raisons, non répétées ici

@@ -237,6 +237,9 @@ msgstr "Textile"
 msgid "good.sugar"
 msgstr "Sucre"
 
+msgid "good.metal"
+msgstr "Métaux"
+
 msgid "unit.kilogram"
 msgstr "kilogramme"
 

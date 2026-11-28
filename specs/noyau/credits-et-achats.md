@@ -135,7 +135,7 @@ Exception de CA-I7 : l'unité `credit` et le motif `credit.initial` sont une con
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| CA-T01 | 3.1, 3.2 | Le monde de référence ouvre la caisse de B1 à 10 000 000 000 millièmes, au motif `credit.initial`. | acceptation |
+| CA-T01 | 3.1, 3.2 | Le monde de référence ouvre les caisses de B1 et de la colonie à 10 000 000 000 millièmes chacune, au motif `credit.initial`. | acceptation |
 | CA-T02 | 3.3 | Un achat retire la quantité du stock vendeur, la met dans le caisson et transfère quantité × prix. | acceptation |
 | CA-T03 | CA-I1, CA-I2 | Sur des suites tirées au hasard d'achats, de déchargements et d'échéances, la somme des soldes est constante et aucun solde n'est négatif après chaque fait. | propriété |
 | CA-T04 | CG-I1 | Sur les mêmes suites, le bilan de chaque bien est nul. | propriété |

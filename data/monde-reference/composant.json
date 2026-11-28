@@ -76,5 +76,83 @@
     "etat": "operational",
     "installer_modele": "fuel_tank",
     "integrer_composant": 9
+  },
+  {
+    "id": 55,
+    "etat": "operational",
+    "installer_modele": "fusion_reactor",
+    "integrer_composant": 45
+  },
+  {
+    "id": 56,
+    "etat": "operational",
+    "installer_modele": "thruster",
+    "integrer_composant": 45
+  },
+  {
+    "id": 57,
+    "etat": "operational",
+    "installer_modele": "thruster",
+    "integrer_composant": 45
+  },
+  {
+    "id": 58,
+    "etat": "operational",
+    "installer_modele": "generator",
+    "integrer_composant": 46
+  },
+  {
+    "id": 59,
+    "etat": "operational",
+    "installer_modele": "radiator",
+    "integrer_composant": 47
+  },
+  {
+    "id": 60,
+    "etat": "operational",
+    "installer_modele": "recycler",
+    "integrer_composant": 48
+  },
+  {
+    "id": 61,
+    "etat": "operational",
+    "installer_modele": "hull",
+    "integrer_composant": 49
+  },
+  {
+    "id": 62,
+    "etat": "operational",
+    "installer_modele": "antenna",
+    "integrer_composant": 50
+  },
+  {
+    "id": 63,
+    "etat": "operational",
+    "installer_modele": "flight_computer",
+    "integrer_composant": 51
+  },
+  {
+    "id": 64,
+    "etat": "operational",
+    "installer_modele": "hold",
+    "integrer_composant": 52
+  },
+  {
+    "id": 65,
+    "etat": "operational",
+    "installer_modele": "infirmary",
+    "integrer_composant": 53
+  },
+  {
+    "id": 66,
+    "etat": "operational",
+    "installer_modele": "airlock_control",
+    "integrer_composant": 54
+  },
+  {
+    "id": 67,
+    "etat": "operational",
+    "installer_modele": "fuel_tank",
+    "integrer_composant": 45
   }
 ]
