@@ -1,7 +1,7 @@
 # Décision : le propriétaire d'une variable est une règle ou un type de fait source (A2 de la décision d'admission)
 
 - **Date** : 2026-11-26
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-28-series-des-regles.md` (A2 : les noms d'une série sont locaux à la règle)
 - **Remplace** : `2026-11-25-admission-des-regles.md`, A2 seulement (A1, A3, A4 et A5 inchangées)
 - **Origine** : réponse de JF du 2026-11-26 (« Règle ou fait source »)
 - **Raison du changement** : certaines variables lues ne sont calculées par aucune règle. La masse d'un flux arrive avec le fait d'arrivée, un tarif avec le décret. A2, tel qu'écrit, refuse la règle des droits de douane et la règle des licences, validées.

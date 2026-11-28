@@ -93,7 +93,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-source-et-citation-des-regles.md | Source et statut déclarés par forme et par paramètre ; règles liées par type de fait, jamais par nom | acceptée, modifiée par 2026-11-26-fait-sans-lecteur-avertissement.md |
 | 2026-11-25-decisions-pnj-par-regle.md | Les décisions des PNJ sont des faits émis par des règles du moteur ; les joueurs restent en intentions (modifie format-des-faits) | acceptée |
 | 2026-11-25-catalogue-des-types-de-faits.md | Un type de fait par phénomène, évolution par version du type ; règles en fichiers du dépôt chargées comme faits de définition | acceptée, modifiée par 2026-11-26-format-des-fichiers-de-regles.md |
-| 2026-11-25-forme-de-calcul-des-regles.md | Forme de calcul d'une règle : formule déclarative restreinte sur propriétés et paramètres, opérations admises au départ | acceptée |
+| 2026-11-25-forme-de-calcul-des-regles.md | Forme de calcul d'une règle : formule déclarative restreinte sur propriétés et paramètres, opérations admises au départ | acceptée, modifiée par 2026-11-28-series-des-regles.md |
 | 2026-11-25-sourcage-par-question.md | Sourçage décidé par JF sur question (remplace R1) | acceptée |
 | 2026-11-26-motifs-par-cas-et-pages-facultatives.md | Motifs comptés par cas historique ; page facultative pour une source a-verifier (précise R4) | acceptée |
 | 2026-11-26-sources-aide-non-bloquante.md | sources.bib et le vérificateur sont une aide, jamais un critère de porte (modifie G2) | acceptée |
@@ -106,7 +106,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-26-stockage-des-donnees-astronomiques.md | Données astronomiques dans PostgreSQL, alimentées depuis une copie datée en fichiers | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
 | 2026-11-26-carte-3d-et-priorites.md | Carte 3D du système sous Godot (outil de développement), ordre des lots et dérogation de phase | acceptée, modifiée par 2026-11-26-carte-fichiers-locaux-export-direct.md |
 | 2026-11-26-orbites-horizons.md | Orbites des planètes et des satellites tirées de l'interface Horizons (modifie donnees-astronomiques §3 et §4) | abandonnée |
-| 2026-11-26-proprietaire-de-variable-regle-ou-fait.md | Chaque variable du monde a un seul propriétaire : une règle ou un type de fait source (remplace A2 de l'admission) | acceptée |
+| 2026-11-26-proprietaire-de-variable-regle-ou-fait.md | Chaque variable du monde a un seul propriétaire : une règle ou un type de fait source (remplace A2 de l'admission) | acceptée, modifiée par 2026-11-28-series-des-regles.md |
 | 2026-11-26-fait-sans-lecteur-avertissement.md | Un type de fait que personne ne lit est admis avec un avertissement (remplace une partie de C4) | acceptée |
 | 2026-11-26-version-de-regle-avant-premier-monde.md | Changer la forme d'une règle crée une version dès que celle-ci est enregistrée dans un monde sauvegardé (précise A3) | acceptée |
 | 2026-11-26-carte-fichiers-locaux-export-direct.md | Carte alimentée par des fichiers locaux ; planètes et satellites tirés de SPICE ; PostgreSQL après la carte (modifie donnees-astronomiques, stockage, carte-3d) | acceptée |
@@ -123,4 +123,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-dependances-du-stockage-du-monde.md | Dépendances du crate world_db : postgres et sha2 | proposée |
 | 2026-11-27-nom-du-jeu-sillage.md | Le jeu s'appelle Sillage ; préfixe technique `jdme` remplacé par `sillage` | proposée |
 | 2026-11-27-demographie-remplace-la-migration.md | La disparition remplace la migration ; naissances, morts et enfants ; remigration par l'organisation plus tard | acceptée |
-| 2026-11-28-series-des-regles.md | Une règle déclare des séries (totaux par clé et par période) que le noyau tient dans son état (complète faits-conserves ; touche la forme de calcul et le propriétaire d'une variable) | proposée |
+| 2026-11-28-series-des-regles.md | Une règle déclare des séries (totaux par clé et par période) que le noyau tient dans son état (complète faits-conserves ; touche la forme de calcul et le propriétaire d'une variable) | acceptée |

@@ -1,9 +1,9 @@
 # Composant du noyau : séries des règles
 
-- Statut : validée par délégation de JF le 2026-11-28 (demande de coder sans validation) ; non relue par JF
+- Statut : validée par JF le 2026-11-28 (d'abord par délégation, puis sur compte rendu)
 - Date : 2026-11-28
 - Porte visée : G3
-- Met en œuvre `docs/decisions/2026-11-28-series-des-regles.md` (proposée)
+- Met en œuvre `docs/decisions/2026-11-28-series-des-regles.md` (acceptée le 2026-11-28)
 - Complète `specs/noyau/chargeur-de-regles.md` (fichier de règle) et `specs/noyau/application-des-regles.md` (application)
 
 ## 1. Objet
