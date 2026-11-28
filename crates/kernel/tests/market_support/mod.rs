@@ -30,13 +30,24 @@ fn repository_file(path: &str) -> String {
 }
 
 pub fn types() -> Vec<FactTypeDefinition> {
-    TYPES
-        .iter()
-        .map(|name| {
-            let schema = repository_file(&format!("schemas/facts/{name}.v1.schema.json"));
-            rule_loader::load_fact_type(&schema).expect("loadable schema")
-        })
-        .collect()
+    TYPES.iter().map(|name| fact_type(name)).collect()
+}
+
+/// The fact types of the cargo, which a world with containers adds to those of the market.
+pub fn cargo_types() -> Vec<FactTypeDefinition> {
+    [
+        "cargo.container.declared",
+        "cargo.container.loaded",
+        "cargo.container.unloaded",
+    ]
+    .iter()
+    .map(|name| fact_type(name))
+    .collect()
+}
+
+fn fact_type(name: &str) -> FactTypeDefinition {
+    let schema = repository_file(&format!("schemas/facts/{name}.v1.schema.json"));
+    rule_loader::load_fact_type(&schema).expect("loadable schema")
 }
 
 /// A rule of `regles/`, by its key.

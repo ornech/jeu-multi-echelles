@@ -1,0 +1,528 @@
+//! Properties of equipment models and cargo containers (specs/noyau/cargaison.md). A vessel is
+//! worth what its components declare, computed at each read and never stored; goods move between
+//! the stock of a market line and numbered containers, which a hold carries. No value of the
+//! world.
+
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::string::String;
+
+use serde::{Deserialize, Serialize};
+
+use crate::catalog::Catalog;
+use crate::creation::Entities;
+use crate::fact::{EntityId, FactPayload};
+use crate::market::{Market, MarketLine, as_pairs};
+use crate::population::Population;
+use crate::rule::{DeclaredFact, TypeRef};
+
+pub(crate) const CONTAINER_DECLARED: &str = "cargo.container.declared";
+pub(crate) const CONTAINER_LOADED: &str = "cargo.container.loaded";
+pub(crate) const CONTAINER_UNLOADED: &str = "cargo.container.unloaded";
+const VERSION: u32 = 1;
+
+/// The two properties that bound a hold: a convention between the data and the code, the only
+/// data identifiers the component names (CG-I8). Without them no component is a hold.
+const SLOTS: &str = "container_slots";
+const CAPACITY: &str = "container_capacity";
+
+/// How the property of a whole is deduced from those of its parts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Aggregation {
+    Sum,
+    Minimum,
+    Maximum,
+}
+
+/// Why a definition, a query or a cargo fact was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CargoError {
+    PropertyExists,
+    UnknownProperty,
+    UnknownModel,
+    ValueExists,
+    BadValue,
+    UnknownVessel,
+    PropertyAbsent,
+    PropertyIncomplete,
+    ContainerExists,
+    UnknownHold,
+    NotAHold,
+    HoldFull,
+    UnknownContainer,
+    NotDocked,
+    UnknownLine,
+    ContainerNotEmpty,
+    BadQuantity,
+    UnitMismatch,
+    StockInsufficient,
+    ContentMismatch,
+    Overflow,
+    /// The type definition of the fact lacks a field the component needs.
+    MissingField,
+}
+
+impl CargoError {
+    /// Refusal code of sections 3.3 and 3.5.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::PropertyExists => "property_exists",
+            Self::UnknownProperty => "property_unknown",
+            Self::UnknownModel => "property_unknown_model",
+            Self::ValueExists => "property_value_exists",
+            Self::BadValue => "property_bad_value",
+            Self::UnknownVessel => "property_unknown_vessel",
+            Self::PropertyAbsent => "vessel_property_absent",
+            Self::PropertyIncomplete => "vessel_property_incomplete",
+            Self::ContainerExists => "cargo_container_exists",
+            Self::UnknownHold => "cargo_unknown_hold",
+            Self::NotAHold => "cargo_not_a_hold",
+            Self::HoldFull => "cargo_hold_full",
+            Self::UnknownContainer => "cargo_unknown_container",
+            Self::NotDocked => "cargo_not_docked",
+            Self::UnknownLine => "market_unknown_line",
+            Self::ContainerNotEmpty => "cargo_container_not_empty",
+            Self::BadQuantity => "cargo_bad_quantity",
+            Self::UnitMismatch => "cargo_unit_mismatch",
+            Self::StockInsufficient => "cargo_stock_insufficient",
+            Self::ContentMismatch => "cargo_content_mismatch",
+            Self::Overflow => "depassement",
+            Self::MissingField => "champs_non_conformes",
+        }
+    }
+}
+
+/// What a container holds: one good, in the indivisible unit of that good.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct CargoContent {
+    pub good: i64,
+    pub quantity: i64,
+}
+
+/// A numbered container, always in a hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct CargoContainer {
+    pub hold: EntityId,
+    /// `None` while the container is empty.
+    pub content: Option<CargoContent>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct Property {
+    designation: String,
+    unit: String,
+    aggregation: Aggregation,
+    required: bool,
+}
+
+/// An installed component of a vessel, with the containers it carries.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct Component {
+    vessel: EntityId,
+    model: String,
+    containers: BTreeSet<EntityId>,
+}
+
+/// What the checks of a cargo fact read outside the component.
+pub(crate) struct Around<'a> {
+    pub(crate) entities: &'a Entities,
+    pub(crate) market: &'a Market,
+    pub(crate) population: &'a Population,
+}
+
+/// The properties and containers of a region.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Cargo {
+    properties: BTreeMap<String, Property>,
+    /// Declared values, by equipment model then property.
+    values: BTreeMap<String, BTreeMap<String, i64>>,
+    #[serde(serialize_with = "as_pairs")]
+    good_units: BTreeMap<i64, String>,
+    #[serde(serialize_with = "as_pairs")]
+    vessels: BTreeMap<EntityId, BTreeSet<EntityId>>,
+    #[serde(serialize_with = "as_pairs")]
+    components: BTreeMap<EntityId, Component>,
+    #[serde(serialize_with = "as_pairs")]
+    containers: BTreeMap<EntityId, CargoContainer>,
+}
+
+fn field(fact: &DeclaredFact, name: &str) -> Result<i64, CargoError> {
+    fact.fields
+        .get(name)
+        .copied()
+        .ok_or(CargoError::MissingField)
+}
+
+/// The entity an integer field names; none for a negative number.
+fn entity(value: i64) -> Option<EntityId> {
+    u64::try_from(value).ok().map(EntityId)
+}
+
+impl Cargo {
+    /// The fact types of the component, which a world with containers must define.
+    pub fn fact_types() -> [TypeRef; 3] {
+        [CONTAINER_DECLARED, CONTAINER_LOADED, CONTAINER_UNLOADED].map(|name| TypeRef {
+            name: name.into(),
+            version: VERSION,
+        })
+    }
+
+    /// The declaration of an empty container in a hold, to submit as a source fact.
+    pub fn declaration(container: i64, hold_component: i64) -> FactPayload {
+        let fields = [("container", container), ("hold_component", hold_component)];
+        FactPayload::Declared(DeclaredFact {
+            fact: TypeRef {
+                name: CONTAINER_DECLARED.into(),
+                version: VERSION,
+            },
+            fields: fields
+                .into_iter()
+                .map(|(name, value)| (String::from(name), value))
+                .collect(),
+        })
+    }
+
+    pub(crate) fn is_cargo_type(fact: &TypeRef) -> bool {
+        Self::fact_types().iter().any(|t| t.name == fact.name)
+    }
+
+    pub(crate) fn is_declaration(fact: &TypeRef) -> bool {
+        fact.name == CONTAINER_DECLARED && fact.version == VERSION
+    }
+
+    /// The entity a recorded container declaration creates.
+    pub(crate) fn declared_container(fact: &DeclaredFact) -> Option<EntityId> {
+        Self::is_declaration(&fact.fact)
+            .then(|| fact.fields.get("container").copied().and_then(entity))
+            .flatten()
+    }
+
+    /// A world that defines no property holds nothing to hash: its snapshot does not change
+    /// (CG-I7). Containers need a hold, so none exists without properties.
+    pub(crate) fn is_unused(&self) -> bool {
+        self.properties.is_empty()
+    }
+
+    /// Whether a definition not yet recorded is accepted.
+    pub(crate) fn check_definition(
+        &self,
+        payload: &FactPayload,
+        catalog: &Catalog,
+    ) -> Result<(), CargoError> {
+        match payload {
+            FactPayload::PropertyDefined { property, .. } => {
+                if self.properties.contains_key(property) {
+                    return Err(CargoError::PropertyExists);
+                }
+            }
+            FactPayload::EquipmentPropertyDeclared {
+                equipment_model,
+                property,
+                value,
+                ..
+            } => {
+                if !self.properties.contains_key(property) {
+                    return Err(CargoError::UnknownProperty);
+                }
+                if catalog.equipment_model(equipment_model).is_none() {
+                    return Err(CargoError::UnknownModel);
+                }
+                if self.value(equipment_model, property).is_some() {
+                    return Err(CargoError::ValueExists);
+                }
+                if *value <= 0 {
+                    return Err(CargoError::BadValue);
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Whether a cargo fact not yet recorded is accepted.
+    pub(crate) fn check(&self, fact: &DeclaredFact, around: &Around) -> Result<(), CargoError> {
+        if fact.fact.version != VERSION {
+            return Ok(());
+        }
+        match fact.fact.name.as_str() {
+            CONTAINER_DECLARED => self.check_declaration(fact, around),
+            CONTAINER_LOADED => self.check_loading(fact, around),
+            CONTAINER_UNLOADED => self.check_unloading(fact, around),
+            _ => Ok(()),
+        }
+    }
+
+    fn check_declaration(&self, fact: &DeclaredFact, around: &Around) -> Result<(), CargoError> {
+        let container = entity(field(fact, "container")?).ok_or(CargoError::Overflow)?;
+        if around.entities.known().contains_key(&container) || around.population.holds(container) {
+            return Err(CargoError::ContainerExists);
+        }
+        let hold = entity(field(fact, "hold_component")?)
+            .and_then(|id| self.components.get(&id))
+            .ok_or(CargoError::UnknownHold)?;
+        let slots = self.value(&hold.model, SLOTS);
+        let (Some(slots), Some(_)) = (slots, self.value(&hold.model, CAPACITY)) else {
+            return Err(CargoError::NotAHold);
+        };
+        if i64::try_from(hold.containers.len()).unwrap_or(i64::MAX) >= slots {
+            return Err(CargoError::HoldFull);
+        }
+        Ok(())
+    }
+
+    /// The container a movement names and the line it moves goods with: the vessel of the hold
+    /// is berthed at the station, which has a line for the good.
+    fn movement<'a>(
+        &'a self,
+        fact: &DeclaredFact,
+        around: &Around<'a>,
+    ) -> Result<(&'a CargoContainer, &'a Component, &'a MarketLine), CargoError> {
+        let container = entity(field(fact, "container")?)
+            .and_then(|id| self.containers.get(&id))
+            .ok_or(CargoError::UnknownContainer)?;
+        let hold = self
+            .components
+            .get(&container.hold)
+            .ok_or(CargoError::UnknownHold)?;
+        let (station, good) = (field(fact, "station")?, field(fact, "good")?);
+        let berth = around.entities.moored_at(hold.vessel);
+        if berth.is_none() || berth != entity(station) {
+            return Err(CargoError::NotDocked);
+        }
+        let line = around
+            .market
+            .line(station, good)
+            .ok_or(CargoError::UnknownLine)?;
+        Ok((container, hold, line))
+    }
+
+    fn check_loading(&self, fact: &DeclaredFact, around: &Around) -> Result<(), CargoError> {
+        let (container, hold, line) = self.movement(fact, around)?;
+        if container.content.is_some() {
+            return Err(CargoError::ContainerNotEmpty);
+        }
+        let quantity = field(fact, "quantity")?;
+        let capacity = self
+            .value(&hold.model, CAPACITY)
+            .ok_or(CargoError::NotAHold)?;
+        if quantity <= 0 || quantity > capacity {
+            return Err(CargoError::BadQuantity);
+        }
+        let capacity_unit = self.properties.get(CAPACITY).map(|p| &p.unit);
+        if self.good_units.get(&field(fact, "good")?) != capacity_unit {
+            return Err(CargoError::UnitMismatch);
+        }
+        if quantity > line.stock {
+            return Err(CargoError::StockInsufficient);
+        }
+        Ok(())
+    }
+
+    fn check_unloading(&self, fact: &DeclaredFact, around: &Around) -> Result<(), CargoError> {
+        let (container, _, line) = self.movement(fact, around)?;
+        let named = CargoContent {
+            good: field(fact, "good")?,
+            quantity: field(fact, "quantity")?,
+        };
+        if container.content != Some(named) {
+            return Err(CargoError::ContentMismatch);
+        }
+        line.stock
+            .checked_add(named.quantity)
+            .map(drop)
+            .ok_or(CargoError::Overflow)
+    }
+
+    /// Takes into account a recorded fact.
+    pub(crate) fn follow(&mut self, payload: &FactPayload) {
+        match payload {
+            FactPayload::PropertyDefined {
+                property,
+                designation,
+                unit,
+                aggregation,
+                required,
+                ..
+            } => {
+                let definition = Property {
+                    designation: designation.clone(),
+                    unit: unit.clone(),
+                    aggregation: *aggregation,
+                    required: *required,
+                };
+                self.properties.insert(property.clone(), definition);
+            }
+            FactPayload::EquipmentPropertyDeclared {
+                equipment_model,
+                property,
+                value,
+                ..
+            } => {
+                self.values
+                    .entry(equipment_model.clone())
+                    .or_default()
+                    .insert(property.clone(), *value);
+            }
+            FactPayload::MarketGoodDefined { good, unit, .. } => {
+                self.good_units.insert(*good, unit.clone());
+            }
+            FactPayload::VesselRegistrationCompleted {
+                vessel, systems, ..
+            } => {
+                let installed = self.vessels.entry(*vessel).or_default();
+                for spec in systems.iter().flat_map(|system| &system.components) {
+                    installed.insert(spec.component);
+                    let component = Component {
+                        vessel: *vessel,
+                        model: spec.equipment_model.clone(),
+                        containers: BTreeSet::new(),
+                    };
+                    self.components.insert(spec.component, component);
+                }
+            }
+            FactPayload::Declared(declared) if declared.fact.version == VERSION => {
+                self.follow_cargo(declared);
+            }
+            _ => {}
+        }
+    }
+
+    /// Takes into account a recorded cargo fact, which was accepted: it names what it needs.
+    fn follow_cargo(&mut self, fact: &DeclaredFact) {
+        let name = fact.fact.name.as_str();
+        let id = |name| field(fact, name).ok().and_then(entity);
+        if name == CONTAINER_DECLARED {
+            let (Some(container), Some(hold)) = (id("container"), id("hold_component")) else {
+                return;
+            };
+            let Some(component) = self.components.get_mut(&hold) else {
+                return;
+            };
+            component.containers.insert(container);
+            let empty = CargoContainer {
+                hold,
+                content: None,
+            };
+            self.containers.insert(container, empty);
+        } else if name == CONTAINER_LOADED || name == CONTAINER_UNLOADED {
+            let Some(container) = id("container").and_then(|id| self.containers.get_mut(&id))
+            else {
+                return;
+            };
+            let (Ok(good), Ok(quantity)) = (field(fact, "good"), field(fact, "quantity")) else {
+                return;
+            };
+            container.content =
+                (name == CONTAINER_LOADED).then_some(CargoContent { good, quantity });
+        }
+    }
+
+    fn value(&self, model: &str, property: &str) -> Option<i64> {
+        self.values.get(model)?.get(property).copied()
+    }
+
+    /// The value of a property for a vessel: its aggregation over what the models of the
+    /// installed components declare. The state of a component is ignored (provisional).
+    pub(crate) fn vessel_property(
+        &self,
+        vessel: EntityId,
+        property: &str,
+    ) -> Result<i64, CargoError> {
+        let definition = self
+            .properties
+            .get(property)
+            .ok_or(CargoError::UnknownProperty)?;
+        let components = self.vessels.get(&vessel).ok_or(CargoError::UnknownVessel)?;
+        let declared = || {
+            components.iter().map(|id| {
+                let component = self.components.get(id)?;
+                self.value(&component.model, property)
+            })
+        };
+        let mut values = declared().flatten();
+        let first = values.next().ok_or(CargoError::PropertyAbsent)?;
+        if definition.required && declared().any(|value| value.is_none()) {
+            return Err(CargoError::PropertyIncomplete);
+        }
+        values.try_fold(first, |total, value| match definition.aggregation {
+            Aggregation::Sum => total.checked_add(value).ok_or(CargoError::Overflow),
+            Aggregation::Minimum => Ok(total.min(value)),
+            Aggregation::Maximum => Ok(total.max(value)),
+        })
+    }
+
+    pub(crate) fn container(&self, id: EntityId) -> Option<&CargoContainer> {
+        self.containers.get(&id)
+    }
+
+    /// The containers a component carries, by ascending identifier.
+    pub(crate) fn containers_in(&self, hold: EntityId) -> impl Iterator<Item = EntityId> {
+        self.components
+            .get(&hold)
+            .into_iter()
+            .flat_map(|component| component.containers.iter().copied())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::string::ToString;
+    use alloc::vec;
+
+    use super::*;
+    use crate::canonical::to_canonical_bytes;
+    use crate::fact::{ComponentSpec, Owner, SystemSpec};
+
+    /// CG-T02, CG-I4: no byte of the hashed state carries the total of a property.
+    #[test]
+    fn cg_t02_no_byte_of_the_state_carries_a_total() {
+        // Two values whose sum is written nowhere else.
+        let (first, second) = (4_111_111, 5_222_222);
+        let total = (first + second).to_string();
+        let mut cargo = Cargo::default();
+        cargo.follow(&FactPayload::PropertyDefined {
+            property: "p".to_string(),
+            designation: "property.p".to_string(),
+            unit: "unit.u".to_string(),
+            aggregation: Aggregation::Sum,
+            required: false,
+            reason: "r".to_string(),
+        });
+        for (model, value) in [("a", first), ("b", second)] {
+            cargo.follow(&FactPayload::EquipmentPropertyDeclared {
+                equipment_model: model.to_string(),
+                property: "p".to_string(),
+                value,
+                reason: "r".to_string(),
+            });
+        }
+        let components = [(3, "a"), (4, "b")].map(|(id, model)| ComponentSpec {
+            component: EntityId(id),
+            equipment_model: model.to_string(),
+            state: "s".to_string(),
+        });
+        cargo.follow(&FactPayload::VesselRegistrationCompleted {
+            vessel: EntityId(1),
+            owner: Owner::Character(EntityId(9)),
+            vessel_type: "t".to_string(),
+            place: EntityId(7),
+            moored_at: EntityId(8),
+            permanent_identity: "i".to_string(),
+            name: "n".to_string(),
+            flag: "f".to_string(),
+            systems: vec![SystemSpec {
+                system: EntityId(2),
+                category: "c".to_string(),
+                components: components.to_vec(),
+            }],
+            reason: "r".to_string(),
+        });
+        let before = cargo.clone();
+        assert_eq!(cargo.vessel_property(EntityId(1), "p"), Ok(first + second));
+        assert_eq!(cargo, before);
+        let bytes = to_canonical_bytes(&cargo).expect("canonical");
+        let text = core::str::from_utf8(&bytes).expect("UTF-8");
+        assert!(text.contains(&first.to_string()), "the values are there");
+        assert!(!text.contains(&total), "{text}");
+    }
+}

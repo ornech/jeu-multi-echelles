@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.container.unloaded.v1.schema.json",
+  "title": "cargo.container.unloaded",
+  "description": "A container is emptied into the stock of a station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container",
+    "station",
+    "good",
+    "quantity"
+  ],
+  "properties": {
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier of the container."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Class code of the good."
+    },
+    "quantity": {
+      "type": "integer",
+      "description": "Quantity moved, in the indivisible unit of the good."
+    }
+  }
+}

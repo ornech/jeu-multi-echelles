@@ -14,6 +14,13 @@
     "source": "aucune"
   },
   {
+    "systeme_prevu": "light_freighter.propulsion",
+    "modele_d_equipement": "fuel_tank",
+    "quantite": 1,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
     "systeme_prevu": "light_freighter.power",
     "modele_d_equipement": "generator",
     "quantite": 1,

@@ -53,6 +53,8 @@ pub enum Cause {
     CategoryMismatch,
     /// A component state differs from the initial state of its model.
     StateMismatch,
+    /// An equipment model declares no value of a property required of every module.
+    RequiredPropertyMissing,
     /// The catalogue defines no creation reason other than the bootstrap one.
     NoCreationReason,
     /// A place constituted by a vessel carries its own name: it takes the vessel's (one source).
@@ -100,6 +102,7 @@ impl Cause {
             Cause::NotMooredAtCreation => "world.not_moored_at_creation",
             Cause::CategoryMismatch => "world.category_mismatch",
             Cause::StateMismatch => "world.state_mismatch",
+            Cause::RequiredPropertyMissing => "world.required_property_missing",
             Cause::NoCreationReason => "world.no_creation_reason",
             Cause::PlaceNamedTwice => "world.place_named_twice",
             Cause::PlaceWithoutName => "world.place_without_name",

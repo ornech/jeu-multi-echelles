@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "propriete",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agregation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exigee": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    },
+    {
+      "kind": "required",
+      "column": "unite"
+    },
+    {
+      "kind": "required",
+      "column": "agregation"
+    },
+    {
+      "kind": "required",
+      "column": "exigee"
+    },
+    {
+      "kind": "one_of",
+      "column": "agregation",
+      "values": [
+        "somme",
+        "minimum",
+        "maximum"
+      ]
+    },
+    {
+      "kind": "one_of",
+      "column": "exigee",
+      "values": [
+        0,
+        1
+      ]
+    }
+  ]
+}

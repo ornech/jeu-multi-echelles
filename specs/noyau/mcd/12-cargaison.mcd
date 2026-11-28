@@ -1,0 +1,20 @@
+% Vue 12 : cargaison (propriétés des modèles d'équipement et caissons).
+% Statut : structure validée par JF le 2026-11-28 avec specs/noyau/cargaison.md (section 3.1). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Contraintes et notes :
+%  - la propriété d'un vaisseau n'est pas enregistrée : le noyau l'agrège à la lecture (somme, minimum ou maximum) ;
+%  - la désignation est une clé de libellé (A12) ; l'unité d'une propriété et celle d'un bien se comparent ;
+%  - exigée vaut 1 si tout modèle d'équipement déclare la propriété ; contrôle au chargeur ;
+%  - valeur entière positive ; statut obligatoire, source « aucune » admise pour une valeur de catalogue ;
+%    provisoire et remplacé par nomment les simplifications et les phénomènes remplaçants ;
+%  - un caisson partage l'espace d'identifiants des entités ; sa soute est un composant dont le modèle déclare
+%    container_slots et container_capacity ;
+%  - le contenu d'un caisson n'est pas une donnée de départ : tout caisson commence vide.
+
+PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
+DÉCLARER, 0N MODÈLE_D_ÉQUIPEMENT, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
+MODÈLE_D_ÉQUIPEMENT: id modèle d équipement
+
+CAISSON: id caisson
+RANGER, 11 CAISSON, 0N COMPOSANT
+COMPOSANT: id composant

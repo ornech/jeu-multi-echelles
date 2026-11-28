@@ -11,6 +11,7 @@ use super::{
     Condition, Emitter, Expr, FactTypeDefinition, FieldKind, RuleDefinition, RuleType, Rulebook,
     TypeRef,
 };
+use crate::cargo::Cargo;
 use crate::fact::OWN_SHAPE_TYPES;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,6 +170,10 @@ fn check_types(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionEr
     for emission in &rule.emissions {
         let definition = cited(book, rule, &emission.fact)?;
         let refused = |cause| refusal(cause, &[&rule.key, &emission.fact.name]);
+        // The cargo component checks source facts only: no rule moves goods yet.
+        if Cargo::is_cargo_type(&emission.fact) {
+            return Err(refused(AdmissionCause::UnhandledType));
+        }
         if !definition.emitters.contains(&Emitter::WorldEngine) {
             return Err(refused(AdmissionCause::EmitterNotEngine));
         }

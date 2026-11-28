@@ -70,5 +70,11 @@
     "etat": "operational",
     "installer_modele": "airlock_control",
     "integrer_composant": 18
+  },
+  {
+    "id": 37,
+    "etat": "operational",
+    "installer_modele": "fuel_tank",
+    "integrer_composant": 9
   }
 ]

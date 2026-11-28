@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/equipment.property.declared.v1.schema.json",
+  "title": "equipment.property.declared",
+  "description": "The value an equipment model gives to a property.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "equipment_model",
+    "property",
+    "value",
+    "reason"
+  ],
+  "properties": {
+    "equipment_model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Equipment model."
+    },
+    "property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Property declared."
+    },
+    "value": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Value, in the unit of the property."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

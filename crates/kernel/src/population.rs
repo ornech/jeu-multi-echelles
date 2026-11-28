@@ -702,6 +702,11 @@ impl Population {
         })
     }
 
+    /// Whether an identifier names a cohort or an organization.
+    pub(crate) fn holds(&self, id: EntityId) -> bool {
+        self.cohorts.contains_key(&id) || self.organizations.contains_key(&id)
+    }
+
     fn declared_organization(&self, name: &str) -> Result<(), PopulationError> {
         if self.organizations.values().any(|o| o.name == name) {
             Ok(())

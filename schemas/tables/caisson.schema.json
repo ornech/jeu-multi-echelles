@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "caisson",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ranger": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "ranger"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "ranger": "composant"
+  },
+  "x-unique": [],
+  "x-constraints": []
+}

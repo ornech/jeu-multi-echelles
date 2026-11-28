@@ -5,6 +5,7 @@ use alloc::boxed::Box;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use crate::cargo::{Cargo, CargoContainer, CargoError};
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::entry::{self, EntryError};
@@ -55,6 +56,8 @@ pub enum SubmitError {
     Population(PopulationError),
     /// The attachment of a place to a body was refused.
     Space(SpaceError),
+    /// The cargo component refused the fact.
+    Cargo(CargoError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -80,7 +83,8 @@ pub enum GenesisError {
     /// The log already holds facts: a genesis only starts an empty log.
     LogNotEmpty,
     /// The fact is of no family a genesis admits: definition, creation, fact type, rule,
-    /// market line declaration or population declaration.
+    /// market line declaration, population declaration, place attachment or container
+    /// declaration.
     NotAGenesisFact { index: usize },
     /// A creation reason is defined with a reason other than the bootstrap one.
     ReasonNotBootstrap { index: usize },
@@ -95,13 +99,13 @@ pub enum GenesisError {
     /// A creation fact was refused by the validator.
     Creation { index: usize, cause: CreationError },
     /// A batch of types and rules (`index`: its first fact), a market line, a population
-    /// declaration or a place attachment was refused.
+    /// declaration, a place attachment or a container was refused.
     Submission { index: usize, cause: SubmitError },
 }
 
 impl GenesisError {
     /// Code of the refusals `specs/noyau/marche-au-lancement.md`, the market, the
-    /// population and the orbital positions name.
+    /// population, the orbital positions and the cargo name.
     pub fn code(&self) -> Option<&'static str> {
         match self {
             Self::Definition {
@@ -138,6 +142,14 @@ impl GenesisError {
             }
             | Self::Submission {
                 cause: SubmitError::Space(error),
+                ..
+            } => Some(error.code()),
+            Self::Definition {
+                cause: DefinitionError::Cargo(error),
+                ..
+            }
+            | Self::Submission {
+                cause: SubmitError::Cargo(error),
                 ..
             } => Some(error.code()),
             Self::Submission {
@@ -191,8 +203,9 @@ impl Kernel {
 
     /// Production entry point for the first facts of a world: a new kernel
     /// whose log starts with `facts`, all at tick 0. Only definition facts,
-    /// creation facts, fact types, rules, market line declarations, population declarations
-    /// and place attachments are admitted; a creation reason is defined only with the bootstrap reason;
+    /// creation facts, fact types, rules, market line declarations, population declarations,
+    /// place attachments and container declarations are admitted; a creation reason is defined
+    /// only with the bootstrap reason;
     /// each fact goes through its usual validator, consecutive types and rules
     /// as one batch. On the first refusal no kernel is returned (nothing is
     /// kept).
@@ -268,6 +281,10 @@ impl Kernel {
                 FactPayload::Declared(line) if Market::is_declaration(&line.fact) => self
                     .open_starting_line(line)
                     .map_err(|cause| GenesisError::Submission { index, cause })?,
+                FactPayload::Declared(container) if Cargo::is_declaration(&container.fact) => self
+                    .record_source(0, Emitter::WorldEngine, container)
+                    .map(drop)
+                    .map_err(|cause| GenesisError::Submission { index, cause })?,
                 _ => return Err(GenesisError::NotAGenesisFact { index }),
             }
         }
@@ -317,6 +334,10 @@ impl Kernel {
             .excerpt(core::slice::from_ref(&source), None)
             .check(&source, None, tick, &registry)
             .map_err(SubmitError::Market)?;
+        self.log
+            .state()
+            .check_cargo(&source)
+            .map_err(SubmitError::Cargo)?;
         let fact = self
             .log
             .append(tick, None, FactPayload::Declared(source))
@@ -471,6 +492,17 @@ impl Kernel {
                     .space
                     .check_body(&payload)
                     .map_err(DefinitionError::Space)?;
+            }
+            FactPayload::PropertyDefined { ref reason, .. }
+            | FactPayload::EquipmentPropertyDeclared { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .cargo
+                    .check_definition(&payload, self.catalog())
+                    .map_err(DefinitionError::Cargo)?;
             }
             _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
         }
@@ -887,6 +919,8 @@ impl Kernel {
             | FactPayload::CohortChildrenDeclared { .. }
             | FactPayload::SpaceBodyDefined { .. }
             | FactPayload::PlaceBodyDeclared { .. }
+            | FactPayload::PropertyDefined { .. }
+            | FactPayload::EquipmentPropertyDeclared { .. }
             | FactPayload::CohortChildrenLeft { .. }
             | FactPayload::CohortDemographyApplied { .. }
             | FactPayload::CohortDeclared { .. }
@@ -1044,6 +1078,22 @@ impl Kernel {
     #[cfg(feature = "test-support")]
     pub fn space_consulted(&self) -> (usize, usize) {
         self.log.state().space.consulted()
+    }
+
+    /// Query: the value of a property for a vessel, computed on its installed components. It
+    /// writes no fact (specs/noyau/cargaison.md, section 3.3).
+    pub fn vessel_property(&self, vessel: EntityId, property: &str) -> Result<i64, CargoError> {
+        self.log.state().cargo.vessel_property(vessel, property)
+    }
+
+    /// Query: a declared cargo container.
+    pub fn cargo_container(&self, container: EntityId) -> Option<&CargoContainer> {
+        self.log.state().cargo.container(container)
+    }
+
+    /// Query: the containers a component carries, by ascending identifier.
+    pub fn containers_in(&self, hold: EntityId) -> impl Iterator<Item = EntityId> {
+        self.log.state().cargo.containers_in(hold)
     }
 
     /// Entries of `logbook`, in recording order. A query: it writes no fact.

@@ -83,7 +83,8 @@ Alma est dans l'Aube au départ ; Gabriel est à B1 (décision de JF). Les ident
 | journal | journal d'Alma (droits : Alma ; original : Aube) |
 | robot | R1 (sert ce journal, dans le lieu de l'Aube) |
 | interface | la prise de R1 |
-| systeme, composant | ceux du type `light_freighter` (10 systèmes, 12 composants) |
+| systeme, composant | ceux du type `light_freighter` (10 systèmes ; modules : `specs/noyau/calibrage-du-cargo-temoin.md`, section 3) |
+| caisson | ceux de la soute de l'Aube, vides (`specs/noyau/cargaison.md`, section 3.2) |
 
 **Valeurs de fiction provisoire [R5], acceptées par JF le 2026-11-22 telles quelles** : elles n'ont aucune source et ne se lisent pas comme règle de jeu. Le pavillon (`libre`) deviendra un lien vers l'autorité d'immatriculation lorsque ce concept sera spécifié.
 

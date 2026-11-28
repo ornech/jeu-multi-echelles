@@ -1,13 +1,14 @@
-//! Builds the facts from validated data: definition facts (bodies last), ledger reasons, goods,
-//! population definitions, fact types and rules, creation facts (body attachments after the
-//! places), market lines, then residents. Pure: no disk, no clock, no randomness; same data,
-//! same facts.
+//! Builds the facts from validated data: definition facts (module properties and their values
+//! after the equipment models, bodies last), ledger reasons, goods, population definitions, fact
+//! types and rules, creation facts (body attachments after the places), market lines, residents,
+//! then containers. Pure: no disk, no clock, no randomness; same data, same facts.
 
 use std::collections::BTreeMap;
 
 use kernel::{BOOTSTRAP_REASON, FactPayload};
 use serde_json::{Value, json};
 
+use crate::cargo;
 use crate::error::{Cause, LoadError};
 use crate::market;
 use crate::population;
@@ -165,6 +166,7 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "initial_state": r.text("etat_initial")?, "reason": reason}),
         )?);
     }
+    out.extend(cargo::definitions(src, reason)?);
     for r in each(c, "type_de_vaisseau") {
         let vessel_type = r.text("id")?;
         let mut planned = Vec::new();
@@ -425,5 +427,8 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(creations(src, &reason)?);
     facts.extend(market::lines(src)?);
     facts.extend(population::residents(src)?);
+    // After the market, which gives the goods and their units, and after every entity, so that
+    // an identifier already taken is refused here.
+    facts.extend(cargo::containers(src)?);
     Ok(facts)
 }

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.container.declared.v1.schema.json",
+  "title": "cargo.container.declared",
+  "description": "An empty cargo container appears in a hold.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container",
+    "hold_component"
+  ],
+  "properties": {
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier of the container."
+    },
+    "hold_component": {
+      "type": "integer",
+      "description": "Entity identifier of the hold: the component that carries it."
+    }
+  }
+}

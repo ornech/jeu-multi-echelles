@@ -3,6 +3,7 @@
 //! the kernel (`Kernel::from_genesis`). The kernel never reads a file; this
 //! crate is the only one that does, and the kernel does not depend on it.
 
+mod cargo;
 mod constraints;
 mod error;
 mod facts;

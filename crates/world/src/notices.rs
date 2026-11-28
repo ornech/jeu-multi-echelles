@@ -46,6 +46,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["designation", "classe_spectrale", "contenir_reserve"],
     ),
     ("bien", &["code", "designation", "unite"]),
+    ("caisson", &["ranger"]),
     ("categorie_d_entree", &["designation"]),
     (
         "categorie_de_population",
@@ -109,6 +110,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "source",
         ],
     ),
+    ("declarer", &["valeur", "statut", "source"]),
     ("emporter", &["quantite", "statut", "source"]),
     ("etre_affirmable", &[]),
     ("interface", &["etre_d_un_type_d_interface"]),
@@ -173,6 +175,10 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["nom", "source", "definir_message"],
     ),
     ("personnage", &["nom", "controler", "se_trouver_personnage"]),
+    (
+        "propriete",
+        &["designation", "unite", "agregation", "exigee"],
+    ),
     (
         "regle_de_consignation",
         &[

@@ -613,6 +613,22 @@ Statut : provisoire, introduits avec `specs/noyau/marche-de-station.md`.
 | règle active (règle désignée en données, par sa clé et sa version, pour entrer au lancement) | `active rule` |
 | ligne de départ (ligne de marché de l'état initial, déclarée à l'amorçage) | `starting line` |
 
+## Cargaison
+
+Statut : provisoire, introduits avec `specs/noyau/cargaison.md` (validée par JF le 2026-11-28).
+
+| Français | Anglais |
+| --- | --- |
+| propriétés des modules et caissons d'une région (état tenu par le composant) | `Cargo` |
+| caisson (contenant numéroté, vide ou chargé d'un seul bien) | `CargoContainer` |
+| contenu d'un caisson (bien et quantité) | `CargoContent` |
+| soute (module qui porte des caissons) | `CargoHold` |
+| réservoir de carburant | `FuelTank` |
+| vitesse d'éjection (vitesse à laquelle la matière sort des tuyères) | `exhaust velocity` |
+| poussée | `thrust` |
+| propriété déclarée (valeur qu'un modèle d'équipement donne à une propriété) | `DeclaredProperty` |
+| agrégation (façon de déduire la propriété d'un ensemble de celles de ses parties) | `Aggregation` |
+
 ## Population
 
 Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.

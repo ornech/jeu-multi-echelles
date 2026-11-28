@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use kernel::{
-    Claim, ClaimParams, ClaimValue, DeclaredFact, EntityId, Fact, FactLog, FactPayload,
+    Cargo, Claim, ClaimParams, ClaimValue, DeclaredFact, EntityId, Fact, FactLog, FactPayload,
     GenesisError, Intent, IntentBody, Kernel, Market, Population, Snapshot, SubmitError,
     TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
 };
@@ -93,15 +93,21 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "retention.kind.defined",
         ]
     );
-    assert!(families[..start].iter().all(|t| t.ends_with(".defined")));
+    // The catalogue: definitions, among them the values of the module properties.
+    assert!(
+        families[..start]
+            .iter()
+            .all(|t| t.ends_with(".defined") || *t == "equipment.property.declared")
+    );
     assert_eq!(families[start + 12], "place.creation.completed");
     assert_eq!(
-        families[families.len() - 4..],
+        families[families.len() - 5..],
         [
             "market.line.declared",
             "place.authority.declared",
             "cohort.declared",
             "cohort.children.declared",
+            "cargo.container.declared",
         ]
     );
     assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 7);
@@ -350,12 +356,13 @@ fn only_the_active_rules_enter_the_world() {
     s.catalogue.remove("regle_active");
     let kernel = loaded(&s);
     assert!(payloads(&kernel, "rule.defined").is_empty());
-    // The types of the market and population components enter all the same.
+    // The types of the market, population and cargo components enter all the same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
         Market::fact_types().len()
             + Population::fact_types().len()
             + Population::demography_fact_types().len()
+            + Cargo::fact_types().len()
     );
 }
 

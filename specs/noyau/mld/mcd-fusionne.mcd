@@ -4,6 +4,7 @@ ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
 BIEN: id bien, code, désignation, unité
+CAISSON: id caisson
 CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
 COHORTE: id cohorte, effectif, enfants, statut, source
@@ -27,6 +28,7 @@ PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
 PERSONNAGE: id personnage, nom, statut, état
 PIÈCE: id pièce, type, contenu
+PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
 ROBOT: id robot, modules
 RÈGLE_ACTIVE: id règle active, version
 RÈGLE_DE_CONSIGNATION: id règle de consignation, type de fait, identifiant de message
@@ -64,6 +66,7 @@ CONTENIR_RÉSERVE, 11 ASTÉROÏDE, 0N VALEUR_SOURCÉE
 CONTRÔLER, 01 JOUEUR, 01 PERSONNAGE
 DURER_ENTRE_PANNES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DURER_RÉPARATION, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
+DÉCLARER, 0N MODÈLE_D_ÉQUIPEMENT, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
 DÉCRIRE_PARAMÈTRE, 11 PARAMÈTRE_AFFIRMABLE, 1N TYPE_AFFIRMABLE
 DÉFINIR, 11 CATÉGORIE_DE_POPULATION, 0N ORGANISATION
 DÉFINIR_MESSAGE, 11 PARAMÈTRE_DE_MESSAGE, 1N RÈGLE_DE_CONSIGNATION
@@ -95,6 +98,7 @@ POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE
 PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N TYPE_DE_VAISSEAU
 PRÊTER_ALLÉGEANCE_PERSONNAGE, 01 PERSONNAGE, 0N ORGANISATION
 PRÊTER_ALLÉGEANCE_ÉQUIPAGE, 01 ÉQUIPAGE, 0N ORGANISATION
+RANGER, 11 CAISSON, 0N COMPOSANT
 RELEVER_DE, 11 COHORTE, 0N CATÉGORIE_DE_POPULATION
 RELIER, 0N INTERFACE, 0N INTERFACE
 RENDRE, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE

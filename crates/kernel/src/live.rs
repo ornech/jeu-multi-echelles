@@ -12,6 +12,7 @@ use alloc::vec::Vec;
 
 use serde::Serialize;
 
+use crate::cargo::{self, Cargo, CargoError};
 use crate::catalog::{Catalog, DefinitionError};
 use crate::creation::Entities;
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
@@ -23,7 +24,7 @@ use crate::kernel_snapshot::{
 use crate::market::Market;
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::retention::Retention;
-use crate::rule::{RuleDefinition, Rulebook};
+use crate::rule::{DeclaredFact, RuleDefinition, Rulebook};
 use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchored};
 use crate::space::Space;
 use crate::time::{TickDuration, WorldTime};
@@ -71,6 +72,8 @@ pub(crate) struct LiveState {
     pub(crate) retention: Retention,
     #[serde(skip_serializing_if = "Space::is_empty")]
     pub(crate) space: Space,
+    #[serde(skip_serializing_if = "Cargo::is_unused")]
+    pub(crate) cargo: Cargo,
     /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
     /// orders two refusals.
     recorded: usize,
@@ -102,6 +105,7 @@ impl LiveState {
         self.market.follow(fact);
         self.population.follow(fact);
         self.space.follow(fact.payload());
+        self.cargo.follow(fact.payload());
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }
@@ -133,6 +137,16 @@ impl LiveState {
 
     pub(crate) fn entries_of(&self, logbook: EntityId) -> &[FactKey] {
         self.logbooks.get(&logbook).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether the cargo component accepts a fact not yet recorded.
+    pub(crate) fn check_cargo(&self, fact: &DeclaredFact) -> Result<(), CargoError> {
+        let around = cargo::Around {
+            entities: &self.entities,
+            market: &self.market,
+            population: &self.population,
+        };
+        self.cargo.check(fact, &around)
     }
 
     /// Whether the population component accepts a fact not yet recorded.
@@ -553,6 +567,7 @@ mod probe {
                 ("market", live.market == replayed.market),
                 ("population", live.population == replayed.population),
                 ("space", live.space == replayed.space),
+                ("containers", live.cargo == replayed.cargo),
                 ("intents", live.intents == replayed.intents),
                 ("logbooks", live.logbooks == replayed.logbooks),
                 ("rules", rules == Rulebook::from_facts(self.facts.iter())),

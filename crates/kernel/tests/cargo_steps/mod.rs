@@ -1,0 +1,486 @@
+//! Steps of `cargaison.feature`: properties, models, vessels, market lines and containers are
+//! recorded as facts, and the kernel is asked. Station and vessel names are those of the other
+//! steps.
+
+use std::collections::BTreeMap;
+
+use cucumber::{gherkin::Step, given, then, when};
+use kernel::{
+    Aggregation, CargoContent, ComponentSpec, Emitter, EntityId, FactPayload, LedgerDirection,
+    Owner, PlannedEquipment, PlannedSystem, SubmitError, SystemSpec, TypeRef,
+};
+
+use crate::{KernelWorld, QueryResult, assert_conforms_to_schema, common, market_support};
+
+/// Class code of the only good of the scenarios.
+const SUGAR: i64 = 2;
+/// A deadline no scenario reaches.
+const NEVER_MS: i64 = 1_000_000 * market_support::TICK_MS;
+
+#[derive(Debug, Default)]
+pub struct Cargo {
+    /// Component of each module of a vessel, by (vessel, model): the first one.
+    modules: BTreeMap<(String, String), EntityId>,
+    /// Category and initial state of the models of the scenario.
+    models: BTreeMap<String, (String, String)>,
+    /// Containers the scenario declared or tried to declare.
+    containers: Vec<EntityId>,
+    /// Stations with a sugar line.
+    stations: Vec<i64>,
+    market_open: bool,
+    /// Code of the refusal of the last movement, and the size of the log before it.
+    refusal: Option<&'static str>,
+    facts_before: usize,
+}
+
+fn record(world: &mut KernelWorld, fact: FactPayload) {
+    world.record(fact);
+    let recorded = world.kernel.fact_log().iter().next_back().expect("a fact");
+    assert_conforms_to_schema(recorded);
+}
+
+#[given("ces propriétés de modules")]
+fn properties(world: &mut KernelWorld, step: &Step) {
+    world.ensure_catalog();
+    let table = step.table.as_ref().expect("a table of properties");
+    for row in table.rows.iter().skip(1) {
+        let aggregation = match row[2].as_str() {
+            "somme" => Aggregation::Sum,
+            "minimum" => Aggregation::Minimum,
+            other => panic!("unknown aggregation {other}"),
+        };
+        record(
+            world,
+            FactPayload::PropertyDefined {
+                property: row[0].clone(),
+                designation: format!("property.{}", row[0]),
+                unit: row[1].clone(),
+                aggregation,
+                required: row[3] == "oui",
+                reason: common::reason(),
+            },
+        );
+    }
+}
+
+/// A model of the test catalogue keeps its definition; another one is defined here.
+#[given("ces modèles d'équipement avec leurs valeurs")]
+fn models(world: &mut KernelWorld, step: &Step) {
+    world.ensure_catalog();
+    let table = step.table.as_ref().expect("a table of models");
+    let header = &table.rows[0];
+    for row in table.rows.iter().skip(1) {
+        let model = row[0].clone();
+        let known = common::definitions()
+            .into_iter()
+            .find_map(|fact| match fact {
+                FactPayload::EquipmentModelDefined {
+                    equipment_model,
+                    system_category,
+                    initial_state,
+                    ..
+                } if equipment_model == model => Some((system_category, initial_state)),
+                _ => None,
+            });
+        let definition = known.unwrap_or_else(|| {
+            let (category, state) = ("test_fitting".to_string(), "test_state".to_string());
+            record(
+                world,
+                FactPayload::EquipmentModelDefined {
+                    equipment_model: model.clone(),
+                    designation: format!("equipment.{model}"),
+                    system_category: category.clone(),
+                    initial_state: state.clone(),
+                    reason: common::reason(),
+                },
+            );
+            (category, state)
+        });
+        world.cargo.models.insert(model.clone(), definition);
+        for (property, cell) in header.iter().zip(row).skip(1) {
+            if cell.is_empty() {
+                continue;
+            }
+            record(
+                world,
+                FactPayload::EquipmentPropertyDeclared {
+                    equipment_model: model.clone(),
+                    property: property.clone(),
+                    value: cell.parse().expect("a whole number"),
+                    reason: common::reason(),
+                },
+            );
+        }
+    }
+}
+
+/// The place of a station, created once.
+fn station(world: &mut KernelWorld, name: &str) -> EntityId {
+    world.ensure_catalog();
+    let fresh = !world.ids.contains_key(name);
+    let place = world.id_of(name);
+    if fresh {
+        record(
+            world,
+            FactPayload::PlaceCreationCompleted {
+                place,
+                enclosing_place: None,
+                name: Some(name.to_string()),
+                reason: common::reason(),
+            },
+        );
+    }
+    place
+}
+
+/// A vessel of its own type: one planned system per category of its modules, in table order.
+#[given(expr = "un vaisseau {string} amarré à {string} avec ces modules")]
+fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
+    let moored_at = station(world, &base);
+    let owner = world.ensure_character(&format!("propriétaire de {name}"));
+    let table = step.table.as_ref().expect("a table of modules");
+    let mut planned: Vec<PlannedSystem> = Vec::new();
+    for row in table.rows.iter().skip(1) {
+        let (category, _) = world.cargo.models[&row[0]].clone();
+        let equipment = PlannedEquipment {
+            equipment_model: row[0].clone(),
+            quantity: row[1].parse().expect("a whole number"),
+        };
+        match planned.iter_mut().find(|s| s.category == category) {
+            Some(system) => system.equipment.push(equipment),
+            None => planned.push(PlannedSystem {
+                category,
+                equipment: vec![equipment],
+            }),
+        }
+    }
+    let vessel_type = format!("test_type.{name}");
+    record(
+        world,
+        FactPayload::VesselTypeDefined {
+            vessel_type: vessel_type.clone(),
+            designation: format!("vessel.{name}"),
+            planned_systems: planned.clone(),
+            reason: common::reason(),
+        },
+    );
+    let mut systems = Vec::new();
+    for system in planned {
+        let mut components = Vec::new();
+        for item in system.equipment {
+            for _ in 0..item.quantity {
+                let component = world.fresh_id();
+                let model = item.equipment_model.clone();
+                let state = world.cargo.models[&model].1.clone();
+                world
+                    .cargo
+                    .modules
+                    .entry((name.clone(), model.clone()))
+                    .or_insert(component);
+                components.push(ComponentSpec {
+                    component,
+                    equipment_model: model,
+                    state,
+                });
+            }
+        }
+        systems.push(SystemSpec {
+            system: world.fresh_id(),
+            category: system.category,
+            components,
+        });
+    }
+    let vessel = world.id_of(&name);
+    let place = world.id_of(&format!("{name} (lieu)"));
+    record(
+        world,
+        FactPayload::PlaceCreationCompleted {
+            place,
+            enclosing_place: None,
+            name: None,
+            reason: common::reason(),
+        },
+    );
+    record(
+        world,
+        FactPayload::VesselRegistrationCompleted {
+            vessel,
+            owner: Owner::Character(owner),
+            vessel_type,
+            place,
+            moored_at,
+            permanent_identity: format!("PI-{}", vessel.0),
+            name,
+            flag: "reference_flag".to_string(),
+            systems,
+            reason: common::reason(),
+        },
+    );
+}
+
+fn inject(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)]) -> Result<(), SubmitError> {
+    let fact = TypeRef {
+        name: name.into(),
+        version: 1,
+    };
+    let tick = world.tick;
+    world.kernel.inject_source_fact(
+        tick,
+        Emitter::WorldEngine,
+        fact,
+        market_support::fields(fields),
+    )?;
+    let recorded = world.kernel.fact_log().iter().next_back().expect("a fact");
+    assert_conforms_to_schema(recorded);
+    Ok(())
+}
+
+/// The fact types, the ledger reasons and the good a market line and its cargo need.
+fn open_market(world: &mut KernelWorld) {
+    if world.cargo.market_open {
+        return;
+    }
+    world.cargo.market_open = true;
+    for id in market_support::REASONS {
+        let direction: LedgerDirection = market_support::direction_of(id);
+        record(
+            world,
+            FactPayload::LedgerReasonDefined {
+                ledger_reason: id.to_string(),
+                designation: format!("ledger_reason.{id}"),
+                direction,
+                reason: common::reason(),
+            },
+        );
+    }
+    record(
+        world,
+        FactPayload::MarketGoodDefined {
+            good: SUGAR,
+            designation: "good.sugar".to_string(),
+            unit: "unit.kilogram".to_string(),
+            reason: common::reason(),
+        },
+    );
+    let mut types = market_support::types();
+    types.extend(market_support::cargo_types());
+    let tick = world.tick;
+    world
+        .kernel
+        .record_rules(tick, types, Vec::new())
+        .expect("admitted types");
+}
+
+#[given(expr = "à {string} un stock de sucre de {int}")]
+fn sugar_stock(world: &mut KernelWorld, name: String, quantity: i64) {
+    let place = i64::try_from(station(world, &name).0).expect("a small identifier");
+    open_market(world);
+    let line = market_support::Line {
+        station: place,
+        good: SUGAR,
+        initial_stock: quantity,
+        initial_price: 1_000,
+        production: 0,
+        period_ms: market_support::TICK_MS,
+        first_deadline_ms: NEVER_MS,
+        reference_demand: 1,
+        reference_price: 1_000,
+        demand_sensitivity: 0,
+        coverage: 1,
+        price_sensitivity: 0,
+    };
+    let tick = world.tick;
+    market_support::declare(&mut world.kernel, tick, &line).expect("a line");
+    world.cargo.stations.push(place);
+}
+
+fn number(world: &mut KernelWorld, name: &str) -> i64 {
+    i64::try_from(world.id_of(name).0).expect("a small identifier")
+}
+
+fn declare(world: &mut KernelWorld, container: &str, model: &str, vessel: &str) {
+    open_market(world);
+    let hold = world.cargo.modules[&(vessel.to_string(), model.to_string())];
+    let id = number(world, container);
+    world.cargo.containers.push(EntityId(id.unsigned_abs()));
+    let hold = i64::try_from(hold.0).expect("a small identifier");
+    attempt(
+        world,
+        "cargo.container.declared",
+        &[("container", id), ("hold_component", hold)],
+    );
+}
+
+/// Injects a cargo fact and keeps the refusal, if any.
+fn attempt(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)]) {
+    world.cargo.facts_before = world.kernel.fact_log().len();
+    world.cargo.refusal = match inject(world, name, fields) {
+        Ok(()) => None,
+        Err(SubmitError::Cargo(refusal)) => Some(refusal.code()),
+        Err(other) => panic!("{name}: {other:?}"),
+    };
+}
+
+fn movement(world: &mut KernelWorld, name: &str, container: &str, station: &str, quantity: i64) {
+    let (container, station) = (number(world, container), number(world, station));
+    attempt(
+        world,
+        name,
+        &[
+            ("container", container),
+            ("station", station),
+            ("good", SUGAR),
+            ("quantity", quantity),
+        ],
+    );
+}
+
+fn accepted(world: &KernelWorld) {
+    assert_eq!(world.cargo.refusal, None, "the setup fact was refused");
+}
+
+#[given(expr = "un caisson {string} vide dans la soute de {string}")]
+fn empty_container(world: &mut KernelWorld, container: String, vessel: String) {
+    declare(world, &container, "hold", &vessel);
+    accepted(world);
+}
+
+#[given(
+    expr = "un caisson {string} dans la soute de {string}, chargé de {int} de sucre à {string}"
+)]
+fn loaded_container(
+    world: &mut KernelWorld,
+    container: String,
+    vessel: String,
+    quantity: i64,
+    station: String,
+) {
+    declare(world, &container, "hold", &vessel);
+    accepted(world);
+    movement(
+        world,
+        "cargo.container.loaded",
+        &container,
+        &station,
+        quantity,
+    );
+    accepted(world);
+}
+
+#[given(expr = "{int} caissons vides dans la soute de {string}")]
+fn empty_containers(world: &mut KernelWorld, count: u32, vessel: String) {
+    for rank in 1..=count {
+        declare(world, &format!("C{rank}"), "hold", &vessel);
+        accepted(world);
+    }
+}
+
+#[when(expr = "le chargement de {int} de sucre dans {string} à {string} est enregistré")]
+fn loading(world: &mut KernelWorld, quantity: i64, container: String, station: String) {
+    movement(
+        world,
+        "cargo.container.loaded",
+        &container,
+        &station,
+        quantity,
+    );
+}
+
+#[when(expr = "le déchargement de {int} de sucre de {string} à {string} est enregistré")]
+fn unloading(world: &mut KernelWorld, quantity: i64, container: String, station: String) {
+    movement(
+        world,
+        "cargo.container.unloaded",
+        &container,
+        &station,
+        quantity,
+    );
+}
+
+#[when(expr = "un caisson {string} est déclaré dans la soute de {string}")]
+fn declared_in_hold(world: &mut KernelWorld, container: String, vessel: String) {
+    declare(world, &container, "hold", &vessel);
+}
+
+#[when(expr = "un caisson {string} est déclaré dans le module {string} de {string}")]
+fn declared_in_module(world: &mut KernelWorld, container: String, model: String, vessel: String) {
+    declare(world, &container, &model, &vessel);
+}
+
+#[when(expr = "la propriété {string} de {string} est demandée")]
+fn asks_property(world: &mut KernelWorld, property: String, vessel: String) {
+    let vessel = world.id_of(&vessel);
+    world.facts_before_query = world.kernel.fact_log().len();
+    let result = world.kernel.vessel_property(vessel, &property);
+    world.query = Some(QueryResult::Property(result));
+}
+
+#[then(expr = "la valeur de la propriété est {int}")]
+fn property_value(world: &mut KernelWorld, expected: i64) {
+    match world.query.as_ref().expect("no query made") {
+        QueryResult::Property(found) => assert_eq!(*found, Ok(expected)),
+        other => panic!("no property: {other:?}"),
+    }
+}
+
+fn stock(world: &KernelWorld, station: i64) -> i64 {
+    market_support::market(&world.kernel)
+        .line(station, SUGAR)
+        .expect("a sugar line")
+        .stock
+}
+
+#[then(expr = "le stock de sucre à {string} est {int}")]
+fn stock_is(world: &mut KernelWorld, station: String, expected: i64) {
+    let station = number(world, &station);
+    assert_eq!(stock(world, station), expected);
+}
+
+fn content(world: &mut KernelWorld, container: &str) -> Option<CargoContent> {
+    let id = world.id_of(container);
+    world
+        .kernel
+        .cargo_container(id)
+        .expect("a declared container")
+        .content
+}
+
+#[then(expr = "le caisson {string} contient {int} de sucre")]
+fn container_holds(world: &mut KernelWorld, container: String, quantity: i64) {
+    let expected = CargoContent {
+        good: SUGAR,
+        quantity,
+    };
+    assert_eq!(content(world, &container), Some(expected));
+}
+
+#[then(expr = "le caisson {string} est vide")]
+fn container_empty(world: &mut KernelWorld, container: String) {
+    assert_eq!(content(world, &container), None);
+}
+
+#[then(expr = "la quantité totale de sucre est {int}")]
+fn total_sugar(world: &mut KernelWorld, expected: i64) {
+    let in_stations: i64 = world.cargo.stations.iter().map(|s| stock(world, *s)).sum();
+    let in_containers: i64 = world
+        .cargo
+        .containers
+        .iter()
+        .filter_map(|id| world.kernel.cargo_container(*id)?.content)
+        .filter(|content| content.good == SUGAR)
+        .map(|content| content.quantity)
+        .sum();
+    assert_eq!(in_stations + in_containers, expected);
+}
+
+#[then(expr = "la soute de {string} porte {int} caissons")]
+fn hold_carries(world: &mut KernelWorld, vessel: String, expected: usize) {
+    let hold = world.cargo.modules[&(vessel, "hold".to_string())];
+    assert_eq!(world.kernel.containers_in(hold).count(), expected);
+}
+
+#[then(expr = "le mouvement de cargaison est refusé avec le motif {string}")]
+fn movement_refused(world: &mut KernelWorld, reason: String) {
+    assert_eq!(world.cargo.refusal, Some(reason.as_str()));
+    assert_eq!(world.kernel.fact_log().len(), world.cargo.facts_before);
+}

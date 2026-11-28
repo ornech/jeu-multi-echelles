@@ -44,6 +44,14 @@ create table monde."bien" (
   unique ("code")
 );
 
+create table monde."caisson" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "ranger" bigint not null check ("ranger" >= 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
 create table monde."categorie_d_entree" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -151,6 +159,21 @@ create table monde."corps" (
   primary key ("id"),
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
+create table monde."declarer" (
+  "rang" bigint not null check ("rang" >= 0),
+  "modele_d_equipement" text not null check (length("modele_d_equipement") > 0),
+  "propriete" text not null check (length("propriete") > 0),
+  "valeur" bigint not null check ("valeur" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("modele_d_equipement", "propriete"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("valeur" > 0)
 );
 
 create table monde."emporter" (
@@ -403,6 +426,19 @@ create table monde."piece" (
   unique ("rang")
 );
 
+create table monde."propriete" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "unite" text not null check (length("unite") > 0),
+  "agregation" text not null check (length("agregation") > 0),
+  "exigee" bigint not null check ("exigee" >= 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("agregation" in ('somme', 'minimum', 'maximum')),
+  check ("exigee" in (0, 1))
+);
+
 create table monde."regle_active" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -589,6 +625,9 @@ alter table monde."annotation" add foreign key ("rediger_annotation")
 alter table monde."asteroide" add foreign key ("contenir_reserve")
   references monde."valeur_sourcee" ("id") deferrable initially deferred;
 
+alter table monde."caisson" add foreign key ("ranger")
+  references monde."composant" ("id") deferrable initially deferred;
+
 alter table monde."categorie_de_population" add foreign key ("motif_de_depart")
   references monde."motif_comptable" ("id") deferrable initially deferred;
 
@@ -621,6 +660,12 @@ alter table monde."consommation_par_habitant" add foreign key ("bien")
 
 alter table monde."corps" add foreign key ("orbiter")
   references monde."corps" ("id") deferrable initially deferred;
+
+alter table monde."declarer" add foreign key ("modele_d_equipement")
+  references monde."modele_d_equipement" ("id") deferrable initially deferred;
+
+alter table monde."declarer" add foreign key ("propriete")
+  references monde."propriete" ("id") deferrable initially deferred;
 
 alter table monde."emporter" add foreign key ("systeme_prevu")
   references monde."systeme_prevu" ("id") deferrable initially deferred;

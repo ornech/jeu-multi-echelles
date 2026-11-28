@@ -3,9 +3,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kernel::{FactPayload, Market, Population, RuleDefinition};
+use kernel::{Cargo, FactPayload, Market, Population, RuleDefinition};
 use serde_json::json;
 
+use crate::cargo;
 use crate::error::{Cause, LoadError};
 use crate::facts::{Row, by_id, each, same, typed};
 use crate::population;
@@ -66,8 +67,9 @@ fn active_rule(src: &Sources, row: &Row) -> Result<RuleDefinition, LoadError> {
     Ok(rule)
 }
 
-/// The fact types the active rules, the market component and, with departure or demography
-/// data, the population component use, then the rules in table order.
+/// The fact types the active rules, the market component, with departure or demography data the
+/// population component and with containers the cargo component use, then the rules in table
+/// order.
 pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let rules = each(&src.catalogue, "regle_active")
         .map(|row| active_rule(src, &row))
@@ -89,6 +91,12 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
         .chain(Market::fact_types())
         .chain(departures)
         .chain(demography)
+        .chain(
+            cargo::has_containers(src)
+                .then(Cargo::fact_types)
+                .into_iter()
+                .flatten(),
+        )
         .map(|t| (t.name, t.version))
         .collect();
     let mut facts = Vec::new();

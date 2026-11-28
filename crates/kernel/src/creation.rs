@@ -8,6 +8,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
+use crate::cargo::Cargo;
 use crate::catalog::Catalog;
 use crate::fact::{EntityId, FactPayload, Owner};
 use crate::fact_log::FactLogError;
@@ -25,6 +26,7 @@ pub enum EntityKind {
     Logbook,
     Robot,
     InterfacePort,
+    CargoContainer,
 }
 
 /// Why a creation fact was refused.
@@ -214,6 +216,11 @@ impl Entities {
                     .entry(account.clone())
                     .or_insert((position, *character));
                 self.controlled.entry(*character).or_insert(position);
+            }
+            FactPayload::Declared(declared) => {
+                if let Some(container) = Cargo::declared_container(declared) {
+                    self.known.insert(container, EntityKind::CargoContainer);
+                }
             }
             _ => {}
         }

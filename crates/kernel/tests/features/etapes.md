@@ -109,3 +109,24 @@ Définies dans `crates/kernel/tests/orbit_steps/mod.rs`. Les motifs de création
 | `la distance de A à B est demandée au temps T` | requête `distance_between` ; un nom jamais décrit est un lieu inconnu |
 | `un trajet de A à B est estimé, départ au temps T, à G mm/s²` | requête `travel_estimate` |
 | `la demande n'enregistre aucun fait` | longueur du journal de faits, comparée à celle d'avant la requête |
+
+## Étapes de la cargaison (`cargaison.feature`)
+
+Définies dans `crates/kernel/tests/cargo_steps/mod.rs`. Les motifs de création sont ceux du catalogue d'essai ; un modèle d'équipement du catalogue d'essai garde sa définition, les autres sont définis par l'étape ; chaque fait enregistré est vérifié contre son schéma. Un vaisseau a un type à son nom, un système par catégorie de ses modules et un propriétaire anonyme. Une ligne de sucre n'a ni production ni échéance atteinte.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `ces propriétés de modules` (table) | un `catalog.property.defined` par ligne |
+| `ces modèles d'équipement avec leurs valeurs` (table) | `equipment.model.defined` si le modèle manque, puis un `equipment.property.declared` par case remplie |
+| `un vaisseau V amarré à S avec ces modules` (table) | `vessel.type.defined`, `place.creation.completed`, `vessel.registration.completed` |
+| `à S un stock de sucre de Q` | `ledger.reason.defined`, `market.good.defined` et types de faits à la première ligne, puis `market.line.declared` |
+| `un caisson C vide dans la soute de V`, `N caissons vides …` | `cargo.container.declared`, accepté |
+| `un caisson C dans la soute de V, chargé de Q de sucre à S` | déclaration puis `cargo.container.loaded`, acceptés |
+| `un caisson C est déclaré dans la soute de V` / `dans le module M de V` | `cargo.container.declared`, accepté ou refusé |
+| `le chargement` / `le déchargement … est enregistré` | `cargo.container.loaded` / `cargo.container.unloaded`, accepté ou refusé |
+| `la propriété P de V est demandée` | requête `vessel_property` |
+| `le stock de sucre à S est Q` | état de la ligne, obtenu par rejeu complet |
+| `le caisson C contient Q de sucre` / `est vide` | requête `cargo_container` |
+| `la quantité totale de sucre est Q` | stocks des stations plus contenus des caissons |
+| `la soute de V porte N caissons` | requête `containers_in` |
+| `le mouvement de cargaison est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |

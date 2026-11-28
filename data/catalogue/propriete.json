@@ -1,0 +1,44 @@
+[
+  {
+    "id": "mass",
+    "designation": "property.mass",
+    "unite": "unit.kilogram",
+    "agregation": "somme",
+    "exigee": 1
+  },
+  {
+    "id": "thrust",
+    "designation": "property.thrust",
+    "unite": "unit.newton",
+    "agregation": "somme",
+    "exigee": 0
+  },
+  {
+    "id": "exhaust_velocity",
+    "designation": "property.exhaust_velocity",
+    "unite": "unit.metre_per_second",
+    "agregation": "minimum",
+    "exigee": 0
+  },
+  {
+    "id": "fuel_capacity",
+    "designation": "property.fuel_capacity",
+    "unite": "unit.kilogram",
+    "agregation": "somme",
+    "exigee": 0
+  },
+  {
+    "id": "container_slots",
+    "designation": "property.container_slots",
+    "unite": "unit.container",
+    "agregation": "somme",
+    "exigee": 0
+  },
+  {
+    "id": "container_capacity",
+    "designation": "property.container_capacity",
+    "unite": "unit.kilogram",
+    "agregation": "minimum",
+    "exigee": 0
+  }
+]

@@ -6,6 +6,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use serde::{Serialize, Serializer};
 
+use crate::cargo::{CONTAINER_LOADED, CONTAINER_UNLOADED};
 use crate::fact::{Fact, FactPayload};
 use crate::ledger::LedgerRegistry;
 use crate::population::Population;
@@ -374,6 +375,19 @@ impl Market {
                         .and_then(|available| available.checked_sub(consumed))
                         .ok_or(MarketError::Overflow)?;
                     line.awaiting = Awaiting::Price(id.to_string());
+                    Ok(())
+                })?;
+            }
+            // A transfer between the line and a container: it creates and destroys nothing.
+            moved @ (CONTAINER_LOADED | CONTAINER_UNLOADED) => {
+                let quantity = field(fact, "quantity")?;
+                self.change(line_key(fact)?, |line| {
+                    let stock = if moved == CONTAINER_LOADED {
+                        line.stock.checked_sub(quantity)
+                    } else {
+                        line.stock.checked_add(quantity)
+                    };
+                    line.stock = stock.ok_or(MarketError::Overflow)?;
                     Ok(())
                 })?;
             }

@@ -9,6 +9,7 @@ use serde::de::{self, Deserializer, EnumAccess, Error as _, VariantAccess, Visit
 use serde::{Deserialize, Serialize};
 
 use crate::canonical::{self, CanonicalError};
+use crate::cargo::Aggregation;
 use crate::journal::Hash;
 use crate::ledger::LedgerDirection;
 use crate::protocol::ParamSource;
@@ -235,6 +236,8 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "cohort.members.left",
     "space.body.defined",
     "place.body.declared",
+    "catalog.property.defined",
+    "equipment.property.declared",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -522,6 +525,23 @@ pub enum FactPayload {
     },
     /// `place.body.declared` v1: the body that carries a place.
     PlaceBodyDeclared { place: EntityId, body: String },
+    /// `catalog.property.defined` v1: a property equipment models may declare.
+    PropertyDefined {
+        property: String,
+        designation: String,
+        unit: String,
+        aggregation: Aggregation,
+        /// Whether every equipment model declares it.
+        required: bool,
+        reason: String,
+    },
+    /// `equipment.property.declared` v1: the value a model gives to a property.
+    EquipmentPropertyDeclared {
+        equipment_model: String,
+        property: String,
+        value: i64,
+        reason: String,
+    },
     /// `cohort.children.declared` v1: children appear in a cohort.
     CohortChildrenDeclared { cohort: EntityId, children: i64 },
     /// `cohort.children.left` v1: children vanish with the adults who leave.
@@ -839,6 +859,22 @@ enum FactPayloadByType {
     },
     #[serde(rename = "place.body.declared")]
     PlaceBodyDeclared { place: EntityId, body: String },
+    #[serde(rename = "catalog.property.defined")]
+    PropertyDefined {
+        property: String,
+        designation: String,
+        unit: String,
+        aggregation: Aggregation,
+        required: bool,
+        reason: String,
+    },
+    #[serde(rename = "equipment.property.declared")]
+    EquipmentPropertyDeclared {
+        equipment_model: String,
+        property: String,
+        value: i64,
+        reason: String,
+    },
     #[serde(rename = "cohort.children.declared")]
     CohortChildrenDeclared { cohort: EntityId, children: i64 },
     #[serde(rename = "cohort.children.left")]
@@ -1050,6 +1086,8 @@ impl FactPayload {
             FactPayload::PopulationDemographyDefined { .. } => "population.demography.defined",
             FactPayload::SpaceBodyDefined { .. } => "space.body.defined",
             FactPayload::PlaceBodyDeclared { .. } => "place.body.declared",
+            FactPayload::PropertyDefined { .. } => "catalog.property.defined",
+            FactPayload::EquipmentPropertyDeclared { .. } => "equipment.property.declared",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
             FactPayload::CohortChildrenLeft { .. } => "cohort.children.left",
             FactPayload::CohortDemographyApplied { .. } => "cohort.demography.applied",
@@ -1129,7 +1167,9 @@ impl FactPayload {
             | FactPayload::PopulationDepartureDefined { reason, .. }
             | FactPayload::PopulationWeightDefined { reason, .. }
             | FactPayload::PopulationDemographyDefined { reason, .. }
-            | FactPayload::SpaceBodyDefined { reason, .. } => Some(reason),
+            | FactPayload::SpaceBodyDefined { reason, .. }
+            | FactPayload::PropertyDefined { reason, .. }
+            | FactPayload::EquipmentPropertyDeclared { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1166,6 +1206,8 @@ impl FactPayload {
                 | FactPayload::RetentionKindDefined { .. }
                 | FactPayload::RobotModelVersionInstalled { .. }
                 | FactPayload::SpaceBodyDefined { .. }
+                | FactPayload::PropertyDefined { .. }
+                | FactPayload::EquipmentPropertyDeclared { .. }
         )
     }
 

@@ -12,6 +12,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use serde::Serialize;
 
+use crate::cargo::CargoError;
 use crate::creation::{Entities, EntityKind};
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
 use crate::fact_log::FactLogError;
@@ -66,6 +67,8 @@ pub enum DefinitionError {
     RetentionUnknownType,
     /// A body definition was refused.
     Space(SpaceError),
+    /// A property definition or declaration was refused.
+    Cargo(CargoError),
     Log(FactLogError),
 }
 

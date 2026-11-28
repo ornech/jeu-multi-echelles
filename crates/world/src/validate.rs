@@ -18,6 +18,7 @@ pub(crate) fn rank(table: &str) -> Option<u8> {
         "vaisseau" | "systeme" | "composant" => Some(2),
         "journal" => Some(3),
         "robot" | "interface" => Some(4),
+        "caisson" => Some(5),
         _ => None,
     }
 }
@@ -212,10 +213,11 @@ impl Index {
 }
 
 /// Catalogue tables, so that an absent file is read as an empty table.
-const CATALOGUE_TABLES: [&str; 18] = [
+const CATALOGUE_TABLES: [&str; 20] = [
     "bien",
     "categorie_d_entree",
     "corps",
+    "declarer",
     "emporter",
     "etre_affirmable",
     "modele_d_equipement",
@@ -224,6 +226,7 @@ const CATALOGUE_TABLES: [&str; 18] = [
     "motif_de_creation",
     "parametre_affirmable",
     "parametre_de_message",
+    "propriete",
     "regle_active",
     "regle_de_consignation",
     "systeme_prevu",
@@ -261,6 +264,7 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
             }
         }
     }
+    check_required_properties(src)?;
     if let Some(t) = src.world.get("composant") {
         for (i, row) in t.rows.iter().enumerate() {
             let model = text(row, "installer_modele").and_then(|m| find(models, m));
@@ -333,6 +337,38 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
             if is_null(row.get("amarrer")) == !in_flight {
                 return Err(at(Cause::MooringNotExactlyOne, "amarrer"));
             }
+        }
+    }
+    Ok(())
+}
+
+/// Every equipment model declares each property required of all modules
+/// (specs/noyau/cargaison.md, section 3.1).
+fn check_required_properties(src: &Sources) -> Result<(), LoadError> {
+    let rows = |table: &str| src.catalogue.get(table).map_or(&[][..], |t| &t.rows);
+    let Some(models) = src.catalogue.get("modele_d_equipement") else {
+        return Ok(());
+    };
+    let required: Vec<&str> = rows("propriete")
+        .iter()
+        .filter(|p| p.get("exigee").and_then(Value::as_u64) == Some(1))
+        .filter_map(|p| text(p, "id"))
+        .collect();
+    let declared: BTreeSet<(&str, &str)> = rows("declarer")
+        .iter()
+        .filter_map(|d| Some((text(d, "modele_d_equipement")?, text(d, "propriete")?)))
+        .collect();
+    for (i, row) in models.rows.iter().enumerate() {
+        let Some(model) = text(row, "id") else {
+            continue;
+        };
+        if required.iter().any(|p| !declared.contains(&(model, *p))) {
+            return Err(LoadError::at(
+                Cause::RequiredPropertyMissing,
+                &models.file,
+                Some(i + 1),
+                Some("id"),
+            ));
         }
     }
     Ok(())

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/catalog.property.defined.v1.schema.json",
+  "title": "catalog.property.defined",
+  "description": "A property that equipment models may declare.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "property",
+    "designation",
+    "unit",
+    "aggregation",
+    "required",
+    "reason"
+  ],
+  "properties": {
+    "property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the property."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key of the property."
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key of the unit of its values."
+    },
+    "aggregation": {
+      "type": "string",
+      "enum": [
+        "sum",
+        "minimum",
+        "maximum"
+      ],
+      "description": "How the value of a vessel is deduced from those of its components."
+    },
+    "required": {
+      "type": "boolean",
+      "description": "Whether every equipment model declares it."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

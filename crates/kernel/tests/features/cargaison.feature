@@ -2,7 +2,7 @@
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9. Origine : specs/noyau/cargaison.md
 # (validée par JF le 2026-11-28). Masses, poussée, vitesse d'éjection, réservoir et caissons :
 # specs/noyau/calibrage-du-cargo-temoin.md (DÉCISION DE CONCEPTION, provisoire). Stations, stocks, second vaisseau et
-# caissons des exemples : CHOIX FICTIF. Quantités en kilogrammes. JF ajoute la marque de validation après relecture.
+# caissons des exemples : CHOIX FICTIF. Quantités en kilogrammes. Scénarios validés par JF le 2026-11-28.
 
 Fonctionnalité: Propriétés des modules et cargaison
   Un vaisseau vaut ce que valent ses modules, et la marchandise passe d'une station à un caisson sans se créer ni se perdre.
@@ -46,8 +46,8 @@ Fonctionnalité: Propriétés des modules et cargaison
       | antenna         | 1        |
     Et à "B1" un stock de sucre de 228000
 
-  @wip
   Règle: Les caractéristiques d'un vaisseau sont celles de ses modules (CG-S1)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Plan du scénario: Les caractéristiques du cargo témoin
@@ -81,8 +81,8 @@ Fonctionnalité: Propriétés des modules et cargaison
       Quand la propriété "fuel_capacity" de "Remorqueur" est demandée
       Alors la requête est refusée avec le motif "vessel_property_absent"
 
-  @wip
   Règle: Charger puis décharger déplace la marchandise sans en créer ni en perdre (CG-S2)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Exemple: Charger retire la quantité du stock de la station
@@ -106,8 +106,8 @@ Fonctionnalité: Propriétés des modules et cargaison
       Alors le mouvement de cargaison est refusé avec le motif "cargo_content_mismatch"
       Et le stock de sucre à "B1" est 228000
 
-  @wip
   Règle: Un chargement impossible est refusé (CG-S3)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Plan du scénario: Un caisson se remplit librement jusqu'à sa capacité
@@ -156,8 +156,8 @@ Fonctionnalité: Propriétés des modules et cargaison
       Alors le mouvement de cargaison est refusé avec le motif "cargo_stock_insufficient"
       Et le stock de sucre à "P1" est 5000
 
-  @wip
   Règle: Une soute ne reçoit pas plus de caissons qu'elle n'en admet (CG-S4)
+    # Validée par JF le 2026-11-28
 
     Exemple: Le quatrième caisson est admis
       Étant donné 3 caissons vides dans la soute de "Aube"

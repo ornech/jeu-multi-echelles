@@ -193,8 +193,9 @@ fn qd_t04_an_incomplete_market_line_keeps_its_code() {
     assert_eq!(refused(&s).cause, Cause::MarketIncompleteLine);
 }
 
-const SOURCED_TABLES: [&str; 6] = [
+const SOURCED_TABLES: [&str; 7] = [
     "corps",
+    "declarer",
     "emporter",
     "ligne_de_marche",
     "categorie_de_population",
@@ -263,6 +264,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         [
             column_notice("corps", "provisoire", 2),
             column_notice("corps", "remplace_par", 2),
+            column_notice("declarer", "provisoire", 17),
+            column_notice("declarer", "remplace_par", 17),
             column_notice("lieu", "archetype", 1),
             column_notice("lieu", "etablissement", 1),
             column_notice("lieu", "quartier", 1),
@@ -354,7 +357,7 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 9);
+    assert_eq!(all.len(), 11);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.

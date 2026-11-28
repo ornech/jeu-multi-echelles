@@ -3,6 +3,7 @@
 //! of the kernel (see docs/decisions/2026-11-22-workflow-gherkin.md).
 
 mod anchored;
+mod cargo_steps;
 mod common;
 mod market_steps;
 mod market_support;
@@ -58,6 +59,8 @@ struct KernelWorld {
     markets: market_steps::Markets,
     /// Population steps.
     populations: population_steps::Populations,
+    /// Module property and cargo steps.
+    cargo: cargo_steps::Cargo,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -70,6 +73,7 @@ enum QueryResult {
     Position(Result<kernel::PositionView, kernel::QueryRefusal>),
     Distance(Result<i64, kernel::SpaceError>),
     Travel(Result<kernel::TravelEstimate, kernel::SpaceError>),
+    Property(Result<i64, kernel::CargoError>),
 }
 
 impl Default for KernelWorld {
@@ -97,6 +101,7 @@ impl Default for KernelWorld {
             rules: rules::Rules::default(),
             markets: market_steps::Markets::default(),
             populations: population_steps::Populations::default(),
+            cargo: cargo_steps::Cargo::default(),
         }
     }
 }
@@ -781,6 +786,7 @@ impl KernelWorld {
             QueryResult::Position(result) => result.as_ref().err().map(|r| r.reason()),
             QueryResult::Distance(result) => result.as_ref().err().map(|r| r.code()),
             QueryResult::Travel(result) => result.as_ref().err().map(|r| r.code()),
+            QueryResult::Property(result) => result.as_ref().err().map(|r| r.code()),
         }
     }
 }

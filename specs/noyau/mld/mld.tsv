@@ -16,6 +16,8 @@ BIEN	id bien	!		primary_key	True
 BIEN	code			normal_attribute	False					
 BIEN	désignation			normal_attribute	False					
 BIEN	unité			normal_attribute	False					
+CAISSON	id caisson	!		primary_key	True					
+CAISSON	id composant	!		foreign_key	False	COMPOSANT	COMPOSANT	RANGER		
 CATÉGORIE_DE_POPULATION	id catégorie de population	!		primary_key	True					
 CATÉGORIE_DE_POPULATION	code			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	désignation			normal_attribute	False					
@@ -68,6 +70,13 @@ CORPS	source			normal_attribute	False
 CORPS	provisoire			normal_attribute	False					
 CORPS	remplacé par			normal_attribute	False					
 CORPS	id corps	?		foreign_key	False	CORPS	CORPS	ORBITER		
+DÉCLARER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	DÉCLARER		
+DÉCLARER	id propriété	!		primary_foreign_key	True	PROPRIÉTÉ	PROPRIÉTÉ	DÉCLARER		
+DÉCLARER	valeur			association_attribute	False			DÉCLARER		
+DÉCLARER	statut			association_attribute	False			DÉCLARER		
+DÉCLARER	source			association_attribute	False			DÉCLARER		
+DÉCLARER	provisoire			association_attribute	False			DÉCLARER		
+DÉCLARER	remplacé par			association_attribute	False			DÉCLARER		
 EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
 EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
 EMPORTER	quantité			association_attribute	False			EMPORTER		
@@ -172,6 +181,11 @@ PIÈCE	id pièce	!		primary_key	True
 PIÈCE	type			normal_attribute	False					
 PIÈCE	contenu			normal_attribute	False					
 PIÈCE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	JOINDRE_PIÈCE		
+PROPRIÉTÉ	id propriété	!		primary_key	True					
+PROPRIÉTÉ	désignation			normal_attribute	False					
+PROPRIÉTÉ	unité			normal_attribute	False					
+PROPRIÉTÉ	agrégation			normal_attribute	False					
+PROPRIÉTÉ	exigée			normal_attribute	False					
 RÈGLE_ACTIVE	id règle active	!		primary_key	True					
 RÈGLE_ACTIVE	version			normal_attribute	False					
 RÈGLE_DE_CONSIGNATION	id règle de consignation	!		primary_key	True					

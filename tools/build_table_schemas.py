@@ -34,11 +34,13 @@ CATALOGUE_TABLES = {
     "PARAMÈTRE_AFFIRMABLE", "PARAMÈTRE_DE_MESSAGE", "RÈGLE_DE_CONSIGNATION", "SYSTÈME_PRÉVU",
     "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
-    "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS",
+    "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "DÉCLARER",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
     ("EMPORTER", "quantité"),
+    ("PROPRIÉTÉ", "exigée"),
+    ("DÉCLARER", "valeur"),
     ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
@@ -164,6 +166,7 @@ CONSTRAINTS = {
     "cohorte": [*required("effectif"), SOURCED, columns_rule("unique", "habiter", "relever_de")],
     "composant": [*required("etat"), columns_rule("exactly_one", "deposer_composant", "integrer_composant")],
     "corps": [*required("designation"), SOURCED],
+    "declarer": [*required("valeur"), SOURCED, bound("greater_than", "valeur", 0)],
     "consommation_par_habitant": [
         *required("quantite_pour_mille_habitants", "duree_de_periode"),
         SOURCED,
@@ -196,6 +199,11 @@ CONSTRAINTS = {
         {"kind": "value_or_prefix", "column": "nature", "values": ["text"], "prefix": "entity:"},
     ],
     "parametre_de_message": [*required("nom", "source"), one_of("source", "base", "tick")],
+    "propriete": [
+        *required("designation", "unite", "agregation", "exigee"),
+        one_of("agregation", "somme", "minimum", "maximum"),
+        one_of("exigee", 0, 1),
+    ],
     "personnage": [
         *required("nom"),
         columns_rule("at_most_one", "capturer_par_organisation", "capturer_par_equipage"),

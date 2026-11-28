@@ -9,6 +9,7 @@
 extern crate alloc;
 
 mod canonical;
+mod cargo;
 mod catalog;
 mod creation;
 mod demography;
@@ -37,6 +38,7 @@ mod space;
 mod time;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
+pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
 pub use entity::{
