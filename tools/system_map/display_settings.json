@@ -12,7 +12,7 @@
     "planet": { "diameter_px": 14, "color": "#4d8dff" },
     "satellite": { "diameter_px": 9, "color": "#a8a8a8" },
     "asteroid": { "diameter_px": 5, "color": "#a0734a" },
-    "near_earth_asteroid": { "diameter_px": 5, "color": "#d1a03c" },
+    "near_earth_asteroid": { "diameter_px": 5, "color": "#e0669c" },
     "comet": { "diameter_px": 5, "color": "#5fd7e0" },
     "jupiter_trojan": { "diameter_px": 5, "color": "#8fae4a" },
     "trans_neptunian": { "diameter_px": 5, "color": "#9a7fd1" },
@@ -23,6 +23,11 @@
   "framing": { "orbit_factor": 3, "default_au": 0.01, "major_radius_km": 200 },
   "true_size": { "min_distance_radii": 2 },
   "scale_bar": { "max_px": 160, "au_from": 0.1, "margin_px": 16, "tick_px": 8 },
+  "feed": { "width_px": 440, "categories_height_px": 160, "mark_color": "#2f5d8a" },
+  "curves": {
+    "height_px": 70, "line_width_px": 1.5, "line_color": "#4dffa6", "axis_color": "#5a5a5a",
+    "mark_color": "#ffd83d"
+  },
   "world_offset_px": [16, 16],
   "world_row_px": 16,
   "background_color": "#05070d",

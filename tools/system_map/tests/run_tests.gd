@@ -13,6 +13,8 @@ const Listing := preload("res://scripts/listing.gd")
 const BodySheet := preload("res://scripts/body_sheet.gd")
 const Distances := preload("res://scripts/distances.gd")
 const Main := preload("res://scripts/main.gd")
+const History := preload("res://scripts/history.gd")
+const HistoryLoader := preload("res://scripts/history_loader.gd")
 
 const SMALL_TYPES := [
 	"asteroid", "near_earth_asteroid", "comet", "jupiter_trojan", "trans_neptunian",
@@ -25,6 +27,8 @@ const TESTS := [
 	"test_distances", "test_texts", "test_world_refusals", "test_world_list",
 	"test_world_markers", "test_scale_bar", "test_framing",
 	"test_true_size", "test_default_orbits", "test_work_budget", "test_names",
+	"test_fact_filters", "test_fact_click", "test_station_values", "test_station_curves",
+	"test_history_bounds", "test_history_refusals", "test_without_history",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -37,6 +41,8 @@ var folder: DirAccess
 var written := 0
 ## World export of the next opening; empty for none.
 var world_file := ""
+## History file of the next opening; empty for none.
+var history_file := ""
 var app: Control
 var failures: Array[String] = []
 
@@ -634,7 +640,7 @@ func test_texts() -> bool:
 	expect(files.size() > 5, "scripts not found")
 	var key := RegEx.create_from_string(
 			"^(ui|label|group|refusal|type|format|filter|distance|value|simplification|body|window"
-			+ "|category)"
+			+ "|category|fact|fact_category|tab)"
 			+ "\\.[a-z0-9_.]*[a-z0-9_]$")
 	var words := RegEx.create_from_string("[A-Za-zÀ-ÿ]{2,}\\s+[A-Za-zÀ-ÿ]{2,}")
 	var accented := RegEx.create_from_string("[^\\x00-\\x7F]")
@@ -1064,6 +1070,414 @@ func _world_data() -> Dictionary:
 	}
 
 
+# PH-T07
+func test_fact_filters() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 20261128
+	var data := _history_data()
+	data.faits = []
+	var categories := ["zza", "zzb", "zzc", "zzd"]
+	var time := 0
+	for index in 300:
+		time = mini(time + random.randi_range(0, 3) * 43200000, data.fin_ms)
+		var category: String = categories[random.randi_range(0, 3)]
+		data.faits.append(_fact(time, category + ".thing.%d" % index, null))
+	await _open_history(data)
+	var feed: Control = app.feed
+	var boxes: Array = feed.categories.keys()
+	expect(boxes == categories, "one box by category: %s" % [boxes])
+	expect(boxes.all(func(c: String) -> bool: return feed.categories[c].button_pressed),
+			"a category is unchecked at opening")
+	expect(feed.list.item_count == 300, "not every fact at opening: %d" % feed.list.item_count)
+
+	var opening := Calendar.to_jd(Calendar.parse(app.state.date_text()))
+	var applied := ["", ""]
+	for draw in 60:
+		var hidden := {}
+		for category in categories:
+			var shown := random.randf() < 0.7
+			feed.categories[category].button_pressed = shown
+			if not shown:
+				hidden[category] = true
+		if draw % 20 == 7:
+			feed.uncheck_all.pressed.emit()
+			expect(feed.list.item_count == 0, "unchecking all leaves facts")
+			for category in categories:
+				hidden[category] = true
+		if draw % 20 == 13:
+			feed.check_all.pressed.emit()
+			hidden.clear()
+		for side in 2:
+			var day := random.randi_range(-3, int(data.fin_ms / History.DAY_MS) + 3)
+			var typed: String = "" if random.randf() < 0.3 \
+					else Calendar.format(Calendar.from_jd(opening + day))
+			var edit: LineEdit = feed.from_edit if side == 0 else feed.to_edit
+			edit.text = typed
+			applied[side] = typed
+		feed.from_edit.text_submitted.emit(feed.from_edit.text)
+		var expected: Array = []
+		for index in data.faits.size():
+			var fact: Dictionary = data.faits[index]
+			var date: String = Calendar.format(Calendar.from_jd(
+					opening + floorf(float(fact.t_ms) / History.DAY_MS)))
+			if hidden.has(fact.type.get_slice(".", 0)):
+				continue
+			if (applied[0] != "" and date < applied[0]) or (applied[1] != "" and date > applied[1]):
+				continue
+			expected.append(index)
+		expect(Array(feed.rows) == expected and feed.list.item_count == expected.size(),
+				"draw %d: %d facts instead of %d" % [draw, feed.rows.size(), expected.size()])
+		if not expected.is_empty():
+			var first: Dictionary = data.faits[expected[0]]
+			expect(feed.list.get_item_text(0).contains(first.type),
+					"a row without its type: " + feed.list.get_item_text(0))
+	var before := Array(feed.rows)
+	for invalid in ["2001-02-30", "zz", "2001-1-1"]:
+		feed.from_edit.text = invalid
+		feed.from_edit.text_submitted.emit(invalid)
+		expect(Array(feed.rows) == before, "an invalid date changes the filter: " + invalid)
+		expect(feed.date_error.text == texts.text("ui.date_invalid"), "invalid date not signalled")
+	feed.from_edit.text = ""
+	feed.from_edit.text_submitted.emit("")
+	expect(feed.date_error.text.is_empty(), "the signal stays")
+
+	# The last fact at the displayed date or before is the marked one.
+	feed.check_all.pressed.emit()
+	feed.to_edit.text = ""
+	feed.to_edit.text_submitted.emit("")
+	for draw in 40:
+		var at := _random_time(random, -History.DAY_MS, data.fin_ms)
+		app.state.jd = History.jd_of(app.state, at)
+		app._refresh()
+		var last := -1
+		for index in data.faits.size():
+			if data.faits[index].t_ms <= at:
+				last = index
+		expect(feed.marked == last, "marked %d instead of %d" % [feed.marked, last])
+	history_file = ""
+	return true
+
+
+# PH-T08
+func test_fact_click() -> bool:
+	world_file = _write(_world_data())
+	var data := _history_data()
+	await _open_history(data)
+	var state: RefCounted = app.state
+	var feed: Control = app.feed
+	state.playing = true
+	feed.list.item_clicked.emit(2, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	var fact: Dictionary = data.faits[2]
+	expect(not state.playing, "the playback goes on")
+	expect(History.time_of(state, state.jd) == fact.t_ms, "wrong instant")
+	expect(state.selected_object == "station:2" and state.selected_id == "zz_moon",
+			"the station is not selected: %s" % state.selected_object)
+	_expect_centred("zz_moon")
+	expect(feed.list.get_selected_items() == PackedInt32Array([2]), "the row is not selected")
+	var sheet: String = app.sheet_label.text
+	for wanted in ["zzz.second.thing", "Zz Quai", "zz_amount : 12", "zz_list : [1, zz]"]:
+		expect(sheet.contains(wanted), "the sheet misses %s:\n%s" % [wanted, sheet])
+	# Every fact of the instant is taken into account: the state after the last.
+	expect(sheet.contains("stock 90.500 t"), "values before the end of the instant:\n" + sheet)
+
+	# A station absent from the map, then no station: the selection stays.
+	for row in [3, 0]:
+		var before: String = state.selected_object
+		feed.list.item_clicked.emit(row, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+		expect(state.selected_object == before, "the selection moved for row %d" % row)
+		expect(History.time_of(state, state.jd) == data.faits[row].t_ms, "wrong instant")
+		expect(app.sheet_label.text.contains(data.faits[row].type), "fields not shown")
+	_click_row("zz_alpha", false)
+	expect(not app.sheet_label.text.contains("zz_amount")
+			and not app.sheet_label.text.contains(data.faits[0].type),
+			"selecting a body keeps the fact")
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# PH-T09
+func test_station_values() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	world_file = _write(_world_data())
+	var data := _history_data()
+	var end: int = data.fin_ms
+	for part in [data.marches, data.populations, data.caisses]:
+		for series in part:
+			var model: Dictionary = series.points[0]
+			series.points = []
+			var time := 0
+			while time <= end:
+				var point := {"t_ms": time}
+				for name in model:
+					if name != "t_ms":
+						point[name] = random.randi_range(0, 5000000)
+				if point.has("non_servie") and random.randf() < 0.5:
+					point.non_servie = 0
+				series.points.append(point)
+				time += random.randi_range(1, 4) * History.DAY_MS
+	await _open_history(data)
+	var state: RefCounted = app.state
+	_click_row("station:2", false)
+	for draw in 80:
+		var at := _random_time(random, 0, end)
+		if draw % 10 == 0:
+			at = data.marches[0].points[random.randi_range(0,
+					data.marches[0].points.size() - 1)].t_ms
+		state.jd = History.jd_of(state, at)
+		app._refresh()
+		var lines: Array = app.sheet_label.text.split("\n")
+		var last := func(series: Dictionary) -> Dictionary:
+			var found := {}
+			for point in series.points:
+				if point.t_ms <= at:
+					found = point
+			return found
+		var expected: Array[String] = []
+		for series in data.marches.slice(0, 2):
+			var point: Dictionary = last.call(series)
+			var name := "zz.good.one" if series.bien == 1 else "zz.good.two"
+			var line := "%s : stock %s t · prix %s cr/kg" % [name,
+					History.thousandths(point.stock), History.thousandths(point.prix)]
+			if point.non_servie != 0:
+				line += " · demande non servie %s t" % History.thousandths(point.non_servie)
+			expected.append(line)
+		var residents: Dictionary = last.call(data.populations[0])
+		expected.append("zz.category : adultes %s · enfants %s" % [
+				History.whole(residents.adultes), History.whole(residents.enfants)])
+		expected.append("Caisse : %s cr" % History.thousandths(last.call(data.caisses[0]).solde))
+		for line in expected:
+			expect(lines.has(line), "at %d, the sheet misses %s:\n%s"
+					% [at, line, app.sheet_label.text])
+	expect(History.thousandths(228000) == "228.000" and History.thousandths(5) == "0.005"
+			and History.thousandths(10000000000) == "10 000 000.000", "wrong thousandths")
+	# The sheet of a vessel or of a body holds no value.
+	for key in ["vessel:9", "zz_alpha"]:
+		_click_row(key, false)
+		expect(not app.sheet_label.text.contains("Caisse :") and app.curves.drawings.is_empty(),
+				"values shown for " + key)
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# PH-T10
+func test_station_curves() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 11
+	world_file = _write(_world_data())
+	var data := _history_data()
+	var end: int = data.fin_ms
+	data.marches[0].points = []
+	for index in 12:
+		data.marches[0].points.append({"t_ms": index * History.DAY_MS,
+				"stock": random.randi_range(100, 9000), "prix": 0, "non_servie": 0})
+	await _open_history(data)
+	var state: RefCounted = app.state
+	expect(app.curves.drawings.is_empty(), "curves without a station")
+	_click_row("station:2", false)
+	var drawings: Array = app.curves.drawings
+	expect(drawings.size() == 4, "two curves by good: %d" % drawings.size())
+	var highest := 0
+	for point in data.marches[0].points:
+		highest = maxi(highest, point.stock)
+	expect(drawings[0].title.text == "zz.good.one, stock en t (maximum %s)"
+			% History.thousandths(highest), drawings[0].title.text)
+	expect(drawings[1].title.text == "zz.good.one, prix en cr/kg (maximum 0.000)",
+			drawings[1].title.text)
+	var size := Vector2(300, 100)
+	var shape := History.shape(drawings[0].curve, end, size)
+	expect(shape.size() == 12, "points lost: %d" % shape.size())
+	for index in shape.size():
+		var point: Dictionary = data.marches[0].points[index]
+		var wanted := Vector2(300.0 * point.t_ms / end, 100.0 - 100.0 * point.stock / highest)
+		expect(shape[index].distance_to(wanted) < 0.01, "point %d at %s" % [index, shape[index]])
+	# From zero: a value of zero lies on the base line.
+	for position in History.shape(drawings[1].curve, end, size):
+		expect(absf(position.y - 100.0) < 0.01, "zero is not at the bottom")
+	for draw in 30:
+		var at := _random_time(random, 0, end)
+		state.jd = History.jd_of(state, at)
+		var across := History.mark(History.time_of(state, state.jd), end, 300.0)
+		expect(absf(across - 300.0 * at / end) < 0.01, "mark at %s for %d" % [across, at])
+	expect(History.mark(-1, end, 300.0) < 0.0 and History.mark(end + 1, end, 300.0) < 0.0,
+			"a mark outside the history")
+	# The drawings are drawn.
+	await process_frame
+	await process_frame
+	expect(drawings[0].area.size.y > 0, "a curve has no height")
+	_click_row("station:3", false)
+	expect(app.curves.drawings.is_empty(), "the curves of another station stay")
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# PH-T11
+func test_history_bounds() -> bool:
+	world_file = _write(_world_data())
+	var data := _history_data()
+	await _open_history(data)
+	var state: RefCounted = app.state
+	_click_row("station:2", false)
+	for at in [-60000, data.fin_ms + 60000]:
+		state.jd = History.jd_of(state, at)
+		app._refresh()
+		expect(app.sheet_label.text.contains(texts.text("value.outside_history")),
+				"outside the history is not said at %d" % at)
+		expect(not app.sheet_label.text.contains("stock ")
+				and not app.sheet_label.text.contains("Caisse :"), "values outside at %d" % at)
+		expect(History.mark(at, data.fin_ms, 100.0) < 0.0, "a mark outside at %d" % at)
+	for at in [0, data.fin_ms]:
+		state.jd = History.jd_of(state, at)
+		app._refresh()
+		expect(app.sheet_label.text.contains("Caisse :"), "no value at %d" % at)
+
+	state.jd = History.jd_of(state, 0)
+	app.speed_slider.value = state.settings.playback.max_speed_exponent
+	app.play_button.pressed.emit()
+	for frame in 10:
+		app._process(1.0)
+	expect(not state.playing, "the playback passes the end")
+	expect(History.time_of(state, state.jd) == data.fin_ms, "stopped at %d"
+			% History.time_of(state, state.jd))
+	expect(app.play_button.text == texts.text("ui.play"), "the button does not follow")
+	var later := Calendar.format(Calendar.from_jd(state.jd + 40))
+	app.date_edit.text_submitted.emit(later)
+	expect(state.date_text() == later, "a date beyond the history is refused")
+	app.play_button.pressed.emit()
+	app._process(1.0)
+	expect(state.date_text() == later and not state.playing, "playing moves a later date")
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# PH-T12
+func test_history_refusals() -> bool:
+	world_file = _write(_world_data())
+	var absent_end: int = _history_data().fin_ms
+	await _history_refused(_write_raw("{\n\"faits\": ,\n}"), "refusal.history_unreadable",
+			{"path": ""})
+	var data := _history_data()
+	data.version_format = 2
+	await _history_refused(_write(data), "refusal.history_version", {"version": 2.0})
+	data = _history_data()
+	data.erase("caisses")
+	await _history_refused(_write(data), "refusal.history_field", {"field": "caisses"})
+	data = _history_data()
+	data.marches[0].points[0].erase("prix")
+	await _history_refused(_write(data), "refusal.history_field", {"field": "points.prix"})
+	for part in ["marches", "populations", "caisses", "faits"]:
+		data = _history_data()
+		data[part][-1].station = 77
+		await _history_refused(_write(data), "refusal.history_unknown_station", {"id": 77})
+	data = _history_data()
+	data.marches[0].bien = 77
+	await _history_refused(_write(data), "refusal.history_unknown_good", {"id": 77})
+	data = _history_data()
+	data.populations[0].categorie = 77
+	await _history_refused(_write(data), "refusal.history_unknown_category", {"id": 77})
+	for case in [-1, absent_end + 1]:
+		data = _history_data()
+		data.faits[-1].t_ms = case
+		await _history_refused(_write(data), "refusal.history_time", {"time": case})
+		data = _history_data()
+		data.caisses[0].points[-1].t_ms = case
+		await _history_refused(_write(data), "refusal.history_time", {"time": case})
+	data = _history_data()
+	data.faits[-1].t_ms = 0
+	await _history_refused(_write(data), "refusal.history_time", {"time": 0})
+	data = _history_data()
+	var repeated: int = data.marches[0].points[0].t_ms
+	data.marches[0].points[1].t_ms = repeated
+	await _history_refused(_write(data), "refusal.history_time", {"time": repeated})
+	world_file = ""
+	history_file = ""
+	return true
+
+
+# PH-T14
+func test_without_history() -> bool:
+	world_file = _write(_world_data())
+	history_file = ""
+	await _open(_view_data())
+	expect(app.feed == null and app.curves == null and app.state.history.is_empty()
+			and not app.history_label.visible, "a missing history changes the map")
+	_click_row("station:2", false)
+	expect(not app.sheet_label.text.contains(texts.text("group.values").to_upper()),
+			"values without a history")
+	var given := PackedStringArray(["--history", "/zz/h.json"])
+	expect(Main.path_from_arguments(given, "--history", Main.DEFAULT_HISTORY) == "/zz/h.json",
+			"--history is ignored")
+	var repository: String = ProjectSettings.globalize_path("res://").path_join("../..").simplify_path()
+	expect(Main.path_from_arguments(PackedStringArray(), "--history", Main.DEFAULT_HISTORY)
+			== repository.path_join("data/astronomy/map_history.json"), "wrong default path")
+	world_file = ""
+	return true
+
+
+## A world time between two bounds; the generator draws 32 bits only.
+func _random_time(random: RandomNumberGenerator, first: int, last: int) -> int:
+	return clampi(first + int(random.randf() * (last - first)), first, last)
+
+
+func _history_refused(path: String, key: String, args: Dictionary) -> void:
+	history_file = path
+	await _open(_view_data())
+	if args.has("path"):
+		args.path = path
+	var expected := texts.text(key, args)
+	expect(app.history_label.visible and app.history_label.text == expected,
+			"expected refusal: %s, found: %s" % [expected, app.history_label.text])
+	expect(app.state.history.is_empty() and app.feed == null,
+			"a refused history is shown: " + key)
+	expect(_listed().size() == 4 + app.state.model.ids.size() and not app.world_label.visible,
+			"a refused history loses bodies, stations or vessels: " + key)
+
+
+func _open_history(data: Dictionary) -> void:
+	history_file = _write(data)
+	await _open(_view_data())
+	expect(not app.history_label.visible, "history refused: " + app.history_label.text)
+
+
+func _fact(time: int, type: String, station: Variant, fields := {}) -> Dictionary:
+	return {"t_ms": time, "type": type, "station": station, "champs": fields}
+
+
+## Two stations of the fictitious world and one the map does not show.
+func _history_data() -> Dictionary:
+	var day := History.DAY_MS
+	var market := func(station: int, good: int) -> Dictionary:
+		return {"station": station, "bien": good, "points": [
+			{"t_ms": 0, "stock": 100000, "prix": 1000, "non_servie": 0},
+			{"t_ms": 7 * day, "stock": 90500, "prix": 1100, "non_servie": 20},
+		]}
+	return {
+		"version_format": 1,
+		"fin_ms": 30 * day,
+		"stations": [{"id": 2, "nom": "Zz Quai"}, {"id": 3, "nom": "Zz Depot"},
+				{"id": 8, "nom": "Zz Away"}],
+		"biens": [{"id": 1, "designation": "zz.good.one", "unite": "zz.unit"},
+				{"id": 2, "designation": "zz.good.two", "unite": "zz.unit"}],
+		"categories": [{"id": 1, "designation": "zz.category"}],
+		"marches": [market.call(2, 1), market.call(2, 2)],
+		"populations": [{"station": 2, "categorie": 1, "points": [
+				{"t_ms": 0, "adultes": 40, "enfants": 4}]}],
+		"caisses": [{"station": 2, "points": [
+				{"t_ms": 0, "solde": 5000}, {"t_ms": 7 * day, "solde": 4000}]}],
+		"faits": [
+			_fact(0, "zzz.first.thing", null),
+			_fact(7 * day, "zzz.before.thing", 2),
+			_fact(7 * day, "zzz.second.thing", 2, {"zz_amount": 12, "zz_list": [1, "zz"]}),
+			_fact(14 * day + 3600000, "yyy.away.thing", 8),
+		],
+	}
+
+
 # --- Assertions and application ---
 
 func expect(condition: bool, message: String) -> void:
@@ -1081,6 +1495,8 @@ func _open_path(path: String) -> void:
 	app.export_path = path
 	app.world_path = world_file if not world_file.is_empty() \
 			else folder.get_current_dir().path_join("no_world.json")
+	app.history_path = history_file if not history_file.is_empty() \
+			else folder.get_current_dir().path_join("no_history.json")
 	root.add_child(app)
 	await process_frame
 	await process_frame

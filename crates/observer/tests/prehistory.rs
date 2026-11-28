@@ -1,5 +1,5 @@
 //! Technical guarantees of the prehistory launcher
-//! (`specs/noyau/prehistoire-histoire-et-carte.md`, section 6, PH-T01 to PH-T06).
+//! (`specs/noyau/prehistoire-histoire-et-carte.md`, section 6, PH-T01 to PH-T06 and PH-T13).
 //! The fictional world is the reference world with a second station, a shortage of sugar and a
 //! purchase; its values are those of the tests.
 
@@ -633,4 +633,44 @@ fn ph_t06_the_launcher_names_nothing_of_the_world_and_writes_no_sentence() {
         }
         assert!(literals > 0, "{file}");
     }
+}
+
+// PH-T13 (A12): the labels of the map for what the reference world records.
+#[test]
+fn ph_t13_every_category_type_and_designation_of_the_reference_world_has_its_label() {
+    let mut kernel = world::load(REGION, &world::Layout::under(&repository())).expect("a world");
+    kernel.advance_to(520 * WEEK).expect("time advances");
+    let document = built(&kernel, 520 * WEEK_MS);
+    let texts = std::fs::read_to_string(repository().join("tools/system_map/translations/fr.po"))
+        .expect("the texts of the map");
+    let labelled: BTreeSet<&str> = texts
+        .split("\n\n")
+        .filter_map(|entry| {
+            let (id, text) = entry.trim().strip_prefix("msgid \"")?.split_once("\"\n")?;
+            (text != "msgstr \"\"").then_some(id)
+        })
+        .collect();
+    let mut keys = BTreeSet::new();
+    for fact in array(&document, "faits") {
+        let kind = fact["type"].as_str().expect("a type");
+        keys.insert(format!("fact.{kind}"));
+        let (category, _) = kind.split_once('.').expect("a type of several words");
+        keys.insert(format!("fact_category.{category}"));
+    }
+    for part in ["biens", "categories"] {
+        for row in array(&document, part) {
+            keys.insert(
+                row["designation"]
+                    .as_str()
+                    .expect("a designation")
+                    .to_owned(),
+            );
+        }
+    }
+    assert!(keys.len() > 60, "{} keys", keys.len());
+    let missing: Vec<&String> = keys
+        .iter()
+        .filter(|k| !labelled.contains(k.as_str()))
+        .collect();
+    assert!(missing.is_empty(), "without a label: {missing:?}");
 }

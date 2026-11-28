@@ -10,20 +10,31 @@ const BodySheet := preload("res://scripts/body_sheet.gd")
 const Distances := preload("res://scripts/distances.gd")
 const World := preload("res://scripts/world.gd")
 const WorldLoader := preload("res://scripts/world_loader.gd")
+const History := preload("res://scripts/history.gd")
+const HistoryLoader := preload("res://scripts/history_loader.gd")
+const FactFeed := preload("res://scripts/fact_feed.gd")
+const StationCurves := preload("res://scripts/station_curves.gd")
 
 const DEFAULT_EXPORT := "../../data/astronomy/map_export.json"
 const DEFAULT_WORLD := "../../data/astronomy/map_world.json"
+const DEFAULT_HISTORY := "../../data/astronomy/map_history.json"
 const Calendar := preload("res://scripts/calendar.gd")
 
 ## Set before entering the tree to bypass the command line.
 var export_path := ""
 var world_path := ""
+var history_path := ""
 var texts := Texts.new()
 ## Null when the export is refused.
 var state: MapState
 var refusal_label: Label
 ## Empty unless the world export is refused.
 var world_label: Label
+## Empty unless the history file is refused.
+var history_label: Label
+## Null without a history.
+var feed: FactFeed
+var curves: StationCurves
 var canvas: MapCanvas
 var search_edit: LineEdit
 var body_list: ItemList
@@ -56,6 +67,9 @@ func _ready() -> void:
 		export_path = path_from_arguments(OS.get_cmdline_user_args(), "--export", DEFAULT_EXPORT)
 	if world_path.is_empty():
 		world_path = path_from_arguments(OS.get_cmdline_user_args(), "--world", DEFAULT_WORLD)
+	if history_path.is_empty():
+		history_path = path_from_arguments(
+				OS.get_cmdline_user_args(), "--history", DEFAULT_HISTORY)
 	var result := ExportLoader.load_file(export_path)
 	if result.has("refusal"):
 		refusal_label = _label(texts.text(result.refusal, result.args))
@@ -68,10 +82,12 @@ func _ready() -> void:
 	var loaded := WorldLoader.load_file(world_path, state.model)
 	if loaded.has("world"):
 		state.world = loaded.world
+	var past := HistoryLoader.load_file(history_path)
+	if past.has("history"):
+		state.history = past.history
 	_build()
-	if loaded.has("refusal"):
-		world_label.text = texts.text(loaded.refusal, loaded.args)
-		world_label.show()
+	_show_refusal(world_label, loaded)
+	_show_refusal(history_label, past)
 	_fill_list()
 	_refresh()
 
@@ -83,7 +99,18 @@ func _build() -> void:
 
 	var left := VBoxContainer.new()
 	left.custom_minimum_size.x = 320
-	columns.add_child(left)
+	if state.history.is_empty():
+		columns.add_child(left)
+	else:
+		var tabs := TabContainer.new()
+		tabs.custom_minimum_size.x = state.settings.feed.width_px
+		columns.add_child(tabs)
+		tabs.add_child(left)
+		feed = FactFeed.new(state, texts)
+		feed.chosen.connect(_refresh)
+		tabs.add_child(feed)
+		tabs.set_tab_title(0, texts.text("tab.bodies"))
+		tabs.set_tab_title(1, texts.text("tab.facts"))
 	search_edit = LineEdit.new()
 	search_edit.placeholder_text = texts.text("ui.search")
 	search_edit.text_changed.connect(func(typed: String) -> void:
@@ -153,6 +180,9 @@ func _build() -> void:
 	world_label = _label("")
 	world_label.hide()
 	middle.add_child(world_label)
+	history_label = _label("")
+	history_label.hide()
+	middle.add_child(history_label)
 	distance_label = _label("")
 	middle.add_child(distance_label)
 	mention_label = _label("\n".join([
@@ -163,9 +193,20 @@ func _build() -> void:
 	scroll.custom_minimum_size.x = 400
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(scroll)
+	var sheet := VBoxContainer.new()
+	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(sheet)
 	sheet_label = _label("")
-	sheet_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(sheet_label)
+	sheet.add_child(sheet_label)
+	if not state.history.is_empty():
+		curves = StationCurves.new(state, texts)
+		sheet.add_child(curves)
+
+
+func _show_refusal(label: Label, result: Dictionary) -> void:
+	if result.has("refusal"):
+		label.text = texts.text(result.refusal, result.args)
+		label.show()
 
 
 func _label(content: String, wraps := true) -> Label:
@@ -255,7 +296,12 @@ func _refresh() -> void:
 					Distances.between(state, state.selected_id, state.measured_id)),
 		}))
 	distance_label.text = "\n".join(lines)
-	var sheet: Array[String] = []
+	var sheet: Array[String] = History.fact_lines(state, texts)
+	# The values of a station come before what never changes about it.
+	var values := History.station_lines(state, texts)
+	if not values.is_empty():
+		sheet.append_array(values)
+		sheet.append("")
 	var sections: Array = BodySheet.sections(state, texts) if state.selected_object.is_empty() \
 			else World.sections(state, texts)
 	for section in sections:
@@ -264,4 +310,7 @@ func _refresh() -> void:
 			sheet.append(texts.text("format.row", {"label": texts.text(row[0]), "value": row[1]}))
 		sheet.append("")
 	sheet_label.text = "\n".join(sheet)
+	if feed != null:
+		feed.refresh()
+		curves.refresh()
 	canvas.queue_redraw()

@@ -72,7 +72,7 @@ Chaque corps est un marqueur rond de diamètre constant à l'écran selon son ty
 | `planet` | 14 | bleu |
 | `satellite` | 9 | gris |
 | `asteroid` | 5 | brun |
-| `near_earth_asteroid` | 5 | ocre |
+| `near_earth_asteroid` | 5 | rose |
 | `comet` | 5 | cyan |
 | `jupiter_trojan` | 5 | olive |
 | `trans_neptunian` | 5 | violet |

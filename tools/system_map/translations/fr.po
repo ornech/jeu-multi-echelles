@@ -386,3 +386,315 @@ msgstr "Station"
 
 msgid "group.vessel"
 msgstr "Vaisseau"
+
+msgid "tab.bodies"
+msgstr "Astres"
+
+msgid "tab.facts"
+msgstr "Faits"
+
+msgid "ui.check_all"
+msgstr "Tout cocher"
+
+msgid "ui.uncheck_all"
+msgstr "Tout décocher"
+
+msgid "ui.from"
+msgstr "Du"
+
+msgid "ui.to"
+msgstr "au"
+
+msgid "ui.date_format"
+msgstr "AAAA-MM-JJ"
+
+msgid "group.fact"
+msgstr "Fait choisi"
+
+msgid "group.values"
+msgstr "Valeurs à la date affichée"
+
+msgid "value.outside_history"
+msgstr "Hors de l'histoire calculée : aucune valeur."
+
+msgid "format.fact_row"
+msgstr "{date} {time}  {category} · {type}  {station}"
+
+msgid "format.market"
+msgstr "{good} : stock {stock} t · prix {price} cr/kg"
+
+msgid "format.market_unmet"
+msgstr "{good} : stock {stock} t · prix {price} cr/kg · demande non servie {unmet} t"
+
+msgid "format.residents"
+msgstr "{category} : adultes {adults} · enfants {children}"
+
+msgid "format.account"
+msgstr "Caisse : {balance} cr"
+
+msgid "format.curve_stock"
+msgstr "{good}, stock en t (maximum {highest})"
+
+msgid "format.curve_price"
+msgstr "{good}, prix en cr/kg (maximum {highest})"
+
+msgid "good.textile"
+msgstr "Textile"
+
+msgid "good.sugar"
+msgstr "Sucre"
+
+msgid "population.worker"
+msgstr "Ouvriers"
+
+msgid "population.manager"
+msgstr "Cadres"
+
+msgid "refusal.history_unreadable"
+msgstr "Histoire non affichée : fichier illisible ({path})."
+
+msgid "refusal.history_version"
+msgstr "Histoire non affichée : version de format {version} non lue."
+
+msgid "refusal.history_field"
+msgstr "Histoire non affichée : champ « {field} » invalide."
+
+msgid "refusal.history_unknown_station"
+msgstr "Histoire non affichée : station {id} citée et absente du fichier."
+
+msgid "refusal.history_unknown_good"
+msgstr "Histoire non affichée : bien {id} cité et absent du fichier."
+
+msgid "refusal.history_unknown_category"
+msgstr "Histoire non affichée : catégorie de population {id} citée et absente du fichier."
+
+msgid "refusal.history_time"
+msgstr "Histoire non affichée : temps {time} négatif, au-delà de la fin ou hors d'ordre."
+
+msgid "fact_category.asteroid"
+msgstr "astéroïde"
+
+msgid "fact_category.catalog"
+msgstr "catalogue"
+
+msgid "fact_category.character"
+msgstr "personnage"
+
+msgid "fact_category.cohort"
+msgstr "cohorte"
+
+msgid "fact_category.credit"
+msgstr "crédit"
+
+msgid "fact_category.drill"
+msgstr "foreuse"
+
+msgid "fact_category.equipment"
+msgstr "équipement"
+
+msgid "fact_category.fact_type"
+msgstr "type de fait"
+
+msgid "fact_category.flight"
+msgstr "vol"
+
+msgid "fact_category.interface"
+msgstr "interface"
+
+msgid "fact_category.ledger"
+msgstr "comptes conservés"
+
+msgid "fact_category.logbook"
+msgstr "journal de bord"
+
+msgid "fact_category.market"
+msgstr "marché"
+
+msgid "fact_category.mine"
+msgstr "mine"
+
+msgid "fact_category.organization"
+msgstr "organisation"
+
+msgid "fact_category.parts_source"
+msgstr "source de pièces"
+
+msgid "fact_category.place"
+msgstr "lieu"
+
+msgid "fact_category.population"
+msgstr "population"
+
+msgid "fact_category.retention"
+msgstr "conservation des faits"
+
+msgid "fact_category.robot"
+msgstr "robot"
+
+msgid "fact_category.rule"
+msgstr "règle"
+
+msgid "fact_category.space"
+msgstr "espace"
+
+msgid "fact_category.vessel"
+msgstr "vaisseau"
+
+msgid "fact_category.world"
+msgstr "monde"
+
+msgid "fact_category.cargo"
+msgstr "cargaison"
+
+msgid "fact.asteroid.defined"
+msgstr "astéroïde défini"
+
+msgid "fact.cargo.container.declared"
+msgstr "caisson déclaré"
+
+msgid "fact.catalog.property.defined"
+msgstr "propriété définie"
+
+msgid "fact.character.control.assigned"
+msgstr "contrôle du personnage attribué"
+
+msgid "fact.character.creation.completed"
+msgstr "personnage créé"
+
+msgid "fact.cohort.children.declared"
+msgstr "enfants déclarés"
+
+msgid "fact.cohort.declared"
+msgstr "cohorte déclarée"
+
+msgid "fact.cohort.demography.applied"
+msgstr "naissances et morts appliquées"
+
+msgid "fact.cohort.demography.assessed"
+msgstr "naissances et morts calculées"
+
+msgid "fact.cohort.demography.due"
+msgstr "échéance démographique"
+
+msgid "fact.cohort.departure.assessed"
+msgstr "départs évalués"
+
+msgid "fact.cohort.period.due"
+msgstr "échéance de privation"
+
+msgid "fact.credit.account.opened"
+msgstr "caisse ouverte"
+
+msgid "fact.drill.model.defined"
+msgstr "modèle de foreuse défini"
+
+msgid "fact.equipment.model.defined"
+msgstr "modèle d'équipement défini"
+
+msgid "fact.equipment.property.declared"
+msgstr "propriété d'équipement déclarée"
+
+msgid "fact.fact_type.defined"
+msgstr "type de fait défini"
+
+msgid "fact.flight.limit.defined"
+msgstr "limite de vol définie"
+
+msgid "fact.interface.type.defined"
+msgstr "type d'interface défini"
+
+msgid "fact.ledger.reason.defined"
+msgstr "motif comptable défini"
+
+msgid "fact.ledger.unit.defined"
+msgstr "unité comptable définie"
+
+msgid "fact.logbook.creation.completed"
+msgstr "journal de bord créé"
+
+msgid "fact.logbook.entry_category.defined"
+msgstr "catégorie d'entrée définie"
+
+msgid "fact.market.demand.assessed"
+msgstr "demande évaluée"
+
+msgid "fact.market.flows.applied"
+msgstr "production et consommation appliquées"
+
+msgid "fact.market.good.defined"
+msgstr "bien défini"
+
+msgid "fact.market.line.declared"
+msgstr "ligne de marché ouverte"
+
+msgid "fact.market.period.due"
+msgstr "échéance du marché"
+
+msgid "fact.market.price.assessed"
+msgstr "prix évalué"
+
+msgid "fact.mine.model.defined"
+msgstr "modèle de mine défini"
+
+msgid "fact.organization.declared"
+msgstr "organisation déclarée"
+
+msgid "fact.parts_source.defined"
+msgstr "source de pièces définie"
+
+msgid "fact.place.authority.declared"
+msgstr "autorité du lieu déclarée"
+
+msgid "fact.place.body.declared"
+msgstr "corps du lieu déclaré"
+
+msgid "fact.place.creation.completed"
+msgstr "lieu créé"
+
+msgid "fact.population.category.defined"
+msgstr "catégorie de population définie"
+
+msgid "fact.population.consumption.defined"
+msgstr "consommation définie"
+
+msgid "fact.population.demography.defined"
+msgstr "démographie définie"
+
+msgid "fact.population.departure.defined"
+msgstr "règle de départ définie"
+
+msgid "fact.population.weight.defined"
+msgstr "poids de privation défini"
+
+msgid "fact.retention.duration.defined"
+msgstr "durée de conservation définie"
+
+msgid "fact.retention.kind.defined"
+msgstr "sorte de fait conservé définie"
+
+msgid "fact.robot.creation.completed"
+msgstr "robot créé"
+
+msgid "fact.robot.model.defined"
+msgstr "modèle de robot défini"
+
+msgid "fact.robot.model_version.defined"
+msgstr "version de robot définie"
+
+msgid "fact.rule.defined"
+msgstr "règle définie"
+
+msgid "fact.space.body.defined"
+msgstr "corps spatial défini"
+
+msgid "fact.vessel.registration.completed"
+msgstr "vaisseau immatriculé"
+
+msgid "fact.vessel.tank.filled"
+msgstr "réservoir rempli"
+
+msgid "fact.vessel.type.defined"
+msgstr "type de vaisseau défini"
+
+msgid "fact.world.creation_reason.defined"
+msgstr "motif de création défini"

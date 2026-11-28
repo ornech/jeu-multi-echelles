@@ -5,6 +5,7 @@ extends RefCounted
 const Calendar := preload("res://scripts/calendar.gd")
 const MapView := preload("res://scripts/map_view.gd")
 const WorldLoader := preload("res://scripts/world_loader.gd")
+const History := preload("res://scripts/history.gd")
 
 const SETTINGS_PATH := "res://display_settings.json"
 
@@ -22,6 +23,10 @@ var selected_id: String
 var world: Dictionary = WorldLoader.EMPTY
 ## Selected station or vessel; empty when the body itself is selected.
 var selected_object := ""
+## Empty without a history file.
+var history := {}
+## Index of the chosen fact in the history; -1 without one.
+var selected_fact := -1
 var show_world := true
 ## Empty when no distance is measured.
 var measured_id := ""
@@ -76,11 +81,17 @@ func speed() -> int:
 
 
 ## Lets real seconds pass; true when the time moved. Playback stops at the end of
-## the supported years.
+## the history, or without one at the end of the supported years.
 func advance(seconds: float) -> bool:
 	if not playing:
 		return false
 	var end := Calendar.to_jd({"year": 9999, "month": 12, "day": 31}) + 1439.0 / 1440.0
+	if not history.is_empty():
+		end = History.jd_of(self, history.end_ms)
+		# A date typed beyond the history stays where it is.
+		if jd >= end:
+			playing = false
+			return true
 	var target := jd + seconds * speed() / 86400.0
 	jd = minf(target, end)
 	if target >= end:
@@ -102,7 +113,20 @@ func activate(key: String, measure: bool) -> void:
 	else:
 		selected_id = id
 		selected_object = "" if entry == null else key
+		selected_fact = -1
 		frame()
+
+
+## Pauses, places the map at the instant of the fact and on its station, if the
+## map shows it.
+func choose_fact(index: int) -> void:
+	var fact: Dictionary = history.facts[index]
+	playing = false
+	jd = History.jd_of(self, fact.t_ms)
+	var key := "station:%d" % fact.station
+	if world.entries.has(key):
+		activate(key, false)
+	selected_fact = index
 
 
 ## Sets the camera distance that suits the selected body.

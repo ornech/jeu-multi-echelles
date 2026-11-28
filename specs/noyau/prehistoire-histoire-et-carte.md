@@ -1,6 +1,6 @@
 # Composant : préhistoire, première brique (histoire du monde et carte)
 
-- Statut : validée par JF le 2026-11-28 (question fermée) ; code du lanceur fait le 2026-11-28 (PH-T01 à T06) ; carte à faire
+- Statut : validée par JF le 2026-11-28 (question fermée) ; code fait le 2026-11-28 (PH-T01 à T14)
 - Date : 2026-11-28
 - Porte visée : aucune (travail anticipé, comme la carte)
 - Décision servie : `docs/decisions/2026-11-28-prehistoire-sans-graines.md` (acceptée)
@@ -123,6 +123,10 @@ Aucune simplification de règle n'est ajoutée. Limite de l'outil : l'histoire e
 - Pour un achat, la station concernée est celle du vendeur, où les marchandises quittent le marché.
 - Un fichier qui ne peut pas être écrit donne son propre message ; les dossiers manquants du chemin sont créés.
 - Termes ajoutés au glossaire : préhistoire (`prehistory`), histoire (`history`), fil des faits (`fact feed`).
+- Le fil est un second onglet à gauche, à côté des astres. Les champs du fait choisi s'affichent au-dessus des valeurs de la station, jusqu'au choix d'un autre objet. Un clic sur un fait sans station garde la sélection en cours.
+- Une lecture lancée après la fin de l'histoire n'avance pas.
+- Libellés du fichier `.po` de la carte : `fact_category.<catégorie>` et `fact.<type>`. Les dimensions et les couleurs du fil et des courbes sont des réglages (`tools/system_map/display_settings.json`).
+- PH-T13 est un test de l'outil d'observation : il compare le monde de référence au fichier `.po` de la carte.
 
 ## 8. Sources
 
