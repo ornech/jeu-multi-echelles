@@ -133,3 +133,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-choix-du-transport.md | Cargaison en caissons numérotés, service de ravitaillement par un cargo de PNJ, comptoir de Stickney sur Phobos | acceptée, modifiée par 2026-11-28-achats-en-credits.md |
 | 2026-11-28-achats-en-credits.md | Les stations achètent leurs marchandises en crédits (modifie choix-du-transport) | acceptée |
 | 2026-11-28-vol-carburant-et-panne.md | Carburant brûlé au fil du vol, panne sèche et dérive, secours payant spécifié avec la navigation | acceptée |
+| 2026-11-28-arrivee-et-amarrage.md | Destination programmée, arrivée et amarrage automatique | acceptée |
+| 2026-11-28-approche-et-controle-de-station.md | Contrôle de station : docks, séquence d'approche et d'amarrage, distances | proposée |
