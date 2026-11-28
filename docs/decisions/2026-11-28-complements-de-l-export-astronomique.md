@@ -28,7 +28,11 @@ Les réserves exploitables restent des valeurs du jeu.
 | --- | --- | --- | --- | --- |
 | géocroiseurs | 43 403 | 1 266 | diamètre connu supérieur à 1 km | 422 |
 | troyens de Jupiter | 16 692 | 1 879 | diamètre connu supérieur à 100 km | 17 |
-| transneptuniens | 8 429 | 13 | magnitude absolue (H) inférieure à un seuil, à fixer après comptage | — |
+| transneptuniens | 8 429 | 13 | magnitude absolue (H) inférieure à 6 | 488 |
+
+La magnitude absolue H mesure l'éclat d'un corps (plus petite, plus brillant) ; la base la donne pour 8 427 transneptuniens ; parmi les 488 retenus, diamètre connu : 1.
+
+Avec la ceinture principale et les planètes, la carte passe de 222 à 1 149 corps, nouvelles lunes non comprises.
 
 Comptage du 2026-11-28 [@jplsbdbqueryapi]. La liste résulte du critère à la date d'extraction ; la copie datée la fige.
 
@@ -61,16 +65,15 @@ Un corps de ce tableau n'est décrit que s'il figure dans l'export.
 
 | Avantage | Coût ou piège |
 | --- | --- |
-| carte plus complète | nouveaux fichiers à télécharger et à figer |
+| carte plus complète | nouveaux fichiers à télécharger et à figer ; affichage à optimiser pour ce volume |
 | GM repris sans conversion ni constante ajoutée | souvent absent pour les petits corps |
 | composition disponible sans recherche | trop grossière pour une règle d'extraction ; seuls les corps majeurs sont décrits |
-| seuil adapté à chaque famille | diamètre inconnu pour une partie des corps, donc écartés par tout seuil |
+| seuil adapté à chaque famille | diamètre inconnu pour une partie des corps : écartés par un seuil de diamètre, ou affichés sans taille |
 
 ## 7. Points ouverts
 
 | Point | Bloque |
 | --- | --- |
-| seuil de magnitude absolue des transneptuniens | la liste de cette famille |
 | Pluton : orbite et rayon tirés des fichiers locaux ou de la base | la spécification d'import |
 | centaures (entre Jupiter et Neptune) : non demandés | rien tant qu'ils restent exclus |
 | GM propre des planètes géantes : présence dans les fichiers de lunes à vérifier | ce champ pour ces planètes |
