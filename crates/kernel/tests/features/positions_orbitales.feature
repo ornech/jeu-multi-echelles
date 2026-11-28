@@ -3,7 +3,7 @@
 # (validée par JF le 2026-11-28). Orbites : RÉEL, dérivées des fichiers du NAIF (clé naifgenerickernels, a-verifier),
 # admises au dépôt par docs/decisions/2026-11-28-orbites-derivees-au-depot.md. Stations, corps d'essai et
 # accélérations autres que 9810 mm/s² (1 g) : CHOIX FICTIF. Les résultats attendus sont calculés hors du noyau à partir
-# de ces valeurs. Temps du monde en millisecondes. JF ajoute la marque de validation après relecture.
+# de ces valeurs. Temps du monde en millisecondes. Scénarios validés par JF le 2026-11-28.
 
 Fonctionnalité: Positions orbitales et durée d'un trajet
   Deux stations portées par des lunes se déplacent l'une par rapport à l'autre ; la durée d'un trajet en tient compte.
@@ -17,8 +17,8 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
     Et une station "B1" rattachée à "deimos"
     Et une station "P1" rattachée à "phobos"
 
-  @wip
   Règle: La distance entre deux stations change avec le temps (PO-S1)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Plan du scénario: La distance dépend de l'instant demandé
@@ -36,8 +36,8 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
       Quand la distance de "B1" à "X9" est demandée au temps 0
       Alors la requête est refusée avec le motif "space_unknown_place"
 
-  @wip
   Règle: La durée tient compte de l'endroit où sera la destination à l'arrivée (PO-S2)
+    # Validée par JF le 2026-11-28
 
     # Si la destination restait à sa place de départ, le trajet durerait 3623083 ms sur 32193 km.
     @simplification
@@ -52,8 +52,8 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
       Quand un trajet de "B1" à "P1" est estimé, départ au temps -1, à 9810 mm/s²
       Alors la requête est refusée avec le motif "travel_bad_time"
 
-  @wip
   Règle: Une accélération plus faible allonge le trajet (PO-S3)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Plan du scénario: Le même départ à des accélérations différentes
@@ -70,8 +70,8 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
       Quand un trajet de "B1" à "P1" est estimé, départ au temps 0, à 0 mm/s²
       Alors la requête est refusée avec le motif "travel_bad_acceleration"
 
-  @wip
   Règle: Un trajet reste possible quand la ligne droite traverse la planète (PO-S4)
+    # Validée par JF le 2026-11-28
 
     # Pour ce départ, la ligne droite passe à environ 700 km du centre de Mars, dont le rayon dépasse 3300 km.
     @simplification
@@ -88,8 +88,8 @@ Fonctionnalité: Positions orbitales et durée d'un trajet
       Quand un trajet de "B1" à "E1" est estimé, départ au temps 0, à 9810 mm/s²
       Alors la requête est refusée avec le motif "travel_different_center"
 
-  @wip
   Règle: Un trajet exige deux lieux rattachés à un corps (PO-S5)
+    # Validée par JF le 2026-11-28
 
     Exemple: Un trajet vers un lieu non rattaché est refusé
       Étant donné une station "Q1" sans rattachement

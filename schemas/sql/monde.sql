@@ -136,6 +136,23 @@ create table monde."consommation_par_habitant" (
   check ("duree_de_periode" > 0)
 );
 
+create table monde."corps" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "rayon_d_orbite" bigint check ("rayon_d_orbite" >= 0),
+  "mouvement_moyen" bigint check ("mouvement_moyen" >= 0),
+  "phase_initiale" bigint check ("phase_initiale" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  "orbiter" text check (length("orbiter") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
 create table monde."emporter" (
   "rang" bigint not null check ("rang" >= 0),
   "systeme_prevu" text not null check (length("systeme_prevu") > 0),
@@ -210,6 +227,7 @@ create table monde."lieu" (
   "organisation_au_pouvoir" text check (length("organisation_au_pouvoir") > 0),
   "posseder_lieu_par_organisation" bigint check ("posseder_lieu_par_organisation" >= 0),
   "posseder_lieu_par_personnage" bigint check ("posseder_lieu_par_personnage" >= 0),
+  "se_rattacher" text check (length("se_rattacher") > 0),
   primary key ("id"),
   unique ("rang"),
   check (num_nonnulls("posseder_lieu_par_organisation", "posseder_lieu_par_personnage") <= 1),
@@ -601,6 +619,9 @@ alter table monde."consommation_par_habitant" add foreign key ("categorie_de_pop
 alter table monde."consommation_par_habitant" add foreign key ("bien")
   references monde."bien" ("id") deferrable initially deferred;
 
+alter table monde."corps" add foreign key ("orbiter")
+  references monde."corps" ("id") deferrable initially deferred;
+
 alter table monde."emporter" add foreign key ("systeme_prevu")
   references monde."systeme_prevu" ("id") deferrable initially deferred;
 
@@ -645,6 +666,9 @@ alter table monde."lieu" add foreign key ("posseder_lieu_par_organisation")
 
 alter table monde."lieu" add foreign key ("posseder_lieu_par_personnage")
   references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."lieu" add foreign key ("se_rattacher")
+  references monde."corps" ("id") deferrable initially deferred;
 
 alter table monde."ligne_de_marche" add foreign key ("porter_sur_bien")
   references monde."bien" ("id") deferrable initially deferred;

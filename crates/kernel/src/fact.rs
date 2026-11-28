@@ -233,6 +233,8 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "cohort.members.moved",
     "cohort.members.entered",
     "cohort.members.left",
+    "space.body.defined",
+    "place.body.declared",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -503,6 +505,23 @@ pub enum FactPayload {
         death_reason: String,
         reason: String,
     },
+    /// `space.body.defined` v1: a central body, or a body on a circular orbit around one.
+    /// The four orbit fields are all present or all absent.
+    SpaceBodyDefined {
+        body: String,
+        designation: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        central_body: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        orbit_radius_m: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        mean_motion_ndeg_per_day: Option<i64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        initial_phase_ndeg: Option<i64>,
+        reason: String,
+    },
+    /// `place.body.declared` v1: the body that carries a place.
+    PlaceBodyDeclared { place: EntityId, body: String },
     /// `cohort.children.declared` v1: children appear in a cohort.
     CohortChildrenDeclared { cohort: EntityId, children: i64 },
     /// `cohort.children.left` v1: children vanish with the adults who leave.
@@ -808,6 +827,18 @@ enum FactPayloadByType {
         death_reason: String,
         reason: String,
     },
+    #[serde(rename = "space.body.defined")]
+    SpaceBodyDefined {
+        body: String,
+        designation: String,
+        central_body: Option<String>,
+        orbit_radius_m: Option<i64>,
+        mean_motion_ndeg_per_day: Option<i64>,
+        initial_phase_ndeg: Option<i64>,
+        reason: String,
+    },
+    #[serde(rename = "place.body.declared")]
+    PlaceBodyDeclared { place: EntityId, body: String },
     #[serde(rename = "cohort.children.declared")]
     CohortChildrenDeclared { cohort: EntityId, children: i64 },
     #[serde(rename = "cohort.children.left")]
@@ -1017,6 +1048,8 @@ impl FactPayload {
             FactPayload::PopulationDepartureDefined { .. } => "population.departure.defined",
             FactPayload::PopulationWeightDefined { .. } => "population.weight.defined",
             FactPayload::PopulationDemographyDefined { .. } => "population.demography.defined",
+            FactPayload::SpaceBodyDefined { .. } => "space.body.defined",
+            FactPayload::PlaceBodyDeclared { .. } => "place.body.declared",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
             FactPayload::CohortChildrenLeft { .. } => "cohort.children.left",
             FactPayload::CohortDemographyApplied { .. } => "cohort.demography.applied",
@@ -1095,7 +1128,8 @@ impl FactPayload {
             | FactPayload::PopulationConsumptionDefined { reason, .. }
             | FactPayload::PopulationDepartureDefined { reason, .. }
             | FactPayload::PopulationWeightDefined { reason, .. }
-            | FactPayload::PopulationDemographyDefined { reason, .. } => Some(reason),
+            | FactPayload::PopulationDemographyDefined { reason, .. }
+            | FactPayload::SpaceBodyDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1131,7 +1165,14 @@ impl FactPayload {
                 | FactPayload::RetentionDurationDefined { .. }
                 | FactPayload::RetentionKindDefined { .. }
                 | FactPayload::RobotModelVersionInstalled { .. }
+                | FactPayload::SpaceBodyDefined { .. }
         )
+    }
+
+    /// Whether this attaches a place to a body: what a genesis admits of space, beside the
+    /// body definitions.
+    pub fn is_space_declaration(&self) -> bool {
+        matches!(self, FactPayload::PlaceBodyDeclared { .. })
     }
 
     /// Whether this declares a part of the population of the starting state: what a genesis
@@ -1174,6 +1215,7 @@ impl FactPayload {
         self.is_creation()
             || self.is_definition()
             || self.is_population()
+            || self.is_space_declaration()
             || matches!(
                 self,
                 FactPayload::VesselDepartureOccurred { .. }

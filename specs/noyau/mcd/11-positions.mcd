@@ -1,0 +1,15 @@
+% Vue 11 : positions orbitales (corps célestes et lieux qu'ils portent).
+% Statut : structure validée par JF le 2026-11-28 avec specs/noyau/positions-orbitales.md (section 3.1). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Contraintes et notes :
+%  - un corps est central, sans orbite, ou en orbite autour d'un corps central ; un seul niveau ; contrôle au noyau ;
+%  - l'identifiant d'un corps est celui de l'export astronomique ; la désignation est une clé de libellé (A12) ;
+%  - rayon d'orbite en mètres ; mouvement moyen en nanodegrés par jour du monde ; phase initiale en nanodegrés au temps du monde 0 ;
+%  - statut et source valent pour toutes les valeurs de la ligne ; provisoire et remplacé par nomment les simplifications et les phénomènes remplaçants ;
+%  - un lieu a au plus un rattachement, qui ne change pas ; un corps central ne porte aucun lieu.
+
+CORPS: id corps, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par
+ORBITER, 01 CORPS, 0N CORPS
+
+LIEU: id lieu
+SE_RATTACHER, 01 LIEU, 0N CORPS

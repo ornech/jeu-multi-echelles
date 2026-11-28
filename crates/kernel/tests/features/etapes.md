@@ -96,3 +96,16 @@ Définies dans `crates/kernel/tests/market_steps/mod.rs`. La première ligne de 
 | `le temps du monde avance de N périodes` | avance du temps jusqu'à la N-ième échéance ; aucun échec de règle ni refus n'est admis |
 | `le prix affiché du B est P`, `le stock de B est Q` | état de la ligne, obtenu par rejeu complet |
 | `la demande de B de la période est D` | dernier `market.flows.applied` du bien |
+
+## Étapes des positions orbitales (`positions_orbitales.feature`)
+
+Définies dans `crates/kernel/tests/orbit_steps/mod.rs`. Les motifs de création sont ceux du catalogue d'essai ; chaque fait enregistré est vérifié contre son schéma.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `ces corps célestes` (table) | un `space.body.defined` par ligne ; sans corps central, c'est un corps central ; la désignation reprend l'identifiant |
+| `une station S rattachée à C` | `place.creation.completed` si « S » n'existe pas encore, puis `place.body.declared` |
+| `une station S sans rattachement` | `place.creation.completed` seul |
+| `la distance de A à B est demandée au temps T` | requête `distance_between` ; un nom jamais décrit est un lieu inconnu |
+| `un trajet de A à B est estimé, départ au temps T, à G mm/s²` | requête `travel_estimate` |
+| `la demande n'enregistre aucun fait` | longueur du journal de faits, comparée à celle d'avant la requête |

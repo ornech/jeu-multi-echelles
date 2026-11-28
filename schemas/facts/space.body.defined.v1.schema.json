@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/space.body.defined.v1.schema.json",
+  "title": "space.body.defined",
+  "description": "A central body, or a body on a circular orbit around one: the four orbit fields are all present or all absent.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "body",
+    "designation",
+    "reason"
+  ],
+  "properties": {
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the body."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key of the body."
+    },
+    "central_body": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Central body of the orbit."
+    },
+    "orbit_radius_m": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Radius of the circular orbit, in metres."
+    },
+    "mean_motion_ndeg_per_day": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Nanodegrees per world day."
+    },
+    "initial_phase_ndeg": {
+      "type": "integer",
+      "minimum": 0,
+      "exclusiveMaximum": 360000000000,
+      "description": "Angle at world time 0, in nanodegrees."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  },
+  "dependentRequired": {
+    "central_body": [
+      "orbit_radius_m",
+      "mean_motion_ndeg_per_day",
+      "initial_phase_ndeg"
+    ],
+    "orbit_radius_m": [
+      "central_body",
+      "mean_motion_ndeg_per_day",
+      "initial_phase_ndeg"
+    ],
+    "mean_motion_ndeg_per_day": [
+      "central_body",
+      "orbit_radius_m",
+      "initial_phase_ndeg"
+    ],
+    "initial_phase_ndeg": [
+      "central_body",
+      "orbit_radius_m",
+      "mean_motion_ndeg_per_day"
+    ]
+  }
+}

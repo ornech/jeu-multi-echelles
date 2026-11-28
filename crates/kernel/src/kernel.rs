@@ -25,6 +25,7 @@ use crate::rule::{
     AdmissionCause, AdmissionError, AdmissionNotice, DeclaredFact, Emitter, EvalError,
     FactTypeDefinition, RuleDefinition, admit,
 };
+use crate::space::{OrbitalPoint, SpaceError, TravelEstimate};
 #[cfg(feature = "test-support")]
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
@@ -52,6 +53,8 @@ pub enum SubmitError {
     Market(MarketError),
     /// The population refused the fact.
     Population(PopulationError),
+    /// The attachment of a place to a body was refused.
+    Space(SpaceError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -91,14 +94,14 @@ pub enum GenesisError {
     },
     /// A creation fact was refused by the validator.
     Creation { index: usize, cause: CreationError },
-    /// A batch of types and rules (`index`: its first fact), a market line or a population
-    /// declaration was refused.
+    /// A batch of types and rules (`index`: its first fact), a market line, a population
+    /// declaration or a place attachment was refused.
     Submission { index: usize, cause: SubmitError },
 }
 
 impl GenesisError {
-    /// Code of the refusals `specs/noyau/marche-au-lancement.md`, the market and the
-    /// population name.
+    /// Code of the refusals `specs/noyau/marche-au-lancement.md`, the market, the
+    /// population and the orbital positions name.
     pub fn code(&self) -> Option<&'static str> {
         match self {
             Self::Definition {
@@ -129,6 +132,14 @@ impl GenesisError {
                 cause: DefinitionError::RetentionUnknownType,
                 ..
             } => Some("retention_unknown_type"),
+            Self::Definition {
+                cause: DefinitionError::Space(error),
+                ..
+            }
+            | Self::Submission {
+                cause: SubmitError::Space(error),
+                ..
+            } => Some(error.code()),
             Self::Submission {
                 cause: SubmitError::Market(error),
                 ..
@@ -180,8 +191,8 @@ impl Kernel {
 
     /// Production entry point for the first facts of a world: a new kernel
     /// whose log starts with `facts`, all at tick 0. Only definition facts,
-    /// creation facts, fact types, rules, market line declarations and population
-    /// declarations are admitted; a creation reason is defined only with the bootstrap reason;
+    /// creation facts, fact types, rules, market line declarations, population declarations
+    /// and place attachments are admitted; a creation reason is defined only with the bootstrap reason;
     /// each fact goes through its usual validator, consecutive types and rules
     /// as one batch. On the first refusal no kernel is returned (nothing is
     /// kept).
@@ -240,7 +251,10 @@ impl Kernel {
         {
             return Err(GenesisError::ReasonNotAdmitted { index });
         }
-        if payload.is_population_declaration() {
+        if payload.is_space_declaration() {
+            self.record_space(0, payload)
+                .map_err(|cause| GenesisError::Submission { index, cause })?;
+        } else if payload.is_population_declaration() {
             self.record_population(0, payload)
                 .map_err(|cause| GenesisError::Submission { index, cause })?;
         } else if payload.is_definition() {
@@ -329,6 +343,29 @@ impl Kernel {
             .append(tick, None, payload)
             .map_err(SubmitError::Log)?;
         Ok(fact.id().to_string())
+    }
+
+    /// Records the attachment of a place to a body at `tick`, emitted by the world engine
+    /// (specs/noyau/positions-orbitales.md, section 3.3).
+    fn record_space(&mut self, tick: u64, payload: FactPayload) -> Result<String, SubmitError> {
+        let place = match &payload {
+            FactPayload::PlaceBodyDeclared { place, .. } => self.kind_of(*place),
+            _ => None,
+        };
+        self.log
+            .state()
+            .space
+            .check_attachment(&payload, place)
+            .map_err(SubmitError::Space)?;
+        let fact = self
+            .log
+            .append(tick, None, payload)
+            .map_err(SubmitError::Log)?;
+        Ok(fact.id().to_string())
+    }
+
+    fn kind_of(&self, entity: EntityId) -> Option<EntityKind> {
+        self.entities().known().get(&entity).copied()
     }
 
     pub(crate) fn catalog(&self) -> &Catalog {
@@ -425,6 +462,16 @@ impl Kernel {
         match payload {
             FactPayload::RetentionDurationDefined { .. }
             | FactPayload::RetentionKindDefined { .. } => self.log.check_retention(&payload)?,
+            FactPayload::SpaceBodyDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .space
+                    .check_body(&payload)
+                    .map_err(DefinitionError::Space)?;
+            }
             _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
         }
         self.log
@@ -562,7 +609,9 @@ impl Kernel {
         self.reach(tick).map_err(SubmitError::Log)?;
         // Every world fact goes through the protocol of the robot, creation
         // facts included: `react` decides, by its exhaustive match.
-        let id = if payload.is_population() {
+        let id = if payload.is_space_declaration() {
+            self.record_space(tick, payload)?
+        } else if payload.is_population() {
             self.record_population(tick, payload)?
         } else if payload.is_definition() {
             self.record_definition(tick, payload)
@@ -836,6 +885,8 @@ impl Kernel {
             | FactPayload::PopulationWeightDefined { .. }
             | FactPayload::PopulationDemographyDefined { .. }
             | FactPayload::CohortChildrenDeclared { .. }
+            | FactPayload::SpaceBodyDefined { .. }
+            | FactPayload::PlaceBodyDeclared { .. }
             | FactPayload::CohortChildrenLeft { .. }
             | FactPayload::CohortDemographyApplied { .. }
             | FactPayload::CohortDeclared { .. }
@@ -947,6 +998,52 @@ impl Kernel {
     /// Query: the place where `character` is.
     pub fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         query::where_am_i(self.entities(), character)
+    }
+
+    /// Query: where an attached place stands at `time_ms`, around its central body. Like the
+    /// two queries below, it writes no fact (specs/noyau/positions-orbitales.md).
+    pub fn place_position(
+        &self,
+        place: EntityId,
+        time_ms: i64,
+    ) -> Result<OrbitalPoint, SpaceError> {
+        let place = (place, self.kind_of(place));
+        self.log.state().space.position(place, time_ms)
+    }
+
+    /// Query: the distance in metres between two places of the same central body at
+    /// `time_ms`.
+    pub fn distance_between(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        time_ms: i64,
+    ) -> Result<i64, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log.state().space.distance(from, to, time_ms)
+    }
+
+    /// Query: the estimate of a trip under continuous thrust, the destination being taken
+    /// where it will be on arrival.
+    pub fn travel_estimate(
+        &self,
+        from: EntityId,
+        to: EntityId,
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+    ) -> Result<TravelEstimate, SpaceError> {
+        let (from, to) = ((from, self.kind_of(from)), (to, self.kind_of(to)));
+        self.log
+            .state()
+            .space
+            .estimate(from, to, departure_ms, acceleration_mm_s2)
+    }
+
+    /// Test support: bodies consulted and trip lengths computed by the space queries and
+    /// checks (PO-T05, PO-T08).
+    #[cfg(feature = "test-support")]
+    pub fn space_consulted(&self) -> (usize, usize) {
+        self.log.state().space.consulted()
     }
 
     /// Entries of `logbook`, in recording order. A query: it writes no fact.

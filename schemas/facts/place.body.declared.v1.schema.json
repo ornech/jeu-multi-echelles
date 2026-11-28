@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/place.body.declared.v1.schema.json",
+  "title": "place.body.declared",
+  "description": "The body that carries a place. An attachment never changes.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "place",
+    "body"
+  ],
+  "properties": {
+    "place": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Place carried."
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Body in orbit that carries it."
+    }
+  }
+}

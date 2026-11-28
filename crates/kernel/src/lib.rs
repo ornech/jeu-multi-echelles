@@ -33,6 +33,7 @@ mod retention;
 mod rng;
 mod rule;
 mod snapshot;
+mod space;
 mod time;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
@@ -84,6 +85,7 @@ pub use snapshot::{
     AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,
     replay, replay_from_snapshot, state_hash, verify_prefix,
 };
+pub use space::{OrbitalPoint, SpaceError, TravelEstimate};
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,
 };

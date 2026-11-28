@@ -25,6 +25,7 @@ use crate::population::{Population, PopulationError, Surroundings};
 use crate::retention::Retention;
 use crate::rule::{RuleDefinition, Rulebook};
 use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchored};
+use crate::space::Space;
 use crate::time::{TickDuration, WorldTime};
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
@@ -68,6 +69,8 @@ pub(crate) struct LiveState {
     pub(crate) market: Market,
     pub(crate) population: Population,
     pub(crate) retention: Retention,
+    #[serde(skip_serializing_if = "Space::is_empty")]
+    pub(crate) space: Space,
     /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
     /// orders two refusals.
     recorded: usize,
@@ -98,6 +101,7 @@ impl LiveState {
         self.recorded += 1;
         self.market.follow(fact);
         self.population.follow(fact);
+        self.space.follow(fact.payload());
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }
@@ -548,6 +552,7 @@ mod probe {
                 ("entities", live.entities == replayed.entities),
                 ("market", live.market == replayed.market),
                 ("population", live.population == replayed.population),
+                ("space", live.space == replayed.space),
                 ("intents", live.intents == replayed.intents),
                 ("logbooks", live.logbooks == replayed.logbooks),
                 ("rules", rules == Rulebook::from_facts(self.facts.iter())),

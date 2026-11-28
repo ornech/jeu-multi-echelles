@@ -1,6 +1,7 @@
-//! Builds the facts from validated data: definition facts, ledger reasons, goods, population
-//! definitions, fact types and rules, creation facts, market lines, then residents. Pure: no
-//! disk, no clock, no randomness; same data, same facts.
+//! Builds the facts from validated data: definition facts (bodies last), ledger reasons, goods,
+//! population definitions, fact types and rules, creation facts (body attachments after the
+//! places), market lines, then residents. Pure: no disk, no clock, no randomness; same data,
+//! same facts.
 
 use std::collections::BTreeMap;
 
@@ -249,8 +250,30 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "initial_lots": sourced(src, &r, "approvisionner")?, "reason": reason}),
         )?);
     }
+    // Central bodies first: an orbit names one already defined.
+    let mut bodies: Vec<Row> = each(c, "corps").collect();
+    bodies.sort_by_key(|r| (!r.row["orbiter"].is_null(), r.row["id"].as_str()));
+    for r in bodies {
+        let mut p = json!({"body": r.text("id")?, "designation": r.text("designation")?,
+                           "reason": reason});
+        for (field, column) in ORBIT_COLUMNS {
+            if !r.row[column].is_null() {
+                p[field] = r.row[column].clone();
+            }
+        }
+        out.push(typed("space.body.defined", p)?);
+    }
     Ok(out)
 }
+
+/// Field of the body fact, column of the body that gives it. The kernel refuses an orbit that
+/// has some of them only.
+const ORBIT_COLUMNS: [(&str, &str); 4] = [
+    ("central_body", "orbiter"),
+    ("orbit_radius_m", "rayon_d_orbite"),
+    ("mean_motion_ndeg_per_day", "mouvement_moyen"),
+    ("initial_phase_ndeg", "phase_initiale"),
+];
 
 /// Rows of a world table by ascending id.
 pub(crate) fn by_id<'a>(w: &'a BTreeMap<String, Table>, name: &'a str) -> Vec<Row<'a>> {
@@ -273,6 +296,15 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
             p["name"] = json!(name);
         }
         out.push(typed("place.creation.completed", p)?);
+    }
+    // Body attachments, after every place exists.
+    for r in by_id(w, "lieu") {
+        if !r.row["se_rattacher"].is_null() {
+            out.push(typed(
+                "place.body.declared",
+                json!({"place": r.id("id")?, "body": r.text("se_rattacher")?}),
+            )?);
+        }
     }
     for r in by_id(w, "personnage") {
         out.push(typed(

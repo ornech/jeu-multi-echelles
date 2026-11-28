@@ -34,7 +34,7 @@ CATALOGUE_TABLES = {
     "PARAMÈTRE_AFFIRMABLE", "PARAMÈTRE_DE_MESSAGE", "RÈGLE_DE_CONSIGNATION", "SYSTÈME_PRÉVU",
     "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
-    "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE",
+    "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -45,6 +45,9 @@ INTEGER_ATTRIBUTES = {
     ("VALEUR_SOURCÉE", "valeur"),
     ("BIEN", "code"),
     ("RÈGLE_ACTIVE", "version"),
+    ("CORPS", "rayon d orbite"),
+    ("CORPS", "mouvement moyen"),
+    ("CORPS", "phase initiale"),
     ("LIGNE_DE_MARCHÉ", "stock initial"),
     ("LIGNE_DE_MARCHÉ", "prix initial"),
     ("LIGNE_DE_MARCHÉ", "production par période"),
@@ -160,6 +163,7 @@ CONSTRAINTS = {
     ],
     "cohorte": [*required("effectif"), SOURCED, columns_rule("unique", "habiter", "relever_de")],
     "composant": [*required("etat"), columns_rule("exactly_one", "deposer_composant", "integrer_composant")],
+    "corps": [*required("designation"), SOURCED],
     "consommation_par_habitant": [
         *required("quantite_pour_mille_habitants", "duree_de_periode"),
         SOURCED,

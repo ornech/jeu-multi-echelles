@@ -8,7 +8,8 @@
     "contenir_lieu": null,
     "posseder_lieu_par_organisation": null,
     "posseder_lieu_par_personnage": null,
-    "organisation_au_pouvoir": "regie_test_b1"
+    "organisation_au_pouvoir": "regie_test_b1",
+    "se_rattacher": "deimos"
   },
   {
     "id": 2,

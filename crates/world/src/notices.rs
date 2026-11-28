@@ -97,11 +97,31 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "source",
         ],
     ),
+    (
+        "corps",
+        &[
+            "designation",
+            "orbiter",
+            "rayon_d_orbite",
+            "mouvement_moyen",
+            "phase_initiale",
+            "statut",
+            "source",
+        ],
+    ),
     ("emporter", &["quantite", "statut", "source"]),
     ("etre_affirmable", &[]),
     ("interface", &["etre_d_un_type_d_interface"]),
     ("journal", &["detenir_droits", "placer_original"]),
-    ("lieu", &["contenir_lieu", "nom", "organisation_au_pouvoir"]),
+    (
+        "lieu",
+        &[
+            "contenir_lieu",
+            "nom",
+            "organisation_au_pouvoir",
+            "se_rattacher",
+        ],
+    ),
     (
         "ligne_de_marche",
         &[

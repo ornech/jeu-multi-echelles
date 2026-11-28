@@ -16,6 +16,7 @@ use crate::creation::{Entities, EntityKind};
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
 use crate::fact_log::FactLogError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
+use crate::space::SpaceError;
 
 /// Reason carried by the facts that define the creation reasons themselves:
 /// the only bootstrap exception (point 6 of the decision). It is a logical
@@ -63,6 +64,8 @@ pub enum DefinitionError {
     RetentionKindExists,
     /// A kept sort names a fact type the kernel does not know.
     RetentionUnknownType,
+    /// A body definition was refused.
+    Space(SpaceError),
     Log(FactLogError),
 }
 

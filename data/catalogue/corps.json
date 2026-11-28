@@ -1,0 +1,32 @@
+[
+  {
+    "id": "mars",
+    "designation": "body.mars",
+    "statut": "RÉEL",
+    "source": "naifgenerickernels"
+  },
+  {
+    "id": "phobos",
+    "designation": "body.phobos",
+    "orbiter": "mars",
+    "rayon_d_orbite": 9378562,
+    "mouvement_moyen": 1127970594380,
+    "phase_initiale": 42245105582,
+    "statut": "RÉEL",
+    "source": "naifgenerickernels",
+    "provisoire": "circular_orbit, common_orbital_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite"
+  },
+  {
+    "id": "deimos",
+    "designation": "body.deimos",
+    "orbiter": "mars",
+    "rayon_d_orbite": 23458413,
+    "mouvement_moyen": 285137431840,
+    "phase_initiale": 197050705314,
+    "statut": "RÉEL",
+    "source": "naifgenerickernels",
+    "provisoire": "circular_orbit, common_orbital_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite"
+  }
+]

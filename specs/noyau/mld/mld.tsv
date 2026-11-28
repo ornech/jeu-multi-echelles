@@ -58,6 +58,16 @@ CONSOMMER	durée de période			association_attribute	False			CONSOMMER
 CONSOMMER	poids de privation			association_attribute	False			CONSOMMER		
 CONSOMMER	statut			association_attribute	False			CONSOMMER		
 CONSOMMER	source			association_attribute	False			CONSOMMER		
+CORPS	id corps	!		primary_key	True					
+CORPS	désignation			normal_attribute	False					
+CORPS	rayon d orbite			normal_attribute	False					
+CORPS	mouvement moyen			normal_attribute	False					
+CORPS	phase initiale			normal_attribute	False					
+CORPS	statut			normal_attribute	False					
+CORPS	source			normal_attribute	False					
+CORPS	provisoire			normal_attribute	False					
+CORPS	remplacé par			normal_attribute	False					
+CORPS	id corps	?		foreign_key	False	CORPS	CORPS	ORBITER		
 EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
 EMPORTER	id modèle d équipement	!		primary_foreign_key	True	MODÈLE_D_ÉQUIPEMENT	MODÈLE_D_ÉQUIPEMENT	EMPORTER		
 EMPORTER	quantité			association_attribute	False			EMPORTER		
@@ -89,6 +99,7 @@ LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	EXERCER_LE_POUVOIR		
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_LIEU_PAR_ORGANISATION		
 LIEU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_LIEU_PAR_PERSONNAGE		
+LIEU	id corps	?		foreign_key	False	CORPS	CORPS	SE_RATTACHER		
 LIGNE_DE_MARCHÉ	id ligne de marché	!		primary_key	True					
 LIGNE_DE_MARCHÉ	stock initial			normal_attribute	False					
 LIGNE_DE_MARCHÉ	prix initial			normal_attribute	False					

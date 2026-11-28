@@ -67,6 +67,17 @@
           "type": "null"
         }
       ]
+    },
+    "se_rattacher": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -80,7 +91,8 @@
   "x-references": {
     "contenir_lieu": "lieu",
     "posseder_lieu_par_organisation": "organisation",
-    "posseder_lieu_par_personnage": "personnage"
+    "posseder_lieu_par_personnage": "personnage",
+    "se_rattacher": "corps"
   },
   "x-unique": [],
   "x-constraints": [

@@ -6,6 +6,7 @@ mod anchored;
 mod common;
 mod market_steps;
 mod market_support;
+mod orbit_steps;
 mod population_steps;
 mod population_support;
 mod rules;
@@ -67,6 +68,8 @@ enum QueryResult {
         result: Result<kernel::LogbookView, kernel::QueryRefusal>,
     },
     Position(Result<kernel::PositionView, kernel::QueryRefusal>),
+    Distance(Result<i64, kernel::SpaceError>),
+    Travel(Result<kernel::TravelEstimate, kernel::SpaceError>),
 }
 
 impl Default for KernelWorld {
@@ -776,6 +779,8 @@ impl KernelWorld {
         match self.query.as_ref().expect("no query made") {
             QueryResult::Logbook { result, .. } => result.as_ref().err().map(|r| r.reason()),
             QueryResult::Position(result) => result.as_ref().err().map(|r| r.reason()),
+            QueryResult::Distance(result) => result.as_ref().err().map(|r| r.code()),
+            QueryResult::Travel(result) => result.as_ref().err().map(|r| r.code()),
         }
     }
 }
