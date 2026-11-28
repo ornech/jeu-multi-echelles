@@ -51,6 +51,10 @@ static func sections(state: RefCounted, texts: RefCounted) -> Array:
 		size_rows = [["label.mean_radius_km", value_text(size.mean_radius_km)]]
 	found.append(_section("group.size", size_rows, size, model, absent))
 
+	var gm: Variant = body.get("gm")
+	found.append(_section("group.gm",
+			_rows([["label.gm_km3_s2", "km3_s2"]], gm, absent), gm, model, absent))
+
 	var rotation: Variant = body.get("rotation")
 	found.append(_section("group.rotation",
 			_rows([["label.period_hours", "period_hours"]], rotation, absent),
@@ -60,6 +64,8 @@ static func sections(state: RefCounted, texts: RefCounted) -> Array:
 	found.append(_section("group.composition",
 			_rows(COMPOSITION_FIELDS, composition, absent), composition, model, absent))
 
+	found.append(_category(body.get("category"), texts, absent))
+
 	var simplifications: Array = []
 	for entry in model.provisional:
 		if id in entry.concerne:
@@ -68,6 +74,17 @@ static func sections(state: RefCounted, texts: RefCounted) -> Array:
 	if not simplifications.is_empty():
 		found.append({"title": "group.simplifications", "rows": simplifications})
 	return found
+
+
+## A design decision: it carries its status and no source.
+static func _category(category: Variant, texts: RefCounted, absent: String) -> Dictionary:
+	var rows: Array = [["label.category", absent]]
+	if category != null:
+		rows = [
+			["label.category", texts.text("category." + str(category.get("value")))],
+			["label.source_status", str(category.get("statut", absent))],
+		]
+	return {"title": "group.category", "rows": rows}
 
 
 ## The export value as written, without rounding.

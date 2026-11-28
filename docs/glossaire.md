@@ -598,6 +598,12 @@ Statut : provisoire, introduits avec `specs/noyau/carte-affichage.md`. Outil de 
 | écart à l'époque (jours, signés, entre la date affichée et l'époque d'un corps) | `epoch offset` |
 | réglages d'affichage (tailles, couleurs, caméra : données du projet de la carte) | `display settings` |
 | paramètre gravitationnel (km³/s²) | `GM` |
+| petit corps (astéroïde, géocroiseur, comète, troyen de Jupiter ou objet transneptunien) | `small body` |
+| lune de taille connue (satellite dont l'export donne une taille) | `sized satellite` |
+| grande lune (satellite d'un rayon moyen d'au moins 200 km, réglage d'affichage) | `major satellite` |
+| lune repère (satellite qui règle la distance d'approche de son corps central) | `reference satellite` |
+| plafond de travail (nombre maximal de segments d'orbite d'une image à l'ouverture) | `orbit segment budget` |
+| flèche tolérée (écart maximal, en pixels, entre un segment et la courbe qu'il remplace) | `orbit sag` |
 
 ## Marché de station
 

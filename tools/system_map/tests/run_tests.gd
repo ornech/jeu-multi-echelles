@@ -14,12 +14,17 @@ const BodySheet := preload("res://scripts/body_sheet.gd")
 const Distances := preload("res://scripts/distances.gd")
 const Main := preload("res://scripts/main.gd")
 
+const SMALL_TYPES := [
+	"asteroid", "near_earth_asteroid", "comet", "jupiter_trojan", "trans_neptunian",
+]
+## Radius that makes a body sized without ever showing as a disc.
+const SPECK_KM := 1e-8
 const TESTS := [
 	"test_refusals", "test_positions", "test_dates", "test_opening", "test_markers",
 	"test_navigation", "test_orbits", "test_search", "test_filters", "test_sheet",
 	"test_distances", "test_texts", "test_world_refusals", "test_world_list",
 	"test_world_markers", "test_scale_bar", "test_framing",
-	"test_true_size",
+	"test_true_size", "test_default_orbits", "test_work_budget", "test_names",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -66,8 +71,8 @@ func test_refusals() -> bool:
 	await _refused(_write_raw("{\n\"corps\": ,\n}"), "refusal.invalid_json", {"line": 2})
 
 	var data := _view_data()
-	data.version_format = 2
-	await _refused(_write(data), "refusal.format_version", {"version": 2.0})
+	data.version_format = 1
+	await _refused(_write(data), "refusal.format_version", {"version": 1.0})
 
 	data = _view_data()
 	_body(data, "zz_alpha").centre = "zz_nowhere"
@@ -100,8 +105,8 @@ func test_refusals() -> bool:
 	await _refused(_write(data), "refusal.missing_orbit", {"body": "zz_rock"})
 
 	data = _view_data()
-	_body(data, "zz_rock").type = "comet"
-	await _refused(_write(data), "refusal.body_type", {"body": "zz_rock", "type": "comet"})
+	_body(data, "zz_rock").type = "zz_kind"
+	await _refused(_write(data), "refusal.body_type", {"body": "zz_rock", "type": "zz_kind"})
 
 	data = _view_data()
 	_body(data, "zz_rock").orbit.frame = "zz_frame"
@@ -117,6 +122,8 @@ func test_refusals() -> bool:
 	await _refused(_write(data), "refusal.invalid_field", {"field": "zz_rock.orbit.a_km"})
 
 	data = _view_data()
+	for type in SMALL_TYPES:
+		data.corps.append(_small("zz_" + type, type, _orbit(25000, data.corps.size() * 20)))
 	await _open(data)
 	var expected: Array = data.corps.map(func(body: Dictionary) -> String: return body.id)
 	expected.sort()
@@ -247,12 +254,15 @@ func test_opening() -> bool:
 # CAR-T05
 func test_markers() -> bool:
 	var data := _view_data()
-	data.corps.append(_satellite("zz_hidden", "zz_alpha", _orbit(0.001, 0)))
+	data.corps.append(_sized(_satellite("zz_hidden", "zz_alpha", _orbit(0.001, 0)), SPECK_KM))
+	data.corps.append(_small("zz_ice", "trans_neptunian", _orbit(30000, 200)))
+	data.corps.append(_small("zz_tail", "comet", _orbit(30000, 230)))
 	for id in ["zz_twin_b", "zz_twin_a"]:
 		data.corps.append({"id": id, "type": "asteroid", "centre": "zz_star",
 				"name": id, "orbit": _orbit(12000, 45)})
 	var state := MapState.new(_load(data))
-	var diameters := {"star": 24.0, "planet": 14.0, "satellite": 9.0, "asteroid": 5.0}
+	var diameters := {"star": 24.0, "planet": 14.0, "satellite": 9.0, "asteroid": 5.0,
+			"comet": 5.0, "trans_neptunian": 5.0}
 	for centred in ["zz_star", "zz_alpha", "zz_moon", "zz_rock"]:
 		state.activate(centred, false)
 		for distance in [0.00001, 0.001, 1.0, 80.0, 200.0]:
@@ -266,7 +276,7 @@ func test_markers() -> bool:
 
 	state.activate("zz_star", false)
 	state.distance_au = 80.0
-	state.asteroid_names = true
+	state.small_body_names = true
 	var found := MapView.markers(state, SIZE)
 	var planet := _marker(found, "zz_alpha")
 	expect(MapView.pick(found, _marker(found, "zz_hidden").position) == "zz_alpha",
@@ -382,11 +392,12 @@ func test_orbits() -> bool:
 			state.activate(case[0], false)
 			state.distance_au = case[1]
 			var markers := MapView.markers(state, SIZE)
-			for id in MapView.orbit_ids(state):
+			for id in MapView.orbit_ids(state, SIZE):
 				var marker := _marker(markers, id)
 				if marker.is_empty() or not Rect2(Vector2.ZERO, SIZE).has_point(marker.position):
 					continue
-				var local := Orbit.line(model.bodies[id].orbit, jd, MapView.segments(state, id))
+				var local := Orbit.line(model.bodies[id].orbit, jd,
+						MapView.segments(state, id, SIZE))
 				var strips := MapView.orbit_strips(state, SIZE, id, local)
 				expect(strips.any(func(strip: PackedVector2Array) -> bool:
 					return Array(strip).any(func(point: Vector2) -> bool:
@@ -394,19 +405,23 @@ func test_orbits() -> bool:
 						"the drawn orbit of %s misses it, centred on %s" % [id, case[0]])
 
 	state.activate("zz_star", false)
-	expect(MapView.orbit_ids(state) == ["zz_alpha", "zz_beta", "zz_moon"],
-			"opening orbits: %s" % [MapView.orbit_ids(state)])
+	state.distance_au = 80.0
+	var opening: Array = MapView.orbit_ids(state, SIZE)
+	expect(opening == ["zz_alpha", "zz_beta", "zz_moon"], "opening orbits: %s" % [opening])
 	state.activate("zz_rock", false)
-	expect(MapView.orbit_ids(state) == ["zz_alpha", "zz_beta", "zz_moon", "zz_rock"],
-			"the selected asteroid orbit is missing")
+	state.distance_au = 80.0
+	var selected: Array = MapView.orbit_ids(state, SIZE)
+	expect(selected == ["zz_alpha", "zz_beta", "zz_moon", "zz_rock"],
+			"the selected asteroid orbit is missing: %s" % [selected])
 	state.activate("zz_star", false)
-	state.all_asteroid_orbits = true
-	expect(MapView.orbit_ids(state)
-			== ["zz_alpha", "zz_beta", "zz_moon", "zz_pebble", "zz_rock"],
-			"the filter does not draw all asteroid orbits")
+	state.distance_au = 80.0
+	state.small_body_orbits = true
+	var all: Array = MapView.orbit_ids(state, SIZE)
+	expect(all == ["zz_alpha", "zz_beta", "zz_moon", "zz_pebble", "zz_rock"],
+			"the filter does not draw all small body orbits: %s" % [all])
 	state.set_type_shown("asteroid", false)
 	state.set_type_shown("planet", false)
-	expect(MapView.orbit_ids(state) == ["zz_moon"], "orbits of hidden types are drawn")
+	expect(MapView.orbit_ids(state, SIZE) == ["zz_moon"], "orbits of hidden types are drawn")
 	return true
 
 
@@ -436,20 +451,29 @@ func test_search() -> bool:
 
 # CAR-T09
 func test_filters() -> bool:
-	await _open(_view_data())
+	var data := _view_data()
+	data.corps.append(_satellite("zz_speck", "zz_alpha", _orbit(3000, 60)))
+	data.corps.append(_small("zz_tail", "comet", _orbit(15000, 320)))
+	await _open(data)
 	var state: RefCounted = app.state
-	var opening := {"star": true, "planet": true, "satellite": true, "asteroid": true,
-			"asteroid_orbits": false, "major_names": true, "asteroid_names": false}
+	var types: Array = ["star", "planet", "satellite"] + SMALL_TYPES
+	var opening := {"satellite_orbits": false, "small_body_orbits": false,
+			"major_names": true, "small_body_names": false}
+	for type in types:
+		opening[type] = true
 	for filter_name in opening:
-		expect(app.filters[filter_name].button_pressed == opening[filter_name],
+		expect(app.filters.has(filter_name)
+				and app.filters[filter_name].button_pressed == opening[filter_name],
 				"opening state of " + filter_name)
 	expect(_names_shown() == ["zz_alpha", "zz_beta", "zz_moon", "zz_star"],
 			"opening names: %s" % [_names_shown()])
-	expect(not "zz_rock" in MapView.orbit_ids(state), "asteroid orbits drawn at opening")
+	var orbits := func() -> Array: return MapView.orbit_ids(state, app.canvas.size)
+	expect(orbits.call() == ["zz_alpha", "zz_beta", "zz_moon"],
+			"opening orbits: %s" % [orbits.call()])
 
 	var all_markers := _positions()
 	var all_rows := _listed()
-	for type in ["star", "planet", "satellite", "asteroid"]:
+	for type in types:
 		app.filters[type].button_pressed = false
 		var left := _positions()
 		for id in all_markers:
@@ -457,21 +481,29 @@ func test_filters() -> bool:
 			expect(left.has(id) != hidden, "marker of %s without %s" % [id, type])
 			expect(hidden or left.get(id) == all_markers[id], "%s moved" % id)
 			expect(_listed().has(id) != hidden, "row of %s without %s" % [id, type])
-			expect(not (hidden and id in MapView.orbit_ids(state)), "orbit of " + id)
+			expect(not (hidden and id in orbits.call()), "orbit of " + id)
 			expect(not (hidden and id in _names_shown()), "name of " + id)
 		app.filters[type].button_pressed = true
 		expect(_positions() == all_markers and _listed() == all_rows, "not restored: " + type)
 
-	app.filters.asteroid_orbits.button_pressed = true
-	expect("zz_rock" in MapView.orbit_ids(state) and "zz_pebble" in MapView.orbit_ids(state),
-			"asteroid orbit filter without effect")
-	app.filters.asteroid_orbits.button_pressed = false
-	expect(not "zz_rock" in MapView.orbit_ids(state), "asteroid orbits stay")
+	app.filters.satellite_orbits.button_pressed = true
+	expect("zz_speck" in orbits.call() and not "zz_rock" in orbits.call(),
+			"moon orbit filter: %s" % [orbits.call()])
+	app.filters.satellite_orbits.button_pressed = false
+	app.filters.small_body_orbits.button_pressed = true
+	for id in ["zz_rock", "zz_pebble", "zz_tail"]:
+		expect(id in orbits.call(), "small body orbit filter misses " + id)
+	expect(not "zz_speck" in orbits.call(), "the small body filter draws a moon orbit")
+	app.filters.small_body_orbits.button_pressed = false
+	expect(not "zz_rock" in orbits.call(), "small body orbits stay")
 
-	app.filters.asteroid_names.button_pressed = true
-	expect("zz_rock" in _names_shown() and "zz_pebble" in _names_shown(),
-			"asteroid names not shown")
-	app.filters.asteroid_names.button_pressed = false
+	app.filters.small_body_names.button_pressed = true
+	for id in ["zz_rock", "zz_pebble", "zz_tail"]:
+		expect(id in _names_shown(), "small body name not shown: " + id)
+	app.filters.small_body_names.button_pressed = false
+	expect(not "zz_speck" in _names_shown(), "the name of a moon without size is shown")
+	_click_row("zz_speck", false)
+	expect("zz_speck" in _names_shown(), "the selected moon has no name")
 	_click_row("zz_rock", false)
 	expect(_names_shown().has("zz_rock") and not _names_shown().has("zz_pebble"),
 			"the selected asteroid name is not the only asteroid name")
@@ -506,6 +538,8 @@ func test_sheet() -> bool:
 	rock.composition = {"albedo": 0.04, "spectral_class_smass": "Cb", "source": "zz_src"}
 	_body(data, "zz_moon").size = {"radii_km": [3.5, 2.25, 1.125], "source": "zz_src"}
 	_body(data, "zz_moon").rotation = {"period_hours": -7.75, "source": "zz_src"}
+	rock.gm = {"km3_s2": 0.5, "source": "zz_src"}
+	rock.category = {"value": "icy", "statut": "CHOIX FICTIF"}
 	await _open(data)
 
 	app.state.activate("zz_rock", false)
@@ -520,7 +554,9 @@ func test_sheet() -> bool:
 			"label.frame": "ecliptic_j2000", "label.epoch_jd_tdb": "2451544.5",
 			"label.epoch_offset": "+1"},
 		"group.size": {"label.mean_radius_km": "12.5"},
+		"group.gm": {"label.gm_km3_s2": "0.5"},
 		"group.rotation": {"label.period_hours": "absente"},
+		"group.category": {"label.category": "glacé", "label.source_status": "CHOIX FICTIF"},
 		"group.composition": {"label.albedo": "0.04", "label.spectral_class_smass": "Cb",
 			"label.spectral_class_tholen": "absente"},
 		"group.simplifications": {"simplification.two_body_propagation":
@@ -528,7 +564,7 @@ func test_sheet() -> bool:
 	}
 	var source := {"label.source_key": "zzcle", "label.source_file": "zz.file",
 			"label.source_date": "1999-09-09", "label.source_status": "CHOIX FICTIF"}
-	for title in ["group.orbit", "group.size", "group.composition"]:
+	for title in ["group.orbit", "group.size", "group.gm", "group.composition"]:
 		expected[title].merge(source)
 	var found := _sheet()
 	expect(found == expected, "sheet of zz_rock:\n  %s\n  instead of\n  %s" % [found, expected])
@@ -545,6 +581,9 @@ func test_sheet() -> bool:
 	expect(_sheet_value("group.composition", "label.source_key") == "",
 			"an absent group has a source")
 	expect(not _sheet().has("group.simplifications"), "simplification of another body")
+
+	expect(_sheet_value("group.gm", "label.gm_km3_s2") == "absente", "absent parameter")
+	expect(_sheet_value("group.category", "label.category") == "absente", "absent category")
 
 	app.state.activate("zz_alpha", false)
 	expect(_sheet().get("group.simplifications", {}).keys()
@@ -594,7 +633,8 @@ func test_texts() -> bool:
 			files.append("res://scripts/" + file)
 	expect(files.size() > 5, "scripts not found")
 	var key := RegEx.create_from_string(
-			"^(ui|label|group|refusal|type|format|filter|distance|value|simplification|body|window)"
+			"^(ui|label|group|refusal|type|format|filter|distance|value|simplification|body|window"
+			+ "|category)"
 			+ "\\.[a-z0-9_.]*[a-z0-9_]$")
 	var words := RegEx.create_from_string("[A-Za-zÀ-ÿ]{2,}\\s+[A-Za-zÀ-ÿ]{2,}")
 	var accented := RegEx.create_from_string("[^\\x00-\\x7F]")
@@ -619,9 +659,11 @@ func test_texts() -> bool:
 		keys["body." + body.id] = true
 	for simplification in entry.provisoire:
 		keys["simplification." + simplification.id] = true
-	for type in ["star", "planet", "satellite", "asteroid"]:
+	for type in ["star", "planet", "satellite"] + SMALL_TYPES:
 		keys["type." + type] = true
 		keys["filter.type." + type] = true
+	for item in entry.compositions:
+		keys["category." + item.categorie] = true
 	for used in keys:
 		expect(texts.has(used), "key absent from the .po file: " + used)
 
@@ -785,7 +827,8 @@ func test_scale_bar() -> bool:
 # CAR-T14
 func test_framing() -> bool:
 	world_file = _write(_world_data())
-	await _open(_view_data())
+	var data := _view_data()
+	await _open(data)
 	var state: RefCounted = app.state
 	var factor: float = state.settings.framing.orbit_factor
 	# zz_moon turns at 2000 km around zz_alpha; one au of the fixture is 1000 km.
@@ -811,6 +854,32 @@ func test_framing() -> bool:
 	_hold_shift(false)
 	expect(state.distance_au == 42.0, "measuring moves the camera")
 
+	# The farthest major satellite, else the farthest sized one, else none.
+	var major: float = state.settings.framing.major_radius_km
+	var moons := [_sized(_satellite("zz_big", "zz_alpha", _orbit(1500, 20)), major),
+			_sized(_satellite("zz_near_big", "zz_alpha", _orbit(1200, 40)), major * 2),
+			_satellite("zz_speck", "zz_alpha", _orbit(4000, 60))]
+	for case in [[moons, 1.5], [[moons[2]], 2.0], [[], 2.0]]:
+		var more := _view_data()
+		more.corps.append_array(case[0])
+		await _open(more)
+		state = app.state
+		_click_row("zz_alpha", false)
+		expect(is_equal_approx(state.distance_au, factor * case[1]),
+				"reference with %d more moons: %s" % [case[0].size(), state.distance_au])
+	var unsized := _view_data()
+	_body(unsized, "zz_moon").erase("size")
+	unsized.corps.append(moons[2])
+	await _open(unsized)
+	state = app.state
+	_click_row("zz_alpha", false)
+	expect(state.distance_au == state.settings.framing.default_au,
+			"framed on moons without size: %s" % state.distance_au)
+	_click_row("zz_speck", false)
+	expect(is_equal_approx(state.distance_au, factor * 4.0), "a moon without size is not framed")
+
+	await _open(data)
+	state = app.state
 	state.settings.framing.default_au = 0.0
 	_click_row("zz_beta", false)
 	expect(state.distance_au == state.settings.camera.min_distance_au, "below the zoom bounds")
@@ -887,6 +956,86 @@ func test_true_size() -> bool:
 					"the moon in front cannot be picked")
 		expect(MapView.pick(markers, planet.position) == "zz_alpha", "the disc cannot be picked")
 	world_file = ""
+	return true
+
+
+# CAR-T16
+func test_default_orbits() -> bool:
+	var data := _view_data()
+	# One au of the fixture is 1000 km; at the opening view a planet marker covers a
+	# sphere of about 1080 km around zz_alpha.
+	data.corps.append(_satellite("zz_speck", "zz_alpha", _orbit(3000, 60)))
+	data.corps.append(_sized(_satellite("zz_low", "zz_alpha", _orbit(500, 10)), 0.001))
+	data.corps.append(_sized(_satellite("zz_wide", "zz_alpha", _orbit(800, 10, 0.5)), 0.001))
+	var state := MapState.new(_load(data))
+	var drawn := func() -> Array: return MapView.orbit_ids(state, SIZE)
+	expect(drawn.call() == ["zz_alpha", "zz_beta", "zz_moon", "zz_wide"],
+			"drawn at opening: %s" % [drawn.call()])
+	for id in ["zz_speck", "zz_low", "zz_rock"]:
+		state.activate(id, false)
+		state.distance_au = 80.0
+		expect((id in drawn.call()) == (id != "zz_low"), "selected %s: %s" % [id, drawn.call()])
+	state.activate("zz_star", false)
+	state.satellite_orbits = true
+	state.small_body_orbits = true
+	expect("zz_speck" in drawn.call() and "zz_pebble" in drawn.call()
+			and not "zz_low" in drawn.call(), "filters: %s" % [drawn.call()])
+	# Close to its planet, the same orbit is no longer under the marker.
+	state.activate("zz_alpha", false)
+	state.distance_au = 3.0
+	expect("zz_low" in drawn.call(), "a visible orbit is missing")
+	return true
+
+
+# CAR-T17
+func test_work_budget() -> bool:
+	var au_km := 149597870.7
+	var bodies: Array = [{"id": "zz_star", "type": "star", "name": "Zz star"}]
+	var planets := [0.39, 0.72, 1.0, 1.52, 5.2, 9.5, 19.2, 30.1]
+	for index in planets.size():
+		bodies.append(_planet("zz_p%d" % index, _orbit(planets[index] * au_km, index * 40)))
+	for index in 456:
+		var moon := _satellite("zz_m%03d" % index, "zz_p%d" % (2 + index % 6),
+				_orbit(100000.0 + index * 55000.0, index * 7))
+		bodies.append(_sized(moon, 10.0) if index < 66 else moon)
+	for index in 1100:
+		bodies.append(_small("zz_s%04d" % index, SMALL_TYPES[index % SMALL_TYPES.size()],
+				_orbit((1.0 + index % 40) * au_km, index * 3)))
+	await _open(_data("149597870700", bodies))
+	var state: RefCounted = app.state
+	var size: Vector2 = app.canvas.size
+	var total := 0
+	for id in MapView.orbit_ids(state, size):
+		total += MapView.segments(state, id, size)
+	expect(total > 0 and total <= state.settings.orbit_segment_budget,
+			"%d segments at opening" % total)
+
+	var full: int = state.settings.orbit_points
+	var least: int = state.settings.orbit_min_segments
+	var small := MapView.segments(state, "zz_p0", size)
+	expect(small >= least and small < full and small % 2 == 0, "small orbit: %d" % small)
+	# The chords of the reduced line stay within the tolerated sag.
+	var radius: float = MapView.camera(state, size).focal * planets[0] \
+			/ (state.distance_au - planets[0])
+	var step := 6.0 * PI / small
+	expect(small == least or radius * (1.0 - cos(step / 2.0))
+			<= state.settings.orbit_sag_px * 1.01, "sag with %d segments" % small)
+	# Seen from inside, an orbit keeps all its segments.
+	state.activate("zz_p4", false)
+	expect(MapView.segments(state, "zz_p4", size) == full, "an orbit around the camera is coarse")
+	return true
+
+
+# CAR-T18
+func test_names() -> bool:
+	var data := _view_data()
+	data.corps.append(_small("deimos", "asteroid", _orbit(20000, 10)))
+	data.corps.append(_small("zz_bare", "comet", _orbit(20000, 40)))
+	data.corps[-1].erase("name")
+	var model := _load(data)
+	for case in [["deimos", "Deimos"], ["zz_rock", "Zz Roc"], ["zz_bare", "zz_bare"]]:
+		var found := Listing.display_name(model, texts, case[0])
+		expect(found == case[1], "name of %s: %s" % [case[0], found])
 	return true
 
 
@@ -1100,7 +1249,7 @@ func _load(data: Dictionary) -> Dictionary:
 
 func _data(au_m: String, bodies: Array) -> Dictionary:
 	return {
-		"version_format": 1,
+		"version_format": 2,
 		"sources": [{"id": "zz_src", "cle": "zzcle", "fichier": "zz.file", "sha256": "0",
 				"consultee_le": "1999-09-09", "statut": "CHOIX FICTIF"}],
 		"constantes": [{"id": "au_m", "valeur": au_m, "statut": "CHOIX FICTIF", "cle": "zzcle"}],
@@ -1131,13 +1280,23 @@ func _satellite(id: String, centre: String, orbit: Dictionary) -> Dictionary:
 			"name": id.replace("zz_", "Zz ")}
 
 
+func _sized(body: Dictionary, radius_km: float) -> Dictionary:
+	body.size = {"mean_radius_km": radius_km, "source": "zz_src"}
+	return body
+
+
+func _small(id: String, type: String, orbit: Dictionary) -> Dictionary:
+	return {"id": id, "type": type, "centre": "zz_star", "name": "Zz " + id, "orbit": orbit}
+
+
 ## Bodies far enough from each other to be told apart at the opening view.
 func _view_data() -> Dictionary:
 	return _data("1000000", [
 		{"id": "zz_star", "type": "star", "name": "Zz star"},
 		_planet("zz_alpha", _orbit(10000, 0)),
 		_planet("zz_beta", _orbit(10000, 90)),
-		_satellite("zz_moon", "zz_alpha", _orbit(2000, 180)),
+		# Sized, and too small to be seen as a disc.
+		_sized(_satellite("zz_moon", "zz_alpha", _orbit(2000, 180)), SPECK_KM),
 		{"id": "zz_rock", "type": "asteroid", "centre": "zz_star", "name": "Zz Roc",
 			"orbit": _orbit(15000, 180)},
 		{"id": "zz_pebble", "type": "asteroid", "centre": "zz_star", "name": "Zz Gravier",

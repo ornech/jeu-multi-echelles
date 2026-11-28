@@ -1,16 +1,26 @@
 {
   "status": "DÉCISION DE CONCEPTION",
-  "type_priority": ["star", "planet", "satellite", "asteroid"],
+  "type_priority": [
+    "star", "planet", "satellite", "asteroid", "near_earth_asteroid", "comet",
+    "jupiter_trojan", "trans_neptunian"
+  ],
+  "small_body_types": [
+    "asteroid", "near_earth_asteroid", "comet", "jupiter_trojan", "trans_neptunian"
+  ],
   "markers": {
     "star": { "diameter_px": 24, "color": "#ffd83d" },
     "planet": { "diameter_px": 14, "color": "#4d8dff" },
     "satellite": { "diameter_px": 9, "color": "#a8a8a8" },
     "asteroid": { "diameter_px": 5, "color": "#a0734a" },
+    "near_earth_asteroid": { "diameter_px": 5, "color": "#d1a03c" },
+    "comet": { "diameter_px": 5, "color": "#5fd7e0" },
+    "jupiter_trojan": { "diameter_px": 5, "color": "#8fae4a" },
+    "trans_neptunian": { "diameter_px": 5, "color": "#9a7fd1" },
     "station": { "diameter_px": 11, "color": "#4dffa6" },
     "vessel": { "diameter_px": 11, "color": "#ff6b4d" }
   },
   "playback": { "initial_speed": 1000, "max_speed_exponent": 7 },
-  "framing": { "orbit_factor": 3, "default_au": 0.01 },
+  "framing": { "orbit_factor": 3, "default_au": 0.01, "major_radius_km": 200 },
   "true_size": { "min_distance_radii": 2 },
   "scale_bar": { "max_px": 160, "au_from": 0.1, "margin_px": 16, "tick_px": 8 },
   "world_offset_px": [16, 16],
@@ -20,7 +30,10 @@
   "name_size_px": 13,
   "orbit_alpha": 0.45,
   "orbit_points": 720,
-  "asteroid_orbit_points": 180,
+  "small_body_orbit_points": 180,
+  "orbit_min_segments": 60,
+  "orbit_sag_px": 0.25,
+  "orbit_segment_budget": 10000,
   "camera": {
     "fov_deg": 60,
     "initial_distance_au": 80,

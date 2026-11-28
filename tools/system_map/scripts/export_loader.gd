@@ -1,14 +1,17 @@
 extends RefCounted
-## Reads and checks the map export (specs/noyau/import-astronomique.md, 3.5).
+## Reads and checks the map export (specs/noyau/import-astronomique.md, 3.6).
 ## Returns {"model": ...} or {"refusal": translation key, "args": ...}.
 
-const BODY_TYPES := ["star", "planet", "satellite", "asteroid"]
+const BODY_TYPES := [
+	"star", "planet", "satellite", "asteroid", "near_earth_asteroid", "comet",
+	"jupiter_trojan", "trans_neptunian",
+]
 const FRAME := "ecliptic_j2000"
 const ORBIT_NUMBERS := [
 	"epoch_jd_tdb", "a_km", "e", "i_deg", "node_deg", "peri_arg_deg",
 	"mean_anomaly_deg", "mean_motion_deg_per_day",
 ]
-const OPTIONAL_GROUPS := ["size", "rotation", "composition"]
+const OPTIONAL_GROUPS := ["size", "gm", "rotation", "composition", "category"]
 
 
 static func load_file(path: String) -> Dictionary:
@@ -28,7 +31,7 @@ static func _check(data: Variant) -> Dictionary:
 	if not data is Dictionary:
 		return _invalid("version_format")
 	var version: Variant = data.get("version_format")
-	if not (version is float and version == 1.0):
+	if not (version is float and version == 2.0):
 		return _refuse("refusal.format_version", {"version": version})
 	for field in ["sources", "constantes", "provisoire", "corps"]:
 		if not _is_list_of_dictionaries(data.get(field)):

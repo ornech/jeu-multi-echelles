@@ -80,12 +80,13 @@ static func markers(state: RefCounted, size: Vector2) -> Array:
 	var centre := Orbit.position(state.model, state.selected_id, state.jd)
 	var symbols: Array = []
 	var discs: Array = []
+	var by_type := {}
+	for id in state.model.ids:
+		by_type.get_or_add(state.model.bodies[id].type, []).append(id)
 	for type in state.settings.type_priority:
 		if not state.shown_types[type]:
 			continue
-		for id in state.model.ids:
-			if state.model.bodies[id].type != type:
-				continue
+		for id in by_type.get(type, []):
 			var at := Orbit.position(state.model, id, state.jd)
 			var point := view_coordinates(
 					view, at[0] - centre[0], at[1] - centre[1], at[2] - centre[2])
@@ -108,12 +109,16 @@ static func markers(state: RefCounted, size: Vector2) -> Array:
 	var found: Array = symbols.filter(func(marker: Dictionary) -> bool:
 		return not _hidden(discs, marker))
 	found.append_array(discs)
-	for index in found.size():
-		var marker: Dictionary = found[index]
-		var type: String = marker.type
-		var named: bool = state.asteroid_names if type == "asteroid" else state.major_names
-		var covered: bool = not marker.true_size and _overlaps(found.slice(0, index), marker)
-		marker.name_shown = marker.id == state.selected_id or (named and not covered)
+	# Symbols in front, by cells no smaller than the reach of two of them.
+	var cells := {}
+	var cell := _largest_symbol(state)
+	for marker in found:
+		var named := _named(state, marker.id)
+		if not marker.true_size:
+			# Overlaps are only sought for the names that may be shown.
+			named = named and not _covered(cells, cell, marker)
+			cells.get_or_add(_cell_of(marker, cell), []).append(marker)
+		marker.name_shown = named or marker.id == state.selected_id
 	return World.markers(state, view, centre) + found
 
 
@@ -126,11 +131,35 @@ static func _hidden(discs: Array, marker: Dictionary) -> bool:
 	return false
 
 
-static func _overlaps(front_markers: Array, marker: Dictionary) -> bool:
-	for front in front_markers:
-		var reach: float = (front.diameter + marker.diameter) / 2.0
-		if front.position.distance_to(marker.position) < reach:
-			return true
+## Whether the filters show the name of a body that is not selected.
+static func _named(state: RefCounted, id: String) -> bool:
+	if state.is_small(id):
+		return state.small_body_names
+	if state.model.bodies[id].type == "satellite" and not state.is_sized(id):
+		return false
+	return state.major_names
+
+
+static func _largest_symbol(state: RefCounted) -> float:
+	var largest := 0.0
+	for style in state.settings.markers.values():
+		largest = maxf(largest, style.diameter_px)
+	return largest
+
+
+static func _cell_of(marker: Dictionary, cell: float) -> Vector2i:
+	return Vector2i((marker.position / cell).floor())
+
+
+## Whether a symbol overlaps one already in the cells.
+static func _covered(cells: Dictionary, cell: float, marker: Dictionary) -> bool:
+	var key := _cell_of(marker, cell)
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			for front in cells.get(key + Vector2i(dx, dy), []):
+				var reach: float = (front.diameter + marker.diameter) / 2.0
+				if front.position.distance_to(marker.position) < reach:
+					return true
 	return false
 
 
@@ -150,20 +179,61 @@ static func pick(front_first: Array, point: Vector2) -> String:
 	return ""
 
 
-## Bodies whose orbit is drawn.
-static func orbit_ids(state: RefCounted) -> Array:
+## Bodies whose orbit is drawn in a view of the given size.
+static func orbit_ids(state: RefCounted, size: Vector2) -> Array:
+	var view := camera(state, size)
+	var centre := Orbit.position(state.model, state.selected_id, state.jd)
 	return state.model.ids.filter(func(id: String) -> bool:
 		var body: Dictionary = state.model.bodies[id]
 		if not body.has("orbit") or not state.shown_types[body.type]:
 			return false
-		return body.type != "asteroid" or state.all_asteroid_orbits or id == state.selected_id)
+		var satellite: bool = body.type == "satellite"
+		if id != state.selected_id:
+			if satellite and not (state.satellite_orbits or state.is_sized(id)):
+				return false
+			if state.is_small(id) and not state.small_body_orbits:
+				return false
+		return not (satellite and _under_marker(state, view, centre, id)))
 
 
-## Number of segments of a body's orbit line.
-static func segments(state: RefCounted, id: String) -> int:
-	if state.model.bodies[id].type == "asteroid" and id != state.selected_id:
-		return state.settings.asteroid_orbit_points
-	return state.settings.orbit_points
+## Depth of the central body of an orbit, and the farthest the orbit goes from it.
+static func _orbit_extent(state: RefCounted, view: Dictionary, centre: PackedFloat64Array,
+		id: String) -> Dictionary:
+	var body: Dictionary = state.model.bodies[id]
+	var parent := Orbit.position(state.model, body.centre, state.jd)
+	var point := view_coordinates(view, parent[0] - centre[0], parent[1] - centre[1],
+			parent[2] - centre[2])
+	return {"depth": point[2], "reach": body.orbit.a_km * (1.0 + body.orbit.e)}
+
+
+## Whether the whole orbit is hidden by the marker of its central body.
+static func _under_marker(state: RefCounted, view: Dictionary, centre: PackedFloat64Array,
+		id: String) -> bool:
+	var extent := _orbit_extent(state, view, centre, id)
+	if extent.depth <= extent.reach:
+		return false
+	var parent: Dictionary = state.model.bodies[state.model.bodies[id].centre]
+	return apparent_diameter(view, extent.reach, extent.depth) \
+			<= state.settings.markers[parent.type].diameter_px
+
+
+## Number of segments of a body's orbit line, even. A line small on screen takes
+## fewer: the longest chord stays within the tolerated sag.
+static func segments(state: RefCounted, id: String, size: Vector2) -> int:
+	var settings: Dictionary = state.settings
+	var most: int = settings.orbit_points
+	if state.is_small(id) and id != state.selected_id:
+		most = settings.small_body_orbit_points
+	var view := camera(state, size)
+	var extent := _orbit_extent(
+			state, view, Orbit.position(state.model, state.selected_id, state.jd), id)
+	if extent.depth <= extent.reach:
+		return most
+	var radius_px: float = view.focal * extent.reach / (extent.depth - extent.reach)
+	# Orbit.line spaces its points up to three times the even step.
+	var needed := int(ceilf(PI * sqrt(4.5 * radius_px / settings.orbit_sag_px)))
+	needed += needed % 2
+	return clampi(needed, int(settings.orbit_min_segments), most)
 
 
 ## Screen strips of one orbit line, cut at the near plane and around the view.
@@ -179,10 +249,33 @@ static func orbit_strips(state: RefCounted, size: Vector2, id: String,
 	var strips: Array[PackedVector2Array] = []
 	var strip := PackedVector2Array()
 	var previous := PackedFloat64Array()
+	var previous_front := false
+	var previous_inside := false
+	var previous_side := 0
+	var previous_screen := Vector2.ZERO
+	var near: float = view.near
 	for index in range(0, local.size(), 3):
 		var current := view_coordinates(view, local[index] + offset[0],
 				local[index + 1] + offset[1], local[index + 2] + offset[2])
-		if not previous.is_empty():
+		var front: bool = current[2] >= near
+		var inside := false
+		var screen := Vector2.ZERO
+		var side := 0
+		if front:
+			var pixels := to_screen(view, current)
+			screen = Vector2(pixels[0], pixels[1])
+			side = _outside_sides(area, screen)
+			inside = side == 0
+		# Neither a segment wholly visible nor one wholly beyond a side needs clipping.
+		if front and previous_front and side & previous_side != 0:
+			_close(strips, strip)
+			strip = PackedVector2Array()
+		elif inside and previous_inside:
+			if strip.is_empty() or not strip[strip.size() - 1].is_equal_approx(previous_screen):
+				_close(strips, strip)
+				strip = PackedVector2Array([previous_screen])
+			strip.append(screen)
+		elif not previous.is_empty():
 			var segment := _screen_segment(view, area, previous, current)
 			if segment.is_empty():
 				_close(strips, strip)
@@ -194,8 +287,19 @@ static func orbit_strips(state: RefCounted, size: Vector2, id: String,
 					strip = PackedVector2Array([from])
 				strip.append(Vector2(segment[2], segment[3]))
 		previous = current
+		previous_front = front
+		previous_inside = inside
+		previous_side = side
+		previous_screen = screen
 	_close(strips, strip)
 	return strips
+
+
+## One bit per side of the area the point lies beyond; zero inside.
+static func _outside_sides(area: Rect2, point: Vector2) -> int:
+	var end := area.end
+	return (1 if point.x < area.position.x else 0) | (2 if point.x > end.x else 0) \
+			| (4 if point.y < area.position.y else 0) | (8 if point.y > end.y else 0)
 
 
 static func _close(strips: Array[PackedVector2Array], strip: PackedVector2Array) -> void:

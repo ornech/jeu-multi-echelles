@@ -1,13 +1,13 @@
 # Composant : affichage de la carte 3D du système (outil de développement)
 
-- Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes ; échelle et approche automatique (§3.4, 3.7, CAR-T13 et T14) ajoutées le même jour à sa demande, puis tailles réelles des astres (§3.3, CAR-T15)
+- Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes ; échelle et approche automatique (§3.4, 3.7, CAR-T13 et T14) ajoutées le même jour à sa demande, puis tailles réelles des astres (§3.3, CAR-T15) ; export au format 2, nouveaux types, orbites et fluidité (§3.1, 3.3 à 3.6, 3.8, CAR-T16 à T18) : validés par JF le 2026-11-28
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
-- Origine : `docs/decisions/2026-11-26-carte-3d-et-priorites.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, réponses de JF du 2026-11-26 (date, tailles, contenu, noms)
+- Origine : `docs/decisions/2026-11-26-carte-3d-et-priorites.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, `docs/decisions/2026-11-28-complements-de-l-export-astronomique.md`, `docs/decisions/2026-11-28-cometes-et-pluton.md`, réponses de JF du 2026-11-26 (date, tailles, contenu, noms) et du 2026-11-28 (orbites des lunes, familles à l'ouverture, fluidité, noms des lunes, lune repère de l'approche)
 
 ## 1. Objet
 
-Un projet Godot 4, distinct du client et du prototype, lit l'export de la carte (`specs/noyau/import-astronomique.md`, §3.5) et montre le système en 3D à une date réglable. C'est un outil de développement, jamais une surface de jeu.
+Un projet Godot 4, distinct du client et du prototype, lit l'export de la carte (`specs/noyau/import-astronomique.md`, §3.6) et montre le système en 3D à une date réglable. C'est un outil de développement, jamais une surface de jeu.
 
 Hors périmètre : stations et vaisseaux, connexion au serveur, base de données, noyau, marche arrière, rotation des corps à l'écran, formes réelles, textures.
 
@@ -23,9 +23,10 @@ Hors périmètre : stations et vaisseaux, connexion au serveur, base de données
 | fiche du corps | CAR-T10 |
 | distances | CAR-T11 |
 | noms et libellés en fichier de traduction | CAR-T12 |
-| CAR-T13 | La barre d'échelle a une longueur ronde, la largeur que cette longueur occupe à la distance du corps centré, au plus le maximum, et nomme ce corps. | propriété |
-| CAR-T14 | Un clic sur un corps, une station ou un vaisseau, dans la vue ou la liste, règle la distance du §3.4 dans les bornes ; une mesure ne la change pas. | propriété |
-| CAR-T15 | Le marqueur garde sa taille tant que le diamètre apparent ne le dépasse pas, puis suit ce diamètre ; la caméra s'arrête à 2 rayons du corps centré, ou à 0,00001 au sans taille ; un marqueur caché par un disque disparaît ; les stations restent hors du disque. | propriété |
+| barre d'échelle, approche au clic | CAR-T13, CAR-T14 |
+| orbites tracées d'office | CAR-T07, CAR-T16 |
+| fluidité avec environ 1 600 corps | CAR-T17 |
+| noms des corps venus de l'export | CAR-T18 |
 
 ## 3. Comportement
 
@@ -39,11 +40,11 @@ godot --path tools/system_map -- --export "$PWD/data/astronomy/map_export.json"
 
 Sans `--export`, la carte lit ce même fichier du dépôt. La carte refuse, avec un message nommant la cause et sans rien dessiner :
 
-- un fichier absent ou illisible, ou un `version_format` différent de 1 ;
+- un fichier absent ou illisible, ou un `version_format` différent de 2 ;
 - un corps central inconnu, ou un cycle de corps centraux ;
 - des orbites de planètes d'époques différentes, ou aucune planète ;
 - pas exactement une étoile sans orbite, ou un autre corps sans orbite ;
-- un type de corps autre que `star`, `planet`, `satellite`, `asteroid`, ou un repère d'orbite autre que `ecliptic_j2000` ;
+- un type de corps absent du tableau du §3.3, ou un repère d'orbite autre que `ecliptic_j2000` ;
 - la constante `au_m` absente.
 
 Elle n'écrit aucun fichier.
@@ -71,6 +72,12 @@ Chaque corps est un marqueur rond de diamètre constant à l'écran selon son ty
 | `planet` | 14 | bleu |
 | `satellite` | 9 | gris |
 | `asteroid` | 5 | brun |
+| `near_earth_asteroid` | 5 | ocre |
+| `comet` | 5 | cyan |
+| `jupiter_trojan` | 5 | olive |
+| `trans_neptunian` | 5 | violet |
+
+Les cinq derniers types sont les **petits corps** ; les filtres, noms et orbites les traitent de la même façon.
 
 Ces réglages d'affichage, comme ceux de la caméra (§3.4), sont des données d'un fichier du projet, statut DÉCISION DE CONCEPTION, sans source.
 
@@ -85,7 +92,11 @@ Les lignes d'orbite sont dessinées sous les disques.
 
 Quand deux marqueurs se recouvrent, le type le plus haut du tableau est dessiné devant et reçoit le clic ; le nom du corps recouvert est masqué.
 
-Orbites dessinées : planètes et satellites toujours ; un astéroïde seulement quand il est sélectionné, sauf filtre. Le tracé passe exactement par la position du corps à la date affichée. Une orbite de satellite suit son corps central.
+Orbites dessinées d'office : les planètes et les **lunes de taille connue** (celles dont l'export donne une taille : 66 au 2026-11-28, Lune, Phobos et Deimos comprises). L'orbite d'une autre lune ou d'un petit corps n'est dessinée que quand il est sélectionné, sauf filtre.
+
+L'orbite d'une lune qui tiendrait tout entière sous le marqueur de son corps central n'est ni calculée ni dessinée, même demandée par un filtre ou la sélection : elle serait cachée. Elle tient dessous quand le diamètre apparent d'une sphère de rayon égal à son apoastre, a × (1 + e), placée au corps central, ne dépasse pas celui du marqueur.
+
+**Fluidité.** À l'ouverture, les orbites calculées pour une image totalisent au plus 10 000 segments (réglage d'affichage). Le temps par image dépend de la machine : JF le juge à l'œil (§8). Le tracé passe exactement par la position du corps à la date affichée. Une orbite de satellite suit son corps central.
 
 ### 3.4 Navigation et sélection
 
@@ -101,11 +112,13 @@ L'approche règle la distance de la caméra selon l'objet cliqué, une station o
 | Corps | Distance |
 | --- | --- |
 | Soleil | celle de l'ouverture |
-| corps qui a des satellites | 3 fois le demi-grand axe du plus lointain |
+| corps qui a des satellites | 3 fois le demi-grand axe de sa lune repère ; sans repère, comme « autre » |
 | satellite | 3 fois son demi-grand axe |
 | autre | 0,01 au |
 
-Le facteur et la distance par défaut sont des réglages d'affichage ; les bornes du zoom s'appliquent. Désigner un corps mesuré ne change pas la distance.
+La **lune repère** d'un corps est la plus lointaine de ses grandes lunes (rayon moyen d'au moins 200 km), sinon la plus lointaine de ses lunes de taille connue.
+
+Le facteur, la distance par défaut et le rayon d'une grande lune sont des réglages d'affichage ; les bornes du zoom s'appliquent. Désigner un corps mesuré ne change pas la distance.
 
 Un clic dans le vide ne change rien. Le corps centré reste au centre quand la date change. À l'ouverture : Soleil centré et sélectionné, caméra à 80 au, vue plongeante.
 
@@ -116,15 +129,18 @@ La liste donne les corps des types affichés, triés par type (ordre du §3.3) p
 | Filtre | À l'ouverture |
 | --- | --- |
 | un par type de corps : marqueurs, noms, orbites et lignes de la liste | affiché |
-| toutes les orbites d'astéroïdes | masquées |
-| noms des étoiles, planètes et satellites | affichés |
-| noms des astéroïdes | masqués |
+| toutes les orbites de lunes | masquées |
+| toutes les orbites de petits corps | masquées |
+| noms des étoiles, planètes et lunes de taille connue | affichés |
+| noms des petits corps | masqués |
+
+Le nom d'une lune sans taille n'est affiché que quand elle est sélectionnée.
 
 Le nom du corps sélectionné reste affiché. Masquer le type d'un corps ne change aucune position. Si le type du corps sélectionné est masqué, la sélection et la fiche restent, la caméra reste centrée dessus. Masquer le type du corps mesuré annule la mesure.
 
 ### 3.6 Fiche du corps
 
-Pour le corps sélectionné : nom, type, corps central ; éléments orbitaux, repère et époque ; écart entre la date affichée et l'époque, en jours, signé ; rayons ou rayon moyen ; période de rotation ; composition. Chaque groupe montre sa source (clé bibliographique, fichier, date de consultation, statut). Une valeur absente est affichée « absente », jamais remplacée. Les valeurs sont celles de l'export, sans nouvel arrondi. Les simplifications provisoires qui concernent le corps sont listées, avec le phénomène qui les remplacera. Le Soleil, sans orbite, n'a ni époque ni écart.
+Pour le corps sélectionné : nom, type, corps central ; éléments orbitaux, repère et époque ; écart entre la date affichée et l'époque, en jours, signé ; rayons ou rayon moyen ; paramètre gravitationnel (km³/s²) ; période de rotation ; composition ; catégorie de composition, traduite, avec son statut et sans source. Chaque groupe montre sa source (clé bibliographique, fichier, date de consultation, statut). Une valeur absente est affichée « absente », jamais remplacée. Les valeurs sont celles de l'export, sans nouvel arrondi. Les simplifications provisoires qui concernent le corps sont listées, avec le phénomène qui les remplacera. Le Soleil, sans orbite, n'a ni époque ni écart.
 
 ### 3.7 Distances
 
@@ -134,7 +150,7 @@ La carte affiche la distance de la caméra au corps centré, et, quand un corps 
 
 ### 3.8 Noms et libellés
 
-Tout texte affiché vient d'un fichier `.po` français du projet, distinct de ceux du client. Les noms des corps ont la clé `body.<identifiant>` ; un astéroïde montre le nom complet de l'export. Les types, libellés, messages de refus et identifiants des simplifications ont aussi leur clé. Les données de l'export (statuts, clés, noms de fichiers, classes spectrales, phénomènes de remplacement) sont affichées telles quelles.
+Tout texte affiché vient d'un fichier `.po` français du projet, distinct de ceux du client. Le nom d'un corps est sa traduction (clé `body.<identifiant>`) quand le `.po` en a une, sinon le nom de l'export, sinon l'identifiant. Les types, catégories de composition, libellés, messages de refus et identifiants des simplifications ont aussi leur clé. Les autres données de l'export (statuts, clés, noms de fichiers, classes spectrales, phénomènes de remplacement) sont affichées telles quelles.
 
 ## 4. Invariants
 
@@ -161,6 +177,12 @@ Les tests emploient des exports construits par eux, aux corps et valeurs manifes
 | CAR-T10 | La fiche montre les valeurs, sources, statuts et simplifications du corps, et « absente » pour un champ omis. | propriété |
 | CAR-T11 | Les distances égalent des valeurs calculées à la main, en au et en km. | propriété |
 | CAR-T12 | Toute clé employée existe dans le fichier `.po`, et aucun script ni scène ne contient de texte affiché en dur. | garantie |
+| CAR-T13 | La barre d'échelle a une longueur ronde, la largeur que cette longueur occupe à la distance du corps centré, au plus le maximum, et nomme ce corps. | propriété |
+| CAR-T14 | Un clic sur un corps, une station ou un vaisseau, dans la vue ou la liste, règle la distance du §3.4 dans les bornes ; une mesure ne la change pas. | propriété |
+| CAR-T15 | Le marqueur garde sa taille tant que le diamètre apparent ne le dépasse pas, puis suit ce diamètre ; la caméra s'arrête à 2 rayons du corps centré, ou à 0,00001 au sans taille ; un marqueur caché par un disque disparaît ; les stations restent hors du disque. | propriété |
+| CAR-T16 | Sont tracées d'office les orbites des planètes et des lunes de taille connue ; les autres à la sélection ou par leur filtre ; une orbite de lune cachée sous le marqueur de son corps central n'est pas calculée. | propriété |
+| CAR-T17 | À l'ouverture d'un export construit avec 8 planètes, 66 lunes de taille connue, 390 autres lunes et 1 100 petits corps, les segments d'orbite d'une image ne dépassent pas le plafond. | garantie |
+| CAR-T18 | Le nom affiché est la traduction, sinon le nom de l'export, sinon l'identifiant. | propriété |
 
 ## 6. Cas limites
 
@@ -168,6 +190,7 @@ Les tests emploient des exports construits par eux, aux corps et valeurs manifes
 | --- | --- |
 | champ facultatif absent (taille, rotation, composition) | corps dessiné ; « absente » dans la fiche |
 | corps sans nom dans le `.po` et sans nom dans l'export | identifiant affiché |
+| lune sans taille connue sélectionnée | orbite et nom affichés ; la distance d'approche suit son demi-grand axe |
 | date très éloignée de l'époque | calculée, écart affiché |
 | deux corps au même point de l'écran, même type | le premier par identifiant reçoit le clic |
 
@@ -177,11 +200,12 @@ Les tests emploient des exports construits par eux, aux corps et valeurs manifes
 - Axe vertical de la vue : le nord de l'écliptique.
 - Tests sans module externe : un script lancé par Godot sans fenêtre, code de retour non nul au premier échec constaté.
 - `tools/verifier.sh` lance ces tests et échoue si la commande `godot` est introuvable ou d'une autre version que 4.7.2. Sur ce poste : lien `~/.local/bin/godot` vers le binaire déjà téléchargé (dossier déjà ajouté au chemin par le script).
-- Glossaire, avant le code : marqueur, corps centré, corps mesuré, écart à l'époque, réglages d'affichage.
+- Pour la fluidité : le nombre de segments d'une orbite petite à l'écran peut diminuer, et le calcul des marqueurs et des noms est réorganisé, sans changer ce qui est affiché.
+- Glossaire, avant le code : petit corps, lune de taille connue, lune repère ; déjà ajoutés : marqueur, corps centré, corps mesuré, écart à l'époque, réglages d'affichage.
 
 ## 8. Contrôle à l'œil par JF
 
-Les tests sans fenêtre ne jugent pas le rendu. À la livraison, JF vérifie : le système lisible à l'ouverture, la Lune séparable de la Terre en zoomant, Phobos et Deimos autour de Mars, un astéroïde retrouvé par la liste, une date changée.
+Les tests sans fenêtre ne jugent pas le rendu. À la livraison, JF vérifie : le système lisible à l'ouverture, la Lune séparable de la Terre en zoomant, Phobos et Deimos autour de Mars, un astéroïde, une comète et une lune nouvelle retrouvés par la liste, une date changée, la lecture fluide à l'ouverture et centrée sur Saturne.
 
 ## 9. Sources
 

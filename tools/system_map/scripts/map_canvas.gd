@@ -15,7 +15,7 @@ var texts: RefCounted
 var _pressed := false
 var _dragged := false
 var _press_point := Vector2.ZERO
-## Orbit lines of the cached date, keyed by body and segment count.
+## Orbit lines of the cached date by body: [segment count, points].
 var _lines := {}
 var _lines_jd := 0.0
 
@@ -55,15 +55,14 @@ func _draw() -> void:
 	if _lines_jd != state.jd:
 		_lines.clear()
 		_lines_jd = state.jd
-	for id in MapView.orbit_ids(state):
+	for id in MapView.orbit_ids(state, size):
 		var body: Dictionary = state.model.bodies[id]
-		var count: int = MapView.segments(state, id)
-		var key := "%s/%d" % [id, count]
-		if not _lines.has(key):
-			_lines[key] = Orbit.line(body.orbit, state.jd, count)
+		var count: int = MapView.segments(state, id, size)
+		if not _lines.has(id) or _lines[id][0] != count:
+			_lines[id] = [count, Orbit.line(body.orbit, state.jd, count)]
 		var color := Color(settings.markers[body.type].color)
 		color.a = settings.orbit_alpha
-		for strip in MapView.orbit_strips(state, size, id, _lines[key]):
+		for strip in MapView.orbit_strips(state, size, id, _lines[id][1]):
 			draw_polyline(strip, color, 1.0)
 	var markers: Array = MapView.markers(state, size)
 	# Back to front, so that the front marker is drawn last.

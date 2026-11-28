@@ -57,6 +57,33 @@ msgstr "satellite"
 msgid "type.asteroid"
 msgstr "astéroïde"
 
+msgid "type.near_earth_asteroid"
+msgstr "géocroiseur"
+
+msgid "type.comet"
+msgstr "comète"
+
+msgid "type.jupiter_trojan"
+msgstr "troyen de Jupiter"
+
+msgid "type.trans_neptunian"
+msgstr "objet transneptunien"
+
+msgid "category.rocky"
+msgstr "rocheux"
+
+msgid "category.metallic"
+msgstr "métallique"
+
+msgid "category.icy"
+msgstr "glacé"
+
+msgid "category.gas_giant"
+msgstr "géante gazeuse"
+
+msgid "category.ice_giant"
+msgstr "géante de glace"
+
 msgid "ui.search"
 msgstr "Rechercher"
 
@@ -84,14 +111,29 @@ msgstr "Satellites"
 msgid "filter.type.asteroid"
 msgstr "Astéroïdes"
 
-msgid "filter.asteroid_orbits"
-msgstr "Toutes les orbites d'astéroïdes"
+msgid "filter.type.near_earth_asteroid"
+msgstr "Géocroiseurs"
+
+msgid "filter.type.comet"
+msgstr "Comètes"
+
+msgid "filter.type.jupiter_trojan"
+msgstr "Troyens de Jupiter"
+
+msgid "filter.type.trans_neptunian"
+msgstr "Objets transneptuniens"
+
+msgid "filter.satellite_orbits"
+msgstr "Toutes les orbites de lunes"
+
+msgid "filter.small_body_orbits"
+msgstr "Toutes les orbites de petits corps"
 
 msgid "filter.major_names"
-msgstr "Noms des étoiles, planètes et satellites"
+msgstr "Noms des corps principaux"
 
-msgid "filter.asteroid_names"
-msgstr "Noms des astéroïdes"
+msgid "filter.small_body_names"
+msgstr "Noms des petits corps"
 
 msgid "group.identity"
 msgstr "Corps"
@@ -101,6 +143,18 @@ msgstr "Orbite"
 
 msgid "group.size"
 msgstr "Taille"
+
+msgid "group.gm"
+msgstr "Paramètre gravitationnel"
+
+msgid "group.category"
+msgstr "Catégorie de composition"
+
+msgid "label.gm_km3_s2"
+msgstr "µ (km³/s²)"
+
+msgid "label.category"
+msgstr "Catégorie"
 
 msgid "group.rotation"
 msgstr "Rotation"

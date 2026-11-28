@@ -3,12 +3,9 @@ extends RefCounted
 
 
 static func display_name(model: Dictionary, texts: RefCounted, id: String) -> String:
-	var body: Dictionary = model.bodies[id]
-	if body.type == "asteroid" and body.has("name"):
-		return body.name
 	if texts.has("body." + id):
 		return texts.text("body." + id)
-	return body.get("name", id)
+	return model.bodies[id].get("name", id)
 
 
 ## Case and accents removed.

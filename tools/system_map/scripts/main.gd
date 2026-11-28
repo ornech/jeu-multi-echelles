@@ -27,7 +27,7 @@ var world_label: Label
 var canvas: MapCanvas
 var search_edit: LineEdit
 var body_list: ItemList
-## Check boxes by name: the four types and the four other filters.
+## Check boxes by name: the body types and the other filters.
 var filters := {}
 var date_edit: LineEdit
 var date_error: Label
@@ -99,12 +99,14 @@ func _build() -> void:
 	for type in state.settings.type_priority:
 		_add_filter(left, type, "filter.type." + type, true,
 				func(on: bool) -> void: state.set_type_shown(type, on))
-	_add_filter(left, "asteroid_orbits", "filter.asteroid_orbits", state.all_asteroid_orbits,
-			func(on: bool) -> void: state.all_asteroid_orbits = on)
+	_add_filter(left, "satellite_orbits", "filter.satellite_orbits", state.satellite_orbits,
+			func(on: bool) -> void: state.satellite_orbits = on)
+	_add_filter(left, "small_body_orbits", "filter.small_body_orbits", state.small_body_orbits,
+			func(on: bool) -> void: state.small_body_orbits = on)
 	_add_filter(left, "major_names", "filter.major_names", state.major_names,
 			func(on: bool) -> void: state.major_names = on)
-	_add_filter(left, "asteroid_names", "filter.asteroid_names", state.asteroid_names,
-			func(on: bool) -> void: state.asteroid_names = on)
+	_add_filter(left, "small_body_names", "filter.small_body_names", state.small_body_names,
+			func(on: bool) -> void: state.small_body_names = on)
 
 	var middle := VBoxContainer.new()
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL

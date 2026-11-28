@@ -26,13 +26,17 @@ var show_world := true
 ## Empty when no distance is measured.
 var measured_id := ""
 var shown_types := {}
-var all_asteroid_orbits := false
+## Orbits of the moons without a size, and of the small bodies.
+var satellite_orbits := false
+var small_body_orbits := false
 var major_names := true
-var asteroid_names := false
+var small_body_names := false
 var search := ""
 var distance_au: float
 var yaw_deg: float
 var pitch_deg: float
+## Mean radii already computed, by body.
+var _radii := {}
 
 
 func _init(loaded_model: Dictionary) -> void:
@@ -107,19 +111,44 @@ func frame() -> void:
 	if selected_id == model.star_id:
 		_set_distance(settings.camera.initial_distance_au)
 		return
-	var widest := 0.0
+	var reference := _reference_axis_km(selected_id)
+	if reference == 0.0 and body.type == "satellite":
+		reference = body.orbit.a_km
+	_set_distance(settings.framing.default_au if reference == 0.0
+			else settings.framing.orbit_factor * reference / model.au_km)
+
+
+## Semi-major axis of the reference satellite of a body: the farthest major one,
+## else the farthest sized one; zero without any.
+func _reference_axis_km(centre: String) -> float:
+	var major := 0.0
+	var sized := 0.0
 	for id in model.ids:
-		var other: Dictionary = model.bodies[id]
-		if other.type == "satellite" and other.centre == selected_id:
-			widest = maxf(widest, other.orbit.a_km)
-	if widest == 0.0 and body.type == "satellite":
-		widest = body.orbit.a_km
-	_set_distance(settings.framing.default_au if widest == 0.0
-			else settings.framing.orbit_factor * widest / model.au_km)
+		var body: Dictionary = model.bodies[id]
+		if body.type != "satellite" or body.centre != centre or not is_sized(id):
+			continue
+		sized = maxf(sized, body.orbit.a_km)
+		if radius_km(id) >= settings.framing.major_radius_km:
+			major = maxf(major, body.orbit.a_km)
+	return major if major > 0.0 else sized
+
+
+func is_sized(id: String) -> bool:
+	return radius_km(id) > 0.0
+
+
+func is_small(id: String) -> bool:
+	return model.bodies[id].type in settings.small_body_types
 
 
 ## Mean radius in km of a body; zero when the export gives no size.
 func radius_km(id: String) -> float:
+	if not _radii.has(id):
+		_radii[id] = _mean_radius_km(id)
+	return _radii[id]
+
+
+func _mean_radius_km(id: String) -> float:
 	var size: Variant = model.bodies[id].get("size")
 	if not size is Dictionary:
 		return 0.0

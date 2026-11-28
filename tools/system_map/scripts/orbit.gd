@@ -62,8 +62,23 @@ static func position(model: Dictionary, id: String, jd: float) -> PackedFloat64A
 ## segments must be even.
 static func line(orbit: Dictionary, jd: float, segments: int) -> PackedFloat64Array:
 	var start := anomaly_at(orbit, jd)
+	var e: float = orbit.e
+	# point_at(E) = major * (cos E - e) + minor * sin E: the plane is oriented once.
+	var near_side := point_at(orbit, 0.0)
+	var far_side := point_at(orbit, PI)
+	var quarter := point_at(orbit, PI / 2.0)
+	var major := PackedFloat64Array()
+	var minor := PackedFloat64Array()
+	for axis in 3:
+		major.append((near_side[axis] - far_side[axis]) / 2.0)
+		minor.append(quarter[axis] + e * major[axis])
 	var points := PackedFloat64Array()
+	points.resize(3 * (segments + 1))
 	for index in segments + 1:
 		var t := 2.0 * index / segments - 1.0
-		points.append_array(point_at(orbit, start + PI * t * t * t))
+		var anomaly := start + PI * t * t * t
+		var along := cos(anomaly) - e
+		var across := sin(anomaly)
+		for axis in 3:
+			points[3 * index + axis] = major[axis] * along + minor[axis] * across
 	return points
