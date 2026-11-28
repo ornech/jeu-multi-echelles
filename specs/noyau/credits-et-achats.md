@@ -37,7 +37,7 @@ Hors périmètre : service de ravitaillement, seconde station dans le monde de r
 
 Ces données entrent dans le modèle de données par une vue 13, « crédits » : entité UNITÉ ; association OUVRIR_CAISSE entre un lieu et une unité, portant le solde initial, le statut et la source, avec au plus une caisse par lieu (unicité du lieu) ; sa table s'appelle « caisse ». Les tables, la définition SQL et les contrôles du chargeur en sont déduits comme pour les autres vues.
 
-Monde de référence : la caisse de B1 s'ouvre avec 10 000 000 crédits, soit 10 000 000 000 millièmes (CHOIX FICTIF). La caisse du Comptoir de Stickney sera déclarée avec la station.
+Monde de référence : la caisse de B1 s'ouvre avec 10 000 000 crédits, soit 10 000 000 000 millièmes (CHOIX FICTIF). La colonie des Serres d'Utopia, qui remplace le Comptoir de Stickney, ouvre la sienne avec le même montant (`specs/noyau/colonie-et-navette.md`).
 
 ### 3.2 Soldes
 

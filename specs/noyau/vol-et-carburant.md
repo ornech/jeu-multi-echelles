@@ -39,7 +39,7 @@ Le fait `vessel.departure.occurred` v1, utilisé par le journal de bord, reste i
 | unité `fuel` | désignation, 0 décimale : un kilogramme de carburant | `data/catalogue/unite.json` | DÉCISION DE CONCEPTION |
 | motifs `fuel.initial`, `fuel.refuel` (création), `fuel.burn` (destruction) | désignation, sens | `data/catalogue/motif_comptable.json` | — |
 | limite de vol | accélération maximale : 9 810 mm/s² | `data/catalogue/limite_de_vol.json` | DÉCISION DE CONCEPTION |
-| plein initial | vaisseau, unité, quantité en kg, statut, source ; au plus un par vaisseau | `data/monde-reference/plein_initial.json` | Aube : 24 000 kg, CHOIX FICTIF |
+| plein initial | vaisseau, unité, quantité en kg, statut, source ; au plus un par vaisseau | `data/monde-reference/plein_initial.json` | Aube et Navette : 24 000 kg chacune, CHOIX FICTIF |
 
 Vue 14, « vol », du modèle de données : entité LIMITE_DE_VOL ; association REMPLIR_AU_DÉPART entre un vaisseau et une unité, portant la quantité, le statut et la source, unique par vaisseau, table « plein_initial ».
 

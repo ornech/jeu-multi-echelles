@@ -1,6 +1,6 @@
 # Composant du noyau : positions orbitales et durée d'un trajet
 
-- Statut : validée par JF le 2026-11-28
+- Statut : validée par JF le 2026-11-28 ; amendée le même jour : lieu rattaché à un corps central (`specs/noyau/colonie-et-navette.md`, section 2, validée par JF)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; préalable au transport de marchandises
 - Met en œuvre `docs/decisions/2026-11-28-cadrage-du-transport.md`, `docs/decisions/2026-11-27-positions-au-temps-zero.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées)
@@ -46,7 +46,7 @@ Fichier `data/catalogue/corps.json`, une ligne par corps :
 
 Un jour du monde vaut 86 400 000 ms.
 
-`data/monde-reference/lieu.json` reçoit la colonne facultative `se_rattacher` : le corps qui porte le lieu. La station B1 (lieu 1) est rattachée à `deimos`. Le lieu que constitue l'Aube n'est pas rattaché.
+`data/monde-reference/lieu.json` reçoit la colonne facultative `se_rattacher` : le corps qui porte le lieu, en orbite ou central. La station B1 (lieu 1) est rattachée à `deimos`. Le lieu que constitue l'Aube n'est pas rattaché.
 
 Le modèle de données reçoit une vue 11, `11-positions.mcd` : entité CORPS, association ORBITER (corps 0,1 ; corps central 0,N) et association SE_RATTACHER (lieu 0,1 ; corps 0,N). Les schémas de table, la définition SQL et les contrôles du chargeur en sont déduits comme pour les autres tables.
 
@@ -94,7 +94,7 @@ Au temps du monde *t* (en ms, positif ou nul), un corps en orbite a pour angle :
 
 Le produit et le quotient sont entiers, sur 128 bits. La position est le point (x, y) = (R cos angle, R sin angle), en mètres, dans le plan commun, centré sur le corps central.
 
-La position d'un lieu rattaché est celle de son corps.
+La position d'un lieu rattaché est celle de son corps. Un corps central est à l'origine du plan, à tout instant ; il est son propre corps central.
 
 La position est calculée à la lecture. Elle n'écrit aucun fait, ne modifie pas l'état et ne se calcule que pour le corps demandé.
 
@@ -130,8 +130,9 @@ Le résultat est une **estimation** : la demander n'écrit aucun fait.
 | `straight_path` | trajet en ligne droite, même à travers un corps | contournement |
 | `endpoint_velocity_ignored` | vitesses des deux lieux ignorées au départ et à l'arrivée | accord des vitesses |
 | `central_gravity_ignored` | gravité du corps central ignorée | trajectoire sous gravité |
+| `surface_landing_ignored` | atterrissage, décollage, atmosphère et pesanteur d'un corps central ignorés | phases de descente et de montée |
 
-Les deux premières figurent dans les données des corps. Les quatre autres tiennent au calcul : elles sont déclarées ici et par l'étiquette `@simplification` des scénarios.
+Les deux premières figurent dans les données des corps. Les cinq autres tiennent au calcul : elles sont déclarées ici et par l'étiquette `@simplification` des scénarios.
 
 ### 3.8 Refus
 
@@ -142,7 +143,6 @@ Les deux premières figurent dans les données des corps. Les quatre autres tien
 | `space_bad_orbit` | orbite incomplète, rayon ou mouvement moyen nul ou négatif, phase hors de ses bornes |
 | `space_unknown_place` | rattachement d'un lieu non créé, ou calcul sur un lieu inconnu |
 | `space_unknown_body` | rattachement à un corps non défini |
-| `space_central_body` | rattachement à un corps central |
 | `space_place_attached` | second rattachement d'un lieu |
 | `travel_unattached_place` | calcul sur un lieu non rattaché |
 | `travel_same_body` | départ et arrivée sur le même corps |
