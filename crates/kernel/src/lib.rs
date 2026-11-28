@@ -74,8 +74,9 @@ pub use rng::{
 pub use rule::{
     AdmissionCause, AdmissionError, AdmissionNotice, Condition, DeclaredFact, Emission, Emitter,
     EvalCause, EvalError, EvalSite, Evaluation, Expr, ExprError, FactTypeDefinition, FieldKind,
-    Inputs, Parameter, ProducedFact, RuleDefinition, RuleProduction, RuleType, Rulebook, Source,
-    Step, TypeRef, VariableBinding, admit, evaluate, is_name, parse_expr,
+    Incomplete, Inputs, Parameter, ProducedFact, RuleDefinition, RuleProduction, RuleType,
+    Rulebook, SeriesDeclaration, Source, Step, TypeRef, VariableBinding, admit, evaluate, is_name,
+    parse_expr,
 };
 pub use snapshot::{
     AnchoredLoad, ApplyError, PrefixStatus, RegionState, Snapshot, SnapshotError, load_anchored,

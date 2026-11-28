@@ -79,6 +79,8 @@ Aux contrôles de `specs/noyau/definition-des-regles.md` (section 4) s'ajoutent 
 
 Une propriété de catalogue est contrôlée au chargement (A1) ; sa lecture à l'application n'est pas spécifiée et donne `propriete_absente`.
 
+Les valeurs des séries qu'une règle déclare, et le cas où elle ne s'applique pas encore, sont dans `specs/noyau/series-des-regles.md`.
+
 ### 3.4 Application
 
 1. Un fait est enregistré au tick *t*. S'il est d'un type et d'une version qu'une règle déclare comme déclencheur, le noyau l'applique dans le même appel.

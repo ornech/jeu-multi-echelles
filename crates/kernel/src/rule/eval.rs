@@ -73,8 +73,20 @@ pub struct EvalError {
 
 type Values<'a> = BTreeMap<&'a str, i64>;
 
+/// A table computed key by key; `None` for a table it does not know.
+type Computed<'a> = dyn Fn(&str, &[i64]) -> Option<Result<i64, EvalCause>> + 'a;
+
 /// Evaluates every step, then every emission. The first error stops all: no partial result.
 pub fn evaluate(rule: &RuleDefinition, inputs: &Inputs) -> Result<Evaluation, EvalError> {
+    evaluate_with(rule, inputs, &|_, _| None)
+}
+
+/// `evaluate`, where some tables are computed instead of given.
+pub(super) fn evaluate_with(
+    rule: &RuleDefinition,
+    inputs: &Inputs,
+    computed: &Computed,
+) -> Result<Evaluation, EvalError> {
     let failed = |site, cause| EvalError {
         rule: rule.key.clone(),
         version: rule.version,
@@ -87,6 +99,10 @@ pub fn evaluate(rule: &RuleDefinition, inputs: &Inputs) -> Result<Evaluation, Ev
         .iter()
         .filter_map(|name| Some((name.as_str(), *inputs.properties.get(name)?)))
         .collect();
+    values.extend(rule.series.iter().filter_map(|series| {
+        let (name, value) = inputs.properties.get_key_value(&series.periods_name())?;
+        Some((name.as_str(), *value))
+    }));
     values.extend(
         rule.parameters
             .iter()
@@ -94,7 +110,7 @@ pub fn evaluate(rule: &RuleDefinition, inputs: &Inputs) -> Result<Evaluation, Ev
     );
     let mut steps = Vec::with_capacity(rule.steps.len());
     for step in &rule.steps {
-        let value = value_of(&step.expr, &values, inputs)
+        let value = value_of(&step.expr, &values, inputs, computed)
             .map_err(|cause| failed(EvalSite::Step(step.name.clone()), cause))?;
         values.insert(&step.name, value);
         steps.push((step.name.clone(), value));
@@ -148,8 +164,13 @@ fn produce(
     }))
 }
 
-fn value_of(expr: &Expr, values: &Values, inputs: &Inputs) -> Result<i64, EvalCause> {
-    let of = |expr: &Expr| value_of(expr, values, inputs);
+fn value_of(
+    expr: &Expr,
+    values: &Values,
+    inputs: &Inputs,
+    computed: &Computed,
+) -> Result<i64, EvalCause> {
+    let of = |expr: &Expr| value_of(expr, values, inputs, computed);
     match expr {
         Expr::Name(name) => values
             .get(name.as_str())
@@ -162,6 +183,9 @@ fn value_of(expr: &Expr, values: &Values, inputs: &Inputs) -> Result<i64, EvalCa
         Expr::Max(a, b) => Ok(of(a)?.max(of(b)?)),
         Expr::Lookup { table, keys } => {
             let key = keys.iter().map(of).collect::<Result<Vec<_>, _>>()?;
+            if let Some(value) = computed(table, &key) {
+                return value;
+            }
             inputs
                 .tables
                 .get(table)

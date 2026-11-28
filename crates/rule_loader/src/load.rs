@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Condition, Emission, Expr, ExprError, Parameter, RuleDefinition, RuleType, Source, Step,
-    TypeRef, is_name, parse_expr,
+    Condition, Emission, Expr, ExprError, Incomplete, Parameter, RuleDefinition, RuleType,
+    SeriesDeclaration, Source, Step, TypeRef, is_name, parse_expr,
 };
 use toml::{Table, Value};
 
@@ -26,6 +26,7 @@ pub enum LoadCause {
     WriteWithoutFact,
     FictiveForm,
     InvalidJson,
+    SeriesNotConsumed,
 }
 
 impl LoadCause {
@@ -48,6 +49,7 @@ impl LoadCause {
             Self::WriteWithoutFact => "ecriture_sans_fait",
             Self::FictiveForm => "forme_fictive_hors_exception",
             Self::InvalidJson => "json_invalide",
+            Self::SeriesNotConsumed => "serie_type_non_lu",
         }
     }
 }
@@ -106,6 +108,11 @@ pub fn load(text: &str) -> Result<RuleDefinition, LoadError> {
         .into_iter()
         .map(parameter)
         .collect::<Result<Vec<_>, _>>()?;
+    let series = file
+        .tables("series")?
+        .into_iter()
+        .map(series_declaration)
+        .collect::<Result<Vec<_>, _>>()?;
     let raw_steps = file
         .tables("steps")?
         .into_iter()
@@ -124,7 +131,8 @@ pub fn load(text: &str) -> Result<RuleDefinition, LoadError> {
     }
     file.finish()?;
 
-    let steps = steps(&reads, &parameters, raw_steps)?;
+    check_series(&series, &parameters, &consumes)?;
+    let steps = steps(&reads, &parameters, &series, raw_steps)?;
     if !consumes.contains(&trigger) {
         return Err(LoadError::about(
             LoadCause::TriggerNotConsumed,
@@ -145,6 +153,7 @@ pub fn load(text: &str) -> Result<RuleDefinition, LoadError> {
         parameters,
         steps,
         emissions,
+        series,
     })
 }
 
@@ -253,13 +262,68 @@ fn emission(mut fields: Fields) -> Result<Emission, LoadError> {
     })
 }
 
-/// Parses the expressions in file order: each one reads properties, parameters and earlier steps.
+/// A series of the rule (specs/noyau/series-des-regles.md, section 3.1).
+fn series_declaration(mut fields: Fields) -> Result<SeriesDeclaration, LoadError> {
+    let declaration = SeriesDeclaration {
+        name: fields.name("name")?,
+        fact: type_ref(&fields.text("fact")?, "fact")?,
+        keys: fields.texts("keys")?,
+        value: fields.text("value")?,
+        weight: fields.optional_text("weight")?,
+        period: fields.text("period")?,
+        window: fields.text("window")?,
+        incomplete: incomplete(&fields.text("incomplete")?)?,
+    };
+    fields.finish()?;
+    if declaration.keys.is_empty() {
+        return Err(LoadError::about(LoadCause::InvalidField, "keys"));
+    }
+    Ok(declaration)
+}
+
+fn incomplete(text: &str) -> Result<Incomplete, LoadError> {
+    match text {
+        "wait" => Ok(Incomplete::Wait),
+        "partial" => Ok(Incomplete::Partial),
+        _ => Err(LoadError::about(LoadCause::InvalidField, "incomplete")),
+    }
+}
+
+/// A series reads a consumed type, over a period and a window that are parameters.
+fn check_series(
+    series: &[SeriesDeclaration],
+    parameters: &[Parameter],
+    consumes: &[TypeRef],
+) -> Result<(), LoadError> {
+    for declaration in series {
+        if !consumes.contains(&declaration.fact) {
+            return Err(LoadError::about(
+                LoadCause::SeriesNotConsumed,
+                &declaration.fact.name,
+            ));
+        }
+        for name in [&declaration.period, &declaration.window] {
+            if !parameters.iter().any(|parameter| &parameter.name == name) {
+                return Err(LoadError::about(LoadCause::UndeclaredName, name));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Parses the expressions in file order: each one reads properties, parameters, series and
+/// earlier steps.
 fn steps(
     reads: &[String],
     parameters: &[Parameter],
+    series: &[SeriesDeclaration],
     raw_steps: Vec<(String, String)>,
 ) -> Result<Vec<Step>, LoadError> {
-    let properties: BTreeSet<&str> = reads.iter().map(String::as_str).collect();
+    let series_tables: Vec<String> = series
+        .iter()
+        .flat_map(|declaration| [declaration.amount_name(), declaration.quantity_name()])
+        .collect();
+    let mut properties: BTreeSet<&str> = reads.iter().map(String::as_str).collect();
     let mut declared = properties.clone();
     for parameter in parameters {
         if !declared.insert(&parameter.name) {
@@ -267,6 +331,18 @@ fn steps(
         }
     }
     let mut known: BTreeSet<String> = declared.into_iter().map(str::to_owned).collect();
+    for declaration in series {
+        for name in [
+            declaration.amount_name(),
+            declaration.quantity_name(),
+            declaration.periods_name(),
+        ] {
+            if !known.insert(name.clone()) {
+                return Err(LoadError::about(LoadCause::DuplicateName, &name));
+            }
+        }
+    }
+    properties.extend(series_tables.iter().map(String::as_str));
     let mut steps = Vec::with_capacity(raw_steps.len());
     for (name, text) in raw_steps {
         let expr = parse_expr(&text).map_err(expression_refusal)?;

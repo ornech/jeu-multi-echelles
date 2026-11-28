@@ -6,20 +6,23 @@ mod eval;
 mod expr;
 mod facts;
 mod rulebook;
+mod series;
 
 use alloc::collections::BTreeMap;
+use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use serde::Serialize;
 
 pub use admission::{AdmissionCause, AdmissionError, AdmissionNotice, admit};
+use eval::evaluate_with;
 pub use eval::{EvalCause, EvalError, EvalSite, Evaluation, Inputs, ProducedFact, evaluate};
 pub use expr::{Expr, ExprError, is_name, parse_expr};
 pub use facts::{DeclaredFact, Emitter, FactTypeDefinition, FieldKind, VariableBinding};
 pub use rulebook::{RuleProduction, Rulebook};
 
 /// A fact type cited with its version, written `name@version` in a rule file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct TypeRef {
     pub name: String,
     pub version: u32,
@@ -41,6 +44,56 @@ pub struct RuleDefinition {
     pub parameters: Vec<Parameter>,
     pub steps: Vec<Step>,
     pub emissions: Vec<Emission>,
+    /// Absent from the canonical bytes when empty: older rules keep their hash.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<SeriesDeclaration>,
+}
+
+/// A past the rule reads: totals the kernel holds by key and period
+/// (specs/noyau/series-des-regles.md).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SeriesDeclaration {
+    /// Local to the rule: it prefixes the three names the rule reads.
+    pub name: String,
+    /// The consumed type whose facts feed the series.
+    pub fact: TypeRef,
+    /// Fields of that type that make the key.
+    pub keys: Vec<String>,
+    pub value: String,
+    /// Field that weights the value.
+    pub weight: Option<String>,
+    /// Parameter giving the duration of a period, in world milliseconds.
+    pub period: String,
+    /// Parameter giving the number of periods read.
+    pub window: String,
+    pub incomplete: Incomplete,
+}
+
+/// What a rule does while its window is not whole yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Incomplete {
+    /// The rule does not apply.
+    Wait,
+    /// The rule applies as soon as one period is covered.
+    Partial,
+}
+
+impl SeriesDeclaration {
+    /// Table of the summed values, weighted if a weight is declared.
+    pub fn amount_name(&self) -> String {
+        format!("{}_amount", self.name)
+    }
+
+    /// Table of the summed weights, or of the number of facts.
+    pub fn quantity_name(&self) -> String {
+        format!("{}_quantity", self.name)
+    }
+
+    /// Number of periods covered.
+    pub fn periods_name(&self) -> String {
+        format!("{}_periods", self.name)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

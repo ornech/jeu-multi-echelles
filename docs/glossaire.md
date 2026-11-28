@@ -24,6 +24,14 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | vérification du préfixe (de l'en-tête au `prev_hash` du point de contrôle) | `verify_prefix` |
 | suite (faits postérieurs au point de contrôle) | `Suffix` |
 | suppression des anciens faits (module) | `retention` |
+| série (totaux entiers par clé et par période, qu'une règle déclare et que le noyau tient) | `Series` |
+| déclaration de série d'une règle | `SeriesDeclaration` |
+| identité d'une série (type de fait, clés, valeur, poids, période) | `SeriesId` |
+| période d'une série | `period` |
+| fenêtre (nombre de périodes passées qu'une règle lit) | `window` |
+| périodes couvertes (périodes complètes de la fenêtre) | `covered periods` |
+| comportement devant une série incomplète : attendre / partiel | `Incomplete::Wait` / `Incomplete::Partial` |
+| montant / quantité / poids d'une série | `amount` / `quantity` / `weight` |
 | fait conservé (acte d'un personnage, ou fait d'une sorte conservée) | `kept fact` |
 | fait ordinaire (tout autre fait, supprimable) | `ordinary fact` |
 | sorte de faits conservée (type de fait, motif comptable facultatif) | `KeptSort` |

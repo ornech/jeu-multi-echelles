@@ -31,6 +31,8 @@ Un fichier TOML par règle, dans `regles/`. Le nom du fichier est la clé de la 
 | `[[steps]]` | `name`, `expr` : une expression par nom produit, dans l'ordre d'évaluation | au moins une |
 | `[[emissions]]` | `fact` (type avec version), `fields` (facultatif), `when` ou `unless` (facultatif, un seul des deux) | au moins une |
 
+Les tables facultatives `[[series]]`, leurs noms et leurs refus sont dans `specs/noyau/series-des-regles.md`.
+
 Une émission déclare un fait que la règle produit :
 
 - `fields` associe chaque champ du fait à une étape ou à une propriété simple lue ;

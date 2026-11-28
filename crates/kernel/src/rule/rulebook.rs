@@ -6,13 +6,14 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use serde::{Serialize, Serializer};
 
+use super::series::{SeriesStore, Total};
 use super::{
-    DeclaredFact, EvalError, FactTypeDefinition, Inputs, RuleDefinition, TypeRef, evaluate,
+    DeclaredFact, EvalError, FactTypeDefinition, Inputs, RuleDefinition, TypeRef, evaluate_with,
 };
 use crate::fact::{Fact, FactPayload};
 use crate::snapshot::{ApplyError, RegionState};
 
-/// Recorded fact types, rule versions and source tables.
+/// Recorded fact types, rule versions, source tables and series.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct Rulebook {
     /// By name, then version.
@@ -24,10 +25,18 @@ pub struct Rulebook {
     /// By variable, then key sequence: the last recorded value.
     #[serde(serialize_with = "as_pairs")]
     tables: BTreeMap<(String, Vec<i64>), i64>,
+    /// Absent from the canonical bytes when empty: a world without series keeps its hash.
+    #[serde(skip_serializing_if = "SeriesStore::is_empty")]
+    series: SeriesStore,
+    /// Types of the facts recorded at tick 0: a series opened after one of them misses it. Only
+    /// a record at tick 0 reads this, and a snapshot closes its tick: it changes nothing after a
+    /// snapshot, so it stays out of the canonical bytes.
+    #[serde(skip)]
+    opening: BTreeSet<TypeRef>,
 }
 
 /// Canonical bytes accept text keys only: a map with composite keys is written as pairs.
-fn as_pairs<K: Serialize, V: Serialize, S: Serializer>(
+pub(super) fn as_pairs<K: Serialize, V: Serialize, S: Serializer>(
     map: &BTreeMap<K, V>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
@@ -70,8 +79,14 @@ impl Rulebook {
         keys.into_iter()
             .filter_map(|key| self.in_force(key, trigger.tick()))
             .filter(|rule| rule.trigger == declared.fact)
-            .map(|rule| self.run(rule, declared))
+            .filter_map(|rule| self.run(rule, declared, trigger.tick()))
             .collect()
+    }
+
+    /// For each series held: its window and the most periods any of its keys holds.
+    #[cfg(feature = "test-support")]
+    pub fn series_sizes(&self) -> Vec<(i64, usize)> {
+        self.series.sizes()
     }
 
     /// Whether a fact type of this name is recorded, in any version.
@@ -153,12 +168,27 @@ impl Rulebook {
             .map(|(_, rule)| rule)
     }
 
+    /// `None`: a series of the rule does not cover enough of its window, so the rule yields
+    /// nothing for this trigger.
     fn run(
         &self,
         rule: &RuleDefinition,
         trigger: &DeclaredFact,
-    ) -> Result<RuleProduction, EvalError> {
+        tick: u64,
+    ) -> Option<Result<RuleProduction, EvalError>> {
         let mut inputs = Inputs::default();
+        let mut totals = BTreeMap::new();
+        for declaration in &rule.series {
+            let view = self.series.view(rule, declaration, tick)?;
+            if !view.serves(declaration.incomplete) {
+                return None;
+            }
+            inputs
+                .properties
+                .insert(declaration.periods_name(), view.covered());
+            totals.insert(declaration.amount_name(), (view.clone(), Total::Amount));
+            totals.insert(declaration.quantity_name(), (view, Total::Quantity));
+        }
         for variable in &rule.reads {
             match self.reading(rule, variable) {
                 Some(Reading::Table(_)) => {
@@ -173,8 +203,13 @@ impl Rulebook {
                 None => {}
             }
         }
-        let evaluation = evaluate(rule, &inputs)?;
-        Ok(RuleProduction {
+        // Totals are computed for the keys the rule asks for, and no other.
+        let computed = |table: &str, key: &[i64]| {
+            totals
+                .get(table)
+                .map(|(view, total)| view.total(key, *total))
+        };
+        let production = evaluate_with(rule, &inputs, &computed).map(|evaluation| RuleProduction {
             rule: rule.key.clone(),
             version: rule.version,
             facts: evaluation
@@ -185,7 +220,8 @@ impl Rulebook {
                     fields: produced.fields,
                 })
                 .collect(),
-        })
+        });
+        Some(production)
     }
 
     fn table(&self, variable: &str) -> BTreeMap<Vec<i64>, i64> {
@@ -198,9 +234,19 @@ impl Rulebook {
 
     pub(crate) fn record(&mut self, fact: &Fact) {
         match fact.payload() {
-            FactPayload::RuleDefined(rule) => self.insert_rule((**rule).clone()),
+            FactPayload::RuleDefined(rule) => {
+                // Not in `insert_rule`, which admission also uses: a series opens with a record.
+                self.series.declare(rule, fact.tick(), &self.opening);
+                self.insert_rule((**rule).clone());
+            }
             FactPayload::FactTypeDefined(definition) => self.insert_type((**definition).clone()),
-            FactPayload::Declared(declared) => self.keep_entries(declared),
+            FactPayload::Declared(declared) => {
+                self.keep_entries(declared);
+                self.series.add(declared, fact.tick());
+                if fact.tick() == 0 {
+                    self.opening.insert(declared.fact.clone());
+                }
+            }
             _ => {}
         }
     }

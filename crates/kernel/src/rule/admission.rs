@@ -6,8 +6,10 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 use super::rulebook::Reading;
+use super::series;
 use super::{
-    Condition, Emitter, Expr, FactTypeDefinition, FieldKind, RuleDefinition, Rulebook, TypeRef,
+    Condition, Emitter, Expr, FactTypeDefinition, FieldKind, RuleDefinition, RuleType, Rulebook,
+    TypeRef,
 };
 use crate::fact::OWN_SHAPE_TYPES;
 
@@ -24,6 +26,10 @@ pub enum AdmissionCause {
     TypeWithoutEmitter,
     RuleVersion,
     TypeVersion,
+    SeriesForbidden,
+    SeriesNotConsumed,
+    SeriesParameter,
+    DuplicateName,
 }
 
 impl AdmissionCause {
@@ -41,6 +47,10 @@ impl AdmissionCause {
             Self::TypeWithoutEmitter => "type_sans_emetteur",
             Self::RuleVersion => "version_de_regle",
             Self::TypeVersion => "version_de_type",
+            Self::SeriesForbidden => "serie_interdite",
+            Self::SeriesNotConsumed => "serie_type_non_lu",
+            Self::SeriesParameter => "serie_parametre",
+            Self::DuplicateName => "nom_en_double",
         }
     }
 }
@@ -78,6 +88,7 @@ pub fn admit(
     }
     check_owners(&merged)?;
     for rule in merged.rules.values() {
+        check_series(&merged, rule)?;
         check_reads(&merged, rule)?;
     }
     check_cycles(&merged)?;
@@ -203,13 +214,66 @@ fn check_owners(book: &Rulebook) -> Result<(), AdmissionError> {
     Ok(())
 }
 
+/// Each series reads a consumed type, over parameters, under names of its own
+/// (specs/noyau/series-des-regles.md, section 3.7).
+fn check_series(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionError> {
+    let Some(first) = rule.series.first() else {
+        return Ok(());
+    };
+    // What an actor can know of the world is not modelled yet: no series for them.
+    if matches!(
+        rule.rule_type,
+        RuleType::ActorDecision | RuleType::Information
+    ) {
+        return Err(refusal(
+            AdmissionCause::SeriesForbidden,
+            &[&first.name, &rule.key],
+        ));
+    }
+    let mut taken: BTreeSet<String> = rule
+        .reads
+        .iter()
+        .chain(rule.parameters.iter().map(|parameter| &parameter.name))
+        .chain(rule.steps.iter().map(|step| &step.name))
+        .cloned()
+        .collect();
+    for declaration in &rule.series {
+        let refused = |cause| refusal(cause, &[&declaration.name, &rule.key]);
+        if !rule.consumes.contains(&declaration.fact) {
+            return Err(refused(AdmissionCause::SeriesNotConsumed));
+        }
+        let definition = cited(book, rule, &declaration.fact)?;
+        let mut fields = declaration
+            .keys
+            .iter()
+            .chain([&declaration.value])
+            .chain(&declaration.weight);
+        if declaration.keys.is_empty() || fields.any(|f| !definition.fields.contains_key(f)) {
+            return Err(refused(AdmissionCause::FieldsMismatch));
+        }
+        if series::identity(rule, declaration).is_none() {
+            return Err(refused(AdmissionCause::SeriesParameter));
+        }
+        for name in [
+            declaration.amount_name(),
+            declaration.quantity_name(),
+            declaration.periods_name(),
+        ] {
+            if !taken.insert(name) {
+                return Err(refused(AdmissionCause::DuplicateName));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Every read resolves, and tables are used as tables and only so.
 fn check_reads(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionError> {
     let mut tables = BTreeMap::new();
     for variable in &rule.reads {
         match book.reading(rule, variable) {
             Some(Reading::Table(keys)) => {
-                tables.insert(variable.as_str(), keys);
+                tables.insert(variable.clone(), keys);
             }
             Some(Reading::Field(_)) => {}
             None => {
@@ -219,6 +283,11 @@ fn check_reads(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionEr
                 ));
             }
         }
+    }
+    for declaration in &rule.series {
+        let keys = declaration.keys.len();
+        tables.insert(declaration.amount_name(), keys);
+        tables.insert(declaration.quantity_name(), keys);
     }
     let in_steps = rule
         .steps
@@ -236,7 +305,7 @@ fn check_reads(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionEr
             .values()
             .chain(condition)
             .map(String::as_str)
-            .find(|name| tables.contains_key(name))
+            .find(|name| tables.contains_key(*name))
     });
     match in_steps.or(in_emissions) {
         Some(name) => Err(refusal(
@@ -248,7 +317,7 @@ fn check_reads(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionEr
 }
 
 /// The first name used against its nature; `tables` gives the number of keys of each table.
-fn misused<'a>(expr: &'a Expr, tables: &BTreeMap<&str, usize>) -> Option<&'a str> {
+fn misused<'a>(expr: &'a Expr, tables: &BTreeMap<String, usize>) -> Option<&'a str> {
     match expr {
         Expr::Name(name) => tables.contains_key(name.as_str()).then_some(name),
         Expr::Add(left, right)
