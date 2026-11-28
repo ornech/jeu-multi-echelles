@@ -1,6 +1,6 @@
 # Composant du noyau : vol et carburant
 
-- Statut : validée par JF le 2026-11-28 ; amendée le même jour à sa demande : destination programmable à la dérive (§3.2, 3.4, 3.9)
+- Statut : validée par JF le 2026-11-28 ; amendée le même jour à sa demande : destination programmable à la dérive (§3.2, 3.4, 3.9) ; trajectoire et valeurs de contrôle remplacées par `specs/noyau/trajectoire-a-bascule-libre.md` (validée par JF le 2026-11-28)
 - Code : fait le 2026-11-28 ; précisions tirées du code en §3.1, 3.8 et 3.9
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; deuxième spécification du transport de marchandises
@@ -107,12 +107,7 @@ Le moteur écrit le fait au premier tick qui atteint la date (arrivée ou panne)
 
 ### 3.6 Position et dérive
 
-La trajectoire est le segment qui va de la position de l'origine à l'heure de départ à celle de la destination à l'heure d'arrivée. Distance parcourue après *t* ms :
-
-| Moment | Distance | Vitesse |
-| --- | --- | --- |
-| première moitié (*t* ≤ *T* / 2) | *a t²* / 2 | *a t* |
-| seconde moitié | *L* − *a* (*T* − *t*)² / 2 | *a* (*T* − *t*) |
+En vol, la position et la vitesse sont celles de `specs/noyau/trajectoire-a-bascule-libre.md`, section 3.3.
 
 À la panne, la position et le vecteur vitesse sont figés dans le fait. Ensuite : position = position de la panne + vitesse × temps écoulé. La vitesse ne change plus.
 
@@ -171,24 +166,14 @@ Calcul entier ou en virgule fixe, sans bibliothèque nouvelle. Écarts maximaux 
 
 ### 3.11 Valeurs de contrôle
 
-Calculées le 2026-11-28 hors du noyau. Aube, de Deimos vers Phobos, départ au temps 0, à 9 810 mm/s² : durée 3 388 389 ms, fait d'arrivée au tick 57.
-
-| Cas | Masse au départ (kg) | Résultat |
-| --- | --- | --- |
-| à vide, plein de 24 000 kg | 84 000 | arrivée, 2 747 kg brûlés |
-| chargé de 40 000 kg, plein | 124 000 | arrivée, 4 055 kg brûlés |
-| 2 028 kg à bord, à vide | 62 028 | arrivée, réservoir à 0 |
-| 2 000 kg à bord, à vide | 62 000 | panne à 3 342 490 ms, en freinant, à 450 m/s |
-| 1 000 kg à bord, à vide | 61 000 | panne à 1 684 945 ms, à 16 529 m/s |
-
-Dernier cas : position à la panne (−11 051 090 ; 1 152 813) m, vitesse (13 503 376 ; 9 532 940) mm/s ; une heure plus tard, (37 561 064 ; 35 471 395) m.
+`specs/noyau/trajectoire-a-bascule-libre.md`, section 3.5 ; écarts de la section 3.10.
 
 ## 4. Simplifications
 
 | Identifiant | Simplification (provisoire) | Remplacée par |
 | --- | --- | --- |
 | `free_refuel` | plein sans prix ni réserve | le carburant, bien du marché |
-| `constant_acceleration` | poussée réglée à tout instant, retournement sans durée | profil de manœuvres |
+| `constant_acceleration` | poussée réglée à tout instant, pivotement à la bascule sans durée | profil de manœuvres |
 | `drift_straight_line` | vaisseau à sec en ligne droite, gravité ignorée | trajectoire sous gravité |
 | `approach_at_station` | un vaisseau en approche est au point de la station | manœuvres d'approche |
 | `instant_docking` | amarrage immédiat, sans contrôle, joueur présent ou non | machine à états des joueurs, suivie aussi par les PNJ quand un joueur est dans le secteur |

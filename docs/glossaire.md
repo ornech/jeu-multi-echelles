@@ -577,7 +577,10 @@ Statut : provisoire, introduits avec `specs/noyau/positions-orbitales.md` (valid
 | orbite circulaire (rayon, mouvement moyen, phase initiale) | `circular orbit` |
 | rattachement d'un lieu à un corps | `place attachment` |
 | point du plan commun (position d'un corps à un instant) | `orbital point` |
-| estimation de trajet (durée, heure d'arrivée, longueur) | `travel estimate` |
+| estimation de trajet (durée, heure d'arrivée, bascule, longueur à vol d'oiseau) | `travel estimate` |
+| vitesse d'un lieu (vitesse de son corps dans le plan commun) | `place velocity` |
+| bascule (instant d'un vol où la poussée change de direction) | `switch instant` |
+| trajectoire (positions et vitesses d'un vol, avant et après la bascule) | `trajectory` |
 
 ## Affichage de la carte
 

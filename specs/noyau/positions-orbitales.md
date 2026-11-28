@@ -1,6 +1,6 @@
 # Composant du noyau : positions orbitales et durée d'un trajet
 
-- Statut : validée par JF le 2026-11-28 ; amendée le même jour : lieu rattaché à un corps central (`specs/noyau/colonie-et-navette.md`, section 2, validée par JF)
+- Statut : validée par JF le 2026-11-28 ; amendée le même jour : lieu rattaché à un corps central (`specs/noyau/colonie-et-navette.md`, section 2, validée par JF) ; durée d'un trajet remplacée par `specs/noyau/trajectoire-a-bascule-libre.md` (validée par JF le 2026-11-28)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; préalable au transport de marchandises
 - Met en œuvre `docs/decisions/2026-11-28-cadrage-du-transport.md`, `docs/decisions/2026-11-27-positions-au-temps-zero.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées)
@@ -21,7 +21,7 @@ Hors périmètre : orbites elliptiques ; corps qui tournent autour d'autres corp
 | noyau déterministe, sans flottant ni dépendance à `std` | `CLAUDE.md` ; `specs/noyau/outillage-du-depot.md`, SD-I3 ; `docs/decisions/2026-11-21-noyau-no-std.md` |
 | aucune donnée du monde dans le code | `docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md` |
 | positions au temps du monde 0 | `docs/decisions/2026-11-27-positions-au-temps-zero.md` |
-| durée t = 2 √(d / a) | `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` |
+| durée d'un trajet à accélération donnée | `docs/decisions/2026-11-28-trajectoire-a-bascule-libre.md` |
 | position à la demande, sans fait ni mise à jour par tick, évaluée à l'arrivée | C12-T01, T02, T04, T06 |
 | statut de chaque valeur, simplifications marquées | `CLAUDE.md` |
 
@@ -102,21 +102,13 @@ La position est calculée à la lecture. Elle n'écrit aucun fait, ne modifie pa
 
 La distance entre deux lieux de même corps central, à un instant, est la longueur du segment entre leurs positions, en mètres entiers.
 
-La longueur d'un trajet est produite par une seule fonction : cette distance, entre le lieu de départ pris à l'heure du départ et le lieu d'arrivée pris à l'heure d'arrivée. Remplacer cette fonction (contournement d'un corps) ne change rien à la section 3.6.
+La longueur d'une estimation est cette distance à vol d'oiseau, entre le lieu de départ pris à l'heure du départ et le lieu d'arrivée pris à l'heure d'arrivée ; ce n'est pas la longueur de la courbe parcourue.
 
 ### 3.6 Durée d'un trajet
 
 Entrées : lieu de départ, lieu d'arrivée, heure de départ (ms), accélération (millimètres par seconde carrée, entier positif). L'accélération est donnée par l'appelant : ce composant n'en fixe aucune valeur.
 
-Le lieu d'arrivée se déplace pendant le trajet. La durée se calcule par reprises successives :
-
-1. Arrivée supposée *A₀* = heure de départ.
-2. Longueur *dₖ* entre le départ (à l'heure de départ) et l'arrivée (à *Aₖ*).
-3. Durée = √(4 × 10⁹ × *dₖ* / accélération), en ms, arrondie vers le haut.
-4. *Aₖ₊₁* = heure de départ + durée.
-5. Si *Aₖ₊₁* et *Aₖ* diffèrent d'au plus 10 ms, le résultat est cette durée, *Aₖ₊₁* et *dₖ*. Sinon, reprendre au point 2.
-
-Au plus 64 reprises ; au-delà, refus. Le seuil de 10 ms absorbe les arrondis : à 1 ms, certains départs à 981 mm/s² oscillent sans fin. Avec les valeurs de départ et ce seuil, un calcul d'essai sur des départs tirés au hasard converge en 8 reprises au plus à 9 810 mm/s², 13 à 2 943 et moins de 30 à 981 ; à 98, certains départs ne convergent pas.
+Le calcul de la durée, de la bascule et de la trajectoire est celui de `specs/noyau/trajectoire-a-bascule-libre.md`, sections 3.1 et 3.2.
 
 Le résultat est une **estimation** : la demander n'écrit aucun fait.
 
@@ -127,12 +119,11 @@ Le résultat est une **estimation** : la demander n'écrit aucun fait.
 | `circular_orbit` | cercle parcouru à vitesse constante | orbite à deux corps (ellipse), puis éphémérides |
 | `common_orbital_plane` | toutes les orbites d'un corps central dans un même plan | orientation propre de chaque orbite |
 | `place_at_body_centre` | un lieu rattaché est au centre de son corps | position au sol ou en orbite |
-| `straight_path` | trajet en ligne droite, même à travers un corps | contournement |
-| `endpoint_velocity_ignored` | vitesses des deux lieux ignorées au départ et à l'arrivée | accord des vitesses |
+| `bodies_not_avoided` | la trajectoire ignore les astres et peut les traverser | contournement |
 | `central_gravity_ignored` | gravité du corps central ignorée | trajectoire sous gravité |
 | `surface_landing_ignored` | atterrissage, décollage, atmosphère et pesanteur d'un corps central ignorés | phases de descente et de montée |
 
-Les deux premières figurent dans les données des corps. Les cinq autres tiennent au calcul : elles sont déclarées ici et par l'étiquette `@simplification` des scénarios.
+Les deux premières figurent dans les données des corps. Les quatre autres tiennent au calcul : elles sont déclarées ici et par l'étiquette `@simplification` des scénarios.
 
 ### 3.8 Refus
 
@@ -149,7 +140,7 @@ Les deux premières figurent dans les données des corps. Les cinq autres tienne
 | `travel_different_center` | deux corps centraux différents |
 | `travel_bad_time` | temps négatif |
 | `travel_bad_acceleration` | accélération nulle ou négative |
-| `travel_not_converged` | 64 reprises sans convergence |
+| `travel_not_converged` | aucune durée réalisable (`specs/noyau/trajectoire-a-bascule-libre.md`, section 3.2) |
 
 Un résultat qui ne tient pas sur 64 bits est l'erreur `depassement`. Un refus laisse l'état inchangé ; à l'amorçage, il annule le lancement entier.
 
@@ -161,7 +152,7 @@ Les références sont le calcul du cercle à partir des valeurs entières stock�
 | --- | --- |
 | chaque coordonnée d'une position | 10 m |
 | distance | 20 m |
-| durée, à 981 mm/s² ou plus | 20 ms |
+| durée | 20 ms |
 
 Ces écarts valent pour des temps de 0 à 100 ans du monde. Au-delà, le calcul reste défini et déterministe, sans précision promise. La fidélité au ciel réel n'est pas une exigence.
 
@@ -178,14 +169,7 @@ Calculées le 2026-11-28 hors du noyau, à partir des valeurs de la section 3.2.
 | 86 400 000 | 16 278 538 |
 | 31 557 600 000 | 28 083 750 |
 
-| Départ | Heure (ms) | Durée à 9 810 mm/s² (ms) |
-| --- | --- | --- |
-| Deimos vers Phobos | 0 | 3 388 389 |
-| Deimos vers Phobos | 3 600 000 | 3 100 556 |
-| Deimos vers Phobos | 86 400 000 | 2 396 140 |
-| Phobos vers Deimos | 0 | 3 649 294 |
-
-Sur dix heures et quart de départs, les durées vont de 39,9 à 61,0 minutes du monde.
+Durées de contrôle : `specs/noyau/trajectoire-a-bascule-libre.md`, section 3.5.
 
 ### 3.11 Vocabulaire
 
@@ -210,7 +194,7 @@ Sur dix heures et quart de départs, les durées vont de 39,9 à 61,0 minutes du
 - **PO-I4** Aucun calcul ne parcourt les corps non demandés.
 - **PO-I5** Aucune valeur d'un corps, d'une orbite ou d'une accélération n'est écrite dans le code.
 - **PO-I6** Un lieu a au plus un rattachement.
-- **PO-I7** L'heure d'arrivée d'une estimation est cohérente : la longueur est prise à au plus 10 ms de cette heure.
+- **PO-I7** L'heure d'arrivée d'une estimation est l'heure de départ plus la durée, et la longueur est prise à cette heure.
 
 ## 5. Critères d'acceptation
 
@@ -222,8 +206,8 @@ Sur dix heures et quart de départs, les durées vont de 39,9 à 61,0 minutes du
 | PO-T04 | PO-I2 | Après des milliers de lectures, les octets du FactLog et de l'instantané sont inchangés. | métamorphique |
 | PO-T05 | PO-I4 | Avec mille corps définis, le résultat et le nombre de corps consultés pour une lecture sont ceux d'un monde à trois corps. | propriété |
 | PO-T06 | 3.6, 3.10 | Les durées de contrôle sont retrouvées à 20 ms près. | exemple |
-| PO-T07 | PO-I7 | Sur des départs tirés au hasard à 981, 2 943, 9 810 et 29 430 mm/s², chacun converge ; la formule appliquée à la longueur rendue redonne la durée, et la longueur est la distance à une heure distante d'au plus 10 ms de l'arrivée. | propriété |
-| PO-T08 | 3.6 | Un départ qui ne converge pas est refusé après 64 reprises. | négatif |
+| PO-T07 | PO-I7 | Sur des départs tirés au hasard à 981, 2 943, 9 810 et 29 430 mm/s², chacun a une durée ; la longueur est la distance à vol d'oiseau à l'heure d'arrivée. | propriété |
+| PO-T08 | 3.6 | Un départ sans durée réalisable est refusé. | négatif |
 | PO-T09 | 3.8 | Chaque code de refus est obtenu, l'état restant inchangé. | négatif |
 | PO-T10 | 3.3 | Rejeu complet et rejeu depuis un instantané redonnent corps, rattachements et estimations. | métamorphique |
 | PO-T11 | 3.1, 3.2 | Le monde de référence charge les trois corps, rattache B1 à Deimos et la colonie à Mars ; une ligne sans statut est refusée. | exemple |
@@ -241,7 +225,7 @@ PO-T12 et PO-T13 lisent l'export, absent du dépôt : ils s'exécutent là où i
 | PO-S1 | La distance entre la station B1 et une station sur Phobos change d'une heure à l'autre. |
 | PO-S2 | La durée d'un trajet tient compte de l'endroit où sera la destination à l'arrivée. |
 | PO-S3 | Une accélération plus faible allonge le trajet. |
-| PO-S4 | Un trajet reste possible quand la ligne droite traverse Mars. |
+| PO-S4 | Un trajet reste possible quand la trajectoire traverse Mars. |
 | PO-S5 | Un trajet vers un lieu non rattaché est refusé. |
 
 ## 6. Cas limites
@@ -251,7 +235,7 @@ PO-T12 et PO-T13 lisent l'export, absent du dépôt : ils s'exécutent là où i
 | deux lieux sur le même corps | distance nulle ; estimation refusée (`travel_same_body`) |
 | temps très grand | angle calculé sans débordement ; précision non promise au-delà de 100 ans |
 | accélération très grande | durée d'au moins 1 ms tant que la longueur n'est pas nulle |
-| longueur nulle entre deux corps différents | durée nulle ; aucune collision n'est calculée |
+| longueur nulle entre deux corps différents | durée réglée par l'écart des vitesses ; aucune collision n'est calculée |
 | arrivée au-delà de 64 bits | `depassement` |
 | monde sans aucun corps | rien ne change au lancement |
 
@@ -264,7 +248,7 @@ PO-T12 et PO-T13 lisent l'export, absent du dépôt : ils s'exécutent là où i
 | mouvement moyen | valeur instantanée de l'export, comme la carte ; la dérive aux dates lointaines est acceptée |
 | plan commun, phase initiale, statut, fichier et vue du modèle de données | comme écrits |
 
-Choix techniques tranchés par Claude, signalés : bornes de précision, seuil de 10 ms, 64 reprises, arrondi de la durée vers le haut, codes de refus, noms des faits.
+Choix techniques tranchés par Claude, signalés : bornes de précision, arrondi de la durée vers le haut, codes de refus, noms des faits.
 
 ## 8. Sources
 
