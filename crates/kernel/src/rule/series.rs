@@ -76,6 +76,12 @@ fn period_of(tick: u64, period_ms: i64) -> i64 {
     i64::try_from(period).unwrap_or(i64::MAX)
 }
 
+/// The first tick of a period that is not negative.
+fn start_of(period: i64, period_ms: i64) -> u64 {
+    let ticks = (period_ms / TICK_MS).unsigned_abs();
+    period.unsigned_abs().saturating_mul(ticks)
+}
+
 impl SeriesStore {
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty()
@@ -168,6 +174,33 @@ impl SeriesStore {
             window,
             periods: oldest..current.max(oldest),
         })
+    }
+
+    /// Whether a series of its type keeps a fact of this tick: one of a period it may read.
+    pub(super) fn keeps(&self, fact: &TypeRef, tick: u64) -> bool {
+        self.0
+            .iter()
+            .any(|(id, held)| id.fact == *fact && period_of(tick, id.period_ms) >= held.first)
+    }
+
+    /// The ticks a declaration of a rule recorded at `tick` asks for and no series holds: from
+    /// the oldest period it reads once in force to the first period held (section 3.8).
+    pub(super) fn missing(
+        &self,
+        rule: &RuleDefinition,
+        declaration: &SeriesDeclaration,
+        tick: u64,
+    ) -> Option<Range<u64>> {
+        let (id, window) = identity(rule, declaration)?;
+        let current = period_of(tick, id.period_ms);
+        let first = match self.0.get(&id) {
+            Some(held) if held.window >= window => held.first,
+            Some(held) => held.first.max(current.saturating_sub(held.window)),
+            None => current.saturating_add(1),
+        };
+        let entry = period_of(rule.entry_tick.max(tick), id.period_ms);
+        let oldest = entry.saturating_sub(window).max(0);
+        (oldest < first).then(|| start_of(oldest, id.period_ms)..start_of(first, id.period_ms))
     }
 
     /// For each series: its window and the most periods any of its keys holds.

@@ -7,13 +7,17 @@
 
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
+use core::ops::Range;
 use serde::Serialize;
 
 use crate::catalog::{Catalog, DefinitionError};
 use crate::fact::{Fact, FactPayload, OWN_SHAPE_TYPES, Payload};
 use crate::journal::Hash;
 use crate::market::as_pairs;
-use crate::rule::Rulebook;
+use crate::rule::{Rulebook, TypeRef};
+use crate::time::TickDuration;
+
+const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
 /// A fact type, with the ledger reason it is restricted to, if any.
 type Sort = (String, Option<String>);
@@ -28,11 +32,36 @@ pub(crate) struct Retention {
     kinds: BTreeMap<Sort, (u64, u32)>,
     /// Fingerprint of the kept facts, chained in recording order.
     memory: [u8; 32],
+    /// The tick of the first ordinary declared fact of each type, in a world that deletes
+    /// (specs/noyau/series-des-regles.md, section 3.8).
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    first_ordinary: BTreeMap<TypeRef, u64>,
 }
 
 impl Retention {
     pub(crate) fn duration_ms(&self) -> Option<i64> {
         self.duration_ms
+    }
+
+    /// Whether the duration allows an ordinary fact of `tick` to be deleted at `now`.
+    pub(crate) fn outlived(&self, tick: u64, now: u64) -> bool {
+        self.duration_ms.is_some_and(|duration| {
+            let age = i128::from(now) - i128::from(tick);
+            age * i128::from(TICK_MS) > i128::from(duration)
+        })
+    }
+
+    /// Whether, among `ticks`, facts of the type may have been deleted at `now`: whether they
+    /// were or not changes nothing.
+    pub(crate) fn may_have_destroyed(&self, fact: &TypeRef, ticks: &Range<u64>, now: u64) -> bool {
+        self.outlived(ticks.start, now)
+            && self
+                .first_ordinary
+                .get(fact)
+                .is_some_and(|&first| first < ticks.end && self.outlived(first, now))
     }
 
     pub(crate) fn keeps(&self, fact: &Fact) -> bool {
@@ -69,6 +98,12 @@ impl Retention {
     pub(crate) fn follow(&mut self, fact: &Fact) {
         if self.keeps(fact) {
             self.memory = chained(self.memory, fact);
+        } else if self.duration_ms.is_some()
+            && let FactPayload::Declared(declared) = fact.payload()
+        {
+            self.first_ordinary
+                .entry(declared.fact.clone())
+                .or_insert(fact.tick());
         }
         match fact.payload() {
             FactPayload::RetentionDurationDefined { duration_ms, .. } => {

@@ -90,6 +90,8 @@ L'âge se mesure depuis l'instantané, non depuis l'appel : une suppression tard
 
 Les anciens points de contrôle sont des faits ordinaires.
 
+La suppression rend un **résumé** (ajout validé par JF le 2026-11-28, `docs/decisions/2026-11-28-passe-detruit.md`) : le nombre de faits retirés et, par type de fait, dans l'ordre des noms, le nombre de faits retirés qu'aucune série ne garde, avec le premier et le dernier de leurs ticks. Une série garde un fait de son type inscrit dans une période à partir de son début (`series-des-regles.md`, section 3.3). Les points de contrôle, sans effet sur l'état, ne figurent pas au résumé. Le noyau rend des noms et des nombres ; le résumé est destiné au log technique du serveur, qui ne déclenche pas encore la suppression.
+
 ### 3.8 Restauration
 
 Un noyau se restaure depuis un instantané, un FactLog et la tête attendue fournie par l'appelant. Il vérifie les trois conditions de la section 3.6, reconstruit les index depuis les faits conservés, puis suit les faits postérieurs au point de contrôle. Il se comporte ensuite comme le noyau qui n'a jamais été arrêté.
@@ -145,6 +147,7 @@ Tout refus laisse le noyau et le FactLog inchangés.
 | SF-T11 | SF-I9, noyau | Même racine de hasard et mêmes appels : même instantané et même FactLog amputé. | métamorphique |
 | SF-T12 | §3.2 | Le chargeur donne la durée convertie avec k et les sortes du fichier ; la base et les fichiers donnent les mêmes octets de FactLog. | propriété |
 | SF-T13 | non-régression | Les tests et scénarios existants passent ; un monde sans définition de conservation garde les mêmes empreintes de tête qu'aujourd'hui. | non-régression |
+| SF-T14 | §3.7 | Le résumé d'une suppression égale un calcul fait sur les faits retirés, avec une série ouverte en cours de partie ; une suppression sans rien à retirer rend un résumé vide. Test : `crates/kernel/tests/rule_series.rs`. | propriété |
 
 ## 6. Cas limites
 

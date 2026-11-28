@@ -32,6 +32,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | périodes couvertes (périodes complètes de la fenêtre) | `covered periods` |
 | comportement devant une série incomplète : attendre / partiel | `Incomplete::Wait` / `Incomplete::Partial` |
 | montant / quantité / poids d'une série | `amount` / `quantity` / `weight` |
+| passé détruit (faits d'une période réclamée que la durée de garde permettait de supprimer) | `destroyed past` / `SeriesPastDestroyed` |
+| résumé d'une suppression (nombre de faits retirés et faits qu'aucune série ne garde) | `Deletion` |
+| faits non gardés (faits d'un type, détruits sans qu'aucune série les garde) | `UnstoredFacts` |
 | fait conservé (acte d'un personnage, ou fait d'une sorte conservée) | `kept fact` |
 | fait ordinaire (tout autre fait, supprimable) | `ordinary fact` |
 | sorte de faits conservée (type de fait, motif comptable facultatif) | `KeptSort` |

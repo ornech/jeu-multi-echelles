@@ -4,6 +4,7 @@
 - Date : 2026-11-28
 - Porte visée : G3
 - Met en œuvre `docs/decisions/2026-11-28-series-des-regles.md` (acceptée le 2026-11-28)
+- Amendée le 2026-11-28 (réponses de JF) : section 3.8, SE-I10 et SE-T13, selon `docs/decisions/2026-11-28-passe-detruit.md` (proposée)
 - Complète `specs/noyau/chargeur-de-regles.md` (fichier de règle) et `specs/noyau/application-des-regles.md` (application)
 
 ## 1. Objet
@@ -126,6 +127,21 @@ Le moteur contrôle le lot, sans supposer le chargeur :
 | `nom_en_double` | un des trois noms déjà pris dans la règle |
 | `nature_incompatible` | table de série hors de `lookup` ou avec un autre nombre de clés ; `<name>_periods` utilisé comme table |
 
+### 3.8 Passé détruit
+
+Un fait **a pu être détruit** quand il est ordinaire et que son âge dépasse la durée de garde, qu'une suppression ait eu lieu ou non.
+
+Au tick *t*, une déclaration réclame les périodes que sa fenêtre lira à l'entrée en vigueur de la version (au tick *t* si elle est déjà en vigueur) et qui précèdent le début de sa série, déjà tenue ou non. Le début d'une série est la première période de la section 3.3 ; pour une fenêtre allongée, celle que la section 3.3 assure.
+
+Exception : une version ne réclame rien de plus quand une version déjà enregistrée de la même règle, d'entrée en vigueur non postérieure, déclare la même série avec une fenêtre au moins égale.
+
+La version est refusée, avec le code `serie_passe_detruit`, si les deux conditions sont réunies :
+
+1. le début de la première période réclamée a un âge qui dépasse la durée de garde ;
+2. un fait ordinaire du type source, antérieur à la fin des périodes réclamées, a pu être détruit.
+
+Sans durée de garde, rien n'est refusé. Le noyau note pour cela le tick du premier fait ordinaire de chaque type, dans les seuls mondes qui ont une durée de garde. Le refus ne dépend ni de `incomplete` ni d'une suppression effectuée. Il est provisoire : une stratégie le remplacera au premier cas réel.
+
 ## 4. Invariants
 
 - **SE-I1** Une règle lit les sommes exactes des faits enregistrés dans les périodes complètes de sa fenêtre.
@@ -137,6 +153,7 @@ Le moteur contrôle le lot, sans supposer le chargeur :
 - **SE-I7** Une identité nouvelle part vide ; aucune période abandonnée n'est annoncée couverte.
 - **SE-I8** Aucune règle de décision d'acteur ou d'information ne lit une série.
 - **SE-I9** Les mêmes appels donnent les mêmes octets de FactLog et le même instantané.
+- **SE-I10** Aucune version de règle n'est admise si elle réclame des périodes dont les faits ont pu être détruits.
 
 ## 5. Critères d'acceptation
 
@@ -154,8 +171,9 @@ Le moteur contrôle le lot, sans supposer le chargeur :
 | SE-T10 | §3.4 | Un total trop grand donne `depassement` à la lecture et disparaît avec sa période. | négatif |
 | SE-T11 | SE-I9, noyau | Même suite d'appels : mêmes octets de FactLog et même empreinte d'instantané. | métamorphique |
 | SE-T12 | non-régression | Les tests et scénarios existants passent ; les empreintes de référence sont inchangées. | non-régression |
+| SE-T13 | SE-I10, §3.8 | Aux bornes de la durée de garde, au tick près : refus, FactLog inchangé et même réponse qu'un monde qui supprime ; admission pour une fenêtre courte, un type sans fait, une sorte conservée, une version suivante d'une règle qui déclare déjà la série (non une autre règle), une version enregistrée assez tôt et un monde sans durée de garde. | négatif |
 
-SE-T01 à T08, T10 et T11 : `crates/kernel/tests/rule_series.rs`. SE-T09 : `crates/rule_loader/tests/series.rs`. SE-T12 : la suite existante, `live_state_reference.rs` en premier.
+SE-T01 à T08, T10, T11 et T13 : `crates/kernel/tests/rule_series.rs`. SE-T09 : `crates/rule_loader/tests/series.rs`. SE-T12 : la suite existante, `live_state_reference.rs` en premier.
 
 ## 6. Cas limites
 
@@ -167,6 +185,7 @@ SE-T01 à T08, T10 et T11 : `crates/kernel/tests/rule_series.rs`. SE-T09 : `crat
 | deux déclarations de même identité dans une règle | admises, une seule série | SE-T04 |
 | clé muette plus longtemps que la fenêtre | `cle_absente` | SE-T06 |
 | règle remplacée par une version sans série | la série reste alimentée | question ouverte de la décision |
+| monde ancien, fenêtre plus longue que la durée de garde, version applicable aussitôt | `serie_passe_detruit` | SE-T13 |
 
 ## 7. Questions ouvertes
 

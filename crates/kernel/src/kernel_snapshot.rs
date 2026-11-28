@@ -2,6 +2,7 @@
 //! (`specs/noyau/suppression-des-faits.md`, sections 3.5 to 3.8).
 
 use alloc::string::String;
+use alloc::vec::Vec;
 use serde::Serialize;
 
 use crate::fact::Fact;
@@ -59,6 +60,24 @@ pub struct VerifiedSnapshot {
     pub(crate) checkpoint_id: String,
     pub(crate) region_tick: u64,
     pub(crate) state_hash: Hash,
+}
+
+/// What a deletion removed (specs/noyau/suppression-des-faits.md, section 3.7).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Deletion {
+    /// Number of facts removed.
+    pub removed: usize,
+    /// Those no series keeps, by fact type, in the order of the names.
+    pub unstored: Vec<UnstoredFacts>,
+}
+
+/// Removed facts of one type that no series keeps.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnstoredFacts {
+    pub fact_type: String,
+    pub count: usize,
+    pub first_tick: u64,
+    pub last_tick: u64,
 }
 
 /// Why a snapshot, a verification, a deletion or a restore was refused. Nothing changed.

@@ -4,11 +4,13 @@
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
+use core::ops::Range;
 use serde::{Serialize, Serializer};
 
-use super::series::{SeriesStore, Total};
+use super::series::{self, SeriesStore, Total};
 use super::{
-    DeclaredFact, EvalError, FactTypeDefinition, Inputs, RuleDefinition, TypeRef, evaluate_with,
+    DeclaredFact, EvalError, FactTypeDefinition, Inputs, RuleDefinition, SeriesDeclaration,
+    TypeRef, evaluate_with,
 };
 use crate::fact::{Fact, FactPayload};
 use crate::snapshot::{ApplyError, RegionState};
@@ -87,6 +89,44 @@ impl Rulebook {
     #[cfg(feature = "test-support")]
     pub fn series_sizes(&self) -> Vec<(i64, usize)> {
         self.series.sizes()
+    }
+
+    /// Whether a series keeps this recorded fact.
+    pub(crate) fn stores(&self, fact: &Fact) -> bool {
+        match fact.payload() {
+            FactPayload::Declared(declared) => self.series.keeps(&declared.fact, fact.tick()),
+            _ => false,
+        }
+    }
+
+    /// For each series of a rule recorded at `tick`: the ticks it asks for and none holds.
+    pub(crate) fn missing_past<'a>(
+        &'a self,
+        rule: &'a RuleDefinition,
+        tick: u64,
+    ) -> impl Iterator<Item = (&'a SeriesDeclaration, Range<u64>)> {
+        rule.series
+            .iter()
+            .filter(move |declaration| !self.asked_before(rule, declaration))
+            .filter_map(move |declaration| {
+                let ticks = self.series.missing(rule, declaration, tick)?;
+                Some((declaration, ticks))
+            })
+    }
+
+    /// Whether a recorded version of the rule, entering no later, declares the same series with
+    /// as long a window: this one then asks for nothing more.
+    fn asked_before(&self, rule: &RuleDefinition, declaration: &SeriesDeclaration) -> bool {
+        let Some((id, window)) = series::identity(rule, declaration) else {
+            return false;
+        };
+        let versions = (rule.key.clone(), 0)..=(rule.key.clone(), rule.entry_tick);
+        self.rules.range(versions).any(|(_, earlier)| {
+            earlier.series.iter().any(|declared| {
+                series::identity(earlier, declared)
+                    .is_some_and(|(other, longest)| other == id && longest >= window)
+            })
+        })
     }
 
     /// Whether a fact type of this name is recorded, in any version.

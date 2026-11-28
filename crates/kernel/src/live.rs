@@ -17,11 +17,13 @@ use crate::creation::Entities;
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::journal::{Hash, verify_chain_from};
-use crate::kernel_snapshot::{KernelSnapshot, KernelState, RetentionError, VerifiedSnapshot};
+use crate::kernel_snapshot::{
+    Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
+};
 use crate::market::Market;
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::retention::Retention;
-use crate::rule::Rulebook;
+use crate::rule::{RuleDefinition, Rulebook};
 use crate::snapshot::{Snapshot, SnapshotError, checkpoint_position, load_anchored};
 use crate::time::{TickDuration, WorldTime};
 
@@ -33,6 +35,28 @@ pub(crate) type FactKey = (u64, u32);
 
 fn key_of(fact: &Fact) -> FactKey {
     (fact.tick(), fact.sequence())
+}
+
+/// The facts among `old`, about to be deleted, that neither stay nor are kept by a series. A
+/// checkpoint changes no state: it holds nothing to keep.
+fn unstored(old: &[Fact], retention: &Retention, rules: &Rulebook) -> Vec<UnstoredFacts> {
+    let mut by_type: BTreeMap<&str, UnstoredFacts> = BTreeMap::new();
+    for fact in old {
+        if retention.keeps(fact) || fact.payload().as_checkpoint().is_some() || rules.stores(fact) {
+            continue;
+        }
+        let name = fact.payload().fact_type();
+        let facts = by_type.entry(name).or_insert_with(|| UnstoredFacts {
+            fact_type: name.to_string(),
+            count: 0,
+            first_tick: fact.tick(),
+            last_tick: fact.tick(),
+        });
+        facts.count += 1;
+        // The log is in tick order.
+        facts.last_tick = fact.tick();
+    }
+    by_type.into_values().collect()
 }
 
 /// What the facts of a log give. The rules are kept apart, in [`LiveLog`]: a fact enters them
@@ -310,12 +334,10 @@ impl LiveLog {
     pub(crate) fn delete_old_facts(
         &mut self,
         snapshot: &VerifiedSnapshot,
-    ) -> Result<usize, RetentionError> {
-        let duration = self
-            .state
-            .retention
-            .duration_ms()
-            .ok_or(RetentionError::Undefined)?;
+    ) -> Result<Deletion, RetentionError> {
+        if self.state.retention.duration_ms().is_none() {
+            return Err(RetentionError::Undefined);
+        }
         let facts = self.facts.facts();
         let index = checkpoint_position(snapshot.region_tick, &snapshot.checkpoint_id, facts)
             .map_err(RetentionError::Snapshot)?;
@@ -323,14 +345,13 @@ impl LiveLog {
         if carried.is_none_or(|c| c.state_hash != snapshot.state_hash.to_hex()) {
             return Err(RetentionError::Snapshot(SnapshotError::StateHashMismatch));
         }
-        let old = |fact: &Fact| {
-            let age = i128::from(snapshot.region_tick) - i128::from(fact.tick());
-            age * i128::from(TICK_MS) > i128::from(duration)
-        };
+        let retention = &self.state.retention;
         // A duration is positive: the checkpoint is never old.
-        let boundary = facts.partition_point(old);
+        let boundary =
+            facts.partition_point(|fact| retention.outlived(fact.tick(), snapshot.region_tick));
         self.rules_before(self.len());
         let retention = &self.state.retention;
+        let unstored = unstored(&self.facts.facts()[..boundary], retention, &self.rules);
         let removed = self
             .facts
             .remove_before(boundary, |fact| retention.keeps(fact));
@@ -342,7 +363,27 @@ impl LiveLog {
                 entries.retain(|&(tick, sequence)| self.facts.find(tick, sequence).is_some());
             }
         }
-        Ok(removed)
+        Ok(Deletion { removed, unstored })
+    }
+
+    /// The first series of `rules`, recorded at `tick`, that asks for facts that may have been
+    /// deleted (specs/noyau/series-des-regles.md, section 3.8): its name and its rule key.
+    pub(crate) fn destroyed_past(
+        &mut self,
+        rules: &[RuleDefinition],
+        tick: u64,
+    ) -> Option<(String, String)> {
+        self.rules_before(self.len());
+        rules.iter().find_map(|rule| {
+            self.rules
+                .missing_past(rule, tick)
+                .find(|(declaration, ticks)| {
+                    self.state
+                        .retention
+                        .may_have_destroyed(&declaration.fact, ticks, tick)
+                })
+                .map(|(declaration, _)| (declaration.name.clone(), rule.key.clone()))
+        })
     }
 
     /// The log of a kernel started again from `snapshot` (section 3.8).

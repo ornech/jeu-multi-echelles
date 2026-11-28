@@ -12,7 +12,7 @@ use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Prod
 use crate::fact_log::{FactLog, FactLogError};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::journal::Hash;
-use crate::kernel_snapshot::{KernelSnapshot, RetentionError, VerifiedSnapshot};
+use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
 use crate::ledger::LedgerRegistry;
 use crate::live::LiveLog;
 use crate::market::{ComponentFact, Market, MarketError};
@@ -22,8 +22,8 @@ use crate::query::{self, LogbookView, PositionView, QueryRefusal};
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
 use crate::rule::{
-    AdmissionError, AdmissionNotice, DeclaredFact, Emitter, EvalError, FactTypeDefinition,
-    RuleDefinition, admit,
+    AdmissionCause, AdmissionError, AdmissionNotice, DeclaredFact, Emitter, EvalError,
+    FactTypeDefinition, RuleDefinition, admit,
 };
 #[cfg(feature = "test-support")]
 use alloc::collections::BTreeMap;
@@ -383,7 +383,7 @@ impl Kernel {
     pub fn delete_old_facts(
         &mut self,
         snapshot: &VerifiedSnapshot,
-    ) -> Result<usize, RetentionError> {
+    ) -> Result<Deletion, RetentionError> {
         self.log.delete_old_facts(snapshot)
     }
 
@@ -617,6 +617,12 @@ impl Kernel {
         let position = self.log.len();
         let book = self.log.rules_before(position);
         let notices = admit(book, &types, &rules).map_err(SubmitError::Admission)?;
+        if let Some((series, rule)) = self.log.destroyed_past(&rules, tick) {
+            return Err(SubmitError::Admission(AdmissionError {
+                cause: AdmissionCause::SeriesPastDestroyed,
+                names: Vec::from([series, rule]),
+            }));
+        }
         let types = types
             .into_iter()
             .map(|definition| FactPayload::FactTypeDefined(Box::new(definition)));

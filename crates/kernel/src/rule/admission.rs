@@ -30,6 +30,8 @@ pub enum AdmissionCause {
     SeriesNotConsumed,
     SeriesParameter,
     DuplicateName,
+    /// Checked by the kernel, which knows what may have been deleted.
+    SeriesPastDestroyed,
 }
 
 impl AdmissionCause {
@@ -51,6 +53,7 @@ impl AdmissionCause {
             Self::SeriesNotConsumed => "serie_type_non_lu",
             Self::SeriesParameter => "serie_parametre",
             Self::DuplicateName => "nom_en_double",
+            Self::SeriesPastDestroyed => "serie_passe_detruit",
         }
     }
 }

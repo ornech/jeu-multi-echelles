@@ -124,3 +124,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-27-nom-du-jeu-sillage.md | Le jeu s'appelle Sillage ; préfixe technique `jdme` remplacé par `sillage` | proposée |
 | 2026-11-27-demographie-remplace-la-migration.md | La disparition remplace la migration ; naissances, morts et enfants ; remigration par l'organisation plus tard | acceptée |
 | 2026-11-28-series-des-regles.md | Une règle déclare des séries (totaux par clé et par période) que le noyau tient dans son état (complète faits-conserves ; touche la forme de calcul et le propriétaire d'une variable) | acceptée |
+| 2026-11-28-passe-detruit.md | Une règle qui réclame un passé que la conservation a pu détruire est refusée ; la suppression rend un résumé des faits non gardés (modifie les séries des règles) | proposée |

@@ -61,7 +61,7 @@ fn photograph(kernel: &mut Kernel) -> KernelSnapshot {
 /// Verifies `snapshot` and deletes; returns the number of facts removed.
 fn delete(kernel: &mut Kernel, snapshot: &KernelSnapshot) -> usize {
     let verified = kernel.verify_snapshot(snapshot).expect("verified");
-    kernel.delete_old_facts(&verified).expect("deleted")
+    kernel.delete_old_facts(&verified).expect("deleted").removed
 }
 
 fn restored(kernel: &Kernel, snapshot: &KernelSnapshot) -> Kernel {

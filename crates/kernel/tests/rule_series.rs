@@ -1,14 +1,15 @@
 //! Technical guarantees of the series of the rules (`specs/noyau/series-des-regles.md`):
-//! SE-T01 to SE-T08, SE-T10 and SE-T11. SE-T09 is the rule loader
+//! SE-T01 to SE-T08, SE-T10, SE-T11 and SE-T13, and the summary of a deletion (SF-T14,
+//! `specs/noyau/suppression-des-faits.md`). SE-T09 is the rule loader
 //! (`crates/rule_loader/tests/series.rs`); SE-T12 is the rest of the test suite. Every name and
 //! value here is test data.
 
 use std::collections::BTreeMap;
 
 use kernel::{
-    AdmissionCause, BOOTSTRAP_REASON, Emitter, EvalCause, FactPayload, FactTypeDefinition, Hash,
-    Injection, Kernel, RuleDefinition, RuleType, Rulebook, SubmitError, TypeRef, parse_expr,
-    philox4x64_10, replay,
+    AdmissionCause, BOOTSTRAP_REASON, Deletion, Emitter, EvalCause, FactPayload,
+    FactTypeDefinition, Hash, Injection, Kernel, RuleDefinition, RuleType, Rulebook, SubmitError,
+    TypeRef, UnstoredFacts, parse_expr, philox4x64_10, replay,
 };
 
 const TICK_MS: i64 = 60_000;
@@ -434,7 +435,10 @@ fn se_t03_deletion_and_retention_settings_change_no_value() {
                     subject.advance_to(tick).expect("a later tick");
                     let snapshot = subject.snapshot(tick).expect("a snapshot");
                     let verified = subject.verify_snapshot(&snapshot).expect("verified");
-                    removed += subject.delete_old_facts(&verified).expect("deleted");
+                    removed += subject
+                        .delete_old_facts(&verified)
+                        .expect("deleted")
+                        .removed;
                     let log = subject.fact_log().clone();
                     let head = log.head();
                     subject = Kernel::restore(&snapshot, log, head).expect("restored");
@@ -752,6 +756,221 @@ fn se_t08_each_refused_series_leaves_the_log_unchanged() {
             "serie_parametre",
             "nom_en_double"
         ]
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// A past the retention may have destroyed
+// ---------------------------------------------------------------------------------------------
+
+/// Ticks an ordinary fact is kept in the tests of the destroyed past.
+const KEPT: i64 = 10;
+
+/// A world with the types and these retention definitions, without rules, and one sale at each
+/// tick before `ticks`.
+fn old_world(retention: Vec<FactPayload>, ticks: u64) -> Kernel {
+    let mut kernel = kernel_with(Vec::new());
+    for fact in retention {
+        kernel.record_world_fact(0, fact).expect("accepted");
+    }
+    for tick in 0..ticks {
+        sale(&mut kernel, tick, (1, 1), 1, 1);
+    }
+    kernel
+}
+
+/// A new version of a rule, recorded at `tick` and in force from `entry`.
+fn version(key: &'static str, number: u64, entry: u64, window: i64) -> Report {
+    let mut spec = report(key, window, "wait");
+    spec.version = number;
+    spec.entry_tick = entry;
+    spec
+}
+
+/// Whether the rule is admitted at `tick`; a refusal names the destroyed past and leaves the log.
+fn admitted(kernel: &mut Kernel, tick: u64, spec: Report) -> bool {
+    let log = kernel.fact_log().clone();
+    match kernel.record_rules(tick, Vec::new(), vec![rule(spec)]) {
+        Ok(_) => true,
+        Err(SubmitError::Admission(error)) => {
+            assert_eq!(error.cause, AdmissionCause::SeriesPastDestroyed);
+            assert_eq!(error.cause.code(), "serie_passe_detruit");
+            assert_eq!(error.names, ["sales", spec.key]);
+            assert_eq!(kernel.fact_log(), &log);
+            false
+        }
+        Err(other) => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn se_t13_a_window_that_reaches_destroyed_facts_is_refused() {
+    // SE-T13: a window of two periods asks for tick 10 at ticks 20 and 21.
+    for incomplete in ["wait", "partial"] {
+        for (tick, expected) in [(20, true), (21, false)] {
+            let mut spec = version("late", 1, tick, 2);
+            spec.incomplete = incomplete;
+            let mut kernel = old_world(keeping(KEPT), tick);
+            assert_eq!(
+                admitted(&mut kernel, tick, spec),
+                expected,
+                "{incomplete} {tick}"
+            );
+        }
+    }
+    // One period more reaches tick 5 at tick 20.
+    let mut kernel = old_world(keeping(KEPT), 20);
+    assert!(!admitted(&mut kernel, 20, version("late", 1, 20, 3)));
+}
+
+#[test]
+fn se_t13_a_rule_that_asks_for_nothing_destroyed_is_admitted() {
+    // SE-T13: no retention, no fact of the type, or a sort kept for good.
+    let kept_sales = FactPayload::RetentionKindDefined {
+        fact_type: SALE.into(),
+        ledger_reason: None,
+        reason: "test".into(),
+    };
+    let mut kept = keeping(KEPT);
+    kept.push(kept_sales);
+    for (retention, sales) in [(Vec::new(), 200), (keeping(KEPT), 0), (kept, 200)] {
+        let mut kernel = old_world(retention, sales);
+        kernel.advance_to(200).expect("a later tick");
+        assert!(admitted(&mut kernel, 200, version("late", 1, 200, 30)));
+    }
+    // A version recorded early enough fills its window before it applies.
+    for (entry, expected) in [(40, false), (55, true), (60, true)] {
+        let mut kernel = old_world(keeping(KEPT), 40);
+        let spec = version("early", 1, entry, 3);
+        assert_eq!(admitted(&mut kernel, 40, spec), expected, "{entry}");
+    }
+}
+
+#[test]
+fn se_t13_a_series_already_held_asks_for_nothing_more() {
+    // SE-T13: a series of two periods, open from the origin.
+    for (kept, window, expected) in [
+        (KEPT, 1, true),
+        (KEPT, 2, true),
+        (KEPT, 3, false),
+        (30, 3, true),
+        (KEPT, 4, false),
+    ] {
+        let mut kernel = kernel_with(Vec::new());
+        for fact in keeping(kept) {
+            kernel.record_world_fact(0, fact).expect("accepted");
+        }
+        add_rule(&mut kernel, 0, report("price", 2, "wait"));
+        for tick in 0..40 {
+            sale(&mut kernel, tick, (1, 1), 1, 1);
+        }
+        let spec = version("price", 2, 40, window);
+        assert_eq!(admitted(&mut kernel, 40, spec), expected, "{kept} {window}");
+    }
+}
+
+#[test]
+fn se_t13_a_held_series_that_misses_destroyed_periods_serves_no_new_rule() {
+    // SE-T13: a rule recorded early opens a series that misses periods 0 to 8.
+    let mut kernel = old_world(keeping(KEPT), 40);
+    assert!(admitted(&mut kernel, 40, version("early", 1, 60, 3)));
+    // Another rule, or an earlier entry of the same rule, asks for them now.
+    assert!(!admitted(&mut kernel, 40, version("other", 1, 40, 3)));
+    assert!(!admitted(&mut kernel, 40, version("early", 2, 40, 3)));
+    // It is admitted if it applies once the series holds its window.
+    assert!(admitted(&mut kernel, 40, version("other", 1, 60, 3)));
+
+    // A series opened while nothing was old, then read once its missing periods are.
+    let mut young = old_world(keeping(KEPT), 9);
+    assert!(admitted(&mut young, 9, version("price", 1, 9, 2)));
+    assert!(!admitted(&mut young, 11, version("other", 1, 11, 2)));
+    // A later version of the rule that declares it asks for nothing more.
+    assert!(admitted(&mut young, 11, version("price", 2, 11, 2)));
+}
+
+/// Deletes what is old at a tick after `tick`, and returns what the deletion removed.
+fn delete(kernel: &mut Kernel, tick: &mut u64) -> Deletion {
+    *tick += 1;
+    kernel.advance_to(*tick).expect("a later tick");
+    let snapshot = kernel.snapshot(*tick).expect("a snapshot");
+    let verified = kernel.verify_snapshot(&snapshot).expect("verified");
+    *tick += 1;
+    kernel.delete_old_facts(&verified).expect("deleted")
+}
+
+#[test]
+fn se_t13_a_deleting_world_refuses_as_its_witness_does() {
+    // SE-T13: the answer depends on what may be deleted, not on what was.
+    for seed in 0..8 {
+        let mut subject = old_world(keeping(KEPT), 0);
+        let mut witness = subject.clone();
+        let mut draws = Draws { seed, count: 0 };
+        let mut tick = 0;
+        for _ in 0..draws.between(1, 60) {
+            tick += draws.between(0, 2) as u64;
+            sale(&mut subject, tick, (1, 1), 1, 1);
+            sale(&mut witness, tick, (1, 1), 1, 1);
+        }
+        delete(&mut subject, &mut tick);
+        witness.advance_to(tick).expect("a later tick");
+        let window = draws.between(1, 8);
+        let spec = version("late", 1, tick, window);
+        assert_eq!(
+            admitted(&mut subject, tick, spec),
+            admitted(&mut witness, tick, spec),
+            "{seed}"
+        );
+    }
+}
+
+#[test]
+fn sf_t14_a_deletion_tells_which_facts_no_series_keeps() {
+    // SF-T14: the series opens at tick 7, so it keeps the sales from tick 10 on.
+    let mut kernel = old_world(keeping(100), 7);
+    add_rule(&mut kernel, 7, report("late", 2, "partial"));
+    for tick in 7..60 {
+        sale(&mut kernel, tick, (1, 1), 1, 1);
+        ask(&mut kernel, tick, (1, 1));
+    }
+    // Nothing is old enough yet.
+    let mut tick = 60;
+    let nothing = delete(&mut kernel, &mut tick);
+    assert_eq!((nothing.removed, nothing.unstored), (0, Vec::new()));
+    tick = 150;
+    kernel.advance_to(tick).expect("a later tick");
+    let before = kernel.fact_log().clone();
+    let deletion = delete(&mut kernel, &mut tick);
+    let left: Vec<&str> = kernel.fact_log().iter().map(|fact| fact.id()).collect();
+    let mut removed = 0;
+    let mut expected: BTreeMap<&str, (usize, u64, u64)> = BTreeMap::new();
+    for fact in before.iter().filter(|fact| !left.contains(&fact.id())) {
+        removed += 1;
+        let stored = fact.fact_type() == SALE && fact.tick() >= 10;
+        if stored || fact.fact_type() == "region.checkpointed" {
+            continue;
+        }
+        let entry = expected
+            .entry(fact.fact_type())
+            .or_insert((0, fact.tick(), fact.tick()));
+        entry.0 += 1;
+        entry.1 = entry.1.min(fact.tick());
+        entry.2 = entry.2.max(fact.tick());
+    }
+    let expected: Vec<UnstoredFacts> = expected
+        .into_iter()
+        .map(|(name, (count, first_tick, last_tick))| UnstoredFacts {
+            fact_type: name.into(),
+            count,
+            first_tick,
+            last_tick,
+        })
+        .collect();
+    assert_eq!((deletion.removed, &deletion.unstored), (removed, &expected));
+    // The sales recorded before the series are among them, and no later one.
+    let sales = expected.iter().find(|facts| facts.fact_type == SALE);
+    assert_eq!(
+        sales.map(|f| (f.count, f.first_tick, f.last_tick)),
+        Some((10, 0, 9))
     );
 }
 
