@@ -4,6 +4,7 @@
 - Date : 2026-11-27
 - Porte visée : G2 (livrable « marché d'une station (prix, stocks) »)
 - Suppose : `specs/noyau/application-des-regles.md` (validée) et `specs/noyau/conservation.md` (validée)
+- Périmètre modifié par `specs/noyau/credits-et-achats.md` (validée par JF le 2026-11-28) : achats entre stations et crédits
 - Règles servies : `specs/regles/consommation-selon-le-prix.md` et `specs/regles/prix-de-station.md`
 - Choix de JF du 2026-11-27 : stocks, production, consommation et prix affiché d'une station ; ni achat, ni monnaie, ni hasard ; prix qui suit le stock, sensibilité fixe par bien, consommation qui baisse avec le prix.
 

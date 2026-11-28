@@ -5,6 +5,7 @@
 - Porte visée : aucune en propre ; première des trois spécifications du transport (`docs/decisions/2026-11-28-choix-du-transport.md`, acceptée)
 - Complète `specs/noyau/catalogue-des-vaisseaux.md` ; valeurs : `specs/noyau/calibrage-du-cargo-temoin.md`
 - Suppose : `specs/noyau/marche-de-station.md` et `specs/noyau/entites.md`
+- Modifiée par `specs/noyau/credits-et-achats.md`, section 3.4 (validée par JF le 2026-11-28) : propriétaire d'un contenu et déchargement
 
 ## 1. Objet
 

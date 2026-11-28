@@ -130,4 +130,6 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-complements-de-l-export-astronomique.md | Export astronomique : géocroiseurs, troyens et transneptuniens avec un seuil par famille, paramètre gravitationnel, catégorie de composition (modifie donnees-astronomiques à l'acceptation) | acceptée |
 | 2026-11-28-duree-de-trajet-dans-le-noyau.md | La durée d'un trajet est un calcul du noyau, pas une règle de regles/ (précise la constitution, R3) | acceptée |
 | 2026-11-28-orbites-derivees-au-depot.md | Orbites de Phobos et Deimos admises dans le dépôt privé (modifie donnees-astronomiques, §5, à l'acceptation) | acceptée |
-| 2026-11-28-choix-du-transport.md | Cargaison en caissons numérotés, service de ravitaillement par un cargo de PNJ, comptoir de Stickney sur Phobos | acceptée |
+| 2026-11-28-choix-du-transport.md | Cargaison en caissons numérotés, service de ravitaillement par un cargo de PNJ, comptoir de Stickney sur Phobos | acceptée, modifiée par 2026-11-28-achats-en-credits.md |
+| 2026-11-28-achats-en-credits.md | Les stations achètent leurs marchandises en crédits (modifie choix-du-transport) | acceptée |
+| 2026-11-28-vol-carburant-et-panne.md | Carburant brûlé au fil du vol, panne sèche et dérive, secours payant spécifié avec la navigation | acceptée |
