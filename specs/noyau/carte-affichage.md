@@ -1,6 +1,6 @@
 # Composant : affichage de la carte 3D du système (outil de développement)
 
-- Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes ; échelle et approche automatique (§3.4, 3.7, CAR-T13 et T14) ajoutées le même jour à sa demande
+- Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes ; échelle et approche automatique (§3.4, 3.7, CAR-T13 et T14) ajoutées le même jour à sa demande, puis tailles réelles des astres (§3.3, CAR-T15)
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
 - Origine : `docs/decisions/2026-11-26-carte-3d-et-priorites.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, réponses de JF du 2026-11-26 (date, tailles, contenu, noms)
@@ -9,7 +9,7 @@
 
 Un projet Godot 4, distinct du client et du prototype, lit l'export de la carte (`specs/noyau/import-astronomique.md`, §3.5) et montre le système en 3D à une date réglable. C'est un outil de développement, jamais une surface de jeu.
 
-Hors périmètre : stations et vaisseaux, connexion au serveur, base de données, noyau, marche arrière, rotation des corps à l'écran, formes et tailles réelles à l'écran, textures.
+Hors périmètre : stations et vaisseaux, connexion au serveur, base de données, noyau, marche arrière, rotation des corps à l'écran, formes réelles, textures.
 
 ## 2. Exigences couvertes
 
@@ -17,7 +17,7 @@ Hors périmètre : stations et vaisseaux, connexion au serveur, base de données
 | --- | --- |
 | lecture de l'export ; refus d'un export inutilisable | CAR-T01 |
 | date et heure ; lecture, pause, vitesse ; positions calculées ; écart à l'époque | CAR-T02, CAR-T03, CAR-T04 |
-| tailles symboliques | CAR-T05 |
+| tailles symboliques, tailles réelles de près | CAR-T05, CAR-T15 |
 | navigation, centrage, orbites | CAR-T06, CAR-T07 |
 | liste avec recherche, filtres | CAR-T08, CAR-T09 |
 | fiche du corps | CAR-T10 |
@@ -25,6 +25,7 @@ Hors périmètre : stations et vaisseaux, connexion au serveur, base de données
 | noms et libellés en fichier de traduction | CAR-T12 |
 | CAR-T13 | La barre d'échelle a une longueur ronde, la largeur que cette longueur occupe à la distance du corps centré, au plus le maximum, et nomme ce corps. | propriété |
 | CAR-T14 | Un clic sur un corps, une station ou un vaisseau, dans la vue ou la liste, règle la distance du §3.4 dans les bornes ; une mesure ne la change pas. | propriété |
+| CAR-T15 | Le marqueur garde sa taille tant que le diamètre apparent ne le dépasse pas, puis suit ce diamètre ; la caméra s'arrête à 2 rayons du corps centré, ou à 0,00001 au sans taille ; un marqueur caché par un disque disparaît ; les stations restent hors du disque. | propriété |
 
 ## 3. Comportement
 
@@ -58,11 +59,11 @@ Elle n'écrit aucun fichier.
    - C'est une vitesse de visionnage : l'horloge du jeu n'est pas touchée.
 3. Chaque corps est placé par l'orbite à deux corps (simplification `two_body_propagation`, déjà acceptée) : anomalie moyenne = valeur à l'époque + mouvement moyen × écart en jours ; équation de Kepler résolue ; rotation par l'argument du périastre, l'inclinaison et le nœud ; position ajoutée à celle du corps central. Chaque corps part de sa propre époque.
 4. Le Soleil, sans orbite, est à l'origine.
-5. Aucun seuil ni limite de date : la fiche montre l'écart à l'époque, et une mention permanente à l'écran indique « positions calculées (orbite à deux corps) » et « tailles non à l'échelle ».
+5. Aucun seuil ni limite de date : la fiche montre l'écart à l'époque, et une mention permanente à l'écran indique « positions calculées (orbite à deux corps) » et « marqueurs non à l'échelle ; de près, un corps est une sphère de rayon moyen à sa taille réelle ».
 
 ### 3.3 Dessin
 
-Chaque corps est un marqueur rond de diamètre constant à l'écran, quel que soit le zoom, selon son type. Aucun rayon réel n'est dessiné. Distances et formes des orbites sont à l'échelle.
+Chaque corps est un marqueur rond de diamètre constant à l'écran selon son type, tant que sa taille réelle à l'écran ne le dépasse pas. Distances et formes des orbites sont à l'échelle.
 
 | Type | Diamètre (pixels) | Couleur |
 | --- | --- | --- |
@@ -73,6 +74,15 @@ Chaque corps est un marqueur rond de diamètre constant à l'écran, quel que so
 
 Ces réglages d'affichage, comme ceux de la caméra (§3.4), sont des données d'un fichier du projet, statut DÉCISION DE CONCEPTION, sans source.
 
+**Taille réelle.** Un corps est dessiné à sa taille réelle dès que son diamètre apparent dépasse celui de son marqueur : une sphère de son rayon moyen (moyenne des trois rayons quand l'export les donne), simplification `spherical_body`, remplacée par la forme réelle. Un corps sans taille garde son marqueur. Alors :
+
+- la caméra ne s'approche pas à moins de 2 rayons du corps centré ;
+- les disques réels sont dessinés du plus lointain au plus proche, sous les marqueurs ;
+- un marqueur situé derrière un disque n'est ni dessiné ni cliquable ;
+- les stations et vaisseaux d'un tel corps sont décalés au-delà du bord de son disque.
+
+Les lignes d'orbite sont dessinées sous les disques.
+
 Quand deux marqueurs se recouvrent, le type le plus haut du tableau est dessiné devant et reçoit le clic ; le nom du corps recouvert est masqué.
 
 Orbites dessinées : planètes et satellites toujours ; un astéroïde seulement quand il est sélectionné, sauf filtre. Le tracé passe exactement par la position du corps à la date affichée. Une orbite de satellite suit son corps central.
@@ -82,7 +92,7 @@ Orbites dessinées : planètes et satellites toujours ; un astéroïde seulement
 | Geste | Effet |
 | --- | --- |
 | glisser avec le bouton gauche | tourne autour du corps centré |
-| molette | rapproche ou éloigne, entre 0,00001 et 200 au |
+| molette | rapproche ou éloigne, jusqu'à 200 au ; au plus près, 2 rayons du corps centré, ou 0,00001 au s'il n'a pas de taille |
 | clic sur un marqueur ou une ligne de la liste | sélectionne, centre et approche |
 | Maj + clic sur un marqueur ou une ligne | désigne le corps mesuré |
 
@@ -143,7 +153,7 @@ Les tests emploient des exports construits par eux, aux corps et valeurs manifes
 | CAR-T02 | Les positions égalent des valeurs calculées à la main : cercle à un quart de période, ellipse à anomalie excentrique connue, orbite inclinée et orientée, satellite autour d'un corps central, recul avant l'époque. | propriété |
 | CAR-T03 | La conversion en jour julien est juste et une saisie invalide est rejetée ; la lecture avance de la durée réelle fois la vitesse, la pause l'arrête, le curseur donne la vitesse affichée, l'heure et le temps écoulé suivent. | propriété |
 | CAR-T04 | L'ouverture se fait à l'époque des planètes ; l'écart à l'époque de chaque corps est signé et propre à son époque. | propriété |
-| CAR-T05 | Le diamètre à l'écran d'un marqueur est celui de son type à toutes les distances de caméra ; en recouvrement, le type prioritaire reçoit le clic. | propriété |
+| CAR-T05 | Tant que le diamètre apparent d'un corps ne le dépasse pas, le diamètre à l'écran de son marqueur est celui de son type, à toute distance de caméra ; en recouvrement, le type prioritaire reçoit le clic. | propriété |
 | CAR-T06 | Clic, liste et changement de date gardent le corps choisi au centre ; le zoom reste dans ses bornes ; un clic dans le vide ne change rien. | propriété |
 | CAR-T07 | La ligne d'orbite contient la position du corps ; seules les orbites prévues par les filtres sont dessinées. | propriété |
 | CAR-T08 | La recherche ignore majuscules et accents et respecte le tri. | propriété |

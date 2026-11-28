@@ -118,8 +118,27 @@ func frame() -> void:
 			else settings.framing.orbit_factor * widest / model.au_km)
 
 
+## Mean radius in km of a body; zero when the export gives no size.
+func radius_km(id: String) -> float:
+	var size: Variant = model.bodies[id].get("size")
+	if not size is Dictionary:
+		return 0.0
+	var radii: Variant = size.get("radii_km")
+	if radii is Array and not radii.is_empty():
+		return radii.reduce(func(sum: float, radius: float) -> float: return sum + radius, 0.0) \
+				/ radii.size()
+	var mean: Variant = size.get("mean_radius_km")
+	return mean if mean is float else 0.0
+
+
+## The camera stays outside the centred body.
 func _set_distance(au: float) -> void:
-	distance_au = clampf(au, settings.camera.min_distance_au, settings.camera.max_distance_au)
+	var camera: Dictionary = settings.camera
+	var radius := radius_km(selected_id)
+	var closest: float = camera.min_distance_au
+	if radius > 0.0:
+		closest = settings.true_size.min_distance_radii * radius / model.au_km
+	distance_au = clampf(au, closest, camera.max_distance_au)
 
 
 ## Key of the selected list row or marker.

@@ -19,6 +19,7 @@ const TESTS := [
 	"test_navigation", "test_orbits", "test_search", "test_filters", "test_sheet",
 	"test_distances", "test_texts", "test_world_refusals", "test_world_list",
 	"test_world_markers", "test_scale_bar", "test_framing",
+	"test_true_size",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -816,6 +817,75 @@ func test_framing() -> bool:
 	state.settings.framing.orbit_factor = 1000000.0
 	_click_row("zz_alpha", false)
 	expect(state.distance_au == state.settings.camera.max_distance_au, "above the zoom bounds")
+	world_file = ""
+	return true
+
+
+# CAR-T15
+func test_true_size() -> bool:
+	var data := _view_data()
+	# Mean radius 100 km; one au of the fixture is 1000 km, the moon turns at 2000 km.
+	_body(data, "zz_alpha").size = {"radii_km": [130.0, 90.0, 80.0], "source": "zz_src"}
+	_body(data, "zz_moon").orbit.mean_anomaly_deg = 90.0
+	_body(data, "zz_beta").size = {"mean_radius_km": 1900.0, "source": "zz_src"}
+	world_file = _write({"version_format": 1, "vaisseaux": [],
+			"stations": [{"id": 2, "nom": "Zz Quai", "corps": "zz_alpha"}]})
+	await _open(data)
+	var state: RefCounted = app.state
+	expect(is_equal_approx(state.radius_km("zz_alpha"), 100.0)
+			and state.radius_km("zz_beta") == 1900.0 and state.radius_km("zz_rock") == 0.0,
+			"wrong mean radius")
+	state.activate("zz_alpha", false)
+	var symbol: float = state.settings.markers.planet.diameter_px
+	var view_focal: float = MapView.camera(state, SIZE).focal
+	var seen := {}
+	for km in [200.0, 1000.0, 5000.0, 7000.0, 20000.0, 100000.0]:
+		state.distance_au = km / 1000.0
+		var marker := _marker(MapView.markers(state, SIZE), "zz_alpha")
+		var apparent: float = 2.0 * view_focal * 100.0 / sqrt(km * km - 10000.0)
+		expect(is_equal_approx(marker.diameter, maxf(symbol, apparent)),
+				"diameter at %s km: %s" % [km, marker.diameter])
+		expect(marker.true_size == (apparent > symbol), "wrong kind at %s km" % km)
+		seen[marker.true_size] = true
+		var station := _marker(MapView.markers(state, SIZE), "station:2")
+		expect(station.position.distance_to(marker.position)
+				>= (marker.diameter + station.diameter) / 2.0, "station inside at %s km" % km)
+	expect(seen.size() == 2, "only one kind was exercised")
+	var rock := _marker(MapView.markers(state, SIZE), "zz_rock")
+	expect(rock.is_empty() or rock.diameter == state.settings.markers.asteroid.diameter_px,
+			"a body without a size grows")
+
+	# The last body is smaller than the bound that applies without a size.
+	_body(data, "zz_rock").size = {"mean_radius_km": 0.001, "source": "zz_src"}
+	await _open(data)
+	state = app.state
+	for case in [["zz_alpha", 200.0], ["zz_beta", 3800.0], ["zz_rock", 0.002],
+			["zz_pebble", state.settings.camera.min_distance_au * 1000.0]]:
+		state.activate(case[0], false)
+		for _step in 300:
+			state.zoom(1)
+		expect(is_equal_approx(state.distance_au * 1000.0, case[1]),
+				"closest to %s: %s" % [case[0], state.distance_au])
+
+	# The moon passes behind, then in front of its planet grown to 1900 km.
+	_body(data, "zz_alpha").size = {"mean_radius_km": 1900.0, "source": "zz_src"}
+	for case in [[90.0, false], [270.0, true]]:
+		_body(data, "zz_moon").orbit.mean_anomaly_deg = case[0]
+		await _open(data)
+		state = app.state
+		state.activate("zz_alpha", false)
+		state.distance_au = 6.0
+		state.pitch_deg = 30.0
+		var markers: Array = MapView.markers(state, SIZE)
+		var planet := _marker(markers, "zz_alpha")
+		var moon := _marker(markers, "zz_moon")
+		expect(moon.is_empty() != case[1], "moon at %s: %s" % [case[0], moon])
+		if case[1]:
+			expect(planet.position.distance_to(moon.position) < planet.diameter / 2.0,
+					"the moon is not over the disc")
+			expect(MapView.pick(markers, moon.position) == "zz_moon",
+					"the moon in front cannot be picked")
+		expect(MapView.pick(markers, planet.position) == "zz_alpha", "the disc cannot be picked")
 	world_file = ""
 	return true
 

@@ -22,7 +22,8 @@ static func row_text(state: RefCounted, texts: RefCounted, key: String) -> Strin
 
 
 ## Markers set beside their body, stacked in display order. The shift is a
-## display setting: the position itself is the centre of the body.
+## display setting, taken from the edge of a body drawn at true size: the
+## position itself is the centre of the body.
 static func markers(state: RefCounted, view: Dictionary, centre: PackedFloat64Array) -> Array:
 	var found: Array = []
 	if not state.show_world:
@@ -46,6 +47,13 @@ static func markers(state: RefCounted, view: Dictionary, centre: PackedFloat64Ar
 			continue
 		var shift := Vector2(settings.world_offset_px[0],
 				settings.world_offset_px[1] + row * settings.world_row_px)
+		var body_type: String = state.model.bodies[entry.body].type
+		var symbol: float = settings.markers[body_type].diameter_px
+		var diameter: float = MapView.apparent_diameter(
+				view, state.radius_km(entry.body), point[2])
+		if state.shown_types[body_type] and diameter > symbol:
+			# Down and right along the radius, as far as the disc exceeds the marker.
+			shift += Vector2.ONE.normalized() * (diameter - symbol) / 2.0
 		found.append({
 			"id": key, "type": entry.kind, "position": body_position + shift,
 			"diameter": settings.markers[entry.kind].diameter_px,

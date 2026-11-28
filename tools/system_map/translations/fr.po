@@ -67,7 +67,7 @@ msgid "ui.mention_computed"
 msgstr "positions calculées (orbite à deux corps)"
 
 msgid "ui.mention_sizes"
-msgstr "tailles non à l'échelle"
+msgstr "marqueurs non à l'échelle ; de près, un corps est une sphère à sa taille réelle"
 
 msgid "filter.type.star"
 msgstr "Étoiles"

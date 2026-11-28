@@ -11,6 +11,7 @@
   },
   "playback": { "initial_speed": 1000, "max_speed_exponent": 7 },
   "framing": { "orbit_factor": 3, "default_au": 0.01 },
+  "true_size": { "min_distance_radii": 2 },
   "scale_bar": { "max_px": 160, "au_from": 0.1, "margin_px": 16, "tick_px": 8 },
   "world_offset_px": [16, 16],
   "world_row_px": 16,

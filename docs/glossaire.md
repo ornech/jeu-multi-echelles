@@ -585,6 +585,7 @@ Statut : provisoire, introduits avec `specs/noyau/carte-affichage.md`. Outil de 
 | temps écoulé (depuis le temps du monde 0) | `elapsed time` |
 | barre d'échelle (longueur ronde dessinée en bas de la vue) | `scale bar` |
 | approche automatique (distance de caméra réglée au clic) | `framing` |
+| taille réelle, disque (corps dessiné à son diamètre apparent) | `true size`, `disc` |
 | corps centré (corps au centre de la vue ; dans cette version, le corps sélectionné) | `centred body` |
 | corps mesuré (second corps d'une mesure de distance) | `measured body` |
 | écart à l'époque (jours, signés, entre la date affichée et l'époque d'un corps) | `epoch offset` |

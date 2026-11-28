@@ -71,14 +71,15 @@ static func round_below(number: float) -> float:
 	return power
 
 
-## Visible markers, front first: stations and vessels, then bodies by type
-## priority and identifier.
+## Visible markers, front first: stations and vessels, then symbolic bodies by
+## type priority and identifier, then bodies at true size, nearest first.
 static func markers(state: RefCounted, size: Vector2) -> Array:
 	var view := camera(state, size)
 	var margin: float = state.settings.camera.screen_margin_px
 	var area := Rect2(Vector2.ZERO, size).grow(margin)
 	var centre := Orbit.position(state.model, state.selected_id, state.jd)
-	var found: Array = []
+	var symbols: Array = []
+	var discs: Array = []
 	for type in state.settings.type_priority:
 		if not state.shown_types[type]:
 			continue
@@ -92,17 +93,53 @@ static func markers(state: RefCounted, size: Vector2) -> Array:
 				continue
 			var screen := to_screen(view, point)
 			var position := Vector2(screen[0], screen[1])
-			if not area.has_point(position):
+			var symbol: float = state.settings.markers[type].diameter_px
+			var true_diameter := apparent_diameter(view, state.radius_km(id), point[2])
+			var diameter := maxf(symbol, true_diameter)
+			# A disc may show while its centre is out of the view.
+			if not area.grow(diameter / 2.0).has_point(position):
 				continue
-			var diameter: float = state.settings.markers[type].diameter_px
-			var covered := found.any(func(front: Dictionary) -> bool:
-				return front.position.distance_to(position) < (front.diameter + diameter) / 2.0)
-			var named: bool = state.asteroid_names if type == "asteroid" else state.major_names
-			found.append({
+			var marker := {
 				"id": id, "type": type, "position": position, "diameter": diameter,
-				"name_shown": id == state.selected_id or (named and not covered),
-			})
+				"depth": point[2], "true_size": true_diameter > symbol,
+			}
+			(discs if marker.true_size else symbols).append(marker)
+	discs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.depth < b.depth)
+	var found: Array = symbols.filter(func(marker: Dictionary) -> bool:
+		return not _hidden(discs, marker))
+	found.append_array(discs)
+	for index in found.size():
+		var marker: Dictionary = found[index]
+		var type: String = marker.type
+		var named: bool = state.asteroid_names if type == "asteroid" else state.major_names
+		var covered: bool = not marker.true_size and _overlaps(found.slice(0, index), marker)
+		marker.name_shown = marker.id == state.selected_id or (named and not covered)
 	return World.markers(state, view, centre) + found
+
+
+## Whether a disc lies between the camera and the centre of a marker.
+static func _hidden(discs: Array, marker: Dictionary) -> bool:
+	for disc in discs:
+		var reach: float = disc.diameter / 2.0
+		if marker.depth > disc.depth and disc.position.distance_to(marker.position) <= reach:
+			return true
+	return false
+
+
+static func _overlaps(front_markers: Array, marker: Dictionary) -> bool:
+	for front in front_markers:
+		var reach: float = (front.diameter + marker.diameter) / 2.0
+		if front.position.distance_to(marker.position) < reach:
+			return true
+	return false
+
+
+## Diameter in pixels of a sphere at a depth; zero without a size, or when the
+## camera plane cuts it.
+static func apparent_diameter(view: Dictionary, radius_km: float, depth: float) -> float:
+	if radius_km <= 0.0 or depth <= radius_km:
+		return 0.0
+	return 2.0 * view.focal * radius_km / sqrt(depth * depth - radius_km * radius_km)
 
 
 ## Identifier of the front marker under the point, or an empty string.
