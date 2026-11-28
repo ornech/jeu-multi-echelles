@@ -473,6 +473,27 @@ impl Cargo {
         })
     }
 
+    /// The unit a property is expressed in, if it is defined.
+    pub(crate) fn property_unit(&self, property: &str) -> Option<&str> {
+        self.properties.get(property).map(|p| p.unit.as_str())
+    }
+
+    /// The quantity the containers of a vessel carry, goods of all holds together.
+    pub(crate) fn load_of(&self, vessel: EntityId) -> Result<i64, CargoError> {
+        self.vessels
+            .get(&vessel)
+            .into_iter()
+            .flatten()
+            .filter_map(|component| self.components.get(component))
+            .flat_map(|component| &component.containers)
+            .filter_map(|container| self.containers.get(container)?.content)
+            .try_fold(0i64, |total, content| {
+                total
+                    .checked_add(content.quantity)
+                    .ok_or(CargoError::Overflow)
+            })
+    }
+
     pub(crate) fn container(&self, id: EntityId) -> Option<&CargoContainer> {
         self.containers.get(&id)
     }

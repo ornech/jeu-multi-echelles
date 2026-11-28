@@ -53,6 +53,35 @@ pub fn credit_types() -> Vec<FactTypeDefinition> {
         .collect()
 }
 
+/// The fact types of the flights, which a world with a flight limit or filled tanks adds.
+pub fn flight_types() -> Vec<FactTypeDefinition> {
+    [
+        "vessel.tank.filled",
+        "vessel.refuel.completed",
+        "vessel.destination.programmed",
+        "vessel.flight.arrived",
+        "vessel.flight.exhausted",
+        "vessel.docking.completed",
+    ]
+    .iter()
+    .map(|name| fact_type(name))
+    .collect()
+}
+
+/// The data identifiers the flight reads by convention (FL-I7): the unit of the tanks, the
+/// reasons that move fuel and the properties of a vessel.
+pub const FLIGHT_CONVENTION: [&str; 9] = [
+    "fuel",
+    "fuel.initial",
+    "fuel.refuel",
+    "fuel.burn",
+    "mass",
+    "thrust",
+    "exhaust_velocity",
+    "fuel_capacity",
+    "container_capacity",
+];
+
 fn fact_type(name: &str) -> FactTypeDefinition {
     let schema = repository_file(&format!("schemas/facts/{name}.v1.schema.json"));
     rule_loader::load_fact_type(&schema).expect("loadable schema")

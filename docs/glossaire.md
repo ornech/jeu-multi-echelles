@@ -652,6 +652,27 @@ Statut : provisoire, introduits avec `specs/noyau/credits-et-achats.md` (validé
 | propriétaire d'un contenu (station au stock de laquelle ce contenu peut revenir) | `owner` |
 | quantité payable (ce que le solde de l'acheteuse permet de payer au prix affiché) | `affordable quantity` |
 
+## Vol et carburant
+
+Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée par JF le 2026-11-28).
+
+| Français | Anglais |
+| --- | --- |
+| vol (état tenu par le composant : réservoirs et vols d'une région) | `Flight` |
+| état d'un vaisseau (à quai, en vol, en approche, à la dérive) | `VesselState` |
+| destination programmée (station que le système du vaisseau doit rejoindre) | `programmed destination` |
+| départ, arrivée | `departure`, `arrival` |
+| trajet en cours (ce que le départ a fixé : durée, masse, carburant) | `Trip` |
+| route d'un vaisseau qui a quitté son quai (en vol, en approche ou à la dérive) | `Course` |
+| combustion (consommation de carburant d'un vol à accélération constante) | `Burn` |
+| en approche | `approaching` |
+| amarrage | `docking` |
+| panne sèche | `fuel exhaustion` |
+| à la dérive | `adrift`, `Drift` |
+| plein (ajout de carburant à un réservoir) | `refuel` |
+| plein initial (carburant d'un réservoir au départ du monde) | `tank filling` |
+| limite de vol (accélération maximale d'un vaisseau) | `flight limit` |
+
 ## Population
 
 Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.

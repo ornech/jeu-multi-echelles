@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.refuel.completed.v1.schema.json",
+  "title": "vessel.refuel.completed",
+  "description": "A vessel moored at a station is refuelled.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "station",
+    "quantity"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "quantity": {
+      "type": "integer",
+      "description": "Fuel added to the tank, in the indivisible unit of the fuel."
+    }
+  }
+}

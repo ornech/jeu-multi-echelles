@@ -239,6 +239,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "catalog.property.defined",
     "equipment.property.declared",
     "ledger.unit.defined",
+    "flight.limit.defined",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -444,6 +445,11 @@ pub enum FactPayload {
         unit: String,
         designation: String,
         decimals: i64,
+        reason: String,
+    },
+    /// `flight.limit.defined` v1: the largest acceleration of a vessel, in mm/s^2.
+    FlightLimitDefined {
+        max_acceleration: i64,
         reason: String,
     },
     /// `market.good.defined` v1: `good` is the class code market facts carry.
@@ -883,6 +889,11 @@ enum FactPayloadByType {
         decimals: i64,
         reason: String,
     },
+    #[serde(rename = "flight.limit.defined")]
+    FlightLimitDefined {
+        max_acceleration: i64,
+        reason: String,
+    },
     #[serde(rename = "equipment.property.declared")]
     EquipmentPropertyDeclared {
         equipment_model: String,
@@ -1104,6 +1115,7 @@ impl FactPayload {
             FactPayload::PropertyDefined { .. } => "catalog.property.defined",
             FactPayload::EquipmentPropertyDeclared { .. } => "equipment.property.declared",
             FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
+            FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
             FactPayload::CohortChildrenLeft { .. } => "cohort.children.left",
             FactPayload::CohortDemographyApplied { .. } => "cohort.demography.applied",
@@ -1186,7 +1198,8 @@ impl FactPayload {
             | FactPayload::SpaceBodyDefined { reason, .. }
             | FactPayload::PropertyDefined { reason, .. }
             | FactPayload::EquipmentPropertyDeclared { reason, .. }
-            | FactPayload::LedgerUnitDefined { reason, .. } => Some(reason),
+            | FactPayload::LedgerUnitDefined { reason, .. }
+            | FactPayload::FlightLimitDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1226,6 +1239,7 @@ impl FactPayload {
                 | FactPayload::PropertyDefined { .. }
                 | FactPayload::EquipmentPropertyDeclared { .. }
                 | FactPayload::LedgerUnitDefined { .. }
+                | FactPayload::FlightLimitDefined { .. }
         )
     }
 

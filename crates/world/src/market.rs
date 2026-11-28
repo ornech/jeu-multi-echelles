@@ -3,13 +3,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kernel::{Cargo, Credit, FactPayload, Market, Population, RuleDefinition};
+use kernel::{Cargo, Credit, FactPayload, Flight, Market, Population, RuleDefinition};
 use serde_json::json;
 
 use crate::cargo;
 use crate::credit;
 use crate::error::{Cause, LoadError};
 use crate::facts::{Row, by_id, each, same, typed};
+use crate::flight;
 use crate::population;
 use crate::sources::{Sources, TextFile};
 
@@ -69,8 +70,9 @@ fn active_rule(src: &Sources, row: &Row) -> Result<RuleDefinition, LoadError> {
 }
 
 /// The fact types the active rules, the market component, with departure or demography data the
-/// population component, with containers the cargo component and with accounts the credit
-/// component use, then the rules in table order.
+/// population component, with containers the cargo component, with accounts the credit
+/// component and with a flight limit or a filled tank the flight component use, then the rules
+/// in table order.
 pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let rules = each(&src.catalogue, "regle_active")
         .map(|row| active_rule(src, &row))
@@ -101,6 +103,12 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
         .chain(
             credit::has_accounts(src)
                 .then(Credit::fact_types)
+                .into_iter()
+                .flatten(),
+        )
+        .chain(
+            flight::has_flights(src)
+                .then(Flight::fact_types)
                 .into_iter()
                 .flatten(),
         )

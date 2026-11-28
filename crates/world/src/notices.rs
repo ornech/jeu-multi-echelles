@@ -145,6 +145,10 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "limite_de_vol",
+        &["acceleration_maximale", "statut", "source"],
+    ),
+    (
         "modele_d_equipement",
         &["designation", "categorie_de_systeme", "etat_initial"],
     ),
@@ -176,6 +180,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["nom", "source", "definir_message"],
     ),
     ("personnage", &["nom", "controler", "se_trouver_personnage"]),
+    ("plein_initial", &["quantite", "statut", "source"]),
     (
         "propriete",
         &["designation", "unite", "agregation", "exigee"],

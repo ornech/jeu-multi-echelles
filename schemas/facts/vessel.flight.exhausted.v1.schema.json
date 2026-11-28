@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.flight.exhausted.v1.schema.json",
+  "title": "vessel.flight.exhausted",
+  "description": "A flight runs out of fuel: the vessel drifts from this point at this velocity.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "dry_at",
+    "burned",
+    "x",
+    "y",
+    "velocity_x",
+    "velocity_y"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "dry_at": {
+      "type": "integer",
+      "description": "World time the tank ran dry, in milliseconds."
+    },
+    "burned": {
+      "type": "integer",
+      "description": "Fuel burned by the flight: all the tank held."
+    },
+    "x": {
+      "type": "integer",
+      "description": "Position in the common plane, in metres."
+    },
+    "y": {
+      "type": "integer",
+      "description": "Position in the common plane, in metres."
+    },
+    "velocity_x": {
+      "type": "integer",
+      "description": "Velocity in the common plane, in mm/s."
+    },
+    "velocity_y": {
+      "type": "integer",
+      "description": "Velocity in the common plane, in mm/s."
+    }
+  }
+}

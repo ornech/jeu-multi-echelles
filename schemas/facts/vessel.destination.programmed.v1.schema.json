@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.destination.programmed.v1.schema.json",
+  "title": "vessel.destination.programmed",
+  "description": "A destination is programmed in the system of a vessel: it leaves if it has fuel.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "acceleration"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the destination station."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Acceleration of the flight, in mm/s^2."
+    }
+  }
+}

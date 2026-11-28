@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.docking.completed.v1.schema.json",
+  "title": "vessel.docking.completed",
+  "description": "A vessel that arrived is moored at the station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "station"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    }
+  }
+}

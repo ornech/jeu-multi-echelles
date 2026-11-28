@@ -5,5 +5,12 @@
     "decimales": 3,
     "statut": "DÉCISION DE CONCEPTION",
     "source": "aucune"
+  },
+  {
+    "id": "fuel",
+    "designation": "unit.fuel",
+    "decimales": 0,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
   }
 ]

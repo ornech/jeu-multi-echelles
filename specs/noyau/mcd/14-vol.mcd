@@ -1,0 +1,14 @@
+% Vue 14 : vol (limite de vol et plein initial des réservoirs).
+% Statut : structure validée par JF le 2026-11-28 avec specs/noyau/vol-et-carburant.md (section 3.1). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composant : specs/noyau/vol-et-carburant.md.
+% Contraintes et notes :
+%  - la limite de vol porte l'accélération maximale d'un vaisseau, en mm/s², entier positif ; une seule pour un monde ;
+%  - au plus un plein initial par vaisseau : l'unicité du vaisseau dans REMPLIR_AU_DÉPART la garantit, la table portant le nom « plein_initial » ;
+%  - la quantité est un entier en unités indivisibles de l'unité du carburant (kilogrammes), nul admis, dans la capacité du réservoir ;
+%  - statut obligatoire, source « aucune » admise ; un plein initial décrit l'état initial : le carburant à bord vient des faits du monde.
+
+LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
+REMPLIR_AU_DÉPART, 0N VAISSEAU, 0N UNITÉ: quantité, statut, source
+VAISSEAU: id vaisseau
+UNITÉ: id unité

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/flight.limit.defined.v1.schema.json",
+  "title": "flight.limit.defined",
+  "description": "Definition of the largest acceleration of a vessel.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "max_acceleration",
+    "reason"
+  ],
+  "properties": {
+    "max_acceleration": {
+      "type": "integer",
+      "description": "Largest acceleration, in mm/s^2."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

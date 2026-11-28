@@ -129,7 +129,7 @@ Elles sont déclarées ici et par l'étiquette `@simplification` des scénarios.
 - **CA-I6** Un monde sans caisse ni caisson garde les empreintes de référence figées.
 - **CA-I7** Aucun montant, aucune station et aucun bien n'est nommé dans le code du noyau.
 
-Exception de CA-I7 : l'unité `credit` et le motif `credit.initial` sont une convention entre les données et le code, comme les motifs du marché.
+Exception de CA-I7 : l'unité `credit` et le motif `credit.initial` sont une convention entre les données et le code, comme les motifs du marché et la convention du vol (`specs/noyau/vol-et-carburant.md`, FL-I7).
 
 ## 6. Critères d'acceptation
 

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.flight.arrived.v1.schema.json",
+  "title": "vessel.flight.arrived",
+  "description": "A flight reaches its destination.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "station",
+    "arrived_at",
+    "burned"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "arrived_at": {
+      "type": "integer",
+      "description": "World time of the arrival, in milliseconds."
+    },
+    "burned": {
+      "type": "integer",
+      "description": "Fuel burned by the flight, in the indivisible unit of the fuel."
+    }
+  }
+}

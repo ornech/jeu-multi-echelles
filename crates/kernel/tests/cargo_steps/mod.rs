@@ -326,6 +326,7 @@ pub(crate) fn attempt(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)
         Ok(()) => None,
         Err(SubmitError::Cargo(refusal)) => Some(refusal.code()),
         Err(SubmitError::Credit(refusal)) => Some(refusal.code()),
+        Err(SubmitError::Flight(refusal)) => Some(refusal.code()),
         Err(other) => panic!("{name}: {other:?}"),
     };
 }
@@ -349,7 +350,7 @@ pub(crate) fn accepted(world: &KernelWorld) {
 }
 
 #[given(expr = "un caisson {string} vide dans la soute de {string}")]
-fn empty_container(world: &mut KernelWorld, container: String, vessel: String) {
+pub(crate) fn empty_container(world: &mut KernelWorld, container: String, vessel: String) {
     declare(world, &container, "hold", &vessel);
     accepted(world);
 }

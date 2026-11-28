@@ -8,7 +8,7 @@ use std::path::Path;
 
 use kernel::{
     Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, EntityId, Fact, FactLog,
-    FactPayload, GenesisError, Intent, IntentBody, Kernel, Market, Population, Snapshot,
+    FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market, Population, Snapshot,
     SubmitError, TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
 };
 use serde_json::{Value, json};
@@ -77,11 +77,12 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 13],
+        families[start..start + 14],
         [
             "ledger.reason.defined",
             "market.good.defined",
             "ledger.unit.defined",
+            "flight.limit.defined",
             "organization.declared",
             "population.category.defined",
             "population.consumption.defined",
@@ -100,9 +101,9 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             .iter()
             .all(|t| t.ends_with(".defined") || *t == "equipment.property.declared")
     );
-    assert_eq!(families[start + 13], "place.creation.completed");
+    assert_eq!(families[start + 14], "place.creation.completed");
     assert_eq!(
-        families[families.len() - 6..],
+        families[families.len() - 7..],
         [
             "market.line.declared",
             "place.authority.declared",
@@ -110,9 +111,10 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "cohort.children.declared",
             "cargo.container.declared",
             "credit.account.opened",
+            "vessel.tank.filled",
         ]
     );
-    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 8);
+    assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 11);
     assert_eq!(payloads(&kernel, "market.good.defined").len(), 2);
     let rules: Vec<(String, u64)> = payloads(&kernel, "rule.defined")
         .into_iter()
@@ -358,7 +360,8 @@ fn only_the_active_rules_enter_the_world() {
     s.catalogue.remove("regle_active");
     let kernel = loaded(&s);
     assert!(payloads(&kernel, "rule.defined").is_empty());
-    // The types of the market, population, cargo and credit components enter all the same.
+    // The types of the market, population, cargo, credit and flight components enter all the
+    // same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
         Market::fact_types().len()
@@ -366,6 +369,7 @@ fn only_the_active_rules_enter_the_world() {
             + Population::demography_fact_types().len()
             + Cargo::fact_types().len()
             + Credit::fact_types().len()
+            + Flight::fact_types().len()
     );
 }
 

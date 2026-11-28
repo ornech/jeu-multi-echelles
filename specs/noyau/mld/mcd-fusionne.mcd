@@ -16,6 +16,7 @@ JOUEUR: id compte
 JOURNAL: id journal
 LIEU: id lieu, nom, établissement, quartier, archétype
 LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
+LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
 MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation
 MODÈLE_DE_MINE: id modèle de mine, désignation
 MODÈLE_DE_ROBOT: id modèle de robot, désignation
@@ -103,6 +104,7 @@ PRÊTER_ALLÉGEANCE_ÉQUIPAGE, 01 ÉQUIPAGE, 0N ORGANISATION
 RANGER, 11 CAISSON, 0N COMPOSANT
 RELEVER_DE, 11 COHORTE, 0N CATÉGORIE_DE_POPULATION
 RELIER, 0N INTERFACE, 0N INTERFACE
+REMPLIR_AU_DÉPART, 0N VAISSEAU, 0N UNITÉ: quantité, statut, source
 RENDRE, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 RÉDIGER_ANNOTATION, 11 ANNOTATION, 0N PERSONNAGE
 RÉGIR_ORGANISATION, 01 STATUTS, 11 ORGANISATION

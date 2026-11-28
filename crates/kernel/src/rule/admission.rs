@@ -14,6 +14,7 @@ use super::{
 use crate::cargo::Cargo;
 use crate::credit::Credit;
 use crate::fact::OWN_SHAPE_TYPES;
+use crate::flight::Flight;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AdmissionCause {
@@ -171,9 +172,12 @@ fn check_types(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionEr
     for emission in &rule.emissions {
         let definition = cited(book, rule, &emission.fact)?;
         let refused = |cause| refusal(cause, &[&rule.key, &emission.fact.name]);
-        // The cargo and credit components check source facts only: no rule moves goods nor
-        // credits yet.
-        if Cargo::is_cargo_type(&emission.fact) || Credit::is_credit_type(&emission.fact) {
+        // The cargo, credit and flight components check source facts only: no rule moves
+        // goods, credits nor vessels yet.
+        if Cargo::is_cargo_type(&emission.fact)
+            || Credit::is_credit_type(&emission.fact)
+            || Flight::is_flight_type(&emission.fact)
+        {
             return Err(refused(AdmissionCause::UnhandledType));
         }
         if !definition.emitters.contains(&Emitter::WorldEngine) {

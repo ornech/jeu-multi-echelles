@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::cargo;
 use crate::credit;
 use crate::error::{Cause, LoadError};
+use crate::flight;
 use crate::market;
 use crate::population;
 use crate::retention;
@@ -423,6 +424,7 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(market::goods(src, &reason)?);
     // After the ledger reasons, one of which opens the accounts.
     facts.extend(credit::units(src, &reason)?);
+    facts.extend(flight::limits(src, &reason)?);
     facts.extend(population::definitions(src, &reason)?);
     facts.extend(market::rules(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.
@@ -435,5 +437,7 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(cargo::containers(src)?);
     // After the unit of the accounts and the places that hold them.
     facts.extend(credit::accounts(src)?);
+    // After the unit of the tanks and the vessels that carry them.
+    facts.extend(flight::tanks(src)?);
     Ok(facts)
 }

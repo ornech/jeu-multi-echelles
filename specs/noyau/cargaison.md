@@ -141,7 +141,7 @@ La masse propre d'un caisson et l'état des composants sont traités au calibrag
 - **CG-I7** Un monde sans caisson ni propriété garde les empreintes de référence figées.
 - **CG-I8** Aucune propriété, aucun modèle et aucune valeur n'est nommé dans le code du noyau, hors les deux propriétés de soute que le composant lit.
 
-Exception de CG-I8 : le composant doit savoir quelles propriétés bornent une soute. Leurs identifiants, `container_slots` et `container_capacity`, sont une convention entre les données et le code, comme les motifs que le marché attend : si l'une manque aux données, tout caisson est refusé (`cargo_not_a_hold`).
+Exception de CG-I8 : le composant doit savoir quelles propriétés bornent une soute. Leurs identifiants, `container_slots` et `container_capacity`, sont une convention entre les données et le code, comme les motifs que le marché attend : si l'une manque aux données, tout caisson est refusé (`cargo_not_a_hold`). Le vol a sa propre convention, qui reprend notamment `container_capacity` (`specs/noyau/vol-et-carburant.md`, FL-I7).
 
 ## 6. Critères d'acceptation
 

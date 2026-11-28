@@ -443,7 +443,7 @@ fn a_rule_that_emits_a_cargo_fact_is_refused_at_admission() {
 }
 
 /// CG-T10 (CG-I8): no property nor equipment model of the game catalogue is named in the kernel,
-/// apart from the two properties of a hold.
+/// apart from the two properties of a hold and the properties the flight reads (FL-I7).
 #[test]
 fn cg_t10_no_property_nor_model_of_the_game_catalogue_is_a_literal_of_the_kernel() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -458,7 +458,9 @@ fn cg_t10_no_property_nor_model_of_the_game_catalogue_is_a_literal_of_the_kernel
     let mut ids = identifiers("propriete.json");
     assert!(ids.len() >= 6, "the guard must know the properties");
     ids.extend(identifiers("modele_d_equipement.json"));
-    ids.retain(|id| id != SLOTS && id != CAPACITY);
+    ids.retain(|id| {
+        id != SLOTS && id != CAPACITY && !market_support::FLIGHT_CONVENTION.contains(&id.as_str())
+    });
     let mut sources = 0;
     for entry in std::fs::read_dir(root.join("src")).expect("src is readable") {
         let path = entry.expect("an entry").path();

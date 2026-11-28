@@ -251,9 +251,18 @@ impl Entities {
             .or_else(|| self.place_name(entity))
     }
 
-    /// Berth of a vessel: the one of its registration, until it departs.
+    /// Berth of a vessel: the one of its registration or of its last docking, until it
+    /// departs.
     pub(crate) fn moored_at(&self, vessel: EntityId) -> Option<EntityId> {
         self.berths.get(&vessel).copied()
+    }
+
+    /// Moves a vessel: to the berth of a station, or away from any.
+    pub(crate) fn set_berth(&mut self, vessel: EntityId, berth: Option<EntityId>) {
+        match berth {
+            Some(station) => self.berths.insert(vessel, station),
+            None => self.berths.remove(&vessel),
+        };
     }
 
     /// Logbook whose original is placed in `vessel` (PLACER_ORIGINAL).

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.tank.filled.v1.schema.json",
+  "title": "vessel.tank.filled",
+  "description": "The tank of a vessel is filled at the start of the world.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "quantity"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "quantity": {
+      "type": "integer",
+      "description": "Fuel put in the tank, in the indivisible unit of the fuel."
+    }
+  }
+}

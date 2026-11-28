@@ -18,6 +18,7 @@ use crate::creation::Entities;
 use crate::credit::{Credit, CreditError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
+use crate::flight::{self, Flight, FlightError};
 use crate::journal::{Hash, verify_chain_from};
 use crate::kernel_snapshot::{
     Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
@@ -95,6 +96,8 @@ pub(crate) struct LiveState {
     pub(crate) cargo: Cargo,
     #[serde(skip_serializing_if = "Credit::is_unused")]
     pub(crate) credit: Credit,
+    #[serde(skip_serializing_if = "Flight::is_unused")]
+    pub(crate) flight: Flight,
     /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
     /// orders two refusals.
     recorded: usize,
@@ -128,6 +131,15 @@ impl LiveState {
         self.space.follow(fact.payload());
         self.cargo.follow(fact.payload());
         self.credit.follow(fact.payload());
+        let around = flight::Around {
+            entities: &self.entities,
+            catalog: &self.catalog,
+            cargo: &self.cargo,
+            space: &self.space,
+        };
+        if let Some((vessel, berth)) = self.flight.follow(fact, &around) {
+            self.entities.set_berth(vessel, berth);
+        }
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }
@@ -179,6 +191,21 @@ impl LiveState {
             self.credit.check_payment(fact, &self.market)?;
         }
         Ok(())
+    }
+
+    /// Whether the flight component accepts a source fact to record at `tick`.
+    pub(crate) fn check_flight(&self, fact: &DeclaredFact, tick: u64) -> Result<(), FlightError> {
+        self.flight.check(fact, &self.around_flight(), tick)
+    }
+
+    /// What the flight component reads outside itself.
+    pub(crate) fn around_flight(&self) -> flight::Around<'_> {
+        flight::Around {
+            entities: &self.entities,
+            catalog: &self.catalog,
+            cargo: &self.cargo,
+            space: &self.space,
+        }
     }
 
     fn around_cargo(&self) -> cargo::Around<'_> {
@@ -609,6 +636,7 @@ mod probe {
                 ("space", live.space == replayed.space),
                 ("containers", live.cargo == replayed.cargo),
                 ("accounts", live.credit == replayed.credit),
+                ("flights", live.flight == replayed.flight),
                 ("intents", live.intents == replayed.intents),
                 ("logbooks", live.logbooks == replayed.logbooks),
                 ("rules", rules == Rulebook::from_facts(self.facts.iter())),

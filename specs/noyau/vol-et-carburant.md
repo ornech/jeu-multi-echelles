@@ -1,6 +1,7 @@
 # Composant du noyau : vol et carburant
 
 - Statut : validée par JF le 2026-11-28 ; amendée le même jour à sa demande : destination programmable à la dérive (§3.2, 3.4, 3.9)
+- Code : fait le 2026-11-28 ; précisions tirées du code en §3.1, 3.8 et 3.9
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; deuxième spécification du transport de marchandises
 - Met en œuvre `docs/decisions/2026-11-28-vol-carburant-et-panne.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées), et `docs/decisions/2026-11-28-arrivee-et-amarrage.md` (acceptée)
@@ -41,6 +42,8 @@ Le fait `vessel.departure.occurred` v1, utilisé par le journal de bord, reste i
 | plein initial | vaisseau, unité, quantité en kg, statut, source ; au plus un par vaisseau | `data/monde-reference/plein_initial.json` | Aube : 24 000 kg, CHOIX FICTIF |
 
 Vue 14, « vol », du modèle de données : entité LIMITE_DE_VOL ; association REMPLIR_AU_DÉPART entre un vaisseau et une unité, portant la quantité, le statut et la source, unique par vaisseau, table « plein_initial ».
+
+Le chargeur refuse un plein initial exprimé dans une autre unité que `fuel`.
 
 Les propriétés lues sur un vaisseau sont `mass`, `thrust`, `exhaust_velocity` et `fuel_capacity` (`specs/noyau/calibrage-du-cargo-temoin.md`).
 
@@ -131,7 +134,7 @@ Aucune n'écrit de fait.
 | carburant à bord à l'heure *t* | réservoir, moins le brûlé arrondi si le vaisseau est en vol |
 | position à l'heure *t* | point du plan commun (section 3.6) |
 
-Pour un vol dont le fait d'arrivée ou de panne n'est pas encore écrit, une heure postérieure à cette date est ramenée à elle. Une heure antérieure à l'entrée dans l'état courant est refusée.
+Pour un vol dont le fait d'arrivée ou de panne n'est pas encore écrit, une heure postérieure à cette date est ramenée à elle. Une heure antérieure à l'entrée dans l'état courant est refusée. La position d'un vaisseau à quai à une station sans corps est refusée (`travel_unattached_place`).
 
 ### 3.9 Refus
 
@@ -153,7 +156,7 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | `flight_unit_mismatch` | programmation | unité de masse différente de celle des caissons |
 | `flight_bad_time` | requêtes | heure antérieure à l'état courant |
 
-Une programmation reprend aussi les refus d'une estimation de trajet (`travel_…`) et ceux d'une propriété de vaisseau (`vessel_property_…`) ; un résultat hors d'un entier est `depassement`.
+Une programmation reprend aussi les refus d'une estimation de trajet (`travel_…`, `space_unknown_place`) et ceux d'une propriété de vaisseau (`vessel_property_…`). Un résultat hors d'un entier est `depassement`, y compris la somme des réservoirs lors d'un plein.
 
 ### 3.10 Précision
 

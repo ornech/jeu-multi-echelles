@@ -8,6 +8,7 @@ mod constraints;
 mod credit;
 mod error;
 mod facts;
+mod flight;
 mod market;
 mod notices;
 mod population;

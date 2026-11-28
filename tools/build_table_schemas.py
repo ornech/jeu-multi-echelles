@@ -35,6 +35,7 @@ CATALOGUE_TABLES = {
     "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
     "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "DÉCLARER", "UNITÉ",
+    "LIMITE_DE_VOL",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -43,6 +44,8 @@ INTEGER_ATTRIBUTES = {
     ("DÉCLARER", "valeur"),
     ("UNITÉ", "décimales"),
     ("OUVRIR_CAISSE", "solde initial"),
+    ("LIMITE_DE_VOL", "accélération maximale"),
+    ("REMPLIR_AU_DÉPART", "quantité"),
     ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
@@ -95,7 +98,9 @@ NAME_REFERENCES = {
     ("CATÉGORIE_DE_POPULATION", "DÉFINIR"): "organisation",
 }
 # Tables dont le fichier ne porte pas le nom de la relation du MLD.
-TABLE_NAMES = {"CONSOMMER": "consommation_par_habitant", "OUVRIR_CAISSE": "caisse"}
+TABLE_NAMES = {
+    "CONSOMMER": "consommation_par_habitant", "OUVRIR_CAISSE": "caisse", "REMPLIR_AU_DÉPART": "plein_initial",
+}
 
 # Statuts d'une valeur du monde (CLAUDE.md).
 STATUSES = [
@@ -228,6 +233,8 @@ CONSTRAINTS = {
         pair("differs", "amarrer", "constituer_lieu"),
     ],
     "unite": [*required("designation", "decimales"), SOURCED, bound("at_most", "decimales", 18)],
+    "limite_de_vol": [*required("acceleration_maximale"), SOURCED, bound("greater_than", "acceleration_maximale", 0)],
+    "plein_initial": [*required("quantite"), SOURCED, columns_rule("unique", "vaisseau")],
     "valeur_sourcee": [*required("valeur", "unite"), SOURCED],
     "version_de_modele_de_robot": [
         *required("numero_de_version"), columns_rule("unique", "versionner", "numero_de_version"),

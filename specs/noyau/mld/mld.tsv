@@ -124,6 +124,10 @@ LIGNE_DE_MARCHÉ	statut			normal_attribute	False
 LIGNE_DE_MARCHÉ	source			normal_attribute	False					
 LIGNE_DE_MARCHÉ	id bien	!		foreign_key	False	BIEN	BIEN	PORTER_SUR_BIEN		
 LIGNE_DE_MARCHÉ	id lieu	!		foreign_key	False	LIEU	LIEU	TENIR_MARCHÉ		
+LIMITE_DE_VOL	id limite de vol	!		primary_key	True					
+LIMITE_DE_VOL	accélération maximale			normal_attribute	False					
+LIMITE_DE_VOL	statut			normal_attribute	False					
+LIMITE_DE_VOL	source			normal_attribute	False					
 MÉMOIRE	id mémoire	!		primary_key	True					
 MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
 MODÈLE_DE_FOREUSE	id modèle de foreuse	!		primary_key	True					
@@ -200,6 +204,11 @@ RÈGLE_DE_CONSIGNATION	id catégorie	!		foreign_key	False	CATÉGORIE_D_ENTRÉE	C
 RÈGLE_DE_CONSIGNATION	id version de modèle de robot	!		foreign_key	False	VERSION_DE_MODÈLE_DE_ROBOT	VERSION_DE_MODÈLE_DE_ROBOT	CONSIGNER_SELON		
 RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
 RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
+REMPLIR_AU_DÉPART	id vaisseau	!		primary_foreign_key	True	VAISSEAU	VAISSEAU	REMPLIR_AU_DÉPART		
+REMPLIR_AU_DÉPART	id unité	!		primary_foreign_key	True	UNITÉ	UNITÉ	REMPLIR_AU_DÉPART		
+REMPLIR_AU_DÉPART	quantité			association_attribute	False			REMPLIR_AU_DÉPART		
+REMPLIR_AU_DÉPART	statut			association_attribute	False			REMPLIR_AU_DÉPART		
+REMPLIR_AU_DÉPART	source			association_attribute	False			REMPLIR_AU_DÉPART		
 ROBOT	id robot	!		primary_key	True					
 ROBOT	modules			normal_attribute	False					
 ROBOT	id version de modèle de robot	!		foreign_key	False	VERSION_DE_MODÈLE_DE_ROBOT	VERSION_DE_MODÈLE_DE_ROBOT	INSTALLER_VERSION		

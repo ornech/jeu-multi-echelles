@@ -297,6 +297,18 @@ create table monde."ligne_de_marche" (
   check ("couverture" > 0)
 );
 
+create table monde."limite_de_vol" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "acceleration_maximale" bigint not null check ("acceleration_maximale" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("acceleration_maximale" > 0)
+);
+
 create table monde."memoire" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -437,6 +449,19 @@ create table monde."piece" (
   "joindre_piece" bigint not null check ("joindre_piece" >= 0),
   primary key ("id"),
   unique ("rang")
+);
+
+create table monde."plein_initial" (
+  "rang" bigint not null check ("rang" >= 0),
+  "vaisseau" bigint not null check ("vaisseau" >= 0),
+  "unite" text not null check (length("unite") > 0),
+  "quantite" bigint not null check ("quantite" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("vaisseau", "unite"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("vaisseau")
 );
 
 create table monde."propriete" (
@@ -809,6 +834,12 @@ alter table monde."personnage" add foreign key ("se_trouver_personnage")
 
 alter table monde."piece" add foreign key ("joindre_piece")
   references monde."journal" ("id") deferrable initially deferred;
+
+alter table monde."plein_initial" add foreign key ("vaisseau")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."plein_initial" add foreign key ("unite")
+  references monde."unite" ("id") deferrable initially deferred;
 
 alter table monde."regle_de_consignation" add foreign key ("classer_en")
   references monde."categorie_d_entree" ("id") deferrable initially deferred;

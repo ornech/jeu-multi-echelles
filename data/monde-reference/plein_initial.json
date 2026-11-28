@@ -1,0 +1,9 @@
+[
+  {
+    "vaisseau": 5,
+    "unite": "fuel",
+    "quantite": 24000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  }
+]

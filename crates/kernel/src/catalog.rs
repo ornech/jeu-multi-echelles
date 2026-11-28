@@ -17,6 +17,7 @@ use crate::creation::{Entities, EntityKind};
 use crate::credit::CreditError;
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
 use crate::fact_log::FactLogError;
+use crate::flight::FlightError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
 use crate::space::SpaceError;
 
@@ -72,6 +73,8 @@ pub enum DefinitionError {
     Cargo(CargoError),
     /// A unit definition was refused.
     Credit(CreditError),
+    /// A flight limit was refused.
+    Flight(FlightError),
     Log(FactLogError),
 }
 

@@ -57,8 +57,8 @@ Fonctionnalité: Vol et carburant
       | antenna         | 1        |
     Et la limite de vol de 9810 mm/s²
 
-  @wip
   Règle: Un vol brûle du carburant ; à l'arrivée, le vaisseau s'amarre automatiquement (FL-S1)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Exemple: En vol, le vaisseau a quitté le quai et son réservoir baisse
@@ -105,8 +105,8 @@ Fonctionnalité: Vol et carburant
       Quand le plein de 1000 kg de "Aube" à "B1" est enregistré
       Alors le plein est refusé avec le motif "flight_not_moored_here"
 
-  @wip
   Règle: Un achat est reçu une fois le vaisseau amarré chez l'acheteuse (FL-S2)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -133,8 +133,8 @@ Fonctionnalité: Vol et carburant
       Et le stock de sucre à "P1" est 5000
       Et le caisson "C1" contient 10000 de sucre
 
-  @wip
   Règle: Avec trop peu de carburant, le vaisseau tombe en panne sèche et dérive en ligne droite (FL-S3)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Exemple: La panne a lieu en route et le vaisseau ne s'amarre pas
@@ -189,8 +189,8 @@ Fonctionnalité: Vol et carburant
       Alors la programmation est refusée avec le motif "flight_acceleration_too_high"
       Et la destination programmée de "Aube" est "P1"
 
-  @wip
   Règle: Un départ impossible est refusé (FL-S4)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -219,8 +219,8 @@ Fonctionnalité: Vol et carburant
       Alors la programmation est refusée avec le motif "flight_not_moored"
       Et "Aube" est en vol de "B1" vers "P1"
 
-  @wip
   Règle: Le plein à quai remplit le réservoir sans dépasser sa capacité (FL-S5)
+    # Validée par JF le 2026-11-28
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 2000 kg
@@ -247,8 +247,8 @@ Fonctionnalité: Vol et carburant
       Alors le plein est refusé avec le motif "flight_not_moored_here"
       Et le réservoir de "Aube" contient 2000 kg
 
-  @wip
   Règle: À réservoir vide, la destination se programme et le vaisseau ne bouge pas (FL-S6)
+    # Validée par JF le 2026-11-28
 
     @simplification
     Exemple: La destination est programmée et le vaisseau reste à quai

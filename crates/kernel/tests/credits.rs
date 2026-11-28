@@ -798,6 +798,7 @@ fn ca_t12_no_unit_reason_nor_good_of_the_game_data_is_a_literal_of_the_kernel() 
     ids.retain(|id| {
         !convention.contains(&id.as_str()) && !market_support::REASONS.contains(&id.as_str())
     });
+    ids.retain(|id| !market_support::FLIGHT_CONVENTION.contains(&id.as_str()));
     // The population reasons are the convention of that component.
     ids.retain(|id| !id.starts_with("population."));
     assert!(!ids.is_empty(), "the guard must know the goods");

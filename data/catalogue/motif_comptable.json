@@ -6,5 +6,8 @@
   { "id": "population.emigration", "designation": "ledger_reason.population.emigration", "sens": "destruction" },
   { "id": "population.birth", "designation": "ledger_reason.population.birth", "sens": "creation" },
   { "id": "population.death", "designation": "ledger_reason.population.death", "sens": "destruction" },
-  { "id": "credit.initial", "designation": "ledger_reason.credit.initial", "sens": "creation" }
+  { "id": "credit.initial", "designation": "ledger_reason.credit.initial", "sens": "creation" },
+  { "id": "fuel.initial", "designation": "ledger_reason.fuel.initial", "sens": "creation" },
+  { "id": "fuel.refuel", "designation": "ledger_reason.fuel.refuel", "sens": "creation" },
+  { "id": "fuel.burn", "designation": "ledger_reason.fuel.burn", "sens": "destruction" }
 ]

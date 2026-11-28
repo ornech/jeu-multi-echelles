@@ -6,6 +6,7 @@ mod anchored;
 mod cargo_steps;
 mod common;
 mod credit_steps;
+mod flight_steps;
 mod market_steps;
 mod market_support;
 mod orbit_steps;
@@ -76,6 +77,8 @@ enum QueryResult {
     Travel(Result<kernel::TravelEstimate, kernel::SpaceError>),
     Property(Result<i64, kernel::CargoError>),
     Affordable(Result<i64, kernel::CreditError>),
+    Fuel(Result<i64, kernel::FlightError>),
+    VesselPosition(Result<kernel::OrbitalPoint, kernel::FlightError>),
 }
 
 impl Default for KernelWorld {
@@ -790,6 +793,8 @@ impl KernelWorld {
             QueryResult::Travel(result) => result.as_ref().err().map(|r| r.code()),
             QueryResult::Property(result) => result.as_ref().err().map(|r| r.code()),
             QueryResult::Affordable(result) => result.as_ref().err().map(|r| r.code()),
+            QueryResult::Fuel(result) => result.as_ref().err().map(|r| r.code()),
+            QueryResult::VesselPosition(result) => result.as_ref().err().map(|r| r.code()),
         }
     }
 }
@@ -1058,6 +1063,9 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
     assert_eq!(mine(world).1.parts_lots, 0);
 }
 
+/// Name of the feature whose world starts at tick 0.
+const FROM_TIME_ZERO: &str = "Vol et carburant";
+
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;
 /// `-- --tags '@wip'` measures the progress (docs/decisions/2026-11-22-workflow-gherkin.md, section 1).
 #[tokio::main]
@@ -1067,6 +1075,13 @@ async fn main() {
         cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
     }
     KernelWorld::cucumber()
+        // The flight examples count the world time from 0: their first fact is at tick 0.
+        .before(|feature, _, _, world| {
+            if feature.name == FROM_TIME_ZERO {
+                world.tick = 0;
+            }
+            Box::pin(async {})
+        })
         .fail_on_skipped()
         .with_cli(cli)
         .run_and_exit("tests/features")

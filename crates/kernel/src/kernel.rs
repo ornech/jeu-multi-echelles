@@ -12,6 +12,7 @@ use crate::credit::{Credit, CreditError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
+use crate::flight::{Flight, FlightError, VesselState};
 use crate::intent::{self, Intent, IntentBody, IntentRejection};
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
@@ -61,6 +62,8 @@ pub enum SubmitError {
     Cargo(CargoError),
     /// The credit component refused the fact.
     Credit(CreditError),
+    /// The flight component refused the fact.
+    Flight(FlightError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -161,6 +164,14 @@ impl GenesisError {
             }
             | Self::Submission {
                 cause: SubmitError::Credit(error),
+                ..
+            } => Some(error.code()),
+            Self::Definition {
+                cause: DefinitionError::Flight(error),
+                ..
+            }
+            | Self::Submission {
+                cause: SubmitError::Flight(error),
                 ..
             } => Some(error.code()),
             Self::Submission {
@@ -293,7 +304,9 @@ impl Kernel {
                     .open_starting_line(line)
                     .map_err(|cause| GenesisError::Submission { index, cause })?,
                 FactPayload::Declared(fact)
-                    if Cargo::is_declaration(&fact.fact) || Credit::is_opening(&fact.fact) =>
+                    if Cargo::is_declaration(&fact.fact)
+                        || Credit::is_opening(&fact.fact)
+                        || Flight::is_tank_filling(&fact.fact) =>
                 {
                     self.record_source(0, Emitter::WorldEngine, fact)
                         .map(drop)
@@ -336,6 +349,7 @@ impl Kernel {
         if !definition.emitters.contains(&emitter)
             || Market::is_component_type(&source.fact)
             || Population::is_component_type(&source.fact)
+            || Flight::is_component_type(&source.fact)
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -359,6 +373,10 @@ impl Kernel {
                 CreditRefusal::Credit(error) => SubmitError::Credit(error),
                 CreditRefusal::Cargo(error) => SubmitError::Cargo(error),
             })?;
+        self.log
+            .state()
+            .check_flight(&source, tick)
+            .map_err(SubmitError::Flight)?;
         let fact = self
             .log
             .append(tick, None, FactPayload::Declared(source))
@@ -426,6 +444,10 @@ impl Kernel {
         &self.log.state().population
     }
 
+    fn flight(&self) -> &Flight {
+        &self.log.state().flight
+    }
+
     pub fn fact_log(&self) -> &FactLog {
         self.log.as_fact_log()
     }
@@ -440,7 +462,9 @@ impl Kernel {
     /// (specs/noyau/suppression-des-faits.md, section 3.5). The time is first advanced to
     /// `tick` by the caller, which receives the reactions.
     pub fn snapshot(&mut self, tick: u64) -> Result<KernelSnapshot, RetentionError> {
-        if self.market().next_due(tick, self.population()).is_some() {
+        if self.market().next_due(tick, self.population()).is_some()
+            || self.flight().next_due(tick).is_some()
+        {
             return Err(RetentionError::DeadlinesPending);
         }
         if self.unreported != Reactions::default() {
@@ -534,6 +558,16 @@ impl Kernel {
                     .credit
                     .check_definition(&payload)
                     .map_err(DefinitionError::Credit)?;
+            }
+            FactPayload::FlightLimitDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .flight
+                    .check_definition(&payload)
+                    .map_err(DefinitionError::Flight)?;
             }
             _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
         }
@@ -747,9 +781,10 @@ impl Kernel {
         Ok(notices)
     }
 
-    /// Advances the world to `tick`: processes each market deadline reached, in order, at its
-    /// own tick (specs/noyau/marche-de-station.md, section 3.2), and returns what failed on
-    /// the deadlines since the last report. A tick before the last fact is refused.
+    /// Advances the world to `tick`: processes each market and flight deadline reached, in
+    /// order, at its own tick (specs/noyau/marche-de-station.md, section 3.2;
+    /// specs/noyau/vol-et-carburant.md, section 3.5), and returns what failed on the
+    /// deadlines since the last report. A tick before the last fact is refused.
     pub fn advance_to(&mut self, tick: u64) -> Result<Reactions, SubmitError> {
         if let Some(last) = self.log.last_tick()
             && tick < last
@@ -762,13 +797,28 @@ impl Kernel {
     }
 
     /// Runs the deadlines reached at `tick`: called before any write at that tick. Once the
-    /// deadlines of a station at a tick are processed, its cohorts are evaluated.
+    /// deadlines of a station at a tick are processed, its cohorts are evaluated. The facts
+    /// the flights owe at a tick follow the deadlines of the stations at that tick.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
-        if self.market().next_due(tick, self.population()).is_none() {
+        if self.market().next_due(tick, self.population()).is_none()
+            && self.flight().next_due(tick).is_none()
+        {
             return Ok(());
         }
         let registry = self.catalog().ledger_registry();
-        while let Some(due) = self.market().next_due(tick, self.population()) {
+        loop {
+            let station_due = self.market().next_due(tick, self.population());
+            if let Some(flight_due) = self.flight().next_due(tick)
+                && station_due
+                    .as_ref()
+                    .is_none_or(|due| flight_due.tick < due.tick)
+            {
+                self.record_component_and_apply(&registry, flight_due)?;
+                continue;
+            }
+            let Some(due) = station_due else {
+                break;
+            };
             let at = due.tick;
             let station = due.fact.fields.get("station").copied();
             self.record_component_and_apply(&registry, due)?;
@@ -953,6 +1003,7 @@ impl Kernel {
             | FactPayload::PropertyDefined { .. }
             | FactPayload::EquipmentPropertyDeclared { .. }
             | FactPayload::LedgerUnitDefined { .. }
+            | FactPayload::FlightLimitDefined { .. }
             | FactPayload::CohortChildrenLeft { .. }
             | FactPayload::CohortDemographyApplied { .. }
             | FactPayload::CohortDeclared { .. }
@@ -1116,6 +1167,41 @@ impl Kernel {
     /// writes no fact (specs/noyau/cargaison.md, section 3.3).
     pub fn vessel_property(&self, vessel: EntityId, property: &str) -> Result<i64, CargoError> {
         self.log.state().cargo.vessel_property(vessel, property)
+    }
+
+    /// Query: where a vessel stands. This query and those below write no fact
+    /// (specs/noyau/vol-et-carburant.md, section 3.8).
+    pub fn vessel_state(&self, vessel: EntityId) -> Result<VesselState, FlightError> {
+        let state = self.log.state();
+        state.flight.state(vessel, &state.around_flight())
+    }
+
+    /// Query: the destination programmed in the system of a vessel, until it arrives.
+    pub fn programmed_destination(
+        &self,
+        vessel: EntityId,
+    ) -> Result<Option<EntityId>, FlightError> {
+        let state = self.log.state();
+        state.flight.destination(vessel, &state.around_flight())
+    }
+
+    /// Query: the fuel on board at a time of the current state of a vessel, in the unit of
+    /// the tanks.
+    pub fn fuel_on_board(&self, vessel: EntityId, time_ms: i64) -> Result<i64, FlightError> {
+        let state = self.log.state();
+        state.flight.fuel(vessel, time_ms, &state.around_flight())
+    }
+
+    /// Query: where a vessel stands in the common plane at a time of its current state.
+    pub fn vessel_position(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+    ) -> Result<OrbitalPoint, FlightError> {
+        let state = self.log.state();
+        state
+            .flight
+            .position(vessel, time_ms, &state.around_flight())
     }
 
     /// Query: the balance of a station, in thousandths of a credit; `None` without an account.

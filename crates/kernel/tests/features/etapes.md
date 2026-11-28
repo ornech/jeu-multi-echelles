@@ -146,3 +146,25 @@ Définies dans `crates/kernel/tests/credit_steps/mod.rs`, avec les étapes de la
 | `la caisse de S contient M crédits` | requête `credit_balance` |
 | `le total des crédits est M` | somme des soldes des caisses ouvertes par le scénario |
 | `l'achat est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes du vol et carburant (`vol_et_carburant.feature`)
+
+Définies dans `crates/kernel/tests/flight_steps/mod.rs`, avec les étapes de la cargaison, des positions orbitales et des achats. Les scénarios de cette fonctionnalité partent du temps 0 (`crates/kernel/tests/acceptance.rs`) ; chaque fait enregistré est vérifié contre son schéma, y compris ceux écrits par le moteur.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `la limite de vol de A mm/s²` | motifs `fuel.initial`, `fuel.refuel`, `fuel.burn`, unité `fuel`, types de faits, puis `flight.limit.defined` |
+| `le réservoir de V rempli de Q kg` | `vessel.tank.filled`, accepté |
+| `la destination S est programmée pour V à A mm/s²` | `vessel.destination.programmed`, accepté (étant donné) ou accepté ou refusé (quand) |
+| `le plein de Q kg de V à S est enregistré` | `vessel.refuel.completed`, accepté (étant donné) ou accepté ou refusé (quand) |
+| `N caissons de la soute de V, chargés chacun de Q de sucre à S` | pour chacun, `cargo.container.declared` puis `cargo.container.loaded`, acceptés |
+| `le monde avancé jusqu'au tick N` / `le monde avance jusqu'au tick N` | avance du temps : échéances des stations et faits de fin de vol |
+| `le carburant à bord de V est demandé au temps T`, `le carburant demandé est Q kg` | requête `fuel_on_board` |
+| `la position de V est demandée au temps T`, `la position est …`, `au temps T, la position de V est …` | requête `vessel_position` |
+| `le réservoir de V contient Q kg` | requête `fuel_on_board` à l'heure du tick courant |
+| `le carburant à bord et le carburant détruit de V totalisent Q kg` | réservoir plus le brûlé du fait d'arrivée |
+| `l'arrivée` / `l'amarrage` / `la panne sèche … est enregistré au tick N` | unique fait de ce type pour le vaisseau |
+| `la position à la panne est …`, `la vitesse à la panne est …` | champs de l'unique `vessel.flight.exhausted` |
+| `V est en vol de A vers B` / `à quai à S` / `à la dérive` | requête `vessel_state` |
+| `la destination programmée de V est S` | requête `programmed_destination` |
+| `la programmation` / `le plein est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
