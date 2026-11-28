@@ -3,6 +3,8 @@ CLAUDE.local.md
 .env
 .env.*
 bin/
+# Rust binaries are sources.
+!crates/*/src/bin/
 obj/
 .godot/
 # Python bytecode

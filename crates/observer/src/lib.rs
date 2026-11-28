@@ -3,6 +3,7 @@
 //! page showing the truth of the world. A development tool, never a game surface.
 
 mod curve;
+mod history;
 mod intent_list;
 mod page;
 
@@ -11,6 +12,7 @@ use std::path::{Path, PathBuf};
 use kernel::TickDuration;
 use po_catalog::Catalog;
 
+pub use history::history;
 pub use intent_list::{ListError, ListedIntent, parse};
 pub use page::{Page, observe};
 
@@ -39,6 +41,7 @@ pub enum RunError {
         refusals: usize,
     },
     PageUnwritable(PathBuf),
+    HistoryUnwritable(PathBuf),
 }
 
 impl RunError {
@@ -88,6 +91,10 @@ impl RunError {
                 "observer.error.page_unwritable",
                 &[("path", path.display().to_string())],
             ),
+            RunError::HistoryUnwritable(path) => catalog.render(
+                "observer.error.history_unwritable",
+                &[("path", path.display().to_string())],
+            ),
         };
         rendered.text
     }
@@ -132,4 +139,30 @@ pub fn run(
         missing: page.missing,
         notices: world::notices(&world_data.sources),
     })
+}
+
+/// Loads the world of the repository `data` from `origin`, advances world time to `weeks` weeks
+/// without any intention, and writes the history to `out`, the only file written (PH-I2).
+pub fn prehistory(
+    data: &Path,
+    origin: &world_db::Origin,
+    weeks: u64,
+    out: &Path,
+) -> Result<Vec<world::Notice>, RunError> {
+    // World time is counted in milliseconds by a signed integer.
+    let end_ms = weeks
+        .checked_mul(WEEK_MS)
+        .filter(|ms| i64::try_from(*ms).is_ok())
+        .ok_or(RunError::Duration)?;
+    let end = horizon(weeks).ok_or(RunError::Duration)?;
+    let world_data = world_db::read_world(data, origin).map_err(unreadable_world)?;
+    let mut kernel = world::load_sources(REGION, &world_data.sources).map_err(RunError::World)?;
+    page::advance(&mut kernel, end)?;
+    let facts: Vec<&kernel::Fact> = kernel.fact_log().iter().collect();
+    let unwritable = |_| RunError::HistoryUnwritable(out.to_owned());
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent).map_err(unwritable)?;
+    }
+    std::fs::write(out, history(&facts, end_ms)).map_err(unwritable)?;
+    Ok(world::notices(&world_data.sources))
 }

@@ -72,7 +72,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-le-vaisseau-cite-son-lieu.md | `vessel.registration.completed` cite un lieu existant au lieu de le créer (CONSTITUER_LIEU vaisseau 1,1, lieu 0,1) | acceptée |
 | 2026-11-22-transport-et-format-du-protocole.md | WebSocket sur TLS 1.3, JSON, forme canonique JCS, signature Ed25519, protection contre le rejeu, vues seules (ferme les points ouverts de frontiere-client) | acceptée |
 | 2026-11-23-fiction-documentee-technologique.md | Extension de la fiction documentée à la technologie (base sourcée, facteur explicite, statut par valeur) ; statuts des valeurs de catalogue | acceptée, modifiée par 2026-11-25-valeurs-de-catalogue-sans-source.md |
-| 2026-11-23-mecanisme-graines.md | Mécanisme de graines : projet d'une organisation, état final et plan d'étapes, cycle de vie, préhistoire en accéléré ; gelée jusqu'à G1 | acceptée, provisoire, modifiée par 2026-11-25-graines-plan-et-executants.md |
+| 2026-11-23-mecanisme-graines.md | Mécanisme de graines : projet d'une organisation, état final et plan d'étapes, cycle de vie, préhistoire en accéléré ; gelée jusqu'à G1 | acceptée, provisoire, modifiée par 2026-11-25-graines-plan-et-executants.md, 2026-11-28-prehistoire-sans-graines.md |
 | 2026-11-23-statuts-organisations.md | Statuts minimaux des organisations : dirigeant unique, règles statutaires condition → action, champ d'action ; gelée jusqu'à G1 | acceptée, provisoire, modifiée par 2026-11-25-type-de-commandement.md, 2026-11-25-statuts-propriete-consequences.md |
 | 2026-11-23-garde-fous-et-tests-massif.md | Garde-fous contre le code fantôme et le legacy ; recommandations sur les mondes massifs traduites en tests | proposée |
 | 2026-11-24-support-du-journal-postgresql.md | Support durable du FactLog : PostgreSQL installé nativement pour le banc (installation de production non décidée) ; état en mémoire, ajouts seuls, aucun accès du noyau au stockage ; schéma définitif non décidé, mesuré par M12 | proposée |
@@ -136,3 +136,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-arrivee-et-amarrage.md | Destination programmée, arrivée et amarrage automatique | acceptée |
 | 2026-11-28-approche-et-controle-de-station.md | Contrôle de station : docks, séquence d'approche et d'amarrage, distances | proposée |
 | 2026-11-28-cometes-et-pluton.md | Export astronomique : comètes gardées parmi les géocroiseurs avec leur type ; Pluton tiré des fichiers locaux (modifie complements-de-l-export à l'acceptation) | acceptée |
+| 2026-11-28-prehistoire-sans-graines.md | La préhistoire démarre sans graine sur le monde de référence, en deux briques (modifie mecanisme-graines) | acceptée |

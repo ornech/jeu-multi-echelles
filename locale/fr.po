@@ -273,6 +273,9 @@ msgstr "Intention n° {index} : le tick est inférieur au précédent."
 msgid "observer.error.intent_repeated"
 msgstr "Intention n° {index} : ce personnage a déjà utilisé cet identifiant d'intention."
 
+msgid "observer.error.history_unwritable"
+msgstr "L'histoire ne peut pas être écrite : {path}"
+
 msgid "observer.error.page_unwritable"
 msgstr "La page ne peut pas être écrite : {path}"
 

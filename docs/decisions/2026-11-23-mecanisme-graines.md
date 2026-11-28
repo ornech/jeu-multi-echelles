@@ -1,7 +1,7 @@
 # Décision : mécanisme de graines
 
 - **Date** : 2026-11-23
-- **Statut** : acceptée, provisoire, modifiée par 2026-11-25-graines-plan-et-executants.md
+- **Statut** : acceptée, provisoire, modifiée par 2026-11-25-graines-plan-et-executants.md, 2026-11-28-prehistoire-sans-graines.md
 - **Gel** : aucune spécification ni aucun code sur ce sujet avant la porte G1 (décision de JF, 2026-11-23).
 
 ## Contexte

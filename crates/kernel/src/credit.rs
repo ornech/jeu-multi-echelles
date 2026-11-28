@@ -10,10 +10,11 @@ use serde::Serialize;
 
 use crate::catalog::Catalog;
 use crate::creation::{Entities, EntityKind};
-use crate::fact::{EntityId, FactPayload};
+use crate::fact::{EntityId, Fact, FactPayload};
 use crate::ledger::{Ledger, LedgerDirection, LedgerRegistry};
 use crate::market::Market;
 use crate::rule::{DeclaredFact, TypeRef};
+use crate::snapshot::{ApplyError, RegionState};
 
 pub(crate) const ACCOUNT_OPENED: &str = "credit.account.opened";
 pub(crate) const CONTAINER_PURCHASED: &str = "cargo.container.purchased";
@@ -300,7 +301,7 @@ impl Credit {
     }
 
     /// The balance of a station, in thousandths of a credit; `None` without an account.
-    pub(crate) fn balance(&self, station: EntityId) -> Option<i64> {
+    pub fn balance(&self, station: EntityId) -> Option<i64> {
         self.accounts.contains(&station).then(|| self.held(station))
     }
 
@@ -327,4 +328,13 @@ fn amount(fact: &DeclaredFact) -> Result<i64, CreditError> {
     field(fact, "quantity")?
         .checked_mul(field(fact, "unit_price")?)
         .ok_or(CreditError::Overflow)
+}
+
+/// The accounts replayed from a FactLog, as an observation tool does
+/// (specs/noyau/prehistoire-histoire-et-carte.md, PH-I3).
+impl RegionState for Credit {
+    fn apply(&mut self, fact: &Fact) -> Result<(), ApplyError> {
+        self.follow(fact.payload());
+        Ok(())
+    }
 }

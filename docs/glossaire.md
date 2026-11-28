@@ -731,3 +731,14 @@ Statut : provisoire, introduits avec `specs/regles/demographie.md`.
 | rythme de rattrapage (part des naissances à rattraper rendue par période sans crise) | `catch-up rate` |
 | état gardé d'une période à l'autre (naissances à rattraper et restes de calcul) | `Carried` |
 | flux d'une période (naissances, morts et passages d'une évaluation) | `Outcome` |
+
+## Préhistoire
+
+Statut : provisoire, introduits avec `specs/noyau/prehistoire-histoire-et-carte.md`.
+
+| Français | Anglais |
+| --- | --- |
+| préhistoire (temps du monde calculé sans joueur à partir du temps 0 ; aussi la commande qui l'écrit) | `prehistory` |
+| histoire (fichier des faits et des valeurs des stations d'une préhistoire) | `history` |
+| fil des faits (liste des faits montrée par la carte) | `fact feed` |
+| station concernée (station qu'un fait nomme, ou celle de sa cohorte ou de sa cause) | `concerned station` |

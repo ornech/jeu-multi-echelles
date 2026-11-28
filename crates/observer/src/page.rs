@@ -110,7 +110,7 @@ pub fn observe(
     })
 }
 
-fn advance(kernel: &mut Kernel, tick: u64) -> Result<(), RunError> {
+pub(crate) fn advance(kernel: &mut Kernel, tick: u64) -> Result<(), RunError> {
     let reactions = kernel
         .advance_to(tick)
         .expect("no fact is after the end of the observation");
