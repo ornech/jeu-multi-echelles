@@ -1,6 +1,6 @@
 # Composant du noyau : vol et carburant
 
-- Statut : validée par JF le 2026-11-28
+- Statut : validée par JF le 2026-11-28 ; amendée le même jour à sa demande : destination programmable à la dérive (§3.2, 3.4, 3.9)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; deuxième spécification du transport de marchandises
 - Met en œuvre `docs/decisions/2026-11-28-vol-carburant-et-panne.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées), et `docs/decisions/2026-11-28-arrivee-et-amarrage.md` (acceptée)
@@ -13,7 +13,7 @@ Faire voler un vaisseau d'une station à une autre : une destination est program
 
 Le composant ne décide rien : qui part, quand, vers où et qui fait le plein relève du service de ravitaillement.
 
-Hors périmètre : service de ravitaillement ; seconde station dans le monde de référence ; rendez-vous et secours ; programmation en vol ou à la dérive (navigation) ; carburant comme bien du marché ; docks en nombre limité, contrôle, attente et séquence d'approche (`docs/decisions/2026-11-28-approche-et-controle-de-station.md`) ; inscription des vols au journal de bord par le robot ; ce qu'un personnage sait d'un vaisseau ; envoi au client ; carte.
+Hors périmètre : service de ravitaillement ; seconde station dans le monde de référence ; rendez-vous et secours ; programmation en vol (navigation) ; carburant comme bien du marché ; docks en nombre limité, contrôle, attente et séquence d'approche (`docs/decisions/2026-11-28-approche-et-controle-de-station.md`) ; inscription des vols au journal de bord par le robot ; ce qu'un personnage sait d'un vaisseau ; envoi au client ; carte.
 
 Le fait `vessel.departure.occurred` v1, utilisé par le journal de bord, reste inchangé et n'est pas un départ au sens de ce composant.
 
@@ -53,7 +53,7 @@ Les propriétés lues sur un vaisseau sont `mass`, `thrust`, `exhaust_velocity` 
 | en approche (station) | arrivée | amarrage, au même tick |
 | à la dérive | panne sèche | aucune dans ce composant |
 
-On programme une destination à quai ; en approche, en vol et à la dérive, cela vient avec les modules qui les font durer ou les calculent. Chargement, déchargement et achat gardent leur condition : vaisseau à quai. Un vol ne change pas le contenu des caissons.
+On programme une destination à quai et à la dérive ; en vol et en approche, cela vient avec les modules qui les font durer ou les calculent. La panne n'a qu'un effet : le vaisseau dérive. Elle n'efface pas la destination programmée et n'interdit pas d'en programmer une autre. Chargement, déchargement et achat gardent leur condition : vaisseau à quai. Un vol ne change pas le contenu des caissons.
 
 ### 3.3 Faits
 
@@ -84,6 +84,8 @@ Heure de départ : tick du fait × durée du tick.
 3. Accélération demandée *a* (mm/s², entier) : de 1 au plus petit de la limite de vol et de poussée × 1 000 / *m₀*, arrondi vers le bas. Au-delà, refus.
 4. Durée *T*, heure d'arrivée et longueur *L* : estimation de `specs/noyau/positions-orbitales.md`, section 3.6.
 5. S'il reste du carburant, le vaisseau quitte le quai.
+
+À la dérive, le réservoir est vide : la destination est enregistrée et la trajectoire ne change pas. Sans station d'origine, aucun trajet n'est estimé ; les bornes de l'accélération s'appliquent et la destination doit être un lieu rattaché à un corps.
 
 ### 3.5 Consommation
 
@@ -143,7 +145,7 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | `unknown_reason` | plein initial, plein, programmation | motif absent du registre ou de mauvais sens |
 | `flight_tank_exists` | plein initial | réservoir déjà rempli au départ |
 | `flight_bad_quantity` | pleins | quantité négative (plein initial), nulle ou négative (plein), ou au-delà de la capacité |
-| `flight_not_moored` | programmation | vaisseau pas à quai |
+| `flight_not_moored` | programmation | vaisseau en vol ou en approche |
 | `flight_not_moored_here` | plein | vaisseau pas à quai à cette station |
 | `flight_limit_undefined` | programmation | aucune limite de vol |
 | `flight_bad_acceleration` | programmation | accélération nulle ou négative |
@@ -221,7 +223,7 @@ S'ajoutent les simplifications du trajet (`specs/noyau/positions-orbitales.md`, 
 | FL-T12 | FL-I8 | Les empreintes de référence existantes sont inchangées. | porte |
 | FL-T13 | 3.1 | Le chargeur refuse un plein sans statut, négatif, décimal, d'un vaisseau inconnu, au-delà de la capacité, ou double. | négatif |
 | FL-T14 | FL-I7 | La garde des identifiants ne trouve dans le noyau, hors la convention, aucun identifiant de donnée. | négatif |
-| FL-T15 | 3.4 | À réservoir vide, la destination est programmée, rien ne bouge, et un plein ne fait pas partir. | exemple |
+| FL-T15 | 3.4 | À réservoir vide, à quai ou à la dérive, la destination est programmée et rien ne bouge ; à quai, un plein ne fait pas partir. | exemple |
 
 ## 7. Scénarios d'acceptation
 
@@ -231,8 +233,8 @@ S'ajoutent les simplifications du trajet (`specs/noyau/positions-orbitales.md`, 
 | --- | --- |
 | FL-S1 | un vol brûle du carburant ; à l'arrivée, le vaisseau s'amarre automatiquement |
 | FL-S2 | un achat est reçu par l'acheteuse une fois le vaisseau amarré chez elle (complète CA-S4) |
-| FL-S3 | un départ avec trop peu de carburant finit en panne sèche, et le vaisseau dérive en ligne droite |
-| FL-S4 | un départ impossible est refusé : accélération trop forte, vaisseau pas à quai |
+| FL-S3 | un départ avec trop peu de carburant finit en panne sèche ; le vaisseau dérive en ligne droite et reste programmable |
+| FL-S4 | un départ impossible est refusé : accélération trop forte, vaisseau déjà en vol |
 | FL-S5 | le plein à quai remplit le réservoir sans dépasser sa capacité |
 | FL-S6 | à réservoir vide, la destination est programmée et le vaisseau reste à quai |
 
