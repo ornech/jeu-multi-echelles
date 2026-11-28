@@ -1,5 +1,5 @@
 extends RefCounted
-## Proleptic Gregorian dates, years 0000 to 9999, at 00:00 TDB.
+## Proleptic Gregorian dates, years 0000 to 9999, and times of day, TDB.
 ## A date is {"year", "month", "day"}.
 
 const MONTH_DAYS := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
@@ -52,17 +52,13 @@ static func from_jd(jd: float) -> Dictionary:
 	}
 
 
-## Moves by days, months or years. A day missing in the target month becomes its
-## last day. A step leaving the supported years changes nothing.
-static func step(jd: float, unit: String, amount: int) -> float:
-	if unit == "day":
-		var moved := jd + amount
-		var year: int = from_jd(moved).year
-		return moved if year >= 0 and year <= 9999 else jd
-	var date := from_jd(jd)
-	var months: int = date.year * 12 + date.month - 1 + amount * (12 if unit == "year" else 1)
-	if months < 0 or months >= 10000 * 12:
-		return jd
-	var target := {"year": months / 12, "month": months % 12 + 1, "day": 1}
-	target.day = mini(date.day, days_in_month(target.year, target.month))
-	return to_jd(target)
+## Whole minutes from 00:00 of Julian day origin_jd; negative before it.
+static func minutes_since(origin_jd: float, jd: float) -> int:
+	# The margin absorbs the rounding of a Julian day on an exact minute.
+	return floori((jd - origin_jd) * 1440.0 + 0.001)
+
+
+## Hours and minutes of the Julian day.
+static func clock(jd: float) -> String:
+	var minute := posmod(minutes_since(-0.5, jd), 1440)
+	return "%02d:%02d" % [minute / 60, minute % 60]

@@ -158,25 +158,6 @@ func test_positions() -> bool:
 
 # CAR-T03
 func test_dates() -> bool:
-	var steps := [
-		["2001-01-31", "month", 1, "2001-02-28"],
-		["2000-01-31", "month", 1, "2000-02-29"],
-		["1900-01-31", "month", 1, "1900-02-28"],
-		["2000-03-31", "month", -1, "2000-02-29"],
-		["2000-02-29", "year", 1, "2001-02-28"],
-		["2001-02-28", "year", -1, "2000-02-28"],
-		["1999-12-31", "day", 1, "2000-01-01"],
-		["2000-03-01", "day", -1, "2000-02-29"],
-		["2000-01-15", "month", -1, "1999-12-15"],
-		["1999-12-15", "month", 1, "2000-01-15"],
-		["9999-12-31", "day", 1, "9999-12-31"],
-		["9999-12-01", "month", 1, "9999-12-01"],
-		["0000-01-01", "year", -1, "0000-01-01"],
-	]
-	for step in steps:
-		var moved := Calendar.step(Calendar.to_jd(Calendar.parse(step[0])), step[1], step[2])
-		var found := Calendar.format(Calendar.from_jd(moved))
-		expect(found == step[3], "%s %s %+d: %s" % [step[0], step[1], step[2], found])
 	expect(Calendar.to_jd(Calendar.parse("2000-01-01")) == 2451544.5, "wrong Julian day")
 	expect(Calendar.to_jd(Calendar.parse("1858-11-17")) == 2400000.5, "wrong Julian day")
 	for invalid in ["2001-02-29", "2001-13-01", "2001-1-01", "abc", "", "2001-00-10", "2001-04-00"]:
@@ -190,15 +171,50 @@ func test_dates() -> bool:
 	expect(app.state.date_text() == "2001-01-31", "an invalid input changes the date")
 	expect(app.date_edit.text == "2001-01-31", "the displayed date changed")
 	expect(app.date_error.text == texts.text("ui.date_invalid"), "invalid input not signalled")
-	var buttons := [
-		["ui.step.month_forward", "2001-02-28"], ["ui.step.day_forward", "2001-03-01"],
-		["ui.step.year_forward", "2002-03-01"], ["ui.step.day_back", "2002-02-28"],
-		["ui.step.month_back", "2002-01-28"], ["ui.step.year_back", "2001-01-28"],
-	]
-	for button in buttons:
-		app.step_buttons[button[0]].pressed.emit()
-		expect(app.date_edit.text == button[1],
-				"%s gives %s" % [button[0], app.date_edit.text])
+	expect(app.state.jd == Calendar.to_jd(Calendar.parse("2001-01-31")), "not at 00:00")
+
+	app.date_edit.text_submitted.emit("2000-01-01")
+	expect(not app.state.playing and app.state.speed() == 1000, "does not open paused at 1000")
+	expect(app.play_button.text == texts.text("ui.play"), app.play_button.text)
+	app._process(5.0)
+	expect(app.state.jd == 2451544.5, "the time flows while paused")
+
+	for case in [[0.0, 1, "×1"], [1.38, 24, "×24"], [3.0, 1000, "×1 000"],
+			[7.0, 10000000, "×10 000 000"], [9.0, 10000000, "×10 000 000"]]:
+		app.speed_slider.value = case[0]
+		expect(app.state.speed() == case[1] and app.speed_label.text == case[2],
+				"slider %s gives %s" % [case[0], app.speed_label.text])
+
+	# 86 400 s at 1: one real second is one displayed second.
+	app.speed_slider.value = 3.0
+	app.play_button.pressed.emit()
+	expect(app.state.playing and app.play_button.text == texts.text("ui.pause"), "not playing")
+	app.state.jd = 2451544.5
+	app.state.advance(90.0)
+	app._refresh()
+	expect(absf(app.state.jd - (2451544.5 + 90000.0 / 86400.0)) < 1e-6, "wrong advance")
+	app.play_button.pressed.emit()
+	var stopped: float = app.state.jd
+	app._process(5.0)
+	expect(app.state.jd == stopped, "the pause does not stop the time")
+	expect(app.date_edit.text == "2000-01-02" and app.clock_label.text == "01:00",
+			"shown: %s %s" % [app.date_edit.text, app.clock_label.text])
+
+	app.date_edit.text_submitted.emit(Calendar.format(Calendar.from_jd(app.state.opening_jd + 2)))
+	app.state.jd += 61.0 / 1440.0
+	app._refresh()
+	expect(app.elapsed_label.text == "·   temps du monde +2 j 01:01", app.elapsed_label.text)
+	app.state.jd = app.state.opening_jd - 1.0 / 1440.0
+	app._refresh()
+	expect(app.elapsed_label.text == "·   temps du monde -0 j 00:01"
+			and app.clock_label.text == "23:59", app.elapsed_label.text)
+
+	app.date_edit.text_submitted.emit("9999-12-31")
+	app.speed_slider.value = 7.0
+	app.play_button.pressed.emit()
+	app._process(100.0)
+	expect(not app.state.playing and app.state.date_text() == "9999-12-31"
+			and app.clock_label.text == "23:59", "does not stop at the last year")
 	expect(app.date_error.text.is_empty(), "the error message stays")
 	return true
 
@@ -290,7 +306,8 @@ func test_navigation() -> bool:
 	_expect_centred("zz_alpha")
 
 	var before := Orbit.position(state.model, "zz_alpha", state.jd)
-	app.step_buttons["ui.step.month_forward"].pressed.emit()
+	app.state.jd += 31.0
+	app._refresh()
 	expect(Orbit.position(state.model, "zz_alpha", state.jd) != before, "the body did not move")
 	_expect_centred("zz_alpha")
 	app.date_edit.text_submitted.emit("2003-07-09")
@@ -491,7 +508,8 @@ func test_sheet() -> bool:
 	await _open(data)
 
 	app.state.activate("zz_rock", false)
-	app.step_buttons["ui.step.day_forward"].pressed.emit()
+	app.state.jd += 1.0
+	app._refresh()
 	var expected := {
 		"group.identity": {"label.name": "Zz Roc", "label.type": texts.text("type.asteroid"),
 			"label.centre": "Zz star"},
@@ -560,7 +578,8 @@ func test_distances() -> bool:
 	expect(app.distance_label.text == camera, app.distance_label.text)
 	app.date_edit.text_submitted.emit(Calendar.format(Calendar.from_jd(HAND_EPOCH)))
 	app.state.activate("zz_circle", true)
-	app.step_buttons["ui.step.day_forward"].pressed.emit()
+	app.state.jd += 1.0
+	app._refresh()
 	var measured := camera + "\nZz star ↔ Zz circle : 0.500000 au — 1000 km"
 	expect(app.distance_label.text == measured, app.distance_label.text)
 	return true
@@ -714,7 +733,7 @@ func test_world_markers() -> bool:
 								!= state.world.entries[key].body,
 						"%s overlaps %s" % [key, other.id])
 		if step == 0:
-			state.step_date("month", 1)
+			state.jd += 31.0
 			state.zoom(3)
 	state.show_world = false
 	expect(MapView.markers(state, SIZE).all(func(marker: Dictionary) -> bool:

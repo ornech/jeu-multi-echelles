@@ -63,24 +63,6 @@ msgstr "Date (TDB)"
 msgid "ui.date_invalid"
 msgstr "Date invalide (AAAA-MM-JJ)"
 
-msgid "ui.step.year_back"
-msgstr "− 1 an"
-
-msgid "ui.step.month_back"
-msgstr "− 1 mois"
-
-msgid "ui.step.day_back"
-msgstr "− 1 j"
-
-msgid "ui.step.day_forward"
-msgstr "+ 1 j"
-
-msgid "ui.step.month_forward"
-msgstr "+ 1 mois"
-
-msgid "ui.step.year_forward"
-msgstr "+ 1 an"
-
 msgid "ui.mention_computed"
 msgstr "positions calculées (orbite à deux corps)"
 
@@ -314,3 +296,18 @@ msgstr "Monde non affiché : la station {station} cite le corps « {body} », ab
 
 msgid "refusal.world_unknown_station"
 msgstr "Monde non affiché : le vaisseau {vessel} cite la station {station}, absente."
+
+msgid "ui.play"
+msgstr "▶ Lecture"
+
+msgid "ui.pause"
+msgstr "❚❚ Pause"
+
+msgid "ui.speed"
+msgstr "Vitesse"
+
+msgid "format.speed"
+msgstr "×{speed}"
+
+msgid "format.elapsed"
+msgstr "·   temps du monde {sign}{days} j {time}"

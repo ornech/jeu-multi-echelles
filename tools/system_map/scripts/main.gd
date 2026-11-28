@@ -13,11 +13,7 @@ const WorldLoader := preload("res://scripts/world_loader.gd")
 
 const DEFAULT_EXPORT := "../../data/astronomy/map_export.json"
 const DEFAULT_WORLD := "../../data/astronomy/map_world.json"
-const STEPS := [
-	["ui.step.year_back", "year", -1], ["ui.step.month_back", "month", -1],
-	["ui.step.day_back", "day", -1], ["ui.step.day_forward", "day", 1],
-	["ui.step.month_forward", "month", 1], ["ui.step.year_forward", "year", 1],
-]
+const Calendar := preload("res://scripts/calendar.gd")
 
 ## Set before entering the tree to bypass the command line.
 var export_path := ""
@@ -35,7 +31,11 @@ var body_list: ItemList
 var filters := {}
 var date_edit: LineEdit
 var date_error: Label
-var step_buttons := {}
+var clock_label: Label
+var elapsed_label: Label
+var play_button: Button
+var speed_slider: HSlider
+var speed_label: Label
 var distance_label: Label
 var mention_label: Label
 var sheet_label: Label
@@ -116,17 +116,34 @@ func _build() -> void:
 	date_edit.custom_minimum_size.x = 120
 	date_edit.text_submitted.connect(_on_date_submitted)
 	dates.add_child(date_edit)
-	for step in STEPS:
-		var button := Button.new()
-		button.text = texts.text(step[0])
-		button.pressed.connect(func() -> void:
-			state.step_date(step[1], step[2])
-			date_error.text = ""
-			_refresh())
-		dates.add_child(button)
-		step_buttons[step[0]] = button
+	clock_label = _label("", false)
+	dates.add_child(clock_label)
+	elapsed_label = _label("", false)
+	dates.add_child(elapsed_label)
 	date_error = _label("", false)
 	dates.add_child(date_error)
+	var playback := HBoxContainer.new()
+	middle.add_child(playback)
+	play_button = Button.new()
+	play_button.custom_minimum_size.x = 100
+	play_button.pressed.connect(func() -> void:
+		state.playing = not state.playing
+		_refresh())
+	playback.add_child(play_button)
+	playback.add_child(_label(texts.text("ui.speed"), false))
+	speed_slider = HSlider.new()
+	speed_slider.max_value = state.settings.playback.max_speed_exponent
+	speed_slider.step = 0.01
+	speed_slider.value = state.speed_exponent
+	speed_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speed_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	speed_slider.value_changed.connect(func(exponent: float) -> void:
+		state.set_speed_exponent(exponent)
+		_refresh())
+	playback.add_child(speed_slider)
+	speed_label = _label("", false)
+	speed_label.custom_minimum_size.x = 140
+	playback.add_child(speed_label)
 	canvas = MapCanvas.new(state, texts)
 	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	canvas.changed.connect(_refresh)
@@ -176,9 +193,38 @@ func _on_list_clicked(index: int, _at: Vector2, button: int) -> void:
 	_refresh()
 
 
+func _process(delta: float) -> void:
+	if state != null and state.advance(delta):
+		_refresh()
+
+
 func _on_date_submitted(typed: String) -> void:
 	date_error.text = "" if state.set_date_text(typed) else texts.text("ui.date_invalid")
+	date_edit.release_focus()
 	_refresh()
+
+
+func _refresh_time() -> void:
+	# A date being typed is not overwritten by the flowing time.
+	if not date_edit.has_focus():
+		date_edit.text = state.date_text()
+	clock_label.text = Calendar.clock(state.jd)
+	var minutes: int = Calendar.minutes_since(state.opening_jd, state.jd)
+	var elapsed := absi(minutes)
+	elapsed_label.text = texts.text("format.elapsed", {
+		"sign": "-" if minutes < 0 else "+", "days": elapsed / 1440,
+		"time": "%02d:%02d" % [elapsed % 1440 / 60, elapsed % 60],
+	})
+	play_button.text = texts.text("ui.pause" if state.playing else "ui.play")
+	speed_label.text = texts.text("format.speed", {"speed": _grouped(state.speed())})
+
+
+## Digits grouped by three.
+static func _grouped(number: int) -> String:
+	var digits := str(number)
+	for at in range(digits.length() - 3, 0, -3):
+		digits = digits.insert(at, " ")
+	return digits
 
 
 func _fill_list() -> void:
@@ -200,7 +246,7 @@ func _highlight() -> void:
 
 
 func _refresh() -> void:
-	date_edit.text = state.date_text()
+	_refresh_time()
 	_highlight()
 	var selected := Listing.display_name(state.model, texts, state.selected_id)
 	var lines: Array[String] = [texts.text("distance.camera", {

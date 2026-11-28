@@ -10,7 +10,7 @@
 
 Montrer sur la carte les stations rattachées à un corps et les vaisseaux à quai, dans l'état initial du monde de référence.
 
-Hors périmètre : vaisseaux en vol (après le code de `specs/noyau/vol-et-carburant.md`), animation, carburant, cargaison, stocks, état courant d'un monde qui tourne.
+Hors périmètre : vaisseaux en vol (après le code de `specs/noyau/vol-et-carburant.md`), carburant, cargaison, stocks, état courant d'un monde qui tourne.
 
 ## 2. Comportement
 

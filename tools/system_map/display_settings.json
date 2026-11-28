@@ -9,6 +9,7 @@
     "station": { "diameter_px": 11, "color": "#4dffa6" },
     "vessel": { "diameter_px": 11, "color": "#ff6b4d" }
   },
+  "playback": { "initial_speed": 1000, "max_speed_exponent": 7 },
   "world_offset_px": [16, 16],
   "world_row_px": 16,
   "background_color": "#05070d",

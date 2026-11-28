@@ -580,6 +580,9 @@ Statut : provisoire, introduits avec `specs/noyau/carte-affichage.md`. Outil de 
 | --- | --- |
 | marqueur (signe de taille constante à l'écran : rond pour un corps, carré pour une station, triangle pour un vaisseau) | `marker` |
 | export du monde (fichier des stations et des vaisseaux lu par la carte) | `world export` |
+| lecture, pause (écoulement du temps affiché) | `playing`, `paused` |
+| vitesse de visionnage (secondes affichées par seconde réelle) | `playback speed` |
+| temps écoulé (depuis le temps du monde 0) | `elapsed time` |
 | corps centré (corps au centre de la vue ; dans cette version, le corps sélectionné) | `centred body` |
 | corps mesuré (second corps d'une mesure de distance) | `measured body` |
 | écart à l'époque (jours, signés, entre la date affichée et l'époque d'un corps) | `epoch offset` |

@@ -1,5 +1,6 @@
 extends RefCounted
-## What the user chose: date, selected and measured bodies, filters, camera.
+## What the user chose: time and its flow, selected and measured bodies, filters,
+## camera.
 
 const Calendar := preload("res://scripts/calendar.gd")
 const MapView := preload("res://scripts/map_view.gd")
@@ -10,6 +11,11 @@ const SETTINGS_PATH := "res://display_settings.json"
 var model: Dictionary
 var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 var jd: float
+## Julian day of world time zero: the date the map opens on.
+var opening_jd: float
+var playing := false
+## Base 10 logarithm of the playback speed.
+var speed_exponent: float
 ## The selected body is also the centred body.
 var selected_id: String
 ## Stations and vessels; empty without a world export.
@@ -31,7 +37,9 @@ var pitch_deg: float
 
 func _init(loaded_model: Dictionary) -> void:
 	model = loaded_model
-	jd = Calendar.to_jd(Calendar.from_jd(model.planet_epoch_jd))
+	opening_jd = Calendar.to_jd(Calendar.from_jd(model.planet_epoch_jd))
+	jd = opening_jd
+	set_speed_exponent(log(settings.playback.initial_speed) / log(10.0))
 	selected_id = model.star_id
 	for type in settings.type_priority:
 		shown_types[type] = true
@@ -52,8 +60,28 @@ func set_date_text(text: String) -> bool:
 	return true
 
 
-func step_date(unit: String, amount: int) -> void:
-	jd = Calendar.step(jd, unit, amount)
+func set_speed_exponent(exponent: float) -> void:
+	speed_exponent = clampf(exponent, 0.0, settings.playback.max_speed_exponent)
+
+
+## Displayed seconds per real second, to two significant digits.
+func speed() -> int:
+	var exact := pow(10.0, speed_exponent)
+	var unit := maxf(1.0, pow(10.0, floorf(log(exact) / log(10.0) + 1e-9) - 1.0))
+	return int(roundf(exact / unit) * unit)
+
+
+## Lets real seconds pass; true when the time moved. Playback stops at the end of
+## the supported years.
+func advance(seconds: float) -> bool:
+	if not playing:
+		return false
+	var end := Calendar.to_jd({"year": 9999, "month": 12, "day": 31}) + 1439.0 / 1440.0
+	var target := jd + seconds * speed() / 86400.0
+	jd = minf(target, end)
+	if target >= end:
+		playing = false
+	return true
 
 
 ## Signed days between the displayed date and the epoch of a body with an orbit.

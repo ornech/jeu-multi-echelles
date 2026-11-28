@@ -1,6 +1,6 @@
 # Composant : affichage de la carte 3D du système (outil de développement)
 
-- Statut : validée par JF le 2026-11-26
+- Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
 - Origine : `docs/decisions/2026-11-26-carte-3d-et-priorites.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, réponses de JF du 2026-11-26 (date, tailles, contenu, noms)
@@ -9,14 +9,14 @@
 
 Un projet Godot 4, distinct du client et du prototype, lit l'export de la carte (`specs/noyau/import-astronomique.md`, §3.5) et montre le système en 3D à une date réglable. C'est un outil de développement, jamais une surface de jeu.
 
-Hors périmètre : stations et vaisseaux, connexion au serveur, base de données, noyau, animation du temps, rotation des corps à l'écran, formes et tailles réelles à l'écran, textures.
+Hors périmètre : stations et vaisseaux, connexion au serveur, base de données, noyau, marche arrière, rotation des corps à l'écran, formes et tailles réelles à l'écran, textures.
 
 ## 2. Exigences couvertes
 
 | Exigence | Critères |
 | --- | --- |
 | lecture de l'export ; refus d'un export inutilisable | CAR-T01 |
-| date réglable ; positions calculées ; écart à l'époque | CAR-T02, CAR-T03, CAR-T04 |
+| date et heure ; lecture, pause, vitesse ; positions calculées ; écart à l'époque | CAR-T02, CAR-T03, CAR-T04 |
 | tailles symboliques | CAR-T05 |
 | navigation, centrage, orbites | CAR-T06, CAR-T07 |
 | liste avec recherche, filtres | CAR-T08, CAR-T09 |
@@ -48,7 +48,12 @@ Elle n'écrit aucun fichier.
 ### 3.2 Date et positions
 
 1. La carte s'ouvre à la date de l'époque des orbites des planètes (date de l'export), à 00:00 TDB.
-2. La date se saisit au format AAAA-MM-JJ. Des boutons avancent ou reculent d'un jour, d'un mois ou d'un an. Un pas d'un mois ou d'un an ramène le jour à la fin du mois quand il n'existe pas (31 janvier + un mois = dernier jour de février). Une saisie invalide est signalée et la date affichée ne change pas.
+2. L'heure est affichée (HH:MM), avec le temps écoulé depuis la date d'ouverture, qui est le temps du monde 0 (`docs/decisions/2026-11-27-positions-au-temps-zero.md`).
+   - La date se saisit au format AAAA-MM-JJ et place le temps à 00:00 ; une saisie invalide est signalée et la date ne change pas.
+   - Un bouton met en lecture ou en pause. En lecture, le temps avance à la vitesse choisie : à ×N, une seconde réelle vaut N secondes.
+   - Un curseur règle la vitesse, de ×1 à ×10 000 000, par échelle logarithmique ; la vitesse est affichée, arrondie à deux chiffres significatifs.
+   - La carte s'ouvre en pause, à ×1 000. La lecture s'arrête d'elle-même à la fin de l'année 9999.
+   - C'est une vitesse de visionnage : l'horloge du jeu n'est pas touchée.
 3. Chaque corps est placé par l'orbite à deux corps (simplification `two_body_propagation`, déjà acceptée) : anomalie moyenne = valeur à l'époque + mouvement moyen × écart en jours ; équation de Kepler résolue ; rotation par l'argument du périastre, l'inclinaison et le nœud ; position ajoutée à celle du corps central. Chaque corps part de sa propre époque.
 4. Le Soleil, sans orbite, est à l'origine.
 5. Aucun seuil ni limite de date : la fiche montre l'écart à l'époque, et une mention permanente à l'écran indique « positions calculées (orbite à deux corps) » et « tailles non à l'échelle ».
@@ -121,7 +126,7 @@ Les tests emploient des exports construits par eux, aux corps et valeurs manifes
 | --- | --- | --- |
 | CAR-T01 | Chaque cas de refus du §3.1 donne son message et aucun corps ; un export valide donne tous ses corps. | négatif |
 | CAR-T02 | Les positions égalent des valeurs calculées à la main : cercle à un quart de période, ellipse à anomalie excentrique connue, orbite inclinée et orientée, satellite autour d'un corps central, recul avant l'époque. | propriété |
-| CAR-T03 | Les pas de date passent correctement les fins de mois, d'année et les années bissextiles ; la conversion en jour julien est juste ; une saisie invalide est rejetée. | propriété |
+| CAR-T03 | La conversion en jour julien est juste et une saisie invalide est rejetée ; la lecture avance de la durée réelle fois la vitesse, la pause l'arrête, le curseur donne la vitesse affichée, l'heure et le temps écoulé suivent. | propriété |
 | CAR-T04 | L'ouverture se fait à l'époque des planètes ; l'écart à l'époque de chaque corps est signé et propre à son époque. | propriété |
 | CAR-T05 | Le diamètre à l'écran d'un marqueur est celui de son type à toutes les distances de caméra ; en recouvrement, le type prioritaire reçoit le clic. | propriété |
 | CAR-T06 | Clic, liste et changement de date gardent le corps choisi au centre ; le zoom reste dans ses bornes ; un clic dans le vide ne change rien. | propriété |
