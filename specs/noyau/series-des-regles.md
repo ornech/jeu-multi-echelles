@@ -4,7 +4,7 @@
 - Date : 2026-11-28
 - Porte visée : G3
 - Met en œuvre `docs/decisions/2026-11-28-series-des-regles.md` (acceptée le 2026-11-28)
-- Amendée le 2026-11-28 (réponses de JF) : section 3.8, SE-I10 et SE-T13, selon `docs/decisions/2026-11-28-passe-detruit.md` (proposée)
+- Amendée le 2026-11-28 (réponses de JF) : section 3.8, SE-I10 et SE-T13, selon `docs/decisions/2026-11-28-passe-detruit.md` (acceptée le 2026-11-28)
 - Complète `specs/noyau/chargeur-de-regles.md` (fichier de règle) et `specs/noyau/application-des-regles.md` (application)
 
 ## 1. Objet

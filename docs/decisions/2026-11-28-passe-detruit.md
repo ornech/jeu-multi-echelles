@@ -1,7 +1,7 @@
 # Décision : une règle qui réclame un passé détruit est refusée
 
 - **Date** : 2026-11-28
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Modifie** : `2026-11-28-series-des-regles.md` (acceptée), section 3, « règle ajoutée à un monde en cours », et section 8, « grandeur non déclarée à temps »
 - **Complète** : `2026-11-27-faits-conserves-et-acces-du-joueur.md` (acceptée)
 - **Origine** : réponses de JF du 2026-11-28 (« fais ces deux ajouts », « une erreur doit être levée tant que l'on n'a pas défini une stratégie », « refuse la règle qui réclame un passé détruit ») ; rédaction de Claude
@@ -42,3 +42,7 @@ Exemple : les ventes de plus de 7 jours réels sont supprimées ; une règle ajo
 ## 5. Question ouverte
 
 La stratégie, à définir au premier cas réel.
+
+## 6. Réponse de JF du 2026-11-28
+
+JF accepte la décision et les choix de la section 3 (« oui, j'accepte la décision et tes choix »).

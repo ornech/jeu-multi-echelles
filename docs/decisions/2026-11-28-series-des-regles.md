@@ -1,7 +1,7 @@
 # Décision : les séries qu'une règle déclare et que le noyau tient
 
 - **Date** : 2026-11-28
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-28-passe-detruit.md` (une règle qui réclame un passé détruit est refusée : section 3, « règle ajoutée à un monde en cours », et section 8)
 - **Complète** : `2026-11-27-faits-conserves-et-acces-du-joueur.md` (acceptée)
 - **Touche** : `2026-11-25-forme-de-calcul-des-regles.md` (acceptée, K2) ; `2026-11-26-proprietaire-de-variable-regle-ou-fait.md` (acceptée, A2)
 - **Origine** : idée de JF du 2026-11-28 (« une règle peut générer elle-même son archivage ») ; JF valide les quatre ajustements de la section 2, puis demande de régler les pièges, de rédiger la décision et de coder sans autre validation ; rédaction de Claude
