@@ -8,8 +8,11 @@ const MapCanvas := preload("res://scripts/map_canvas.gd")
 const Listing := preload("res://scripts/listing.gd")
 const BodySheet := preload("res://scripts/body_sheet.gd")
 const Distances := preload("res://scripts/distances.gd")
+const World := preload("res://scripts/world.gd")
+const WorldLoader := preload("res://scripts/world_loader.gd")
 
 const DEFAULT_EXPORT := "../../data/astronomy/map_export.json"
+const DEFAULT_WORLD := "../../data/astronomy/map_world.json"
 const STEPS := [
 	["ui.step.year_back", "year", -1], ["ui.step.month_back", "month", -1],
 	["ui.step.day_back", "day", -1], ["ui.step.day_forward", "day", 1],
@@ -18,14 +21,17 @@ const STEPS := [
 
 ## Set before entering the tree to bypass the command line.
 var export_path := ""
+var world_path := ""
 var texts := Texts.new()
 ## Null when the export is refused.
 var state: MapState
 var refusal_label: Label
+## Empty unless the world export is refused.
+var world_label: Label
 var canvas: MapCanvas
 var search_edit: LineEdit
 var body_list: ItemList
-## Check boxes by name: the four types and the three other filters.
+## Check boxes by name: the four types and the four other filters.
 var filters := {}
 var date_edit: LineEdit
 var date_error: Label
@@ -35,18 +41,21 @@ var mention_label: Label
 var sheet_label: Label
 
 
-static func path_from_arguments(arguments: PackedStringArray) -> String:
-	var index := arguments.find("--export")
+static func path_from_arguments(arguments: PackedStringArray, option := "--export",
+		fallback := DEFAULT_EXPORT) -> String:
+	var index := arguments.find(option)
 	if index >= 0 and index + 1 < arguments.size():
 		return arguments[index + 1]
-	return ProjectSettings.globalize_path("res://").path_join(DEFAULT_EXPORT).simplify_path()
+	return ProjectSettings.globalize_path("res://").path_join(fallback).simplify_path()
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_window().title = texts.text("window.title")
 	if export_path.is_empty():
-		export_path = path_from_arguments(OS.get_cmdline_user_args())
+		export_path = path_from_arguments(OS.get_cmdline_user_args(), "--export", DEFAULT_EXPORT)
+	if world_path.is_empty():
+		world_path = path_from_arguments(OS.get_cmdline_user_args(), "--world", DEFAULT_WORLD)
 	var result := ExportLoader.load_file(export_path)
 	if result.has("refusal"):
 		refusal_label = _label(texts.text(result.refusal, result.args))
@@ -56,7 +65,13 @@ func _ready() -> void:
 		add_child(refusal_label)
 		return
 	state = MapState.new(result.model)
+	var loaded := WorldLoader.load_file(world_path, state.model)
+	if loaded.has("world"):
+		state.world = loaded.world
 	_build()
+	if loaded.has("refusal"):
+		world_label.text = texts.text(loaded.refusal, loaded.args)
+		world_label.show()
 	_fill_list()
 	_refresh()
 
@@ -79,6 +94,8 @@ func _build() -> void:
 	body_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_list.item_clicked.connect(_on_list_clicked)
 	left.add_child(body_list)
+	_add_filter(left, "world", "filter.world", state.show_world,
+			func(on: bool) -> void: state.show_world = on)
 	for type in state.settings.type_priority:
 		_add_filter(left, type, "filter.type." + type, true,
 				func(on: bool) -> void: state.set_type_shown(type, on))
@@ -114,6 +131,9 @@ func _build() -> void:
 	canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	canvas.changed.connect(_refresh)
 	middle.add_child(canvas)
+	world_label = _label("")
+	world_label.hide()
+	middle.add_child(world_label)
 	distance_label = _label("")
 	middle.add_child(distance_label)
 	mention_label = _label("\n".join([
@@ -163,6 +183,9 @@ func _on_date_submitted(typed: String) -> void:
 
 func _fill_list() -> void:
 	body_list.clear()
+	for key in World.rows(state):
+		var row := body_list.add_item(World.row_text(state, texts, key))
+		body_list.set_item_metadata(row, key)
 	for id in Listing.rows(state, texts):
 		var index := body_list.add_item(Listing.display_name(state.model, texts, id))
 		body_list.set_item_metadata(index, id)
@@ -172,7 +195,7 @@ func _fill_list() -> void:
 func _highlight() -> void:
 	body_list.deselect_all()
 	for index in body_list.item_count:
-		if body_list.get_item_metadata(index) == state.selected_id:
+		if body_list.get_item_metadata(index) == state.selected_key():
 			body_list.select(index)
 
 
@@ -193,7 +216,9 @@ func _refresh() -> void:
 		}))
 	distance_label.text = "\n".join(lines)
 	var sheet: Array[String] = []
-	for section in BodySheet.sections(state, texts):
+	var sections: Array = BodySheet.sections(state, texts) if state.selected_object.is_empty() \
+			else World.sections(state, texts)
+	for section in sections:
 		sheet.append(texts.text(section.title).to_upper())
 		for row in section.rows:
 			sheet.append(texts.text("format.row", {"label": texts.text(row[0]), "value": row[1]}))

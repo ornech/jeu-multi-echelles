@@ -3,6 +3,7 @@ extends RefCounted
 
 const Calendar := preload("res://scripts/calendar.gd")
 const MapView := preload("res://scripts/map_view.gd")
+const WorldLoader := preload("res://scripts/world_loader.gd")
 
 const SETTINGS_PATH := "res://display_settings.json"
 
@@ -11,6 +12,11 @@ var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SETTI
 var jd: float
 ## The selected body is also the centred body.
 var selected_id: String
+## Stations and vessels; empty without a world export.
+var world: Dictionary = WorldLoader.EMPTY
+## Selected station or vessel; empty when the body itself is selected.
+var selected_object := ""
+var show_world := true
 ## Empty when no distance is measured.
 var measured_id := ""
 var shown_types := {}
@@ -55,11 +61,20 @@ func epoch_offset(id: String) -> float:
 	return jd - model.bodies[id].orbit.epoch_jd_tdb
 
 
-func activate(id: String, measure: bool) -> void:
+## A station or a vessel stands for the body that carries it.
+func activate(key: String, measure: bool) -> void:
+	var entry: Variant = world.entries.get(key)
+	var id: String = key if entry == null else entry.body
 	if measure:
 		measured_id = id
 	else:
 		selected_id = id
+		selected_object = "" if entry == null else key
+
+
+## Key of the selected list row or marker.
+func selected_key() -> String:
+	return selected_id if selected_object.is_empty() else selected_object
 
 
 ## Click in a view of the given size; a click on no marker changes nothing.

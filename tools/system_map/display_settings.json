@@ -5,8 +5,12 @@
     "star": { "diameter_px": 24, "color": "#ffd83d" },
     "planet": { "diameter_px": 14, "color": "#4d8dff" },
     "satellite": { "diameter_px": 9, "color": "#a8a8a8" },
-    "asteroid": { "diameter_px": 5, "color": "#a0734a" }
+    "asteroid": { "diameter_px": 5, "color": "#a0734a" },
+    "station": { "diameter_px": 11, "color": "#4dffa6" },
+    "vessel": { "diameter_px": 11, "color": "#ff6b4d" }
   },
+  "world_offset_px": [16, 16],
+  "world_row_px": 16,
   "background_color": "#05070d",
   "name_color": "#e6e6e6",
   "name_size_px": 13,

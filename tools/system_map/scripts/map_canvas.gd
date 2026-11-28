@@ -66,12 +66,26 @@ func _draw() -> void:
 	# Back to front, so that the front marker is drawn last.
 	for index in range(markers.size() - 1, -1, -1):
 		var marker: Dictionary = markers[index]
-		draw_circle(marker.position, marker.diameter / 2.0,
-				Color(settings.markers[marker.type].color))
+		_draw_marker(marker, Color(settings.markers[marker.type].color))
 	for marker in markers:
 		if marker.name_shown:
 			var offset := Vector2(marker.diameter / 2.0 + 3.0, settings.name_size_px / 3.0)
-			draw_string(ThemeDB.fallback_font, marker.position + offset,
-					Listing.display_name(state.model, texts, marker.id),
+			var label: String = marker.label if marker.has("label") \
+					else Listing.display_name(state.model, texts, marker.id)
+			draw_string(ThemeDB.fallback_font, marker.position + offset, label,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, int(settings.name_size_px),
 					Color(settings.name_color))
+
+
+## A square for a station, a triangle for a vessel, a disc for a body.
+func _draw_marker(marker: Dictionary, color: Color) -> void:
+	var radius: float = marker.diameter / 2.0
+	var at: Vector2 = marker.position
+	match marker.type:
+		"station":
+			draw_rect(Rect2(at - Vector2(radius, radius), Vector2.ONE * marker.diameter), color)
+		"vessel":
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -radius),
+					at + Vector2(radius, radius), at + Vector2(-radius, radius)]), color)
+		_:
+			draw_circle(at, radius, color)

@@ -17,7 +17,8 @@ const Main := preload("res://scripts/main.gd")
 const TESTS := [
 	"test_refusals", "test_positions", "test_dates", "test_opening", "test_markers",
 	"test_navigation", "test_orbits", "test_search", "test_filters", "test_sheet",
-	"test_distances", "test_texts",
+	"test_distances", "test_texts", "test_world_refusals", "test_world_list",
+	"test_world_markers",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -28,6 +29,8 @@ const SIZE := Vector2(800, 600)
 var texts := Texts.new()
 var folder: DirAccess
 var written := 0
+## World export of the next opening; empty for none.
+var world_file := ""
 var app: Control
 var failures: Array[String] = []
 
@@ -612,6 +615,139 @@ func test_texts() -> bool:
 	return true
 
 
+# CSV-T03
+func test_world_refusals() -> bool:
+	var data := _world_data()
+	data.version_format = 2
+	await _world_refused(_write(data), "refusal.world_version", {"version": 2.0})
+	await _world_refused(_write_raw("{\n\"stations\": ,\n}"),
+			"refusal.world_invalid_json", {"line": 2})
+
+	data = _world_data()
+	data.stations[0].nom = ""
+	await _world_refused(_write(data), "refusal.world_field", {"field": "stations"})
+
+	data = _world_data()
+	data.vaisseaux[0].erase("immatriculation")
+	await _world_refused(_write(data), "refusal.world_field", {"field": "vaisseaux"})
+
+	data = _world_data()
+	data.stations[0].corps = "zz_nowhere"
+	await _world_refused(_write(data), "refusal.world_unknown_body",
+			{"station": "Zz Depot", "body": "zz_nowhere"})
+
+	data = _world_data()
+	data.vaisseaux[0].station = 99
+	await _world_refused(_write(data), "refusal.world_unknown_station",
+			{"vessel": "Zz Barque", "station": 99})
+
+	world_file = ""
+	await _open(_view_data())
+	expect(app.state.world.keys.is_empty() and not app.world_label.visible,
+			"a missing world export is reported")
+	return true
+
+
+# CSV-T04
+func test_world_list() -> bool:
+	world_file = _write(_world_data())
+	await _open(_view_data())
+	expect(not app.world_label.visible, "a valid world export is refused")
+	var listed: Array = _listed()
+	expect(listed.slice(0, 4) == ["station:2", "vessel:4", "vessel:9", "station:3"],
+			"world rows: %s" % [listed])
+	expect(listed.size() == 4 + app.state.model.ids.size(), "bodies are missing from the list")
+
+	app.search_edit.text = "barque"
+	app.search_edit.text_changed.emit("barque")
+	expect(_listed() == ["vessel:9"], "search: %s" % [_listed()])
+	app.search_edit.text = ""
+	app.search_edit.text_changed.emit("")
+
+	_click_row("vessel:9", false)
+	expect(app.state.selected_id == "zz_moon", "the body of the vessel is not centred")
+	expect(_selected_rows() == ["vessel:9"], "selected rows: %s" % [_selected_rows()])
+	for wanted in ["Zz Barque", "ZZ-9", "Zz Quai"]:
+		expect(app.sheet_label.text.contains(wanted), "the sheet misses " + wanted)
+
+	app.filters.world.button_pressed = false
+	expect(_listed().size() == app.state.model.ids.size(), "hidden world rows are listed")
+	expect(app.state.selected_object == "vessel:9" and app.sheet_label.text.contains("ZZ-9"),
+			"hiding the world loses the selection")
+	app.filters.world.button_pressed = true
+
+	_click_row("zz_alpha", false)
+	expect(app.state.selected_object.is_empty() and not app.sheet_label.text.contains("ZZ-9"),
+			"selecting a body keeps the vessel sheet")
+	_hold_shift(true)
+	_click_row("station:2", true)
+	_hold_shift(false)
+	expect(app.state.measured_id == "zz_moon" and app.state.selected_id == "zz_alpha",
+			"measuring a station does not measure its body")
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	world_file = ""
+	return true
+
+
+# CSV-T05
+func test_world_markers() -> bool:
+	world_file = _write(_world_data())
+	await _open(_view_data())
+	var state: RefCounted = app.state
+	var shift := Vector2(state.settings.world_offset_px[0], state.settings.world_offset_px[1])
+	var row: float = state.settings.world_row_px
+	for step in [0, 1]:
+		var markers: Array = MapView.markers(state, SIZE)
+		var moon: Vector2 = _marker(markers, "zz_moon").position
+		for index in 3:
+			var key: String = ["station:2", "vessel:4", "vessel:9"][index]
+			var marker := _marker(markers, key)
+			expect(marker.position.is_equal_approx(moon + shift + Vector2(0, index * row)),
+					"%s does not follow its body" % key)
+			expect(MapView.pick(markers, marker.position) == key, "%s cannot be picked" % key)
+		for key in state.world.keys:
+			for other in markers:
+				var marker := _marker(markers, key)
+				expect(other.id == key or marker.position.distance_to(other.position)
+						>= (marker.diameter + other.diameter) / 2.0
+						or state.world.entries.get(other.id, {}).get("body", other.id)
+								!= state.world.entries[key].body,
+						"%s overlaps %s" % [key, other.id])
+		if step == 0:
+			state.step_date("month", 1)
+			state.zoom(3)
+	state.show_world = false
+	expect(MapView.markers(state, SIZE).all(func(marker: Dictionary) -> bool:
+		return not state.world.entries.has(marker.id)), "hidden world markers are drawn")
+	world_file = ""
+	return true
+
+
+func _world_refused(path: String, key: String, args: Dictionary) -> void:
+	world_file = path
+	await _open(_view_data())
+	var expected := texts.text(key, args)
+	expect(app.world_label.visible and app.world_label.text == expected,
+			"expected refusal: %s, found: %s" % [expected, app.world_label.text])
+	expect(app.state.world.keys.is_empty() and _listed().size() == app.state.model.ids.size(),
+			"a refused world export shows entries or loses bodies: " + key)
+
+
+## Two stations given out of order, two vessels at one of them.
+func _world_data() -> Dictionary:
+	return {
+		"version_format": 1,
+		"stations": [
+			{"id": 3, "nom": "Zz Depot", "corps": "zz_rock"},
+			{"id": 2, "nom": "Zz Quai", "corps": "zz_moon"},
+		],
+		"vaisseaux": [
+			{"id": 9, "nom": "Zz Barque", "immatriculation": "ZZ-9", "station": 2},
+			{"id": 4, "nom": "Zz Canot", "immatriculation": "ZZ-4", "station": 2},
+		],
+	}
+
+
 # --- Assertions and application ---
 
 func expect(condition: bool, message: String) -> void:
@@ -627,6 +763,8 @@ func _open_path(path: String) -> void:
 	_close()
 	app = load("res://main.tscn").instantiate()
 	app.export_path = path
+	app.world_path = world_file if not world_file.is_empty() \
+			else folder.get_current_dir().path_join("no_world.json")
 	root.add_child(app)
 	await process_frame
 	await process_frame

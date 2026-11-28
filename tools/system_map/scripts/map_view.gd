@@ -5,6 +5,7 @@ extends RefCounted
 ## view is ecliptic north (+z). No display node here.
 
 const Orbit := preload("res://scripts/orbit.gd")
+const World := preload("res://scripts/world.gd")
 
 
 static func camera(state: RefCounted, size: Vector2) -> Dictionary:
@@ -47,7 +48,8 @@ static func to_screen(view: Dictionary, point: PackedFloat64Array) -> PackedFloa
 		view.size.x / 2.0 + point[0] * scale, view.size.y / 2.0 - point[1] * scale])
 
 
-## Visible markers, front first: type priority, then identifier.
+## Visible markers, front first: stations and vessels, then bodies by type
+## priority and identifier.
 static func markers(state: RefCounted, size: Vector2) -> Array:
 	var view := camera(state, size)
 	var margin: float = state.settings.camera.screen_margin_px
@@ -77,7 +79,7 @@ static func markers(state: RefCounted, size: Vector2) -> Array:
 				"id": id, "type": type, "position": position, "diameter": diameter,
 				"name_shown": id == state.selected_id or (named and not covered),
 			})
-	return found
+	return World.markers(state, view, centre) + found
 
 
 ## Identifier of the front marker under the point, or an empty string.

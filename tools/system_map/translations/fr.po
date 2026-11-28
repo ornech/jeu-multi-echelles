@@ -55,7 +55,7 @@ msgid "type.asteroid"
 msgstr "astéroïde"
 
 msgid "ui.search"
-msgstr "Rechercher un corps"
+msgstr "Rechercher"
 
 msgid "ui.date"
 msgstr "Date (TDB)"
@@ -266,3 +266,51 @@ msgstr "Repère d'orbite inconnu pour {body} : {frame}"
 
 msgid "refusal.au_missing"
 msgstr "Constante au_m absente"
+
+msgid "filter.world"
+msgstr "stations et vaisseaux"
+
+msgid "format.station_row"
+msgstr "■ {name}"
+
+msgid "format.vessel_row"
+msgstr "     ▲ {name}"
+
+msgid "type.station"
+msgstr "station"
+
+msgid "type.vessel"
+msgstr "vaisseau à quai"
+
+msgid "label.registration"
+msgstr "immatriculation"
+
+msgid "label.station"
+msgstr "à quai"
+
+msgid "label.body"
+msgstr "corps"
+
+msgid "simplification.place_at_body_centre"
+msgstr "position de la station"
+
+msgid "value.place_at_body_centre"
+msgstr "au centre de son corps ; remplacée par la position au sol ou en orbite"
+
+msgid "refusal.world_unreadable"
+msgstr "Monde non affiché : fichier illisible ({path})."
+
+msgid "refusal.world_invalid_json"
+msgstr "Monde non affiché : JSON invalide à la ligne {line}."
+
+msgid "refusal.world_version"
+msgstr "Monde non affiché : version de format {version} non lue."
+
+msgid "refusal.world_field"
+msgstr "Monde non affiché : champ « {field} » invalide."
+
+msgid "refusal.world_unknown_body"
+msgstr "Monde non affiché : la station {station} cite le corps « {body} », absent de la carte."
+
+msgid "refusal.world_unknown_station"
+msgstr "Monde non affiché : le vaisseau {vessel} cite la station {station}, absente."
