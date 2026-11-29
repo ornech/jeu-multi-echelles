@@ -14,6 +14,7 @@ mod orbit_steps;
 mod population_steps;
 mod population_support;
 mod rendezvous_steps;
+mod resumption_steps;
 mod rules;
 mod supply_steps;
 
@@ -1070,9 +1071,10 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
 }
 
 /// Names of the features whose world starts at tick 0.
-const FROM_TIME_ZERO: [&str; 4] = [
+const FROM_TIME_ZERO: [&str; 5] = [
     "Appels de détresse",
     "Rendez-vous",
+    "Reprise de vol et remorquage",
     "Service de ravitaillement",
     "Vol et carburant",
 ];

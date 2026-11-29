@@ -394,6 +394,32 @@ impl Space {
         trajectory::solve(motion(start, departure_ms)?, arrival, acceleration_mm_s2)
     }
 
+    /// The trajectory from a vessel drifting around the central body of `near` to where a
+    /// place will be, at its velocity (specs/noyau/reprise-et-remorquage.md, section 3.3).
+    pub(crate) fn departure(
+        &self,
+        near: (EntityId, Option<EntityKind>),
+        from: Motion,
+        to: (EntityId, Option<EntityKind>),
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+    ) -> Result<Trajectory, SpaceError> {
+        check_time(departure_ms)?;
+        let first = self.attached(near.0, near.1)?;
+        let second = self.attached(to.0, to.1)?;
+        let ((center, _), (other, end)) = (self.frame(first)?, self.frame(second)?);
+        if center != other {
+            return Err(SpaceError::DifferentCenter);
+        }
+        let arrival = |duration_ms| {
+            let arrival_ms = departure_ms
+                .checked_add(duration_ms)
+                .ok_or(SpaceError::Overflow)?;
+            motion(end, arrival_ms)
+        };
+        trajectory::solve(from, arrival, acceleration_mm_s2)
+    }
+
     pub(crate) fn estimate(
         &self,
         from: (EntityId, Option<EntityKind>),

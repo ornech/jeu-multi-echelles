@@ -65,6 +65,9 @@ pub fn flight_types() -> Vec<FactTypeDefinition> {
         "vessel.engine.cut",
         "vessel.rendezvous.programmed",
         "vessel.rendezvous.completed",
+        "vessel.resumption.programmed",
+        "vessel.fuel.transferred",
+        "vessel.tow.programmed",
     ]
     .iter()
     .map(|name| fact_type(name))

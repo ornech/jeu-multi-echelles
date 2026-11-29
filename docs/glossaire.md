@@ -742,6 +742,18 @@ Statut : provisoire, introduits avec `specs/noyau/rendez-vous.md`.
 | à couple (état d'un vaisseau qui accompagne la cible qu'il a rejointe) | `alongside` |
 | cible (vaisseau qu'un rendez-vous vise) | `target` |
 
+## Reprise de vol et remorquage
+
+Statut : provisoire, introduits avec `specs/noyau/reprise-et-remorquage.md`.
+
+| Français | Anglais |
+| --- | --- |
+| reprise de vol (départ d'un vaisseau à la dérive ou à couple vers une station) | `resumption` |
+| transfert de carburant (d'un vaisseau à couple vers sa cible) | `fuel transfer` |
+| remorquage (vol d'un vaisseau qui en entraîne un autre) | `tow` |
+| remorqueur | `tug` |
+| remorqué (état d'un vaisseau entraîné par un remorqueur) | `towed` |
+
 ## Population
 
 Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.

@@ -193,3 +193,16 @@ Définies dans `crates/kernel/tests/rendezvous_steps/mod.rs`, avec les étapes d
 | `V est à couple de C` | requête `vessel_state` |
 | `la fin du rendez-vous de V avec C est enregistrée au tick T` | l'unique `vessel.rendezvous.completed` de V |
 | `la coupure est refusée` / `le rendez-vous est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes de la reprise et du remorquage (`reprise_et_remorquage.feature`)
+
+Définies dans `crates/kernel/tests/resumption_steps/mod.rs`, avec les étapes du vol, du carburant et du rendez-vous. La fonctionnalité part du temps 0.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `la reprise de vol de V vers S à A mm/s² programmée` / `est programmée` | `vessel.resumption.programmed`, accepté ou accepté ou refusé |
+| `Q kg de carburant transférés de D à R` / `sont transférés` | `vessel.fuel.transferred`, accepté ou accepté ou refusé |
+| `le remorquage de C par R vers S à A mm/s² programmé` / `est programmé` | `vessel.tow.programmed`, accepté ou accepté ou refusé |
+| `V vole vers S` | requête `vessel_state`, quelle que soit l'origine |
+| `V est remorqué par R` | requête `vessel_state` |
+| `la reprise est refusée` / `le transfert` / `le remorquage est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |

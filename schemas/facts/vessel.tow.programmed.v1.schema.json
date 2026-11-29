@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.tow.programmed.v1.schema.json",
+  "title": "vessel.tow.programmed",
+  "description": "A vessel alongside another tows it to a station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "towed",
+    "destination",
+    "acceleration"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the tug."
+    },
+    "towed": {
+      "type": "integer",
+      "description": "Entity identifier of the towed vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Acceleration of the flight, in mm/s^2."
+    }
+  }
+}

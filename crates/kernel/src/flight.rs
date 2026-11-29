@@ -5,6 +5,7 @@
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
+use alloc::vec::Vec;
 
 use serde::Serialize;
 
@@ -28,6 +29,9 @@ pub(crate) const DOCKING_COMPLETED: &str = "vessel.docking.completed";
 const ENGINE_CUT: &str = "vessel.engine.cut";
 const RENDEZVOUS_PROGRAMMED: &str = "vessel.rendezvous.programmed";
 const RENDEZVOUS_COMPLETED: &str = "vessel.rendezvous.completed";
+const RESUMPTION_PROGRAMMED: &str = "vessel.resumption.programmed";
+const FUEL_TRANSFERRED: &str = "vessel.fuel.transferred";
+const TOW_PROGRAMMED: &str = "vessel.tow.programmed";
 const VERSION: u32 = 1;
 
 /// The unit of the tanks, the reasons that move fuel and the properties read on a vessel: a
@@ -64,6 +68,10 @@ pub enum FlightError {
     NotMooredHere,
     NotFlying,
     TargetNotAdrift,
+    NotAdrift,
+    NotAlongside,
+    /// A vessel is flying toward this one.
+    Awaited,
     EmptyTank,
     LimitUndefined,
     BadAcceleration,
@@ -80,7 +88,8 @@ pub enum FlightError {
 }
 
 impl FlightError {
-    /// Refusal code of section 3.9, and of section 3.6 of the rendezvous.
+    /// Refusal code of section 3.9, and of the refusals of the rendezvous and of the
+    /// resumption.
     pub fn code(self) -> &'static str {
         match self {
             Self::LimitExists => "flight_limit_exists",
@@ -94,6 +103,9 @@ impl FlightError {
             Self::NotMooredHere => "flight_not_moored_here",
             Self::NotFlying => "flight_not_flying",
             Self::TargetNotAdrift => "flight_target_not_adrift",
+            Self::NotAdrift => "flight_not_adrift",
+            Self::NotAlongside => "flight_not_alongside",
+            Self::Awaited => "flight_awaited",
             Self::EmptyTank => "flight_empty_tank",
             Self::LimitUndefined => "flight_limit_undefined",
             Self::BadAcceleration => "flight_bad_acceleration",
@@ -138,6 +150,10 @@ pub enum VesselState {
     Alongside {
         target: EntityId,
     },
+    /// Taken along by a vessel in flight.
+    Towed {
+        tug: EntityId,
+    },
 }
 
 /// How a vessel in flight is getting on
@@ -174,6 +190,9 @@ struct Trip {
     /// The drift of that vessel, for a rendezvous.
     #[serde(skip_serializing_if = "Option::is_none")]
     target: Option<Drift>,
+    /// The vessel this flight takes along.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    towed: Option<EntityId>,
     departure_ms: i64,
     /// The whole trip, were the tank large enough.
     trajectory: Trajectory,
@@ -216,6 +235,10 @@ enum Course {
     Alongside {
         target: EntityId,
         drift: Drift,
+    },
+    /// Along with the flight of a tug.
+    Towed {
+        tug: EntityId,
     },
 }
 
@@ -287,7 +310,7 @@ impl Flight {
     }
 
     /// The fact types of the component, which a world with flights must define.
-    pub fn fact_types() -> [TypeRef; 9] {
+    pub fn fact_types() -> [TypeRef; 12] {
         [
             TANK_FILLED,
             REFUEL_COMPLETED,
@@ -298,6 +321,9 @@ impl Flight {
             ENGINE_CUT,
             RENDEZVOUS_PROGRAMMED,
             RENDEZVOUS_COMPLETED,
+            RESUMPTION_PROGRAMMED,
+            FUEL_TRANSFERRED,
+            TOW_PROGRAMMED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -364,6 +390,9 @@ impl Flight {
             DESTINATION_PROGRAMMED => self.plan(fact, around, tick, "").map(drop),
             ENGINE_CUT => self.cut(fact, around, tick).map(drop),
             RENDEZVOUS_PROGRAMMED => self.plan_rendezvous(fact, around, tick, "").map(drop),
+            RESUMPTION_PROGRAMMED => self.plan_resumption(fact, around, tick, "").map(drop),
+            FUEL_TRANSFERRED => self.check_transfer(fact, around).map(drop),
+            TOW_PROGRAMMED => self.plan_tow(fact, around, tick, "").map(drop),
             _ => Ok(()),
         }
     }
@@ -435,11 +464,12 @@ impl Flight {
         }
     }
 
-    /// The mass of a vessel, load and fuel included, and the acceleration its thrust gives
-    /// that mass.
+    /// The mass of a vessel, load and fuel included, and of what it pushes besides; and the
+    /// acceleration its thrust gives that mass.
     fn thrust_over_mass(
         &self,
         vessel: EntityId,
+        besides: i64,
         around: &Around,
     ) -> Result<(i64, i64), FlightError> {
         let cargo = around.cargo;
@@ -451,6 +481,7 @@ impl Flight {
         let mass = dry_mass
             .checked_add(cargo.load_of(vessel)?)
             .and_then(|mass| mass.checked_add(self.tank(vessel)))
+            .and_then(|mass| mass.checked_add(besides))
             .ok_or(FlightError::Overflow)?;
         let thrust = cargo.vessel_property(vessel, THRUST)?;
         // Thrust in newtons over mass in kilograms, in mm/s^2, rounded down.
@@ -470,7 +501,7 @@ impl Flight {
         let limit = self
             .max_acceleration_mm_s2
             .ok_or(FlightError::LimitUndefined)?;
-        Ok(self.thrust_over_mass(vessel, around)?.1.min(limit))
+        Ok(self.thrust_over_mass(vessel, 0, around)?.1.min(limit))
     }
 
     /// What the tank of a vessel can still receive.
@@ -528,6 +559,7 @@ impl Flight {
             origin,
             destination,
             target: None,
+            towed: None,
             departure_ms,
             trajectory,
             acceleration_mm_s2: acceleration,
@@ -548,13 +580,24 @@ impl Flight {
         acceleration: i64,
         around: &Around,
     ) -> Result<Burn, FlightError> {
+        self.burn_of(vessel, 0, acceleration, around)
+    }
+
+    /// The consumption of `vessel` when it also pushes `towed_mass`.
+    fn burn_of(
+        &self,
+        vessel: EntityId,
+        towed_mass: i64,
+        acceleration: i64,
+        around: &Around,
+    ) -> Result<Burn, FlightError> {
         let limit = self
             .max_acceleration_mm_s2
             .ok_or(FlightError::LimitUndefined)?;
         if acceleration <= 0 {
             return Err(FlightError::BadAcceleration);
         }
-        let (mass, pushed) = self.thrust_over_mass(vessel, around)?;
+        let (mass, pushed) = self.thrust_over_mass(vessel, towed_mass, around)?;
         if acceleration > pushed.min(limit) {
             return Err(FlightError::AccelerationTooHigh);
         }
@@ -605,6 +648,7 @@ impl Flight {
             origin,
             destination: target,
             target: Some(*drift),
+            towed: None,
             departure_ms,
             trajectory,
             acceleration_mm_s2: acceleration,
@@ -615,6 +659,135 @@ impl Flight {
             runs_dry: false,
         };
         trip.ended(&burn)
+    }
+
+    /// The drift a vessel leaves from: its own, or that of the vessel it is alongside.
+    fn drifting(&self, vessel: EntityId) -> Option<Drift> {
+        match self.courses.get(&vessel) {
+            Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => Some(*drift),
+            _ => None,
+        }
+    }
+
+    /// Whether a vessel is flying to join this one.
+    fn awaited(&self, vessel: EntityId) -> bool {
+        self.courses.values().any(|course| {
+            matches!(course, Course::Flying(trip)
+                if trip.target.is_some() && trip.destination == vessel)
+        })
+    }
+
+    /// The flight a resumption fact starts
+    /// (specs/noyau/reprise-et-remorquage.md, section 3.3).
+    fn plan_resumption(
+        &self,
+        fact: &DeclaredFact,
+        around: &Around,
+        tick: u64,
+        cause: &str,
+    ) -> Result<Trip, FlightError> {
+        let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        let drift = self.drifting(vessel).ok_or(FlightError::NotAdrift)?;
+        if self.awaited(vessel) {
+            return Err(FlightError::Awaited);
+        }
+        let burn = self.burn(vessel, field(fact, "acceleration")?, around)?;
+        self.leave(fact, drift, burn, around, tick, cause)
+    }
+
+    /// The flight of a tug a tow fact starts, with the vessel it takes along (section 3.5).
+    fn plan_tow(
+        &self,
+        fact: &DeclaredFact,
+        around: &Around,
+        tick: u64,
+        cause: &str,
+    ) -> Result<Trip, FlightError> {
+        let tug = Self::vessel(field(fact, "vessel_id")?, around)?;
+        let towed = Self::vessel(field(fact, "towed")?, around)?;
+        let drift = self.alongside(tug, towed)?;
+        if self.awaited(towed) {
+            return Err(FlightError::Awaited);
+        }
+        let (mass, _) = self.thrust_over_mass(towed, 0, around)?;
+        let burn = self.burn_of(tug, mass, field(fact, "acceleration")?, around)?;
+        let mut trip = self.leave(fact, drift, burn, around, tick, cause)?;
+        trip.towed = Some(towed);
+        Ok(trip)
+    }
+
+    /// The flight of the vessel of a fact, which leaves a drift for the station it names.
+    fn leave(
+        &self,
+        fact: &DeclaredFact,
+        drift: Drift,
+        burn: Burn,
+        around: &Around,
+        tick: u64,
+        cause: &str,
+    ) -> Result<Trip, FlightError> {
+        let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        if around.catalog.ledger_direction(BURN_REASON) != Some(LedgerDirection::Destruction) {
+            return Err(FlightError::UnknownReason);
+        }
+        let fuel = self.tank(vessel);
+        if fuel == 0 {
+            return Err(FlightError::EmptyTank);
+        }
+        let destination = entity(field(fact, "destination")?)
+            .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
+        let departure_ms = time_of(tick)?;
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let trajectory = around.space.departure(
+            place(drift.from),
+            drift.motion(departure_ms)?,
+            place(destination),
+            departure_ms,
+            burn.acceleration_mm_s2,
+        )?;
+        let trip = Trip {
+            cause: cause.to_string(),
+            origin: drift.from,
+            destination,
+            target: None,
+            towed: None,
+            departure_ms,
+            trajectory,
+            acceleration_mm_s2: burn.acceleration_mm_s2,
+            mass: burn.mass,
+            exhaust_m_s: burn.exhaust_m_s,
+            fuel,
+            end_ms: departure_ms,
+            runs_dry: false,
+        };
+        trip.ended(&burn)
+    }
+
+    /// The drift a vessel alongside `target` shares with it.
+    fn alongside(&self, vessel: EntityId, target: EntityId) -> Result<Drift, FlightError> {
+        match self.courses.get(&vessel) {
+            Some(Course::Alongside {
+                target: joined,
+                drift,
+            }) if *joined == target => Ok(*drift),
+            _ => Err(FlightError::NotAlongside),
+        }
+    }
+
+    /// The vessels and the quantity of a transfer fact (section 3.4).
+    fn check_transfer(
+        &self,
+        fact: &DeclaredFact,
+        around: &Around,
+    ) -> Result<(EntityId, EntityId, i64), FlightError> {
+        let giver = Self::vessel(field(fact, "vessel_id")?, around)?;
+        let receiver = Self::vessel(field(fact, "receiver")?, around)?;
+        self.alongside(giver, receiver)?;
+        let quantity = field(fact, "quantity")?;
+        if quantity < 1 || quantity > self.tank(giver) || quantity > self.room(receiver, around)? {
+            return Err(FlightError::BadQuantity);
+        }
+        Ok((giver, receiver, quantity))
     }
 
     /// What cutting the thrust of a vessel in flight does: the fuel its flight has burned,
@@ -730,21 +903,54 @@ impl Flight {
             ENGINE_CUT => {
                 let (_, burned, drift) = self.cut(declared, around, tick).ok()?;
                 self.destroy(vessel, burned);
-                self.adrift(vessel, drift);
+                self.stop(vessel, drift);
+            }
+            RESUMPTION_PROGRAMMED => {
+                let trip = self
+                    .plan_resumption(declared, around, tick, fact.id())
+                    .ok()?;
+                self.cast_off(&[vessel], trip.departure_ms);
+                self.destinations.insert(vessel, trip.destination);
+                self.start(vessel, trip, tick)?;
+            }
+            FUEL_TRANSFERRED => {
+                let (_, receiver, quantity) = self.check_transfer(declared, around).ok()?;
+                self.ledger
+                    .as_mut()?
+                    .transfer(UNIT, vessel, receiver, quantity.unsigned_abs())
+                    .expect("only accepted facts are recorded");
+            }
+            TOW_PROGRAMMED => {
+                let trip = self.plan_tow(declared, around, tick, fact.id()).ok()?;
+                let towed = trip.towed?;
+                self.cast_off(&[vessel, towed], trip.departure_ms);
+                self.destinations.remove(&towed);
+                self.destinations.insert(vessel, trip.destination);
+                self.since.insert(towed, trip.departure_ms);
+                self.courses.insert(towed, Course::Towed { tug: vessel });
+                self.start(vessel, trip, tick)?;
             }
             FLIGHT_ARRIVED => {
                 self.destroy(vessel, read("burned")?);
                 let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
                     return None;
                 };
-                let approach = Course::Approaching {
-                    station: trip.destination,
-                    cause: fact.id().to_string(),
-                    tick,
-                };
-                self.courses.insert(vessel, approach);
-                self.destinations.remove(&vessel);
-                self.since.insert(vessel, read("arrived_at")?);
+                let (station, towed) = (trip.destination, trip.towed);
+                let arrived_at = read("arrived_at")?;
+                // A towed vessel arrives with its tug, and docks in the same tick.
+                for arriving in [Some(vessel), towed].into_iter().flatten() {
+                    let approach = Course::Approaching {
+                        station,
+                        cause: fact.id().to_string(),
+                        tick,
+                    };
+                    self.courses.insert(arriving, approach);
+                    self.destinations.remove(&arriving);
+                    self.since.insert(arriving, arrived_at);
+                }
+                if let Some(towed) = towed {
+                    self.due.insert((tick, towed));
+                }
             }
             FLIGHT_EXHAUSTED => {
                 self.destroy(vessel, read("burned")?);
@@ -759,7 +965,7 @@ impl Flight {
                     velocity_x_mm_s: read("velocity_x")?,
                     velocity_y_mm_s: read("velocity_y")?,
                 };
-                self.adrift(vessel, drift);
+                self.stop(vessel, drift);
             }
             DOCKING_COMPLETED => {
                 let station = read("station").and_then(entity)?;
@@ -772,6 +978,36 @@ impl Flight {
             _ => {}
         }
         None
+    }
+
+    /// The thrust of a flight stops: the vessel drifts, and so does what it was towing.
+    fn stop(&mut self, vessel: EntityId, drift: Drift) {
+        if let Some(Course::Flying(trip)) = self.courses.get(&vessel)
+            && let Some(towed) = trip.towed
+        {
+            self.adrift(towed, drift);
+        }
+        self.adrift(vessel, drift);
+    }
+
+    /// Vessels leave at `time_ms`: any other vessel alongside one of them is left drifting.
+    fn cast_off(&mut self, leaving: &[EntityId], time_ms: i64) {
+        let left: Vec<(EntityId, Drift)> = self
+            .courses
+            .iter()
+            .filter_map(|(vessel, course)| match course {
+                Course::Alongside { target, drift }
+                    if leaving.contains(target) && !leaving.contains(vessel) =>
+                {
+                    Some((*vessel, *drift))
+                }
+                _ => None,
+            })
+            .collect();
+        for (vessel, drift) in left {
+            self.adrift(vessel, drift);
+            self.since.insert(vessel, time_ms);
+        }
     }
 
     fn adrift(&mut self, vessel: EntityId, drift: Drift) {
@@ -894,6 +1130,7 @@ impl Flight {
             }
             Some(Course::Adrift(_)) => VesselState::Adrift,
             Some(Course::Alongside { target, .. }) => VesselState::Alongside { target: *target },
+            Some(Course::Towed { tug }) => VesselState::Towed { tug: *tug },
             None => VesselState::Moored {
                 station: around
                     .entities
@@ -950,7 +1187,7 @@ impl Flight {
         around: &Around,
     ) -> Result<Option<FlightProgress>, FlightError> {
         let vessel = self.asked(vessel, time_ms, around)?;
-        let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
+        let Some(trip) = self.flown(vessel) else {
             return Ok(None);
         };
         let (position, velocity_mm_s) = trip.at(time_ms.min(trip.end_ms))?;
@@ -971,6 +1208,15 @@ impl Flight {
         }))
     }
 
+    /// The flight that moves a vessel: its own, or that of its tug.
+    fn flown(&self, vessel: EntityId) -> Option<&Trip> {
+        match self.courses.get(&vessel)? {
+            Course::Flying(trip) => Some(trip),
+            Course::Towed { tug } => self.flown(*tug),
+            _ => None,
+        }
+    }
+
     /// Where a vessel stands at `time_ms`, in the common plane.
     pub(crate) fn position(
         &self,
@@ -979,13 +1225,16 @@ impl Flight {
         around: &Around,
     ) -> Result<OrbitalPoint, FlightError> {
         let vessel = self.asked(vessel, time_ms, around)?;
+        if let Some(trip) = self.flown(vessel) {
+            return Ok(trip.at(time_ms.min(trip.end_ms))?.0);
+        }
         let station = match self.courses.get(&vessel) {
-            Some(Course::Flying(trip)) => return Ok(trip.at(time_ms.min(trip.end_ms))?.0),
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => {
                 return drift.at(time_ms);
             }
             Some(Course::Approaching { station, .. }) => *station,
-            None => around
+            // A vessel in flight or towed was answered above.
+            Some(Course::Flying(_) | Course::Towed { .. }) | None => around
                 .entities
                 .moored_at(vessel)
                 .ok_or(FlightError::NotMoored)?,

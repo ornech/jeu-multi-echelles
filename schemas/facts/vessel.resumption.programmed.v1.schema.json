@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.resumption.programmed.v1.schema.json",
+  "title": "vessel.resumption.programmed",
+  "description": "A drifting vessel leaves for a station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "destination",
+    "acceleration"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "destination": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Acceleration of the flight, in mm/s^2."
+    }
+  }
+}

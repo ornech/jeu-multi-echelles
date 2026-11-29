@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.fuel.transferred.v1.schema.json",
+  "title": "vessel.fuel.transferred",
+  "description": "A vessel alongside another gives it fuel.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "receiver",
+    "quantity"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the giving vessel."
+    },
+    "receiver": {
+      "type": "integer",
+      "description": "Entity identifier of the receiving vessel."
+    },
+    "quantity": {
+      "type": "integer",
+      "description": "Fuel transferred, in kilograms."
+    }
+  }
+}
