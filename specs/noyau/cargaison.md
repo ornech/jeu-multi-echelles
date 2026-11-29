@@ -41,7 +41,7 @@ Vue 12 du modèle de données, « cargaison » :
 
 Le contenu d'un caisson n'est pas une donnée de départ : il naît des faits et vit dans l'état du noyau. Tout caisson commence vide. Les schémas de table, la définition SQL et les contrôles du chargeur sont déduits de la vue comme pour les autres tables.
 
-Fichiers : `data/catalogue/propriete.json`, `data/catalogue/declarer.json`, `data/monde-reference/caisson.json`.
+Fichiers : `data/catalogue/propriete.json`, les fiches de module pour les valeurs déclarées (`specs/noyau/fiches-de-catalogue.md`), `data/monde-reference/caisson.json`.
 
 ### 3.2 Propriétés de départ
 

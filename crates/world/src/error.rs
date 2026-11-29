@@ -25,6 +25,8 @@ pub enum Cause {
     NotAnArray,
     /// The file name matches no table of its scope.
     UnknownTable,
+    /// The name of a sheet is not its identifier.
+    SheetNameMismatch,
     /// The row is not an object.
     RowNotAnObject,
     /// The row has a column the table does not have.
@@ -88,6 +90,7 @@ impl Cause {
             Cause::NotJson => "world.not_json",
             Cause::NotAnArray => "world.not_an_array",
             Cause::UnknownTable => "world.unknown_table",
+            Cause::SheetNameMismatch => "world.sheet_name_mismatch",
             Cause::RowNotAnObject => "world.row_not_an_object",
             Cause::UnknownColumn => "world.unknown_column",
             Cause::MissingMandatoryLink => "world.missing_mandatory_link",

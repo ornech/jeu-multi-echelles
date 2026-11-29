@@ -777,7 +777,6 @@ fn rs_t10_the_component_names_no_data_identifier() {
         "unite.json",
         "motif_comptable.json",
         "propriete.json",
-        "modele_d_equipement.json",
         "bien.json",
         "corps.json",
     ] {
@@ -789,6 +788,15 @@ fn rs_t10_the_component_names_no_data_identifier() {
             ids.push(row["id"].as_str().expect("an identifier").to_string());
         }
     }
+    // A module is a sheet, named by its identifier.
+    let sheets = std::fs::read_dir(root.join("../../data/catalogue/modules")).expect("modules");
+    let known = ids.len();
+    for entry in sheets {
+        let path = entry.expect("an entry").path();
+        let stem = path.file_stem().expect("a name");
+        ids.push(stem.to_string_lossy().into_owned());
+    }
+    assert!(ids.len() > known, "the guard must know the modules");
     let source = std::fs::read_to_string(root.join("src/supply.rs")).expect("readable source");
     let mut literals = 0;
     for line in source.lines() {

@@ -94,13 +94,14 @@ fn refusal(s: &Sources) -> LoadError {
     load_sources("r1", s).expect_err("the data must be refused")
 }
 
-fn assert_refused_at(s: &Sources, cause: Cause, file: &str, line: usize, column: &str) {
+/// A refusal names the sheet and the field (specs/noyau/fiches-de-catalogue.md, section 3.6).
+fn assert_refused_at(s: &Sources, cause: Cause, sheet: &str, field: &str) {
     let error = refusal(s);
     assert_eq!(error.cause, cause, "{error:?}");
     let at = error.location.expect("a location");
-    assert!(at.file.ends_with(file), "{}", at.file);
-    assert_eq!(at.line, Some(line));
-    assert_eq!(at.column.as_deref(), Some(column));
+    assert!(at.file.ends_with(sheet), "{}", at.file);
+    assert_eq!(at.line, None);
+    assert_eq!(at.column.as_deref(), Some(field));
 }
 
 /// CG-T11: a value without status. A property carries none (view 12).
@@ -112,7 +113,8 @@ fn cg_t11_a_value_without_status_is_refused() {
         .expect("a row")
         .remove("statut");
     let cause = Cause::ValueWithoutStatusOrSource;
-    assert_refused_at(&s, cause, "declarer.json", 1, "statut");
+    // The first value is that of the first sheet: the mass of `airlock_control`.
+    assert_refused_at(&s, cause, "modules/airlock_control.json", "statut");
 }
 
 /// CG-T11: a decimal value.
@@ -120,7 +122,8 @@ fn cg_t11_a_value_without_status_is_refused() {
 fn cg_t11_a_decimal_value_is_refused() {
     let mut s = sources();
     rows(&mut s, "declarer")[0]["valeur"] = json!(15_000.5);
-    assert_refused_at(&s, Cause::SchemaViolation, "declarer.json", 1, "valeur");
+    let sheet = "modules/airlock_control.json";
+    assert_refused_at(&s, Cause::SchemaViolation, sheet, "proprietes/mass");
 }
 
 /// CG-T11: a module that lacks a required property.
@@ -133,10 +136,9 @@ fn cg_t11_a_module_without_a_required_property_is_refused() {
         &[("modele_d_equipement", "antenna"), ("propriete", "mass")],
     );
     rows(&mut s, "declarer").remove(at);
-    let line = 1 + position(&mut s, "modele_d_equipement", &[("id", "antenna")]);
     let cause = Cause::RequiredPropertyMissing;
     assert_eq!(cause.id(), "world.required_property_missing");
-    assert_refused_at(&s, cause, "modele_d_equipement.json", line, "id");
+    assert_refused_at(&s, cause, "modules/antenna.json", "id");
 }
 
 /// CG-T11: an unknown aggregation.

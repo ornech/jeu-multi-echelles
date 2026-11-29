@@ -1,0 +1,13 @@
+{
+  "id": "antenna",
+  "designation": "equipment.antenna",
+  "categorie_de_systeme": "sensors_comms",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "calibrated_module_values",
+  "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
+  "proprietes": {
+    "mass": 500
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "id": "light_freighter",
+  "designation": "vessel_type.light_freighter",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "systemes": [
+    "propulsion",
+    "power",
+    "heat_rejection",
+    "life_support",
+    "structure_armor",
+    "sensors_comms",
+    "navigation",
+    "cargo",
+    "medical",
+    "security"
+  ],
+  "modules": [
+    { "module": "fusion_reactor", "quantite": 1 },
+    { "module": "thruster", "quantite": 2 },
+    { "module": "fuel_tank", "quantite": 1 },
+    { "module": "generator", "quantite": 1 },
+    { "module": "radiator", "quantite": 1 },
+    { "module": "recycler", "quantite": 1 },
+    { "module": "hull", "quantite": 1 },
+    { "module": "antenna", "quantite": 1 },
+    { "module": "flight_computer", "quantite": 1 },
+    { "module": "hold", "quantite": 1 },
+    { "module": "infirmary", "quantite": 1 },
+    { "module": "airlock_control", "quantite": 1 }
+  ]
+}

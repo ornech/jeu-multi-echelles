@@ -455,9 +455,22 @@ fn cg_t10_no_property_nor_model_of_the_game_catalogue_is_a_literal_of_the_kernel
             .map(|row| row["id"].as_str().expect("an identifier").to_string())
             .collect()
     };
+    let module_sheets = || -> Vec<String> {
+        let directory = root.join("../../data/catalogue/modules");
+        let ids: Vec<String> = std::fs::read_dir(directory)
+            .expect("the module sheets")
+            .map(|entry| {
+                let path = entry.expect("an entry").path();
+                let stem = path.file_stem().expect("a name");
+                stem.to_string_lossy().into_owned()
+            })
+            .collect();
+        assert!(!ids.is_empty(), "the guard must know the modules");
+        ids
+    };
     let mut ids = identifiers("propriete.json");
     assert!(ids.len() >= 6, "the guard must know the properties");
-    ids.extend(identifiers("modele_d_equipement.json"));
+    ids.extend(module_sheets());
     ids.retain(|id| {
         id != SLOTS && id != CAPACITY && !market_support::FLIGHT_CONVENTION.contains(&id.as_str())
     });

@@ -59,7 +59,7 @@ Le journal rejoué redonne le catalogue à chaque tick.
 Provisoires, marquées **[fiction R5]** : elles reprennent la recette qu'avait `registry.rs` avant la migration (`light_freighter`, 10 systèmes, 12 composants ; catégories navigation, avarie, cargaison, quart ; protocole `vessel.departure.occurred` → navigation, message `decollage`, paramètres `base` et `tick`) et ne se lisent pas comme règle de jeu (`docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, R5).
 
 - **Modèle de robot** : « Valdrik M1 » **[inventé, aucun nom existant ; à remplacer par JF]**, version 1, avec le protocole ci-dessus.
-- Le détail ligne à ligne (systèmes prévus, modèles d'équipement, états initiaux) sera lu dans `data/catalogue/` ; il n'est pas recopié ici (un fait à un seul endroit).
+- Le détail ligne à ligne (systèmes prévus, modèles d'équipement, états initiaux) sera lu dans `data/catalogue/` ; il n'est pas recopié ici (un fait à un seul endroit). Les modules et les types de vaisseau y sont décrits chacun dans une fiche (`specs/noyau/fiches-de-catalogue.md`).
 
 ## 6. Ordre de chargement et garde
 

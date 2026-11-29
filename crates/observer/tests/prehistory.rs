@@ -25,8 +25,9 @@ const TICK_MS: u64 = 60_000;
 const FIRST: i64 = 1;
 const COLONY: i64 = 42;
 const SECOND: i64 = 900;
-const DATA_DIRECTORIES: [&str; 6] = [
+const DATA_DIRECTORIES: [&str; 7] = [
     "data/catalogue",
+    "schemas/fiches",
     "data/monde-reference",
     "schemas/tables",
     "schemas/parametres",
@@ -579,14 +580,23 @@ fn ph_t05_each_refusal_leaves_the_output_as_it_was() {
 /// Every text value of the data rows under a key that names something of the world.
 fn identifiers() -> BTreeSet<String> {
     let mut found = BTreeSet::new();
-    for directory in ["data/catalogue", "data/monde-reference"] {
+    for directory in [
+        "data/catalogue",
+        "data/catalogue/modules",
+        "data/catalogue/classes-de-vaisseau",
+        "data/monde-reference",
+    ] {
         for entry in std::fs::read_dir(repository().join(directory)).expect("data") {
             let path = entry.expect("an entry").path();
             if path.extension().is_none_or(|e| e != "json") {
                 continue;
             }
             let text = std::fs::read_to_string(&path).expect("a data file");
-            let rows: Vec<Value> = serde_json::from_str(&text).expect("JSON rows");
+            // A table is an array of rows, a sheet a single object.
+            let rows = match serde_json::from_str(&text).expect("JSON") {
+                Value::Array(rows) => rows,
+                sheet => vec![sheet],
+            };
             for row in rows {
                 for key in ["id", "nom", "designation"] {
                     found.extend(row[key].as_str().map(str::to_owned));

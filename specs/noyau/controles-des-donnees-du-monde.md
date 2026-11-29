@@ -37,7 +37,7 @@ Hors périmètre : charger les données aujourd'hui ignorées ; le sens de l'ass
 
 ### 3.1 Contraintes
 
-Chaque contrainte est déclarée une seule fois, dans `tools/build_table_schemas.py`, qui l'écrit dans les schémas de table. Le chargeur et `tools/build_world_sql.py` la lisent là. La validation JSON Schema des lignes l'ignore.
+Chaque contrainte est déclarée une seule fois, dans `tools/build_table_schemas.py`, qui l'écrit dans les schémas de table. Le chargeur et `tools/build_world_sql.py` la lisent là. La validation JSON Schema des lignes l'ignore. Les lignes tirées des fiches de catalogue sont contrôlées comme les autres ; leur refus désigne la fiche et le champ (`specs/noyau/fiches-de-catalogue.md`, section 3.6).
 
 **Colonnes obligatoires.**
 

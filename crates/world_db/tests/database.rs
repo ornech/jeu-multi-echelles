@@ -66,8 +66,8 @@ fn code<T: std::fmt::Debug>(result: Result<T, DbError>) -> &'static str {
     result.expect_err("a refusal").code()
 }
 
-// WD-T01 (WD-I1), ML-T04 (ML-I2) and CH-T04: the database and the files give the same fact
-// log, at the start and after the same advance.
+// WD-T01 (WD-I1), ML-T04 (ML-I2), CH-T04 and FC-T10: the database and the files, sheets
+// included, give the same fact log, at the start and after the same advance.
 #[test]
 #[ignore = "needs the PostgreSQL test database"]
 fn the_database_gives_the_same_facts_as_the_files() {

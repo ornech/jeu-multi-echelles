@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fiche de classe de vaisseau",
+  "description": "Une classe de vaisseau, data/catalogue/classes-de-vaisseau/<id>.json (specs/noyau/fiches-de-catalogue.md). Écrit à la main.",
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "#/$defs/texte" },
+    "designation": { "$ref": "#/$defs/texte" },
+    "statut": { "$ref": "#/$defs/texte" },
+    "source": { "$ref": "#/$defs/texte" },
+    "provisoire": { "$ref": "#/$defs/texte" },
+    "remplace_par": { "$ref": "#/$defs/texte" },
+    "systemes": { "type": "array", "items": { "$ref": "#/$defs/texte" } },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "module": { "$ref": "#/$defs/texte" },
+          "quantite": { "type": "integer", "minimum": 0 },
+          "statut": { "$ref": "#/$defs/texte" },
+          "source": { "$ref": "#/$defs/texte" },
+          "provisoire": { "$ref": "#/$defs/texte" },
+          "remplace_par": { "$ref": "#/$defs/texte" }
+        },
+        "required": ["module", "quantite"],
+        "dependentRequired": {
+          "statut": ["source"],
+          "source": ["statut"],
+          "provisoire": ["remplace_par"],
+          "remplace_par": ["provisoire"]
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["id", "designation", "systemes", "modules"],
+  "dependentRequired": { "provisoire": ["remplace_par"], "remplace_par": ["provisoire"] },
+  "additionalProperties": false,
+  "$defs": {
+    "texte": { "type": "string", "minLength": 1 }
+  }
+}

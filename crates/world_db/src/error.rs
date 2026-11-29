@@ -21,9 +21,7 @@ pub enum DbError {
         table: String,
     },
     ValueOutOfRange {
-        file: String,
-        line: usize,
-        column: String,
+        at: world::Location,
     },
     /// The server refused a statement; only its SQLSTATE is kept.
     QueryFailed {
@@ -31,6 +29,19 @@ pub enum DbError {
     },
     /// A refusal of the loader, on the files or on the rows of the database.
     Load(world::LoadError),
+}
+
+/// A place in the data: file, then line and column when known, joined by `:`.
+fn place(at: &world::Location) -> String {
+    let mut text = at.file.clone();
+    for part in [at.line.map(|l| l.to_string()), at.column.clone()]
+        .into_iter()
+        .flatten()
+    {
+        text.push(':');
+        text.push_str(&part);
+    }
+    text
 }
 
 impl DbError {
@@ -55,23 +66,9 @@ impl DbError {
             DbError::ConfigInvalid { key } => key.clone().unwrap_or_default(),
             DbError::RemoteHost { host } => host.clone(),
             DbError::WorldIncomplete { table } => table.clone(),
-            DbError::ValueOutOfRange { file, line, column } => format!("{file}:{line}:{column}"),
+            DbError::ValueOutOfRange { at } => place(at),
             DbError::QueryFailed { sqlstate } => sqlstate.clone().unwrap_or_default(),
-            DbError::Load(error) => error
-                .location
-                .as_ref()
-                .map(|at| {
-                    let mut text = at.file.clone();
-                    for part in [at.line.map(|l| l.to_string()), at.column.clone()]
-                        .into_iter()
-                        .flatten()
-                    {
-                        text.push(':');
-                        text.push_str(&part);
-                    }
-                    text
-                })
-                .unwrap_or_default(),
+            DbError::Load(error) => error.location.as_ref().map(place).unwrap_or_default(),
             DbError::Unreachable | DbError::WorldMissing => String::new(),
         }
     }

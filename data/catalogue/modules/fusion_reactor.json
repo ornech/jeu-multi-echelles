@@ -1,0 +1,13 @@
+{
+  "id": "fusion_reactor",
+  "designation": "equipment.fusion_reactor",
+  "categorie_de_systeme": "propulsion",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "calibrated_module_values",
+  "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
+  "proprietes": {
+    "mass": 15000
+  }
+}

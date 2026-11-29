@@ -1,0 +1,14 @@
+{
+  "id": "fuel_tank",
+  "designation": "equipment.fuel_tank",
+  "categorie_de_systeme": "propulsion",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "calibrated_module_values",
+  "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
+  "proprietes": {
+    "fuel_capacity": 24000,
+    "mass": 2000
+  }
+}

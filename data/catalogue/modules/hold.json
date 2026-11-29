@@ -1,0 +1,19 @@
+{
+  "id": "hold",
+  "designation": "equipment.hold",
+  "categorie_de_systeme": "cargo",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "calibrated_module_values",
+  "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
+  "proprietes": {
+    "container_capacity": 10000,
+    "container_slots": 4,
+    "mass": {
+      "valeur": 3500,
+      "provisoire": "calibrated_module_values, container_mass_in_hold",
+      "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue ; la masse de chaque caisson"
+    }
+  }
+}

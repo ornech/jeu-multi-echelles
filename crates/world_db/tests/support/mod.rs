@@ -5,8 +5,11 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-const DATA_DIRECTORIES: [&str; 8] = [
+const DATA_DIRECTORIES: [&str; 11] = [
     "data/catalogue",
+    "data/catalogue/modules",
+    "data/catalogue/classes-de-vaisseau",
+    "schemas/fiches",
     "data/monde-reference",
     "data/monde-reference/parametres",
     "schemas/tables",

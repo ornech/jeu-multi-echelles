@@ -382,6 +382,10 @@ fn check_required_properties(src: &Sources) -> Result<(), LoadError> {
 
 /// Checks every table of the sources.
 pub fn validate(src: &Sources) -> Result<(), LoadError> {
+    check_tables(src).map_err(|e| src.locate(e))
+}
+
+fn check_tables(src: &Sources) -> Result<(), LoadError> {
     let index = build_index(src)?;
     for tables in [&src.catalogue, &src.world] {
         for (name, t) in tables {

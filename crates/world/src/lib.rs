@@ -15,6 +15,7 @@ mod notices;
 mod population;
 mod rescue;
 mod retention;
+mod sheets;
 mod sources;
 mod supply;
 mod time;
@@ -27,6 +28,7 @@ pub use error::{Cause, LoadError, Location};
 pub use facts::build_facts;
 pub use notices::{Notice, notices};
 pub use retention::{KeptSort, RetentionParameters, check_retention};
+pub use sheets::{RowOrigin, sheet_directories};
 pub use sources::{
     Definitions, Layout, Sources, Table, TextFile, read_definitions, read_schemas, read_sources,
 };
@@ -43,7 +45,7 @@ pub fn load_sources(region: &str, sources: &Sources) -> Result<Kernel, LoadError
     let facts = build_facts(sources)?;
     let kernel =
         Kernel::from_genesis(region, facts).map_err(|e| LoadError::new(Cause::Genesis(e)))?;
-    constraints::check(sources)?;
+    constraints::check(sources).map_err(|e| sources.locate(e))?;
     Ok(kernel)
 }
 

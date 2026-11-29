@@ -1,0 +1,13 @@
+{
+  "id": "infirmary",
+  "designation": "equipment.infirmary",
+  "categorie_de_systeme": "medical",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "calibrated_module_values",
+  "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
+  "proprietes": {
+    "mass": 1500
+  }
+}

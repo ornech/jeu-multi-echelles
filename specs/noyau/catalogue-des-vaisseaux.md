@@ -30,7 +30,7 @@ Le vaisseau est composé en **deux niveaux fixes** : vaisseau → système → m
 2. Un type **composé** liste des parties : un type partie et une quantité entière. Pour un vaisseau, les parties sont les systèmes prévus, qui portent eux-mêmes des modules.
 3. Une **propriété déclarée** a : un nom, une unité, un entier ou une virgule fixe (jamais un flottant), un statut obligatoire, une source facultative.
 4. Une **propriété calculée** déclare une seule fonction d'agrégation sur ses parties : somme, minimum ou maximum. Poussée totale = somme des poussées des modules de propulsion ; masse à vide = somme des masses. La valeur est recalculée à la lecture à partir des parties.
-5. Un type, une propriété ou une partie entre dans le monde par un **fait de définition** (voir `catalogue-du-monde.md`, section 4) ; le noyau ne lit aucun fichier. Le format et le stockage restent à décider par JF.
+5. Un type, une propriété ou une partie entre dans le monde par un **fait de définition** (voir `catalogue-du-monde.md`, section 4) ; le noyau ne lit aucun fichier. Les modules et les types de vaisseau sont décrits par des fiches (`specs/noyau/fiches-de-catalogue.md`) ; le format et le stockage des autres définitions restent à décider par JF.
 
 ## 4. Ce que le catalogue des vaisseaux dit
 

@@ -413,6 +413,10 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
 /// (specs/noyau/marche-au-lancement.md, section 3.2, and specs/noyau/cohortes.md,
 /// section 3.3).
 pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    facts(src).map_err(|e| src.locate(e))
+}
+
+fn facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     // The reason of the genesis facts is the first one the catalogue marks as
     // admitted at genesis (never chosen by its name).
     let mut reason = None;

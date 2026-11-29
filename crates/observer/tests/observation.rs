@@ -18,8 +18,9 @@ const WEEK: u64 = 10_080;
 const STATION: u64 = 1;
 const TEXTILE: u64 = 1;
 const SUGAR: u64 = 2;
-const DATA_DIRECTORIES: [&str; 6] = [
+const DATA_DIRECTORIES: [&str; 7] = [
     "data/catalogue",
+    "schemas/fiches",
     "data/monde-reference",
     "schemas/tables",
     "schemas/parametres",

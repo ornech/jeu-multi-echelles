@@ -6,14 +6,17 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::error::{Cause, LoadError};
+use crate::error::{Cause, LoadError, Location};
 use crate::retention::{RetentionParameters, read_retention};
+use crate::sheets::{self, RowOrigin, SHEET_TABLES};
 
 /// The directories the loader reads.
 #[derive(Clone, Debug)]
 pub struct Layout {
     pub schemas: PathBuf,
     pub catalogue: PathBuf,
+    /// Directory of the hand-written schemas of the catalogue sheets.
+    pub sheet_schemas: PathBuf,
     pub world: PathBuf,
     /// Directory of the world parameters (not tables): `temps.json`, `conservation.json`.
     pub parameters: PathBuf,
@@ -31,6 +34,7 @@ impl Layout {
         Layout {
             schemas: root.join("schemas/tables"),
             catalogue: root.join("data/catalogue"),
+            sheet_schemas: root.join("schemas/fiches"),
             world: root.join("data/monde-reference"),
             parameters: root.join("data/monde-reference/parametres"),
             parameter_schemas: root.join("schemas/parametres"),
@@ -72,10 +76,34 @@ pub struct Definitions {
 pub struct Sources {
     pub schemas: BTreeMap<String, Value>,
     pub catalogue: BTreeMap<String, Table>,
+    /// Where each row taken from a sheet was written, by table name, in the order of the rows.
+    pub origins: BTreeMap<String, Vec<RowOrigin>>,
     pub world: BTreeMap<String, Table>,
     pub definitions: Definitions,
     /// Which facts are kept and for how long; `None`: the world never deletes a fact.
     pub retention: Option<RetentionParameters>,
+}
+
+impl Sources {
+    /// The place to report for `at`: the sheet and the field for a row taken from a sheet,
+    /// `at` itself for any other.
+    pub fn place(&self, mut at: Location) -> Location {
+        if let Some(line) = at.line
+            && let Some((name, _)) = self.catalogue.iter().find(|(_, t)| t.file == at.file)
+            && let Some(origin) = self.origins.get(name).and_then(|rows| rows.get(line - 1))
+        {
+            at.file.clone_from(&origin.file);
+            at.line = None;
+            at.column = at.column.map(|c| origin.field(&c).to_string());
+        }
+        at
+    }
+
+    /// The refusal `error`, at the place to report.
+    pub(crate) fn locate(&self, mut error: LoadError) -> LoadError {
+        error.location = error.location.map(|at| self.place(at));
+        error
+    }
 }
 
 pub(crate) fn read_json(path: &Path) -> Result<Value, LoadError> {
@@ -133,7 +161,7 @@ fn files(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, LoadError> {
     Ok(files)
 }
 
-fn json_files(dir: &Path) -> Result<Vec<PathBuf>, LoadError> {
+pub(crate) fn json_files(dir: &Path) -> Result<Vec<PathBuf>, LoadError> {
     files(dir, "json")
 }
 
@@ -184,9 +212,11 @@ fn read_tables(
     for path in json_files(dir)? {
         let name = table_name(&path);
         let file = path.display().to_string();
-        let in_scope = schemas
-            .get(&name)
-            .is_some_and(|s| s["x-scope"].as_str() == Some(scope));
+        // A table the sheets give has no file of its own.
+        let in_scope = !SHEET_TABLES.contains(&name.as_str())
+            && schemas
+                .get(&name)
+                .is_some_and(|s| s["x-scope"].as_str() == Some(scope));
         if !in_scope {
             return Err(LoadError::at(Cause::UnknownTable, &file, None, None));
         }
@@ -215,8 +245,12 @@ pub fn read_schemas(layout: &Layout) -> Result<BTreeMap<String, Value>, LoadErro
 /// Reads the schemas, then the catalogue, the world, the rules and the fact types.
 pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
     let schemas = read_schemas(layout)?;
+    let mut catalogue = read_tables(&layout.catalogue, "catalogue", &schemas)?;
+    let sheets = sheets::read(layout)?;
+    catalogue.extend(sheets.tables);
     Ok(Sources {
-        catalogue: read_tables(&layout.catalogue, "catalogue", &schemas)?,
+        catalogue,
+        origins: sheets.origins,
         world: read_tables(&layout.world, "world", &schemas)?,
         definitions: read_definitions(layout)?,
         retention: read_retention(layout)?,

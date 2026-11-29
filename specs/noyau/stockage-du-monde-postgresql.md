@@ -59,7 +59,7 @@ Commande : `cargo run -p world_db -- import --data <racine> [--pg-config <fichie
 
 La base est entièrement dérivée : l'import la reconstruit sans condition. Aucune autre commande n'écrit dans la base. L'import et `check` écrivent aussi les signalements de données non chargées (`specs/noyau/controles-des-donnees-du-monde.md`, section 3.4).
 
-`cargo run -p world_db -- check --data <racine>` compare les empreintes de la base à celles des fichiers, définition des tables (`schemas/sql/monde.sql`) comprise (choix de JF du 2026-11-27), et sort en erreur en nommant les fichiers ajoutés, retirés ou modifiés.
+`cargo run -p world_db -- check --data <racine>` compare les empreintes de la base à celles des fichiers, fiches de catalogue (`specs/noyau/fiches-de-catalogue.md`) et définition des tables (`schemas/sql/monde.sql`) comprises (choix de JF du 2026-11-27 pour la définition), et sort en erreur en nommant les fichiers ajoutés, retirés ou modifiés.
 
 ### 3.3 Lecture au lancement
 

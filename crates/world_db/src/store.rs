@@ -5,7 +5,7 @@ use std::path::Path;
 
 use postgres::{Client, IsolationLevel, Transaction};
 use serde_json::Value;
-use world::{Cause, Layout, LoadError, Notice, Sources, Table};
+use world::{Cause, Layout, LoadError, Location, Notice, Sources, Table};
 
 use crate::config::PgConfig;
 use crate::error::DbError;
@@ -49,11 +49,13 @@ fn check_range(sources: &Sources) -> Result<(), DbError> {
                     .is_some_and(|number| i64::try_from(number).is_err())
             });
             if let Some((column, _)) = too_large {
-                return Err(DbError::ValueOutOfRange {
+                // The place of the sheet for a row taken from one.
+                let at = sources.place(Location {
                     file: table.file.clone(),
-                    line: index + 1,
-                    column: column.clone(),
+                    line: Some(index + 1),
+                    column: Some(column.clone()),
                 });
+                return Err(DbError::ValueOutOfRange { at });
             }
         }
     }
@@ -237,6 +239,8 @@ pub fn read(config: &PgConfig, root: &Path) -> Result<WorldData, DbError> {
             world: world_tables,
             definitions,
             retention,
+            // The database holds the rows of the sheets, not the sheets.
+            origins: BTreeMap::new(),
         },
         time,
     })
@@ -294,5 +298,22 @@ mod tests {
         let error = check_range(&sources(i64::MAX as u64 + 1)).expect_err("too large");
         assert_eq!(error.code(), "value_out_of_range");
         assert_eq!(error.location(), "lieu.json:2:id");
+    }
+
+    // Catalogue sheets, section 3.6: for a row taken from a sheet, the place is the sheet's.
+    #[test]
+    fn an_integer_beyond_bigint_in_a_sheet_names_the_sheet() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut sources = world::read_sources(&Layout::under(&root)).expect("the files");
+        let declared = sources.catalogue.get_mut("declarer").expect("a table");
+        declared.rows[0]["valeur"] = json!(u64::MAX);
+        let error = check_range(&sources).expect_err("too large");
+        assert!(
+            error
+                .location()
+                .ends_with("modules/airlock_control.json:proprietes/mass"),
+            "{}",
+            error.location()
+        );
     }
 }

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Fiche de module",
+  "description": "Un module de vaisseau, data/catalogue/modules/<id>.json (specs/noyau/fiches-de-catalogue.md). Écrit à la main.",
+  "type": "object",
+  "properties": {
+    "id": { "$ref": "#/$defs/texte" },
+    "designation": { "$ref": "#/$defs/texte" },
+    "categorie_de_systeme": { "$ref": "#/$defs/texte" },
+    "etat_initial": { "$ref": "#/$defs/texte" },
+    "statut": { "$ref": "#/$defs/texte" },
+    "source": { "$ref": "#/$defs/texte" },
+    "provisoire": { "$ref": "#/$defs/texte" },
+    "remplace_par": { "$ref": "#/$defs/texte" },
+    "proprietes": {
+      "type": "object",
+      "additionalProperties": {
+        "if": { "type": "object" },
+        "then": { "$ref": "#/$defs/valeur_corrigee" },
+        "else": { "$ref": "#/$defs/entier" }
+      }
+    }
+  },
+  "required": ["id", "designation", "categorie_de_systeme", "etat_initial", "proprietes"],
+  "dependentRequired": { "provisoire": ["remplace_par"], "remplace_par": ["provisoire"] },
+  "additionalProperties": false,
+  "$defs": {
+    "texte": { "type": "string", "minLength": 1 },
+    "entier": { "type": "integer", "minimum": 0 },
+    "valeur_corrigee": {
+      "type": "object",
+      "properties": {
+        "valeur": { "$ref": "#/$defs/entier" },
+        "statut": { "$ref": "#/$defs/texte" },
+        "source": { "$ref": "#/$defs/texte" },
+        "provisoire": { "$ref": "#/$defs/texte" },
+        "remplace_par": { "$ref": "#/$defs/texte" }
+      },
+      "required": ["valeur"],
+      "dependentRequired": {
+        "statut": ["source"],
+        "source": ["statut"],
+        "provisoire": ["remplace_par"],
+        "remplace_par": ["provisoire"]
+      },
+      "additionalProperties": false
+    }
+  }
+}
