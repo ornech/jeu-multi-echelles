@@ -1,7 +1,7 @@
 # Décision : MFD, installations de bord et emplacements par type de vaisseau
 
 - **Date** : 2026-11-29
-- **Statut** : acceptée (JF, 2026-11-29), modifiée par `2026-11-29-classe-de-vaisseau.md`
+- **Statut** : acceptée (JF, 2026-11-29), modifiée par `2026-11-29-classe-de-vaisseau.md`, `2026-11-29-prereglages-et-emplacements.md`
 - **Modifie** : `2026-11-25-standardisation-des-modules.md` (M1 : « ni emplacement typé » ; M3 : quantité prévue)
 - **Concerne** : `2026-11-20-interface-visualisation.md` (vue en coupe, panneaux) ; `2026-11-21-acces-interfaces-topologie.md` ; `2026-11-20-systemes-vaisseau.md` (systèmes « soute » et « médical ») ; `specs/noyau/catalogue-des-vaisseaux.md`
 - **Origine** : message et réponses de JF du 2026-11-29 à des questions fermées ; rédaction de Claude

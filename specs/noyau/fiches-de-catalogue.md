@@ -4,6 +4,7 @@
 - Date : 2026-11-29
 - Porte visée : G3 (préalable à la spécification des installations de bord)
 - Décisions servies : `docs/decisions/2026-11-29-fiches-de-modules.md` ; `docs/decisions/2026-11-29-classe-de-vaisseau.md`
+- Modifiée par : `specs/noyau/classes-et-prereglages.md` (sections 3.1 à 3.3 ; s'applique après les deux étapes de la section 3.9)
 - Suppose : `specs/noyau/catalogue-du-monde.md`, `specs/noyau/controles-des-donnees-du-monde.md`, `specs/noyau/stockage-du-monde-postgresql.md`, `specs/noyau/cargaison.md`
 
 ## 1. Objet

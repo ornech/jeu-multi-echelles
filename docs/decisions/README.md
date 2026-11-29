@@ -86,7 +86,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-25-graines-plan-et-executants.md | Graine = plan d'étapes avec exécutants et conditions de bifurcation (modifie mecanisme-graines) | proposée |
 | 2026-11-25-franchissement-porte-g1.md | Franchissement de la porte G1 : critères révisés, preuve et état de chacun, M13 reportée, restes de la phase 1 avec destination, mise à jour de la feuille de route | acceptée |
 | 2026-11-25-racine-de-hasard.md | « Graine » = mécanisme ; le générateur devient « racine de hasard » | proposée |
-| 2026-11-25-standardisation-des-modules.md | Modules de vaisseau standardisés, compatibles avec tout vaisseau (modifie systemes-vaisseau) | acceptée, modifiée par 2026-11-29-mfd-et-installations-de-bord.md |
+| 2026-11-25-standardisation-des-modules.md | Modules de vaisseau standardisés, compatibles avec tout vaisseau (modifie systemes-vaisseau) | acceptée, modifiée par 2026-11-29-mfd-et-installations-de-bord.md, 2026-11-29-prereglages-et-emplacements.md |
 | 2026-11-25-valeurs-de-catalogue-sans-source.md | Valeur de catalogue sans source, statut obligatoire (modifie fiction-documentee-technologique, R1) | acceptée |
 | 2026-11-25-typologie-des-regles.md | Quatre types de règles (dynamique, conséquence, information, décision d'acteur) ; faisabilité hors typologie ; statuts = paramètres | acceptée |
 | 2026-11-25-admission-des-regles.md | Admission d'une règle : propriétés déclarées, propriétaire unique par variable, paramètres de donnée, versions datées | acceptée, modifiée par 2026-11-26-proprietaire-de-variable-regle-ou-fait.md, 2026-11-26-version-de-regle-avant-premier-monde.md |
@@ -142,7 +142,8 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-colonie-agricole-et-metaux.md | Textile et sucre cultivés sur Mars (colonie à la place de Stickney), B1 vend des métaux ; seuil, mesure du manque et moyens de l'acheteur du ravitaillement (modifie choix-du-transport et cadrage-du-transport) | acceptée |
 | 2026-11-29-appels-de-detresse.md | Le secours répond à tout appel de détresse ; codes de transpondeur | acceptée |
 | 2026-11-29-secours-payant.md | Secours payant par un dépanneur : payeur, prix, dette | acceptée |
-| 2026-11-29-mfd-et-installations-de-bord.md | MFD de base à la passerelle, installations de bord consultées sur place, emplacements comptés par type de vaisseau, alarmes et intercom (modifie standardisation-des-modules) | acceptée, modifiée par 2026-11-29-classe-de-vaisseau.md |
-| 2026-11-29-fiches-de-modules.md | Une fiche par module, installation et type de vaisseau ; « module » comme seul nom (modifie aucune-donnee-du-monde) | acceptée, modifiée par 2026-11-29-classe-de-vaisseau.md |
+| 2026-11-29-mfd-et-installations-de-bord.md | MFD de base à la passerelle, installations de bord consultées sur place, emplacements comptés par type de vaisseau, alarmes et intercom (modifie standardisation-des-modules) | acceptée, modifiée par 2026-11-29-classe-de-vaisseau.md, 2026-11-29-prereglages-et-emplacements.md |
+| 2026-11-29-fiches-de-modules.md | Une fiche par module, installation et type de vaisseau ; « module » comme seul nom (modifie aucune-donnee-du-monde) | acceptée, modifiée par 2026-11-29-classe-de-vaisseau.md, 2026-11-29-prereglages-et-emplacements.md |
 | 2026-11-29-classe-de-vaisseau.md | « Classe de vaisseau » remplace « type de vaisseau » partout ; un système par fonction (modifie mfd-et-installations, fiches-de-modules et aucune-donnee-du-monde) | acceptée |
 | 2026-11-29-deroulement-du-secours.md | Déroulement du secours payant : déclenchement, dépanneur le plus proche, retour à sa base, prix, dette | acceptée |
+| 2026-11-29-prereglages-et-emplacements.md | Classe décrite en entier, préréglages de vaisseau, emplacements par sorte de module, coque comptée dans la classe (modifie fiches-de-modules, mfd-et-installations et standardisation-des-modules) | acceptée |

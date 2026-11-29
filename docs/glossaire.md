@@ -169,6 +169,9 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | installation de bord (équipement de l'espace de vie ou de la soute, matérialisé à bord, qui porte son propre MFD) | `Facility` |
 | emplacement de module (place comptée par une classe de vaisseau pour une sorte de module) | `ModuleSlot` |
 | place d'installation (place comptée par une classe de vaisseau, qui accepte toute installation) | `FacilitySlot` |
+| sorte de module (ce que compte un emplacement de module ; chaque sorte a sa catégorie de système) | `ModuleSort` |
+| préréglage de vaisseau (modules montés dans les emplacements d'une classe ; une classe en admet plusieurs) | `VesselPreset` |
+| masse à vide (masse de la coque d'une classe, sans module) | `empty mass` |
 | passerelle (poste de pilotage) | `Bridge` |
 | intercom (interface de bord pour appeler et consulter certaines données, sous autorisation) | `Intercom` |
 | fiche de catalogue (fichier qui décrit en entier un module, une installation de bord ou une classe de vaisseau ; `docs/decisions/2026-11-29-fiches-de-modules.md`) | `CatalogSheet` |
