@@ -63,15 +63,21 @@ var demo_waypoints: Array = []
 var demo_i := 0
 var demo_done := false
 var shot_at := 1.4
+var frames_dir := ""
+var frames_every := 0.1
+var frame_t := 0.0
+var frame_i := 0
 
 
 func _ready() -> void:
 	_parse_args()
 	if demo:
-		demo_waypoints = [Vector2(12.0, 9.0), Vector2(20.0, 9.0), Vector2(29.0, 9.0), Vector2(31.5, 8.3)]
-		if shot_path != "" and shot_at <= 1.4:
+		demo_waypoints = [Vector2(12.0, 9.0), Vector2(20.0, 9.0), Vector2(29.0, 9.0), Vector2(31.2, 9.0), Vector2(32.35, 8.55)]
+		if (shot_path != "" or frames_dir != "") and shot_at <= 1.4:
 			shot_at = 15.0
 	get_window().size = Vector2i(1280, 800)
+	if frames_dir != "":
+		Engine.max_physics_steps_per_frame = 30
 	_setup_input()
 	rng.seed = 20261129
 	font = ThemeDB.fallback_font
@@ -133,6 +139,14 @@ func _parse_args() -> void:
 				i += 1
 				if i < args.size():
 					shot_at = float(args[i])
+			"--frames":
+				i += 1
+				if i < args.size():
+					frames_dir = String(args[i])
+			"--frames-every":
+				i += 1
+				if i < args.size():
+					frames_every = float(args[i])
 			"--demo":
 				demo = true
 		i += 1
@@ -375,11 +389,21 @@ func _process(delta: float) -> void:
 		hud.prompt = _prompt_text()
 		hud.time_text = _clock_text()
 		hud.queue_redraw()
+	if frames_dir != "" and elapsed >= frame_t:
+		frame_t += frames_every
+		var fimg := get_viewport().get_texture().get_image()
+		var fpath := frames_dir.path_join("frame_%04d.png" % frame_i)
+		fimg.save_png(fpath)
+		frame_i += 1
 	if shot_path != "" and not shot_done and elapsed >= shot_at:
 		shot_done = true
 		var img := get_viewport().get_texture().get_image()
 		var err := img.save_png(shot_path)
-		print("capture ", shot_path, " err=", err, " room=", room_name, " near=", near, " demo=", demo_i)
+		print("capture ", shot_path, " err=", err, " room=", room_name, " near=", near, " demo=", demo_i, " pos=", avatar.position / PX)
+		get_tree().quit()
+	elif frames_dir != "" and not shot_done and elapsed >= shot_at:
+		shot_done = true
+		print("frames ", frame_i, " into ", frames_dir, " room=", room_name)
 		get_tree().quit()
 
 
