@@ -1,7 +1,7 @@
 # Décision : les modules de vaisseau sont standardisés
 
 - **Date** : 2026-11-25
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-29-mfd-et-installations-de-bord.md`
 - **Modifie** : `2026-11-20-systemes-vaisseau.md` (section 1, composants principaux) à l'acceptation
 - **Concerne** : `specs/noyau/catalogue-des-vaisseaux.md` ; `2026-11-20-cadre-etendue-epoque.md`
 - **Origine** : réponse de JF du 2026-11-25

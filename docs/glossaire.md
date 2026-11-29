@@ -145,7 +145,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | --- | --- |
 | vaisseau | `Vessel` |
 | système / composant | `VesselSystem` / `Component` |
-| module de vaisseau (équipement interchangeable monté sur un vaisseau ; sa fiche est le modèle d'équipement) | `VesselModule` |
+| module de vaisseau (équipement interchangeable monté sur un vaisseau ; seul nom depuis `docs/decisions/2026-11-29-fiches-de-modules.md`, le code disant `equipment` jusqu'au renommage) | `VesselModule` |
 | avant-poste | `Outpost` |
 | station | `Station` |
 | signature | `Signature` |
@@ -157,6 +157,21 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | alarme / précaution / information | `Warning` / `Caution` / `Advisory` |
 | réparation de fortune | `TemporaryRepair` |
 | compte rendu de départ | `DepartureReport` |
+
+## Installations de bord
+
+Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installations-de-bord.md`.
+
+| Français | Anglais |
+| --- | --- |
+| MFD (écran multifonction d'un vaisseau ou d'une installation de bord) | `Mfd` |
+| MFD de base (MFD que donne le type de vaisseau, consulté à la passerelle) | `BaseMfd` |
+| installation de bord (équipement de l'espace de vie ou de la soute, matérialisé à bord, qui porte son propre MFD) | `Facility` |
+| emplacement de module (place comptée par un type de vaisseau pour une sorte de module) | `ModuleSlot` |
+| place d'installation (place comptée par un type de vaisseau, qui accepte toute installation) | `FacilitySlot` |
+| passerelle (poste de pilotage) | `Bridge` |
+| intercom (interface de bord pour appeler et consulter certaines données, sous autorisation) | `Intercom` |
+| fiche de catalogue (fichier qui décrit en entier un module, une installation de bord ou un type de vaisseau ; `docs/decisions/2026-11-29-fiches-de-modules.md`) | `CatalogSheet` |
 
 ## Compte et sécurité
 
