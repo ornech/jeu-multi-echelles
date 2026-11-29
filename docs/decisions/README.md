@@ -36,7 +36,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-20-assistant-personnel.md | Robot assistant personnel, A14 | acceptée, modifiée par 2026-11-20-journal-de-bord.md, 2026-11-20-transmission-journal.md, 2026-11-21-complement-robot-assistant.md |
 | 2026-11-20-arbitrages-cas-usage.md | Arbitrages issus des cas d'usage (provenance, bulles, feuille de route) | acceptée, modifiée par 2026-11-20-provenance-etiquetage.md, 2026-11-22-methode-juste-a-temps.md |
 | 2026-11-20-glossaire.md | Glossaire déplacé dans docs/glossaire.md | acceptée |
-| 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée |
+| 2026-11-20-interface-visualisation.md | Interface : vue en coupe, croyances visibles, A15 | acceptée, modifiée par 2026-11-29-vue-de-dessus.md |
 | 2026-11-20-etablissements.md | Établissements au sol et stations orbitales | acceptée |
 | 2026-11-20-generation-des-lieux.md | Génération des lieux à la demande | acceptée |
 | 2026-11-20-frontiere-client.md | Frontière du client, moteur choisi en phase 5 | acceptée, modifiée par 2026-11-26-client-godot.md |
@@ -151,3 +151,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-29-module-et-systeme-embarque.md | « Module » = espace installé à bord (médical, lieu de vie, cabine, soute) ; « système embarqué » = équipement fonctionnel (réacteur, propulseur, radar, transpondeur) ; écran déclaré par les deux (modifie fiches-de-modules, prereglages-et-emplacements, mfd-et-installations, classe-de-vaisseau et mfd-de-base à l'acceptation) | acceptée |
 | 2026-11-29-connexion-du-client-godot.md | Le client Godot obtient les vues par un agent Rust local qui détient la clé et signe ; le client ne signe rien ; un processus par vue, provisoire (modifie client-godot, C3 et C4) | acceptée |
 | 2026-11-29-vue-du-vaisseau.md | Troisième vue du client : la fiche du vaisseau (écran DATA), servie par le serveur ; propriétés, systèmes par catégorie, modules ; aucune donnée de soute (modifie mfd-de-base, question ouverte DATA ; autorise la nouvelle vue au titre de C3) | acceptée |
+| 2026-11-29-vue-de-dessus.md | L'intérieur d'un vaisseau vu en plan de dessus, en 2D en couches ; apparence par recette côté client, assets CC0 Quaternius (modifie interface-visualisation, §1) | acceptée |

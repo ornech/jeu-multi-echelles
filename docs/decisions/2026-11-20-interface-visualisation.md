@@ -1,7 +1,7 @@
 # Décision : interface et visualisation
 
 - **Date** : 2026-11-20
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par 2026-11-29-vue-de-dessus.md (§1)
 - **Concerne** : `docs/experience-joueur.md` (questions 3.1 et 3.2) ; architecture (nouvelle exigence A15)
 
 ## 1. Point de vue : vue en coupe

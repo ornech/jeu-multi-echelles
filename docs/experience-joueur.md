@@ -119,7 +119,7 @@ Principe directeur : **toute information présentée au joueur est une croyance 
 
 - **Options** : vue de côté ou de dessus stylisée (modèles *Barotrauma*, *RimWorld*) ; troisième personne ; première personne.
 - **Recommandation** : vue de côté ou de dessus stylisée pour le vaisseau et les stations. Moins coûteuse à produire, lisible pour gérer un équipage, compatible avec un graphisme sobre mais immersif.
-- **Statut** : décidé : vue en coupe latérale (`docs/decisions/2026-11-20-interface-visualisation.md`) ; direction artistique et 2D ou 3D orthographique à trancher par prototypes en phase 5.
+- **Statut** : décidé : vue de dessus pour l'intérieur d'un vaisseau (`docs/decisions/2026-11-29-vue-de-dessus.md`, qui modifie `docs/decisions/2026-11-20-interface-visualisation.md`, §1) ; la coupe reste la vue des stations ; direction artistique et 2D ou 3D orthographique à trancher par prototypes en phase 5.
 
 ### 3.2 Interfaces diégétiques
 
