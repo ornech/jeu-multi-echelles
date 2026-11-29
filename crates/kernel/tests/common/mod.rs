@@ -67,19 +67,19 @@ pub fn interface_type() -> String {
         .expect("the catalogue defines an interface type")
 }
 
-/// (vessel type, planned systems) of the first vessel type defined.
-pub fn vessel_type() -> (String, Vec<PlannedSystem>) {
+/// (vessel class, planned systems) of the first vessel class defined.
+pub fn vessel_class() -> (String, Vec<PlannedSystem>) {
     definitions()
         .into_iter()
         .find_map(|p| match p {
-            FactPayload::VesselTypeDefined {
-                vessel_type,
+            FactPayload::VesselClassDefined {
+                vessel_class,
                 planned_systems,
                 ..
-            } => Some((vessel_type, planned_systems)),
+            } => Some((vessel_class, planned_systems)),
             _ => None,
         })
-        .expect("the catalogue defines a vessel type")
+        .expect("the catalogue defines a vessel class")
 }
 
 /// (version, protocol) of the first robot model version defined.
@@ -101,33 +101,33 @@ fn initial_state_of(model: &str) -> String {
     definitions()
         .into_iter()
         .find_map(|p| match p {
-            FactPayload::EquipmentModelDefined {
-                equipment_model,
+            FactPayload::VesselModuleDefined {
+                vessel_module,
                 initial_state,
                 ..
-            } if equipment_model == model => Some(initial_state),
+            } if vessel_module == model => Some(initial_state),
             _ => None,
         })
-        .expect("equipment model defined")
+        .expect("vessel module defined")
 }
 
-/// Systems of the first vessel type, as a creation fact carries them: one
-/// component per unit of each planned equipment. `next_id` supplies entity ids.
+/// Systems of the first vessel class, as a creation fact carries them: one
+/// component per unit of each planned module. `next_id` supplies entity ids.
 pub fn systems(mut next_id: impl FnMut() -> EntityId) -> Vec<SystemSpec> {
-    let (_, planned) = vessel_type();
+    let (_, planned) = vessel_class();
     planned
         .iter()
         .map(|line| SystemSpec {
             system: next_id(),
             category: line.category.clone(),
             components: line
-                .equipment
+                .modules
                 .iter()
-                .flat_map(|e| (0..e.quantity).map(move |_| e.equipment_model.clone()))
+                .flat_map(|e| (0..e.quantity).map(move |_| e.vessel_module.clone()))
                 .map(|model| ComponentSpec {
                     component: next_id(),
                     state: initial_state_of(&model),
-                    equipment_model: model,
+                    vessel_module: model,
                 })
                 .collect(),
         })

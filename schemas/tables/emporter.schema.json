@@ -8,7 +8,7 @@
       "type": "string",
       "minLength": 1
     },
-    "modele_d_equipement": {
+    "module_de_vaisseau": {
       "type": "string",
       "minLength": 1
     },
@@ -27,17 +27,17 @@
   },
   "required": [
     "systeme_prevu",
-    "modele_d_equipement"
+    "module_de_vaisseau"
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
   "x-primary-key": [
     "systeme_prevu",
-    "modele_d_equipement"
+    "module_de_vaisseau"
   ],
   "x-references": {
     "systeme_prevu": "systeme_prevu",
-    "modele_d_equipement": "modele_d_equipement"
+    "module_de_vaisseau": "module_de_vaisseau"
   },
   "x-unique": [],
   "x-constraints": [

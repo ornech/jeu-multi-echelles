@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/facts/vessel.type.defined.v1.schema.json",
-  "title": "vessel.type.defined",
-  "description": "Definition of a vessel type with all its planned systems, in one fact.",
+  "$id": "schemas/facts/vessel.class.defined.v1.schema.json",
+  "title": "vessel.class.defined",
+  "description": "Definition of a vessel class with all its planned systems, in one fact.",
   "x-kinds": [
     "world"
   ],
@@ -12,13 +12,13 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "vessel_type",
+    "vessel_class",
     "designation",
     "planned_systems",
     "reason"
   ],
   "properties": {
-    "vessel_type": {
+    "vessel_class": {
       "type": "string",
       "minLength": 1,
       "description": "Identifier of the type."
@@ -36,7 +36,7 @@
         "additionalProperties": false,
         "required": [
           "category",
-          "equipment"
+          "modules"
         ],
         "properties": {
           "category": {
@@ -44,20 +44,20 @@
             "minLength": 1,
             "description": "System category."
           },
-          "equipment": {
+          "modules": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
               "required": [
-                "equipment_model",
+                "vessel_module",
                 "quantity"
               ],
               "properties": {
-                "equipment_model": {
+                "vessel_module": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Equipment model carried."
+                  "description": "Vessel module carried."
                 },
                 "quantity": {
                   "type": "integer",

@@ -12,9 +12,9 @@ use crate::sources::{Layout, Table, json_files, read_json};
 
 /// The tables the sheets give. No file of the catalogue may carry their name.
 pub(crate) const SHEET_TABLES: [&str; 5] = [
-    "modele_d_equipement",
+    "module_de_vaisseau",
     "declarer",
-    "type_de_vaisseau",
+    "classe_de_vaisseau",
     "systeme_prevu",
     "emporter",
 ];
@@ -193,7 +193,7 @@ fn module(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) {
     );
     sheets.push(
         layout,
-        "modele_d_equipement",
+        "module_de_vaisseau",
         Value::Object(row),
         sheet.origin([]),
     );
@@ -210,12 +210,12 @@ fn module(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) {
             None => (written, path.clone()),
         };
         let mut row = Map::from_iter([
-            ("modele_d_equipement".to_string(), json!(sheet.id)),
+            ("module_de_vaisseau".to_string(), json!(sheet.id)),
             ("propriete".to_string(), json!(property)),
             ("valeur".to_string(), value.clone()),
         ]);
         let mut fields = vec![
-            ("modele_d_equipement", "id".to_string()),
+            ("module_de_vaisseau", "id".to_string()),
             ("propriete", path.clone()),
             ("valeur", value_field),
         ];
@@ -235,7 +235,7 @@ fn vessel_class(
     let row = head(sheet, &["id", "designation"]);
     sheets.push(
         layout,
-        "type_de_vaisseau",
+        "classe_de_vaisseau",
         Value::Object(row),
         sheet.origin([]),
     );
@@ -277,12 +277,12 @@ fn vessel_class(
         }
         let mut row = Map::from_iter([
             ("systeme_prevu".to_string(), json!(planned(category))),
-            ("modele_d_equipement".to_string(), json!(module)),
+            ("module_de_vaisseau".to_string(), json!(module)),
             ("quantite".to_string(), line["quantite"].clone()),
         ]);
         let mut fields = vec![
             ("systeme_prevu", field.clone()),
-            ("modele_d_equipement", field),
+            ("module_de_vaisseau", field),
             ("quantite", format!("{path}/quantite")),
         ];
         // The table of the carried modules has no column for the provisional mention.

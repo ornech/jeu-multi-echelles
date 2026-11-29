@@ -104,211 +104,211 @@
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "fusion_reactor",
-    "designation": "equipment.fusion_reactor",
+    "vessel_module": "fusion_reactor",
+    "designation": "vessel_module.fusion_reactor",
     "system_category": "propulsion",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "thruster",
-    "designation": "equipment.thruster",
+    "vessel_module": "thruster",
+    "designation": "vessel_module.thruster",
     "system_category": "propulsion",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "generator",
-    "designation": "equipment.generator",
+    "vessel_module": "generator",
+    "designation": "vessel_module.generator",
     "system_category": "power",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "radiator",
-    "designation": "equipment.radiator",
+    "vessel_module": "radiator",
+    "designation": "vessel_module.radiator",
     "system_category": "heat_rejection",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "recycler",
-    "designation": "equipment.recycler",
+    "vessel_module": "recycler",
+    "designation": "vessel_module.recycler",
     "system_category": "life_support",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "hull",
-    "designation": "equipment.hull",
+    "vessel_module": "hull",
+    "designation": "vessel_module.hull",
     "system_category": "structure_armor",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "antenna",
-    "designation": "equipment.antenna",
+    "vessel_module": "antenna",
+    "designation": "vessel_module.antenna",
     "system_category": "sensors_comms",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "flight_computer",
-    "designation": "equipment.flight_computer",
+    "vessel_module": "flight_computer",
+    "designation": "vessel_module.flight_computer",
     "system_category": "navigation",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "hold",
-    "designation": "equipment.hold",
+    "vessel_module": "hold",
+    "designation": "vessel_module.hold",
     "system_category": "cargo",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "infirmary",
-    "designation": "equipment.infirmary",
+    "vessel_module": "infirmary",
+    "designation": "vessel_module.infirmary",
     "system_category": "medical",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "equipment.model.defined",
+   "type": "vessel.module.defined",
    "payload": {
-    "equipment_model": "airlock_control",
-    "designation": "equipment.airlock_control",
+    "vessel_module": "airlock_control",
+    "designation": "vessel_module.airlock_control",
     "system_category": "security",
     "initial_state": "operational",
     "reason": "reference_world"
    }
   },
   {
-   "type": "vessel.type.defined",
+   "type": "vessel.class.defined",
    "payload": {
-    "vessel_type": "light_freighter",
-    "designation": "vessel_type.light_freighter",
+    "vessel_class": "light_freighter",
+    "designation": "vessel_class.light_freighter",
     "planned_systems": [
      {
       "category": "propulsion",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "fusion_reactor",
+        "vessel_module": "fusion_reactor",
         "quantity": 1
        },
        {
-        "equipment_model": "thruster",
+        "vessel_module": "thruster",
         "quantity": 2
        }
       ]
      },
      {
       "category": "power",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "generator",
+        "vessel_module": "generator",
         "quantity": 1
        }
       ]
      },
      {
       "category": "heat_rejection",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "radiator",
+        "vessel_module": "radiator",
         "quantity": 1
        }
       ]
      },
      {
       "category": "life_support",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "recycler",
+        "vessel_module": "recycler",
         "quantity": 1
        }
       ]
      },
      {
       "category": "structure_armor",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "hull",
+        "vessel_module": "hull",
         "quantity": 1
        }
       ]
      },
      {
       "category": "sensors_comms",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "antenna",
+        "vessel_module": "antenna",
         "quantity": 1
        }
       ]
      },
      {
       "category": "navigation",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "flight_computer",
+        "vessel_module": "flight_computer",
         "quantity": 1
        }
       ]
      },
      {
       "category": "cargo",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "hold",
+        "vessel_module": "hold",
         "quantity": 1
        }
       ]
      },
      {
       "category": "medical",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "infirmary",
+        "vessel_module": "infirmary",
         "quantity": 1
        }
       ]
      },
      {
       "category": "security",
-      "equipment": [
+      "modules": [
        {
-        "equipment_model": "airlock_control",
+        "vessel_module": "airlock_control",
         "quantity": 1
        }
       ]

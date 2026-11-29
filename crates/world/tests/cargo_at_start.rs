@@ -79,7 +79,7 @@ fn cg_t12_the_reference_world_holds_the_tank_and_four_empty_containers() {
         .flatten()
         .filter(|system| system.system == EntityId(PROPULSION))
         .flat_map(|system| &system.components)
-        .filter(|component| component.equipment_model == "fuel_tank")
+        .filter(|component| component.vessel_module == "fuel_tank")
         .count();
     assert_eq!(tanks, 1);
     let containers: Vec<EntityId> = kernel.containers_in(EntityId(HOLD)).collect();
@@ -133,7 +133,7 @@ fn cg_t11_a_module_without_a_required_property_is_refused() {
     let at = position(
         &mut s,
         "declarer",
-        &[("modele_d_equipement", "antenna"), ("propriete", "mass")],
+        &[("module_de_vaisseau", "antenna"), ("propriete", "mass")],
     );
     rows(&mut s, "declarer").remove(at);
     let cause = Cause::RequiredPropertyMissing;

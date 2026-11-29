@@ -498,9 +498,6 @@ msgstr "crédit"
 msgid "fact_category.drill"
 msgstr "foreuse"
 
-msgid "fact_category.equipment"
-msgstr "équipement"
-
 msgid "fact_category.distress"
 msgstr "détresse"
 
@@ -615,11 +612,11 @@ msgstr "caisse de propriétaire ouverte"
 msgid "fact.drill.model.defined"
 msgstr "modèle de foreuse défini"
 
-msgid "fact.equipment.model.defined"
-msgstr "modèle d'équipement défini"
+msgid "fact.vessel.module.defined"
+msgstr "module de vaisseau défini"
 
-msgid "fact.equipment.property.declared"
-msgstr "propriété d'équipement déclarée"
+msgid "fact.vessel.module.property.declared"
+msgstr "propriété de module déclarée"
 
 msgid "fact.distress.nature.defined"
 msgstr "nature de détresse définie"
@@ -759,8 +756,8 @@ msgstr "vaisseau immatriculé"
 msgid "fact.vessel.tank.filled"
 msgstr "réservoir rempli"
 
-msgid "fact.vessel.type.defined"
-msgstr "type de vaisseau défini"
+msgid "fact.vessel.class.defined"
+msgstr "classe de vaisseau définie"
 
 msgid "fact.world.creation_reason.defined"
 msgstr "motif de création défini"
@@ -811,7 +808,7 @@ msgid "dashboard.body"
 msgstr "Station · {body}"
 
 msgid "dashboard.identity"
-msgstr "{registration} · {type}"
+msgstr "{registration} · {vessel_class}"
 
 msgid "dashboard.owner"
 msgstr "Propriétaire : {owner}"
@@ -876,43 +873,43 @@ msgstr "max {value}"
 msgid "dashboard.no_value"
 msgstr "—"
 
-msgid "vessel_type.light_freighter"
+msgid "vessel_class.light_freighter"
 msgstr "Cargo léger"
 
-msgid "equipment.fusion_reactor"
+msgid "vessel_module.fusion_reactor"
 msgstr "Réacteur à fusion"
 
-msgid "equipment.thruster"
+msgid "vessel_module.thruster"
 msgstr "Propulseur"
 
-msgid "equipment.fuel_tank"
+msgid "vessel_module.fuel_tank"
 msgstr "Réservoir"
 
-msgid "equipment.generator"
+msgid "vessel_module.generator"
 msgstr "Générateur"
 
-msgid "equipment.radiator"
+msgid "vessel_module.radiator"
 msgstr "Radiateur"
 
-msgid "equipment.recycler"
+msgid "vessel_module.recycler"
 msgstr "Recycleur"
 
-msgid "equipment.hull"
+msgid "vessel_module.hull"
 msgstr "Coque"
 
-msgid "equipment.antenna"
+msgid "vessel_module.antenna"
 msgstr "Antenne"
 
-msgid "equipment.flight_computer"
+msgid "vessel_module.flight_computer"
 msgstr "Calculateur de vol"
 
-msgid "equipment.hold"
+msgid "vessel_module.hold"
 msgstr "Soute"
 
-msgid "equipment.infirmary"
+msgid "vessel_module.infirmary"
 msgstr "Infirmerie"
 
-msgid "equipment.airlock_control"
+msgid "vessel_module.airlock_control"
 msgstr "Commande de sas"
 
 msgid "property.mass"

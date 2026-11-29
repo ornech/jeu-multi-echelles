@@ -1,4 +1,4 @@
-//! Properties of equipment models and cargo containers (specs/noyau/cargaison.md). A vessel is
+//! Properties of vessel modules and cargo containers (specs/noyau/cargaison.md). A vessel is
 //! worth what its components declare, computed at each read and never stored; goods move between
 //! the stock of a market line and numbered containers, which a hold carries. No value of the
 //! world.
@@ -140,7 +140,7 @@ pub(crate) struct Around<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Cargo {
     properties: BTreeMap<String, Property>,
-    /// Declared values, by equipment model then property.
+    /// Declared values, by vessel module then property.
     values: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(serialize_with = "as_pairs")]
     good_units: BTreeMap<i64, String>,
@@ -225,8 +225,8 @@ impl Cargo {
                     return Err(CargoError::PropertyExists);
                 }
             }
-            FactPayload::EquipmentPropertyDeclared {
-                equipment_model,
+            FactPayload::VesselModulePropertyDeclared {
+                vessel_module,
                 property,
                 value,
                 ..
@@ -234,10 +234,10 @@ impl Cargo {
                 if !self.properties.contains_key(property) {
                     return Err(CargoError::UnknownProperty);
                 }
-                if catalog.equipment_model(equipment_model).is_none() {
+                if catalog.vessel_module(vessel_module).is_none() {
                     return Err(CargoError::UnknownModel);
                 }
-                if self.value(equipment_model, property).is_some() {
+                if self.value(vessel_module, property).is_some() {
                     return Err(CargoError::ValueExists);
                 }
                 if *value <= 0 {
@@ -371,14 +371,14 @@ impl Cargo {
                 };
                 self.properties.insert(property.clone(), definition);
             }
-            FactPayload::EquipmentPropertyDeclared {
-                equipment_model,
+            FactPayload::VesselModulePropertyDeclared {
+                vessel_module,
                 property,
                 value,
                 ..
             } => {
                 self.values
-                    .entry(equipment_model.clone())
+                    .entry(vessel_module.clone())
                     .or_default()
                     .insert(property.clone(), *value);
             }
@@ -393,7 +393,7 @@ impl Cargo {
                     installed.insert(spec.component);
                     let component = Component {
                         vessel: *vessel,
-                        model: spec.equipment_model.clone(),
+                        model: spec.vessel_module.clone(),
                         containers: BTreeSet::new(),
                     };
                     self.components.insert(spec.component, component);
@@ -574,8 +574,8 @@ mod tests {
             reason: "r".to_string(),
         });
         for (model, value) in [("a", first), ("b", second)] {
-            cargo.follow(&FactPayload::EquipmentPropertyDeclared {
-                equipment_model: model.to_string(),
+            cargo.follow(&FactPayload::VesselModulePropertyDeclared {
+                vessel_module: model.to_string(),
                 property: "p".to_string(),
                 value,
                 reason: "r".to_string(),
@@ -583,13 +583,13 @@ mod tests {
         }
         let components = [(3, "a"), (4, "b")].map(|(id, model)| ComponentSpec {
             component: EntityId(id),
-            equipment_model: model.to_string(),
+            vessel_module: model.to_string(),
             state: "s".to_string(),
         });
         cargo.follow(&FactPayload::VesselRegistrationCompleted {
             vessel: EntityId(1),
             owner: Owner::Character(EntityId(9)),
-            vessel_type: "t".to_string(),
+            vessel_class: "t".to_string(),
             place: EntityId(7),
             moored_at: EntityId(8),
             permanent_identity: "i".to_string(),

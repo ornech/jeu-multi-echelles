@@ -5,7 +5,7 @@
 mod common;
 
 use kernel::{
-    DefinitionError, EntityId, EntryContent, FactPayload, Kernel, Owner, PlannedEquipment,
+    DefinitionError, EntityId, EntryContent, FactPayload, Kernel, Owner, PlannedModule,
     PlannedSystem, SubmitError,
 };
 
@@ -28,11 +28,11 @@ fn robot_model() -> String {
         .expect("the catalogue defines a robot model")
 }
 
-fn vessel_with(vessel_type: String, systems: Vec<kernel::SystemSpec>) -> FactPayload {
+fn vessel_with(vessel_class: String, systems: Vec<kernel::SystemSpec>) -> FactPayload {
     FactPayload::VesselRegistrationCompleted {
         vessel: VESSEL,
         owner: Owner::Character(CHARACTER),
-        vessel_type,
+        vessel_class,
         place: VESSEL_PLACE,
         moored_at: STATION,
         permanent_identity: "PI-0001".into(),
@@ -84,7 +84,7 @@ fn world_facts() -> Vec<FactPayload> {
             name: None,
             reason: common::reason(),
         },
-        vessel_with(common::vessel_type().0, systems()),
+        vessel_with(common::vessel_class().0, systems()),
         FactPayload::LogbookCreationCompleted {
             logbook: LOGBOOK,
             rights_holder: CHARACTER,
@@ -234,17 +234,17 @@ fn with_places() -> Kernel {
 }
 
 #[test]
-fn c4_creation_citing_an_undefined_vessel_type_is_refused() {
+fn c4_creation_citing_an_undefined_vessel_class_is_refused() {
     let mut k = with_places();
     assert_creation_refused(&mut k, vessel_with("undefined_type".into(), systems()));
 }
 
 #[test]
-fn creation_citing_an_undefined_equipment_model_is_refused() {
+fn creation_citing_an_undefined_vessel_module_is_refused() {
     let mut k = with_places();
     let mut systems = systems();
-    systems[0].components[0].equipment_model = "undefined_model".into();
-    assert_creation_refused(&mut k, vessel_with(common::vessel_type().0, systems));
+    systems[0].components[0].vessel_module = "undefined_model".into();
+    assert_creation_refused(&mut k, vessel_with(common::vessel_class().0, systems));
 }
 
 #[test]
@@ -265,20 +265,20 @@ fn creation_before_the_catalogue_is_refused() {
 // ---------- C10: category of the model and of the planned system ----------
 
 #[test]
-fn c10_equipment_in_a_system_of_another_category_is_refused() {
+fn c10_a_module_in_a_system_of_another_category_is_refused() {
     let mut k = common::kernel_with_catalog();
-    let (_, planned) = common::vessel_type();
+    let (_, planned) = common::vessel_class();
     let other = planned
         .iter()
         .map(|s| s.category.clone())
         .find(|c| *c != planned[0].category)
         .expect("two categories of system");
-    let p = FactPayload::VesselTypeDefined {
-        vessel_type: "other_type".into(),
+    let p = FactPayload::VesselClassDefined {
+        vessel_class: "other_type".into(),
         designation: "other_type".into(),
         planned_systems: vec![PlannedSystem {
             category: other,
-            equipment: planned[0].equipment.clone(),
+            modules: planned[0].modules.clone(),
         }],
         reason: common::reason(),
     };
@@ -289,16 +289,16 @@ fn c10_equipment_in_a_system_of_another_category_is_refused() {
 }
 
 #[test]
-fn vessel_type_with_an_undefined_equipment_model_is_refused() {
+fn vessel_class_with_an_undefined_vessel_module_is_refused() {
     let mut k = common::kernel_with_catalog();
-    let (_, planned) = common::vessel_type();
-    let p = FactPayload::VesselTypeDefined {
-        vessel_type: "other_type".into(),
+    let (_, planned) = common::vessel_class();
+    let p = FactPayload::VesselClassDefined {
+        vessel_class: "other_type".into(),
         designation: "other_type".into(),
         planned_systems: vec![PlannedSystem {
             category: planned[0].category.clone(),
-            equipment: vec![PlannedEquipment {
-                equipment_model: "undefined_model".into(),
+            modules: vec![PlannedModule {
+                vessel_module: "undefined_model".into(),
                 quantity: 1,
             }],
         }],
@@ -307,7 +307,7 @@ fn vessel_type_with_an_undefined_equipment_model_is_refused() {
     assert_eq!(
         define(&mut k, p),
         Err(SubmitError::Definition(
-            DefinitionError::UnknownEquipmentModel
+            DefinitionError::UnknownVesselModule
         ))
     );
 }

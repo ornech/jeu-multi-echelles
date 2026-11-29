@@ -4,7 +4,7 @@
   "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
   "type": "object",
   "properties": {
-    "modele_d_equipement": {
+    "module_de_vaisseau": {
       "type": "string",
       "minLength": 1
     },
@@ -34,17 +34,17 @@
     }
   },
   "required": [
-    "modele_d_equipement",
+    "module_de_vaisseau",
     "propriete"
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
   "x-primary-key": [
-    "modele_d_equipement",
+    "module_de_vaisseau",
     "propriete"
   ],
   "x-references": {
-    "modele_d_equipement": "modele_d_equipement",
+    "module_de_vaisseau": "module_de_vaisseau",
     "propriete": "propriete"
   },
   "x-unique": [],

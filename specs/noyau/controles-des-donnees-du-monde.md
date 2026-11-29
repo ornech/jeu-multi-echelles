@@ -52,7 +52,7 @@ Chaque contrainte est déclarée une seule fois, dans `tools/build_table_schemas
 | `consommation_par_habitant` | `quantite_pour_mille_habitants`, `duree_de_periode` |
 | `emporter` | `quantite` |
 | `ligne_de_marche` | les dix valeurs, de `stock_initial` à `sensibilite_du_prix` |
-| `modele_d_equipement` | `designation`, `categorie_de_systeme`, `etat_initial` |
+| `module_de_vaisseau` | `designation`, `categorie_de_systeme`, `etat_initial` |
 | `modele_de_foreuse`, `modele_de_mine`, `modele_de_robot` | `designation` |
 | `motif_comptable` | `designation`, `sens` |
 | `motif_de_creation` | `designation` |
@@ -62,7 +62,7 @@ Chaque contrainte est déclarée une seule fois, dans `tools/build_table_schemas
 | `personnage` | `nom` |
 | `regle_active` | `version` |
 | `regle_de_consignation` | `type_de_fait`, `identifiant_de_message` |
-| `source_de_pieces`, `type_d_interface`, `type_de_vaisseau` | `designation` |
+| `source_de_pieces`, `type_d_interface`, `classe_de_vaisseau` | `designation` |
 | `systeme_prevu` | `categorie_de_systeme` |
 | `vaisseau` | `identite_permanente`, `nom`, `pavillon` |
 | `valeur_sourcee` | `valeur`, `unite`, `statut`, `source` |
@@ -136,7 +136,7 @@ La base ne porte pas ces contrôles, ou les refuse sans dire où. Le chargeur le
 | Contrôle | Code | Désigne |
 | --- | --- | --- |
 | l'unité d'une valeur sourcée citée est celle de la colonne qui la cite | `world.constraint_violation` | la valeur, colonne `unite` |
-| un système concrétise un système prévu du type de son vaisseau | `world.constraint_violation` | le système, colonne `concretiser_systeme` |
+| un système concrétise un système prévu de la classe de son vaisseau | `world.constraint_violation` | le système, colonne `concretiser_systeme` |
 | pas deux lignes de même clé primaire composée | `world.duplicate_identifier` | la seconde ligne, première colonne de la clé |
 | aucun texte d'une ligne ne contient le caractère nul | `world.constraint_violation` | la ligne, la colonne |
 
@@ -196,7 +196,7 @@ Ces règles portent sur des données pas encore chargées (choix de JF). La spé
 | QD-T09 | section 3.4 | Fichiers et base donnent les mêmes signalements. | métamorphique, avec base |
 | QD-T10 | section 3.4 | Les quatre émetteurs écrivent les codes sur la sortie d'erreur sans changer leur code de sortie. | exemple, avec base pour `world_db` |
 | QD-T11 | section 3.5 | Pour chacune des huit colonnes citantes, une valeur d'une autre unité est refusée. | négatif |
-| QD-T12 | section 3.5 | Un système concrétisant le système prévu d'un autre type de vaisseau est refusé. | négatif |
+| QD-T12 | section 3.5 | Un système concrétisant le système prévu d'une autre classe de vaisseau est refusé. | négatif |
 | QD-T13 | QD-I2 | Une ligne en double dans `etre_affirmable` ou `relier` est refusée par le chargeur avec sa position. | négatif |
 | QD-T14 | section 3.5 | Un texte contenant le caractère nul est refusé par le chargeur avec sa ligne et sa colonne. | négatif |
 | QD-T15 | section 3.6 | Paramètres de temps sans statut, sans source ou au statut inconnu : refusés. | négatif |

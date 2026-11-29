@@ -21,15 +21,15 @@ Fonctionnalité: Définition et admission des règles
   Règle: Une règle ne lit que des propriétés présentes dans les catalogues (A1)
 
     Exemple: Propriété lue absente du catalogue
-      Étant donné une règle qui lit la propriété « usure » d'un modèle d'équipement
-      Et une feuille de catalogue de modèles d'équipement sans propriété « usure »
+      Étant donné une règle qui lit la propriété « usure » d'un module de vaisseau
+      Et une feuille de catalogue de modules de vaisseau sans propriété « usure »
       Quand le moteur charge les règles
       Alors le chargement est refusé
-      Et le refus nomme la feuille de catalogue de modèles d'équipement
+      Et le refus nomme la feuille de catalogue de modules de vaisseau
 
     Exemple: Propriété lue présente
-      Étant donné une règle qui lit la propriété « usure » d'un modèle d'équipement
-      Et une feuille de catalogue de modèles d'équipement avec la propriété « usure »
+      Étant donné une règle qui lit la propriété « usure » d'un module de vaisseau
+      Et une feuille de catalogue de modules de vaisseau avec la propriété « usure »
       Quand le moteur charge les règles
       Alors le chargement est accepté
 

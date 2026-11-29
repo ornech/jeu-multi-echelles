@@ -27,7 +27,7 @@
     "id"
   ],
   "x-references": {
-    "prevoir_systeme": "type_de_vaisseau"
+    "prevoir_systeme": "classe_de_vaisseau"
   },
   "x-unique": [],
   "x-constraints": [

@@ -1,6 +1,6 @@
 {
   "id": "hull",
-  "designation": "equipment.hull",
+  "designation": "vessel_module.hull",
   "categorie_de_systeme": "structure_armor",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",

@@ -55,7 +55,7 @@ fn owner(vessel: u64) -> i64 {
 
 /// Registers `vessel` at `station` for an owner of its own.
 fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
-    let vessel_type = format!("test_type.{vessel}");
+    let vessel_class = format!("test_type.{vessel}");
     let hull = EntityId(100 * vessel + 99);
     let models = [DRIVE, HOLD];
     accept(
@@ -67,15 +67,15 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
                 place: id(station),
                 reason: common::reason(),
             },
-            FactPayload::VesselTypeDefined {
-                vessel_type: vessel_type.clone(),
+            FactPayload::VesselClassDefined {
+                vessel_class: vessel_class.clone(),
                 designation: format!("vessel.{vessel}"),
                 planned_systems: vec![kernel::PlannedSystem {
                     category: "test_fitting".to_string(),
-                    equipment: models
+                    modules: models
                         .iter()
-                        .map(|model| kernel::PlannedEquipment {
-                            equipment_model: (*model).to_string(),
+                        .map(|model| kernel::PlannedModule {
+                            vessel_module: (*model).to_string(),
                             quantity: 1,
                         })
                         .collect(),
@@ -86,7 +86,7 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
             FactPayload::VesselRegistrationCompleted {
                 vessel: EntityId(vessel),
                 owner: kernel::Owner::Character(id(owner(vessel))),
-                vessel_type,
+                vessel_class,
                 place: hull,
                 moored_at: id(station),
                 permanent_identity: format!("PI-{vessel}"),
@@ -100,7 +100,7 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
                         .zip(1..)
                         .map(|(model, rank)| kernel::ComponentSpec {
                             component: EntityId(100 * vessel + rank),
-                            equipment_model: (*model).to_string(),
+                            vessel_module: (*model).to_string(),
                             state: "test_state".to_string(),
                         })
                         .collect(),

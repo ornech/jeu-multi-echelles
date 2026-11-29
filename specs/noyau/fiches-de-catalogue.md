@@ -1,6 +1,6 @@
 # Composant : fiches de catalogue, « module de vaisseau » et « classe de vaisseau »
 
-- Statut : validée par JF le 2026-11-29 (questions fermées), amendement « classe de vaisseau » compris
+- Statut : validée par JF le 2026-11-29 (questions fermées), amendement « classe de vaisseau » compris ; étapes 1 et 2 codées
 - Date : 2026-11-29
 - Porte visée : G3 (préalable à la spécification des installations de bord)
 - Décisions servies : `docs/decisions/2026-11-29-fiches-de-modules.md` ; `docs/decisions/2026-11-29-classe-de-vaisseau.md`

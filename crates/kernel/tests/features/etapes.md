@@ -21,14 +21,14 @@ Les étapes A, B, C sont définies dans `crates/kernel/tests/acceptance.rs`. Cha
 | --- | --- | --- |
 | A. `le vaisseau "Aube"` | `place.creation.completed` du lieu de base « B1 » et du lieu « Aube (lieu) », s'ils n'existent pas | l'immatriculation exige un lieu d'amarrage existant (`moored_at`) et cite un lieu existant, non constitué par un autre vaisseau (`place`) |
 | | `character.creation.completed` de « propriétaire de Aube », à B1 | l'immatriculation exige un propriétaire existant ; le scénario n'en nomme aucun, donc un personnage anonyme |
-| | dans `vessel.registration.completed` : les systèmes et composants de la recette du premier type de vaisseau, l'identité permanente `PI-<id>`, le pavillon `reference_flag` | le validateur exige que les systèmes suivent la recette du type ; identité et pavillon sont des champs obligatoires du fait, sans valeur de scénario |
+| | dans `vessel.registration.completed` : les systèmes et composants de la recette de la première classe de vaisseau, l'identité permanente `PI-<id>`, le pavillon `reference_flag` | le validateur exige que les systèmes suivent la recette de la classe ; identité et pavillon sont des champs obligatoires du fait, sans valeur de scénario |
 | B. `le journal de "Alma", dont l'original est dans "Aube"` | `place.creation.completed` de B1, s'il n'existe pas | le personnage est créé à un lieu existant |
 | | `character.creation.completed` de « Alma », à B1, s'il n'existe pas | le titulaire des droits doit exister avant le journal |
 | C. `le robot "R1", qui sert le journal de "Alma"` | dans `robot.creation.completed` : la prise d'interface « R1 (prise) », de type `vessel`, et le lieu du robot, qui est le lieu du vaisseau où est l'original | la création d'un robot crée aussi sa prise d'interface (identifiant distinct exigé) ; le robot est placé là où il sert |
 
 ## Faits de définition créés en coulisse
 
-Les `Étant donné` ne nomment aucune définition. Avant le premier fait de création d'un scénario, la première étape exécutée (`ensure_catalog` dans `crates/kernel/tests/acceptance.rs`) enregistre, une seule fois, les faits de définition du catalogue de test `crates/kernel/tests/data/catalogue-test.json`, lus avec `std` par `crates/kernel/tests/common/mod.rs` : motifs de création (le motif `bootstrap` d'abord), types d'interface, catégories d'entrée et types affirmables, modèles d'équipement, type de vaisseau, modèle de robot, version du modèle avec son protocole. L'étape C cite la version de ce catalogue dans `robot.creation.completed` (`model_version`). Aucune valeur du catalogue n'est un littéral du Rust des tests de recette ; les `.feature` sont inchangés.
+Les `Étant donné` ne nomment aucune définition. Avant le premier fait de création d'un scénario, la première étape exécutée (`ensure_catalog` dans `crates/kernel/tests/acceptance.rs`) enregistre, une seule fois, les faits de définition du catalogue de test `crates/kernel/tests/data/catalogue-test.json`, lus avec `std` par `crates/kernel/tests/common/mod.rs` : motifs de création (le motif `bootstrap` d'abord), types d'interface, catégories d'entrée et types affirmables, modules de vaisseau, classe de vaisseau, modèle de robot, version du modèle avec son protocole. L'étape C cite la version de ce catalogue dans `robot.creation.completed` (`model_version`). Aucune valeur du catalogue n'est un littéral du Rust des tests de recette ; les `.feature` sont inchangés.
 
 L'ordre des faits est celui exigé par le validateur : lieux, personnage, vaisseau (qui cite son lieu), journal, robot.
 
@@ -112,13 +112,13 @@ Définies dans `crates/kernel/tests/orbit_steps/mod.rs`. Les motifs de création
 
 ## Étapes de la cargaison (`cargaison.feature`)
 
-Définies dans `crates/kernel/tests/cargo_steps/mod.rs`. Les motifs de création sont ceux du catalogue d'essai ; un modèle d'équipement du catalogue d'essai garde sa définition, les autres sont définis par l'étape ; chaque fait enregistré est vérifié contre son schéma. Un vaisseau a un type à son nom, un système par catégorie de ses modules et un propriétaire anonyme. Une ligne de sucre n'a ni production ni échéance atteinte.
+Définies dans `crates/kernel/tests/cargo_steps/mod.rs`. Les motifs de création sont ceux du catalogue d'essai ; un module de vaisseau du catalogue d'essai garde sa définition, les autres sont définis par l'étape ; chaque fait enregistré est vérifié contre son schéma. Un vaisseau a une classe à son nom, un système par catégorie de ses modules et un propriétaire anonyme. Une ligne de sucre n'a ni production ni échéance atteinte.
 
 | Étape | Faits créés ou lecture |
 | --- | --- |
 | `ces propriétés de modules` (table) | un `catalog.property.defined` par ligne |
-| `ces modèles d'équipement avec leurs valeurs` (table) | `equipment.model.defined` si le modèle manque, puis un `equipment.property.declared` par case remplie |
-| `un vaisseau V amarré à S avec ces modules` (table) | `vessel.type.defined`, `place.creation.completed`, `vessel.registration.completed` |
+| `ces modules de vaisseau avec leurs valeurs` (table) | `vessel.module.defined` si le modèle manque, puis un `vessel.module.property.declared` par case remplie |
+| `un vaisseau V amarré à S avec ces modules` (table) | `vessel.class.defined`, `place.creation.completed`, `vessel.registration.completed` |
 | `à S un stock de sucre de Q` | `ledger.reason.defined`, `market.good.defined` et types de faits à la première ligne, puis `market.line.declared` |
 | `un caisson C vide dans la soute de V`, `N caissons vides …` | `cargo.container.declared`, accepté |
 | `un caisson C dans la soute de V, chargé de Q de sucre à S` | déclaration puis `cargo.container.loaded`, acceptés |

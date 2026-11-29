@@ -54,7 +54,7 @@ La graine « obtenir sa part » suit un plan d'étapes (`2026-11-25-graines-plan
 | Syndicat de dockers | à définir par JF | |
 
 ## Conditions de départ du joueur
-À définir par JF : type de vaisseau, mode de détention, nombre de PNJ à bord, type de revenu, statuts connus du robot.
+À définir par JF : classe de vaisseau, mode de détention, nombre de PNJ à bord, type de revenu, statuts connus du robot.
 
 ## Configuration, reconnaissance des compétences, recrutement, attentes envers les membres (A13), carrière, rémunération
 - À définir par JF. Les parts ci-dessus tiennent lieu de rémunération (SOURCE À VÉRIFIER).

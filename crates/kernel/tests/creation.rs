@@ -40,7 +40,7 @@ fn character() -> FactPayload {
     }
 }
 
-/// Systems of the first vessel type of the catalogue, with ids from 100 upward.
+/// Systems of the first vessel class of the catalogue, with ids from 100 upward.
 fn systems_of_recipe() -> Vec<SystemSpec> {
     let mut next = 100;
     common::systems(|| {
@@ -58,7 +58,7 @@ fn vessel_with(owner: Owner, moored_at: EntityId, systems: Vec<SystemSpec>) -> F
     FactPayload::VesselRegistrationCompleted {
         vessel: VESSEL,
         owner,
-        vessel_type: common::vessel_type().0,
+        vessel_class: common::vessel_class().0,
         place: VESSEL_PLACE,
         moored_at,
         permanent_identity: "PI-0001".into(),
@@ -358,7 +358,7 @@ fn mcd10_a_vessel_that_does_not_follow_its_recipe_is_rejected() {
 
 #[test]
 fn mcd10_recipe_categories_come_from_the_ten_of_the_decision() {
-    let (_, planned) = common::vessel_type();
+    let (_, planned) = common::vessel_class();
     assert!(!planned.is_empty());
     assert!(planned.iter().any(|s| s.category == "propulsion"));
 }
@@ -923,7 +923,7 @@ fn other_vessel_citing(place: EntityId) -> FactPayload {
     match vessel_with(Owner::Character(CHARACTER), STATION, systems) {
         FactPayload::VesselRegistrationCompleted {
             owner,
-            vessel_type,
+            vessel_class,
             moored_at,
             permanent_identity,
             name,
@@ -934,7 +934,7 @@ fn other_vessel_citing(place: EntityId) -> FactPayload {
         } => FactPayload::VesselRegistrationCompleted {
             vessel: OTHER_VESSEL,
             owner,
-            vessel_type,
+            vessel_class,
             place,
             moored_at,
             permanent_identity,

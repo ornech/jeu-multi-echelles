@@ -24,7 +24,7 @@ fn aggregation(row: &Row) -> Result<&'static str, LoadError> {
         .ok_or_else(|| row.bad("agregation"))
 }
 
-/// The properties, then the values the equipment models declare, in file order.
+/// The properties, then the values the vessel modules declare, in file order.
 pub(crate) fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     let c = &src.catalogue;
     let mut out = Vec::new();
@@ -43,8 +43,8 @@ pub(crate) fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload
     }
     for r in each(c, "declarer") {
         out.push(typed(
-            "equipment.property.declared",
-            json!({"equipment_model": r.text("modele_d_equipement")?,
+            "vessel.module.property.declared",
+            json!({"vessel_module": r.text("module_de_vaisseau")?,
                    "property": r.text("propriete")?, "value": r.number("valeur")?,
                    "reason": reason}),
         )?);

@@ -259,15 +259,15 @@ fn c9_a_robot_without_version_is_refused() {
     );
 }
 
-// C10: an equipment model whose category differs from the planned system's.
+// C10: a vessel module whose category differs from the planned system's.
 #[test]
 fn c10_a_model_of_another_category_is_refused() {
     let mut s = sources();
-    let planned = s.catalogue["emporter"].rows[0]["modele_d_equipement"]
+    let planned = s.catalogue["emporter"].rows[0]["module_de_vaisseau"]
         .as_str()
         .unwrap()
         .to_string();
-    let model = catalogue_row(&mut s, "modele_d_equipement", &planned);
+    let model = catalogue_row(&mut s, "module_de_vaisseau", &planned);
     let current = model["categorie_de_systeme"].as_str().unwrap().to_string();
     model["categorie_de_systeme"] = json!(format!("{current}_other"));
     let e = refused(&s);

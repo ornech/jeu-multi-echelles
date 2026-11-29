@@ -1,5 +1,5 @@
 //! Nature of a claim parameter. The registries themselves (categories,
-//! claimable types, vessel types, reasons...) are not here: they are world
+//! claimable types, vessel classes, reasons...) are not here: they are world
 //! data, read from definition facts by `catalog.rs`
 //! (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`).
 

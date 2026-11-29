@@ -584,7 +584,7 @@ impl Kernel {
                     .map_err(DefinitionError::Space)?;
             }
             FactPayload::PropertyDefined { ref reason, .. }
-            | FactPayload::EquipmentPropertyDeclared { ref reason, .. } => {
+            | FactPayload::VesselModulePropertyDeclared { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
                 }
@@ -1069,8 +1069,8 @@ impl Kernel {
             | FactPayload::LogbookCreationCompleted { .. }
             | FactPayload::RobotCreationCompleted { .. }
             | FactPayload::CharacterControlAssigned { .. }
-            | FactPayload::EquipmentModelDefined { .. }
-            | FactPayload::VesselTypeDefined { .. }
+            | FactPayload::VesselModuleDefined { .. }
+            | FactPayload::VesselClassDefined { .. }
             | FactPayload::RobotModelDefined { .. }
             | FactPayload::AsteroidDefined { .. }
             | FactPayload::DrillModelDefined { .. }
@@ -1095,7 +1095,7 @@ impl Kernel {
             | FactPayload::SpaceBodyDefined { .. }
             | FactPayload::PlaceBodyDeclared { .. }
             | FactPayload::PropertyDefined { .. }
-            | FactPayload::EquipmentPropertyDeclared { .. }
+            | FactPayload::VesselModulePropertyDeclared { .. }
             | FactPayload::LedgerUnitDefined { .. }
             | FactPayload::FlightLimitDefined { .. }
             | FactPayload::DistressNatureDefined { .. }

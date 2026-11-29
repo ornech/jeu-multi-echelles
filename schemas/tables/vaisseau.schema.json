@@ -79,7 +79,7 @@
         }
       ]
     },
-    "etre_de_type": {
+    "etre_de_classe": {
       "type": "string",
       "minLength": 1
     }
@@ -87,7 +87,7 @@
   "required": [
     "id",
     "constituer_lieu",
-    "etre_de_type"
+    "etre_de_classe"
   ],
   "additionalProperties": false,
   "x-scope": "world",
@@ -101,7 +101,7 @@
     "exploiter": "equipage",
     "posseder_par_organisation": "organisation",
     "posseder_par_personnage": "personnage",
-    "etre_de_type": "type_de_vaisseau"
+    "etre_de_classe": "classe_de_vaisseau"
   },
   "x-unique": [
     [

@@ -1490,10 +1490,10 @@ func test_history_refusals() -> bool:
 	await _history_refused(_write(data), "refusal.history_time", {"time": repeated})
 	# The part about the vessels: [path to the damaged place, key, value, field].
 	var fields := [
-		[[], "vaisseaux", null, "vaisseaux"], [[], "types_vaisseau", null, "types_vaisseau"],
-		[[], "modeles", null, "modeles"], [[], "proprietes", null, "proprietes"],
-		[["types_vaisseau", 0], "designation", null, "types_vaisseau"],
-		[["modeles", 0], "id", null, "modeles"],
+		[[], "vaisseaux", null, "vaisseaux"], [[], "classes_vaisseau", null, "classes_vaisseau"],
+		[[], "modules", null, "modules"], [[], "proprietes", null, "proprietes"],
+		[["classes_vaisseau", 0], "designation", null, "classes_vaisseau"],
+		[["modules", 0], "id", null, "modules"],
 		[["proprietes", 0], "unite", null, "proprietes"],
 		[["vaisseaux", 0], "nom", null, "vaisseaux"],
 		[["vaisseaux", 0], "proprietaire", 3, "vaisseaux"],
@@ -2541,10 +2541,10 @@ func _history_data() -> Dictionary:
 			_fact(7 * day, "zzz.second.thing", 2, {"zz_amount": 12, "zz_list": [1, "zz"]}),
 			_fact(14 * day + 3600000, "yyy.away.thing", 8),
 		],
-		"types_vaisseau": [{"id": "zz_type", "designation": "zz.vessel_type"}],
-		"modeles": [{"id": "zz_jet", "designation": "equipment.thruster"},
-				{"id": "zz_tank", "designation": "zz.equipment.tank"},
-				{"id": "zz_hold", "designation": "zz.equipment.hold"}],
+		"classes_vaisseau": [{"id": "zz_type", "designation": "zz.vessel_class"}],
+		"modules": [{"id": "zz_jet", "designation": "vessel_module.thruster"},
+				{"id": "zz_tank", "designation": "zz.vessel_module.tank"},
+				{"id": "zz_hold", "designation": "zz.vessel_module.hold"}],
 		"proprietes": [{"id": "zz_mass", "designation": "zz.property", "unite": "zz.unit"},
 				{"id": "zz_thrust", "designation": "property.thrust", "unite": "unit.newton"}],
 		"vaisseaux": [
@@ -2558,7 +2558,7 @@ func _vessel(id: int, name: String, points: Array) -> Dictionary:
 	var module := func(model: String, state: String) -> Dictionary:
 		return {"id": 1, "modele": model, "etat": state}
 	return {
-		"id": id, "nom": name, "immatriculation": "ZZ-%d" % id, "type": "zz_type",
+		"id": id, "nom": name, "immatriculation": "ZZ-%d" % id, "classe": "zz_type",
 		"pavillon": "libre", "proprietaire": "Zz Owner", "capacite_reservoir": 24000,
 		"capacite_caisson": 10000,
 		"caracteristiques": [{"propriete": "zz_mass", "valeur": 60000},

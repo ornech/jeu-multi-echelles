@@ -47,12 +47,12 @@ pub enum CreationError {
     IdentifierTaken(EntityId),
     UnknownReason,
     UnknownInterfaceType,
-    UnknownVesselType,
+    UnknownVesselClass,
     /// The robot cites a model version that is not defined.
     UnknownModelVersion,
-    /// A component cites an equipment model that is not defined.
-    UnknownEquipmentModel,
-    /// The systems do not follow the recipe of the vessel type.
+    /// A component cites a vessel module that is not defined.
+    UnknownVesselModule,
+    /// The systems do not follow the recipe of the vessel class.
     RecipeMismatch,
     /// The holder already holds a logbook (MCD-22).
     HolderAlreadyHoldsLogbook,
@@ -396,7 +396,7 @@ pub(crate) fn validate(
         FactPayload::VesselRegistrationCompleted {
             vessel,
             owner,
-            vessel_type,
+            vessel_class,
             place,
             moored_at,
             systems,
@@ -418,8 +418,8 @@ pub(crate) fn validate(
                 return Err(CreationError::PlaceAlreadyConstituted);
             }
             let planned = catalog
-                .vessel_type(vessel_type)
-                .ok_or(CreationError::UnknownVesselType)?;
+                .vessel_class(vessel_class)
+                .ok_or(CreationError::UnknownVesselClass)?;
             // Identifiers of the new entities: all distinct, none used.
             let mut ids = BTreeSet::new();
             let mut all = alloc::vec![*vessel];
@@ -434,20 +434,20 @@ pub(crate) fn validate(
                     return Err(CreationError::IdentifierTaken(id));
                 }
             }
-            // The systems follow the planned systems of the vessel type:
+            // The systems follow the planned systems of the vessel class:
             // categories in order; components unfolded model by model, each
-            // with its equipment model and the initial state of that model.
+            // with its vessel module and the initial state of that model.
             if systems.len() != planned.len() {
                 return Err(CreationError::RecipeMismatch);
             }
             for (s, p) in systems.iter().zip(planned) {
                 let mut expected = Vec::new();
-                for item in &p.equipment {
+                for item in &p.modules {
                     let model = catalog
-                        .equipment_model(&item.equipment_model)
-                        .ok_or(CreationError::UnknownEquipmentModel)?;
+                        .vessel_module(&item.vessel_module)
+                        .ok_or(CreationError::UnknownVesselModule)?;
                     for _ in 0..item.quantity {
-                        expected.push((&item.equipment_model, &model.initial_state));
+                        expected.push((&item.vessel_module, &model.initial_state));
                     }
                 }
                 let same = s.category == p.category
@@ -455,7 +455,7 @@ pub(crate) fn validate(
                     && s.components
                         .iter()
                         .zip(expected)
-                        .all(|(c, (m, st))| &c.equipment_model == m && &c.state == st);
+                        .all(|(c, (m, st))| &c.vessel_module == m && &c.state == st);
                 if !same {
                     return Err(CreationError::RecipeMismatch);
                 }

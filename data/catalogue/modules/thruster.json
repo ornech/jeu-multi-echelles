@@ -1,6 +1,6 @@
 {
   "id": "thruster",
-  "designation": "equipment.thruster",
+  "designation": "vessel_module.thruster",
   "categorie_de_systeme": "propulsion",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",

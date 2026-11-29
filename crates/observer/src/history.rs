@@ -27,8 +27,8 @@ const FLOWS_APPLIED: &str = "market.flows.applied";
 const COHORT_DECLARED: &str = "cohort.declared";
 const ACCOUNT_OPENED: &str = "credit.account.opened";
 const CHARACTER_CREATED: &str = "character.creation.completed";
-const VESSEL_TYPE_DEFINED: &str = "vessel.type.defined";
-const MODEL_DEFINED: &str = "equipment.model.defined";
+const VESSEL_CLASS_DEFINED: &str = "vessel.class.defined";
+const MODEL_DEFINED: &str = "vessel.module.defined";
 const PROPERTY_DEFINED: &str = "catalog.property.defined";
 const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
 const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
@@ -53,8 +53,8 @@ struct History<'a> {
     marches: Vec<MarketSeries>,
     populations: Vec<PopulationSeries>,
     caisses: Vec<AccountSeries>,
-    types_vaisseau: Vec<Named>,
-    modeles: Vec<Named>,
+    classes_vaisseau: Vec<Named>,
+    modules: Vec<Named>,
     proprietes: Vec<PropertyEntry>,
     vaisseaux: Vec<VesselEntry>,
     faits: Vec<Entry<'a>>,
@@ -79,7 +79,7 @@ struct VesselEntry {
     id: i64,
     nom: String,
     immatriculation: String,
-    r#type: String,
+    classe: String,
     pavillon: String,
     /// `None` for an owner the log does not name.
     proprietaire: Option<String>,
@@ -277,7 +277,7 @@ struct Declarations {
     accounts: BTreeSet<i64>,
     /// Station of each cohort.
     cohorts: BTreeMap<i64, i64>,
-    vessel_types: BTreeMap<String, String>,
+    vessel_classes: BTreeMap<String, String>,
     models: BTreeMap<String, String>,
     /// Designation and unit of each property.
     properties: BTreeMap<String, (String, String)>,
@@ -290,7 +290,7 @@ struct Declarations {
 struct Registration {
     name: String,
     permanent_identity: String,
-    vessel_type: String,
+    vessel_class: String,
     flag: String,
     owner: i64,
     systems: Vec<SystemSpec>,
@@ -320,7 +320,7 @@ impl Declarations {
             if let FactPayload::VesselRegistrationCompleted {
                 vessel,
                 owner,
-                vessel_type,
+                vessel_class,
                 permanent_identity,
                 name,
                 flag,
@@ -332,7 +332,7 @@ impl Declarations {
                 let registration = Registration {
                     name: name.clone(),
                     permanent_identity: permanent_identity.clone(),
-                    vessel_type: vessel_type.clone(),
+                    vessel_class: vessel_class.clone(),
                     flag: flag.clone(),
                     owner: number(*owner),
                     systems: systems.clone(),
@@ -354,14 +354,14 @@ impl Declarations {
                         found.names.insert(character, text(fields, "name"));
                     }
                 }
-                VESSEL_TYPE_DEFINED => {
+                VESSEL_CLASS_DEFINED => {
                     let designation = text(fields, "designation");
-                    let id = text(fields, "vessel_type");
-                    found.vessel_types.insert(id, designation);
+                    let id = text(fields, "vessel_class");
+                    found.vessel_classes.insert(id, designation);
                 }
                 MODEL_DEFINED => {
                     let designation = text(fields, "designation");
-                    let id = text(fields, "equipment_model");
+                    let id = text(fields, "vessel_module");
                     found.models.insert(id, designation);
                 }
                 PROPERTY_DEFINED => {
@@ -720,7 +720,7 @@ fn vessel_entry(
         id: vessel,
         nom: registration.name.clone(),
         immatriculation: registration.permanent_identity.clone(),
-        r#type: registration.vessel_type.clone(),
+        classe: registration.vessel_class.clone(),
         pavillon: registration.flag.clone(),
         proprietaire: declared.names.get(&registration.owner).cloned(),
         capacite_reservoir: property(Flight::TANK_CAPACITY),
@@ -746,7 +746,7 @@ fn vessel_entry(
                     .iter()
                     .map(|module| Module {
                         id: number(module.component),
-                        modele: module.equipment_model.clone(),
+                        modele: module.vessel_module.clone(),
                         etat: module.state.clone(),
                     })
                     .collect(),
@@ -880,8 +880,8 @@ pub fn history(facts: &[&Fact], fin_ms: u64) -> Vec<u8> {
             .into_iter()
             .map(|(station, points)| AccountSeries { station, points })
             .collect(),
-        types_vaisseau: named(&declared.vessel_types),
-        modeles: named(&declared.models),
+        classes_vaisseau: named(&declared.vessel_classes),
+        modules: named(&declared.models),
         proprietes: declared
             .properties
             .iter()

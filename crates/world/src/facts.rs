@@ -1,5 +1,5 @@
 //! Builds the facts from validated data: definition facts (module properties and their values
-//! after the equipment models, bodies last), ledger reasons, goods, population definitions, fact
+//! after the vessel modules, bodies last), ledger reasons, goods, population definitions, fact
 //! types and rules, creation facts (body attachments after the places), market lines, residents,
 //! then containers. Pure: no disk, no clock, no randomness; same data, same facts.
 
@@ -163,31 +163,31 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "claimable": claimable, "reason": reason}),
         )?);
     }
-    for r in each(c, "modele_d_equipement") {
+    for r in each(c, "module_de_vaisseau") {
         out.push(typed(
-            "equipment.model.defined",
-            json!({"equipment_model": r.text("id")?, "designation": r.text("designation")?,
+            "vessel.module.defined",
+            json!({"vessel_module": r.text("id")?, "designation": r.text("designation")?,
                    "system_category": r.text("categorie_de_systeme")?,
                    "initial_state": r.text("etat_initial")?, "reason": reason}),
         )?);
     }
     out.extend(cargo::definitions(src, reason)?);
-    for r in each(c, "type_de_vaisseau") {
-        let vessel_type = r.text("id")?;
+    for r in each(c, "classe_de_vaisseau") {
+        let vessel_class = r.text("id")?;
         let mut planned = Vec::new();
-        for p in each(c, "systeme_prevu").filter(|p| same(p.row, "prevoir_systeme", &vessel_type)) {
+        for p in each(c, "systeme_prevu").filter(|p| same(p.row, "prevoir_systeme", &vessel_class))
+        {
             let id = p.text("id")?;
-            let mut equipment = Vec::new();
+            let mut modules = Vec::new();
             for e in each(c, "emporter").filter(|e| same(e.row, "systeme_prevu", &id)) {
-                equipment.push(json!({"equipment_model": e.text("modele_d_equipement")?,
+                modules.push(json!({"vessel_module": e.text("module_de_vaisseau")?,
                                       "quantity": e.number("quantite")?}));
             }
-            planned
-                .push(json!({"category": p.text("categorie_de_systeme")?, "equipment": equipment}));
+            planned.push(json!({"category": p.text("categorie_de_systeme")?, "modules": modules}));
         }
         out.push(typed(
-            "vessel.type.defined",
-            json!({"vessel_type": vessel_type, "designation": r.text("designation")?,
+            "vessel.class.defined",
+            json!({"vessel_class": vessel_class, "designation": r.text("designation")?,
                    "planned_systems": planned, "reason": reason}),
         )?);
     }
@@ -371,14 +371,14 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
                 .filter(|k| k.row["integrer_composant"].as_u64() == Some(system))
             {
                 components.push(json!({"component": k.id("id")?,
-                                       "equipment_model": k.text("installer_modele")?,
+                                       "vessel_module": k.text("installer_module")?,
                                        "state": k.text("etat")?}));
             }
             systems.push(json!({"system": system, "category": category, "components": components}));
         }
         out.push(typed(
             "vessel.registration.completed",
-            json!({"vessel": vessel, "owner": owner, "vessel_type": r.text("etre_de_type")?,
+            json!({"vessel": vessel, "owner": owner, "vessel_class": r.text("etre_de_classe")?,
                    "place": r.id("constituer_lieu")?, "moored_at": moored_at,
                    "permanent_identity": r.text("identite_permanente")?,
                    "name": r.text("nom")?, "flag": r.text("pavillon")?,

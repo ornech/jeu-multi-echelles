@@ -4,8 +4,8 @@
 #![allow(dead_code)]
 
 use kernel::{
-    Aggregation, ComponentSpec, EntityId, FactPayload, Kernel, Owner, PlannedEquipment,
-    PlannedSystem, RuleDefinition, SubmitError, SystemSpec, philox4x64_10,
+    Aggregation, ComponentSpec, EntityId, FactPayload, Kernel, Owner, PlannedModule, PlannedSystem,
+    RuleDefinition, SubmitError, SystemSpec, philox4x64_10,
 };
 
 use crate::common;
@@ -58,9 +58,9 @@ pub fn property(id: &str, aggregation: Aggregation, required: bool) -> FactPaylo
 }
 
 pub fn model(id: &str) -> FactPayload {
-    FactPayload::EquipmentModelDefined {
-        equipment_model: id.to_string(),
-        designation: format!("equipment.{id}"),
+    FactPayload::VesselModuleDefined {
+        vessel_module: id.to_string(),
+        designation: format!("vessel_module.{id}"),
         system_category: CATEGORY.to_string(),
         initial_state: "test_state".to_string(),
         reason: common::reason(),
@@ -68,8 +68,8 @@ pub fn model(id: &str) -> FactPayload {
 }
 
 pub fn value(model: &str, property: &str, value: i64) -> FactPayload {
-    FactPayload::EquipmentPropertyDeclared {
-        equipment_model: model.to_string(),
+    FactPayload::VesselModulePropertyDeclared {
+        vessel_module: model.to_string(),
         property: property.to_string(),
         value,
         reason: common::reason(),
@@ -167,15 +167,15 @@ pub fn register(
 ) -> Vec<EntityId> {
     let planned = vec![PlannedSystem {
         category: CATEGORY.to_string(),
-        equipment: modules
+        modules: modules
             .iter()
-            .map(|(model, quantity)| PlannedEquipment {
-                equipment_model: (*model).to_string(),
+            .map(|(model, quantity)| PlannedModule {
+                vessel_module: (*model).to_string(),
                 quantity: *quantity,
             })
             .collect(),
     }];
-    let vessel_type = format!("test_type.{id}");
+    let vessel_class = format!("test_type.{id}");
     let mut next = 100 * id;
     let components: Vec<ComponentSpec> = modules
         .iter()
@@ -184,7 +184,7 @@ pub fn register(
             next += 1;
             ComponentSpec {
                 component: EntityId(next),
-                equipment_model: model.to_string(),
+                vessel_module: model.to_string(),
                 state: "test_state".to_string(),
             }
         })
@@ -194,8 +194,8 @@ pub fn register(
     accept(
         kernel,
         vec![
-            FactPayload::VesselTypeDefined {
-                vessel_type: vessel_type.clone(),
+            FactPayload::VesselClassDefined {
+                vessel_class: vessel_class.clone(),
                 designation: format!("vessel.{id}"),
                 planned_systems: planned,
                 reason: common::reason(),
@@ -204,7 +204,7 @@ pub fn register(
             FactPayload::VesselRegistrationCompleted {
                 vessel: EntityId(id),
                 owner: Owner::Character(OWNER),
-                vessel_type,
+                vessel_class,
                 place: hull_place,
                 moored_at: port,
                 permanent_identity: format!("PI-{id}"),

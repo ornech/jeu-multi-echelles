@@ -5,24 +5,24 @@
 % Principe : docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md. Chaque définition complète devient un fait de définition.
 % Contraintes et notes :
 %  - une désignation est une clé de libellé (A12), jamais un texte affiché par le noyau ;
-%  - un modèle d'équipement est partagé entre types de vaisseau ; sa catégorie de système est celle du système prévu qui l'emporte (testé) ;
-%  - un système prévu appartient à un seul type de vaisseau (une ligne de sa définition) ; EMPORTER porte la quantité de modèles ;
-%  - SYSTÈME et COMPOSANT (vue 2b) gardent le lien vers leur modèle (CONCRÉTISER_SYSTÈME, INSTALLER_MODÈLE) : un composant démonté ou récupéré garde son modèle ;
+%  - un module de vaisseau est partagé entre classes de vaisseau ; sa catégorie de système est celle du système prévu qui l'emporte (testé) ;
+%  - un système prévu appartient à une seule classe de vaisseau (une ligne de sa définition) ; EMPORTER porte la quantité de modules ;
+%  - SYSTÈME et COMPOSANT (vue 2b) gardent le lien vers leur définition (CONCRÉTISER_SYSTÈME, INSTALLER_MODULE) : un composant démonté ou récupéré garde son module ;
 %  - une nouvelle définition ne s'applique qu'aux créations postérieures à son tick ; un objet existant change par un fait explicite (installation d'une version, remplacement d'un composant) ;
 %  - le protocole de consignation appartient à une version de modèle de robot ; un robot porte exactement une version installée, l'installation d'une mise à jour est un acte daté ;
 %  - la catégorie d'un système réel se lit par son système prévu (SYSTÈME n'a pas d'attribut catégorie) ;
 %  - le type d'un fait affirmable ou consigné est le nom d'un schéma de `schemas/facts/` ;
 %  - nature d'un paramètre : identifiant d'entité d'un genre donné, ou texte ; source d'un paramètre de message : champ `base` du fait, ou tick ;
-%  - statut et source d'un équipement emporté valent pour toutes les valeurs de la ligne ;
+%  - statut et source d'un module emporté valent pour toutes les valeurs de la ligne ;
 %  - MEL et cargaison viendront plus tard, juste à temps.
 
-MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de système, état initial
-EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODÈLE_D_ÉQUIPEMENT: quantité, statut, source
+MODULE_DE_VAISSEAU: id module de vaisseau, désignation, catégorie de système, état initial
+EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODULE_DE_VAISSEAU: quantité, statut, source
 SYSTÈME_PRÉVU: id système prévu, catégorie de système
-PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N TYPE_DE_VAISSEAU
-TYPE_DE_VAISSEAU: id type de vaisseau, désignation
+PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N CLASSE_DE_VAISSEAU
+CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation
 
-INSTALLER_MODÈLE, 11 COMPOSANT, 0N MODÈLE_D_ÉQUIPEMENT
+INSTALLER_MODULE, 11 COMPOSANT, 0N MODULE_DE_VAISSEAU
 :
 CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N SYSTÈME_PRÉVU
 :

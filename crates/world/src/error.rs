@@ -51,11 +51,11 @@ pub enum Cause {
     MooringNotExactlyOne,
     /// A vessel in flight cannot be registered: the fact needs its berth.
     NotMooredAtCreation,
-    /// An equipment model carried by a planned system has another category.
+    /// A vessel module carried by a planned system has another category.
     CategoryMismatch,
     /// A component state differs from the initial state of its model.
     StateMismatch,
-    /// An equipment model declares no value of a property required of every module.
+    /// A vessel module declares no value of a property required of every module.
     RequiredPropertyMissing,
     /// The catalogue defines no creation reason other than the bootstrap one.
     NoCreationReason,

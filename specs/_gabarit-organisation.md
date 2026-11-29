@@ -60,7 +60,7 @@ Asymétrique ; échelle ordonnée (libellés : question ouverte Q4).
 
 ## Conditions de départ du joueur
 Fiche choisie avant l'entrée en partie (section 1 de la décision).
-- Type de vaisseau :
+- Classe de vaisseau :
 - Mode de détention (propriété, location, prêt, affectation) :
 - Nombre de PNJ à bord :
 - Type de revenu :

@@ -669,7 +669,7 @@ fn tb_t09_every_vessel_identifier_of_the_reference_world_has_its_label() {
     let document = built(&kernel, WEEK_MS);
     let text = |value: &Value| value.as_str().expect("a text").to_owned();
     let mut keys = BTreeSet::new();
-    for part in ["types_vaisseau", "modeles", "proprietes"] {
+    for part in ["classes_vaisseau", "modules", "proprietes"] {
         for row in array(&document, part) {
             keys.insert(text(&row["designation"]));
             if part == "proprietes" {
@@ -687,8 +687,8 @@ fn tb_t09_every_vessel_identifier_of_the_reference_world_has_its_label() {
         }
     }
     for kind in [
-        "vessel_type.",
-        "equipment.",
+        "vessel_class.",
+        "vessel_module.",
         "system_category.",
         "state.",
         "flag.",
@@ -865,7 +865,7 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
     for (written, recorded) in [
         ("nom", "name"),
         ("immatriculation", "permanent_identity"),
-        ("type", "vessel_type"),
+        ("classe", "vessel_class"),
         ("pavillon", "flag"),
     ] {
         assert_eq!(found[written], registration[recorded], "{written}");
@@ -889,7 +889,7 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
         assert_eq!(modules.len(), components.len());
         for (module, component) in modules.iter().zip(components) {
             assert_eq!(module["id"], component["component"]);
-            assert_eq!(module["modele"], component["equipment_model"]);
+            assert_eq!(module["modele"], component["vessel_module"]);
             assert_eq!(module["etat"], component["state"]);
         }
     }

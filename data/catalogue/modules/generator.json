@@ -1,6 +1,6 @@
 {
   "id": "generator",
-  "designation": "equipment.generator",
+  "designation": "vessel_module.generator",
   "categorie_de_systeme": "power",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",

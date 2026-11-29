@@ -145,7 +145,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | --- | --- |
 | vaisseau | `Vessel` |
 | système / composant | `VesselSystem` / `Component` |
-| module de vaisseau (équipement interchangeable monté sur un vaisseau ; seul nom depuis `docs/decisions/2026-11-29-fiches-de-modules.md`, le code disant `equipment` jusqu'au renommage) | `VesselModule` |
+| module de vaisseau (équipement interchangeable monté sur un vaisseau ; seul nom depuis `docs/decisions/2026-11-29-fiches-de-modules.md`) | `VesselModule` |
 | avant-poste | `Outpost` |
 | station | `Station` |
 | signature | `Signature` |
@@ -378,7 +378,7 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | en vol (vaisseau non amarré, maintenu par le moteur à partir des faits de mouvement) | `InFlight` |
 | interface (point d'accès fixé à un lieu ou à un robot ; distincte de la prise d'interface physique du robot, `InterfacePort`) | `Interface` |
 | liaison (lien entre deux interfaces) | `Link` |
-| classe de vaisseau (`docs/decisions/2026-11-29-classe-de-vaisseau.md` ; le code dit `VesselType` jusqu'au renommage) | `VesselClass` |
+| classe de vaisseau (`docs/decisions/2026-11-29-classe-de-vaisseau.md`) | `VesselClass` |
 | catégorie d'entrée (catégorie d'une entrée du journal) | `EntryCategory` |
 | plan de vol (pièce du journal annonçant la destination) | `FlightPlan` |
 | affirmation (entrée structurée d'un personnage : type de fait affirmé et paramètres, comparable à la vérité) | `Assertion` |
@@ -393,7 +393,7 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | propriétaire d'un vaisseau (un personnage ou une organisation, exactement l'un des deux) | `Owner` |
 | type d'interface (registre en données : vaisseau, porte, borne ; `2026-11-21-acces-interfaces-topologie.md`) | `InterfaceType` |
 | catégorie de système (les dix catégories de `2026-11-20-systemes-vaisseau.md`, section 1) | `SystemCategory` |
-| recette de type de vaisseau (registre en données : catégories de systèmes, composants et état initial de chacun ; fiction provisoire R5) | `VesselRecipe` |
+| recette de classe de vaisseau (registre en données : catégories de systèmes, composants et état initial de chacun ; fiction provisoire R5) | `VesselRecipe` |
 | système d'un vaisseau, tel que porté par le fait d'immatriculation (identifiant, catégorie, composants) | `SystemSpec` |
 | composant d'un système, tel que porté par le fait d'immatriculation (identifiant, état) | `ComponentSpec` |
 | genre d'entité connu du validateur de création (lieu, personnage, vaisseau, système, composant, journal, robot, prise d'interface) | `EntityKind` |
@@ -422,10 +422,10 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 
 | Français | Anglais |
 | --- | --- |
-| catalogue (ensemble des définitions du monde : types, modèles, catégories) | `catalog` |
+| catalogue (ensemble des définitions du monde : classes, modules, catégories) | `catalog` |
 | fait de définition (inscrit une définition du catalogue dans le journal) | `definition fact` |
-| classe de vaisseau (le code dit `vessel type` jusqu'au renommage) | `vessel class` |
-| modèle d'équipement (partagé entre types de vaisseau ; catégorie de système, état initial) | `equipment model` |
+| classe de vaisseau | `vessel class` |
+| module de vaisseau (partagé entre classes de vaisseau ; catégorie de système, état initial) | `vessel module` |
 | système prévu (ligne de la définition d'un type : catégorie de système et modèles emportés, avec quantité) | `planned system` |
 | modèle de robot | `robot model` |
 | version de modèle de robot (porte le protocole de consignation) | `robot model version` |
@@ -682,7 +682,7 @@ Statut : provisoire, introduits avec `specs/noyau/cargaison.md` (validée par JF
 | réservoir de carburant | `FuelTank` |
 | vitesse d'éjection (vitesse à laquelle la matière sort des tuyères) | `exhaust velocity` |
 | poussée | `thrust` |
-| propriété déclarée (valeur qu'un modèle d'équipement donne à une propriété) | `DeclaredProperty` |
+| propriété déclarée (valeur qu'un module de vaisseau donne à une propriété) | `DeclaredProperty` |
 | agrégation (façon de déduire la propriété d'un ensemble de celles de ses parties) | `Aggregation` |
 
 ## Crédits et achats

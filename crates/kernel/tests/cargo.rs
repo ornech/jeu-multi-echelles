@@ -442,7 +442,7 @@ fn a_rule_that_emits_a_cargo_fact_is_refused_at_admission() {
     }
 }
 
-/// CG-T10 (CG-I8): no property nor equipment model of the game catalogue is named in the kernel,
+/// CG-T10 (CG-I8): no property nor vessel module of the game catalogue is named in the kernel,
 /// apart from the two properties of a hold and the properties the flight reads (FL-I7).
 #[test]
 fn cg_t10_no_property_nor_model_of_the_game_catalogue_is_a_literal_of_the_kernel() {

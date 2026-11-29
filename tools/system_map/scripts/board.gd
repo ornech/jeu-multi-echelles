@@ -177,10 +177,10 @@ static func _vessel(state: RefCounted, texts: RefCounted, id: int, time: int) ->
 	var at := History.last_at(series.t_ms, time) if inside else -1
 	var outside: String = "" if inside else texts.text("value.outside_history")
 
-	var designation: String = history.vessel_types.get(vessel.type, vessel.type)
+	var designation: String = history.vessel_classes.get(vessel.vessel_class, vessel.vessel_class)
 	var rows: Array = [
 		_row(texts.text("dashboard.identity", {"registration": vessel.registration,
-				"type": History.label(texts, designation, vessel.type)})),
+				"vessel_class": History.label(texts, designation, vessel.vessel_class)})),
 		_row(texts.text("dashboard.owner_unknown") if vessel.owner.is_empty()
 				else texts.text("dashboard.owner", {"owner": vessel.owner})),
 		_row(texts.text("dashboard.flag",

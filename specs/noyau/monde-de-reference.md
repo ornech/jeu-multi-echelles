@@ -9,7 +9,7 @@
 
 Définir le monde de référence : une description de l'état initial, selon le modèle logique de données (MLD) dérivé du MCD validé (une table par entité, identifiants stables écrits dans les données, liens par clés étrangères). Ce n'est pas une histoire de faits : les faits de création en sont déduits par le chargeur, qui les soumet au noyau. Le noyau ne lit jamais de fichier.
 
-**Ordre de chargement : faits de définition, puis faits de création.** Les définitions (types de vaisseau, modèles de robot, catégories, interfaces, motifs) sont décrites dans `specs/noyau/catalogue-du-monde.md` ; ce document ne traite que les données de création. Aucune donnée du monde n'est codée en dur dans le Rust (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`, proposée).
+**Ordre de chargement : faits de définition, puis faits de création.** Les définitions (classes de vaisseau, modèles de robot, catégories, interfaces, motifs) sont décrites dans `specs/noyau/catalogue-du-monde.md` ; ce document ne traite que les données de création. Aucune donnée du monde n'est codée en dur dans le Rust (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`, proposée).
 
 Cette spécification ne contient aucun code de chargeur et ne modifie pas le noyau. Elle s'appuie sur `tools/build_mld.py` et ses tests.
 
@@ -34,7 +34,7 @@ Le MLD complet est dans [specs/noyau/mld/mld.txt](mld/mld.txt) (tables d'entité
 | # | Constat | Conséquence retenue |
 | --- | --- | --- |
 | M1 | **Attributs d'association migrés.** `fonction` et `durée` de DÉTENIR_AUTORITÉ_ORGANISATION et de DÉTENIR_AUTORITÉ_ÉQUIPAGE sont migrés dans PERSONNAGE, en deux paires distinctes ; `date de synchronisation` de SERVIR_JOURNAL dans ROBOT. | Les colonnes sont rattachées à leur association (§3.2). Le MLD ne dit pas qu'une seule des deux fonctions peut être renseignée (voir M4). |
-| M2 | **Entités réduites à l'identifiant : sans table.** JOUEUR n'a pas de table : `id compte` devient une colonne ordinaire de PERSONNAGE (unique, facultative). TYPE_DE_VAISSEAU a une table depuis la vue 7 (désignation) : `id type de vaisseau` est une clé étrangère de VAISSEAU (obligatoire). Mocodo fait de même sur un exemple minimal (constaté). | `id compte` n'est pas une clé étrangère : chaîne opaque fournie par le serveur. `id type de vaisseau` désigne un type défini par un fait de définition du catalogue (`catalogue-du-monde.md`). |
+| M2 | **Entités réduites à l'identifiant : sans table.** JOUEUR n'a pas de table : `id compte` devient une colonne ordinaire de PERSONNAGE (unique, facultative). CLASSE_DE_VAISSEAU a une table depuis la vue 7 (désignation) : `id classe de vaisseau` est une clé étrangère de VAISSEAU (obligatoire). Mocodo fait de même sur un exemple minimal (constaté). | `id compte` n'est pas une clé étrangère : chaîne opaque fournie par le serveur. `id classe de vaisseau` désigne un type défini par un fait de définition du catalogue (`catalogue-du-monde.md`). |
 | M3 | **Associations (1,1)–(0,1) et (1,1)–(0,N).** La clé étrangère va dans la table du côté (1,1) (obligatoire) ou (0,1) (facultative). Les liens (0,1)–(0,1) portent une unicité (marquée ¹ ², ³ dans `mld.txt`). | Colonne obligatoire si le MLD la marque `!`, facultative si `?`. |
 | M4 | **Exclusions non portées.** Propriétaire personnage ou organisation (MCD-7), amarré ou en vol (MCD-8), autorité d'équipage ou d'organisation, minimums (1,N) côté « N » (un vaisseau a au moins un système ; un équipage au moins un membre) : le MLD les ignore. | Le chargeur les vérifie (§5) ; elles sont déjà des exigences du MCD. |
 | M5 | **Colonnes en double.** Un même couple de tables porte plusieurs liens (PERSONNAGE → ÉQUIPAGE ×3, → ORGANISATION ×3 ; VAISSEAU → LIEU ×2 et → PERSONNAGE ×2). Mocodo les numérote (`id lieu 1`, `id lieu 2`). | Le MLD lisible garde la numérotation ; le fichier de données nomme la colonne d'après l'association (§3.2), car `id lieu 2` ne dit rien. |
@@ -83,7 +83,7 @@ Alma est dans l'Aube au départ ; Gabriel est à B1 (décision de JF). Les ident
 | journal | journal d'Alma (droits : Alma ; original : Aube) |
 | robot | R1 (sert ce journal, dans le lieu de l'Aube) |
 | interface | la prise de R1 |
-| systeme, composant | ceux du type `light_freighter` (10 systèmes ; modules : `specs/noyau/calibrage-du-cargo-temoin.md`, section 3) |
+| systeme, composant | ceux de la classe `light_freighter` (10 systèmes ; modules : `specs/noyau/calibrage-du-cargo-temoin.md`, section 3) |
 | caisson | ceux de la soute de l'Aube, vides (`specs/noyau/cargaison.md`, section 3.2) |
 
 **Valeurs de fiction provisoire [R5], acceptées par JF le 2026-11-22 telles quelles** : elles n'ont aucune source et ne se lisent pas comme règle de jeu. Le pavillon (`libre`) deviendra un lien vers l'autorité d'immatriculation lorsque ce concept sera spécifié.
@@ -102,7 +102,7 @@ Extrait (`null` : lien facultatif absent ; les valeurs ci-dessus ne sont pas rec
 
 `lieu.json` : `[{"id": 1, "etablissement": "B1", "nom": "Relais des Quais", "contenir_lieu": null, "controler_lieu": null}, {"id": 2, "contenir_lieu": null, "controler_lieu": null}]`.
 `personnage.json` : `[{"id": 3, "se_trouver_personnage": 2}, {"id": 4, "se_trouver_personnage": 1}]` (Alma dans le lieu 2, Gabriel dans B1).
-`vaisseau.json` : `[{"id": 5, "nom": "Aube", "etre_de_type": "light_freighter", "constituer_lieu": 2, "amarrer": 1, "posseder_par_personnage": 3}]`.
+`vaisseau.json` : `[{"id": 5, "nom": "Aube", "etre_de_classe": "light_freighter", "constituer_lieu": 2, "amarrer": 1, "posseder_par_personnage": 3}]`.
 `journal.json` : `[{"id": 6, "detenir_droits": 3, "placer_original": 5}]`.
 `robot.json` : `[{"id": 7, "servir_journal": 6, "se_trouver_robot": 2, "equiper_robot": 8}]`.
 `interface.json` : `[{"id": 8, "equiper_lieu": null}]`.
@@ -117,7 +117,7 @@ Source : `docs/decisions/2026-11-22-faits-de-creation-complets.md` (acceptée). 
 | --- | --- | --- | --- |
 | 1 | lieu, toutes les lignes (par id croissant) | `place.creation.completed` | `place` = `id` ; `enclosing_place` = `contenir_lieu` si non nul |
 | 2 | personnage | `character.creation.completed` | `character` = `id` ; `place` = `se_trouver_personnage` |
-| 3 | vaisseau (+ systeme, composant du vaisseau) | `vessel.registration.completed` | `vessel`, `owner` (personnage ou organisation, un seul), `vessel_type`, `place` = `constituer_lieu`, `moored_at` = `amarrer`, `permanent_identity`, `name`, `flag`, `systems` (+ `components`) |
+| 3 | vaisseau (+ systeme, composant du vaisseau) | `vessel.registration.completed` | `vessel`, `owner` (personnage ou organisation, un seul), `vessel_class`, `place` = `constituer_lieu`, `moored_at` = `amarrer`, `permanent_identity`, `name`, `flag`, `systems` (+ `components`) |
 | 4 | journal | `logbook.creation.completed` | `logbook`, `rights_holder` = `detenir_droits`, `original_vessel` = `placer_original` |
 | 5 | robot (+ interface) | `robot.creation.completed` | `robot`, `logbook` = `servir_journal`, `place` = `se_trouver_robot`, `interface_port` = `equiper_robot`, `interface_type` = `type` de l'interface, `robot_model_version` (version de modèle installée, vue 7) |
 
@@ -159,7 +159,7 @@ Un `.feature` du chargeur (à écrire et à faire valider après cette spécific
 
 ## 7. Questions ouvertes
 
-- **Q1. « Rien d'autre » et liens obligatoires.** Le MLD impose pour l'Aube un lieu qu'elle constitue, des systèmes et composants ; pour R1 une interface. Je les inclus. Faut-il que le chargeur les engendre depuis le type de vaisseau plutôt que de les écrire dans `systeme.json` et `composant.json` ? Défaut : écrits dans les données, vérifiés contre la définition.
+- **Q1. « Rien d'autre » et liens obligatoires.** Le MLD impose pour l'Aube un lieu qu'elle constitue, des systèmes et composants ; pour R1 une interface. Je les inclus. Faut-il que le chargeur les engendre depuis la classe de vaisseau plutôt que de les écrire dans `systeme.json` et `composant.json` ? Défaut : écrits dans les données, vérifiés contre la définition.
 - **Q2. Attributs ordinaires obligatoires ou non.** Défaut : facultatifs dans le schéma. Les valeurs du §3.3 sont acceptées par JF (fiction R5).
 - **Q3. Identifiants écrits dans les données et blocs de région** (`entites.md`, Q8). Défaut : entiers fixes dans un bloc réservé au monde de référence.
 - **Q4. Colonnes sans champ de fait** (§4). Défaut : lues et validées, non soumises, tant qu'aucun fait ne les porte.

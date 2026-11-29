@@ -14,7 +14,7 @@
   "required": [
     "vessel",
     "owner",
-    "vessel_type",
+    "vessel_class",
     "place",
     "moored_at",
     "permanent_identity",
@@ -59,10 +59,10 @@
         }
       ]
     },
-    "vessel_type": {
+    "vessel_class": {
       "type": "string",
       "minLength": 1,
-      "description": "Vessel type: identifier of a defined vessel type."
+      "description": "Vessel class: identifier of a defined vessel class."
     },
     "place": {
       "description": "Existing place constituted by this vessel (CONSTITUER_LIEU, vessel 1,1, place 0,1).",
@@ -115,7 +115,7 @@
               "additionalProperties": false,
               "required": [
                 "component",
-                "equipment_model",
+                "vessel_module",
                 "state"
               ],
               "properties": {
@@ -123,15 +123,15 @@
                   "type": "integer",
                   "minimum": 0
                 },
-                "equipment_model": {
+                "vessel_module": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Equipment model installed."
+                  "description": "Vessel module installed."
                 },
                 "state": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "Initial state: the one of the equipment model."
+                  "description": "Initial state: the one of the vessel module."
                 }
               }
             }

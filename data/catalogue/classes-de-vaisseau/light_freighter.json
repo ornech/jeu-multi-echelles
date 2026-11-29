@@ -1,6 +1,6 @@
 {
   "id": "light_freighter",
-  "designation": "vessel_type.light_freighter",
+  "designation": "vessel_class.light_freighter",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",
   "systemes": [

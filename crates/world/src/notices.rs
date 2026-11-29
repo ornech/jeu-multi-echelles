@@ -95,7 +95,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ),
     (
         "composant",
-        &["etat", "installer_modele", "integrer_composant"],
+        &["etat", "installer_module", "integrer_composant"],
     ),
     (
         "consommation_par_habitant",
@@ -157,7 +157,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["acceleration_maximale", "statut", "source"],
     ),
     (
-        "modele_d_equipement",
+        "module_de_vaisseau",
         &["designation", "categorie_de_systeme", "etat_initial"],
     ),
     (
@@ -245,7 +245,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ),
     ("type_affirmable", &[]),
     ("type_d_interface", &["designation"]),
-    ("type_de_vaisseau", &["designation"]),
+    ("classe_de_vaisseau", &["designation"]),
     (
         "vaisseau",
         &[
@@ -253,7 +253,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "posseder_par_organisation",
             "amarrer",
             "constituer_lieu",
-            "etre_de_type",
+            "etre_de_classe",
             "identite_permanente",
             "nom",
             "pavillon",

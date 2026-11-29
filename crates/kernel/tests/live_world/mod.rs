@@ -72,7 +72,7 @@ pub fn crew_facts(first: u64) -> Vec<FactPayload> {
         FactPayload::VesselRegistrationCompleted {
             vessel,
             owner: Owner::Character(character),
-            vessel_type: common::vessel_type().0,
+            vessel_class: common::vessel_class().0,
             place: aboard,
             moored_at: BASE,
             permanent_identity: format!("PI-{first}"),

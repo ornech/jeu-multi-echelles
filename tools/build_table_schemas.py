@@ -6,7 +6,7 @@ sans option, le script les réécrit.
 
 Compléments aux règles de la section 3.2 (écarts signalés à JF) :
 - une table du catalogue (CATALOGUE_TABLES) a des identifiants et des clés étrangères en chaînes non vides ;
-- une colonne de clé primaire composite se nomme d'après la table visée (`systeme_prevu`, `modele_d_equipement`), suivie de `_2` si la table est visée deux fois (RELIER) ;
+- une colonne de clé primaire composite se nomme d'après la table visée (`systeme_prevu`, `module_de_vaisseau`), suivie de `_2` si la table est visée deux fois (RELIER) ;
 - les attributs entiers sont listés dans INTEGER_ATTRIBUTES, le TSV n'ayant pas de types ;
 - un attribut marqué unique dans le MCD entre dans `x-unique` ;
 - les tables du monde à identifiant en chaîne (TEXT_ID_TABLES), les références écrites par un nom (NAME_REFERENCES) et les
@@ -31,9 +31,9 @@ OUT_DIR = ROOT / "schemas" / "tables"
 
 # Tables du catalogue : identifiant et clés étrangères vers elles en chaînes (le catalogue est écrit à la main).
 CATALOGUE_TABLES = {
-    "CATÉGORIE_D_ENTRÉE", "EMPORTER", "ÊTRE_AFFIRMABLE", "MODÈLE_D_ÉQUIPEMENT", "MODÈLE_DE_ROBOT", "MOTIF_DE_CRÉATION",
+    "CATÉGORIE_D_ENTRÉE", "EMPORTER", "ÊTRE_AFFIRMABLE", "MODULE_DE_VAISSEAU", "MODÈLE_DE_ROBOT", "MOTIF_DE_CRÉATION",
     "PARAMÈTRE_AFFIRMABLE", "PARAMÈTRE_DE_MESSAGE", "RÈGLE_DE_CONSIGNATION", "SYSTÈME_PRÉVU",
-    "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
+    "TYPE_AFFIRMABLE", "CLASSE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
     "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "DÉCLARER", "UNITÉ",
     "LIMITE_DE_VOL", "NATURE_DE_DÉTRESSE",
@@ -209,7 +209,7 @@ CONSTRAINTS = {
         bound("greater_than", "prix_de_reference", 0),
         bound("greater_than", "couverture", 0),
     ],
-    "modele_d_equipement": required("designation", "categorie_de_systeme", "etat_initial"),
+    "module_de_vaisseau": required("designation", "categorie_de_systeme", "etat_initial"),
     "modele_de_foreuse": required("designation"),
     "modele_de_mine": required("designation"),
     "modele_de_robot": required("designation"),
@@ -240,7 +240,7 @@ CONSTRAINTS = {
     "source_de_pieces": required("designation"),
     "systeme_prevu": required("categorie_de_systeme"),
     "type_d_interface": required("designation"),
-    "type_de_vaisseau": required("designation"),
+    "classe_de_vaisseau": required("designation"),
     "vaisseau": [
         *required("identite_permanente", "nom", "pavillon"),
         columns_rule("exactly_one", "posseder_par_organisation", "posseder_par_personnage"),

@@ -205,7 +205,7 @@ const SOURCED_TABLES: [&str; 7] = [
 
 /// QD-T05
 #[test]
-fn qd_t05_a_market_population_or_equipment_row_declares_its_status_and_source() {
+fn qd_t05_a_market_population_or_module_row_declares_its_status_and_source() {
     for table in SOURCED_TABLES {
         for column in ["statut", "source"] {
             let mut s = sources();
@@ -311,7 +311,7 @@ fn qd_t07_each_unloaded_row_is_signalled_and_the_world_loads() {
     for (table, mut row) in added {
         if table == "composant" {
             let installed = rows(&mut s, table)[0].clone();
-            row["installer_modele"] = installed["installer_modele"].clone();
+            row["installer_module"] = installed["installer_module"].clone();
             row["etat"] = installed["etat"].clone();
         }
         complete(&s, table, &mut row);
@@ -405,11 +405,11 @@ fn qd_t11_a_value_in_another_unit_is_refused() {
 
 /// QD-T12
 #[test]
-fn qd_t12_a_system_planned_for_another_vessel_type_is_refused() {
+fn qd_t12_a_system_planned_for_another_vessel_class_is_refused() {
     let mut s = sources();
-    let mut other_type = rows(&mut s, "type_de_vaisseau")[0].clone();
+    let mut other_type = rows(&mut s, "classe_de_vaisseau")[0].clone();
     other_type["id"] = json!("tanker");
-    rows(&mut s, "type_de_vaisseau").push(other_type);
+    rows(&mut s, "classe_de_vaisseau").push(other_type);
     let realised = first(&mut s, "systeme")["concretiser_systeme"].clone();
     let planned = rows(&mut s, "systeme_prevu");
     let mut other_planned = planned
@@ -420,7 +420,7 @@ fn qd_t12_a_system_planned_for_another_vessel_type_is_refused() {
     other_planned["id"] = json!("tanker.planned");
     other_planned["prevoir_systeme"] = json!("tanker");
     planned.push(other_planned);
-    // The same equipment is planned, so that the category and the components still match.
+    // The same modules are planned, so that the category and the components still match.
     let mut carried: Vec<Value> = rows(&mut s, "emporter")
         .iter()
         .filter(|e| e["systeme_prevu"] == realised)

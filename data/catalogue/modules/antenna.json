@@ -1,6 +1,6 @@
 {
   "id": "antenna",
-  "designation": "equipment.antenna",
+  "designation": "vessel_module.antenna",
   "categorie_de_systeme": "sensors_comms",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",

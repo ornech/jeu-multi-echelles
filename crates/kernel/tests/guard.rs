@@ -30,15 +30,15 @@ fn catalogue_identifiers() -> Vec<String> {
     let mut ids = Vec::new();
     for p in common::definitions() {
         match p {
-            FactPayload::EquipmentModelDefined {
-                equipment_model,
+            FactPayload::VesselModuleDefined {
+                vessel_module,
                 system_category,
                 ..
             } => {
-                ids.push(equipment_model);
+                ids.push(vessel_module);
                 ids.push(system_category);
             }
-            FactPayload::VesselTypeDefined { vessel_type, .. } => ids.push(vessel_type),
+            FactPayload::VesselClassDefined { vessel_class, .. } => ids.push(vessel_class),
             FactPayload::RobotModelDefined { robot_model, .. } => ids.push(robot_model),
             FactPayload::RobotModelVersionDefined {
                 model_version,

@@ -23,7 +23,7 @@
         }
       ]
     },
-    "installer_modele": {
+    "installer_module": {
       "type": "string",
       "minLength": 1
     },
@@ -41,7 +41,7 @@
   },
   "required": [
     "id",
-    "installer_modele"
+    "installer_module"
   ],
   "additionalProperties": false,
   "x-scope": "world",
@@ -50,7 +50,7 @@
   ],
   "x-references": {
     "deposer_composant": "lieu",
-    "installer_modele": "modele_d_equipement",
+    "installer_module": "module_de_vaisseau",
     "integrer_composant": "systeme"
   },
   "x-unique": [],

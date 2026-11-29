@@ -56,9 +56,9 @@ pub enum Owner {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentSpec {
     pub component: EntityId,
-    /// Equipment model of the catalogue this component installs.
-    pub equipment_model: String,
-    /// Initial state: the one of the equipment model.
+    /// Vessel module of the catalogue this component installs.
+    pub vessel_module: String,
+    /// Initial state: the one of the vessel module.
     pub state: String,
 }
 
@@ -71,20 +71,20 @@ pub struct SystemSpec {
     pub components: Vec<ComponentSpec>,
 }
 
-/// Equipment carried by a planned system, with its quantity.
+/// Modules carried by a planned system, with its quantity.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PlannedEquipment {
-    pub equipment_model: String,
+pub struct PlannedModule {
+    pub vessel_module: String,
     pub quantity: u32,
 }
 
-/// A system planned by a vessel type: one line of its definition.
+/// A system planned by a vessel class: one line of its definition.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlannedSystem {
     pub category: String,
-    pub equipment: Vec<PlannedEquipment>,
+    pub modules: Vec<PlannedModule>,
 }
 
 /// A parameter of the message a robot records, with where its value comes from.
@@ -205,8 +205,8 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "vessel.registration.completed",
     "logbook.creation.completed",
     "robot.creation.completed",
-    "equipment.model.defined",
-    "vessel.type.defined",
+    "vessel.module.defined",
+    "vessel.class.defined",
     "robot.model.defined",
     "asteroid.defined",
     "drill.model.defined",
@@ -237,7 +237,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "space.body.defined",
     "place.body.declared",
     "catalog.property.defined",
-    "equipment.property.declared",
+    "vessel.module.property.declared",
     "ledger.unit.defined",
     "flight.limit.defined",
     "distress.nature.defined",
@@ -306,7 +306,7 @@ pub enum FactPayload {
     VesselRegistrationCompleted {
         vessel: EntityId,
         owner: Owner,
-        vessel_type: String,
+        vessel_class: String,
         /// CONSTITUER_LIEU (vessel 1,1; place 0,1): an existing place, cited, constituted by no other vessel.
         place: EntityId,
         /// AMARRER: the vessel is created moored here (MCD-8).
@@ -340,17 +340,17 @@ pub enum FactPayload {
         model_version: String,
         reason: String,
     },
-    /// `equipment.model.defined` v1: definition fact (catalogue).
-    EquipmentModelDefined {
-        equipment_model: String,
+    /// `vessel.module.defined` v1: definition fact (catalogue).
+    VesselModuleDefined {
+        vessel_module: String,
         designation: String,
         system_category: String,
         initial_state: String,
         reason: String,
     },
-    /// `vessel.type.defined` v1: a vessel type with all its planned systems.
-    VesselTypeDefined {
-        vessel_type: String,
+    /// `vessel.class.defined` v1: a vessel class with all its planned systems.
+    VesselClassDefined {
+        vessel_class: String,
         designation: String,
         planned_systems: Vec<PlannedSystem>,
         reason: String,
@@ -555,19 +555,19 @@ pub enum FactPayload {
     },
     /// `place.body.declared` v1: the body that carries a place.
     PlaceBodyDeclared { place: EntityId, body: String },
-    /// `catalog.property.defined` v1: a property equipment models may declare.
+    /// `catalog.property.defined` v1: a property vessel modules may declare.
     PropertyDefined {
         property: String,
         designation: String,
         unit: String,
         aggregation: Aggregation,
-        /// Whether every equipment model declares it.
+        /// Whether every vessel module declares it.
         required: bool,
         reason: String,
     },
-    /// `equipment.property.declared` v1: the value a model gives to a property.
-    EquipmentPropertyDeclared {
-        equipment_model: String,
+    /// `vessel.module.property.declared` v1: the value a model gives to a property.
+    VesselModulePropertyDeclared {
+        vessel_module: String,
         property: String,
         value: i64,
         reason: String,
@@ -687,7 +687,7 @@ enum FactPayloadByType {
     VesselRegistrationCompleted {
         vessel: EntityId,
         owner: Owner,
-        vessel_type: String,
+        vessel_class: String,
         place: EntityId,
         moored_at: EntityId,
         permanent_identity: String,
@@ -713,17 +713,17 @@ enum FactPayloadByType {
         model_version: String,
         reason: String,
     },
-    #[serde(rename = "equipment.model.defined")]
-    EquipmentModelDefined {
-        equipment_model: String,
+    #[serde(rename = "vessel.module.defined")]
+    VesselModuleDefined {
+        vessel_module: String,
         designation: String,
         system_category: String,
         initial_state: String,
         reason: String,
     },
-    #[serde(rename = "vessel.type.defined")]
-    VesselTypeDefined {
-        vessel_type: String,
+    #[serde(rename = "vessel.class.defined")]
+    VesselClassDefined {
+        vessel_class: String,
         designation: String,
         planned_systems: Vec<PlannedSystem>,
         reason: String,
@@ -924,9 +924,9 @@ enum FactPayloadByType {
         response: i64,
         reason: String,
     },
-    #[serde(rename = "equipment.property.declared")]
-    EquipmentPropertyDeclared {
-        equipment_model: String,
+    #[serde(rename = "vessel.module.property.declared")]
+    VesselModulePropertyDeclared {
+        vessel_module: String,
         property: String,
         value: i64,
         reason: String,
@@ -1118,8 +1118,8 @@ impl FactPayload {
             FactPayload::VesselRegistrationCompleted { .. } => "vessel.registration.completed",
             FactPayload::LogbookCreationCompleted { .. } => "logbook.creation.completed",
             FactPayload::RobotCreationCompleted { .. } => "robot.creation.completed",
-            FactPayload::EquipmentModelDefined { .. } => "equipment.model.defined",
-            FactPayload::VesselTypeDefined { .. } => "vessel.type.defined",
+            FactPayload::VesselModuleDefined { .. } => "vessel.module.defined",
+            FactPayload::VesselClassDefined { .. } => "vessel.class.defined",
             FactPayload::RobotModelDefined { .. } => "robot.model.defined",
             FactPayload::AsteroidDefined { .. } => "asteroid.defined",
             FactPayload::DrillModelDefined { .. } => "drill.model.defined",
@@ -1143,7 +1143,7 @@ impl FactPayload {
             FactPayload::SpaceBodyDefined { .. } => "space.body.defined",
             FactPayload::PlaceBodyDeclared { .. } => "place.body.declared",
             FactPayload::PropertyDefined { .. } => "catalog.property.defined",
-            FactPayload::EquipmentPropertyDeclared { .. } => "equipment.property.declared",
+            FactPayload::VesselModulePropertyDeclared { .. } => "vessel.module.property.declared",
             FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
             FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
             FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
@@ -1208,8 +1208,8 @@ impl FactPayload {
             | FactPayload::LogbookCreationCompleted { reason, .. }
             | FactPayload::RobotCreationCompleted { reason, .. }
             | FactPayload::CharacterControlAssigned { reason, .. }
-            | FactPayload::EquipmentModelDefined { reason, .. }
-            | FactPayload::VesselTypeDefined { reason, .. }
+            | FactPayload::VesselModuleDefined { reason, .. }
+            | FactPayload::VesselClassDefined { reason, .. }
             | FactPayload::RobotModelDefined { reason, .. }
             | FactPayload::AsteroidDefined { reason, .. }
             | FactPayload::DrillModelDefined { reason, .. }
@@ -1229,7 +1229,7 @@ impl FactPayload {
             | FactPayload::PopulationDemographyDefined { reason, .. }
             | FactPayload::SpaceBodyDefined { reason, .. }
             | FactPayload::PropertyDefined { reason, .. }
-            | FactPayload::EquipmentPropertyDeclared { reason, .. }
+            | FactPayload::VesselModulePropertyDeclared { reason, .. }
             | FactPayload::LedgerUnitDefined { reason, .. }
             | FactPayload::FlightLimitDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
@@ -1253,8 +1253,8 @@ impl FactPayload {
     pub fn is_definition(&self) -> bool {
         matches!(
             self,
-            FactPayload::EquipmentModelDefined { .. }
-                | FactPayload::VesselTypeDefined { .. }
+            FactPayload::VesselModuleDefined { .. }
+                | FactPayload::VesselClassDefined { .. }
                 | FactPayload::RobotModelDefined { .. }
                 | FactPayload::AsteroidDefined { .. }
                 | FactPayload::DrillModelDefined { .. }
@@ -1271,7 +1271,7 @@ impl FactPayload {
                 | FactPayload::RobotModelVersionInstalled { .. }
                 | FactPayload::SpaceBodyDefined { .. }
                 | FactPayload::PropertyDefined { .. }
-                | FactPayload::EquipmentPropertyDeclared { .. }
+                | FactPayload::VesselModulePropertyDeclared { .. }
                 | FactPayload::LedgerUnitDefined { .. }
                 | FactPayload::FlightLimitDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }

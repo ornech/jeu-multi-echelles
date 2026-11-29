@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "modele_d_equipement",
+  "title": "classe_de_vaisseau",
   "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
   "type": "object",
   "properties": {
@@ -9,14 +9,6 @@
       "minLength": 1
     },
     "designation": {
-      "type": "string",
-      "minLength": 1
-    },
-    "categorie_de_systeme": {
-      "type": "string",
-      "minLength": 1
-    },
-    "etat_initial": {
       "type": "string",
       "minLength": 1
     }
@@ -35,14 +27,6 @@
     {
       "kind": "required",
       "column": "designation"
-    },
-    {
-      "kind": "required",
-      "column": "categorie_de_systeme"
-    },
-    {
-      "kind": "required",
-      "column": "etat_initial"
     }
   ]
 }

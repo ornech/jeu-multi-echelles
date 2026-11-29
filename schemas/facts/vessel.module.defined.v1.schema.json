@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/facts/equipment.model.defined.v1.schema.json",
-  "title": "equipment.model.defined",
-  "description": "Definition of an equipment model of the catalogue, shared between vessel types.",
+  "$id": "schemas/facts/vessel.module.defined.v1.schema.json",
+  "title": "vessel.module.defined",
+  "description": "Definition of a vessel module of the catalogue, shared between vessel classes.",
   "x-kinds": [
     "world"
   ],
@@ -12,14 +12,14 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "equipment_model",
+    "vessel_module",
     "designation",
     "system_category",
     "initial_state",
     "reason"
   ],
   "properties": {
-    "equipment_model": {
+    "vessel_module": {
       "type": "string",
       "minLength": 1,
       "description": "Identifier of the model."

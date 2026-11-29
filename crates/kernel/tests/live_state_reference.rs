@@ -303,7 +303,7 @@ fn crew_facts(first: u64) -> Vec<FactPayload> {
         FactPayload::VesselRegistrationCompleted {
             vessel,
             owner: Owner::Character(character),
-            vessel_type: common::vessel_type().0,
+            vessel_class: common::vessel_class().0,
             place: aboard,
             moored_at: BASE,
             permanent_identity: format!("PI-{first}"),
@@ -483,8 +483,8 @@ fn em_t01_intentions_queries_and_robot_reactions() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "8b197ca32889b399fab0ea4edfd6114f208c767243dacd97da42361c95321066",
-            "578fca9a7c9f3b41582e9a8b83ea875a2177a6364e920192bd0b2b13efdc36c0",
+            "73a7ba22355a521d9ef5a96f12ce486b5b120e70731b4ce031b3698a0e4d5b9f",
+            "7cf65c37edc9d2554f4397e3ecb3985c45679ef8eee2f03dbcff6b3d0117edd4",
         )
     );
 }

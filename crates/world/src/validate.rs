@@ -224,7 +224,7 @@ const CATALOGUE_TABLES: [&str; 23] = [
     "emporter",
     "etre_affirmable",
     "limite_de_vol",
-    "modele_d_equipement",
+    "module_de_vaisseau",
     "modele_de_robot",
     "motif_comptable",
     "motif_de_creation",
@@ -236,7 +236,7 @@ const CATALOGUE_TABLES: [&str; 23] = [
     "regle_de_consignation",
     "systeme_prevu",
     "type_affirmable",
-    "type_de_vaisseau",
+    "classe_de_vaisseau",
     "type_d_interface",
     "unite",
     "version_de_modele_de_robot",
@@ -252,11 +252,11 @@ fn find<'a>(t: Option<&'a Table>, id: &str) -> Option<&'a Value> {
 
 /// C10 and the initial states: values that depend on two tables.
 fn check_cross(src: &Sources) -> Result<(), LoadError> {
-    let models = src.catalogue.get("modele_d_equipement");
+    let models = src.catalogue.get("module_de_vaisseau");
     let planned = src.catalogue.get("systeme_prevu");
     if let Some(t) = src.catalogue.get("emporter") {
         for (i, row) in t.rows.iter().enumerate() {
-            let model = text(row, "modele_d_equipement").and_then(|m| find(models, m));
+            let model = text(row, "module_de_vaisseau").and_then(|m| find(models, m));
             let line = text(row, "systeme_prevu").and_then(|p| find(planned, p));
             if let (Some(m), Some(p)) = (model, line)
                 && text(m, "categorie_de_systeme") != text(p, "categorie_de_systeme")
@@ -265,7 +265,7 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
                     Cause::CategoryMismatch,
                     &t.file,
                     Some(i + 1),
-                    Some("modele_d_equipement"),
+                    Some("module_de_vaisseau"),
                 ));
             }
         }
@@ -273,7 +273,7 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
     check_required_properties(src)?;
     if let Some(t) = src.world.get("composant") {
         for (i, row) in t.rows.iter().enumerate() {
-            let model = text(row, "installer_modele").and_then(|m| find(models, m));
+            let model = text(row, "installer_module").and_then(|m| find(models, m));
             if let Some(m) = model
                 && text(row, "etat") != text(m, "etat_initial")
             {
@@ -348,11 +348,11 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
     Ok(())
 }
 
-/// Every equipment model declares each property required of all modules
+/// Every vessel module declares each property required of all modules
 /// (specs/noyau/cargaison.md, section 3.1).
 fn check_required_properties(src: &Sources) -> Result<(), LoadError> {
     let rows = |table: &str| src.catalogue.get(table).map_or(&[][..], |t| &t.rows);
-    let Some(models) = src.catalogue.get("modele_d_equipement") else {
+    let Some(models) = src.catalogue.get("module_de_vaisseau") else {
         return Ok(());
     };
     let required: Vec<&str> = rows("propriete")
@@ -362,7 +362,7 @@ fn check_required_properties(src: &Sources) -> Result<(), LoadError> {
         .collect();
     let declared: BTreeSet<(&str, &str)> = rows("declarer")
         .iter()
-        .filter_map(|d| Some((text(d, "modele_d_equipement")?, text(d, "propriete")?)))
+        .filter_map(|d| Some((text(d, "module_de_vaisseau")?, text(d, "propriete")?)))
         .collect();
     for (i, row) in models.rows.iter().enumerate() {
         let Some(model) = text(row, "id") else {

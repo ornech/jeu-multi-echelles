@@ -58,7 +58,7 @@ pub use entry::EntryError;
 pub use fact::{
     CheckpointData, Claim, ClaimParams, ClaimValue, ClaimableParam, ClaimableType, ComponentSpec,
     EntityId, EntryContent, Fact, FactKind, FactPayload, MessageParams, Owner, Payload,
-    PlannedEquipment, PlannedSystem, ProtocolLine, ProtocolParam, SystemSpec,
+    PlannedModule, PlannedSystem, ProtocolLine, ProtocolParam, SystemSpec,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};

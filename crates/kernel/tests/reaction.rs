@@ -55,7 +55,7 @@ fn add_vessel(
         FactPayload::VesselRegistrationCompleted {
             vessel,
             owner: Owner::Character(EntityId(character)),
-            vessel_type: common::vessel_type().0,
+            vessel_class: common::vessel_class().0,
             place: EntityId(vessel.0 + 1),
             moored_at: STATION,
             permanent_identity: format!("PI-{}", vessel.0),

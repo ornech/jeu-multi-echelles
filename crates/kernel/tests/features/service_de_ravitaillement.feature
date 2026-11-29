@@ -21,7 +21,7 @@ Fonctionnalité: Service de ravitaillement
       | fuel_capacity      | unit.kilogram          | somme      | non    |
       | container_slots    | unit.container         | somme      | non    |
       | container_capacity | unit.kilogram          | minimum    | non    |
-    Et ces modèles d'équipement avec leurs valeurs
+    Et ces modules de vaisseau avec leurs valeurs
       | modèle          | mass  | thrust | exhaust_velocity | fuel_capacity | container_slots | container_capacity |
       | hull            | 15000 |        |                  |               |                 |                    |
       | fusion_reactor  | 15000 |        |                  |               |                 |                    |

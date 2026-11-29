@@ -1,6 +1,6 @@
 {
   "id": "hold",
-  "designation": "equipment.hold",
+  "designation": "vessel_module.hold",
   "categorie_de_systeme": "cargo",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",

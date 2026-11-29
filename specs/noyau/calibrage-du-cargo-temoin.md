@@ -7,7 +7,7 @@
 
 ## 1. Objet
 
-Donner au seul type de vaisseau du catalogue, `light_freighter`, les valeurs que le transport lira : masse, charge en caissons, poussée, vitesse d'éjection, capacité de carburant.
+Donner à la seule classe de vaisseau du catalogue, `light_freighter`, les valeurs que le transport lira : masse, charge en caissons, poussée, vitesse d'éjection, capacité de carburant.
 
 La **vitesse d'éjection** est la vitesse à laquelle la matière sort des tuyères : à poussée égale, plus elle est haute, moins le vaisseau brûle de carburant.
 
@@ -32,7 +32,7 @@ Simplification provisoire : un caisson vide n'a pas de masse propre ; celle des 
 
 ## 3. Modules
 
-Un module de réservoir s'ajoute au système de propulsion du type, en un exemplaire.
+Un module de réservoir s'ajoute au système de propulsion de la classe, en un exemplaire.
 
 | Module | Quantité | Masse unitaire (kg) |
 | --- | --- | --- |

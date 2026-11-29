@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use kernel::{
     Aggregation, ComponentSpec, EntityId, Fact, FactPayload, Kernel, LedgerDirection, Owner,
-    PlannedEquipment, PlannedSystem, SubmitError, SystemSpec, VesselState, philox4x64_10,
+    PlannedModule, PlannedSystem, SubmitError, SystemSpec, VesselState, philox4x64_10,
 };
 
 use crate::common;
@@ -143,33 +143,34 @@ fn property(name: &str, unit: &str, aggregation: Aggregation, required: bool) ->
 }
 
 fn model(name: &str, values: &[(&str, i64)]) -> Vec<FactPayload> {
-    let definition = FactPayload::EquipmentModelDefined {
-        equipment_model: name.to_string(),
-        designation: format!("equipment.{name}"),
+    let definition = FactPayload::VesselModuleDefined {
+        vessel_module: name.to_string(),
+        designation: format!("vessel_module.{name}"),
         system_category: "test_fitting".to_string(),
         initial_state: "test_state".to_string(),
         reason: common::reason(),
     };
-    let declared = values
-        .iter()
-        .map(|(property, value)| FactPayload::EquipmentPropertyDeclared {
-            equipment_model: name.to_string(),
-            property: (*property).to_string(),
-            value: *value,
-            reason: common::reason(),
-        });
+    let declared =
+        values.iter().map(
+            |(property, value)| FactPayload::VesselModulePropertyDeclared {
+                vessel_module: name.to_string(),
+                property: (*property).to_string(),
+                value: *value,
+                reason: common::reason(),
+            },
+        );
     std::iter::once(definition).chain(declared).collect()
 }
 
 /// The hold of a vessel is component `100 * vessel + 2`.
 fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
-    let vessel_type = format!("test_type.{vessel}");
+    let vessel_class = format!("test_type.{vessel}");
     let components = models
         .iter()
         .zip(1..)
         .map(|(model, rank)| ComponentSpec {
             component: EntityId(100 * vessel + rank),
-            equipment_model: (*model).to_string(),
+            vessel_module: (*model).to_string(),
             state: "test_state".to_string(),
         })
         .collect();
@@ -177,15 +178,15 @@ fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
     accept(
         kernel,
         vec![
-            FactPayload::VesselTypeDefined {
-                vessel_type: vessel_type.clone(),
+            FactPayload::VesselClassDefined {
+                vessel_class: vessel_class.clone(),
                 designation: format!("vessel.{vessel}"),
                 planned_systems: vec![PlannedSystem {
                     category: "test_fitting".to_string(),
-                    equipment: models
+                    modules: models
                         .iter()
-                        .map(|model| PlannedEquipment {
-                            equipment_model: (*model).to_string(),
+                        .map(|model| PlannedModule {
+                            vessel_module: (*model).to_string(),
                             quantity: 1,
                         })
                         .collect(),
@@ -196,7 +197,7 @@ fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
             FactPayload::VesselRegistrationCompleted {
                 vessel: EntityId(vessel),
                 owner: Owner::Character(OWNER),
-                vessel_type,
+                vessel_class,
                 place: hull,
                 moored_at: id(station),
                 permanent_identity: format!("PI-{vessel}"),

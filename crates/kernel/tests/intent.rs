@@ -56,7 +56,7 @@ fn world() -> Kernel {
         FactPayload::VesselRegistrationCompleted {
             vessel: VESSEL,
             owner: Owner::Character(OWNER),
-            vessel_type: common::vessel_type().0,
+            vessel_class: common::vessel_class().0,
             place: VESSEL_PLACE,
             moored_at: BASE,
             permanent_identity: "PI-3".to_string(),

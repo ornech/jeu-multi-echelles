@@ -35,7 +35,7 @@ Vue 12 du modèle de données, « cargaison » :
 | Élément | Contenu |
 | --- | --- |
 | entité PROPRIÉTÉ | identifiant, désignation, unité, agrégation, exigée de tout module |
-| association DÉCLARER (modèle d'équipement 0,N ; propriété 0,N) | valeur, statut, source, provisoire, remplacé par |
+| association DÉCLARER (module de vaisseau 0,N ; propriété 0,N) | valeur, statut, source, provisoire, remplacé par |
 | entité CAISSON | identifiant (identifiant d'entité) |
 | association RANGER (caisson 1,1 ; composant 0,N) | la soute qui porte le caisson |
 
@@ -47,7 +47,7 @@ Fichiers : `data/catalogue/propriete.json`, les fiches de module pour les valeur
 
 | Propriété | Unité | Agrégation | Exigée de tout module | Déclarée par |
 | --- | --- | --- | --- | --- |
-| `mass` | kg | somme | oui | chaque modèle |
+| `mass` | kg | somme | oui | chaque module |
 | `thrust` | N | somme | non | `thruster` |
 | `exhaust_velocity` | m/s | minimum | non | `thruster` |
 | `fuel_capacity` | kg | somme | non | `fuel_tank` |
@@ -56,11 +56,11 @@ Fichiers : `data/catalogue/propriete.json`, les fiches de module pour les valeur
 
 Les valeurs sont celles du calibrage, avec leur statut DÉCISION DE CONCEPTION, provisoires.
 
-Données ajoutées avec elles : le modèle d'équipement `fuel_tank` (système de propulsion), sa ligne dans les modules emportés par `light_freighter`, un composant de ce modèle dans la propulsion de l'Aube, et quatre caissons dans sa soute.
+Données ajoutées avec elles : le module de vaisseau `fuel_tank` (système de propulsion), sa ligne dans les modules emportés par `light_freighter`, un composant de ce module dans la propulsion de l'Aube, et quatre caissons dans sa soute.
 
 ### 3.3 Propriété d'un vaisseau
 
-La valeur d'une propriété pour un vaisseau est calculée à la demande sur les composants installés dans ses systèmes : l'agrégation de la propriété, appliquée aux valeurs que déclarent leurs modèles. Elle n'est jamais enregistrée.
+La valeur d'une propriété pour un vaisseau est calculée à la demande sur les composants installés dans ses systèmes : l'agrégation de la propriété, appliquée aux valeurs que déclarent leurs modules. Elle n'est jamais enregistrée.
 
 | Code de refus | Cas |
 | --- | --- |
@@ -79,7 +79,7 @@ Genre `world`, émetteur : moteur du monde, version 1, champs entiers à plat co
 | Type | Champs | Effet |
 | --- | --- | --- |
 | `catalog.property.defined` (définition) | propriété, désignation, unité, agrégation, exigée | définit une propriété |
-| `equipment.property.declared` (définition) | modèle, propriété, valeur | donne une valeur à un modèle |
+| `vessel.module.property.declared` (définition) | module, propriété, valeur | donne une valeur à un module |
 | `cargo.container.declared` | caisson, soute | crée un caisson vide dans une soute |
 | `cargo.container.loaded` | caisson, station, bien, quantité | retire la quantité du stock de la station et la met dans le caisson |
 | `cargo.container.unloaded` | caisson, station, bien, quantité | vide le caisson dans le stock de la station |
@@ -96,13 +96,13 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | --- | --- | --- |
 | `property_exists` | définition | propriété déjà définie |
 | `property_unknown` | déclaration | propriété non définie |
-| `property_unknown_model` | déclaration | modèle non défini |
-| `property_value_exists` | déclaration | ce modèle déclare déjà cette propriété |
+| `property_unknown_model` | déclaration | module non défini |
+| `property_value_exists` | déclaration | ce module déclare déjà cette propriété |
 | `property_bad_value` | déclaration | valeur nulle ou négative |
 | `cargo_container_exists` | caisson | identifiant déjà pris par une entité |
 | `cargo_unknown_hold` | caisson | composant non créé |
-| `cargo_not_a_hold` | caisson | le modèle du composant ne déclare pas `container_slots` et `container_capacity` |
-| `cargo_hold_full` | caisson | la soute porte déjà autant de caissons que son modèle en admet |
+| `cargo_not_a_hold` | caisson | le module du composant ne déclare pas `container_slots` et `container_capacity` |
+| `cargo_hold_full` | caisson | la soute porte déjà autant de caissons que son module en admet |
 | `cargo_unknown_container` | chargement, déchargement | caisson non déclaré |
 | `cargo_not_docked` | chargement, déchargement | le vaisseau de la soute n'est pas amarré à la station |
 | `market_unknown_line` | chargement, déchargement | la station n'a pas de ligne de marché pour ce bien |
@@ -134,12 +134,12 @@ La masse propre d'un caisson et l'état des composants sont traités au calibrag
 
 - **CG-I1** Pour chaque bien, la somme des stocks des stations et des contenus des caissons ne varie que par les motifs de création et de destruction du marché.
 - **CG-I2** Un caisson est vide, ou contient un seul bien en quantité entière comprise entre 1 et sa capacité.
-- **CG-I3** Une soute ne porte jamais plus de caissons que son modèle en admet.
+- **CG-I3** Une soute ne porte jamais plus de caissons que son module en admet.
 - **CG-I4** Une propriété calculée n'est ni un fait ni une partie de l'état.
 - **CG-I5** Mêmes faits, mêmes contenus et mêmes valeurs calculées, au rejeu complet comme depuis un instantané.
 - **CG-I6** Un fait refusé laisse l'état et le FactLog inchangés.
 - **CG-I7** Un monde sans caisson ni propriété garde les empreintes de référence figées.
-- **CG-I8** Aucune propriété, aucun modèle et aucune valeur n'est nommé dans le code du noyau, hors les deux propriétés de soute que le composant lit.
+- **CG-I8** Aucune propriété, aucun module et aucune valeur n'est nommé dans le code du noyau, hors les deux propriétés de soute que le composant lit.
 
 Exception de CG-I8 : le composant doit savoir quelles propriétés bornent une soute. Leurs identifiants, `container_slots` et `container_capacity`, sont une convention entre les données et le code, comme les motifs que le marché attend : si l'une manque aux données, tout caisson est refusé (`cargo_not_a_hold`). Le vol a sa propre convention, qui reprend notamment `container_capacity` (`specs/noyau/vol-et-carburant.md`, FL-I7).
 

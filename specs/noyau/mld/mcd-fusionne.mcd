@@ -7,6 +7,7 @@ BIEN: id bien, code, désignation, unité
 CAISSON: id caisson
 CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
+CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation
 COHORTE: id cohorte, effectif, enfants, statut, source
 COMPOSANT: id composant, état
 CORPS: id corps, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par
@@ -17,10 +18,10 @@ JOURNAL: id journal
 LIEU: id lieu, nom, établissement, quartier, archétype
 LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
 LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
+MODULE_DE_VAISSEAU: id module de vaisseau, désignation, catégorie de système, état initial
 MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation
 MODÈLE_DE_MINE: id modèle de mine, désignation
 MODÈLE_DE_ROBOT: id modèle de robot, désignation
-MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de système, état initial
 MOTIF_COMPTABLE: id motif comptable, désignation, sens
 MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
@@ -40,7 +41,6 @@ STATUTS: id statuts, chef, intérim, succession, admission, révision
 SYSTÈME: id système
 SYSTÈME_PRÉVU: id système prévu, catégorie de système
 TYPE_AFFIRMABLE: id type de fait, désignation
-TYPE_DE_VAISSEAU: id type de vaisseau, désignation
 TYPE_D_INTERFACE: id type d interface, désignation
 UNITÉ: id unité, désignation, décimales, statut, source
 VAISSEAU: id vaisseau, identité permanente, nom, pavillon
@@ -70,7 +70,7 @@ CONTRÔLER, 01 JOUEUR, 01 PERSONNAGE
 DESSERVIR, 0N VAISSEAU, 0N [premier lieu] LIEU, 0N [second lieu] LIEU: accélération, durée par caisson, statut, source
 DURER_ENTRE_PANNES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DURER_RÉPARATION, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
-DÉCLARER, 0N MODÈLE_D_ÉQUIPEMENT, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
+DÉCLARER, 0N MODULE_DE_VAISSEAU, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
 DÉCRIRE_PARAMÈTRE, 11 PARAMÈTRE_AFFIRMABLE, 1N TYPE_AFFIRMABLE
 DÉFINIR, 11 CATÉGORIE_DE_POPULATION, 0N ORGANISATION
 DÉFINIR_MESSAGE, 11 PARAMÈTRE_DE_MESSAGE, 1N RÈGLE_DE_CONSIGNATION
@@ -79,12 +79,12 @@ DÉPOSER_COMPOSANT, 01 COMPOSANT, 0N LIEU
 DÉTENIR_AUTORITÉ_ORGANISATION, 01 PERSONNAGE, 0N ORGANISATION: fonction, durée
 DÉTENIR_AUTORITÉ_ÉQUIPAGE, 01 PERSONNAGE, 0N ÉQUIPAGE: fonction, durée
 DÉTENIR_DROITS, 11 JOURNAL, 01 PERSONNAGE
-EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODÈLE_D_ÉQUIPEMENT: quantité, statut, source
+EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODULE_DE_VAISSEAU: quantité, statut, source
 EN_VOL, 01 VAISSEAU, 01 SEGMENT_TRAJECTOIRE
 EXERCER_LE_POUVOIR, 01 LIEU, 0N ORGANISATION
 EXPLOITER, 01 ÉQUIPAGE, 01 VAISSEAU
 HABITER, 11 COHORTE, 0N LIEU
-INSTALLER_MODÈLE, 11 COMPOSANT, 0N MODÈLE_D_ÉQUIPEMENT
+INSTALLER_MODULE, 11 COMPOSANT, 0N MODULE_DE_VAISSEAU
 INSTALLER_VERSION, 11 ROBOT, 0N VERSION_DE_MODÈLE_DE_ROBOT: tick d installation
 INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME
 JOINDRE_PIÈCE, 11 PIÈCE, 0N JOURNAL
@@ -103,7 +103,7 @@ POSSÉDER_LIEU_PAR_ORGANISATION, 01 LIEU, 0N ORGANISATION
 POSSÉDER_LIEU_PAR_PERSONNAGE, 01 LIEU, 0N PERSONNAGE
 POSSÉDER_PAR_ORGANISATION, 01 VAISSEAU, 0N ORGANISATION
 POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE
-PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N TYPE_DE_VAISSEAU
+PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N CLASSE_DE_VAISSEAU
 PRÊTER_ALLÉGEANCE_PERSONNAGE, 01 PERSONNAGE, 0N ORGANISATION
 PRÊTER_ALLÉGEANCE_ÉQUIPAGE, 01 ÉQUIPAGE, 0N ORGANISATION
 RANGER, 11 CAISSON, 0N COMPOSANT
@@ -128,5 +128,5 @@ VERSIONNER, 11 VERSION_DE_MODÈLE_DE_ROBOT, 0N MODÈLE_DE_ROBOT
 ÉQUIPER_MINE, 11 MODÈLE_DE_MINE, 0N MODÈLE_DE_FOREUSE
 ÉQUIPER_ROBOT, 01 INTERFACE, 11 ROBOT
 ÊTRE_AFFIRMABLE, 0N TYPE_AFFIRMABLE, 0N CATÉGORIE_D_ENTRÉE
-ÊTRE_DE_TYPE, 11 VAISSEAU, 0N TYPE_DE_VAISSEAU
+ÊTRE_DE_CLASSE, 11 VAISSEAU, 0N CLASSE_DE_VAISSEAU
 ÊTRE_D_UN_TYPE_D_INTERFACE, 11 INTERFACE, 0N TYPE_D_INTERFACE

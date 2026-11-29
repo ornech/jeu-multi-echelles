@@ -103,7 +103,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
     assert!(
         families[..start]
             .iter()
-            .all(|t| t.ends_with(".defined") || *t == "equipment.property.declared")
+            .all(|t| t.ends_with(".defined") || *t == "vessel.module.property.declared")
     );
     assert_eq!(families[start + 16], "place.creation.completed");
     assert_eq!(

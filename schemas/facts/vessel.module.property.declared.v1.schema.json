@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/facts/equipment.property.declared.v1.schema.json",
-  "title": "equipment.property.declared",
-  "description": "The value an equipment model gives to a property.",
+  "$id": "schemas/facts/vessel.module.property.declared.v1.schema.json",
+  "title": "vessel.module.property.declared",
+  "description": "The value a vessel module gives to a property.",
   "x-kinds": [
     "world"
   ],
@@ -12,16 +12,16 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "equipment_model",
+    "vessel_module",
     "property",
     "value",
     "reason"
   ],
   "properties": {
-    "equipment_model": {
+    "vessel_module": {
       "type": "string",
       "minLength": 1,
-      "description": "Equipment model."
+      "description": "Vessel module."
     },
     "property": {
       "type": "string",

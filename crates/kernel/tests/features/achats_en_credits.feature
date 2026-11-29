@@ -14,7 +14,7 @@ Fonctionnalité: Achats entre stations en crédits
       | mass               | unit.kilogram  | somme      | oui    |
       | container_slots    | unit.container | somme      | non    |
       | container_capacity | unit.kilogram  | minimum    | non    |
-    Et ces modèles d'équipement avec leurs valeurs
+    Et ces modules de vaisseau avec leurs valeurs
       | modèle | mass  | container_slots | container_capacity |
       | hull   | 15000 |                 |                    |
       | hold   | 3500  | 4               | 10000              |

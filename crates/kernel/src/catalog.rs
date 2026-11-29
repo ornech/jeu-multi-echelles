@@ -1,7 +1,7 @@
 //! The catalogue of the world, deduced from the definition facts of the log.
 //!
 //! No world data lives in this crate: reasons, interface types, entry
-//! categories and claimable types, equipment models, vessel types, robot
+//! categories and claimable types, vessel modules, vessel classes, robot
 //! models and their versions all enter the log as definition facts
 //! (`docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md`).
 //! As for the entities (`creation::Entities`), nothing is stored beside the log:
@@ -42,14 +42,14 @@ pub enum DefinitionError {
     /// The reason of the fact is not a defined creation reason (or, for a
     /// reason definition, is not the bootstrap reason).
     UnknownReason,
-    /// A vessel type cites an equipment model that is not defined.
-    UnknownEquipmentModel,
-    /// The category of an equipment model differs from the one of the planned
+    /// A vessel class cites a vessel module that is not defined.
+    UnknownVesselModule,
+    /// The category of a vessel module differs from the one of the planned
     /// system that carries it (C10).
     CategoryMismatch,
     /// A category cited (planned system, protocol line, model) is not defined.
     UnknownCategory,
-    /// A vessel type with no planned system, or an equipment quantity of 0.
+    /// A vessel class with no planned system, or a module quantity of 0.
     EmptyPlan,
     /// A version cites a robot model that is not defined.
     UnknownRobotModel,
@@ -84,9 +84,9 @@ pub enum DefinitionError {
     Log(FactLogError),
 }
 
-/// An equipment model of the catalogue.
+/// A vessel module of the catalogue.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct EquipmentModel {
+pub(crate) struct VesselModule {
     pub category: String,
     pub initial_state: String,
 }
@@ -129,8 +129,8 @@ pub(crate) struct Catalog {
     reasons: BTreeMap<String, bool>,
     interface_types: BTreeSet<String>,
     categories: BTreeMap<String, Vec<ClaimableType>>,
-    equipment: BTreeMap<String, EquipmentModel>,
-    vessel_types: BTreeMap<String, Vec<PlannedSystem>>,
+    modules: BTreeMap<String, VesselModule>,
+    vessel_classes: BTreeMap<String, Vec<PlannedSystem>>,
     robot_models: BTreeSet<String>,
     versions: BTreeMap<String, ModelVersion>,
     asteroids: BTreeMap<String, Asteroid>,
@@ -195,27 +195,27 @@ impl Catalog {
             } => {
                 self.categories.insert(category.clone(), claimable.clone());
             }
-            FactPayload::EquipmentModelDefined {
-                equipment_model,
+            FactPayload::VesselModuleDefined {
+                vessel_module,
                 system_category,
                 initial_state,
                 ..
             } => {
-                self.equipment.insert(
-                    equipment_model.clone(),
-                    EquipmentModel {
+                self.modules.insert(
+                    vessel_module.clone(),
+                    VesselModule {
                         category: system_category.clone(),
                         initial_state: initial_state.clone(),
                     },
                 );
             }
-            FactPayload::VesselTypeDefined {
-                vessel_type,
+            FactPayload::VesselClassDefined {
+                vessel_class,
                 planned_systems,
                 ..
             } => {
-                self.vessel_types
-                    .insert(vessel_type.clone(), planned_systems.clone());
+                self.vessel_classes
+                    .insert(vessel_class.clone(), planned_systems.clone());
             }
             FactPayload::RobotModelDefined { robot_model, .. } => {
                 self.robot_models.insert(robot_model.clone());
@@ -320,12 +320,12 @@ impl Catalog {
             .find(|c| c.fact_type == fact_type)
     }
 
-    pub(crate) fn equipment_model(&self, id: &str) -> Option<&EquipmentModel> {
-        self.equipment.get(id)
+    pub(crate) fn vessel_module(&self, id: &str) -> Option<&VesselModule> {
+        self.modules.get(id)
     }
 
-    pub(crate) fn vessel_type(&self, id: &str) -> Option<&Vec<PlannedSystem>> {
-        self.vessel_types.get(id)
+    pub(crate) fn vessel_class(&self, id: &str) -> Option<&Vec<PlannedSystem>> {
+        self.vessel_classes.get(id)
     }
 
     pub(crate) fn asteroid(&self, id: &str) -> Option<&Asteroid> {
@@ -412,30 +412,30 @@ pub(crate) fn validate(
             check_reason(reason)?;
             fresh(catalog.has_category(category))
         }
-        FactPayload::EquipmentModelDefined {
-            equipment_model,
+        FactPayload::VesselModuleDefined {
+            vessel_module,
             reason,
             ..
         } => {
             check_reason(reason)?;
-            fresh(catalog.equipment.contains_key(equipment_model))
+            fresh(catalog.modules.contains_key(vessel_module))
         }
-        FactPayload::VesselTypeDefined {
-            vessel_type,
+        FactPayload::VesselClassDefined {
+            vessel_class,
             planned_systems,
             reason,
             ..
         } => {
             check_reason(reason)?;
-            fresh(catalog.vessel_types.contains_key(vessel_type))?;
+            fresh(catalog.vessel_classes.contains_key(vessel_class))?;
             if planned_systems.is_empty() {
                 return Err(DefinitionError::EmptyPlan);
             }
             for system in planned_systems {
-                for item in &system.equipment {
+                for item in &system.modules {
                     let model = catalog
-                        .equipment_model(&item.equipment_model)
-                        .ok_or(DefinitionError::UnknownEquipmentModel)?;
+                        .vessel_module(&item.vessel_module)
+                        .ok_or(DefinitionError::UnknownVesselModule)?;
                     if model.category != system.category {
                         return Err(DefinitionError::CategoryMismatch);
                     }

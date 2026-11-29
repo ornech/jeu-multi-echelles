@@ -119,7 +119,7 @@ pub(crate) fn cited_units(src: &Sources) -> impl Iterator<Item = (&str, &str, &V
 struct Crossed<'a> {
     /// The units expected of each cited value, by value identifier.
     units: BTreeMap<String, Vec<&'a Value>>,
-    /// The vessel type of each planned system, by planned system identifier.
+    /// The vessel class of each planned system, by planned system identifier.
     planned: BTreeMap<String, &'a Value>,
     /// The type of each vessel, by vessel identifier.
     vessels: BTreeMap<String, &'a Value>,
@@ -145,7 +145,7 @@ impl<'a> Crossed<'a> {
         Crossed {
             units,
             planned: by_id("systeme_prevu", "prevoir_systeme"),
-            vessels: by_id("vaisseau", "etre_de_type"),
+            vessels: by_id("vaisseau", "etre_de_classe"),
         }
     }
 

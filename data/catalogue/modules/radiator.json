@@ -1,6 +1,6 @@
 {
   "id": "radiator",
-  "designation": "equipment.radiator",
+  "designation": "vessel_module.radiator",
   "categorie_de_systeme": "heat_rejection",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",

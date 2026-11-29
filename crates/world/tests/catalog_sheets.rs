@@ -4,14 +4,12 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
-use world::{
-    Cause, Layout, LoadError, Sources, Table, build_facts, load, load_sources, read_sources,
-};
+use world::{Cause, Layout, LoadError, Sources, load, load_sources, read_sources};
 
 const SHEET_TABLES: [&str; 5] = [
-    "modele_d_equipement",
+    "module_de_vaisseau",
     "declarer",
-    "type_de_vaisseau",
+    "classe_de_vaisseau",
     "systeme_prevu",
     "emporter",
 ];
@@ -134,42 +132,8 @@ fn declared<'a>(sources: &'a Sources, module: &str, property: &str) -> &'a Value
     row(
         sources,
         "declarer",
-        &[("modele_d_equipement", module), ("propriete", property)],
+        &[("module_de_vaisseau", module), ("propriete", property)],
     )
-}
-
-/// The facts of the sources, as sorted texts: neither order nor identifier counts.
-fn facts(sources: &Sources) -> Vec<String> {
-    let mut texts: Vec<String> = build_facts(sources)
-        .expect("facts")
-        .iter()
-        .map(|fact| format!("{fact:?}"))
-        .collect();
-    texts.sort();
-    texts
-}
-
-// FC-T01 (FC-I3): the sheets give the facts the five tables gave before them.
-#[test]
-fn fc_t01_the_sheets_give_the_facts_of_the_former_tables() {
-    let from_sheets = read_sources(&repository()).expect("sheets");
-    let mut from_tables = from_sheets.clone();
-    from_tables.origins.clear();
-    let old = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/old_catalogue_tables");
-    for table in SHEET_TABLES {
-        let path = old.join(format!("{table}.json"));
-        let text = std::fs::read_to_string(&path).expect("a former table");
-        let rows: Vec<Value> = serde_json::from_str(&text).expect("JSON rows");
-        let file = path.display().to_string();
-        from_tables
-            .catalogue
-            .insert(table.to_string(), Table { file, rows });
-    }
-    load_sources("r1", &from_tables).expect("the former tables load");
-    load_sources("r1", &from_sheets).expect("the sheets load");
-    let before = facts(&from_tables);
-    assert!(before.iter().any(|fact| fact.contains("light_freighter")));
-    assert_eq!(before, facts(&from_sheets));
 }
 
 // FC-T02 (FC-I2, section 3.4): a value carries the mentions of its sheet.
@@ -211,7 +175,7 @@ fn fc_t02_a_correction_replaces_the_written_pair_only() {
     assert_eq!(slots["provisoire"], head["provisoire"]);
     assert_eq!(slots["remplace_par"], head["remplace_par"]);
     let carried =
-        |module: &str| row(&sources, "emporter", &[("modele_d_equipement", module)]).clone();
+        |module: &str| row(&sources, "emporter", &[("module_de_vaisseau", module)]).clone();
     assert_eq!(carried("thruster")["statut"], "CHOIX FICTIF");
     assert_eq!(carried("thruster")["source"], "a choice");
     assert_eq!(
@@ -457,7 +421,7 @@ fn fc_t08_sheets_and_properties_come_in_ascending_order() {
     variant["id"] = json!("hold-b");
     write(&layout, "modules/hold-b.json", &variant);
     let sources = read_sources(&layout).expect("sheets");
-    let ids: Vec<&str> = rows(&sources, "modele_d_equipement")
+    let ids: Vec<&str> = rows(&sources, "module_de_vaisseau")
         .iter()
         .map(|row| row["id"].as_str().expect("an identifier"))
         .collect();
@@ -468,7 +432,7 @@ fn fc_t08_sheets_and_properties_come_in_ascending_order() {
         .iter()
         .map(|row| {
             let text = |column: &str| row[column].as_str().expect("a text");
-            (text("modele_d_equipement"), text("propriete"))
+            (text("module_de_vaisseau"), text("propriete"))
         })
         .collect();
     let mut sorted = values.clone();

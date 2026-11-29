@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use cucumber::{gherkin::Step, given, then, when};
 use kernel::{
     Aggregation, CargoContent, ComponentSpec, Emitter, EntityId, FactPayload, LedgerDirection,
-    Owner, PlannedEquipment, PlannedSystem, SubmitError, SystemSpec, TypeRef,
+    Owner, PlannedModule, PlannedSystem, SubmitError, SystemSpec, TypeRef,
 };
 
 use crate::{KernelWorld, QueryResult, assert_conforms_to_schema, common, market_support};
@@ -67,7 +67,7 @@ fn properties(world: &mut KernelWorld, step: &Step) {
 }
 
 /// A model of the test catalogue keeps its definition; another one is defined here.
-#[given("ces modèles d'équipement avec leurs valeurs")]
+#[given("ces modules de vaisseau avec leurs valeurs")]
 fn models(world: &mut KernelWorld, step: &Step) {
     world.ensure_catalog();
     let table = step.table.as_ref().expect("a table of models");
@@ -77,21 +77,21 @@ fn models(world: &mut KernelWorld, step: &Step) {
         let known = common::definitions()
             .into_iter()
             .find_map(|fact| match fact {
-                FactPayload::EquipmentModelDefined {
-                    equipment_model,
+                FactPayload::VesselModuleDefined {
+                    vessel_module,
                     system_category,
                     initial_state,
                     ..
-                } if equipment_model == model => Some((system_category, initial_state)),
+                } if vessel_module == model => Some((system_category, initial_state)),
                 _ => None,
             });
         let definition = known.unwrap_or_else(|| {
             let (category, state) = ("test_fitting".to_string(), "test_state".to_string());
             record(
                 world,
-                FactPayload::EquipmentModelDefined {
-                    equipment_model: model.clone(),
-                    designation: format!("equipment.{model}"),
+                FactPayload::VesselModuleDefined {
+                    vessel_module: model.clone(),
+                    designation: format!("vessel_module.{model}"),
                     system_category: category.clone(),
                     initial_state: state.clone(),
                     reason: common::reason(),
@@ -106,8 +106,8 @@ fn models(world: &mut KernelWorld, step: &Step) {
             }
             record(
                 world,
-                FactPayload::EquipmentPropertyDeclared {
-                    equipment_model: model.clone(),
+                FactPayload::VesselModulePropertyDeclared {
+                    vessel_module: model.clone(),
                     property: property.clone(),
                     value: cell.parse().expect("a whole number"),
                     reason: common::reason(),
@@ -145,23 +145,23 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
     let mut planned: Vec<PlannedSystem> = Vec::new();
     for row in table.rows.iter().skip(1) {
         let (category, _) = world.cargo.models[&row[0]].clone();
-        let equipment = PlannedEquipment {
-            equipment_model: row[0].clone(),
+        let carried = PlannedModule {
+            vessel_module: row[0].clone(),
             quantity: row[1].parse().expect("a whole number"),
         };
         match planned.iter_mut().find(|s| s.category == category) {
-            Some(system) => system.equipment.push(equipment),
+            Some(system) => system.modules.push(carried),
             None => planned.push(PlannedSystem {
                 category,
-                equipment: vec![equipment],
+                modules: vec![carried],
             }),
         }
     }
-    let vessel_type = format!("test_type.{name}");
+    let vessel_class = format!("test_type.{name}");
     record(
         world,
-        FactPayload::VesselTypeDefined {
-            vessel_type: vessel_type.clone(),
+        FactPayload::VesselClassDefined {
+            vessel_class: vessel_class.clone(),
             designation: format!("vessel.{name}"),
             planned_systems: planned.clone(),
             reason: common::reason(),
@@ -170,10 +170,10 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
     let mut systems = Vec::new();
     for system in planned {
         let mut components = Vec::new();
-        for item in system.equipment {
+        for item in system.modules {
             for _ in 0..item.quantity {
                 let component = world.fresh_id();
-                let model = item.equipment_model.clone();
+                let model = item.vessel_module.clone();
                 let state = world.cargo.models[&model].1.clone();
                 world
                     .cargo
@@ -182,7 +182,7 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
                     .or_insert(component);
                 components.push(ComponentSpec {
                     component,
-                    equipment_model: model,
+                    vessel_module: model,
                     state,
                 });
             }
@@ -209,7 +209,7 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
         FactPayload::VesselRegistrationCompleted {
             vessel,
             owner: Owner::Character(owner),
-            vessel_type,
+            vessel_class,
             place,
             moored_at,
             permanent_identity: format!("PI-{}", vessel.0),

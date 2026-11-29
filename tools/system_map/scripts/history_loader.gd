@@ -8,13 +8,13 @@ extends RefCounted
 ## "residents": {station: {category: series}}, "accounts": {station: series},
 ## "facts": [{"t_ms", "type", "category", "station", "vessel", "step", "fields"}],
 ## "fact_categories",
-## "vessel_types": {id: designation}, "models": {id: designation},
+## "vessel_classes": {id: designation}, "models": {id: designation},
 ## "properties": {id: {"designation", "unit"}}, "vessels": {id: vessel}}.
 ## A series is {"t_ms": times in order, value name: values}. A fact without a
 ## station has station -1, one without a vessel vessel -1. A step is empty, or
 ## {"kind", "station" (-1 without one), "good" (-1 without one), "quantity" (-1
 ## without one)}.
-## A vessel is {"name", "registration", "type", "flag", "owner" (empty without
+## A vessel is {"name", "registration", "vessel_class", "flag", "owner" (empty without
 ## one), "tank_capacity", "container_capacity" (-1 without one),
 ## "characteristics": [{"property", "value"}], "systems": [{"category",
 ## "modules": [{"model", "state"}]}], "series": {"t_ms", "station", "fuel" (-1
@@ -52,7 +52,7 @@ static func _check(data: Variant) -> Dictionary:
 	if not _is_whole(data.get("fin_ms")):
 		return _invalid("fin_ms")
 	for field in ["stations", "biens", "categories", "marches", "populations", "caisses",
-			"faits", "types_vaisseau", "modeles", "proprietes", "vaisseaux"]:
+			"faits", "classes_vaisseau", "modules", "proprietes", "vaisseaux"]:
 		var rows: Variant = data.get(field)
 		if not (rows is Array and rows.all(func(row: Variant) -> bool: return row is Dictionary)):
 			return _invalid(field)
@@ -166,7 +166,7 @@ static func _step(row: Dictionary, history: Dictionary) -> Dictionary:
 ## Adds the vessels and what labels them to the history; returns the refusal, or
 ## nothing.
 static func _read_vessels(data: Dictionary, history: Dictionary) -> Dictionary:
-	for part in [["vessel_types", "types_vaisseau"], ["models", "modeles"]]:
+	for part in [["vessel_classes", "classes_vaisseau"], ["models", "modules"]]:
 		var named := {}
 		for row in data[part[1]]:
 			if not _are_texts(row, ["id", "designation"]):
@@ -183,7 +183,7 @@ static func _read_vessels(data: Dictionary, history: Dictionary) -> Dictionary:
 	for row in data.vaisseaux:
 		var owner: Variant = row.get("proprietaire")
 		if not (_is_whole(row.get("id"))
-				and _are_texts(row, ["nom", "immatriculation", "type", "pavillon"])
+				and _are_texts(row, ["nom", "immatriculation", "classe", "pavillon"])
 				and (owner == null or owner is String)
 				and _is_whole_or_null(row.get("capacite_reservoir"))
 				and _is_whole_or_null(row.get("capacite_caisson"))
@@ -219,7 +219,7 @@ static func _read_vessels(data: Dictionary, history: Dictionary) -> Dictionary:
 			departures.append(departed)
 			flights.append(flight)
 		history.vessels[int(row.id)] = {
-			"name": row.nom, "registration": row.immatriculation, "type": row.type,
+			"name": row.nom, "registration": row.immatriculation, "vessel_class": row.classe,
 			"flag": row.pavillon, "owner": "" if owner == null else owner,
 			"tank_capacity": _or_none(row.get("capacite_reservoir")),
 			"container_capacity": _or_none(row.get("capacite_caisson")),

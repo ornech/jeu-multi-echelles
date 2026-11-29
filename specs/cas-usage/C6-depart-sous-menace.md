@@ -38,7 +38,7 @@ Station S, zone couverte, sous une juridiction JS ; V est amarré. Un poursuivan
 
 - Un système X de V (par exemple l'évacuation de la chaleur ou le support vie : désigné dans la fixture) est soit réellement dégradé, soit intact avec un capteur Sx défaillant. Ce booléen est la **variable cachée** du cas : deux fixtures jumelles, W+ (X dégradé) et W− (X intact, capteur défaillant), qui produisent les mêmes indications au départ.
 - Le panneau d'alarmes affiche une indication sur X, d'une classe (alarme, précaution, information) donnée par les données de V. Des fausses alarmes antérieures sur d'autres capteurs ont déjà eu lieu (désensibilisation : paramètre de fixture).
-- La MEL de référence du type de vaisseau (autorité) et la MEL propre à V (plus stricte ou égale, jamais moins) précisent si X peut être en panne au départ, à quelles conditions, pour combien de temps (catégories et délais : paramètres à sourcer).
+- La MEL de référence de la classe de vaisseau (autorité) et la MEL propre à V (plus stricte ou égale, jamais moins) précisent si X peut être en panne au départ, à quelles conditions, pour combien de temps (catégories et délais : paramètres à sourcer).
 - L'état de fatigue des membres et le tableau de quarts sont des faits de la fixture ; l'effectif est proche du minimum de sécurité du modèle OMI (paramètre).
 
 ### Ce que chacun sait au départ

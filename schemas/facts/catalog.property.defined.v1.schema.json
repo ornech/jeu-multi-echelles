@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/catalog.property.defined.v1.schema.json",
   "title": "catalog.property.defined",
-  "description": "A property that equipment models may declare.",
+  "description": "A property that vessel modules may declare.",
   "x-kinds": [
     "world"
   ],
@@ -46,7 +46,7 @@
     },
     "required": {
       "type": "boolean",
-      "description": "Whether every equipment model declares it."
+      "description": "Whether every vessel module declares it."
     },
     "reason": {
       "type": "string",

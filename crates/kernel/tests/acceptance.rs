@@ -223,7 +223,7 @@ fn vessel_with_captain_and_robot(
         FactPayload::VesselRegistrationCompleted {
             vessel: vessel_id,
             owner: Owner::Character(character),
-            vessel_type: common::vessel_type().0,
+            vessel_class: common::vessel_class().0,
             place: vessel_place,
             moored_at: base,
             permanent_identity: format!("PI-{}", vessel_id.0),
@@ -314,7 +314,7 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
     world.record(FactPayload::VesselRegistrationCompleted {
         vessel: vessel_id,
         owner: Owner::Character(owner),
-        vessel_type: common::vessel_type().0,
+        vessel_class: common::vessel_class().0,
         place: vessel_place,
         moored_at: base,
         permanent_identity: format!("PI-{}", vessel_id.0),

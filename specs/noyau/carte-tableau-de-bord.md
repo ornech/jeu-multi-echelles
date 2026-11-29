@@ -57,7 +57,7 @@ En-tête : nom, corps.
 
 ### 3.4 Vaisseau
 
-En-tête : nom, immatriculation, type, propriétaire, pavillon ; station d'amarrage à la date affichée (un clic la sélectionne), ou « pas à quai ».
+En-tête : nom, immatriculation, classe, propriétaire, pavillon ; station d'amarrage à la date affichée (un clic la sélectionne), ou « pas à quai ».
 
 | Tuile | Contenu |
 | --- | --- |
@@ -72,7 +72,7 @@ Le lanceur ajoute la partie `vaisseaux`, déduite du FactLog comme les autres :
 
 | Contenu | Détail |
 | --- | --- |
-| par vaisseau immatriculé | identifiant, nom, immatriculation, type, pavillon, nom du propriétaire |
+| par vaisseau immatriculé | identifiant, nom, immatriculation, classe, pavillon, nom du propriétaire |
 | caractéristiques | masse, poussée, vitesse d'éjection, capacité du réservoir, capacité d'un caisson ; absente si aucun module ne la déclare |
 | systèmes | catégorie ; modules installés : modèle et état |
 | points | à l'immatriculation puis à chaque changement : station d'amarrage ou aucune, carburant à bord, contenu de chaque caisson |
@@ -81,7 +81,7 @@ Un point donne l'état après tous les faits de son instant. La carte refuse la 
 
 ### 3.6 Libellés et réglages
 
-Types de vaisseaux, modèles de modules, catégories de systèmes, états et pavillons ont leur libellé dans le fichier `.po` de la carte ; sans libellé, l'identifiant est affiché. Largeurs, hauteurs, tailles de texte et couleurs sont dans `display_settings.json`, DÉCISION DE CONCEPTION.
+Classes de vaisseaux, modules, catégories de systèmes, états et pavillons ont leur libellé dans le fichier `.po` de la carte ; sans libellé, l'identifiant est affiché. Largeurs, hauteurs, tailles de texte et couleurs sont dans `display_settings.json`, DÉCISION DE CONCEPTION.
 
 ## 4. Simplifications
 
@@ -105,7 +105,7 @@ Aucune n'est ajoutée. Le tableau de bord reprend celles du noyau qu'il montre :
 | TB-T06 | 3.3, 3.4 | Un clic sur un vaisseau à quai le sélectionne, et un clic sur sa station revient à elle. | exemple |
 | TB-T07 | 3.2 | Hors de l'histoire, aucune valeur, aucun écart ni repère. | exemple |
 | TB-T08 | 3.5 | La version 1 et chaque cause de refus de la partie ajoutée donnent leur message et gardent le reste. | négatif |
-| TB-T09 | 3.6 | Chaque type de vaisseau, modèle, catégorie de système, état et pavillon du monde de référence a son libellé. | propriété |
+| TB-T09 | 3.6 | Chaque classe de vaisseau, module, catégorie de système, état et pavillon du monde de référence a son libellé. | propriété |
 
 Les tests de la carte qui portent sur les valeurs et les courbes de l'ancienne fiche (PH-T09 à T11) sont adaptés à ces règles.
 
