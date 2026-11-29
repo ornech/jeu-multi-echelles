@@ -263,6 +263,15 @@ impl Entities {
         self.berths.get(&vessel).copied()
     }
 
+    /// The vessel whose registration constitutes `place`. The data loader admits only one
+    /// (CONSTITUER_LIEU, place 0,1), so a parcours suffices.
+    pub(crate) fn vessel_at(&self, place: EntityId) -> Option<EntityId> {
+        self.vessel_places
+            .iter()
+            .find(|(_, constituted)| **constituted == place)
+            .map(|(vessel, _)| *vessel)
+    }
+
     /// Moves a vessel: to the berth of a station, or away from any.
     pub(crate) fn set_berth(&mut self, vessel: EntityId, berth: Option<EntityId>) {
         match berth {

@@ -10,10 +10,11 @@ const Texts := preload("res://scripts/texts.gd")
 
 const LIST_WIDTH := 240
 ## The views the agent can fetch, and the catalogue key of each entry.
-const VIEWS := ["position", "logbook"]
+const VIEWS := ["position", "logbook", "vessel"]
 const LABELS := {
 	"position": "client.view.position",
 	"logbook": "client.view.logbook",
+	"vessel": "client.view.vessel",
 }
 
 ## Folder of the example views, one per JSON file (without an agent).

@@ -76,7 +76,8 @@ pub use population::{Cohort, Population, PopulationError};
 pub use protocol::ParamSource;
 pub use query::{
     AuthorView, ClaimView, ContentView, EntryView, LogbookView, NamedEntity, ParamView,
-    PositionView, QueryRefusal,
+    PositionView, QueryRefusal, VesselCategoryView, VesselModuleView, VesselPropertyView,
+    VesselSystemView, VesselView,
 };
 pub use regimes::{
     Accumulation, AccumulationError, DECAY_TABLE, DECAY_VALUE_MAX, DecayError, DecayState,

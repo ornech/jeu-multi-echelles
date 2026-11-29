@@ -183,6 +183,13 @@ impl Session {
             .await
     }
 
+    /// The sheet of the vessel whose place is the character's place.
+    pub async fn vessel(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::Query(QueryBody::Vessel { request }))
+            .await
+    }
+
     /// Asks to add a claim (`logbook.entry.add` v1). Without `id`, a fresh random one.
     pub async fn add_claim(
         &mut self,

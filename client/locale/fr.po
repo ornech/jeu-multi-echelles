@@ -119,3 +119,132 @@ msgstr "Une entité citée par le journal n'a pas de nom."
 
 msgid "place.unnamed"
 msgstr "Ce lieu n'a pas de nom."
+
+msgid "vessel.not_aboard"
+msgstr "Vous n'êtes pas à bord d'un vaisseau."
+
+msgid "vessel.incomplete"
+msgstr "Une donnée du vaisseau manque ou est illisible."
+
+msgid "view.vessel"
+msgstr "Fiche du vaisseau : {name} — {class}"
+
+msgid "view.vessel.module_places"
+msgstr "Places de module : {places}"
+
+msgid "view.vessel.properties"
+msgstr "Propriétés"
+
+msgid "view.vessel.property"
+msgstr "{designation} : {value} {unit}"
+
+msgid "view.vessel.property_class"
+msgstr "{designation} : {class_value} {unit} (classe), {value} {unit} (vaisseau)"
+
+msgid "view.vessel.systems"
+msgstr "Systèmes embarqués"
+
+msgid "view.vessel.count"
+msgstr "{designation} × {count}"
+
+msgid "view.vessel.modules"
+msgstr "Modules"
+
+msgid "client.view.vessel"
+msgstr "Fiche du vaisseau"
+
+msgid "vessel_class.light_freighter"
+msgstr "Cargo léger"
+
+msgid "module.hold"
+msgstr "Soute"
+
+msgid "module.infirmary"
+msgstr "Infirmerie"
+
+msgid "onboard_system.airlock_control"
+msgstr "Commande de sas"
+
+msgid "onboard_system.antenna"
+msgstr "Antenne"
+
+msgid "onboard_system.flight_computer"
+msgstr "Calculateur de vol"
+
+msgid "onboard_system.fuel_tank"
+msgstr "Réservoir"
+
+msgid "onboard_system.fusion_reactor"
+msgstr "Réacteur à fusion"
+
+msgid "onboard_system.generator"
+msgstr "Générateur"
+
+msgid "onboard_system.radiator"
+msgstr "Radiateur"
+
+msgid "onboard_system.recycler"
+msgstr "Recycleur"
+
+msgid "onboard_system.thruster"
+msgstr "Propulseur"
+
+msgid "system_category.cargo"
+msgstr "Soute"
+
+msgid "system_category.heat_rejection"
+msgstr "Évacuation de chaleur"
+
+msgid "system_category.life_support"
+msgstr "Support de vie"
+
+msgid "system_category.medical"
+msgstr "Médical"
+
+msgid "system_category.navigation"
+msgstr "Navigation"
+
+msgid "system_category.power"
+msgstr "Énergie"
+
+msgid "system_category.propulsion"
+msgstr "Propulsion"
+
+msgid "system_category.security"
+msgstr "Sécurité"
+
+msgid "system_category.sensors_comms"
+msgstr "Capteurs et communications"
+
+msgid "system_category.structure_armor"
+msgstr "Structure et blindage"
+
+msgid "property.container_capacity"
+msgstr "Capacité d'un caisson"
+
+msgid "property.container_slots"
+msgstr "Emplacements de caisson"
+
+msgid "property.exhaust_velocity"
+msgstr "Vitesse d'éjection"
+
+msgid "property.fuel_capacity"
+msgstr "Capacité en carburant"
+
+msgid "property.mass"
+msgstr "Masse"
+
+msgid "property.thrust"
+msgstr "Poussée"
+
+msgid "unit.container"
+msgstr "caissons"
+
+msgid "unit.kilogram"
+msgstr "kilogramme"
+
+msgid "unit.metre_per_second"
+msgstr "mètre par seconde"
+
+msgid "unit.newton"
+msgstr "newton"

@@ -4,4 +4,5 @@ extends RefCounted
 const PANELS := {
 	"logbook": preload("res://panels/logbook_panel.tscn"),
 	"position": preload("res://panels/position_panel.tscn"),
+	"vessel": preload("res://panels/vessel_panel.tscn"),
 }

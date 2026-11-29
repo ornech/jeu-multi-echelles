@@ -65,7 +65,7 @@ enum Command {
     },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
-        /// View name: position or logbook.
+        /// View name: position, logbook or vessel.
         view: String,
         #[command(flatten)]
         link: Link,
@@ -187,7 +187,7 @@ fn server_refusal(id: &str) -> ExitCode {
 /// The view agent of the Godot client: the same session as the other commands, then the answer
 /// to one view as a single JSON line, or a refusal line.
 async fn agent(key: &Path, link: &Link, view: &str, logbook: Option<u64>) -> ExitCode {
-    if view != "position" && view != "logbook" {
+    if view != "position" && view != "logbook" && view != "vessel" {
         return refusal("client.feed_configure", &[]);
     }
     let signing = match key::load(key) {
@@ -212,10 +212,10 @@ async fn agent(key: &Path, link: &Link, view: &str, logbook: Option<u64>) -> Exi
             Err(ClientError::Refused(reason)) => return server_refusal(&reason),
             Err(ClientError::Unexpected) => return refusal("client.unexpected_reply", &[]),
         };
-    let answer = if view == "position" {
-        session.position().await
-    } else {
-        session.read_logbook(logbook).await
+    let answer = match view {
+        "position" => session.position().await,
+        "vessel" => session.vessel().await,
+        _ => session.read_logbook(logbook).await,
     };
     match answer {
         Ok(message) => line(&message),

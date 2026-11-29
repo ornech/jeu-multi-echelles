@@ -10,6 +10,8 @@ fn examples() -> Vec<(String, Value)> {
     list
 }
 
+/// Every example parses and serializes back unchanged, checked against its schema by
+/// `tools/check_protocol_examples.py` (VV-T05, `specs/noyau/vue-du-vaisseau.md`).
 #[test]
 fn every_example_round_trips_through_its_rust_type() {
     for (name, value) in examples() {
@@ -97,4 +99,19 @@ fn the_query_body_is_an_enumeration_on_view() {
         r#"{"request":1,"view":"logbook","x":1}"#
     ));
     assert!(rejects::<QueryBody>(r#"{"request":1}"#));
+}
+
+/// VV-T04 (`specs/noyau/vue-du-vaisseau.md`): `{"request":1,"view":"vessel"}` reads, and a
+/// field in excess is refused.
+#[test]
+fn the_vessel_query_reads_and_refuses_any_other_field() {
+    use protocol::message::QueryBody;
+    let vessel: QueryBody = serde_json::from_str(r#"{"request":1,"view":"vessel"}"#).unwrap();
+    assert_eq!(vessel, QueryBody::Vessel { request: 1 });
+    assert!(rejects::<QueryBody>(
+        r#"{"request":1,"view":"vessel","logbook":9}"#
+    ));
+    assert!(rejects::<QueryBody>(
+        r#"{"request":1,"view":"vessel","x":1}"#
+    ));
 }

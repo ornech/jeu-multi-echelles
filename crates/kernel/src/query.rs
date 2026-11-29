@@ -5,6 +5,8 @@ use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use crate::cargo::{Cargo, CargoError};
+use crate::catalog::Catalog;
 use crate::creation::{Entities, EntityKind};
 use crate::fact::{ClaimValue, EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::live::FactKey;
@@ -25,6 +27,12 @@ pub enum QueryRefusal {
     /// An entity cited by an entry has no name: the data loader forbids it, so this only
     /// answers a log written by other means.
     EntityUnnamed,
+    /// The place of the character is not the place of a vessel: the character is not aboard.
+    NotAboard,
+    /// A datum of the vessel is missing: model, sort or category absent from the catalogue, or
+    /// a required property incomplete. The data loader forbids it, so this only answers a log
+    /// written by other means.
+    VesselIncomplete,
 }
 
 impl QueryRefusal {
@@ -35,6 +43,8 @@ impl QueryRefusal {
             QueryRefusal::UnknownCharacter => "character.unknown",
             QueryRefusal::PlaceUnnamed => "place.unnamed",
             QueryRefusal::EntityUnnamed => "entity.unnamed",
+            QueryRefusal::NotAboard => "vessel.not_aboard",
+            QueryRefusal::VesselIncomplete => "vessel.incomplete",
         }
     }
 }
@@ -195,4 +205,150 @@ pub(crate) fn where_am_i(
         .ok_or(QueryRefusal::PlaceUnnamed)?
         .to_string();
     Ok(PositionView { place, name })
+}
+
+/// A property as the sheet of the vessel shows it: its identifier, its label key, its unit,
+/// the value its class declares when it declares one, and the value of the vessel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselPropertyView {
+    pub property: String,
+    pub designation: String,
+    pub unit: String,
+    pub class_value: Option<i64>,
+    pub value: i64,
+}
+
+/// An onboard system aboard the vessel, counted by model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselSystemView {
+    pub onboard_system: String,
+    pub designation: String,
+    pub count: u32,
+}
+
+/// The onboard systems of one category, in the order of the categories of the class.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselCategoryView {
+    pub category: String,
+    pub systems: Vec<VesselSystemView>,
+}
+
+/// A module aboard the vessel, counted by model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselModuleView {
+    pub module: String,
+    pub designation: String,
+    pub count: u32,
+}
+
+/// The sheet of a vessel: its class, its declared and computed properties, its onboard
+/// systems by category and its modules. No hold content (MB1, VV3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselView {
+    pub vessel: EntityId,
+    /// Proper noun of the vessel (world data, not translated).
+    pub name: String,
+    pub vessel_class: String,
+    pub class_designation: String,
+    pub module_places: u32,
+    pub properties: Vec<VesselPropertyView>,
+    pub categories: Vec<VesselCategoryView>,
+    pub modules: Vec<VesselModuleView>,
+}
+
+/// The sheet of the vessel whose place is the place of the character. Nothing is written: the
+/// values are computed at each read (specs/noyau/classes-et-prereglages.md, section 3.7).
+pub(crate) fn vessel_view(
+    entities: &Entities,
+    catalog: &Catalog,
+    cargo: &Cargo,
+    character: EntityId,
+) -> Result<VesselView, QueryRefusal> {
+    if entities.known().get(&character) != Some(&EntityKind::Character) {
+        return Err(QueryRefusal::UnknownCharacter);
+    }
+    let place = entities
+        .location_of(character)
+        .ok_or(QueryRefusal::UnknownCharacter)?;
+    let vessel = entities.vessel_at(place).ok_or(QueryRefusal::NotAboard)?;
+    let name = entities
+        .name_of(vessel)
+        .ok_or(QueryRefusal::VesselIncomplete)?
+        .to_string();
+    let vessel_class = cargo
+        .vessel_class_of(vessel)
+        .ok_or(QueryRefusal::VesselIncomplete)?;
+    let class = catalog
+        .vessel_class(vessel_class)
+        .ok_or(QueryRefusal::VesselIncomplete)?;
+
+    let mut properties = Vec::new();
+    for (property, designation, unit) in cargo.properties() {
+        let value = match cargo.vessel_property(vessel, property) {
+            Ok(value) => value,
+            // Neither the class nor any part declares the property: it is omitted.
+            Err(CargoError::PropertyAbsent) => continue,
+            Err(_) => return Err(QueryRefusal::VesselIncomplete),
+        };
+        properties.push(VesselPropertyView {
+            property: property.to_string(),
+            designation: designation.to_string(),
+            unit: unit.to_string(),
+            class_value: cargo.class_value(vessel_class, property),
+            value,
+        });
+    }
+
+    let mut by_category: BTreeMap<&str, Vec<VesselSystemView>> = BTreeMap::new();
+    for (model, count) in cargo.component_counts(vessel) {
+        let system = catalog
+            .onboard_system(model)
+            .ok_or(QueryRefusal::VesselIncomplete)?;
+        let category = class
+            .category_of(&system.sort)
+            .ok_or(QueryRefusal::VesselIncomplete)?;
+        by_category
+            .entry(category)
+            .or_default()
+            .push(VesselSystemView {
+                onboard_system: model.to_string(),
+                designation: system.designation.clone(),
+                count,
+            });
+    }
+    let categories = class
+        .categories
+        .iter()
+        .filter_map(|category| {
+            by_category
+                .remove(category.as_str())
+                .map(|systems| VesselCategoryView {
+                    category: category.clone(),
+                    systems,
+                })
+        })
+        .collect();
+
+    let mut modules = Vec::new();
+    for (model, count) in cargo.module_counts(vessel) {
+        let module = catalog
+            .module(model)
+            .ok_or(QueryRefusal::VesselIncomplete)?;
+        modules.push(VesselModuleView {
+            module: model.to_string(),
+            designation: module.designation.clone(),
+            count,
+        });
+    }
+
+    Ok(VesselView {
+        vessel,
+        name,
+        vessel_class: vessel_class.to_string(),
+        class_designation: class.designation.clone(),
+        module_places: class.module_places,
+        properties,
+        categories,
+        modules,
+    })
 }

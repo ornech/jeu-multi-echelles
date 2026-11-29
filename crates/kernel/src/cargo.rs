@@ -537,7 +537,7 @@ impl Cargo {
         self.values.get(model)?.get(property).copied()
     }
 
-    fn class_value(&self, class: &str, property: &str) -> Option<i64> {
+    pub(crate) fn class_value(&self, class: &str, property: &str) -> Option<i64> {
         self.class_values.get(class)?.get(property).copied()
     }
 
@@ -579,6 +579,41 @@ impl Cargo {
     /// The unit a property is expressed in, if it is defined.
     pub(crate) fn property_unit(&self, property: &str) -> Option<&str> {
         self.properties.get(property).map(|p| p.unit.as_str())
+    }
+
+    /// The class of a registered vessel.
+    pub(crate) fn vessel_class_of(&self, vessel: EntityId) -> Option<&str> {
+        self.vessel_classes.get(&vessel).map(String::as_str)
+    }
+
+    /// The properties of the catalogue, by ascending identifier: identifier, label key and
+    /// unit.
+    pub(crate) fn properties(&self) -> impl Iterator<Item = (&str, &str, &str)> {
+        self.properties
+            .iter()
+            .map(|(id, p)| (id.as_str(), p.designation.as_str(), p.unit.as_str()))
+    }
+
+    /// How many components of each onboard system are installed aboard a vessel, by model.
+    pub(crate) fn component_counts(&self, vessel: EntityId) -> BTreeMap<&str, u32> {
+        self.part_counts(vessel, PartKind::Component)
+    }
+
+    /// How many modules of each model are installed aboard a vessel, by model.
+    pub(crate) fn module_counts(&self, vessel: EntityId) -> BTreeMap<&str, u32> {
+        self.part_counts(vessel, PartKind::Module)
+    }
+
+    fn part_counts(&self, vessel: EntityId, kind: PartKind) -> BTreeMap<&str, u32> {
+        let mut counts: BTreeMap<&str, u32> = BTreeMap::new();
+        let parts = self.vessels.get(&vessel).into_iter().flatten();
+        for part in parts.filter_map(|id| self.parts.get(id)) {
+            if part.kind == kind {
+                let count = counts.entry(part.model.as_str()).or_default();
+                *count = count.saturating_add(1);
+            }
+        }
+        counts
     }
 
     /// The quantity the containers of a vessel carry, goods of all holds together.

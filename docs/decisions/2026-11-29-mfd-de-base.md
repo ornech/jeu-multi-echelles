@@ -40,5 +40,5 @@ Statut des choix et de la liste du cargo léger : DÉCISION DE CONCEPTION, non s
 | --- | --- |
 | soute | contenu de son MFD, consulté sur place |
 | COMM | contenu de l'écran (spécification à voir plus tard, JF) |
-| DATA | liste des données affichées |
+| DATA | liste des données affichées : fixée par `2026-11-29-vue-du-vaisseau.md` (acceptée le 2026-11-29) |
 | systèmes sans écran | énergie, chaleur, support vie, structure, sécurité : rien d'autre que les alarmes pour l'instant |

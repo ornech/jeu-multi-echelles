@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 use kernel::{Claim, EntityId, Intent};
 use protocol::message::{
     Author, CharacterAuthor, ClaimContent, Content, Entry, MessageContent, Outcome, QueryBody,
-    RobotMarker, ServerMessage, Signed, SubmitBody, ViewContent, reason,
+    RobotMarker, ServerMessage, Signed, SubmitBody, VesselCategory, VesselModule, VesselProperty,
+    VesselSystem, ViewContent, reason,
 };
 use serde::Deserialize;
 
@@ -61,6 +62,7 @@ pub(crate) fn handle(
         Signed::IntentSubmit(b) => b.request,
         Signed::Query(QueryBody::Position { request }) => *request,
         Signed::Query(QueryBody::Logbook { request, .. }) => *request,
+        Signed::Query(QueryBody::Vessel { request }) => *request,
         Signed::AuthResponse(_) => {
             return ServerMessage::Refusal {
                 request: None,
@@ -94,6 +96,22 @@ pub(crate) fn handle(
                 Err(e) => refusal(*request, e.reason()),
             }
         }
+        Signed::Query(QueryBody::Vessel { request }) => match port.vessel_view(character) {
+            Ok(view) => ServerMessage::View {
+                request: *request,
+                content: ViewContent::Vessel {
+                    vessel: view.vessel.0,
+                    name: view.name,
+                    vessel_class: view.vessel_class,
+                    class_designation: view.class_designation,
+                    module_places: view.module_places,
+                    properties: view.properties.into_iter().map(vessel_property).collect(),
+                    categories: view.categories.into_iter().map(vessel_category).collect(),
+                    modules: view.modules.into_iter().map(vessel_module).collect(),
+                },
+            },
+            Err(e) => refusal(*request, e.reason()),
+        },
         Signed::AuthResponse(_) => unreachable!("handled above"),
     }
 }
@@ -204,5 +222,38 @@ fn param(v: kernel::ParamView) -> serde_json::Value {
     match v {
         kernel::ParamView::Entity(e) => serde_json::json!({"id": e.id.0, "name": e.name}),
         kernel::ParamView::Text(t) => serde_json::Value::String(t),
+    }
+}
+
+fn vessel_property(p: kernel::VesselPropertyView) -> VesselProperty {
+    VesselProperty {
+        property: p.property,
+        designation: p.designation,
+        unit: p.unit,
+        class_value: p.class_value,
+        value: p.value,
+    }
+}
+
+fn vessel_category(c: kernel::VesselCategoryView) -> VesselCategory {
+    VesselCategory {
+        category: c.category,
+        systems: c
+            .systems
+            .into_iter()
+            .map(|s| VesselSystem {
+                onboard_system: s.onboard_system,
+                designation: s.designation,
+                count: s.count,
+            })
+            .collect(),
+    }
+}
+
+fn vessel_module(m: kernel::VesselModuleView) -> VesselModule {
+    VesselModule {
+        module: m.module,
+        designation: m.designation,
+        count: m.count,
     }
 }

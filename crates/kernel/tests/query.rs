@@ -318,6 +318,35 @@ fn queries_write_no_fact_and_are_reproducible() {
     assert_eq!(k.fact_log().len(), before);
 }
 
+/// VV-T03 (`specs/noyau/vue-du-vaisseau.md`): the vessel query writes no fact, leaves the
+/// state hash unchanged, and gives the same view twice.
+#[test]
+fn vv_t03_a_vessel_query_changes_nothing_and_is_reproducible() {
+    let k = world();
+    let facts = k.fact_log().len();
+    let before = k.clone().snapshot(2).expect("taken").state_hash();
+    let a = k.vessel_view(ALMA);
+    let b = k.vessel_view(ALMA);
+    assert!(a.is_ok(), "{a:?}");
+    assert_eq!(a, b);
+    assert_eq!(k.fact_log().len(), facts);
+    let after = k.clone().snapshot(2).expect("taken").state_hash();
+    assert_eq!(before, after);
+}
+
+/// The query shows the vessel whose place is the character's: a character who is somewhere
+/// else is not aboard, whatever vessel exists.
+#[test]
+fn a_character_elsewhere_is_not_aboard() {
+    let k = world();
+    assert_eq!(k.vessel_view(OWNER), Err(QueryRefusal::NotAboard));
+    assert_eq!(QueryRefusal::NotAboard.reason(), "vessel.not_aboard");
+    assert_eq!(
+        k.vessel_view(EntityId(999)),
+        Err(QueryRefusal::UnknownCharacter)
+    );
+}
+
 #[test]
 fn reasons_are_identifiers_never_texts() {
     assert_eq!(

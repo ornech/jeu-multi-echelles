@@ -111,6 +111,22 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
             ..
         } => catalog.render("view.position", &[("name", name.clone())]),
         ServerMessage::View {
+            content:
+                ViewContent::Vessel {
+                    name,
+                    class_designation,
+                    ..
+                },
+            ..
+        } => with(
+            catalog,
+            "view.vessel",
+            &[
+                ("name", literal(name.clone())),
+                ("class", catalog.render(class_designation, &[])),
+            ],
+        ),
+        ServerMessage::View {
             content: ViewContent::Logbook { entries },
             ..
         } => {

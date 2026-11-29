@@ -199,6 +199,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | registre des panneaux (associe un nom de vue à la scène de son panneau) ; équivalent anglais validé par JF le 2026-11-27 avec la spécification | `PanelRegistry` |
 | agent de vues (processus Rust lancé par le client Godot : détient la clé, ouvre la session et écrit la réponse du serveur en une ligne JSON ; `specs/noyau/client-connexion.md`) | `ViewAgent` |
 | vue « où suis-je » (lieu et nom propre du lieu) | `PositionView` |
+| vue du vaisseau (fiche du vaisseau montrée par l'écran DATA : classe, propriétés déclarées et calculées, systèmes embarqués par catégorie, modules ; `specs/noyau/vue-du-vaisseau.md`) | `VesselView` |
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
 | entité nommée dans une vue (identifiant et nom propre, donnée du monde non traduite) | `NamedEntity` |
 | paramètre d'affirmation dans une vue (entité nommée ou texte) | `ParamView` |

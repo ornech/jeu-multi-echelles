@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ed25519_dalek::SigningKey;
-use kernel::{EntityId, Intent, IntentRejection, Kernel, LogbookView, PositionView, QueryRefusal};
+use kernel::{
+    EntityId, Intent, IntentRejection, Kernel, LogbookView, PositionView, QueryRefusal, VesselView,
+};
 use protocol::message::{
     AuthBody, Frame, Hello, HelloMarker, IntentBody, QueryBody, ServerMessage, Signed, SubmitBody,
 };
@@ -278,6 +280,11 @@ impl WorldPort for Probe {
         self.kernel.lock().unwrap().where_am_i(character)
     }
 
+    fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
+        self.note("vessel_view");
+        self.kernel.lock().unwrap().vessel_view(character)
+    }
+
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         self.note("logbook_held_by");
         self.kernel.lock().unwrap().logbook_held_by(character)
@@ -354,6 +361,10 @@ pub fn submit(c: &mut Client, request: u64, id: &str, payload: serde_json::Value
 
 pub fn position(c: &mut Client, request: u64) -> Reply {
     send(c, &Signed::Query(QueryBody::Position { request }))
+}
+
+pub fn vessel(c: &mut Client, request: u64) -> Reply {
+    send(c, &Signed::Query(QueryBody::Vessel { request }))
 }
 
 pub fn logbook(c: &mut Client, request: u64, which: Option<u64>) -> Reply {

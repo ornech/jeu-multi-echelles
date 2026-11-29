@@ -27,6 +27,8 @@ fn every_query_refusal_is_translated() {
         QueryRefusal::UnknownCharacter,
         QueryRefusal::PlaceUnnamed,
         QueryRefusal::EntityUnnamed,
+        QueryRefusal::NotAboard,
+        QueryRefusal::VesselIncomplete,
     ];
     assert_eq!(
         untranslated(all.iter().map(|r| r.reason())),
@@ -54,6 +56,7 @@ fn the_view_templates_are_translated() {
     assert_eq!(
         untranslated([
             "view.position",
+            "view.vessel",
             "view.logbook.empty",
             "view.logbook.entry",
             "view.logbook.author.character",

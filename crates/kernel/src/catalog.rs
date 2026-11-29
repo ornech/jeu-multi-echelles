@@ -96,23 +96,26 @@ pub enum DefinitionError {
     Log(FactLogError),
 }
 
-/// An onboard system of the catalogue: its sort and its initial state.
+/// An onboard system of the catalogue: its label key, its sort and its initial state.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct OnboardSystem {
+    pub designation: String,
     pub sort: String,
     pub initial_state: String,
 }
 
-/// A module of the catalogue (a space): its initial state.
+/// A module of the catalogue (a space): its label key and its initial state.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Module {
+    pub designation: String,
     pub initial_state: String,
 }
 
-/// A vessel class: its present categories, the sorts it offers with their slots, and its
-/// module places.
+/// A vessel class: its label key, its present categories, the sorts it offers with their
+/// slots, and its module places.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct VesselClass {
+    pub designation: String,
     pub categories: Vec<String>,
     pub slots: Vec<SystemSlot>,
     pub module_places: u32,
@@ -245,6 +248,7 @@ impl Catalog {
             }
             FactPayload::VesselSystemDefined {
                 onboard_system,
+                designation,
                 sort,
                 initial_state,
                 ..
@@ -252,6 +256,7 @@ impl Catalog {
                 self.onboard_systems.insert(
                     onboard_system.clone(),
                     OnboardSystem {
+                        designation: designation.clone(),
                         sort: sort.clone(),
                         initial_state: initial_state.clone(),
                     },
@@ -259,18 +264,21 @@ impl Catalog {
             }
             FactPayload::VesselModuleDefined {
                 module,
+                designation,
                 initial_state,
                 ..
             } => {
                 self.modules.insert(
                     module.clone(),
                     Module {
+                        designation: designation.clone(),
                         initial_state: initial_state.clone(),
                     },
                 );
             }
             FactPayload::VesselClassDefined {
                 vessel_class,
+                designation,
                 categories,
                 slots,
                 module_places,
@@ -279,6 +287,7 @@ impl Catalog {
                 self.vessel_classes.insert(
                     vessel_class.clone(),
                     VesselClass {
+                        designation: designation.clone(),
                         categories: categories.clone(),
                         slots: slots.clone(),
                         module_places: *module_places,

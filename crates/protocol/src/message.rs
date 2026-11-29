@@ -17,9 +17,11 @@ pub mod reason {
     pub const REPLAYED_COUNTER: &str = "auth.replayed_counter";
     pub const NO_CHARACTER: &str = "auth.no_character";
     pub const OFFER_MISMATCH: &str = "auth.offer_mismatch";
+    pub const VESSEL_NOT_ABOARD: &str = "vessel.not_aboard";
+    pub const VESSEL_INCOMPLETE: &str = "vessel.incomplete";
 
     /// Every reason above, for the clients that must translate them all.
-    pub const ALL: [&str; 10] = [
+    pub const ALL: [&str; 12] = [
         UNSUPPORTED_VERSION,
         UNSUPPORTED_FORMAT,
         MALFORMED,
@@ -30,6 +32,8 @@ pub mod reason {
         REPLAYED_COUNTER,
         NO_CHARACTER,
         OFFER_MISMATCH,
+        VESSEL_NOT_ABOARD,
+        VESSEL_INCOMPLETE,
     ];
 }
 
@@ -96,6 +100,9 @@ pub enum QueryBody {
         request: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         logbook: Option<u64>,
+    },
+    Vessel {
+        request: u64,
     },
 }
 
@@ -234,6 +241,45 @@ pub struct Entry {
     pub content: Content,
 }
 
+/// A property of the vessel in a view: its identifier, its label key, its unit, the value its
+/// class declares when it declares one, and the value of the vessel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselProperty {
+    pub property: String,
+    pub designation: String,
+    pub unit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub class_value: Option<i64>,
+    pub value: i64,
+}
+
+/// An onboard system aboard the vessel in a view, counted by model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselSystem {
+    pub onboard_system: String,
+    pub designation: String,
+    pub count: u32,
+}
+
+/// The onboard systems of one category in a view, in the order of the categories of the class.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselCategory {
+    pub category: String,
+    pub systems: Vec<VesselSystem>,
+}
+
+/// A module aboard the vessel in a view, counted by model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselModule {
+    pub module: String,
+    pub designation: String,
+    pub count: u32,
+}
+
 /// The views the client can receive (schemas/views/). No fact, no fact identifier, no account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "view", rename_all = "lowercase")]
@@ -245,6 +291,17 @@ pub enum ViewContent {
     },
     Logbook {
         entries: Vec<Entry>,
+    },
+    Vessel {
+        vessel: u64,
+        /// Proper noun of the vessel (world data, not translated).
+        name: String,
+        vessel_class: String,
+        class_designation: String,
+        module_places: u32,
+        properties: Vec<VesselProperty>,
+        categories: Vec<VesselCategory>,
+        modules: Vec<VesselModule>,
     },
 }
 

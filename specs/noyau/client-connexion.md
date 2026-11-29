@@ -8,7 +8,7 @@
 
 ## 1. Objet
 
-Le client Godot montre les deux vues existantes, `position` et `logbook`, non plus seulement par des fichiers d'exemple, mais par une session au serveur. Il ne détient pas la clé et n'ouvre pas la session : il lance l'**agent de vues**, binaire du crate `client`, qui ouvre la session, envoie la requête de la vue demandée et écrit la réponse du serveur sur sa sortie standard. Le client Godot lit cette réponse et l'affiche par la zone d'écran et les panneaux existants, inchangés.
+Le client Godot montre les vues existantes, `position`, `logbook` et `vessel` (cette dernière : `specs/noyau/vue-du-vaisseau.md`), non plus seulement par des fichiers d'exemple, mais par une session au serveur. Il ne détient pas la clé et n'ouvre pas la session : il lance l'**agent de vues**, binaire du crate `client`, qui ouvre la session, envoie la requête de la vue demandée et écrit la réponse du serveur sur sa sortie standard. Le client Godot lit cette réponse et l'affiche par la zone d'écran et les panneaux existants, inchangés.
 
 Hors périmètre : actualisation automatique, agent durable, autres vues, intentions émises par l'écran (écriture), installation de l'agent, export navigateur.
 
@@ -25,7 +25,7 @@ Hors périmètre : actualisation automatique, agent durable, autres vues, intent
 | --- | --- | --- |
 | entrée | arguments du client Godot | `--agent`, `--key`, `--trust`, `--server` (facultatif), `--logbook` (facultatif), après `--` |
 | entrée | ligne de l'agent | un objet JSON : une vue, ou un refus avec son motif |
-| sortie | écran | la liste des deux vues et la zone d'écran |
+| sortie | écran | la liste des vues et la zone d'écran |
 | sortie | texte | les identifiants de `client/locale/fr.po` |
 
 ### 3.1 Agent de vues
@@ -33,7 +33,7 @@ Hors périmètre : actualisation automatique, agent durable, autres vues, intent
 La commande est ajoutée au client Rust (`specs/noyau/client-commandes.md`) :
 
 ```
-client --key <clé> view <position|logbook> --server <hôte:port> --trust <certificat DER> [--logbook N]
+client --key <clé> view <position|logbook|vessel> --server <hôte:port> --trust <certificat DER> [--logbook N]
 ```
 
 L'agent reprend la session des autres commandes, sans en changer le code : chargement de la clé, certificat épinglé, TLS 1.3, WebSocket, `hello`, preuve signée, requête de la vue, réponse. Il écrit ensuite sur sa sortie standard **exactement une ligne** et se termine.
@@ -54,7 +54,7 @@ Aucune autre écriture sur la sortie standard ; le détail réservé au dévelop
 godot --path client -- --agent <chemin> --key <fichier> --trust <DER> [--server <hôte:port>] [--logbook N]
 ```
 
-La liste offre deux entrées, `client.view.position` et `client.view.logbook`, dans cet ordre. Choisir une entrée lance `<agent> --key <clé> view <nom> --trust <DER> [--server …] [--logbook …]`, attend la fin du processus, lit sa sortie standard et affiche la ligne par la zone d'écran.
+La liste offre trois entrées, `client.view.position`, `client.view.logbook` et `client.view.vessel`, dans cet ordre. Choisir une entrée lance `<agent> --key <clé> view <nom> --trust <DER> [--server …] [--logbook …]`, attend la fin du processus, lit sa sortie standard et affiche la ligne par la zone d'écran.
 
 Avec `--agent` mais sans `--key` ou sans `--trust`, la zone affiche `client.feed_configure` et aucun lancement n'a lieu.
 
@@ -69,7 +69,7 @@ Un refus remplace le contenu de la zone : jamais de reste de la vue précédente
 | lancement impossible, code non nul sans ligne, plusieurs lignes | `client.feed_failed` |
 | sortie qui n'est pas un objet JSON, ou d'un `type` autre que `view` ou `refusal` | `client.feed_unreadable` |
 
-Les motifs du serveur que ces deux vues peuvent recevoir sont dans `client/locale/fr.po` avec la traduction de `locale/fr.po` (PN-I5) : `auth.unknown_device`, `auth.offer_mismatch`, `auth.replayed_counter`, `auth.bad_proof`, `auth.no_character`, `protocol.malformed`, `protocol.unsupported_version`, `protocol.unsupported_format`, `character.unknown`, `logbook.reader_not_rights_holder`, `entity.unnamed`, `place.unnamed`, plus les identifiants locaux de la section 3.1.
+Les motifs du serveur que ces vues peuvent recevoir sont dans `client/locale/fr.po` avec la traduction de `locale/fr.po` (PN-I5) : `auth.unknown_device`, `auth.offer_mismatch`, `auth.replayed_counter`, `auth.bad_proof`, `auth.no_character`, `protocol.malformed`, `protocol.unsupported_version`, `protocol.unsupported_format`, `character.unknown`, `logbook.reader_not_rights_holder`, `entity.unnamed`, `place.unnamed`, `vessel.not_aboard`, `vessel.incomplete`, plus les identifiants locaux de la section 3.1.
 
 ## 4. Invariants
 

@@ -1,0 +1,129 @@
+# Composant : vue du vaisseau (écran DATA)
+
+- Statut : validée par Claude sur délégation de JF le 2026-11-29
+- Date : 2026-11-29
+- Porte visée : hors porte G2, sous la dérogation de `docs/decisions/2026-11-26-client-godot.md` (C3), étendue à cette vue par `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée)
+- Décisions servies : `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée), `docs/decisions/2026-11-29-mfd-de-base.md` (proposée ; question ouverte DATA fermée par la première), `docs/decisions/2026-11-29-connexion-du-client-godot.md` (acceptée)
+- Suppose : `specs/noyau/squelette-protocole.md` (section 6, vues), `specs/noyau/classes-et-prereglages.md` (section 3.7, valeurs d'un vaisseau), `specs/noyau/cargaison.md`, `specs/noyau/client-panneaux.md`, `specs/noyau/client-connexion.md`
+
+## 1. Objet
+
+Une troisième vue, `vessel`, montre la **fiche du vaisseau** du personnage : l'écran DATA de la décision des MFD. Elle traverse toute la chaîne : les fiches du catalogue entrent dans le journal comme faits de définition, le noyau calcule la vue à chaque lecture, le serveur la sert, l'agent de vues la transmet en une ligne et le panneau l'affiche.
+
+Hors périmètre : les autres MFD (NAV, PROP, COMM), l'accès par la passerelle, l'état perçu des composants, toute action depuis l'écran, l'actualisation automatique.
+
+## 2. Exigences couvertes
+
+| Exigence | Renvoi | Décision(s) |
+| --- | --- | --- |
+| A15 : le client ne reçoit que des croyances | `docs/architecture.md` §12 | `docs/decisions/2026-11-20-frontiere-client.md` |
+| A12 : aucune chaîne affichable hors des catalogues | `docs/architecture.md` §12 | `docs/decisions/2026-11-20-internationalisation.md` |
+| VV1 à VV4 | décision de la vue | `docs/decisions/2026-11-29-vue-du-vaisseau.md` |
+| MB4 : écran commun DATA, sans données de soute | décision des MFD | `docs/decisions/2026-11-29-mfd-de-base.md` |
+| calcul des valeurs d'un vaisseau | section 3.7 des classes | `specs/noyau/classes-et-prereglages.md` |
+| aucune donnée du monde dans le code | `CLAUDE.md` | `docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md` |
+
+## 3. Entrées et sorties
+
+| Sens | Nom | Contenu |
+| --- | --- | --- |
+| entrée | requête | `{"request": N, "view": "vessel"}` sur la session (`QueryBody::Vessel`) |
+| entrée | faits | définition des classes, systèmes embarqués, modules et propriétés ; immatriculation du vaisseau ; lieu du personnage |
+| sortie | vue | un message `view` conforme à `schemas/views/vessel.schema.json` |
+| sortie | refus | `vessel.not_aboard` ou `vessel.incomplete` (section 3.3) |
+| sortie | agent | `client --key <clé> view vessel --server <hôte:port> --trust <DER>` : la réponse du serveur, une ligne JSON sur la sortie standard |
+| sortie | écran | l'entrée `client.view.vessel` dans la liste et le panneau `vessel` dans la zone d'écran |
+
+### 3.1 Contenu de la vue
+
+| Champ | Type | Contenu |
+| --- | --- | --- |
+| `type` | constante | `"view"` |
+| `request` | entier | la requête à laquelle la vue répond |
+| `view` | constante | `"vessel"` |
+| `vessel` | entier ≥ 0 | identifiant du vaisseau, comme `place` pour la vue `position` |
+| `name` | texte non vide | nom propre du vaisseau (donnée du monde, non traduite) |
+| `vessel_class` | texte non vide | identifiant de la classe |
+| `class_designation` | texte non vide | clé de libellé de la classe (`vessel_class.light_freighter`) |
+| `module_places` | entier ≥ 0 | places de module de la classe |
+| `properties` | liste | une entrée par propriété définie, par ordre d'identifiant de propriété (section 3.2) |
+| `categories` | liste | les catégories où le vaisseau a au moins un système embarqué, dans l'ordre des catégories de la classe ; chaque entrée porte `category` et `systems` |
+| `modules` | liste | une entrée par modèle de module à bord, par ordre d'identifiant de module ; chaque entrée porte `module`, `designation` et `count` |
+
+Entrée de `properties` : `{property, designation, unit, value}` et, quand la classe déclare une valeur, `class_value`. `value` est la valeur calculée du vaisseau (section 3.7 des classes). Entrée de `systems` : `{onboard_system, designation, count}`.
+
+Aucun champ n'est facultatif, hors `class_value`. Aucun autre champ n'est admis.
+
+### 3.2 Calculs
+
+Le personnage est celui de la session. Sa place est celle de son fait de création ; le vaisseau est celui dont l'immatriculation constitue cette place. Aucun autre vaisseau n'est consulté.
+
+- **Propriétés** : pour chaque propriété définie par le catalogue, le noyau donne la désignation, l'unité, la valeur déclarée par la classe si elle existe et la valeur du vaisseau. Une propriété absente de la classe et de toutes ses parties est omise.
+- **Systèmes embarqués** : chaque composant installé est compté par modèle de système embarqué. La catégorie d'un modèle est celle de sa sorte dans la classe. Une catégorie sans système n'apparaît pas ; dans une catégorie, les modèles sont par ordre d'identifiant.
+- **Modules** : chaque module installé est compté par modèle ; les modèles sont par ordre d'identifiant.
+
+Rien n'est écrit : la vue est recalculée à chaque lecture, jamais conservée (`classes-et-prereglages.md`, section 3.7).
+
+### 3.3 Refus
+
+| Motif | Cas |
+| --- | --- |
+| `vessel.not_aboard` | la place du personnage n'est pas celle d'un vaisseau : il n'est pas à bord |
+| `vessel.incomplete` | une donnée du vaisseau manque (modèle, sorte, catégorie absents du catalogue ; propriété exigée incomplète). Le chargeur l'interdit ; ce motif ne répond qu'à un journal écrit par d'autres moyens |
+
+Un refus remplace la vue ; aucune partie n'est affichée.
+
+## 4. Invariants
+
+- `VV-I1` La vue ne montre que le vaisseau dont la place est celle du personnage ; aucun autre vaisseau, aucun autre personnage.
+- `VV-I2` Aucune donnée de la soute : ni contenu de caisson, ni cargaison (MB1 et VV3).
+- `VV-I3` La requête ne change rien : aucun fait, aucune empreinte d'état modifiée (A15).
+- `VV-I4` Tout identifiant, clé de libellé et valeur de la vue vient des faits ; le panneau n'écrit aucune donnée du monde.
+- `VV-I5` Aucun texte traduit ne traverse le protocole : la vue porte des clés, le client les traduit (A12).
+- `VV-I6` Une donnée illisible donne un refus, jamais une vue partielle (VV4).
+
+## 5. Critères d'acceptation
+
+| Id | Exigence | Test (une phrase) | Emplacement |
+| --- | --- | --- | --- |
+| VV-T01 | section 3.2 | Sur le monde de référence, l'Aube donne sa classe, quatre places de module, les six propriétés avec leurs valeurs (masse déclarée 15 000 kg, masse 60 000 kg, poussée 1 216 440 N, vitesse d'éjection 1 000 000 m/s, capacité 24 000 kg, quatre caissons, capacité d'un caisson 10 000 kg), ses systèmes par catégorie et ses modules. | `crates/world/tests/` |
+| VV-T02 | section 3.3 | Un personnage sur une station reçoit `vessel.not_aboard`. | `crates/world/tests/` |
+| VV-T03 | `VV-I3` | La requête laisse l'empreinte d'état inchangée. | `crates/kernel/tests/` |
+| VV-T04 | section 3.1 | La requête `{"request":1,"view":"vessel"}` se lit ; un champ en trop est refusé. | `crates/protocol/tests/messages.rs` |
+| VV-T05 | section 3.1 | La vue s'écrit sous la forme du schéma et l'exemple de `tests/protocol_examples` y est conforme. | `crates/protocol/tests/messages.rs`, `tools/check_protocol_examples.py` |
+| VV-T06 | section 3.1 | Le serveur traduit la requête en vue du noyau et les refus en motifs. | `crates/server/tests/` |
+| VV-T07 | section 3 | L'agent de vues écrit la vue en une ligne et sort avec 0. | `crates/client/tests/end_to_end.rs` |
+| VV-T08 | section 3.1 | Le panneau affiche l'exemple attendu et refuse toute vue non conforme, à chaque niveau. | `client/tests/run_tests.gd` |
+| VV-T09 | `VV-I5` | Chaque identifiant affiché par le panneau et l'agent est traduit dans `client/locale/fr.po`, avec la traduction de `locale/fr.po` (PN-I5). | `tests/tools/test_client_panels.py` |
+| VV-T10 | section 7 | Chaque catégorie de `data/catalogue/systemes.json` a sa clé `system_category.<id>` dans les deux catalogues. | `tests/tools/test_client_panels.py` |
+
+## 6. Cas limites
+
+| Cas | Traitement |
+| --- | --- |
+| le personnage n'est pas à bord | `vessel.not_aboard` |
+| une propriété n'a de valeur ni dans la classe ni dans les parties | la propriété est omise |
+| une propriété exigée manque à une partie | `vessel.incomplete` |
+| une catégorie de la classe sans système à bord | elle n'apparaît pas |
+| deux modules du même modèle | une entrée, `count` à deux |
+| vaisseau sans système ni module | listes vides, propriétés de la classe seule |
+
+## 7. Choix techniques (tranchés par Claude, signalés)
+
+- Le vaisseau est trouvé en parcourant les places constituées par les immatriculations : aucun index inverse n'est conservé (une seule source, le fait).
+- La liste des propriétés vient du catalogue, pas du code : ajouter une propriété à une fiche suffit à la faire apparaître.
+- Aucune clé de libellé de catégorie n'entre dans le journal ; le panneau la compose `system_category.<code>`, comme `category.<code>` au journal de bord. `VV-T10` fixe la convention jusqu'à ce qu'un fait porte ces clés (question ouverte de la décision).
+- L'identifiant du vaisseau traverse le protocole comme celui du lieu : ce n'est pas un fait, seulement un numéro d'entité (A15).
+- Le panneau affiche une ligne par propriété : la valeur déclarée par la classe quand elle existe, puis la valeur du vaisseau quand elle en diffère ou qu'aucune valeur de classe n'existe.
+- Termes ajoutés au glossaire : vue du vaisseau (`VesselView`).
+- Exemples : `client/examples/vessel.json` et une entrée de `tests/protocol_examples/examples.json`.
+
+## 8. Questions ouvertes
+
+- Q1 : les clés de libellé des catégories de système n'entrent pas dans le journal ; le client les compose. À remplacer quand un fait les portera.
+- Q2 : l'actualisation de la vue attend l'agent durable (CG4, provisoire).
+- Q3 : l'état perçu d'un système embarqué ou d'un module, et les autres MFD, demandent une spécification à part.
+
+## 9. Sources
+
+Aucune : composant technique. Les valeurs affichées sont celles des fiches du catalogue et gardent leur statut.

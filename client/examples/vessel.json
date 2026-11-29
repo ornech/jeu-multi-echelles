@@ -1,0 +1,94 @@
+{
+  "type": "view",
+  "request": 3,
+  "view": "vessel",
+  "vessel": 903,
+  "name": "Vaisseau d'exemple",
+  "vessel_class": "light_freighter",
+  "class_designation": "vessel_class.light_freighter",
+  "module_places": 4,
+  "properties": [
+    {
+      "property": "container_capacity",
+      "designation": "property.container_capacity",
+      "unit": "unit.kilogram",
+      "value": 10000
+    },
+    {
+      "property": "container_slots",
+      "designation": "property.container_slots",
+      "unit": "unit.container",
+      "class_value": 4,
+      "value": 4
+    },
+    {
+      "property": "exhaust_velocity",
+      "designation": "property.exhaust_velocity",
+      "unit": "unit.metre_per_second",
+      "value": 1000000
+    },
+    {
+      "property": "fuel_capacity",
+      "designation": "property.fuel_capacity",
+      "unit": "unit.kilogram",
+      "value": 24000
+    },
+    {
+      "property": "mass",
+      "designation": "property.mass",
+      "unit": "unit.kilogram",
+      "class_value": 15000,
+      "value": 60000
+    },
+    {
+      "property": "thrust",
+      "designation": "property.thrust",
+      "unit": "unit.newton",
+      "value": 1216440
+    }
+  ],
+  "categories": [
+    {
+      "category": "propulsion",
+      "systems": [
+        {
+          "onboard_system": "fuel_tank",
+          "designation": "onboard_system.fuel_tank",
+          "count": 1
+        },
+        {
+          "onboard_system": "fusion_reactor",
+          "designation": "onboard_system.fusion_reactor",
+          "count": 1
+        },
+        {
+          "onboard_system": "thruster",
+          "designation": "onboard_system.thruster",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "category": "power",
+      "systems": [
+        {
+          "onboard_system": "generator",
+          "designation": "onboard_system.generator",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "module": "hold",
+      "designation": "module.hold",
+      "count": 1
+    },
+    {
+      "module": "infirmary",
+      "designation": "module.infirmary",
+      "count": 1
+    }
+  ]
+}

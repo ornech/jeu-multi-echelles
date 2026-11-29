@@ -100,6 +100,51 @@ fn the_position_query_answers_with_a_view() {
     assert!(!reply.close);
 }
 
+/// VV-T06 (`specs/noyau/vue-du-vaisseau.md`): the vessel query answers with the sheet of the
+/// vessel whose place is the character's place, and writes nothing.
+#[test]
+fn the_vessel_query_answers_with_the_sheet_of_the_vessel_aboard() {
+    let r = world_rig();
+    let mut c = open(&r.server, 1);
+    let before = r.probe.fact_count();
+    let reply = vessel(&mut c, 4);
+    assert_eq!(r.probe.fact_count(), before);
+    let Some(ServerMessage::View {
+        request: 4,
+        content:
+            ViewContent::Vessel {
+                vessel: aboard,
+                name,
+                vessel_class,
+                module_places,
+                properties,
+                ..
+            },
+    }) = reply.send
+    else {
+        panic!("not a vessel view");
+    };
+    assert_eq!(
+        (aboard, name.as_str(), vessel_class.as_str(), module_places),
+        (5, "Aube", "light_freighter", 4)
+    );
+    let mass = properties
+        .iter()
+        .find(|p| p.property == "mass")
+        .expect("the mass of the vessel");
+    assert_eq!((mass.class_value, mass.value), (Some(15_000), 60_000));
+}
+
+/// VV-T06: the refusal of the kernel travels as its reason.
+#[test]
+fn the_vessel_query_refuses_a_character_not_aboard() {
+    const GABRIEL: u64 = 4;
+    let r = world_rig();
+    *r.probe.control.lock().unwrap() = Some([(ACCOUNT.to_owned(), GABRIEL)].into());
+    let mut c = open(&r.server, 1);
+    assert_eq!(vessel(&mut c, 6).send, refusal(6, "vessel.not_aboard"));
+}
+
 #[test]
 fn the_logbook_query_is_a_view_and_writes_nothing() {
     let r = world_rig();

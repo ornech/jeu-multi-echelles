@@ -10,6 +10,7 @@ const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const Texts := preload("res://scripts/texts.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
+const VesselPanel := preload("res://panels/vessel_panel.gd")
 const AddedPanel := preload("res://tests/added_panel.gd")
 
 const TESTS := [
@@ -50,7 +51,8 @@ func expect(condition: bool, message: String) -> void:
 		failures.append(message)
 
 
-# PN-T02, and section 6: an empty logbook, no example, the same view twice.
+# PN-T02, and section 6: an empty logbook, no example, the same view twice. VV-T08
+# (`specs/noyau/vue-du-vaisseau.md`): the vessel sheet is shown as expected.
 func test_examples() -> bool:
 	var main := await _open_main("res://examples")
 	var expected := {
@@ -60,6 +62,27 @@ func test_examples() -> bool:
 		]],
 		"logbook_empty.json": [LogbookPanel, ["Le journal est vide."]],
 		"position.json": [PositionPanel, ["Vous êtes à Halte d'exemple."]],
+		"vessel.json": [VesselPanel, [
+			"Fiche du vaisseau : Vaisseau d'exemple — Cargo léger",
+			"Places de module : 4",
+			"Propriétés",
+			"Capacité d'un caisson : 10000 kilogramme",
+			"Emplacements de caisson : 4 caissons",
+			"Vitesse d'éjection : 1000000 mètre par seconde",
+			"Capacité en carburant : 24000 kilogramme",
+			"Masse : 15000 kilogramme (classe), 60000 kilogramme (vaisseau)",
+			"Poussée : 1216440 newton",
+			"Systèmes embarqués",
+			"Propulsion",
+			"Réservoir × 1",
+			"Réacteur à fusion × 1",
+			"Propulseur × 2",
+			"Énergie",
+			"Générateur × 1",
+			"Modules",
+			"Soute × 1",
+			"Infirmerie × 1",
+		]],
 	}
 	var names := expected.keys()
 	names.sort()
@@ -86,11 +109,12 @@ func test_examples() -> bool:
 	return true
 
 
-# PN-T03
+# PN-T03. VV-T08: a view that does not conform to the vessel schema is refused at every level.
 func test_refusals() -> bool:
 	var host := _new_host()
 	var logbook := _example("logbook.json")
 	var position := _example("position.json")
+	var vessel := _example("vessel.json")
 
 	host.show_view(position)
 	for path in [folder.get_current_dir().path_join("absent.json"), _write("{"),
@@ -116,7 +140,7 @@ func test_refusals() -> bool:
 	var robot_message := logbook.duplicate(true)
 	robot_message.entries[1].content = {"message_id": "zz.message", "params": {"a": 1}}
 	var checked := 0
-	for view: Dictionary in [position, logbook, robot_message]:
+	for view: Dictionary in [position, logbook, robot_message, vessel]:
 		for faulty: Dictionary in _mutations(view):
 			host.show_view(view)
 			host.show_view(faulty)
@@ -143,11 +167,28 @@ func test_refusals() -> bool:
 		_set_at(faulty, bound[0], bound[1])
 		host.show_view(faulty)
 		_expect_refused(host, "panel.error.invalid_view", str(bound))
+	for bound: Array in [
+		[["vessel"], -1], [["module_places"], 1.5],
+		[["properties", 0, "value"], -1.5], [["properties", 1, "class_value"], -1],
+		[["categories", 0, "systems"], []],
+		[["categories", 0, "systems", 0, "count"], 0],
+		[["modules", 0, "count"], 0.5], [["modules", 0, "designation"], ""],
+	]:
+		var faulty := vessel.duplicate(true)
+		_set_at(faulty, bound[0], bound[1])
+		host.show_view(faulty)
+		_expect_refused(host, "panel.error.invalid_view", str(bound))
 	# An empty text is a valid claim parameter.
 	var admitted := logbook.duplicate(true)
 	admitted.entries[0].content.claim.params.base = ""
 	host.show_view(admitted)
 	expect(host.refusal.is_empty(), "an empty text parameter is refused")
+	# `class_value` is optional: without it, the property is shown with its single value.
+	var declared := vessel.duplicate(true)
+	for property: Dictionary in declared.properties:
+		property.erase("class_value")
+	host.show_view(declared)
+	expect(host.refusal.is_empty(), "a property without a class value is refused")
 	host.free()
 	return true
 
@@ -266,6 +307,7 @@ func test_feed() -> bool:
 	var view_stub := _stub("view", """#!/bin/sh
 case "$4" in
   position) printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}' ;;
+  vessel) printf '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube","vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter","module_places":4,"properties":[],"categories":[],"modules":[]}' ;;
   *) printf '{"type":"view","request":0,"view":"logbook","entries":[]}' ;;
 esac
 """)
@@ -285,12 +327,13 @@ esac
 	expect(answer.get("type") == "refusal" and answer.get("reason") == "client.feed_configure",
 			"an incomplete agent answers %s" % [answer])
 
-	# The two views, chosen in the list, fill the area.
+	# The three views, chosen in the list, fill the area.
 	var main := Main.new()
 	main.arguments = PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	expect(_items(main.list) == ["Position", "Journal de bord"], "the list shows %s" % [_items(main.list)])
+	expect(_items(main.list) == ["Position", "Journal de bord", "Fiche du vaisseau"],
+			"the list shows %s" % [_items(main.list)])
 	main.list.item_selected.emit(0)
 	expect(main.host.refusal.is_empty() and main.host.panel != null
 			and main.host.panel.get_script() == PositionPanel, "position: %s" % [main.host.refusal])
@@ -299,6 +342,13 @@ esac
 	expect(main.host.panel != null and main.host.panel.get_script() == LogbookPanel,
 			"logbook: %s" % [main.host.refusal])
 	expect(_shown(main.host) == ["Le journal est vide."], "logbook shows %s" % [_shown(main.host)])
+	main.list.item_selected.emit(2)
+	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
+			"vessel: %s" % [main.host.refusal])
+	expect(_shown(main.host) == [
+		"Fiche du vaisseau : Aube — Cargo léger", "Places de module : 4",
+		"Propriétés", "Systèmes embarqués", "Modules",
+	], "vessel shows %s" % [_shown(main.host)])
 	main.free()
 
 	# An incomplete launch says so, and nothing else.
@@ -411,7 +461,7 @@ func _expect_refused(host: PanelHost, id: String, case: String) -> void:
 
 
 ## Copies of `view` with one thing wrong. The parameters of a message are free, and so are the
-## names of claim parameters.
+## names of claim parameters; `class_value` is the only optional field.
 func _mutations(view: Dictionary) -> Array:
 	var found := []
 	_mutate(view, view, [], found)
@@ -424,7 +474,7 @@ func _mutate(view: Dictionary, node: Variant, path: Array, found: Array) -> void
 		return
 	if node is Dictionary:
 		for key: String in node:
-			if not free_names:
+			if not free_names and key != "class_value":
 				var removed := view.duplicate(true)
 				_at(removed, path).erase(key)
 				found.append(removed)

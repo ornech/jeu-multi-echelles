@@ -7,7 +7,9 @@ use std::sync::Arc;
 use client::render::render;
 use client::session::Session;
 use ed25519_dalek::SigningKey;
-use kernel::{EntityId, Intent, IntentRejection, Kernel, LogbookView, PositionView, QueryRefusal};
+use kernel::{
+    EntityId, Intent, IntentRejection, Kernel, LogbookView, PositionView, QueryRefusal, VesselView,
+};
 use po_catalog::Catalog;
 use protocol::signing::encode_device_key;
 use rustls::pki_types::CertificateDer;
@@ -49,6 +51,9 @@ impl WorldPort for WithGabrielAccount {
     }
     fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         WorldPort::where_am_i(&self.0, character)
+    }
+    fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
+        WorldPort::vessel_view(&self.0, character)
     }
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         WorldPort::logbook_held_by(&self.0, character)
@@ -277,6 +282,32 @@ async fn cx_t01_the_agent_writes_the_position_view_as_one_line() {
     assert_eq!(line["view"], "position");
     assert_eq!(line["place"], 2);
     assert_eq!(line["name"], "Aube");
+}
+
+/// VV-T07: `view vessel` writes the sheet of the vessel as one JSON line and exits with 0.
+#[tokio::test]
+async fn vv_t07_the_agent_writes_the_vessel_view_as_one_line() {
+    let run = start().await;
+    let dir = agent_dir("vessel");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output = tokio::task::spawn_blocking(move || run_agent(&key, &addr, &trust, "vessel"))
+        .await
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(line["type"], "view");
+    assert_eq!(line["view"], "vessel");
+    assert_eq!(line["vessel"], 5);
+    assert_eq!(line["name"], "Aube");
+    assert_eq!(line["vessel_class"], "light_freighter");
+    assert_eq!(line["class_designation"], "vessel_class.light_freighter");
+    assert_eq!(line["module_places"], 4);
+    assert_eq!(line["properties"].as_array().unwrap().len(), 6);
+    assert_eq!(line["modules"][0]["designation"], "module.hold");
 }
 
 /// CX-T02: a device the server does not know gets its refusal, as the server's answer.

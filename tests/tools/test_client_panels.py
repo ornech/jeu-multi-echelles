@@ -39,6 +39,53 @@ class ClientPanels(unittest.TestCase):
                 self.assertEqual(root[identifier], client[identifier])
 
 
+class ClientVessel(unittest.TestCase):
+    """The vessel view (specs/noyau/vue-du-vaisseau.md): panels and agent identifiers, and the
+    keys of the system categories."""
+
+    TEMPLATES = [
+        "view.vessel",
+        "view.vessel.module_places",
+        "view.vessel.properties",
+        "view.vessel.property",
+        "view.vessel.property_class",
+        "view.vessel.systems",
+        "view.vessel.count",
+        "view.vessel.modules",
+    ]
+
+    def test_vv_t09_every_identifier_shown_by_the_panel_and_the_agent_is_translated(self):
+        """VV-T09: each identifier of the panel and of the agent is in the client catalogue."""
+        client = catalogue("client/locale/fr.po")
+        view = json.loads((ROOT / "client/examples/vessel.json").read_text(encoding="utf-8"))
+        identifiers = self.TEMPLATES + [
+            "client.view.vessel",
+            "vessel.not_aboard",
+            "vessel.incomplete",
+            view["class_designation"],
+        ]
+        for prop in view["properties"]:
+            identifiers += [prop["designation"], prop["unit"]]
+        for category in view["categories"]:
+            identifiers.append("system_category." + category["category"])
+            identifiers += [system["designation"] for system in category["systems"]]
+        identifiers += [module["designation"] for module in view["modules"]]
+        self.assertEqual([], [i for i in identifiers if i not in client])
+
+    def test_vv_t10_every_system_category_has_its_key_in_both_catalogues(self):
+        """VV-T10: each category of the system catalogue has `system_category.<id>`."""
+        categories = json.loads(
+            (ROOT / "data/catalogue/systemes.json").read_text(encoding="utf-8"))
+        self.assertTrue(categories)
+        client = catalogue("client/locale/fr.po")
+        root = catalogue("locale/fr.po")
+        for category in categories:
+            identifier = "system_category." + category["id"]
+            with self.subTest(category=category["id"]):
+                self.assertIn(identifier, client)
+                self.assertIn(identifier, root)
+
+
 class ClientFeed(unittest.TestCase):
     """The view agent (specs/noyau/client-connexion.md): its identifiers and its limits. The
     other requirements are tested in client/tests/run_tests.gd."""

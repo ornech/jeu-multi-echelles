@@ -6,7 +6,7 @@
 
 use kernel::{
     EntityId, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PositionView,
-    QueryRefusal,
+    QueryRefusal, VesselView,
 };
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
@@ -28,6 +28,8 @@ pub trait WorldPort: Send {
         logbook: Option<EntityId>,
     ) -> Result<LogbookView, QueryRefusal>;
     fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal>;
+    /// The sheet of the vessel whose place is the character's place.
+    fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal>;
     /// The logbook the character holds the rights of: the default of an intent without logbook.
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId>;
 }
@@ -92,6 +94,10 @@ impl WorldPort for Kernel {
 
     fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         Kernel::where_am_i(self, character)
+    }
+
+    fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
+        Kernel::vessel_view(self, character)
     }
 
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {

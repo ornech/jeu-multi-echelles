@@ -22,7 +22,7 @@ use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::population::{Population, PopulationError};
 use crate::protocol::ParamSource;
-use crate::query::{self, LogbookView, PositionView, QueryRefusal};
+use crate::query::{self, LogbookView, PositionView, QueryRefusal, VesselView};
 use crate::rescue::{Rescue, RescueError};
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
@@ -1246,6 +1246,13 @@ impl Kernel {
     /// Query: the place where `character` is.
     pub fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
         query::where_am_i(self.entities(), character)
+    }
+
+    /// Query: the sheet of the vessel whose place is the place of `character`
+    /// (specs/noyau/vue-du-vaisseau.md). It writes no fact.
+    pub fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
+        let state = self.log.state();
+        query::vessel_view(self.entities(), &state.catalog, &state.cargo, character)
     }
 
     /// Query: where an attached place stands at `time_ms`, around its central body. Like the

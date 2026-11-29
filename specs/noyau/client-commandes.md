@@ -15,7 +15,7 @@ Options communes : `--key <fichier>` (clé d'appareil). Les commandes qui se con
 | `where` | « où suis-je » : affiche « Vous êtes à <nom>. » |
 | `logbook-add [--logbook N] --category C --type T --param nom=valeur… [--id X]` | demande l'ajout d'une affirmation ; sans `--logbook`, le journal dont le personnage détient les droits (même déduction que la lecture ; s'il n'en détient aucun, refus `logbook.author_not_rights_holder`, celui d'un journal étranger : aucun oracle) ; un paramètre fait de chiffres seuls est une entité, sinon un texte ; `--id` fixe l'identifiant d'intention (démonstration de l'idempotence), sinon 128 bits aléatoires |
 | `logbook-read [--logbook N]` | affiche les entrées du journal |
-| `view <position\|logbook> [--logbook N]` | agent de vues du client Godot : la réponse du serveur, une ligne JSON sur la sortie standard (`specs/noyau/client-connexion.md`) |
+| `view <position\|logbook\|vessel> [--logbook N]` | agent de vues du client Godot : la réponse du serveur, une ligne JSON sur la sortie standard (`specs/noyau/client-connexion.md`) |
 
 Limites du squelette, gardées par JF (2026-11-22) : le client est un outil jetable, remplacé par le vrai client en phase 5 ; son ergonomie n'est pas corrigée (aide et erreurs d'arguments en anglais, pas de dossier par défaut pour la clé et le certificat : dettes de la feuille de route). Un paramètre fait de chiffres seuls est pris pour une entité : une base nommée « 42 » serait prise pour une entité. Le vrai client connaîtra la nature des paramètres par le catalogue.
 

@@ -27,6 +27,12 @@ msgstr "Une entité citée par le journal n'a pas de nom."
 msgid "place.unnamed"
 msgstr "Ce lieu n'a pas de nom."
 
+msgid "vessel.not_aboard"
+msgstr "Vous n'êtes pas à bord d'un vaisseau."
+
+msgid "vessel.incomplete"
+msgstr "Une donnée du vaisseau manque ou est illisible."
+
 msgid "protocol.unsupported_version"
 msgstr "Aucune version du protocole n'est commune avec le serveur."
 
@@ -95,6 +101,30 @@ msgstr "{name}"
 
 msgid "view.logbook.author.robot"
 msgstr "un robot"
+
+msgid "view.vessel"
+msgstr "Fiche du vaisseau : {name} — {class}"
+
+msgid "view.vessel.module_places"
+msgstr "Places de module : {places}"
+
+msgid "view.vessel.properties"
+msgstr "Propriétés"
+
+msgid "view.vessel.property"
+msgstr "{designation} : {value} {unit}"
+
+msgid "view.vessel.property_class"
+msgstr "{designation} : {class_value} {unit} (classe), {value} {unit} (vaisseau)"
+
+msgid "view.vessel.systems"
+msgstr "Systèmes embarqués"
+
+msgid "view.vessel.count"
+msgstr "{designation} × {count}"
+
+msgid "view.vessel.modules"
+msgstr "Modules"
 
 msgid "intent.accepted"
 msgstr "Intention acceptée."
@@ -240,8 +270,35 @@ msgstr "Sucre"
 msgid "good.metal"
 msgstr "Métaux"
 
+msgid "property.container_capacity"
+msgstr "Capacité d'un caisson"
+
+msgid "property.container_slots"
+msgstr "Emplacements de caisson"
+
+msgid "property.exhaust_velocity"
+msgstr "Vitesse d'éjection"
+
+msgid "property.fuel_capacity"
+msgstr "Capacité en carburant"
+
+msgid "property.mass"
+msgstr "Masse"
+
+msgid "property.thrust"
+msgstr "Poussée"
+
+msgid "unit.container"
+msgstr "caissons"
+
 msgid "unit.kilogram"
 msgstr "kilogramme"
+
+msgid "unit.metre_per_second"
+msgstr "mètre par seconde"
+
+msgid "unit.newton"
+msgstr "newton"
 
 msgid "observer.error.duration"
 msgstr "La durée demandée dépasse ce que l'outil peut compter."
