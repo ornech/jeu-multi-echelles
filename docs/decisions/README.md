@@ -144,3 +144,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-29-secours-payant.md | Secours payant par un dépanneur : payeur, prix, dette | acceptée |
 | 2026-11-29-mfd-et-installations-de-bord.md | MFD de base à la passerelle, installations de bord consultées sur place, emplacements comptés par type de vaisseau, alarmes et intercom (modifie standardisation-des-modules) | acceptée |
 | 2026-11-29-fiches-de-modules.md | Une fiche par module, installation et type de vaisseau ; « module » comme seul nom (modifie aucune-donnee-du-monde) | acceptée |
+| 2026-11-29-deroulement-du-secours.md | Déroulement du secours payant : déclenchement, dépanneur le plus proche, retour à sa base, prix, dette | acceptée |
