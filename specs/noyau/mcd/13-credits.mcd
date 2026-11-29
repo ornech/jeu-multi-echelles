@@ -1,13 +1,21 @@
 % Vue 13 : crédits (unités du grand livre et caisses des lieux).
 % Statut : structure validée par JF le 2026-11-28 avec specs/noyau/credits-et-achats.md (section 3.1). Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
-% Composant : specs/noyau/credits-et-achats.md.
+% Composants : specs/noyau/credits-et-achats.md ; specs/noyau/comptes-des-proprietaires.md (caisses des personnages et des
+% organisations, associations ajoutées avec la validation déléguée par JF le 2026-11-29).
 % Contraintes et notes :
 %  - une unité déclare ses décimales affichées (0 à 18) ; sa désignation est une clé de libellé (A12) ;
 %  - au plus une caisse par lieu : l'unicité du lieu dans OUVRIR_CAISSE la garantit, la table portant le nom « caisse » ;
+%  - au plus une caisse par personnage et par organisation (tables « caisse_de_personnage » et « caisse_d_organisation ») ;
 %  - le solde initial est un entier en unités indivisibles (millièmes de crédit), nul admis ;
 %  - statut obligatoire, source « aucune » admise ; une caisse décrit l'état initial : le solde courant vient des faits du monde.
 
 UNITÉ: id unité, désignation, décimales, statut, source
 OUVRIR_CAISSE, 0N LIEU, 0N UNITÉ: solde initial, statut, source
 LIEU: id lieu
+
+OUVRIR_CAISSE_DE_PERSONNAGE, 0N PERSONNAGE, 0N UNITÉ: solde initial, statut, source
+PERSONNAGE: id personnage
+
+OUVRIR_CAISSE_D_ORGANISATION, 0N ORGANISATION, 0N UNITÉ: solde initial, statut, source
+ORGANISATION: id organisation

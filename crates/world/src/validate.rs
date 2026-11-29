@@ -19,7 +19,7 @@ pub(crate) fn rank(table: &str) -> Option<u8> {
         "journal" => Some(3),
         "robot" | "interface" => Some(4),
         "caisson" => Some(5),
-        "caisse" => Some(6),
+        "caisse" | "caisse_de_personnage" | "caisse_d_organisation" => Some(6),
         "plein_initial" => Some(7),
         "service_de_ravitaillement" => Some(8),
         _ => None,

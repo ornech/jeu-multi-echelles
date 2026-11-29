@@ -57,6 +57,32 @@ create table monde."caisse" (
   unique ("lieu")
 );
 
+create table monde."caisse_d_organisation" (
+  "rang" bigint not null check ("rang" >= 0),
+  "organisation" bigint not null check ("organisation" >= 0),
+  "unite" text not null check (length("unite") > 0),
+  "solde_initial" bigint not null check ("solde_initial" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("organisation", "unite"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("organisation")
+);
+
+create table monde."caisse_de_personnage" (
+  "rang" bigint not null check ("rang" >= 0),
+  "personnage" bigint not null check ("personnage" >= 0),
+  "unite" text not null check (length("unite") > 0),
+  "solde_initial" bigint not null check ("solde_initial" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("personnage", "unite"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("personnage")
+);
+
 create table monde."caisson" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -714,6 +740,18 @@ alter table monde."caisse" add foreign key ("lieu")
   references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."caisse" add foreign key ("unite")
+  references monde."unite" ("id") deferrable initially deferred;
+
+alter table monde."caisse_d_organisation" add foreign key ("organisation")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."caisse_d_organisation" add foreign key ("unite")
+  references monde."unite" ("id") deferrable initially deferred;
+
+alter table monde."caisse_de_personnage" add foreign key ("personnage")
+  references monde."personnage" ("id") deferrable initially deferred;
+
+alter table monde."caisse_de_personnage" add foreign key ("unite")
   references monde."unite" ("id") deferrable initially deferred;
 
 alter table monde."caisson" add foreign key ("ranger")

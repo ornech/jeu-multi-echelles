@@ -175,6 +175,16 @@ OUVRIR_CAISSE	id unité	!		primary_foreign_key	True	UNITÉ	UNITÉ	OUVRIR_CAISSE
 OUVRIR_CAISSE	solde initial			association_attribute	False			OUVRIR_CAISSE		
 OUVRIR_CAISSE	statut			association_attribute	False			OUVRIR_CAISSE		
 OUVRIR_CAISSE	source			association_attribute	False			OUVRIR_CAISSE		
+OUVRIR_CAISSE_DE_PERSONNAGE	id personnage	!		primary_foreign_key	True	PERSONNAGE	PERSONNAGE	OUVRIR_CAISSE_DE_PERSONNAGE		
+OUVRIR_CAISSE_DE_PERSONNAGE	id unité	!		primary_foreign_key	True	UNITÉ	UNITÉ	OUVRIR_CAISSE_DE_PERSONNAGE		
+OUVRIR_CAISSE_DE_PERSONNAGE	solde initial			association_attribute	False			OUVRIR_CAISSE_DE_PERSONNAGE		
+OUVRIR_CAISSE_DE_PERSONNAGE	statut			association_attribute	False			OUVRIR_CAISSE_DE_PERSONNAGE		
+OUVRIR_CAISSE_DE_PERSONNAGE	source			association_attribute	False			OUVRIR_CAISSE_DE_PERSONNAGE		
+OUVRIR_CAISSE_D_ORGANISATION	id organisation	!		primary_foreign_key	True	ORGANISATION	ORGANISATION	OUVRIR_CAISSE_D_ORGANISATION		
+OUVRIR_CAISSE_D_ORGANISATION	id unité	!		primary_foreign_key	True	UNITÉ	UNITÉ	OUVRIR_CAISSE_D_ORGANISATION		
+OUVRIR_CAISSE_D_ORGANISATION	solde initial			association_attribute	False			OUVRIR_CAISSE_D_ORGANISATION		
+OUVRIR_CAISSE_D_ORGANISATION	statut			association_attribute	False			OUVRIR_CAISSE_D_ORGANISATION		
+OUVRIR_CAISSE_D_ORGANISATION	source			association_attribute	False			OUVRIR_CAISSE_D_ORGANISATION		
 PARAMÈTRE_AFFIRMABLE	id paramètre affirmable	!		primary_key	True					
 PARAMÈTRE_AFFIRMABLE	nom			normal_attribute	False					
 PARAMÈTRE_AFFIRMABLE	nature			normal_attribute	False					

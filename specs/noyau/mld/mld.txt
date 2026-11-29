@@ -32,6 +32,8 @@
 - NATURE_DE_DÉTRESSE (_id nature de détresse_, code, désignation, code de transpondeur, statut, source)
 - ORGANISATION (_id organisation_, nom¹, type, #id statuts!²)
 - OUVRIR_CAISSE (_#id lieu_, _#id unité_, solde initial, statut, source)
+- OUVRIR_CAISSE_DE_PERSONNAGE (_#id personnage_, _#id unité_, solde initial, statut, source)
+- OUVRIR_CAISSE_D_ORGANISATION (_#id organisation_, _#id unité_, solde initial, statut, source)
 - PARAMÈTRE_AFFIRMABLE (_id paramètre affirmable_, nom, nature, #id type de fait!)
 - PARAMÈTRE_DE_MESSAGE (_id paramètre de message_, nom, source, #id règle de consignation!)
 - PERSONNAGE (_id personnage_, nom, statut, état, #id équipage 1?, #id organisation 1?, #id équipage 2?, id compte?¹, #id organisation 2?, fonction 1, durée 1, #id équipage 3?, fonction 2, durée 2, #id organisation 3?, #id lieu!)

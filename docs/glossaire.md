@@ -754,6 +754,18 @@ Statut : provisoire, introduits avec `specs/noyau/reprise-et-remorquage.md`.
 | remorqueur | `tug` |
 | remorqué (état d'un vaisseau entraîné par un remorqueur) | `towed` |
 
+## Factures et dettes
+
+Statut : provisoire, introduits avec `specs/noyau/comptes-des-proprietaires.md`.
+
+| Français | Anglais |
+| --- | --- |
+| propriétaire (d'un vaisseau ou d'une caisse : personnage ou organisation) | `owner` |
+| facture (somme réclamée par un détenteur de caisse à un autre) | `bill` |
+| dette (ce qui reste dû d'une facture ; obligation vue du débiteur) | `debt` |
+| débiteur | `debtor` |
+| créancier | `creditor` |
+
 ## Population
 
 Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.

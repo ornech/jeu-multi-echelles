@@ -47,6 +47,14 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ),
     ("bien", &["code", "designation", "unite"]),
     ("caisse", &["solde_initial", "statut", "source"]),
+    (
+        "caisse_d_organisation",
+        &["solde_initial", "statut", "source"],
+    ),
+    (
+        "caisse_de_personnage",
+        &["solde_initial", "statut", "source"],
+    ),
     ("caisson", &["ranger"]),
     ("categorie_d_entree", &["designation"]),
     (

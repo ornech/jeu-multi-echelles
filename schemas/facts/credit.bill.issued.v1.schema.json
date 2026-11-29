@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/credit.bill.issued.v1.schema.json",
+  "title": "credit.bill.issued",
+  "description": "A holder bills another: the debtor pays what its account holds and owes the rest.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "debtor",
+    "creditor",
+    "amount"
+  ],
+  "properties": {
+    "debtor": {
+      "type": "integer",
+      "description": "Entity identifier of the billed holder."
+    },
+    "creditor": {
+      "type": "integer",
+      "description": "Entity identifier of the holder owed."
+    },
+    "amount": {
+      "type": "integer",
+      "description": "Amount billed, in thousandths of a credit."
+    }
+  }
+}

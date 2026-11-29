@@ -606,6 +606,9 @@ msgstr "échéance de privation"
 msgid "fact.credit.account.opened"
 msgstr "caisse ouverte"
 
+msgid "fact.credit.owner_account.opened"
+msgstr "caisse de propriétaire ouverte"
+
 msgid "fact.drill.model.defined"
 msgstr "modèle de foreuse défini"
 

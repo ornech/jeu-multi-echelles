@@ -206,3 +206,16 @@ Définies dans `crates/kernel/tests/resumption_steps/mod.rs`, avec les étapes d
 | `V vole vers S` | requête `vessel_state`, quelle que soit l'origine |
 | `V est remorqué par R` | requête `vessel_state` |
 | `la reprise est refusée` / `le transfert` / `le remorquage est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes des factures et des dettes (`factures_et_dettes.feature`)
+
+Définies dans `crates/kernel/tests/bill_steps/mod.rs`, avec les étapes des achats. La station, son stock et « se trouve à » viennent des étapes existantes.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `l'organisation O` | `organization.declared` |
+| `la caisse du propriétaire P ouverte avec M crédits` | `credit.owner_account.opened`, accepté |
+| `la facture de M crédits adressée par C à D enregistrée` / `est enregistrée` | `credit.bill.issued`, accepté ou accepté ou refusé |
+| `D n'a aucune dette` | requête `debts`, après un dernier fait accepté |
+| `les dettes de D sont` | requête `debts` : créancier et montant, dans l'ordre |
+| `la facture est refusée avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |

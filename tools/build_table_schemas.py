@@ -45,6 +45,8 @@ INTEGER_ATTRIBUTES = {
     ("DÉCLARER", "valeur"),
     ("UNITÉ", "décimales"),
     ("OUVRIR_CAISSE", "solde initial"),
+    ("OUVRIR_CAISSE_DE_PERSONNAGE", "solde initial"),
+    ("OUVRIR_CAISSE_D_ORGANISATION", "solde initial"),
     ("LIMITE_DE_VOL", "accélération maximale"),
     ("NATURE_DE_DÉTRESSE", "code"),
     ("NATURE_DE_DÉTRESSE", "code de transpondeur"),
@@ -105,7 +107,8 @@ NAME_REFERENCES = {
 # Tables dont le fichier ne porte pas le nom de la relation du MLD.
 TABLE_NAMES = {
     "CONSOMMER": "consommation_par_habitant", "OUVRIR_CAISSE": "caisse", "REMPLIR_AU_DÉPART": "plein_initial",
-    "DESSERVIR": "service_de_ravitaillement",
+    "DESSERVIR": "service_de_ravitaillement", "OUVRIR_CAISSE_DE_PERSONNAGE": "caisse_de_personnage",
+    "OUVRIR_CAISSE_D_ORGANISATION": "caisse_d_organisation",
 }
 
 # Statuts d'une valeur du monde (CLAUDE.md).
@@ -158,6 +161,8 @@ CONSTRAINTS = {
     "asteroide": required("designation", "classe_spectrale"),
     "bien": [*required("code", "designation", "unite"), columns_rule("unique", "code")],
     "caisse": [*required("solde_initial"), SOURCED, columns_rule("unique", "lieu")],
+    "caisse_d_organisation": [*required("solde_initial"), SOURCED, columns_rule("unique", "organisation")],
+    "caisse_de_personnage": [*required("solde_initial"), SOURCED, columns_rule("unique", "personnage")],
     "categorie_d_entree": required("designation"),
     "categorie_de_population": [
         *required("code", "designation"),

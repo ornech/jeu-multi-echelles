@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 use crate::cargo::{Cargo, CargoContainer, CargoError};
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
-use crate::credit::{Credit, CreditError};
+use crate::credit::{Credit, CreditError, Debt};
 use crate::distress::{DistressCall, DistressError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
@@ -1283,9 +1283,14 @@ impl Kernel {
         self.log.state().distress.calls().collect()
     }
 
-    /// Query: the balance of a station, in thousandths of a credit; `None` without an account.
-    pub fn credit_balance(&self, station: EntityId) -> Option<i64> {
-        self.log.state().credit.balance(station)
+    /// Query: the balance of a holder, in thousandths of a credit; `None` without an account.
+    pub fn credit_balance(&self, holder: EntityId) -> Option<i64> {
+        self.log.state().credit.balance(holder)
+    }
+
+    /// Query: what a holder owes, in the order of the bills.
+    pub fn debts(&self, debtor: EntityId) -> &[Debt] {
+        self.log.state().credit.debts(debtor)
     }
 
     /// Query: how much of a good `buyer` can pay at the price `seller` displays.

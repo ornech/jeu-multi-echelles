@@ -136,7 +136,7 @@ impl LiveState {
         self.population.follow(fact);
         self.space.follow(fact.payload());
         self.cargo.follow(fact.payload());
-        self.credit.follow(fact.payload());
+        self.credit.follow(fact);
         let around = flight::Around {
             entities: &self.entities,
             catalog: &self.catalog,
@@ -206,12 +206,14 @@ impl LiveState {
     pub(crate) fn check_credit(&self, fact: &DeclaredFact) -> Result<(), CreditRefusal> {
         if Credit::is_opening(&fact.fact) {
             self.credit
-                .check_opening(fact, &self.entities, &self.catalog)?;
+                .check_opening(fact, &self.entities, &self.population, &self.catalog)?;
         } else if Credit::is_purchase(&fact.fact) {
             self.credit.check_parties(fact)?;
             self.cargo
                 .check_loading(fact, &self.around_cargo(), "seller")?;
             self.credit.check_payment(fact, &self.market)?;
+        } else if Credit::is_bill(&fact.fact) {
+            self.credit.check_bill(fact)?;
         }
         Ok(())
     }

@@ -22,21 +22,42 @@ pub(crate) fn units(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, Loa
         .collect()
 }
 
-/// The openings of the starting accounts, by ascending place.
+type Opening = fn(i64, i64) -> FactPayload;
+
+/// The tables of the starting accounts, the column that names the holder and the opening of
+/// such a holder: stations first, then characters, then organisations.
+const ACCOUNTS: [(&str, &str, Opening); 3] = [
+    ("caisse", "lieu", Credit::opening),
+    ("caisse_de_personnage", "personnage", Credit::owner_opening),
+    (
+        "caisse_d_organisation",
+        "organisation",
+        Credit::owner_opening,
+    ),
+];
+
+/// The openings of the starting accounts, by table, then by ascending holder.
 pub(crate) fn accounts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     let number =
         |row: &Row, column: &str| i64::try_from(row.number(column)?).map_err(|_| row.bad(column));
-    let mut openings = each(&src.world, "caisse")
-        .map(|row| Ok((number(&row, "lieu")?, number(&row, "solde_initial")?)))
-        .collect::<Result<Vec<_>, LoadError>>()?;
-    openings.sort_unstable();
-    Ok(openings
-        .into_iter()
-        .map(|(place, balance)| Credit::opening(place, balance))
-        .collect())
+    let mut facts = Vec::new();
+    for (table, holder, opening) in ACCOUNTS {
+        let mut openings = each(&src.world, table)
+            .map(|row| Ok((number(&row, holder)?, number(&row, "solde_initial")?)))
+            .collect::<Result<Vec<_>, LoadError>>()?;
+        openings.sort_unstable();
+        facts.extend(
+            openings
+                .into_iter()
+                .map(|(holder, balance)| opening(holder, balance)),
+        );
+    }
+    Ok(facts)
 }
 
 /// Whether the data opens an account, hence needs the fact types of the component.
 pub(crate) fn has_accounts(src: &Sources) -> bool {
-    each(&src.world, "caisse").next().is_some()
+    ACCOUNTS
+        .iter()
+        .any(|(table, ..)| each(&src.world, table).next().is_some())
 }

@@ -47,7 +47,7 @@ pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
-pub use credit::{Credit, CreditError};
+pub use credit::{Credit, CreditError, Debt};
 pub use distress::{Distress, DistressCall, DistressError};
 pub use entity::{
     AllocError, BlockAllocator, ComponentTable, EntityError, EntityState, IdBlock, LifecycleError,

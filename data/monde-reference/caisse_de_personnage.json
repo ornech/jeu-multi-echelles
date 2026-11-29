@@ -1,0 +1,9 @@
+[
+  {
+    "personnage": 3,
+    "unite": "credit",
+    "solde_initial": 100000000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  }
+]

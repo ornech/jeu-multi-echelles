@@ -10,7 +10,7 @@ use crate::cargo_steps::{
 use crate::{KernelWorld, QueryResult, common, market_support};
 
 /// Thousandths of a credit written as "15,3" or "200".
-fn amount(written: &str) -> i64 {
+pub(crate) fn amount(written: &str) -> i64 {
     let (whole, decimals) = written.split_once(',').unwrap_or((written, ""));
     assert!(decimals.len() <= 3, "{written}: a thousandth at most");
     format!("{whole}{decimals:0<3}")
@@ -19,7 +19,7 @@ fn amount(written: &str) -> i64 {
 }
 
 /// The unit, the opening reason and the fact types accounts and purchases need.
-fn open_credits(world: &mut KernelWorld) {
+pub(crate) fn open_credits(world: &mut KernelWorld) {
     open_market(world);
     if world.cargo.credits_open {
         return;

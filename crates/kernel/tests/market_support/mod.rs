@@ -47,10 +47,15 @@ pub fn cargo_types() -> Vec<FactTypeDefinition> {
 
 /// The fact types of the credits, which a world with accounts adds to those of the cargo.
 pub fn credit_types() -> Vec<FactTypeDefinition> {
-    ["credit.account.opened", "cargo.container.purchased"]
-        .iter()
-        .map(|name| fact_type(name))
-        .collect()
+    [
+        "credit.account.opened",
+        "cargo.container.purchased",
+        "credit.owner_account.opened",
+        "credit.bill.issued",
+    ]
+    .iter()
+    .map(|name| fact_type(name))
+    .collect()
 }
 
 /// The fact types of the flights, which a world with a flight limit or filled tanks adds.

@@ -106,7 +106,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
     );
     assert_eq!(families[start + 15], "place.creation.completed");
     assert_eq!(
-        families[families.len() - 8..],
+        families[families.len() - 9..],
         [
             "market.line.declared",
             "place.authority.declared",
@@ -114,6 +114,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "cohort.children.declared",
             "cargo.container.declared",
             "credit.account.opened",
+            "credit.owner_account.opened",
             "vessel.tank.filled",
             "supply.service.declared",
         ]

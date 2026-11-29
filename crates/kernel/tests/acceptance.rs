@@ -3,6 +3,7 @@
 //! of the kernel (see docs/decisions/2026-11-22-workflow-gherkin.md).
 
 mod anchored;
+mod bill_steps;
 mod cargo_steps;
 mod common;
 mod credit_steps;

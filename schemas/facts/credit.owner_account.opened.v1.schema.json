@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/credit.owner_account.opened.v1.schema.json",
+  "title": "credit.owner_account.opened",
+  "description": "A character or an organisation opens its credit account.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "owner",
+    "initial_balance"
+  ],
+  "properties": {
+    "owner": {
+      "type": "integer",
+      "description": "Entity identifier of the character or organisation."
+    },
+    "initial_balance": {
+      "type": "integer",
+      "description": "Balance at the opening, in thousandths of a credit."
+    }
+  }
+}
