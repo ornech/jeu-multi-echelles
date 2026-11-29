@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://sillagewalk3d01"]
+
+[ext_resource type="Script" path="res://scripts/test-07.gd" id="1"]
+
+[node name="Test07" type="Node3D"]
+script = ExtResource("1")
