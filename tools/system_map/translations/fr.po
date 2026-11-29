@@ -613,10 +613,7 @@ msgid "fact.drill.model.defined"
 msgstr "modèle de foreuse défini"
 
 msgid "fact.vessel.module.defined"
-msgstr "module de vaisseau défini"
-
-msgid "fact.vessel.module.property.declared"
-msgstr "propriété de module déclarée"
+msgstr "module défini"
 
 msgid "fact.distress.nature.defined"
 msgstr "nature de détresse définie"
@@ -759,6 +756,15 @@ msgstr "réservoir rempli"
 msgid "fact.vessel.class.defined"
 msgstr "classe de vaisseau définie"
 
+msgid "fact.vessel.class.property.declared"
+msgstr "valeur de classe déclarée"
+
+msgid "fact.vessel.preset.defined"
+msgstr "préréglage défini"
+
+msgid "fact.vessel.system.defined"
+msgstr "système embarqué défini"
+
 msgid "fact.world.creation_reason.defined"
 msgstr "motif de création défini"
 
@@ -876,41 +882,47 @@ msgstr "—"
 msgid "vessel_class.light_freighter"
 msgstr "Cargo léger"
 
-msgid "vessel_module.fusion_reactor"
-msgstr "Réacteur à fusion"
+msgid "vessel_class.light_freighter.description"
+msgstr "Un cargo de soixante mètres, à quatre emplacements de propulseur et quatre places de module, prévu pour les trajets entre stations."
 
-msgid "vessel_module.thruster"
-msgstr "Propulseur"
+msgid "vessel_class.light_freighter.role"
+msgstr "Cargo de ligne"
 
-msgid "vessel_module.fuel_tank"
-msgstr "Réservoir"
+msgid "vessel_preset.light_freighter.standard"
+msgstr "Cargo léger standard"
 
-msgid "vessel_module.generator"
-msgstr "Générateur"
-
-msgid "vessel_module.radiator"
-msgstr "Radiateur"
-
-msgid "vessel_module.recycler"
-msgstr "Recycleur"
-
-msgid "vessel_module.hull"
-msgstr "Coque"
-
-msgid "vessel_module.antenna"
-msgstr "Antenne"
-
-msgid "vessel_module.flight_computer"
-msgstr "Calculateur de vol"
-
-msgid "vessel_module.hold"
+msgid "module.hold"
 msgstr "Soute"
 
-msgid "vessel_module.infirmary"
+msgid "module.infirmary"
 msgstr "Infirmerie"
 
-msgid "vessel_module.airlock_control"
+msgid "onboard_system.airlock_control"
 msgstr "Commande de sas"
+
+msgid "onboard_system.antenna"
+msgstr "Antenne"
+
+msgid "onboard_system.flight_computer"
+msgstr "Calculateur de vol"
+
+msgid "onboard_system.fuel_tank"
+msgstr "Réservoir"
+
+msgid "onboard_system.fusion_reactor"
+msgstr "Réacteur à fusion"
+
+msgid "onboard_system.generator"
+msgstr "Générateur"
+
+msgid "onboard_system.radiator"
+msgstr "Radiateur"
+
+msgid "onboard_system.recycler"
+msgstr "Recycleur"
+
+msgid "onboard_system.thruster"
+msgstr "Propulseur"
 
 msgid "property.mass"
 msgstr "Masse des modules"
@@ -941,6 +953,45 @@ msgstr "m/s"
 
 msgid "unit.container"
 msgstr "caisson(s)"
+
+msgid "sort.reactor"
+msgstr "Réacteur"
+
+msgid "sort.thruster"
+msgstr "Propulseur"
+
+msgid "sort.fuel_tank"
+msgstr "Réservoir"
+
+msgid "sort.generator"
+msgstr "Générateur"
+
+msgid "sort.radiator"
+msgstr "Radiateur"
+
+msgid "sort.recycler"
+msgstr "Recycleur"
+
+msgid "sort.antenna"
+msgstr "Antenne"
+
+msgid "sort.flight_computer"
+msgstr "Calculateur de vol"
+
+msgid "sort.airlock_control"
+msgstr "Commande de sas"
+
+msgid "screen.propulsion"
+msgstr "Propulsion"
+
+msgid "screen.navigation"
+msgstr "Navigation"
+
+msgid "screen.communications"
+msgstr "Communications"
+
+msgid "screen.cargo"
+msgstr "Soute"
 
 msgid "system_category.propulsion"
 msgstr "Propulsion"

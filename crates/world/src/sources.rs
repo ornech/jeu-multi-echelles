@@ -1,7 +1,7 @@
 //! Reading the files: schemas of the tables, catalogue, reference world.
 //! This is the only place that touches the disk.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
@@ -207,10 +207,14 @@ fn read_tables(
     dir: &Path,
     scope: &str,
     schemas: &BTreeMap<String, Value>,
+    renamed: &[(&str, &str)],
 ) -> Result<BTreeMap<String, Table>, LoadError> {
     let mut tables = BTreeMap::new();
     for path in json_files(dir)? {
-        let name = table_name(&path);
+        let name = renamed
+            .iter()
+            .find(|(file, _)| *file == table_name(&path))
+            .map_or_else(|| table_name(&path), |(_, table)| (*table).to_string());
         let file = path.display().to_string();
         // A table the sheets give has no file of its own.
         let in_scope = !SHEET_TABLES.contains(&name.as_str())
@@ -245,13 +249,24 @@ pub fn read_schemas(layout: &Layout) -> Result<BTreeMap<String, Value>, LoadErro
 /// Reads the schemas, then the catalogue, the world, the rules and the fact types.
 pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
     let schemas = read_schemas(layout)?;
-    let mut catalogue = read_tables(&layout.catalogue, "catalogue", &schemas)?;
-    let sheets = sheets::read(layout)?;
+    // Two files of the catalogue carry the name the specification gives them, not the one of
+    // their table (`specs/noyau/classes-et-prereglages.md`, section 3).
+    let renamed = [("systemes", "categorie_de_systeme"), ("sortes", "sorte")];
+    let mut catalogue = read_tables(&layout.catalogue, "catalogue", &schemas, &renamed)?;
+    let sheets = {
+        let categories: BTreeSet<&str> = catalogue
+            .get("categorie_de_systeme")
+            .into_iter()
+            .flat_map(|t| &t.rows)
+            .filter_map(|row| row["id"].as_str())
+            .collect();
+        sheets::read(layout, &categories)?
+    };
     catalogue.extend(sheets.tables);
     Ok(Sources {
         catalogue,
         origins: sheets.origins,
-        world: read_tables(&layout.world, "world", &schemas)?,
+        world: read_tables(&layout.world, "world", &schemas, &[])?,
         definitions: read_definitions(layout)?,
         retention: read_retention(layout)?,
         schemas,

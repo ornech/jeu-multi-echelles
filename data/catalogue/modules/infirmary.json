@@ -1,7 +1,6 @@
 {
   "id": "infirmary",
-  "designation": "vessel_module.infirmary",
-  "categorie_de_systeme": "medical",
+  "designation": "module.infirmary",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",

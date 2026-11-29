@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.preset.defined.v1.schema.json",
+  "title": "vessel.preset.defined",
+  "description": "Definition of a starting configuration of a vessel class: the onboard systems it carries by category, and its modules.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_preset",
+    "vessel_class",
+    "designation",
+    "systems",
+    "modules",
+    "reason"
+  ],
+  "properties": {
+    "vessel_preset": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the preset."
+    },
+    "vessel_class": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Class the preset configures: identifier of a defined class."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12)."
+    },
+    "systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "onboard_systems"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Category: one the class has."
+          },
+          "onboard_systems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "onboard_system",
+                "quantity"
+              ],
+              "properties": {
+                "onboard_system": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Onboard system carried: identifier of a defined system."
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "description": "Onboard systems, grouped by category."
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Module cited: identifier of a defined module."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

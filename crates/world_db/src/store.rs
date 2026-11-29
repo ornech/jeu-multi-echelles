@@ -305,13 +305,16 @@ mod tests {
     fn an_integer_beyond_bigint_in_a_sheet_names_the_sheet() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut sources = world::read_sources(&Layout::under(&root)).expect("the files");
-        let declared = sources.catalogue.get_mut("declarer").expect("a table");
+        let declared = sources
+            .catalogue
+            .get_mut("declarer_systeme")
+            .expect("a table");
         declared.rows[0]["valeur"] = json!(u64::MAX);
         let error = check_range(&sources).expect_err("too large");
         assert!(
             error
                 .location()
-                .ends_with("modules/airlock_control.json:proprietes/mass"),
+                .ends_with("equipements/airlock_control.json:proprietes/mass"),
             "{}",
             error.location()
         );

@@ -17,7 +17,7 @@ BIEN	code			normal_attribute	False
 BIEN	désignation			normal_attribute	False					
 BIEN	unité			normal_attribute	False					
 CAISSON	id caisson	!		primary_key	True					
-CAISSON	id composant	!		foreign_key	False	COMPOSANT	COMPOSANT	RANGER		
+CAISSON	id module installé	!		foreign_key	False	MODULE_INSTALLÉ	MODULE_INSTALLÉ	RANGER		
 CATÉGORIE_DE_POPULATION	id catégorie de population	!		primary_key	True					
 CATÉGORIE_DE_POPULATION	code			normal_attribute	False					
 CATÉGORIE_DE_POPULATION	désignation			normal_attribute	False					
@@ -39,10 +39,22 @@ CATÉGORIE_DE_POPULATION	id organisation	!		foreign_key	False	ORGANISATION	ORGAN
 CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_DÉPART		
 CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_MORT		
 CATÉGORIE_DE_POPULATION	id motif comptable	?		foreign_key	False	MOTIF_COMPTABLE	MOTIF_COMPTABLE	MOTIF_DE_NAISSANCE		
+CATÉGORIE_DE_SYSTÈME	id catégorie de système	!		primary_key	True					
+CATÉGORIE_DE_SYSTÈME	désignation			normal_attribute	False					
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
+CLASSER	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	CLASSER		
+CLASSER	id catégorie de système	!		primary_foreign_key	True	CATÉGORIE_DE_SYSTÈME	CATÉGORIE_DE_SYSTÈME	CLASSER		
 CLASSE_DE_VAISSEAU	id classe de vaisseau	!		primary_key	True					
 CLASSE_DE_VAISSEAU	désignation			normal_attribute	False					
+CLASSE_DE_VAISSEAU	description			normal_attribute	False					
+CLASSE_DE_VAISSEAU	rôle			normal_attribute	False					
+CLASSE_DE_VAISSEAU	équipage minimum			normal_attribute	False					
+CLASSE_DE_VAISSEAU	équipage maximum			normal_attribute	False					
+CLASSE_DE_VAISSEAU	longueur			normal_attribute	False					
+CLASSE_DE_VAISSEAU	largeur			normal_attribute	False					
+CLASSE_DE_VAISSEAU	hauteur			normal_attribute	False					
+CLASSE_DE_VAISSEAU	places de module			normal_attribute	False					
 COHORTE	id cohorte	!		primary_key	True					
 COHORTE	effectif			normal_attribute	False					
 COHORTE	enfants			normal_attribute	False					
@@ -53,7 +65,7 @@ COHORTE	id catégorie de population	!		foreign_key	False	CATÉGORIE_DE_POPULATIO
 COMPOSANT	id composant	!		primary_key	True					
 COMPOSANT	état			normal_attribute	False					
 COMPOSANT	id lieu	?		foreign_key	False	LIEU	LIEU	DÉPOSER_COMPOSANT		
-COMPOSANT	id module de vaisseau	!		foreign_key	False	MODULE_DE_VAISSEAU	MODULE_DE_VAISSEAU	INSTALLER_MODULE		
+COMPOSANT	id système embarqué	!		foreign_key	False	SYSTÈME_EMBARQUÉ	SYSTÈME_EMBARQUÉ	INSTALLER_SYSTÈME		
 COMPOSANT	id système	?		foreign_key	False	SYSTÈME	SYSTÈME	INTÉGRER_COMPOSANT		
 CONSOMMER	id catégorie de population	!		primary_foreign_key	True	CATÉGORIE_DE_POPULATION	CATÉGORIE_DE_POPULATION	CONSOMMER		
 CONSOMMER	id bien	!		primary_foreign_key	True	BIEN	BIEN	CONSOMMER		
@@ -72,13 +84,27 @@ CORPS	source			normal_attribute	False
 CORPS	provisoire			normal_attribute	False					
 CORPS	remplacé par			normal_attribute	False					
 CORPS	id corps	?		foreign_key	False	CORPS	CORPS	ORBITER		
-DÉCLARER	id module de vaisseau	!		primary_foreign_key	True	MODULE_DE_VAISSEAU	MODULE_DE_VAISSEAU	DÉCLARER		
-DÉCLARER	id propriété	!		primary_foreign_key	True	PROPRIÉTÉ	PROPRIÉTÉ	DÉCLARER		
-DÉCLARER	valeur			association_attribute	False			DÉCLARER		
-DÉCLARER	statut			association_attribute	False			DÉCLARER		
-DÉCLARER	source			association_attribute	False			DÉCLARER		
-DÉCLARER	provisoire			association_attribute	False			DÉCLARER		
-DÉCLARER	remplacé par			association_attribute	False			DÉCLARER		
+DÉCLARER_CLASSE	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	DÉCLARER_CLASSE		
+DÉCLARER_CLASSE	id propriété	!		primary_foreign_key	True	PROPRIÉTÉ	PROPRIÉTÉ	DÉCLARER_CLASSE		
+DÉCLARER_CLASSE	valeur			association_attribute	False			DÉCLARER_CLASSE		
+DÉCLARER_CLASSE	statut			association_attribute	False			DÉCLARER_CLASSE		
+DÉCLARER_CLASSE	source			association_attribute	False			DÉCLARER_CLASSE		
+DÉCLARER_CLASSE	provisoire			association_attribute	False			DÉCLARER_CLASSE		
+DÉCLARER_CLASSE	remplacé par			association_attribute	False			DÉCLARER_CLASSE		
+DÉCLARER_MODULE	id module	!		primary_foreign_key	True	MODULE	MODULE	DÉCLARER_MODULE		
+DÉCLARER_MODULE	id propriété	!		primary_foreign_key	True	PROPRIÉTÉ	PROPRIÉTÉ	DÉCLARER_MODULE		
+DÉCLARER_MODULE	valeur			association_attribute	False			DÉCLARER_MODULE		
+DÉCLARER_MODULE	statut			association_attribute	False			DÉCLARER_MODULE		
+DÉCLARER_MODULE	source			association_attribute	False			DÉCLARER_MODULE		
+DÉCLARER_MODULE	provisoire			association_attribute	False			DÉCLARER_MODULE		
+DÉCLARER_MODULE	remplacé par			association_attribute	False			DÉCLARER_MODULE		
+DÉCLARER_SYSTÈME	id système embarqué	!		primary_foreign_key	True	SYSTÈME_EMBARQUÉ	SYSTÈME_EMBARQUÉ	DÉCLARER_SYSTÈME		
+DÉCLARER_SYSTÈME	id propriété	!		primary_foreign_key	True	PROPRIÉTÉ	PROPRIÉTÉ	DÉCLARER_SYSTÈME		
+DÉCLARER_SYSTÈME	valeur			association_attribute	False			DÉCLARER_SYSTÈME		
+DÉCLARER_SYSTÈME	statut			association_attribute	False			DÉCLARER_SYSTÈME		
+DÉCLARER_SYSTÈME	source			association_attribute	False			DÉCLARER_SYSTÈME		
+DÉCLARER_SYSTÈME	provisoire			association_attribute	False			DÉCLARER_SYSTÈME		
+DÉCLARER_SYSTÈME	remplacé par			association_attribute	False			DÉCLARER_SYSTÈME		
 DÉPANNER	id vaisseau	!		primary_foreign_key	True	VAISSEAU	VAISSEAU	DÉPANNER		
 DÉPANNER	id lieu	!		primary_foreign_key	True	LIEU	LIEU	DÉPANNER		base
 DÉPANNER	accélération			association_attribute	False			DÉPANNER		
@@ -93,11 +119,13 @@ DESSERVIR	accélération			association_attribute	False			DESSERVIR
 DESSERVIR	durée par caisson			association_attribute	False			DESSERVIR		
 DESSERVIR	statut			association_attribute	False			DESSERVIR		
 DESSERVIR	source			association_attribute	False			DESSERVIR		
-EMPORTER	id système prévu	!		primary_foreign_key	True	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	EMPORTER		
-EMPORTER	id module de vaisseau	!		primary_foreign_key	True	MODULE_DE_VAISSEAU	MODULE_DE_VAISSEAU	EMPORTER		
-EMPORTER	quantité			association_attribute	False			EMPORTER		
-EMPORTER	statut			association_attribute	False			EMPORTER		
-EMPORTER	source			association_attribute	False			EMPORTER		
+EMPORTER_MODULE	id préréglage	!		primary_foreign_key	True	PRÉRÉGLAGE	PRÉRÉGLAGE	EMPORTER_MODULE		
+EMPORTER_MODULE	id module	!		primary_foreign_key	True	MODULE	MODULE	EMPORTER_MODULE		
+EMPORTER_SYSTÈME	id préréglage	!		primary_foreign_key	True	PRÉRÉGLAGE	PRÉRÉGLAGE	EMPORTER_SYSTÈME		
+EMPORTER_SYSTÈME	id système embarqué	!		primary_foreign_key	True	SYSTÈME_EMBARQUÉ	SYSTÈME_EMBARQUÉ	EMPORTER_SYSTÈME		
+EMPORTER_SYSTÈME	quantité			association_attribute	False			EMPORTER_SYSTÈME		
+EMPORTER_SYSTÈME	statut			association_attribute	False			EMPORTER_SYSTÈME		
+EMPORTER_SYSTÈME	source			association_attribute	False			EMPORTER_SYSTÈME		
 ENTRÉE	id entrée	!		primary_key	True					
 ENTRÉE	catégorie			normal_attribute	False					
 ENTRÉE	contenu			normal_attribute	False					
@@ -159,10 +187,15 @@ MODÈLE_DE_MINE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_S
 MODÈLE_DE_MINE	id modèle de foreuse	!		foreign_key	False	MODÈLE_DE_FOREUSE	MODÈLE_DE_FOREUSE	ÉQUIPER_MINE		
 MODÈLE_DE_ROBOT	id modèle de robot	!		primary_key	True					
 MODÈLE_DE_ROBOT	désignation			normal_attribute	False					
-MODULE_DE_VAISSEAU	id module de vaisseau	!		primary_key	True					
-MODULE_DE_VAISSEAU	désignation			normal_attribute	False					
-MODULE_DE_VAISSEAU	catégorie de système			normal_attribute	False					
-MODULE_DE_VAISSEAU	état initial			normal_attribute	False					
+MODULE	id module	!		primary_key	True					
+MODULE	désignation			normal_attribute	False					
+MODULE	état initial			normal_attribute	False					
+MODULE	écran			normal_attribute	False					
+MODULE	désignation d écran			normal_attribute	False					
+MODULE_INSTALLÉ	id module installé	!		primary_key	True					
+MODULE_INSTALLÉ	état			normal_attribute	False					
+MODULE_INSTALLÉ	id module	!		foreign_key	False	MODULE	MODULE	INSTALLER_MODULE		
+MODULE_INSTALLÉ	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	ÉQUIPER_VAISSEAU		
 MOTIF_COMPTABLE	id motif comptable	!		primary_key	True					
 MOTIF_COMPTABLE	désignation			normal_attribute	False					
 MOTIF_COMPTABLE	sens			normal_attribute	False					
@@ -176,6 +209,9 @@ NATURE_DE_DÉTRESSE	code de transpondeur			normal_attribute	False
 NATURE_DE_DÉTRESSE	réponse			normal_attribute	False					
 NATURE_DE_DÉTRESSE	statut			normal_attribute	False					
 NATURE_DE_DÉTRESSE	source			normal_attribute	False					
+OFFRIR	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	OFFRIR		
+OFFRIR	id sorte	!		primary_foreign_key	True	SORTE	SORTE	OFFRIR		
+OFFRIR	emplacements			association_attribute	False			OFFRIR		
 ORGANISATION	id organisation	!		primary_key	True					
 ORGANISATION	nom		1	normal_attribute	False					
 ORGANISATION	type			normal_attribute	False					
@@ -223,6 +259,9 @@ PIÈCE	id pièce	!		primary_key	True
 PIÈCE	type			normal_attribute	False					
 PIÈCE	contenu			normal_attribute	False					
 PIÈCE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	JOINDRE_PIÈCE		
+PRÉRÉGLAGE	id préréglage	!		primary_key	True					
+PRÉRÉGLAGE	désignation			normal_attribute	False					
+PRÉRÉGLAGE	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	CONFIGURER		
 PROPRIÉTÉ	id propriété	!		primary_key	True					
 PROPRIÉTÉ	désignation			normal_attribute	False					
 PROPRIÉTÉ	unité			normal_attribute	False					
@@ -257,6 +296,9 @@ SEGMENT_TRAJECTOIRE	état cinématique			normal_attribute	False
 SEGMENT_TRAJECTOIRE	manœuvre			normal_attribute	False					
 SEGMENT_TRAJECTOIRE	id vaisseau	?	1	foreign_key	False	VAISSEAU	VAISSEAU	EN_VOL		
 SEGMENT_TRAJECTOIRE	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	SUIVRE		
+SORTE	id sorte	!		primary_key	True					
+SORTE	désignation			normal_attribute	False					
+SORTE	id catégorie de système	!		foreign_key	False	CATÉGORIE_DE_SYSTÈME	CATÉGORIE_DE_SYSTÈME	APPARTENIR		
 SOURCE_DE_PIÈCES	id source de pièces	!		primary_key	True					
 SOURCE_DE_PIÈCES	désignation			normal_attribute	False					
 SOURCE_DE_PIÈCES	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	APPROVISIONNER		
@@ -268,10 +310,13 @@ STATUTS	admission			normal_attribute	False
 STATUTS	révision			normal_attribute	False					
 SYSTÈME	id système	!		primary_key	True					
 SYSTÈME	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	COMPRENDRE_SYSTÈME		
-SYSTÈME	id système prévu	!		foreign_key	False	SYSTÈME_PRÉVU	SYSTÈME_PRÉVU	CONCRÉTISER_SYSTÈME		
-SYSTÈME_PRÉVU	id système prévu	!		primary_key	True					
-SYSTÈME_PRÉVU	catégorie de système			normal_attribute	False					
-SYSTÈME_PRÉVU	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	PRÉVOIR_SYSTÈME		
+SYSTÈME	id catégorie de système	!		foreign_key	False	CATÉGORIE_DE_SYSTÈME	CATÉGORIE_DE_SYSTÈME	CONCRÉTISER_SYSTÈME		
+SYSTÈME_EMBARQUÉ	id système embarqué	!		primary_key	True					
+SYSTÈME_EMBARQUÉ	désignation			normal_attribute	False					
+SYSTÈME_EMBARQUÉ	état initial			normal_attribute	False					
+SYSTÈME_EMBARQUÉ	écran			normal_attribute	False					
+SYSTÈME_EMBARQUÉ	désignation d écran			normal_attribute	False					
+SYSTÈME_EMBARQUÉ	id sorte	!		foreign_key	False	SORTE	SORTE	AVOIR_SORTE		
 TYPE_AFFIRMABLE	id type de fait	!		primary_key	True					
 TYPE_AFFIRMABLE	désignation			normal_attribute	False					
 TYPE_D_INTERFACE	id type d interface	!		primary_key	True					

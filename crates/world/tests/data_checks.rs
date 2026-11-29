@@ -193,10 +193,12 @@ fn qd_t04_an_incomplete_market_line_keeps_its_code() {
     assert_eq!(refused(&s).cause, Cause::MarketIncompleteLine);
 }
 
-const SOURCED_TABLES: [&str; 7] = [
+const SOURCED_TABLES: [&str; 9] = [
     "corps",
-    "declarer",
-    "emporter",
+    "declarer_classe",
+    "declarer_module",
+    "declarer_systeme",
+    "emporter_systeme",
     "ligne_de_marche",
     "categorie_de_population",
     "consommation_par_habitant",
@@ -264,8 +266,12 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         [
             column_notice("corps", "provisoire", 2),
             column_notice("corps", "remplace_par", 2),
-            column_notice("declarer", "provisoire", 17),
-            column_notice("declarer", "remplace_par", 17),
+            column_notice("declarer_classe", "provisoire", 2),
+            column_notice("declarer_classe", "remplace_par", 2),
+            column_notice("declarer_module", "provisoire", 3),
+            column_notice("declarer_module", "remplace_par", 3),
+            column_notice("declarer_systeme", "provisoire", 12),
+            column_notice("declarer_systeme", "remplace_par", 12),
             column_notice("lieu", "archetype", 1),
             column_notice("lieu", "etablissement", 1),
             column_notice("lieu", "quartier", 1),
@@ -311,7 +317,7 @@ fn qd_t07_each_unloaded_row_is_signalled_and_the_world_loads() {
     for (table, mut row) in added {
         if table == "composant" {
             let installed = rows(&mut s, table)[0].clone();
-            row["installer_module"] = installed["installer_module"].clone();
+            row["installer_systeme"] = installed["installer_systeme"].clone();
             row["etat"] = installed["etat"].clone();
         }
         complete(&s, table, &mut row);
@@ -357,7 +363,7 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 11);
+    assert_eq!(all.len(), 15);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.
@@ -403,41 +409,24 @@ fn qd_t11_a_value_in_another_unit_is_refused() {
     }
 }
 
-/// QD-T12
+/// QD-T12: the kernel refuses a system of a category its vessel class does not have
+/// (`specs/noyau/classes-et-prereglages.md`, section 3.9).
 #[test]
-fn qd_t12_a_system_planned_for_another_vessel_class_is_refused() {
+fn qd_t12_a_system_of_an_absent_category_is_refused() {
     let mut s = sources();
-    let mut other_type = rows(&mut s, "classe_de_vaisseau")[0].clone();
-    other_type["id"] = json!("tanker");
-    rows(&mut s, "classe_de_vaisseau").push(other_type);
-    let realised = first(&mut s, "systeme")["concretiser_systeme"].clone();
-    let planned = rows(&mut s, "systeme_prevu");
-    let mut other_planned = planned
-        .iter()
-        .find(|p| p["id"] == realised)
-        .expect("the planned system")
-        .clone();
-    other_planned["id"] = json!("tanker.planned");
-    other_planned["prevoir_systeme"] = json!("tanker");
-    planned.push(other_planned);
-    // The same modules are planned, so that the category and the components still match.
-    let mut carried: Vec<Value> = rows(&mut s, "emporter")
-        .iter()
-        .filter(|e| e["systeme_prevu"] == realised)
-        .cloned()
-        .collect();
-    for row in &mut carried {
-        row["systeme_prevu"] = json!("tanker.planned");
-    }
-    rows(&mut s, "emporter").extend(carried);
-    load_sources("r1", &s).expect("a second type changes nothing by itself");
-    first(&mut s, "systeme")["concretiser_systeme"] = json!("tanker.planned");
-    assert_refused_at(
-        &s,
-        Cause::ConstraintViolation,
-        "systeme",
-        1,
-        "concretiser_systeme",
+    load_sources("r1", &s).expect("the reference data loads");
+    // The structure system of Aube concretises a category its class no longer has.
+    rows(&mut s, "classer").retain(|r| r["categorie_de_systeme"] != json!("structure_armor"));
+    let error = refused(&s);
+    assert!(
+        matches!(
+            error.cause,
+            Cause::Genesis(kernel::GenesisError::Creation {
+                cause: kernel::CreationError::RecipeMismatch,
+                ..
+            })
+        ),
+        "{error:?}"
     );
 }
 

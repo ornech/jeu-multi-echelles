@@ -1,6 +1,6 @@
-//! Catalogue sheets (`specs/noyau/fiches-de-catalogue.md`): one file per vessel module and per
-//! vessel class. They become the rows of five catalogue tables, so that everything after the
-//! reading is the same as for the other tables.
+//! Catalogue sheets (`specs/noyau/classes-et-prereglages.md`): one file per module, per onboard
+//! system, per vessel class and per preset. They become the rows of eleven catalogue tables, so
+//! that everything after the reading is the same as for the other tables.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -11,21 +11,38 @@ use crate::error::{Cause, LoadError};
 use crate::sources::{Layout, Table, json_files, read_json};
 
 /// The tables the sheets give. No file of the catalogue may carry their name.
-pub(crate) const SHEET_TABLES: [&str; 5] = [
-    "module_de_vaisseau",
-    "declarer",
+pub(crate) const SHEET_TABLES: [&str; 11] = [
+    "module",
+    "systeme_embarque",
+    "declarer_module",
+    "declarer_systeme",
     "classe_de_vaisseau",
-    "systeme_prevu",
-    "emporter",
+    "classer",
+    "offrir",
+    "declarer_classe",
+    "prereglage",
+    "emporter_systeme",
+    "emporter_module",
 ];
 
-/// The directories of the catalogue that hold the sheets: modules, then classes.
-pub fn sheet_directories(layout: &Layout) -> [PathBuf; 2] {
+/// The directories of the catalogue that hold the sheets: modules, onboard systems, vessel
+/// classes, then presets.
+pub fn sheet_directories(layout: &Layout) -> [PathBuf; 4] {
     [
         layout.catalogue.join("modules"),
-        layout.catalogue.join("classes-de-vaisseau"),
+        layout.catalogue.join("equipements"),
+        layout.catalogue.join("vaisseaux"),
+        layout.catalogue.join("prereglages"),
     ]
 }
+
+/// The schema of the sheets of each directory, in the order of `sheet_directories`.
+const SHEET_SCHEMAS: [&str; 4] = [
+    "module.schema.json",
+    "equipement.schema.json",
+    "classe-de-vaisseau.schema.json",
+    "prereglage.schema.json",
+];
 
 /// The mentions a value inherits from its sheet, in the pairs a correction replaces.
 const PAIRS: [[&str; 2]; 2] = [["statut", "source"], ["provisoire", "remplace_par"]];
@@ -86,7 +103,7 @@ impl Sheet {
         LoadError::at(cause, &self.file, None, Some(field))
     }
 
-    fn origin(&self, fields: impl IntoIterator<Item = (&'static str, String)>) -> RowOrigin {
+    fn origin<'a>(&self, fields: impl IntoIterator<Item = (&'a str, String)>) -> RowOrigin {
         RowOrigin {
             file: self.file.clone(),
             fields: fields
@@ -96,23 +113,31 @@ impl Sheet {
         }
     }
 
-    fn text(&self, field: &str) -> &str {
-        self.content[field].as_str().unwrap_or_default()
+    /// The value written at `path` (fields separated by `/`).
+    fn at(&self, path: &str) -> &Value {
+        path.split('/')
+            .fold(&self.content, |value, name| &value[name])
     }
 }
 
-/// The columns `names` of the sheet, as the row of a table.
-fn head(sheet: &Sheet, names: &[&str]) -> Map<String, Value> {
-    names
-        .iter()
-        .map(|name| (name.to_string(), sheet.content[*name].clone()))
-        .collect()
+/// The columns `names` of the sheet, with the field each comes from.
+fn head(
+    sheet: &Sheet,
+    names: &[(&'static str, &str)],
+) -> (Map<String, Value>, Vec<(&'static str, String)>) {
+    let mut row = Map::new();
+    let mut fields = Vec::new();
+    for (column, path) in names {
+        row.insert((*column).to_string(), sheet.at(path).clone());
+        fields.push((*column, (*path).to_string()));
+    }
+    (row, fields)
 }
 
 /// Gives `row` the mentions of `pairs`: those `written` corrects, else those of the sheet.
 fn inherit(
     row: &mut Map<String, Value>,
-    fields: &mut Vec<(&'static str, String)>,
+    fields: &mut Vec<(&str, String)>,
     sheet: &Sheet,
     written: &Value,
     path: &str,
@@ -185,18 +210,21 @@ fn read_directory(directory: &Path, schema: &Path) -> Result<Vec<Sheet>, LoadErr
     Ok(sheets)
 }
 
-/// The rows of a module sheet: the module, then its values by ascending property.
-fn module(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) {
-    let row = head(
-        sheet,
-        &["id", "designation", "categorie_de_systeme", "etat_initial"],
-    );
-    sheets.push(
-        layout,
-        "module_de_vaisseau",
-        Value::Object(row),
-        sheet.origin([]),
-    );
+/// The columns of the screen a sheet declares: the name, then its label key.
+fn screen(row: &mut Map<String, Value>, fields: &mut Vec<(&'static str, String)>, sheet: &Sheet) {
+    if let Some(screen) = sheet.content.get("ecran") {
+        row.insert("ecran".to_string(), screen["nom"].clone());
+        row.insert(
+            "designation_d_ecran".to_string(),
+            screen["designation"].clone(),
+        );
+        fields.push(("ecran", "ecran/nom".to_string()));
+        fields.push(("designation_d_ecran", "ecran/designation".to_string()));
+    }
+}
+
+/// The rows of the declared values of a sheet: one per property, by ascending property.
+fn properties(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet, table: &str, column: &str) {
     let mut properties: Vec<(&String, &Value)> = sheet.content["proprietes"]
         .as_object()
         .into_iter()
@@ -210,106 +238,253 @@ fn module(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) {
             None => (written, path.clone()),
         };
         let mut row = Map::from_iter([
-            ("module_de_vaisseau".to_string(), json!(sheet.id)),
+            (column.to_string(), json!(sheet.id)),
             ("propriete".to_string(), json!(property)),
             ("valeur".to_string(), value.clone()),
         ]);
         let mut fields = vec![
-            ("module_de_vaisseau", "id".to_string()),
+            (column, "id".to_string()),
             ("propriete", path.clone()),
             ("valeur", value_field),
         ];
         inherit(&mut row, &mut fields, sheet, written, &path, &PAIRS);
-        sheets.push(layout, "declarer", Value::Object(row), sheet.origin(fields));
+        sheets.push(layout, table, Value::Object(row), sheet.origin(fields));
     }
 }
 
-/// The rows of a class sheet: the class, its systems and the modules they carry, in the order
-/// written. `categories` gives the system category of every module.
+/// The rows of a module sheet: the module, then its values.
+fn module(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) {
+    let (mut row, mut fields) = head(
+        sheet,
+        &[
+            ("id", "id"),
+            ("designation", "designation"),
+            ("etat_initial", "etat_initial"),
+        ],
+    );
+    screen(&mut row, &mut fields, sheet);
+    sheets.push(layout, "module", Value::Object(row), sheet.origin(fields));
+    properties(sheets, layout, sheet, "declarer_module", "module");
+}
+
+/// The rows of an onboard system sheet: the system, then its values.
+fn onboard_system(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) {
+    let (mut row, mut fields) = head(
+        sheet,
+        &[
+            ("id", "id"),
+            ("designation", "designation"),
+            ("etat_initial", "etat_initial"),
+            ("avoir_sorte", "sorte"),
+        ],
+    );
+    screen(&mut row, &mut fields, sheet);
+    sheets.push(
+        layout,
+        "systeme_embarque",
+        Value::Object(row),
+        sheet.origin(fields),
+    );
+    properties(
+        sheets,
+        layout,
+        sheet,
+        "declarer_systeme",
+        "systeme_embarque",
+    );
+}
+
+/// The rows of a class sheet: the class, its present categories, its values, its slots.
 fn vessel_class(
     sheets: &mut Sheets,
     layout: &Layout,
     sheet: &Sheet,
-    categories: &BTreeMap<&str, &str>,
+    categories: &BTreeSet<&str>,
 ) -> Result<(), LoadError> {
-    let row = head(sheet, &["id", "designation"]);
+    let (row, fields) = head(
+        sheet,
+        &[
+            ("id", "id"),
+            ("designation", "designation"),
+            ("description", "description"),
+            ("role", "informations/role"),
+            ("equipage_minimum", "informations/equipage/minimum"),
+            ("equipage_maximum", "informations/equipage/maximum"),
+            ("longueur", "dimensions_m/longueur"),
+            ("largeur", "dimensions_m/largeur"),
+            ("hauteur", "dimensions_m/hauteur"),
+            ("places_de_module", "places_de_module"),
+        ],
+    );
     sheets.push(
         layout,
         "classe_de_vaisseau",
         Value::Object(row),
-        sheet.origin([]),
+        sheet.origin(fields),
     );
-    let list = |name: &str| {
-        sheet.content[name]
-            .as_array()
-            .map_or(&[][..], Vec::as_slice)
-    };
-    let planned = |category: &str| format!("{}.{category}", sheet.id);
-    let mut systems = BTreeSet::new();
-    for (index, category) in list("systemes").iter().enumerate() {
-        let category = category.as_str().unwrap_or_default();
-        let path = format!("systemes/{index}");
-        if !systems.insert(category) {
-            return Err(sheet.refused(Cause::DuplicateIdentifier, &path));
+    // Every category is cited, with true or false; a cited category is a known one.
+    let written = sheet.content["categories"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    for category in categories {
+        if !written.contains_key(*category) {
+            return Err(sheet.refused(Cause::SchemaViolation, "categories"));
         }
-        let row = json!({"id": planned(category), "categorie_de_systeme": category,
-                         "prevoir_systeme": sheet.id});
-        let origin = sheet.origin([
-            ("id", path.clone()),
-            ("categorie_de_systeme", path),
-            ("prevoir_systeme", "id".to_string()),
-        ]);
-        sheets.push(layout, "systeme_prevu", row, origin);
     }
-    let mut carried = BTreeSet::new();
-    for (index, line) in list("modules").iter().enumerate() {
-        let module = line["module"].as_str().unwrap_or_default();
-        let path = format!("modules/{index}");
-        let field = format!("{path}/module");
-        if !carried.insert(module) {
-            return Err(sheet.refused(Cause::DuplicateIdentifier, &field));
+    for (category, present) in &written {
+        let path = format!("categories/{category}");
+        if !categories.contains(category.as_str()) {
+            return Err(sheet.refused(Cause::DanglingReference, &path));
         }
-        let category = categories
-            .get(module)
-            .ok_or_else(|| sheet.refused(Cause::DanglingReference, &field))?;
-        if !systems.contains(category) {
-            return Err(sheet.refused(Cause::CategoryMismatch, &field));
+        match present.as_bool() {
+            Some(true) => sheets.push(
+                layout,
+                "classer",
+                json!({"classe_de_vaisseau": sheet.id.clone(), "categorie_de_systeme": category}),
+                sheet.origin([("categorie_de_systeme", path)]),
+            ),
+            Some(false) => {}
+            None => return Err(sheet.refused(Cause::SchemaViolation, &path)),
         }
+    }
+    // The values the class declares: its dry mass and its container slots.
+    for (property, path) in [
+        ("mass", "masse_a_vide_kg"),
+        ("container_slots", "soute/caissons"),
+    ] {
         let mut row = Map::from_iter([
-            ("systeme_prevu".to_string(), json!(planned(category))),
-            ("module_de_vaisseau".to_string(), json!(module)),
-            ("quantite".to_string(), line["quantite"].clone()),
+            ("classe_de_vaisseau".to_string(), json!(sheet.id)),
+            ("propriete".to_string(), json!(property)),
+            ("valeur".to_string(), sheet.at(path).clone()),
         ]);
         let mut fields = vec![
-            ("systeme_prevu", field.clone()),
-            ("module_de_vaisseau", field),
-            ("quantite", format!("{path}/quantite")),
+            ("classe_de_vaisseau", "id".to_string()),
+            ("propriete", path.to_string()),
+            ("valeur", path.to_string()),
         ];
-        // The table of the carried modules has no column for the provisional mention.
-        inherit(&mut row, &mut fields, sheet, line, &path, &PAIRS[..1]);
-        sheets.push(layout, "emporter", Value::Object(row), sheet.origin(fields));
+        inherit(&mut row, &mut fields, sheet, &Value::Null, path, &PAIRS);
+        sheets.push(
+            layout,
+            "declarer_classe",
+            Value::Object(row),
+            sheet.origin(fields),
+        );
+    }
+    // The slots: one line per offered sort, in ascending sort order.
+    let slots = sheet.content["emplacements"]
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
+    for (sort, count) in &slots {
+        let path = format!("emplacements/{sort}");
+        sheets.push(
+            layout,
+            "offrir",
+            json!({"classe_de_vaisseau": sheet.id.clone(), "sorte": sort, "emplacements": count}),
+            sheet.origin([
+                ("classe_de_vaisseau", "id".to_string()),
+                ("sorte", path.clone()),
+                ("emplacements", path),
+            ]),
+        );
     }
     Ok(())
 }
 
-/// Reads the sheets of `layout`. A missing directory holds none.
-pub(crate) fn read(layout: &Layout) -> Result<Sheets, LoadError> {
-    let [modules, classes] = sheet_directories(layout);
-    let modules = read_directory(&modules, &layout.sheet_schemas.join("module.schema.json"))?;
-    let classes = read_directory(
-        &classes,
-        &layout.sheet_schemas.join("classe-de-vaisseau.schema.json"),
-    )?;
+/// The rows of a preset sheet: the preset, the systems it carries, its modules.
+fn preset(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) -> Result<(), LoadError> {
+    let (row, fields) = head(
+        sheet,
+        &[
+            ("id", "id"),
+            ("designation", "designation"),
+            ("configurer", "classe"),
+        ],
+    );
+    sheets.push(
+        layout,
+        "prereglage",
+        Value::Object(row),
+        sheet.origin(fields),
+    );
+    let mut carried = BTreeSet::new();
+    for (index, line) in sheet.content["systemes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let path = format!("systemes/{index}");
+        let system = line["systeme"].as_str().unwrap_or_default();
+        if !carried.insert(system) {
+            return Err(sheet.refused(Cause::DuplicateIdentifier, &format!("{path}/systeme")));
+        }
+        let mut row = Map::from_iter([
+            ("prereglage".to_string(), json!(sheet.id)),
+            ("systeme_embarque".to_string(), json!(system)),
+            ("quantite".to_string(), line["quantite"].clone()),
+        ]);
+        let mut fields = vec![
+            ("prereglage", "id".to_string()),
+            ("systeme_embarque", format!("{path}/systeme")),
+            ("quantite", format!("{path}/quantite")),
+        ];
+        inherit(&mut row, &mut fields, sheet, line, &path, &PAIRS[..1]);
+        sheets.push(
+            layout,
+            "emporter_systeme",
+            Value::Object(row),
+            sheet.origin(fields),
+        );
+    }
+    let mut modules = BTreeSet::new();
+    for (index, module) in sheet.content["modules"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let path = format!("modules/{index}");
+        let module = module.as_str().unwrap_or_default();
+        if !modules.insert(module) {
+            return Err(sheet.refused(Cause::DuplicateIdentifier, &path));
+        }
+        sheets.push(
+            layout,
+            "emporter_module",
+            json!({"prereglage": sheet.id.clone(), "module": module}),
+            sheet.origin([("module", path)]),
+        );
+    }
+    Ok(())
+}
+
+/// Reads the sheets of `layout`. A missing directory holds none. `categories` gives the known
+/// categories of the catalogue.
+pub(crate) fn read(layout: &Layout, categories: &BTreeSet<&str>) -> Result<Sheets, LoadError> {
+    let directories = sheet_directories(layout);
+    let mut sheets_of = Vec::new();
+    for (directory, schema) in directories.iter().zip(SHEET_SCHEMAS) {
+        sheets_of.push(read_directory(
+            directory,
+            &layout.sheet_schemas.join(schema),
+        )?);
+    }
+    let [modules, systems, classes, presets] =
+        <[Vec<Sheet>; 4]>::try_from(sheets_of).map_err(|_| LoadError::new(Cause::SchemaInvalid))?;
     let mut sheets = Sheets::default();
     for sheet in &modules {
         module(&mut sheets, layout, sheet);
     }
-    let categories: BTreeMap<&str, &str> = modules
-        .iter()
-        .map(|sheet| (sheet.id.as_str(), sheet.text("categorie_de_systeme")))
-        .collect();
+    for sheet in &systems {
+        onboard_system(&mut sheets, layout, sheet);
+    }
     for sheet in &classes {
-        vessel_class(&mut sheets, layout, sheet, &categories)?;
+        vessel_class(&mut sheets, layout, sheet, categories)?;
+    }
+    for sheet in &presets {
+        preset(&mut sheets, layout, sheet)?;
     }
     Ok(sheets)
 }

@@ -5,8 +5,8 @@
 mod common;
 
 use kernel::{
-    DefinitionError, EntityId, EntryContent, FactPayload, Kernel, Owner, PlannedModule,
-    PlannedSystem, SubmitError,
+    DefinitionError, EntityId, EntryContent, FactPayload, Kernel, Owner, PresetCategory,
+    PresetSystem, SubmitError, SystemSlot,
 };
 
 const STATION: EntityId = EntityId(1);
@@ -39,6 +39,8 @@ fn vessel_with(vessel_class: String, systems: Vec<kernel::SystemSpec>) -> FactPa
         name: "Aube".into(),
         flag: "reference_flag".into(),
         systems,
+        categories: common::vessel_class().1,
+        modules: Vec::new(),
         reason: common::reason(),
     }
 }
@@ -240,10 +242,10 @@ fn c4_creation_citing_an_undefined_vessel_class_is_refused() {
 }
 
 #[test]
-fn creation_citing_an_undefined_vessel_module_is_refused() {
+fn creation_citing_an_undefined_onboard_system_is_refused() {
     let mut k = with_places();
     let mut systems = systems();
-    systems[0].components[0].vessel_module = "undefined_model".into();
+    systems[0].components[0].onboard_system = "undefined_model".into();
     assert_creation_refused(&mut k, vessel_with(common::vessel_class().0, systems));
 }
 
@@ -262,24 +264,86 @@ fn creation_before_the_catalogue_is_refused() {
     assert_creation_refused(&mut k, world_facts().remove(0));
 }
 
-// ---------- C10: category of the model and of the planned system ----------
+// ---------- C10: category of a sort, of a slot and of a preset ----------
+
+/// The first sort the catalogue offers, and its category.
+fn offered_sort() -> (String, String) {
+    common::definitions()
+        .into_iter()
+        .find_map(|p| match p {
+            FactPayload::VesselClassDefined { slots, .. } => slots
+                .into_iter()
+                .next()
+                .map(|slot| (slot.sort, slot.category)),
+            _ => None,
+        })
+        .expect("the catalogue offers a sort")
+}
 
 #[test]
-fn c10_a_module_in_a_system_of_another_category_is_refused() {
+fn c10_a_slot_of_an_absent_category_is_refused() {
     let mut k = common::kernel_with_catalog();
-    let (_, planned) = common::vessel_class();
-    let other = planned
-        .iter()
-        .map(|s| s.category.clone())
-        .find(|c| *c != planned[0].category)
-        .expect("two categories of system");
     let p = FactPayload::VesselClassDefined {
         vessel_class: "other_type".into(),
         designation: "other_type".into(),
-        planned_systems: vec![PlannedSystem {
-            category: other,
-            modules: planned[0].modules.clone(),
+        categories: vec!["test_fitting".into()],
+        slots: vec![SystemSlot {
+            sort: offered_sort().0,
+            category: "test_absent".into(),
+            count: 1,
         }],
+        module_places: 0,
+        reason: common::reason(),
+    };
+    assert_eq!(
+        define(&mut k, p),
+        Err(SubmitError::Definition(DefinitionError::CategoryAbsent))
+    );
+}
+
+#[test]
+fn c10_a_preset_system_of_another_category_is_refused() {
+    let mut k = common::kernel_with_catalog();
+    let (sort, category) = offered_sort();
+    let (system, _) = common::definitions()
+        .into_iter()
+        .find_map(|p| match p {
+            FactPayload::VesselSystemDefined {
+                onboard_system,
+                sort,
+                ..
+            } => Some((onboard_system, sort)),
+            _ => None,
+        })
+        .expect("the catalogue defines an onboard system");
+    define(
+        &mut k,
+        FactPayload::VesselClassDefined {
+            vessel_class: "other_type".into(),
+            designation: "other_type".into(),
+            categories: vec![category.clone(), "test_other".into()],
+            slots: vec![SystemSlot {
+                sort,
+                category: category.clone(),
+                count: 1,
+            }],
+            module_places: 0,
+            reason: common::reason(),
+        },
+    )
+    .unwrap();
+    let p = FactPayload::VesselPresetDefined {
+        vessel_preset: "other_type.standard".into(),
+        vessel_class: "other_type".into(),
+        designation: "vessel_preset.other_type.standard".into(),
+        systems: vec![PresetCategory {
+            category: "test_other".into(),
+            onboard_systems: vec![PresetSystem {
+                onboard_system: system,
+                quantity: 1,
+            }],
+        }],
+        modules: Vec::new(),
         reason: common::reason(),
     };
     assert_eq!(
@@ -289,25 +353,43 @@ fn c10_a_module_in_a_system_of_another_category_is_refused() {
 }
 
 #[test]
-fn vessel_class_with_an_undefined_vessel_module_is_refused() {
+fn a_preset_citing_an_undefined_onboard_system_is_refused() {
     let mut k = common::kernel_with_catalog();
-    let (_, planned) = common::vessel_class();
-    let p = FactPayload::VesselClassDefined {
+    let (sort, category) = offered_sort();
+    define(
+        &mut k,
+        FactPayload::VesselClassDefined {
+            vessel_class: "other_type".into(),
+            designation: "other_type".into(),
+            categories: vec![category.clone()],
+            slots: vec![SystemSlot {
+                sort,
+                category: category.clone(),
+                count: 1,
+            }],
+            module_places: 0,
+            reason: common::reason(),
+        },
+    )
+    .unwrap();
+    let p = FactPayload::VesselPresetDefined {
+        vessel_preset: "other_type.standard".into(),
         vessel_class: "other_type".into(),
-        designation: "other_type".into(),
-        planned_systems: vec![PlannedSystem {
-            category: planned[0].category.clone(),
-            modules: vec![PlannedModule {
-                vessel_module: "undefined_model".into(),
+        designation: "vessel_preset.other_type.standard".into(),
+        systems: vec![PresetCategory {
+            category,
+            onboard_systems: vec![PresetSystem {
+                onboard_system: "undefined_model".into(),
                 quantity: 1,
             }],
         }],
+        modules: Vec::new(),
         reason: common::reason(),
     };
     assert_eq!(
         define(&mut k, p),
         Err(SubmitError::Definition(
-            DefinitionError::UnknownVesselModule
+            DefinitionError::UnknownOnboardSystem
         ))
     );
 }

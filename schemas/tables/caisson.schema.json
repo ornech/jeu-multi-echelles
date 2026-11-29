@@ -23,7 +23,7 @@
     "id"
   ],
   "x-references": {
-    "ranger": "composant"
+    "ranger": "module_installe"
   },
   "x-unique": [],
   "x-constraints": []

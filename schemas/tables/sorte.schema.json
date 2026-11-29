@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "module_de_vaisseau",
+  "title": "sorte",
   "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
   "type": "object",
   "properties": {
@@ -12,24 +12,23 @@
       "type": "string",
       "minLength": 1
     },
-    "categorie_de_systeme": {
-      "type": "string",
-      "minLength": 1
-    },
-    "etat_initial": {
+    "appartenir": {
       "type": "string",
       "minLength": 1
     }
   },
   "required": [
-    "id"
+    "id",
+    "appartenir"
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
   "x-primary-key": [
     "id"
   ],
-  "x-references": {},
+  "x-references": {
+    "appartenir": "categorie_de_systeme"
+  },
   "x-unique": [],
   "x-constraints": [
     {
@@ -38,11 +37,7 @@
     },
     {
       "kind": "required",
-      "column": "categorie_de_systeme"
-    },
-    {
-      "kind": "required",
-      "column": "etat_initial"
+      "column": "appartenir"
     }
   ]
 }

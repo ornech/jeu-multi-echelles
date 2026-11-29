@@ -1,13 +1,13 @@
 {
-  "id": "radiator",
-  "designation": "vessel_module.radiator",
-  "categorie_de_systeme": "heat_rejection",
+  "id": "airlock_control",
+  "designation": "onboard_system.airlock_control",
+  "sorte": "airlock_control",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",
   "provisoire": "calibrated_module_values",
   "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
   "proprietes": {
-    "mass": 8000
+    "mass": 1000
   }
 }

@@ -117,12 +117,12 @@ Définies dans `crates/kernel/tests/cargo_steps/mod.rs`. Les motifs de création
 | Étape | Faits créés ou lecture |
 | --- | --- |
 | `ces propriétés de modules` (table) | un `catalog.property.defined` par ligne |
-| `ces modules de vaisseau avec leurs valeurs` (table) | `vessel.module.defined` si le modèle manque, puis un `vessel.module.property.declared` par case remplie |
+| `ces modules de vaisseau avec leurs valeurs` (table) | `vessel.system.defined` ou `vessel.module.defined` si le modèle manque, avec les valeurs de la table |
 | `un vaisseau V amarré à S avec ces modules` (table) | `vessel.class.defined`, `place.creation.completed`, `vessel.registration.completed` |
 | `à S un stock de sucre de Q` | `ledger.reason.defined`, `market.good.defined` et types de faits à la première ligne, puis `market.line.declared` |
 | `un caisson C vide dans la soute de V`, `N caissons vides …` | `cargo.container.declared`, accepté |
 | `un caisson C dans la soute de V, chargé de Q de sucre à S` | déclaration puis `cargo.container.loaded`, acceptés |
-| `un caisson C est déclaré dans la soute de V` / `dans le module M de V` | `cargo.container.declared`, accepté ou refusé |
+| `un caisson C est déclaré dans la soute de V` / `dans le module M de V` / `dans la soute numéro N de V` | `cargo.container.declared`, accepté ou refusé |
 | `le chargement` / `le déchargement … est enregistré` | `cargo.container.loaded` / `cargo.container.unloaded`, accepté ou refusé |
 | `la propriété P de V est demandée` | requête `vessel_property` |
 | `le stock de sucre à S est Q` | état de la ligne, obtenu par rejeu complet |
@@ -130,6 +130,22 @@ Définies dans `crates/kernel/tests/cargo_steps/mod.rs`. Les motifs de création
 | `la quantité totale de sucre est Q` | stocks des stations plus contenus des caissons |
 | `la soute de V porte N caissons` | requête `containers_in` |
 | `le mouvement de cargaison est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes des préréglages (`prereglages.feature`)
+
+Définies dans `crates/kernel/tests/preset_steps/mod.rs`, avec les étapes de la cargaison. Une classe d'essai a une seule catégorie, `test_fitting`, et une station « B1 » reçoit ses vaisseaux ; chaque fait enregistré est vérifié contre son schéma. Un vaisseau a une classe à son nom, un système par catégorie de ses modules et un propriétaire anonyme.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `une classe C de masse à vide M avec P places de module et ces emplacements` (table) | `vessel.class.defined` (un emplacement par sorte, en `test_fitting`) et `vessel.class.property.declared` de `mass` |
+| `la classe C admet N caissons` | `vessel.class.property.declared` de `container_slots` |
+| `un préréglage P de la classe C avec ces systèmes` (table), `ce préréglage emporte ces modules` (table) | rien : le préréglage est retenu, la table des modules suit celle des systèmes |
+| `le préréglage P est admis` | `vessel.preset.defined`, accepté |
+| `le préréglage P est défini` | `vessel.preset.defined`, accepté ou refusé |
+| `le préréglage est refusé avec le motif M` | refus du dernier préréglage ; longueur du journal de faits inchangée |
+| `un vaisseau V de la classe C amarré à S avec ces modules` (table) | `place.creation.completed` du lieu du vaisseau, puis `vessel.registration.completed`, accepté |
+| `un vaisseau V est immatriculé dans la classe C à S avec ces modules` (table) | idem, accepté ou refusé |
+| `le vaisseau est refusé avec le motif M` | refus de la dernière immatriculation ; longueur du journal de faits inchangée |
 
 ## Étapes des achats en crédits (`achats_en_credits.feature`)
 

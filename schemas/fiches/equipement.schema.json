@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "$defs": {
+    "texte": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entier": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valeur_corrigee": {
+      "type": "object",
+      "properties": {
+        "valeur": {
+          "$ref": "#/$defs/entier"
+        },
+        "statut": {
+          "$ref": "#/$defs/texte"
+        },
+        "source": {
+          "$ref": "#/$defs/texte"
+        },
+        "provisoire": {
+          "$ref": "#/$defs/texte"
+        },
+        "remplace_par": {
+          "$ref": "#/$defs/texte"
+        }
+      },
+      "required": [
+        "valeur"
+      ],
+      "dependentRequired": {
+        "statut": [
+          "source"
+        ],
+        "source": [
+          "statut"
+        ],
+        "provisoire": [
+          "remplace_par"
+        ],
+        "remplace_par": [
+          "provisoire"
+        ]
+      },
+      "additionalProperties": false
+    },
+    "ecran": {
+      "type": "object",
+      "properties": {
+        "nom": {
+          "$ref": "#/$defs/texte"
+        },
+        "designation": {
+          "$ref": "#/$defs/texte"
+        }
+      },
+      "required": [
+        "nom",
+        "designation"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "dependentRequired": {
+    "provisoire": [
+      "remplace_par"
+    ],
+    "remplace_par": [
+      "provisoire"
+    ]
+  },
+  "additionalProperties": false,
+  "title": "Fiche de système embarqué",
+  "description": "Un système embarqué, data/catalogue/equipements/<id>.json (specs/noyau/classes-et-prereglages.md). Écrit à la main.",
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/texte"
+    },
+    "designation": {
+      "$ref": "#/$defs/texte"
+    },
+    "sorte": {
+      "$ref": "#/$defs/texte"
+    },
+    "etat_initial": {
+      "$ref": "#/$defs/texte"
+    },
+    "proprietes": {
+      "type": "object",
+      "additionalProperties": {
+        "if": {
+          "type": "object"
+        },
+        "then": {
+          "$ref": "#/$defs/valeur_corrigee"
+        },
+        "else": {
+          "$ref": "#/$defs/entier"
+        }
+      }
+    },
+    "ecran": {
+      "$ref": "#/$defs/ecran"
+    },
+    "statut": {
+      "$ref": "#/$defs/texte"
+    },
+    "source": {
+      "$ref": "#/$defs/texte"
+    },
+    "provisoire": {
+      "$ref": "#/$defs/texte"
+    },
+    "remplace_par": {
+      "$ref": "#/$defs/texte"
+    }
+  },
+  "required": [
+    "id",
+    "designation",
+    "sorte",
+    "etat_initial",
+    "proprietes"
+  ]
+}

@@ -1,39 +1,32 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "systeme_prevu",
+  "title": "emporter_module",
   "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
   "type": "object",
   "properties": {
-    "id": {
+    "prereglage": {
       "type": "string",
       "minLength": 1
     },
-    "categorie_de_systeme": {
-      "type": "string",
-      "minLength": 1
-    },
-    "prevoir_systeme": {
+    "module": {
       "type": "string",
       "minLength": 1
     }
   },
   "required": [
-    "id",
-    "prevoir_systeme"
+    "prereglage",
+    "module"
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
   "x-primary-key": [
-    "id"
+    "prereglage",
+    "module"
   ],
   "x-references": {
-    "prevoir_systeme": "classe_de_vaisseau"
+    "prereglage": "prereglage",
+    "module": "module"
   },
   "x-unique": [],
-  "x-constraints": [
-    {
-      "kind": "required",
-      "column": "categorie_de_systeme"
-    }
-  ]
+  "x-constraints": []
 }

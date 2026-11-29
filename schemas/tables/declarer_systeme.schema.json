@@ -1,18 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "emporter",
+  "title": "declarer_systeme",
   "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
   "type": "object",
   "properties": {
-    "systeme_prevu": {
+    "systeme_embarque": {
       "type": "string",
       "minLength": 1
     },
-    "module_de_vaisseau": {
+    "propriete": {
       "type": "string",
       "minLength": 1
     },
-    "quantite": {
+    "valeur": {
       "type": "integer",
       "minimum": 0
     },
@@ -23,27 +23,35 @@
     "source": {
       "type": "string",
       "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
-    "systeme_prevu",
-    "module_de_vaisseau"
+    "systeme_embarque",
+    "propriete"
   ],
   "additionalProperties": false,
   "x-scope": "catalogue",
   "x-primary-key": [
-    "systeme_prevu",
-    "module_de_vaisseau"
+    "systeme_embarque",
+    "propriete"
   ],
   "x-references": {
-    "systeme_prevu": "systeme_prevu",
-    "module_de_vaisseau": "module_de_vaisseau"
+    "systeme_embarque": "systeme_embarque",
+    "propriete": "propriete"
   },
   "x-unique": [],
   "x-constraints": [
     {
       "kind": "required",
-      "column": "quantite"
+      "column": "valeur"
     },
     {
       "kind": "sourced",
@@ -58,7 +66,7 @@
     },
     {
       "kind": "greater_than",
-      "column": "quantite",
+      "column": "valeur",
       "value": 0
     }
   ]

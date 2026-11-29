@@ -1,7 +1,7 @@
 # Décision : « classe de vaisseau », et un système par fonction
 
 - **Date** : 2026-11-29
-- **Statut** : acceptée (JF, 2026-11-29)
+- **Statut** : acceptée (JF, 2026-11-29), modifiée par `2026-11-29-module-et-systeme-embarque.md`
 - **Modifie** : `2026-11-29-mfd-et-installations-de-bord.md` (section 3 : « type de vaisseau » conservé) ; `2026-11-29-fiches-de-modules.md` et `2026-11-22-aucune-donnee-du-monde-dans-le-code.md` (nom « type de vaisseau », fait `vessel.type.defined`)
 - **Concerne** : `specs/noyau/fiches-de-catalogue.md` ; `2026-11-25-standardisation-des-modules.md`
 - **Origine** : réponses de JF du 2026-11-29 à des questions fermées ; rédaction de Claude

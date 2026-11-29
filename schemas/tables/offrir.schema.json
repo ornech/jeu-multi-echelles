@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "offrir",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "classe_de_vaisseau": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sorte": {
+      "type": "string",
+      "minLength": 1
+    },
+    "emplacements": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "classe_de_vaisseau",
+    "sorte"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "classe_de_vaisseau",
+    "sorte"
+  ],
+  "x-references": {
+    "classe_de_vaisseau": "classe_de_vaisseau",
+    "sorte": "sorte"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "emplacements"
+    },
+    {
+      "kind": "greater_than",
+      "column": "emplacements",
+      "value": 0
+    }
+  ]
+}

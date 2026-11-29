@@ -583,7 +583,9 @@ fn identifiers() -> BTreeSet<String> {
     for directory in [
         "data/catalogue",
         "data/catalogue/modules",
-        "data/catalogue/classes-de-vaisseau",
+        "data/catalogue/equipements",
+        "data/catalogue/vaisseaux",
+        "data/catalogue/prereglages",
         "data/monde-reference",
     ] {
         for entry in std::fs::read_dir(repository().join(directory)).expect("data") {
@@ -688,7 +690,8 @@ fn tb_t09_every_vessel_identifier_of_the_reference_world_has_its_label() {
     }
     for kind in [
         "vessel_class.",
-        "vessel_module.",
+        "onboard_system.",
+        "module.",
         "system_category.",
         "state.",
         "flag.",
@@ -889,7 +892,7 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
         assert_eq!(modules.len(), components.len());
         for (module, component) in modules.iter().zip(components) {
             assert_eq!(module["id"], component["component"]);
-            assert_eq!(module["modele"], component["vessel_module"]);
+            assert_eq!(module["modele"], component["onboard_system"]);
             assert_eq!(module["etat"], component["state"]);
         }
     }
@@ -1146,10 +1149,13 @@ fn check_steps(kernel: &Kernel, end_ms: u64) -> BTreeSet<String> {
                     components.insert(int(component, "component"), vessel);
                 }
             }
+            for module in f["modules"].as_array().expect("modules") {
+                components.insert(int(module, "installed_module"), vessel);
+            }
             moorings.insert(vessel, f["moored_at"].as_i64());
         }
         if fact.fact_type() == "cargo.container.declared" {
-            holds.insert(int(&f, "container"), int(&f, "hold_component"));
+            holds.insert(int(&f, "container"), int(&f, "hold_module"));
         }
         let named = ["vessel_id", "vessel", "original_vessel"]
             .into_iter()
@@ -1161,7 +1167,13 @@ fn check_steps(kernel: &Kernel, end_ms: u64) -> BTreeSet<String> {
             })
             .or_else(|| vessels.get(fact.causation()?).copied().flatten());
         vessels.insert(fact.id(), vessel);
-        assert_eq!(entry["vaisseau"], json!(vessel), "{}", fact.id());
+        assert_eq!(
+            entry["vaisseau"],
+            json!(vessel),
+            "{} {}",
+            fact.id(),
+            fact.fact_type()
+        );
         let at = |genre: &str, field: &str| json!({"genre": genre, "station": f[field]});
         let amount = |genre: &str| {
             let (station, quantity) = (&f["station"], &f["quantity"]);

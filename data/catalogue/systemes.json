@@ -1,0 +1,42 @@
+[
+  {
+    "id": "propulsion",
+    "designation": "system_category.propulsion"
+  },
+  {
+    "id": "power",
+    "designation": "system_category.power"
+  },
+  {
+    "id": "heat_rejection",
+    "designation": "system_category.heat_rejection"
+  },
+  {
+    "id": "life_support",
+    "designation": "system_category.life_support"
+  },
+  {
+    "id": "structure_armor",
+    "designation": "system_category.structure_armor"
+  },
+  {
+    "id": "sensors_comms",
+    "designation": "system_category.sensors_comms"
+  },
+  {
+    "id": "navigation",
+    "designation": "system_category.navigation"
+  },
+  {
+    "id": "cargo",
+    "designation": "system_category.cargo"
+  },
+  {
+    "id": "medical",
+    "designation": "system_category.medical"
+  },
+  {
+    "id": "security",
+    "designation": "system_category.security"
+  }
+]

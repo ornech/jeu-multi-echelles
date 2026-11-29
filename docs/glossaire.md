@@ -144,8 +144,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | Français | Anglais |
 | --- | --- |
 | vaisseau | `Vessel` |
-| système / composant | `VesselSystem` / `Component` |
-| module de vaisseau (équipement interchangeable monté sur un vaisseau ; seul nom depuis `docs/decisions/2026-11-29-fiches-de-modules.md`) | `VesselModule` |
+| catégorie de système (fonction du vaisseau : propulsion, énergie, capteurs…) | `SystemCategory` |
+| système embarqué / composant (équipement fonctionnel interchangeable monté sur un vaisseau : réacteur, propulseur, radar, transpondeur ; ancien « module de vaisseau ») | `OnboardSystem` / `Component` |
+| module (espace installé à bord : module médical, lieu de vie, cabine, soute ; ancienne « installation de bord ») | `Module` |
 | avant-poste | `Outpost` |
 | station | `Station` |
 | signature | `Signature` |
@@ -164,17 +165,18 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 
 | Français | Anglais |
 | --- | --- |
-| MFD (écran multifonction d'un vaisseau ou d'une installation de bord) | `Mfd` |
-| MFD de base (MFD que donne la classe de vaisseau, consulté à la passerelle) | `BaseMfd` |
-| installation de bord (équipement de l'espace de vie ou de la soute, matérialisé à bord, qui porte son propre MFD) | `Facility` |
-| emplacement de module (place comptée par une classe de vaisseau pour une sorte de module) | `ModuleSlot` |
-| place d'installation (place comptée par une classe de vaisseau, qui accepte toute installation) | `FacilitySlot` |
-| sorte de module (ce que compte un emplacement de module ; chaque sorte a sa catégorie de système) | `ModuleSort` |
-| préréglage de vaisseau (modules montés dans les emplacements d'une classe ; une classe en admet plusieurs) | `VesselPreset` |
-| masse à vide (masse de la coque d'une classe, sans module) | `empty mass` |
+| MFD (écran multifonction d'un système embarqué ou d'un module) | `Mfd` |
+| MFD de base (MFD d'un système embarqué, consulté à la passerelle) | `BaseMfd` |
+| écran (nom déclaré par un système embarqué ou un module ; le client associe la scène) | `Screen` |
+| module (espace installé à bord, qui porte son propre MFD) | `Module` |
+| emplacement de système embarqué (place comptée par une classe de vaisseau pour une sorte de système embarqué) | `SystemSlot` |
+| place de module (place comptée par une classe de vaisseau, qui accepte tout module) | `ModuleSlot` |
+| sorte de système embarqué (ce que compte un emplacement ; chaque sorte a sa catégorie) | `SystemSort` |
+| préréglage de vaisseau (systèmes embarqués et modules d'une classe ; une classe en admet plusieurs) | `VesselPreset` |
+| masse à vide (masse de la coque d'une classe, sans système embarqué ni module) | `empty mass` |
 | passerelle (poste de pilotage) | `Bridge` |
 | intercom (interface de bord pour appeler et consulter certaines données, sous autorisation) | `Intercom` |
-| fiche de catalogue (fichier qui décrit en entier un module, une installation de bord ou une classe de vaisseau ; `docs/decisions/2026-11-29-fiches-de-modules.md`) | `CatalogSheet` |
+| fiche de catalogue (fichier qui décrit en entier un module, un système embarqué ou une classe de vaisseau ; `docs/decisions/2026-11-29-fiches-de-modules.md`) | `CatalogSheet` |
 
 ## Compte et sécurité
 
@@ -425,8 +427,9 @@ Statut : issus des vues `specs/noyau/mcd/*.mcd`, validées par JF le 2026-11-22.
 | catalogue (ensemble des définitions du monde : classes, modules, catégories) | `catalog` |
 | fait de définition (inscrit une définition du catalogue dans le journal) | `definition fact` |
 | classe de vaisseau | `vessel class` |
-| module de vaisseau (partagé entre classes de vaisseau ; catégorie de système, état initial) | `vessel module` |
-| système prévu (ligne de la définition d'un type : catégorie de système et modèles emportés, avec quantité) | `planned system` |
+| système embarqué (partagé entre classes de vaisseau ; catégorie, état initial) | `onboard system` |
+| module (espace installé à bord, partagé entre classes de vaisseau) | `module` |
+| système prévu (ligne de la définition d'une classe ou d'un préréglage : catégorie, systèmes embarqués et quantité) | `planned system` |
 | modèle de robot | `robot model` |
 | version de modèle de robot (porte le protocole de consignation) | `robot model version` |
 | fait comparé (type de fait du monde auquel un type affirmable est confronté ; donnée du catalogue, contrôlée par le chargeur ; prévu, après G1) | `compared_fact` |

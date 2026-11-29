@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "declarer_module",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "propriete": {
+      "type": "string",
+      "minLength": 1
+    },
+    "valeur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "module",
+    "propriete"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "module",
+    "propriete"
+  ],
+  "x-references": {
+    "module": "module",
+    "propriete": "propriete"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "valeur"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "valeur",
+      "value": 0
+    }
+  ]
+}

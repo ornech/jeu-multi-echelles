@@ -66,7 +66,7 @@ fn code<T: std::fmt::Debug>(result: Result<T, DbError>) -> &'static str {
     result.expect_err("a refusal").code()
 }
 
-// WD-T01 (WD-I1), ML-T04 (ML-I2), CH-T04 and FC-T10: the database and the files, sheets
+// WD-T01 (WD-I1), CP-T09, ML-T04 (ML-I2), CH-T04 and FC-T10: the database and the files, sheets
 // included, give the same fact log, at the start and after the same advance.
 #[test]
 #[ignore = "needs the PostgreSQL test database"]
@@ -337,4 +337,82 @@ fn the_commands_signal_the_unloaded_data_and_succeed() {
             "{command}: {stderr}"
         );
     }
+}
+
+// CP-T10 (section 3.8): a changed preset sheet or sort table changes the fingerprints the
+// check compares.
+#[test]
+#[ignore = "needs the PostgreSQL test database"]
+fn cp_t10_a_changed_preset_sheet_or_sort_table_is_named() {
+    let (_guard, config) = database();
+    let root = copy_of_repository("preset-drift");
+    import(&config, &root).expect("imported");
+    assert_eq!(check(&config, &root).expect("checked"), []);
+    rewrite(
+        &root,
+        "data/catalogue/prereglages/light_freighter.standard.json",
+        "\"quantite\": 2",
+        "\"quantite\": 3",
+    );
+    rewrite(
+        &root,
+        "data/catalogue/sortes.json",
+        "\"designation\": \"sort.reactor\"",
+        "\"designation\": \"sort.reactor_changed\"",
+    );
+    let drifts: Vec<(String, DriftKind)> = check(&config, &root)
+        .expect("checked")
+        .into_iter()
+        .map(|d| (d.file, d.kind))
+        .collect();
+    assert_eq!(
+        drifts,
+        [
+            (
+                "data/catalogue/prereglages/light_freighter.standard.json".to_owned(),
+                DriftKind::Changed
+            ),
+            ("data/catalogue/sortes.json".to_owned(), DriftKind::Changed),
+        ]
+    );
+}
+
+// CP-T11 (section 3.8, PR12): the descriptive information of a class is the same read from the
+// sheet and from the imported database.
+#[test]
+#[ignore = "needs the PostgreSQL test database"]
+fn cp_t11_the_class_descriptive_information_is_the_same() {
+    let (_guard, config) = database();
+    import(&config, &repository()).expect("imported");
+    let files = read_world(&repository(), &Origin::Files).expect("files");
+    let stored = read(&config, &repository()).expect("database");
+    let class_row = |sources: &world::Sources| {
+        sources.catalogue["classe_de_vaisseau"]
+            .rows
+            .iter()
+            .find(|row| row["id"] == "light_freighter")
+            .cloned()
+            .expect("the class")
+    };
+    let from_files = class_row(&files.sources);
+    assert_eq!(from_files, class_row(&stored.sources));
+    for field in [
+        "designation",
+        "description",
+        "role",
+        "equipage_minimum",
+        "equipage_maximum",
+        "longueur",
+        "largeur",
+        "hauteur",
+        "places_de_module",
+    ] {
+        assert!(from_files.get(field).is_some(), "{field}");
+    }
+    assert_eq!(
+        from_files["description"],
+        "vessel_class.light_freighter.description"
+    );
+    assert_eq!(from_files["longueur"], 60);
+    assert_eq!(from_files["equipage_maximum"], 4);
 }

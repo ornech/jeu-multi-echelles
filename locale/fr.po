@@ -284,3 +284,117 @@ msgstr "La page ne peut pas être écrite : {path}"
 
 msgid "observer.warning.missing_translation"
 msgstr "Identifiant sans traduction : {id}"
+
+msgid "module.hold"
+msgstr "Soute"
+
+msgid "module.infirmary"
+msgstr "Infirmerie"
+
+msgid "onboard_system.airlock_control"
+msgstr "Commande de sas"
+
+msgid "onboard_system.antenna"
+msgstr "Antenne"
+
+msgid "onboard_system.flight_computer"
+msgstr "Calculateur de vol"
+
+msgid "onboard_system.fuel_tank"
+msgstr "Réservoir"
+
+msgid "onboard_system.fusion_reactor"
+msgstr "Réacteur à fusion"
+
+msgid "onboard_system.generator"
+msgstr "Générateur"
+
+msgid "onboard_system.radiator"
+msgstr "Radiateur"
+
+msgid "onboard_system.recycler"
+msgstr "Recycleur"
+
+msgid "onboard_system.thruster"
+msgstr "Propulseur"
+
+msgid "screen.cargo"
+msgstr "Soute"
+
+msgid "screen.communications"
+msgstr "Communications"
+
+msgid "screen.navigation"
+msgstr "Navigation"
+
+msgid "screen.propulsion"
+msgstr "Propulsion"
+
+msgid "sort.airlock_control"
+msgstr "Commande de sas"
+
+msgid "sort.antenna"
+msgstr "Antenne"
+
+msgid "sort.flight_computer"
+msgstr "Calculateur de vol"
+
+msgid "sort.fuel_tank"
+msgstr "Réservoir"
+
+msgid "sort.generator"
+msgstr "Générateur"
+
+msgid "sort.radiator"
+msgstr "Radiateur"
+
+msgid "sort.reactor"
+msgstr "Réacteur"
+
+msgid "sort.recycler"
+msgstr "Recycleur"
+
+msgid "sort.thruster"
+msgstr "Propulseur"
+
+msgid "system_category.cargo"
+msgstr "Soute"
+
+msgid "system_category.heat_rejection"
+msgstr "Évacuation de chaleur"
+
+msgid "system_category.life_support"
+msgstr "Support de vie"
+
+msgid "system_category.medical"
+msgstr "Médical"
+
+msgid "system_category.navigation"
+msgstr "Navigation"
+
+msgid "system_category.power"
+msgstr "Énergie"
+
+msgid "system_category.propulsion"
+msgstr "Propulsion"
+
+msgid "system_category.security"
+msgstr "Sécurité"
+
+msgid "system_category.sensors_comms"
+msgstr "Capteurs et communications"
+
+msgid "system_category.structure_armor"
+msgstr "Structure et blindage"
+
+msgid "vessel_class.light_freighter"
+msgstr "Cargo léger"
+
+msgid "vessel_class.light_freighter.description"
+msgstr "Un cargo de soixante mètres, à quatre emplacements de propulseur et quatre places de module, prévu pour les trajets entre stations."
+
+msgid "vessel_class.light_freighter.role"
+msgstr "Cargo de ligne"
+
+msgid "vessel_preset.light_freighter.standard"
+msgstr "Cargo léger standard"

@@ -1,33 +1,52 @@
 % Vue 7 : catalogue du monde (définitions partagées, versions, liens instance -> modèle).
 % Statut : validée par JF le 2026-11-22. Syntaxe Mocodo 4.3.3.
-% Modification : attributs `statut` et `source` ajoutés à EMPORTER (specs/noyau/controles-des-donnees-du-monde.md, validée par JF le 2026-11-27).
+% Modification 2026-11-29 : vocabulaire de docs/decisions/2026-11-29-module-et-systeme-embarque.md
+% (système embarqué, module, catégories, sortes, emplacements, places de module, préréglages).
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Principe : docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md. Chaque définition complète devient un fait de définition.
 % Contraintes et notes :
 %  - une désignation est une clé de libellé (A12), jamais un texte affiché par le noyau ;
-%  - un module de vaisseau est partagé entre classes de vaisseau ; sa catégorie de système est celle du système prévu qui l'emporte (testé) ;
-%  - un système prévu appartient à une seule classe de vaisseau (une ligne de sa définition) ; EMPORTER porte la quantité de modules ;
-%  - SYSTÈME et COMPOSANT (vue 2b) gardent le lien vers leur définition (CONCRÉTISER_SYSTÈME, INSTALLER_MODULE) : un composant démonté ou récupéré garde son module ;
-%  - une nouvelle définition ne s'applique qu'aux créations postérieures à son tick ; un objet existant change par un fait explicite (installation d'une version, remplacement d'un composant) ;
-%  - le protocole de consignation appartient à une version de modèle de robot ; un robot porte exactement une version installée, l'installation d'une mise à jour est un acte daté ;
-%  - la catégorie d'un système réel se lit par son système prévu (SYSTÈME n'a pas d'attribut catégorie) ;
+%  - une sorte appartient à une catégorie ; un système embarqué a une sorte, jamais une catégorie ;
+%  - une catégorie de système est présente dans une classe ou ne l'est pas ; l'ordre du fichier des catégories
+%    est celui des catégories d'un vaisseau ;
+%  - un emplacement donne un nombre de places d'une sorte dans une classe ; une place de module accepte tout module ;
+%  - une propriété se déclare sur un module, un système embarqué ou une classe, jamais sur un préréglage ;
+%  - un préréglage configure une classe ; il cite des systèmes embarqués avec leur quantité et des modules ;
+%  - description, rôle, dimensions et équipage informent : aucune règle ne les emploie ;
+%  - SYSTÈME, COMPOSANT et MODULE_INSTALLÉ (vue 2b) gardent le lien vers leur définition ;
+%  - une nouvelle définition ne s'applique qu'aux créations postérieures à son tick ; un objet existant change par un fait explicite ;
+%  - la catégorie d'un système réel se lit par sa catégorie citée (CONCRÉTISER_SYSTÈME) ;
 %  - le type d'un fait affirmable ou consigné est le nom d'un schéma de `schemas/facts/` ;
 %  - nature d'un paramètre : identifiant d'entité d'un genre donné, ou texte ; source d'un paramètre de message : champ `base` du fait, ou tick ;
-%  - statut et source d'un module emporté valent pour toutes les valeurs de la ligne ;
+%  - statut et source d'une valeur déclarée valent pour toute la ligne ;
 %  - MEL et cargaison viendront plus tard, juste à temps.
 
-MODULE_DE_VAISSEAU: id module de vaisseau, désignation, catégorie de système, état initial
-EMPORTER, 0N SYSTÈME_PRÉVU, 0N MODULE_DE_VAISSEAU: quantité, statut, source
-SYSTÈME_PRÉVU: id système prévu, catégorie de système
-PRÉVOIR_SYSTÈME, 11 SYSTÈME_PRÉVU, 1N CLASSE_DE_VAISSEAU
-CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation
+CATÉGORIE_DE_SYSTÈME: id catégorie de système, désignation
+SORTE: id sorte, désignation
+APPARTENIR, 11 SORTE, 0N CATÉGORIE_DE_SYSTÈME
+SYSTÈME_EMBARQUÉ: id système embarqué, désignation, état initial, écran, désignation d écran
+AVOIR_SORTE, 11 SYSTÈME_EMBARQUÉ, 0N SORTE
+MODULE: id module, désignation, état initial, écran, désignation d écran
+CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module
 
-INSTALLER_MODULE, 11 COMPOSANT, 0N MODULE_DE_VAISSEAU
-:
-CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N SYSTÈME_PRÉVU
-:
-:
+CLASSER, 0N CLASSE_DE_VAISSEAU, 0N CATÉGORIE_DE_SYSTÈME
+OFFRIR, 0N CLASSE_DE_VAISSEAU, 0N SORTE: emplacements
 
+DÉCLARER_MODULE, 0N MODULE, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
+DÉCLARER_SYSTÈME, 0N SYSTÈME_EMBARQUÉ, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
+DÉCLARER_CLASSE, 0N CLASSE_DE_VAISSEAU, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
+PROPRIÉTÉ: id propriété
+
+PRÉRÉGLAGE: id préréglage, désignation
+CONFIGURER, 11 PRÉRÉGLAGE, 0N CLASSE_DE_VAISSEAU
+EMPORTER_SYSTÈME, 0N PRÉRÉGLAGE, 0N SYSTÈME_EMBARQUÉ: quantité, statut, source
+EMPORTER_MODULE, 0N PRÉRÉGLAGE, 0N MODULE
+
+INSTALLER_SYSTÈME, 11 COMPOSANT, 0N SYSTÈME_EMBARQUÉ
+:
+:
+:
+:
 COMPOSANT: id composant
 :
 SYSTÈME: id système
@@ -55,6 +74,7 @@ CLASSER_EN, 11 RÈGLE_DE_CONSIGNATION, 0N CATÉGORIE_D_ENTRÉE
 :
 :
 CONSIGNER_SELON, 11 RÈGLE_DE_CONSIGNATION, 0N VERSION_DE_MODÈLE_DE_ROBOT
+:
 :
 :
 

@@ -1,0 +1,49 @@
+{
+  "id": "light_freighter",
+  "designation": "vessel_class.light_freighter",
+  "description": "vessel_class.light_freighter.description",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "calibrated_class_values",
+  "remplace_par": "des classes aux caractéristiques sourcées",
+  "informations": {
+    "role": "vessel_class.light_freighter.role",
+    "equipage": {
+      "minimum": 1,
+      "maximum": 4
+    }
+  },
+  "dimensions_m": {
+    "longueur": 60,
+    "largeur": 18,
+    "hauteur": 14
+  },
+  "masse_a_vide_kg": 15000,
+  "categories": {
+    "propulsion": true,
+    "power": true,
+    "heat_rejection": true,
+    "life_support": true,
+    "structure_armor": true,
+    "sensors_comms": true,
+    "navigation": true,
+    "cargo": true,
+    "medical": true,
+    "security": true
+  },
+  "soute": {
+    "caissons": 4
+  },
+  "places_de_module": 4,
+  "emplacements": {
+    "reactor": 1,
+    "thruster": 4,
+    "fuel_tank": 2,
+    "generator": 1,
+    "radiator": 1,
+    "recycler": 1,
+    "antenna": 1,
+    "flight_computer": 1,
+    "airlock_control": 1
+  }
+}

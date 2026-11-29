@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/vessel.module.defined.v1.schema.json",
   "title": "vessel.module.defined",
-  "description": "Definition of a vessel module of the catalogue, shared between vessel classes.",
+  "description": "Definition of a module of the catalogue: a space of a vessel, with its initial state and its properties.",
   "x-kinds": [
     "world"
   ],
@@ -12,32 +12,71 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "vessel_module",
+    "module",
     "designation",
-    "system_category",
     "initial_state",
+    "properties",
     "reason"
   ],
   "properties": {
-    "vessel_module": {
+    "module": {
       "type": "string",
       "minLength": 1,
-      "description": "Identifier of the model."
+      "description": "Identifier of the module (a space)."
     },
     "designation": {
       "type": "string",
       "minLength": 1,
       "description": "Label key (A12), never a displayable text."
     },
-    "system_category": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Category of the system that carries it."
-    },
     "initial_state": {
       "type": "string",
       "minLength": 1,
-      "description": "State of a component installed from this model."
+      "description": "State of a module installed from this sheet."
+    },
+    "properties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "property",
+          "value"
+        ],
+        "properties": {
+          "property": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Property: identifier of a defined property."
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "description": "Declared values, each property once."
+    },
+    "screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "designation"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Screen name, which the client maps to a scene."
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Label key of the screen (A12)."
+        }
+      },
+      "description": "Screen the module gives access to, on site: absent when it has none."
     },
     "reason": {
       "type": "string",

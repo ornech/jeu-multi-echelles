@@ -259,19 +259,34 @@ fn c9_a_robot_without_version_is_refused() {
     );
 }
 
-// C10: a vessel module whose category differs from the planned system's.
+// C10: an offered sort whose category the class does not have is refused by the kernel
+// (specs/noyau/classes-et-prereglages.md, section 3.9).
 #[test]
-fn c10_a_model_of_another_category_is_refused() {
+fn c10_a_slot_of_an_absent_category_is_refused() {
     let mut s = sources();
-    let planned = s.catalogue["emporter"].rows[0]["module_de_vaisseau"]
-        .as_str()
+    // A category the class does not have, and a sort of it the class offers: no system cites it.
+    s.catalogue
+        .get_mut("categorie_de_systeme")
         .unwrap()
-        .to_string();
-    let model = catalogue_row(&mut s, "module_de_vaisseau", &planned);
-    let current = model["categorie_de_systeme"].as_str().unwrap().to_string();
-    model["categorie_de_systeme"] = json!(format!("{current}_other"));
+        .rows
+        .push(json!({"id": "extra", "designation": "system_category.extra"}));
+    s.catalogue
+        .get_mut("sorte")
+        .unwrap()
+        .rows
+        .push(json!({"id": "extra_sort", "designation": "sort.extra_sort",
+                     "appartenir": "extra"}));
+    s.catalogue.get_mut("offrir").unwrap().rows.push(json!({
+        "classe_de_vaisseau": "light_freighter", "sorte": "extra_sort", "emplacements": 1,
+    }));
     let e = refused(&s);
-    assert_eq!(e.cause, Cause::CategoryMismatch);
+    assert!(matches!(
+        e.cause,
+        Cause::Genesis(kernel::GenesisError::Definition {
+            cause: kernel::DefinitionError::CategoryAbsent,
+            ..
+        })
+    ));
 }
 
 // A vessel both moored and in flight, or owned twice, is refused (MCD-7/8).

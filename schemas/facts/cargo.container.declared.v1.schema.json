@@ -13,16 +13,16 @@
   "additionalProperties": false,
   "required": [
     "container",
-    "hold_component"
+    "hold_module"
   ],
   "properties": {
     "container": {
       "type": "integer",
       "description": "Entity identifier of the container."
     },
-    "hold_component": {
+    "hold_module": {
       "type": "integer",
-      "description": "Entity identifier of the hold: the component that carries it."
+      "description": "Entity identifier of the hold: the module that carries it."
     }
   }
 }

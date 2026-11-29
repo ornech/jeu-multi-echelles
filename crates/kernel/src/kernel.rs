@@ -152,6 +152,30 @@ impl GenesisError {
                 ..
             } => Some("retention_unknown_type"),
             Self::Definition {
+                cause: DefinitionError::CategoryAbsent,
+                ..
+            } => Some("vessel_class_category_absent"),
+            Self::Definition {
+                cause: DefinitionError::PresetSlotsExceeded,
+                ..
+            } => Some("vessel_preset_slots_exceeded"),
+            Self::Definition {
+                cause: DefinitionError::PresetCategoryAbsent,
+                ..
+            } => Some("vessel_preset_category_absent"),
+            Self::Definition {
+                cause: DefinitionError::PresetPlacesExceeded,
+                ..
+            } => Some("vessel_preset_places_exceeded"),
+            Self::Creation {
+                cause: CreationError::SlotsExceeded,
+                ..
+            } => Some("vessel_slots_exceeded"),
+            Self::Creation {
+                cause: CreationError::PlacesExceeded,
+                ..
+            } => Some("vessel_places_exceeded"),
+            Self::Definition {
                 cause: DefinitionError::Space(error),
                 ..
             }
@@ -583,11 +607,20 @@ impl Kernel {
                     .check_body(&payload)
                     .map_err(DefinitionError::Space)?;
             }
-            FactPayload::PropertyDefined { ref reason, .. }
-            | FactPayload::VesselModulePropertyDeclared { ref reason, .. } => {
+            FactPayload::PropertyDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
                 }
+                self.log
+                    .state()
+                    .cargo
+                    .check_definition(&payload, self.catalog())
+                    .map_err(DefinitionError::Cargo)?;
+            }
+            FactPayload::VesselSystemDefined { .. }
+            | FactPayload::VesselModuleDefined { .. }
+            | FactPayload::VesselClassPropertyDeclared { .. } => {
+                catalog::validate(self.catalog(), self.entities(), &payload)?;
                 self.log
                     .state()
                     .cargo
@@ -1070,7 +1103,10 @@ impl Kernel {
             | FactPayload::RobotCreationCompleted { .. }
             | FactPayload::CharacterControlAssigned { .. }
             | FactPayload::VesselModuleDefined { .. }
+            | FactPayload::VesselSystemDefined { .. }
             | FactPayload::VesselClassDefined { .. }
+            | FactPayload::VesselClassPropertyDeclared { .. }
+            | FactPayload::VesselPresetDefined { .. }
             | FactPayload::RobotModelDefined { .. }
             | FactPayload::AsteroidDefined { .. }
             | FactPayload::DrillModelDefined { .. }
@@ -1095,7 +1131,6 @@ impl Kernel {
             | FactPayload::SpaceBodyDefined { .. }
             | FactPayload::PlaceBodyDeclared { .. }
             | FactPayload::PropertyDefined { .. }
-            | FactPayload::VesselModulePropertyDeclared { .. }
             | FactPayload::LedgerUnitDefined { .. }
             | FactPayload::FlightLimitDefined { .. }
             | FactPayload::DistressNatureDefined { .. }

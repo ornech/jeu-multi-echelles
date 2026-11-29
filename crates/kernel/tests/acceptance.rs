@@ -14,6 +14,7 @@ mod market_support;
 mod orbit_steps;
 mod population_steps;
 mod population_support;
+mod preset_steps;
 mod rendezvous_steps;
 mod rescue_steps;
 mod resumption_steps;
@@ -69,6 +70,8 @@ struct KernelWorld {
     populations: population_steps::Populations,
     /// Module property and cargo steps.
     cargo: cargo_steps::Cargo,
+    /// Vessel class and preset steps.
+    presets: preset_steps::Presets,
     /// Distress call steps.
     distress: distress_steps::Distress,
 }
@@ -115,6 +118,7 @@ impl Default for KernelWorld {
             markets: market_steps::Markets::default(),
             populations: population_steps::Populations::default(),
             cargo: cargo_steps::Cargo::default(),
+            presets: preset_steps::Presets::default(),
             distress: distress_steps::Distress::default(),
         }
     }
@@ -230,6 +234,8 @@ fn vessel_with_captain_and_robot(
             name: vessel.clone(),
             flag: "reference_flag".to_string(),
             systems,
+            categories: common::vessel_class().1,
+            modules: Vec::new(),
             reason: reason(),
         },
         FactPayload::LogbookCreationCompleted {
@@ -260,7 +266,7 @@ impl KernelWorld {
     fn record(&mut self, payload: FactPayload) {
         self.kernel
             .record_world_fact(self.tick, payload)
-            .expect("the creation fact must be accepted");
+            .expect("the fact must be accepted");
     }
 
     /// The reference base "B1", created once.
@@ -321,6 +327,8 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
         name: vessel,
         flag: "reference_flag".to_string(),
         systems,
+        categories: common::vessel_class().1,
+        modules: Vec::new(),
         reason: common::reason(),
     });
 }

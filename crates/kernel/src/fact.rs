@@ -56,9 +56,9 @@ pub enum Owner {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentSpec {
     pub component: EntityId,
-    /// Vessel module of the catalogue this component installs.
-    pub vessel_module: String,
-    /// Initial state: the one of the vessel module.
+    /// Onboard system of the catalogue this component installs.
+    pub onboard_system: String,
+    /// Initial state: the one of the onboard system.
     pub state: String,
 }
 
@@ -71,20 +71,59 @@ pub struct SystemSpec {
     pub components: Vec<ComponentSpec>,
 }
 
-/// Modules carried by a planned system, with its quantity.
+/// A module installed aboard a vessel, as carried by `vessel.registration.completed`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ModuleSpec {
+    /// The installed module, an entity of its own.
+    pub installed_module: EntityId,
+    /// Module of the catalogue (a space) this installed module is.
+    pub module: String,
+    /// Initial state: the one of the module.
+    pub state: String,
+}
+
+/// A property and the value a definition gives it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PlannedModule {
-    pub vessel_module: String,
+pub struct PropertyValue {
+    pub property: String,
+    pub value: i64,
+}
+
+/// The screen (MFD) an onboard system or a module gives access to, on site.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Screen {
+    /// Screen name, which the client maps to a scene (never a path in the data).
+    pub name: String,
+    /// Label key of the screen.
+    pub designation: String,
+}
+
+/// A sort of onboard system offered by a vessel class, with its slots.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SystemSlot {
+    pub sort: String,
+    /// Category of the sort (identifier of the catalogue, never a literal of the kernel).
+    pub category: String,
+    pub count: u32,
+}
+
+/// An onboard system of a preset, with its quantity.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PresetSystem {
+    pub onboard_system: String,
     pub quantity: u32,
 }
 
-/// A system planned by a vessel class: one line of its definition.
+/// The onboard systems a preset cites in one category.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PlannedSystem {
+pub struct PresetCategory {
     pub category: String,
-    pub modules: Vec<PlannedModule>,
+    pub onboard_systems: Vec<PresetSystem>,
 }
 
 /// A parameter of the message a robot records, with where its value comes from.
@@ -206,7 +245,10 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "logbook.creation.completed",
     "robot.creation.completed",
     "vessel.module.defined",
+    "vessel.system.defined",
     "vessel.class.defined",
+    "vessel.class.property.declared",
+    "vessel.preset.defined",
     "robot.model.defined",
     "asteroid.defined",
     "drill.model.defined",
@@ -237,7 +279,6 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "space.body.defined",
     "place.body.declared",
     "catalog.property.defined",
-    "vessel.module.property.declared",
     "ledger.unit.defined",
     "flight.limit.defined",
     "distress.nature.defined",
@@ -314,7 +355,11 @@ pub enum FactPayload {
         permanent_identity: String,
         name: String,
         flag: String,
+        /// Categories of the class, present ones, in the order of the categories file.
+        categories: Vec<String>,
         systems: Vec<SystemSpec>,
+        /// Modules (spaces) installed aboard, each occupying a module place.
+        modules: Vec<ModuleSpec>,
         reason: String,
     },
     /// `logbook.creation.completed` v1.
@@ -340,19 +385,55 @@ pub enum FactPayload {
         model_version: String,
         reason: String,
     },
-    /// `vessel.module.defined` v1: definition fact (catalogue).
+    /// `vessel.module.defined` v1: definition of a module (a space, catalogue fact).
     VesselModuleDefined {
-        vessel_module: String,
+        module: String,
         designation: String,
-        system_category: String,
         initial_state: String,
+        properties: Vec<PropertyValue>,
+        /// Screen the module gives access to, on site: absent when it has none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        screen: Option<Screen>,
         reason: String,
     },
-    /// `vessel.class.defined` v1: a vessel class with all its planned systems.
+    /// `vessel.system.defined` v1: definition of an onboard system (catalogue fact).
+    VesselSystemDefined {
+        onboard_system: String,
+        designation: String,
+        /// Sort of onboard system (identifier of the catalogue).
+        sort: String,
+        initial_state: String,
+        properties: Vec<PropertyValue>,
+        /// Screen the onboard system declares: absent when it has none.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        screen: Option<Screen>,
+        reason: String,
+    },
+    /// `vessel.class.defined` v1: a vessel class, its present categories, the sorts it
+    /// offers with their slots, and its module places.
     VesselClassDefined {
         vessel_class: String,
         designation: String,
-        planned_systems: Vec<PlannedSystem>,
+        categories: Vec<String>,
+        slots: Vec<SystemSlot>,
+        module_places: u32,
+        reason: String,
+    },
+    /// `vessel.class.property.declared` v1: the value a vessel class gives to a property.
+    VesselClassPropertyDeclared {
+        vessel_class: String,
+        property: String,
+        value: i64,
+        reason: String,
+    },
+    /// `vessel.preset.defined` v1: a starting configuration of a vessel class.
+    VesselPresetDefined {
+        vessel_preset: String,
+        vessel_class: String,
+        designation: String,
+        /// Onboard systems, grouped by category.
+        systems: Vec<PresetCategory>,
+        modules: Vec<String>,
         reason: String,
     },
     /// `asteroid.defined` v1.
@@ -555,21 +636,14 @@ pub enum FactPayload {
     },
     /// `place.body.declared` v1: the body that carries a place.
     PlaceBodyDeclared { place: EntityId, body: String },
-    /// `catalog.property.defined` v1: a property vessel modules may declare.
+    /// `catalog.property.defined` v1: a property vessel classes, systems and modules may declare.
     PropertyDefined {
         property: String,
         designation: String,
         unit: String,
         aggregation: Aggregation,
-        /// Whether every vessel module declares it.
+        /// Whether every onboard system and module declares it.
         required: bool,
-        reason: String,
-    },
-    /// `vessel.module.property.declared` v1: the value a model gives to a property.
-    VesselModulePropertyDeclared {
-        vessel_module: String,
-        property: String,
-        value: i64,
         reason: String,
     },
     /// `cohort.children.declared` v1: children appear in a cohort.
@@ -693,7 +767,9 @@ enum FactPayloadByType {
         permanent_identity: String,
         name: String,
         flag: String,
+        categories: Vec<String>,
         systems: Vec<SystemSpec>,
+        modules: Vec<ModuleSpec>,
         reason: String,
     },
     #[serde(rename = "logbook.creation.completed")]
@@ -715,17 +791,46 @@ enum FactPayloadByType {
     },
     #[serde(rename = "vessel.module.defined")]
     VesselModuleDefined {
-        vessel_module: String,
+        module: String,
         designation: String,
-        system_category: String,
         initial_state: String,
+        properties: Vec<PropertyValue>,
+        screen: Option<Screen>,
+        reason: String,
+    },
+    #[serde(rename = "vessel.system.defined")]
+    VesselSystemDefined {
+        onboard_system: String,
+        designation: String,
+        sort: String,
+        initial_state: String,
+        properties: Vec<PropertyValue>,
+        screen: Option<Screen>,
         reason: String,
     },
     #[serde(rename = "vessel.class.defined")]
     VesselClassDefined {
         vessel_class: String,
         designation: String,
-        planned_systems: Vec<PlannedSystem>,
+        categories: Vec<String>,
+        slots: Vec<SystemSlot>,
+        module_places: u32,
+        reason: String,
+    },
+    #[serde(rename = "vessel.class.property.declared")]
+    VesselClassPropertyDeclared {
+        vessel_class: String,
+        property: String,
+        value: i64,
+        reason: String,
+    },
+    #[serde(rename = "vessel.preset.defined")]
+    VesselPresetDefined {
+        vessel_preset: String,
+        vessel_class: String,
+        designation: String,
+        systems: Vec<PresetCategory>,
+        modules: Vec<String>,
         reason: String,
     },
     #[serde(rename = "asteroid.defined")]
@@ -924,13 +1029,6 @@ enum FactPayloadByType {
         response: i64,
         reason: String,
     },
-    #[serde(rename = "vessel.module.property.declared")]
-    VesselModulePropertyDeclared {
-        vessel_module: String,
-        property: String,
-        value: i64,
-        reason: String,
-    },
     #[serde(rename = "cohort.children.declared")]
     CohortChildrenDeclared { cohort: EntityId, children: i64 },
     #[serde(rename = "cohort.children.left")]
@@ -1119,7 +1217,10 @@ impl FactPayload {
             FactPayload::LogbookCreationCompleted { .. } => "logbook.creation.completed",
             FactPayload::RobotCreationCompleted { .. } => "robot.creation.completed",
             FactPayload::VesselModuleDefined { .. } => "vessel.module.defined",
+            FactPayload::VesselSystemDefined { .. } => "vessel.system.defined",
             FactPayload::VesselClassDefined { .. } => "vessel.class.defined",
+            FactPayload::VesselClassPropertyDeclared { .. } => "vessel.class.property.declared",
+            FactPayload::VesselPresetDefined { .. } => "vessel.preset.defined",
             FactPayload::RobotModelDefined { .. } => "robot.model.defined",
             FactPayload::AsteroidDefined { .. } => "asteroid.defined",
             FactPayload::DrillModelDefined { .. } => "drill.model.defined",
@@ -1143,7 +1244,6 @@ impl FactPayload {
             FactPayload::SpaceBodyDefined { .. } => "space.body.defined",
             FactPayload::PlaceBodyDeclared { .. } => "place.body.declared",
             FactPayload::PropertyDefined { .. } => "catalog.property.defined",
-            FactPayload::VesselModulePropertyDeclared { .. } => "vessel.module.property.declared",
             FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
             FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
             FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
@@ -1209,7 +1309,10 @@ impl FactPayload {
             | FactPayload::RobotCreationCompleted { reason, .. }
             | FactPayload::CharacterControlAssigned { reason, .. }
             | FactPayload::VesselModuleDefined { reason, .. }
+            | FactPayload::VesselSystemDefined { reason, .. }
             | FactPayload::VesselClassDefined { reason, .. }
+            | FactPayload::VesselClassPropertyDeclared { reason, .. }
+            | FactPayload::VesselPresetDefined { reason, .. }
             | FactPayload::RobotModelDefined { reason, .. }
             | FactPayload::AsteroidDefined { reason, .. }
             | FactPayload::DrillModelDefined { reason, .. }
@@ -1229,7 +1332,6 @@ impl FactPayload {
             | FactPayload::PopulationDemographyDefined { reason, .. }
             | FactPayload::SpaceBodyDefined { reason, .. }
             | FactPayload::PropertyDefined { reason, .. }
-            | FactPayload::VesselModulePropertyDeclared { reason, .. }
             | FactPayload::LedgerUnitDefined { reason, .. }
             | FactPayload::FlightLimitDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
@@ -1254,7 +1356,10 @@ impl FactPayload {
         matches!(
             self,
             FactPayload::VesselModuleDefined { .. }
+                | FactPayload::VesselSystemDefined { .. }
                 | FactPayload::VesselClassDefined { .. }
+                | FactPayload::VesselClassPropertyDeclared { .. }
+                | FactPayload::VesselPresetDefined { .. }
                 | FactPayload::RobotModelDefined { .. }
                 | FactPayload::AsteroidDefined { .. }
                 | FactPayload::DrillModelDefined { .. }
@@ -1271,7 +1376,6 @@ impl FactPayload {
                 | FactPayload::RobotModelVersionInstalled { .. }
                 | FactPayload::SpaceBodyDefined { .. }
                 | FactPayload::PropertyDefined { .. }
-                | FactPayload::VesselModulePropertyDeclared { .. }
                 | FactPayload::LedgerUnitDefined { .. }
                 | FactPayload::FlightLimitDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }

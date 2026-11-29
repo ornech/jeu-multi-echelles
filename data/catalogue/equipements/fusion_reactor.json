@@ -1,13 +1,17 @@
 {
-  "id": "flight_computer",
-  "designation": "vessel_module.flight_computer",
-  "categorie_de_systeme": "navigation",
+  "id": "fusion_reactor",
+  "designation": "onboard_system.fusion_reactor",
+  "sorte": "reactor",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",
   "provisoire": "calibrated_module_values",
   "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
   "proprietes": {
-    "mass": 500
+    "mass": 15000
+  },
+  "ecran": {
+    "nom": "propulsion",
+    "designation": "screen.propulsion"
   }
 }

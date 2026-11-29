@@ -5,8 +5,8 @@
 #![allow(dead_code)]
 
 use kernel::{
-    BOOTSTRAP_REASON, ClaimableType, ComponentSpec, EntityId, FactPayload, Kernel, PlannedSystem,
-    ProtocolLine, SystemSpec,
+    BOOTSTRAP_REASON, ClaimableType, ComponentSpec, EntityId, FactPayload, Kernel, ModuleSpec,
+    PresetCategory, ProtocolLine, SystemSpec,
 };
 
 /// The definition facts of the test catalogue, in loading order.
@@ -67,19 +67,41 @@ pub fn interface_type() -> String {
         .expect("the catalogue defines an interface type")
 }
 
-/// (vessel class, planned systems) of the first vessel class defined.
-pub fn vessel_class() -> (String, Vec<PlannedSystem>) {
+/// (vessel class, present categories) of the first vessel class defined.
+pub fn vessel_class() -> (String, Vec<String>) {
     definitions()
         .into_iter()
         .find_map(|p| match p {
             FactPayload::VesselClassDefined {
                 vessel_class,
-                planned_systems,
+                categories,
                 ..
-            } => Some((vessel_class, planned_systems)),
+            } => Some((vessel_class, categories)),
             _ => None,
         })
         .expect("the catalogue defines a vessel class")
+}
+
+/// Onboard systems of the first preset, grouped by category.
+fn preset_systems() -> Vec<PresetCategory> {
+    definitions()
+        .into_iter()
+        .find_map(|p| match p {
+            FactPayload::VesselPresetDefined { systems, .. } => Some(systems),
+            _ => None,
+        })
+        .expect("the catalogue defines a vessel preset")
+}
+
+/// Modules of the first preset.
+pub fn preset_modules() -> Vec<String> {
+    definitions()
+        .into_iter()
+        .find_map(|p| match p {
+            FactPayload::VesselPresetDefined { modules, .. } => Some(modules),
+            _ => None,
+        })
+        .expect("the catalogue defines a vessel preset")
 }
 
 /// (version, protocol) of the first robot model version defined.
@@ -101,35 +123,60 @@ fn initial_state_of(model: &str) -> String {
     definitions()
         .into_iter()
         .find_map(|p| match p {
-            FactPayload::VesselModuleDefined {
-                vessel_module,
+            FactPayload::VesselSystemDefined {
+                onboard_system,
                 initial_state,
                 ..
-            } if vessel_module == model => Some(initial_state),
+            } if onboard_system == model => Some(initial_state),
             _ => None,
         })
-        .expect("vessel module defined")
+        .expect("onboard system defined")
 }
 
-/// Systems of the first vessel class, as a creation fact carries them: one
-/// component per unit of each planned module. `next_id` supplies entity ids.
+fn module_state_of(model: &str) -> String {
+    definitions()
+        .into_iter()
+        .find_map(|p| match p {
+            FactPayload::VesselModuleDefined {
+                module,
+                initial_state,
+                ..
+            } if module == model => Some(initial_state),
+            _ => None,
+        })
+        .expect("module defined")
+}
+
+/// Systems of the first preset, as a creation fact carries them: one component per unit of
+/// each onboard system. `next_id` supplies entity ids.
 pub fn systems(mut next_id: impl FnMut() -> EntityId) -> Vec<SystemSpec> {
-    let (_, planned) = vessel_class();
-    planned
-        .iter()
-        .map(|line| SystemSpec {
+    preset_systems()
+        .into_iter()
+        .map(|group| SystemSpec {
             system: next_id(),
-            category: line.category.clone(),
-            components: line
-                .modules
+            category: group.category,
+            components: group
+                .onboard_systems
                 .iter()
-                .flat_map(|e| (0..e.quantity).map(move |_| e.vessel_module.clone()))
+                .flat_map(|item| (0..item.quantity).map(move |_| item.onboard_system.clone()))
                 .map(|model| ComponentSpec {
                     component: next_id(),
                     state: initial_state_of(&model),
-                    vessel_module: model,
+                    onboard_system: model,
                 })
                 .collect(),
+        })
+        .collect()
+}
+
+/// Modules of the first preset, as a creation fact carries them. `next_id` supplies entity ids.
+pub fn modules(mut next_id: impl FnMut() -> EntityId) -> Vec<ModuleSpec> {
+    preset_modules()
+        .into_iter()
+        .map(|model| ModuleSpec {
+            installed_module: next_id(),
+            state: module_state_of(&model),
+            module: model,
         })
         .collect()
 }

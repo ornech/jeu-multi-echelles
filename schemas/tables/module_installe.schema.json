@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "module_installe",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "etat": {
+      "type": "string",
+      "minLength": 1
+    },
+    "installer_module": {
+      "type": "string",
+      "minLength": 1
+    },
+    "equiper_vaisseau": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "id",
+    "installer_module",
+    "equiper_vaisseau"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "installer_module": "module",
+    "equiper_vaisseau": "vaisseau"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "etat"
+    }
+  ]
+}

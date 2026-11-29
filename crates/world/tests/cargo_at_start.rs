@@ -11,7 +11,7 @@ use world::{Cause, Layout, LoadError, Sources, load_sources, read_sources};
 /// The vessel `Aube` of the reference world, its hold and its propulsion system.
 const AUBE: EntityId = EntityId(5);
 const HOLD: u64 = 28;
-const THRUSTER: u64 = 20;
+const INFIRMARY: u64 = 29;
 const PROPULSION: u64 = 9;
 
 fn sources() -> Sources {
@@ -79,7 +79,7 @@ fn cg_t12_the_reference_world_holds_the_tank_and_four_empty_containers() {
         .flatten()
         .filter(|system| system.system == EntityId(PROPULSION))
         .flat_map(|system| &system.components)
-        .filter(|component| component.vessel_module == "fuel_tank")
+        .filter(|component| component.onboard_system == "fuel_tank")
         .count();
     assert_eq!(tanks, 1);
     let containers: Vec<EntityId> = kernel.containers_in(EntityId(HOLD)).collect();
@@ -108,22 +108,27 @@ fn assert_refused_at(s: &Sources, cause: Cause, sheet: &str, field: &str) {
 #[test]
 fn cg_t11_a_value_without_status_is_refused() {
     let mut s = sources();
-    rows(&mut s, "declarer")[0]
+    rows(&mut s, "declarer_module")[0]
         .as_object_mut()
         .expect("a row")
         .remove("statut");
     let cause = Cause::ValueWithoutStatusOrSource;
-    // The first value is that of the first sheet: the mass of `airlock_control`.
-    assert_refused_at(&s, cause, "modules/airlock_control.json", "statut");
+    // The first value is that of `hold.json`, by ascending property: its container capacity.
+    assert_refused_at(&s, cause, "modules/hold.json", "statut");
 }
 
 /// CG-T11: a decimal value.
 #[test]
 fn cg_t11_a_decimal_value_is_refused() {
     let mut s = sources();
-    rows(&mut s, "declarer")[0]["valeur"] = json!(15_000.5);
-    let sheet = "modules/airlock_control.json";
-    assert_refused_at(&s, Cause::SchemaViolation, sheet, "proprietes/mass");
+    rows(&mut s, "declarer_module")[0]["valeur"] = json!(15_000.5);
+    let sheet = "modules/hold.json";
+    assert_refused_at(
+        &s,
+        Cause::SchemaViolation,
+        sheet,
+        "proprietes/container_capacity",
+    );
 }
 
 /// CG-T11: a module that lacks a required property.
@@ -132,13 +137,13 @@ fn cg_t11_a_module_without_a_required_property_is_refused() {
     let mut s = sources();
     let at = position(
         &mut s,
-        "declarer",
-        &[("module_de_vaisseau", "antenna"), ("propriete", "mass")],
+        "declarer_module",
+        &[("module", "infirmary"), ("propriete", "mass")],
     );
-    rows(&mut s, "declarer").remove(at);
+    rows(&mut s, "declarer_module").remove(at);
     let cause = Cause::RequiredPropertyMissing;
     assert_eq!(cause.id(), "world.required_property_missing");
-    assert_refused_at(&s, cause, "modules/antenna.json", "id");
+    assert_refused_at(&s, cause, "modules/infirmary.json", "id");
 }
 
 /// CG-T11: an unknown aggregation.
@@ -153,7 +158,8 @@ fn cg_t11_an_unknown_aggregation_is_refused() {
 #[test]
 fn cg_t11_a_container_outside_a_hold_is_refused() {
     let mut s = sources();
-    rows(&mut s, "caisson")[0]["ranger"] = json!(THRUSTER);
+    // The infirmary of Aube is an installed module, but not a hold.
+    rows(&mut s, "caisson")[0]["ranger"] = json!(INFIRMARY);
     let error = refusal(&s);
     let Cause::Genesis(refused @ GenesisError::Submission { .. }) = &error.cause else {
         panic!("{error:?}");

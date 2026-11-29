@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, EntityId, Fact, FactPayload, Flight, Market, OrbitalPoint, Owner, Population,
-    RegionState, Replay, SystemSpec, TickDuration, VesselState,
+    Cargo, Credit, EntityId, Fact, FactPayload, Flight, Market, ModuleSpec, OrbitalPoint, Owner,
+    Population, RegionState, Replay, SystemSpec, TickDuration, VesselState,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -28,7 +28,8 @@ const COHORT_DECLARED: &str = "cohort.declared";
 const ACCOUNT_OPENED: &str = "credit.account.opened";
 const CHARACTER_CREATED: &str = "character.creation.completed";
 const VESSEL_CLASS_DEFINED: &str = "vessel.class.defined";
-const MODEL_DEFINED: &str = "vessel.module.defined";
+const SYSTEM_DEFINED: &str = "vessel.system.defined";
+const MODULE_DEFINED: &str = "vessel.module.defined";
 const PROPERTY_DEFINED: &str = "catalog.property.defined";
 const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
 const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
@@ -282,7 +283,7 @@ struct Declarations {
     /// Designation and unit of each property.
     properties: BTreeMap<String, (String, String)>,
     vessels: BTreeMap<i64, Registration>,
-    /// Vessel of each installed component.
+    /// Vessel of each installed system and module.
     components: BTreeMap<i64, i64>,
 }
 
@@ -294,6 +295,7 @@ struct Registration {
     flag: String,
     owner: i64,
     systems: Vec<SystemSpec>,
+    modules: Vec<ModuleSpec>,
 }
 
 /// The vessel a fact names.
@@ -325,6 +327,7 @@ impl Declarations {
                 name,
                 flag,
                 systems,
+                modules,
                 ..
             } = fact.payload()
             {
@@ -336,10 +339,19 @@ impl Declarations {
                     flag: flag.clone(),
                     owner: number(*owner),
                     systems: systems.clone(),
+                    modules: modules.clone(),
                 };
-                for module in systems.iter().flat_map(|system| &system.components) {
-                    let component = number(module.component);
-                    found.components.insert(component, number(*vessel));
+                for component in systems
+                    .iter()
+                    .flat_map(|system| &system.components)
+                    .map(|component| component.component)
+                {
+                    found.components.insert(number(component), number(*vessel));
+                }
+                for module in modules {
+                    found
+                        .components
+                        .insert(number(module.installed_module), number(*vessel));
                 }
                 found.vessels.insert(number(*vessel), registration);
             }
@@ -359,9 +371,14 @@ impl Declarations {
                     let id = text(fields, "vessel_class");
                     found.vessel_classes.insert(id, designation);
                 }
-                MODEL_DEFINED => {
+                SYSTEM_DEFINED => {
                     let designation = text(fields, "designation");
-                    let id = text(fields, "vessel_module");
+                    let id = text(fields, "onboard_system");
+                    found.models.insert(id, designation);
+                }
+                MODULE_DEFINED => {
+                    let designation = text(fields, "designation");
+                    let id = text(fields, "module");
                     found.models.insert(id, designation);
                 }
                 PROPERTY_DEFINED => {
@@ -446,10 +463,9 @@ fn vessel_point(
     };
     let time = i64::try_from(t_ms).expect("a time within the history");
     let mut caissons: Vec<Container> = registration
-        .systems
+        .modules
         .iter()
-        .flat_map(|system| &system.components)
-        .flat_map(|module| replay.containers_in(module.component))
+        .flat_map(|module| replay.containers_in(module.installed_module))
         .map(|container| {
             let content = replay
                 .cargo_container(container)
@@ -746,7 +762,7 @@ fn vessel_entry(
                     .iter()
                     .map(|module| Module {
                         id: number(module.component),
-                        modele: module.vessel_module.clone(),
+                        modele: module.onboard_system.clone(),
                         etat: module.state.clone(),
                     })
                     .collect(),

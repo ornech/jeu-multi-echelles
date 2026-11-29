@@ -119,21 +119,12 @@ pub(crate) fn cited_units(src: &Sources) -> impl Iterator<Item = (&str, &str, &V
 struct Crossed<'a> {
     /// The units expected of each cited value, by value identifier.
     units: BTreeMap<String, Vec<&'a Value>>,
-    /// The vessel class of each planned system, by planned system identifier.
-    planned: BTreeMap<String, &'a Value>,
-    /// The type of each vessel, by vessel identifier.
-    vessels: BTreeMap<String, &'a Value>,
 }
 
 impl<'a> Crossed<'a> {
     fn of(src: &'a Sources) -> Self {
         let tables = tables(src);
         let rows = |name: &str| tables.get(name).into_iter().flat_map(|t| &t.rows);
-        let by_id = |name: &str, column: &str| {
-            rows(name)
-                .map(|row| (row["id"].to_string(), &row[column]))
-                .collect()
-        };
         let mut units: BTreeMap<String, Vec<&Value>> = BTreeMap::new();
         for (table, column, unit) in cited_units(src) {
             for row in rows(table) {
@@ -142,11 +133,7 @@ impl<'a> Crossed<'a> {
                 }
             }
         }
-        Crossed {
-            units,
-            planned: by_id("systeme_prevu", "prevoir_systeme"),
-            vessels: by_id("vaisseau", "etre_de_classe"),
-        }
+        Crossed { units }
     }
 
     /// The column of `row` that contradicts another table, if any.
@@ -157,12 +144,6 @@ impl<'a> Crossed<'a> {
                 let expected = self.units.get(&row["id"].to_string())?;
                 let differs = expected.iter().any(|unit| **unit != row["unite"]);
                 differs.then_some("unite")
-            }
-            "systeme" => {
-                let planned = row["concretiser_systeme"].to_string();
-                let vessel = row["comprendre_systeme"].to_string();
-                let differs = self.planned.get(&planned)? != self.vessels.get(&vessel)?;
-                differs.then_some("concretiser_systeme")
             }
             _ => None,
         }

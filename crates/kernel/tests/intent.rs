@@ -63,6 +63,8 @@ fn world() -> Kernel {
             name: "Aube".to_string(),
             flag: "reference_flag".to_string(),
             systems,
+            categories: common::vessel_class().1,
+            modules: Vec::new(),
             reason: reason(),
         },
         FactPayload::CharacterCreationCompleted {

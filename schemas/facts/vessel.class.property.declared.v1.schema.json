@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/facts/vessel.module.property.declared.v1.schema.json",
-  "title": "vessel.module.property.declared",
-  "description": "The value a vessel module gives to a property.",
+  "$id": "schemas/facts/vessel.class.property.declared.v1.schema.json",
+  "title": "vessel.class.property.declared",
+  "description": "Value a vessel class gives to a property.",
   "x-kinds": [
     "world"
   ],
@@ -12,31 +12,30 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "vessel_module",
+    "vessel_class",
     "property",
     "value",
     "reason"
   ],
   "properties": {
-    "vessel_module": {
+    "vessel_class": {
       "type": "string",
       "minLength": 1,
-      "description": "Vessel module."
+      "description": "Class the value belongs to: identifier of a defined class."
     },
     "property": {
       "type": "string",
       "minLength": 1,
-      "description": "Property declared."
+      "description": "Property: identifier of a defined property."
     },
     "value": {
       "type": "integer",
-      "minimum": 1,
-      "description": "Value, in the unit of the property."
+      "minimum": 0
     },
     "reason": {
       "type": "string",
       "minLength": 1,
-      "description": "Creation reason."
+      "description": "Creation reason: identifier of a defined reason."
     }
   }
 }

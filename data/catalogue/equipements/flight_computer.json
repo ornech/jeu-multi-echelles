@@ -1,13 +1,17 @@
 {
-  "id": "airlock_control",
-  "designation": "vessel_module.airlock_control",
-  "categorie_de_systeme": "security",
+  "id": "flight_computer",
+  "designation": "onboard_system.flight_computer",
+  "sorte": "flight_computer",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",
   "provisoire": "calibrated_module_values",
   "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
   "proprietes": {
-    "mass": 1000
+    "mass": 500
+  },
+  "ecran": {
+    "nom": "navigation",
+    "designation": "screen.navigation"
   }
 }

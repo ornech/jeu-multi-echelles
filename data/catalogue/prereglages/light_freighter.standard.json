@@ -1,0 +1,49 @@
+{
+  "id": "light_freighter.standard",
+  "classe": "light_freighter",
+  "designation": "vessel_preset.light_freighter.standard",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "systemes": [
+    {
+      "systeme": "fusion_reactor",
+      "quantite": 1
+    },
+    {
+      "systeme": "thruster",
+      "quantite": 2
+    },
+    {
+      "systeme": "fuel_tank",
+      "quantite": 1
+    },
+    {
+      "systeme": "generator",
+      "quantite": 1
+    },
+    {
+      "systeme": "radiator",
+      "quantite": 1
+    },
+    {
+      "systeme": "recycler",
+      "quantite": 1
+    },
+    {
+      "systeme": "antenna",
+      "quantite": 1
+    },
+    {
+      "systeme": "flight_computer",
+      "quantite": 1
+    },
+    {
+      "systeme": "airlock_control",
+      "quantite": 1
+    }
+  ],
+  "modules": [
+    "hold",
+    "infirmary"
+  ]
+}

@@ -2542,9 +2542,9 @@ func _history_data() -> Dictionary:
 			_fact(14 * day + 3600000, "yyy.away.thing", 8),
 		],
 		"classes_vaisseau": [{"id": "zz_type", "designation": "zz.vessel_class"}],
-		"modules": [{"id": "zz_jet", "designation": "vessel_module.thruster"},
+		"modules": [{"id": "zz_jet", "designation": "onboard_system.thruster"},
 				{"id": "zz_tank", "designation": "zz.vessel_module.tank"},
-				{"id": "zz_hold", "designation": "zz.vessel_module.hold"}],
+				{"id": "zz_hold", "designation": "zz.module.hold"}],
 		"proprietes": [{"id": "zz_mass", "designation": "zz.property", "unite": "zz.unit"},
 				{"id": "zz_thrust", "designation": "property.thrust", "unite": "unit.newton"}],
 		"vaisseaux": [

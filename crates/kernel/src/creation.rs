@@ -5,7 +5,6 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
-use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use crate::cargo::Cargo;
@@ -50,10 +49,16 @@ pub enum CreationError {
     UnknownVesselClass,
     /// The robot cites a model version that is not defined.
     UnknownModelVersion,
-    /// A component cites a vessel module that is not defined.
-    UnknownVesselModule,
+    /// A component cites an onboard system that is not defined.
+    UnknownOnboardSystem,
+    /// An installed module cites a module that is not defined.
+    UnknownModule,
     /// The systems do not follow the recipe of the vessel class.
     RecipeMismatch,
+    /// A sort carries more components than its class offers slots.
+    SlotsExceeded,
+    /// More modules are installed than the class has module places.
+    PlacesExceeded,
     /// The holder already holds a logbook (MCD-22).
     HolderAlreadyHoldsLogbook,
     /// The vessel already holds an original (MCD-23).
@@ -399,7 +404,9 @@ pub(crate) fn validate(
             vessel_class,
             place,
             moored_at,
+            categories,
             systems,
+            modules,
             reason,
             ..
         } => {
@@ -417,7 +424,7 @@ pub(crate) fn validate(
             if entities.constituted.contains(place) {
                 return Err(CreationError::PlaceAlreadyConstituted);
             }
-            let planned = catalog
+            let class = catalog
                 .vessel_class(vessel_class)
                 .ok_or(CreationError::UnknownVesselClass)?;
             // Identifiers of the new entities: all distinct, none used.
@@ -434,31 +441,50 @@ pub(crate) fn validate(
                     return Err(CreationError::IdentifierTaken(id));
                 }
             }
-            // The systems follow the planned systems of the vessel class:
-            // categories in order; components unfolded model by model, each
-            // with its vessel module and the initial state of that model.
-            if systems.len() != planned.len() {
+            // The categories are those of the class, present ones, in their order.
+            if categories != &class.categories {
                 return Err(CreationError::RecipeMismatch);
             }
-            for (s, p) in systems.iter().zip(planned) {
-                let mut expected = Vec::new();
-                for item in &p.modules {
-                    let model = catalog
-                        .vessel_module(&item.vessel_module)
-                        .ok_or(CreationError::UnknownVesselModule)?;
-                    for _ in 0..item.quantity {
-                        expected.push((&item.vessel_module, &model.initial_state));
-                    }
-                }
-                let same = s.category == p.category
-                    && s.components.len() == expected.len()
-                    && s.components
-                        .iter()
-                        .zip(expected)
-                        .all(|(c, (m, st))| &c.vessel_module == m && &c.state == st);
-                if !same {
+            // Each component sits in the category of the sort of its onboard system and
+            // takes that system's initial state; each sort stays within its slots.
+            let mut per_sort: BTreeMap<&str, u32> = BTreeMap::new();
+            for s in systems {
+                if !class.categories.contains(&s.category) {
                     return Err(CreationError::RecipeMismatch);
                 }
+                for c in &s.components {
+                    let system = catalog
+                        .onboard_system(&c.onboard_system)
+                        .ok_or(CreationError::UnknownOnboardSystem)?;
+                    if c.state != system.initial_state {
+                        return Err(CreationError::RecipeMismatch);
+                    }
+                    let category = class
+                        .category_of(&system.sort)
+                        .ok_or(CreationError::SlotsExceeded)?;
+                    if category != s.category {
+                        return Err(CreationError::RecipeMismatch);
+                    }
+                    let total = per_sort.entry(system.sort.as_str()).or_default();
+                    *total = total.saturating_add(1);
+                }
+            }
+            for (sort, total) in per_sort {
+                if total > class.slots_of(sort) {
+                    return Err(CreationError::SlotsExceeded);
+                }
+            }
+            // Each module takes its initial state and occupies a module place.
+            for m in modules {
+                let module = catalog
+                    .module(&m.module)
+                    .ok_or(CreationError::UnknownModule)?;
+                if m.state != module.initial_state {
+                    return Err(CreationError::RecipeMismatch);
+                }
+            }
+            if u32::try_from(modules.len()).unwrap_or(u32::MAX) > class.module_places {
+                return Err(CreationError::PlacesExceeded);
             }
             Ok(())
         }

@@ -136,9 +136,10 @@ La base ne porte pas ces contrôles, ou les refuse sans dire où. Le chargeur le
 | Contrôle | Code | Désigne |
 | --- | --- | --- |
 | l'unité d'une valeur sourcée citée est celle de la colonne qui la cite | `world.constraint_violation` | la valeur, colonne `unite` |
-| un système concrétise un système prévu de la classe de son vaisseau | `world.constraint_violation` | le système, colonne `concretiser_systeme` |
 | pas deux lignes de même clé primaire composée | `world.duplicate_identifier` | la seconde ligne, première colonne de la clé |
 | aucun texte d'une ligne ne contient le caractère nul | `world.constraint_violation` | la ligne, la colonne |
+
+Un système concretise une catégorie présente dans la classe de son vaisseau : ce contrôle relève du noyau (`specs/noyau/classes-et-prereglages.md`, section 3.9, écart à la recette), plus du chargeur.
 
 Les unités attendues sont déclarées dans `tools/build_table_schemas.py`, qui les écrit dans les schémas de table. Les valeurs sont comparées à l'identique, sans conversion.
 
@@ -196,7 +197,7 @@ Ces règles portent sur des données pas encore chargées (choix de JF). La spé
 | QD-T09 | section 3.4 | Fichiers et base donnent les mêmes signalements. | métamorphique, avec base |
 | QD-T10 | section 3.4 | Les quatre émetteurs écrivent les codes sur la sortie d'erreur sans changer leur code de sortie. | exemple, avec base pour `world_db` |
 | QD-T11 | section 3.5 | Pour chacune des huit colonnes citantes, une valeur d'une autre unité est refusée. | négatif |
-| QD-T12 | section 3.5 | Un système concrétisant le système prévu d'une autre classe de vaisseau est refusé. | négatif |
+| QD-T12 | section 3.5 | Un système concrétisant une catégorie absente de la classe de son vaisseau est refusé par le noyau. | négatif |
 | QD-T13 | QD-I2 | Une ligne en double dans `etre_affirmable` ou `relier` est refusée par le chargeur avec sa position. | négatif |
 | QD-T14 | section 3.5 | Un texte contenant le caractère nul est refusé par le chargeur avec sa ligne et sa colonne. | négatif |
 | QD-T15 | section 3.6 | Paramètres de temps sans statut, sans source ou au statut inconnu : refusés. | négatif |

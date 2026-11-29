@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "$defs": {
+    "texte": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entier": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valeur_corrigee": {
+      "type": "object",
+      "properties": {
+        "valeur": {
+          "$ref": "#/$defs/entier"
+        },
+        "statut": {
+          "$ref": "#/$defs/texte"
+        },
+        "source": {
+          "$ref": "#/$defs/texte"
+        },
+        "provisoire": {
+          "$ref": "#/$defs/texte"
+        },
+        "remplace_par": {
+          "$ref": "#/$defs/texte"
+        }
+      },
+      "required": [
+        "valeur"
+      ],
+      "dependentRequired": {
+        "statut": [
+          "source"
+        ],
+        "source": [
+          "statut"
+        ],
+        "provisoire": [
+          "remplace_par"
+        ],
+        "remplace_par": [
+          "provisoire"
+        ]
+      },
+      "additionalProperties": false
+    },
+    "ecran": {
+      "type": "object",
+      "properties": {
+        "nom": {
+          "$ref": "#/$defs/texte"
+        },
+        "designation": {
+          "$ref": "#/$defs/texte"
+        }
+      },
+      "required": [
+        "nom",
+        "designation"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "dependentRequired": {
+    "provisoire": [
+      "remplace_par"
+    ],
+    "remplace_par": [
+      "provisoire"
+    ]
+  },
+  "additionalProperties": false,
+  "title": "Fiche de préréglage",
+  "description": "Un préréglage (configuration de départ d'une classe), data/catalogue/prereglages/<id>.json (specs/noyau/classes-et-prereglages.md). Écrit à la main.",
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/texte"
+    },
+    "designation": {
+      "$ref": "#/$defs/texte"
+    },
+    "classe": {
+      "$ref": "#/$defs/texte"
+    },
+    "systemes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "systeme": {
+            "$ref": "#/$defs/texte"
+          },
+          "quantite": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "statut": {
+            "$ref": "#/$defs/texte"
+          },
+          "source": {
+            "$ref": "#/$defs/texte"
+          },
+          "provisoire": {
+            "$ref": "#/$defs/texte"
+          },
+          "remplace_par": {
+            "$ref": "#/$defs/texte"
+          }
+        },
+        "required": [
+          "systeme",
+          "quantite"
+        ],
+        "dependentRequired": {
+          "statut": [
+            "source"
+          ],
+          "source": [
+            "statut"
+          ],
+          "provisoire": [
+            "remplace_par"
+          ],
+          "remplace_par": [
+            "provisoire"
+          ]
+        },
+        "additionalProperties": false
+      }
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/texte"
+      }
+    },
+    "statut": {
+      "$ref": "#/$defs/texte"
+    },
+    "source": {
+      "$ref": "#/$defs/texte"
+    },
+    "provisoire": {
+      "$ref": "#/$defs/texte"
+    },
+    "remplace_par": {
+      "$ref": "#/$defs/texte"
+    }
+  },
+  "required": [
+    "id",
+    "classe",
+    "designation",
+    "systemes",
+    "modules"
+  ],
+  "dependentRequired": {
+    "provisoire": [
+      "remplace_par"
+    ],
+    "remplace_par": [
+      "provisoire"
+    ]
+  }
+}

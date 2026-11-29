@@ -1,10 +1,14 @@
-% Vue 2b : type, systèmes, composants, alarmes, trajectoire.
+% Vue 2b : type, systèmes, composants, modules installés, alarmes, trajectoire.
 % Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Modification 2026-11-29 : un composant installe un système embarqué ; un module installé occupe une place de
+% module (docs/decisions/2026-11-29-module-et-systeme-embarque.md).
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Contraintes et notes :
 %  - un composant est dans un système ou déposé dans un lieu, exactement l'un des deux ;
-%  - un seul état par composant (l'état réel) ; ce qu'en sait un personnage est une croyance (modèle des connaissances) ;
-%  - segment de trajectoire : paramètres seuls ; lieux de départ et d'arrivée dans les faits de mouvement ; destination annoncée = pièce « plan de vol » (vue 4) ;
+%  - un composant installe un système embarqué ; un module installé est une entité à part, rattachée à un vaisseau ;
+%  - un système réel cite la catégorie de sa classe qu'il concrétise ;
+%  - un seul état par composant et par module installé (l'état réel) ; ce qu'en sait un personnage est une croyance ;
+%  - segment de trajectoire : paramètres seuls ; lieux de départ et d'arrivée dans les faits de mouvement ;
 %  - plus tard : consommables, pièces détachées, MEL.
 
 SEGMENT_TRAJECTOIRE: id segment, tick de début, état cinématique, manœuvre
@@ -13,15 +17,18 @@ VAISSEAU: id vaisseau
 COMPRENDRE_SYSTÈME, 11 SYSTÈME, 1N VAISSEAU
 :
 :
-
-:
 CLASSE_DE_VAISSEAU: id classe de vaisseau
 ÊTRE_DE_CLASSE, 11 VAISSEAU, 0N CLASSE_DE_VAISSEAU
 SYSTÈME: id système
+CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N CATÉGORIE_DE_SYSTÈME
 INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME
+CATÉGORIE_DE_SYSTÈME: id catégorie de système
 LIEU: id lieu
 
-:
+MODULE_INSTALLÉ: id module installé, état
+ÉQUIPER_VAISSEAU, 11 MODULE_INSTALLÉ, 0N VAISSEAU
+INSTALLER_MODULE, 11 MODULE_INSTALLÉ, 0N MODULE
+MODULE: id module
 :
 :
 :

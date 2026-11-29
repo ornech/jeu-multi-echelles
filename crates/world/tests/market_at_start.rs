@@ -99,11 +99,13 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "retention.kind.defined",
         ]
     );
-    // The catalogue: definitions, among them the values of the module properties.
+    // The catalogue: definitions, among them the values a vessel class declares.
     assert!(
         families[..start]
             .iter()
-            .all(|t| t.ends_with(".defined") || *t == "vessel.module.property.declared")
+            .all(|t| t.ends_with(".defined") || *t == "vessel.class.property.declared"),
+        "{:?}",
+        &families[..start]
     );
     assert_eq!(families[start + 16], "place.creation.completed");
     assert_eq!(

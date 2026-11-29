@@ -1,22 +1,31 @@
-//! Catalogue sheets (`specs/noyau/fiches-de-catalogue.md`, section 5): one file per vessel
-//! module and per vessel class. Each test alters a private copy of the catalogue.
+//! Catalogue sheets (`specs/noyau/fiches-de-catalogue.md`, section 5): one file per module, per
+//! onboard system, per vessel class and per preset. Each test alters a private copy of the
+//! catalogue.
 
 use std::path::{Path, PathBuf};
 
+use kernel::DefinitionError;
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, load, load_sources, read_sources};
 
-const SHEET_TABLES: [&str; 5] = [
-    "module_de_vaisseau",
-    "declarer",
+const SHEET_TABLES: [&str; 11] = [
+    "module",
+    "systeme_embarque",
+    "declarer_module",
+    "declarer_systeme",
     "classe_de_vaisseau",
-    "systeme_prevu",
-    "emporter",
+    "classer",
+    "offrir",
+    "declarer_classe",
+    "prereglage",
+    "emporter_systeme",
+    "emporter_module",
 ];
 
 const HOLD: &str = "modules/hold.json";
-const THRUSTER: &str = "modules/thruster.json";
-const FREIGHTER: &str = "classes-de-vaisseau/light_freighter.json";
+const THRUSTER: &str = "equipements/thruster.json";
+const FREIGHTER: &str = "vaisseaux/light_freighter.json";
+const PRESET: &str = "prereglages/light_freighter.standard.json";
 
 fn repository() -> Layout {
     Layout::under(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
@@ -87,16 +96,6 @@ fn refusal(layout: &Layout) -> LoadError {
     }
 }
 
-/// The refusal names the sheet and the field, never a row of a table.
-fn assert_refused(layout: &Layout, cause: Cause, file: &str, field: &str) {
-    let error = refusal(layout);
-    assert_eq!(error.cause, cause, "{error:?}");
-    let at = error.location.expect("a location");
-    assert!(at.file.ends_with(file), "{} vs {file}", at.file);
-    assert_eq!(at.line, None, "{}", at.file);
-    assert_eq!(at.column.as_deref(), Some(field), "{}", at.file);
-}
-
 /// A fresh copy altered by one change is refused with `cause` at `field`.
 fn refused_change(
     name: &str,
@@ -107,7 +106,15 @@ fn refused_change(
 ) {
     let layout = copy_of_catalogue(name, false);
     alter(&layout, file, change);
-    assert_refused(&layout, cause, file, field);
+    let error = match load("r1", &layout) {
+        Err(error) => error,
+        Ok(_) => panic!("{name}: the data is accepted"),
+    };
+    assert_eq!(error.cause, cause, "{name}: {error:?}");
+    let at = error.location.expect("a location");
+    assert!(at.file.ends_with(file), "{name}: {} vs {file}", at.file);
+    assert_eq!(at.line, None, "{name}: {}", at.file);
+    assert_eq!(at.column.as_deref(), Some(field), "{name}: {}", at.file);
 }
 
 fn rows<'a>(sources: &'a Sources, table: &str) -> &'a [Value] {
@@ -128,12 +135,14 @@ fn row<'a>(sources: &'a Sources, table: &str, matching: &[(&str, &str)]) -> &'a 
         .expect("the row")
 }
 
-fn declared<'a>(sources: &'a Sources, module: &str, property: &str) -> &'a Value {
-    row(
-        sources,
-        "declarer",
-        &[("module_de_vaisseau", module), ("propriete", property)],
-    )
+fn declared<'a>(
+    sources: &'a Sources,
+    table: &str,
+    column: &str,
+    id: &str,
+    property: &str,
+) -> &'a Value {
+    row(sources, table, &[(column, id), ("propriete", property)])
 }
 
 // FC-T02 (FC-I2, section 3.4): a value carries the mentions of its sheet.
@@ -142,11 +151,17 @@ fn fc_t02_a_value_inherits_the_mentions_of_its_sheet() {
     let layout = copy_of_catalogue("inherited", false);
     let head = sheet(&layout, HOLD);
     let sources = read_sources(&layout).expect("sheets");
-    let slots = declared(&sources, "hold", "container_slots");
+    let capacity = declared(
+        &sources,
+        "declarer_module",
+        "module",
+        "hold",
+        "container_capacity",
+    );
     for mention in ["statut", "source", "provisoire", "remplace_par"] {
-        assert_eq!(slots[mention], head[mention], "{mention}");
+        assert_eq!(capacity[mention], head[mention], "{mention}");
     }
-    let mass = declared(&sources, "hold", "mass");
+    let mass = declared(&sources, "declarer_module", "module", "hold", "mass");
     let written = &head["proprietes"]["mass"];
     assert_eq!(mass["valeur"], written["valeur"]);
     assert_eq!(mass["provisoire"], written["provisoire"]);
@@ -160,27 +175,39 @@ fn fc_t02_a_value_inherits_the_mentions_of_its_sheet() {
 fn fc_t02_a_correction_replaces_the_written_pair_only() {
     let layout = copy_of_catalogue("corrected", false);
     alter(&layout, HOLD, |hold| {
-        hold["proprietes"]["container_slots"] =
+        hold["proprietes"]["container_capacity"] =
             json!({"valeur": 4, "statut": "PROJECTION", "source": "another"});
     });
-    alter(&layout, FREIGHTER, |class| {
-        class["modules"][1]["statut"] = json!("CHOIX FICTIF");
-        class["modules"][1]["source"] = json!("a choice");
+    alter(&layout, PRESET, |preset| {
+        preset["systemes"][1]["statut"] = json!("CHOIX FICTIF");
+        preset["systemes"][1]["source"] = json!("a choice");
     });
     let sources = read_sources(&layout).expect("sheets");
     let head = sheet(&layout, HOLD);
-    let slots = declared(&sources, "hold", "container_slots");
-    assert_eq!(slots["statut"], "PROJECTION");
-    assert_eq!(slots["source"], "another");
-    assert_eq!(slots["provisoire"], head["provisoire"]);
-    assert_eq!(slots["remplace_par"], head["remplace_par"]);
-    let carried =
-        |module: &str| row(&sources, "emporter", &[("module_de_vaisseau", module)]).clone();
+    let capacity = declared(
+        &sources,
+        "declarer_module",
+        "module",
+        "hold",
+        "container_capacity",
+    );
+    assert_eq!(capacity["statut"], "PROJECTION");
+    assert_eq!(capacity["source"], "another");
+    assert_eq!(capacity["provisoire"], head["provisoire"]);
+    assert_eq!(capacity["remplace_par"], head["remplace_par"]);
+    let carried = |system: &str| {
+        row(
+            &sources,
+            "emporter_systeme",
+            &[("systeme_embarque", system)],
+        )
+        .clone()
+    };
     assert_eq!(carried("thruster")["statut"], "CHOIX FICTIF");
     assert_eq!(carried("thruster")["source"], "a choice");
     assert_eq!(
-        carried("hold")["statut"],
-        sheet(&layout, FREIGHTER)["statut"]
+        carried("fusion_reactor")["statut"],
+        sheet(&layout, PRESET)["statut"]
     );
     load_sources("r1", &sources).expect("the sheets load");
 }
@@ -188,7 +215,7 @@ fn fc_t02_a_correction_replaces_the_written_pair_only() {
 // FC-T03 (FC-I2): a sheet without status or source is refused.
 #[test]
 fn fc_t03_a_sheet_without_status_or_source_is_refused() {
-    for (index, file) in [HOLD, FREIGHTER].into_iter().enumerate() {
+    for (index, file) in [HOLD, THRUSTER, FREIGHTER, PRESET].into_iter().enumerate() {
         for mention in ["statut", "source"] {
             refused_change(
                 &format!("unsourced_{index}_{mention}"),
@@ -215,7 +242,17 @@ fn fc_t04_an_incomplete_pair_is_refused() {
     refused_change(
         "class_pair",
         FREIGHTER,
-        |class| class["provisoire"] = json!("something"),
+        |class| {
+            class["provisoire"] = json!("something");
+            remove(class, "remplace_par");
+        },
+        violation(),
+        "remplace_par",
+    );
+    refused_change(
+        "preset_pair",
+        PRESET,
+        |preset| preset["provisoire"] = json!("something"),
         violation(),
         "remplace_par",
     );
@@ -228,10 +265,10 @@ fn fc_t04_an_incomplete_pair_is_refused() {
     );
     refused_change(
         "line_pair",
-        FREIGHTER,
-        |class| class["modules"][1]["source"] = json!("another"),
+        PRESET,
+        |preset| preset["systemes"][1]["source"] = json!("another"),
         violation(),
-        "modules/1/statut",
+        "systemes/1/statut",
     );
 }
 
@@ -239,7 +276,7 @@ fn fc_t04_an_incomplete_pair_is_refused() {
 #[test]
 fn fc_t05_a_file_name_other_than_the_identifier_is_refused() {
     assert_eq!(Cause::SheetNameMismatch.id(), "world.sheet_name_mismatch");
-    for (index, file) in [HOLD, FREIGHTER].into_iter().enumerate() {
+    for (index, file) in [HOLD, FREIGHTER, PRESET].into_iter().enumerate() {
         refused_change(
             &format!("renamed_{index}"),
             file,
@@ -263,10 +300,10 @@ fn fc_t05_a_sheet_that_breaks_its_schema_is_refused() {
     );
     refused_change(
         "unknown_line_field",
-        FREIGHTER,
-        |class| class["modules"][0]["colour"] = json!("red"),
+        PRESET,
+        |preset| preset["systemes"][0]["colour"] = json!("red"),
         violation(),
-        "modules/0/colour",
+        "systemes/0/colour",
     );
     refused_change(
         "missing_field",
@@ -291,10 +328,10 @@ fn fc_t05_a_sheet_that_breaks_its_schema_is_refused() {
     );
     refused_change(
         "decimal_quantity",
-        FREIGHTER,
-        |class| class["modules"][0]["quantite"] = json!(1.5),
+        PRESET,
+        |preset| preset["systemes"][0]["quantite"] = json!(1.5),
         violation(),
-        "modules/0/quantite",
+        "systemes/0/quantite",
     );
 }
 
@@ -308,37 +345,44 @@ fn fc_t05_a_sheet_that_is_not_json_is_refused() {
     assert!(error.location.expect("a location").file.ends_with(HOLD));
 }
 
-// FC-T06 (section 3.3): a module goes in the system of its category.
+// FC-T06 (section 3.3): a slot of an unknown sort, and a preset citing an unknown system.
 #[test]
-fn fc_t06_a_module_outside_the_systems_of_its_class_is_refused() {
+fn fc_t06_a_slot_of_an_unknown_sort_is_refused() {
     refused_change(
-        "outside",
+        "unknown_sort",
         FREIGHTER,
         |class| {
-            let systems = class["systemes"].as_array_mut().expect("systems");
-            systems.retain(|category| category != "cargo");
+            let slots = class["emplacements"].as_object_mut().expect("slots");
+            slots.insert("warp_core".to_string(), json!(1));
         },
-        Cause::CategoryMismatch,
-        "modules/9/module",
+        Cause::DanglingReference,
+        "emplacements/warp_core",
+    );
+    refused_change(
+        "unknown_system",
+        PRESET,
+        |preset| preset["systemes"][0]["systeme"] = json!("warp_core"),
+        Cause::DanglingReference,
+        "systemes/0/systeme",
     );
 }
 
-// FC-T06 (CV3): at most one system per category, and one line per module.
+// FC-T06 (CV3): one line per system, one line per module.
 #[test]
 fn fc_t06_a_system_or_a_module_cited_twice_is_refused() {
     refused_change(
         "system_twice",
-        FREIGHTER,
-        |class| class["systemes"][1] = json!("propulsion"),
+        PRESET,
+        |preset| preset["systemes"][1]["systeme"] = json!("fusion_reactor"),
         Cause::DuplicateIdentifier,
-        "systemes/1",
+        "systemes/1/systeme",
     );
     refused_change(
         "module_twice",
-        FREIGHTER,
-        |class| class["modules"][1]["module"] = json!("fusion_reactor"),
+        PRESET,
+        |preset| preset["modules"][1] = json!("hold"),
         Cause::DuplicateIdentifier,
-        "modules/1/module",
+        "modules/1",
     );
 }
 
@@ -347,10 +391,10 @@ fn fc_t06_a_system_or_a_module_cited_twice_is_refused() {
 fn the_other_refusals_name_the_sheet_and_the_field() {
     refused_change(
         "unknown_module",
-        FREIGHTER,
-        |class| class["modules"][1]["module"] = json!("warp_drive"),
+        PRESET,
+        |preset| preset["modules"][1] = json!("warp_drive"),
         Cause::DanglingReference,
-        "modules/1/module",
+        "modules/1",
     );
     refused_change(
         "unknown_property",
@@ -361,13 +405,13 @@ fn the_other_refusals_name_the_sheet_and_the_field() {
     );
     refused_change(
         "unknown_line_status",
-        FREIGHTER,
-        |class| {
-            class["modules"][1]["statut"] = json!("GUESS");
-            class["modules"][1]["source"] = json!("none");
+        PRESET,
+        |preset| {
+            preset["systemes"][1]["statut"] = json!("GUESS");
+            preset["systemes"][1]["source"] = json!("none");
         },
         Cause::ConstraintViolation,
-        "modules/1/statut",
+        "systemes/1/statut",
     );
     refused_change(
         "unknown_status",
@@ -421,18 +465,18 @@ fn fc_t08_sheets_and_properties_come_in_ascending_order() {
     variant["id"] = json!("hold-b");
     write(&layout, "modules/hold-b.json", &variant);
     let sources = read_sources(&layout).expect("sheets");
-    let ids: Vec<&str> = rows(&sources, "module_de_vaisseau")
+    let ids: Vec<&str> = rows(&sources, "module")
         .iter()
         .map(|row| row["id"].as_str().expect("an identifier"))
         .collect();
     let mut sorted = ids.clone();
     sorted.sort_unstable();
     assert_eq!(ids, sorted);
-    let values: Vec<(&str, &str)> = rows(&sources, "declarer")
+    let values: Vec<(&str, &str)> = rows(&sources, "declarer_module")
         .iter()
         .map(|row| {
             let text = |column: &str| row[column].as_str().expect("a text");
-            (text("module_de_vaisseau"), text("propriete"))
+            (text("module"), text("propriete"))
         })
         .collect();
     let mut sorted = values.clone();
@@ -444,7 +488,7 @@ fn fc_t08_sheets_and_properties_come_in_ascending_order() {
 #[test]
 fn absent_sheet_directories_are_an_empty_catalogue() {
     let layout = copy_of_catalogue("empty", false);
-    for directory in ["modules", "classes-de-vaisseau"] {
+    for directory in ["modules", "equipements", "vaisseaux", "prereglages"] {
         std::fs::remove_dir_all(layout.catalogue.join(directory)).expect("removed");
     }
     let sources = read_sources(&layout).expect("an empty catalogue");
@@ -454,17 +498,118 @@ fn absent_sheet_directories_are_an_empty_catalogue() {
     assert_eq!(refusal(&layout).cause, Cause::DanglingReference);
 }
 
-// Section 6: a class without module, a module no class carries, a file that is not a sheet.
+// Section 6: a class without preset, a module no preset carries, a file that is not a sheet.
 #[test]
-fn an_empty_class_an_unused_module_and_another_file_are_accepted() {
+fn an_unused_class_an_unused_module_and_another_file_are_accepted() {
     let layout = copy_of_catalogue("accepted", false);
     let mut unused = sheet(&layout, HOLD);
     unused["id"] = json!("spare_hold");
     write(&layout, "modules/spare_hold.json", &unused);
-    let mut empty = sheet(&layout, FREIGHTER);
-    empty["id"] = json!("empty_hull");
-    empty["modules"] = json!([]);
-    write(&layout, "classes-de-vaisseau/empty_hull.json", &empty);
+    let mut spare = sheet(&layout, FREIGHTER);
+    spare["id"] = json!("spare_class");
+    write(&layout, "vaisseaux/spare_class.json", &spare);
     std::fs::write(layout.catalogue.join("modules/notes.md"), "notes").expect("written");
     load("r1", &layout).expect("accepted");
+}
+
+/// A fresh copy altered by one change is refused with `cause`, and the refusal names `file`.
+fn refused_cause(name: &str, file: &str, change: impl FnOnce(&mut Value), cause: Cause) {
+    let layout = copy_of_catalogue(name, false);
+    alter(&layout, file, change);
+    let error = refusal(&layout);
+    assert_eq!(error.cause, cause, "{name}: {error:?}");
+    let at = error.location.expect("a location");
+    assert!(at.file.ends_with(file), "{name}: {}", at.file);
+}
+
+/// A fresh copy altered by one change is refused by the kernel with `cause`.
+fn refused_definition(
+    name: &str,
+    file: &str,
+    change: impl FnOnce(&mut Value),
+    cause: DefinitionError,
+) {
+    let layout = copy_of_catalogue(name, false);
+    alter(&layout, file, change);
+    let error = refusal(&layout);
+    match &error.cause {
+        Cause::Genesis(kernel::GenesisError::Definition { cause: found, .. }) => {
+            assert_eq!(*found, cause, "{name}");
+        }
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+// CP-T03 (CP-I2, section 3.9): a preset beyond the slots, a preset of an absent category, and
+// an offered sort of an absent category are refused, each with its code.
+#[test]
+fn cp_t03_a_preset_or_a_slot_outside_its_class_is_refused() {
+    refused_definition(
+        "preset_beyond_slots",
+        PRESET,
+        |preset| preset["systemes"][1]["quantite"] = json!(5),
+        DefinitionError::PresetSlotsExceeded,
+    );
+    refused_definition(
+        "preset_absent_category",
+        FREIGHTER,
+        |class| {
+            class["categories"]["security"] = json!(false);
+            class["emplacements"]
+                .as_object_mut()
+                .expect("slots")
+                .remove("airlock_control");
+        },
+        DefinitionError::PresetCategoryAbsent,
+    );
+    refused_definition(
+        "slot_absent_category",
+        FREIGHTER,
+        |class| class["categories"]["security"] = json!(false),
+        DefinitionError::CategoryAbsent,
+    );
+}
+
+// CP-T04 (section 3.4): a class sheet missing a field or a category, or with a number out of
+// bounds, is refused.
+#[test]
+fn cp_t04_a_class_sheet_outside_its_form_is_refused() {
+    refused_change(
+        "class_no_description",
+        FREIGHTER,
+        |class| remove(class, "description"),
+        Cause::SchemaViolation,
+        "description",
+    );
+    refused_change(
+        "class_no_mass",
+        FREIGHTER,
+        |class| remove(class, "masse_a_vide_kg"),
+        Cause::SchemaViolation,
+        "masse_a_vide_kg",
+    );
+    refused_change(
+        "class_no_category",
+        FREIGHTER,
+        |class| {
+            class["categories"]
+                .as_object_mut()
+                .expect("categories")
+                .remove("security");
+        },
+        Cause::SchemaViolation,
+        "categories",
+    );
+    refused_cause(
+        "class_zero_length",
+        FREIGHTER,
+        |class| class["dimensions_m"]["longueur"] = json!(0),
+        Cause::ConstraintViolation,
+    );
+    refused_cause(
+        "class_crew_inverted",
+        FREIGHTER,
+        |class| class["informations"]["equipage"]["minimum"] = json!(5),
+        Cause::ConstraintViolation,
+    );
 }

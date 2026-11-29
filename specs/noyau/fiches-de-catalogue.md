@@ -1,10 +1,10 @@
 # Composant : fiches de catalogue, « module de vaisseau » et « classe de vaisseau »
 
-- Statut : validée par JF le 2026-11-29 (questions fermées), amendement « classe de vaisseau » compris ; étapes 1 et 2 codées
+- Statut : validée par JF le 2026-11-29 (questions fermées), amendement « classe de vaisseau » compris ; étapes 1 et 2 codées. Révisée le 2026-11-29 sous la décision `docs/decisions/2026-11-29-module-et-systeme-embarque.md` : « module de vaisseau » devient « système embarqué », et « module » désigne un espace installé. Les sections 3.2 et 3.3 sont remplacées par `specs/noyau/classes-et-prereglages.md`, sections 3.2 à 3.5 ; à valider par JF.
 - Date : 2026-11-29
 - Porte visée : G3 (préalable à la spécification des installations de bord)
-- Décisions servies : `docs/decisions/2026-11-29-fiches-de-modules.md` ; `docs/decisions/2026-11-29-classe-de-vaisseau.md`
-- Modifiée par : `specs/noyau/classes-et-prereglages.md` (sections 3.1 à 3.3 ; s'applique après les deux étapes de la section 3.9)
+- Décisions servies : `docs/decisions/2026-11-29-fiches-de-modules.md` ; `docs/decisions/2026-11-29-classe-de-vaisseau.md` ; `docs/decisions/2026-11-29-module-et-systeme-embarque.md`
+- Modifiée par : `specs/noyau/classes-et-prereglages.md` (sections 3.1 à 3.5 ; s'applique après les deux étapes de la section 3.9)
 - Suppose : `specs/noyau/catalogue-du-monde.md`, `specs/noyau/controles-des-donnees-du-monde.md`, `specs/noyau/stockage-du-monde-postgresql.md`, `specs/noyau/cargaison.md`
 
 ## 1. Objet
@@ -148,7 +148,7 @@ Les tables ne changent pas de forme. Les empreintes de l'import couvrent les fic
 | champ et identifiants `vessel_type`, `VesselType…` | `vessel_class`, `VesselClass…` |
 | clés de libellé `vessel_type.<id>` | `vessel_class.<id>` |
 
-Les nouveaux types de faits restent en version 1 et les anciens schémas sont supprimés, sans convertisseur : aucun monde sauvegardé n'est à conserver (JF, 2026-11-29). Les bases d'essai sont recréées. Les décisions datées ne sont pas réécrites. Les autres « types » (d'interface, de fait, affirmable) ne changent pas.
+Les nouveaux types de faits restent en version 1 et les anciens schémas sont supprimés, sans convertisseur : aucun monde sauvegardé n'est à conserver (JF, 2026-11-29). Les bases d'essai sont recréées. Le corpus `data/facts_before_rename.jsonl` et son test FC-T11 disparaissent avec lui : le modèle change de forme (`specs/noyau/classes-et-prereglages.md`, section 3.8). Les décisions datées ne sont pas réécrites. Les autres « types » (d'interface, de fait, affirmable) ne changent pas.
 
 ### 3.9 Ordre du travail
 
@@ -179,7 +179,7 @@ Les spécifications citées en tête, `specs/noyau/catalogue-des-vaisseaux.md` e
 | FC-T08 | FC-I4, 3.5 | Deux chargements donnent les mêmes octets, quel que soit l'ordre de création des fichiers. | propriété |
 | FC-T09 | FC-I5 | Une fiche modifiée, ajoutée ou retirée change la comparaison des empreintes. | exemple |
 | FC-T10 | 3.7 | Le chargement depuis les fiches et depuis la base importée donne le même FactLog. | métamorphique, avec base |
-| FC-T11 | FC-I3, 3.8 | Après le renommage, les faits sont ceux d'avant, le tableau de la section 3.8 appliqué. | métamorphique |
+| FC-T11 | FC-I3, 3.8 | Retiré le 2026-11-29 : le modèle change de forme (`specs/noyau/classes-et-prereglages.md`, section 3.8) ; aucun corpus de faits antérieur n'est conservé. | — |
 | FC-T12 | 3.8 | Aucun ancien nom ne subsiste dans le code, les données, les schémas, le MCD et les scénarios. | porte |
 | FC-T13 | 3.8 | Les scénarios existants passent avec le seul terme remplacé. | porte |
 

@@ -63,7 +63,7 @@ Provisoires, marquées **[fiction R5]** : elles reprennent la recette qu'avait `
 
 ## 6. Ordre de chargement et garde
 
-1. Faits de définition (le motif `bootstrap` d'abord), dans l'ordre : motifs, types d'interface, catégories et types affirmables, modules de vaisseau, classes de vaisseau, modèles de robot, versions de robot.
+1. Faits de définition (le motif `bootstrap` d'abord), dans l'ordre : motifs, types d'interface, catégories et types affirmables, propriétés, modules, systèmes embarqués, classes de vaisseau et leurs valeurs, préréglages, modèles de robot, versions de robot.
 2. Faits de création (`specs/noyau/monde-de-reference.md`).
 
 Un fait de création qui cite une définition absente est rejeté. `from_genesis` refuse aussi un fait de création dont le motif n'est pas marqué `admis en genèse` dans son fait de définition (`GenesisError::ReasonNotAdmitted`) : `fresh_start` n'est jamais admis, `bootstrap` ne sert qu'aux définitions. La liste des motifs admis est une donnée (`data/catalogue/motif_de_creation.json`), jamais du code. Les fonctions d'écriture `record_creation` et `record_definition` ne sont pas publiques ; un test de garde (`crates/kernel/tests/write_guard.rs`) interdit toute fonction publique qui écrit un fait du monde hors `from_genesis` et `submit_intent`. Le test de garde interdit les identifiants de catalogue littéraux dans `crates/kernel/src`, hors tests.

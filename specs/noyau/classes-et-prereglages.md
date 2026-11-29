@@ -1,16 +1,22 @@
-# Composant : fiches de classe, préréglages de vaisseau et emplacements de module
+# Composant : fiches de classe, préréglages, systèmes embarqués, modules et emplacements
 
-- Statut : validée par JF le 2026-11-29 (questions fermées)
+- Statut : validée par JF le 2026-11-29 (questions fermées) ; révise le vocabulaire sous la décision `docs/decisions/2026-11-29-module-et-systeme-embarque.md` (acceptée)
 - Date : 2026-11-29
 - Porte visée : G3 (préalable à la spécification des installations de bord)
-- Décisions servies : `docs/decisions/2026-11-29-prereglages-et-emplacements.md` (acceptée)
+- Décisions servies : `docs/decisions/2026-11-29-module-et-systeme-embarque.md` (acceptée), `docs/decisions/2026-11-29-prereglages-et-emplacements.md` (acceptée, modifiée)
 - Suppose : `specs/noyau/fiches-de-catalogue.md` (étapes 1 et 2 faites), `specs/noyau/cargaison.md`, `specs/noyau/catalogue-du-monde.md`, `specs/noyau/stockage-du-monde-postgresql.md`
 
 ## 1. Objet
 
-Une classe de vaisseau se décrit en entier dans sa fiche. Elle admet plusieurs préréglages, qui sont des configurations de modules ; chaque vaisseau liste les siens dans la limite des emplacements de sa classe. Les caractéristiques d'un vaisseau viennent de sa classe (coque, soute) et de ses modules (performances).
+Une classe de vaisseau se décrit en entier dans sa fiche. Elle admet plusieurs préréglages. Chaque vaisseau du monde liste ses **systèmes embarqués** et ses **modules**, dans la limite des emplacements et des places de sa classe.
 
-Hors périmètre : changement de module en cours de jeu, achat d'un vaisseau, places d'installation, écrans et MFD, caractéristiques d'un capteur ou d'une arme, désignation du vaisseau d'un joueur.
+Vocabulaire (décision `2026-11-29-module-et-systeme-embarque.md`) :
+
+- **système embarqué** : équipement fonctionnel interchangeable, rangé par catégorie et compté par emplacement (réacteur de fusion, propulseur, radar, transpondeur, liaison de données).
+- **module** : espace installé à bord, qui occupe une place de module (module médical, lieu de vie, cabine équipage, soute).
+- **catégorie** : une des dix fonctions (propulsion, énergie, chaleur, support vie, structure, capteurs et communications, navigation, cargo, médical, sécurité).
+
+Hors périmètre : changement d'un système embarqué en cours de jeu, achat d'un vaisseau, nombre définitif de places de module (fixé avec l'espace de vie), contenu des écrans et des MFD, caractéristiques d'un capteur ou d'une arme, désignation du vaisseau d'un joueur.
 
 ## 2. Exigences couvertes
 
@@ -22,28 +28,30 @@ Hors périmètre : changement de module en cours de jeu, achat d'un vaisseau, pl
 | informations de la classe dans la base (PR12, PR13) | décision des préréglages | idem |
 | aucun texte affichable dans le noyau (PR8) | A12 | `docs/decisions/2026-11-20-internationalisation.md` |
 | capteurs et armes par fiches (PR10) | décision des préréglages | idem |
+| modules, systèmes embarqués et écrans (MS1 à MS6) | décision du vocabulaire | `docs/decisions/2026-11-29-module-et-systeme-embarque.md` |
 
 ## 3. Entrées et sorties
 
 | Sens | Nom | Contenu |
 | --- | --- | --- |
-| entrée | fiches de module | `data/catalogue/modules/` |
-| entrée | fiches de classe | `data/catalogue/classes-de-vaisseau/` |
-| entrée | fiches de préréglage | `data/catalogue/prereglages-de-vaisseau/` |
-| entrée | sortes de modules | `data/catalogue/sorte_de_module.json` |
-| entrée | catégories de système | `data/catalogue/categorie_de_systeme.json` |
-| sortie | faits de définition | section 3.7 |
+| entrée | fiches de module | `data/catalogue/modules/`, une fiche par module |
+| entrée | fiches de système embarqué | `data/catalogue/equipements/`, une fiche par système embarqué |
+| entrée | fiches de classe | `data/catalogue/vaisseaux/`, une fiche par classe |
+| entrée | fiches de préréglage | `data/catalogue/prereglages/`, une fiche par préréglage |
+| entrée | sortes de système embarqué | `data/catalogue/sortes.json` |
+| entrée | catégories | `data/catalogue/systemes.json` |
+| sortie | faits de définition | section 3.8 |
 | sortie | refus | code, fiche, champ |
 
-Chaque fiche porte le nom de son identifiant, suivi de `.json`. Statut, source, mention provisoire et correction valeur par valeur : `specs/noyau/fiches-de-catalogue.md`, section 3.4, pour les trois sortes de fiches. Toute valeur entière peut être corrigée.
+Chaque fiche porte le nom de son identifiant, suivi de `.json`. Statut, source, mention provisoire et correction valeur par valeur : `specs/noyau/fiches-de-catalogue.md`, section 3.4, pour les quatre sortes de fiches. Toute valeur entière peut être corrigée.
 
 ### 3.1 Catégories et sortes
 
-`categorie_de_systeme.json` liste les dix catégories de `docs/decisions/2026-11-20-systemes-vaisseau.md` (identifiant et clé de libellé). L'ordre du fichier est celui des systèmes d'un vaisseau.
+`systemes.json` liste les dix catégories de `docs/decisions/2026-11-20-systemes-vaisseau.md` (identifiant et clé de libellé). L'ordre du fichier est celui des catégories d'un vaisseau.
 
-`sorte_de_module.json` donne à chaque sorte un identifiant, une clé de libellé et sa catégorie.
+`sortes.json` donne à chaque sorte de système embarqué un identifiant, une clé de libellé et sa catégorie.
 
-| Sorte | Catégorie | Modules d'aujourd'hui |
+| Sorte | Catégorie | Systèmes embarqués d'aujourd'hui |
 | --- | --- | --- |
 | `reactor` | `propulsion` | `fusion_reactor` |
 | `thruster` | `propulsion` | `thruster` |
@@ -53,33 +61,47 @@ Chaque fiche porte le nom de son identifiant, suivi de `.json`. Statut, source, 
 | `recycler` | `life_support` | `recycler` |
 | `antenna` | `sensors_comms` | `antenna` |
 | `flight_computer` | `navigation` | `flight_computer` |
-| `hold` | `cargo` | `hold` |
-| `infirmary` | `medical` | `infirmary` |
 | `airlock_control` | `security` | `airlock_control` |
 
-Les sortes `hold` et `infirmary` portent la mention provisoire `facilities_as_module_slots`, remplacée par les installations de bord et leurs places.
+Radar, TCAS, transpondeur et liaison de données seront des sortes nouvelles, avec leur système embarqué, au moment où ils seront créés ; aucune n'est créée ici. Un module (espace) n'a ni sorte ni catégorie.
 
-### 3.2 Fiche de module
-
-Par rapport à `specs/noyau/fiches-de-catalogue.md` : `categorie_de_systeme` est remplacé par `sorte`. Le module `hold` ne déclare plus `container_slots` et garde `container_capacity`. Le module `hull` disparaît.
+### 3.2 Fiche de système embarqué
 
 ```json
 {
   "id": "thruster",
-  "designation": "vessel_module.thruster",
+  "designation": "onboard_system.thruster",
   "sorte": "thruster",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",
-  "proprietes": { "mass": 4000, "thrust": 608220, "exhaust_velocity": 1000000 }
+  "proprietes": { "mass": 4000, "thrust": 608220, "exhaust_velocity": 1000000 },
+  "ecran": { "nom": "propulsion", "designation": "screen.propulsion" }
 }
 ```
 
-La mention provisoire actuelle des modules est gardée ; elle est omise dans cet exemple.
+- `ecran` est facultatif ; il donne le nom d'écran et sa clé de libellé. Aucun chemin Godot n'entre dans une fiche.
+- Les performances ne s'écrivent qu'ici : poussée et vitesse d'éjection (consommation de carburant) dans le propulseur, capacité de carburant dans le réservoir.
 
-Les performances ne s'écrivent qu'ici : poussée et vitesse d'éjection (consommation de carburant) dans le propulseur, capacité de carburant dans le réservoir. Un capteur ou une arme sera une fiche de module de plus, avec sa sorte et ses propriétés déclarées en données ; aucune n'est créée ici. Une arme demandera en plus une catégorie de système, par décision.
+### 3.3 Fiche de module (espace)
 
-### 3.3 Fiche de classe
+```json
+{
+  "id": "hold",
+  "designation": "module.hold",
+  "etat_initial": "operational",
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "proprietes": { "mass": 3500, "container_capacity": 10000 },
+  "ecran": { "nom": "cargo", "designation": "screen.cargo" }
+}
+```
+
+- Le module de soute ne déclare pas `container_slots` ; le nombre de caissons est fixé par la classe.
+- Un module porte son propre MFD, consulté sur place ; `ecran` est facultatif.
+- Le module `hull` disparaît : la coque appartient à la classe.
+
+### 3.4 Fiche de classe
 
 ```json
 {
@@ -96,44 +118,30 @@ Les performances ne s'écrivent qu'ici : poussée et vitesse d'éjection (consom
   },
   "dimensions_m": { "longueur": 60, "largeur": 18, "hauteur": 14 },
   "masse_a_vide_kg": 15000,
-  "systemes": {
-    "propulsion": true,
-    "power": true,
-    "heat_rejection": true,
-    "life_support": true,
-    "structure_armor": true,
-    "sensors_comms": true,
-    "navigation": true,
-    "cargo": true,
-    "medical": true,
-    "security": true
+  "categories": {
+    "propulsion": true, "power": true, "heat_rejection": true,
+    "life_support": true, "structure_armor": true, "sensors_comms": true,
+    "navigation": true, "cargo": true, "medical": true, "security": true
   },
   "soute": { "caissons": 4 },
+  "places_de_module": 4,
   "emplacements": {
-    "reactor": 1,
-    "thruster": 4,
-    "fuel_tank": 2,
-    "generator": 1,
-    "radiator": 1,
-    "recycler": 1,
-    "antenna": 1,
-    "flight_computer": 1,
-    "hold": 1,
-    "infirmary": 1,
+    "reactor": 1, "thruster": 4, "fuel_tank": 2, "generator": 1,
+    "radiator": 1, "recycler": 1, "antenna": 1, "flight_computer": 1,
     "airlock_control": 1
   }
 }
 ```
 
 - Tous les champs de l'exemple sont obligatoires, sauf `provisoire` et `remplace_par`.
-- `systemes` cite chaque catégorie, avec vrai ou faux.
+- `categories` cite chaque catégorie, avec vrai ou faux. Une catégorie présente sans système embarqué est permise (aujourd'hui `structure_armor`).
+- `places_de_module` est un entier positif ou nul ; toute place accepte tout module.
 - `emplacements` donne un nombre positif par sorte offerte ; une sorte absente n'a aucun emplacement. La catégorie d'une sorte offerte doit être présente.
 - `masse_a_vide_kg` et les trois dimensions sont des entiers positifs ; `caissons` est un entier positif ou nul.
 - `equipage` : deux entiers positifs, le minimum au plus égal au maximum.
 - Dimensions, rôle et équipage informent : aucune règle ne les emploie.
-- Un système présent sans module est permis (aujourd'hui `structure_armor`).
 
-### 3.4 Fiche de préréglage
+### 3.5 Fiche de préréglage
 
 ```json
 {
@@ -142,37 +150,40 @@ Les performances ne s'écrivent qu'ici : poussée et vitesse d'éjection (consom
   "designation": "vessel_preset.light_freighter.standard",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",
-  "modules": [
-    { "module": "fusion_reactor", "quantite": 1 },
-    { "module": "thruster", "quantite": 2 }
-  ]
+  "systemes": [
+    { "systeme": "fusion_reactor", "quantite": 1 },
+    { "systeme": "thruster", "quantite": 2 }
+  ],
+  "modules": ["hold", "infirmary"]
 }
 ```
 
-Extrait : le préréglage standard cite les onze modules, deux propulseurs et un exemplaire de chacun des autres. C'est l'équipement d'aujourd'hui sans la coque.
+Extrait : le préréglage standard cite les neuf systèmes embarqués et les deux modules du cargo léger. C'est l'équipement d'aujourd'hui sans la coque.
 
-- Pour chaque sorte, le nombre de modules cités ne dépasse pas le nombre d'emplacements de la classe. Des emplacements peuvent rester vides.
-- Deux modules d'une même sorte peuvent partager les emplacements de cette sorte.
-- Un préréglage est une configuration de départ : aucune sorte n'y est exigée.
+- Pour chaque sorte, le nombre de systèmes embarqués cités ne dépasse pas le nombre d'emplacements de la classe. Des emplacements peuvent rester vides.
+- Deux systèmes embarqués d'une même sorte peuvent partager les emplacements de cette sorte.
+- Le nombre de modules cités ne dépasse pas `places_de_module`.
+- Un préréglage est une configuration de départ : aucune sorte ni aucun module n'y est exigé.
 
-### 3.5 Vaisseaux du monde
+### 3.6 Vaisseaux du monde
 
-Un vaisseau cite sa classe, comme aujourd'hui, et liste ses composants, chacun avec son module. Il ne cite aucun préréglage. À la création :
+Un vaisseau cite sa classe et liste ses systèmes embarqués (composants) et ses modules. Il ne cite aucun préréglage. À la création :
 
-- ses systèmes sont les systèmes présents de la classe, dans l'ordre des catégories ;
-- chaque composant est rangé dans le système de la catégorie de son module, et prend l'état initial de ce module ;
-- pour chaque sorte, le nombre de composants ne dépasse pas le nombre d'emplacements ; des emplacements peuvent rester vides.
+- ses catégories sont les catégories présentes de la classe, dans l'ordre du fichier `systemes.json` ;
+- chaque composant est rangé dans la catégorie de la sorte de son système embarqué, et prend l'état initial de ce système ;
+- chaque module occupe une place de module ;
+- pour chaque sorte, le nombre de composants ne dépasse pas le nombre d'emplacements ; le nombre de modules ne dépasse pas `places_de_module`.
 
-La stricte égalité avec la recette de la classe disparaît. L'Aube et la Navette perdent leur composant de coque ; leurs autres modules, leur propriétaire, leur amarrage, leur plein et leurs caissons ne changent pas.
+La stricte égalité avec la recette de la classe disparaît. L'Aube, la Navette et l'Entraide perdent leur composant de coque ; leurs autres systèmes embarqués, leurs modules, leur propriétaire, leur amarrage, leur plein et leurs caissons ne changent pas.
 
-### 3.6 Caractéristiques et caissons
+### 3.7 Caractéristiques et caissons
 
-1. La valeur d'une propriété pour un vaisseau agrège, selon la propriété, les valeurs de ses modules et celle de sa classe.
-2. La classe déclare `mass` (masse à vide) et `container_slots` (caissons). La règle d'une propriété exigée ne porte que sur les modules.
-3. Une soute est un composant dont le module déclare `container_capacity` ; sinon `cargo_not_a_hold`.
+1. La valeur d'une propriété pour un vaisseau agrège, selon la propriété, les valeurs de ses systèmes embarqués, de ses modules et de sa classe.
+2. La classe déclare `mass` (masse à vide) et `container_slots` (caissons). La règle d'une propriété exigée porte sur les systèmes embarqués et les modules.
+3. Une soute est un module dont la fiche déclare `container_capacity` ; sinon `cargo_not_a_hold`.
 4. Un caisson est refusé (`cargo_hold_full`) quand les caissons à bord, toutes soutes réunies, atteignent la valeur `container_slots` du vaisseau (nulle si absente).
 
-| Aube et Navette ; préréglage standard | Aujourd'hui | Après |
+| Aube, Navette et Entraide ; préréglage standard | Aujourd'hui | Après |
 | --- | --- | --- |
 | masse sans carburant ni cargaison (kg) | 60 000 | 60 000 |
 | poussée (N) | 1 216 440 | 1 216 440 |
@@ -180,37 +191,40 @@ La stricte égalité avec la recette de la classe disparaît. L'Aube et la Navet
 | capacité de carburant (kg) | 24 000 | 24 000 |
 | caissons | 4 | 4 |
 
-### 3.7 Faits et base de données
+### 3.8 Faits et base de données
 
 | Fait | Contenu |
 | --- | --- |
-| `vessel.class.defined` | classe, systèmes présents dans l'ordre ; pour chaque sorte offerte, sa catégorie et le nombre d'emplacements |
-| `vessel.class.property.declared` (nouveau) | classe, propriété, valeur |
-| `vessel.module.defined` | gagne la sorte ; la catégorie reste, déduite par le chargeur |
-| `vessel.preset.defined` (nouveau) | préréglage, classe, modules et quantités par système |
-| `vessel.registration.completed` | forme inchangée |
+| `vessel.class.defined` | classe, catégories présentes dans l'ordre ; pour chaque sorte offerte, sa catégorie et le nombre d'emplacements ; places de module |
+| `vessel.class.property.declared` | classe, propriété, valeur |
+| `vessel.system.defined` (nouveau) | système embarqué, sorte, état initial, propriétés, écran |
+| `vessel.module.defined` (redéfini) | module (espace), état initial, propriétés, écran |
+| `vessel.preset.defined` | préréglage, classe, systèmes embarqués et quantités par catégorie, modules |
+| `vessel.registration.completed` | forme changée : catégories et systèmes embarqués, modules |
 
 Le noyau garde la classe de chaque vaisseau. Les formats restent en version 1, sans convertisseur : aucun monde sauvegardé n'est à conserver. Les bases d'essai sont recréées.
 
-Description, rôle, dimensions et équipage n'entrent dans aucun fait. La base reçoit les sortes, les catégories, les emplacements, les préréglages et, avec la classe, la clé de sa description, la clé de son rôle, ses trois dimensions et son équipage ; les empreintes de l'import couvrent les nouveaux fichiers.
+Description, rôle, dimensions et équipage n'entrent dans aucun fait. La base reçoit les sortes, les catégories, les emplacements, les places de module, les préréglages et, avec la classe, la clé de sa description, la clé de son rôle, ses trois dimensions et son équipage ; les empreintes de l'import couvrent les nouveaux fichiers.
 
-### 3.8 Refus
+### 3.9 Refus
 
 | Cas | Refus | Qui |
 | --- | --- | --- |
 | champ manquant, inconnu ou de mauvais type ; catégorie non citée | écart au schéma ou à la table | chargeur |
-| sorte, catégorie, module ou classe inconnus ; nom de fichier différent | codes actuels | chargeur |
-| emplacement d'une sorte dont le système est absent | `vessel_class_system_absent` | noyau |
+| sorte, catégorie, système embarqué, module ou classe inconnus ; nom de fichier différent | codes actuels | chargeur |
+| emplacement d'une sorte dont la catégorie est absente | `vessel_class_category_absent` | noyau |
 | préréglage dépassant les emplacements d'une sorte | `vessel_preset_slots_exceeded` | noyau |
-| préréglage avec un module d'un système absent | `vessel_preset_system_absent` | noyau |
+| préréglage avec un système embarqué d'une catégorie absente | `vessel_preset_category_absent` | noyau |
+| préréglage dépassant les places de module | `vessel_preset_places_exceeded` | noyau |
 | vaisseau dépassant les emplacements d'une sorte | `vessel_slots_exceeded` | noyau |
-| systèmes autres que ceux de la classe ; composant dans un autre système que celui de son module, ou dans un autre état initial | refus actuel d'écart à la recette | noyau |
+| vaisseau dépassant les places de module | `vessel_places_exceeded` | noyau |
+| catégories autres que celles de la classe ; composant dans une autre catégorie que celle de sa sorte, ou dans un autre état initial | refus actuel d'écart à la recette | noyau |
 
 ## 4. Invariants
 
-- **CP-I1** Une caractéristique d'un vaisseau vient de sa classe et de ses propres modules, jamais d'un préréglage.
-- **CP-I2** Aucun préréglage admis ne dépasse les emplacements de sa classe ni n'emploie un système absent.
-- **CP-I3** Aucun vaisseau admis ne dépasse les emplacements de sa classe.
+- **CP-I1** Une caractéristique d'un vaisseau vient de sa classe, de ses systèmes embarqués et de ses modules, jamais d'un préréglage.
+- **CP-I2** Aucun préréglage admis ne dépasse les emplacements ou les places de sa classe, ni n'emploie une catégorie absente.
+- **CP-I3** Aucun vaisseau admis ne dépasse les emplacements ou les places de sa classe.
 - **CP-I4** Les caissons à bord ne dépassent jamais le nombre admis par le vaisseau.
 - **CP-I5** Les mêmes fiches donnent les mêmes octets de FactLog.
 
@@ -220,7 +234,7 @@ Description, rôle, dimensions et équipage n'entrent dans aucun fait. La base r
 
 | Id | Scénario |
 | --- | --- |
-| PR-S1 | La masse d'un vaisseau est la masse à vide de sa classe (15 000) plus celle de ses modules : 60 000 pour le cargo témoin. |
+| PR-S1 | La masse d'un vaisseau est la masse à vide de sa classe (15 000) plus celle de ses systèmes embarqués et de ses modules : 60 000 pour le cargo témoin. |
 | PR-S2 | Deux vaisseaux d'une même classe, montés à deux et à quatre propulseurs, ont 1 216 440 et 2 432 880 de poussée. |
 | PR-S3 | Cinq propulseurs pour quatre emplacements sont refusés, sur un vaisseau comme dans un préréglage. |
 | PR-S4 | Sur un vaisseau à deux soutes dont la classe admet quatre caissons, le cinquième est refusé, quelle que soit la soute. |
@@ -231,37 +245,35 @@ Les vaisseaux et préréglages d'essai sont un CHOIX FICTIF. Les scénarios vali
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| CP-T01 | 3.6 | L'Aube et la Navette chargées du dépôt ont les cinq valeurs du tableau. | exemple |
-| CP-T02 | CP-I1 | Changer le module de propulseur d'un vaisseau change la poussée et la vitesse d'éjection sans toucher à la classe. | métamorphique |
-| CP-T03 | CP-I2 | Pour un préréglage, un dépassement, un système absent et une sorte offerte sans son système sont refusés. | négatif |
-| CP-T04 | 3.3 | Une fiche de classe à laquelle manque un champ ou une catégorie, ou aux nombres hors bornes, est refusée. | négatif |
-| CP-T05 | CP-I3, 3.5 | Un vaisseau sous ses emplacements est admis ; un composant en trop, mal rangé ou dans un autre état est refusé. | exemple, négatif |
+| CP-T01 | 3.7 | L'Aube, la Navette et l'Entraide chargées du dépôt ont les cinq valeurs du tableau. | exemple |
+| CP-T02 | CP-I1 | Changer le système embarqué de propulseur d'un vaisseau change la poussée et la vitesse d'éjection sans toucher à la classe. | métamorphique |
+| CP-T03 | CP-I2 | Pour un préréglage, un dépassement, une catégorie absente et une sorte offerte sans sa catégorie sont refusés. | négatif |
+| CP-T04 | 3.4 | Une fiche de classe à laquelle manque un champ ou une catégorie, ou aux nombres hors bornes, est refusée. | négatif |
+| CP-T05 | CP-I3, 3.6 | Un vaisseau sous ses emplacements et ses places est admis ; un composant en trop, mal rangé ou dans un autre état est refusé. | exemple, négatif |
 | CP-T06 | CP-I4 | Pour toute suite de déclarations de caissons, leur nombre à bord ne dépasse pas la limite. | propriété |
-| CP-T07 | PR10 | Un module d'essai d'une sorte nouvelle, avec une propriété nouvelle, se charge sans changement de code. | exemple |
+| CP-T07 | PR10 | Un système embarqué d'essai d'une sorte nouvelle, avec une propriété nouvelle, se charge sans changement de code. | exemple |
 | CP-T08 | PR8 | Chaque clé de libellé citée par une fiche a sa traduction. | porte |
 | CP-T09 | CP-I5 | Deux chargements donnent les mêmes octets ; fichiers et base donnent le même FactLog. | propriété, avec base |
-| CP-T10 | 3.7 | Une fiche de préréglage ou une table de sortes modifiée change la comparaison des empreintes. | exemple |
-| CP-T11 | 3.7, PR12 | Les informations descriptives d'une classe sont les mêmes lues de la fiche et de la base importée. | métamorphique, avec base |
+| CP-T10 | 3.8 | Une fiche de préréglage ou une table de sortes modifiée change la comparaison des empreintes. | exemple |
+| CP-T11 | 3.8, PR12 | Les informations descriptives d'une classe sont les mêmes lues de la fiche et de la base importée. | métamorphique, avec base |
+| CP-T12 | MS6 | Tout `ecran` déclaré a sa clé de libellé ; la correspondance entre un nom d'écran et une scène Godot est vérifiée avec les panneaux (étape 3 du client), pas avant. | porte |
 
 ## 6. Cas limites
 
 | Cas | Attendu |
 | --- | --- |
 | classe sans préréglage | permis |
-| préréglage sans module | permis ; une propriété que seule la classe déclare a sa valeur |
+| préréglage sans système embarqué | permis ; une propriété que seule la classe déclare a sa valeur |
 | vaisseau sans propulseur | permis ; un départ est refusé comme aujourd'hui, faute de poussée |
 | classe sans emplacement | permis |
 | classe à zéro caisson avec un module de soute | tout caisson est refusé (`cargo_hold_full`) |
+| même système embarqué cité deux fois dans un préréglage | `world.duplicate_identifier` |
 | même module cité deux fois dans un préréglage | `world.duplicate_identifier` |
 
 ## 7. Questions ouvertes
 
-Aucune. Points tranchés par JF le 2026-11-29 :
-
-1. Un vaisseau liste ses propres modules dans la limite des emplacements ; le préréglage est un point de départ (PR11).
-2. Les informations descriptives de la classe entrent dans la base dès maintenant (PR12).
-3. Textes du cargo léger (PR13), à écrire dans `tools/system_map/translations/fr.po`.
-4. Le modèle de données (MCD) est modifié en conséquence.
+1. `places_de_module` du cargo léger : **4**, décidé par JF le 2026-11-29 (soute, infirmerie, et deux places pour la cabine et le lieu de vie de l'étape 4).
+2. Contenu des écrans : spécifié avec l'écran DATA et les MFD (décision `2026-11-29-mfd-de-base.md`, proposée).
 
 ## 8. Sources
 

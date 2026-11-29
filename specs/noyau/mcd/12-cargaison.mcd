@@ -1,20 +1,19 @@
-% Vue 12 : cargaison (propriétés des modules de vaisseau et caissons).
+% Vue 12 : cargaison (propriétés des modules, systèmes embarqués et classes, caissons).
 % Statut : structure validée par JF le 2026-11-28 avec specs/noyau/cargaison.md (section 3.1). Syntaxe Mocodo 4.3.3.
+% Modification 2026-11-29 : un caisson se range dans un module installé (docs/decisions/2026-11-29-module-et-systeme-embarque.md).
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Contraintes et notes :
 %  - la propriété d'un vaisseau n'est pas enregistrée : le noyau l'agrège à la lecture (somme, minimum ou maximum) ;
 %  - la désignation est une clé de libellé (A12) ; l'unité d'une propriété et celle d'un bien se comparent ;
-%  - exigée vaut 1 si tout module de vaisseau déclare la propriété ; contrôle au chargeur ;
+%  - exigée vaut 1 si tout système embarqué et tout module déclare la propriété ; contrôle au chargeur ;
 %  - valeur entière positive ; statut obligatoire, source « aucune » admise pour une valeur de catalogue ;
 %    provisoire et remplacé par nomment les simplifications et les phénomènes remplaçants ;
-%  - un caisson partage l'espace d'identifiants des entités ; sa soute est un composant dont le modèle déclare
-%    container_slots et container_capacity ;
+%  - un caisson partage l'espace d'identifiants des entités ; sa soute est un module installé dont le module déclare
+%    container_capacity ; le nombre de caissons est fixé par la classe du vaisseau ;
 %  - le contenu d'un caisson n'est pas une donnée de départ : tout caisson commence vide.
 
 PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
-DÉCLARER, 0N MODULE_DE_VAISSEAU, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
-MODULE_DE_VAISSEAU: id module de vaisseau
 
 CAISSON: id caisson
-RANGER, 11 CAISSON, 0N COMPOSANT
-COMPOSANT: id composant
+RANGER, 11 CAISSON, 0N MODULE_INSTALLÉ
+MODULE_INSTALLÉ: id module installé

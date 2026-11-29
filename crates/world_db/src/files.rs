@@ -51,11 +51,13 @@ pub fn parameters(layout: &Layout) -> Result<BTreeMap<String, String>, DbError> 
 /// SHA-256 of every imported file and of the table definition, by path relative to `root`.
 pub fn fingerprints(root: &Path) -> Result<BTreeMap<String, String>, DbError> {
     let layout = Layout::under(root);
-    let [modules, classes] = world::sheet_directories(&layout);
+    let [modules, equipements, classes, presets] = world::sheet_directories(&layout);
     [
         &layout.catalogue,
         &modules,
+        &equipements,
         &classes,
+        &presets,
         &layout.world,
         &layout.parameters,
     ]

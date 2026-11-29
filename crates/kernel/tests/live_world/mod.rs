@@ -79,6 +79,8 @@ pub fn crew_facts(first: u64) -> Vec<FactPayload> {
             name: format!("Vessel {first}"),
             flag: "reference_flag".into(),
             systems,
+            categories: common::vessel_class().1,
+            modules: Vec::new(),
             reason: reason(),
         },
         FactPayload::LogbookCreationCompleted {

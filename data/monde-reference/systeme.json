@@ -2,151 +2,151 @@
   {
     "id": 9,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.propulsion"
+    "concretiser_systeme": "propulsion"
   },
   {
     "id": 10,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.power"
+    "concretiser_systeme": "power"
   },
   {
     "id": 11,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.heat_rejection"
+    "concretiser_systeme": "heat_rejection"
   },
   {
     "id": 12,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.life_support"
+    "concretiser_systeme": "life_support"
   },
   {
     "id": 13,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.structure_armor"
+    "concretiser_systeme": "structure_armor"
   },
   {
     "id": 14,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.sensors_comms"
+    "concretiser_systeme": "sensors_comms"
   },
   {
     "id": 15,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.navigation"
+    "concretiser_systeme": "navigation"
   },
   {
     "id": 16,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.cargo"
+    "concretiser_systeme": "cargo"
   },
   {
     "id": 17,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.medical"
+    "concretiser_systeme": "medical"
   },
   {
     "id": 18,
     "comprendre_systeme": 5,
-    "concretiser_systeme": "light_freighter.security"
+    "concretiser_systeme": "security"
   },
   {
     "id": 45,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.propulsion"
+    "concretiser_systeme": "propulsion"
   },
   {
     "id": 46,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.power"
+    "concretiser_systeme": "power"
   },
   {
     "id": 47,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.heat_rejection"
+    "concretiser_systeme": "heat_rejection"
   },
   {
     "id": 48,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.life_support"
+    "concretiser_systeme": "life_support"
   },
   {
     "id": 49,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.structure_armor"
+    "concretiser_systeme": "structure_armor"
   },
   {
     "id": 50,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.sensors_comms"
+    "concretiser_systeme": "sensors_comms"
   },
   {
     "id": 51,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.navigation"
+    "concretiser_systeme": "navigation"
   },
   {
     "id": 52,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.cargo"
+    "concretiser_systeme": "cargo"
   },
   {
     "id": 53,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.medical"
+    "concretiser_systeme": "medical"
   },
   {
     "id": 54,
     "comprendre_systeme": 44,
-    "concretiser_systeme": "light_freighter.security"
+    "concretiser_systeme": "security"
   },
   {
     "id": 82,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.propulsion"
+    "concretiser_systeme": "propulsion"
   },
   {
     "id": 83,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.power"
+    "concretiser_systeme": "power"
   },
   {
     "id": 84,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.heat_rejection"
+    "concretiser_systeme": "heat_rejection"
   },
   {
     "id": 85,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.life_support"
+    "concretiser_systeme": "life_support"
   },
   {
     "id": 86,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.structure_armor"
+    "concretiser_systeme": "structure_armor"
   },
   {
     "id": 87,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.sensors_comms"
+    "concretiser_systeme": "sensors_comms"
   },
   {
     "id": 88,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.navigation"
+    "concretiser_systeme": "navigation"
   },
   {
     "id": 89,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.cargo"
+    "concretiser_systeme": "cargo"
   },
   {
     "id": 90,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.medical"
+    "concretiser_systeme": "medical"
   },
   {
     "id": 91,
     "comprendre_systeme": 81,
-    "concretiser_systeme": "light_freighter.security"
+    "concretiser_systeme": "security"
   }
 ]

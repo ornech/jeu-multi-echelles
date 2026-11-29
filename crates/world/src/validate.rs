@@ -216,27 +216,35 @@ impl Index {
 }
 
 /// Catalogue tables, so that an absent file is read as an empty table.
-const CATALOGUE_TABLES: [&str; 23] = [
+const CATALOGUE_TABLES: [&str; 31] = [
     "bien",
+    "categorie_de_systeme",
     "categorie_d_entree",
+    "classe_de_vaisseau",
+    "classer",
     "corps",
-    "declarer",
-    "emporter",
+    "declarer_classe",
+    "declarer_module",
+    "declarer_systeme",
+    "emporter_module",
+    "emporter_systeme",
     "etre_affirmable",
     "limite_de_vol",
-    "module_de_vaisseau",
     "modele_de_robot",
+    "module",
     "motif_comptable",
     "motif_de_creation",
     "nature_de_detresse",
+    "offrir",
     "parametre_affirmable",
     "parametre_de_message",
+    "prereglage",
     "propriete",
     "regle_active",
     "regle_de_consignation",
-    "systeme_prevu",
+    "sorte",
+    "systeme_embarque",
     "type_affirmable",
-    "classe_de_vaisseau",
     "type_d_interface",
     "unite",
     "version_de_modele_de_robot",
@@ -252,37 +260,26 @@ fn find<'a>(t: Option<&'a Table>, id: &str) -> Option<&'a Value> {
 
 /// C10 and the initial states: values that depend on two tables.
 fn check_cross(src: &Sources) -> Result<(), LoadError> {
-    let models = src.catalogue.get("module_de_vaisseau");
-    let planned = src.catalogue.get("systeme_prevu");
-    if let Some(t) = src.catalogue.get("emporter") {
-        for (i, row) in t.rows.iter().enumerate() {
-            let model = text(row, "module_de_vaisseau").and_then(|m| find(models, m));
-            let line = text(row, "systeme_prevu").and_then(|p| find(planned, p));
-            if let (Some(m), Some(p)) = (model, line)
-                && text(m, "categorie_de_systeme") != text(p, "categorie_de_systeme")
-            {
-                return Err(LoadError::at(
-                    Cause::CategoryMismatch,
-                    &t.file,
-                    Some(i + 1),
-                    Some("module_de_vaisseau"),
-                ));
-            }
-        }
-    }
     check_required_properties(src)?;
-    if let Some(t) = src.world.get("composant") {
-        for (i, row) in t.rows.iter().enumerate() {
-            let model = text(row, "installer_module").and_then(|m| find(models, m));
-            if let Some(m) = model
-                && text(row, "etat") != text(m, "etat_initial")
-            {
-                return Err(LoadError::at(
-                    Cause::StateMismatch,
-                    &t.file,
-                    Some(i + 1),
-                    Some("etat"),
-                ));
+    // A component and an installed module start in the state of their definition.
+    for (table, link, definition) in [
+        ("composant", "installer_systeme", "systeme_embarque"),
+        ("module_installe", "installer_module", "module"),
+    ] {
+        if let Some(t) = src.world.get(table) {
+            for (i, row) in t.rows.iter().enumerate() {
+                let defined =
+                    text(row, link).and_then(|id| find(src.catalogue.get(definition), id));
+                if let Some(defined) = defined
+                    && text(row, "etat") != text(defined, "etat_initial")
+                {
+                    return Err(LoadError::at(
+                        Cause::StateMismatch,
+                        &t.file,
+                        Some(i + 1),
+                        Some("etat"),
+                    ));
+                }
             }
         }
     }
@@ -348,33 +345,38 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
     Ok(())
 }
 
-/// Every vessel module declares each property required of all modules
-/// (specs/noyau/cargaison.md, section 3.1).
+/// Every onboard system and every module declares each property required of them
+/// (specs/noyau/classes-et-prereglages.md, section 3.7).
 fn check_required_properties(src: &Sources) -> Result<(), LoadError> {
     let rows = |table: &str| src.catalogue.get(table).map_or(&[][..], |t| &t.rows);
-    let Some(models) = src.catalogue.get("module_de_vaisseau") else {
-        return Ok(());
-    };
     let required: Vec<&str> = rows("propriete")
         .iter()
         .filter(|p| p.get("exigee").and_then(Value::as_u64) == Some(1))
         .filter_map(|p| text(p, "id"))
         .collect();
-    let declared: BTreeSet<(&str, &str)> = rows("declarer")
-        .iter()
-        .filter_map(|d| Some((text(d, "module_de_vaisseau")?, text(d, "propriete")?)))
-        .collect();
-    for (i, row) in models.rows.iter().enumerate() {
-        let Some(model) = text(row, "id") else {
+    for (definitions, declarations, column) in [
+        ("systeme_embarque", "declarer_systeme", "systeme_embarque"),
+        ("module", "declarer_module", "module"),
+    ] {
+        let Some(definitions) = src.catalogue.get(definitions) else {
             continue;
         };
-        if required.iter().any(|p| !declared.contains(&(model, *p))) {
-            return Err(LoadError::at(
-                Cause::RequiredPropertyMissing,
-                &models.file,
-                Some(i + 1),
-                Some("id"),
-            ));
+        let declared: BTreeSet<(&str, &str)> = rows(declarations)
+            .iter()
+            .filter_map(|d| Some((text(d, column)?, text(d, "propriete")?)))
+            .collect();
+        for (i, row) in definitions.rows.iter().enumerate() {
+            let Some(id) = text(row, "id") else {
+                continue;
+            };
+            if required.iter().any(|p| !declared.contains(&(id, *p))) {
+                return Err(LoadError::at(
+                    Cause::RequiredPropertyMissing,
+                    &definitions.file,
+                    Some(i + 1),
+                    Some("id"),
+                ));
+            }
         }
     }
     Ok(())

@@ -16,7 +16,7 @@ use crate::cargo::CargoError;
 use crate::creation::{Entities, EntityKind};
 use crate::credit::CreditError;
 use crate::distress::DistressError;
-use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
+use crate::fact::{ClaimableType, FactPayload, ProtocolLine, SystemSlot};
 use crate::fact_log::FactLogError;
 use crate::flight::FlightError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
@@ -42,15 +42,27 @@ pub enum DefinitionError {
     /// The reason of the fact is not a defined creation reason (or, for a
     /// reason definition, is not the bootstrap reason).
     UnknownReason,
-    /// A vessel class cites a vessel module that is not defined.
-    UnknownVesselModule,
-    /// The category of a vessel module differs from the one of the planned
-    /// system that carries it (C10).
+    /// A vessel class or a preset cites a vessel class that is not defined.
+    UnknownVesselClass,
+    /// A class, a preset or a registration cites an onboard system that is not defined.
+    UnknownOnboardSystem,
+    /// A preset cites a module that is not defined.
+    UnknownModule,
+    /// A slot of a class cites a category the class does not have.
+    CategoryAbsent,
+    /// A slot of a class gives a sort a category other than the one the sort has, or a
+    /// preset puts an onboard system in another category than the one of its sort.
     CategoryMismatch,
-    /// A category cited (planned system, protocol line, model) is not defined.
+    /// A category cited (protocol line, model) is not defined.
     UnknownCategory,
-    /// A vessel class with no planned system, or a module quantity of 0.
+    /// An onboard system of a preset has a quantity of 0.
     EmptyPlan,
+    /// A preset exceeds the slots of one of the sorts of its class.
+    PresetSlotsExceeded,
+    /// A preset cites an onboard system of a category its class does not have.
+    PresetCategoryAbsent,
+    /// A preset exceeds the module places of its class.
+    PresetPlacesExceeded,
     /// A version cites a robot model that is not defined.
     UnknownRobotModel,
     /// `installed` for an entity that is not a robot.
@@ -84,11 +96,44 @@ pub enum DefinitionError {
     Log(FactLogError),
 }
 
-/// A vessel module of the catalogue.
+/// An onboard system of the catalogue: its sort and its initial state.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct VesselModule {
-    pub category: String,
+pub(crate) struct OnboardSystem {
+    pub sort: String,
     pub initial_state: String,
+}
+
+/// A module of the catalogue (a space): its initial state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Module {
+    pub initial_state: String,
+}
+
+/// A vessel class: its present categories, the sorts it offers with their slots, and its
+/// module places.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct VesselClass {
+    pub categories: Vec<String>,
+    pub slots: Vec<SystemSlot>,
+    pub module_places: u32,
+}
+
+impl VesselClass {
+    /// The slots a sort has in this class; none when the class does not offer it.
+    pub(crate) fn slots_of(&self, sort: &str) -> u32 {
+        self.slots
+            .iter()
+            .find(|slot| slot.sort == sort)
+            .map_or(0, |slot| slot.count)
+    }
+
+    /// The category the class gives to a sort; `None` when it does not offer the sort.
+    pub(crate) fn category_of(&self, sort: &str) -> Option<&str> {
+        self.slots
+            .iter()
+            .find(|slot| slot.sort == sort)
+            .map(|slot| slot.category.as_str())
+    }
 }
 
 /// A robot model version: its model and its whole protocol.
@@ -129,8 +174,11 @@ pub(crate) struct Catalog {
     reasons: BTreeMap<String, bool>,
     interface_types: BTreeSet<String>,
     categories: BTreeMap<String, Vec<ClaimableType>>,
-    modules: BTreeMap<String, VesselModule>,
-    vessel_classes: BTreeMap<String, Vec<PlannedSystem>>,
+    onboard_systems: BTreeMap<String, OnboardSystem>,
+    modules: BTreeMap<String, Module>,
+    vessel_classes: BTreeMap<String, VesselClass>,
+    /// Presets, with the class each one configures.
+    presets: BTreeMap<String, String>,
     robot_models: BTreeSet<String>,
     versions: BTreeMap<String, ModelVersion>,
     asteroids: BTreeMap<String, Asteroid>,
@@ -195,27 +243,55 @@ impl Catalog {
             } => {
                 self.categories.insert(category.clone(), claimable.clone());
             }
+            FactPayload::VesselSystemDefined {
+                onboard_system,
+                sort,
+                initial_state,
+                ..
+            } => {
+                self.onboard_systems.insert(
+                    onboard_system.clone(),
+                    OnboardSystem {
+                        sort: sort.clone(),
+                        initial_state: initial_state.clone(),
+                    },
+                );
+            }
             FactPayload::VesselModuleDefined {
-                vessel_module,
-                system_category,
+                module,
                 initial_state,
                 ..
             } => {
                 self.modules.insert(
-                    vessel_module.clone(),
-                    VesselModule {
-                        category: system_category.clone(),
+                    module.clone(),
+                    Module {
                         initial_state: initial_state.clone(),
                     },
                 );
             }
             FactPayload::VesselClassDefined {
                 vessel_class,
-                planned_systems,
+                categories,
+                slots,
+                module_places,
                 ..
             } => {
-                self.vessel_classes
-                    .insert(vessel_class.clone(), planned_systems.clone());
+                self.vessel_classes.insert(
+                    vessel_class.clone(),
+                    VesselClass {
+                        categories: categories.clone(),
+                        slots: slots.clone(),
+                        module_places: *module_places,
+                    },
+                );
+            }
+            FactPayload::VesselPresetDefined {
+                vessel_preset,
+                vessel_class,
+                ..
+            } => {
+                self.presets
+                    .insert(vessel_preset.clone(), vessel_class.clone());
             }
             FactPayload::RobotModelDefined { robot_model, .. } => {
                 self.robot_models.insert(robot_model.clone());
@@ -320,12 +396,20 @@ impl Catalog {
             .find(|c| c.fact_type == fact_type)
     }
 
-    pub(crate) fn vessel_module(&self, id: &str) -> Option<&VesselModule> {
+    pub(crate) fn onboard_system(&self, id: &str) -> Option<&OnboardSystem> {
+        self.onboard_systems.get(id)
+    }
+
+    pub(crate) fn module(&self, id: &str) -> Option<&Module> {
         self.modules.get(id)
     }
 
-    pub(crate) fn vessel_class(&self, id: &str) -> Option<&Vec<PlannedSystem>> {
+    pub(crate) fn vessel_class(&self, id: &str) -> Option<&VesselClass> {
         self.vessel_classes.get(id)
+    }
+
+    pub(crate) fn has_preset(&self, id: &str) -> bool {
+        self.presets.contains_key(id)
     }
 
     pub(crate) fn asteroid(&self, id: &str) -> Option<&Asteroid> {
@@ -412,37 +496,96 @@ pub(crate) fn validate(
             check_reason(reason)?;
             fresh(catalog.has_category(category))
         }
-        FactPayload::VesselModuleDefined {
-            vessel_module,
+        FactPayload::VesselModuleDefined { module, reason, .. } => {
+            check_reason(reason)?;
+            fresh(catalog.modules.contains_key(module))
+        }
+        FactPayload::VesselSystemDefined {
+            onboard_system,
             reason,
             ..
         } => {
             check_reason(reason)?;
-            fresh(catalog.modules.contains_key(vessel_module))
+            fresh(catalog.onboard_systems.contains_key(onboard_system))
         }
         FactPayload::VesselClassDefined {
             vessel_class,
-            planned_systems,
+            categories,
+            slots,
+            module_places: _,
             reason,
             ..
         } => {
             check_reason(reason)?;
             fresh(catalog.vessel_classes.contains_key(vessel_class))?;
-            if planned_systems.is_empty() {
-                return Err(DefinitionError::EmptyPlan);
+            for slot in slots {
+                if !categories.contains(&slot.category) {
+                    return Err(DefinitionError::CategoryAbsent);
+                }
+                if slot.count == 0 {
+                    return Err(DefinitionError::EmptyPlan);
+                }
             }
-            for system in planned_systems {
-                for item in &system.modules {
-                    let model = catalog
-                        .vessel_module(&item.vessel_module)
-                        .ok_or(DefinitionError::UnknownVesselModule)?;
-                    if model.category != system.category {
+            Ok(())
+        }
+        FactPayload::VesselClassPropertyDeclared {
+            vessel_class,
+            reason,
+            ..
+        } => {
+            check_reason(reason)?;
+            if catalog.vessel_class(vessel_class).is_none() {
+                return Err(DefinitionError::UnknownVesselClass);
+            }
+            Ok(())
+        }
+        FactPayload::VesselPresetDefined {
+            vessel_preset,
+            vessel_class,
+            systems,
+            modules,
+            reason,
+            ..
+        } => {
+            check_reason(reason)?;
+            fresh(catalog.has_preset(vessel_preset))?;
+            let class = catalog
+                .vessel_class(vessel_class)
+                .ok_or(DefinitionError::UnknownVesselClass)?;
+            let mut totals: BTreeMap<&str, u32> = BTreeMap::new();
+            for group in systems {
+                if !class.categories.contains(&group.category) {
+                    return Err(DefinitionError::PresetCategoryAbsent);
+                }
+                for item in &group.onboard_systems {
+                    let system = catalog
+                        .onboard_system(&item.onboard_system)
+                        .ok_or(DefinitionError::UnknownOnboardSystem)?;
+                    if let Some(category) = class.category_of(&system.sort)
+                        && category != group.category
+                    {
                         return Err(DefinitionError::CategoryMismatch);
                     }
                     if item.quantity == 0 {
                         return Err(DefinitionError::EmptyPlan);
                     }
+                    let total = totals.entry(system.sort.as_str()).or_default();
+                    *total = total.saturating_add(item.quantity);
                 }
+            }
+            for (sort, total) in totals {
+                if total > class.slots_of(sort) {
+                    return Err(DefinitionError::PresetSlotsExceeded);
+                }
+            }
+            if modules
+                .iter()
+                .any(|module| catalog.module(module).is_none())
+            {
+                return Err(DefinitionError::UnknownModule);
+            }
+            if u32::try_from(modules.len()).unwrap_or(u32::MAX) > class.module_places {
+                return Err(DefinitionError::PresetPlacesExceeded);
             }
             Ok(())
         }

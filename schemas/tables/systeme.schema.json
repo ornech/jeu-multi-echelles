@@ -29,7 +29,7 @@
   ],
   "x-references": {
     "comprendre_systeme": "vaisseau",
-    "concretiser_systeme": "systeme_prevu"
+    "concretiser_systeme": "categorie_de_systeme"
   },
   "x-unique": [],
   "x-constraints": []

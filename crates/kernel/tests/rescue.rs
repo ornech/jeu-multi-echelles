@@ -53,11 +53,10 @@ fn owner(vessel: u64) -> i64 {
     6_000 + number(vessel)
 }
 
-/// Registers `vessel` at `station` for an owner of its own.
+/// Registers `vessel` at `station` for an owner of its own: a drive and a hold.
 fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
     let vessel_class = format!("test_type.{vessel}");
     let hull = EntityId(100 * vessel + 99);
-    let models = [DRIVE, HOLD];
     accept(
         kernel,
         vec![
@@ -70,16 +69,19 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
             FactPayload::VesselClassDefined {
                 vessel_class: vessel_class.clone(),
                 designation: format!("vessel.{vessel}"),
-                planned_systems: vec![kernel::PlannedSystem {
+                categories: vec!["test_fitting".to_string()],
+                slots: vec![kernel::SystemSlot {
+                    sort: DRIVE.to_string(),
                     category: "test_fitting".to_string(),
-                    modules: models
-                        .iter()
-                        .map(|model| kernel::PlannedModule {
-                            vessel_module: (*model).to_string(),
-                            quantity: 1,
-                        })
-                        .collect(),
+                    count: 1,
                 }],
+                module_places: 1,
+                reason: common::reason(),
+            },
+            FactPayload::VesselClassPropertyDeclared {
+                vessel_class: vessel_class.clone(),
+                property: "container_slots".to_string(),
+                value: 4,
                 reason: common::reason(),
             },
             place(i64::try_from(hull.0).unwrap()),
@@ -92,18 +94,20 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
                 permanent_identity: format!("PI-{vessel}"),
                 name: format!("vessel {vessel}"),
                 flag: "reference_flag".to_string(),
+                categories: vec!["test_fitting".to_string()],
                 systems: vec![kernel::SystemSpec {
                     system: EntityId(100 * vessel + 98),
                     category: "test_fitting".to_string(),
-                    components: models
-                        .iter()
-                        .zip(1..)
-                        .map(|(model, rank)| kernel::ComponentSpec {
-                            component: EntityId(100 * vessel + rank),
-                            vessel_module: (*model).to_string(),
-                            state: "test_state".to_string(),
-                        })
-                        .collect(),
+                    components: vec![kernel::ComponentSpec {
+                        component: EntityId(100 * vessel + 1),
+                        onboard_system: DRIVE.to_string(),
+                        state: "test_state".to_string(),
+                    }],
+                }],
+                modules: vec![kernel::ModuleSpec {
+                    installed_module: EntityId(100 * vessel + 2),
+                    module: HOLD.to_string(),
+                    state: "test_state".to_string(),
                 }],
                 reason: common::reason(),
             },
@@ -626,7 +630,7 @@ fn supply(kernel: &mut Kernel, vessel: u64) {
         .expect("admitted types");
     let values = [
         ("container", 9_001),
-        ("hold_component", 100 * number(vessel) + 2),
+        ("hold_module", 100 * number(vessel) + 2),
     ];
     send(kernel, 1, "cargo.container.declared", &values).expect("declared");
     for station in [B1, P1] {

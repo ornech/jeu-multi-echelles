@@ -3,7 +3,7 @@
 //! types and rules, creation facts (body attachments after the places), market lines, residents,
 //! then containers. Pure: no disk, no clock, no randomness; same data, same facts.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{BOOTSTRAP_REASON, FactPayload};
 use serde_json::{Value, json};
@@ -163,32 +163,85 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "claimable": claimable, "reason": reason}),
         )?);
     }
-    for r in each(c, "module_de_vaisseau") {
-        out.push(typed(
-            "vessel.module.defined",
-            json!({"vessel_module": r.text("id")?, "designation": r.text("designation")?,
-                   "system_category": r.text("categorie_de_systeme")?,
-                   "initial_state": r.text("etat_initial")?, "reason": reason}),
-        )?);
-    }
+    // The properties first: an onboard system and a module declare their values.
     out.extend(cargo::definitions(src, reason)?);
+    for r in each(c, "module") {
+        let module = r.text("id")?;
+        let mut fact = json!({"module": module, "designation": r.text("designation")?,
+                              "initial_state": r.text("etat_initial")?,
+                              "properties": declared(c, "declarer_module", "module", &r.text("id")?)?,
+                              "reason": reason});
+        if let Some(screen) = screen_of(&r)? {
+            fact["screen"] = screen;
+        }
+        out.push(typed("vessel.module.defined", fact)?);
+    }
+    for r in each(c, "systeme_embarque") {
+        let system = r.text("id")?;
+        let mut fact = json!({"onboard_system": system, "designation": r.text("designation")?,
+                              "sort": r.text("avoir_sorte")?,
+                              "initial_state": r.text("etat_initial")?,
+                              "properties": declared(c, "declarer_systeme", "systeme_embarque", &system)?,
+                              "reason": reason});
+        if let Some(screen) = screen_of(&r)? {
+            fact["screen"] = screen;
+        }
+        out.push(typed("vessel.system.defined", fact)?);
+    }
+    let categories = categories_in_order(c)?;
     for r in each(c, "classe_de_vaisseau") {
         let vessel_class = r.text("id")?;
-        let mut planned = Vec::new();
-        for p in each(c, "systeme_prevu").filter(|p| same(p.row, "prevoir_systeme", &vessel_class))
-        {
-            let id = p.text("id")?;
-            let mut modules = Vec::new();
-            for e in each(c, "emporter").filter(|e| same(e.row, "systeme_prevu", &id)) {
-                modules.push(json!({"vessel_module": e.text("module_de_vaisseau")?,
-                                      "quantity": e.number("quantite")?}));
-            }
-            planned.push(json!({"category": p.text("categorie_de_systeme")?, "modules": modules}));
+        let present = categories_of(c, &vessel_class, &categories);
+        let mut slots = Vec::new();
+        for o in each(c, "offrir").filter(|o| same(o.row, "classe_de_vaisseau", &vessel_class)) {
+            let sort = o.text("sorte")?;
+            let category = each(c, "sorte")
+                .find(|s| same(s.row, "id", &sort))
+                .ok_or_else(|| o.bad("sorte"))?
+                .text("appartenir")?;
+            slots.push(json!({"sort": sort, "category": category,
+                              "count": o.number("emplacements")?}));
         }
+        slots.sort_by(|a, b| a["sort"].as_str().cmp(&b["sort"].as_str()));
         out.push(typed(
             "vessel.class.defined",
             json!({"vessel_class": vessel_class, "designation": r.text("designation")?,
-                   "planned_systems": planned, "reason": reason}),
+                   "categories": present, "slots": slots,
+                   "module_places": r.number("places_de_module")?, "reason": reason}),
+        )?);
+    }
+    for r in each(c, "declarer_classe") {
+        out.push(typed(
+            "vessel.class.property.declared",
+            json!({"vessel_class": r.text("classe_de_vaisseau")?,
+                   "property": r.text("propriete")?, "value": r.number("valeur")?,
+                   "reason": reason}),
+        )?);
+    }
+    for r in each(c, "prereglage") {
+        let vessel_preset = r.text("id")?;
+        let mut grouped: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+        for e in each(c, "emporter_systeme").filter(|e| same(e.row, "prereglage", &vessel_preset)) {
+            let system = e.text("systeme_embarque")?;
+            let category = category_of(c, &system)?;
+            grouped.entry(category.clone()).or_default().push(json!({
+                "onboard_system": system, "quantity": e.number("quantite")?}));
+        }
+        let mut systems = Vec::new();
+        for category in &categories {
+            if let Some(entries) = grouped.remove(category) {
+                systems.push(json!({"category": category, "onboard_systems": entries}));
+            }
+        }
+        let modules: Vec<String> = each(c, "emporter_module")
+            .filter(|m| same(m.row, "prereglage", &vessel_preset))
+            .map(|m| m.text("module"))
+            .collect::<Result<_, _>>()?;
+        out.push(typed(
+            "vessel.preset.defined",
+            json!({"vessel_preset": vessel_preset, "vessel_class": r.text("configurer")?,
+                   "designation": r.text("designation")?, "systems": systems,
+                   "modules": modules, "reason": reason}),
         )?);
     }
     for r in each(c, "modele_de_robot") {
@@ -273,6 +326,70 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
     Ok(out)
 }
 
+/// The values a definition declares, by ascending property.
+fn declared(
+    c: &BTreeMap<String, Table>,
+    table: &str,
+    column: &str,
+    owner: &str,
+) -> Result<Value, LoadError> {
+    let mut rows: Vec<Row> = each(c, table)
+        .filter(|r| same(r.row, column, owner))
+        .collect();
+    rows.sort_by_key(|r| r.row["propriete"].as_str().map(str::to_string));
+    let mut values = Vec::new();
+    for r in rows {
+        values.push(json!({"property": r.text("propriete")?, "value": r.number("valeur")?}));
+    }
+    Ok(Value::Array(values))
+}
+
+/// The screen a sheet declares, when it declares one.
+fn screen_of(r: &Row) -> Result<Option<Value>, LoadError> {
+    match r.row["ecran"].as_str() {
+        None => Ok(None),
+        Some(name) => Ok(Some(
+            json!({"name": name, "designation": r.text("designation_d_ecran")?}),
+        )),
+    }
+}
+
+/// The categories of the catalogue, in the order of their file.
+fn categories_in_order(c: &BTreeMap<String, Table>) -> Result<Vec<String>, LoadError> {
+    each(c, "categorie_de_systeme")
+        .map(|r| r.text("id"))
+        .collect()
+}
+
+/// The categories a class has, in the order of the categories file.
+fn categories_of(
+    c: &BTreeMap<String, Table>,
+    vessel_class: &str,
+    categories: &[String],
+) -> Vec<String> {
+    let present: BTreeSet<String> = each(c, "classer")
+        .filter(|row| same(row.row, "classe_de_vaisseau", vessel_class))
+        .filter_map(|row| row.row["categorie_de_systeme"].as_str().map(str::to_string))
+        .collect();
+    categories
+        .iter()
+        .filter(|category| present.contains(*category))
+        .cloned()
+        .collect()
+}
+
+/// The category of the sort of an onboard system.
+fn category_of(c: &BTreeMap<String, Table>, system: &str) -> Result<String, LoadError> {
+    let definition = each(c, "systeme_embarque")
+        .find(|r| same(r.row, "id", system))
+        .ok_or_else(|| LoadError::new(Cause::FactMalformed))?;
+    let sort = definition.text("avoir_sorte")?;
+    each(c, "sorte")
+        .find(|r| same(r.row, "id", &sort))
+        .ok_or_else(|| LoadError::new(Cause::FactMalformed))?
+        .text("appartenir")
+}
+
 /// Field of the body fact, column of the body that gives it. The kernel refuses an orbit that
 /// has some of them only.
 const ORBIT_COLUMNS: [(&str, &str); 4] = [
@@ -354,35 +471,44 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
                 Some("amarrer"),
             ));
         };
+        let vessel_class = r.text("etre_de_classe")?;
         let mut systems = Vec::new();
         for s in by_id(w, "systeme")
             .into_iter()
             .filter(|s| s.row["comprendre_systeme"].as_u64() == Some(vessel))
         {
             let system = s.id("id")?;
-            let planned = s.text("concretiser_systeme")?;
-            let category = each(c, "systeme_prevu")
-                .find(|p| same(p.row, "id", &planned))
-                .ok_or_else(|| s.bad("concretiser_systeme"))?
-                .text("categorie_de_systeme")?;
+            let category = s.text("concretiser_systeme")?;
             let mut components = Vec::new();
             for k in by_id(w, "composant")
                 .into_iter()
                 .filter(|k| k.row["integrer_composant"].as_u64() == Some(system))
             {
                 components.push(json!({"component": k.id("id")?,
-                                       "vessel_module": k.text("installer_module")?,
+                                       "onboard_system": k.text("installer_systeme")?,
                                        "state": k.text("etat")?}));
             }
             systems.push(json!({"system": system, "category": category, "components": components}));
         }
+        let modules: Vec<Value> = by_id(w, "module_installe")
+            .into_iter()
+            .filter(|m| m.row["equiper_vaisseau"].as_u64() == Some(vessel))
+            .map(|m| {
+                Ok(
+                    json!({"installed_module": m.id("id")?, "module": m.text("installer_module")?,
+                          "state": m.text("etat")?}),
+                )
+            })
+            .collect::<Result<_, LoadError>>()?;
+        let categories = categories_of(c, &vessel_class, &categories_in_order(c)?);
         out.push(typed(
             "vessel.registration.completed",
-            json!({"vessel": vessel, "owner": owner, "vessel_class": r.text("etre_de_classe")?,
+            json!({"vessel": vessel, "owner": owner, "vessel_class": vessel_class,
                    "place": r.id("constituer_lieu")?, "moored_at": moored_at,
                    "permanent_identity": r.text("identite_permanente")?,
                    "name": r.text("nom")?, "flag": r.text("pavillon")?,
-                   "systems": systems, "reason": reason}),
+                   "categories": categories, "systems": systems, "modules": modules,
+                   "reason": reason}),
         )?);
     }
     for r in by_id(w, "journal") {

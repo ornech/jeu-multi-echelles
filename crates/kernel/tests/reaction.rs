@@ -62,6 +62,8 @@ fn add_vessel(
             name: String::from("Aube"),
             flag: String::from("reference_flag"),
             systems,
+            categories: common::vessel_class().1,
+            modules: Vec::new(),
             reason: reason(),
         },
         FactPayload::LogbookCreationCompleted {

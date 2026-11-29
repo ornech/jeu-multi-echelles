@@ -11,6 +11,38 @@
     "designation": {
       "type": "string",
       "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1
+    },
+    "equipage_minimum": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "equipage_maximum": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "longueur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "largeur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hauteur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "places_de_module": {
+      "type": "integer",
+      "minimum": 0
     }
   },
   "required": [
@@ -27,6 +59,68 @@
     {
       "kind": "required",
       "column": "designation"
+    },
+    {
+      "kind": "required",
+      "column": "description"
+    },
+    {
+      "kind": "required",
+      "column": "role"
+    },
+    {
+      "kind": "required",
+      "column": "equipage_minimum"
+    },
+    {
+      "kind": "required",
+      "column": "equipage_maximum"
+    },
+    {
+      "kind": "required",
+      "column": "longueur"
+    },
+    {
+      "kind": "required",
+      "column": "largeur"
+    },
+    {
+      "kind": "required",
+      "column": "hauteur"
+    },
+    {
+      "kind": "required",
+      "column": "places_de_module"
+    },
+    {
+      "kind": "not_above",
+      "column": "equipage_minimum",
+      "other": "equipage_maximum"
+    },
+    {
+      "kind": "greater_than",
+      "column": "equipage_minimum",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "equipage_maximum",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "longueur",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "largeur",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "hauteur",
+      "value": 0
     }
   ]
 }

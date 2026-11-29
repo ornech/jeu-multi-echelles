@@ -52,7 +52,7 @@ fn cg_t03_each_query_refusal() {
     register(&mut kernel, 11, PORTS[0], &[]);
     accept(
         &mut kernel,
-        vec![model("test_giant"), value("test_giant", PUSH, i64::MAX)],
+        vec![system("test_giant", &[(MASS, i64::MAX), (PUSH, i64::MAX)])],
     );
     register(&mut kernel, 12, PORTS[0], &[("test_giant", 2)]);
     let ask = |vessel, property| {
@@ -163,7 +163,7 @@ fn cg_t04_and_t05_the_books_balance_and_the_bounds_hold_after_every_fact() {
                     *books.get_mut(&f["good"]).unwrap() += f["produced"] - f["consumed"];
                 }
                 "cargo.container.declared" => {
-                    let before = containers.insert(f["container"], (f["hold_component"], None));
+                    let before = containers.insert(f["container"], (f["hold_module"], None));
                     assert!(before.is_none(), "declared twice");
                 }
                 "cargo.container.loaded" => {
@@ -264,18 +264,23 @@ fn cg_t06_each_refused_fact_leaves_the_log_and_the_state_unchanged() {
     container(&mut kernel, 1, 1, hold).unwrap();
     container(&mut kernel, 1, 2, hold).unwrap();
     load(&mut kernel, 1, (2, PORT_A, GOODS[0], 100)).unwrap();
-    let definitions: [(&str, FactPayload); 5] = [
+    let definitions: [(&str, FactPayload); 4] = [
         ("property_exists", property(MASS, Aggregation::Sum, true)),
-        ("property_unknown", value(HOLD, "test_unknown", 1)),
-        ("property_unknown_model", value("test_unknown", MASS, 1)),
-        ("property_value_exists", value(HOLD, MASS, 31)),
-        ("property_bad_value", value(BARE, MASS, 0)),
+        (
+            "property_unknown",
+            system("test_unknown_property", &[("test_unknown", 1)]),
+        ),
+        (
+            "property_value_exists",
+            system("test_duplicate", &[(MASS, 1), (MASS, 2)]),
+        ),
+        ("property_bad_value", system("test_zero", &[(MASS, 0)])),
     ];
     for (code, fact) in definitions {
         assert_refused(&mut kernel, code, |k| record(k, fact));
     }
     assert_refused(&mut kernel, "property_bad_value", |k| {
-        record(k, value(BARE, MASS, -1))
+        record(k, system("test_negative", &[(MASS, -1)]))
     });
     // An identifier taken by another entity or by another container.
     for taken in [i64::try_from(OWNER.0).unwrap(), 1] {

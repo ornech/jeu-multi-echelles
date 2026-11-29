@@ -1,15 +1,17 @@
 {
-  "id": "thruster",
-  "designation": "vessel_module.thruster",
-  "categorie_de_systeme": "propulsion",
+  "id": "antenna",
+  "designation": "onboard_system.antenna",
+  "sorte": "antenna",
   "etat_initial": "operational",
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune",
   "provisoire": "calibrated_module_values",
   "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
   "proprietes": {
-    "exhaust_velocity": 1000000,
-    "mass": 4000,
-    "thrust": 608220
+    "mass": 500
+  },
+  "ecran": {
+    "nom": "communications",
+    "designation": "screen.communications"
   }
 }

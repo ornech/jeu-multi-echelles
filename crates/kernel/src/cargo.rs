@@ -1,17 +1,18 @@
-//! Properties of vessel modules and cargo containers (specs/noyau/cargaison.md). A vessel is
-//! worth what its components declare, computed at each read and never stored; goods move between
-//! the stock of a market line and numbered containers, which a hold carries. No value of the
-//! world.
+//! Properties of vessel classes, onboard systems and modules, and cargo containers
+//! (specs/noyau/cargaison.md). A vessel is worth what its class, its onboard systems and its
+//! modules declare, computed at each read and never stored; goods move between the stock of a
+//! market line and numbered containers, which a hold module carries. No value of the world.
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
+use alloc::vec::Vec;
 
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::Catalog;
 use crate::creation::Entities;
 use crate::credit::CONTAINER_PURCHASED;
-use crate::fact::{EntityId, FactPayload};
+use crate::fact::{EntityId, FactPayload, PropertyValue};
 use crate::market::{Market, MarketLine, as_pairs};
 use crate::population::Population;
 use crate::rule::{DeclaredFact, TypeRef};
@@ -121,12 +122,22 @@ struct Property {
     required: bool,
 }
 
-/// An installed component of a vessel, with the containers it carries.
+/// An installed part of a vessel: an onboard system component, or a module (a space).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct Component {
+struct Installed {
     vessel: EntityId,
+    /// Onboard system or module of the catalogue this part is.
     model: String,
+    /// A module (a space) or a component of an onboard system.
+    kind: PartKind,
     containers: BTreeSet<EntityId>,
+}
+
+/// Which sort of installed part a component or module is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+enum PartKind {
+    Component,
+    Module,
 }
 
 /// What the checks of a cargo fact read outside the component.
@@ -140,14 +151,20 @@ pub(crate) struct Around<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Cargo {
     properties: BTreeMap<String, Property>,
-    /// Declared values, by vessel module then property.
+    /// Declared values of onboard systems and modules, by model then property.
     values: BTreeMap<String, BTreeMap<String, i64>>,
+    /// Declared values of vessel classes, by class then property.
+    class_values: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(serialize_with = "as_pairs")]
     good_units: BTreeMap<i64, String>,
+    /// The installed parts of each vessel: components and modules.
     #[serde(serialize_with = "as_pairs")]
     vessels: BTreeMap<EntityId, BTreeSet<EntityId>>,
+    /// Class of each registered vessel.
     #[serde(serialize_with = "as_pairs")]
-    components: BTreeMap<EntityId, Component>,
+    vessel_classes: BTreeMap<EntityId, String>,
+    #[serde(serialize_with = "as_pairs")]
+    parts: BTreeMap<EntityId, Installed>,
     #[serde(serialize_with = "as_pairs")]
     containers: BTreeMap<EntityId, CargoContainer>,
 }
@@ -177,9 +194,9 @@ impl Cargo {
         })
     }
 
-    /// The declaration of an empty container in a hold, to submit as a source fact.
-    pub fn declaration(container: i64, hold_component: i64) -> FactPayload {
-        let fields = [("container", container), ("hold_component", hold_component)];
+    /// The declaration of an empty container in a hold module, to submit as a source fact.
+    pub fn declaration(container: i64, hold_module: i64) -> FactPayload {
+        let fields = [("container", container), ("hold_module", hold_module)];
         FactPayload::Declared(DeclaredFact {
             fact: TypeRef {
                 name: CONTAINER_DECLARED.into(),
@@ -225,8 +242,12 @@ impl Cargo {
                     return Err(CargoError::PropertyExists);
                 }
             }
-            FactPayload::VesselModulePropertyDeclared {
-                vessel_module,
+            FactPayload::VesselSystemDefined { properties, .. }
+            | FactPayload::VesselModuleDefined { properties, .. } => {
+                self.check_values(properties)?;
+            }
+            FactPayload::VesselClassPropertyDeclared {
+                vessel_class,
                 property,
                 value,
                 ..
@@ -234,17 +255,35 @@ impl Cargo {
                 if !self.properties.contains_key(property) {
                     return Err(CargoError::UnknownProperty);
                 }
-                if catalog.vessel_module(vessel_module).is_none() {
+                if catalog.vessel_class(vessel_class).is_none() {
                     return Err(CargoError::UnknownModel);
                 }
-                if self.value(vessel_module, property).is_some() {
+                if self.class_value(vessel_class, property).is_some() {
                     return Err(CargoError::ValueExists);
                 }
-                if *value <= 0 {
+                if *value < 0 {
                     return Err(CargoError::BadValue);
                 }
             }
             _ => {}
+        }
+        Ok(())
+    }
+
+    /// The values a definition of an onboard system or of a module declares: each property
+    /// is defined, positive and declared once.
+    fn check_values(&self, values: &[PropertyValue]) -> Result<(), CargoError> {
+        let mut seen = BTreeSet::new();
+        for entry in values {
+            if !self.properties.contains_key(&entry.property) {
+                return Err(CargoError::UnknownProperty);
+            }
+            if entry.value <= 0 {
+                return Err(CargoError::BadValue);
+            }
+            if !seen.insert(entry.property.as_str()) {
+                return Err(CargoError::ValueExists);
+            }
         }
         Ok(())
     }
@@ -267,14 +306,28 @@ impl Cargo {
         if around.entities.known().contains_key(&container) || around.population.holds(container) {
             return Err(CargoError::ContainerExists);
         }
-        let hold = entity(field(fact, "hold_component")?)
-            .and_then(|id| self.components.get(&id))
+        let hold = entity(field(fact, "hold_module")?)
+            .and_then(|id| self.parts.get(&id))
             .ok_or(CargoError::UnknownHold)?;
-        let slots = self.value(&hold.model, SLOTS);
-        let (Some(slots), Some(_)) = (slots, self.value(&hold.model, CAPACITY)) else {
+        // A hold is a module whose sheet declares a container capacity.
+        if hold.kind != PartKind::Module || self.value(&hold.model, CAPACITY).is_none() {
             return Err(CargoError::NotAHold);
-        };
-        if i64::try_from(hold.containers.len()).unwrap_or(i64::MAX) >= slots {
+        }
+        // The class of the vessel admits a number of containers aboard, all holds together.
+        let slots = self
+            .vessel_classes
+            .get(&hold.vessel)
+            .and_then(|class| self.class_value(class, SLOTS))
+            .unwrap_or(0);
+        let aboard = self
+            .vessels
+            .get(&hold.vessel)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.parts.get(id))
+            .map(|part| part.containers.len())
+            .sum::<usize>();
+        if i64::try_from(aboard).unwrap_or(i64::MAX) >= slots {
             return Err(CargoError::HoldFull);
         }
         Ok(())
@@ -287,12 +340,12 @@ impl Cargo {
         fact: &DeclaredFact,
         around: &Around<'a>,
         at: &str,
-    ) -> Result<(&'a CargoContainer, &'a Component, &'a MarketLine), CargoError> {
+    ) -> Result<(&'a CargoContainer, &'a Installed, &'a MarketLine), CargoError> {
         let container = entity(field(fact, "container")?)
             .and_then(|id| self.containers.get(&id))
             .ok_or(CargoError::UnknownContainer)?;
         let hold = self
-            .components
+            .parts
             .get(&container.hold)
             .ok_or(CargoError::UnknownHold)?;
         let (station, good) = (field(fact, at)?, field(fact, "good")?);
@@ -319,10 +372,11 @@ impl Cargo {
         if container.content.is_some() {
             return Err(CargoError::ContainerNotEmpty);
         }
-        let quantity = field(fact, "quantity")?;
         let capacity = self
             .value(&hold.model, CAPACITY)
+            .filter(|_| hold.kind == PartKind::Module)
             .ok_or(CargoError::NotAHold)?;
+        let quantity = field(fact, "quantity")?;
         if quantity <= 0 || quantity > capacity {
             return Err(CargoError::BadQuantity);
         }
@@ -371,14 +425,29 @@ impl Cargo {
                 };
                 self.properties.insert(property.clone(), definition);
             }
-            FactPayload::VesselModulePropertyDeclared {
-                vessel_module,
+            FactPayload::VesselSystemDefined {
+                onboard_system,
+                properties,
+                ..
+            }
+            | FactPayload::VesselModuleDefined {
+                module: onboard_system,
+                properties,
+                ..
+            } => {
+                let values = self.values.entry(onboard_system.clone()).or_default();
+                for entry in properties {
+                    values.insert(entry.property.clone(), entry.value);
+                }
+            }
+            FactPayload::VesselClassPropertyDeclared {
+                vessel_class,
                 property,
                 value,
                 ..
             } => {
-                self.values
-                    .entry(vessel_module.clone())
+                self.class_values
+                    .entry(vessel_class.clone())
                     .or_default()
                     .insert(property.clone(), *value);
             }
@@ -386,17 +455,38 @@ impl Cargo {
                 self.good_units.insert(*good, unit.clone());
             }
             FactPayload::VesselRegistrationCompleted {
-                vessel, systems, ..
+                vessel,
+                vessel_class,
+                systems,
+                modules,
+                ..
             } => {
+                self.vessel_classes.insert(*vessel, vessel_class.clone());
                 let installed = self.vessels.entry(*vessel).or_default();
-                for spec in systems.iter().flat_map(|system| &system.components) {
-                    installed.insert(spec.component);
-                    let component = Component {
-                        vessel: *vessel,
-                        model: spec.vessel_module.clone(),
-                        containers: BTreeSet::new(),
-                    };
-                    self.components.insert(spec.component, component);
+                let mut specs = Vec::new();
+                for system in systems {
+                    for spec in &system.components {
+                        specs.push((
+                            spec.component,
+                            spec.onboard_system.clone(),
+                            PartKind::Component,
+                        ));
+                    }
+                }
+                for spec in modules {
+                    specs.push((spec.installed_module, spec.module.clone(), PartKind::Module));
+                }
+                for (id, model, kind) in specs {
+                    installed.insert(id);
+                    self.parts.insert(
+                        id,
+                        Installed {
+                            vessel: *vessel,
+                            model,
+                            kind,
+                            containers: BTreeSet::new(),
+                        },
+                    );
                 }
             }
             FactPayload::Declared(declared) if declared.fact.version == VERSION => {
@@ -411,13 +501,13 @@ impl Cargo {
         let name = fact.fact.name.as_str();
         let id = |name| field(fact, name).ok().and_then(entity);
         if name == CONTAINER_DECLARED {
-            let (Some(container), Some(hold)) = (id("container"), id("hold_component")) else {
+            let (Some(container), Some(hold)) = (id("container"), id("hold_module")) else {
                 return;
             };
-            let Some(component) = self.components.get_mut(&hold) else {
+            let Some(part) = self.parts.get_mut(&hold) else {
                 return;
             };
-            component.containers.insert(container);
+            part.containers.insert(container);
             let empty = CargoContainer {
                 hold,
                 content: None,
@@ -447,8 +537,12 @@ impl Cargo {
         self.values.get(model)?.get(property).copied()
     }
 
-    /// The value of a property for a vessel: its aggregation over what the models of the
-    /// installed components declare. The state of a component is ignored (provisional).
+    fn class_value(&self, class: &str, property: &str) -> Option<i64> {
+        self.class_values.get(class)?.get(property).copied()
+    }
+
+    /// The value of a property for a vessel: its aggregation over the values of its class, of
+    /// its onboard systems and of its modules. The state of a part is ignored (provisional).
     pub(crate) fn vessel_property(
         &self,
         vessel: EntityId,
@@ -458,16 +552,21 @@ impl Cargo {
             .properties
             .get(property)
             .ok_or(CargoError::UnknownProperty)?;
-        let components = self.vessels.get(&vessel).ok_or(CargoError::UnknownVessel)?;
-        let declared = || {
-            components.iter().map(|id| {
-                let component = self.components.get(id)?;
-                self.value(&component.model, property)
+        let parts = self.vessels.get(&vessel).ok_or(CargoError::UnknownVessel)?;
+        let from_parts = || {
+            parts.iter().map(|id| {
+                let part = self.parts.get(id)?;
+                self.value(&part.model, property)
             })
         };
-        let mut values = declared().flatten();
+        let class_value = self
+            .vessel_classes
+            .get(&vessel)
+            .and_then(|class| self.class_value(class, property));
+        let mut values = class_value.into_iter().chain(from_parts().flatten());
         let first = values.next().ok_or(CargoError::PropertyAbsent)?;
-        if definition.required && declared().any(|value| value.is_none()) {
+        // A required property is required of the onboard systems and the modules, not of the class.
+        if definition.required && from_parts().any(|value| value.is_none()) {
             return Err(CargoError::PropertyIncomplete);
         }
         values.try_fold(first, |total, value| match definition.aggregation {
@@ -488,8 +587,8 @@ impl Cargo {
             .get(&vessel)
             .into_iter()
             .flatten()
-            .filter_map(|component| self.components.get(component))
-            .flat_map(|component| &component.containers)
+            .filter_map(|part| self.parts.get(part))
+            .flat_map(|part| &part.containers)
             .filter_map(|container| self.containers.get(container)?.content)
             .try_fold(0i64, |total, content| {
                 total
@@ -504,20 +603,20 @@ impl Cargo {
             .get(&vessel)
             .into_iter()
             .flatten()
-            .flat_map(|component| self.containers_in(*component))
+            .flat_map(|part| self.containers_in(*part))
             .collect()
     }
 
     /// The vessel whose hold carries a container.
     pub(crate) fn carrier_of(&self, container: EntityId) -> Option<EntityId> {
         let hold = self.containers.get(&container)?.hold;
-        Some(self.components.get(&hold)?.vessel)
+        Some(self.parts.get(&hold)?.vessel)
     }
 
-    /// The capacity of a container, as the model of its hold declares it.
+    /// The capacity of a container, as the module of its hold declares it.
     pub(crate) fn capacity_of(&self, container: EntityId) -> Option<i64> {
         let hold = self.containers.get(&container)?.hold;
-        self.value(&self.components.get(&hold)?.model, CAPACITY)
+        self.value(&self.parts.get(&hold)?.model, CAPACITY)
     }
 
     /// Whether containers can receive a good: it is counted in the unit of their capacity.
@@ -540,12 +639,12 @@ impl Cargo {
         self.containers.get(&id)
     }
 
-    /// The containers a component carries, by ascending identifier.
+    /// The containers a hold module carries, by ascending identifier.
     pub(crate) fn containers_in(&self, hold: EntityId) -> impl Iterator<Item = EntityId> {
-        self.components
+        self.parts
             .get(&hold)
             .into_iter()
-            .flat_map(|component| component.containers.iter().copied())
+            .flat_map(|part| part.containers.iter().copied())
     }
 }
 
@@ -556,7 +655,7 @@ mod tests {
 
     use super::*;
     use crate::canonical::to_canonical_bytes;
-    use crate::fact::{ComponentSpec, Owner, SystemSpec};
+    use crate::fact::{ComponentSpec, Owner, PropertyValue, SystemSpec};
 
     /// CG-T02, CG-I4: no byte of the hashed state carries the total of a property.
     #[test]
@@ -574,16 +673,22 @@ mod tests {
             reason: "r".to_string(),
         });
         for (model, value) in [("a", first), ("b", second)] {
-            cargo.follow(&FactPayload::VesselModulePropertyDeclared {
-                vessel_module: model.to_string(),
-                property: "p".to_string(),
-                value,
+            cargo.follow(&FactPayload::VesselSystemDefined {
+                onboard_system: model.to_string(),
+                designation: model.to_string(),
+                sort: model.to_string(),
+                initial_state: "s".to_string(),
+                properties: vec![PropertyValue {
+                    property: "p".to_string(),
+                    value,
+                }],
+                screen: None,
                 reason: "r".to_string(),
             });
         }
         let components = [(3, "a"), (4, "b")].map(|(id, model)| ComponentSpec {
             component: EntityId(id),
-            vessel_module: model.to_string(),
+            onboard_system: model.to_string(),
             state: "s".to_string(),
         });
         cargo.follow(&FactPayload::VesselRegistrationCompleted {
@@ -595,11 +700,13 @@ mod tests {
             permanent_identity: "i".to_string(),
             name: "n".to_string(),
             flag: "f".to_string(),
+            categories: vec!["c".to_string()],
             systems: vec![SystemSpec {
                 system: EntityId(2),
                 category: "c".to_string(),
                 components: components.to_vec(),
             }],
+            modules: Vec::new(),
             reason: "r".to_string(),
         });
         let before = cargo.clone();

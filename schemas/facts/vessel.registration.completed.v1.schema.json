@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/vessel.registration.completed.v1.schema.json",
   "title": "vessel.registration.completed",
-  "description": "Registration of a vessel, moored at a berth, citing the existing place it constitutes (not yet constituted by another vessel), with its systems and components (MCD-7, MCD-8, MCD-10).",
+  "description": "Registration of a vessel, moored at a berth, citing the existing place it constitutes (not yet constituted by another vessel), with its categories, onboard systems and modules (MCD-7, MCD-8, MCD-10).",
   "x-kinds": [
     "world"
   ],
@@ -20,7 +20,9 @@
     "permanent_identity",
     "name",
     "flag",
+    "categories",
     "systems",
+    "modules",
     "reason"
   ],
   "properties": {
@@ -88,6 +90,14 @@
       "minLength": 1,
       "description": "Flag."
     },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Present categories of the class, in their order."
+    },
     "systems": {
       "type": "array",
       "items": {
@@ -115,7 +125,7 @@
               "additionalProperties": false,
               "required": [
                 "component",
-                "vessel_module",
+                "onboard_system",
                 "state"
               ],
               "properties": {
@@ -123,15 +133,15 @@
                   "type": "integer",
                   "minimum": 0
                 },
-                "vessel_module": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Vessel module installed."
-                },
                 "state": {
                   "type": "string",
                   "minLength": 1,
                   "description": "Initial state: the one of the vessel module."
+                },
+                "onboard_system": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Onboard system installed."
                 }
               }
             }
@@ -143,6 +153,35 @@
       "type": "string",
       "minLength": 1,
       "description": "Creation reason: identifier of a defined reason."
+    },
+    "modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "installed_module",
+          "module",
+          "state"
+        ],
+        "properties": {
+          "installed_module": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The installed module, an entity of its own."
+          },
+          "module": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Module of the catalogue (a space)."
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Initial state: the one of the module."
+          }
+        }
+      }
     }
   }
 }

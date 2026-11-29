@@ -141,11 +141,41 @@ create table monde."categorie_de_population" (
   check ("rythme_de_rattrapage" <= 1000)
 );
 
-create table monde."classe_de_vaisseau" (
+create table monde."categorie_de_systeme" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
   "designation" text not null check (length("designation") > 0),
   primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."classe_de_vaisseau" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "description" text not null check (length("description") > 0),
+  "role" text not null check (length("role") > 0),
+  "equipage_minimum" bigint not null check ("equipage_minimum" >= 0),
+  "equipage_maximum" bigint not null check ("equipage_maximum" >= 0),
+  "longueur" bigint not null check ("longueur" >= 0),
+  "largeur" bigint not null check ("largeur" >= 0),
+  "hauteur" bigint not null check ("hauteur" >= 0),
+  "places_de_module" bigint not null check ("places_de_module" >= 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("equipage_minimum" <= "equipage_maximum"),
+  check ("equipage_minimum" > 0),
+  check ("equipage_maximum" > 0),
+  check ("longueur" > 0),
+  check ("largeur" > 0),
+  check ("hauteur" > 0)
+);
+
+create table monde."classer" (
+  "rang" bigint not null check ("rang" >= 0),
+  "classe_de_vaisseau" text not null check (length("classe_de_vaisseau") > 0),
+  "categorie_de_systeme" text not null check (length("categorie_de_systeme") > 0),
+  primary key ("classe_de_vaisseau", "categorie_de_systeme"),
   unique ("rang")
 );
 
@@ -169,7 +199,7 @@ create table monde."composant" (
   "id" bigint not null check ("id" >= 0),
   "etat" text not null check (length("etat") > 0),
   "deposer_composant" bigint check ("deposer_composant" >= 0),
-  "installer_module" text not null check (length("installer_module") > 0),
+  "installer_systeme" text not null check (length("installer_systeme") > 0),
   "integrer_composant" bigint check ("integrer_composant" >= 0),
   primary key ("id"),
   unique ("rang"),
@@ -208,29 +238,66 @@ create table monde."corps" (
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
-create table monde."declarer" (
+create table monde."declarer_classe" (
   "rang" bigint not null check ("rang" >= 0),
-  "module_de_vaisseau" text not null check (length("module_de_vaisseau") > 0),
+  "classe_de_vaisseau" text not null check (length("classe_de_vaisseau") > 0),
   "propriete" text not null check (length("propriete") > 0),
   "valeur" bigint not null check ("valeur" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   "provisoire" text check (length("provisoire") > 0),
   "remplace_par" text check (length("remplace_par") > 0),
-  primary key ("module_de_vaisseau", "propriete"),
+  primary key ("classe_de_vaisseau", "propriete"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
+create table monde."declarer_module" (
+  "rang" bigint not null check ("rang" >= 0),
+  "module" text not null check (length("module") > 0),
+  "propriete" text not null check (length("propriete") > 0),
+  "valeur" bigint not null check ("valeur" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("module", "propriete"),
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   check ("valeur" > 0)
 );
 
-create table monde."emporter" (
+create table monde."declarer_systeme" (
   "rang" bigint not null check ("rang" >= 0),
-  "systeme_prevu" text not null check (length("systeme_prevu") > 0),
-  "module_de_vaisseau" text not null check (length("module_de_vaisseau") > 0),
+  "systeme_embarque" text not null check (length("systeme_embarque") > 0),
+  "propriete" text not null check (length("propriete") > 0),
+  "valeur" bigint not null check ("valeur" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("systeme_embarque", "propriete"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("valeur" > 0)
+);
+
+create table monde."emporter_module" (
+  "rang" bigint not null check ("rang" >= 0),
+  "prereglage" text not null check (length("prereglage") > 0),
+  "module" text not null check (length("module") > 0),
+  primary key ("prereglage", "module"),
+  unique ("rang")
+);
+
+create table monde."emporter_systeme" (
+  "rang" bigint not null check ("rang" >= 0),
+  "prereglage" text not null check (length("prereglage") > 0),
+  "systeme_embarque" text not null check (length("systeme_embarque") > 0),
   "quantite" bigint not null check ("quantite" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
-  primary key ("systeme_prevu", "module_de_vaisseau"),
+  primary key ("prereglage", "systeme_embarque"),
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   check ("quantite" > 0)
@@ -382,12 +449,23 @@ create table monde."modele_de_robot" (
   unique ("rang")
 );
 
-create table monde."module_de_vaisseau" (
+create table monde."module" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
   "designation" text not null check (length("designation") > 0),
-  "categorie_de_systeme" text not null check (length("categorie_de_systeme") > 0),
   "etat_initial" text not null check (length("etat_initial") > 0),
+  "ecran" text check (length("ecran") > 0),
+  "designation_d_ecran" text check (length("designation_d_ecran") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."module_installe" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "etat" text not null check (length("etat") > 0),
+  "installer_module" text not null check (length("installer_module") > 0),
+  "equiper_vaisseau" bigint not null check ("equiper_vaisseau" >= 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -428,6 +506,16 @@ create table monde."nature_de_detresse" (
   check ("reponse" in ('transfert', 'remorquage', 'aucune')),
   check ("code" > 0),
   check ("code_de_transpondeur" > 0)
+);
+
+create table monde."offrir" (
+  "rang" bigint not null check ("rang" >= 0),
+  "classe_de_vaisseau" text not null check (length("classe_de_vaisseau") > 0),
+  "sorte" text not null check (length("sorte") > 0),
+  "emplacements" bigint not null check ("emplacements" >= 0),
+  primary key ("classe_de_vaisseau", "sorte"),
+  unique ("rang"),
+  check ("emplacements" > 0)
 );
 
 create table monde."organisation" (
@@ -514,6 +602,15 @@ create table monde."plein_initial" (
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   unique ("vaisseau")
+);
+
+create table monde."prereglage" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "configurer" text not null check (length("configurer") > 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."propriete" (
@@ -621,6 +718,15 @@ create table monde."service_de_ravitaillement" (
   check ("duree_par_caisson" > 0)
 );
 
+create table monde."sorte" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "appartenir" text not null check (length("appartenir") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
 create table monde."source_de_pieces" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -651,11 +757,14 @@ create table monde."systeme" (
   unique ("rang")
 );
 
-create table monde."systeme_prevu" (
+create table monde."systeme_embarque" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
-  "categorie_de_systeme" text not null check (length("categorie_de_systeme") > 0),
-  "prevoir_systeme" text not null check (length("prevoir_systeme") > 0),
+  "designation" text not null check (length("designation") > 0),
+  "etat_initial" text not null check (length("etat_initial") > 0),
+  "ecran" text check (length("ecran") > 0),
+  "designation_d_ecran" text check (length("designation_d_ecran") > 0),
+  "avoir_sorte" text not null check (length("avoir_sorte") > 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -773,7 +882,7 @@ alter table monde."caisse_de_personnage" add foreign key ("unite")
   references monde."unite" ("id") deferrable initially deferred;
 
 alter table monde."caisson" add foreign key ("ranger")
-  references monde."composant" ("id") deferrable initially deferred;
+  references monde."module_installe" ("id") deferrable initially deferred;
 
 alter table monde."categorie_de_population" add foreign key ("motif_de_depart")
   references monde."motif_comptable" ("id") deferrable initially deferred;
@@ -784,6 +893,12 @@ alter table monde."categorie_de_population" add foreign key ("motif_de_mort")
 alter table monde."categorie_de_population" add foreign key ("motif_de_naissance")
   references monde."motif_comptable" ("id") deferrable initially deferred;
 
+alter table monde."classer" add foreign key ("classe_de_vaisseau")
+  references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."classer" add foreign key ("categorie_de_systeme")
+  references monde."categorie_de_systeme" ("id") deferrable initially deferred;
+
 alter table monde."cohorte" add foreign key ("habiter")
   references monde."lieu" ("id") deferrable initially deferred;
 
@@ -793,8 +908,8 @@ alter table monde."cohorte" add foreign key ("relever_de")
 alter table monde."composant" add foreign key ("deposer_composant")
   references monde."lieu" ("id") deferrable initially deferred;
 
-alter table monde."composant" add foreign key ("installer_module")
-  references monde."module_de_vaisseau" ("id") deferrable initially deferred;
+alter table monde."composant" add foreign key ("installer_systeme")
+  references monde."systeme_embarque" ("id") deferrable initially deferred;
 
 alter table monde."composant" add foreign key ("integrer_composant")
   references monde."systeme" ("id") deferrable initially deferred;
@@ -808,17 +923,35 @@ alter table monde."consommation_par_habitant" add foreign key ("bien")
 alter table monde."corps" add foreign key ("orbiter")
   references monde."corps" ("id") deferrable initially deferred;
 
-alter table monde."declarer" add foreign key ("module_de_vaisseau")
-  references monde."module_de_vaisseau" ("id") deferrable initially deferred;
+alter table monde."declarer_classe" add foreign key ("classe_de_vaisseau")
+  references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
 
-alter table monde."declarer" add foreign key ("propriete")
+alter table monde."declarer_classe" add foreign key ("propriete")
   references monde."propriete" ("id") deferrable initially deferred;
 
-alter table monde."emporter" add foreign key ("systeme_prevu")
-  references monde."systeme_prevu" ("id") deferrable initially deferred;
+alter table monde."declarer_module" add foreign key ("module")
+  references monde."module" ("id") deferrable initially deferred;
 
-alter table monde."emporter" add foreign key ("module_de_vaisseau")
-  references monde."module_de_vaisseau" ("id") deferrable initially deferred;
+alter table monde."declarer_module" add foreign key ("propriete")
+  references monde."propriete" ("id") deferrable initially deferred;
+
+alter table monde."declarer_systeme" add foreign key ("systeme_embarque")
+  references monde."systeme_embarque" ("id") deferrable initially deferred;
+
+alter table monde."declarer_systeme" add foreign key ("propriete")
+  references monde."propriete" ("id") deferrable initially deferred;
+
+alter table monde."emporter_module" add foreign key ("prereglage")
+  references monde."prereglage" ("id") deferrable initially deferred;
+
+alter table monde."emporter_module" add foreign key ("module")
+  references monde."module" ("id") deferrable initially deferred;
+
+alter table monde."emporter_systeme" add foreign key ("prereglage")
+  references monde."prereglage" ("id") deferrable initially deferred;
+
+alter table monde."emporter_systeme" add foreign key ("systeme_embarque")
+  references monde."systeme_embarque" ("id") deferrable initially deferred;
 
 alter table monde."entree" add foreign key ("contenir_entree")
   references monde."journal" ("id") deferrable initially deferred;
@@ -892,6 +1025,18 @@ alter table monde."modele_de_mine" add foreign key ("stocker_jours")
 alter table monde."modele_de_mine" add foreign key ("equiper_mine")
   references monde."modele_de_foreuse" ("id") deferrable initially deferred;
 
+alter table monde."module_installe" add foreign key ("installer_module")
+  references monde."module" ("id") deferrable initially deferred;
+
+alter table monde."module_installe" add foreign key ("equiper_vaisseau")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."offrir" add foreign key ("classe_de_vaisseau")
+  references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."offrir" add foreign key ("sorte")
+  references monde."sorte" ("id") deferrable initially deferred;
+
 alter table monde."organisation" add foreign key ("regir_organisation")
   references monde."statuts" ("id") deferrable initially deferred;
 
@@ -930,6 +1075,9 @@ alter table monde."plein_initial" add foreign key ("vaisseau")
 
 alter table monde."plein_initial" add foreign key ("unite")
   references monde."unite" ("id") deferrable initially deferred;
+
+alter table monde."prereglage" add foreign key ("configurer")
+  references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
 
 alter table monde."regle_de_consignation" add foreign key ("classer_en")
   references monde."categorie_d_entree" ("id") deferrable initially deferred;
@@ -979,6 +1127,9 @@ alter table monde."service_de_ravitaillement" add foreign key ("premier_lieu")
 alter table monde."service_de_ravitaillement" add foreign key ("second_lieu")
   references monde."lieu" ("id") deferrable initially deferred;
 
+alter table monde."sorte" add foreign key ("appartenir")
+  references monde."categorie_de_systeme" ("id") deferrable initially deferred;
+
 alter table monde."source_de_pieces" add foreign key ("approvisionner")
   references monde."valeur_sourcee" ("id") deferrable initially deferred;
 
@@ -986,10 +1137,10 @@ alter table monde."systeme" add foreign key ("comprendre_systeme")
   references monde."vaisseau" ("id") deferrable initially deferred;
 
 alter table monde."systeme" add foreign key ("concretiser_systeme")
-  references monde."systeme_prevu" ("id") deferrable initially deferred;
+  references monde."categorie_de_systeme" ("id") deferrable initially deferred;
 
-alter table monde."systeme_prevu" add foreign key ("prevoir_systeme")
-  references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
+alter table monde."systeme_embarque" add foreign key ("avoir_sorte")
+  references monde."sorte" ("id") deferrable initially deferred;
 
 alter table monde."vaisseau" add foreign key ("amarrer")
   references monde."lieu" ("id") deferrable initially deferred;

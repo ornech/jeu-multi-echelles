@@ -56,6 +56,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["solde_initial", "statut", "source"],
     ),
     ("caisson", &["ranger"]),
+    ("categorie_de_systeme", &["designation"]),
     ("categorie_d_entree", &["designation"]),
     (
         "categorie_de_population",
@@ -95,7 +96,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ),
     (
         "composant",
-        &["etat", "installer_module", "integrer_composant"],
+        &["etat", "installer_systeme", "integrer_composant"],
     ),
     (
         "consommation_par_habitant",
@@ -119,8 +120,11 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "source",
         ],
     ),
-    ("declarer", &["valeur", "statut", "source"]),
-    ("emporter", &["quantite", "statut", "source"]),
+    ("declarer_classe", &["valeur", "statut", "source"]),
+    ("declarer_module", &["valeur", "statut", "source"]),
+    ("declarer_systeme", &["valeur", "statut", "source"]),
+    ("emporter_module", &[]),
+    ("emporter_systeme", &["quantite", "statut", "source"]),
     ("etre_affirmable", &[]),
     ("interface", &["etre_d_un_type_d_interface"]),
     ("journal", &["detenir_droits", "placer_original"]),
@@ -156,9 +160,33 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         "limite_de_vol",
         &["acceleration_maximale", "statut", "source"],
     ),
+    ("classer", &[]),
     (
-        "module_de_vaisseau",
-        &["designation", "categorie_de_systeme", "etat_initial"],
+        "classe_de_vaisseau",
+        &[
+            "designation",
+            "description",
+            "role",
+            "equipage_minimum",
+            "equipage_maximum",
+            "longueur",
+            "largeur",
+            "hauteur",
+            "places_de_module",
+        ],
+    ),
+    (
+        "module",
+        &[
+            "designation",
+            "etat_initial",
+            "ecran",
+            "designation_d_ecran",
+        ],
+    ),
+    (
+        "module_installe",
+        &["etat", "equiper_vaisseau", "installer_module"],
     ),
     (
         "modele_de_foreuse",
@@ -189,6 +217,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "source",
         ],
     ),
+    ("offrir", &["emplacements"]),
     ("organisation", &["nom", "type"]),
     (
         "parametre_affirmable",
@@ -200,6 +229,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ),
     ("personnage", &["nom", "controler", "se_trouver_personnage"]),
     ("plein_initial", &["quantite", "statut", "source"]),
+    ("prereglage", &["designation", "configurer"]),
     (
         "propriete",
         &["designation", "unite", "agregation", "exigee"],
@@ -237,15 +267,21 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         "service_de_ravitaillement",
         &["acceleration", "duree_par_caisson", "statut", "source"],
     ),
+    ("sorte", &["designation", "appartenir"]),
     ("source_de_pieces", &["designation", "approvisionner"]),
     ("systeme", &["comprendre_systeme", "concretiser_systeme"]),
     (
-        "systeme_prevu",
-        &["categorie_de_systeme", "prevoir_systeme"],
+        "systeme_embarque",
+        &[
+            "designation",
+            "etat_initial",
+            "avoir_sorte",
+            "ecran",
+            "designation_d_ecran",
+        ],
     ),
     ("type_affirmable", &[]),
     ("type_d_interface", &["designation"]),
-    ("classe_de_vaisseau", &["designation"]),
     (
         "vaisseau",
         &[

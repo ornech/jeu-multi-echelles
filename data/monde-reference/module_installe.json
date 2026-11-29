@@ -1,0 +1,38 @@
+[
+  {
+    "id": 28,
+    "etat": "operational",
+    "equiper_vaisseau": 5,
+    "installer_module": "hold"
+  },
+  {
+    "id": 29,
+    "etat": "operational",
+    "equiper_vaisseau": 5,
+    "installer_module": "infirmary"
+  },
+  {
+    "id": 64,
+    "etat": "operational",
+    "equiper_vaisseau": 44,
+    "installer_module": "hold"
+  },
+  {
+    "id": 65,
+    "etat": "operational",
+    "equiper_vaisseau": 44,
+    "installer_module": "infirmary"
+  },
+  {
+    "id": 101,
+    "etat": "operational",
+    "equiper_vaisseau": 81,
+    "installer_module": "hold"
+  },
+  {
+    "id": 102,
+    "etat": "operational",
+    "equiper_vaisseau": 81,
+    "installer_module": "infirmary"
+  }
+]

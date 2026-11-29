@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "classer",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "classe_de_vaisseau": {
+      "type": "string",
+      "minLength": 1
+    },
+    "categorie_de_systeme": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "classe_de_vaisseau",
+    "categorie_de_systeme"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "classe_de_vaisseau",
+    "categorie_de_systeme"
+  ],
+  "x-references": {
+    "classe_de_vaisseau": "classe_de_vaisseau",
+    "categorie_de_systeme": "categorie_de_systeme"
+  },
+  "x-unique": [],
+  "x-constraints": []
+}

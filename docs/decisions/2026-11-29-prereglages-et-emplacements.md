@@ -1,7 +1,7 @@
 # Décision : classe décrite en entier, préréglages de vaisseau et emplacements par sorte de module
 
 - **Date** : 2026-11-29
-- **Statut** : acceptée (JF, 2026-11-29, questions fermées)
+- **Statut** : acceptée (JF, 2026-11-29, questions fermées), modifiée par `2026-11-29-module-et-systeme-embarque.md`
 - **Modifie** : `2026-11-29-fiches-de-modules.md` (FM1 : le préréglage a aussi sa fiche) ; `2026-11-29-mfd-et-installations-de-bord.md` (questions des sortes de modules ; soute et infirmerie comptées provisoirement comme des modules) ; `2026-11-25-standardisation-des-modules.md` (M3 : les modules montés se lisent dans les données de chaque vaisseau, le préréglage décrit une configuration)
 - **Concerne** : `2026-11-29-classe-de-vaisseau.md` (CV2) ; `2026-11-20-systemes-vaisseau.md` ; `2026-11-20-internationalisation.md` ; `specs/noyau/classes-et-prereglages.md`
 - **Origine** : message et réponses de JF du 2026-11-29 à des questions fermées ; rédaction de Claude

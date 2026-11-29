@@ -1,0 +1,47 @@
+[
+  {
+    "id": "reactor",
+    "designation": "sort.reactor",
+    "appartenir": "propulsion"
+  },
+  {
+    "id": "thruster",
+    "designation": "sort.thruster",
+    "appartenir": "propulsion"
+  },
+  {
+    "id": "fuel_tank",
+    "designation": "sort.fuel_tank",
+    "appartenir": "propulsion"
+  },
+  {
+    "id": "generator",
+    "designation": "sort.generator",
+    "appartenir": "power"
+  },
+  {
+    "id": "radiator",
+    "designation": "sort.radiator",
+    "appartenir": "heat_rejection"
+  },
+  {
+    "id": "recycler",
+    "designation": "sort.recycler",
+    "appartenir": "life_support"
+  },
+  {
+    "id": "antenna",
+    "designation": "sort.antenna",
+    "appartenir": "sensors_comms"
+  },
+  {
+    "id": "flight_computer",
+    "designation": "sort.flight_computer",
+    "appartenir": "navigation"
+  },
+  {
+    "id": "airlock_control",
+    "designation": "sort.airlock_control",
+    "appartenir": "security"
+  }
+]

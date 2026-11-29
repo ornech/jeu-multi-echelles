@@ -310,6 +310,8 @@ fn crew_facts(first: u64) -> Vec<FactPayload> {
             name: format!("Vessel {first}"),
             flag: "reference_flag".into(),
             systems,
+            categories: common::vessel_class().1,
+            modules: Vec::new(),
             reason: reason(),
         },
         FactPayload::LogbookCreationCompleted {
@@ -483,8 +485,8 @@ fn em_t01_intentions_queries_and_robot_reactions() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "73a7ba22355a521d9ef5a96f12ce486b5b120e70731b4ce031b3698a0e4d5b9f",
-            "7cf65c37edc9d2554f4397e3ecb3985c45679ef8eee2f03dbcff6b3d0117edd4",
+            "3f68deb75ee005d76187f3011d99b29923bd15053547560cbcd9f057937b2eaf",
+            "0281e2baf7dc1b2cf1c0f98abed8c8a369ea100755799aef0ce91f08ea0a496f",
         )
     );
 }

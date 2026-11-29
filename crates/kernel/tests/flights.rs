@@ -52,7 +52,7 @@ fn load(kernel: &mut Kernel, vessel: u64, containers: i64) {
     for rank in 1..=containers {
         let container = 9_000 + rank;
         let hold = i64::try_from(100 * vessel + 2).unwrap();
-        let values = [("container", container), ("hold_component", hold)];
+        let values = [("container", container), ("hold_module", hold)];
         send(kernel, 0, "cargo.container.declared", &values).expect("declared");
         let values = [
             ("container", container),

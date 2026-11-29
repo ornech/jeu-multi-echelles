@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "systeme_embarque",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "etat_initial": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ecran": {
+      "type": "string",
+      "minLength": 1
+    },
+    "designation_d_ecran": {
+      "type": "string",
+      "minLength": 1
+    },
+    "avoir_sorte": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id",
+    "avoir_sorte"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "avoir_sorte": "sorte"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "designation"
+    },
+    {
+      "kind": "required",
+      "column": "etat_initial"
+    },
+    {
+      "kind": "required",
+      "column": "avoir_sorte"
+    }
+  ]
+}

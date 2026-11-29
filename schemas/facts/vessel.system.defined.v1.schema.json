@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.system.defined.v1.schema.json",
+  "title": "vessel.system.defined",
+  "description": "Definition of an onboard system of the catalogue: its sort, its initial state and its properties.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "onboard_system",
+    "designation",
+    "sort",
+    "initial_state",
+    "properties",
+    "reason"
+  ],
+  "properties": {
+    "onboard_system": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the onboard system."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key (A12), never a displayable text."
+    },
+    "sort": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Sort of onboard system: identifier of the catalogue."
+    },
+    "initial_state": {
+      "type": "string",
+      "minLength": 1,
+      "description": "State of a component installed from this system."
+    },
+    "properties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "property",
+          "value"
+        ],
+        "properties": {
+          "property": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Property: identifier of a defined property."
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "description": "Declared values, each property once."
+    },
+    "screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "designation"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Screen name, which the client maps to a scene."
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Label key of the screen (A12)."
+        }
+      },
+      "description": "Screen the onboard system declares: absent when it has none."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason: identifier of a defined reason."
+    }
+  }
+}

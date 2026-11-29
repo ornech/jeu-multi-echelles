@@ -1,43 +1,194 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Fiche de classe de vaisseau",
-  "description": "Une classe de vaisseau, data/catalogue/classes-de-vaisseau/<id>.json (specs/noyau/fiches-de-catalogue.md). Écrit à la main.",
   "type": "object",
-  "properties": {
-    "id": { "$ref": "#/$defs/texte" },
-    "designation": { "$ref": "#/$defs/texte" },
-    "statut": { "$ref": "#/$defs/texte" },
-    "source": { "$ref": "#/$defs/texte" },
-    "provisoire": { "$ref": "#/$defs/texte" },
-    "remplace_par": { "$ref": "#/$defs/texte" },
-    "systemes": { "type": "array", "items": { "$ref": "#/$defs/texte" } },
-    "modules": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "properties": {
-          "module": { "$ref": "#/$defs/texte" },
-          "quantite": { "type": "integer", "minimum": 0 },
-          "statut": { "$ref": "#/$defs/texte" },
-          "source": { "$ref": "#/$defs/texte" },
-          "provisoire": { "$ref": "#/$defs/texte" },
-          "remplace_par": { "$ref": "#/$defs/texte" }
+  "$defs": {
+    "texte": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entier": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "valeur_corrigee": {
+      "type": "object",
+      "properties": {
+        "valeur": {
+          "$ref": "#/$defs/entier"
         },
-        "required": ["module", "quantite"],
-        "dependentRequired": {
-          "statut": ["source"],
-          "source": ["statut"],
-          "provisoire": ["remplace_par"],
-          "remplace_par": ["provisoire"]
+        "statut": {
+          "$ref": "#/$defs/texte"
         },
-        "additionalProperties": false
-      }
+        "source": {
+          "$ref": "#/$defs/texte"
+        },
+        "provisoire": {
+          "$ref": "#/$defs/texte"
+        },
+        "remplace_par": {
+          "$ref": "#/$defs/texte"
+        }
+      },
+      "required": [
+        "valeur"
+      ],
+      "dependentRequired": {
+        "statut": [
+          "source"
+        ],
+        "source": [
+          "statut"
+        ],
+        "provisoire": [
+          "remplace_par"
+        ],
+        "remplace_par": [
+          "provisoire"
+        ]
+      },
+      "additionalProperties": false
+    },
+    "ecran": {
+      "type": "object",
+      "properties": {
+        "nom": {
+          "$ref": "#/$defs/texte"
+        },
+        "designation": {
+          "$ref": "#/$defs/texte"
+        }
+      },
+      "required": [
+        "nom",
+        "designation"
+      ],
+      "additionalProperties": false
     }
   },
-  "required": ["id", "designation", "systemes", "modules"],
-  "dependentRequired": { "provisoire": ["remplace_par"], "remplace_par": ["provisoire"] },
+  "dependentRequired": {
+    "provisoire": [
+      "remplace_par"
+    ],
+    "remplace_par": [
+      "provisoire"
+    ]
+  },
   "additionalProperties": false,
-  "$defs": {
-    "texte": { "type": "string", "minLength": 1 }
-  }
+  "title": "Fiche de classe de vaisseau",
+  "description": "Une classe de vaisseau, data/catalogue/vaisseaux/<id>.json (specs/noyau/classes-et-prereglages.md). Écrit à la main.",
+  "properties": {
+    "id": {
+      "$ref": "#/$defs/texte"
+    },
+    "designation": {
+      "$ref": "#/$defs/texte"
+    },
+    "description": {
+      "$ref": "#/$defs/texte"
+    },
+    "informations": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "$ref": "#/$defs/texte"
+        },
+        "equipage": {
+          "type": "object",
+          "properties": {
+            "minimum": {
+              "$ref": "#/$defs/entier"
+            },
+            "maximum": {
+              "$ref": "#/$defs/entier"
+            }
+          },
+          "required": [
+            "minimum",
+            "maximum"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "role",
+        "equipage"
+      ],
+      "additionalProperties": false
+    },
+    "dimensions_m": {
+      "type": "object",
+      "properties": {
+        "longueur": {
+          "$ref": "#/$defs/entier"
+        },
+        "largeur": {
+          "$ref": "#/$defs/entier"
+        },
+        "hauteur": {
+          "$ref": "#/$defs/entier"
+        }
+      },
+      "required": [
+        "longueur",
+        "largeur",
+        "hauteur"
+      ],
+      "additionalProperties": false
+    },
+    "masse_a_vide_kg": {
+      "$ref": "#/$defs/entier"
+    },
+    "categories": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "soute": {
+      "type": "object",
+      "properties": {
+        "caissons": {
+          "$ref": "#/$defs/entier"
+        }
+      },
+      "required": [
+        "caissons"
+      ],
+      "additionalProperties": false
+    },
+    "places_de_module": {
+      "$ref": "#/$defs/entier"
+    },
+    "emplacements": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "statut": {
+      "$ref": "#/$defs/texte"
+    },
+    "source": {
+      "$ref": "#/$defs/texte"
+    },
+    "provisoire": {
+      "$ref": "#/$defs/texte"
+    },
+    "remplace_par": {
+      "$ref": "#/$defs/texte"
+    }
+  },
+  "required": [
+    "id",
+    "designation",
+    "description",
+    "informations",
+    "dimensions_m",
+    "masse_a_vide_kg",
+    "categories",
+    "soute",
+    "places_de_module",
+    "emplacements"
+  ]
 }

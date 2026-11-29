@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 
 use kernel::{
-    Aggregation, ComponentSpec, EntityId, FactPayload, Kernel, LedgerDirection, Owner,
-    PlannedModule, PlannedSystem, SubmitError, SystemSpec,
+    Aggregation, ComponentSpec, EntityId, FactPayload, Kernel, LedgerDirection, ModuleSpec, Owner,
+    PropertyValue, SubmitError, SystemSlot, SystemSpec,
 };
 
 use crate::common;
@@ -29,7 +29,7 @@ pub const AUBE: u64 = 5;
 
 /// Carries mass, thrust, exhaust velocity and tank.
 pub const DRIVE: &str = "test_drive";
-pub const HOLD: &str = "test_hold";
+pub const HOLD: &str = "test_flight_hold";
 /// A vessel with it only can be pushed by nothing.
 pub const HULL: &str = "test_hull";
 
@@ -109,24 +109,37 @@ pub fn property(name: &str, unit: &str, aggregation: Aggregation, required: bool
     }
 }
 
-pub fn model(name: &str, values: &[(&str, i64)]) -> Vec<FactPayload> {
-    let definition = FactPayload::VesselModuleDefined {
-        vessel_module: name.to_string(),
-        designation: format!("vessel_module.{name}"),
-        system_category: "test_fitting".to_string(),
+pub fn system(name: &str, values: &[(&str, i64)]) -> FactPayload {
+    FactPayload::VesselSystemDefined {
+        onboard_system: name.to_string(),
+        designation: format!("onboard_system.{name}"),
+        sort: name.to_string(),
         initial_state: "test_state".to_string(),
+        properties: properties(values),
+        screen: None,
         reason: common::reason(),
-    };
-    let declared =
-        values.iter().map(
-            |(property, value)| FactPayload::VesselModulePropertyDeclared {
-                vessel_module: name.to_string(),
-                property: (*property).to_string(),
-                value: *value,
-                reason: common::reason(),
-            },
-        );
-    std::iter::once(definition).chain(declared).collect()
+    }
+}
+
+pub fn module(name: &str, values: &[(&str, i64)]) -> FactPayload {
+    FactPayload::VesselModuleDefined {
+        module: name.to_string(),
+        designation: format!("module.{name}"),
+        initial_state: "test_state".to_string(),
+        properties: properties(values),
+        screen: None,
+        reason: common::reason(),
+    }
+}
+
+fn properties(values: &[(&str, i64)]) -> Vec<PropertyValue> {
+    values
+        .iter()
+        .map(|(property, value)| PropertyValue {
+            property: (*property).to_string(),
+            value: *value,
+        })
+        .collect()
 }
 
 pub fn limit(max_acceleration: i64) -> FactPayload {
@@ -198,24 +211,20 @@ pub fn world_of(setup: Setup) -> Kernel {
         ),
         body("test_body", Some((50_000_000, 100_000_000_000, 0))),
     ]);
-    facts.extend(model(
+    facts.push(system(
         DRIVE,
         &[
-            ("mass", DRY_MASS - 3_500),
+            ("mass", DRY_MASS - 4_500),
             ("thrust", setup.thrust),
             ("exhaust_velocity", setup.exhaust),
             ("fuel_capacity", setup.tank),
         ],
     ));
-    facts.extend(model(
+    facts.push(module(
         HOLD,
-        &[
-            ("mass", 3_500),
-            ("container_slots", 4),
-            ("container_capacity", CONTAINER),
-        ],
+        &[("mass", 3_500), ("container_capacity", CONTAINER)],
     ));
-    facts.extend(model(HULL, &[("mass", 1_000)]));
+    facts.push(system(HULL, &[("mass", 1_000)]));
     facts.extend([place(B1), place(P1), place(R1), place(NOWHERE)]);
     for (station, name) in [(B1, "deimos"), (P1, "phobos"), (R1, "test_body")] {
         facts.push(FactPayload::PlaceBodyDeclared {
@@ -242,18 +251,49 @@ pub fn world_of(setup: Setup) -> Kernel {
     kernel
 }
 
-/// Registers vessel `vessel`, berthed at `station`; its hold is component `100 * vessel + 2`.
+/// Registers vessel `vessel`, berthed at `station`; its hold is module `100 * vessel + 2`.
 pub fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
+    let mut slots: Vec<SystemSlot> = Vec::new();
+    let mut module_places = 0u32;
+    for model in models {
+        if *model == HOLD {
+            module_places += 1;
+        } else {
+            slots.push(SystemSlot {
+                sort: (*model).to_string(),
+                category: "test_fitting".to_string(),
+                count: 1,
+            });
+        }
+    }
+    let mut components = Vec::new();
+    let mut modules = Vec::new();
+    for (model, rank) in models.iter().zip(1..) {
+        let part = EntityId(100 * vessel + rank);
+        if *model == HOLD {
+            modules.push(ModuleSpec {
+                installed_module: part,
+                module: (*model).to_string(),
+                state: "test_state".to_string(),
+            });
+        } else {
+            components.push(ComponentSpec {
+                component: part,
+                onboard_system: (*model).to_string(),
+                state: "test_state".to_string(),
+            });
+        }
+    }
+    let systems = if components.is_empty() {
+        Vec::new()
+    } else {
+        vec![SystemSpec {
+            system: EntityId(100 * vessel + 98),
+            category: "test_fitting".to_string(),
+            components,
+        }]
+    };
     let vessel_class = format!("test_type.{vessel}");
-    let components = models
-        .iter()
-        .zip(1..)
-        .map(|(model, rank)| ComponentSpec {
-            component: EntityId(100 * vessel + rank),
-            vessel_module: (*model).to_string(),
-            state: "test_state".to_string(),
-        })
-        .collect();
     let hull = EntityId(100 * vessel + 99);
     accept(
         kernel,
@@ -261,16 +301,21 @@ pub fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str])
             FactPayload::VesselClassDefined {
                 vessel_class: vessel_class.clone(),
                 designation: format!("vessel.{vessel}"),
-                planned_systems: vec![PlannedSystem {
-                    category: "test_fitting".to_string(),
-                    modules: models
-                        .iter()
-                        .map(|model| PlannedModule {
-                            vessel_module: (*model).to_string(),
-                            quantity: 1,
-                        })
-                        .collect(),
-                }],
+                categories: vec!["test_fitting".to_string()],
+                slots,
+                module_places,
+                reason: common::reason(),
+            },
+            FactPayload::VesselClassPropertyDeclared {
+                vessel_class: vessel_class.clone(),
+                property: "mass".to_string(),
+                value: 1_000,
+                reason: common::reason(),
+            },
+            FactPayload::VesselClassPropertyDeclared {
+                vessel_class: vessel_class.clone(),
+                property: "container_slots".to_string(),
+                value: 4,
                 reason: common::reason(),
             },
             place(i64::try_from(hull.0).unwrap()),
@@ -283,11 +328,9 @@ pub fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str])
                 permanent_identity: format!("PI-{vessel}"),
                 name: format!("vessel {vessel}"),
                 flag: "reference_flag".to_string(),
-                systems: vec![SystemSpec {
-                    system: EntityId(100 * vessel + 98),
-                    category: "test_fitting".to_string(),
-                    components,
-                }],
+                categories: vec!["test_fitting".to_string()],
+                systems,
+                modules,
                 reason: common::reason(),
             },
         ],

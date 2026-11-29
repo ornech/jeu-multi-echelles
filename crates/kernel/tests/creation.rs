@@ -65,6 +65,8 @@ fn vessel_with(owner: Owner, moored_at: EntityId, systems: Vec<SystemSpec>) -> F
         name: "Aube".into(),
         flag: "reference_flag".into(),
         systems,
+        categories: common::vessel_class().1,
+        modules: Vec::new(),
         reason: common::reason(),
     }
 }
@@ -344,12 +346,12 @@ fn mcd10_a_component_listed_in_two_systems_is_rejected() {
 }
 
 #[test]
-fn mcd10_a_vessel_that_does_not_follow_its_recipe_is_rejected() {
+fn mcd10_a_component_out_of_its_initial_state_is_rejected() {
     let mut k = new_kernel();
     record(&mut k, place()).unwrap();
     record(&mut k, character()).unwrap();
     let mut systems = systems_of_recipe();
-    systems.pop();
+    systems[0].components[0].state = "another_state".into();
     assert_rejected(
         &mut k,
         vessel_with(Owner::Character(CHARACTER), STATION, systems),
@@ -358,9 +360,9 @@ fn mcd10_a_vessel_that_does_not_follow_its_recipe_is_rejected() {
 
 #[test]
 fn mcd10_recipe_categories_come_from_the_ten_of_the_decision() {
-    let (_, planned) = common::vessel_class();
-    assert!(!planned.is_empty());
-    assert!(planned.iter().any(|s| s.category == "propulsion"));
+    let (_, categories) = common::vessel_class();
+    assert!(!categories.is_empty());
+    assert!(categories.iter().any(|c| c == "propulsion"));
 }
 
 // ---------- MCD-14: interface fixed to exactly one of place or robot ----------
@@ -928,7 +930,9 @@ fn other_vessel_citing(place: EntityId) -> FactPayload {
             permanent_identity,
             name,
             flag,
+            categories,
             systems,
+            modules,
             reason,
             ..
         } => FactPayload::VesselRegistrationCompleted {
@@ -940,7 +944,9 @@ fn other_vessel_citing(place: EntityId) -> FactPayload {
             permanent_identity,
             name,
             flag,
+            categories,
             systems,
+            modules,
             reason,
         },
         _ => unreachable!(),
