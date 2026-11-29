@@ -1,0 +1,155 @@
+# Composant du noyau : coupure de propulsion et rendez-vous
+
+- Statut : validée par Claude sur délégation de JF du 2026-11-29, accord compris pour les scénarios de la section 7
+- Date : 2026-11-29
+- Code : fait le 2026-11-29 (RV-T01 à T08, scénarios de la section 7 réussis)
+- Porte visée : aucune en propre ; deuxième des trois modules du secours (appels, rendez-vous, secours payant)
+- Met en œuvre `docs/decisions/2026-11-29-secours-payant.md` (acceptée : un vaisseau en vol coupe d'abord sa propulsion) et `docs/decisions/2026-11-28-vol-carburant-et-panne.md` (acceptée : rendez-vous spécifié avec la navigation)
+- Complète : `specs/noyau/vol-et-carburant.md` ; remplace, en section 3.4, « à la dérive, le réservoir est vide »
+- Suppose : `specs/noyau/trajectoire-a-bascule-libre.md`
+- Source des règles : `aucune` ; statut DÉCISION DE CONCEPTION
+
+## 1. Objet
+
+Permettre à un vaisseau en vol de **couper sa propulsion**, et à un vaisseau à quai de **rejoindre** un vaisseau à la dérive pour se placer **à couple** : même position, même vitesse.
+
+Exemple : l'Aube, touchée par une fuite entre Deimos et Phobos, coupe sa propulsion au bout de 10 minutes et dérive à 5,5 km/s. Un autre vaisseau, parti de la station de Deimos 10 minutes plus tard, la rejoint en 37 minutes 56 secondes.
+
+Hors périmètre : intervention à bord, transfert de carburant, remorquage, retour et paiement ; quitter un couple ; repartir depuis la dérive ; rejoindre un vaisseau sous poussée ; collisions ; qui a le droit de rejoindre qui ; carte, journal de bord et client.
+
+## 2. Exigences couvertes
+
+| Exigence | Renvoi |
+| --- | --- |
+| noyau déterministe, sans flottant | `CLAUDE.md` ; `specs/noyau/outillage-du-depot.md` |
+| le canal transporte des faits ; le moteur calcule les conséquences | `CLAUDE.md` |
+| conservation du carburant | `specs/noyau/vol-et-carburant.md`, FL-I1 |
+
+## 3. Comportement
+
+### 3.1 Faits
+
+Genre `world`, émetteur : moteur du monde, version 1, champs entiers.
+
+| Type | Champs | Origine |
+| --- | --- | --- |
+| `vessel.engine.cut` | vaisseau | source |
+| `vessel.rendezvous.programmed` | vaisseau, cible, accélération (mm/s²) | source |
+| `vessel.rendezvous.completed` | vaisseau, cible, heure d'arrivée (ms), carburant brûlé | écrit par le moteur ; cause : la programmation |
+
+Un monde qui définit les types de faits du vol définit ceux-ci. Aucune règle n'émet ces faits ; le fait du moteur ne peut pas être injecté.
+
+### 3.2 États
+
+S'ajoute à `specs/noyau/vol-et-carburant.md`, section 3.2 :
+
+| État | Entrée | Sortie |
+| --- | --- | --- |
+| à la dérive | panne sèche ou coupure | aucune dans ce composant |
+| en vol vers un vaisseau | départ vers un rendez-vous | à couple, panne sèche ou coupure |
+| à couple (cible) | fin du rendez-vous | aucune dans ce composant |
+
+### 3.3 Coupure de propulsion
+
+Acceptée d'un vaisseau **en vol**, vers une station comme vers un vaisseau. À l'heure *t* du fait (tick × durée du tick) :
+
+1. le brûlé jusqu'à *t* quitte le réservoir (section 3.5 du vol) ; le reste y demeure ;
+2. le vaisseau dérive en ligne droite depuis sa position et avec sa vitesse à *t*.
+
+Aucun autre fait n'est écrit. La destination programmée reste inscrite. Programmer une destination à la dérive reste accepté et ne fait pas bouger, réservoir plein ou vide. Une coupure n'émet aucun appel de détresse.
+
+### 3.4 Rendez-vous
+
+Programmer un rendez-vous fait partir le vaisseau. Conditions :
+
+- le vaisseau est **à quai** ; la cible est un vaisseau **à la dérive** ;
+- la cible dérive autour du même corps central que la station de départ ;
+- accélération bornée comme pour un vol ; réservoir **non vide**.
+
+La trajectoire est celle de `specs/noyau/trajectoire-a-bascule-libre.md`, section 3.2, l'arrivée visée étant la position et la vitesse qu'aura la cible. Consommation, panne sèche et dérive sont celles d'un vol ; l'appel de détresse à la panne aussi.
+
+Le départ efface la destination programmée. À la date d'arrivée, le moteur écrit `vessel.rendezvous.completed`, au même moment du tick qu'une arrivée. Le vaisseau est **à couple** : sa position est celle de la cible, il ne brûle rien. Plusieurs vaisseaux peuvent rejoindre la même cible.
+
+À couple, comme en vol : aucune destination ni aucun rendez-vous ne se programme, aucun plein n'est reçu, aucune coupure n'est acceptée.
+
+### 3.5 Requêtes
+
+L'état rend « en vol » avec pour destination la cible, puis « à couple » avec la cible. La progression d'un vol et la position à l'heure *t* valent pour un rendez-vous ; à couple, la position est celle de la cible.
+
+### 3.6 Refus
+
+Un fait refusé ne change ni l'état ni le FactLog. S'ajoutent à ceux du vol, qui s'appliquent (`flight_unknown_vessel` vaut pour le vaisseau comme pour la cible) :
+
+| Code | Fait | Cas |
+| --- | --- | --- |
+| `flight_not_flying` | coupure | vaisseau pas en vol |
+| `flight_not_moored` | rendez-vous | vaisseau pas à quai |
+| `flight_target_not_adrift` | rendez-vous | cible pas à la dérive |
+| `flight_empty_tank` | rendez-vous | réservoir vide |
+| `travel_different_center` | rendez-vous | cible autour d'un autre corps central |
+
+### 3.7 Précision et valeurs de contrôle
+
+Écarts de `specs/noyau/vol-et-carburant.md`, section 3.10. Calculées le 2026-11-29 hors du noyau, pour deux vaisseaux de 84 000 kg, réservoir plein, à 9 810 mm/s².
+
+| Étape | Résultat |
+| --- | --- |
+| Deimos → Phobos au temps 0, coupure à 600 000 ms | 493 kg brûlés ; position (−20 836 041 ; −6 519 516) m ; vitesse (4 908 048 ; 2 488 168) mm/s |
+| rendez-vous depuis Deimos à 1 200 000 ms | durée 2 275 642 ms ; fin au tick 58 ; 1 855 kg brûlés |
+| à couple, à 7 080 000 ms | position (10 968 107 ; 9 603 815) m |
+| même rendez-vous avec 1 000 kg | panne à 2 884 944 ms, au tick 49 |
+
+## 4. Simplifications
+
+| Identifiant | Simplification (provisoire) | Remplacée par |
+| --- | --- | --- |
+| `instant_cut` | propulsion coupée sans durée, toujours possible | pannes des commandes de propulsion |
+| `no_restart_adrift` | un vaisseau à la dérive ne repart pas | départ depuis la dérive |
+| `endless_alongside` | un vaisseau à couple y reste | intervention, retour et remorquage (secours) |
+| `free_rendezvous` | on rejoint tout vaisseau, sans manœuvre d'approche ni collision | manœuvres d'approche, abordage et droits |
+
+S'ajoutent celles du vol et du trajet.
+
+## 5. Invariants
+
+- **RV-I1** Le bilan du carburant (FL-I1, FL-I2) tient à travers coupures et rendez-vous.
+- **RV-I2** À la fin d'un rendez-vous, le vaisseau a la position et la vitesse de sa cible, aux écarts de la section 3.7.
+- **RV-I3** Un vaisseau immatriculé est dans un seul état ; un départ a une seule fin : arrivée, rendez-vous, panne ou coupure.
+- **RV-I4** Mêmes faits, mêmes états, au rejeu complet comme depuis un instantané.
+- **RV-I5** Un monde sans ces faits garde les mêmes états et les empreintes de référence.
+
+## 6. Critères d'acceptation
+
+| Id | Exigence | Test (une phrase) | Nature |
+| --- | --- | --- | --- |
+| RV-T01 | 3.7 | Les valeurs de contrôle sont retrouvées aux écarts près. | exemple |
+| RV-T02 | RV-I2 | Sur des coupures et des départs tirés au hasard, le vaisseau finit à la position et à la vitesse de sa cible. | propriété |
+| RV-T03 | 3.6 | Chaque refus est obtenu, l'état et le FactLog restant inchangés. | négatif |
+| RV-T04 | RV-I1, RV-I3 | Sur des suites tirées au hasard de programmations, de coupures et de rendez-vous, le bilan est nul et chaque départ a une seule fin. | propriété |
+| RV-T05 | RV-I4 | Rejeu complet et rejeu depuis un instantané pris en rendez-vous ou à couple donnent les mêmes faits. | métamorphique |
+| RV-T06 | 3.1 | Une règle qui émet un de ces faits est refusée, et le fait du moteur ne s'injecte pas. | négatif |
+| RV-T07 | 3.4 | Un rendez-vous à court de carburant finit en panne sèche, avec son appel de détresse. | exemple |
+| RV-T08 | RV-I5 | Les empreintes de référence existantes sont inchangées. | porte |
+
+## 7. Scénarios d'acceptation
+
+`crates/kernel/tests/features/rendez_vous.feature`.
+
+| Id | Règle |
+| --- | --- |
+| RV-S1 | la coupure laisse le vaisseau dériver à la vitesse atteinte, avec son carburant restant |
+| RV-S2 | un vaisseau à quai rejoint un vaisseau à la dérive et reste à couple |
+| RV-S3 | un rendez-vous impossible est refusé ou finit en panne sèche |
+
+## 8. Termes à ajouter au glossaire avec le code
+
+| Français | Anglais proposé |
+| --- | --- |
+| coupure de propulsion | `engine cut` |
+| rendez-vous | `rendezvous` |
+| à couple | `alongside` |
+| cible | `target` |
+
+## 9. Sources
+
+Aucune : DÉCISION DE CONCEPTION.

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.rendezvous.completed.v1.schema.json",
+  "title": "vessel.rendezvous.completed",
+  "description": "A vessel stands alongside the vessel it was to join.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "target",
+    "arrived_at",
+    "burned"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "target": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel joined."
+    },
+    "arrived_at": {
+      "type": "integer",
+      "description": "World time of the arrival, in ms."
+    },
+    "burned": {
+      "type": "integer",
+      "description": "Fuel burned by the flight, in the unit of the tanks."
+    }
+  }
+}

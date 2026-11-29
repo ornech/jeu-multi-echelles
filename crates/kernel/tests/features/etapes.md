@@ -181,3 +181,15 @@ Définies dans `crates/kernel/tests/distress_steps/mod.rs`, avec les étapes du 
 | `les appels en cours sont` / `aucun appel n'est en cours` | requête `distress_calls` |
 | `l'appel de V a pour cause sa panne sèche` | cause de l'unique `vessel.distress.declared` |
 | `l'appel est refusé` / `la levée est refusée avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes du rendez-vous (`rendez_vous.feature`)
+
+Définies dans `crates/kernel/tests/rendezvous_steps/mod.rs`, avec les étapes du vol et carburant. La fonctionnalité part du temps 0.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `la propulsion de V coupée` / `est coupée` | `vessel.engine.cut`, accepté (étant donné) ou accepté ou refusé (quand) |
+| `le rendez-vous de V avec C à A mm/s² programmé` / `est programmé` | `vessel.rendezvous.programmed`, accepté ou accepté ou refusé |
+| `V est à couple de C` | requête `vessel_state` |
+| `la fin du rendez-vous de V avec C est enregistrée au tick T` | l'unique `vessel.rendezvous.completed` de V |
+| `la coupure est refusée` / `le rendez-vous est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |

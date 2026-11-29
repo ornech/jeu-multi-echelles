@@ -716,6 +716,17 @@ Statut : provisoire, introduits avec `specs/noyau/appels-de-detresse.md`.
 | code de transpondeur (nombre que le transpondeur affiche pour une nature) | `transponder code` |
 | levée d'un appel | `cancellation` |
 
+## Rendez-vous
+
+Statut : provisoire, introduits avec `specs/noyau/rendez-vous.md`.
+
+| Français | Anglais |
+| --- | --- |
+| coupure de propulsion (arrêt de la poussée d'un vaisseau en vol, qui se met à dériver) | `engine cut` |
+| rendez-vous (vol vers un vaisseau à la dérive, qui s'achève à sa position et à sa vitesse) | `rendezvous` |
+| à couple (état d'un vaisseau qui accompagne la cible qu'il a rejointe) | `alongside` |
+| cible (vaisseau qu'un rendez-vous vise) | `target` |
+
 ## Population
 
 Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.

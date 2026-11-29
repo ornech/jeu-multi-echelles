@@ -404,6 +404,7 @@ fn check_fleet(kernel: &Kernel, tick: u64) -> Tally {
             }
             // The engine docks in the tick of the arrival.
             VesselState::Approaching { .. } => panic!("vessel {vessel} left approaching"),
+            VesselState::Alongside { .. } => panic!("vessel {vessel} joined without rendezvous"),
         }
     }
     tally

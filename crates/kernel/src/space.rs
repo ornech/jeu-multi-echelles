@@ -367,6 +367,33 @@ impl Space {
         trajectory::solve(motion(start, departure_ms)?, arrival, acceleration_mm_s2)
     }
 
+    /// The trajectory from a place to where a vessel drifting around the central body of
+    /// `near` will be, at its velocity (specs/noyau/rendez-vous.md, section 3.4).
+    pub(crate) fn interception(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        near: (EntityId, Option<EntityKind>),
+        target: impl Fn(i64) -> Result<Motion, SpaceError>,
+        departure_ms: i64,
+        acceleration_mm_s2: i64,
+    ) -> Result<Trajectory, SpaceError> {
+        check_time(departure_ms)?;
+        let first = self.attached(from.0, from.1)?;
+        let second = self.attached(near.0, near.1)?;
+        let ((center, start), (other, _)) = (self.frame(first)?, self.frame(second)?);
+        if center != other {
+            return Err(SpaceError::DifferentCenter);
+        }
+        let arrival = |duration_ms| {
+            target(
+                departure_ms
+                    .checked_add(duration_ms)
+                    .ok_or(SpaceError::Overflow)?,
+            )
+        };
+        trajectory::solve(motion(start, departure_ms)?, arrival, acceleration_mm_s2)
+    }
+
     pub(crate) fn estimate(
         &self,
         from: (EntityId, Option<EntityKind>),

@@ -17,7 +17,7 @@ use crate::market::{ComponentFact, as_pairs};
 use crate::rule::{DeclaredFact, TypeRef};
 use crate::space::{OrbitalPoint, Space, SpaceError};
 use crate::time::TickDuration;
-use crate::trajectory::Trajectory;
+use crate::trajectory::{Motion, Trajectory};
 
 const TANK_FILLED: &str = "vessel.tank.filled";
 pub(crate) const REFUEL_COMPLETED: &str = "vessel.refuel.completed";
@@ -25,6 +25,9 @@ pub(crate) const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
 const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
 const FLIGHT_EXHAUSTED: &str = "vessel.flight.exhausted";
 pub(crate) const DOCKING_COMPLETED: &str = "vessel.docking.completed";
+const ENGINE_CUT: &str = "vessel.engine.cut";
+const RENDEZVOUS_PROGRAMMED: &str = "vessel.rendezvous.programmed";
+const RENDEZVOUS_COMPLETED: &str = "vessel.rendezvous.completed";
 const VERSION: u32 = 1;
 
 /// The unit of the tanks, the reasons that move fuel and the properties read on a vessel: a
@@ -59,6 +62,9 @@ pub enum FlightError {
     BadQuantity,
     NotMoored,
     NotMooredHere,
+    NotFlying,
+    TargetNotAdrift,
+    EmptyTank,
     LimitUndefined,
     BadAcceleration,
     AccelerationTooHigh,
@@ -74,7 +80,7 @@ pub enum FlightError {
 }
 
 impl FlightError {
-    /// Refusal code of section 3.9.
+    /// Refusal code of section 3.9, and of section 3.6 of the rendezvous.
     pub fn code(self) -> &'static str {
         match self {
             Self::LimitExists => "flight_limit_exists",
@@ -86,6 +92,9 @@ impl FlightError {
             Self::BadQuantity => "flight_bad_quantity",
             Self::NotMoored => "flight_not_moored",
             Self::NotMooredHere => "flight_not_moored_here",
+            Self::NotFlying => "flight_not_flying",
+            Self::TargetNotAdrift => "flight_target_not_adrift",
+            Self::EmptyTank => "flight_empty_tank",
             Self::LimitUndefined => "flight_limit_undefined",
             Self::BadAcceleration => "flight_bad_acceleration",
             Self::AccelerationTooHigh => "flight_acceleration_too_high",
@@ -125,6 +134,10 @@ pub enum VesselState {
         station: EntityId,
     },
     Adrift,
+    /// With the drifting vessel it has joined.
+    Alongside {
+        target: EntityId,
+    },
 }
 
 /// How a vessel in flight is getting on
@@ -156,7 +169,11 @@ struct Trip {
     /// The programming fact, cause of the end of the flight.
     cause: String,
     origin: EntityId,
+    /// A station, or the vessel a rendezvous joins.
     destination: EntityId,
+    /// The drift of that vessel, for a rendezvous.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target: Option<Drift>,
     departure_ms: i64,
     /// The whole trip, were the tank large enough.
     trajectory: Trajectory,
@@ -170,10 +187,13 @@ struct Trip {
     runs_dry: bool,
 }
 
-/// A vessel without fuel, on a straight line at the speed it had.
+/// A vessel without thrust, on a straight line at the speed it had.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 struct Drift {
-    dry_ms: i64,
+    /// When its thrust stopped.
+    start_ms: i64,
+    /// The station its flight left, whose central body it drifts around.
+    from: EntityId,
     x_m: i64,
     y_m: i64,
     velocity_x_mm_s: i64,
@@ -192,6 +212,11 @@ enum Course {
         tick: u64,
     },
     Adrift(Drift),
+    /// With a vessel it has joined, along the drift of that vessel.
+    Alongside {
+        target: EntityId,
+        drift: Drift,
+    },
 }
 
 /// What the checks of a flight fact read outside the component.
@@ -262,7 +287,7 @@ impl Flight {
     }
 
     /// The fact types of the component, which a world with flights must define.
-    pub fn fact_types() -> [TypeRef; 6] {
+    pub fn fact_types() -> [TypeRef; 9] {
         [
             TANK_FILLED,
             REFUEL_COMPLETED,
@@ -270,6 +295,9 @@ impl Flight {
             FLIGHT_ARRIVED,
             FLIGHT_EXHAUSTED,
             DOCKING_COMPLETED,
+            ENGINE_CUT,
+            RENDEZVOUS_PROGRAMMED,
+            RENDEZVOUS_COMPLETED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -283,7 +311,13 @@ impl Flight {
 
     /// A fact only the component writes: it cannot be injected.
     pub(crate) fn is_component_type(fact: &TypeRef) -> bool {
-        [FLIGHT_ARRIVED, FLIGHT_EXHAUSTED, DOCKING_COMPLETED].contains(&fact.name.as_str())
+        [
+            FLIGHT_ARRIVED,
+            FLIGHT_EXHAUSTED,
+            DOCKING_COMPLETED,
+            RENDEZVOUS_COMPLETED,
+        ]
+        .contains(&fact.name.as_str())
     }
 
     /// The only flight fact a genesis admits.
@@ -328,6 +362,8 @@ impl Flight {
             TANK_FILLED => self.check_filling(fact, around),
             REFUEL_COMPLETED => self.check_refuel(fact, around),
             DESTINATION_PROGRAMMED => self.plan(fact, around, tick, "").map(drop),
+            ENGINE_CUT => self.cut(fact, around, tick).map(drop),
+            RENDEZVOUS_PROGRAMMED => self.plan_rendezvous(fact, around, tick, "").map(drop),
             _ => Ok(()),
         }
     }
@@ -466,26 +502,12 @@ impl Flight {
             Some(Course::Adrift(_)) => None,
             Some(_) => return Err(FlightError::NotMoored),
         };
-        let limit = self
-            .max_acceleration_mm_s2
-            .ok_or(FlightError::LimitUndefined)?;
         let acceleration = field(fact, "acceleration")?;
-        if acceleration <= 0 {
-            return Err(FlightError::BadAcceleration);
-        }
-        let (mass, pushed) = self.thrust_over_mass(vessel, around)?;
-        if acceleration > pushed.min(limit) {
-            return Err(FlightError::AccelerationTooHigh);
-        }
-        let fuel = self.tank(vessel);
-        let exhaust_m_s = around.cargo.vessel_property(vessel, EXHAUST_VELOCITY)?;
+        let burn = self.burn(vessel, acceleration, around)?;
         let destination = entity(field(fact, "destination")?)
             .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
-        let departure_ms = i64::try_from(tick)
-            .ok()
-            .and_then(|tick| tick.checked_mul(TICK_MS))
-            .ok_or(FlightError::Overflow)?;
+        let departure_ms = time_of(tick)?;
         let Some(origin) = berth else {
             // Adrift: no origin, so no trip to estimate.
             around.space.position(place(destination), departure_ms)?;
@@ -497,43 +519,138 @@ impl Flight {
             departure_ms,
             acceleration,
         )?;
+        let fuel = self.tank(vessel);
         if fuel == 0 {
             return Ok(None);
         }
-        let duration_ms = trajectory.duration_ms;
-        let burn = Burn {
-            mass,
-            acceleration_mm_s2: acceleration,
-            exhaust_m_s,
-        };
-        let runs_dry = burn.exceeds(duration_ms, fuel)?;
-        let flown_ms = if runs_dry {
-            burn.dry_after(duration_ms, fuel)?
-        } else {
-            duration_ms
-        };
         let trip = Trip {
             cause: cause.to_string(),
             origin,
             destination,
+            target: None,
             departure_ms,
             trajectory,
             acceleration_mm_s2: acceleration,
-            mass,
-            exhaust_m_s,
+            mass: burn.mass,
+            exhaust_m_s: burn.exhaust_m_s,
             fuel,
-            end_ms: departure_ms
-                .checked_add(flown_ms)
-                .ok_or(FlightError::Overflow)?,
-            runs_dry,
+            end_ms: departure_ms,
+            runs_dry: false,
         };
-        // What the engine will write at the end is computed now: a result out of an integer
-        // refuses the programming, never the deadline.
-        if runs_dry {
-            trip.at(trip.end_ms)?;
+        trip.ended(&burn).map(Some)
+    }
+
+    /// The consumption of a flight of `vessel` at an acceleration it can be programmed at
+    /// (section 3.4).
+    fn burn(
+        &self,
+        vessel: EntityId,
+        acceleration: i64,
+        around: &Around,
+    ) -> Result<Burn, FlightError> {
+        let limit = self
+            .max_acceleration_mm_s2
+            .ok_or(FlightError::LimitUndefined)?;
+        if acceleration <= 0 {
+            return Err(FlightError::BadAcceleration);
         }
-        trip.burned(trip.end_ms)?;
-        Ok(Some(trip))
+        let (mass, pushed) = self.thrust_over_mass(vessel, around)?;
+        if acceleration > pushed.min(limit) {
+            return Err(FlightError::AccelerationTooHigh);
+        }
+        Ok(Burn {
+            mass,
+            acceleration_mm_s2: acceleration,
+            exhaust_m_s: around.cargo.vessel_property(vessel, EXHAUST_VELOCITY)?,
+        })
+    }
+
+    /// The flight a rendezvous fact starts (specs/noyau/rendez-vous.md, section 3.4).
+    fn plan_rendezvous(
+        &self,
+        fact: &DeclaredFact,
+        around: &Around,
+        tick: u64,
+        cause: &str,
+    ) -> Result<Trip, FlightError> {
+        let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        if around.catalog.ledger_direction(BURN_REASON) != Some(LedgerDirection::Destruction) {
+            return Err(FlightError::UnknownReason);
+        }
+        let origin = around
+            .entities
+            .moored_at(vessel)
+            .ok_or(FlightError::NotMoored)?;
+        let target = Self::vessel(field(fact, "target")?, around)?;
+        let Some(Course::Adrift(drift)) = self.courses.get(&target) else {
+            return Err(FlightError::TargetNotAdrift);
+        };
+        let acceleration = field(fact, "acceleration")?;
+        let burn = self.burn(vessel, acceleration, around)?;
+        let fuel = self.tank(vessel);
+        if fuel == 0 {
+            return Err(FlightError::EmptyTank);
+        }
+        let departure_ms = time_of(tick)?;
+        let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
+        let trajectory = around.space.interception(
+            place(origin),
+            place(drift.from),
+            |time_ms| drift.motion(time_ms),
+            departure_ms,
+            acceleration,
+        )?;
+        let trip = Trip {
+            cause: cause.to_string(),
+            origin,
+            destination: target,
+            target: Some(*drift),
+            departure_ms,
+            trajectory,
+            acceleration_mm_s2: acceleration,
+            mass: burn.mass,
+            exhaust_m_s: burn.exhaust_m_s,
+            fuel,
+            end_ms: departure_ms,
+            runs_dry: false,
+        };
+        trip.ended(&burn)
+    }
+
+    /// What cutting the thrust of a vessel in flight does: the fuel its flight has burned,
+    /// and its drift from there (specs/noyau/rendez-vous.md, section 3.3).
+    fn cut(
+        &self,
+        fact: &DeclaredFact,
+        around: &Around,
+        tick: u64,
+    ) -> Result<(EntityId, i64, Drift), FlightError> {
+        let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
+            return Err(FlightError::NotFlying);
+        };
+        let time_ms = time_of(tick)?;
+        let (point, velocity) = trip.at(time_ms)?;
+        let drift = Drift {
+            start_ms: time_ms,
+            from: trip.origin,
+            x_m: point.x_m,
+            y_m: point.y_m,
+            velocity_x_mm_s: velocity.0,
+            velocity_y_mm_s: velocity.1,
+        };
+        Ok((vessel, trip.burned(time_ms)?, drift))
+    }
+
+    /// A flight starts: the vessel leaves, and the engine will write how it ends at the first
+    /// tick that reaches it, after that of the departure.
+    fn start(&mut self, vessel: EntityId, trip: Trip, tick: u64) -> Option<()> {
+        let reached = u64::try_from((trip.end_ms - 1).div_euclid(TICK_MS) + 1).ok()?;
+        self.due
+            .insert((reached.max(tick.saturating_add(1)), vessel));
+        self.since.insert(vessel, trip.departure_ms);
+        self.courses.insert(vessel, Course::Flying(Box::new(trip)));
+        Some(())
     }
 
     /// Takes into account a recorded fact. Returns the berth it changes: the vessel and where
@@ -586,14 +703,34 @@ impl Flight {
                 let trip = self.plan(declared, around, tick, fact.id()).ok()?;
                 let destination = read("destination").and_then(entity)?;
                 self.destinations.insert(vessel, destination);
-                let trip = trip?;
-                // The end is written at the first tick that reaches it, after the departure's.
-                let reached = u64::try_from((trip.end_ms - 1).div_euclid(TICK_MS) + 1).ok()?;
-                self.due
-                    .insert((reached.max(tick.saturating_add(1)), vessel));
-                self.since.insert(vessel, trip.departure_ms);
-                self.courses.insert(vessel, Course::Flying(Box::new(trip)));
+                self.start(vessel, trip?, tick)?;
                 return Some((vessel, None));
+            }
+            RENDEZVOUS_PROGRAMMED => {
+                let trip = self
+                    .plan_rendezvous(declared, around, tick, fact.id())
+                    .ok()?;
+                self.destinations.remove(&vessel);
+                self.start(vessel, trip, tick)?;
+                return Some((vessel, None));
+            }
+            RENDEZVOUS_COMPLETED => {
+                self.destroy(vessel, read("burned")?);
+                let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
+                    return None;
+                };
+                let alongside = Course::Alongside {
+                    target: trip.destination,
+                    drift: trip.target?,
+                };
+                self.courses.insert(vessel, alongside);
+                self.due.retain(|&(_, due)| due != vessel);
+                self.since.insert(vessel, read("arrived_at")?);
+            }
+            ENGINE_CUT => {
+                let (_, burned, drift) = self.cut(declared, around, tick).ok()?;
+                self.destroy(vessel, burned);
+                self.adrift(vessel, drift);
             }
             FLIGHT_ARRIVED => {
                 self.destroy(vessel, read("burned")?);
@@ -611,16 +748,18 @@ impl Flight {
             }
             FLIGHT_EXHAUSTED => {
                 self.destroy(vessel, read("burned")?);
+                let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
+                    return None;
+                };
                 let drift = Drift {
-                    dry_ms: read("dry_at")?,
+                    start_ms: read("dry_at")?,
+                    from: trip.origin,
                     x_m: read("x")?,
                     y_m: read("y")?,
                     velocity_x_mm_s: read("velocity_x")?,
                     velocity_y_mm_s: read("velocity_y")?,
                 };
-                self.due.retain(|&(_, due)| due != vessel);
-                self.since.insert(vessel, drift.dry_ms);
-                self.courses.insert(vessel, Course::Adrift(drift));
+                self.adrift(vessel, drift);
             }
             DOCKING_COMPLETED => {
                 let station = read("station").and_then(entity)?;
@@ -633,6 +772,12 @@ impl Flight {
             _ => {}
         }
         None
+    }
+
+    fn adrift(&mut self, vessel: EntityId, drift: Drift) {
+        self.due.retain(|&(_, due)| due != vessel);
+        self.since.insert(vessel, drift.start_ms);
+        self.courses.insert(vessel, Course::Adrift(drift));
     }
 
     fn create(&mut self, vessel: EntityId, quantity: i64, reason: &str) {
@@ -691,6 +836,15 @@ impl Flight {
                 ];
                 (FLIGHT_EXHAUSTED, &trip.cause, fields)
             }
+            Some(Course::Flying(trip)) if trip.target.is_some() => {
+                let fields = alloc::vec![
+                    ("vessel_id", id),
+                    ("target", integer(trip.destination)),
+                    ("arrived_at", trip.end_ms),
+                    ("burned", trip.burned(trip.end_ms)?),
+                ];
+                (RENDEZVOUS_COMPLETED, &trip.cause, fields)
+            }
             Some(Course::Flying(trip)) => {
                 let fields = alloc::vec![
                     ("vessel_id", id),
@@ -739,6 +893,7 @@ impl Flight {
                 VesselState::Approaching { station: *station }
             }
             Some(Course::Adrift(_)) => VesselState::Adrift,
+            Some(Course::Alongside { target, .. }) => VesselState::Alongside { target: *target },
             None => VesselState::Moored {
                 station: around
                     .entities
@@ -826,7 +981,9 @@ impl Flight {
         let vessel = self.asked(vessel, time_ms, around)?;
         let station = match self.courses.get(&vessel) {
             Some(Course::Flying(trip)) => return Ok(trip.at(time_ms.min(trip.end_ms))?.0),
-            Some(Course::Adrift(drift)) => return drift.at(time_ms),
+            Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => {
+                return drift.at(time_ms);
+            }
             Some(Course::Approaching { station, .. }) => *station,
             None => around
                 .entities
@@ -911,7 +1068,37 @@ fn exp_minus(x: u128) -> u128 {
     }
 }
 
+/// The world time of a tick.
+fn time_of(tick: u64) -> Result<i64, FlightError> {
+    i64::try_from(tick)
+        .ok()
+        .and_then(|tick| tick.checked_mul(TICK_MS))
+        .ok_or(FlightError::Overflow)
+}
+
 impl Trip {
+    /// The trip with its end: the arrival, or the moment the tank runs dry. What the engine
+    /// will write at the end is computed now: a result out of an integer refuses the
+    /// programming, never the deadline.
+    fn ended(mut self, burn: &Burn) -> Result<Self, FlightError> {
+        let duration_ms = self.trajectory.duration_ms;
+        self.runs_dry = burn.exceeds(duration_ms, self.fuel)?;
+        let flown_ms = if self.runs_dry {
+            burn.dry_after(duration_ms, self.fuel)?
+        } else {
+            duration_ms
+        };
+        self.end_ms = self
+            .departure_ms
+            .checked_add(flown_ms)
+            .ok_or(FlightError::Overflow)?;
+        if self.runs_dry {
+            self.at(self.end_ms)?;
+        }
+        self.burned(self.end_ms)?;
+        Ok(self)
+    }
+
     /// Whole kilograms burned at a time of the flight, rounded up, within the tank.
     fn burned(&self, time_ms: i64) -> Result<i64, FlightError> {
         if self.runs_dry && time_ms >= self.end_ms {
@@ -935,8 +1122,31 @@ impl Trip {
 }
 
 impl Drift {
+    /// Where it will be and how fast, as a trajectory aims at it.
+    fn motion(&self, time_ms: i64) -> Result<Motion, SpaceError> {
+        let elapsed = i128::from(time_ms - self.start_ms);
+        let (mut position_nm, mut velocity_um_s) = ([0i128; 2], [0i64; 2]);
+        let from = [self.x_m, self.y_m];
+        let velocity = [self.velocity_x_mm_s, self.velocity_y_mm_s];
+        for axis in 0..2 {
+            // mm/s times ms is a micrometre: a thousand nanometres.
+            position_nm[axis] = i128::from(velocity[axis])
+                .checked_mul(elapsed)
+                .and_then(|um| um.checked_mul(1_000))
+                .and_then(|nm| nm.checked_add(i128::from(from[axis]) * 1_000_000_000))
+                .ok_or(SpaceError::Overflow)?;
+            velocity_um_s[axis] = velocity[axis]
+                .checked_mul(1_000)
+                .ok_or(SpaceError::Overflow)?;
+        }
+        Ok(Motion {
+            position_nm,
+            velocity_um_s,
+        })
+    }
+
     fn at(&self, time_ms: i64) -> Result<OrbitalPoint, FlightError> {
-        let elapsed = i128::from(time_ms - self.dry_ms);
+        let elapsed = i128::from(time_ms - self.start_ms);
         // mm/s times ms is a micrometre.
         let place = |start: i64, velocity: i64| {
             let metres = i128::from(start) + i128::from(velocity) * elapsed / 1_000_000;

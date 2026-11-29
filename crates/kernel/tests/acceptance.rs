@@ -13,6 +13,7 @@ mod market_support;
 mod orbit_steps;
 mod population_steps;
 mod population_support;
+mod rendezvous_steps;
 mod rules;
 mod supply_steps;
 
@@ -1069,8 +1070,9 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
 }
 
 /// Names of the features whose world starts at tick 0.
-const FROM_TIME_ZERO: [&str; 3] = [
+const FROM_TIME_ZERO: [&str; 4] = [
     "Appels de détresse",
+    "Rendez-vous",
     "Service de ravitaillement",
     "Vol et carburant",
 ];
@@ -1084,8 +1086,8 @@ async fn main() {
         cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
     }
     KernelWorld::cucumber()
-        // The flight, supply and distress examples count the world time from 0: their first fact
-        // is at tick 0.
+        // The flight, rendezvous, supply and distress examples count the world time from 0:
+        // their first fact is at tick 0.
         .before(|feature, _, _, world| {
             if FROM_TIME_ZERO.contains(&feature.name.as_str()) {
                 world.tick = 0;
