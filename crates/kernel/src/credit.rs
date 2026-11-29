@@ -23,7 +23,7 @@ use crate::time::TickDuration;
 pub(crate) const ACCOUNT_OPENED: &str = "credit.account.opened";
 pub(crate) const CONTAINER_PURCHASED: &str = "cargo.container.purchased";
 const OWNER_ACCOUNT_OPENED: &str = "credit.owner_account.opened";
-const BILL_ISSUED: &str = "credit.bill.issued";
+pub(crate) const BILL_ISSUED: &str = "credit.bill.issued";
 const VERSION: u32 = 1;
 
 /// The unit of the accounts and the reason that opens them: a convention between the data and

@@ -50,7 +50,7 @@ fn fl_t01_the_reference_world_defines_the_limit_and_fills_its_vessels() {
             _ => None,
         })
         .collect();
-    assert_eq!(filled, [(5, TANK), (44, TANK)]);
+    assert_eq!(filled, [(5, TANK), (44, TANK), (81, TANK)]);
     assert_eq!(kernel.fuel_on_board(EntityId(AUBE), 0), Ok(TANK));
     let moored = VesselState::Moored {
         station: EntityId(B1),

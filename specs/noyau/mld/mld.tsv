@@ -77,6 +77,13 @@ DÉCLARER	statut			association_attribute	False			DÉCLARER
 DÉCLARER	source			association_attribute	False			DÉCLARER		
 DÉCLARER	provisoire			association_attribute	False			DÉCLARER		
 DÉCLARER	remplacé par			association_attribute	False			DÉCLARER		
+DÉPANNER	id vaisseau	!		primary_foreign_key	True	VAISSEAU	VAISSEAU	DÉPANNER		
+DÉPANNER	id lieu	!		primary_foreign_key	True	LIEU	LIEU	DÉPANNER		base
+DÉPANNER	accélération			association_attribute	False			DÉPANNER		
+DÉPANNER	prix du carburant			association_attribute	False			DÉPANNER		
+DÉPANNER	marge de carburant			association_attribute	False			DÉPANNER		
+DÉPANNER	statut			association_attribute	False			DÉPANNER		
+DÉPANNER	source			association_attribute	False			DÉPANNER		
 DESSERVIR	id vaisseau	!		primary_foreign_key	True	VAISSEAU	VAISSEAU	DESSERVIR		
 DESSERVIR	id lieu	!		primary_foreign_key	True	LIEU	LIEU	DESSERVIR		premier lieu
 DESSERVIR	id lieu	!		primary_foreign_key	True	LIEU	LIEU	DESSERVIR		second lieu
@@ -164,6 +171,7 @@ NATURE_DE_DÉTRESSE	id nature de détresse	!		primary_key	True
 NATURE_DE_DÉTRESSE	code			normal_attribute	False					
 NATURE_DE_DÉTRESSE	désignation			normal_attribute	False					
 NATURE_DE_DÉTRESSE	code de transpondeur			normal_attribute	False					
+NATURE_DE_DÉTRESSE	réponse			normal_attribute	False					
 NATURE_DE_DÉTRESSE	statut			normal_attribute	False					
 NATURE_DE_DÉTRESSE	source			normal_attribute	False					
 ORGANISATION	id organisation	!		primary_key	True					

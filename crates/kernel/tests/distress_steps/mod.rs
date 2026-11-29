@@ -17,6 +17,13 @@ pub(crate) struct Distress {
     natures: BTreeMap<String, i64>,
 }
 
+impl Distress {
+    /// The code of a nature of the scenario.
+    pub(crate) fn code(&self, nature: &str) -> i64 {
+        self.natures[nature]
+    }
+}
+
 fn integer(text: &str) -> i64 {
     text.parse().expect("an integer")
 }

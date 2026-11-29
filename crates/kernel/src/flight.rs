@@ -20,18 +20,22 @@ use crate::space::{OrbitalPoint, Space, SpaceError};
 use crate::time::TickDuration;
 use crate::trajectory::{Motion, Trajectory};
 
+mod mission;
+
+pub(crate) use mission::{Answer, Order, Pair};
+
 const TANK_FILLED: &str = "vessel.tank.filled";
 pub(crate) const REFUEL_COMPLETED: &str = "vessel.refuel.completed";
 pub(crate) const DESTINATION_PROGRAMMED: &str = "vessel.destination.programmed";
 const FLIGHT_ARRIVED: &str = "vessel.flight.arrived";
-const FLIGHT_EXHAUSTED: &str = "vessel.flight.exhausted";
+pub(crate) const FLIGHT_EXHAUSTED: &str = "vessel.flight.exhausted";
 pub(crate) const DOCKING_COMPLETED: &str = "vessel.docking.completed";
-const ENGINE_CUT: &str = "vessel.engine.cut";
-const RENDEZVOUS_PROGRAMMED: &str = "vessel.rendezvous.programmed";
-const RENDEZVOUS_COMPLETED: &str = "vessel.rendezvous.completed";
-const RESUMPTION_PROGRAMMED: &str = "vessel.resumption.programmed";
-const FUEL_TRANSFERRED: &str = "vessel.fuel.transferred";
-const TOW_PROGRAMMED: &str = "vessel.tow.programmed";
+pub(crate) const ENGINE_CUT: &str = "vessel.engine.cut";
+pub(crate) const RENDEZVOUS_PROGRAMMED: &str = "vessel.rendezvous.programmed";
+pub(crate) const RENDEZVOUS_COMPLETED: &str = "vessel.rendezvous.completed";
+pub(crate) const RESUMPTION_PROGRAMMED: &str = "vessel.resumption.programmed";
+pub(crate) const FUEL_TRANSFERRED: &str = "vessel.fuel.transferred";
+pub(crate) const TOW_PROGRAMMED: &str = "vessel.tow.programmed";
 const VERSION: u32 = 1;
 
 /// The unit of the tanks, the reasons that move fuel and the properties read on a vessel: a
@@ -331,6 +335,10 @@ impl Flight {
         })
     }
 
+    pub(crate) fn is_flight_name(name: &str) -> bool {
+        Self::fact_types().iter().any(|t| t.name == name)
+    }
+
     pub(crate) fn is_flight_type(fact: &TypeRef) -> bool {
         Self::fact_types().iter().any(|t| t.name == fact.name)
     }
@@ -554,22 +562,14 @@ impl Flight {
         if fuel == 0 {
             return Ok(None);
         }
-        let trip = Trip {
-            cause: cause.to_string(),
-            origin,
-            destination,
-            target: None,
-            towed: None,
-            departure_ms,
-            trajectory,
-            acceleration_mm_s2: acceleration,
-            mass: burn.mass,
-            exhaust_m_s: burn.exhaust_m_s,
+        let leg = Leg {
+            vessel_to: destination,
+            burn,
             fuel,
-            end_ms: departure_ms,
-            runs_dry: false,
+            tick,
+            cause,
         };
-        trip.ended(&burn).map(Some)
+        Trip::new(origin, None, trajectory, departure_ms, leg).map(Some)
     }
 
     /// The consumption of a flight of `vessel` at an acceleration it can be programmed at
@@ -583,11 +583,11 @@ impl Flight {
         self.burn_of(vessel, 0, acceleration, around)
     }
 
-    /// The consumption of `vessel` when it also pushes `towed_mass`.
+    /// The consumption of `vessel` with `besides` added to its mass: what it tows.
     fn burn_of(
         &self,
         vessel: EntityId,
-        towed_mass: i64,
+        besides: i64,
         acceleration: i64,
         around: &Around,
     ) -> Result<Burn, FlightError> {
@@ -597,7 +597,7 @@ impl Flight {
         if acceleration <= 0 {
             return Err(FlightError::BadAcceleration);
         }
-        let (mass, pushed) = self.thrust_over_mass(vessel, towed_mass, around)?;
+        let (mass, pushed) = self.thrust_over_mass(vessel, besides, around)?;
         if acceleration > pushed.min(limit) {
             return Err(FlightError::AccelerationTooHigh);
         }
@@ -634,31 +634,33 @@ impl Flight {
         if fuel == 0 {
             return Err(FlightError::EmptyTank);
         }
-        let departure_ms = time_of(tick)?;
+        let leg = Leg {
+            vessel_to: target,
+            burn,
+            fuel,
+            tick,
+            cause,
+        };
+        Self::interception_trip(origin, *drift, leg, around)
+    }
+
+    /// The flight from a berth to the vessel `leg.vessel_to` along its drift.
+    fn interception_trip(
+        origin: EntityId,
+        drift: Drift,
+        leg: Leg,
+        around: &Around,
+    ) -> Result<Trip, FlightError> {
+        let departure_ms = time_of(leg.tick)?;
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
         let trajectory = around.space.interception(
             place(origin),
             place(drift.from),
             |time_ms| drift.motion(time_ms),
             departure_ms,
-            acceleration,
+            leg.burn.acceleration_mm_s2,
         )?;
-        let trip = Trip {
-            cause: cause.to_string(),
-            origin,
-            destination: target,
-            target: Some(*drift),
-            towed: None,
-            departure_ms,
-            trajectory,
-            acceleration_mm_s2: acceleration,
-            mass: burn.mass,
-            exhaust_m_s: burn.exhaust_m_s,
-            fuel,
-            end_ms: departure_ms,
-            runs_dry: false,
-        };
-        trip.ended(&burn)
+        Trip::new(origin, Some(drift), trajectory, departure_ms, leg)
     }
 
     /// The drift a vessel leaves from: its own, or that of the vessel it is alongside.
@@ -736,31 +738,28 @@ impl Flight {
         }
         let destination = entity(field(fact, "destination")?)
             .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
-        let departure_ms = time_of(tick)?;
+        let leg = Leg {
+            vessel_to: destination,
+            burn,
+            fuel,
+            tick,
+            cause,
+        };
+        Self::departure_trip(drift, leg, around)
+    }
+
+    /// The flight from a drift to the station `leg.vessel_to`.
+    fn departure_trip(drift: Drift, leg: Leg, around: &Around) -> Result<Trip, FlightError> {
+        let departure_ms = time_of(leg.tick)?;
         let place = |id: EntityId| (id, around.entities.known().get(&id).copied());
         let trajectory = around.space.departure(
             place(drift.from),
             drift.motion(departure_ms)?,
-            place(destination),
+            place(leg.vessel_to),
             departure_ms,
-            burn.acceleration_mm_s2,
+            leg.burn.acceleration_mm_s2,
         )?;
-        let trip = Trip {
-            cause: cause.to_string(),
-            origin: drift.from,
-            destination,
-            target: None,
-            towed: None,
-            departure_ms,
-            trajectory,
-            acceleration_mm_s2: burn.acceleration_mm_s2,
-            mass: burn.mass,
-            exhaust_m_s: burn.exhaust_m_s,
-            fuel,
-            end_ms: departure_ms,
-            runs_dry: false,
-        };
-        trip.ended(&burn)
+        Trip::new(drift.from, None, trajectory, departure_ms, leg)
     }
 
     /// The drift a vessel alongside `target` shares with it.
@@ -799,6 +798,12 @@ impl Flight {
         tick: u64,
     ) -> Result<(EntityId, i64, Drift), FlightError> {
         let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        let (burned, drift) = self.if_cut(vessel, tick)?;
+        Ok((vessel, burned, drift))
+    }
+
+    /// The fuel a vessel in flight has burned at `tick`, and the drift it would take there.
+    fn if_cut(&self, vessel: EntityId, tick: u64) -> Result<(i64, Drift), FlightError> {
         let Some(Course::Flying(trip)) = self.courses.get(&vessel) else {
             return Err(FlightError::NotFlying);
         };
@@ -812,15 +817,13 @@ impl Flight {
             velocity_x_mm_s: velocity.0,
             velocity_y_mm_s: velocity.1,
         };
-        Ok((vessel, trip.burned(time_ms)?, drift))
+        Ok((trip.burned(time_ms)?, drift))
     }
 
     /// A flight starts: the vessel leaves, and the engine will write how it ends at the first
     /// tick that reaches it, after that of the departure.
     fn start(&mut self, vessel: EntityId, trip: Trip, tick: u64) -> Option<()> {
-        let reached = u64::try_from((trip.end_ms - 1).div_euclid(TICK_MS) + 1).ok()?;
-        self.due
-            .insert((reached.max(tick.saturating_add(1)), vessel));
+        self.due.insert((trip.reached_after(tick)?, vessel));
         self.since.insert(vessel, trip.departure_ms);
         self.courses.insert(vessel, Course::Flying(Box::new(trip)));
         Some(())
@@ -1325,7 +1328,50 @@ fn time_of(tick: u64) -> Result<i64, FlightError> {
         .ok_or(FlightError::Overflow)
 }
 
+/// What a flight is planned from: where it goes, the consumption, the fuel and when it starts.
+struct Leg<'a> {
+    /// A station, or the vessel a rendezvous joins.
+    vessel_to: EntityId,
+    burn: Burn,
+    fuel: i64,
+    tick: u64,
+    /// The programming fact; empty for a flight only examined.
+    cause: &'a str,
+}
+
 impl Trip {
+    /// The flight along a trajectory, up to its end.
+    fn new(
+        origin: EntityId,
+        target: Option<Drift>,
+        trajectory: Trajectory,
+        departure_ms: i64,
+        leg: Leg,
+    ) -> Result<Self, FlightError> {
+        let trip = Trip {
+            cause: leg.cause.to_string(),
+            origin,
+            destination: leg.vessel_to,
+            target,
+            towed: None,
+            departure_ms,
+            trajectory,
+            acceleration_mm_s2: leg.burn.acceleration_mm_s2,
+            mass: leg.burn.mass,
+            exhaust_m_s: leg.burn.exhaust_m_s,
+            fuel: leg.fuel,
+            end_ms: departure_ms,
+            runs_dry: false,
+        };
+        trip.ended(&leg.burn)
+    }
+
+    /// The tick at which the engine writes the end of a flight that started at `tick`.
+    fn reached_after(&self, tick: u64) -> Option<u64> {
+        let reached = u64::try_from((self.end_ms - 1).div_euclid(TICK_MS) + 1).ok()?;
+        Some(reached.max(tick.saturating_add(1)))
+    }
+
     /// The trip with its end: the arrival, or the moment the tank runs dry. What the engine
     /// will write at the end is computed now: a result out of an integer refuses the
     /// programming, never the deadline.

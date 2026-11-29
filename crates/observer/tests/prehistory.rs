@@ -139,6 +139,7 @@ fn time(value: &Value) -> u64 {
 fn fictional_data(root: &Path) {
     copy_data(root);
     change_rows(root, "service_de_ravitaillement.json", |rows| rows.clear());
+    change_rows(root, "service_de_depannage.json", |rows| rows.clear());
     change_rows(root, "lieu.json", |rows| {
         let mut place = rows[0].clone();
         place["id"] = json!(SECOND);
@@ -840,7 +841,7 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
     let document = built(&kernel, end * TICK_MS);
 
     let vessels = array(&document, "vaisseaux");
-    assert_eq!(vessels.len(), 2);
+    assert_eq!(vessels.len(), 3);
     let found = &vessels[0];
     assert_eq!(int(found, "id"), VESSEL);
     let id = kernel::EntityId(VESSEL.unsigned_abs());

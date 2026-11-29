@@ -76,8 +76,10 @@ fn w1_the_reference_world_loads_in_order() {
             "place.creation.completed",
             "place.creation.completed",
             "place.creation.completed",
+            "place.creation.completed",
             "character.creation.completed",
             "character.creation.completed",
+            "vessel.registration.completed",
             "vessel.registration.completed",
             "vessel.registration.completed",
             "logbook.creation.completed",
@@ -119,7 +121,7 @@ fn w2_c7_loading_twice_gives_the_same_facts_and_log() {
 #[test]
 fn w3_a_broken_foreign_key_is_refused_with_its_location() {
     let mut s = sources();
-    world_row(&mut s, "personnage", 3)["se_trouver_personnage"] = json!(99);
+    world_row(&mut s, "personnage", 3)["se_trouver_personnage"] = json!(999);
     let e = refused(&s);
     assert_at(
         &e,
@@ -399,6 +401,7 @@ fn the_named_place_carries_its_name_and_the_vessel_place_none() {
             (2, None),
             (42, named("Les Serres d'Utopia")),
             (43, None),
+            (80, None),
         ]
     );
 }

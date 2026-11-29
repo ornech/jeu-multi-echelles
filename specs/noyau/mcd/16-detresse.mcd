@@ -4,6 +4,7 @@
 % Contraintes et notes :
 %  - une ligne par nature ; le code est un entier positif unique, porté par les faits d'appel ;
 %  - le code de transpondeur est un entier positif ; plusieurs natures peuvent partager le même ;
+%  - la réponse vaut « transfert », « remorquage » ou « aucune » (specs/noyau/service-de-depannage.md, section 3.1) ;
 %  - statut obligatoire, source « aucune » admise.
 
-NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, statut, source
+NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, réponse, statut, source

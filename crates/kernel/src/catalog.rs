@@ -20,6 +20,7 @@ use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
 use crate::fact_log::FactLogError;
 use crate::flight::FlightError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
+use crate::rescue::RescueError;
 use crate::space::SpaceError;
 
 /// Reason carried by the facts that define the creation reasons themselves:
@@ -78,6 +79,8 @@ pub enum DefinitionError {
     Flight(FlightError),
     /// A distress nature was refused.
     Distress(DistressError),
+    /// A response to a distress nature was refused.
+    Rescue(RescueError),
     Log(FactLogError),
 }
 

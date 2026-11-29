@@ -184,6 +184,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "code",
             "designation",
             "code_de_transpondeur",
+            "reponse",
             "statut",
             "source",
         ],
@@ -220,6 +221,16 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "servir_journal",
             "se_trouver_robot",
             "installer_version",
+        ],
+    ),
+    (
+        "service_de_depannage",
+        &[
+            "acceleration",
+            "prix_du_carburant",
+            "marge_de_carburant",
+            "statut",
+            "source",
         ],
     ),
     (

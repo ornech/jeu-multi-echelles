@@ -23,6 +23,7 @@ use crate::market::{ComponentFact, Market, MarketError};
 use crate::population::{Population, PopulationError};
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal};
+use crate::rescue::{Rescue, RescueError};
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
 use crate::rule::{
@@ -70,6 +71,8 @@ pub enum SubmitError {
     Supply(SupplyError),
     /// The distress component refused the fact.
     Distress(DistressError),
+    /// The rescue component refused the fact.
+    Rescue(RescueError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -190,6 +193,14 @@ impl GenesisError {
             }
             | Self::Submission {
                 cause: SubmitError::Distress(error),
+                ..
+            } => Some(error.code()),
+            Self::Definition {
+                cause: DefinitionError::Rescue(error),
+                ..
+            }
+            | Self::Submission {
+                cause: SubmitError::Rescue(error),
                 ..
             } => Some(error.code()),
             Self::Submission {
@@ -325,7 +336,8 @@ impl Kernel {
                     if Cargo::is_declaration(&fact.fact)
                         || Credit::is_opening(&fact.fact)
                         || Flight::is_tank_filling(&fact.fact)
-                        || Supply::is_declaration(&fact.fact) =>
+                        || Supply::is_declaration(&fact.fact)
+                        || Rescue::is_declaration(&fact.fact) =>
                 {
                     self.record_source(0, Emitter::WorldEngine, fact)
                         .map(drop)
@@ -370,6 +382,7 @@ impl Kernel {
             || Population::is_component_type(&source.fact)
             || Flight::is_component_type(&source.fact)
             || Supply::is_component_type(&source.fact)
+            || Rescue::is_component_type(&source.fact)
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -405,6 +418,10 @@ impl Kernel {
             .state()
             .check_distress(&source)
             .map_err(SubmitError::Distress)?;
+        self.log
+            .state()
+            .check_rescue(&source)
+            .map_err(SubmitError::Rescue)?;
         let fact = self
             .log
             .append(tick, None, FactPayload::Declared(source))
@@ -606,6 +623,16 @@ impl Kernel {
                     .distress
                     .check_definition(&payload)
                     .map_err(DefinitionError::Distress)?;
+            }
+            FactPayload::RescueResponseDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .rescue
+                    .check_definition(&payload)
+                    .map_err(DefinitionError::Rescue)?;
             }
             _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
         }
@@ -843,6 +870,7 @@ impl Kernel {
         if self.market().next_due(tick, self.population()).is_none()
             && self.flight().next_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
+            && self.log.state().rescue_due(tick).is_none()
         {
             return Ok(());
         }
@@ -860,12 +888,18 @@ impl Kernel {
                 .flatten()
                 .map(|due| due.tick)
                 .min();
-            // A service acts at a tick once nothing else is owed at it.
+            // A service acts at a tick once nothing else is owed at it; at one tick, the
+            // rescue services before the supply services.
             let before_others = others.map_or(Some(tick), |other| other.checked_sub(1));
-            if let Some(supply_due) =
-                before_others.and_then(|last| self.log.state().supply_due(last))
-            {
-                self.record_component_and_apply(&registry, supply_due)?;
+            let service_due = before_others.and_then(|last| {
+                let state = self.log.state();
+                [state.rescue_due(last), state.supply_due(last)]
+                    .into_iter()
+                    .flatten()
+                    .min_by_key(|due| due.tick)
+            });
+            if let Some(service_due) = service_due {
+                self.record_component_and_apply(&registry, service_due)?;
                 continue;
             }
             if let Some(flight_due) = flight_due
@@ -1065,6 +1099,7 @@ impl Kernel {
             | FactPayload::LedgerUnitDefined { .. }
             | FactPayload::FlightLimitDefined { .. }
             | FactPayload::DistressNatureDefined { .. }
+            | FactPayload::RescueResponseDefined { .. }
             | FactPayload::CohortChildrenLeft { .. }
             | FactPayload::CohortDemographyApplied { .. }
             | FactPayload::CohortDeclared { .. }

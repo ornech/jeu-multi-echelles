@@ -98,5 +98,55 @@
     "id": 54,
     "comprendre_systeme": 44,
     "concretiser_systeme": "light_freighter.security"
+  },
+  {
+    "id": 82,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.propulsion"
+  },
+  {
+    "id": 83,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.power"
+  },
+  {
+    "id": 84,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.heat_rejection"
+  },
+  {
+    "id": 85,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.life_support"
+  },
+  {
+    "id": 86,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.structure_armor"
+  },
+  {
+    "id": 87,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.sensors_comms"
+  },
+  {
+    "id": 88,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.navigation"
+  },
+  {
+    "id": 89,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.cargo"
+  },
+  {
+    "id": 90,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.medical"
+  },
+  {
+    "id": 91,
+    "comprendre_systeme": 81,
+    "concretiser_systeme": "light_freighter.security"
   }
 ]

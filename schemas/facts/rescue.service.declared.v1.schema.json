@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/rescue.service.declared.v1.schema.json",
+  "title": "rescue.service.declared",
+  "description": "A vessel is declared as a rescuer waiting at a base.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "base",
+    "acceleration",
+    "fuel_price",
+    "fuel_margin"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the rescuer."
+    },
+    "base": {
+      "type": "integer",
+      "description": "Station the rescuer leaves from and returns to."
+    },
+    "acceleration": {
+      "type": "integer",
+      "description": "Acceleration the missions fly at, in mm/s^2."
+    },
+    "fuel_price": {
+      "type": "integer",
+      "description": "Price of a kilogram of fuel, in thousandths of credit."
+    },
+    "fuel_margin": {
+      "type": "integer",
+      "description": "Fuel added to what a vessel needs to fly back, per mille."
+    }
+  }
+}

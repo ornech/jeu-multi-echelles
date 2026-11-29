@@ -1,0 +1,12 @@
+% Vue 17 : dépannage (un dépanneur répond aux appels depuis sa base).
+% Statut : structure validée par Claude sur délégation de JF du 2026-11-29 avec specs/noyau/service-de-depannage.md (section 3.1). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composant : specs/noyau/service-de-depannage.md.
+% Contraintes et notes :
+%  - au plus un service par vaisseau : l'unicité du vaisseau dans DÉPANNER la garantit, la table portant le nom « service_de_depannage » ;
+%  - accélération de vol voulue en mm/s², entier positif ; prix du carburant en millièmes de crédit par kilogramme et marge de carburant en pour mille, entiers positifs ou nuls ;
+%  - statut obligatoire, source « aucune » admise.
+
+DÉPANNER, 0N VAISSEAU, 0N [base] LIEU: accélération, prix du carburant, marge de carburant, statut, source
+VAISSEAU: id vaisseau
+LIEU: id lieu

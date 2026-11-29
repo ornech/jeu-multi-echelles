@@ -18,5 +18,15 @@
     "constituer_lieu": 43,
     "posseder_par_organisation": 35,
     "etre_de_type": "light_freighter"
+  },
+  {
+    "id": 81,
+    "identite_permanente": "DEP-0001",
+    "nom": "Entraide",
+    "pavillon": "libre",
+    "amarrer": 1,
+    "constituer_lieu": 80,
+    "posseder_par_organisation": 78,
+    "etre_de_type": "light_freighter"
   }
 ]

@@ -410,12 +410,14 @@ create table monde."nature_de_detresse" (
   "code" bigint not null check ("code" >= 0),
   "designation" text not null check (length("designation") > 0),
   "code_de_transpondeur" bigint not null check ("code_de_transpondeur" >= 0),
+  "reponse" text not null check (length("reponse") > 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
   primary key ("id"),
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   unique ("code"),
+  check ("reponse" in ('transfert', 'remorquage', 'aucune')),
   check ("code" > 0),
   check ("code_de_transpondeur" > 0)
 );
@@ -575,6 +577,22 @@ create table monde."segment_trajectoire" (
   primary key ("id"),
   unique ("en_vol"),
   unique ("rang")
+);
+
+create table monde."service_de_depannage" (
+  "rang" bigint not null check ("rang" >= 0),
+  "vaisseau" bigint not null check ("vaisseau" >= 0),
+  "base" bigint not null check ("base" >= 0),
+  "acceleration" bigint not null check ("acceleration" >= 0),
+  "prix_du_carburant" bigint not null check ("prix_du_carburant" >= 0),
+  "marge_de_carburant" bigint not null check ("marge_de_carburant" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("vaisseau", "base"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("vaisseau"),
+  check ("acceleration" > 0)
 );
 
 create table monde."service_de_ravitaillement" (
@@ -945,6 +963,12 @@ alter table monde."segment_trajectoire" add foreign key ("en_vol")
 
 alter table monde."segment_trajectoire" add foreign key ("suivre")
   references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."service_de_depannage" add foreign key ("vaisseau")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."service_de_depannage" add foreign key ("base")
+  references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."service_de_ravitaillement" add foreign key ("vaisseau")
   references monde."vaisseau" ("id") deferrable initially deferred;

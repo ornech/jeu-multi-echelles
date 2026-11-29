@@ -558,6 +558,9 @@ msgstr "monde"
 msgid "fact_category.cargo"
 msgstr "cargaison"
 
+msgid "fact_category.rescue"
+msgstr "dépannage"
+
 msgid "fact_category.supply"
 msgstr "ravitaillement"
 
@@ -728,6 +731,15 @@ msgstr "échéance de manutention"
 
 msgid "fact.supply.service.declared"
 msgstr "service de ravitaillement déclaré"
+
+msgid "fact.rescue.mission.started"
+msgstr "mission de dépannage commencée"
+
+msgid "fact.rescue.service.declared"
+msgstr "service de dépannage déclaré"
+
+msgid "fact.rescue.response.defined"
+msgstr "réponse à une détresse définie"
 
 msgid "fact.vessel.destination.programmed"
 msgstr "destination programmée"

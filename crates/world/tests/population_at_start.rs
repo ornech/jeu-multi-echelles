@@ -38,7 +38,7 @@ fn payloads<'a>(kernel: &'a Kernel, fact_type: &'a str) -> Vec<&'a FactPayload> 
 fn ch_t01_the_reference_world_loads_its_population_and_sets_the_reference_demand() {
     let mut kernel = loaded();
     for (fact_type, count) in [
-        ("organization.declared", 1),
+        ("organization.declared", 2),
         ("population.category.defined", 2),
         ("population.consumption.defined", 4),
         ("place.authority.declared", 2),
@@ -363,7 +363,7 @@ fn ch_i6_the_code_names_no_category_and_no_organization() {
         .flat_map(|(table, column)| s.world[*table].rows.iter().map(move |row| (row, column)))
         .map(|(row, column)| format!("\"{}\"", row[*column].as_str().expect("a name")))
         .collect();
-    assert_eq!(names.len(), 3);
+    assert_eq!(names.len(), 4);
     let mut read = 0;
     for directory in ["src", "../kernel/src"] {
         let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join(directory)];

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/rescue.mission.started.v1.schema.json",
+  "title": "rescue.mission.started",
+  "description": "A free rescuer starts to answer the call of a vessel.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "target",
+    "response"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the rescuer."
+    },
+    "target": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel to rescue."
+    },
+    "response": {
+      "type": "integer",
+      "description": "1 to give fuel, 2 to tow."
+    }
+  }
+}

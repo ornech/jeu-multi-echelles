@@ -844,3 +844,16 @@ Statut : provisoire, introduits avec `specs/noyau/service-de-ravitaillement.md` 
 | aller à vide (partir chercher une marchandise sans rien porter) | `relocate` |
 | durée par caisson (temps du monde pour charger ou décharger un caisson) | `handling time` |
 
+## Dépannage
+
+Statut : provisoire, introduits avec `specs/noyau/service-de-depannage.md`.
+
+| Français | Anglais |
+| --- | --- |
+| service de dépannage (un dépanneur et sa base) | `rescue service` |
+| état tenu par le composant (les dépanneurs d'une région) | `Rescue` |
+| dépanneur (vaisseau d'un service de dépannage) | `rescuer` |
+| base (lieu d'où part et où revient un dépanneur) | `base` |
+| mission de dépannage | `rescue mission` |
+| réponse (ce qu'un dépanneur fait pour une nature de détresse) | `response` |
+| vaisseau secouru | `target` |

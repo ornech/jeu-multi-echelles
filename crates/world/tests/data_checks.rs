@@ -269,7 +269,7 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("lieu", "archetype", 1),
             column_notice("lieu", "etablissement", 1),
             column_notice("lieu", "quartier", 1),
-            column_notice("organisation", "regir_organisation", 1),
+            column_notice("organisation", "regir_organisation", 2),
             column_notice("personnage", "etat", 2),
             column_notice("personnage", "statut", 2),
             column_notice("robot", "installer_version_tick_d_installation", 1),

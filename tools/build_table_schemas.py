@@ -53,6 +53,9 @@ INTEGER_ATTRIBUTES = {
     ("REMPLIR_AU_DÉPART", "quantité"),
     ("DESSERVIR", "accélération"),
     ("DESSERVIR", "durée par caisson"),
+    ("DÉPANNER", "accélération"),
+    ("DÉPANNER", "prix du carburant"),
+    ("DÉPANNER", "marge de carburant"),
     ("VERSION_DE_MODÈLE_DE_ROBOT", "numéro de version"),
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
@@ -108,7 +111,7 @@ NAME_REFERENCES = {
 TABLE_NAMES = {
     "CONSOMMER": "consommation_par_habitant", "OUVRIR_CAISSE": "caisse", "REMPLIR_AU_DÉPART": "plein_initial",
     "DESSERVIR": "service_de_ravitaillement", "OUVRIR_CAISSE_DE_PERSONNAGE": "caisse_de_personnage",
-    "OUVRIR_CAISSE_D_ORGANISATION": "caisse_d_organisation",
+    "OUVRIR_CAISSE_D_ORGANISATION": "caisse_d_organisation", "DÉPANNER": "service_de_depannage",
 }
 
 # Statuts d'une valeur du monde (CLAUDE.md).
@@ -246,9 +249,10 @@ CONSTRAINTS = {
     "unite": [*required("designation", "decimales"), SOURCED, bound("at_most", "decimales", 18)],
     "limite_de_vol": [*required("acceleration_maximale"), SOURCED, bound("greater_than", "acceleration_maximale", 0)],
     "nature_de_detresse": [
-        *required("code", "designation", "code_de_transpondeur"),
+        *required("code", "designation", "code_de_transpondeur", "reponse"),
         SOURCED,
         columns_rule("unique", "code"),
+        {"kind": "one_of", "column": "reponse", "values": ["transfert", "remorquage", "aucune"]},
         bound("greater_than", "code", 0),
         bound("greater_than", "code_de_transpondeur", 0),
     ],
@@ -260,6 +264,12 @@ CONSTRAINTS = {
         pair("differs", "premier_lieu", "second_lieu"),
         bound("greater_than", "acceleration", 0),
         bound("greater_than", "duree_par_caisson", 0),
+    ],
+    "service_de_depannage": [
+        *required("acceleration", "prix_du_carburant", "marge_de_carburant"),
+        SOURCED,
+        columns_rule("unique", "vaisseau"),
+        bound("greater_than", "acceleration", 0),
     ],
     "valeur_sourcee": [*required("valeur", "unite"), SOURCED],
     "version_de_modele_de_robot": [

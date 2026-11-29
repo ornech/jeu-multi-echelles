@@ -5,5 +5,12 @@
     "solde_initial": 100000000,
     "statut": "CHOIX FICTIF",
     "source": "aucune"
+  },
+  {
+    "organisation": 78,
+    "unite": "credit",
+    "solde_initial": 0,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
   }
 ]

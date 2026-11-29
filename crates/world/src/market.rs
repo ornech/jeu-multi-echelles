@@ -4,7 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, Distress, FactPayload, Flight, Market, Population, RuleDefinition, Supply,
+    Cargo, Credit, Distress, FactPayload, Flight, Market, Population, Rescue, RuleDefinition,
+    Supply,
 };
 use serde_json::json;
 
@@ -15,6 +16,7 @@ use crate::error::{Cause, LoadError};
 use crate::facts::{Row, by_id, each, same, typed};
 use crate::flight;
 use crate::population;
+use crate::rescue;
 use crate::sources::{Sources, TextFile};
 use crate::supply;
 
@@ -125,6 +127,12 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
         .chain(
             supply::has_services(src)
                 .then(Supply::fact_types)
+                .into_iter()
+                .flatten(),
+        )
+        .chain(
+            rescue::has_services(src)
+                .then(Rescue::fact_types)
                 .into_iter()
                 .flatten(),
         )

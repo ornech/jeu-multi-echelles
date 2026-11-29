@@ -4,7 +4,8 @@
     { "type_de_fait": "logbook.entry.recorded" },
     { "type_de_fait": "cohort.members.left", "motif_comptable": "population.emigration" },
     { "type_de_fait": "cohort.children.left", "motif_comptable": "population.emigration" },
-    { "type_de_fait": "cargo.container.purchased" }
+    { "type_de_fait": "cargo.container.purchased" },
+    { "type_de_fait": "credit.bill.issued" }
   ],
   "statut": "DÉCISION DE CONCEPTION",
   "source": "aucune"

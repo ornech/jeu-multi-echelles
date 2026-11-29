@@ -1,0 +1,11 @@
+[
+  {
+    "vaisseau": 81,
+    "base": 1,
+    "acceleration": 9810,
+    "prix_du_carburant": 10000,
+    "marge_de_carburant": 100,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune"
+  }
+]

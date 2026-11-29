@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/rescue.response.defined.v1.schema.json",
+  "title": "rescue.response.defined",
+  "description": "Definition of how the rescue services answer a nature of distress.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "nature",
+    "response",
+    "reason"
+  ],
+  "properties": {
+    "nature": {
+      "type": "integer",
+      "description": "Code of the nature."
+    },
+    "response": {
+      "type": "integer",
+      "description": "1 to give fuel, 2 to tow."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

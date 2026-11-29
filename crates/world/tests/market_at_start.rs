@@ -8,8 +8,8 @@ use std::path::Path;
 
 use kernel::{
     Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, Distress, EntityId, Fact, FactLog,
-    FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market, Population, Snapshot,
-    SubmitError, Supply, TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
+    FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market, Population, Rescue,
+    Snapshot, SubmitError, Supply, TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
 };
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, build_facts, load_sources, read_sources};
@@ -79,13 +79,14 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 15],
+        families[start..start + 16],
         [
             "ledger.reason.defined",
             "market.good.defined",
             "ledger.unit.defined",
             "flight.limit.defined",
             "distress.nature.defined",
+            "rescue.response.defined",
             "organization.declared",
             "population.category.defined",
             "population.consumption.defined",
@@ -104,9 +105,9 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             .iter()
             .all(|t| t.ends_with(".defined") || *t == "equipment.property.declared")
     );
-    assert_eq!(families[start + 15], "place.creation.completed");
+    assert_eq!(families[start + 16], "place.creation.completed");
     assert_eq!(
-        families[families.len() - 9..],
+        families[families.len() - 10..],
         [
             "market.line.declared",
             "place.authority.declared",
@@ -117,6 +118,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "credit.owner_account.opened",
             "vessel.tank.filled",
             "supply.service.declared",
+            "rescue.service.declared",
         ]
     );
     assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 11);
@@ -376,8 +378,8 @@ fn only_the_active_rules_enter_the_world() {
     s.catalogue.remove("regle_active");
     let kernel = loaded(&s);
     assert!(payloads(&kernel, "rule.defined").is_empty());
-    // The types of the market, population, cargo, credit, flight, distress and supply components
-    // enter all the same.
+    // The types of the market, population, cargo, credit, flight, distress, supply and rescue
+    // components enter all the same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
         Market::fact_types().len()
@@ -388,6 +390,7 @@ fn only_the_active_rules_enter_the_world() {
             + Flight::fact_types().len()
             + Distress::fact_types().len()
             + Supply::fact_types().len()
+            + Rescue::fact_types().len()
     );
 }
 

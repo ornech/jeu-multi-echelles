@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "service_de_depannage",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "vaisseau": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "base": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "acceleration": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "prix_du_carburant": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "marge_de_carburant": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "vaisseau",
+    "base"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "vaisseau",
+    "base"
+  ],
+  "x-references": {
+    "vaisseau": "vaisseau",
+    "base": "lieu"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "acceleration"
+    },
+    {
+      "kind": "required",
+      "column": "prix_du_carburant"
+    },
+    {
+      "kind": "required",
+      "column": "marge_de_carburant"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "unique",
+      "columns": [
+        "vaisseau"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "acceleration",
+      "value": 0
+    }
+  ]
+}

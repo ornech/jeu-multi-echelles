@@ -241,6 +241,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "ledger.unit.defined",
     "flight.limit.defined",
     "distress.nature.defined",
+    "rescue.response.defined",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -459,6 +460,12 @@ pub enum FactPayload {
         code: i64,
         designation: String,
         transponder_code: i64,
+        reason: String,
+    },
+    /// `rescue.response.defined` v1: what a rescue service does about a nature, by its code.
+    RescueResponseDefined {
+        nature: i64,
+        response: i64,
         reason: String,
     },
     /// `market.good.defined` v1: `good` is the class code market facts carry.
@@ -911,6 +918,12 @@ enum FactPayloadByType {
         transponder_code: i64,
         reason: String,
     },
+    #[serde(rename = "rescue.response.defined")]
+    RescueResponseDefined {
+        nature: i64,
+        response: i64,
+        reason: String,
+    },
     #[serde(rename = "equipment.property.declared")]
     EquipmentPropertyDeclared {
         equipment_model: String,
@@ -1134,6 +1147,7 @@ impl FactPayload {
             FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
             FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
             FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
+            FactPayload::RescueResponseDefined { .. } => "rescue.response.defined",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
             FactPayload::CohortChildrenLeft { .. } => "cohort.children.left",
             FactPayload::CohortDemographyApplied { .. } => "cohort.demography.applied",
@@ -1218,7 +1232,8 @@ impl FactPayload {
             | FactPayload::EquipmentPropertyDeclared { reason, .. }
             | FactPayload::LedgerUnitDefined { reason, .. }
             | FactPayload::FlightLimitDefined { reason, .. }
-            | FactPayload::DistressNatureDefined { reason, .. } => Some(reason),
+            | FactPayload::DistressNatureDefined { reason, .. }
+            | FactPayload::RescueResponseDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1260,6 +1275,7 @@ impl FactPayload {
                 | FactPayload::LedgerUnitDefined { .. }
                 | FactPayload::FlightLimitDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }
+                | FactPayload::RescueResponseDefined { .. }
         )
     }
 

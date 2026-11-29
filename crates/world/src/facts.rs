@@ -15,6 +15,7 @@ use crate::error::{Cause, LoadError};
 use crate::flight;
 use crate::market;
 use crate::population;
+use crate::rescue;
 use crate::retention;
 use crate::sources::{Sources, Table};
 use crate::supply;
@@ -428,6 +429,7 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(credit::units(src, &reason)?);
     facts.extend(flight::limits(src, &reason)?);
     facts.extend(distress::natures(src, &reason)?);
+    facts.extend(rescue::responses(src, &reason)?);
     facts.extend(population::definitions(src, &reason)?);
     facts.extend(market::rules(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.
@@ -444,5 +446,6 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(flight::tanks(src)?);
     // After the containers, the accounts and the tanks a service relies on.
     facts.extend(supply::services(src)?);
+    facts.extend(rescue::services(src)?);
     Ok(facts)
 }

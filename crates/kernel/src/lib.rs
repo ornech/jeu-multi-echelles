@@ -34,6 +34,7 @@ mod query;
 mod regimes;
 mod registry;
 mod replay;
+mod rescue;
 mod retention;
 mod rng;
 mod rule;
@@ -82,6 +83,7 @@ pub use regimes::{
 };
 pub use registry::ParamKind;
 pub use replay::Replay;
+pub use rescue::{Rescue, RescueError};
 pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,

@@ -388,6 +388,11 @@ impl Supply {
         self.services.is_empty()
     }
 
+    /// Whether a vessel is the carrier of a service.
+    pub(crate) fn serves(&self, vessel: EntityId) -> bool {
+        self.services.contains_key(&vessel)
+    }
+
     /// Whether the declaration of a service not yet recorded is accepted.
     pub(crate) fn check(&self, fact: &DeclaredFact, around: &Around) -> Result<(), SupplyError> {
         if !Self::is_declaration(&fact.fact) {

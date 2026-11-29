@@ -12,8 +12,8 @@ use crate::market::{ComponentFact, as_pairs};
 use crate::rule::{DeclaredFact, TypeRef};
 use crate::time::TickDuration;
 
-const DECLARED: &str = "vessel.distress.declared";
-const CANCELLED: &str = "vessel.distress.cancelled";
+pub(crate) const DECLARED: &str = "vessel.distress.declared";
+pub(crate) const CANCELLED: &str = "vessel.distress.cancelled";
 /// The flight fact that makes a vessel call.
 const EXHAUSTED: &str = "vessel.flight.exhausted";
 const VERSION: u32 = 1;

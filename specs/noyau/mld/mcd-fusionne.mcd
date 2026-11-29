@@ -24,7 +24,7 @@ MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de sys
 MOTIF_COMPTABLE: id motif comptable, désignation, sens
 MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
-NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, statut, source
+NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, réponse, statut, source
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
@@ -74,6 +74,7 @@ DÉCLARER, 0N MODÈLE_D_ÉQUIPEMENT, 0N PROPRIÉTÉ: valeur, statut, source, pro
 DÉCRIRE_PARAMÈTRE, 11 PARAMÈTRE_AFFIRMABLE, 1N TYPE_AFFIRMABLE
 DÉFINIR, 11 CATÉGORIE_DE_POPULATION, 0N ORGANISATION
 DÉFINIR_MESSAGE, 11 PARAMÈTRE_DE_MESSAGE, 1N RÈGLE_DE_CONSIGNATION
+DÉPANNER, 0N VAISSEAU, 0N [base] LIEU: accélération, prix du carburant, marge de carburant, statut, source
 DÉPOSER_COMPOSANT, 01 COMPOSANT, 0N LIEU
 DÉTENIR_AUTORITÉ_ORGANISATION, 01 PERSONNAGE, 0N ORGANISATION: fonction, durée
 DÉTENIR_AUTORITÉ_ÉQUIPAGE, 01 PERSONNAGE, 0N ÉQUIPAGE: fonction, durée

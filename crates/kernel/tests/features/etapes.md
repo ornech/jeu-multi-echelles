@@ -219,3 +219,14 @@ Définies dans `crates/kernel/tests/bill_steps/mod.rs`, avec les étapes des ach
 | `D n'a aucune dette` | requête `debts`, après un dernier fait accepté |
 | `les dettes de D sont` | requête `debts` : créancier et montant, dans l'ordre |
 | `la facture est refusée avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes du dépannage (`depannage.feature`)
+
+Définies dans `crates/kernel/tests/rescue_steps/mod.rs`, avec les étapes du vol, du carburant, du rendez-vous, de la détresse et des factures. La fonctionnalité part du temps 0.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `ces réponses aux natures de détresse` | types de faits du dépannage ; `rescue.response.defined` par ligne |
+| `le service de dépannage de V à S à A mm/s², à P crédits par kilogramme avec une marge de M pour mille` | `rescue.service.declared`, accepté |
+| `la mission de dépannage de D vers C commence au tick T` | l'unique `rescue.mission.started` de D vers C |
+| `aucune mission de dépannage n'a commencé` | aucun `rescue.mission.started`, après un dernier fait accepté |

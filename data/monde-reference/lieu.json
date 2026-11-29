@@ -33,5 +33,12 @@
     "posseder_lieu_par_organisation": null,
     "posseder_lieu_par_personnage": null,
     "organisation_au_pouvoir": null
+  },
+  {
+    "id": 80,
+    "contenir_lieu": null,
+    "posseder_lieu_par_organisation": null,
+    "posseder_lieu_par_personnage": null,
+    "organisation_au_pouvoir": null
   }
 ]

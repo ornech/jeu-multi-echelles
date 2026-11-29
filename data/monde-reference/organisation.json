@@ -4,5 +4,11 @@
     "nom": "regie_test_b1",
     "type": "test",
     "regir_organisation": 36
+  },
+  {
+    "id": 78,
+    "nom": "depannage_de_deimos",
+    "type": "depannage",
+    "regir_organisation": 79
   }
 ]
