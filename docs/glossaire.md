@@ -197,6 +197,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | panneau (élément d'affichage du client, chargé selon le nom de la vue qu'il montre ; `specs/noyau/client-panneaux.md`) ; équivalent anglais validé par JF le 2026-11-27 | `ViewPanel` |
 | zone d'écran (reçoit une vue et charge son panneau) ; équivalent anglais validé par JF le 2026-11-27 avec la spécification | `PanelHost` |
 | registre des panneaux (associe un nom de vue à la scène de son panneau) ; équivalent anglais validé par JF le 2026-11-27 avec la spécification | `PanelRegistry` |
+| agent de vues (processus Rust lancé par le client Godot : détient la clé, ouvre la session et écrit la réponse du serveur en une ligne JSON ; `specs/noyau/client-connexion.md`) | `ViewAgent` |
 | vue « où suis-je » (lieu et nom propre du lieu) | `PositionView` |
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
 | entité nommée dans une vue (identifiant et nom propre, donnée du monde non traduite) | `NamedEntity` |

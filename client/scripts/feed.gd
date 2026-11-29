@@ -1,0 +1,74 @@
+extends RefCounted
+## The view agent: launches the Rust client for one view and reads its single JSON line
+## (specs/noyau/client-connexion.md, sections 3.1 to 3.3). No key, no signature, no protocol
+## message is built here: the answer is the server's own message.
+
+const CONFIGURE := "client.feed_configure"
+const FAILED := "client.feed_failed"
+const UNREADABLE := "client.feed_unreadable"
+
+## The launch was asked: `--agent` was given.
+var enabled := false
+var agent := ""
+var key := ""
+var trust := ""
+var server := ""
+var logbook := ""
+
+
+## Reads the arguments that follow `--`. Unknown arguments are ignored.
+func configure(args: PackedStringArray) -> void:
+	var index := 0
+	while index < args.size():
+		var value := args[index + 1] if index + 1 < args.size() else ""
+		match args[index]:
+			"--agent":
+				agent = value
+			"--key":
+				key = value
+			"--trust":
+				trust = value
+			"--server":
+				server = value
+			"--logbook":
+				logbook = value
+		index += 2
+	enabled = not agent.is_empty()
+
+
+## True when the launch was asked and its arguments are complete.
+func configured() -> bool:
+	return not agent.is_empty() and not key.is_empty() and not trust.is_empty()
+
+
+## The answer to `view`: a view, or a refusal with its reason and parameters. Never a partial
+## answer: a launch that gives no line, or several, is a failure.
+func request(view: String) -> Dictionary:
+	if not configured():
+		return _refusal(CONFIGURE)
+	if not FileAccess.file_exists(agent):
+		return _refusal(FAILED)
+	var arguments := PackedStringArray(["--key", key, "view", view])
+	if not server.is_empty():
+		arguments.append_array(["--server", server])
+	arguments.append_array(["--trust", trust])
+	if not logbook.is_empty():
+		arguments.append_array(["--logbook", logbook])
+	var output := []
+	var code := OS.execute(agent, arguments, output, true)
+	if code < 0 or output.size() != 1:
+		return _refusal(FAILED)
+	var text: String = str(output[0]).strip_edges()
+	if text.is_empty() or text.contains("\n"):
+		return _refusal(FAILED)
+	var json := JSON.new()
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return _refusal(UNREADABLE)
+	var answer: Dictionary = json.data
+	if not (answer.get("type") in ["view", "refusal"]):
+		return _refusal(UNREADABLE)
+	return answer
+
+
+func _refusal(id: String) -> Dictionary:
+	return {"type": "refusal", "reason": id}

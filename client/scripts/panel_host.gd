@@ -52,12 +52,18 @@ func show_view(view: Dictionary) -> void:
 	panel.display(view, texts)
 
 
-func _refuse(id: String) -> void:
+## Replaces what the area shows with the message of the refusal `id`, its parameters in
+## `params` (a failed view agent, for instance).
+func refuse(id: String, params: Dictionary = {}) -> void:
+	_refuse(id, params)
+
+
+func _refuse(id: String, params: Dictionary = {}) -> void:
 	_clear()
 	refusal = id
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.text = texts.text(id)
+	label.text = texts.text(id, params)
 	_fill(label)
 
 

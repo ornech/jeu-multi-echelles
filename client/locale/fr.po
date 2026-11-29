@@ -50,3 +50,72 @@ msgstr "Le vaisseau {vessel} a quitté la base {base}."
 
 msgid "fact.vessel.arrival.occurred"
 msgstr "Le vaisseau {vessel} est arrivé à la base {base}."
+
+msgid "client.view.position"
+msgstr "Position"
+
+msgid "client.view.logbook"
+msgstr "Journal de bord"
+
+msgid "client.feed_configure"
+msgstr "L'agent de vues demande sa clé et son certificat (--key, --trust)."
+
+msgid "client.feed_failed"
+msgstr "L'agent de vues n'a pas répondu."
+
+msgid "client.feed_unreadable"
+msgstr "La réponse de l'agent de vues est illisible."
+
+msgid "client.connection_failed"
+msgstr "Connexion impossible : {detail}"
+
+msgid "client.unexpected_reply"
+msgstr "Réponse inattendue du serveur."
+
+msgid "client.key.io"
+msgstr "Le fichier de clé d'appareil est inaccessible."
+
+msgid "client.key.malformed"
+msgstr "Le fichier de clé d'appareil est illisible ou mal formé."
+
+msgid "client.key.permissions_too_open"
+msgstr "La clé d'appareil est lisible ou modifiable par d'autres que vous. Exécutez : chmod 600 <fichier de clé>"
+
+msgid "client.certificate_unreadable"
+msgstr "Certificat du serveur illisible : {path}"
+
+msgid "auth.unknown_device"
+msgstr "Cet appareil n'est pas enrôlé auprès du serveur."
+
+msgid "auth.bad_proof"
+msgstr "La signature de l'appareil est invalide."
+
+msgid "auth.replayed_counter"
+msgstr "Le compteur de session a déjà été utilisé."
+
+msgid "auth.no_character"
+msgstr "Ce compte ne contrôle aucun personnage."
+
+msgid "auth.offer_mismatch"
+msgstr "L'offre signée ne correspond pas à celle du premier message."
+
+msgid "protocol.unsupported_version"
+msgstr "Aucune version du protocole n'est commune avec le serveur."
+
+msgid "protocol.unsupported_format"
+msgstr "Aucun format de message n'est commun avec le serveur."
+
+msgid "protocol.malformed"
+msgstr "Le serveur a refusé un message mal formé."
+
+msgid "character.unknown"
+msgstr "Ce personnage n'existe pas."
+
+msgid "logbook.reader_not_rights_holder"
+msgstr "Vous n'avez pas le droit de lire ce journal."
+
+msgid "entity.unnamed"
+msgstr "Une entité citée par le journal n'a pas de nom."
+
+msgid "place.unnamed"
+msgstr "Ce lieu n'a pas de nom."

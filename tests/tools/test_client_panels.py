@@ -39,5 +39,55 @@ class ClientPanels(unittest.TestCase):
                 self.assertEqual(root[identifier], client[identifier])
 
 
+class ClientFeed(unittest.TestCase):
+    """The view agent (specs/noyau/client-connexion.md): its identifiers and its limits. The
+    other requirements are tested in client/tests/run_tests.gd."""
+
+    IDENTIFIERS = [
+        "client.view.position",
+        "client.view.logbook",
+        "client.feed_configure",
+        "client.feed_failed",
+        "client.feed_unreadable",
+        "client.connection_failed",
+        "client.unexpected_reply",
+        "client.key.io",
+        "client.key.malformed",
+        "client.key.permissions_too_open",
+        "client.certificate_unreadable",
+        "auth.unknown_device",
+        "auth.bad_proof",
+        "auth.replayed_counter",
+        "auth.no_character",
+        "auth.offer_mismatch",
+        "protocol.unsupported_version",
+        "protocol.unsupported_format",
+        "protocol.malformed",
+        "character.unknown",
+        "logbook.reader_not_rights_holder",
+        "entity.unnamed",
+        "place.unnamed",
+    ]
+
+    def test_cx_t06_every_feed_identifier_is_translated(self):
+        client = catalogue("client/locale/fr.po")
+        self.assertEqual([i for i in self.IDENTIFIERS if i not in client], [])
+
+    def test_cx_t07_no_signature_or_protocol_message_in_gdscript(self):
+        forbidden = re.compile(
+            r"\bed25519\b|\bCrypto(Key)?\b|\bchallenge\b|\bSigningKey\b|\bproof\b"
+            r"|auth\.response|hello\.accepted"
+        )
+        # The client itself; its tests hold these words as fixtures.
+        scripts = sorted(list((ROOT / "client/scripts").rglob("*.gd"))
+                         + list((ROOT / "client/panels").rglob("*.gd")))
+        self.assertTrue(scripts)
+        offenders = []
+        for script in scripts:
+            for match in forbidden.finditer(script.read_text(encoding="utf-8")):
+                offenders.append(f"{script.relative_to(ROOT)}: {match.group(0)}")
+        self.assertEqual([], offenders)
+
+
 if __name__ == "__main__":
     unittest.main()

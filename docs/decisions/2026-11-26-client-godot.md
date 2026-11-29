@@ -1,7 +1,7 @@
 # Décision : le client est écrit avec Godot, et ses premières vues sont construites avant la phase 5
 
 - **Date** : 2026-11-26
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-11-29-connexion-du-client-godot.md` (C3, C4)
 - **Modifie** : `2026-11-20-frontiere-client.md`, §3 seulement (§1, §2 et §4 inchangées) ; `2026-11-20-internationalisation.md`, point « Extraction des chaînes C# », devenu sans objet
 - **Raison du changement** : choix de JF du 2026-11-26 : maîtrise de Godot ; résultat visible tôt ; prototype déjà fait (`prototypes/godot_ship/`)
 - **Concerne** : exigences A12, A15 ; `docs/feuille-de-route.md` (phase 5, dégel)

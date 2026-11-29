@@ -63,6 +63,16 @@ enum Command {
         #[arg(long)]
         logbook: Option<u64>,
     },
+    /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
+    View {
+        /// View name: position or logbook.
+        view: String,
+        #[command(flatten)]
+        link: Link,
+        /// Logbook number for the logbook view; by default the one held by the character.
+        #[arg(long)]
+        logbook: Option<u64>,
+    },
 }
 
 /// Prints a rendering; an identifier without translation is a warning on stderr.
@@ -136,6 +146,87 @@ fn finish(catalog: &Catalog, answer: Result<ServerMessage, ClientError>) -> Exit
     }
 }
 
+/// Prints the server's message as one line (the view agent's whole output).
+fn line(message: &ServerMessage) -> ExitCode {
+    match serde_json::to_string(message) {
+        Ok(text) => {
+            println!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(_) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+/// The line of a refusal: an identifier and its parameters, for the Godot client to translate
+/// (`specs/noyau/client-connexion.md`, section 3.1).
+fn refusal_line(id: &str, params: &[(&str, String)]) -> String {
+    let mut value = serde_json::json!({"type": "refusal", "reason": id});
+    if !params.is_empty() {
+        let map: serde_json::Map<String, serde_json::Value> = params
+            .iter()
+            .map(|(name, value)| (name.to_string(), serde_json::json!(value)))
+            .collect();
+        value["params"] = serde_json::Value::Object(map);
+    }
+    value.to_string()
+}
+
+/// Prints a refusal the agent itself raises: the launch failed, so the exit code is non zero.
+fn refusal(id: &str, params: &[(&str, String)]) -> ExitCode {
+    println!("{}", refusal_line(id, params));
+    ExitCode::FAILURE
+}
+
+/// Prints a refusal the server sent before the session opened: the answer arrived, so the exit
+/// code stays zero, as for any server answer.
+fn server_refusal(id: &str) -> ExitCode {
+    println!("{}", refusal_line(id, &[]));
+    ExitCode::SUCCESS
+}
+
+/// The view agent of the Godot client: the same session as the other commands, then the answer
+/// to one view as a single JSON line, or a refusal line.
+async fn agent(key: &Path, link: &Link, view: &str, logbook: Option<u64>) -> ExitCode {
+    if view != "position" && view != "logbook" {
+        return refusal("client.feed_configure", &[]);
+    }
+    let signing = match key::load(key) {
+        Ok(signing) => signing,
+        Err(e) => return refusal(e.message_id(), &[]),
+    };
+    let cert = match std::fs::read(&link.trust) {
+        Ok(cert) => cert,
+        Err(_) => {
+            return refusal(
+                "client.certificate_unreadable",
+                &[("path", link.trust.display().to_string())],
+            );
+        }
+    };
+    let mut session =
+        match Session::connect(&link.server, CertificateDer::from(cert), signing).await {
+            Ok(session) => session,
+            Err(ClientError::Connection(detail)) => {
+                return refusal("client.connection_failed", &[("detail", detail)]);
+            }
+            Err(ClientError::Refused(reason)) => return server_refusal(&reason),
+            Err(ClientError::Unexpected) => return refusal("client.unexpected_reply", &[]),
+        };
+    let answer = if view == "position" {
+        session.position().await
+    } else {
+        session.read_logbook(logbook).await
+    };
+    match answer {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -181,5 +272,10 @@ async fn main() -> ExitCode {
                 Err(code) => code,
             }
         }
+        Command::View {
+            view,
+            link,
+            logbook,
+        } => agent(&cli.key, &link, &view, logbook).await,
     }
 }

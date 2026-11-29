@@ -201,3 +201,118 @@ async fn a_certificate_that_is_not_the_pinned_one_is_refused() {
     let result = Session::connect(&run.addr, other.cert.der().clone(), key(1)).await;
     assert!(result.is_err());
 }
+
+// The view agent of the Godot client (specs/noyau/client-connexion.md, section 5).
+
+use std::path::PathBuf;
+use std::process::{Command, Output};
+
+use base64::Engine;
+
+fn agent_dir(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("client-agent-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// The device key file of `seed`, with mode 0600, as `keygen` writes it.
+fn write_key(dir: &Path, seed: u8) -> PathBuf {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let path = dir.join("device.key");
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&path)
+        .unwrap();
+    file.write_all(
+        base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode([seed; 32])
+            .as_bytes(),
+    )
+    .unwrap();
+    path
+}
+
+fn write_cert(dir: &Path, cert: &CertificateDer<'_>) -> PathBuf {
+    let path = dir.join("cert.der");
+    std::fs::write(&path, cert.as_ref()).unwrap();
+    path
+}
+
+/// Runs the agent, whose standard output is its whole answer, on the command line the Godot
+/// client builds.
+fn run_agent(key: &Path, addr: &str, trust: &Path, view: &str) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_client"))
+        .arg("--key")
+        .arg(key)
+        .arg("view")
+        .arg(view)
+        .arg("--server")
+        .arg(addr)
+        .arg("--trust")
+        .arg(trust)
+        .output()
+        .unwrap()
+}
+
+/// CX-T01: `view position` writes one JSON line, the server's view, and exits with 0.
+#[tokio::test]
+async fn cx_t01_the_agent_writes_the_position_view_as_one_line() {
+    let run = start().await;
+    let dir = agent_dir("position");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output = tokio::task::spawn_blocking(move || run_agent(&key, &addr, &trust, "position"))
+        .await
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(line["type"], "view");
+    assert_eq!(line["view"], "position");
+    assert_eq!(line["place"], 2);
+    assert_eq!(line["name"], "Aube");
+}
+
+/// CX-T02: a device the server does not know gets its refusal, as the server's answer.
+#[tokio::test]
+async fn cx_t02_an_unknown_device_gets_the_refusal_of_the_server() {
+    let run = start().await;
+    let dir = agent_dir("unknown");
+    let key = write_key(&dir, 9);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output = tokio::task::spawn_blocking(move || run_agent(&key, &addr, &trust, "position"))
+        .await
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(line["type"], "refusal");
+    assert_eq!(line["reason"], "auth.unknown_device");
+}
+
+/// CX-T03: a key file that cannot be read is a local failure: a refusal line, a non zero code.
+#[tokio::test]
+async fn cx_t03_an_unreadable_key_is_a_local_refusal() {
+    let run = start().await;
+    let dir = agent_dir("key");
+    let key = dir.join("absent.key");
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output = tokio::task::spawn_blocking(move || run_agent(&key, &addr, &trust, "position"))
+        .await
+        .unwrap();
+    assert_ne!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(line["type"], "refusal");
+    assert_eq!(line["reason"], "client.key.io");
+}

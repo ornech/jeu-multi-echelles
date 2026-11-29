@@ -4,6 +4,7 @@ extends SceneTree
 ## Run: godot --headless --path client --script res://tests/run_tests.gd
 
 const Main := preload("res://scripts/main.gd")
+const Feed := preload("res://scripts/feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const Texts := preload("res://scripts/texts.gd")
@@ -13,7 +14,7 @@ const AddedPanel := preload("res://tests/added_panel.gd")
 
 const TESTS := [
 	"test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
-	"test_missing_translations", "test_area_sizes",
+	"test_missing_translations", "test_area_sizes", "test_feed",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -258,6 +259,111 @@ func test_area_sizes() -> bool:
 			expect(panel.lines.get_child(0).get_line_count() > 1, "text does not wrap")
 	host.free()
 	return true
+
+
+# CX-T04, CX-T05
+func test_feed() -> bool:
+	var view_stub := _stub("view", """#!/bin/sh
+case "$4" in
+  position) printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}' ;;
+  *) printf '{"type":"view","request":0,"view":"logbook","entries":[]}' ;;
+esac
+""")
+
+	# The launch is asked, and complete.
+	var feed := Feed.new()
+	feed.configure(PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"]))
+	expect(feed.enabled and feed.configured(), "the agent is not configured from the arguments")
+	var answer := feed.request("position")
+	expect(answer.get("type") == "view" and answer.get("view") == "position"
+			and answer.get("name") == "Aube", "the agent answer is %s" % [answer])
+
+	# Without key or trust, the launch is refused before it starts.
+	var bare := Feed.new()
+	bare.configure(PackedStringArray(["--agent", view_stub]))
+	answer = bare.request("position")
+	expect(answer.get("type") == "refusal" and answer.get("reason") == "client.feed_configure",
+			"an incomplete agent answers %s" % [answer])
+
+	# The two views, chosen in the list, fill the area.
+	var main := Main.new()
+	main.arguments = PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"])
+	root.add_child(main)
+	await process_frame
+	expect(_items(main.list) == ["Position", "Journal de bord"], "the list shows %s" % [_items(main.list)])
+	main.list.item_selected.emit(0)
+	expect(main.host.refusal.is_empty() and main.host.panel != null
+			and main.host.panel.get_script() == PositionPanel, "position: %s" % [main.host.refusal])
+	expect(_shown(main.host) == ["Vous êtes à Aube."], "position shows %s" % [_shown(main.host)])
+	main.list.item_selected.emit(1)
+	expect(main.host.panel != null and main.host.panel.get_script() == LogbookPanel,
+			"logbook: %s" % [main.host.refusal])
+	expect(_shown(main.host) == ["Le journal est vide."], "logbook shows %s" % [_shown(main.host)])
+	main.free()
+
+	# An incomplete launch says so, and nothing else.
+	main = Main.new()
+	main.arguments = PackedStringArray(["--agent", view_stub])
+	root.add_child(main)
+	await process_frame
+	expect(main.host.refusal == "client.feed_configure" and main.host.panel == null,
+			"an incomplete launch shows %s" % [main.host.refusal])
+	expect(_shown(main.host) == [main.texts.text("client.feed_configure")],
+			"an incomplete launch shows %s" % [_shown(main.host)])
+	main.free()
+
+	# Every failure replaces the view shown, and leaves nothing of it.
+	var host := _new_host()
+	var position := feed.request("position")
+	for case: Array in [
+		["garbage", "zz not json\n", "client.feed_unreadable"],
+		["two_lines", "{\"type\":\"view\"}\n{}\n", "client.feed_failed"],
+		["other_type", "{\"type\":\"hello.accepted\"}\n", "client.feed_unreadable"],
+		["silent", "", "client.feed_failed"],
+		["refusal", "{\"type\":\"refusal\",\"reason\":\"auth.unknown_device\"}\n",
+				"auth.unknown_device"],
+	]:
+		feed.agent = _stub(case[0], _script(case[1]))
+		host.show_view(position)
+		var reply := feed.request("logbook")
+		if reply.get("type") == "view":
+			host.show_view(reply)
+		else:
+			host.refuse(reply.get("reason"), reply.get("params", {}))
+		_expect_refused(host, case[2], case[0])
+	# The parameters of a refusal reach the catalogue.
+	feed.agent = _stub("with_params", _script("{\"type\":\"refusal\","
+			+ "\"reason\":\"client.connection_failed\",\"params\":{\"detail\":\"refused\"}}\n"))
+	host.show_view(position)
+	var detailed := feed.request("logbook")
+	host.refuse(detailed.get("reason"), detailed.get("params", {}))
+	expect(host.refusal == "client.connection_failed" and _shown(host)
+			== [host.texts.text("client.connection_failed", {"detail": "refused"})],
+			"parameters: %s" % [_shown(host)])
+	feed.agent = folder.get_current_dir().path_join("absent")
+	host.show_view(position)
+	host.refuse(feed.request("logbook").get("reason"))
+	_expect_refused(host, "client.feed_failed", "absent agent")
+	expect(host.texts.missing.is_empty(), "missing: %s" % [host.texts.missing])
+	host.free()
+	return true
+
+
+## An executable shell script, the view agent of a test.
+func _stub(name: String, body: String) -> String:
+	var path := folder.get_current_dir().path_join("stub_%s.sh" % name)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(body)
+	file.close()
+	OS.execute("chmod", ["+x", path], [], true)
+	return path
+
+
+## A stub that writes `line` as its only output, or writes nothing and exits with 1.
+func _script(line: String) -> String:
+	if line.is_empty():
+		return "#!/bin/sh\nexit 1\n"
+	return "#!/bin/sh\ncat <<'STUB_END'\n" + line + "STUB_END\n"
 
 
 func _new_host() -> PanelHost:

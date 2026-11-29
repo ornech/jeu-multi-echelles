@@ -117,7 +117,7 @@ Le premier incrément (`specs/noyau/client-panneaux.md`) montre les deux vues ex
 
 | Sujet | À traiter | Reste à décider | Décision nécessaire |
 | --- | --- | --- | --- |
-| Connexion au serveur | Après les panneaux (C4, point 3) | Signature Ed25519 absente de Godot ; motif d'un refus perdu à la fermeture (constats de `2026-11-26-client-godot.md`) | couverte par C3 |
+| Connexion au serveur | Fait le 2026-11-29 : `specs/noyau/client-connexion.md`, agent de vues (`specs/noyau/client-commandes.md`) et `2026-11-29-connexion-du-client-godot.md` | Restent : actualisation automatique et agent durable (CG4), installation de l'agent, autres vues | couverte par C3 |
 | Panneau des marchés et cours des prix, filtrables | Quand une règle dit qui connaît quel prix (A15) | Vue servie par le serveur et son schéma ; filtre par station (aucun marchand n'existe dans le marché) ; ancienneté et fiabilité affichées | nouvelle décision |
 | Carte du monde connu | Au premier besoin, après les croyances (phase 3) | Ce que le personnage connaît des lieux et des positions ; distincte de la carte du système, outil qui montre les données de référence | nouvelle décision |
 | MFD d'un vaisseau | Quand le serveur fournit l'état perçu des composants | Vues des postes, alarmes, calques (`2026-11-20-interface-visualisation.md`, §2 et §5) ; accès aux écrans fixé par `2026-11-29-mfd-et-installations-de-bord.md` | nouvelle décision |
