@@ -37,8 +37,17 @@ def warn(message):
     warnings.append(message)
 
 
+def repository_files(pattern):
+    """Files of the repository: neither git internals nor the build outputs of target/."""
+    return [
+        p
+        for p in ROOT.rglob(pattern)
+        if ".git" not in p.parts and p.relative_to(ROOT).parts[0] != "target"
+    ]
+
+
 def markdown_files():
-    return [p for p in ROOT.rglob("*.md") if ".git" not in p.parts]
+    return repository_files("*.md")
 
 
 def read(path):
@@ -135,7 +144,7 @@ def check_json_and_schemas():
         warn("Module jsonschema absent : validation des schémas limitée à la syntaxe JSON")
 
     documents = {}
-    for path in sorted(p for p in ROOT.rglob("*.json") if ".git" not in p.parts):
+    for path in sorted(repository_files("*.json")):
         try:
             documents[path] = json.loads(read(path))
         except json.JSONDecodeError as exc:
