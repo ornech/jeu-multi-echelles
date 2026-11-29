@@ -5,6 +5,7 @@
 # docs/decisions/2026-11-29-prereglages-et-emplacements.md (acceptées). Masses, poussée et
 # capacités : valeurs de conception provisoires (DÉCISION DE CONCEPTION). Classes, vaisseaux et
 # préréglages d'essai : CHOIX FICTIF. Quantités en kilogrammes.
+# Scénarios validés par JF le 2026-11-29 ; la marque de validation suit le code et ses mutations.
 
 Fonctionnalité: Classes, préréglages et emplacements
   Une classe décrit sa masse à vide, ses emplacements et ses places de module ; un préréglage
@@ -32,9 +33,9 @@ Fonctionnalité: Classes, préréglages et emplacements
       | infirmary       | 1500  |        |                    |
     Et une station "B1" sans rattachement
 
-  @wip
   Règle: Une caractéristique d'un vaisseau vient de sa classe, de ses systèmes embarqués et de
   ses modules, jamais d'un préréglage (CP-I1)
+    # Validée par JF le 2026-11-29
 
     Exemple: La masse du cargo témoin est celle de sa classe et de son équipement (PR-S1)
       Étant donné une classe "Cargo" de masse à vide 15000 avec 4 places de module et ces emplacements
@@ -104,9 +105,9 @@ Fonctionnalité: Classes, préréglages et emplacements
       Quand la propriété "thrust" de "Quatre" est demandée
       Alors la valeur de la propriété est 2432880
 
-  @wip
   Règle: Aucun préréglage admis ne dépasse les emplacements ou les places de sa classe, ni
   n'emploie une catégorie absente (CP-I2)
+    # Validée par JF le 2026-11-29
 
     Exemple: Cinq propulseurs pour quatre emplacements sont refusés, sur un vaisseau comme dans un préréglage (PR-S3)
       Étant donné une classe "Cargo" de masse à vide 15000 avec 4 places de module et ces emplacements
@@ -130,8 +131,8 @@ Fonctionnalité: Classes, préréglages et emplacements
         | thruster | 5        |
       Alors le vaisseau est refusé avec le motif "vessel_slots_exceeded"
 
-  @wip
   Règle: Les caissons à bord ne dépassent jamais le nombre admis par le vaisseau (CP-I4)
+    # Validée par JF le 2026-11-29
 
     Exemple: Le cinquième caisson d'un vaisseau à deux soutes est refusé, quelle que soit la soute (PR-S4)
       Étant donné une classe "Porte-caissons" de masse à vide 15000 avec 4 places de module et ces emplacements
