@@ -15,6 +15,7 @@ Fonctionnalité: Factures et dettes
     Et la caisse du propriétaire "Atelier" ouverte avec 0 crédits
 
   Règle: Une facture que la caisse couvre passe du débiteur au créancier (PD-S1)
+    # Validée par JF le 2026-11-29
 
     @simplification
     Exemple: Alma paie une facture
@@ -36,6 +37,7 @@ Fonctionnalité: Factures et dettes
       Alors la facture est refusée avec le motif "credit_unknown_account"
 
   Règle: Au-delà de la caisse, le débiteur paie ce qu'il a et doit le reste (PD-S2)
+    # Validée par JF le 2026-11-29
 
     @simplification
     Exemple: Le montant manquant est inscrit comme dette

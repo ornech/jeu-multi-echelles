@@ -69,6 +69,7 @@ Fonctionnalité: Rendez-vous
     Et la limite de vol de 9810 mm/s²
 
   Règle: La coupure laisse le vaisseau dériver à la vitesse atteinte, avec son carburant restant (RV-S1)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -96,6 +97,7 @@ Fonctionnalité: Rendez-vous
       Alors la coupure est refusée avec le motif "flight_not_flying"
 
   Règle: Un vaisseau à quai rejoint un vaisseau à la dérive et reste à couple (RV-S2)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -128,6 +130,7 @@ Fonctionnalité: Rendez-vous
       Et le réservoir de "Secours" contient 22145 kg, à 1 kg près
 
   Règle: Un rendez-vous impossible est refusé ou finit en panne sèche (RV-S3)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg

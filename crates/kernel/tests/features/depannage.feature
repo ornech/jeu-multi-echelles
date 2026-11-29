@@ -78,6 +78,7 @@ Fonctionnalité: Dépannage
       | system_failure  | remorquage |
 
   Règle: À sec, un vaisseau reçoit de quoi arriver, rentre à la base et son propriétaire est facturé (DE-S1)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Entraide" rempli de 24000 kg
@@ -113,6 +114,7 @@ Fonctionnalité: Dépannage
       Et la caisse de "propriétaire de Entraide" contient 155730 crédits
 
   Règle: Le propriétaire qui ne peut pas payer doit le reste (DE-S1)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Entraide" rempli de 24000 kg
@@ -132,6 +134,7 @@ Fonctionnalité: Dépannage
         | propriétaire de Entraide   | 55730   |
 
   Règle: Après une autre panne, le vaisseau est remorqué jusqu'à la base (DE-S2)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Entraide" rempli de 24000 kg
@@ -163,6 +166,7 @@ Fonctionnalité: Dépannage
       Et la caisse de "propriétaire de Entraide" contient 67600 crédits
 
   Règle: En vol, la propulsion du vaisseau est coupée au départ du dépanneur (DE-S3)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Entraide" rempli de 24000 kg
@@ -188,6 +192,7 @@ Fonctionnalité: Dépannage
       Et la caisse de "propriétaire de Entraide" contient 57500 crédits
 
   Règle: Les appels sont servis dans leur ordre par le dépanneur capable le plus proche ; sinon ils attendent (DE-S4)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné un vaisseau "Renfort" amarré à "P1" avec ces modules
@@ -275,6 +280,7 @@ Fonctionnalité: Dépannage
       Et "Entraide" vole vers "Aube"
 
   Règle: Ni un abordage, ni un vaisseau à quai, ni un dépanneur ne sont secourus (DE-S5)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné un vaisseau "Renfort" amarré à "P1" avec ces modules

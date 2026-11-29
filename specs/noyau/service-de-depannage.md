@@ -7,7 +7,7 @@
 - Suppose : `specs/noyau/appels-de-detresse.md`, `specs/noyau/rendez-vous.md`, `specs/noyau/reprise-et-remorquage.md`, `specs/noyau/comptes-des-proprietaires.md`
 - Remplace, pour un porteur, la simplification `no_rescue` de `specs/noyau/service-de-ravitaillement.md`
 - Source des règles : `aucune` ; statut DÉCISION DE CONCEPTION
-- Code : fait le 2026-11-29 (DE-T01 à T11, scénarios DE-S1 à S5, marque de validation de JF à poser)
+- Code : fait le 2026-11-29 (DE-T01 à T11, scénarios DE-S1 à S5, marqués validés par JF)
 
 ## 1. Objet
 

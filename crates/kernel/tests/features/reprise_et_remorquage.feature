@@ -69,6 +69,7 @@ Fonctionnalité: Reprise de vol et remorquage
     Et la limite de vol de 9810 mm/s²
 
   Règle: Un vaisseau à la dérive qui a du carburant reprend son vol (RT-S1)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg
@@ -98,6 +99,7 @@ Fonctionnalité: Reprise de vol et remorquage
       Alors la reprise est refusée avec le motif "flight_not_adrift"
 
   Règle: Un vaisseau à couple transfère du carburant, et chacun repart (RT-S2)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 1000 kg
@@ -142,6 +144,7 @@ Fonctionnalité: Reprise de vol et remorquage
       Alors le transfert est refusé avec le motif "flight_not_alongside"
 
   Règle: Un vaisseau à couple remorque sa cible jusqu'à une station (RT-S3)
+    # Validée par JF le 2026-11-29
 
     Contexte:
       Étant donné le réservoir de "Aube" rempli de 24000 kg

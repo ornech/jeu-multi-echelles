@@ -62,6 +62,7 @@ Fonctionnalité: Appels de détresse
       | radio_failure   | 5    | 7600         |
 
   Règle: Un appel porte la nature déclarée et le code de transpondeur de cette nature (DS-S1)
+    # Validée par JF le 2026-11-29
 
     @simplification
     Plan du scénario: Le transpondeur affiche le code de la nature
@@ -82,6 +83,7 @@ Fonctionnalité: Appels de détresse
       Alors l'appel est refusé avec le motif "distress_unknown_vessel"
 
   Règle: La panne sèche émet l'appel d'elle-même (DS-S2)
+    # Validée par JF le 2026-11-29
 
     @simplification
     Exemple: Le vaisseau à sec appelle au tick de sa panne
@@ -112,6 +114,7 @@ Fonctionnalité: Appels de détresse
       Alors aucun appel n'est en cours
 
   Règle: Un appel dure jusqu'à sa levée et peut changer de nature (DS-S3)
+    # Validée par JF le 2026-11-29
 
     @simplification
     Exemple: L'amarrage ne lève pas l'appel
