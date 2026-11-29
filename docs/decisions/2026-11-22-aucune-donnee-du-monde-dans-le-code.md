@@ -1,7 +1,7 @@
 # Décision : aucune donnée du monde dans le Rust ; le catalogue entre par des faits de définition
 
 - **Date** : 2026-11-22
-- **Statut** : acceptée (JF, 2026-11-22), modifiée par `2026-11-29-fiches-de-modules.md`
+- **Statut** : acceptée (JF, 2026-11-22), modifiée par `2026-11-29-fiches-de-modules.md`, `2026-11-29-classe-de-vaisseau.md`
 - **Concerne** : `crates/kernel/src/registry.rs` (catégories d'entrée, paramètres affirmables, motifs, types d'interface, recette de vaisseau) ; `crates/kernel/src/protocol.rs` (protocole de consignation) ; `2026-11-22-consignation-reactive-du-robot.md` ; `2026-11-22-entrees-structurees-du-journal.md` ; `2026-11-22-faits-de-creation-complets.md` ; `specs/noyau/monde-de-reference.md`
 - **Origine** : décisions de JF du 2026-11-22 (spécification du monde de référence, points 2 et 3 ; vue 7 et catalogue, points 1 à 6)
 - **Portée** : aucune décision acceptée n'est modifiée. La présente décision précise où vivent les registres que ces décisions disent « en données » : elles n'en fixaient pas le lieu. Aucun code n'est écrit ici.

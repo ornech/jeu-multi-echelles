@@ -1,7 +1,7 @@
 # Décision : une fiche par objet du catalogue, et « module » comme seul nom
 
 - **Date** : 2026-11-29
-- **Statut** : acceptée (JF, 2026-11-29, avec l'accord de renommer « modèle d'équipement » dans les scénarios)
+- **Statut** : acceptée (JF, 2026-11-29, avec l'accord de renommer « modèle d'équipement » dans les scénarios) ; modifiée par `2026-11-29-classe-de-vaisseau.md`
 - **Modifie** : `2026-11-22-aucune-donnee-du-monde-dans-le-code.md` (point 4 : un fichier par table ; noms des faits `equipment.model.defined` et du « modèle d'équipement »)
 - **Concerne** : `2026-11-29-mfd-et-installations-de-bord.md` ; `2026-11-27-donnees-du-monde-dans-postgresql.md` (proposée) ; `2026-11-25-valeurs-de-catalogue-sans-source.md`
 - **Origine** : réponses de JF du 2026-11-29 à des questions fermées ; rédaction de Claude
