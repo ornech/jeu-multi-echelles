@@ -9,6 +9,7 @@ use crate::cargo::{Cargo, CargoContainer, CargoError};
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::credit::{Credit, CreditError};
+use crate::distress::{DistressCall, DistressError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
@@ -67,6 +68,8 @@ pub enum SubmitError {
     Flight(FlightError),
     /// The supply component refused the fact.
     Supply(SupplyError),
+    /// The distress component refused the fact.
+    Distress(DistressError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -179,6 +182,14 @@ impl GenesisError {
             } => Some(error.code()),
             Self::Submission {
                 cause: SubmitError::Supply(error),
+                ..
+            } => Some(error.code()),
+            Self::Definition {
+                cause: DefinitionError::Distress(error),
+                ..
+            }
+            | Self::Submission {
+                cause: SubmitError::Distress(error),
                 ..
             } => Some(error.code()),
             Self::Submission {
@@ -390,6 +401,10 @@ impl Kernel {
             .state()
             .check_supply(&source)
             .map_err(SubmitError::Supply)?;
+        self.log
+            .state()
+            .check_distress(&source)
+            .map_err(SubmitError::Distress)?;
         let fact = self
             .log
             .append(tick, None, FactPayload::Declared(source))
@@ -581,6 +596,16 @@ impl Kernel {
                     .flight
                     .check_definition(&payload)
                     .map_err(DefinitionError::Flight)?;
+            }
+            FactPayload::DistressNatureDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .distress
+                    .check_definition(&payload)
+                    .map_err(DefinitionError::Distress)?;
             }
             _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
         }
@@ -812,7 +837,8 @@ impl Kernel {
     /// Runs the deadlines reached at `tick`: called before any write at that tick. Once the
     /// deadlines of a station at a tick are processed, its cohorts are evaluated. The facts
     /// the flights owe at a tick follow the deadlines of the stations at that tick, and
-    /// what the supply services owe follows both.
+    /// what the supply services owe follows both. The call of a vessel that runs dry comes
+    /// right after its exhaustion.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
         if self.market().next_due(tick, self.population()).is_none()
             && self.flight().next_due(tick).is_none()
@@ -822,6 +848,11 @@ impl Kernel {
         }
         let registry = self.catalog().ledger_registry();
         loop {
+            // A vessel that has just run dry calls before anything else happens.
+            if let Some(call) = self.log.state().distress.next_due(tick) {
+                self.record_component_and_apply(&registry, call)?;
+                continue;
+            }
             let station_due = self.market().next_due(tick, self.population());
             let flight_due = self.flight().next_due(tick);
             let others = [&station_due, &flight_due]
@@ -1033,6 +1064,7 @@ impl Kernel {
             | FactPayload::EquipmentPropertyDeclared { .. }
             | FactPayload::LedgerUnitDefined { .. }
             | FactPayload::FlightLimitDefined { .. }
+            | FactPayload::DistressNatureDefined { .. }
             | FactPayload::CohortChildrenLeft { .. }
             | FactPayload::CohortDemographyApplied { .. }
             | FactPayload::CohortDeclared { .. }
@@ -1243,6 +1275,12 @@ impl Kernel {
         state
             .flight
             .progress(vessel, time_ms, &state.around_flight())
+    }
+
+    /// Query: the distress calls under way, by vessel
+    /// (specs/noyau/appels-de-detresse.md, section 3.5).
+    pub fn distress_calls(&self) -> Vec<DistressCall> {
+        self.log.state().distress.calls().collect()
     }
 
     /// Query: the balance of a station, in thousandths of a credit; `None` without an account.

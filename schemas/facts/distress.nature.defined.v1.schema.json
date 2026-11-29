@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/distress.nature.defined.v1.schema.json",
+  "title": "distress.nature.defined",
+  "description": "Definition of a nature of distress and of the transponder code it shows.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "nature",
+    "code",
+    "designation",
+    "transponder_code",
+    "reason"
+  ],
+  "properties": {
+    "nature": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the nature."
+    },
+    "code": {
+      "type": "integer",
+      "description": "Code distress facts carry."
+    },
+    "designation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Message identifier of the nature."
+    },
+    "transponder_code": {
+      "type": "integer",
+      "description": "Code the transponder shows for this nature."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

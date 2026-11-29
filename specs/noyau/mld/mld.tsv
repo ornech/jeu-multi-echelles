@@ -160,6 +160,12 @@ MOTIF_COMPTABLE	sens			normal_attribute	False
 MOTIF_DE_CRÉATION	id motif	!		primary_key	True					
 MOTIF_DE_CRÉATION	désignation			normal_attribute	False					
 MOTIF_DE_CRÉATION	admis en genèse			normal_attribute	False					
+NATURE_DE_DÉTRESSE	id nature de détresse	!		primary_key	True					
+NATURE_DE_DÉTRESSE	code			normal_attribute	False					
+NATURE_DE_DÉTRESSE	désignation			normal_attribute	False					
+NATURE_DE_DÉTRESSE	code de transpondeur			normal_attribute	False					
+NATURE_DE_DÉTRESSE	statut			normal_attribute	False					
+NATURE_DE_DÉTRESSE	source			normal_attribute	False					
 ORGANISATION	id organisation	!		primary_key	True					
 ORGANISATION	nom		1	normal_attribute	False					
 ORGANISATION	type			normal_attribute	False					

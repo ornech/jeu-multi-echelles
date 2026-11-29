@@ -168,3 +168,16 @@ Définies dans `crates/kernel/tests/flight_steps/mod.rs`, avec les étapes de la
 | `V est en vol de A vers B` / `à quai à S` / `à la dérive` | requête `vessel_state` |
 | `la destination programmée de V est S` | requête `programmed_destination` |
 | `la programmation` / `le plein est refusé avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |
+
+## Étapes des appels de détresse (`appels_de_detresse.feature`)
+
+Définies dans `crates/kernel/tests/distress_steps/mod.rs`, avec les étapes du vol et carburant. La fonctionnalité part du temps 0 ; chaque fait enregistré est vérifié contre son schéma.
+
+| Étape | Faits créés ou lecture |
+| --- | --- |
+| `ces natures de détresse` | types de faits, puis un `distress.nature.defined` par ligne |
+| `l'appel de détresse N de V déclaré` / `est déclaré` | `vessel.distress.declared`, accepté (étant donné) ou accepté ou refusé (quand) |
+| `l'appel de V est levé` | `vessel.distress.cancelled`, accepté ou refusé |
+| `les appels en cours sont` / `aucun appel n'est en cours` | requête `distress_calls` |
+| `l'appel de V a pour cause sa panne sèche` | cause de l'unique `vessel.distress.declared` |
+| `l'appel est refusé` / `la levée est refusée avec le motif M` | refus du dernier fait soumis ; longueur du journal de faits inchangée |

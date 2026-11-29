@@ -24,6 +24,7 @@ MODÈLE_D_ÉQUIPEMENT: id modèle d équipement, désignation, catégorie de sys
 MOTIF_COMPTABLE: id motif comptable, désignation, sens
 MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
+NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, statut, source
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source

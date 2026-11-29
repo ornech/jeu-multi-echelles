@@ -6,6 +6,7 @@ mod anchored;
 mod cargo_steps;
 mod common;
 mod credit_steps;
+mod distress_steps;
 mod flight_steps;
 mod market_steps;
 mod market_support;
@@ -64,6 +65,8 @@ struct KernelWorld {
     populations: population_steps::Populations,
     /// Module property and cargo steps.
     cargo: cargo_steps::Cargo,
+    /// Distress call steps.
+    distress: distress_steps::Distress,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -108,6 +111,7 @@ impl Default for KernelWorld {
             markets: market_steps::Markets::default(),
             populations: population_steps::Populations::default(),
             cargo: cargo_steps::Cargo::default(),
+            distress: distress_steps::Distress::default(),
         }
     }
 }
@@ -1065,7 +1069,11 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
 }
 
 /// Names of the features whose world starts at tick 0.
-const FROM_TIME_ZERO: [&str; 2] = ["Vol et carburant", "Service de ravitaillement"];
+const FROM_TIME_ZERO: [&str; 3] = [
+    "Appels de détresse",
+    "Service de ravitaillement",
+    "Vol et carburant",
+];
 
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;
 /// `-- --tags '@wip'` measures the progress (docs/decisions/2026-11-22-workflow-gherkin.md, section 1).
@@ -1076,8 +1084,8 @@ async fn main() {
         cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
     }
     KernelWorld::cucumber()
-        // The flight and supply examples count the world time from 0: their first fact is at
-        // tick 0.
+        // The flight, supply and distress examples count the world time from 0: their first fact
+        // is at tick 0.
         .before(|feature, _, _, world| {
             if FROM_TIME_ZERO.contains(&feature.name.as_str()) {
                 world.tick = 0;

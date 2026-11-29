@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::cargo;
 use crate::credit;
+use crate::distress;
 use crate::error::{Cause, LoadError};
 use crate::flight;
 use crate::market;
@@ -426,6 +427,7 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     // After the ledger reasons, one of which opens the accounts.
     facts.extend(credit::units(src, &reason)?);
     facts.extend(flight::limits(src, &reason)?);
+    facts.extend(distress::natures(src, &reason)?);
     facts.extend(population::definitions(src, &reason)?);
     facts.extend(market::rules(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.

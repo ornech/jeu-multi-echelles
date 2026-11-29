@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.distress.declared.v1.schema.json",
+  "title": "vessel.distress.declared",
+  "description": "A vessel calls for help: it shows the transponder code of a nature of distress.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "nature"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "nature": {
+      "type": "integer",
+      "description": "Code of the nature of distress."
+    }
+  }
+}

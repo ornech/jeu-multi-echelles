@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use kernel::{
-    Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, EntityId, Fact, FactLog,
+    Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, Distress, EntityId, Fact, FactLog,
     FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market, Population, Snapshot,
     SubmitError, Supply, TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
 };
@@ -79,12 +79,13 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 14],
+        families[start..start + 15],
         [
             "ledger.reason.defined",
             "market.good.defined",
             "ledger.unit.defined",
             "flight.limit.defined",
+            "distress.nature.defined",
             "organization.declared",
             "population.category.defined",
             "population.consumption.defined",
@@ -103,7 +104,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             .iter()
             .all(|t| t.ends_with(".defined") || *t == "equipment.property.declared")
     );
-    assert_eq!(families[start + 14], "place.creation.completed");
+    assert_eq!(families[start + 15], "place.creation.completed");
     assert_eq!(
         families[families.len() - 8..],
         [
@@ -374,8 +375,8 @@ fn only_the_active_rules_enter_the_world() {
     s.catalogue.remove("regle_active");
     let kernel = loaded(&s);
     assert!(payloads(&kernel, "rule.defined").is_empty());
-    // The types of the market, population, cargo, credit, flight and supply components enter
-    // all the same.
+    // The types of the market, population, cargo, credit, flight, distress and supply components
+    // enter all the same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
         Market::fact_types().len()
@@ -384,6 +385,7 @@ fn only_the_active_rules_enter_the_world() {
             + Cargo::fact_types().len()
             + Credit::fact_types().len()
             + Flight::fact_types().len()
+            + Distress::fact_types().len()
             + Supply::fact_types().len()
     );
 }

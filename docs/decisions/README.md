@@ -140,3 +140,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-28-trajectoire-a-bascule-libre.md | Vol sans gravité arrivant à la vitesse du lieu visé, pleine poussée en deux directions, bascule calculée (modifie cadrage-du-transport et acceleration-des-vaisseaux) | acceptée |
 | 2026-11-28-taille-estimee-des-transneptuniens.md | Taille des transneptuniens sans diamètre estimée par un albédo tiré selon leur éclat, marquée provisoire (modifie donnees-astronomiques, §2, à l'acceptation) | acceptée |
 | 2026-11-28-colonie-agricole-et-metaux.md | Textile et sucre cultivés sur Mars (colonie à la place de Stickney), B1 vend des métaux ; seuil, mesure du manque et moyens de l'acheteur du ravitaillement (modifie choix-du-transport et cadrage-du-transport) | acceptée |
+| 2026-11-29-appels-de-detresse.md | Le secours répond à tout appel de détresse ; codes de transpondeur | acceptée |

@@ -14,6 +14,7 @@ mod catalog;
 mod creation;
 mod credit;
 mod demography;
+mod distress;
 mod entity;
 mod entry;
 mod fact;
@@ -47,6 +48,7 @@ pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, EntityKind};
 pub use credit::{Credit, CreditError};
+pub use distress::{Distress, DistressCall, DistressError};
 pub use entity::{
     AllocError, BlockAllocator, ComponentTable, EntityError, EntityState, IdBlock, LifecycleError,
     ReasonId, RegionAllocator, RegionEntities, Tombstone, entity_id_from_u128,

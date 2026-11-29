@@ -68,6 +68,14 @@ pub fn flight_types() -> Vec<FactTypeDefinition> {
     .collect()
 }
 
+/// The source fact types of the distress calls, which a world with distress natures adds.
+pub fn distress_types() -> Vec<FactTypeDefinition> {
+    ["vessel.distress.declared", "vessel.distress.cancelled"]
+        .iter()
+        .map(|name| fact_type(name))
+        .collect()
+}
+
 /// The fact types of the supply services, which a world with one adds to those of the cargo,
 /// of the credits and of the flights.
 pub fn supply_types() -> Vec<FactTypeDefinition> {

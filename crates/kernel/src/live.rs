@@ -16,6 +16,7 @@ use crate::cargo::{self, Cargo, CargoError};
 use crate::catalog::{Catalog, DefinitionError};
 use crate::creation::Entities;
 use crate::credit::{Credit, CreditError};
+use crate::distress::{Distress, DistressError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::flight::{self, Flight, FlightError};
@@ -101,6 +102,8 @@ pub(crate) struct LiveState {
     pub(crate) flight: Flight,
     #[serde(skip_serializing_if = "Supply::is_unused")]
     pub(crate) supply: Supply,
+    #[serde(skip_serializing_if = "Distress::is_unused")]
+    pub(crate) distress: Distress,
     /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
     /// orders two refusals.
     recorded: usize,
@@ -159,6 +162,7 @@ impl LiveState {
             },
         };
         self.supply.follow(fact, &around);
+        self.distress.follow(fact);
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }
@@ -220,6 +224,11 @@ impl LiveState {
     /// Whether the supply component accepts the declaration of a service not yet recorded.
     pub(crate) fn check_supply(&self, fact: &DeclaredFact) -> Result<(), SupplyError> {
         self.supply.check(fact, &self.around_supply())
+    }
+
+    /// Whether the distress component accepts a source fact not yet recorded.
+    pub(crate) fn check_distress(&self, fact: &DeclaredFact) -> Result<(), DistressError> {
+        self.distress.check(fact, &self.entities)
     }
 
     /// The next fact the supply services owe at `tick` or before.
@@ -693,6 +702,7 @@ mod probe {
                 ("accounts", live.credit == replayed.credit),
                 ("flights", live.flight == replayed.flight),
                 ("services", live.supply == replayed.supply),
+                ("distress", live.distress == replayed.distress),
                 ("intents", live.intents == replayed.intents),
                 ("logbooks", live.logbooks == replayed.logbooks),
                 ("rules", rules == Rulebook::from_facts(self.facts.iter())),

@@ -36,7 +36,7 @@ CATALOGUE_TABLES = {
     "TYPE_AFFIRMABLE", "TYPE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
     "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "DÉCLARER", "UNITÉ",
-    "LIMITE_DE_VOL",
+    "LIMITE_DE_VOL", "NATURE_DE_DÉTRESSE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -46,6 +46,8 @@ INTEGER_ATTRIBUTES = {
     ("UNITÉ", "décimales"),
     ("OUVRIR_CAISSE", "solde initial"),
     ("LIMITE_DE_VOL", "accélération maximale"),
+    ("NATURE_DE_DÉTRESSE", "code"),
+    ("NATURE_DE_DÉTRESSE", "code de transpondeur"),
     ("REMPLIR_AU_DÉPART", "quantité"),
     ("DESSERVIR", "accélération"),
     ("DESSERVIR", "durée par caisson"),
@@ -238,6 +240,13 @@ CONSTRAINTS = {
     ],
     "unite": [*required("designation", "decimales"), SOURCED, bound("at_most", "decimales", 18)],
     "limite_de_vol": [*required("acceleration_maximale"), SOURCED, bound("greater_than", "acceleration_maximale", 0)],
+    "nature_de_detresse": [
+        *required("code", "designation", "code_de_transpondeur"),
+        SOURCED,
+        columns_rule("unique", "code"),
+        bound("greater_than", "code", 0),
+        bound("greater_than", "code_de_transpondeur", 0),
+    ],
     "plein_initial": [*required("quantite"), SOURCED, columns_rule("unique", "vaisseau")],
     "service_de_ravitaillement": [
         *required("acceleration", "duree_par_caisson"),

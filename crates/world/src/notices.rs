@@ -170,6 +170,16 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ("modele_de_robot", &["designation"]),
     ("motif_comptable", &["designation", "sens"]),
     ("motif_de_creation", &["designation", "admis_en_genese"]),
+    (
+        "nature_de_detresse",
+        &[
+            "code",
+            "designation",
+            "code_de_transpondeur",
+            "statut",
+            "source",
+        ],
+    ),
     ("organisation", &["nom", "type"]),
     (
         "parametre_affirmable",

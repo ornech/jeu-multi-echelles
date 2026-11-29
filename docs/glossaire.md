@@ -704,6 +704,18 @@ Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée
 | plein initial (carburant d'un réservoir au départ du monde) | `tank filling` |
 | limite de vol (accélération maximale d'un vaisseau) | `flight limit` |
 
+## Appels de détresse
+
+Statut : provisoire, introduits avec `specs/noyau/appels-de-detresse.md`.
+
+| Français | Anglais |
+| --- | --- |
+| détresse (état tenu par le composant : natures et appels d'une région) | `Distress` |
+| appel de détresse (nature émise par un vaisseau, jusqu'à sa levée) | `distress call` |
+| nature de détresse (raison d'un appel, définie en données) | `distress nature` |
+| code de transpondeur (nombre que le transpondeur affiche pour une nature) | `transponder code` |
+| levée d'un appel | `cancellation` |
+
 ## Population
 
 Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.

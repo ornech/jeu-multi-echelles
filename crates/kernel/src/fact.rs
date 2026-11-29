@@ -240,6 +240,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "equipment.property.declared",
     "ledger.unit.defined",
     "flight.limit.defined",
+    "distress.nature.defined",
     "entity.created",
     "entity.destroyed",
     "region.id_block_assigned",
@@ -450,6 +451,14 @@ pub enum FactPayload {
     /// `flight.limit.defined` v1: the largest acceleration of a vessel, in mm/s^2.
     FlightLimitDefined {
         max_acceleration: i64,
+        reason: String,
+    },
+    /// `distress.nature.defined` v1: `code` is what distress facts carry.
+    DistressNatureDefined {
+        nature: String,
+        code: i64,
+        designation: String,
+        transponder_code: i64,
         reason: String,
     },
     /// `market.good.defined` v1: `good` is the class code market facts carry.
@@ -894,6 +903,14 @@ enum FactPayloadByType {
         max_acceleration: i64,
         reason: String,
     },
+    #[serde(rename = "distress.nature.defined")]
+    DistressNatureDefined {
+        nature: String,
+        code: i64,
+        designation: String,
+        transponder_code: i64,
+        reason: String,
+    },
     #[serde(rename = "equipment.property.declared")]
     EquipmentPropertyDeclared {
         equipment_model: String,
@@ -1116,6 +1133,7 @@ impl FactPayload {
             FactPayload::EquipmentPropertyDeclared { .. } => "equipment.property.declared",
             FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
             FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
+            FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
             FactPayload::CohortChildrenLeft { .. } => "cohort.children.left",
             FactPayload::CohortDemographyApplied { .. } => "cohort.demography.applied",
@@ -1199,7 +1217,8 @@ impl FactPayload {
             | FactPayload::PropertyDefined { reason, .. }
             | FactPayload::EquipmentPropertyDeclared { reason, .. }
             | FactPayload::LedgerUnitDefined { reason, .. }
-            | FactPayload::FlightLimitDefined { reason, .. } => Some(reason),
+            | FactPayload::FlightLimitDefined { reason, .. }
+            | FactPayload::DistressNatureDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1240,6 +1259,7 @@ impl FactPayload {
                 | FactPayload::EquipmentPropertyDeclared { .. }
                 | FactPayload::LedgerUnitDefined { .. }
                 | FactPayload::FlightLimitDefined { .. }
+                | FactPayload::DistressNatureDefined { .. }
         )
     }
 

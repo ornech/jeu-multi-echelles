@@ -1,0 +1,42 @@
+[
+  {
+    "id": "fuel_exhaustion",
+    "code": 1,
+    "designation": "distress.fuel_exhaustion",
+    "code_de_transpondeur": 7700,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
+    "id": "system_failure",
+    "code": 2,
+    "designation": "distress.system_failure",
+    "code_de_transpondeur": 7700,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
+    "id": "hull_leak",
+    "code": 3,
+    "designation": "distress.hull_leak",
+    "code_de_transpondeur": 7700,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
+    "id": "boarding",
+    "code": 4,
+    "designation": "distress.boarding",
+    "code_de_transpondeur": 7500,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  },
+  {
+    "id": "radio_failure",
+    "code": 5,
+    "designation": "distress.radio_failure",
+    "code_de_transpondeur": 7600,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  }
+]

@@ -501,6 +501,9 @@ msgstr "foreuse"
 msgid "fact_category.equipment"
 msgstr "équipement"
 
+msgid "fact_category.distress"
+msgstr "détresse"
+
 msgid "fact_category.fact_type"
 msgstr "type de fait"
 
@@ -611,6 +614,9 @@ msgstr "modèle d'équipement défini"
 
 msgid "fact.equipment.property.declared"
 msgstr "propriété d'équipement déclarée"
+
+msgid "fact.distress.nature.defined"
+msgstr "nature de détresse définie"
 
 msgid "fact.fact_type.defined"
 msgstr "type de fait défini"

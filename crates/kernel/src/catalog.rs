@@ -15,6 +15,7 @@ use serde::Serialize;
 use crate::cargo::CargoError;
 use crate::creation::{Entities, EntityKind};
 use crate::credit::CreditError;
+use crate::distress::DistressError;
 use crate::fact::{ClaimableType, FactPayload, PlannedSystem, ProtocolLine};
 use crate::fact_log::FactLogError;
 use crate::flight::FlightError;
@@ -75,6 +76,8 @@ pub enum DefinitionError {
     Credit(CreditError),
     /// A flight limit was refused.
     Flight(FlightError),
+    /// A distress nature was refused.
+    Distress(DistressError),
     Log(FactLogError),
 }
 

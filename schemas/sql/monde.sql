@@ -378,6 +378,22 @@ create table monde."motif_de_creation" (
   check ("admis_en_genese" in (0, 1))
 );
 
+create table monde."nature_de_detresse" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "code" bigint not null check ("code" >= 0),
+  "designation" text not null check (length("designation") > 0),
+  "code_de_transpondeur" bigint not null check ("code_de_transpondeur" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("code"),
+  check ("code" > 0),
+  check ("code_de_transpondeur" > 0)
+);
+
 create table monde."organisation" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),

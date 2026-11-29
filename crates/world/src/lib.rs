@@ -6,6 +6,7 @@
 mod cargo;
 mod constraints;
 mod credit;
+mod distress;
 mod error;
 mod facts;
 mod flight;

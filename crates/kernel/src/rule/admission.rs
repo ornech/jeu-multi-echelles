@@ -13,6 +13,7 @@ use super::{
 };
 use crate::cargo::Cargo;
 use crate::credit::Credit;
+use crate::distress::Distress;
 use crate::fact::OWN_SHAPE_TYPES;
 use crate::flight::Flight;
 use crate::supply::Supply;
@@ -173,12 +174,13 @@ fn check_types(book: &Rulebook, rule: &RuleDefinition) -> Result<(), AdmissionEr
     for emission in &rule.emissions {
         let definition = cited(book, rule, &emission.fact)?;
         let refused = |cause| refusal(cause, &[&rule.key, &emission.fact.name]);
-        // The cargo, credit and flight components check source facts only: no rule moves
-        // goods, credits nor vessels, nor declares a service.
+        // The cargo, credit, flight and distress components check source facts only: no rule
+        // moves goods, credits nor vessels, declares a service nor calls for help.
         if Cargo::is_cargo_type(&emission.fact)
             || Credit::is_credit_type(&emission.fact)
             || Flight::is_flight_type(&emission.fact)
             || Supply::is_declaration(&emission.fact)
+            || Distress::is_distress_type(&emission.fact)
         {
             return Err(refused(AdmissionCause::UnhandledType));
         }

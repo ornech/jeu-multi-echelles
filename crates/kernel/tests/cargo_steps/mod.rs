@@ -328,6 +328,7 @@ pub(crate) fn attempt(world: &mut KernelWorld, name: &str, fields: &[(&str, i64)
         Err(SubmitError::Credit(refusal)) => Some(refusal.code()),
         Err(SubmitError::Flight(refusal)) => Some(refusal.code()),
         Err(SubmitError::Supply(refusal)) => Some(refusal.code()),
+        Err(SubmitError::Distress(refusal)) => Some(refusal.code()),
         Err(other) => panic!("{name}: {other:?}"),
     };
 }

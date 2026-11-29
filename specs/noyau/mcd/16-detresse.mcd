@@ -1,0 +1,9 @@
+% Vue 16 : détresse (natures d'un appel de détresse).
+% Statut : structure validée par Claude sur délégation de JF du 2026-11-29 avec specs/noyau/appels-de-detresse.md (section 3.1). Syntaxe Mocodo 4.3.3.
+% Composant : specs/noyau/appels-de-detresse.md.
+% Contraintes et notes :
+%  - une ligne par nature ; le code est un entier positif unique, porté par les faits d'appel ;
+%  - le code de transpondeur est un entier positif ; plusieurs natures peuvent partager le même ;
+%  - statut obligatoire, source « aucune » admise.
+
+NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, statut, source
