@@ -147,3 +147,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-29-classe-de-vaisseau.md | « Classe de vaisseau » remplace « type de vaisseau » partout ; un système par fonction (modifie mfd-et-installations, fiches-de-modules et aucune-donnee-du-monde) | acceptée |
 | 2026-11-29-deroulement-du-secours.md | Déroulement du secours payant : déclenchement, dépanneur le plus proche, retour à sa base, prix, dette | acceptée |
 | 2026-11-29-prereglages-et-emplacements.md | Classe décrite en entier, préréglages de vaisseau, emplacements par sorte de module, coque comptée dans la classe (modifie fiches-de-modules, mfd-et-installations et standardisation-des-modules) | acceptée |
+| 2026-11-29-mfd-de-base.md | MFD de base écrits dans la fiche de classe parmi ses systèmes ; cargo léger : navigation, propulsion, communications ; écran commun DATA ; aucune donnée de soute à la passerelle | proposée |
