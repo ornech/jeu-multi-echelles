@@ -44,6 +44,7 @@
   "track": { "travelled_color": "#8a8f9c", "remaining_color": "#ff6b4d", "width_px": 1.5 },
   "world_offset_px": [16, 16],
   "world_row_px": 16,
+  "world_gap_px": 5,
   "background_color": "#05070d",
   "name_color": "#e6e6e6",
   "name_size_px": 13,

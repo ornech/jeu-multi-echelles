@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the world export read by the system map (specs/noyau/carte-stations-et-vaisseaux.md)."""
+"""Write the world export read by the system map (specs/noyau/carte-tailles-reelles.md, section 3.2)."""
 
 import argparse
 import json
@@ -8,7 +8,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA = ROOT / "data" / "monde-reference"
+DEFAULT_CATALOGUE = ROOT / "data" / "catalogue"
 DEFAULT_OUT = ROOT / "data" / "astronomy" / "map_world.json"
+
+DIMENSIONS = ("longueur", "largeur", "hauteur")
 
 
 class Refusal(Exception):
@@ -22,17 +25,60 @@ def _name(row, kind):
     return name
 
 
-def _rows(data_dir, file_name):
-    return json.loads((data_dir / file_name).read_text(encoding="utf-8"))
+def _rows(directory, file_name):
+    return json.loads((directory / file_name).read_text(encoding="utf-8"))
 
 
-def build(data_dir):
+def _positive_int(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _sheet(directory, kind, identifier):
+    path = directory / f"{identifier}.json"
+    if not path.is_file():
+        raise Refusal(f"{kind} {identifier} : fiche absente")
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _diameter(place, catalogue):
+    """A place without an archetype says nothing about its size."""
+    archetype = place.get("archetype")
+    if archetype is None:
+        return None
+    sheet = _sheet(catalogue / "archetypes", "archétype", archetype)
+    if not isinstance(sheet.get("statut"), str) or not sheet["statut"]:
+        raise Refusal(f"archétype {archetype} : statut absent")
+    diameter = sheet.get("diametre_m")
+    if not _positive_int(diameter):
+        raise Refusal(f"archétype {archetype} : diametre_m invalide")
+    return diameter
+
+
+def _dimensions(vessel, catalogue):
+    class_id = vessel.get("etre_de_classe")
+    if not isinstance(class_id, str) or not class_id:
+        raise Refusal(f"vaisseau {vessel.get('id')} : classe absente")
+    sheet = _sheet(catalogue / "vaisseaux", "classe", class_id)
+    dimensions = sheet.get("dimensions_m")
+    if not isinstance(dimensions, dict) or not all(
+        _positive_int(dimensions.get(name)) for name in DIMENSIONS
+    ):
+        raise Refusal(f"classe {class_id} : dimensions_m invalides")
+    return {name: dimensions[name] for name in DIMENSIONS}
+
+
+def build(data_dir, catalogue_dir):
     """Stations are places attached to a body; vessels are those moored at one of them."""
-    stations = [
-        {"id": place["id"], "nom": _name(place, "station"), "corps": place["se_rattacher"]}
-        for place in _rows(data_dir, "lieu.json")
-        if place.get("se_rattacher") is not None
-    ]
+    stations = []
+    for place in _rows(data_dir, "lieu.json"):
+        if place.get("se_rattacher") is None:
+            continue
+        station = {"id": place["id"], "nom": _name(place, "station"),
+                   "corps": place["se_rattacher"]}
+        diameter = _diameter(place, catalogue_dir)
+        if diameter is not None:
+            station["diametre_m"] = diameter
+        stations.append(station)
     moorings = {station["id"] for station in stations}
     vessels = [
         {
@@ -40,12 +86,13 @@ def build(data_dir):
             "nom": _name(vessel, "vaisseau"),
             "immatriculation": vessel["identite_permanente"],
             "station": vessel["amarrer"],
+            "dimensions_m": _dimensions(vessel, catalogue_dir),
         }
         for vessel in _rows(data_dir, "vaisseau.json")
         if vessel.get("amarrer") in moorings
     ]
     return {
-        "version_format": 1,
+        "version_format": 2,
         "stations": sorted(stations, key=lambda row: row["id"]),
         "vaisseaux": sorted(vessels, key=lambda row: row["id"]),
     }
@@ -54,10 +101,11 @@ def build(data_dir):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument("--catalogue", type=Path, default=DEFAULT_CATALOGUE)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args(argv)
     try:
-        export = build(args.data)
+        export = build(args.data, args.catalogue)
     except Refusal as refusal:
         print(f"Refus : {refusal}", file=sys.stderr)
         return 1

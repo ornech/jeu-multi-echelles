@@ -97,7 +97,7 @@ msgid "ui.mention_computed"
 msgstr "positions calculées (orbite à deux corps)"
 
 msgid "ui.mention_sizes"
-msgstr "marqueurs non à l'échelle ; de près, un corps est une sphère à sa taille réelle"
+msgstr "marqueurs non à l'échelle ; de près, un corps, une station et un vaisseau prennent leur taille réelle"
 
 msgid "filter.type.star"
 msgstr "Étoiles"
@@ -386,6 +386,9 @@ msgstr "Monde non affiché : la station {station} cite le corps « {body} », ab
 
 msgid "refusal.world_unknown_station"
 msgstr "Monde non affiché : le vaisseau {vessel} cite la station {station}, absente."
+
+msgid "refusal.world_size"
+msgstr "Monde non affiché : taille illisible pour « {name} »."
 
 msgid "ui.play"
 msgstr "▶ Lecture"

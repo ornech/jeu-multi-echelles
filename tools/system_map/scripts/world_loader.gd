@@ -1,9 +1,10 @@
 extends RefCounted
-## Reads and checks the world export (specs/noyau/carte-stations-et-vaisseaux.md, 2).
+## Reads and checks the world export (specs/noyau/carte-tailles-reelles.md, 3.2).
 ## Returns {"world": ...} or {"refusal": translation key, "args": ...}.
 ## A world is {"keys": [display order], "entries": {key: entry}}.
 
 const EMPTY := {"keys": [], "entries": {}}
+const DIMENSIONS := ["longueur", "largeur", "hauteur"]
 
 
 ## A missing file is an empty world: the map then shows the bodies alone.
@@ -23,7 +24,7 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 	if not data is Dictionary:
 		return _invalid("version_format")
 	var version: Variant = data.get("version_format")
-	if not (version is float and version == 1.0):
+	if not (version is float and version == 2.0):
 		return _refuse("refusal.world_version", {"version": version})
 	for field in ["stations", "vaisseaux"]:
 		var rows: Variant = data.get(field)
@@ -37,7 +38,13 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 			return _invalid("stations")
 		if not model.bodies.has(row.corps):
 			return _refuse("refusal.world_unknown_body", {"station": row.nom, "body": row.corps})
-		stations[id] = {"kind": "station", "name": row.nom, "body": row.corps}
+		var diameter := 0.0
+		if row.has("diametre_m"):
+			diameter = _size(row.diametre_m)
+			if diameter < 0.0:
+				return _refuse("refusal.world_size", {"name": row.nom})
+		stations[id] = {"kind": "station", "name": row.nom, "body": row.corps,
+				"diameter_m": diameter}
 
 	var moored := {}
 	var seen := {}
@@ -50,11 +57,24 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 		var station := int(row.station)
 		if not stations.has(station):
 			return _refuse("refusal.world_unknown_station", {"vessel": row.nom, "station": station})
+		var dimensions: Variant = row.get("dimensions_m")
+		var largest := -1.0
+		if dimensions is Dictionary:
+			largest = 0.0
+			for name in DIMENSIONS:
+				var size := _size(dimensions.get(name))
+				if size < 0.0:
+					largest = -1.0
+					break
+				largest = maxf(largest, size)
+		if largest < 0.0:
+			return _refuse("refusal.world_size", {"name": row.nom})
 		if not moored.has(station):
 			moored[station] = []
 		moored[station].append([id, {
 			"kind": "vessel", "name": row.nom, "body": stations[station].body,
 			"station": _key("station", station), "registration": row.immatriculation,
+			"size_m": largest,
 		}])
 
 	var keys: Array[String] = []
@@ -76,6 +96,13 @@ static func _is_named_row(row: Variant) -> bool:
 	if not (row is Dictionary and row.get("id") is float and row.get("nom") is String):
 		return false
 	return not row.nom.is_empty()
+
+
+## A size in metres: -1 when absent or not a positive number.
+static func _size(value: Variant) -> float:
+	if value is float and value > 0.0:
+		return value
+	return -1.0
 
 
 static func _key(kind: String, id: int) -> String:

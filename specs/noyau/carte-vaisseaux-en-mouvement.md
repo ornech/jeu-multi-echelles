@@ -6,6 +6,7 @@
 - Porte visée : aucune (travail anticipé, comme la carte)
 - Décision servie : `docs/decisions/2026-11-28-prehistoire-sans-graines.md` (acceptée)
 - Suppose `specs/noyau/trajectoire-a-bascule-libre.md`, codée avant elle
+- Complétée par : `specs/noyau/carte-tailles-reelles.md` (taille réelle d'un vaisseau en vol)
 - Complète `specs/noyau/carte-stations-et-vaisseaux.md`, `specs/noyau/carte-tableau-de-bord.md`, `specs/noyau/prehistoire-histoire-et-carte.md` et `specs/noyau/vol-et-carburant.md`
 - Origine : demande de JF du 2026-11-28 (vaisseaux en mouvement et suivi des événements) ; réponses du même jour à des questions fermées
 
@@ -18,10 +19,10 @@ La carte rejoue les vols de l'histoire : on voit chaque vaisseau avancer sur son
 | dessin d'un vol | marqueur et trajet ; la fiche donne destination, vitesse et heure d'arrivée |
 | suivi | caméra qui suit ; faits de l'objet choisi ; départ précédent et suivant ; étapes réelles d'escale |
 | approche | seules les étapes que le moteur simule ; la machine d'approche aura sa propre spécification |
-| tailles réelles des vaisseaux et des stations | plus tard |
+| tailles réelles des vaisseaux et des stations | faites par `specs/noyau/carte-tailles-reelles.md` (2026-11-30) |
 | trajectoire | les points donnés par le noyau, courbe comprise (menée avec la trajectoire à bascule libre) |
 
-Hors périmètre : ralenti automatique ; machine d'approche et contrôle des stations ; tailles des vaisseaux et des stations ; dessin d'un vaisseau à la dérive ou parti de la dérive (sa fiche le dit) ; monde calculé pendant qu'on le regarde.
+Hors périmètre : ralenti automatique ; machine d'approche et contrôle des stations ; dessin d'un vaisseau à la dérive ou parti de la dérive (sa fiche le dit) ; monde calculé pendant qu'on le regarde. Les tailles des vaisseaux et des stations sont traitées par `specs/noyau/carte-tailles-reelles.md`.
 
 ## 2. Exigences couvertes
 

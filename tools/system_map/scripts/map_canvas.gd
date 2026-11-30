@@ -20,6 +20,11 @@ var _lines := {}
 var _lines_jd := 0.0
 
 
+## Where the name of a marker starts: past its displayed diameter, not its symbol.
+static func label_offset(settings: Dictionary, diameter: float) -> Vector2:
+	return Vector2(diameter / 2.0 + 3.0, settings.name_size_px / 3.0)
+
+
 func _init(map_state: RefCounted, map_texts: RefCounted) -> void:
 	state = map_state
 	texts = map_texts
@@ -76,7 +81,7 @@ func _draw() -> void:
 		_draw_marker(marker, Color(settings.markers[marker.type].color))
 	for marker in markers:
 		if marker.name_shown:
-			var offset := Vector2(marker.diameter / 2.0 + 3.0, settings.name_size_px / 3.0)
+			var offset := label_offset(settings, marker.diameter)
 			var label: String = marker.label if marker.has("label") \
 					else Listing.display_name(state.model, texts, marker.id)
 			draw_string(ThemeDB.fallback_font, marker.position + offset, label,

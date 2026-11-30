@@ -24,8 +24,8 @@ static func row_text(state: RefCounted, texts: RefCounted, key: String) -> Strin
 
 ## Markers of the stations and vessels at the displayed date. A vessel in flight
 ## stands on its track. The others are set beside their body, stacked in display
-## order: the shift is a display setting, taken from the edge of a body drawn at
-## true size, the position itself being the centre of the body.
+## order: the shift is a display setting, taken from the edge of a body and of a
+## marker drawn at true size, the position itself being the centre of the body.
 static func markers(state: RefCounted, view: Dictionary, centre: PackedFloat64Array) -> Array:
 	var found: Array = []
 	if not state.show_world:
@@ -34,7 +34,7 @@ static func markers(state: RefCounted, view: Dictionary, centre: PackedFloat64Ar
 	var settings: Dictionary = state.settings
 	var area := Rect2(Vector2.ZERO, view.size).grow(settings.camera.screen_margin_px)
 	var flying: Array = []
-	var stacked := {}
+	var beside := {}
 	var time := History.time_of(state, state.jd)
 	for placed in _placed(state, time):
 		var entry: Dictionary = state.world.entries[placed.key]
@@ -42,10 +42,6 @@ static func markers(state: RefCounted, view: Dictionary, centre: PackedFloat64Ar
 				if placed.has("flight") else state.position(placed.body)
 		if at.is_empty():
 			continue
-		var row := 0
-		if placed.has("body"):
-			row = stacked.get(placed.body, 0)
-			stacked[placed.body] = row + 1
 		var point: PackedFloat64Array = MapView.view_coordinates(
 				view, at[0] - centre[0], at[1] - centre[1], at[2] - centre[2])
 		if point[2] < view.near:
@@ -54,25 +50,52 @@ static func markers(state: RefCounted, view: Dictionary, centre: PackedFloat64Ar
 		var position := Vector2(screen[0], screen[1])
 		if not area.has_point(position):
 			continue
-		var shift := Vector2.ZERO
-		if placed.has("body"):
-			shift = Vector2(settings.world_offset_px[0],
-					settings.world_offset_px[1] + row * settings.world_row_px)
-			var body_type: String = state.model.bodies[placed.body].type
-			var symbol: float = settings.markers[body_type].diameter_px
-			var diameter: float = MapView.apparent_diameter(
-					view, state.radius_km(placed.body), point[2])
-			if state.shown_types[body_type] and diameter > symbol:
-				# Down and right along the radius, as far as the disc exceeds the marker.
-				shift += Vector2.ONE.normalized() * (diameter - symbol) / 2.0
-		(found if placed.has("body") else flying).append({
-			"id": placed.key, "type": entry.kind, "position": position + shift,
-			"diameter": settings.markers[entry.kind].diameter_px,
+		var symbol: float = settings.markers[entry.kind].diameter_px
+		var diameter := maxf(symbol,
+				MapView.apparent_diameter(view, _radius_km(entry), point[2]))
+		var marker := {
+			"id": placed.key, "type": entry.kind, "position": position, "diameter": diameter,
 			"name_shown": true, "label": entry.name,
-		})
+		}
+		if placed.has("body"):
+			beside.get_or_add(placed.body, []).append([marker, point[2]])
+		else:
+			flying.append(marker)
+	for body in beside:
+		var stack: Array = beside[body]
+		var type: String = state.model.bodies[body].type
+		var symbol: float = settings.markers[type].diameter_px
+		var depth: float = stack[0][1]
+		var disc: float = MapView.apparent_diameter(view, state.radius_km(body), depth)
+		var body_growth := 0.0
+		if state.shown_types[type] and disc > symbol:
+			body_growth = (disc - symbol) / 2.0
+		var down := 0.0
+		var previous := 0.0
+		for index in stack.size():
+			var marker: Dictionary = stack[index][0]
+			if index > 0:
+				# Rows follow the displayed diameters, so that grown markers never overlap.
+				down += maxf(settings.world_row_px,
+						(previous + marker.diameter) / 2.0 + settings.world_gap_px)
+			previous = marker.diameter
+			var own_growth: float = maxf(0.0,
+					marker.diameter - settings.markers[marker.type].diameter_px) / 2.0
+			# Down and right along the radius, as far as a disc or a marker exceeds its symbol.
+			marker.position += Vector2(settings.world_offset_px[0],
+					settings.world_offset_px[1] + down) \
+					+ Vector2.ONE.normalized() * (body_growth + own_growth)
+			found.append(marker)
 	# A vessel in flight comes in front.
 	flying.append_array(found)
 	return flying
+
+
+## Radius in kilometres of a station or a vessel, from its declared size.
+static func _radius_km(entry: Dictionary) -> float:
+	if entry.kind == "station":
+		return entry.get("diameter_m", 0.0) / 2000.0
+	return entry.get("size_m", 0.0) / 2000.0
 
 
 ## What the map shows at a time, in display order: {"key", "body"} beside a body,

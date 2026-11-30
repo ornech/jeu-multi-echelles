@@ -8,6 +8,7 @@ const Texts := preload("res://scripts/texts.gd")
 const ExportLoader := preload("res://scripts/export_loader.gd")
 const MapState := preload("res://scripts/map_state.gd")
 const MapView := preload("res://scripts/map_view.gd")
+const MapCanvas := preload("res://scripts/map_canvas.gd")
 const Orbit := preload("res://scripts/orbit.gd")
 const Calendar := preload("res://scripts/calendar.gd")
 const Listing := preload("res://scripts/listing.gd")
@@ -30,7 +31,7 @@ const TESTS := [
 	"test_refusals", "test_positions", "test_dates", "test_opening", "test_markers",
 	"test_navigation", "test_orbits", "test_search", "test_filters", "test_sheet",
 	"test_distances", "test_texts", "test_world_refusals", "test_world_list",
-	"test_world_markers", "test_scale_bar", "test_framing",
+	"test_world_markers", "test_real_sizes", "test_scale_bar", "test_framing",
 	"test_true_size", "test_default_orbits", "test_work_budget", "test_names",
 	"test_fact_filters", "test_fact_click", "test_station_values", "test_station_curves",
 	"test_history_bounds", "test_history_refusals", "test_without_history",
@@ -698,9 +699,10 @@ func test_texts() -> bool:
 
 # CSV-T03
 func test_world_refusals() -> bool:
+	# TR-T04 : version ou tailles illisibles, les astres restent.
 	var data := _world_data()
-	data.version_format = 2
-	await _world_refused(_write(data), "refusal.world_version", {"version": 2.0})
+	data.version_format = 1
+	await _world_refused(_write(data), "refusal.world_version", {"version": 1.0})
 	await _world_refused(_write_raw("{\n\"stations\": ,\n}"),
 			"refusal.world_invalid_json", {"line": 2})
 
@@ -721,6 +723,18 @@ func test_world_refusals() -> bool:
 	data.vaisseaux[0].station = 99
 	await _world_refused(_write(data), "refusal.world_unknown_station",
 			{"vessel": "Zz Barque", "station": 99})
+
+	data = _world_data()
+	data.stations[1].diametre_m = -1
+	await _world_refused(_write(data), "refusal.world_size", {"name": "Zz Quai"})
+
+	data = _world_data()
+	data.vaisseaux[0].dimensions_m.hauteur = 0
+	await _world_refused(_write(data), "refusal.world_size", {"name": "Zz Barque"})
+
+	data = _world_data()
+	data.vaisseaux[0].erase("dimensions_m")
+	await _world_refused(_write(data), "refusal.world_size", {"name": "Zz Barque"})
 
 	world_file = ""
 	await _open(_view_data())
@@ -800,6 +814,89 @@ func test_world_markers() -> bool:
 	state.show_world = false
 	expect(MapView.markers(state, SIZE).all(func(marker: Dictionary) -> bool:
 		return not state.world.entries.has(marker.id)), "hidden world markers are drawn")
+	world_file = ""
+	return true
+
+
+# TR-T05 à TR-T10
+func test_real_sizes() -> bool:
+	var data := _view_data()
+	_body(data, "zz_alpha").size = {"mean_radius_km": 6.0, "source": "zz_src"}
+	world_file = _write({
+		"version_format": 2,
+		"stations": [
+			{"id": 2, "nom": "Zz Quai", "corps": "zz_alpha", "diametre_m": 300},
+			{"id": 3, "nom": "Zz Sans", "corps": "zz_alpha"},
+		],
+		"vaisseaux": [
+			{"id": 4, "nom": "Zz Canot", "immatriculation": "ZZ-4", "station": 2,
+				"dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}},
+			{"id": 6, "nom": "Zz Youyou", "immatriculation": "ZZ-6", "station": 2,
+				"dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}},
+		],
+	})
+	await _open(data)
+	var state: RefCounted = app.state
+	state.activate("zz_alpha", false)
+	var focal: float = MapView.camera(state, SIZE).focal
+	# 12 km, soit 2 rayons de 6 km : le plus près possible.
+	state.distance_au = 0.012
+	var markers: Array = MapView.markers(state, SIZE)
+	var body := _marker(markers, "zz_alpha")
+	var quai := _marker(markers, "station:2")
+	var apparent := func(radius_km: float) -> float:
+		return 2.0 * focal * radius_km / sqrt(144.0 - radius_km * radius_km)
+	# TR-T05, TR-T09
+	expect(is_equal_approx(quai.diameter, maxf(11.0, apparent.call(0.15))),
+			"the station does not grow: %s" % quai.diameter)
+	expect(quai.diameter > 11.0, "the station never outgrows its symbol")
+	expect(_marker(markers, "station:3").diameter == 11.0,
+			"a station without a diameter grows")
+	expect(_marker(markers, "vessel:4").diameter == 11.0,
+			"a vessel below its symbol grows")
+	# TR-T06
+	expect(quai.position.distance_to(body.position) >= (body.diameter + quai.diameter) / 2.0,
+			"the station overlaps the disc")
+	# TR-T07
+	var beside := ["station:2", "vessel:4", "vessel:6", "station:3"]
+	for first in range(beside.size()):
+		for second in range(first + 1, beside.size()):
+			var one := _marker(markers, beside[first])
+			var other := _marker(markers, beside[second])
+			expect(one.position.distance_to(other.position)
+					>= (one.diameter + other.diameter) / 2.0,
+					"%s overlaps %s" % [beside[first], beside[second]])
+	# TR-T10
+	var edge: Vector2 = quai.position + Vector2(quai.diameter / 2.0 - 1.0, 0.0)
+	expect(MapView.pick(markers, edge) == "station:2", "the grown station cannot be picked")
+	expect(MapCanvas.label_offset(app.state.settings, quai.diameter)
+			.x > MapCanvas.label_offset(app.state.settings, 11.0).x,
+			"the label ignores the grown diameter")
+
+	# TR-T08 : la plus grande dimension, pas la moyenne des trois.
+	_body(data, "zz_alpha").size = {"mean_radius_km": 0.2, "source": "zz_src"}
+	world_file = _write({
+		"version_format": 2,
+		"stations": [{"id": 2, "nom": "Zz Quai", "corps": "zz_alpha"}],
+		"vaisseaux": [
+			{"id": 4, "nom": "Zz Canot", "immatriculation": "ZZ-4", "station": 2,
+				"dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}},
+		],
+	})
+	await _open(data)
+	state = app.state
+	state.activate("zz_alpha", false)
+	state.distance_au = 0.0004
+	markers = MapView.markers(state, SIZE)
+	focal = MapView.camera(state, SIZE).focal
+	var boat := _marker(markers, "vessel:4")
+	var depth := 0.4
+	var longest: float = 2.0 * focal * 0.03 / sqrt(depth * depth - 0.0009)
+	var mean: float = 2.0 * focal * (92.0 / 3.0 / 1000.0) / sqrt(depth * depth - 0.0001)
+	expect(is_equal_approx(boat.diameter, maxf(11.0, longest)),
+			"the vessel does not follow its length: %s" % boat.diameter)
+	expect(not is_equal_approx(boat.diameter, maxf(11.0, mean)),
+			"the vessel follows the mean of its dimensions")
 	world_file = ""
 	return true
 
@@ -916,7 +1013,7 @@ func test_true_size() -> bool:
 	_body(data, "zz_alpha").size = {"radii_km": [130.0, 90.0, 80.0], "source": "zz_src"}
 	_body(data, "zz_moon").orbit.mean_anomaly_deg = 90.0
 	_body(data, "zz_beta").size = {"mean_radius_km": 1900.0, "source": "zz_src"}
-	world_file = _write({"version_format": 1, "vaisseaux": [],
+	world_file = _write({"version_format": 2, "vaisseaux": [],
 			"stations": [{"id": 2, "nom": "Zz Quai", "corps": "zz_alpha"}]})
 	await _open(data)
 	var state: RefCounted = app.state
@@ -1069,17 +1166,20 @@ func _world_refused(path: String, key: String, args: Dictionary) -> void:
 			"a refused world export shows entries or loses bodies: " + key)
 
 
-## Two stations given out of order, two vessels at one of them.
+## Two stations given out of order, two vessels at one of them. One station and
+## both vessels declare a size; the other station does not.
 func _world_data() -> Dictionary:
 	return {
-		"version_format": 1,
+		"version_format": 2,
 		"stations": [
 			{"id": 3, "nom": "Zz Depot", "corps": "zz_rock"},
-			{"id": 2, "nom": "Zz Quai", "corps": "zz_moon"},
+			{"id": 2, "nom": "Zz Quai", "corps": "zz_moon", "diametre_m": 300},
 		],
 		"vaisseaux": [
-			{"id": 9, "nom": "Zz Barque", "immatriculation": "ZZ-9", "station": 2},
-			{"id": 4, "nom": "Zz Canot", "immatriculation": "ZZ-4", "station": 2},
+			{"id": 9, "nom": "Zz Barque", "immatriculation": "ZZ-9", "station": 2,
+				"dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}},
+			{"id": 4, "nom": "Zz Canot", "immatriculation": "ZZ-4", "station": 2,
+				"dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}},
 		],
 	}
 
@@ -2233,7 +2333,8 @@ func _traffic_world() -> Dictionary:
 	var world := _world_data()
 	world.stations.append({"id": 5, "nom": "Zz Phare", "corps": "zz_second"})
 	world.vaisseaux.append(
-			{"id": 6, "nom": "Zz Drifter", "immatriculation": "ZZ-6", "station": 2})
+			{"id": 6, "nom": "Zz Drifter", "immatriculation": "ZZ-6", "station": 2,
+				"dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}})
 	return world
 
 

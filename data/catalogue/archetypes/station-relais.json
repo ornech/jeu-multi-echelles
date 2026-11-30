@@ -1,0 +1,8 @@
+{
+  "id": "station-relais",
+  "diametre_m": 300,
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "one_size_per_archetype",
+  "remplace_par": "la taille propre de chaque établissement"
+}

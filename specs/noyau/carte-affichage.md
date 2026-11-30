@@ -3,6 +3,7 @@
 - Statut : validée par JF le 2026-11-26 ; écoulement du temps (§1, 2, 3.2 et CAR-T03) changé le 2026-11-28 à la demande de JF, qui remplace les boutons de pas fixes ; échelle et approche automatique (§3.4, 3.7, CAR-T13 et T14) ajoutées le même jour à sa demande, puis tailles réelles des astres (§3.3, CAR-T15) ; export au format 2, nouveaux types, orbites et fluidité (§3.1, 3.3 à 3.6, 3.8, CAR-T16 à T18) : validés par JF le 2026-11-28
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
+- Complétée par : `specs/noyau/carte-tailles-reelles.md` (tailles réelles des vaisseaux et des stations)
 - Origine : `docs/decisions/2026-11-26-carte-3d-et-priorites.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, `docs/decisions/2026-11-28-complements-de-l-export-astronomique.md`, `docs/decisions/2026-11-28-cometes-et-pluton.md`, réponses de JF du 2026-11-26 (date, tailles, contenu, noms) et du 2026-11-28 (orbites des lunes, familles à l'ouverture, fluidité, noms des lunes, lune repère de l'approche)
 
 ## 1. Objet

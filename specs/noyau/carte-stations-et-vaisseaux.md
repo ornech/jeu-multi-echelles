@@ -4,6 +4,7 @@
 - Date : 2026-11-28
 - Porte visée : aucune (lot 2, `docs/decisions/2026-11-26-carte-3d-et-priorites.md`)
 - Complète `specs/noyau/carte-affichage.md`
+- Complétée par : `specs/noyau/carte-tailles-reelles.md` (export du monde version 2, tailles réelles des stations et des vaisseaux)
 - Origine : demande de JF du 2026-11-28 (voir les stations et les vaisseaux)
 
 ## 1. Objet
