@@ -1,6 +1,6 @@
 # Composant : tuiles du pont (assemblage hors noyau)
 
-- Statut : validée par Claude sur délégation de JF le 2026-11-30 ; trois propositions soumises à JF le même jour, choix « Salles » retenu
+- Statut : validée par Claude sur délégation de JF le 2026-11-30 ; trois propositions soumises à JF le même jour, choix « Salles » retenu ; tailles de tuiles validées par JF le 2026-11-30
 - Date : 2026-11-30
 - Porte visée : hors porte G2, outillage des données du plan (aucune vue, aucun fait)
 - Décisions servies : `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (IJ4 : le plan est une donnée de la fiche de classe ; IJ5 : le remplissage est calculé hors du client)
@@ -49,6 +49,7 @@ Inspiration : *Starship Geomorphs 2.0* (Robert Pearce, CC BY-NC 4.0) et `geomorp
 - `largeur`, `hauteur`, `decalage`, `largeur` d'une porte sont des entiers strictement positifs ; la porte tient dans le bord qu'elle perce.
 - `porte` est facultative : une tuile sans porte (la place de module) reçoit ses portes de l'agencement (section 3.3).
 - Une tuile manquante pour un genre employé est un refus.
+- Tailles figées par JF le 2026-11-30 : elles sont la référence des prochaines classes ; seul leur remplacement (empreintes dérivées des modules et systèmes) les changera.
 
 ### 3.2 Entrées, sorties
 
