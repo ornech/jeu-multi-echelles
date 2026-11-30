@@ -27,7 +27,7 @@ Le fait `vessel.departure.occurred` v1, utilisé par le journal de bord, reste i
 | consommation au fil du vol, accélération libre, panne, dérive | `docs/decisions/2026-11-28-vol-carburant-et-panne.md` |
 | destination programmée, amarrage automatique, réservoir vide | `docs/decisions/2026-11-28-arrivee-et-amarrage.md` |
 | accélération maximale ; durée du trajet | `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` ; `specs/noyau/positions-orbitales.md`, section 3.6 |
-| position à la demande, sans fait par tick | C12-T01, T02, T04 |
+| position à la demande, sans fait par tick | ex-C12-T01, T02, T04 ; `docs/decisions/2026-11-30-revue-des-cas-usage.md` |
 | aucune donnée du monde dans le code ; aucune chaîne affichable (A12) | décisions correspondantes |
 
 ## 3. Comportement

@@ -4,7 +4,7 @@
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; préalable au transport de marchandises
 - Met en œuvre `docs/decisions/2026-11-28-cadrage-du-transport.md`, `docs/decisions/2026-11-27-positions-au-temps-zero.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées)
-- Répond en partie à `specs/cas-usage/C12-navigation-et-objets-mobiles.md` (Q1, Q3)
+- Reprend les critères de navigation du cas C12 supprimé (ex-C12-T01, T02, T04, T06 : `docs/decisions/2026-11-30-revue-des-cas-usage.md`)
 
 ## 1. Objet
 
@@ -22,7 +22,7 @@ Hors périmètre : orbites elliptiques ; corps qui tournent autour d'autres corp
 | aucune donnée du monde dans le code | `docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md` |
 | positions au temps du monde 0 | `docs/decisions/2026-11-27-positions-au-temps-zero.md` |
 | durée d'un trajet à accélération donnée | `docs/decisions/2026-11-28-trajectoire-a-bascule-libre.md` |
-| position à la demande, sans fait ni mise à jour par tick, évaluée à l'arrivée | C12-T01, T02, T04, T06 |
+| position à la demande, sans fait ni mise à jour par tick, évaluée à l'arrivée | ex-C12-T01, T02, T04, T06 ; `docs/decisions/2026-11-30-revue-des-cas-usage.md` |
 | statut de chaque valeur, simplifications marquées | `CLAUDE.md` |
 
 ## 3. Comportement

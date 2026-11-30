@@ -1,6 +1,6 @@
 # C6 — Départ sous menace
 
-- Statut : retenu comme cas de conception (à valider à l'approche de sa porte)
+- Statut : retenu comme cas de conception (à valider à l'approche de sa porte) ; réduit à la décision de partir ou de rester par `docs/decisions/2026-11-30-revue-des-cas-usage.md` : la liste minimale d'équipements, la fatigue, les quarts et le gradient d'autorité sont hors du cas ; texte à réécrire à l'approche de G3
 - Date : 2026-11-20
 - Porte proposée (non inscrite dans la feuille de route) : G3, sous réserve que les règles de systèmes du vaisseau et de facteurs humains soient prévues en phase 3 (Q1)
 - Exigences éprouvées : A1, A2, A4, A6, A7, A8, A11, A12, A13, A15

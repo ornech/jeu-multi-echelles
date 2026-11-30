@@ -242,59 +242,52 @@ Coordonnées spatiales : double précision ou origine flottante.
 
 ## 13. Cas d'usage de référence
 
-Tests d'acceptation de l'architecture. Rédaction détaillée : `specs/cas-usage/`.
+Tests d'acceptation de l'architecture. Rédaction détaillée : `specs/cas-usage/`. La revue du 2026-11-30 a supprimé C3, C9, C10 et C12, réduit C5, C6 et C11, et conservé C1, C2, C4, C7 et C8 (`docs/decisions/2026-11-30-revue-des-cas-usage.md`).
 
 | # | Cas | Ce qu'il éprouve |
 | --- | --- | --- |
 | C1 | Raid sur un avant-poste isolé, puis fuite | attribution progressive ; réactions à toutes les échelles |
 | C2 | Améliorer le vaisseau avec l'argent d'un braquage | provenance, blanchiment, registres, signature |
-| C3 | Financer secrètement une grève sur une station | seuils de mobilisation, cloisonnement, révélation [@frus1969v21d339] |
 | C4 | Proposer ses services pour enquêter sur son propre raid | action incongrue, fausses pistes, anomalie comme preuve [@usfa2003firefighter] |
-| C5 | Mission confiée à l'équipage (renseignement sur une planète ; achat d'une pièce de moteur après réunion d'une somme) | délégation ; échec, pièce non conforme, capture, fuite avec les crédits, compte rendu absent |
-| C6 | Départ sous menace : vaisseau endommagé, alarme peut-être fausse, poursuivant en approche, second qui conteste | vie à bord, liste minimale d'équipements, réparation de fortune, fatigue, quarts, gradient d'autorité, modèle de Reason [@reason1997managing] |
+| C5 | Mission confiée à l'équipage, dans une station | délégation ; échec, pièce non conforme, capture, fuite avec les crédits, compte rendu absent |
+| C6 | Départ sous menace, réduit | décision de partir ou de rester avec un vaisseau peut-être endommagé, une alarme peut-être fausse, un poursuivant en approche |
 | C7 | Une faction décrète un embargo | influence descendante entre échelles, économie légale, pénuries, moral des équipages, contrebande |
 | C8 | Deux joueurs dans la même organisation, l'un conteste le commandement de l'autre | multijoueur, statuts, destitution par vote, mutinerie, tromperie entre joueurs, frontière de sécurité de l'authentification [@leeson2009invisible] |
-| C9 | Engagement de flottes : un amiral joueur et des capitaines joueurs dans plusieurs bulles simultanées | militaire avec doctrine, plusieurs échelles jouées en même temps, synchronisation des bulles [@usarmy2019adp60] |
-| C10 | Pénurie d'eau sur une station qui dégénère en émeute, sans aucun joueur, simulée en lot | monde autonome, régime d'amplification, calibrage [@granovetter1978threshold] |
-| C11 | Capitaine arrêté (y compris à la reconnexion), procès, transmission du journal à un membre d'équipage, tentative d'évasion | succession, transmission, déconnexion, statuts |
+| C11 | Capitaine indisponible, réduit | transmission du journal de bord à un membre d'équipage, changement de personnage ; succession, statuts |
 
 ### Matrice de couverture
 
-| Primitive ou mécanisme | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 | C9 | C10 | C11 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Se déplacer | oui | oui | | oui | oui | oui | oui | var. | oui | oui | oui |
-| Observer | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui |
-| Transmettre | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui |
-| Transférer une valeur | oui | oui | oui | | oui | | oui | oui | | | oui |
-| Transformer | | oui | | | oui | oui | | | | | |
-| Contracter | | oui | oui | oui | oui | | oui | oui | | | oui |
-| Contraindre | oui | var. | var. | | var. (subi) | | oui | var. | oui | oui | oui |
-| Dissimuler | oui | oui | oui | oui | oui | | oui | var. | | | oui |
-| Mobiliser | | | oui | | | | var. | oui | | oui | |
-| Signaler | oui | | var. | oui | | | oui | oui | | oui | |
-| Bulle | oui | | | | | | | var. | oui | | var. |
-| Plusieurs bulles simultanées, synchronisation conservatrice | | | | | | | | | oui | | |
-| Vérité / croyances (A8) | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui | oui |
-| Provenance (A9) | oui | oui | | | oui | | oui | | | | |
-| Ordres et délégation (A11) | var. | var. | oui | var. | oui | oui | var. | var. | oui | oui | oui |
-| Régime amplification | oui | | oui | oui | | | var. | var. | | oui | |
-| Multi-résolution (A3) | oui | | oui | | oui | | oui | | oui | oui | oui |
-| Tirages de cohorte (A5) | | | oui | | | | oui | | oui | oui | |
-| Normes et valeurs (A13) | oui | | var. | oui | var. | oui | oui | oui | oui | oui | oui |
-| Le client ne reçoit que des croyances (A15) | | | | | | oui | | oui | oui | | oui |
-| PNJ exécutants simulés individuellement (B2) | | | | | oui | | | | | | oui |
-| Arbitre (B6, réservé) | | | | var. | var. | | | | | | |
-| Vie à bord : fatigue, quarts, gradient d'autorité, liste minimale d'équipements, réparation de fortune | | | | | | oui | | | var. | | |
-| Économie légale : marchés, prix, stocks, flux | | | | | | | oui | | | oui | |
-| Statuts et décisions d'organisation | | | oui | oui | | | oui | oui | var. | oui | oui |
-| Authentification et rattachement compte–personnage | | | | | | | | oui | | | oui |
-| Transmission du journal de bord, succession | | | | | | | | var. | | | oui |
-| Personnage déconnecté | var. | | | var. | var. | | | var. | var. | | oui |
-| Doctrine et commandement militaires | | | | | | | | | oui | | |
-| Monde autonome (aucun joueur) | | | | | | | | | | oui | |
-| Calibrage et analyse de sensibilité (B5, réservé) | | | | | | | | | | oui | |
+| Primitive ou mécanisme | C1 | C2 | C4 | C5 | C6 | C7 | C8 | C11 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Se déplacer | oui | oui | oui | oui | oui | oui | var. | oui |
+| Observer | oui | oui | oui | oui | oui | oui | oui | oui |
+| Transmettre | oui | oui | oui | oui | oui | oui | oui | oui |
+| Transférer une valeur | oui | oui |  | oui |  | oui | oui | oui |
+| Transformer |  | oui |  | oui | oui |  |  |  |
+| Contracter |  | oui | oui | oui |  | oui | oui | oui |
+| Contraindre | oui | var. |  | var. (subi) |  | oui | var. | oui |
+| Dissimuler | oui | oui | oui | oui |  | oui | var. | oui |
+| Mobiliser |  |  |  |  |  | var. | oui |  |
+| Signaler | oui |  | oui |  |  | oui | oui |  |
+| Bulle | oui |  |  |  |  |  | var. | var. |
+| Vérité / croyances (A8) | oui | oui | oui | oui | oui | oui | oui | oui |
+| Provenance (A9) | oui | oui |  | oui |  | oui |  |  |
+| Ordres et délégation (A11) | var. | var. | var. | oui | oui | var. | var. | oui |
+| Régime amplification | oui |  | oui |  |  | var. | var. |  |
+| Multi-résolution (A3) | oui |  |  | oui |  | oui |  | oui |
+| Tirages de cohorte (A5) |  |  |  |  |  | oui |  |  |
+| Normes et valeurs (A13) | oui |  | oui | var. | oui | oui | oui | oui |
+| Le client ne reçoit que des croyances (A15) |  |  |  |  | oui |  | oui | oui |
+| PNJ exécutants simulés individuellement (B2) |  |  |  | oui |  |  |  | oui |
+| Arbitre (B6, réservé) |  |  | var. | var. |  |  |  |  |
+| Vie à bord : fatigue, quarts, gradient d'autorité, liste minimale d'équipements, réparation de fortune |  |  |  |  | oui |  |  |  |
+| Économie légale : marchés, prix, stocks, flux |  |  |  |  |  | oui |  |  |
+| Statuts et décisions d'organisation |  |  | oui |  |  | oui | oui | oui |
+| Authentification et rattachement compte–personnage |  |  |  |  |  |  | oui | oui |
+| Transmission du journal de bord, succession |  |  |  |  |  |  | var. | oui |
+| Personnage déconnecté | var. |  | var. | var. |  |  | var. | oui |
 
-« oui » : employé dans le déroulement nominal du cas (y compris ses issues probabilistes) ; « var. » : employé seulement dans une variante ; « (subi) » : la primitive est subie par le personnage ou l'équipage du joueur. Les exigences A1, A6, A7 et A12 sont éprouvées par les critères communs des onze cas ; A2 par C1, C2, C3, C5, C6, C7, C9, C10 et C11 ; A10 par C1, C2 et C4 ; A15 par C6, C8, C9 et C11. C10 se joue sans aucun joueur. Détail : `specs/cas-usage/`, sections 10 de chaque cas.
+« oui » : employé dans le déroulement nominal du cas (y compris ses issues probabilistes) ; « var. » : employé seulement dans une variante ; « (subi) » : la primitive est subie par le personnage ou l'équipage du joueur. Les exigences A1, A6, A7 et A12 sont éprouvées par les critères communs des huit cas ; A2 par C1, C2, C5, C6, C7 et C11 ; A10 par C1, C2 et C4 ; A15 par C6, C8 et C11. Détail : `specs/cas-usage/`, sections 10 de chaque cas conservé.
 
 ## 14. Rôle du joueur (résumé)
 

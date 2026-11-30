@@ -1,6 +1,6 @@
 # C5 — Mission confiée à l'équipage
 
-- Statut : validé par JF (logique ; sources non vérifiées)
+- Statut : validé par JF (logique ; sources non vérifiées) ; conservé avec la fixture ramenée à une station par `docs/decisions/2026-11-30-revue-des-cas-usage.md` : la planète et les deux zones réseau sortent du cas, le reste fait foi
 - Date : 2026-11-20
 - Porte visée : G3 (feuille de route, phase 3, avec C2 et C3 ; décision `2026-11-20-arbitrages-cas-usage.md`, §5)
 - Exigences éprouvées : A1, A2, A3, A6, A7, A8, A9, A11, A12 ; variante A13 ; budget B2 pour les PNJ exécutants ; variante B6 (arbitre, réservé)

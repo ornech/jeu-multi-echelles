@@ -129,7 +129,7 @@ Aucun fichier nouveau (JF, 2026-11-27) :
 
 ## Validation
 
-Aucun cas historique rattaché à ce stade ; aucun motif à reproduire. Le cas `specs/cas-usage/C10-crise-sans-joueur.md` (exode, variante V10) emploiera cette règle.
+Aucun cas historique rattaché à ce stade ; aucun motif à reproduire. Aucun cas d'usage conservé n'emploie encore cette règle.
 
 ## Décisions du joueur
 

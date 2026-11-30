@@ -1,6 +1,6 @@
 # C11 — Capitaine en prison
 
-- Statut : retenu comme cas de conception (à valider à l'approche de sa porte)
+- Statut : retenu comme cas de conception (à valider à l'approche de sa porte) ; réduit au transfert du journal de bord et au changement de personnage par `docs/decisions/2026-11-30-revue-des-cas-usage.md` : la justice (mandat, procès, peine, prison, évasion) est hors du cas ; texte à réécrire à l'approche de G5
 - Date : 2026-11-20
 - Porte proposée (non inscrite dans la feuille de route) : G5 (jeu à plusieurs, déconnexion, rattachement compte–personnage) ; la part sans joueur (variante V1) peut être rejouée dès G3
 - Exigences éprouvées : A1, A2, A3, A6, A7, A8, A11, A12, A13, A15 ; B2 pour les PNJ exécutants

@@ -80,7 +80,7 @@ Décision de JF du 2026-11-21 (D2 de `docs/decisions/2026-11-21-hasard-ordre-et-
 - Plusieurs tirages du même type dans le même tick pour la même entité : la clé est identique ; la valeur du i-ième tirage est f(clé, i), l'indice étant un argument explicite et non un champ de clé (Q2, fermée par décision de JF du 2026-11-21).
 - Ordre de traitement d'une région à une seule entité active, ou sans entité active ; égalité de deux clés « ordre-tick ».
 - Valeur de champ égale à la borne (2^largeur − 1) acceptée, à 2^largeur refusée.
-- Entité qui change de bulle dans la même région pendant un tick (C9, E8 : changement de propriété).
+- Entité qui change de bulle dans la même région pendant un tick (changement de propriété).
 - Bulle fermée dont l'identifiant pourrait être réutilisé (voir TL-I2 dans `identifiant-de-bulle.md`).
 
 ## 7. Questions ouvertes

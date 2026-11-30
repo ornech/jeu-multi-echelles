@@ -25,7 +25,7 @@ flowchart LR
 
 - **Les décisions impossibles à corriger plus tard d'abord.** Le noyau déterministe, le journal de faits et les invariants précèdent tout contenu de jeu.
 - **Chaque phase se termine par quelque chose de démontrable** : un test qui passe, une simulation qui tourne, un scénario rejoué.
-- **Les onze cas d'usage (C1 à C11) sont les jalons fonctionnels.** Ils deviennent jouables l'un après l'autre, d'abord sans interface.
+- **Les huit cas d'usage (C1, C2, C4, C5, C6, C7, C8 et C11) sont les jalons fonctionnels.** Ils deviennent jouables l'un après l'autre, d'abord sans interface. La revue du 2026-11-30 a supprimé C3, C9, C10 et C12 et réduit C5, C6 et C11 (`docs/decisions/2026-11-30-revue-des-cas-usage.md`).
 - **Pas de dates tant que la vélocité n'est pas mesurée.** Le rythme réel (temps disponible, efficacité de l'agent IA) se mesure sur la phase 1 ; les estimations des phases suivantes viendront après.
 - **Si une phase s'étire, on réduit son périmètre, jamais les critères de sa porte.**
 - **Le jeu massif et les mécanismes de catégorie B viennent en dernier.** L'architecture leur réserve la place dès le départ.
@@ -103,13 +103,13 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Client du squelette : aide et arguments (dette) | Au vrai client (phase 5) | Aide et erreurs d'arguments traduites, sans texte anglais de clap (JF, 2026-11-22) | `specs/noyau/client-commandes.md` |
 | Client du squelette : dossier par défaut (dette) | Au vrai client (phase 5) | Dossier par défaut pour la clé et le certificat (0700 pour le dossier, 0600 pour les fichiers) (JF, 2026-11-22) | `specs/noyau/squelette-protocole.md` §8 |
 | Paramètre `base` | À l'ouverture du sujet | Question ouverte : `base` (départ et arrivée) devient-il une entité lieu ? | `specs/noyau/catalogue-du-monde.md` |
-| Positions orbitales et navigation (JF, 2026-11-27) | Au premier besoin d'une position par le moteur, et au plus tard avec le module de navigation ; déclencheur atteint le 2026-11-28 : durée des trajets du transport | (a) calcul déterministe des positions (C12, Q3) ; (b) format des orbites transmises au noyau par des faits de définition ; (c) autres questions ouvertes de C12 | `2026-11-27-positions-au-temps-zero.md` |
+| Positions orbitales et navigation (JF, 2026-11-27) | Au premier besoin d'une position par le moteur, et au plus tard avec le module de navigation ; déclencheur atteint le 2026-11-28 : durée des trajets du transport | (a) calcul déterministe des positions ; (b) format des orbites transmises au noyau par des faits de définition ; (c) portée des objets mobiles, modèle de propagation, densité des rencontres, transfert entre régions, éphémérides (questions du cas C12 supprimé, texte dans l'historique Git) | `2026-11-27-positions-au-temps-zero.md` |
 | Application par la force : à contrôler (JF, 2026-11-27) | À la première règle d'interdiction, de contrebande, de douane perçue ou de patrouille, et au plus tard avec C7 (porte G3) | Règle à contrôler : un décret ne bloque rien à lui seul ; seule une force présente arrête des marchandises, au risque de ceux qui tentent de passer ; chacun décide selon ce qu'il croit de cette force. Restent à préciser : ce qui compte comme force, l'effet d'un texte sans force (obéissance volontaire, bluff), repérage et issue d'une tentative, remplacement de la part contournée fixe (DD-M3) | aucune : pas encore décidée |
 | Démographie : sources (JF, 2026-11-27) | Avant de compter la règle pour une porte | Lire les textes de `sobotka2011recession` et `preston2001demography`, relever les pages, confirmer le rattrapage après la crise ; la règle reste SOURCE À VÉRIFIER jusque-là (`specs/regles/demographie.md`) ; surmortalité à zéro jusqu'à la règle d'émeute | `2026-11-27-demographie-remplace-la-migration.md` |
 | Remigration (JF, 2026-11-27) | Avec les décisions des organisations | L'organisation dirigeante fait venir massivement des habitants pour remettre une station en route ; restent à préciser : qui décide, à quel coût, d'où viennent les arrivants | `2026-11-27-demographie-remplace-la-migration.md` |
 | Conduite générale d'une station (JF, 2026-11-28) | Quand les productions fixes ne suffisent plus : surplus ou pénurie durables observés sur les courbes, ou troisième lieu | Garder sa réserve, produire pour son besoin et les commandes payables, compter les commandes et le coût de production dans le prix, affecter la capacité au bien le plus rentable, avoir des recettes : coût de production, commandes, règle de production, recettes, connaissances des prix distants | aucune : pas encore décidée |
 | Troisième lieu : Comptoir de Stickney (JF, 2026-11-28) | Quand un porteur doit servir plus de deux lieux | Rôle de la station sur Phobos, qui ne cultive rien ; choix d'une route par le porteur | `2026-11-28-colonie-agricole-et-metaux.md` |
-| Revue des cas d'usage (JF, 2026-11-27) | Date à fixer par JF ; à faire avant tout travail visant un cas de la porte G3 (proposition de Claude) | JF n'est pas satisfait des cas d'usage de `specs/cas-usage/` : les passer en revue un à un ; les critères des portes qui les citent restent inchangés tant qu'aucune décision ne les modifie | aucune : pas encore décidée |
+| Revue des cas d'usage (JF, 2026-11-27) | Faite le 2026-11-30 : `docs/decisions/2026-11-30-revue-des-cas-usage.md` | Restent ouverts : un cas de remplacement pour le monde autonome (C10 supprimé), un pour les flottes (C9 supprimé), et la réécriture des textes réduits de C5, C6 et C11 à l'approche de leur porte | `2026-11-30-revue-des-cas-usage.md` |
 
 ### Client Godot : sujets écartés du premier incrément des panneaux (JF, 2026-11-27)
 
@@ -171,7 +171,7 @@ Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technolog
 - **Objectif** : rendre possibles l'enquête, le secret et le blanchiment.
 - **Livrables** : graphes d'assertions par organisation ; propagation de l'information ; provenance des valeurs (y compris les mécanismes de conservation reportés de la phase 1 : affaires, arrondi, regroupement, étiquettes, obligations, affichage décimal ; ils exigent d'abord une règle économique sourcée) ; les dix primitives d'action ; générateur de fiches de lieux et schéma des fiches ; cohortes statistiques et lots Monte-Carlo (reportés de la phase 2).
 - **Exigences couvertes** : A3, A5, A7 (reportées de la phase 2), A8, A9, A10, A11, A13, A14.
-- **Porte G3** : C2 (argent du braquage), C3 (grève financée) et C5 (mission confiée à l'équipage) passent comme scénarios rejoués en lot, sans interface. C6, C7 et C10 passent aussi à cette porte, dans les mêmes conditions.
+- **Porte G3** : C2 (argent du braquage), C5 (mission confiée à l'équipage, fixture ramenée à une station), C6 (réduit à la décision de partir) et C7 (embargo) passent comme scénarios rejoués en lot, sans interface.
 
 ### Phase 4 — Tactique et synchronisation
 
@@ -179,7 +179,6 @@ Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technolog
 - **Livrables** : bulles tactiques ; propriété des entités ; lookahead ; intégration des faits de fin de bulle.
 - **Porte G4** :
   - C1 (raid sur l'avant-poste) passe ;
-  - C9 passe ;
   - une bulle ne modifie jamais une entité qu'elle ne possède pas ;
   - le rejeu reste déterministe.
 
@@ -189,8 +188,8 @@ Le choix entre 2D en couches et 3D orthographique reste à la ligne « Technolog
 - **Livrables** : serveur faisant autorité ; client minimal sous Godot 4 (GDScript), rendu 2D ou 3D orthographique choisi par prototypes ; perception des conséquences (rumeurs, nouvelles) ; un vaisseau, une station, deux factions.
 - **Exigences couvertes** : A12 (client) ; B4 si les performances l'exigent.
 - **Porte G5** :
-  - C1 à C5 sont jouables de bout en bout par quelques joueurs, C4 (enquêter sur son propre raid) et C5 (mission confiée à l'équipage) compris ;
-  - C8 et C11 sont jouables de bout en bout ;
+  - C1, C2, C4 (enquêter sur son propre raid) et C5 sont jouables de bout en bout par quelques joueurs ;
+  - C8 et C11 (réduit au transfert du journal de bord) sont jouables de bout en bout ;
   - les retours d'une session de test sont consignés.
 
 ### Phase 6 — Extension
