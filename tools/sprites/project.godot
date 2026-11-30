@@ -1,0 +1,14 @@
+; Offline sprite renderer for the vessel interior. Not part of the client.
+; Run: godot --path tools/sprites --script res://render.gd -- --pack <glb dir> --out <png dir>
+config_version=5
+
+[application]
+
+config/name="Sillage sprites"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0, 0, 0, 0)

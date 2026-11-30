@@ -273,5 +273,20 @@ msgstr "Place libre"
 msgid "interior.where"
 msgstr "Lieu : {piece}"
 
+msgid "interior.screen_waiting"
+msgstr "Écran en attente de contenu."
+
+msgid "screen.cargo"
+msgstr "Soute"
+
+msgid "screen.communications"
+msgstr "Communications"
+
 msgid "screen.data"
 msgstr "Données"
+
+msgid "screen.navigation"
+msgstr "Navigation"
+
+msgid "screen.propulsion"
+msgstr "Propulsion"

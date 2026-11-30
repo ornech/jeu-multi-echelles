@@ -11,6 +11,7 @@ const Texts := preload("res://scripts/texts.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const VesselPanel := preload("res://panels/vessel_panel.gd")
+const VesselPlan := preload("res://panels/vessel_plan.gd")
 const AddedPanel := preload("res://tests/added_panel.gd")
 
 const TESTS := [
@@ -18,6 +19,8 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_interior_pieces",
 	"test_interior_posts", "test_generated_deck", "test_plan_variants", "test_plan_refusals",
 	"test_plan_from_view", "test_walls", "test_no_writes", "test_same_model",
+	"test_projection", "test_camera", "test_deck_sprites", "test_asset_provenance",
+	"test_first_increment",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -64,14 +67,8 @@ func test_examples() -> bool:
 		]],
 		"logbook_empty.json": [LogbookPanel, ["Le journal est vide."]],
 		"position.json": [PositionPanel, ["Vous êtes à Halte d'exemple."]],
-		"vessel.json": [VesselPanel, [
-			"Soute", "Infirmerie", "Place libre", "Place libre", "Passerelle", "Coursive",
-			"Carré", "Énergie", "Propulsion", "Quartiers", "Lieu : Passerelle",
-		]],
-		"vessel_belt_shuttle.json": [VesselPanel, [
-			"Place libre", "Passerelle", "Coursive", "Évacuation de chaleur", "Support de vie",
-			"Carré", "Navigation", "Énergie", "Propulsion", "Quartiers", "Lieu : Passerelle",
-		]],
+		"vessel.json": [VesselPanel, ["Lieu : Passerelle"]],
+		"vessel_belt_shuttle.json": [VesselPanel, ["Lieu : Passerelle"]],
 	}
 	var names := expected.keys()
 	names.sort()
@@ -342,7 +339,7 @@ esac
 	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
 			"vessel: %s" % [main.host.refusal])
 	expect(_shown(main.host) == [
-		"Passerelle", "Coursive", "Lieu : Passerelle",
+		"Lieu : Passerelle",
 	], "vessel shows %s" % [_shown(main.host)])
 	main.free()
 
@@ -409,18 +406,23 @@ func test_interior_pieces() -> bool:
 		var expected: Dictionary = view.plan.pieces[index]
 		expect(piece.piece == expected.piece and piece.kind == expected.kind
 				and piece.rect == expected.rect, "piece %d: %s" % [index, piece])
-	var names := _plan_labels(plan)
+	var names := []
+	for piece: Dictionary in view.plan.pieces:
+		names.append(plan.call("piece_name", piece.piece))
 	expect(names == [
 		"Soute", "Infirmerie", "Place libre", "Place libre", "Passerelle", "Coursive",
 		"Carré", "Énergie", "Propulsion", "Quartiers",
 	], "names: %s" % [names])
 	expect(not names.has("Sécurité"), "a system room the view does not give appears")
+	expect(_plan_labels(plan).is_empty(), "a name is painted on the floor: %s"
+			% [_plan_labels(plan)])
 	host.free()
 	return true
 
 
-# IT-T02: the bridge post opens DATA; a module place whose screen the view declares carries a post
-# that does not open; an empty place has no post.
+# IT-T02 (specs/noyau/interieur-du-vaisseau.md, section 5) and IT-T16: the bridge post opens
+# DATA; a module place whose screen the view declares opens that screen, with no invented value;
+# an empty place has no post.
 func test_interior_posts() -> bool:
 	var host := _new_host()
 	var view := _example("vessel.json")
@@ -430,17 +432,21 @@ func test_interior_posts() -> bool:
 	expect(_post_pieces(posts) == ["bridge", "bay_1"], "post pieces: %s" % [_post_pieces(posts)])
 	var panel: Node = host.panel
 	panel.call("interact")
-	expect(panel.get("data_open") == true, "the bridge post does not open DATA")
+	expect(panel.get("screen_open") == true and panel.get("screen_id") == "data",
+			"the bridge post does not open DATA")
 	expect(_shown(host).front() == "Données", "DATA shows %s" % [_shown(host)])
 	panel.call("interact")
-	expect(panel.get("data_open") == false, "DATA does not close")
+	expect(panel.get("screen_open") == false, "DATA does not close")
 	expect(_walk_to(plan, [
 		Vector2(8.5, 9), Vector2(45, 9), Vector2(45, 7.5), Vector2(46.5, 7.5),
 		Vector2(49, 4.5),
 	]), "the character cannot reach the hold: %s" % plan.get("player"))
 	expect(plan.get("player_piece") == "bay_1", "the character is in %s" % plan.get("player_piece"))
 	panel.call("interact")
-	expect(panel.get("data_open") == false, "a module post opens")
+	expect(panel.get("screen_open") == true and panel.get("screen_id") == "cargo",
+			"the hold post does not open the cargo screen")
+	expect(_shown(host) == ["Soute", "Écran en attente de contenu."],
+			"the cargo screen shows %s" % [_shown(host)])
 	host.free()
 	return true
 
@@ -455,18 +461,22 @@ func test_generated_deck() -> bool:
 	var plan := _vessel_plan(host)
 	expect(plan.call("pieces_geometry").size() == 10, "drawn %d pieces"
 			% plan.call("pieces_geometry").size())
-	expect(_plan_labels(plan) == [
+	var names := []
+	for piece: Dictionary in view.plan.pieces:
+		names.append(plan.call("piece_name", piece.piece))
+	expect(names == [
 		"Place libre", "Passerelle", "Coursive", "Évacuation de chaleur", "Support de vie",
 		"Carré", "Navigation", "Énergie", "Propulsion", "Quartiers",
-	], "names: %s" % [_plan_labels(plan)])
+	], "names: %s" % [names])
 	var panel: Node = host.panel
 	panel.call("interact")
-	expect(panel.get("data_open") == true, "the bridge post does not open DATA")
+	expect(panel.get("screen_open") == true and panel.get("screen_id") == "data",
+			"the bridge post does not open DATA")
 	expect(_shown(host).any(func(line: String) -> bool:
 			return line.contains("Navette de ceinture")),
 			"DATA does not name the class: %s" % [_shown(host)])
 	panel.call("interact")
-	expect(panel.get("data_open") == false, "DATA does not close")
+	expect(panel.get("screen_open") == false, "DATA does not close")
 	# The visit: each room and the empty bay, through the corridor and its door.
 	expect(_walk_to(plan, [
 		Vector2(11, 9), Vector2(11, 14),
@@ -607,12 +617,161 @@ func test_same_model() -> bool:
 	if holds.size() == 2:
 		expect(holds[0].piece == "bay_1" and holds[1].piece == "bay_3",
 				"hold posts: %s" % [holds])
-	var labels := _plan_labels(_vessel_plan(host))
-	expect(labels.count("Soute") == 2, "labels: %s" % [labels])
+	var plan := _vessel_plan(host)
+	expect(plan.call("piece_name", "bay_1") == "Soute"
+			and plan.call("piece_name", "bay_3") == "Soute", "the two holds are not named")
 	for label: String in _shown(host):
 		expect(not label.contains("×"), "a quantity is shown: %s" % label)
 	host.free()
 	return true
+
+
+# IT-T12 (specs/noyau/interieur-du-vaisseau.md, section 5): the projection is the one of the
+# section, and the character sprite is anchored on the projected character.
+func test_projection() -> bool:
+	var host := _new_host()
+	host.show_view(_example("vessel.json"))
+	var plan := _vessel_plan(host)
+	var p00: Vector2 = plan.call("project", Vector2(0, 0))
+	var p20: Vector2 = plan.call("project", Vector2(2, 0))
+	var p22: Vector2 = plan.call("project", Vector2(2, 2))
+	var p02: Vector2 = plan.call("project", Vector2(0, 2))
+	var width: float = p20.x - p02.x
+	var height: float = p22.y - p00.y
+	expect(width > 0.0 and is_equal_approx(width / height, 2.0),
+			"a 2 m tile is not a 2:1 diamond: %s x %s" % [width, height])
+	var character: Sprite2D = plan.get("_character")
+	var projected: Vector2 = plan.call("project", plan.get("player"))
+	var anchor: Vector2 = character.position + VesselPlan.ANCHOR_PX
+	expect(anchor.is_equal_approx(projected * VesselPlan.PX_PER_UNIT),
+			"the character anchor is %s, the projection %s"
+			% [anchor, projected * VesselPlan.PX_PER_UNIT])
+	host.free()
+	return true
+
+
+# IT-T13 (section 5): after a walk, the camera follows the character, keeps it in the visible
+# area, and the zoom stays inside its bounds.
+func test_camera() -> bool:
+	var host := _new_host()
+	host.size = Vector2(800, 600)
+	host.show_view(_example("vessel.json"))
+	await process_frame
+	var plan := _vessel_plan(host)
+	var start: Vector2 = plan.get("camera_center")
+	plan.call("walk", Vector2(3, 0))
+	var target: Vector2 = plan.call("project", plan.get("player"))
+	for i in 5:
+		plan.call("_follow", 0.5)
+	var center: Vector2 = plan.get("camera_center")
+	expect(center.distance_to(start) > 0.5, "the camera does not follow: %s" % center)
+	expect(center.distance_to(target) < 0.2, "the camera lags at %s, target %s"
+			% [center, target])
+	var screen: Vector2 = plan.size * 0.5 + (target - center) * float(plan.get("zoom"))
+	expect(Rect2(Vector2.ZERO, plan.size).has_point(screen),
+			"the character leaves the view at %s" % screen)
+	plan.call("set_zoom", 1000.0)
+	expect(plan.get("zoom") == VesselPlan.ZOOM_MAX, "zoom above its bound: %s" % plan.get("zoom"))
+	plan.call("set_zoom", 1.0)
+	expect(plan.get("zoom") == VesselPlan.ZOOM_MIN, "zoom below its bound: %s" % plan.get("zoom"))
+	host.free()
+	return true
+
+
+# IT-T11, IT-T14 (section 5): the deck is tiled to the piece edges, far walls and the hull are
+# there, door panels and posts are drawn, and no 3D model is loaded at run time (IT-I7).
+func test_deck_sprites() -> bool:
+	var host := _new_host()
+	var view := _example("vessel.json")
+	host.show_view(view)
+	var plan := _vessel_plan(host)
+	expect(plan.call("assets_ready"), "a sprite of the deck is missing")
+	expect(plan.call("floor_tiles", "bridge") == 9, "bridge tiles: %s"
+			% plan.call("floor_tiles", "bridge"))
+	expect(plan.call("floor_tiles", "corridor") == 57, "corridor tiles: %s"
+			% plan.call("floor_tiles", "corridor"))
+	expect(plan.call("sprite_count", "wall_x_2m") > 0, "no north wall")
+	expect(plan.call("sprite_count", "wall_z_2m") > 0, "no west wall")
+	expect(plan.call("sprite_count", "trim_x_2m") + plan.call("sprite_count", "trim_x_1m") > 0,
+			"no low south edge")
+	expect(plan.call("sprite_count", "hull_floor_2m") > 0, "no hull floor")
+	expect(plan.call("sprite_count", "hull_wall_z_2m") > 0, "no hull wall")
+	expect(plan.call("hull_visible"), "the hull is not drawn")
+	var doors := 0
+	for name: String in ["door_x_1m", "door_x_2m", "door_z_1m", "door_z_2m"]:
+		doors += plan.call("sprite_count", name)
+	expect(doors == view.plan.doors.size(), "%d door panels for %d doors"
+			% [doors, view.plan.doors.size()])
+	expect(plan.call("sprite_count", "console") == plan.get("posts").size(),
+			"the posts do not all carry a console")
+	var models := []
+	_scan("res://", [".glb", ".gltf"], models)
+	expect(models.is_empty(), "a 3D model is in the client: %s" % [models])
+	for path: String in ["res://panels/vessel_panel.gd", "res://panels/vessel_plan.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		expect(not source.contains("GLTF") and not source.contains("Camera3D")
+				and not source.contains("MeshInstance3D"), "%s loads a 3D scene" % path)
+	host.free()
+	return true
+
+
+# IT-T15 (section 5, IT-I10): the provenance names the author, the licence, the source and the
+# verification status, and lists every sprite.
+func test_asset_provenance() -> bool:
+	var text := FileAccess.get_file_as_string("res://assets/deck/PROVENANCE.md")
+	expect(text.contains("Quaternius"), "the provenance does not name the author")
+	expect(text.contains("CC0 1.0"), "the provenance does not name the licence")
+	expect(text.contains("https://quaternius.com/packs/ultimatemodularscifi.html"),
+			"the provenance does not name the source")
+	expect(text.contains("a-verifier"), "the provenance does not give the status")
+	var pngs := []
+	_scan("res://assets/deck", [".png"], pngs)
+	expect(pngs.size() >= 33, "%d sprite(s)" % pngs.size())
+	for path: String in pngs:
+		var base := path.get_file()
+		expect(text.contains(base), "%s is not listed in PROVENANCE.md" % base)
+	return true
+
+
+# IT-T14 (section 5): the first increment dresses the bridge and the corridor; the other rooms
+# are tiled and closed, with their post when a screen is declared.
+func test_first_increment() -> bool:
+	var host := _new_host()
+	var view := _example("vessel.json")
+	host.show_view(view)
+	var plan := _vessel_plan(host)
+	expect(plan.call("furnished") == ["bridge", "corridor"], "furnished: %s"
+			% [plan.call("furnished")])
+	var posts: Array = plan.get("posts")
+	expect(_post_pieces(posts) == ["bridge", "bay_1"], "post pieces: %s" % [_post_pieces(posts)])
+	for piece: Dictionary in view.plan.pieces:
+		expect(plan.call("floor_tiles", piece.piece) > 0,
+				"piece %s has no floor" % piece.piece)
+	expect(plan.call("sprite_count", "console") == 2, "consoles: %d"
+			% plan.call("sprite_count", "console"))
+	host.free()
+	return true
+
+
+## Every file under `path` ending with one of `suffixes`, hidden folders left out.
+func _scan(path: String, suffixes: Array, found: Array) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if not name.begins_with("."):
+			var full := path.path_join(name)
+			if dir.current_is_dir():
+				_scan(full, suffixes, found)
+			else:
+				for suffix: String in suffixes:
+					if name.ends_with(suffix):
+						found.append(full)
+						break
+		name = dir.get_next()
+	dir.list_dir_end()
 
 
 ## The plan the vessel panel holds.

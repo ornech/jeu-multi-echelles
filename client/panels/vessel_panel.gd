@@ -1,7 +1,8 @@
 extends "res://scripts/view_panel.gd"
-## Panel of the view `vessel`: the deck of the character's vessel seen from above
-## (specs/noyau/interieur-du-vaisseau.md). The bridge post opens the DATA screen, which shows the
-## sheet of the vessel line by line; no other screen opens.
+## Panel of the view `vessel`: the deck of the character's vessel in three-quarter view
+## (specs/noyau/interieur-du-vaisseau.md). The bridge post opens DATA, which shows the sheet of the
+## vessel line by line. Every declared screen opens full screen: DATA shows the sheet, the others
+## show their name and a waiting mention, never an invented value (TQ6, IT-I8).
 
 const VesselPlan := preload("res://panels/vessel_plan.gd")
 
@@ -11,12 +12,13 @@ const KINDS := [
 ]
 
 var plan: VesselPlan
-## Whether the DATA screen is open.
-var data_open := false
+## Whether a screen is open, and which one.
+var screen_open := false
+var screen_id := ""
 
 var _stage: Control
 var _where: Label
-var _data: ScrollContainer
+var _screen: ScrollContainer
 var _sheet: Dictionary
 var _texts: Texts
 
@@ -48,10 +50,12 @@ func display(view: Dictionary, texts: Texts) -> void:
 
 ## Opens the screen of the post the character stands at, or closes the open one.
 func interact() -> void:
-	if data_open:
-		_close_data()
-	elif plan.interact_screen() == "data":
-		_open_data()
+	if screen_open:
+		_close_screen()
+		return
+	var post := plan.post_here()
+	if not post.is_empty():
+		_open_screen(post)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -74,7 +78,10 @@ func _build() -> void:
 	plan.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	plan.moved.connect(_on_moved)
 	_where = Label.new()
-	_where.position = Vector2(10, 8)
+	_where.position = Vector2(12, 10)
+	_where.z_index = 100
+	_where.add_theme_color_override("font_color", Color("c8d2dd"))
+	_where.add_theme_font_size_override("font_size", 14)
 	_stage.add_child(_where)
 
 
@@ -88,18 +95,26 @@ func _update_where() -> void:
 	})
 
 
-func _open_data() -> void:
-	data_open = true
+func _open_screen(post: Dictionary) -> void:
+	screen_open = true
+	screen_id = post.screen
 	plan.visible = false
 	_where.visible = false
-	_data = ScrollContainer.new()
-	_data.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_data.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_stage.add_child(_data)
+	_screen = ScrollContainer.new()
+	_screen.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stage.add_child(_screen)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_data.add_child(box)
-	_line(box, _texts.text("screen.data"))
+	_screen.add_child(box)
+	_line(box, _texts.text(post.designation))
+	if post.screen == "data":
+		_data_lines(box)
+	else:
+		_line(box, _texts.text("interior.screen_waiting"))
+
+
+func _data_lines(box: Node) -> void:
 	_line(box, _texts.text("view.vessel", {
 		"name": _sheet.name,
 		"class": _texts.text(_sheet.class_designation),
@@ -118,10 +133,13 @@ func _open_data() -> void:
 		_line(box, _counted(module.designation, module.count))
 
 
-func _close_data() -> void:
-	data_open = false
-	_data.queue_free()
-	_data = null
+func _close_screen() -> void:
+	screen_open = false
+	screen_id = ""
+	if _screen != null:
+		_stage.remove_child(_screen)
+		_screen.queue_free()
+		_screen = null
 	plan.visible = true
 	_where.visible = true
 

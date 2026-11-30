@@ -1,7 +1,7 @@
 # Décision : la vue de dessus remplace la coupe pour l'intérieur d'un vaisseau
 
 - **Date** : 2026-11-29
-- **Statut** : acceptée (JF, 2026-11-29), déclencheur fixé par `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md`
+- **Statut** : acceptée (JF, 2026-11-29), modifiée par `docs/decisions/2026-11-30-vue-trois-quarts-du-vaisseau.md` (VD1 seulement) ; déclencheur fixé par `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md`
 - **Modifie** : `2026-11-20-interface-visualisation.md`, §1 seulement, à l'acceptation ; `docs/experience-joueur.md`, statut de la question 3.1, à l'acceptation
 - **Concerne** : `2026-11-26-client-godot.md` (C3 : une nouvelle vue exige une décision de JF) ; `2026-11-20-frontiere-client.md` §2 (décor assemblé à partir des données) ; `2026-11-29-mfd-et-installations-de-bord.md` (IB4, IB5 : une installation se consulte sur place) ; `2026-11-29-vue-du-vaisseau.md` (autre vue, écran DATA)
 - **Origine** : message de JF du 2026-11-29 (vue du dessus, décor immersif, sans 3D de haut vol) et réponses aux questions fermées du même jour : intérieur vu de dessus ; 2D en couches ; recette d'apparence côté client ; assets CC0 avec provenance ; la vue de dessus remplace la coupe

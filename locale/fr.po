@@ -486,5 +486,8 @@ msgstr "Place libre"
 msgid "interior.where"
 msgstr "Lieu : {piece}"
 
+msgid "interior.screen_waiting"
+msgstr "Écran en attente de contenu."
+
 msgid "screen.data"
 msgstr "Données"
