@@ -1,7 +1,7 @@
 # Décision : une vue du vaisseau, servie au client Godot par le serveur
 
 - **Date** : 2026-11-29
-- **Statut** : acceptée (JF, 2026-11-29, question fermée)
+- **Statut** : acceptée (JF, 2026-11-29, question fermée), modifiée par `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (VV1 et VV2 : le plan de dessus remplace la fiche à l'écran ; le texte daté n'est pas réécrit)
 - **Modifie** : `2026-11-29-mfd-de-base.md` (question ouverte « DATA : liste des données affichées »)
 - **Concerne** : `2026-11-26-client-godot.md` (C3 : une nouvelle vue exige une décision de JF), `2026-11-29-connexion-du-client-godot.md` (CG1 à CG6), `specs/noyau/vue-du-vaisseau.md` (nouvelle), `specs/noyau/client-connexion.md`, `docs/glossaire.md`, `crates/kernel`, `crates/protocol`, `crates/server`, `crates/client`, `client/`, `schemas/views/`, `locale/fr.po`, `client/locale/fr.po`
 - **Origine** : réponse de JF du 2026-11-29 à une question fermée (« Quel écran construire ? » : fiche du vaisseau, écran DATA) ; mission de JF de rendre vérifiable de bout en bout la chaîne « fiche JSON → noyau → serveur → écran Godot »

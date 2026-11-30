@@ -1,16 +1,16 @@
 # Composant : vue du vaisseau (écran DATA)
 
-- Statut : validée par Claude sur délégation de JF le 2026-11-29
+- Statut : validée par Claude sur délégation de JF le 2026-11-29 ; révisée le 2026-11-30 sous `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (champs `screens` et `plan`) et `specs/noyau/classes-et-prereglages.md` (section 3.4), révision à valider par JF
 - Date : 2026-11-29
 - Porte visée : hors porte G2, sous la dérogation de `docs/decisions/2026-11-26-client-godot.md` (C3), étendue à cette vue par `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée)
-- Décisions servies : `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée), `docs/decisions/2026-11-29-mfd-de-base.md` (proposée ; question ouverte DATA fermée par la première), `docs/decisions/2026-11-29-connexion-du-client-godot.md` (acceptée)
+- Décisions servies : `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée, modifiée), `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (acceptée), `docs/decisions/2026-11-29-mfd-de-base.md` (proposée ; question ouverte DATA fermée par la première), `docs/decisions/2026-11-29-connexion-du-client-godot.md` (acceptée)
 - Suppose : `specs/noyau/squelette-protocole.md` (section 6, vues), `specs/noyau/classes-et-prereglages.md` (section 3.7, valeurs d'un vaisseau), `specs/noyau/cargaison.md`, `specs/noyau/client-panneaux.md`, `specs/noyau/client-connexion.md`
 
 ## 1. Objet
 
-Une troisième vue, `vessel`, montre la **fiche du vaisseau** du personnage : l'écran DATA de la décision des MFD. Elle traverse toute la chaîne : les fiches du catalogue entrent dans le journal comme faits de définition, le noyau calcule la vue à chaque lecture, le serveur la sert, l'agent de vues la transmet en une ligne et le panneau l'affiche.
+Une troisième vue, `vessel`, alimente l'**écran du vaisseau** : d'une part la **fiche du vaisseau** du personnage, qui devient l'écran DATA consulté dans le plan, d'autre part les **écrans consultables** à bord, et le **plan du pont** de sa classe, que le client dessine. Elle traverse toute la chaîne : les fiches du catalogue entrent dans le journal comme faits de définition, le noyau calcule la vue à chaque lecture, le serveur la sert, l'agent de vues la transmet en une ligne et le panneau l'affiche.
 
-Hors périmètre : les autres MFD (NAV, PROP, COMM), l'accès par la passerelle, l'état perçu des composants, toute action depuis l'écran, l'actualisation automatique.
+Hors périmètre : le dessin du plan et son comportement (`specs/noyau/interieur-du-vaisseau.md`), le contenu des autres MFD (NAV, PROP, COMM, cargo), la présence réelle du personnage à bord, l'état perçu des composants, toute action depuis l'écran, l'actualisation automatique.
 
 ## 2. Exigences couvertes
 
@@ -49,10 +49,14 @@ Hors périmètre : les autres MFD (NAV, PROP, COMM), l'accès par la passerelle,
 | `properties` | liste | une entrée par propriété définie, par ordre d'identifiant de propriété (section 3.2) |
 | `categories` | liste | les catégories où le vaisseau a au moins un système embarqué, dans l'ordre des catégories de la classe ; chaque entrée porte `category` et `systems` |
 | `modules` | liste | une entrée par modèle de module à bord, par ordre d'identifiant de module ; chaque entrée porte `module`, `designation` et `count` |
+| `screens` | liste | une entrée par écran consultable, avec le lieu où il se consulte (section 3.2) |
+| `plan` | objet | le plan du pont de la classe, places de module remplies (section 3.2) |
 
-Entrée de `properties` : `{property, designation, unit, value}` et, quand la classe déclare une valeur, `class_value`. `value` est la valeur calculée du vaisseau (section 3.7 des classes). Entrée de `systems` : `{onboard_system, designation, count}`.
+Entrée de `properties` : `{property, designation, unit, value}` et, quand la classe déclare une valeur, `class_value`. `value` est la valeur calculée du vaisseau (section 3.7 des classes). Entrée de `systems` : `{onboard_system, designation, count}`. Entrée de `screens` : `{screen, designation, where}` ; `where` vaut `"bridge"` pour un écran de la passerelle, ou l'identifiant du module pour l'écran d'un module.
 
-Aucun champ n'est facultatif, hors `class_value`. Aucun autre champ n'est admis.
+`plan` : `{hull, pieces, doors}`. `hull` est `[longueur, largeur]`, le cadre du plan en mètres, repris du fait de la classe. Entrée de `pieces` : `{piece, kind, rect}` et, pour une place de module occupée, `module` ; pour une pièce de système, `category`. `rect` est `[x, y, largeur, hauteur]`. Entrée de `doors` : `{between, rect}` ; `between` nomme deux identifiants de pièce.
+
+Aucun champ n'est facultatif, hors `class_value` et, dans une pièce, `module` ou `category`. Aucun autre champ n'est admis.
 
 ### 3.2 Calculs
 
@@ -61,6 +65,8 @@ Le personnage est celui de la session. Sa place est celle de son fait de créati
 - **Propriétés** : pour chaque propriété définie par le catalogue, le noyau donne la désignation, l'unité, la valeur déclarée par la classe si elle existe et la valeur du vaisseau. Une propriété absente de la classe et de toutes ses parties est omise.
 - **Systèmes embarqués** : chaque composant installé est compté par modèle de système embarqué. La catégorie d'un modèle est celle de sa sorte dans la classe. Une catégorie sans système n'apparaît pas ; dans une catégorie, les modèles sont par ordre d'identifiant.
 - **Modules** : chaque module installé est compté par modèle ; les modèles sont par ordre d'identifiant.
+- **Écrans** : un système embarqué qui déclare un écran le fait consulter à la passerelle (IB1) ; un module qui déclare un écran le fait consulter à son emplacement (IB4, IB5). Un même écran déclaré par plusieurs systèmes ne donne qu'une entrée à la passerelle. Ordre : la passerelle d'abord, puis les modules par ordre d'identifiant ; dans un même lieu, par ordre de nom d'écran. Le nom d'écran et sa clé de libellé viennent du fait de définition ; l'écran DATA commun (MB4) n'en fait pas partie : le client l'ajoute.
+- **Plan** : le noyau reprend le plan de la classe. Une pièce de système dont la catégorie n'a aucun système à bord est retirée ; une porte dont une pièce est retirée l'est aussi. Les places de module sont remplies par les modules à bord, une unité par place, par ordre d'identifiant de module, dans les places par ordre d'identifiant de pièce (IJ5) ; une place non remplie reste dans le plan, sans `module`. Les pièces sont par ordre d'identifiant de pièce.
 
 Rien n'est écrit : la vue est recalculée à chaque lecture, jamais conservée (`classes-et-prereglages.md`, section 3.7).
 
@@ -86,7 +92,7 @@ Un refus remplace la vue ; aucune partie n'est affichée.
 
 | Id | Exigence | Test (une phrase) | Emplacement |
 | --- | --- | --- | --- |
-| VV-T01 | section 3.2 | Sur le monde de référence, l'Aube donne sa classe, quatre places de module, les six propriétés avec leurs valeurs (masse déclarée 15 000 kg, masse 60 000 kg, poussée 1 216 440 N, vitesse d'éjection 1 000 000 m/s, capacité 24 000 kg, quatre caissons, capacité d'un caisson 10 000 kg), ses systèmes par catégorie et ses modules. | `crates/world/tests/` |
+| VV-T01 | section 3.2 | Sur le monde de référence, l'Aube donne sa classe, quatre places de module, les six propriétés avec leurs valeurs (masse déclarée 15 000 kg, masse 60 000 kg, poussée 1 216 440 N, vitesse d'éjection 1 000 000 m/s, capacité 24 000 kg, quatre caissons, capacité d'un caisson 10 000 kg), ses systèmes par catégorie, ses modules et ses écrans : communications, navigation et propulsion à la passerelle, cargo à la soute ; son plan de 60 × 18 m avec ses pièces fixes, ses sept pièces de système à bord et ses quatre places de module, dont la première porte la soute et la deuxième l'infirmerie. | `crates/world/tests/` |
 | VV-T02 | section 3.3 | Un personnage sur une station reçoit `vessel.not_aboard`. | `crates/world/tests/` |
 | VV-T03 | `VV-I3` | La requête laisse l'empreinte d'état inchangée. | `crates/kernel/tests/` |
 | VV-T04 | section 3.1 | La requête `{"request":1,"view":"vessel"}` se lit ; un champ en trop est refusé. | `crates/protocol/tests/messages.rs` |
@@ -96,6 +102,9 @@ Un refus remplace la vue ; aucune partie n'est affichée.
 | VV-T08 | section 3.1 | Le panneau affiche l'exemple attendu et refuse toute vue non conforme, à chaque niveau. | `client/tests/run_tests.gd` |
 | VV-T09 | `VV-I5` | Chaque identifiant affiché par le panneau et l'agent est traduit dans `client/locale/fr.po`, avec la traduction de `locale/fr.po` (PN-I5). | `tests/tools/test_client_panels.py` |
 | VV-T10 | section 7 | Chaque catégorie de `data/catalogue/systemes.json` a sa clé `system_category.<id>` dans les deux catalogues. | `tests/tools/test_client_panels.py` |
+| VV-T11 | section 3.2 | Deux systèmes qui déclarent le même écran ne donnent qu'une entrée à la passerelle ; un module sans écran n'en ajoute aucune ; l'ordre est la passerelle, puis les modules par identifiant, et le nom d'écran dans un même lieu. | `crates/world/tests/` |
+| VV-T12 | section 3.2 | Le plan de l'Aube a le cadre de sa classe, toutes ses pièces fixes, une pièce par catégorie à bord et aucune pour les catégories sans système ; ses portes ne nomment que des pièces présentes. | `crates/world/tests/` |
+| VV-T13 | section 3.2 | Avec deux modules à bord, les deux premières places portent `hold` puis `infirmary` ; avec un module de plus, la troisième reçoit le suivant ; une place vide n'a pas de `module`. | `crates/world/tests/` |
 
 ## 6. Cas limites
 
@@ -107,6 +116,12 @@ Un refus remplace la vue ; aucune partie n'est affichée.
 | une catégorie de la classe sans système à bord | elle n'apparaît pas |
 | deux modules du même modèle | une entrée, `count` à deux |
 | vaisseau sans système ni module | listes vides, propriétés de la classe seule |
+| un système sans écran | il n'ajoute aucun écran |
+| deux systèmes qui déclarent le même écran | une seule entrée, à la passerelle |
+| un module sans écran | aucun écran ajouté |
+| une catégorie de la classe sans système à bord | sa pièce et ses portes sont retirées du plan |
+| aucune place de module | le plan garde ses pièces fixes et ses pièces de système |
+| autant de modules que de places | chaque place porte un module, aucune n'est vide |
 
 ## 7. Choix techniques (tranchés par Claude, signalés)
 
@@ -116,6 +131,9 @@ Un refus remplace la vue ; aucune partie n'est affichée.
 - L'identifiant du vaisseau traverse le protocole comme celui du lieu : ce n'est pas un fait, seulement un numéro d'entité (A15).
 - Le panneau affiche une ligne par propriété : la valeur déclarée par la classe quand elle existe, puis la valeur du vaisseau quand elle en diffère ou qu'aucune valeur de classe n'existe.
 - Termes ajoutés au glossaire : vue du vaisseau (`VesselView`).
+- Les écrans sont déjà dans les faits de définition (`vessel.system.defined`, `vessel.module.defined` ; `specs/noyau/classes-et-prereglages.md`, section 3.6) : le catalogue du noyau les conserve et la vue les rend. Aucun fait n'est ajouté.
+- Le plan entre dans le fait `vessel.class.defined`, qui le portait déjà en partie (places de module) ; le format des faits reste en version 1 et aucun convertisseur n'est écrit, les bases d'essai étant recréées (`classes-et-prereglages.md`, section 3.8).
+- Le remplissage des places et le retrait des pièces se calculent dans le noyau, pas dans le client : la vue est déjà dessinable telle quelle, et le panneau n'a aucune règle du monde.
 - Exemples : `client/examples/vessel.json` et une entrée de `tests/protocol_examples/examples.json`.
 
 ## 8. Questions ouvertes
