@@ -48,43 +48,402 @@
   },
   "plan": {
     "pieces": [
-      { "id": "bridge", "genre": "bridge", "rect": [2, 6, 6, 6] },
-      { "id": "corridor", "genre": "corridor", "rect": [8, 6, 38, 6] },
-      { "id": "quarters", "genre": "quarters", "rect": [8, 12, 8, 4] },
-      { "id": "mess", "genre": "mess", "rect": [8, 2, 8, 4] },
-      { "id": "propulsion", "genre": "system_room", "categorie": "propulsion", "rect": [16, 12, 6, 4] },
-      { "id": "power", "genre": "system_room", "categorie": "power", "rect": [22, 12, 6, 4] },
-      { "id": "heat_rejection", "genre": "system_room", "categorie": "heat_rejection", "rect": [28, 12, 6, 4] },
-      { "id": "life_support", "genre": "system_room", "categorie": "life_support", "rect": [34, 12, 6, 4] },
-      { "id": "structure_armor", "genre": "system_room", "categorie": "structure_armor", "rect": [40, 12, 6, 4] },
-      { "id": "sensors_comms", "genre": "system_room", "categorie": "sensors_comms", "rect": [16, 2, 6, 4] },
-      { "id": "navigation", "genre": "system_room", "categorie": "navigation", "rect": [22, 2, 6, 4] },
-      { "id": "cargo", "genre": "system_room", "categorie": "cargo", "rect": [28, 2, 6, 4] },
-      { "id": "medical", "genre": "system_room", "categorie": "medical", "rect": [34, 2, 6, 4] },
-      { "id": "security", "genre": "system_room", "categorie": "security", "rect": [40, 2, 6, 4] },
-      { "id": "bay_1", "genre": "module_bay", "rect": [46, 1, 7, 8] },
-      { "id": "bay_2", "genre": "module_bay", "rect": [46, 10, 7, 8] },
-      { "id": "bay_3", "genre": "module_bay", "rect": [53, 1, 7, 8] },
-      { "id": "bay_4", "genre": "module_bay", "rect": [53, 10, 7, 8] }
+      {
+        "id": "bridge",
+        "genre": "bridge",
+        "rect": [
+          2,
+          6,
+          6,
+          6
+        ]
+      },
+      {
+        "id": "corridor",
+        "genre": "corridor",
+        "rect": [
+          8,
+          6,
+          38,
+          6
+        ]
+      },
+      {
+        "id": "quarters",
+        "genre": "quarters",
+        "rect": [
+          8,
+          12,
+          8,
+          4
+        ]
+      },
+      {
+        "id": "mess",
+        "genre": "mess",
+        "rect": [
+          8,
+          2,
+          8,
+          4
+        ]
+      },
+      {
+        "id": "propulsion",
+        "genre": "system_room",
+        "categorie": "propulsion",
+        "rect": [
+          16,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "power",
+        "genre": "system_room",
+        "categorie": "power",
+        "rect": [
+          22,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "heat_rejection",
+        "genre": "system_room",
+        "categorie": "heat_rejection",
+        "rect": [
+          28,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "life_support",
+        "genre": "system_room",
+        "categorie": "life_support",
+        "rect": [
+          34,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "structure_armor",
+        "genre": "system_room",
+        "categorie": "structure_armor",
+        "rect": [
+          40,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "sensors_comms",
+        "genre": "system_room",
+        "categorie": "sensors_comms",
+        "rect": [
+          16,
+          2,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "navigation",
+        "genre": "system_room",
+        "categorie": "navigation",
+        "rect": [
+          22,
+          2,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "cargo",
+        "genre": "system_room",
+        "categorie": "cargo",
+        "rect": [
+          28,
+          2,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "medical",
+        "genre": "system_room",
+        "categorie": "medical",
+        "rect": [
+          34,
+          2,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "security",
+        "genre": "system_room",
+        "categorie": "security",
+        "rect": [
+          40,
+          2,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "bay_1",
+        "genre": "module_bay",
+        "rect": [
+          46,
+          1,
+          7,
+          8
+        ]
+      },
+      {
+        "id": "bay_2",
+        "genre": "module_bay",
+        "rect": [
+          46,
+          10,
+          7,
+          8
+        ]
+      },
+      {
+        "id": "bay_3",
+        "genre": "module_bay",
+        "rect": [
+          53,
+          1,
+          7,
+          8
+        ]
+      },
+      {
+        "id": "bay_4",
+        "genre": "module_bay",
+        "rect": [
+          53,
+          10,
+          7,
+          8
+        ]
+      }
     ],
     "portes": [
-      { "entre": ["bridge", "corridor"], "rect": [8, 8, 1, 2] },
-      { "entre": ["quarters", "corridor"], "rect": [10, 12, 2, 1] },
-      { "entre": ["mess", "corridor"], "rect": [10, 6, 2, 1] },
-      { "entre": ["propulsion", "corridor"], "rect": [18, 12, 2, 1] },
-      { "entre": ["power", "corridor"], "rect": [24, 12, 2, 1] },
-      { "entre": ["heat_rejection", "corridor"], "rect": [30, 12, 2, 1] },
-      { "entre": ["life_support", "corridor"], "rect": [36, 12, 2, 1] },
-      { "entre": ["structure_armor", "corridor"], "rect": [42, 12, 2, 1] },
-      { "entre": ["sensors_comms", "corridor"], "rect": [18, 6, 2, 1] },
-      { "entre": ["navigation", "corridor"], "rect": [24, 6, 2, 1] },
-      { "entre": ["cargo", "corridor"], "rect": [30, 6, 2, 1] },
-      { "entre": ["medical", "corridor"], "rect": [36, 6, 2, 1] },
-      { "entre": ["security", "corridor"], "rect": [42, 6, 2, 1] },
-      { "entre": ["bay_1", "corridor"], "rect": [46, 7, 1, 1] },
-      { "entre": ["bay_2", "corridor"], "rect": [46, 10, 1, 1] },
-      { "entre": ["bay_1", "bay_3"], "rect": [53, 4, 1, 2] },
-      { "entre": ["bay_2", "bay_4"], "rect": [53, 13, 1, 2] }
+      {
+        "entre": [
+          "bridge",
+          "corridor"
+        ],
+        "rect": [
+          8,
+          8,
+          1,
+          2
+        ]
+      },
+      {
+        "entre": [
+          "quarters",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "mess",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "propulsion",
+          "corridor"
+        ],
+        "rect": [
+          18,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "power",
+          "corridor"
+        ],
+        "rect": [
+          24,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "heat_rejection",
+          "corridor"
+        ],
+        "rect": [
+          30,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "life_support",
+          "corridor"
+        ],
+        "rect": [
+          36,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "structure_armor",
+          "corridor"
+        ],
+        "rect": [
+          42,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "sensors_comms",
+          "corridor"
+        ],
+        "rect": [
+          18,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "navigation",
+          "corridor"
+        ],
+        "rect": [
+          24,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "cargo",
+          "corridor"
+        ],
+        "rect": [
+          30,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "medical",
+          "corridor"
+        ],
+        "rect": [
+          36,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "security",
+          "corridor"
+        ],
+        "rect": [
+          42,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "bay_1",
+          "corridor"
+        ],
+        "rect": [
+          46,
+          7,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "bay_2",
+          "corridor"
+        ],
+        "rect": [
+          46,
+          10,
+          1,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "bay_1",
+          "bay_3"
+        ],
+        "rect": [
+          53,
+          4,
+          1,
+          2
+        ]
+      },
+      {
+        "entre": [
+          "bay_2",
+          "bay_4"
+        ],
+        "rect": [
+          53,
+          13,
+          1,
+          2
+        ]
+      }
     ]
   }
 }
