@@ -1,6 +1,7 @@
 shader_type canvas_item;
 // Throwaway mock-up: what the windshield shows. Directions and angular sizes come from the flight
-// data; the surface patterns and the direction of the sunlight are decoration.
+// data; the surface patterns, the way Mars is turned and the direction of the sunlight are
+// decoration.
 
 uniform vec2 screen_size = vec2(1600.0, 900.0);
 uniform vec2 view_centre = vec2(800.0, 215.0);
@@ -15,6 +16,9 @@ uniform vec4 deimos = vec4(1.0, 0.0, 0.0, 0.0);
 // Distances in kilometres, to hide the farther body behind the nearer one.
 uniform vec3 distances = vec3(1.0e4, 1.0e4, 1.0e4);
 uniform vec3 sun = vec3(-0.62, 0.66, 0.42);
+// Equirectangular map of Mars, its pole taken square to the plane of the flight.
+uniform sampler2D mars_map : filter_linear_mipmap, repeat_enable;
+uniform bool mars_textured = false;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
@@ -82,7 +86,12 @@ vec4 body(vec3 ray, vec4 place, int kind) {
 	}
 	vec3 n = (ray * (b - sqrt(disc)) - place.xyz) / s;
 	vec3 colour;
-	if (kind == 0) {
+	if (kind == 0 && mars_textured) {
+		vec2 at = vec2(fract(0.5 + atan(n.y, n.x) / TAU), 0.5 - asin(clamp(n.z, -1.0, 1.0)) / PI);
+		// The level whose width matches the circumference shown on screen.
+		float level = max(0.0, log2(float(textureSize(mars_map, 0).x) / (TAU * s * focal)));
+		colour = textureLod(mars_map, at, level).rgb;
+	} else if (kind == 0) {
 		float broad = fbm(n * 2.3);
 		float fine = fbm(n * 11.0 + broad * 2.0);
 		colour = mix(vec3(0.47, 0.20, 0.09), vec3(0.80, 0.46, 0.24), smoothstep(0.30, 0.70, broad));

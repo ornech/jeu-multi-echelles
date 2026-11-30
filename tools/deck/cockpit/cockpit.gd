@@ -237,8 +237,31 @@ func _build_space() -> void:
 	_space.set_shader_parameter("screen_size", SIZE)
 	_space.set_shader_parameter("view_centre", VIEW_CENTRE)
 	_space.set_shader_parameter("focal", FOCAL)
+	var surface := _mars_surface()
+	_space.set_shader_parameter("mars_textured", surface != null)
+	_space.set_shader_parameter("mars_map", surface)
 	rect.material = _space
 	add_child(rect)
+
+
+## The map of Mars the system map names (tools/system_map/textures.json), or null when its file
+## is not on this machine: the painted pattern then stays.
+func _mars_surface() -> Texture2D:
+	var catalog_directory := ProjectSettings.globalize_path("res://") \
+			.path_join("../system_map").simplify_path()
+	var catalog: Variant = JSON.parse_string(
+			FileAccess.get_file_as_string(catalog_directory.path_join("textures.json")))
+	if not catalog is Dictionary or not catalog.get("bodies", {}).has("mars"):
+		return null
+	var path: String = catalog_directory.path_join(catalog.directory) \
+			.path_join(catalog.bodies.mars.file).simplify_path()
+	if not FileAccess.file_exists(path):
+		return null
+	var image := Image.load_from_file(path)
+	if image == null:
+		return null
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 
 func _layer(painter: Callable) -> Node2D:
