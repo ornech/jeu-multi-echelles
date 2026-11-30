@@ -1,0 +1,108 @@
+{
+  "status": "DÉCISION DE CONCEPTION",
+  "night_brightness": 0.25,
+  "directory": "../../data/textures",
+  "generic": {
+    "status": "CHOIX FICTIF",
+    "directory": "textures/generic",
+    "variants": 3,
+    "families": {
+      "rocky": { "tints": ["#4f463e", "#a2937f"], "craters": 700, "crater_contrast": 0.30 },
+      "metallic": { "tints": ["#4a4f57", "#aba69b"], "craters": 300, "crater_contrast": 0.26 },
+      "icy": { "tints": ["#8da1b0", "#e9eff2"], "craters": 350, "crater_contrast": 0.16 },
+      "dark": { "tints": ["#1f1c19", "#524a41"], "craters": 450, "crater_contrast": 0.28 }
+    },
+    "family_by_category": { "rocky": "rocky", "metallic": "metallic", "icy": "icy" },
+    "family_by_type": {
+      "asteroid": "rocky", "near_earth_asteroid": "rocky", "satellite": "rocky",
+      "trans_neptunian": "icy", "comet": "dark", "jupiter_trojan": "dark"
+    }
+  },
+  "simplifications": {
+    "generic_surface": "carte mesurée du corps",
+    "texture_gaps_completed": "mosaïques de mesure",
+    "unknown_orientation": "pôle et méridien publiés"
+  },
+  "bodies": {
+    "mercury": {
+      "file": "2k_mercury.jpg",
+      "sha256": "5a5c80607f643496bac9a631e71957def35ed788895f18b678ac849c2b38e48a",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "venus": {
+      "file": "2k_venus_atmosphere.jpg",
+      "sha256": "225012ad4911730605c4e189ca2a3bf674fce50cc48aab4102b936b47d6991ac",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "earth": {
+      "file": "2k_earth_daymap.jpg",
+      "sha256": "767ee1dc6eb3802699bfccf6f264880f8acd0b80de3191cd24984fe279b07b7c",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "mars": {
+      "file": "2k_mars.jpg",
+      "sha256": "2d187f3e77a98eaa8cea5f4cc722f633c122ef170b9e94ace6b5fb6cbc3f8e01",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "jupiter": {
+      "file": "2k_jupiter.jpg",
+      "sha256": "b0f04d005350252636b0e3396fc592548cbd9e9126b269d32d5c6abd4b0e4f2b",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "saturn": {
+      "file": "2k_saturn.jpg",
+      "sha256": "54a900ca9bf7ab62e70f862852759abdf342e6d6436a95a2fe9ebdb6bcd3bbac",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "uranus": {
+      "file": "2k_uranus.jpg",
+      "sha256": "d15239d46f82d3ea13d2b260b5b29b2a382f42f2916dae0694d0387b1204a09d",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    },
+    "neptune": {
+      "file": "2k_neptune.jpg",
+      "sha256": "cb42ea82709741d28b0af44d8b283cbc6dbd0c521a7f0e1e1e010ade00977df6",
+      "centre_longitude_deg": 0,
+      "key": "solarsystemscopetextures",
+      "licence": "CC BY 4.0",
+      "credit": "Solar System Scope",
+      "status": "SOURCE À VÉRIFIER",
+      "simplification": "texture_gaps_completed"
+    }
+  }
+}

@@ -15,6 +15,7 @@ const HistoryLoader := preload("res://scripts/history_loader.gd")
 const FactFeed := preload("res://scripts/fact_feed.gd")
 const Detail := preload("res://scripts/detail.gd")
 const Dashboard := preload("res://scripts/dashboard.gd")
+const Surfaces := preload("res://scripts/surfaces.gd")
 
 const DEFAULT_EXPORT := "../../data/astronomy/map_export.json"
 const DEFAULT_WORLD := "../../data/astronomy/map_world.json"
@@ -27,6 +28,7 @@ const SHEET_WIDTH := 400
 var export_path := ""
 var world_path := ""
 var history_path := ""
+var textures_path := Surfaces.CATALOG_PATH
 var texts := Texts.new()
 ## Null when the export is refused.
 var state: MapState
@@ -85,6 +87,7 @@ func _ready() -> void:
 		add_child(refusal_label)
 		return
 	state = MapState.new(result.model)
+	state.surfaces = Surfaces.new(textures_path)
 	var loaded := WorldLoader.load_file(world_path, state.model)
 	if loaded.has("world"):
 		state.world = loaded.world

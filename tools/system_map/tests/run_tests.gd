@@ -1,6 +1,7 @@
 extends SceneTree
-## Acceptance tests of the system map (specs/noyau/carte-affichage.md and
-## specs/noyau/carte-paliers-de-detail.md, section 5).
+## Acceptance tests of the system map (specs/noyau/carte-affichage.md,
+## specs/noyau/carte-paliers-de-detail.md and specs/noyau/carte-textures.md,
+## section 5).
 ## Every export is built here with obviously fictitious bodies and values.
 ## Run: godot --headless --path tools/system_map --script res://tests/run_tests.gd
 
@@ -19,6 +20,9 @@ const History := preload("res://scripts/history.gd")
 const HistoryLoader := preload("res://scripts/history_loader.gd")
 const Detail := preload("res://scripts/detail.gd")
 const Traffic := preload("res://scripts/traffic.gd")
+const Orientation := preload("res://scripts/orientation.gd")
+const Surfaces := preload("res://scripts/surfaces.gd")
+const Globe := preload("res://scripts/globe.gd")
 
 const SMALL_TYPES := [
 	"asteroid", "near_earth_asteroid", "comet", "jupiter_trojan", "trans_neptunian",
@@ -40,6 +44,9 @@ const TESTS := [
 	"test_always_kept", "test_detail_mention", "test_estimated_size",
 	"test_traffic_refusals", "test_traffic_places", "test_tracks", "test_follow",
 	"test_chosen_facts", "test_departure_buttons", "test_flight_tiles", "test_step_labels",
+	"test_rotation_export", "test_orientation", "test_earth_at_noon", "test_surface_choice",
+	"test_generic_families", "test_globe", "test_discs_change_nothing", "test_surface_sheet",
+	"test_lighting",
 ]
 ## Epoch of the hand-computed positions.
 const HAND_EPOCH := 2000000.5
@@ -54,6 +61,8 @@ var written := 0
 var world_file := ""
 ## History file of the next opening; empty for none.
 var history_file := ""
+## Texture catalog of the next opening; empty for the project's own.
+var textures_file := ""
 var app: Control
 var failures: Array[String] = []
 
@@ -578,8 +587,15 @@ func test_sheet() -> bool:
 		"group.category": {"label.category": "glacé", "label.source_status": "CHOIX FICTIF"},
 		"group.composition": {"label.albedo": "0.04", "label.spectral_class_smass": "Cb",
 			"label.spectral_class_tholen": "absente"},
+		"group.surface": {"label.surface": "générique (surface inventée)",
+			"label.source_status": "CHOIX FICTIF",
+			"label.orientation": "inconnue : axe au nord de l'écliptique, sans rotation"},
 		"group.simplifications": {"simplification.two_body_propagation":
-			"sera remplacée par : zz replacement"},
+			"sera remplacée par : zz replacement",
+			"simplification.generic_surface":
+				"sera remplacée par : carte mesurée du corps",
+			"simplification.unknown_orientation":
+				"sera remplacée par : pôle et méridien publiés"},
 	}
 	var source := {"label.source_key": "zzcle", "label.source_file": "zz.file",
 			"label.source_date": "1999-09-09", "label.source_status": "CHOIX FICTIF"}
@@ -599,7 +615,9 @@ func test_sheet() -> bool:
 	expect(_sheet_value("group.composition", "label.albedo") == "absente", "absent albedo")
 	expect(_sheet_value("group.composition", "label.source_key") == "",
 			"an absent group has a source")
-	expect(not _sheet().has("group.simplifications"), "simplification of another body")
+	expect(_sheet().get("group.simplifications", {}).keys()
+			== ["simplification.generic_surface", "simplification.unknown_orientation"],
+			"simplification of another body")
 
 	expect(_sheet_value("group.gm", "label.gm_km3_s2") == "absente", "absent parameter")
 	expect(_sheet_value("group.category", "label.category") == "absente", "absent category")
@@ -684,6 +702,10 @@ func test_texts() -> bool:
 		keys["filter.type." + type] = true
 	for item in entry.compositions:
 		keys["category." + item.categorie] = true
+	var catalog: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string(Surfaces.CATALOG_PATH))
+	for simplification in catalog.simplifications:
+		keys["simplification." + simplification] = true
 	for used in keys:
 		expect(texts.has(used), "key absent from the .po file: " + used)
 
@@ -2875,6 +2897,349 @@ func test_estimated_size() -> bool:
 	return true
 
 
+# TX-T02
+func test_rotation_export() -> bool:
+	var data := _view_data()
+	data.version_format = 3
+	await _refused(_write(data), "refusal.format_version", {"version": 3.0})
+	var rock_rotation := _rotation([1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [3.0, 4.0, 0.0])
+	data = _view_data()
+	_body(data, "zz_rock").rotation = rock_rotation
+	await _open(data)
+	expect(app.state != null, "a complete orientation is refused")
+	for damage in ["pole_ra_deg", "pole_dec_deg", "meridian_deg"]:
+		for value in [null, [1.0, 2.0], [1.0, 2.0, "zz"], 5.0]:
+			data = _view_data()
+			var rotation: Dictionary = rock_rotation.duplicate(true)
+			if value == null:
+				rotation.erase(damage)
+			else:
+				rotation[damage] = value
+			_body(data, "zz_rock").rotation = rotation
+			await _refused(_write(data), "refusal.invalid_field",
+					{"field": "zz_rock.rotation." + damage})
+	data = _view_data()
+	_body(data, "zz_rock").rotation = rock_rotation
+	data.constantes.pop_back()
+	await _refused(_write(data), "refusal.invalid_field", {"field": "obliquity_arcsec"})
+	return true
+
+
+# TX-T03
+func test_orientation() -> bool:
+	const J2000 := 2451545.0
+	var upright := [0.0, 0.0, 0.0]
+	var cases := [
+		# pole ra, pole dec, meridian, days, obliquity, expected pole, expected meridian
+		[upright, [90.0, 0, 0], [0.0, 90.0, 0], 0.0, "0", [0, 0, 1], [0, 1, 0]],
+		[upright, [90.0, 0, 0], [0.0, 90.0, 0], 1.0, "0", [0, 0, 1], [-1, 0, 0]],
+		[upright, [90.0, 0, 0], [0.0, -90.0, 0], 1.0, "0", [0, 0, 1], [1, 0, 0]],
+		[upright, [30.0, 0, 0], [0.0, 90.0, 0], 0.0, "0", [sqrt(0.75), 0, 0.5], [0, 1, 0]],
+		[upright, [30.0, 60.0, 0], [0.0, 0, 0], 36525.0, "0", [0, 0, 1], [0, 1, 0]],
+		[[90.0, 0, 0], [30.0, 0, 0], [0.0, 0, 0], 0.0, "0", [0, sqrt(0.75), 0.5], [-1, 0, 0]],
+		[upright, [90.0, 0, 0], [0.0, 0, 1.0], 10.0, "0", [0, 0, 1],
+				[cos(deg_to_rad(190)), sin(deg_to_rad(190)), 0]],
+		# An obliquity of a quarter turn sends the equatorial pole onto +y.
+		[upright, [90.0, 0, 0], [0.0, 0, 0], 0.0, "324000", [0, 1, 0], [0, 0, -1]],
+	]
+	for case in cases:
+		var data := _view_data()
+		_body(data, "zz_rock").rotation = _rotation(case[0], case[1], case[2])
+		data.constantes[1].valeur = case[4]
+		var axes: Array = Orientation.axes(_load(data), "zz_rock", J2000 + case[3])
+		for pair in [[axes[2], case[5]], [axes[0], case[6]]]:
+			for axis in 3:
+				expect(absf(pair[0][axis] - pair[1][axis]) < 1e-9,
+						"%s: %s instead of %s" % [case, pair[0], pair[1]])
+		var across := PackedFloat64Array()
+		for axis in 3:
+			var i := (axis + 1) % 3
+			var j := (axis + 2) % 3
+			across.append(axes[2][i] * axes[0][j] - axes[2][j] * axes[0][i])
+		for axis in 3:
+			expect(absf(across[axis] - axes[1][axis]) < 1e-9, "the frame is not direct")
+	var unknown: Array = Orientation.axes(_load(_view_data()), "zz_rock", J2000 + 12.3)
+	expect(unknown == [PackedFloat64Array([1, 0, 0]), PackedFloat64Array([0, 1, 0]),
+			PackedFloat64Array([0, 0, 1])], "unknown orientation: %s" % [unknown])
+	for case in [[[1, 0, 0], 0, 0], [[0, 1, 0], 0, 90], [[0, -1, 0], 0, 270],
+			[[0, 0, 1], 90, 0], [[-sqrt(0.5), 0, -sqrt(0.5)], -45, 180]]:
+		var found := Orientation.lat_lon(PackedFloat64Array(case[0]))
+		expect(absf(found[0] - case[1]) < 1e-9 and absf(found[1] - case[2]) < 1e-9,
+				"%s gives %s" % [case[0], found])
+	return true
+
+
+# TX-T04
+func test_earth_at_noon() -> bool:
+	var path := Main.path_from_arguments(PackedStringArray())
+	if not FileAccess.file_exists(path):
+		print("TX-T04 omitted: no astronomical export at ", path)
+		return true
+	var result := ExportLoader.load_file(path)
+	expect(result.has("model"), "the export is refused: %s" % result)
+	if not result.has("model"):
+		return true
+	var model: Dictionary = result.model
+	var noon := 2451545.0
+	var earth := Orbit.position(model, "earth", noon)
+	var distance := sqrt(earth[0] * earth[0] + earth[1] * earth[1] + earth[2] * earth[2])
+	var sun := PackedFloat64Array(
+			[-earth[0] / distance, -earth[1] / distance, -earth[2] / distance])
+	var found := Orientation.lat_lon(
+			Orientation.to_body(Orientation.axes(model, "earth", noon), sun))
+	var longitude := fposmod(found[1] + 180.0, 360.0) - 180.0
+	expect(absf(longitude) < 2.0, "sub-solar longitude at noon: %f" % longitude)
+	return true
+
+
+# TX-T05
+func test_surface_choice() -> bool:
+	var model := _load(_surface_data())
+	var surfaces := Surfaces.new(_catalog())
+	var cases := {
+		"zz_alpha": ["real", ""], "zz_beta": ["plain", "missing"],
+		"zz_star": ["plain", ""], "zz_moon": ["generic", "missing"],
+		"zz_rock": ["generic", "hash"], "zz_pebble": ["generic", ""],
+		"zz_gamma": ["plain", ""],
+	}
+	for id in cases:
+		var found: Dictionary = surfaces.of(model, id)
+		expect([found.kind, found.refused] == cases[id], "%s: %s" % [id, found])
+		expect(found.kind == "plain" or FileAccess.file_exists(found.path),
+				"%s: no file %s" % [id, found.path])
+	expect(surfaces.of(model, "zz_alpha").centre_longitude_deg == 180.0, "centre longitude")
+	# Without a catalog, or with a damaged one, the map still opens.
+	for catalog in [folder.get_current_dir().path_join("no_catalog.json"), _write_raw("{ zz")]:
+		var bare := Surfaces.new(catalog)
+		expect(bare.of(model, "zz_alpha").kind == "plain", "planet without a catalog")
+		expect(bare.of(model, "zz_rock").kind == "plain", "rock without a catalog")
+	textures_file = _catalog()
+	await _open(_surface_data())
+	app.state.activate("zz_alpha", false)
+	app._refresh()
+	await process_frame
+	await process_frame
+	expect(app.refusal_label == null and app.canvas.disc_count() > 0, "no disc drawn")
+	textures_file = ""
+	return true
+
+
+# TX-T06
+func test_generic_families() -> bool:
+	var data := _view_data()
+	var cases := [
+		["asteroid", "", "rocky"], ["near_earth_asteroid", "", "rocky"],
+		["satellite", "", "rocky"], ["trans_neptunian", "", "icy"], ["comet", "", "dark"],
+		["jupiter_trojan", "", "dark"], ["asteroid", "rocky", "rocky"],
+		["comet", "metallic", "metallic"], ["satellite", "icy", "icy"],
+	]
+	for index in cases.size():
+		var body := _small("zz_f%d" % index, cases[index][0], _orbit(30000, index * 7))
+		if not cases[index][1].is_empty():
+			body.category = {"value": cases[index][1], "statut": "CHOIX FICTIF"}
+		data.corps.append(body)
+	for index in 60:
+		data.corps.append(_small("zz_v%d" % index, "asteroid", _orbit(40000, index * 6)))
+	var model := _load(data)
+	var first := Surfaces.new()
+	var again := Surfaces.new()
+	for index in cases.size():
+		var found: Dictionary = first.of(model, "zz_f%d" % index)
+		expect(found.kind == "generic" and found.path.get_file().begins_with(cases[index][2] + "_"),
+				"%s: %s" % [cases[index], found])
+	var variants := {}
+	for index in 60:
+		var id := "zz_v%d" % index
+		var found: Dictionary = first.of(model, id)
+		expect(found == again.of(model, id), id + " changes from one reading to the next")
+		expect(found.centre_longitude_deg >= 0.0 and found.centre_longitude_deg < 360.0, "offset")
+		variants[found.path] = true
+	expect(variants.size() == 3, "variants used: %s" % [variants.keys()])
+	for family in ["rocky", "metallic", "icy", "dark"]:
+		for variant in 3:
+			var path := first.generic_path(family, variant)
+			var image := Image.load_from_file(path)
+			expect(image != null and image.get_size() == Vector2i(1024, 512),
+					"generic image: " + path)
+	return true
+
+
+# TX-T08
+func test_globe() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 11
+	for _draw in 500:
+		var k := 2.0 + pow(random.randf(), 3) * 2000.0
+		var radius := sqrt(random.randf()) * 0.999
+		var angle := random.randf() * TAU
+		var point := Vector2(cos(angle), sin(angle)) * radius
+		var normal := Globe.normal_at(point.x, point.y, k)
+		expect(normal.size() == 3, "inside the disc: %s" % point)
+		var length := sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2)
+		expect(absf(length - 1.0) < 1e-9, "normal length %f" % length)
+		# Through latitude and longitude, then back to the disc.
+		var found := Orientation.lat_lon(normal)
+		var latitude := deg_to_rad(found[0])
+		var longitude := deg_to_rad(found[1])
+		var back := Globe.to_disc(PackedFloat64Array([cos(latitude) * cos(longitude),
+				cos(latitude) * sin(longitude), sin(latitude)]), k)
+		expect(absf(back[0] - point.x) < 1e-6 and absf(back[1] - point.y) < 1e-6,
+				"%s comes back as %s (k = %f)" % [point, back, k])
+	expect(Globe.normal_at(0.8, 0.8, 3.0).is_empty(), "outside the disc")
+
+	# The centred body seen from the camera: the middle of the disc is the point
+	# under the camera, east to the right, north up.
+	var data := _view_data()
+	_sized(_body(data, "zz_alpha"), 1000.0)
+	var state := MapState.new(_load(data))
+	state.selected_id = "zz_alpha"
+	state.distance_au = 5000.0 / state.model.au_km
+	for view_angles in [[0.0, 0.0], [30.0, 40.0], [-120.0, -15.0]]:
+		state.yaw_deg = view_angles[0]
+		state.pitch_deg = view_angles[1]
+		var marker := _marker(MapView.markers(state, SIZE), "zz_alpha")
+		var disc: Dictionary = Globe.disc(state, MapView.camera(state, SIZE), marker.id)
+		expect(absf(disc.k - 5.0) < 1e-9, "distance in radii: %f" % disc.k)
+		var middle := Orientation.lat_lon(
+				Globe.to_body_point(disc, Globe.normal_at(0.0, 0.0, disc.k)))
+		expect(absf(middle[0] - view_angles[1]) < 1e-6
+				and absf(middle[1] - fposmod(view_angles[0], 360.0)) < 1e-6,
+				"under the camera at %s: %s" % [view_angles, middle])
+		var east := Orientation.lat_lon(
+				Globe.to_body_point(disc, Globe.normal_at(0.2, 0.0, disc.k)))
+		var turned := fposmod(east[1] - middle[1] + 180.0, 360.0) - 180.0
+		expect(turned > 0.0, "east is not to the right: %f" % turned)
+		var north := Orientation.lat_lon(
+				Globe.to_body_point(disc, Globe.normal_at(0.0, 0.2, disc.k)))
+		expect(north[0] > middle[0], "north is not up")
+	for case in [[0.0, 0.0, 0.0, 0.5, 0.5], [90.0, 0.0, 0.0, 0.5, 0.0],
+			[-90.0, 90.0, 0.0, 0.75, 1.0], [0.0, 10.0, 190.0, 0.0, 0.5]]:
+		var uv := Globe.uv(case[0], case[1], case[2])
+		expect(absf(uv[0] - case[3]) < 1e-9 and absf(uv[1] - case[4]) < 1e-9,
+				"%s gives %s" % [case, uv])
+	return true
+
+
+# TX-T09
+func test_discs_change_nothing() -> bool:
+	var found: Array = []
+	for catalog in [folder.get_current_dir().path_join("no_catalog.json"), _catalog()]:
+		textures_file = catalog
+		await _open(_surface_data())
+		app.state.activate("zz_alpha", false)
+		app._refresh()
+		await process_frame
+		await process_frame
+		var size: Vector2 = app.canvas.size
+		var markers: Array = MapView.markers(app.state, size)
+		var picked: Array = []
+		for step in 100:
+			picked.append(MapView.pick(markers,
+					Vector2(step % 10, step / 10) / 10.0 * size + Vector2(7, 5)))
+		found.append([markers, picked, _positions()])
+		var discs: Array = markers.filter(
+				func(marker: Dictionary) -> bool: return marker.get("true_size", false))
+		expect(app.canvas.disc_count() == discs.size() and discs.size() > 0,
+				"%d discs drawn for %d" % [app.canvas.disc_count(), discs.size()])
+	expect(found[0] == found[1], "textures change the markers")
+	textures_file = ""
+	return true
+
+
+# TX-T10
+func test_surface_sheet() -> bool:
+	textures_file = _catalog()
+	await _open(_surface_data())
+	var sheet := func(id: String) -> Dictionary:
+		app.state.activate(id, false)
+		app._refresh()
+		return _sheet().get("group.surface", {})
+	var real: Dictionary = sheet.call("zz_alpha")
+	expect(real == {"label.surface": "carte réelle", "label.source_status": "CHOIX FICTIF",
+			"label.credit": "Zz Atelier", "label.licence": "Zz Licence",
+			"label.source_key": "zzcle",
+			"label.orientation": "publiée (pôle et méridien d'origine)"},
+			"sheet of a real map: %s" % [real])
+	expect(_sheet()["group.simplifications"].has("simplification.texture_gaps_completed"),
+			"simplification of the real map")
+	expect(app.sheet_label.text.contains("Zz Atelier"), "credit not on screen")
+	var generic: Dictionary = sheet.call("zz_pebble")
+	expect(generic.get("label.surface") == "générique (surface inventée)"
+			and not generic.has("label.credit"), "sheet of a generic surface: %s" % [generic])
+	expect(sheet.call("zz_moon").get("label.surface")
+			== "générique (surface inventée) ; fichier absent de ce poste", "missing file")
+	expect(sheet.call("zz_rock").get("label.surface")
+			== "générique (surface inventée) ; fichier refusé (empreinte différente)",
+			"wrong fingerprint")
+	expect(sheet.call("zz_beta").get("label.surface")
+			== "couleur unie ; fichier absent de ce poste", "plain with a missing file")
+	expect(sheet.call("zz_star") == {}, "an unsized body has a surface")
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	textures_file = ""
+	return true
+
+
+# TX-T11
+func test_lighting() -> bool:
+	var sun := PackedFloat64Array([0, 1, 0])
+	for case in [[[0, 1, 0], 1.0], [[0, -1, 0], 0.25], [[1, 0, 0], 0.25],
+			[[sqrt(0.75), 0.5, 0], 0.625]]:
+		var found := Globe.lit(PackedFloat64Array(case[0]), sun, 0.25)
+		expect(absf(found - case[1]) < 1e-9, "%s lit at %f" % [case[0], found])
+	var data := _surface_data()
+	_sized(_body(data, "zz_star"), 100.0)
+	var state := MapState.new(_load(data))
+	var view := MapView.camera(state, SIZE)
+	expect(Globe.disc(state, view, "zz_star").night == 1.0, "the star has a night side")
+	var alpha: Dictionary = Globe.disc(state, view, "zz_alpha")
+	expect(alpha.night == 0.25, "night side: %f" % alpha.night)
+	# The Sun of zz_alpha, at (10000, 0, 0), is toward -x; its meridian is along +y.
+	var expected := Orientation.to_body(Orientation.axes(state.model, "zz_alpha", state.jd),
+			PackedFloat64Array([-1, 0, 0]))
+	for axis in 3:
+		expect(absf(alpha.sun[axis] - expected[axis]) < 1e-9, "direction of the Sun")
+	return true
+
+
+func _rotation(ra: Array, dec: Array, meridian: Array) -> Dictionary:
+	return {"period_hours": 1.0, "pole_ra_deg": ra, "pole_dec_deg": dec,
+			"meridian_deg": meridian, "source": "zz_src"}
+
+
+## Sized bodies for each case of the surface table.
+func _surface_data() -> Dictionary:
+	var data := _view_data()
+	for id in ["zz_alpha", "zz_beta", "zz_moon", "zz_rock", "zz_pebble"]:
+		_sized(_body(data, id), 400.0)
+	_body(data, "zz_alpha").rotation = _rotation([0, 0, 0], [90, 0, 0], [0, 5, 0])
+	data.corps.append(_sized(_planet("zz_gamma", _orbit(10000, 200)), 400.0))
+	return data
+
+
+## A catalog of fictitious real maps: one usable, two absent, one altered.
+func _catalog() -> String:
+	var directory := folder.get_current_dir()
+	var image := Image.create(8, 4, false, Image.FORMAT_RGB8)
+	image.fill(Color.RED)
+	image.save_png(directory.path_join("zz_map.png"))
+	var entry := func(file: String, fingerprint: String) -> Dictionary:
+		return {"file": file, "sha256": fingerprint, "centre_longitude_deg": 180.0,
+				"key": "zzcle", "licence": "Zz Licence", "credit": "Zz Atelier",
+				"status": "CHOIX FICTIF"}
+	var good := FileAccess.get_sha256(directory.path_join("zz_map.png"))
+	var catalog: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string(Surfaces.CATALOG_PATH))
+	catalog.directory = directory
+	catalog.bodies = {
+		"zz_alpha": entry.call("zz_map.png", good),
+		"zz_beta": entry.call("zz_absent.png", good),
+		"zz_moon": entry.call("zz_absent.png", good),
+		"zz_rock": entry.call("zz_map.png", "0".repeat(64)),
+	}
+	catalog.bodies.zz_alpha.simplification = "texture_gaps_completed"
+	return _write(catalog)
+
+
 func expect(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
@@ -2907,6 +3272,8 @@ func _open_path(path: String) -> void:
 			else folder.get_current_dir().path_join("no_world.json")
 	app.history_path = history_file if not history_file.is_empty() \
 			else folder.get_current_dir().path_join("no_history.json")
+	if not textures_file.is_empty():
+		app.textures_path = textures_file
 	root.add_child(app)
 	await process_frame
 	await process_frame
@@ -3075,10 +3442,11 @@ func _load(data: Dictionary) -> Dictionary:
 
 func _data(au_m: String, bodies: Array) -> Dictionary:
 	return {
-		"version_format": 3,
+		"version_format": 4,
 		"sources": [{"id": "zz_src", "cle": "zzcle", "fichier": "zz.file", "sha256": "0",
 				"consultee_le": "1999-09-09", "statut": "CHOIX FICTIF"}],
-		"constantes": [{"id": "au_m", "valeur": au_m, "statut": "CHOIX FICTIF", "cle": "zzcle"}],
+		"constantes": [{"id": "au_m", "valeur": au_m, "statut": "CHOIX FICTIF", "cle": "zzcle"},
+				{"id": "obliquity_arcsec", "valeur": "0", "statut": "CHOIX FICTIF"}],
 		"provisoire": [
 			{"id": "two_body_propagation", "remplace_par": "zz replacement",
 				"concerne": ["zz_rock"]},

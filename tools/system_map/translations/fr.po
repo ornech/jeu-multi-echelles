@@ -1148,3 +1148,54 @@ msgstr "atterrissage, décollage, atmosphère et pesanteur ignorés ; remplacée
 
 msgid "refusal.history_flight_points"
 msgstr "Histoire non affichée : le vol parti au temps {time} a ses points de départ et d'arrivée confondus."
+
+msgid "group.surface"
+msgstr "Surface"
+
+msgid "label.surface"
+msgstr "Surface montrée"
+
+msgid "label.credit"
+msgstr "Crédit"
+
+msgid "label.licence"
+msgstr "Licence"
+
+msgid "label.orientation"
+msgstr "Orientation"
+
+msgid "value.surface_real"
+msgstr "carte réelle"
+
+msgid "value.surface_generic"
+msgstr "générique (surface inventée)"
+
+msgid "value.surface_plain"
+msgstr "couleur unie"
+
+msgid "value.surface_missing"
+msgstr "fichier absent de ce poste"
+
+msgid "value.surface_hash"
+msgstr "fichier refusé (empreinte différente)"
+
+msgid "value.orientation_published"
+msgstr "publiée (pôle et méridien d'origine)"
+
+msgid "value.orientation_unknown"
+msgstr "inconnue : axe au nord de l'écliptique, sans rotation"
+
+msgid "format.surface_refused"
+msgstr "{surface} ; {reason}"
+
+msgid "simplification.generic_surface"
+msgstr "Surface générique, inventée"
+
+msgid "simplification.texture_gaps_completed"
+msgstr "Zones non cartographiées complétées par invention"
+
+msgid "simplification.unknown_orientation"
+msgstr "Orientation inconnue : l'astre ne tourne pas"
+
+msgid "simplification.periodic_rotation_terms_ignored"
+msgstr "Termes périodiques de rotation ignorés"

@@ -9,6 +9,7 @@ const Orbit := preload("res://scripts/orbit.gd")
 const MapView := preload("res://scripts/map_view.gd")
 const Listing := preload("res://scripts/listing.gd")
 const Distances := preload("res://scripts/distances.gd")
+const DiscLayer := preload("res://scripts/disc_layer.gd")
 
 var state: RefCounted
 var texts: RefCounted
@@ -18,6 +19,11 @@ var _press_point := Vector2.ZERO
 ## Orbit lines of the cached date by body: [segment count, points].
 var _lines := {}
 var _lines_jd := 0.0
+## Markers of the last drawing, front first.
+var _markers: Array = []
+## Above the orbit lines: the discs, then the symbols, names and scale bar.
+var _discs: DiscLayer
+var _overlay: Control
 
 
 ## Where the name of a marker starts: past its displayed diameter, not its symbol.
@@ -29,6 +35,19 @@ func _init(map_state: RefCounted, map_texts: RefCounted) -> void:
 	state = map_state
 	texts = map_texts
 	clip_contents = true
+	_discs = DiscLayer.new(map_state)
+	_overlay = Control.new()
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.draw.connect(_draw_overlay)
+	for layer in [_discs, _overlay]:
+		layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(layer)
+
+
+## Bodies currently drawn as discs.
+func disc_count() -> int:
+	return _discs.get_children().filter(
+			func(node: Node) -> bool: return node.visible).size()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -74,17 +93,26 @@ func _draw() -> void:
 		for part in [["travelled", track.travelled_color], ["remaining", track.remaining_color]]:
 			for strip in found[part[0]]:
 				draw_polyline(strip, Color(part[1]), track.width_px)
-	var markers: Array = MapView.markers(state, size)
-	# Back to front, so that the front marker is drawn last.
-	for index in range(markers.size() - 1, -1, -1):
-		var marker: Dictionary = markers[index]
+	_markers = MapView.markers(state, size)
+	# Nodes are not changed while this one is drawing.
+	_discs.show_markers.call_deferred(_markers)
+	_overlay.queue_redraw()
+
+
+## Symbols, back to front so that the front one is drawn last, names and scale.
+func _draw_overlay() -> void:
+	var settings: Dictionary = state.settings
+	for index in range(_markers.size() - 1, -1, -1):
+		var marker: Dictionary = _markers[index]
+		if DiscLayer.is_body_disc(state, marker):
+			continue
 		_draw_marker(marker, Color(settings.markers[marker.type].color))
-	for marker in markers:
+	for marker in _markers:
 		if marker.name_shown:
 			var offset := label_offset(settings, marker.diameter)
 			var label: String = marker.label if marker.has("label") \
 					else Listing.display_name(state.model, texts, marker.id)
-			draw_string(ThemeDB.fallback_font, marker.position + offset, label,
+			_overlay.draw_string(ThemeDB.fallback_font, marker.position + offset, label,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, int(settings.name_size_px),
 					Color(settings.name_color))
 	_draw_scale_bar()
@@ -108,10 +136,10 @@ func _draw_scale_bar() -> void:
 	var from := Vector2(margin, size.y - margin)
 	var to := from + Vector2(bar.pixels, 0)
 	var color := Color(settings.name_color)
-	draw_line(from, to, color, 2.0)
+	_overlay.draw_line(from, to, color, 2.0)
 	for end in [from, to]:
-		draw_line(end - Vector2(0, tick / 2.0), end + Vector2(0, tick / 2.0), color, 2.0)
-	draw_string(ThemeDB.fallback_font, from - Vector2(0, tick), scale_text(bar),
+		_overlay.draw_line(end - Vector2(0, tick / 2.0), end + Vector2(0, tick / 2.0), color, 2.0)
+	_overlay.draw_string(ThemeDB.fallback_font, from - Vector2(0, tick), scale_text(bar),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, int(settings.name_size_px), color)
 
 
@@ -121,9 +149,9 @@ func _draw_marker(marker: Dictionary, color: Color) -> void:
 	var at: Vector2 = marker.position
 	match marker.type:
 		"station":
-			draw_rect(Rect2(at - Vector2(radius, radius), Vector2.ONE * marker.diameter), color)
+			_overlay.draw_rect(Rect2(at - Vector2(radius, radius), Vector2.ONE * marker.diameter), color)
 		"vessel":
-			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -radius),
+			_overlay.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -radius),
 					at + Vector2(radius, radius), at + Vector2(-radius, radius)]), color)
 		_:
-			draw_circle(at, radius, color)
+			_overlay.draw_circle(at, radius, color)

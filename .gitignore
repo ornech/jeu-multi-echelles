@@ -24,3 +24,6 @@ specs/noyau/mcd/*_geo.json
 
 # Astronomical data and map export (licence still open: never tracked)
 data/astronomy/
+
+# Real surface maps of the bodies, downloaded under their own licences (never tracked)
+data/textures/

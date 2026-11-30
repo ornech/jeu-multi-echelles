@@ -11,6 +11,8 @@ const ORBIT_NUMBERS := [
 	"epoch_jd_tdb", "a_km", "e", "i_deg", "node_deg", "peri_arg_deg",
 	"mean_anomaly_deg", "mean_motion_deg_per_day",
 ]
+## Orientation of a body, all present or all absent.
+const ORIENTATION_LISTS := ["pole_ra_deg", "pole_dec_deg", "meridian_deg"]
 const OPTIONAL_GROUPS := ["size", "gm", "rotation", "composition", "category"]
 
 
@@ -31,19 +33,25 @@ static func _check(data: Variant) -> Dictionary:
 	if not data is Dictionary:
 		return _invalid("version_format")
 	var version: Variant = data.get("version_format")
-	if not (version is float and version == 3.0):
+	if not (version is float and version == 4.0):
 		return _refuse("refusal.format_version", {"version": version})
 	for field in ["sources", "constantes", "provisoire", "corps"]:
 		if not _is_list_of_dictionaries(data.get(field)):
 			return _invalid(field)
 
 	var au_km := 0.0
+	var obliquity: Variant = null
 	for constant in data.constantes:
 		if constant.get("id") == "au_m":
 			var value: Variant = constant.get("valeur")
 			if not (value is String and value.is_valid_float() and value.to_float() > 0.0):
 				return _invalid("au_m")
 			au_km = value.to_float() / 1000.0
+		elif constant.get("id") == "obliquity_arcsec":
+			var value: Variant = constant.get("valeur")
+			if not (value is String and value.is_valid_float()):
+				return _invalid("obliquity_arcsec")
+			obliquity = value.to_float()
 	if au_km == 0.0:
 		return _refuse("refusal.au_missing")
 
@@ -78,6 +86,13 @@ static func _check(data: Variant) -> Dictionary:
 		if body.has("size") and body.size.has("estimated_from") \
 				and not body.size.estimated_from is Dictionary:
 			return _invalid(id + ".size.estimated_from")
+		if body.has("rotation") and ORIENTATION_LISTS.any(
+				func(field: String) -> bool: return body.rotation.has(field)):
+			for field in ORIENTATION_LISTS:
+				if not _is_polynomial(body.rotation.get(field)):
+					return _invalid(id + ".rotation." + field)
+			if obliquity == null:
+				return _invalid("obliquity_arcsec")
 		if body.has("name") and not body.name is String:
 			return _invalid(id + ".name")
 		if body.has("orbit"):
@@ -121,6 +136,7 @@ static func _check(data: Variant) -> Dictionary:
 	return {"model": {
 		"bodies": bodies, "ids": ids, "star_id": stars[0], "planet_epoch_jd": epoch,
 		"au_km": au_km, "sources": sources, "provisional": data.provisoire,
+		"obliquity_arcsec": 0.0 if obliquity == null else obliquity,
 	}}
 
 
@@ -139,6 +155,12 @@ static func _check_orbit(id: String, orbit: Variant) -> Dictionary:
 	if orbit.e < 0.0 or orbit.e >= 1.0:
 		return _invalid(id + ".orbit.e")
 	return {}
+
+
+## Three finite coefficients.
+static func _is_polynomial(value: Variant) -> bool:
+	return value is Array and value.size() == 3 and value.all(
+			func(item: Variant) -> bool: return item is float and is_finite(item))
 
 
 static func _is_list_of_dictionaries(value: Variant) -> bool:

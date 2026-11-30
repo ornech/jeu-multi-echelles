@@ -841,6 +841,19 @@ Statut : provisoire, introduits avec `specs/noyau/prehistoire-histoire-et-carte.
 | tuile (cadre titré du tableau de bord) | `tile` |
 | mesure (valeur d'une tuile, avec son écart sur sept jours et sa courbe) | `measure` |
 
+## Textures de la carte
+
+Statut : provisoire, introduits avec `specs/noyau/carte-textures.md`.
+
+| Français | Anglais |
+| --- | --- |
+| orientation d'un corps (direction de son pôle nord et de son méridien d'origine à une date) | `orientation` |
+| méridien d'origine (demi-cercle d'un corps à partir duquel les longitudes se comptent) | `prime meridian` |
+| surface (ce que le disque d'un corps montre) | `surface` |
+| texture (image d'une surface en projection équirectangulaire) | `texture` |
+| carte réelle (texture issue de mesures, créditée) | `real map` |
+| surface générique (texture inventée par un outil, annoncée comme telle) | `generic surface` |
+
 ## Ravitaillement
 
 Statut : provisoire, introduits avec `specs/noyau/service-de-ravitaillement.md` (validée par JF le 2026-11-28).

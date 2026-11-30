@@ -36,7 +36,7 @@ STATUSES = (
 FRAME = "ecliptic_j2000"
 ALL_ORBITS = "*"
 SBDB_VERSION = "1.0"
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4
 # Size of the parts in which an orbit file is hashed.
 CHUNK = 1 << 20
 CATEGORIES = ("rocky", "metallic", "icy", "gas_giant", "ice_giant")
@@ -46,6 +46,11 @@ DESIGNATION = re.compile(r"S[/_]?(\d{4})[/_]?([A-Za-z])[/_]?(\d+)")
 WITHOUT_MASS = "satellites_without_mass"
 CATEGORISED = "categorised"
 ESTIMATED = "estimated_sizes"
+PERIODIC = "periodic_rotation"
+# Export name of each orientation polynomial, with the text kernel variable that carries it.
+ORIENTATION = {"pole_ra_deg": "POLE_RA", "pole_dec_deg": "POLE_DEC", "meridian_deg": "PM"}
+# Periodic terms of the orientation, left out of the export.
+PERIODIC_TERMS = ("NUT_PREC_RA", "NUT_PREC_DEC", "NUT_PREC_PM")
 # Export name of each orbital element, with the SBDB column that carries it.
 SMALL_BODY_ELEMENTS = {
     "a_km": "a",
@@ -164,6 +169,34 @@ def published_gm(files, body_id, declared):
     return {"km3_s2": number(value, body_id), "source": file_id} if value > 0 else None
 
 
+def orientation(physical, code, body_id):
+    """Pole and prime meridian polynomials, three coefficients each, as published; empty
+    unless the text kernel gives all three."""
+    found = {}
+    for field, suffix in ORIENTATION.items():
+        name = f"BODY{code}_{suffix}"
+        values = text_kernel.numbers(physical, name)
+        if values is None:
+            continue
+        if not 1 <= len(values) <= 3 or not all(math.isfinite(v) for v in values):
+            raise AstroError(f"{body_id}: {name} must hold one to three finite coefficients")
+        found[field] = values + [0.0] * (3 - len(values))
+    return found if len(found) == len(ORIENTATION) else {}
+
+
+def with_periodic_terms(bodies, items, physical):
+    """Ids of the oriented bodies whose periodic terms the export leaves out."""
+    codes = {item["id"]: item.get("physical_code") for item in items}
+    return [
+        body["id"] for body in bodies
+        if "meridian_deg" in body.get("rotation", {})
+        and any(
+            any(text_kernel.numbers(physical, f"BODY{codes[body['id']]}_{suffix}") or [])
+            for suffix in PERIODIC_TERMS
+        )
+    ]
+
+
 def entry_body(item, files, physical, physical_id, obliquity, julian_date):
     body_id = require(item, "id", "body")
     body = {"id": body_id, "type": require(item, "type", body_id)}
@@ -211,6 +244,7 @@ def entry_body(item, files, physical, physical_id, obliquity, julian_date):
                 raise AstroError(f"{body_id}: BODY{code}_PM holds no rotation rate")
             body["rotation"] = {
                 "period_hours": number(360.0 / meridian[1] * 24.0, body_id),
+                **orientation(physical, code, body_id),
                 "source": physical_id,
             }
     return body
@@ -414,7 +448,13 @@ def build(files_directory, epoch, entry, keys):
         if "centre" in body and body["centre"] not in ids:
             raise AstroError(f"{body['id']}: unknown central body {body['centre']}")
 
+    # The items of the satellite groups carry their code in their identifier.
+    coded = items + [
+        {"id": f"sat-{code}", "physical_code": code}
+        for group in entry.get("satellites", []) for code in group["codes"]
+    ]
     selections = {
+        PERIODIC: with_periodic_terms(bodies, coded, physical),
         ALL_ORBITS: [b["id"] for b in bodies if "orbit" in b],
         WITHOUT_MASS: without_mass,
         CATEGORISED: categorise(bodies, entry.get("compositions", [])),

@@ -45,6 +45,9 @@ BODY900_RADII = ( 7.0D1, 6.0D1, +5.0D1 )
 BODY900_PM    = ( 10.0  3.6D+2  0. )
 BODY909_PM    = ( 10.0
                   -180.0  0. )
+BODY900_POLE_RA  = ( 286.125  -0.5  0. )
+BODY900_POLE_DEC = (  6.3870D1 )
+BODY900_NUT_PREC_PM = ( 0.  0.25 )
 \begintext
 BODY900_RADII = ( 2 2 2 )
 """
@@ -496,6 +499,41 @@ class TextKernel(ImportCase):
 
 
 # AST-T09
+class Orientation(ImportCase):
+    # TX-T01
+    def test_tx_t01_pole_and_meridian_are_exported_as_published(self):
+        _, bodies = self.export()
+        rotation = bodies["zedstar"]["rotation"]
+        self.assertEqual(rotation["pole_ra_deg"], [286.125, -0.5, 0.0])
+        self.assertEqual(rotation["pole_dec_deg"], [63.87, 0.0, 0.0])
+        self.assertEqual(rotation["meridian_deg"], [10.0, 360.0, 0.0])
+        self.assertEqual(rotation["period_hours"], 24.0)
+
+    def test_tx_t01_nothing_is_added_when_a_variable_is_missing(self):
+        _, bodies = self.export()
+        # Code 909 has a meridian and no pole.
+        self.assertEqual(set(bodies["zedplanet"]["rotation"]), {"period_hours", "source"})
+        for missing in (b"POLE_RA", b"POLE_DEC"):
+            with self.subTest(missing=missing):
+                self.fixture.contents["physics"] = TEXT_KERNEL.encode("latin-1").replace(
+                    b"BODY900_" + missing + b" ", b"BODY900_OTHER ")
+                self.fixture.prepare()
+                _, bodies = self.export()
+                self.assertEqual(set(bodies["zedstar"]["rotation"]), {"period_hours", "source"})
+
+    def test_tx_t01_more_than_three_coefficients_are_refused(self):
+        self.fixture.contents["physics"] = TEXT_KERNEL.encode("latin-1").replace(
+            b"( 286.125  -0.5  0. )", b"( 286.125  -0.5  0.  1. )")
+        self.fixture.prepare()
+        self.assert_refused("BODY900_POLE_RA")
+
+    def test_tx_t01_ignored_periodic_terms_name_the_bodies(self):
+        self.fixture.entry["provisoire"].append(
+            {"id": "zed_periodic", "remplace_par": "zed", "concerne": "periodic_rotation"})
+        document, _ = self.export()
+        self.assertEqual(document["provisoire"][-1]["concerne"], ["zedstar"])
+
+
 class Type3(unittest.TestCase):
     def test_t09_position_and_velocity_come_from_their_own_coefficients(self):
         # At s = 0.5: x = 1 + 2 s = 2 and vx = 7 + 4 s = 9 (not the slope of x).
@@ -690,7 +728,7 @@ class SmallBodies(ImportCase):
     # AST-T14
     def test_t14_exported_mass_is_the_body_alone(self):
         document, bodies = self.export()
-        self.assertEqual(document["version_format"], 3)
+        self.assertEqual(document["version_format"], 4)
         self.assertEqual(bodies["ast-7001"]["gm"], {"km3_s2": 0.5, "source": "rocks"})
         self.assertNotIn("gm", bodies["com-7002"])
         self.assertEqual(bodies["zedstar"]["gm"], {"km3_s2": 60000.0, "source": "orbits"})

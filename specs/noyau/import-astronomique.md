@@ -3,6 +3,7 @@
 - Statut : validée par JF le 2026-11-26 ; compléments validés par JF le 2026-11-28 ; taille estimée (§3.7, AST-I2, AST-I3, AST-T17) : validée par JF le 2026-11-28
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
+- Complétée par : `specs/noyau/carte-textures.md` (orientation des astres, export au format 4)
 - Origine : `docs/decisions/2026-11-26-donnees-astronomiques-de-reference.md`, `docs/decisions/2026-11-26-carte-fichiers-locaux-export-direct.md`, `docs/decisions/2026-11-26-carte-tous-les-satellites.md`, `docs/decisions/2026-11-28-complements-de-l-export-astronomique.md`, `docs/decisions/2026-11-28-cometes-et-pluton.md`, `docs/decisions/2026-11-28-taille-estimee-des-transneptuniens.md`, réponses de JF du 2026-11-28 (noms des lunes et leur forme, types des petits corps, type de Pluton, contrôles des nouveaux lecteurs, maintien de Daphnis)
 
 ## 1. Objet

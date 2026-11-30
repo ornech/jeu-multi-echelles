@@ -36,7 +36,8 @@
     {"id": "planet_at_system_barycentre", "remplace_par": "position de la planète autour du barycentre", "concerne": ["earth", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"]},
     {"id": "satellite_mass_neglected", "remplace_par": "masse du satellite publiée par la source", "concerne": "satellites_without_mass"},
     {"id": "simple_composition_category", "remplace_par": "composition tirée de sources, par constituant", "concerne": "categorised"},
-    {"id": "estimated_size_from_brightness", "remplace_par": "diamètre mesuré", "concerne": "estimated_sizes"}
+    {"id": "estimated_size_from_brightness", "remplace_par": "diamètre mesuré", "concerne": "estimated_sizes"},
+    {"id": "periodic_rotation_terms_ignored", "remplace_par": "modèle complet de rotation de l'IAU", "concerne": "periodic_rotation"}
   ],
   "estimation": {
     "constante_km": 1329, "seuil_h": 2,

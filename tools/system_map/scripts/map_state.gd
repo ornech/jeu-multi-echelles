@@ -10,10 +10,12 @@ const Orbit := preload("res://scripts/orbit.gd")
 const Detail := preload("res://scripts/detail.gd")
 const Traffic := preload("res://scripts/traffic.gd")
 const Listing := preload("res://scripts/listing.gd")
+const Surfaces := preload("res://scripts/surfaces.gd")
 
 const SETTINGS_PATH := "res://display_settings.json"
 
 var model: Dictionary
+var surfaces := Surfaces.new()
 var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
 var jd: float
 ## Julian day of world time zero: the date the map opens on.

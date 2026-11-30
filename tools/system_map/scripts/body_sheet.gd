@@ -3,6 +3,7 @@ extends RefCounted
 ## "rows": [[label key, value text]]}. A missing value is shown as absent.
 
 const Listing := preload("res://scripts/listing.gd")
+const Orientation := preload("res://scripts/orientation.gd")
 
 const ORBIT_FIELDS := [
 	["label.a_km", "a_km"], ["label.e", "e"], ["label.i_deg", "i_deg"],
@@ -15,6 +16,14 @@ const COMPOSITION_FIELDS := [
 	["label.albedo", "albedo"],
 	["label.spectral_class_smass", "spectral_class_smass"],
 	["label.spectral_class_tholen", "spectral_class_tholen"],
+]
+## What a surface is, and why a real map is not shown.
+const SURFACE_KEYS := {"real": "value.surface_real", "generic": "value.surface_generic",
+		"plain": "value.surface_plain"}
+const REFUSAL_KEYS := {"missing": "value.surface_missing", "hash": "value.surface_hash"}
+const REAL_FIELDS := [
+	["label.source_status", "status"], ["label.credit", "credit"],
+	["label.licence", "licence"], ["label.source_key", "key"],
 ]
 const SOURCE_FIELDS := [
 	["label.source_key", "cle"], ["label.source_file", "fichier"],
@@ -69,14 +78,50 @@ static func sections(state: RefCounted, texts: RefCounted) -> Array:
 
 	found.append(_category(body.get("category"), texts, absent))
 
+	var own: Array = []
+	if state.is_sized(id):
+		var surface: Dictionary = state.surfaces.of(model, id)
+		found.append(_surface(state, surface, id, texts, absent))
+		if surface.kind == "generic":
+			own.append("generic_surface")
+		elif surface.entry.has("simplification"):
+			own.append(surface.entry.simplification)
+		if not Orientation.is_published(model, id):
+			own.append("unknown_orientation")
+
 	var simplifications: Array = []
 	for entry in model.provisional:
 		if id in entry.concerne:
-			simplifications.append(["simplification." + entry.id,
-					texts.text("format.replaced_by", {"phenomenon": entry.remplace_par})])
+			simplifications.append(_simplification(entry.id, entry.remplace_par, texts))
+	for name in own:
+		simplifications.append(_simplification(name, state.surfaces.replacement(name), texts))
 	if not simplifications.is_empty():
 		found.append({"title": "group.simplifications", "rows": simplifications})
 	return found
+
+
+static func _simplification(name: String, phenomenon: String, texts: RefCounted) -> Array:
+	return ["simplification." + name,
+			texts.text("format.replaced_by", {"phenomenon": phenomenon})]
+
+
+## What is shown on the body, with the credit of a real map; an invented surface
+## is said to be so.
+static func _surface(state: RefCounted, surface: Dictionary, id: String,
+		texts: RefCounted, absent: String) -> Dictionary:
+	var shown: String = texts.text(SURFACE_KEYS[surface.kind])
+	if not surface.refused.is_empty():
+		shown = texts.text("format.surface_refused",
+				{"surface": shown, "reason": texts.text(REFUSAL_KEYS[surface.refused])})
+	var rows: Array = [["label.surface", shown]]
+	if surface.kind == "real":
+		rows.append_array(_rows(REAL_FIELDS, surface.entry, absent))
+	elif surface.kind == "generic":
+		rows.append(["label.source_status", state.surfaces.generic_status()])
+	var orientation := "value.orientation_published" \
+			if Orientation.is_published(state.model, id) else "value.orientation_unknown"
+	rows.append(["label.orientation", texts.text(orientation)])
+	return {"title": "group.surface", "rows": rows}
 
 
 ## An estimated size carries what it was drawn from, its status and no source.
