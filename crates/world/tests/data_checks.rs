@@ -266,8 +266,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         [
             column_notice("corps", "provisoire", 2),
             column_notice("corps", "remplace_par", 2),
-            column_notice("declarer_classe", "provisoire", 2),
-            column_notice("declarer_classe", "remplace_par", 2),
+            column_notice("declarer_classe", "provisoire", 4),
+            column_notice("declarer_classe", "remplace_par", 4),
             column_notice("declarer_module", "provisoire", 3),
             column_notice("declarer_module", "remplace_par", 3),
             column_notice("declarer_systeme", "provisoire", 12),

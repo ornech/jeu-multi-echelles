@@ -1,0 +1,266 @@
+{
+  "id": "belt_shuttle",
+  "designation": "vessel_class.belt_shuttle",
+  "description": "vessel_class.belt_shuttle.description",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "invented_shuttle_class",
+  "remplace_par": "une classe issue d'un besoin de jeu spécifié",
+  "informations": {
+    "role": "vessel_class.belt_shuttle.role",
+    "equipage": {
+      "minimum": 1,
+      "maximum": 2
+    }
+  },
+  "dimensions_m": {
+    "longueur": 41,
+    "largeur": 18,
+    "hauteur": 8
+  },
+  "masse_a_vide_kg": 6000,
+  "categories": {
+    "propulsion": true,
+    "power": true,
+    "heat_rejection": true,
+    "life_support": true,
+    "navigation": true,
+    "sensors_comms": false,
+    "structure_armor": false,
+    "cargo": false,
+    "medical": false,
+    "security": false
+  },
+  "soute": {
+    "caissons": 0
+  },
+  "places_de_module": 1,
+  "emplacements": {
+    "reactor": 1,
+    "thruster": 2,
+    "fuel_tank": 1,
+    "generator": 1,
+    "radiator": 1,
+    "recycler": 1,
+    "flight_computer": 1
+  },
+  "plan": {
+    "pieces": [
+      {
+        "id": "bridge",
+        "genre": "bridge",
+        "rect": [
+          2,
+          6,
+          6,
+          6
+        ]
+      },
+      {
+        "id": "corridor",
+        "genre": "corridor",
+        "rect": [
+          8,
+          6,
+          26,
+          6
+        ]
+      },
+      {
+        "id": "quarters",
+        "genre": "quarters",
+        "rect": [
+          8,
+          12,
+          8,
+          4
+        ]
+      },
+      {
+        "id": "mess",
+        "genre": "mess",
+        "rect": [
+          8,
+          2,
+          8,
+          4
+        ]
+      },
+      {
+        "id": "propulsion",
+        "genre": "system_room",
+        "categorie": "propulsion",
+        "rect": [
+          16,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "power",
+        "genre": "system_room",
+        "categorie": "power",
+        "rect": [
+          22,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "heat_rejection",
+        "genre": "system_room",
+        "categorie": "heat_rejection",
+        "rect": [
+          28,
+          12,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "life_support",
+        "genre": "system_room",
+        "categorie": "life_support",
+        "rect": [
+          16,
+          2,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "navigation",
+        "genre": "system_room",
+        "categorie": "navigation",
+        "rect": [
+          22,
+          2,
+          6,
+          4
+        ]
+      },
+      {
+        "id": "bay_1",
+        "genre": "module_bay",
+        "rect": [
+          34,
+          1,
+          7,
+          8
+        ]
+      }
+    ],
+    "portes": [
+      {
+        "entre": [
+          "bridge",
+          "corridor"
+        ],
+        "rect": [
+          8,
+          8,
+          1,
+          2
+        ]
+      },
+      {
+        "entre": [
+          "quarters",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "mess",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "propulsion",
+          "corridor"
+        ],
+        "rect": [
+          18,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "power",
+          "corridor"
+        ],
+        "rect": [
+          24,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "heat_rejection",
+          "corridor"
+        ],
+        "rect": [
+          30,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "life_support",
+          "corridor"
+        ],
+        "rect": [
+          18,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "navigation",
+          "corridor"
+        ],
+        "rect": [
+          24,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "entre": [
+          "bay_1",
+          "corridor"
+        ],
+        "rect": [
+          34,
+          7,
+          1,
+          1
+        ]
+      }
+    ]
+  }
+}

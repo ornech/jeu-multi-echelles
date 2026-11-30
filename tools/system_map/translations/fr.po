@@ -882,6 +882,15 @@ msgstr "max {value}"
 msgid "dashboard.no_value"
 msgstr "—"
 
+msgid "vessel_class.belt_shuttle"
+msgstr "Navette de ceinture"
+
+msgid "vessel_class.belt_shuttle.description"
+msgstr "Une navette de quarante et un mètres, à deux propulseurs et une place de module, prévue pour les trajets entre les roches de la ceinture."
+
+msgid "vessel_class.belt_shuttle.role"
+msgstr "Navette de liaison"
+
 msgid "vessel_class.light_freighter"
 msgstr "Cargo léger"
 

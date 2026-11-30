@@ -153,6 +153,9 @@ msgstr "Modules"
 msgid "client.view.vessel"
 msgstr "Fiche du vaisseau"
 
+msgid "vessel_class.belt_shuttle"
+msgstr "Navette de ceinture"
+
 msgid "vessel_class.light_freighter"
 msgstr "Cargo léger"
 
