@@ -1,0 +1,13 @@
+{
+  "statut": "DÉCISION DE CONCEPTION",
+  "source": "aucune",
+  "provisoire": "fixed_tile_sizes",
+  "remplace_par": "des empreintes dérivées des modules et systèmes de la classe",
+  "tuiles": {
+    "bridge": { "largeur": 6, "hauteur": 6, "porte": { "decalage": 2, "largeur": 2 } },
+    "quarters": { "largeur": 8, "hauteur": 4, "porte": { "decalage": 2, "largeur": 2 } },
+    "mess": { "largeur": 8, "hauteur": 4, "porte": { "decalage": 2, "largeur": 2 } },
+    "system_room": { "largeur": 6, "hauteur": 4, "porte": { "decalage": 2, "largeur": 2 } },
+    "module_bay": { "largeur": 7, "hauteur": 8 }
+  }
+}

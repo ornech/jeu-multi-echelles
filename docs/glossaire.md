@@ -202,6 +202,8 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | vue du vaisseau (écran du vaisseau : la fiche — classe, propriétés déclarées et calculées, systèmes embarqués par catégorie, modules —, les écrans consultables et le plan du pont de la classe, places de module remplies ; `specs/noyau/vue-du-vaisseau.md`) | `VesselView` |
 | vue de dessus (point de vue de l'intérieur d'un vaisseau, en plan ; `docs/decisions/2026-11-29-vue-de-dessus.md`) | `TopDownView` |
 | plan du pont (donnée de la fiche de classe : cadre, pièces, portes ; la vue le transmet, le client le dessine ; `specs/noyau/classes-et-prereglages.md`, section 3.4) | `DeckLayout` |
+| tuile de pont (pièce réutilisable d'un plan du pont : genre, empreinte et portes ; `specs/noyau/tuiles-du-pont.md`) | `DeckTile` |
+| assembleur de pont (outil hors noyau qui compose le plan d'un pont avec des tuiles et l'écrit dans la fiche de classe ; `specs/noyau/tuiles-du-pont.md`) | `DeckAssembler` |
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
 | entité nommée dans une vue (identifiant et nom propre, donnée du monde non traduite) | `NamedEntity` |
 | paramètre d'affirmation dans une vue (entité nommée ou texte) | `ParamView` |
