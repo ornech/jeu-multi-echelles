@@ -16,8 +16,8 @@ const AddedPanel := preload("res://tests/added_panel.gd")
 const TESTS := [
 	"test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_interior_pieces",
-	"test_interior_posts", "test_plan_variants", "test_plan_refusals", "test_plan_from_view",
-	"test_walls", "test_no_writes", "test_same_model",
+	"test_interior_posts", "test_generated_deck", "test_plan_variants", "test_plan_refusals",
+	"test_plan_from_view", "test_walls", "test_no_writes", "test_same_model",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -67,6 +67,10 @@ func test_examples() -> bool:
 		"vessel.json": [VesselPanel, [
 			"Soute", "Infirmerie", "Place libre", "Place libre", "Passerelle", "Coursive",
 			"Carré", "Énergie", "Propulsion", "Quartiers", "Lieu : Passerelle",
+		]],
+		"vessel_belt_shuttle.json": [VesselPanel, [
+			"Place libre", "Passerelle", "Coursive", "Évacuation de chaleur", "Support de vie",
+			"Carré", "Navigation", "Énergie", "Propulsion", "Quartiers", "Lieu : Passerelle",
 		]],
 	}
 	var names := expected.keys()
@@ -437,6 +441,45 @@ func test_interior_posts() -> bool:
 	expect(plan.get("player_piece") == "bay_1", "the character is in %s" % plan.get("player_piece"))
 	panel.call("interact")
 	expect(panel.get("data_open") == false, "a module post opens")
+	host.free()
+	return true
+
+
+# IT-T10 (specs/noyau/interieur-du-vaisseau.md, section 5): on a second generated deck, the belt
+# shuttle, every room is drawn, named, reachable by its door, and the bridge post opens DATA.
+func test_generated_deck() -> bool:
+	var host := _new_host()
+	var view := _example("vessel_belt_shuttle.json")
+	host.show_view(view)
+	expect(host.refusal.is_empty(), "the belt shuttle view is refused: %s" % host.refusal)
+	var plan := _vessel_plan(host)
+	expect(plan.call("pieces_geometry").size() == 10, "drawn %d pieces"
+			% plan.call("pieces_geometry").size())
+	expect(_plan_labels(plan) == [
+		"Place libre", "Passerelle", "Coursive", "Évacuation de chaleur", "Support de vie",
+		"Carré", "Navigation", "Énergie", "Propulsion", "Quartiers",
+	], "names: %s" % [_plan_labels(plan)])
+	var panel: Node = host.panel
+	panel.call("interact")
+	expect(panel.get("data_open") == true, "the bridge post does not open DATA")
+	expect(_shown(host).any(func(line: String) -> bool:
+			return line.contains("Navette de ceinture")),
+			"DATA does not name the class: %s" % [_shown(host)])
+	panel.call("interact")
+	expect(panel.get("data_open") == false, "DATA does not close")
+	# The visit: each room and the empty bay, through the corridor and its door.
+	expect(_walk_to(plan, [
+		Vector2(11, 9), Vector2(11, 14),
+		Vector2(11, 9), Vector2(11, 4),
+		Vector2(11, 9), Vector2(19, 9), Vector2(19, 14),
+		Vector2(19, 9), Vector2(25, 9), Vector2(25, 14),
+		Vector2(25, 9), Vector2(31, 9), Vector2(31, 14),
+		Vector2(31, 9), Vector2(19, 9), Vector2(19, 4),
+		Vector2(19, 9), Vector2(25, 9), Vector2(25, 4),
+		Vector2(25, 9), Vector2(34.5, 7.5), Vector2(37, 5),
+	]), "the character cannot visit every room: %s" % plan.get("player"))
+	expect(plan.get("player_piece") == "bay_1",
+			"the character ends in %s" % plan.get("player_piece"))
 	host.free()
 	return true
 

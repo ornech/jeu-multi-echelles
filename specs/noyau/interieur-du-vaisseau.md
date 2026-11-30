@@ -1,6 +1,6 @@
 # Composant : l'intérieur d'un vaisseau à l'écran
 
-- Statut : validée par Claude sur délégation de JF le 2026-11-30, à confirmer par JF
+- Statut : validée par Claude sur délégation de JF le 2026-11-30, à confirmer par JF ; complétée le 2026-11-30 (visite d'un second pont engendré, `IT-T10`)
 - Date : 2026-11-30
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), hors porte G2 ; déclencheur fixé par `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md`
 - Décisions servies : `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (IJ1 à IJ5), `docs/decisions/2026-11-29-vue-de-dessus.md` (VD1 à VD4), `docs/decisions/2026-11-29-mfd-et-installations-de-bord.md` (IB1, IB4, IB5), `docs/decisions/2026-11-29-mfd-de-base.md` (MB1, MB4, MB5), `docs/decisions/2026-11-20-interface-visualisation.md` (§2, §4)
@@ -12,7 +12,9 @@ Le panneau de la vue `vessel` affiche le **pont du vaisseau du personnage vu de 
 
 Le personnage marche dans le plan ; c'est un **affichage local et provisoire** (IJ3) : rien n'est écrit, aucun fait n'est produit, le monde ignore dans quelle pièce il se trouve.
 
-Hors périmètre : le contenu des écrans autres que DATA ; l'état perçu des composants ; l'accès réel aux écrans (IB5) ; les ponts multiples ; les actions ; les autres vaisseaux ; les sprites et le son.
+Un second pont engendré, celui de la navette de ceinture, se visite de la même façon : c'est le premier pas de la visite des vaisseaux engendrés, pièce par pièce (`IT-T10`).
+
+Hors périmètre : le contenu des écrans autres que DATA ; l'état perçu des composants ; l'accès réel aux écrans (IB5) ; les ponts multiples ; les actions ; l'accès en jeu aux autres vaisseaux (la visite d'un second pont passe par une vue d'exemple) ; les sprites et le son.
 
 ## 2. Exigences couvertes
 
@@ -83,6 +85,7 @@ Tests dans `client/tests/`, lancés par `tools/verifier.sh` ; `IT-T06` en Python
 | `IT-T07` | section 3.1 | Les cloisons arrêtent le personnage ; il ne sort pas du cadre. | propriété |
 | `IT-T08` | `IT-I2` | Marcher, ouvrir et fermer un écran n'envoie aucune requête ni aucun fait. | propriété |
 | `IT-T09` | section 3.1 | Deux modules du même modèle occupent deux places, chacune avec son poste ; aucune quantité n'est affichée. | exemple |
+| `IT-T10` | section 3.1 | Sur l'exemple de la navette de ceinture, les dix pièces sont dessinées et nommées, chaque salle et la place vide se rejoignent par leur porte, et le poste de la passerelle ouvre DATA. | exemple |
 
 ## 6. Cas limites
 

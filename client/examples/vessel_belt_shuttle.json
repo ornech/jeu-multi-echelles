@@ -1,0 +1,342 @@
+{
+  "type": "view",
+  "request": 4,
+  "view": "vessel",
+  "vessel": 106,
+  "name": "Navette d'exemple",
+  "vessel_class": "belt_shuttle",
+  "class_designation": "vessel_class.belt_shuttle",
+  "module_places": 1,
+  "properties": [
+    {
+      "property": "container_slots",
+      "designation": "property.container_slots",
+      "unit": "unit.container",
+      "class_value": 0,
+      "value": 0
+    },
+    {
+      "property": "exhaust_velocity",
+      "designation": "property.exhaust_velocity",
+      "unit": "unit.metre_per_second",
+      "value": 1000000
+    },
+    {
+      "property": "fuel_capacity",
+      "designation": "property.fuel_capacity",
+      "unit": "unit.kilogram",
+      "value": 24000
+    },
+    {
+      "property": "mass",
+      "designation": "property.mass",
+      "unit": "unit.kilogram",
+      "class_value": 6000,
+      "value": 44500
+    },
+    {
+      "property": "thrust",
+      "designation": "property.thrust",
+      "unit": "unit.newton",
+      "value": 1216440
+    }
+  ],
+  "categories": [
+    {
+      "category": "propulsion",
+      "systems": [
+        {
+          "onboard_system": "fuel_tank",
+          "designation": "onboard_system.fuel_tank",
+          "count": 1
+        },
+        {
+          "onboard_system": "fusion_reactor",
+          "designation": "onboard_system.fusion_reactor",
+          "count": 1
+        },
+        {
+          "onboard_system": "thruster",
+          "designation": "onboard_system.thruster",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "category": "power",
+      "systems": [
+        {
+          "onboard_system": "generator",
+          "designation": "onboard_system.generator",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "category": "heat_rejection",
+      "systems": [
+        {
+          "onboard_system": "radiator",
+          "designation": "onboard_system.radiator",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "category": "life_support",
+      "systems": [
+        {
+          "onboard_system": "recycler",
+          "designation": "onboard_system.recycler",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "category": "navigation",
+      "systems": [
+        {
+          "onboard_system": "flight_computer",
+          "designation": "onboard_system.flight_computer",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "modules": [],
+  "screens": [
+    {
+      "screen": "navigation",
+      "designation": "screen.navigation",
+      "where": "bridge"
+    },
+    {
+      "screen": "propulsion",
+      "designation": "screen.propulsion",
+      "where": "bridge"
+    }
+  ],
+  "plan": {
+    "hull": [
+      41,
+      18
+    ],
+    "pieces": [
+      {
+        "piece": "bay_1",
+        "kind": "module_bay",
+        "rect": [
+          34,
+          1,
+          7,
+          8
+        ]
+      },
+      {
+        "piece": "bridge",
+        "kind": "bridge",
+        "rect": [
+          2,
+          6,
+          6,
+          6
+        ]
+      },
+      {
+        "piece": "corridor",
+        "kind": "corridor",
+        "rect": [
+          8,
+          6,
+          26,
+          6
+        ]
+      },
+      {
+        "piece": "heat_rejection",
+        "kind": "system_room",
+        "rect": [
+          28,
+          12,
+          6,
+          4
+        ],
+        "category": "heat_rejection"
+      },
+      {
+        "piece": "life_support",
+        "kind": "system_room",
+        "rect": [
+          16,
+          2,
+          6,
+          4
+        ],
+        "category": "life_support"
+      },
+      {
+        "piece": "mess",
+        "kind": "mess",
+        "rect": [
+          8,
+          2,
+          8,
+          4
+        ]
+      },
+      {
+        "piece": "navigation",
+        "kind": "system_room",
+        "rect": [
+          22,
+          2,
+          6,
+          4
+        ],
+        "category": "navigation"
+      },
+      {
+        "piece": "power",
+        "kind": "system_room",
+        "rect": [
+          22,
+          12,
+          6,
+          4
+        ],
+        "category": "power"
+      },
+      {
+        "piece": "propulsion",
+        "kind": "system_room",
+        "rect": [
+          16,
+          12,
+          6,
+          4
+        ],
+        "category": "propulsion"
+      },
+      {
+        "piece": "quarters",
+        "kind": "quarters",
+        "rect": [
+          8,
+          12,
+          8,
+          4
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "between": [
+          "bay_1",
+          "corridor"
+        ],
+        "rect": [
+          34,
+          7,
+          1,
+          1
+        ]
+      },
+      {
+        "between": [
+          "bridge",
+          "corridor"
+        ],
+        "rect": [
+          8,
+          8,
+          1,
+          2
+        ]
+      },
+      {
+        "between": [
+          "heat_rejection",
+          "corridor"
+        ],
+        "rect": [
+          30,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "life_support",
+          "corridor"
+        ],
+        "rect": [
+          18,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "mess",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "navigation",
+          "corridor"
+        ],
+        "rect": [
+          24,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "power",
+          "corridor"
+        ],
+        "rect": [
+          24,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "propulsion",
+          "corridor"
+        ],
+        "rect": [
+          18,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "quarters",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          12,
+          2,
+          1
+        ]
+      }
+    ]
+  }
+}
