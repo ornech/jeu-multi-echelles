@@ -52,6 +52,39 @@ pub enum Owner {
     Organisation(EntityId),
 }
 
+/// A piece of the deck plan a vessel class declares (`vessel.class.defined`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeckPiece {
+    /// Piece identifier, unique within the class.
+    pub piece: String,
+    /// Genre of the piece: `bridge`, `airlock`, `corridor`, `quarters`, `mess`, `module_bay`
+    /// or `system_room`.
+    pub kind: String,
+    /// `[x, y, width, height]` in whole metres, within `DeckPlan::hull`.
+    pub rect: [u64; 4],
+    /// Category the piece houses, for a system room only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+}
+
+/// A door between two pieces of a deck plan.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeckDoor {
+    /// The two pieces the door joins.
+    pub between: [String; 2],
+    /// `[x, y, width, height]` in whole metres, within `DeckPlan::hull`.
+    pub rect: [u64; 4],
+}
+
+/// The deck plan a vessel class declares: the hull of the class, its pieces and its doors.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeckPlan {
+    /// `[length, width]` of the hull, in whole metres, from the class dimensions.
+    pub hull: [u64; 2],
+    pub pieces: Vec<DeckPiece>,
+    pub doors: Vec<DeckDoor>,
+}
+
 /// A component of a system, as carried by `vessel.registration.completed`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentSpec {
@@ -410,13 +443,14 @@ pub enum FactPayload {
         reason: String,
     },
     /// `vessel.class.defined` v1: a vessel class, its present categories, the sorts it
-    /// offers with their slots, and its module places.
+    /// offers with their slots, its module places, and its deck plan.
     VesselClassDefined {
         vessel_class: String,
         designation: String,
         categories: Vec<String>,
         slots: Vec<SystemSlot>,
         module_places: u32,
+        plan: DeckPlan,
         reason: String,
     },
     /// `vessel.class.property.declared` v1: the value a vessel class gives to a property.
@@ -815,6 +849,7 @@ enum FactPayloadByType {
         categories: Vec<String>,
         slots: Vec<SystemSlot>,
         module_places: u32,
+        plan: DeckPlan,
         reason: String,
     },
     #[serde(rename = "vessel.class.property.declared")]

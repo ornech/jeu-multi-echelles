@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/views/vessel.schema.json",
   "title": "view vessel v1",
-  "description": "The sheet of the player's character's vessel (the DATA screen): class, declared and computed properties, onboard systems by category, modules. No hold content.",
+  "description": "The sheet of the player's character's vessel (the DATA screen): class, declared and computed properties, onboard systems by category, modules, consultable screens and the deck plan. No hold content.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,9 @@
     "module_places",
     "properties",
     "categories",
-    "modules"
+    "modules",
+    "screens",
+    "plan"
   ],
   "properties": {
     "type": {
@@ -67,6 +69,15 @@
       "items": {
         "$ref": "#/$defs/module"
       }
+    },
+    "screens": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/screen"
+      }
+    },
+    "plan": {
+      "$ref": "#/$defs/plan"
     }
   },
   "$defs": {
@@ -150,6 +161,116 @@
         "count": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["screen", "designation", "where"],
+      "properties": {
+        "screen": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Screen name, which the client maps to a scene."
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "where": {
+          "type": "string",
+          "minLength": 1,
+          "description": "bridge, or the identifier of the module whose place holds the screen."
+        }
+      }
+    },
+    "rect": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "x, y, width and height in whole metres, within the hull."
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hull", "pieces", "doors"],
+      "properties": {
+        "hull": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Length and width of the hull, in whole metres."
+        },
+        "pieces": {
+          "type": "array",
+          "description": "One entry per drawn piece, by piece identifier.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["piece", "kind", "rect"],
+            "properties": {
+              "piece": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "bridge",
+                  "airlock",
+                  "corridor",
+                  "quarters",
+                  "mess",
+                  "module_bay",
+                  "system_room"
+                ]
+              },
+              "rect": {
+                "$ref": "#/$defs/rect"
+              },
+              "module": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Module filling this bay; absent when the bay is empty."
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Category a system room houses."
+              }
+            }
+          }
+        },
+        "doors": {
+          "type": "array",
+          "description": "One entry per door whose two pieces the view gives.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["between", "rect"],
+            "properties": {
+              "between": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "rect": {
+                "$ref": "#/$defs/rect"
+              }
+            }
+          }
         }
       }
     }

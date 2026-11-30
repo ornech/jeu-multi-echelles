@@ -239,6 +239,12 @@ PARAMÈTRE_DE_MESSAGE	id paramètre de message	!		primary_key	True
 PARAMÈTRE_DE_MESSAGE	nom			normal_attribute	False					
 PARAMÈTRE_DE_MESSAGE	source			normal_attribute	False					
 PARAMÈTRE_DE_MESSAGE	id règle de consignation	!		foreign_key	False	RÈGLE_DE_CONSIGNATION	RÈGLE_DE_CONSIGNATION	DÉFINIR_MESSAGE		
+PERCER	id pièce de pont	!		primary_foreign_key	True	PIÈCE_DE_PONT	PIÈCE_DE_PONT	PERCER		première pièce
+PERCER	id pièce de pont	!		primary_foreign_key	True	PIÈCE_DE_PONT	PIÈCE_DE_PONT	PERCER		seconde pièce
+PERCER	x			association_attribute	False			PERCER		
+PERCER	y			association_attribute	False			PERCER		
+PERCER	largeur			association_attribute	False			PERCER		
+PERCER	hauteur			association_attribute	False			PERCER		
 PERSONNAGE	id personnage	!		primary_key	True					
 PERSONNAGE	nom			normal_attribute	False					
 PERSONNAGE	statut			normal_attribute	False					
@@ -259,6 +265,14 @@ PIÈCE	id pièce	!		primary_key	True
 PIÈCE	type			normal_attribute	False					
 PIÈCE	contenu			normal_attribute	False					
 PIÈCE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	JOINDRE_PIÈCE		
+PIÈCE_DE_PONT	id pièce de pont	!		primary_key	True					
+PIÈCE_DE_PONT	genre			normal_attribute	False					
+PIÈCE_DE_PONT	x			normal_attribute	False					
+PIÈCE_DE_PONT	y			normal_attribute	False					
+PIÈCE_DE_PONT	largeur			normal_attribute	False					
+PIÈCE_DE_PONT	hauteur			normal_attribute	False					
+PIÈCE_DE_PONT	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	COMPOSER_PONT		
+PIÈCE_DE_PONT	id catégorie de système	?		foreign_key	False	CATÉGORIE_DE_SYSTÈME	CATÉGORIE_DE_SYSTÈME	LOGER_SYSTÈME		
 PRÉRÉGLAGE	id préréglage	!		primary_key	True					
 PRÉRÉGLAGE	désignation			normal_attribute	False					
 PRÉRÉGLAGE	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	CONFIGURER		

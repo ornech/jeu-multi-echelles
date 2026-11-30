@@ -39,7 +39,7 @@ CATALOGUE_TABLES = {
     "TYPE_AFFIRMABLE", "CLASSE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
     "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "UNITÉ",
-    "LIMITE_DE_VOL", "NATURE_DE_DÉTRESSE",
+    "LIMITE_DE_VOL", "NATURE_DE_DÉTRESSE", "PIÈCE_DE_PONT", "PERCER",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -55,6 +55,14 @@ INTEGER_ATTRIBUTES = {
     ("CLASSE_DE_VAISSEAU", "largeur"),
     ("CLASSE_DE_VAISSEAU", "hauteur"),
     ("CLASSE_DE_VAISSEAU", "places de module"),
+    ("PIÈCE_DE_PONT", "x"),
+    ("PIÈCE_DE_PONT", "y"),
+    ("PIÈCE_DE_PONT", "largeur"),
+    ("PIÈCE_DE_PONT", "hauteur"),
+    ("PERCER", "x"),
+    ("PERCER", "y"),
+    ("PERCER", "largeur"),
+    ("PERCER", "hauteur"),
     ("UNITÉ", "décimales"),
     ("OUVRIR_CAISSE", "solde initial"),
     ("OUVRIR_CAISSE_DE_PERSONNAGE", "solde initial"),
@@ -269,6 +277,8 @@ CONSTRAINTS = {
         bound("greater_than", "largeur", 0),
         bound("greater_than", "hauteur", 0),
     ],
+    "piece_de_pont": [*required("genre", "x", "y", "largeur", "hauteur", "composer_pont")],
+    "percer": [*required("x", "y", "largeur", "hauteur")],
     "vaisseau": [
         *required("identite_permanente", "nom", "pavillon"),
         columns_rule("exactly_one", "posseder_par_organisation", "posseder_par_personnage"),

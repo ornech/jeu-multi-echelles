@@ -1,61 +1,226 @@
 extends "res://scripts/view_panel.gd"
-## Panel of the view `vessel`: the sheet of the character's vessel (the DATA screen).
+## Panel of the view `vessel`: the deck of the character's vessel seen from above
+## (specs/noyau/interieur-du-vaisseau.md). The bridge post opens the DATA screen, which shows the
+## sheet of the vessel line by line; no other screen opens.
+
+const VesselPlan := preload("res://panels/vessel_plan.gd")
+
+## The genres a piece of the deck may have (schemas/views/vessel.schema.json).
+const KINDS := [
+	"bridge", "airlock", "corridor", "quarters", "mess", "module_bay", "system_room",
+]
+
+var plan: VesselPlan
+## Whether the DATA screen is open.
+var data_open := false
+
+var _stage: Control
+var _where: Label
+var _data: ScrollContainer
+var _sheet: Dictionary
+var _texts: Texts
 
 
 func conforms(view: Dictionary) -> bool:
+	var modules := _ids(view.get("modules"), "module")
+	var categories := _ids(view.get("categories"), "category")
 	return is_view(view, "vessel", [
 				"vessel", "name", "vessel_class", "class_designation", "module_places",
-				"properties", "categories", "modules",
+				"properties", "categories", "modules", "screens", "plan",
 			]) \
 			and is_count(view.vessel) and is_name(view.name) \
 			and is_name(view.vessel_class) and is_name(view.class_designation) \
 			and is_count(view.module_places) \
 			and view.properties is Array and view.properties.all(_is_property) \
 			and view.categories is Array and view.categories.all(_is_category) \
-			and view.modules is Array and view.modules.all(_is_module)
+			and view.modules is Array and view.modules.all(_is_module) \
+			and view.screens is Array and view.screens.all(_is_screen.bind(modules)) \
+			and _is_plan(view.plan, modules, categories)
 
 
 func display(view: Dictionary, texts: Texts) -> void:
-	add_line(texts.text("view.vessel", {
-		"name": view.name,
-		"class": texts.text(view.class_designation),
+	_sheet = view
+	_texts = texts
+	_build()
+	plan.setup(view.plan, view.screens, view.modules, texts)
+	_update_where()
+
+
+## Opens the screen of the post the character stands at, or closes the open one.
+func interact() -> void:
+	if data_open:
+		_close_data()
+	elif plan.interact_screen() == "data":
+		_open_data()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and event.is_action("ui_accept"):
+		interact()
+
+
+func _build() -> void:
+	lines.visible = false
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_stage = Control.new()
+	_stage.clip_contents = true
+	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_stage)
+	plan = VesselPlan.new()
+	plan.name = "Plan"
+	_stage.add_child(plan)
+	plan.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	plan.moved.connect(_on_moved)
+	_where = Label.new()
+	_where.position = Vector2(10, 8)
+	_stage.add_child(_where)
+
+
+func _on_moved(_piece: String) -> void:
+	_update_where()
+
+
+func _update_where() -> void:
+	_where.text = _texts.text("interior.where", {
+		"piece": plan.piece_name(plan.player_piece),
+	})
+
+
+func _open_data() -> void:
+	data_open = true
+	plan.visible = false
+	_where.visible = false
+	_data = ScrollContainer.new()
+	_data.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_data.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stage.add_child(_data)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_data.add_child(box)
+	_line(box, _texts.text("screen.data"))
+	_line(box, _texts.text("view.vessel", {
+		"name": _sheet.name,
+		"class": _texts.text(_sheet.class_designation),
 	}))
-	add_line(texts.text("view.vessel.module_places", {"places": int(view.module_places)}))
-	add_line(texts.text("view.vessel.properties"))
-	for property: Dictionary in view.properties:
-		add_line(_property(property, texts))
-	add_line(texts.text("view.vessel.systems"))
-	for category: Dictionary in view.categories:
-		add_line(texts.text("system_category." + category.category))
+	_line(box, _texts.text("view.vessel.module_places", {"places": int(_sheet.module_places)}))
+	_line(box, _texts.text("view.vessel.properties"))
+	for property: Dictionary in _sheet.properties:
+		_line(box, _property(property))
+	_line(box, _texts.text("view.vessel.systems"))
+	for category: Dictionary in _sheet.categories:
+		_line(box, _texts.text("system_category." + category.category))
 		for system: Dictionary in category.systems:
-			add_line(_counted(system.designation, system.count, texts))
-	add_line(texts.text("view.vessel.modules"))
-	for module: Dictionary in view.modules:
-		add_line(_counted(module.designation, module.count, texts))
+			_line(box, _counted(system.designation, system.count))
+	_line(box, _texts.text("view.vessel.modules"))
+	for module: Dictionary in _sheet.modules:
+		_line(box, _counted(module.designation, module.count))
+
+
+func _close_data() -> void:
+	data_open = false
+	_data.queue_free()
+	_data = null
+	plan.visible = true
+	_where.visible = true
+
+
+func _line(parent: Node, text: String) -> void:
+	var label := Label.new()
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.text = text
+	parent.add_child(label)
 
 
 ## The declared class value when it differs, then the vessel value; otherwise one value.
-func _property(property: Dictionary, texts: Texts) -> String:
+func _property(property: Dictionary) -> String:
 	var class_value: Variant = property.get("class_value")
 	if class_value != null and float(class_value) != float(property.value):
-		return texts.text("view.vessel.property_class", {
-			"designation": texts.text(property.designation),
+		return _texts.text("view.vessel.property_class", {
+			"designation": _texts.text(property.designation),
 			"class_value": int(class_value),
 			"value": int(property.value),
-			"unit": texts.text(property.unit),
+			"unit": _texts.text(property.unit),
 		})
-	return texts.text("view.vessel.property", {
-		"designation": texts.text(property.designation),
+	return _texts.text("view.vessel.property", {
+		"designation": _texts.text(property.designation),
 		"value": int(property.value),
-		"unit": texts.text(property.unit),
+		"unit": _texts.text(property.unit),
 	})
 
 
-func _counted(designation: String, count: Variant, texts: Texts) -> String:
-	return texts.text("view.vessel.count", {
-		"designation": texts.text(designation),
+func _counted(designation: String, count: Variant) -> String:
+	return _texts.text("view.vessel.count", {
+		"designation": _texts.text(designation),
 		"count": int(count),
 	})
+
+
+## The identifiers a list of the view gives under `field`.
+func _ids(entries: Variant, field: String) -> Dictionary:
+	var found := {}
+	if entries is Array:
+		for entry: Variant in entries:
+			if entry is Dictionary and is_name(entry.get(field)):
+				found[entry[field]] = true
+	return found
+
+
+func _is_plan(plan_view: Variant, modules: Dictionary, categories: Dictionary) -> bool:
+	if not has_exactly(plan_view, ["hull", "pieces", "doors"]):
+		return false
+	if not plan_view.hull is Array or plan_view.hull.size() != 2 \
+			or not plan_view.hull.all(func(value: Variant) -> bool: return is_count(value)):
+		return false
+	if not plan_view.pieces is Array or not plan_view.doors is Array:
+		return false
+	var pieces := {}
+	for piece: Variant in plan_view.pieces:
+		if not _is_piece(piece, modules, categories):
+			return false
+		pieces[piece.piece] = true
+	for door: Variant in plan_view.doors:
+		if not _is_door(door, pieces):
+			return false
+	return true
+
+
+func _is_piece(value: Variant, modules: Dictionary, categories: Dictionary) -> bool:
+	if not value is Dictionary or not is_name(value.get("piece")) \
+			or not is_name(value.get("kind")) or not KINDS.has(value.kind) \
+			or not _is_rect(value.get("rect")):
+		return false
+	match value.kind:
+		"system_room":
+			return has_exactly(value, ["piece", "kind", "rect", "category"]) \
+					and is_name(value.category) and categories.has(value.category)
+		"module_bay":
+			if not value.has("module"):
+				return has_exactly(value, ["piece", "kind", "rect"])
+			return has_exactly(value, ["piece", "kind", "rect", "module"]) \
+					and is_name(value.module) and modules.has(value.module)
+		_:
+			return has_exactly(value, ["piece", "kind", "rect"])
+
+
+func _is_door(value: Variant, pieces: Dictionary) -> bool:
+	if not has_exactly(value, ["between", "rect"]) or not _is_rect(value.rect):
+		return false
+	var between: Variant = value.between
+	return between is Array and between.size() == 2 \
+			and between.all(func(name: Variant) -> bool: return is_name(name) and pieces.has(name))
+
+
+func _is_rect(value: Variant) -> bool:
+	return value is Array and value.size() == 4 \
+			and value.all(func(part: Variant) -> bool: return is_count(part))
+
+
+func _is_screen(value: Variant, modules: Dictionary) -> bool:
+	return has_exactly(value, ["screen", "designation", "where"]) \
+			and is_name(value.screen) and is_name(value.designation) and is_name(value.where) \
+			and (value.where == "bridge" or modules.has(value.where))
 
 
 func _is_property(value: Variant) -> bool:

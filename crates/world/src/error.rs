@@ -69,6 +69,8 @@ pub enum Cause {
     ValueWithoutStatusOrSource,
     /// A row breaks a constraint its table schema declares.
     ConstraintViolation,
+    /// The deck plan of a vessel class breaks the rules of its shape.
+    PlanInvalid,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// A starting market line lacks an attribute.
@@ -112,6 +114,7 @@ impl Cause {
             Cause::CharacterWithoutName => "world.character_without_name",
             Cause::ValueWithoutStatusOrSource => "world.value_without_status_or_source",
             Cause::ConstraintViolation => "world.constraint_violation",
+            Cause::PlanInvalid => "world.vessel_class_plan_invalid",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::MarketIncompleteLine => "market_incomplete_line",
             Cause::RuleUnavailable => "world_rule_unavailable",

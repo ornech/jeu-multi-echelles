@@ -227,7 +227,20 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         "parametre_de_message",
         &["nom", "source", "definir_message"],
     ),
+    ("percer", &["x", "y", "largeur", "hauteur"]),
     ("personnage", &["nom", "controler", "se_trouver_personnage"]),
+    (
+        "piece_de_pont",
+        &[
+            "genre",
+            "x",
+            "y",
+            "largeur",
+            "hauteur",
+            "composer_pont",
+            "loger_systeme",
+        ],
+    ),
     ("plein_initial", &["quantite", "statut", "source"]),
     ("prereglage", &["designation", "configurer"]),
     (

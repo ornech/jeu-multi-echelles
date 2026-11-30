@@ -166,6 +166,86 @@
         "minimum": 1
       }
     },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "pieces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "^[^/]+$"
+              },
+              "genre": {
+                "enum": [
+                  "bridge",
+                  "airlock",
+                  "corridor",
+                  "quarters",
+                  "mess",
+                  "module_bay",
+                  "system_room"
+                ]
+              },
+              "rect": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/entier"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "categorie": {
+                "$ref": "#/$defs/texte"
+              }
+            },
+            "required": [
+              "id",
+              "genre",
+              "rect"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "portes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entre": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/texte"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "rect": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/entier"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "entre",
+              "rect"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "pieces",
+        "portes"
+      ],
+      "additionalProperties": false
+    },
     "statut": {
       "$ref": "#/$defs/texte"
     },
@@ -189,6 +269,7 @@
     "categories",
     "soute",
     "places_de_module",
-    "emplacements"
+    "emplacements",
+    "plan"
   ]
 }

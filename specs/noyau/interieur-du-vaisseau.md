@@ -1,6 +1,6 @@
 # Composant : l'intérieur d'un vaisseau à l'écran
 
-- Statut : à valider par JF
+- Statut : validée par Claude sur délégation de JF le 2026-11-30, à confirmer par JF
 - Date : 2026-11-30
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), hors porte G2 ; déclencheur fixé par `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md`
 - Décisions servies : `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (IJ1 à IJ5), `docs/decisions/2026-11-29-vue-de-dessus.md` (VD1 à VD4), `docs/decisions/2026-11-29-mfd-et-installations-de-bord.md` (IB1, IB4, IB5), `docs/decisions/2026-11-29-mfd-de-base.md` (MB1, MB4, MB5), `docs/decisions/2026-11-20-interface-visualisation.md` (§2, §4)
@@ -103,6 +103,9 @@ Tests dans `client/tests/`, lancés par `tools/verifier.sh` ; `IT-T06` en Python
 - **Échelle** : les mètres de la vue sont multipliés par une constante du panneau pour tenir dans la zone d'écran. La largeur et la longueur de la vue ne sont jamais affichées comme des nombres.
 - **Cloisons** : la collision se lit sur les rectangles des pièces ; une porte est un passage ouvert dans la cloison, pas un objet.
 - Le personnage part de la passerelle ; ce point de départ est un affichage, pas un état du monde.
+- **Commandes** : les flèches (`ui_left`, `ui_right`, `ui_up`, `ui_down`) font marcher le personnage ; `ui_accept` (Entrée) ouvre ou ferme l'écran du poste où il se tient. Un poste se consulte à moins de deux mètres de son centre. Ces valeurs sont des constantes du panneau, pas des données.
+- L'écran DATA ouvert montre son titre `screen.data`, puis la fiche ligne par ligne comme avant ; le plan est alors masqué, et le nom de la pièce courante revient à la fermeture.
+- **Conformité** : en plus du schéma, une pièce `system_room` exige une `categorie` présente dans `categories`, une place de module un `module` présent dans `modules`, un écran un `where` valant `bridge` ou un module à bord, et une porte deux pièces dessinées. Le panneau refuse ce qu'un noyau conforme ne produit pas (section 3.3, « catégorie hors de la liste »).
 - Aucun fichier d'image ni de son dans cet incrément ; le son et la lumière de la maquette restent à intégrer avec la fiche de provenance (VD4).
 
 ## 8. Questions ouvertes

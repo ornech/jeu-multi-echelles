@@ -1,7 +1,7 @@
 //! Queries: pure reads of what the facts give; they write no fact and return views, never raw facts
 //! (`specs/noyau/squelette-protocole.md`; A15). They take `&Kernel`, so they cannot write.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -241,8 +241,43 @@ pub struct VesselModuleView {
     pub count: u32,
 }
 
+/// A screen the vessel gives access to, and where it is consulted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselScreenView {
+    pub screen: String,
+    pub designation: String,
+    /// `"bridge"`, or the identifier of the module whose place holds the screen.
+    pub place: String,
+}
+
+/// A piece of the deck plan as the view gives it: a module bay carries the module filling it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselPieceView {
+    pub piece: String,
+    pub kind: String,
+    pub rect: [u64; 4],
+    pub module: Option<String>,
+    pub category: Option<String>,
+}
+
+/// A door of the deck plan, between two pieces the view gives.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselDoorView {
+    pub between: [String; 2],
+    pub rect: [u64; 4],
+}
+
+/// The deck plan of the vessel's class, its module bays filled (IJ4, IJ5).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselPlanView {
+    pub hull: [u64; 2],
+    pub pieces: Vec<VesselPieceView>,
+    pub doors: Vec<VesselDoorView>,
+}
+
 /// The sheet of a vessel: its class, its declared and computed properties, its onboard
-/// systems by category and its modules. No hold content (MB1, VV3).
+/// systems by category, its modules, its screens and its deck plan. No hold content
+/// (MB1, VV3).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VesselView {
     pub vessel: EntityId,
@@ -254,6 +289,8 @@ pub struct VesselView {
     pub properties: Vec<VesselPropertyView>,
     pub categories: Vec<VesselCategoryView>,
     pub modules: Vec<VesselModuleView>,
+    pub screens: Vec<VesselScreenView>,
+    pub plan: VesselPlanView,
 }
 
 /// The sheet of the vessel whose place is the place of the character. Nothing is written: the
@@ -300,6 +337,9 @@ pub(crate) fn vessel_view(
     }
 
     let mut by_category: BTreeMap<&str, Vec<VesselSystemView>> = BTreeMap::new();
+    // Screens by (place order, place, screen name): the bridge first (IB1), then the modules
+    // by identifier (IB4); within a place, by screen name.
+    let mut screens: BTreeMap<(u8, String, String), String> = BTreeMap::new();
     for (model, count) in cargo.component_counts(vessel) {
         let system = catalog
             .onboard_system(model)
@@ -307,6 +347,12 @@ pub(crate) fn vessel_view(
         let category = class
             .category_of(&system.sort)
             .ok_or(QueryRefusal::VesselIncomplete)?;
+        if let Some(screen) = &system.screen {
+            screens.insert(
+                (0, "bridge".to_string(), screen.name.clone()),
+                screen.designation.clone(),
+            );
+        }
         by_category
             .entry(category)
             .or_default()
@@ -316,7 +362,7 @@ pub(crate) fn vessel_view(
                 count,
             });
     }
-    let categories = class
+    let categories: Vec<VesselCategoryView> = class
         .categories
         .iter()
         .filter_map(|category| {
@@ -330,16 +376,87 @@ pub(crate) fn vessel_view(
         .collect();
 
     let mut modules = Vec::new();
+    // One unit per module place, by module identifier: the bays fill in that order (IJ5).
+    let mut filling: Vec<String> = Vec::new();
     for (model, count) in cargo.module_counts(vessel) {
         let module = catalog
             .module(model)
             .ok_or(QueryRefusal::VesselIncomplete)?;
+        if let Some(screen) = &module.screen {
+            screens.insert(
+                (1, model.to_string(), screen.name.clone()),
+                screen.designation.clone(),
+            );
+        }
+        for _ in 0..count {
+            filling.push(model.to_string());
+        }
         modules.push(VesselModuleView {
             module: model.to_string(),
             designation: module.designation.clone(),
             count,
         });
     }
+
+    let screens = screens
+        .into_iter()
+        .map(|((_, place, screen), designation)| VesselScreenView {
+            screen,
+            designation,
+            place,
+        })
+        .collect();
+
+    // The plan of the class: a system room stays when its category has a system aboard; a bay
+    // takes the next module, by place identifier; a door stays when both its pieces do.
+    let present: BTreeSet<&str> = categories.iter().map(|c| c.category.as_str()).collect();
+    let mut kept: Vec<&crate::fact::DeckPiece> = class
+        .plan
+        .pieces
+        .iter()
+        .filter(|piece| {
+            piece.kind != "system_room"
+                || piece
+                    .category
+                    .as_deref()
+                    .is_some_and(|category| present.contains(category))
+        })
+        .collect();
+    kept.sort_by(|a, b| a.piece.cmp(&b.piece));
+    let mut filling = filling.into_iter();
+    let mut pieces = Vec::new();
+    for piece in kept {
+        let module = if piece.kind == "module_bay" {
+            filling.next()
+        } else {
+            None
+        };
+        pieces.push(VesselPieceView {
+            piece: piece.piece.clone(),
+            kind: piece.kind.clone(),
+            rect: piece.rect,
+            module,
+            category: piece.category.clone(),
+        });
+    }
+    let drawn: BTreeSet<&str> = pieces.iter().map(|piece| piece.piece.as_str()).collect();
+    let doors = class
+        .plan
+        .doors
+        .iter()
+        .filter(|door| {
+            drawn.contains(door.between[0].as_str()) && drawn.contains(door.between[1].as_str())
+        })
+        .map(|door| VesselDoorView {
+            between: door.between.clone(),
+            rect: door.rect,
+        })
+        .collect();
+    let plan = VesselPlanView {
+        hull: class.plan.hull,
+        pieces,
+        doors,
+    };
 
     Ok(VesselView {
         vessel,
@@ -350,5 +467,7 @@ pub(crate) fn vessel_view(
         properties,
         categories,
         modules,
+        screens,
+        plan,
     })
 }

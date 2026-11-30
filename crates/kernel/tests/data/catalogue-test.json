@@ -271,7 +271,299 @@
      }
     ],
     "module_places": 2,
-    "reason": "reference_world"
+    "reason": "reference_world",
+    "plan": {
+     "hull": [
+      20,
+      8
+     ],
+     "pieces": [
+      {
+       "piece": "bridge",
+       "kind": "bridge",
+       "rect": [
+        0,
+        2,
+        4,
+        4
+       ]
+      },
+      {
+       "piece": "corridor",
+       "kind": "corridor",
+       "rect": [
+        4,
+        2,
+        12,
+        2
+       ]
+      },
+      {
+       "piece": "propulsion",
+       "kind": "system_room",
+       "rect": [
+        4,
+        0,
+        2,
+        2
+       ],
+       "category": "propulsion"
+      },
+      {
+       "piece": "power",
+       "kind": "system_room",
+       "rect": [
+        6,
+        0,
+        2,
+        2
+       ],
+       "category": "power"
+      },
+      {
+       "piece": "heat_rejection",
+       "kind": "system_room",
+       "rect": [
+        8,
+        0,
+        2,
+        2
+       ],
+       "category": "heat_rejection"
+      },
+      {
+       "piece": "life_support",
+       "kind": "system_room",
+       "rect": [
+        10,
+        0,
+        2,
+        2
+       ],
+       "category": "life_support"
+      },
+      {
+       "piece": "structure_armor",
+       "kind": "system_room",
+       "rect": [
+        12,
+        0,
+        2,
+        2
+       ],
+       "category": "structure_armor"
+      },
+      {
+       "piece": "sensors_comms",
+       "kind": "system_room",
+       "rect": [
+        4,
+        4,
+        2,
+        2
+       ],
+       "category": "sensors_comms"
+      },
+      {
+       "piece": "navigation",
+       "kind": "system_room",
+       "rect": [
+        6,
+        4,
+        2,
+        2
+       ],
+       "category": "navigation"
+      },
+      {
+       "piece": "cargo",
+       "kind": "system_room",
+       "rect": [
+        8,
+        4,
+        2,
+        2
+       ],
+       "category": "cargo"
+      },
+      {
+       "piece": "medical",
+       "kind": "system_room",
+       "rect": [
+        10,
+        4,
+        2,
+        2
+       ],
+       "category": "medical"
+      },
+      {
+       "piece": "security",
+       "kind": "system_room",
+       "rect": [
+        12,
+        4,
+        2,
+        2
+       ],
+       "category": "security"
+      },
+      {
+       "piece": "bay_1",
+       "kind": "module_bay",
+       "rect": [
+        16,
+        0,
+        4,
+        4
+       ]
+      },
+      {
+       "piece": "bay_2",
+       "kind": "module_bay",
+       "rect": [
+        16,
+        4,
+        4,
+        4
+       ]
+      }
+     ],
+     "doors": [
+      {
+       "between": [
+        "bridge",
+        "corridor"
+       ],
+       "rect": [
+        4,
+        3,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "propulsion"
+       ],
+       "rect": [
+        5,
+        2,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "power"
+       ],
+       "rect": [
+        7,
+        2,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "heat_rejection"
+       ],
+       "rect": [
+        9,
+        2,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "life_support"
+       ],
+       "rect": [
+        11,
+        2,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "structure_armor"
+       ],
+       "rect": [
+        13,
+        2,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "sensors_comms"
+       ],
+       "rect": [
+        5,
+        4,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "navigation"
+       ],
+       "rect": [
+        7,
+        4,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "cargo"
+       ],
+       "rect": [
+        9,
+        4,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "medical"
+       ],
+       "rect": [
+        11,
+        4,
+        1,
+        1
+       ]
+      },
+      {
+       "between": [
+        "corridor",
+        "security"
+       ],
+       "rect": [
+        13,
+        4,
+        1,
+        1
+       ]
+      }
+     ]
+    }
    }
   },
   {

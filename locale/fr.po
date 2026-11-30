@@ -455,3 +455,27 @@ msgstr "Cargo de ligne"
 
 msgid "vessel_preset.light_freighter.standard"
 msgstr "Cargo léger standard"
+
+msgid "interior.piece.airlock"
+msgstr "Sas"
+
+msgid "interior.piece.bridge"
+msgstr "Passerelle"
+
+msgid "interior.piece.corridor"
+msgstr "Coursive"
+
+msgid "interior.piece.mess"
+msgstr "Carré"
+
+msgid "interior.piece.quarters"
+msgstr "Quartiers"
+
+msgid "interior.place_libre"
+msgstr "Place libre"
+
+msgid "interior.where"
+msgstr "Lieu : {piece}"
+
+msgid "screen.data"
+msgstr "Données"

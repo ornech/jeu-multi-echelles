@@ -233,6 +233,7 @@ pub fn register(
                 categories: vec![CATEGORY.to_string()],
                 slots,
                 module_places,
+                plan: common::plan(),
                 reason: common::reason(),
             },
             FactPayload::VesselClassPropertyDeclared {

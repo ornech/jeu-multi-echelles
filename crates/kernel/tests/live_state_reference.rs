@@ -485,8 +485,8 @@ fn em_t01_intentions_queries_and_robot_reactions() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "3f68deb75ee005d76187f3011d99b29923bd15053547560cbcd9f057937b2eaf",
-            "0281e2baf7dc1b2cf1c0f98abed8c8a369ea100755799aef0ce91f08ea0a496f",
+            "c442ae2fce14b66d837a972ba2a63949e09c834580bbb4989b2f43adfc498bd2",
+            "78f4e35b3787c594c8ad4431c04b29a0462ce63b9f0f54083f107eea077619d1",
         )
     );
 }

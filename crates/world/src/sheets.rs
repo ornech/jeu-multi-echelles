@@ -11,7 +11,7 @@ use crate::error::{Cause, LoadError};
 use crate::sources::{Layout, Table, json_files, read_json};
 
 /// The tables the sheets give. No file of the catalogue may carry their name.
-pub(crate) const SHEET_TABLES: [&str; 11] = [
+pub(crate) const SHEET_TABLES: [&str; 13] = [
     "module",
     "systeme_embarque",
     "declarer_module",
@@ -20,6 +20,8 @@ pub(crate) const SHEET_TABLES: [&str; 11] = [
     "classer",
     "offrir",
     "declarer_classe",
+    "piece_de_pont",
+    "percer",
     "prereglage",
     "emporter_systeme",
     "emporter_module",
@@ -371,6 +373,13 @@ fn vessel_class(
             sheet.origin(fields),
         );
     }
+    // The deck plan: pieces and doors, checked against the hull and the class.
+    let present: BTreeSet<&str> = written
+        .iter()
+        .filter(|(_, value)| value.as_bool() == Some(true))
+        .map(|(category, _)| category.as_str())
+        .collect();
+    plan(sheets, layout, sheet, &present)?;
     // The slots: one line per offered sort, in ascending sort order.
     let slots = sheet.content["emplacements"]
         .as_object()
@@ -388,6 +397,182 @@ fn vessel_class(
                 ("emplacements", path),
             ]),
         );
+    }
+    Ok(())
+}
+
+/// The genres a piece of the deck may have (`classes-et-prereglages.md`, section 3.4).
+const PIECE_GENRES: [&str; 7] = [
+    "bridge",
+    "airlock",
+    "corridor",
+    "quarters",
+    "mess",
+    "module_bay",
+    "system_room",
+];
+
+/// The rectangle `[x, y, width, height]` written at `value`, when it is four integers.
+fn rectangle(value: &Value) -> Option<[u64; 4]> {
+    let [x, y, width, height] = value.as_array()?.as_slice() else {
+        return None;
+    };
+    Some([x.as_u64()?, y.as_u64()?, width.as_u64()?, height.as_u64()?])
+}
+
+/// Whether two rectangles share more than their edges.
+fn overlaps(a: &[u64; 4], b: &[u64; 4]) -> bool {
+    a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]
+}
+
+/// A piece of the deck plan as the sheet writes it.
+struct Piece {
+    genre: String,
+    rect: [u64; 4],
+    category: Option<String>,
+}
+
+/// The rows of the deck plan: one per piece, then one per door.
+fn plan(
+    sheets: &mut Sheets,
+    layout: &Layout,
+    sheet: &Sheet,
+    present: &BTreeSet<&str>,
+) -> Result<(), LoadError> {
+    let invalid = |field: &str| sheet.refused(Cause::PlanInvalid, field);
+    // A piece identifier is unique within its class: the rows key it by class, and the fact
+    // and the view keep the identifier the sheet declares.
+    let key = |id: &str| format!("{}/{}", sheet.id, id);
+    let length = sheet
+        .at("dimensions_m/longueur")
+        .as_u64()
+        .unwrap_or_default();
+    let width = sheet
+        .at("dimensions_m/largeur")
+        .as_u64()
+        .unwrap_or_default();
+    let places = sheet.at("places_de_module").as_u64().unwrap_or_default();
+    let mut pieces: BTreeMap<String, Piece> = BTreeMap::new();
+    let mut rooms: BTreeSet<String> = BTreeSet::new();
+    let written = sheet.content["plan"]["pieces"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for (index, piece) in written.iter().enumerate() {
+        let path = format!("plan/pieces/{index}");
+        let id = piece["id"].as_str().unwrap_or_default();
+        let genre = piece["genre"].as_str().unwrap_or_default();
+        let rect = rectangle(&piece["rect"]).ok_or_else(|| invalid(&format!("{path}/rect")))?;
+        if id.is_empty() || pieces.contains_key(id) || !PIECE_GENRES.contains(&genre) {
+            return Err(invalid(&path));
+        }
+        if rect[0] + rect[2] > length || rect[1] + rect[3] > width {
+            return Err(invalid(&format!("{path}/rect")));
+        }
+        let category = piece["categorie"].as_str().map(str::to_string);
+        if genre == "system_room" {
+            let category = category
+                .as_ref()
+                .ok_or_else(|| invalid(&format!("{path}/categorie")))?;
+            if !present.contains(category.as_str()) || !rooms.insert(category.clone()) {
+                return Err(invalid(&format!("{path}/categorie")));
+            }
+        } else if category.is_some() {
+            return Err(invalid(&format!("{path}/categorie")));
+        }
+        if pieces.values().any(|other| overlaps(&rect, &other.rect)) {
+            return Err(invalid(&format!("{path}/rect")));
+        }
+        pieces.insert(
+            id.to_string(),
+            Piece {
+                genre: genre.to_string(),
+                rect,
+                category,
+            },
+        );
+    }
+    let count = |genre: &str| pieces.values().filter(|piece| piece.genre == genre).count();
+    if count("bridge") != 1
+        || count("corridor") == 0
+        || count("module_bay") as u64 != places
+        || rooms.len() != present.len()
+    {
+        return Err(invalid("plan/pieces"));
+    }
+    let mut served: BTreeSet<String> = BTreeSet::new();
+    let mut doors = Vec::new();
+    let written = sheet.content["plan"]["portes"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for (index, door) in written.iter().enumerate() {
+        let path = format!("plan/portes/{index}");
+        let ends = door["entre"].as_array().cloned().unwrap_or_default();
+        let [first, second] = ends.as_slice() else {
+            return Err(invalid(&format!("{path}/entre")));
+        };
+        let first = first.as_str().unwrap_or_default().to_string();
+        let second = second.as_str().unwrap_or_default().to_string();
+        if first == second || !pieces.contains_key(&first) || !pieces.contains_key(&second) {
+            return Err(invalid(&format!("{path}/entre")));
+        }
+        let rect = rectangle(&door["rect"]).ok_or_else(|| invalid(&format!("{path}/rect")))?;
+        if rect[0] + rect[2] > length || rect[1] + rect[3] > width {
+            return Err(invalid(&format!("{path}/rect")));
+        }
+        served.insert(first.clone());
+        served.insert(second.clone());
+        doors.push((path, first, second, rect));
+    }
+    if pieces.keys().any(|id| !served.contains(id)) {
+        return Err(invalid("plan/portes"));
+    }
+    for (id, piece) in &pieces {
+        let path = format!("plan/pieces/{id}");
+        let mut row = Map::from_iter([
+            ("id".to_string(), json!(key(id))),
+            ("genre".to_string(), json!(piece.genre)),
+            ("x".to_string(), json!(piece.rect[0])),
+            ("y".to_string(), json!(piece.rect[1])),
+            ("largeur".to_string(), json!(piece.rect[2])),
+            ("hauteur".to_string(), json!(piece.rect[3])),
+            ("composer_pont".to_string(), json!(sheet.id)),
+        ]);
+        let mut fields = vec![
+            ("id", path.clone()),
+            ("genre", format!("{path}/genre")),
+            ("x", format!("{path}/rect")),
+            ("y", format!("{path}/rect")),
+            ("largeur", format!("{path}/rect")),
+            ("hauteur", format!("{path}/rect")),
+            ("composer_pont", "id".to_string()),
+        ];
+        if let Some(category) = &piece.category {
+            row.insert("loger_systeme".to_string(), json!(category));
+            fields.push(("loger_systeme", format!("{path}/categorie")));
+        }
+        let origin = sheet.origin(fields);
+        sheets.push(layout, "piece_de_pont", Value::Object(row), origin);
+    }
+    for (path, first, second, rect) in doors {
+        let row = Map::from_iter([
+            ("premiere_piece".to_string(), json!(key(&first))),
+            ("seconde_piece".to_string(), json!(key(&second))),
+            ("x".to_string(), json!(rect[0])),
+            ("y".to_string(), json!(rect[1])),
+            ("largeur".to_string(), json!(rect[2])),
+            ("hauteur".to_string(), json!(rect[3])),
+        ]);
+        let origin = sheet.origin([
+            ("premiere_piece", format!("{path}/entre")),
+            ("seconde_piece", format!("{path}/entre")),
+            ("x", format!("{path}/rect")),
+            ("y", format!("{path}/rect")),
+            ("largeur", format!("{path}/rect")),
+            ("hauteur", format!("{path}/rect")),
+        ]);
+        sheets.push(layout, "percer", Value::Object(row), origin);
     }
     Ok(())
 }

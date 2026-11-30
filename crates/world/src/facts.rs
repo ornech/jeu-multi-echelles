@@ -207,7 +207,9 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
             "vessel.class.defined",
             json!({"vessel_class": vessel_class, "designation": r.text("designation")?,
                    "categories": present, "slots": slots,
-                   "module_places": r.number("places_de_module")?, "reason": reason}),
+                   "module_places": r.number("places_de_module")?,
+                   "plan": plan_of(c, &vessel_class, [r.number("longueur")?, r.number("largeur")?])?,
+                   "reason": reason}),
         )?);
     }
     for r in each(c, "declarer_classe") {
@@ -359,6 +361,61 @@ fn categories_in_order(c: &BTreeMap<String, Table>) -> Result<Vec<String>, LoadE
     each(c, "categorie_de_systeme")
         .map(|r| r.text("id"))
         .collect()
+}
+
+/// The deck plan a class declares: its hull, its pieces by identifier, its doors.
+/// The identifier a sheet declares: the rows key a piece by its class (`<class>/<piece>`).
+fn piece_name(key: &str) -> String {
+    key.split_once('/')
+        .map_or(key, |(_, name)| name)
+        .to_string()
+}
+
+fn plan_of(
+    c: &BTreeMap<String, Table>,
+    vessel_class: &str,
+    hull: [u64; 2],
+) -> Result<Value, LoadError> {
+    let mut pieces = Vec::new();
+    let mut ids = BTreeSet::new();
+    for p in each(c, "piece_de_pont").filter(|p| same(p.row, "composer_pont", vessel_class)) {
+        let key = p.text("id")?;
+        let mut entry = json!({
+            "piece": piece_name(&key),
+            "kind": p.text("genre")?,
+            "rect": [p.number("x")?, p.number("y")?, p.number("largeur")?,
+                     p.number("hauteur")?],
+        });
+        if let Some(category) = p.row["loger_systeme"].as_str() {
+            entry["category"] = json!(category);
+        }
+        ids.insert(key);
+        pieces.push(entry);
+    }
+    pieces.sort_by(|a, b| a["piece"].as_str().cmp(&b["piece"].as_str()));
+    let mut doors = Vec::new();
+    for d in each(c, "percer") {
+        let first = d.text("premiere_piece")?;
+        let second = d.text("seconde_piece")?;
+        if !ids.contains(&first) || !ids.contains(&second) {
+            continue;
+        }
+        doors.push(json!({
+            "between": [piece_name(&first), piece_name(&second)],
+            "rect": [d.number("x")?, d.number("y")?, d.number("largeur")?,
+                     d.number("hauteur")?],
+        }));
+    }
+    doors.sort_by(|a, b| {
+        let key = |door: &Value| {
+            (
+                door["between"][0].as_str().map(str::to_string),
+                door["between"][1].as_str().map(str::to_string),
+            )
+        };
+        key(a).cmp(&key(b))
+    });
+    Ok(json!({"hull": hull, "pieces": pieces, "doors": doors}))
 }
 
 /// The categories a class has, in the order of the categories file.

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/vessel.class.defined.v1.schema.json",
   "title": "vessel.class.defined",
-  "description": "Definition of a vessel class: its present categories, the sorts it offers with their slots, and its module places, in one fact.",
+  "description": "Definition of a vessel class: its present categories, the sorts it offers with their slots, its module places and its deck plan, in one fact.",
   "x-kinds": [
     "world"
   ],
@@ -17,6 +17,7 @@
     "categories",
     "slots",
     "module_places",
+    "plan",
     "reason"
   ],
   "properties": {
@@ -72,6 +73,109 @@
       "type": "integer",
       "minimum": 0,
       "description": "Module places, each accepting any module."
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hull",
+        "pieces",
+        "doors"
+      ],
+      "description": "The deck plan of the class.",
+      "properties": {
+        "hull": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Length and width of the hull, in whole metres."
+        },
+        "pieces": {
+          "type": "array",
+          "description": "One entry per piece, by piece identifier.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "piece",
+              "kind",
+              "rect"
+            ],
+            "properties": {
+              "piece": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Piece identifier, unique within the class."
+              },
+              "kind": {
+                "enum": [
+                  "bridge",
+                  "airlock",
+                  "corridor",
+                  "quarters",
+                  "mess",
+                  "module_bay",
+                  "system_room"
+                ],
+                "description": "Genre of the piece."
+              },
+              "rect": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "x, y, width and height in whole metres, within the hull."
+              },
+              "category": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Category the piece houses; system rooms only."
+              }
+            }
+          }
+        },
+        "doors": {
+          "type": "array",
+          "description": "One entry per door, by the two pieces it joins.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "between",
+              "rect"
+            ],
+            "properties": {
+              "between": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "The two pieces the door joins."
+              },
+              "rect": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "x, y, width and height in whole metres, within the hull."
+              }
+            }
+          }
+        }
+      }
     },
     "reason": {
       "type": "string",

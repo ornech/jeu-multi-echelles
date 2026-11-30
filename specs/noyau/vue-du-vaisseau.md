@@ -1,6 +1,6 @@
 # Composant : vue du vaisseau (écran DATA)
 
-- Statut : validée par Claude sur délégation de JF le 2026-11-29 ; révisée le 2026-11-30 sous `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (champs `screens` et `plan`) et `specs/noyau/classes-et-prereglages.md` (section 3.4), révision à valider par JF
+- Statut : validée par Claude sur délégation de JF le 2026-11-29 ; révisée le 2026-11-30 sous `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (champs `screens` et `plan`), validée par Claude sur délégation de JF le 2026-11-30, à confirmer par JF
 - Date : 2026-11-29
 - Porte visée : hors porte G2, sous la dérogation de `docs/decisions/2026-11-26-client-godot.md` (C3), étendue à cette vue par `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée)
 - Décisions servies : `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée, modifiée), `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (acceptée), `docs/decisions/2026-11-29-mfd-de-base.md` (proposée ; question ouverte DATA fermée par la première), `docs/decisions/2026-11-29-connexion-du-client-godot.md` (acceptée)

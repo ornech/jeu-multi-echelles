@@ -293,6 +293,7 @@ fn c10_a_slot_of_an_absent_category_is_refused() {
             count: 1,
         }],
         module_places: 0,
+        plan: common::plan(),
         reason: common::reason(),
     };
     assert_eq!(
@@ -328,6 +329,7 @@ fn c10_a_preset_system_of_another_category_is_refused() {
                 count: 1,
             }],
             module_places: 0,
+            plan: common::plan(),
             reason: common::reason(),
         },
     )
@@ -368,6 +370,7 @@ fn a_preset_citing_an_undefined_onboard_system_is_refused() {
                 count: 1,
             }],
             module_places: 0,
+            plan: common::plan(),
             reason: common::reason(),
         },
     )

@@ -101,7 +101,7 @@ fn the_position_query_answers_with_a_view() {
 }
 
 /// VV-T06 (`specs/noyau/vue-du-vaisseau.md`): the vessel query answers with the sheet of the
-/// vessel whose place is the character's place, and writes nothing.
+/// vessel whose place is the character's place, its screens and its deck plan, and writes nothing.
 #[test]
 fn the_vessel_query_answers_with_the_sheet_of_the_vessel_aboard() {
     let r = world_rig();
@@ -118,6 +118,8 @@ fn the_vessel_query_answers_with_the_sheet_of_the_vessel_aboard() {
                 vessel_class,
                 module_places,
                 properties,
+                screens,
+                plan,
                 ..
             },
     }) = reply.send
@@ -133,6 +135,16 @@ fn the_vessel_query_answers_with_the_sheet_of_the_vessel_aboard() {
         .find(|p| p.property == "mass")
         .expect("the mass of the vessel");
     assert_eq!((mass.class_value, mass.value), (Some(15_000), 60_000));
+    let where_of = |screen: &str| {
+        screens
+            .iter()
+            .find(|s| s.screen == screen)
+            .map(|s| s.r#where.as_str())
+    };
+    assert_eq!(where_of("navigation"), Some("bridge"));
+    assert_eq!(where_of("cargo"), Some("hold"));
+    assert_eq!(plan.hull, [60, 18]);
+    assert_eq!((plan.pieces.len(), plan.doors.len()), (15, 14));
 }
 
 /// VV-T06: the refusal of the kernel travels as its reason.

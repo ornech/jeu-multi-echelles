@@ -4,11 +4,11 @@
 
 use std::path::{Path, PathBuf};
 
-use kernel::DefinitionError;
+use kernel::{DefinitionError, FactPayload};
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, load, load_sources, read_sources};
 
-const SHEET_TABLES: [&str; 11] = [
+const SHEET_TABLES: [&str; 13] = [
     "module",
     "systeme_embarque",
     "declarer_module",
@@ -17,6 +17,8 @@ const SHEET_TABLES: [&str; 11] = [
     "classer",
     "offrir",
     "declarer_classe",
+    "piece_de_pont",
+    "percer",
     "prereglage",
     "emporter_systeme",
     "emporter_module",
@@ -540,6 +542,18 @@ fn refused_definition(
     }
 }
 
+/// Removes a plan piece and the door that served it, keeping the rest of the plan consistent.
+fn drop_room(class: &mut Value, piece: usize, door: usize) {
+    class["plan"]["pieces"]
+        .as_array_mut()
+        .expect("pieces")
+        .remove(piece);
+    class["plan"]["portes"]
+        .as_array_mut()
+        .expect("doors")
+        .remove(door);
+}
+
 // CP-T03 (CP-I2, section 3.9): a preset beyond the slots, a preset of an absent category, and
 // an offered sort of an absent category are refused, each with its code.
 #[test]
@@ -559,13 +573,17 @@ fn cp_t03_a_preset_or_a_slot_outside_its_class_is_refused() {
                 .as_object_mut()
                 .expect("slots")
                 .remove("airlock_control");
+            drop_room(class, 13, 12);
         },
         DefinitionError::PresetCategoryAbsent,
     );
     refused_definition(
         "slot_absent_category",
         FREIGHTER,
-        |class| class["categories"]["security"] = json!(false),
+        |class| {
+            class["categories"]["security"] = json!(false);
+            drop_room(class, 13, 12);
+        },
         DefinitionError::CategoryAbsent,
     );
 }
@@ -601,9 +619,9 @@ fn cp_t04_a_class_sheet_outside_its_form_is_refused() {
         "categories",
     );
     refused_cause(
-        "class_zero_length",
+        "class_zero_height",
         FREIGHTER,
-        |class| class["dimensions_m"]["longueur"] = json!(0),
+        |class| class["dimensions_m"]["hauteur"] = json!(0),
         Cause::ConstraintViolation,
     );
     refused_cause(
@@ -612,4 +630,192 @@ fn cp_t04_a_class_sheet_outside_its_form_is_refused() {
         |class| class["informations"]["equipage"]["minimum"] = json!(5),
         Cause::ConstraintViolation,
     );
+}
+
+/// CP-T13 (section 3.4): a class plan is refused when it lacks exactly one bridge, has not as
+/// many bays as module places, holds a piece out of the frame or overlapping another, leaves a
+/// piece without a door, misses the room of a category, or names an absent piece in a door.
+#[test]
+fn cp_t13_a_class_plan_outside_its_rules_is_refused() {
+    refused_change(
+        "plan_two_bridges",
+        FREIGHTER,
+        |class| {
+            let pieces = class["plan"]["pieces"].as_array_mut().expect("pieces");
+            let mut bridge = pieces[0].clone();
+            bridge["id"] = json!("bridge_2");
+            bridge["rect"] = json!([0, 6, 2, 2]);
+            pieces.push(bridge);
+        },
+        Cause::PlanInvalid,
+        "plan/pieces",
+    );
+    refused_change(
+        "plan_no_bridge",
+        FREIGHTER,
+        |class| {
+            class["plan"]["pieces"]
+                .as_array_mut()
+                .expect("pieces")
+                .remove(0);
+            class["plan"]["portes"]
+                .as_array_mut()
+                .expect("doors")
+                .remove(0);
+        },
+        Cause::PlanInvalid,
+        "plan/pieces",
+    );
+    refused_change(
+        "plan_missing_bay",
+        FREIGHTER,
+        |class| {
+            class["plan"]["pieces"]
+                .as_array_mut()
+                .expect("pieces")
+                .remove(17);
+            class["plan"]["portes"]
+                .as_array_mut()
+                .expect("doors")
+                .remove(16);
+        },
+        Cause::PlanInvalid,
+        "plan/pieces",
+    );
+    refused_change(
+        "plan_piece_out_of_frame",
+        FREIGHTER,
+        |class| class["plan"]["pieces"][17]["rect"] = json!([54, 10, 7, 8]),
+        Cause::PlanInvalid,
+        "plan/pieces/17/rect",
+    );
+    refused_change(
+        "plan_pieces_overlap",
+        FREIGHTER,
+        |class| class["plan"]["pieces"][1]["rect"] = json!([2, 6, 10, 6]),
+        Cause::PlanInvalid,
+        "plan/pieces/1/rect",
+    );
+    refused_change(
+        "plan_piece_without_door",
+        FREIGHTER,
+        |class| {
+            class["plan"]["portes"]
+                .as_array_mut()
+                .expect("doors")
+                .remove(2);
+        },
+        Cause::PlanInvalid,
+        "plan/portes",
+    );
+    refused_change(
+        "plan_category_without_room",
+        FREIGHTER,
+        |class| {
+            class["plan"]["pieces"]
+                .as_array_mut()
+                .expect("pieces")
+                .remove(13);
+            class["plan"]["portes"]
+                .as_array_mut()
+                .expect("doors")
+                .remove(12);
+        },
+        Cause::PlanInvalid,
+        "plan/pieces",
+    );
+    refused_change(
+        "plan_door_on_absent_piece",
+        FREIGHTER,
+        |class| class["plan"]["portes"][0]["entre"] = json!(["bridge", "nowhere"]),
+        Cause::PlanInvalid,
+        "plan/portes/0/entre",
+    );
+    refused_change(
+        "plan_door_twice_the_same_piece",
+        FREIGHTER,
+        |class| class["plan"]["portes"][0]["entre"] = json!(["bridge", "bridge"]),
+        Cause::PlanInvalid,
+        "plan/portes/0/entre",
+    );
+}
+
+/// CP-T14 (sections 3.6 and 3.8): the class fact carries the plan of the sheet, frame
+/// included, and no other dimension.
+#[test]
+fn cp_t14_the_class_fact_carries_the_plan_of_the_sheet() {
+    let kernel = load("r1", &repository()).expect("the reference world loads");
+    let plan = kernel
+        .fact_log()
+        .facts()
+        .iter()
+        .find_map(|fact| match fact.payload() {
+            FactPayload::VesselClassDefined {
+                vessel_class, plan, ..
+            } if vessel_class == "light_freighter" => Some(plan),
+            _ => None,
+        })
+        .expect("the class fact of the freighter");
+    let fiche = sheet(&repository(), FREIGHTER);
+    let dimensions = &fiche["dimensions_m"];
+    assert_eq!(
+        plan.hull,
+        [
+            dimensions["longueur"].as_u64().expect("length"),
+            dimensions["largeur"].as_u64().expect("width")
+        ]
+    );
+    let rect = |value: &Value| -> [u64; 4] {
+        let array = value.as_array().expect("rect");
+        [0, 1, 2, 3].map(|i| array[i].as_u64().expect("coordinate"))
+    };
+    let mut pieces: Vec<(String, String, [u64; 4], Option<String>)> = fiche["plan"]["pieces"]
+        .as_array()
+        .expect("pieces")
+        .iter()
+        .map(|piece| {
+            (
+                piece["id"].as_str().expect("id").to_string(),
+                piece["genre"].as_str().expect("genre").to_string(),
+                rect(&piece["rect"]),
+                piece["categorie"].as_str().map(str::to_string),
+            )
+        })
+        .collect();
+    pieces.sort();
+    let found: Vec<(String, String, [u64; 4], Option<String>)> = plan
+        .pieces
+        .iter()
+        .map(|piece| {
+            (
+                piece.piece.clone(),
+                piece.kind.clone(),
+                piece.rect,
+                piece.category.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(found, pieces);
+    let mut doors: Vec<([String; 2], [u64; 4])> = fiche["plan"]["portes"]
+        .as_array()
+        .expect("doors")
+        .iter()
+        .map(|door| {
+            let ends = door["entre"].as_array().expect("between");
+            (
+                [
+                    ends[0].as_str().expect("first").to_string(),
+                    ends[1].as_str().expect("second").to_string(),
+                ],
+                rect(&door["rect"]),
+            )
+        })
+        .collect();
+    doors.sort();
+    let found: Vec<([String; 2], [u64; 4])> = plan
+        .doors
+        .iter()
+        .map(|door| (door.between.clone(), door.rect))
+        .collect();
+    assert_eq!(found, doors);
 }

@@ -84,6 +84,7 @@ fn vessel_class(world: &mut KernelWorld, name: String, empty_mass: i64, places: 
             categories: categories.clone(),
             slots,
             module_places: places,
+            plan: common::plan(),
             reason: common::reason(),
         },
     );

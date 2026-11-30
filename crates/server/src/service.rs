@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 use kernel::{Claim, EntityId, Intent};
 use protocol::message::{
     Author, CharacterAuthor, ClaimContent, Content, Entry, MessageContent, Outcome, QueryBody,
-    RobotMarker, ServerMessage, Signed, SubmitBody, VesselCategory, VesselModule, VesselProperty,
-    VesselSystem, ViewContent, reason,
+    RobotMarker, ServerMessage, Signed, SubmitBody, VesselCategory, VesselDoor, VesselModule,
+    VesselPiece, VesselPlan, VesselProperty, VesselScreen, VesselSystem, ViewContent, reason,
 };
 use serde::Deserialize;
 
@@ -108,6 +108,39 @@ pub(crate) fn handle(
                     properties: view.properties.into_iter().map(vessel_property).collect(),
                     categories: view.categories.into_iter().map(vessel_category).collect(),
                     modules: view.modules.into_iter().map(vessel_module).collect(),
+                    screens: view
+                        .screens
+                        .into_iter()
+                        .map(|screen| VesselScreen {
+                            screen: screen.screen,
+                            designation: screen.designation,
+                            r#where: screen.place,
+                        })
+                        .collect(),
+                    plan: Box::new(VesselPlan {
+                        hull: view.plan.hull,
+                        pieces: view
+                            .plan
+                            .pieces
+                            .into_iter()
+                            .map(|piece| VesselPiece {
+                                piece: piece.piece,
+                                kind: piece.kind,
+                                rect: piece.rect,
+                                module: piece.module,
+                                category: piece.category,
+                            })
+                            .collect(),
+                        doors: view
+                            .plan
+                            .doors
+                            .into_iter()
+                            .map(|door| VesselDoor {
+                                between: door.between,
+                                rect: door.rect,
+                            })
+                            .collect(),
+                    }),
                 },
             },
             Err(e) => refusal(*request, e.reason()),

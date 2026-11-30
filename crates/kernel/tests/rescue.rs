@@ -76,6 +76,7 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
                     count: 1,
                 }],
                 module_places: 1,
+                plan: common::plan(),
                 reason: common::reason(),
             },
             FactPayload::VesselClassPropertyDeclared {

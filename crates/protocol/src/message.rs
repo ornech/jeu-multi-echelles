@@ -280,6 +280,46 @@ pub struct VesselModule {
     pub count: u32,
 }
 
+/// A screen the vessel gives access to, and where it is consulted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselScreen {
+    pub screen: String,
+    pub designation: String,
+    /// `bridge`, or the identifier of the module whose place holds the screen.
+    pub r#where: String,
+}
+
+/// A piece of the deck plan: a module bay carries the module filling it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselPiece {
+    pub piece: String,
+    pub kind: String,
+    pub rect: [u64; 4],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub module: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+}
+
+/// A door of the deck plan, between two pieces the view gives.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselDoor {
+    pub between: [String; 2],
+    pub rect: [u64; 4],
+}
+
+/// The deck plan of the vessel's class, module bays filled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VesselPlan {
+    pub hull: [u64; 2],
+    pub pieces: Vec<VesselPiece>,
+    pub doors: Vec<VesselDoor>,
+}
+
 /// The views the client can receive (schemas/views/). No fact, no fact identifier, no account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "view", rename_all = "lowercase")]
@@ -302,6 +342,9 @@ pub enum ViewContent {
         properties: Vec<VesselProperty>,
         categories: Vec<VesselCategory>,
         modules: Vec<VesselModule>,
+        screens: Vec<VesselScreen>,
+        /// Boxed: the plan outweighs every other variant of `ViewContent`.
+        plan: Box<VesselPlan>,
     },
 }
 

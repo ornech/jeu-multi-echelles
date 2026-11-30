@@ -2,6 +2,8 @@
 % Statut : validée par JF le 2026-11-22. Syntaxe Mocodo 4.3.3.
 % Modification 2026-11-29 : vocabulaire de docs/decisions/2026-11-29-module-et-systeme-embarque.md
 % (système embarqué, module, catégories, sortes, emplacements, places de module, préréglages).
+% Modification 2026-11-30 : plan du pont, docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md
+% (pièces, portes ; la classe déclare son plan, deux vaisseaux d'une classe ont le même).
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Principe : docs/decisions/2026-11-22-aucune-donnee-du-monde-dans-le-code.md. Chaque définition complète devient un fait de définition.
 % Contraintes et notes :
@@ -10,6 +12,8 @@
 %  - une catégorie de système est présente dans une classe ou ne l'est pas ; l'ordre du fichier des catégories
 %    est celui des catégories d'un vaisseau ;
 %  - un emplacement donne un nombre de places d'une sorte dans une classe ; une place de module accepte tout module ;
+%  - une pièce du pont appartient à une classe, dans le cadre longueur x largeur de la classe ; une pièce de système
+%    sert au plus une catégorie ; une porte relie deux pièces de la même classe ;
 %  - une propriété se déclare sur un module, un système embarqué ou une classe, jamais sur un préréglage ;
 %  - un préréglage configure une classe ; il cite des systèmes embarqués avec leur quantité et des modules ;
 %  - description, rôle, dimensions et équipage informent : aucune règle ne les emploie ;
@@ -31,6 +35,11 @@ CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, éq
 
 CLASSER, 0N CLASSE_DE_VAISSEAU, 0N CATÉGORIE_DE_SYSTÈME
 OFFRIR, 0N CLASSE_DE_VAISSEAU, 0N SORTE: emplacements
+
+PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
+COMPOSER_PONT, 11 PIÈCE_DE_PONT, 0N CLASSE_DE_VAISSEAU
+LOGER_SYSTÈME, 01 PIÈCE_DE_PONT, 0N CATÉGORIE_DE_SYSTÈME
+PERCER, 0N [première pièce] PIÈCE_DE_PONT, 0N [seconde pièce] PIÈCE_DE_PONT: x, y, largeur, hauteur
 
 DÉCLARER_MODULE, 0N MODULE, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
 DÉCLARER_SYSTÈME, 0N SYSTÈME_EMBARQUÉ, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par

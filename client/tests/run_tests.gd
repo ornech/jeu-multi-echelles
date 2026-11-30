@@ -15,7 +15,9 @@ const AddedPanel := preload("res://tests/added_panel.gd")
 
 const TESTS := [
 	"test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
-	"test_missing_translations", "test_area_sizes", "test_feed",
+	"test_missing_translations", "test_area_sizes", "test_feed", "test_interior_pieces",
+	"test_interior_posts", "test_plan_variants", "test_plan_refusals", "test_plan_from_view",
+	"test_walls", "test_no_writes", "test_same_model",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -63,25 +65,8 @@ func test_examples() -> bool:
 		"logbook_empty.json": [LogbookPanel, ["Le journal est vide."]],
 		"position.json": [PositionPanel, ["Vous êtes à Halte d'exemple."]],
 		"vessel.json": [VesselPanel, [
-			"Fiche du vaisseau : Vaisseau d'exemple — Cargo léger",
-			"Places de module : 4",
-			"Propriétés",
-			"Capacité d'un caisson : 10000 kilogramme",
-			"Emplacements de caisson : 4 caissons",
-			"Vitesse d'éjection : 1000000 mètre par seconde",
-			"Capacité en carburant : 24000 kilogramme",
-			"Masse : 15000 kilogramme (classe), 60000 kilogramme (vaisseau)",
-			"Poussée : 1216440 newton",
-			"Systèmes embarqués",
-			"Propulsion",
-			"Réservoir × 1",
-			"Réacteur à fusion × 1",
-			"Propulseur × 2",
-			"Énergie",
-			"Générateur × 1",
-			"Modules",
-			"Soute × 1",
-			"Infirmerie × 1",
+			"Soute", "Infirmerie", "Place libre", "Place libre", "Passerelle", "Coursive",
+			"Carré", "Énergie", "Propulsion", "Quartiers", "Lieu : Passerelle",
 		]],
 	}
 	var names := expected.keys()
@@ -173,6 +158,13 @@ func test_refusals() -> bool:
 		[["categories", 0, "systems"], []],
 		[["categories", 0, "systems", 0, "count"], 0],
 		[["modules", 0, "count"], 0.5], [["modules", 0, "designation"], ""],
+		[["screens", 0, "where"], ""],
+		[["plan", "hull"], [60]], [["plan", "hull"], [-1, 18]],
+		[["plan", "pieces", 0, "rect"], [46, 1, 7, -1]],
+		[["plan", "pieces", 0, "kind"], "zz_kind"],
+		[["plan", "pieces", 0, "module"], "zz_module"],
+		[["plan", "pieces", 7, "category"], "zz_category"],
+		[["plan", "doors", 0, "between"], ["bridge", "zz_absent"]],
 	]:
 		var faulty := vessel.duplicate(true)
 		_set_at(faulty, bound[0], bound[1])
@@ -307,7 +299,7 @@ func test_feed() -> bool:
 	var view_stub := _stub("view", """#!/bin/sh
 case "$4" in
   position) printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}' ;;
-  vessel) printf '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube","vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter","module_places":4,"properties":[],"categories":[],"modules":[]}' ;;
+  vessel) printf '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube","vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter","module_places":4,"properties":[],"categories":[],"modules":[],"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge","rect":[0,0,4,4]},{"piece":"corridor","kind":"corridor","rect":[4,1,6,2]}],"doors":[]}}' ;;
   *) printf '{"type":"view","request":0,"view":"logbook","entries":[]}' ;;
 esac
 """)
@@ -346,8 +338,7 @@ esac
 	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
 			"vessel: %s" % [main.host.refusal])
 	expect(_shown(main.host) == [
-		"Fiche du vaisseau : Aube — Cargo léger", "Places de module : 4",
-		"Propriétés", "Systèmes embarqués", "Modules",
+		"Passerelle", "Coursive", "Lieu : Passerelle",
 	], "vessel shows %s" % [_shown(main.host)])
 	main.free()
 
@@ -399,6 +390,236 @@ esac
 	return true
 
 
+# IT-T01 (specs/noyau/interieur-du-vaisseau.md, section 5): on the example, the pieces of the view
+# are drawn, a system room the view does not give does not appear, and every name is translated.
+func test_interior_pieces() -> bool:
+	var host := _new_host()
+	var view := _example("vessel.json")
+	host.show_view(view)
+	expect(host.refusal.is_empty(), "the vessel view is refused: %s" % host.refusal)
+	var plan := _vessel_plan(host)
+	var drawn: Array = plan.call("pieces_geometry")
+	expect(drawn.size() == view.plan.pieces.size(), "drawn %d pieces" % drawn.size())
+	for index in mini(drawn.size(), view.plan.pieces.size()):
+		var piece: Dictionary = drawn[index]
+		var expected: Dictionary = view.plan.pieces[index]
+		expect(piece.piece == expected.piece and piece.kind == expected.kind
+				and piece.rect == expected.rect, "piece %d: %s" % [index, piece])
+	var names := _plan_labels(plan)
+	expect(names == [
+		"Soute", "Infirmerie", "Place libre", "Place libre", "Passerelle", "Coursive",
+		"Carré", "Énergie", "Propulsion", "Quartiers",
+	], "names: %s" % [names])
+	expect(not names.has("Sécurité"), "a system room the view does not give appears")
+	host.free()
+	return true
+
+
+# IT-T02: the bridge post opens DATA; a module place whose screen the view declares carries a post
+# that does not open; an empty place has no post.
+func test_interior_posts() -> bool:
+	var host := _new_host()
+	var view := _example("vessel.json")
+	host.show_view(view)
+	var plan := _vessel_plan(host)
+	var posts: Array = plan.get("posts")
+	expect(_post_pieces(posts) == ["bridge", "bay_1"], "post pieces: %s" % [_post_pieces(posts)])
+	var panel: Node = host.panel
+	panel.call("interact")
+	expect(panel.get("data_open") == true, "the bridge post does not open DATA")
+	expect(_shown(host).front() == "Données", "DATA shows %s" % [_shown(host)])
+	panel.call("interact")
+	expect(panel.get("data_open") == false, "DATA does not close")
+	expect(_walk_to(plan, [
+		Vector2(8.5, 9), Vector2(45, 9), Vector2(45, 7.5), Vector2(46.5, 7.5),
+		Vector2(49, 4.5),
+	]), "the character cannot reach the hold: %s" % plan.get("player"))
+	expect(plan.get("player_piece") == "bay_1", "the character is in %s" % plan.get("player_piece"))
+	panel.call("interact")
+	expect(panel.get("data_open") == false, "a module post opens")
+	host.free()
+	return true
+
+
+# IT-T03: two views of the same class whose plans differ give two different drawings, each of the
+# pieces of its view (IT-I5).
+func test_plan_variants() -> bool:
+	var host := _new_host()
+	var first := _example("vessel.json")
+	var second := first.duplicate(true)
+	second.plan.pieces[6].rect = [8, 2, 6, 4]
+	host.show_view(first)
+	var drawn_first: Array = _vessel_plan(host).call("pieces_geometry")
+	host.show_view(second)
+	var drawn_second: Array = _vessel_plan(host).call("pieces_geometry")
+	expect(drawn_first.size() == drawn_second.size(), "the two drawings differ in size")
+	expect(drawn_first[6].rect != drawn_second[6].rect, "the changed piece is drawn the same")
+	expect(drawn_second[6].rect == second.plan.pieces[6].rect, "the drawn rect is not the view's")
+	host.free()
+	return true
+
+
+# IT-T04: a view without `plan`, a piece without `rect` and an unknown category are refused,
+# without anything of the previous view (section 3.3).
+func test_plan_refusals() -> bool:
+	var host := _new_host()
+	var view := _example("vessel.json")
+	var missing_plan := view.duplicate(true)
+	missing_plan.erase("plan")
+	var no_rect := view.duplicate(true)
+	no_rect.plan.pieces[0].erase("rect")
+	var unknown_category := view.duplicate(true)
+	unknown_category.plan.pieces[7].category = "zz_unknown"
+	for faulty: Dictionary in [missing_plan, no_rect, unknown_category]:
+		host.show_view(view)
+		host.show_view(faulty)
+		_expect_refused(host, "panel.error.invalid_view", str(faulty))
+	host.free()
+	return true
+
+
+# IT-T05: the panel draws from the view alone; it reads no file of data/ and holds no layout
+# of its own (IT-I4, A15).
+func test_plan_from_view() -> bool:
+	var host := _new_host()
+	host.show_view(_example("vessel.json"))
+	expect(host.refusal.is_empty() and _vessel_plan(host) != null, "the plan is not drawn")
+	for path: String in ["res://panels/vessel_panel.gd", "res://panels/vessel_plan.gd"]:
+		var source := FileAccess.get_file_as_string(path)
+		expect(not source.contains("data/"), "%s reads data/" % path)
+		expect(not source.contains("FileAccess") and not source.contains("DirAccess"),
+				"%s reads a file" % path)
+	host.free()
+	return true
+
+
+# IT-T07: the walls stop the character and it never leaves the deck.
+func test_walls() -> bool:
+	var host := _new_host()
+	var view := _example("vessel.json")
+	host.show_view(view)
+	var plan := _vessel_plan(host)
+	plan.call("walk", Vector2(-50, 0))
+	expect(plan.get("player").x >= 2.0 - 0.001,
+			"the character crosses the wall at %s" % plan.get("player"))
+	plan.call("walk", Vector2(0, -50))
+	expect(plan.get("player").y >= 6.0 - 0.001,
+			"the character crosses the wall above the bridge")
+	plan.call("walk", Vector2(0, 50))
+	expect(plan.get("player").y <= 12.0 + 0.001,
+			"the character crosses the wall below the bridge")
+	host.show_view(view)
+	plan = _vessel_plan(host)
+	plan.call("walk", Vector2(10, 0))
+	expect(plan.get("player").x > 9.0 and plan.get("player_piece") == "corridor",
+			"the bridge door is closed: %s" % plan.get("player"))
+	for direction: Vector2 in [
+		Vector2(50, 0), Vector2(-50, 0), Vector2(0, 50), Vector2(0, -50),
+		Vector2(30, 30), Vector2(-30, -30),
+	]:
+		plan.call("walk", direction)
+		var player: Vector2 = plan.get("player")
+		expect(plan.call("is_walkable", player), "the character leaves the deck at %s" % player)
+		expect(player.x >= 0.0 and player.x <= 60.0 and player.y >= 0.0 and player.y <= 18.0,
+				"the character leaves the hull at %s" % player)
+	host.free()
+	return true
+
+
+# IT-T08: walking, opening and closing a screen send no request and write no fact (IT-I2).
+func test_no_writes() -> bool:
+	var calls := folder.get_current_dir().path_join("member_calls.txt")
+	var body := "#!/bin/sh\necho \"$4\" >> '%s'\nprintf '%%s\\n' '%s'\n" % [calls, _vessel_stub()]
+	var stub := _stub("member", body)
+	var main := Main.new()
+	main.arguments = PackedStringArray(["--agent", stub, "--key", "/k", "--trust", "/t"])
+	root.add_child(main)
+	await process_frame
+	main.list.item_selected.emit(2)
+	expect(main.host.refusal.is_empty(), "vessel: %s" % main.host.refusal)
+	var before := _count_lines(calls)
+	var panel: Node = main.host.panel
+	var plan := _vessel_plan(main.host)
+	plan.call("walk", Vector2(2, 0))
+	panel.call("interact")
+	panel.call("interact")
+	await process_frame
+	expect(_count_lines(calls) == before,
+			"%d request(s) sent by walking or opening" % (_count_lines(calls) - before))
+	main.free()
+	return true
+
+
+# IT-T09: two modules of the same model occupy two places, each with its post; no quantity shows.
+func test_same_model() -> bool:
+	var host := _new_host()
+	var view := _example("vessel.json")
+	view.modules[0].count = 2
+	view.plan.pieces[2].module = "hold"
+	host.show_view(view)
+	expect(host.refusal.is_empty(), "the view is refused: %s" % host.refusal)
+	var posts: Array = _vessel_plan(host).get("posts")
+	var holds := posts.filter(func(post: Dictionary) -> bool: return post.where == "hold")
+	expect(holds.size() == 2, "%d hold post(s)" % holds.size())
+	if holds.size() == 2:
+		expect(holds[0].piece == "bay_1" and holds[1].piece == "bay_3",
+				"hold posts: %s" % [holds])
+	var labels := _plan_labels(_vessel_plan(host))
+	expect(labels.count("Soute") == 2, "labels: %s" % [labels])
+	for label: String in _shown(host):
+		expect(not label.contains("×"), "a quantity is shown: %s" % label)
+	host.free()
+	return true
+
+
+## The plan the vessel panel holds.
+func _vessel_plan(host: PanelHost) -> Node:
+	return host.panel.get("plan")
+
+
+## The texts of the plan, in order; a hidden one does not show.
+func _plan_labels(plan: Node) -> Array:
+	var labels := plan.find_children("*", "Label", true, false)
+	return labels.filter(func(label: Label) -> bool: return label.is_visible_in_tree()) \
+			.map(func(label: Label) -> String: return label.text)
+
+
+## The pieces of the posts, in order.
+func _post_pieces(posts: Array) -> Array:
+	return posts.map(func(post: Dictionary) -> String: return post.piece)
+
+
+## Walks the character through waypoints, in metres, and says whether it arrived.
+func _walk_to(plan: Node, waypoints: Array) -> bool:
+	for target: Vector2 in waypoints:
+		var guard := 0
+		var player: Vector2 = plan.get("player")
+		while player.distance_to(target) > 0.01 and guard < 400:
+			var step: Vector2 = target - player
+			plan.call("walk", step.normalized() * minf(0.15, step.length()))
+			player = plan.get("player")
+			guard += 1
+		if player.distance_to(target) > 0.01:
+			return false
+	return true
+
+
+## A conforming vessel view with a small deck, for the agent of a test.
+func _vessel_stub() -> String:
+	return '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube",' \
+			+ '"vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter",' \
+			+ '"module_places":4,"properties":[],"categories":[],"modules":[],' \
+			+ '"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge",' \
+			+ '"rect":[0,0,4,4]},{"piece":"corridor","kind":"corridor","rect":[4,1,6,2]}],"doors":[]}}'
+
+
+## The lines of a file, zero when it does not exist.
+func _count_lines(path: String) -> int:
+	if not FileAccess.file_exists(path):
+		return 0
+	return FileAccess.get_file_as_string(path).count("\n")
+
+
 ## An executable shell script, the view agent of a test.
 func _stub(name: String, body: String) -> String:
 	var path := folder.get_current_dir().path_join("stub_%s.sh" % name)
@@ -444,10 +665,11 @@ func _write(content: String) -> String:
 	return path
 
 
-## The lines the area shows, in order.
+## The lines the area shows, in order; a hidden part (the deck behind DATA) does not show.
 func _shown(host: PanelHost) -> Array:
 	var labels := host.find_children("*", "Label", true, false)
-	return labels.map(func(label: Label) -> String: return label.text)
+	return labels.filter(func(label: Label) -> bool: return label.is_visible_in_tree()) \
+			.map(func(label: Label) -> String: return label.text)
 
 
 func _items(list: ItemList) -> Array:
@@ -474,7 +696,7 @@ func _mutate(view: Dictionary, node: Variant, path: Array, found: Array) -> void
 		return
 	if node is Dictionary:
 		for key: String in node:
-			if not free_names and key != "class_value":
+			if not free_names and not _optional(key, path, node):
 				var removed := view.duplicate(true)
 				_at(removed, path).erase(key)
 				found.append(removed)
@@ -489,6 +711,15 @@ func _mutate(view: Dictionary, node: Variant, path: Array, found: Array) -> void
 		found.append(wrong)
 		if node[key] is Dictionary or node[key] is Array:
 			_mutate(view, node[key], path + [key], found)
+
+
+## A field the view may lack: `class_value` anywhere, and the `module` of a module bay (an empty
+## place keeps its piece, without a module).
+func _optional(key: String, path: Array, node: Dictionary) -> bool:
+	if key == "class_value":
+		return true
+	return path.size() >= 2 and path[-2] is String and path[-2] == "pieces" \
+			and key == "module" and node.get("kind") == "module_bay"
 
 
 func _at(value: Variant, path: Array) -> Variant:

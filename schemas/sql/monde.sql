@@ -552,6 +552,18 @@ create table monde."parametre_de_message" (
   check ("source" in ('base', 'tick'))
 );
 
+create table monde."percer" (
+  "rang" bigint not null check ("rang" >= 0),
+  "premiere_piece" text not null check (length("premiere_piece") > 0),
+  "seconde_piece" text not null check (length("seconde_piece") > 0),
+  "x" bigint not null check ("x" >= 0),
+  "y" bigint not null check ("y" >= 0),
+  "largeur" bigint not null check ("largeur" >= 0),
+  "hauteur" bigint not null check ("hauteur" >= 0),
+  primary key ("premiere_piece", "seconde_piece"),
+  unique ("rang")
+);
+
 create table monde."personnage" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -587,6 +599,20 @@ create table monde."piece" (
   "type" text check (length("type") > 0),
   "contenu" text check (length("contenu") > 0),
   "joindre_piece" bigint not null check ("joindre_piece" >= 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."piece_de_pont" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "genre" text not null check (length("genre") > 0),
+  "x" bigint not null check ("x" >= 0),
+  "y" bigint not null check ("y" >= 0),
+  "largeur" bigint not null check ("largeur" >= 0),
+  "hauteur" bigint not null check ("hauteur" >= 0),
+  "composer_pont" text not null check (length("composer_pont") > 0),
+  "loger_systeme" text check (length("loger_systeme") > 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -1046,6 +1072,12 @@ alter table monde."parametre_affirmable" add foreign key ("decrire_parametre")
 alter table monde."parametre_de_message" add foreign key ("definir_message")
   references monde."regle_de_consignation" ("id") deferrable initially deferred;
 
+alter table monde."percer" add foreign key ("premiere_piece")
+  references monde."piece_de_pont" ("id") deferrable initially deferred;
+
+alter table monde."percer" add foreign key ("seconde_piece")
+  references monde."piece_de_pont" ("id") deferrable initially deferred;
+
 alter table monde."personnage" add foreign key ("appartenir_equipage")
   references monde."equipage" ("id") deferrable initially deferred;
 
@@ -1069,6 +1101,12 @@ alter table monde."personnage" add foreign key ("se_trouver_personnage")
 
 alter table monde."piece" add foreign key ("joindre_piece")
   references monde."journal" ("id") deferrable initially deferred;
+
+alter table monde."piece_de_pont" add foreign key ("composer_pont")
+  references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."piece_de_pont" add foreign key ("loger_systeme")
+  references monde."categorie_de_systeme" ("id") deferrable initially deferred;
 
 alter table monde."plein_initial" add foreign key ("vaisseau")
   references monde."vaisseau" ("id") deferrable initially deferred;

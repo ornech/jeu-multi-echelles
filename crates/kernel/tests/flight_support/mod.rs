@@ -304,6 +304,7 @@ pub fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str])
                 categories: vec!["test_fitting".to_string()],
                 slots,
                 module_places,
+                plan: common::plan(),
                 reason: common::reason(),
             },
             FactPayload::VesselClassPropertyDeclared {

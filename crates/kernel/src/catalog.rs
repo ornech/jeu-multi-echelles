@@ -16,7 +16,7 @@ use crate::cargo::CargoError;
 use crate::creation::{Entities, EntityKind};
 use crate::credit::CreditError;
 use crate::distress::DistressError;
-use crate::fact::{ClaimableType, FactPayload, ProtocolLine, SystemSlot};
+use crate::fact::{ClaimableType, DeckPlan, FactPayload, ProtocolLine, Screen, SystemSlot};
 use crate::fact_log::FactLogError;
 use crate::flight::FlightError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
@@ -96,29 +96,34 @@ pub enum DefinitionError {
     Log(FactLogError),
 }
 
-/// An onboard system of the catalogue: its label key, its sort and its initial state.
+/// An onboard system of the catalogue: its label key, its sort, its initial state and the
+/// screen it gives access to, when it declares one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct OnboardSystem {
     pub designation: String,
     pub sort: String,
     pub initial_state: String,
+    pub screen: Option<Screen>,
 }
 
-/// A module of the catalogue (a space): its label key and its initial state.
+/// A module of the catalogue (a space): its label key, its initial state and the screen it
+/// gives access to on site, when it declares one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Module {
     pub designation: String,
     pub initial_state: String,
+    pub screen: Option<Screen>,
 }
 
 /// A vessel class: its label key, its present categories, the sorts it offers with their
-/// slots, and its module places.
+/// slots, its module places, and its deck plan.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct VesselClass {
     pub designation: String,
     pub categories: Vec<String>,
     pub slots: Vec<SystemSlot>,
     pub module_places: u32,
+    pub plan: DeckPlan,
 }
 
 impl VesselClass {
@@ -251,6 +256,7 @@ impl Catalog {
                 designation,
                 sort,
                 initial_state,
+                screen,
                 ..
             } => {
                 self.onboard_systems.insert(
@@ -259,6 +265,7 @@ impl Catalog {
                         designation: designation.clone(),
                         sort: sort.clone(),
                         initial_state: initial_state.clone(),
+                        screen: screen.clone(),
                     },
                 );
             }
@@ -266,6 +273,7 @@ impl Catalog {
                 module,
                 designation,
                 initial_state,
+                screen,
                 ..
             } => {
                 self.modules.insert(
@@ -273,6 +281,7 @@ impl Catalog {
                     Module {
                         designation: designation.clone(),
                         initial_state: initial_state.clone(),
+                        screen: screen.clone(),
                     },
                 );
             }
@@ -282,6 +291,7 @@ impl Catalog {
                 categories,
                 slots,
                 module_places,
+                plan,
                 ..
             } => {
                 self.vessel_classes.insert(
@@ -291,6 +301,7 @@ impl Catalog {
                         categories: categories.clone(),
                         slots: slots.clone(),
                         module_places: *module_places,
+                        plan: plan.clone(),
                     },
                 );
             }

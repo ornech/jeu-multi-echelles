@@ -86,6 +86,29 @@ class ClientVessel(unittest.TestCase):
                 self.assertIn(identifier, root)
 
 
+class ClientInterior(unittest.TestCase):
+    """The deck at the vessel screen (specs/noyau/interieur-du-vaisseau.md, section 5): the
+    identifiers of the fixed pieces, of the empty place and of DATA are in both catalogues."""
+
+    KINDS = ["bridge", "airlock", "corridor", "quarters", "mess"]
+
+    def test_it_t06_every_deck_identifier_is_translated_in_both_catalogues(self):
+        client = catalogue("client/locale/fr.po")
+        root = catalogue("locale/fr.po")
+        categories = json.loads(
+            (ROOT / "data/catalogue/systemes.json").read_text(encoding="utf-8"))
+        identifiers = (
+            [f"interior.piece.{kind}" for kind in self.KINDS]
+            + ["interior.place_libre", "screen.data"]
+            + ["system_category." + category["id"] for category in categories]
+        )
+        for identifier in identifiers:
+            with self.subTest(identifier=identifier):
+                self.assertIn(identifier, client)
+                self.assertIn(identifier, root)
+                self.assertEqual(client[identifier], root[identifier])
+
+
 class ClientFeed(unittest.TestCase):
     """The view agent (specs/noyau/client-connexion.md): its identifiers and its limits. The
     other requirements are tested in client/tests/run_tests.gd."""

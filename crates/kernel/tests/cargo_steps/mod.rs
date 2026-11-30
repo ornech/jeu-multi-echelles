@@ -195,6 +195,7 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
             categories: vec!["test_fitting".to_string()],
             slots,
             module_places,
+            plan: common::plan(),
             reason: common::reason(),
         },
     );

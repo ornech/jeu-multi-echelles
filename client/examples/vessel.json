@@ -90,5 +90,239 @@
       "designation": "module.infirmary",
       "count": 1
     }
-  ]
+  ],
+  "screens": [
+    {
+      "screen": "propulsion",
+      "designation": "screen.propulsion",
+      "where": "bridge"
+    },
+    {
+      "screen": "cargo",
+      "designation": "screen.cargo",
+      "where": "hold"
+    }
+  ],
+  "plan": {
+    "hull": [
+      60,
+      18
+    ],
+    "pieces": [
+      {
+        "piece": "bay_1",
+        "kind": "module_bay",
+        "rect": [
+          46,
+          1,
+          7,
+          8
+        ],
+        "module": "hold"
+      },
+      {
+        "piece": "bay_2",
+        "kind": "module_bay",
+        "rect": [
+          46,
+          10,
+          7,
+          8
+        ],
+        "module": "infirmary"
+      },
+      {
+        "piece": "bay_3",
+        "kind": "module_bay",
+        "rect": [
+          53,
+          1,
+          7,
+          8
+        ]
+      },
+      {
+        "piece": "bay_4",
+        "kind": "module_bay",
+        "rect": [
+          53,
+          10,
+          7,
+          8
+        ]
+      },
+      {
+        "piece": "bridge",
+        "kind": "bridge",
+        "rect": [
+          2,
+          6,
+          6,
+          6
+        ]
+      },
+      {
+        "piece": "corridor",
+        "kind": "corridor",
+        "rect": [
+          8,
+          6,
+          38,
+          6
+        ]
+      },
+      {
+        "piece": "mess",
+        "kind": "mess",
+        "rect": [
+          8,
+          2,
+          8,
+          4
+        ]
+      },
+      {
+        "piece": "power",
+        "kind": "system_room",
+        "rect": [
+          22,
+          12,
+          6,
+          4
+        ],
+        "category": "power"
+      },
+      {
+        "piece": "propulsion",
+        "kind": "system_room",
+        "rect": [
+          16,
+          12,
+          6,
+          4
+        ],
+        "category": "propulsion"
+      },
+      {
+        "piece": "quarters",
+        "kind": "quarters",
+        "rect": [
+          8,
+          12,
+          8,
+          4
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "between": [
+          "bridge",
+          "corridor"
+        ],
+        "rect": [
+          8,
+          8,
+          1,
+          2
+        ]
+      },
+      {
+        "between": [
+          "quarters",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "mess",
+          "corridor"
+        ],
+        "rect": [
+          10,
+          6,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "propulsion",
+          "corridor"
+        ],
+        "rect": [
+          18,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "power",
+          "corridor"
+        ],
+        "rect": [
+          24,
+          12,
+          2,
+          1
+        ]
+      },
+      {
+        "between": [
+          "bay_1",
+          "corridor"
+        ],
+        "rect": [
+          46,
+          7,
+          1,
+          1
+        ]
+      },
+      {
+        "between": [
+          "bay_2",
+          "corridor"
+        ],
+        "rect": [
+          46,
+          10,
+          1,
+          1
+        ]
+      },
+      {
+        "between": [
+          "bay_1",
+          "bay_3"
+        ],
+        "rect": [
+          53,
+          4,
+          1,
+          2
+        ]
+      },
+      {
+        "between": [
+          "bay_2",
+          "bay_4"
+        ],
+        "rect": [
+          53,
+          13,
+          1,
+          2
+        ]
+      }
+    ]
+  }
 }

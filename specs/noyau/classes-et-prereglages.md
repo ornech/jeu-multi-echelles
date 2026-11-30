@@ -1,6 +1,6 @@
 # Composant : fiches de classe, préréglages, systèmes embarqués, modules et emplacements
 
-- Statut : validée par JF le 2026-11-29 (questions fermées) ; révise le vocabulaire sous la décision `docs/decisions/2026-11-29-module-et-systeme-embarque.md` (acceptée)
+- Statut : validée par JF le 2026-11-29 (questions fermées) ; révise le vocabulaire sous la décision `docs/decisions/2026-11-29-module-et-systeme-embarque.md` (acceptée) ; plan de la classe ajouté le 2026-11-30, validé sur délégation de JF, à confirmer
 - Date : 2026-11-29
 - Porte visée : G3 (préalable à la spécification des installations de bord)
 - Décisions servies : `docs/decisions/2026-11-29-module-et-systeme-embarque.md` (acceptée), `docs/decisions/2026-11-29-prereglages-et-emplacements.md` (acceptée, modifiée)
@@ -144,18 +144,18 @@ Radar, TCAS, transpondeur et liaison de données seront des sortes nouvelles, av
 }
 ```
 
-Extrait : le plan du cargo léger compte sept pièces fixes, dix pièces de système et quatre places de module.
+Extrait : le plan du cargo léger compte quatre pièces fixes, dix pièces de système et quatre places de module ; dix-sept portes les relient.
 
 - Tous les champs de l'exemple sont obligatoires, sauf `provisoire` et `remplace_par`.
-- `categories` cite chaque catégorie, avec vrai ou faux. Une catégorie présente sans système embarqué est permise (aujourd'hui `structure_armor`).
+- `categories` cite chaque catégorie, avec vrai ou faux. Une catégorie sans système embarqué est permise (`structure_armor`).
 - `places_de_module` est un entier positif ou nul ; toute place accepte tout module.
 - `emplacements` donne un nombre positif par sorte offerte ; une sorte absente n'a aucun emplacement. La catégorie d'une sorte offerte doit être présente.
 - `masse_a_vide_kg` et les trois dimensions sont des entiers positifs ; `caissons` est un entier positif ou nul.
 - `equipage` : deux entiers positifs, le minimum au plus égal au maximum.
-- Dimensions, rôle et équipage informent : aucune règle ne les emploie ; seules `longueur` et `largeur` donnent le cadre du plan, sans être reproduites dans la fiche.
-- `plan` décrit le pont de la classe en mètres entiers, origine au coin avant-bâbord : `x` vers l'arrière, `y` vers tribord ; le cadre est `longueur × largeur`. Deux vaisseaux d'une même classe ont le même plan (décision `2026-11-30-plan-du-vaisseau-a-l-ecran.md`, IJ4).
-- Une pièce : `id` unique, `genre` parmi `bridge`, `airlock`, `corridor`, `quarters`, `mess`, `module_bay`, `system_room`, et `rect` = `[x, y, largeur, hauteur]` dans le cadre. Le plan a exactement une pièce `bridge`, au moins une `corridor`, et autant de `module_bay` que `places_de_module`.
-- Une pièce `system_room` déclare `categorie` : chaque catégorie vraie a exactement une pièce, aucune catégorie fausse n'en a.
+- Dimensions, rôle et équipage informent ; seules `longueur` et `largeur` donnent le cadre.
+- `plan` décrit le pont en mètres entiers, origine au coin avant-bâbord : `x` vers l'arrière, `y` vers tribord. Deux vaisseaux d'une même classe ont le même plan (`2026-11-30-plan-du-vaisseau-a-l-ecran.md`, IJ4).
+- Une pièce : `id` unique dans sa classe, sans « / » ; `genre` parmi `bridge`, `airlock`, `corridor`, `quarters`, `mess`, `module_bay`, `system_room`, et `rect` = `[x, y, largeur, hauteur]`. Le plan a exactement une pièce `bridge`, au moins une `corridor`, et autant de `module_bay` que `places_de_module`.
+- Une pièce `system_room` déclare `categorie` : chaque catégorie vraie a une pièce, aucune fausse n'en a.
 - Les pièces ne se chevauchent pas ; chacune a au moins une porte.
 - Une porte : `entre` nomme deux pièces déclarées et différentes ; `rect` est sur leur cloison commune.
 
@@ -237,7 +237,7 @@ Le fait de la classe porte le plan, cadre compris : les dimensions n'entrent dan
 | vaisseau dépassant les emplacements d'une sorte | `vessel_slots_exceeded` | noyau |
 | vaisseau dépassant les places de module | `vessel_places_exceeded` | noyau |
 | catégories autres que celles de la classe ; composant dans une autre catégorie que celle de sa sorte, ou dans un autre état initial | refus actuel d'écart à la recette | noyau |
-| plan absent ; pas exactement une pièce `bridge` ; aucune `corridor` ; nombre de places de module différent de `places_de_module` ; catégorie présente sans pièce ou pièce d'une catégorie fausse ; pièce hors du cadre ou chevauchant une autre ; pièce sans porte ; porte nommant une pièce absente ou deux fois la même | `vessel_class_plan_invalid` | chargeur |
+| plan absent ; pas exactement une pièce `bridge` ; aucune `corridor` ; nombre de places de module différent de `places_de_module` ; catégorie présente sans pièce ou pièce d'une catégorie fausse ; pièce hors du cadre ou chevauchant une autre ; pièce sans porte ; porte nommant une pièce absente ou deux fois la même | `world.vessel_class_plan_invalid` | chargeur |
 
 ## 4. Invariants
 

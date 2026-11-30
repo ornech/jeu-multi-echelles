@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "percer",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "premiere_piece": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seconde_piece": {
+      "type": "string",
+      "minLength": 1
+    },
+    "x": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "y": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "largeur": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hauteur": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "premiere_piece",
+    "seconde_piece"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "premiere_piece",
+    "seconde_piece"
+  ],
+  "x-references": {
+    "premiere_piece": "piece_de_pont",
+    "seconde_piece": "piece_de_pont"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "x"
+    },
+    {
+      "kind": "required",
+      "column": "y"
+    },
+    {
+      "kind": "required",
+      "column": "largeur"
+    },
+    {
+      "kind": "required",
+      "column": "hauteur"
+    }
+  ]
+}

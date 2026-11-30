@@ -5,9 +5,33 @@
 #![allow(dead_code)]
 
 use kernel::{
-    BOOTSTRAP_REASON, ClaimableType, ComponentSpec, EntityId, FactPayload, Kernel, ModuleSpec,
-    PresetCategory, ProtocolLine, SystemSpec,
+    BOOTSTRAP_REASON, ClaimableType, ComponentSpec, DeckPiece, DeckPlan, EntityId, FactPayload,
+    Kernel, ModuleSpec, PresetCategory, ProtocolLine, SystemSpec,
 };
+
+/// A deck plan for the classes the kernel tests define: one bridge and one corridor, no
+/// module bay. The kernel carries it without reading it; the loader's rules are tested where
+/// the sheets are read.
+pub fn plan() -> DeckPlan {
+    DeckPlan {
+        hull: [10, 4],
+        pieces: vec![
+            DeckPiece {
+                piece: "bridge".to_string(),
+                kind: "bridge".to_string(),
+                rect: [0, 0, 4, 4],
+                category: None,
+            },
+            DeckPiece {
+                piece: "corridor".to_string(),
+                kind: "corridor".to_string(),
+                rect: [4, 1, 6, 2],
+                category: None,
+            },
+        ],
+        doors: Vec::new(),
+    }
+}
 
 /// The definition facts of the test catalogue, in loading order.
 pub fn definitions() -> Vec<FactPayload> {
