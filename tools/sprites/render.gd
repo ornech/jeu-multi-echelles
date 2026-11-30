@@ -6,7 +6,8 @@ extends SceneTree
 ## client. Every image is retouched: painted contact shadow, rim light, dark outline, light wear.
 ##
 ## Run: godot --path tools/sprites --script res://render.gd -- \
-##        --pack /tmp/sillage-pack/glb --out ../client/assets/deck [--only name]
+##        --pack /tmp/sillage-pack/glb --out <absolute>/client/assets/deck [--only name]
+## The output path is taken from the project folder (tools/sprites/), so give it absolute.
 
 const SIZE := 512
 const PX_PER_UNIT := 128.0
@@ -175,8 +176,10 @@ func _build_renderer() -> void:
 
 
 func _place_camera() -> void:
-	var direction := Vector3(SIN30 * 0.7071067811865476, SIN30,
-			0.7071067811865476 * COS30)
+	# Yaw 45 degrees, pitch 30 degrees: the horizontal share is cos(30) on both axes, so a metre
+	# gives the projected ratios of section 3.2 (a 2 m tile is a 2:1 diamond).
+	var direction := Vector3(COS30 * 0.7071067811865476, SIN30,
+			COS30 * 0.7071067811865476)
 	# The anchor is one projected unit below the centre of the view.
 	var look_at := Vector3(0.0, 1.0 / COS30, 0.0)
 	_camera.look_at_from_position(look_at + direction.normalized() * 12.0, look_at, Vector3.UP)

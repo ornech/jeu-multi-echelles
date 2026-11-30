@@ -28,12 +28,8 @@ const CONSOLE_OFFSET_M := 0.9
 
 ## Palette of the display: a tint per piece kind, multiplied on the sprites (VD3).
 const TINT := {
-	"bridge": Color(0.82, 0.88, 1.0),
-	"corridor": Color(0.92, 0.95, 1.0),
-	"module_bay": Color(1.0, 0.98, 0.93),
-	"system_room": Color(1.0, 0.95, 0.90),
-	"fixed": Color(0.90, 0.94, 1.0),
-	"hull": Color(0.85, 0.86, 0.88),
+	"deck": Color(1.0, 1.0, 1.0),
+	"hull": Color(0.72, 0.74, 0.78),
 }
 const VOID := Color("07090d")
 const HUD := Color("c8d2dd")
@@ -214,15 +210,7 @@ func set_zoom(value: float) -> void:
 func floor_tiles(piece_id := "") -> int:
 	if piece_id.is_empty():
 		return _floors
-	var rect := _rect(_piece(piece_id).rect)
-	var count := 0
-	for strip_z: Vector2 in _strips(rect.position.y, rect.size.y):
-		for strip_x: Vector2 in _strips(rect.position.x, rect.size.x):
-			if is_equal_approx(strip_x.y, TILE_M) and is_equal_approx(strip_z.y, TILE_M):
-				count += 1
-			else:
-				count += int(strip_x.y) * int(strip_z.y)
-	return count
+	return floor_cells(_rect(_piece(piece_id).rect)).size()
 
 
 ## The pieces the first increment furnishes: the bridge and the corridor (TQ8).
@@ -341,14 +329,15 @@ func _build_deck() -> void:
 	# Near edges of the hull: low trim.
 	_edge_line(frame, "x", false, "hull_trim", TINT.hull, 18)
 	_edge_line(frame, "z", false, "hull_trim", TINT.hull, 18)
-	# Piece floors, far walls and low near edges.
+	# Piece floors, far walls and low near edges. Every floor plate lies on the deck's grid, so the
+	# seams run through the whole vessel whatever the piece bounds (JF, 2026-11-30).
 	for piece: Dictionary in pieces:
 		var rect := _rect(piece.rect)
-		_floor_field(rect, "floor", TINT.get(piece.kind, TINT.fixed), 0, false)
-		_edge_line(rect, "z", true, "wall", TINT.get(piece.kind, TINT.fixed), 20)
-		_edge_line(rect, "x", true, "wall", TINT.get(piece.kind, TINT.fixed), 20)
-		_edge_line(rect, "z", false, "trim", TINT.get(piece.kind, TINT.fixed), 5)
-		_edge_line(rect, "x", false, "trim", TINT.get(piece.kind, TINT.fixed), 5)
+		_floor_field(rect, "floor", TINT.deck, 0, false)
+		_edge_line(rect, "z", true, "wall", TINT.deck, 20)
+		_edge_line(rect, "x", true, "wall", TINT.deck, 20)
+		_edge_line(rect, "z", false, "trim", TINT.deck, 5)
+		_edge_line(rect, "x", false, "trim", TINT.deck, 5)
 	# Door panels, then the posts.
 	for info: Dictionary in _door_infos:
 		_add_door(info)
@@ -369,24 +358,44 @@ func _build_deck() -> void:
 		_hull_max = _hull_max.max(p)
 
 
-## Fills a rectangle with 2 m tiles, with 1 m tiles on odd edges; `skip_covered` leaves out the
-## cells whose centre lies in a piece (the hull floor, under the rooms).
+## Fills a rectangle with the deck's plates; `skip_covered` leaves out the cells whose centre lies
+## in a piece (the hull floor, under the rooms).
 func _floor_field(rect: Rect2, prefix: String, tint: Color, layer: int, skip_covered: bool) -> void:
-	for strip_z: Vector2 in _strips(rect.position.y, rect.size.y):
-		for strip_x: Vector2 in _strips(rect.position.x, rect.size.x):
-			var cell := Rect2(Vector2(strip_x.x, strip_z.x), Vector2(strip_x.y, strip_z.y))
-			var centre := cell.get_center()
-			if skip_covered and _piece_at(centre).size() > 0:
+	for cell: Rect2 in floor_cells(rect):
+		var centre := cell.get_center()
+		if skip_covered and _piece_at(centre).size() > 0:
+			continue
+		var name := prefix + ("_2m" if is_equal_approx(cell.size.x, TILE_M) else "_1m")
+		_sprite(name, project(centre), layer, tint)
+		_floors += 1
+
+
+## The plates that cover `rect` on the deck's single grid, anchored at the hull's corner: a 2 m
+## plate wherever a whole 2 m block lies inside, a 1 m plate on the odd edges. The grid is common to
+## every piece, so the seams line up from room to room (JF, 2026-11-30).
+func floor_cells(rect: Rect2) -> Array:
+	var found := []
+	var used := {}
+	var x0 := int(floorf(rect.position.x))
+	var z0 := int(floorf(rect.position.y))
+	var x1 := int(ceilf(rect.end.x))
+	var z1 := int(ceilf(rect.end.y))
+	var block_x0 := int(ceilf(rect.position.x / TILE_M)) * int(TILE_M)
+	var block_z0 := int(ceilf(rect.position.y / TILE_M)) * int(TILE_M)
+	for z in range(block_z0, z1 - 1, int(TILE_M)):
+		for x in range(block_x0, x1 - 1, int(TILE_M)):
+			var block := Rect2(x, z, TILE_M, TILE_M)
+			if not rect.encloses(block):
 				continue
-			if is_equal_approx(cell.size.x, TILE_M) and is_equal_approx(cell.size.y, TILE_M):
-				_sprite(prefix + "_2m", project(centre), layer, tint)
-				_floors += 1
-			else:
-				for sub_z in int(cell.size.y):
-					for sub_x in int(cell.size.x):
-						var sub := centre - cell.size * 0.5 + Vector2(sub_x + 0.5, sub_z + 0.5)
-						_sprite(prefix + "_1m", project(sub), layer, tint)
-						_floors += 1
+			found.append(block)
+			for dz in int(TILE_M):
+				for dx in int(TILE_M):
+					used[Vector2i(x + dx, z + dz)] = true
+	for z in range(z0, z1):
+		for x in range(x0, x1):
+			if rect.encloses(Rect2(x, z, 1, 1)) and not used.has(Vector2i(x, z)):
+				found.append(Rect2(x, z, 1, 1))
+	return found
 
 
 ## A wall or a low edge along one side of `rect`: `axis` x is the north or south edge, z the west
