@@ -5,6 +5,7 @@ extends RefCounted
 ## would come from the world, not from a script.
 
 const Ship := preload("res://ship.gd")
+const Power := preload("res://power/power.gd")
 
 const SPEED := 1.8
 ## Walking grid over the whole vessel, bow bay included.
@@ -17,8 +18,9 @@ const EATING := 8.0
 const SLEEPING := 14.0
 const START := Vector2(8.2, 5.2)
 const BESIDE_TABLE := Vector2(6.5, 3.35)
-## Real seconds of the orders that end by themselves.
+## Real seconds of the orders that end by themselves, and of putting out a fire.
 const REPAIRING := 20.0
+const EXTINGUISHING := 8.0
 const PAUSING := 12.0
 ## The places it looks at in the hold, between the containers.
 const HOLD_ROUND: Array[Vector2] = [Vector2(10.6, 2.6), Vector2(13.6, 2.6), Vector2(15.4, 2.6),
@@ -37,6 +39,8 @@ const ORDERS := [["engine", "RÉPARER LE MOTEUR"], ["hold", "VÉRIFIER LA SOUTE"
 	["helm", "PRENDRE LES COMMANDES"], ["pause", "FAIRE UNE PAUSE"]]
 
 var ship: Ship
+## The electrical system and the fire, or null.
+var power: Power
 var position_m := START
 ## What it is doing, in a few words.
 var status := ""
@@ -149,7 +153,11 @@ func obey(what: String) -> void:
 		"engine":
 			var post := _station("engine")
 			_steps = [["say", "va à la salle des machines"], ["walk", post.point],
-				["face", Vector2.DOWN], ["say", "répare le moteur"], ["wait", REPAIRING],
+				["face", Vector2.DOWN]]
+			if power != null and power.fire:
+				_steps += [["say", "éteint l'incendie"], ["wait", EXTINGUISHING],
+					["do", power.put_out_fire], ["speak", "Incendie éteint, je répare."]]
+			_steps += [["say", "répare le moteur"], ["wait", REPAIRING], ["do", _repair],
 				["speak", "Moteur réparé, mon Commandant."], ["say", "a réparé le moteur"],
 				["wait", 1.5]]
 		"hold":
@@ -263,7 +271,17 @@ func _plan() -> void:
 
 
 func _take_tray() -> bool:
+	if power != null and not power.powered("galley"):
+		status = "trouve la cuisine hors tension"
+		return false
 	carrying = true
+	return true
+
+
+## Mends what the fire damaged, if anything; a routine overhaul otherwise.
+func _repair() -> bool:
+	if power != null:
+		power.repair()
 	return true
 
 

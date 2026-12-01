@@ -47,6 +47,9 @@ var speed_at := 1
 ## World seconds by real second imposed from outside (sleep, meal), or zero.
 var time_rate := 0.0
 var units: Array[MfdUnit] = []
+## The avionics are fed: without them the displays go dark.
+var powered := true
+var _dark: Array[ColorRect] = []
 var zoomed := -1
 var _space: ShaderMaterial
 var _glass: Node2D
@@ -133,6 +136,8 @@ func alarm() -> bool:
 
 ## The flight goes on whether or not the pilot's post is occupied.
 func _process(delta: float) -> void:
+	for dark in _dark:
+		dark.visible = not powered
 	_elapsed += delta
 	var rate: float = time_rate if time_rate > 0.0 else float(SPEEDS[speed_at]) if playing else 0.0
 	if message.is_empty():
@@ -284,6 +289,12 @@ func _build_screens() -> void:
 		unit.enlarge_asked.connect(func() -> void: _set_zoom(-1 if zoomed == i else i))
 		add_child(unit)
 		units.append(unit)
+		var dark := ColorRect.new()
+		dark.color = Color("030405")
+		dark.visible = false
+		dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		unit.screen.add_child(dark)
+		_dark.append(dark)
 	_set_zoom(-1)
 
 

@@ -209,6 +209,8 @@ func _furnish(kind: String, r: Rect2) -> void:
 			pilot_seat = Vector2(-0.3, mid.y)
 			_prop("seat", Rect2(pilot_seat - Vector2(0.4, 0.4), Vector2(0.8, 0.8)), false)
 			_prop("bank", Rect2(left + 1.3, top, r.size.x - 2.1, 0.6))
+			# The electrical panel is part of the upper bank.
+			_station("power", Vector2(left + 2.75, top + 0.95))
 			_prop("bank", Rect2(left + 1.3, bottom - 0.6, r.size.x - 2.1, 0.6), true, 1)
 		"cabin":
 			# Six berths in two stacks of three along the outer wall, a fold-down table on the end

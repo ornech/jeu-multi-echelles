@@ -13,6 +13,8 @@ var date := ""
 var notice := ""
 ## What the second crew member is doing.
 var crew := ""
+## Alerts of the electrical system and of the fire: [serious, text].
+var alerts: Array = []
 ## [key, prompt, action] for what can be done here.
 var prompts: Array = []
 ## What the other crew member says, and the point on screen above its head.
@@ -45,6 +47,11 @@ func _draw() -> void:
 			12, DIM)
 	draw_string(font, Vector2(size.x - 424, 44), room, HORIZONTAL_ALIGNMENT_RIGHT, 400, 22, INK)
 	draw_string(font, Vector2(size.x - 424, 66), date, HORIZONTAL_ALIGNMENT_RIGHT, 400, 14, DIM)
+	var y := 92.0
+	for alert: Array in alerts:
+		draw_string(font, Vector2(size.x - 424, y), alert[1], HORIZONTAL_ALIGNMENT_RIGHT, 400, 14,
+				Color("ff6a55") if alert[0] else Color("ffb020"))
+		y += 20.0
 	draw_circle(Vector2(30, 90), 6.0, Color("4fa8cc"))
 	draw_string(font, Vector2(42, 95), "ÉQUIPIER · " + crew, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, INK)
 	if notice != "":
@@ -55,7 +62,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(24, size.y - 22),
 			"ZQSD / FLÈCHES · MARCHER      E · F · AGIR      R · ORDRE      ÉCHAP · QUITTER"
 					+ "      MOLETTE · ZOOM"
-					+ "      M · SON      MAQUETTE : N · PHASE SUIVANTE",
+					+ "      M · SON      MAQUETTE : N · PHASE SUIVANTE   * · FEU MOTEUR",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 	var widths: Array[float] = []
 	var total := -14.0

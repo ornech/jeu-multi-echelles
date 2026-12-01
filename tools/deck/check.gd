@@ -9,6 +9,8 @@ const Events := preload("res://sound/events.gd")
 const FlightData := preload("res://mfd/flight_data.gd")
 const Report := preload("res://report.gd")
 const BoardState := preload("res://mfd/board_state.gd")
+const Power := preload("res://power/power.gd")
+const PowerSounds := preload("res://power/sounds.gd")
 const CELL := 0.1
 
 
@@ -89,6 +91,65 @@ func _init() -> void:
 		var carried: bool = worker.helm if entry[0] == "helm" else worker.order == ""
 		print("crew carried out '", entry[0], "': ", carried, " ", did.keys())
 		failures += int(not carried)
+	# An engine fire: the network crackles, the reactor stops, all goes dark. The emergency power
+	# trips under the full load and holds once the non-vital circuits are shed. The other crew
+	# member puts the fire out, repairs and the reactor comes back.
+	var power := Power.new()
+	power.start_fire()
+	power.advance(0.1, 1.0)
+	var crackled := power.arcing() and power.crackle() > 0.0 and not power.drive_allowed()
+	for i in 80:
+		power.advance(0.1, 1.0)
+	var dark := power.reactor == "scram" and power.light_level() == 0.0 \
+			and not power.powered("life")
+	power.set_emergency(true)
+	for i in 40:
+		power.advance(0.1, 1.0)
+	var trips := power.tripped and not power.emergency
+	for circuit: String in ["galley", "hold", "engine"]:
+		power.toggle(circuit)
+	power.set_emergency(true)
+	for i in 20:
+		power.advance(0.1, 1.0)
+	# Opening a breaker lowers the load little by little.
+	power.toggle("light")
+	power.advance(0.5, 1.0)
+	var falling: bool = power.drawn["light"] > 0.0 and power.drawn["light"] < Power.CIRCUITS[0][2]
+	for i in 40:
+		power.advance(0.1, 1.0)
+	falling = falling and power.drawn["light"] == 0.0
+	power.toggle("light")
+	for i in 20:
+		power.advance(0.1, 1.0)
+	var holds := power.on_battery() and power.powered("life") and power.light_level() > 0.5 \
+			and power.load_kw() <= Power.EMERGENCY_KW
+	var fixer := Crew.new(Ship.new())
+	fixer.power = power
+	fixer.obey("engine")
+	var spent := 0.0
+	while spent < 90.0 and fixer.order != "":
+		fixer.advance(0.05, open, Vector2(0.0, 0.0), false)
+		power.advance(0.05, 0.5)
+		spent += 0.05
+	for i in 80:
+		power.advance(0.1, 1.0)
+	var restored := not power.fire and not power.fault and power.reactor == "on" \
+			and power.drive_allowed()
+	print("fire: load falls gradually ", falling)
+	failures += int(not falling)
+	print("fire: crackles ", crackled, ", dark ", dark, ", emergency trips ", trips,
+			", holds when shed ", holds, ", repaired by the crew ", restored)
+	failures += int(not (crackled and dark and trips and holds and restored))
+	for sound: AudioStreamWAV in [PowerSounds.crackle(), PowerSounds.power_up()]:
+		var peak := 0
+		var energy := 0.0
+		for i in range(0, sound.data.size(), 2):
+			var value := sound.data.decode_s16(i)
+			peak = maxi(peak, absi(value))
+			energy += pow(value / 32767.0, 2.0)
+		var count := sound.data.size() / 2.0
+		print("power sound: %.1f s, peak %.0f dBFS, mean %.0f dBFS" % [count / PowerSounds.RATE,
+				linear_to_db(peak / 32767.0), linear_to_db(sqrt(energy / count))])
 	# It greets the player it meets in its room, and not through a doorway.
 	var greeter := Crew.new(ship, 5.0)
 	greeter.advance(0.05, open, Crew.START + Vector2(-0.8, 0.0), true)

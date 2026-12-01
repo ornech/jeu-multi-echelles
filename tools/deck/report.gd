@@ -36,12 +36,12 @@ static func phase(events: Events, vessel: Dictionary, now: float) -> String:
 	return "Vaisseau %s, arrêt des moteurs dans %s." % [stage, _span(cutoff - now)]
 
 
-## What there is to report from the alerts aboard, in one sentence.
-static func remarks(board: BoardState, vessel: Dictionary, now: float) -> String:
+## What there is to report from the alerts aboard, in one sentence; `more` comes first.
+static func remarks(board: BoardState, vessel: Dictionary, now: float, more: Array = []) -> String:
 	var found: Array = board.alerts(vessel, int(now)) if not vessel.is_empty() else []
-	if found.is_empty():
+	var texts: Array = more + found.map(func(alert: Array) -> String: return alert[1])
+	if texts.is_empty():
 		return "Rien à signaler."
-	var texts: Array = found.map(func(alert: Array) -> String: return alert[1])
 	return "À signaler : %s." % ", ".join(PackedStringArray(texts))
 
 

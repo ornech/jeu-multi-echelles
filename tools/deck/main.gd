@@ -2,9 +2,10 @@ extends Node2D
 ## Throwaway mock-up: walk a tiny vessel seen from above and live aboard. Nothing here touches the
 ## world: no server, no fact. A second crew member lives its own round, greets the player, reports
 ## when they come into its room and takes their orders (R near it, then a number). It is heard only
-## in its room. Options after `--`: --spawn x,y   --shot file.png   --after seconds
-## --do E,E (actions taken at start)   --pilot   --at share   --keys d.s,...   --demo   --life
-## --sound (a tour of the rooms and of the moments of a flight)
+## in its room. The electrical panel of the bridge works the breakers and the emergency power; * sets
+## the engine room on fire (mock-up control). Options after `--`: --spawn x,y   --shot file.png
+## --after seconds   --do E,E (actions taken at start)   --pilot   --at share   --keys d.s,...
+## --demo   --life   --sound (a tour of the rooms and of the moments of a flight)   --fire
 
 const Ship := preload("res://ship.gd")
 const Deck := preload("res://deck.gd")
@@ -17,6 +18,11 @@ const SleepView := preload("res://sleep.gd")
 const Crew := preload("res://crew.gd")
 const Sound := preload("res://sound/sound.gd")
 const Report := preload("res://report.gd")
+const Power := preload("res://power/power.gd")
+const PowerPanel := preload("res://power/power_panel.gd")
+const Fire := preload("res://power/fire.gd")
+const PowerSounds := preload("res://power/sounds.gd")
+const Halos := preload("res://halos.gd")
 
 const PX := 96.0
 const SPEED := 2.8
@@ -34,6 +40,12 @@ const SLEEP_RATE := 1800.0
 const MEAL_RATE := 200.0
 ## Real seconds of a meal.
 const MEAL_LENGTH := 6.0
+## Colour of the whole picture with the lights on, and in the dark.
+const AMBIENT := Color(0.44, 0.49, 0.60)
+const AMBIENT_DARK := Color(0.09, 0.09, 0.12)
+## Loudness of the crackle by room, in decibels: it is loudest by the shorted circuit.
+const CRACKLE_DB := {"engine": -8.0, "hold": -16.0, "passage": -20.0, "cabin": -22.0,
+	"bridge": -22.0}
 ## Demonstrations: places to walk to, in metres; "E" and "F" press a key, "test" tries the gauge and
 ## a number waits that many seconds.
 const DEMO := [Vector2(4.4, 5.7), Vector2(7.0, 5.7), Vector2(7.0, 3.3), Vector2(6.1, 3.3), "E",
@@ -62,8 +74,8 @@ var hud: Hud
 var cockpit: Cockpit
 var engine: EnginePanel
 var sleep_view: SleepView
-## What the character is doing: "" when on foot, else "pilot", "engine", "sleep", "meal" or
-## "orders" (choosing what to order the other crew member).
+## What the character is doing: "" when on foot, else "pilot", "engine", "power", "sleep", "meal"
+## or "orders" (choosing what to order the other crew member).
 var activity := ""
 ## The tray carried from the galley to the table.
 var meal := false
@@ -72,6 +84,29 @@ var _panel_layer: CanvasLayer
 var _sleep_layer: CanvasLayer
 var crew: Crew
 var sound: Sound
+var power := Power.new()
+var power_panel: PowerPanel
+var _ambient: CanvasModulate
+## Lights of the rooms, [light, energy with full power].
+var _room_lights: Array = []
+## Red marker lights by the doors, on their own cells: they glow when the lighting fails.
+var _beacons: Array[PointLight2D] = []
+var _fire: Fire
+var _fire_light: PointLight2D
+var _crackle: AudioStreamPlayer
+## The systems coming back, heard when the bus is fed again or a breaker closes on it.
+var _power_up: AudioStreamPlayer
+var _live_was := true
+var _closed_was := {}
+## Shares of the reactor hum and of the ventilation still heard.
+var _hum := 1.0
+var _vent := 1.0
+## The drive is held off by the mock-up's power cut.
+var _drive_cut := false
+var _reactor_was := "on"
+var _tripped_was := false
+var _time_was := -1.0
+var _jumps_was := 0
 var _engine_lights: Array[PointLight2D] = []
 var _caption := ""
 var _caption_left := 0.0
@@ -102,6 +137,7 @@ func _ready() -> void:
 	var keys := ""
 	var actions := ""
 	var crew_delay := 0.0
+	var fire_at_start := false
 	var args := OS.get_cmdline_user_args()
 	for i in args.size():
 		match args[i]:
@@ -132,10 +168,12 @@ func _ready() -> void:
 				crew_delay = 3.0
 			"--sound":
 				_script = TOUR
+			"--fire":
+				fire_at_start = true
 	_build_background()
-	var ambient := CanvasModulate.new()
-	ambient.color = Color(0.44, 0.49, 0.60)
-	add_child(ambient)
+	_ambient = CanvasModulate.new()
+	_ambient.color = AMBIENT
+	add_child(_ambient)
 	deck = Deck.new()
 	add_child(deck)
 	deck.build(ship)
@@ -146,11 +184,20 @@ func _ready() -> void:
 		doors.append(door)
 	avatar = _add_avatar(position_m)
 	crew = Crew.new(ship, crew_delay)
+	crew.power = power
 	_crew_avatar = _add_avatar(crew.position_m)
 	_crew_avatar.suit = Color("4a7f9c")
 	_crew_avatar.accent = Color("4fa8cc")
 	_crew_avatar.lamp = Color("ffb347")
 	_build_lights()
+	_build_power()
+	# A halo on the floor wherever something can be done: each station and the pilot's seat.
+	var halos := Halos.new()
+	halos.z_index = 3
+	halos.points.append(ship.pilot_seat + Vector2(0.55, 0.0))
+	for station: Dictionary in ship.stations:
+		halos.points.append(station.point)
+	add_child(halos)
 	camera = Camera2D.new()
 	camera.position = avatar.position
 	camera.zoom = Vector2.ONE * 1.35
@@ -174,6 +221,11 @@ func _ready() -> void:
 	engine.visible = false
 	engine.leave.connect(_consult.bind(false))
 	_panel_layer.add_child(engine)
+	power_panel = PowerPanel.new()
+	power_panel.power = power
+	power_panel.visible = false
+	power_panel.leave.connect(_open_panel.bind(false))
+	_panel_layer.add_child(power_panel)
 	sound = Sound.new()
 	sound.flight = cockpit
 	sound.announced.connect(_announce)
@@ -188,6 +240,8 @@ func _ready() -> void:
 			cockpit.press(int(key.get_slice(".", 0)), int(key.get_slice(".", 1)))
 	# Starting in a room is not coming into it.
 	_room = ship.piece_at(position_m).get("piece", "")
+	if fire_at_start:
+		_start_fire()
 	for key in actions.split(",", false):
 		_press(key)
 
@@ -221,6 +275,7 @@ func _process(delta: float) -> void:
 		if wanted != door.wanted_open:
 			sound.door(position_m.distance_to(door.centre))
 		door.advance(delta, wanted)
+	_run_power(delta)
 	_run_sound(delta)
 	avatar.position = position_m * PX
 	avatar.carrying = meal and activity != "meal"
@@ -238,6 +293,7 @@ func _process(delta: float) -> void:
 	hud.notice = "RÉVEIL : ALARME" if _woken_by_alarm > 0.0 \
 			else _caption if _caption_left > 0.0 else ""
 	hud.prompts = _actions()
+	hud.alerts = power.alerts()
 	hud.crew = crew.status
 	hud.speech = crew.speech if crew.speech_left > 0.0 and _crew_avatar.visible else ""
 	hud.speech_at = get_viewport().get_canvas_transform() * (_crew_avatar.position
@@ -263,6 +319,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_press("F")
 		elif event.physical_keycode == KEY_R:
 			_press("R")
+		elif event.unicode == ord("*") or event.keycode in [KEY_ASTERISK, KEY_KP_MULTIPLY]:
+			_start_fire()
 		elif event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_5:
 			_press(str(event.physical_keycode - KEY_0))
 		elif event.physical_keycode >= KEY_KP_1 and event.physical_keycode <= KEY_KP_5:
@@ -318,6 +376,8 @@ func _actions() -> Array:
 					_sit(false)]]
 		"engine":
 			return [["E", "QUITTER LE PUPITRE", _consult.bind(false)]]
+		"power":
+			return [["E", "QUITTER LE TABLEAU", _open_panel.bind(false)]]
 		"sleep":
 			return [["E", "SE RÉVEILLER", _wake.bind(false)]]
 		"meal":
@@ -352,10 +412,16 @@ func _station_actions() -> Array:
 			return [["E", "REPLIER LA TABLE" if prop.opened else "DÉPLIER LA TABLE",
 					_set_opened.bind(prop, not prop.opened)]]
 		"galley":
+			if not meal and not power.powered("galley"):
+				return [["", "CUISINE HORS TENSION", Callable()]]
 			return [["E", "RANGER LE PLATEAU" if meal else "PRENDRE UN REPAS",
 					func() -> void: meal = not meal]]
 		"engine":
+			if not power.powered("engine"):
+				return [["", "PUPITRE HORS TENSION", Callable()]]
 			return [["E", "CONSULTER LE PUPITRE MACHINE", _consult.bind(true)]]
+		"power":
+			return [["E", "OUVRIR LE TABLEAU ÉLECTRIQUE", _open_panel.bind(true)]]
 	return []
 
 
@@ -423,11 +489,62 @@ func _hear_crew() -> void:
 
 
 func _phase() -> String:
+	if power.reactor == "restart":
+		return "Moteurs coupés, le réacteur redémarre."
+	if not power.drive_allowed():
+		return "Moteurs coupés, réacteur à l'arrêt."
 	return Report.phase(sound.events, cockpit.vessel, cockpit.time_ms)
 
 
 func _remarks() -> String:
-	return Report.remarks(cockpit.board, cockpit.vessel, cockpit.time_ms)
+	return Report.remarks(cockpit.board, cockpit.vessel, cockpit.time_ms, power.remarks())
+
+
+# ---------------------------------------------------------------- power
+
+## Mock-up control: the engine room catches fire.
+func _start_fire() -> void:
+	if power.fire:
+		return
+	power.start_fire()
+	_announce("FEU EN SALLE DES MACHINES")
+	if activity == "sleep":
+		_wake(true)
+
+
+## The electrical system goes on in world time; lights, displays and fire follow it.
+func _run_power(delta: float) -> void:
+	var world_s := 0.0
+	if _time_was >= 0.0 and cockpit.jumps == _jumps_was:
+		world_s = maxf(cockpit.time_ms - _time_was, 0.0) / 1000.0
+	_time_was = cockpit.time_ms
+	_jumps_was = cockpit.jumps
+	power.advance(delta, world_s)
+	if power.reactor != _reactor_was:
+		_announce({"scram": "ARRÊT D'URGENCE DU RÉACTEUR", "restart": "REDÉMARRAGE DU RÉACTEUR",
+				"on": "RÉACTEUR EN SERVICE"}[power.reactor])
+		_reactor_was = power.reactor
+	# The systems are heard coming back: the whole bus, or one circuit closed on it.
+	var closing := power.live() and power.closed.keys().any(func(circuit: String) -> bool:
+		return power.closed[circuit] and not _closed_was[circuit])
+	if power.live() and not _live_was or closing:
+		_power_up.volume_db = -12.0 if power.live() and not _live_was else -20.0
+		_power_up.play()
+	_live_was = power.live()
+	_closed_was = power.closed.duplicate()
+	if power.tripped and not _tripped_was:
+		_announce("SECOURS DÉCLENCHÉ : SURCHARGE")
+	_tripped_was = power.tripped
+	var level := power.light_level()
+	_ambient.color = AMBIENT_DARK.lerp(AMBIENT, level)
+	for entry: Array in _room_lights:
+		entry[0].energy = entry[1] * level
+	for beacon in _beacons:
+		beacon.energy = 0.6 * (1.0 - level)
+	cockpit.powered = power.powered("avionics")
+	_fire.visible = power.fire
+	_fire_light.visible = power.fire
+	_fire_light.energy = 1.3 + 0.35 * sin(_elapsed * 11.0) * sin(_elapsed * 4.3)
 
 
 func _set_opened(prop: Dictionary, value: bool) -> void:
@@ -457,6 +574,14 @@ func _consult(value: bool) -> void:
 	_hud_layer.visible = not value
 	if value:
 		engine.enter()
+
+
+func _open_panel(value: bool) -> void:
+	activity = "power" if value else ""
+	power_panel.visible = value
+	_hud_layer.visible = not value
+	if value:
+		power_panel.enter()
 
 
 func _lie_down(prop: Dictionary) -> void:
@@ -527,15 +652,40 @@ func _end_meal() -> void:
 
 ## The character listens from where it is, or from where its activity puts it.
 func _run_sound(delta: float) -> void:
-	var room: String = {"pilot": "bridge", "engine": "engine", "sleep": "cabin",
-			"meal": "cabin"}.get(activity, "")
-	if room.is_empty():
-		room = "bridge" if ship.in_nose(position_m) \
-				else ship.piece_at(position_m).get("piece", "passage")
+	var room := _listening_room()
+	# sound.gd is left as it is: the power cut holds its drive off and quietens its layers here.
+	if not power.drive_allowed():
+		sound._held = true
+		_drive_cut = true
+	elif _drive_cut:
+		sound._held = false
+		_drive_cut = false
 	sound.advance(delta, room, activity == "sleep")
+	_hum = move_toward(_hum, 1.0 if power.reactor == "on" else 0.0, delta * 0.8)
+	_vent = move_toward(_vent, 1.0 if power.powered("life") else 0.0, delta * 1.5)
+	_quieten("reactor", _hum)
+	_quieten("vent", _vent)
+	var crackle := power.crackle() * db_to_linear(CRACKLE_DB.get(room, -20.0))
+	_crackle.volume_db = maxf(linear_to_db(maxf(crackle, 0.00001)), Sound.SILENT)
 	deck.drive = sound.drive
 	for light in _engine_lights:
 		light.energy = 1.2 * sound.drive
+
+
+func _listening_room() -> String:
+	var room: String = {"pilot": "bridge", "engine": "engine", "power": "bridge",
+			"sleep": "cabin", "meal": "cabin"}.get(activity, "")
+	if room.is_empty():
+		room = "bridge" if ship.in_nose(position_m) \
+				else ship.piece_at(position_m).get("piece", "passage")
+	return room
+
+
+func _quieten(layer: String, share: float) -> void:
+	var player: AudioStreamPlayer = sound._loops.get(layer)
+	if player != null:
+		player.volume_db = maxf(player.volume_db + linear_to_db(maxf(share, 0.00001)),
+				Sound.SILENT)
 
 
 func _announce(text: String) -> void:
@@ -632,6 +782,29 @@ func _show_crew(delta: float) -> void:
 				1.0 - exp(-8.0 * delta))
 	_crew_avatar.advance(delta, crew.heading)
 
+## The fire of the engine room, the marker lights and the crackle, all waiting for the power to fail.
+func _build_power() -> void:
+	for door in doors:
+		_beacons.append(_light(door.centre, 1.1, Color("ff3b30"), 0.0, false))
+	var reactor: Rect2 = ship.prop_of("reactor").rect
+	_fire = Fire.new()
+	_fire.z_index = 4
+	_fire.position = (reactor.get_center() + Vector2(-0.3, 0.35)) * PX
+	_fire.visible = false
+	add_child(_fire)
+	_fire_light = _light(reactor.get_center() + Vector2(-0.3, 0.35), 3.6, Color("ff8a3d"), 1.3)
+	_fire_light.visible = false
+	_crackle = AudioStreamPlayer.new()
+	_crackle.stream = PowerSounds.crackle()
+	_crackle.volume_db = Sound.SILENT
+	add_child(_crackle)
+	_crackle.play()
+	_power_up = AudioStreamPlayer.new()
+	_power_up.stream = PowerSounds.power_up()
+	add_child(_power_up)
+	_closed_was = power.closed.duplicate()
+
+
 func _canvas(order: int, shown: bool) -> CanvasLayer:
 	var layer := CanvasLayer.new()
 	layer.layer = order
@@ -706,6 +879,10 @@ func _build_lights() -> void:
 	# Engines on the hull.
 	for y: float in [2.25, 5.75]:
 		_engine_lights.append(_light(Vector2(23.7, y), 2.6, Color("5aa7ff"), 1.2, false))
+	# Every light so far is a light of the rooms, on the lighting circuit.
+	for child in get_children():
+		if child is PointLight2D and not child in _engine_lights:
+			_room_lights.append([child, child.energy])
 	# A faint light carried by the character, so it never disappears in a dark corner.
 	var carried := _light(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
 	carried.range_item_cull_mask = 1
