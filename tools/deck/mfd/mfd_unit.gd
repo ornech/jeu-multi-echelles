@@ -63,7 +63,7 @@ func refresh() -> void:
 	for slot in 12:
 		_keys[slot].disabled = not found.has(slot)
 		_keys[slot].text = found[slot][0] if found.has(slot) else ""
-		PanelButton.style(_keys[slot], found.has(slot) and found[slot][1])
+		PanelButton.style(_keys[slot], found[slot][1] if found.has(slot) else null)
 	if _bar != null:
 		for button: Node in _bar.get_children():
 			if button.has_meta("page"):

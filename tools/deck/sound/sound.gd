@@ -1,6 +1,6 @@
 extends Node
-## Throwaway mock-up: the sound of life aboard. Each room mixes the same layers its own way, the
-## drive follows the flight, and its moments are announced by a tone before the hull is heard.
+## Throwaway mock-up: the sound of life aboard, calm and informative. Each room mixes the same
+## layers its own way, the drive follows the flight, and a soft chime tells its moments.
 
 const Synth := preload("res://sound/synth.gd")
 const Events := preload("res://sound/events.gd")
@@ -9,25 +9,22 @@ const Events := preload("res://sound/events.gd")
 ## are heard only while the engines push.
 ## The bridge and the living rooms are quiet.
 const ROOMS := {
-	"bridge": {"rumble": -24.0, "vent": -44.0, "bridge": -14.0},
+	"bridge": {"rumble": -30.0},
 	"cabin": {"rumble": -25.0, "vent": -42.0},
 	"passage": {"rumble": -23.0, "vent": -40.0},
 	"hold": {"rumble": -15.0, "reactor": -26.0, "vent": -34.0, "whistle": -10.0},
 	"engine": {"throb": -5.0, "rumble": -14.0, "reactor": -22.0},
 }
 const DRIVE := ["rumble", "throb"]
-## Sounds of the machinery, and how much of them reaches each room, in decibels; tones and the
-## rooms left out get QUIET.
-const HULL := ["cutoff", "ignite", "rcs", "gyro"]
-const REACHES := {"engine": 0.0, "hold": -6.0}
-const QUIET := -14.0
-const TONE_DB := -10.0
+const CHIME_DB := -14.0
+## A chime is set louder where the room is loud.
+const CHIME_BOOST := {"engine": 8.0, "hold": 3.0}
 const DOOR_DB := -24.0
 const SILENT := -70.0
-## Real seconds between the warning tone and the moment it warns of.
+## Real seconds between the notice chime and the moment it warns of.
 const LEAD := {"flip": 5.0, "cutoff": 4.0, "ignition": 4.0}
-## Real seconds of the turn between the two relights of a flip.
-const TURN := 4.2
+## Real seconds between the cutoff and the relight of a flip.
+const TURN := 6.5
 ## Above this many world seconds by real second (asleep), moments go by too fast to be announced.
 const TOO_FAST := 900.0
 const CAPTIONS := {
@@ -108,12 +105,13 @@ func advance(delta: float, room: String, asleep: bool) -> void:
 	_follow_flight()
 	_run_queue(delta)
 	var pushing := events != null and events.thrusting(flight.time_ms) and not _held
-	drive = move_toward(drive, 1.0 if pushing else 0.0, delta * (0.8 if pushing else 2.2))
+	drive = move_toward(drive, 1.0 if pushing else 0.0, delta * (0.5 if pushing else 0.7))
 	var mix: Dictionary = ROOMS.get(room, ROOMS.passage)
 	for layer: String in _loops:
 		var wanted := db_to_linear(mix[layer]) if mix.has(layer) else 0.0
 		if layer == "alarm":
-			wanted = db_to_linear(-12.0) if flight.alarm() else 0.0
+			wanted = db_to_linear(CHIME_DB + CHIME_BOOST.get(room, 0.0)) \
+					if flight.alarm() else 0.0
 		# A room fades in as one walks into it.
 		_levels[layer] = lerpf(_levels[layer], wanted, 1.0 - exp(-5.0 * delta))
 		var level: float = _levels[layer] * (drive if layer in DRIVE else 1.0)
@@ -167,7 +165,7 @@ func _follow_flight() -> void:
 	if not coming.is_empty() and LEAD.has(coming.kind) and _warned != coming.t_ms \
 			and _rate() > 0.0 and (coming.t_ms - now) / (_rate() * 1000.0) <= LEAD[coming.kind]:
 		_warned = coming.t_ms
-		_say(coming.kind + "_soon", coming.kind + "_signal")
+		_say(coming.kind + "_soon", "notice")
 	# Skip what went by too fast to be heard: only the last moments of a long leap.
 	for moment: Dictionary in events.between(before, now).slice(-2):
 		_sequence(moment.kind)
@@ -176,23 +174,20 @@ func _follow_flight() -> void:
 func _sequence(kind: String) -> void:
 	match kind:
 		"flip":
-			# The history flips in an instant; the mock-up lets it be heard: cutoff, jets, wheels,
-			# jets again, relight.
+			# The history flips in an instant; the mock-up leaves it the time to be followed:
+			# engines off, the ship turns in silence, engines on.
 			_held = true
-			_queue = [[0.0, "flip", "cutoff", null], [1.6, "turn", "rcs", null],
-				[2.2, "", "gyro", null], [2.2 + TURN, "", "rcs", null],
-				[3.6 + TURN, "relight", "ignition_signal", null],
-				[4.8 + TURN, "", "ignite", null], [6.1 + TURN, "", "", false]]
+			_queue = [[0.0, "flip", "engines_off", null], [2.0, "turn", "", null],
+				[TURN, "relight", "engines_on", null], [TURN + 1.0, "", "", false]]
 		"approach":
-			_say("approach", "approach_signal")
+			_say("approach", "approach")
 		"cutoff":
-			_say("cutoff", "cutoff")
-			_queue.append([1.0, "", "cutoff_signal", null])
+			_say("cutoff", "engines_off")
 		"failure":
-			_say("failure", "cutoff")
+			_say("failure", "engines_off")
 		"ignition":
 			_held = true
-			_queue = [[0.0, "ignition", "ignite", null], [1.3, "", "", false]]
+			_queue = [[0.0, "ignition", "engines_on", null], [1.0, "", "", false]]
 
 
 func _run_queue(delta: float) -> void:
@@ -211,7 +206,5 @@ func _run_queue(delta: float) -> void:
 func _say(caption: String, sound: String) -> void:
 	if caption != "":
 		announced.emit(CAPTIONS[caption])
-	if sound in HULL:
-		play(sound, REACHES.get(_room, QUIET))
-	elif sound != "":
-		play(sound, TONE_DB)
+	if sound != "":
+		play(sound, CHIME_DB + CHIME_BOOST.get(_room, 0.0))

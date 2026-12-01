@@ -69,11 +69,6 @@ func _init() -> void:
 	font = fonts[0][1]
 
 
-func next_font() -> void:
-	font_at = (font_at + 1) % fonts.size()
-	font = fonts[font_at][1]
-
-
 func _draw() -> void:
 	draw_set_transform(_origin(), 0.0, Vector2(_scale(), _scale()))
 	draw_rect(Rect2(0, 0, SIDE, SIDE), Color.BLACK)
@@ -91,11 +86,12 @@ func _draw() -> void:
 
 
 ## The side keys of the page shown, six on the left then six on the right:
-## slot -> [label, lit, action]. A slot without entry is a blank key.
+## slot -> [label, lit, action]. `lit` tells whether a setting is on, and is null for a key that
+## only acts or changes a unit. A slot without entry is a blank key.
 func keys() -> Dictionary:
 	var found := {
-		5: ["LUM\n−", false, _dim.bind(-0.15)],
-		11: ["LUM\n+", false, _dim.bind(0.15)],
+		5: ["LUM\n−", null, _dim.bind(-0.15)],
+		11: ["LUM\n+", null, _dim.bind(0.15)],
 	}
 	if not PAGES[page].SENSOR.is_empty():
 		found[10] = ["PANNE\nCAPT.", state() != BoardState.FRESH,
@@ -104,18 +100,18 @@ func keys() -> Dictionary:
 		"NAV":
 			for at in NavPage.VIEWS.size():
 				found[at] = [["SYST", "TRAJ", "APPR"][at], view == at, _view.bind(at)]
-			found[3] = ["ZOOM\n+", map_zoom > 1.0, _magnify.bind(1.5)]
-			found[4] = ["ZOOM\n−", map_zoom < 1.0, _magnify.bind(1.0 / 1.5)]
+			found[3] = ["ZOOM\n+", null, _magnify.bind(1.5)]
+			found[4] = ["ZOOM\n−", null, _magnify.bind(1.0 / 1.5)]
 			found[6] = ["VECT", show_vectors, _flip.bind("show_vectors")]
 			found[7] = ["ORB", show_orbits, _flip.bind("show_orbits")]
 		"PROP":
-			found[0] = ["ACC\n" + ("g" if acceleration_in_g else "m/s²"), false,
+			found[0] = ["ACC\n" + ("g" if acceleration_in_g else "m/s²"), null,
 					_flip.bind("acceleration_in_g")]
-			found[1] = ["POUS\n" + ("kN" if thrust_in_kn else "%"), false,
+			found[1] = ["POUS\n" + ("kN" if thrust_in_kn else "%"), null,
 					_flip.bind("thrust_in_kn")]
 			found[9] = ["VRAIE\nVAL.", reveal, _flip.bind("reveal")]
 		"DATA":
-			found[0] = ["MASSE\n" + ("kg" if masses_in_kg else "t"), false,
+			found[0] = ["MASSE\n" + ("kg" if masses_in_kg else "t"), null,
 					_flip.bind("masses_in_kg")]
 			found[1] = ["ÉQUIP.\nLISTE", all_equipment, _flip.bind("all_equipment")]
 	return found
