@@ -1,9 +1,11 @@
 extends Control
-## Throwaway mock-up: room name, prompt, controls and vignette.
+## Throwaway mock-up: room name, prompt, controls, vignette and the speech bubble of the other.
 
 const INK := Color("d6e0ea")
 const DIM := Color("7f8d9b")
 const CYAN := Color("5fe0f0")
+## Widest line of a speech bubble, in pixels.
+const BUBBLE_WIDTH := 340.0
 
 var room := ""
 ## World date and time, and a passing message.
@@ -13,6 +15,9 @@ var notice := ""
 var crew := ""
 ## [key, prompt, action] for what can be done here.
 var prompts: Array = []
+## What the other crew member says, and the point on screen above its head.
+var speech := ""
+var speech_at := Vector2.ZERO
 var _vignette: GradientTexture2D
 
 
@@ -45,8 +50,11 @@ func _draw() -> void:
 	if notice != "":
 		draw_string(font, Vector2(0, 120), notice, HORIZONTAL_ALIGNMENT_CENTER, size.x, 24,
 				Color("ff6a55"))
+	if speech != "":
+		_bubble(font)
 	draw_string(font, Vector2(24, size.y - 22),
-			"ZQSD / FLÈCHES · MARCHER      E · F · AGIR      ÉCHAP · QUITTER      MOLETTE · ZOOM"
+			"ZQSD / FLÈCHES · MARCHER      E · F · AGIR      R · ORDRE      ÉCHAP · QUITTER"
+					+ "      MOLETTE · ZOOM"
 					+ "      M · SON      MAQUETTE : N · PHASE SUIVANTE",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, DIM)
 	var widths: Array[float] = []
@@ -71,3 +79,29 @@ func _draw() -> void:
 		draw_string(font, box.position + Vector2(52, 28), prompts[i][1], HORIZONTAL_ALIGNMENT_LEFT,
 				-1, 16, INK)
 		x += widths[i] + 14.0
+
+
+## A comic-strip bubble whose tail points down at the speaker; a long speech goes on several lines.
+func _bubble(font: Font) -> void:
+	var text_size := font.get_multiline_string_size(speech, HORIZONTAL_ALIGNMENT_LEFT,
+			BUBBLE_WIDTH, 16)
+	var box := Rect2(speech_at + Vector2(-text_size.x * 0.5 - 14.0, -text_size.y - 34.0),
+			text_size + Vector2(28.0, 18.0))
+	var outline := Color("0b0f13")
+	var paper := Color("f2efe6")
+	var tail := PackedVector2Array([box.end - Vector2(box.size.x * 0.5 + 10.0, 2.0),
+			box.end - Vector2(box.size.x * 0.5 - 6.0, 2.0), speech_at + Vector2(-4.0, -4.0)])
+	var style := StyleBoxFlat.new()
+	style.bg_color = paper
+	style.border_color = outline
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.shadow_color = Color(0, 0, 0, 0.35)
+	style.shadow_size = 4
+	draw_style_box(style, box)
+	draw_colored_polygon(tail, paper)
+	draw_polyline(PackedVector2Array([tail[0], tail[2], tail[1]]), outline, 2.0, true)
+	# Hide the outline of the box where the tail joins it.
+	draw_line(tail[0] + Vector2(1.5, 0.0), tail[1] - Vector2(1.5, 0.0), paper, 3.0)
+	draw_multiline_string(font, box.position + Vector2(14.0, 9.0 + font.get_ascent(16)), speech,
+			HORIZONTAL_ALIGNMENT_LEFT, BUBBLE_WIDTH, 16, -1, Color("1a2229"))

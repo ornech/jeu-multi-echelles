@@ -7,6 +7,8 @@ const Crew := preload("res://crew.gd")
 const Synth := preload("res://sound/synth.gd")
 const Events := preload("res://sound/events.gd")
 const FlightData := preload("res://mfd/flight_data.gd")
+const Report := preload("res://report.gd")
+const BoardState := preload("res://mfd/board_state.gd")
 const CELL := 0.1
 
 
@@ -72,6 +74,31 @@ func _init() -> void:
 	for status: String in ["mange", "dort", "fait un tour"]:
 		print("crew did '", status, "': ", done.has(status))
 		failures += int(not done.has(status))
+	# Each order is carried out, then the round goes on; the helm is kept until another order.
+	for entry: Array in Crew.ORDERS:
+		var worker := Crew.new(Ship.new())
+		worker.obey(entry[0])
+		var did := {}
+		var spent := 0.0
+		while spent < 90.0 and (worker.order != "" or did.is_empty()):
+			worker.advance(0.05, open, Vector2(0.0, 0.0), false)
+			did[worker.status] = true
+			spent += 0.05
+			if worker.helm:
+				break
+		var carried: bool = worker.helm if entry[0] == "helm" else worker.order == ""
+		print("crew carried out '", entry[0], "': ", carried, " ", did.keys())
+		failures += int(not carried)
+	# It greets the player it meets in its room, and not through a doorway.
+	var greeter := Crew.new(ship, 5.0)
+	greeter.advance(0.05, open, Crew.START + Vector2(-0.8, 0.0), true)
+	var greeted := greeter.speech_left > 0.0 and greeter.speech.contains("ommandant")
+	print("crew greets: ", greeted, " '", greeter.speech, "'")
+	failures += int(not greeted)
+	var aside := Crew.new(ship, 5.0)
+	aside.advance(0.05, open, Crew.START + Vector2(1.2, 0.0), true)
+	print("crew silent from another room: ", aside.speech_left == 0.0)
+	failures += int(aside.speech_left > 0.0)
 	# Every sound is computed and every loop closes on itself.
 	var before := Time.get_ticks_msec()
 	var loops := Synth.loops()
@@ -100,6 +127,12 @@ func _init() -> void:
 		for kind: String in ["ignition", "flip", "approach", "cutoff"]:
 			failures += int(not kinds.has(kind))
 		var flight: Dictionary = data.vessels[0].vols[1]
+		# The other crew member names each phase of the flight.
+		for at: float in [flight.depart_ms + 1000.0, flight.bascule_ms + 1000.0,
+				flight.fin_ms - 1000.0, flight.fin_ms + 1000.0]:
+			print("phase: ", Report.phase(events, data.vessels[0], at))
+		print("remarks: ", Report.remarks(BoardState.new(), data.vessels[0],
+				flight.depart_ms + 1000.0))
 		var push := events.thrusting(flight.depart_ms + 1000) \
 				and not events.thrusting(flight.fin_ms + 1)
 		print("drive follows the flight: ", push)

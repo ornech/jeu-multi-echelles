@@ -1,6 +1,8 @@
 extends Node2D
 ## Throwaway mock-up: walk a tiny vessel seen from above and live aboard. Nothing here touches the
-## world: no server, no fact. A second crew member lives its own round. Options after `--`: --spawn x,y   --shot file.png   --after seconds
+## world: no server, no fact. A second crew member lives its own round, greets the player, reports
+## when they come into its room and takes their orders (R near it, then a number). It is heard only
+## in its room. Options after `--`: --spawn x,y   --shot file.png   --after seconds
 ## --do E,E (actions taken at start)   --pilot   --at share   --keys d.s,...   --demo   --life
 ## --sound (a tour of the rooms and of the moments of a flight)
 
@@ -14,6 +16,7 @@ const EnginePanel := preload("res://engine/engine_panel.gd")
 const SleepView := preload("res://sleep.gd")
 const Crew := preload("res://crew.gd")
 const Sound := preload("res://sound/sound.gd")
+const Report := preload("res://report.gd")
 
 const PX := 96.0
 const SPEED := 2.8
@@ -22,6 +25,8 @@ const DOOR_REACH := 1.5
 const DOOR_LEAVE := 1.9
 const SEAT_REACH := 1.0
 const STATION_REACH := 0.75
+## Close enough to the other crew member to give it an order.
+const ORDER_REACH := 1.6
 const ZOOM_MIN := 0.55
 const ZOOM_MAX := 1.8
 ## World seconds by real second while sleeping and while eating.
@@ -57,7 +62,8 @@ var hud: Hud
 var cockpit: Cockpit
 var engine: EnginePanel
 var sleep_view: SleepView
-## What the character is doing: "" when on foot, else "pilot", "engine", "sleep" or "meal".
+## What the character is doing: "" when on foot, else "pilot", "engine", "sleep", "meal" or
+## "orders" (choosing what to order the other crew member).
 var activity := ""
 ## The tray carried from the galley to the table.
 var meal := false
@@ -70,6 +76,8 @@ var _engine_lights: Array[PointLight2D] = []
 var _caption := ""
 var _caption_left := 0.0
 var _crew_avatar: Avatar
+## The room the character was in at the last frame.
+var _room := ""
 var _berth := {}
 var _seat := 0
 var _before_meal := Vector2.ZERO
@@ -178,6 +186,8 @@ func _ready() -> void:
 		_shot_after = maxf(_shot_after, 1.6)
 		for key in keys.split(",", false):
 			cockpit.press(int(key.get_slice(".", 0)), int(key.get_slice(".", 1)))
+	# Starting in a room is not coming into it.
+	_room = ship.piece_at(position_m).get("piece", "")
 	for key in actions.split(",", false):
 		_press(key)
 
@@ -189,6 +199,7 @@ func _process(delta: float) -> void:
 		heading = _follow_script(delta)
 	elif activity.is_empty():
 		heading = _input_heading()
+	var on_foot := activity in ["", "orders"]
 	if heading != Vector2.ZERO:
 		var before := position_m
 		position_m = ship.step(position_m, heading * SPEED * delta, _openness())
@@ -198,7 +209,10 @@ func _process(delta: float) -> void:
 			position_m = before
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
-	crew.advance(delta, _openness(), position_m, activity.is_empty())
+	_hear_crew()
+	crew.advance(delta, _openness(), position_m, on_foot)
+	if activity == "orders" and not crew.can_take_order(position_m, ORDER_REACH):
+		_give_order("")
 	_show_crew(delta)
 	for door in doors:
 		var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
@@ -225,6 +239,9 @@ func _process(delta: float) -> void:
 			else _caption if _caption_left > 0.0 else ""
 	hud.prompts = _actions()
 	hud.crew = crew.status
+	hud.speech = crew.speech if crew.speech_left > 0.0 and _crew_avatar.visible else ""
+	hud.speech_at = get_viewport().get_canvas_transform() * (_crew_avatar.position
+			+ Vector2(0.0, -34.0))
 	deck.redraw_props()
 	hud.queue_redraw()
 	if _demo_pilot and activity == "pilot":
@@ -244,6 +261,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_press("E")
 		elif event.physical_keycode == KEY_F:
 			_press("F")
+		elif event.physical_keycode == KEY_R:
+			_press("R")
+		elif event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_5:
+			_press(str(event.physical_keycode - KEY_0))
+		elif event.physical_keycode >= KEY_KP_1 and event.physical_keycode <= KEY_KP_5:
+			_press(str(event.physical_keycode - KEY_KP_0))
 		elif event.keycode == KEY_N:
 			sound.skip()
 		elif event.keycode == KEY_M:
@@ -276,7 +299,19 @@ func _input_heading() -> Vector2:
 
 ## What the keys do here and now: [key, prompt, action].
 func _actions() -> Array:
+	if activity.is_empty():
+		var found := _station_actions()
+		if crew.can_take_order(position_m, ORDER_REACH):
+			found.append(["R", "DONNER UN ORDRE", _listen])
+		return found
 	match activity:
+		"orders":
+			var found := [["1", "RAPPORT DE SITUATION", _give_order.bind("report")]]
+			var orders := crew.orders()
+			for i in orders.size():
+				found.append([str(i + 2), orders[i][1], _give_order.bind(orders[i][0])])
+			found.append(["E", "ANNULER", _give_order.bind("")])
+			return found
 		"pilot":
 			return [["E", "SE LEVER", func() -> void:
 				if not cockpit.close_zoom():
@@ -287,7 +322,14 @@ func _actions() -> Array:
 			return [["E", "SE RÉVEILLER", _wake.bind(false)]]
 		"meal":
 			return [["E", "SE LEVER DE TABLE", _end_meal]]
+	return []
+
+
+## What may be done on foot at the closest seat or station.
+func _station_actions() -> Array:
 	if position_m.distance_to(ship.pilot_seat) < SEAT_REACH:
+		if crew.helm:
+			return [["", "POSTE TENU PAR L'ÉQUIPIER", Callable()]]
 		return [["E", "PRENDRE LE POSTE DE PILOTAGE", _sit.bind(true)]]
 	var station := _near_station()
 	if station.is_empty():
@@ -348,12 +390,53 @@ func _free_seat(table: Dictionary) -> int:
 	return found
 
 
+## Calls the other crew member, which stops to hear the order.
+func _listen() -> void:
+	activity = "orders"
+	crew.listen(true, position_m)
+
+
+## Gives an order, asks for a report, or neither, and lets the other crew member go.
+func _give_order(order: String) -> void:
+	activity = ""
+	if order.is_empty() or order == "report":
+		crew.listen(false)
+	else:
+		crew.obey(order)
+	if order == "report":
+		crew.speak("Mon Commandant. %s %s %s" % [crew.doing(), _phase(), _remarks()])
+
+
+## The other crew member is heard only in its room. When the character comes in, it reports: the
+## phase of the flight from the pilot's seat, else whether there is anything to report.
+func _hear_crew() -> void:
+	var room: String = ship.piece_at(position_m).get("piece", "")
+	var entered := room != _room
+	_room = room
+	if not crew.in_room_of(position_m):
+		crew.hush()
+	elif entered and not crew.asleep:
+		var said := _phase() if crew.helm else _remarks()
+		if crew.helm and _remarks() != "Rien à signaler.":
+			said += " " + _remarks()
+		crew.speak("Mon Commandant, " + said.left(1).to_lower() + said.substr(1))
+
+
+func _phase() -> String:
+	return Report.phase(sound.events, cockpit.vessel, cockpit.time_ms)
+
+
+func _remarks() -> String:
+	return Report.remarks(cockpit.board, cockpit.vessel, cockpit.time_ms)
+
+
 func _set_opened(prop: Dictionary, value: bool) -> void:
 	prop.opened = value
 
 
 func _sit(value: bool) -> void:
 	activity = "pilot" if value else ""
+	ship.prop_of("seat").user = "player" if value else ""
 	cockpit.visible = value
 	_hud_layer.visible = not value
 	if value:
@@ -541,9 +624,12 @@ func _show_crew(delta: float) -> void:
 	_crew_avatar.visible = not crew.asleep
 	_crew_avatar.position = crew.position_m * PX
 	_crew_avatar.carrying = crew.carrying
-	_crew_avatar.seated = crew.seat >= 0
-	if crew.seat >= 0:
+	_crew_avatar.seated = crew.seat >= 0 or crew.helm
+	if _crew_avatar.seated:
 		_crew_avatar.rotation = -PI * 0.5
+	elif crew.heading == Vector2.ZERO and crew.facing != Vector2.ZERO:
+		_crew_avatar.rotation = lerp_angle(_crew_avatar.rotation, crew.facing.angle() + PI * 0.5,
+				1.0 - exp(-8.0 * delta))
 	_crew_avatar.advance(delta, crew.heading)
 
 func _canvas(order: int, shown: bool) -> CanvasLayer:
