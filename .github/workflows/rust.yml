@@ -28,8 +28,14 @@ jobs:
       - name: Tests en debug
         run: cargo test --workspace --locked
 
+      - name: Nettoyer les artefacts debug
+        run: cargo clean
+
       - name: Tests en release
         run: cargo test --workspace --release --locked
+
+      - name: Nettoyer les artefacts release
+        run: cargo clean
 
       - name: Noyau sans std (cible 32 bits)
         run: cargo build -p kernel --locked --target thumbv7em-none-eabi
