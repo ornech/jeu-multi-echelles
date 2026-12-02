@@ -15,6 +15,7 @@ use protocol::message::{
 use serde::Deserialize;
 
 use crate::clock::Clock;
+use crate::logging::{Category, Level, Logs};
 use crate::world_port::{PortStatus, WorldPort, WorldTime};
 
 /// The world and the conversion of server time into world time.
@@ -56,6 +57,7 @@ pub(crate) fn handle(
     clock: &Arc<dyn Clock>,
     account: &str,
     message: &Signed,
+    logs: Logs,
 ) -> ServerMessage {
     let mut port = world.port.lock().expect("world lock");
     let request = match message {
@@ -74,7 +76,57 @@ pub(crate) fn handle(
         return refusal(request, reason::NO_CHARACTER);
     };
     match message {
-        Signed::IntentSubmit(body) => submit(&mut **port, world.time, clock, character, body),
+        Signed::IntentSubmit(body) => {
+            logs.write(
+                Category::IntentReceived,
+                Level::Info,
+                format_args!(
+                    "Intention vérifiée, requête {request}, personnage {}",
+                    character.0,
+                ),
+            );
+            let previous = if logs.enabled(Category::FactEmitted, Level::Info) {
+                port.fact_log().map(|log| log.len())
+            } else {
+                None
+            };
+            let answer = submit(&mut **port, world.time, clock, character, body);
+            if let Some((previous, log)) = previous.zip(port.fact_log()) {
+                for fact in log.iter().skip(previous) {
+                    logs.write(
+                        Category::FactEmitted,
+                        Level::Info,
+                        format_args!("{}", fact.fact_type()),
+                    );
+                    logs.write(
+                        Category::FactEmitted,
+                        Level::Debug,
+                        format_args!(
+                            "Requête {request}, tick {}, séquence {}",
+                            fact.tick(),
+                            fact.sequence(),
+                        ),
+                    );
+                }
+            }
+            logs.write(
+                Category::IntentReceived,
+                Level::Debug,
+                format_args!(
+                    "Résultat de la requête {request} : {}",
+                    match &answer {
+                        ServerMessage::IntentResult {
+                            outcome: Outcome::Accepted,
+                            ..
+                        } => "acceptée",
+                        ServerMessage::IntentResult { .. } | ServerMessage::Refusal { .. } =>
+                            "refusée",
+                        _ => "inattendu",
+                    },
+                ),
+            );
+            answer
+        }
         Signed::Query(QueryBody::Position { request }) => match port.where_am_i(character) {
             Ok(view) => ServerMessage::View {
                 request: *request,

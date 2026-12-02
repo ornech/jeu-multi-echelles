@@ -27,7 +27,7 @@ fn the_launch_signals_the_unloaded_data() {
     assert!(
         stderr
             .lines()
-            .any(|line| line == "world.column_not_loaded lieu quartier 1"),
+            .any(|line| line == "[world] world.column_not_loaded lieu quartier 1"),
         "{stderr}"
     );
 }

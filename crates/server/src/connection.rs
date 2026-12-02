@@ -154,12 +154,16 @@ pub struct Connection {
 
 impl Connection {
     pub fn receive(&mut self, text: &str) -> Reply {
+        self.receive_with_logs(text, crate::logging::Logs::default())
+    }
+
+    pub(crate) fn receive_with_logs(&mut self, text: &str, logs: crate::logging::Logs) -> Reply {
         // `mem::replace` takes the state out: the challenge in `Pending` is consumed by value,
         // so it cannot be used twice, whatever the outcome.
         match std::mem::replace(&mut self.state, State::Closed) {
             State::AwaitingHello => self.on_hello(text),
             State::AwaitingAuth(pending) => self.on_auth(*pending, text),
-            State::Open(open) => self.on_frame(open, text),
+            State::Open(open) => self.on_frame(open, text, logs),
             State::Closed => Reply {
                 send: None,
                 close: true,
@@ -295,11 +299,11 @@ impl Connection {
         }
     }
 
-    fn on_frame(&mut self, mut open: Open, text: &str) -> Reply {
+    fn on_frame(&mut self, mut open: Open, text: &str, logs: crate::logging::Logs) -> Reply {
         let mut reply = Self::check_frame(&mut open, text);
         self.state = State::Open(open);
         if let (Some(v), Some(world)) = (reply.verified.as_ref(), self.server.world.as_ref()) {
-            let send = service::handle(world, &self.server.clock, &v.account, &v.message);
+            let send = service::handle(world, &self.server.clock, &v.account, &v.message, logs);
             reply = Reply {
                 send: Some(send),
                 close: false,

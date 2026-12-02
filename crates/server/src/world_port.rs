@@ -19,6 +19,9 @@ pub enum PortStatus {
 
 /// The world the server talks to. `Send` because the server is shared between tasks.
 pub trait WorldPort: Send {
+    fn fact_log(&self) -> Option<&kernel::FactLog> {
+        None
+    }
     fn controlled_character(&self, account: &str) -> Option<EntityId>;
     fn intent_status(&self, intent: &Intent) -> PortStatus;
     fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection>;
@@ -68,6 +71,10 @@ impl WorldTime {
 }
 
 impl WorldPort for Kernel {
+    fn fact_log(&self) -> Option<&kernel::FactLog> {
+        Some(Kernel::fact_log(self))
+    }
+
     fn controlled_character(&self, account: &str) -> Option<EntityId> {
         Kernel::controlled_character(self, account)
     }

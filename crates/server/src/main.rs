@@ -8,6 +8,7 @@ use clap::{Parser, Subcommand};
 use server::clock::MonotonicClock;
 use server::connection::Server;
 use server::entropy::SystemEntropy;
+use server::logging::{Category, Level, LogSetting, Logs};
 use server::world_port::WorldTime;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
@@ -44,6 +45,12 @@ enum Command {
         /// Where the self-signed certificate (DER) is written, for the client to trust.
         #[arg(long)]
         cert_out: PathBuf,
+        /// Terminal logs, comma-separated and repeatable. Types: all, error, network, auth, query,
+        /// intent-received, fact-emitted, world. Levels: off, error, info, debug (default).
+        /// Bare --log and --log type=debug enable every type at debug level.
+        #[arg(long, num_args = 0..=1, default_missing_value = "type=debug",
+              value_name = "type=NAME[,NAME...][,level=LEVEL]", verbatim_doc_comment)]
+        log: Vec<LogSetting>,
     },
 }
 
@@ -61,7 +68,15 @@ fn main() -> ExitCode {
             listen,
             enrolments,
             cert_out,
-        } => run(data, origin.origin(), listen, enrolments, cert_out),
+            log,
+        } => run(
+            data,
+            origin.origin(),
+            listen,
+            enrolments,
+            cert_out,
+            Logs::from_settings(log),
+        ),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -78,13 +93,19 @@ fn run(
     listen: String,
     enrolments: PathBuf,
     cert_out: PathBuf,
+    logs: Logs,
 ) -> Result<(), String> {
+    logs.write(
+        Category::World,
+        Level::Debug,
+        format_args!("Chargement du monde"),
+    );
     let world_data = world_db::read_world(&data, &origin).map_err(|e| e.to_string())?;
     // k and the region tick duration are world data, not options.
     let time = WorldTime::from(world_data.time);
     let kernel = world::load_sources("r1", &world_data.sources).map_err(|e| format!("{e:?}"))?;
     for notice in world::notices(&world_data.sources) {
-        eprintln!("{notice}");
+        logs.write(Category::World, Level::Info, format_args!("{notice}"));
     }
     // An enrolled account must control a character of the world: otherwise the start is refused.
     let enrolments =
@@ -113,6 +134,6 @@ fn run(
         let listener = TcpListener::bind(&listen)
             .await
             .map_err(|e| e.to_string())?;
-        server::net::serve(listener, acceptor, server).await
+        server::net::serve_with_logs(listener, acceptor, server, logs).await
     })
 }
