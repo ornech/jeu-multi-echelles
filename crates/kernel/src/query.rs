@@ -291,6 +291,14 @@ pub struct VesselView {
     pub modules: Vec<VesselModuleView>,
     pub screens: Vec<VesselScreenView>,
     pub plan: VesselPlanView,
+    pub crew: Vec<CrewMemberView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CrewMemberView {
+    pub id: EntityId,
+    pub name: String,
+    pub role: Option<String>,
 }
 
 /// The sheet of the vessel whose place is the place of the character. Nothing is written: the
@@ -458,6 +466,17 @@ pub(crate) fn vessel_view(
         doors,
     };
 
+    let crew = entities
+        .crew_of(vessel)
+        .filter(|(id, _)| entities.location_of(**id) == Some(place))
+        .filter_map(|(id, role)| {
+            Some(CrewMemberView {
+                id: *id,
+                name: entities.name_of(*id)?.to_string(),
+                role: role.clone(),
+            })
+        })
+        .collect();
     Ok(VesselView {
         vessel,
         name,
@@ -469,5 +488,6 @@ pub(crate) fn vessel_view(
         modules,
         screens,
         plan,
+        crew,
     })
 }

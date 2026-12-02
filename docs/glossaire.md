@@ -114,6 +114,9 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | joueur | `Player` |
 | PNJ | `Npc` |
 | équipage | `Crew` |
+| commandant de vaisseau | `VesselCommander` |
+| passager | `Passenger` |
+| visiteur à bord | `VesselVisitor` |
 | robot assistant | `CompanionRobot` |
 | journal de bord | `Logbook` |
 | copie du journal du robot (notion dérivée : entrées du journal servi jusqu'à la date de synchronisation ; pas une entité) | aucun type : se calcule depuis le journal servi |

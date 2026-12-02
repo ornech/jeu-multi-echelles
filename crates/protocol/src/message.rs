@@ -320,6 +320,14 @@ pub struct VesselPlan {
     pub doors: Vec<VesselDoor>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CrewMember {
+    pub id: u64,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+}
+
 /// The views the client can receive (schemas/views/). No fact, no fact identifier, no account.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "view", rename_all = "lowercase")]
@@ -343,6 +351,8 @@ pub enum ViewContent {
         categories: Vec<VesselCategory>,
         modules: Vec<VesselModule>,
         screens: Vec<VesselScreen>,
+        #[serde(default)]
+        crew: Vec<CrewMember>,
         /// Boxed: the plan outweighs every other variant of `ViewContent`.
         plan: Box<VesselPlan>,
     },

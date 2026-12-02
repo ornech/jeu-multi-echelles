@@ -1,14 +1,17 @@
 % Vue 2a : rattachements du vaisseau.
-% Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Statut : base validée par JF le 2026-11-22 ; révision commandement-équipage acceptée par JF le 2026-12-02 dans `2026-12-02-commandement-equipage-embarquement.md`. Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Contraintes (non dessinées, testées dans le noyau) :
 %  - propriétaire : un personnage ou une organisation, exactement l'un des deux ;
 %  - amarré (AMARRER) ou en vol (EN_VOL), exactement l'un des deux ; EN_VOL est maintenu par le moteur à partir des faits de mouvement ;
+%  - un vaisseau et un équipage sont liés exactement l'un à l'autre par EXPLOITER ;
+%  - un personnage commande au plus un vaisseau ; chaque personnage contrôlé par un joueur en commande exactement un ;
+%  - le commandant d'un vaisseau est membre de l'équipage qui l'exploite ;
 %  - le commandement est conféré par le propriétaire (ses statuts s'il s'agit d'une organisation) ; il compte comme une fonction (vue 1).
 
 ORGANISATION: id organisation
 POSSÉDER_PAR_ORGANISATION, 01 VAISSEAU, 0N ORGANISATION
-EXPLOITER, 01 ÉQUIPAGE, 01 VAISSEAU
+EXPLOITER, 11 ÉQUIPAGE, 11 VAISSEAU
 ÉQUIPAGE: id équipage
 :
 
@@ -20,7 +23,7 @@ SEGMENT_TRAJECTOIRE: id segment
 
 LIEU: id lieu
 CONSTITUER_LIEU, 11 VAISSEAU, 01 LIEU
-COMMANDER, 01 VAISSEAU, 0N PERSONNAGE
+COMMANDER, 01 VAISSEAU, 01 PERSONNAGE
 POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE
 :
 

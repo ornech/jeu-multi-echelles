@@ -1,16 +1,16 @@
 # Composant : vue du vaisseau (écran DATA)
 
-- Statut : validée par Claude sur délégation de JF le 2026-11-29 ; révisée le 2026-11-30 sous `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (champs `screens` et `plan`), validée par Claude sur délégation de JF le 2026-11-30, à confirmer par JF
+- Statut : validée pour le premier essai ; révision commandement-équipage acceptée par JF le 2026-12-02
 - Date : 2026-11-29
 - Porte visée : hors porte G2, sous la dérogation de `docs/decisions/2026-11-26-client-godot.md` (C3), étendue à cette vue par `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée)
-- Décisions servies : `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée, modifiée), `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (acceptée), `docs/decisions/2026-11-29-mfd-de-base.md` (proposée ; question ouverte DATA fermée par la première), `docs/decisions/2026-11-29-connexion-du-client-godot.md` (acceptée)
+- Décisions servies : `docs/decisions/2026-11-29-vue-du-vaisseau.md` (acceptée, modifiée), `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (acceptée), `docs/decisions/2026-12-02-commandement-equipage-embarquement.md` (acceptée)
 - Suppose : `specs/noyau/squelette-protocole.md` (section 6, vues), `specs/noyau/classes-et-prereglages.md` (section 3.7, valeurs d'un vaisseau), `specs/noyau/cargaison.md`, `specs/noyau/client-panneaux.md`, `specs/noyau/client-connexion.md`
 
 ## 1. Objet
 
 Une troisième vue, `vessel`, alimente l'**écran du vaisseau** : d'une part la **fiche du vaisseau** du personnage, qui devient l'écran DATA consulté dans le plan, d'autre part les **écrans consultables** à bord, et le **plan du pont** de sa classe, que le client dessine. Elle traverse toute la chaîne : les fiches du catalogue entrent dans le journal comme faits de définition, le noyau calcule la vue à chaque lecture, le serveur la sert, l'agent de vues la transmet en une ligne et le panneau l'affiche.
 
-Hors périmètre : le dessin du plan et son comportement (`specs/noyau/interieur-du-vaisseau.md`), le contenu des autres MFD (NAV, PROP, COMM, cargo), la présence réelle du personnage à bord, l'état perçu des composants, toute action depuis l'écran, l'actualisation automatique.
+Hors périmètre : le dessin du plan et son comportement (`specs/noyau/interieur-du-vaisseau.md`), le contenu des autres MFD (NAV, PROP, COMM, cargo), les règles détaillées d'embarquement et de débarquement, l'état perçu des composants, toute action depuis l'écran, l'actualisation automatique.
 
 ## 2. Exigences couvertes
 
@@ -28,7 +28,7 @@ Hors périmètre : le dessin du plan et son comportement (`specs/noyau/interieur
 | Sens | Nom | Contenu |
 | --- | --- | --- |
 | entrée | requête | `{"request": N, "view": "vessel"}` sur la session (`QueryBody::Vessel`) |
-| entrée | faits | définition des classes, systèmes embarqués, modules et propriétés ; immatriculation du vaisseau ; lieu du personnage |
+| entrée | faits | définition des classes, systèmes embarqués, modules et propriétés ; lieu actuel du personnage ; équipage et présence de ses membres |
 | sortie | vue | un message `view` conforme à `schemas/views/vessel.schema.json` |
 | sortie | refus | `vessel.not_aboard` ou `vessel.incomplete` (section 3.3) |
 | sortie | agent | `client --key <clé> view vessel --server <hôte:port> --trust <DER>` : la réponse du serveur, une ligne JSON sur la sortie standard |
@@ -46,6 +46,7 @@ Hors périmètre : le dessin du plan et son comportement (`specs/noyau/interieur
 | `vessel_class` | texte non vide | identifiant de la classe |
 | `class_designation` | texte non vide | clé de libellé de la classe (`vessel_class.light_freighter`) |
 | `module_places` | entier ≥ 0 | places de module de la classe |
+| `crew` | liste | membres de l'équipage affecté au vaisseau et présents à bord, commandant compris s'il est présent |
 | `properties` | liste | une entrée par propriété définie, par ordre d'identifiant de propriété (section 3.2) |
 | `categories` | liste | les catégories où le vaisseau a au moins un système embarqué, dans l'ordre des catégories de la classe ; chaque entrée porte `category` et `systems` |
 | `modules` | liste | une entrée par modèle de module à bord, par ordre d'identifiant de module ; chaque entrée porte `module`, `designation` et `count` |
@@ -54,17 +55,20 @@ Hors périmètre : le dessin du plan et son comportement (`specs/noyau/interieur
 
 Entrée de `properties` : `{property, designation, unit, value}` et, quand la classe déclare une valeur, `class_value`. `value` est la valeur calculée du vaisseau (section 3.7 des classes). Entrée de `systems` : `{onboard_system, designation, count}`. Entrée de `screens` : `{screen, designation, where}` ; `where` vaut `"bridge"` pour un écran de la passerelle, ou l'identifiant du module pour l'écran d'un module.
 
+Entrée de `crew` : `{id, name}` et, si un rôle est déclaré, `role`. La liste ne contient que les membres d'équipage présents à bord ; passagers et visiteurs n'y figurent pas.
+
 `plan` : `{hull, pieces, doors}`. `hull` est `[longueur, largeur]`, le cadre du plan en mètres, repris du fait de la classe. Entrée de `pieces` : `{piece, kind, rect}` et, pour une place de module occupée, `module` ; pour une pièce de système, `category`. `rect` est `[x, y, largeur, hauteur]`. Entrée de `doors` : `{between, rect}` ; `between` nomme deux identifiants de pièce.
 
 Aucun champ n'est facultatif, hors `class_value` et, dans une pièce, `module` ou `category`. Aucun autre champ n'est admis.
 
 ### 3.2 Calculs
 
-Le personnage est celui de la session. Sa place est celle de son fait de création ; le vaisseau est celui dont l'immatriculation constitue cette place. Aucun autre vaisseau n'est consulté.
+Le personnage est celui de la session. Le vaisseau est celui dont le personnage occupe actuellement le lieu ; le lien de commandement ne détermine pas la vue. Un joueur en visite voit donc le vaisseau visité. Aucun autre vaisseau n'est consulté. Cette résolution exige les faits de position `character.place.entered/left`, prévus pour la phase 4 ; le noyau actuel utilise encore le lieu de création.
 
 - **Propriétés** : pour chaque propriété définie par le catalogue, le noyau donne la désignation, l'unité, la valeur déclarée par la classe si elle existe et la valeur du vaisseau. Une propriété absente de la classe et de toutes ses parties est omise.
 - **Systèmes embarqués** : chaque composant installé est compté par modèle de système embarqué. La catégorie d'un modèle est celle de sa sorte dans la classe. Une catégorie sans système n'apparaît pas ; dans une catégorie, les modèles sont par ordre d'identifiant.
 - **Modules** : chaque module installé est compté par modèle ; les modèles sont par ordre d'identifiant.
+- **Équipage** : le noyau donne les membres de l'équipage unique du vaisseau qui sont présents à bord, par ordre d'identifiant. Le personnage commandant appartient à l'équipage de son vaisseau ; un PNJ embauché n'appartient qu'à un seul équipage. Les personnes embarquées comme passagers ou visiteurs ne sont pas membres de l'équipage et ne sont pas exposées par cette vue.
 - **Écrans** : un système embarqué qui déclare un écran le fait consulter à la passerelle (IB1) ; un module qui déclare un écran le fait consulter à son emplacement (IB4, IB5). Un même écran déclaré par plusieurs systèmes ne donne qu'une entrée à la passerelle. Ordre : la passerelle d'abord, puis les modules par ordre d'identifiant ; dans un même lieu, par ordre de nom d'écran. Le nom d'écran et sa clé de libellé viennent du fait de définition ; l'écran DATA commun (MB4) n'en fait pas partie : le client l'ajoute.
 - **Plan** : le noyau reprend le plan de la classe. Une pièce de système dont la catégorie n'a aucun système à bord est retirée ; une porte dont une pièce est retirée l'est aussi. Les places de module sont remplies par les modules à bord, une unité par place, par ordre d'identifiant de module, dans les places par ordre d'identifiant de pièce (IJ5) ; une place non remplie reste dans le plan, sans `module`. Les pièces sont par ordre d'identifiant de pièce.
 
@@ -81,7 +85,7 @@ Un refus remplace la vue ; aucune partie n'est affichée.
 
 ## 4. Invariants
 
-- `VV-I1` La vue ne montre que le vaisseau dont la place est celle du personnage ; aucun autre vaisseau, aucun autre personnage.
+- `VV-I1` La vue montre le vaisseau du lieu actuellement occupé par le personnage et les membres de son équipage présents à bord ; elle ne montre ni autre vaisseau, ni passager, ni visiteur.
 - `VV-I2` Aucune donnée de la soute : ni contenu de caisson, ni cargaison (MB1 et VV3).
 - `VV-I3` La requête ne change rien : aucun fait, aucune empreinte d'état modifiée (A15).
 - `VV-I4` Tout identifiant, clé de libellé et valeur de la vue vient des faits ; le panneau n'écrit aucune donnée du monde.
@@ -105,6 +109,8 @@ Un refus remplace la vue ; aucune partie n'est affichée.
 | VV-T11 | section 3.2 | Deux systèmes qui déclarent le même écran ne donnent qu'une entrée à la passerelle ; un module sans écran n'en ajoute aucune ; l'ordre est la passerelle, puis les modules par identifiant, et le nom d'écran dans un même lieu. | `crates/world/tests/` |
 | VV-T12 | section 3.2 | Le plan de l'Aube a le cadre de sa classe, toutes ses pièces fixes, une pièce par catégorie à bord et aucune pour les catégories sans système ; ses portes ne nomment que des pièces présentes. | `crates/world/tests/` |
 | VV-T13 | section 3.2 | Avec deux modules à bord, les deux premières places portent `hold` puis `infirmary` ; avec un module de plus, la troisième reçoit le suivant ; une place vide n'a pas de `module`. | `crates/world/tests/` |
+| VV-T14 | `VV-I1` | Un joueur commandant le vaisseau A, mais en visite autorisée à bord du vaisseau B, reçoit la vue de B ; son lien de commandement avec A ne change pas la sélection. | `crates/world/tests/` |
+| VV-T15 | `VV-I1` | La liste `crew` contient les membres de l'équipage présents à bord, y compris le commandant s'il est présent, et exclut passagers, visiteurs et membres de l'équipage absents. | `crates/world/tests/` |
 
 ## 6. Cas limites
 

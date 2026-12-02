@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use futures_util::{SinkExt, StreamExt};
-use protocol::message::{ServerMessage, ViewContent};
+use protocol::message::{Outcome, ServerMessage, ViewContent};
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 use tokio_tungstenite::tungstenite::Message;
@@ -109,9 +109,12 @@ pub async fn serve_with_logs(
                                 ViewContent::Logbook { entries } => {
                                     format!("logbook, entrées={}", entries.len())
                                 }
-                                ViewContent::Vessel { vessel, plan, .. } => format!(
-                                    "vessel, vaisseau={vessel}, pièces={}",
+                                ViewContent::Vessel {
+                                    vessel, plan, crew, ..
+                                } => format!(
+                                    "vessel, vaisseau={vessel}, pièces={}, équipiers={}",
                                     plan.pieces.len(),
+                                    crew.len(),
                                 ),
                             };
                             logs.write(
@@ -128,21 +131,44 @@ pub async fn serve_with_logs(
                                 ),
                             );
                         }
-                        ServerMessage::Refusal { reason, .. } => {
+                        ServerMessage::IntentResult {
+                            request,
+                            outcome,
+                            reason,
+                        } => {
+                            let (level, label) = match outcome {
+                                Outcome::Accepted => (Level::Info, "acceptée"),
+                                Outcome::Rejected => (Level::Error, "refusée"),
+                            };
+                            let reason = reason
+                                .as_deref()
+                                .map_or_else(String::new, |code| format!(" ({code})"));
+                            logs.write(Category::IntentReceived, level, format_args!(
+                                "{peer} Résultat envoyé, requête {request} : intention {label}{reason}",
+                            ));
+                        }
+                        ServerMessage::Refusal { request, reason } => {
                             let category = if reason.starts_with("auth.") {
                                 Category::Auth
-                            } else if reason.starts_with("protocol.") {
+                            } else if request.is_none() {
                                 Category::Network
                             } else {
                                 Category::Query
                             };
-                            logs.write(
-                                category,
-                                Level::Error,
-                                format_args!("{peer} Requête refusée ({reason})"),
-                            );
+                            if let Some(request) = request {
+                                logs.write(
+                                    category,
+                                    Level::Error,
+                                    format_args!("{peer} Requête {request} refusée ({reason})"),
+                                );
+                            } else {
+                                logs.write(
+                                    category,
+                                    Level::Error,
+                                    format_args!("{peer} Échange refusé ({reason})"),
+                                );
+                            }
                         }
-                        _ => {}
                     }
                 }
                 if reply.close {

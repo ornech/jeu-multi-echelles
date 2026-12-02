@@ -1,16 +1,16 @@
 # Composant du noyau : modèle conceptuel de données (MCD) de la tranche verticale
 
-- Statut : proposé (rédigé par Claude ; le MCD lui-même est validé par JF le 2026-11-22, série 20 du relevé)
+- Statut : MCD de base validé par JF le 2026-11-22 ; révision commandement-équipage acceptée par JF le 2026-12-02
 - Date : 2026-11-22
 - Origine : validation du MCD par JF le 2026-11-22 ; remplace la version du même jour fondée sur un `.mcd` unique
 
 ## 1. Objet et méthode
 
-**Verrouillage.** MCD validé par JF le 2026-11-22 : toute modification exige son accord explicite.
+**Verrouillage.** Le MCD de base a été validé le 2026-11-22 ; la révision commandement-équipage a été acceptée par JF le 2026-12-02 dans `docs/decisions/2026-12-02-commandement-equipage-embarquement.md`.
 
-Ce document garde ce que les vues ne disent pas : pour chaque association, le fait créateur, le fait terminateur et la source ; les contraintes non dessinables, sous forme d'exigences numérotées, chacune avec un test candidat (sans code). Il ne tranche rien.
+Ce document précise les faits créateur/terminateur et les sources des associations, puis les contraintes non dessinées avec leurs tests candidats. Il ne tranche rien.
 
-**La structure (entités, attributs, associations, cardinalités) vit uniquement dans `specs/noyau/mcd/*.mcd`** (7 vues, Mocodo 4.3.3 ; chaque association figure dans une seule vue). Le relevé des réponses de JF est le fichier « reponses » du dossier `specs/noyau/mcd/` ; en cas d'écart, les vues font foi. Les questions tranchées par JF ne figurent plus ici.
+**La structure (entités, attributs, associations, cardinalités) vit uniquement dans `specs/noyau/mcd/*.mcd`** (7 vues ; chaque association dans une vue, Mocodo 4.3.3). Le relevé des réponses de JF est dans `specs/noyau/mcd/` ; en cas d'écart, les vues font foi.
 
 Vérification des vues (aussi faite par `tools/verifier.sh`) :
 
@@ -19,10 +19,10 @@ mocodo --input specs/noyau/mcd/1-personnes-organisations.mcd --output_dir /chemi
 ```
 
 Conventions :
-- Faits : seuls les noms déjà au glossaire ou dans `2026-11-22-rattachements-tranche-verticale.md` (RV, « proposé ») sont cités. « non nommé » : l'événement existe, aucun nom de fait. Les noms sont figés au codage de la règle qui les porte (`2026-11-22-workflow-gherkin.md`, section 9). Un acteur n'émet jamais de fait ; les faits sont émis par le moteur du monde ou le système.
+- Faits : citer uniquement les noms du glossaire ou de RV (`2026-11-22-rattachements-tranche-verticale.md`, proposé). « non nommé » désigne un événement sans nom de fait ; les noms sont figés au codage de la règle (`2026-11-22-workflow-gherkin.md`, section 9). Seuls le moteur du monde ou le système émettent des faits.
 - Fait « aucun » : la source n'en prévoit pas.
 - DJF sN = décision de JF du 2026-11-22, série N du relevé.
-- Sigles des décisions acceptées (préfixe `docs/decisions/`) : GS = `2026-11-20-gouvernance-statuts.md` ; IV = `2026-11-20-identite-vaisseau.md` ; SV = `2026-11-20-systemes-vaisseau.md` ; MD = `2026-11-20-mel-et-depart.md` ; GL = `2026-11-20-generation-des-lieux.md` ; AU = `2026-11-20-authentification.md` ; JB = `2026-11-20-journal-de-bord.md` ; OC = `2026-11-21-journal-original-copie-acces.md` ; SC = `2026-11-21-succession-et-captivite.md` ; AI = `2026-11-21-acces-interfaces-topologie.md` ; PU = `2026-11-22-personnage-unique-et-journal-transmis.md` ; RB = `2026-11-21-complement-robot-assistant.md`. RV = `2026-11-22-rattachements-tranche-verticale.md` (acceptée).
+- Sigles des décisions de `docs/decisions/` : GS, IV, SV, MD, GL, AU, JB (2026-11-20) ; OC, SC, AI, RB (2026-11-21) ; PU, RV (2026-11-22, RV modifiée) ; CE (2026-12-02, acceptée). Le nom complet suit chaque sigle dans les tableaux.
 
 ## 2. Associations
 
@@ -46,11 +46,11 @@ Conventions :
 |---|---|---|---|
 | POSSÉDER_PAR_ORGANISATION | non nommé | changement de propriétaire : non nommé | IV 1 ; PU 5 ; DJF s2 |
 | POSSÉDER_PAR_PERSONNAGE | non nommé | changement de propriétaire : non nommé | IV 1 ; PU 5 ; DJF s2 |
-| EXPLOITER | non nommé | non nommé | DJF s2, s10 |
+| EXPLOITER | non nommé | non nommé | RV ; CE |
 | AMARRER | non nommé | `vessel.departure.occurred` | MD 3 ; DJF s7 |
 | EN_VOL | non nommé (segment créé par le départ) | non nommé (arrivée) | DJF s13, s19 |
 | CONSTITUER_LIEU | `vessel.registration.completed` (proposé) | aucun | RV 5 ; DJF s7 |
-| COMMANDER | non nommé (conféré par le propriétaire) | non nommé ; `character.death.occurred` | OC 3 ; SC 1 ; DJF s4, s5, s8 |
+| COMMANDER | non nommé (conféré par le propriétaire) | non nommé ; `character.death.occurred` | OC 3 ; SC 1 ; DJF s4, s5, s8 ; CE |
 
 ### Vue 2b : type, systèmes, composants, alarmes, trajectoire (`2b-vaisseau-equipements-trajectoire.mcd`)
 
@@ -107,7 +107,7 @@ Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un t
 
 - **MCD-1.** Des statuts régissent une organisation ; aucun équipage n'a de statuts (décision proposée `2026-11-25-statuts-propriete-consequences.md`). *Test : des statuts sans organisation : refus ; avec une organisation : accepté.*
 - **MCD-2.** Un captif l'est d'un équipage ou d'une organisation, au plus l'un des deux. *Test : capturer un personnage par un équipage, puis tenter de le capturer aussi par une organisation : refus.*
-- **MCD-3.** Un personnage exerce au plus une fonction : autorité dans un équipage, autorité dans une organisation, ou commandement (un ou plusieurs vaisseaux comptent pour une fonction). *Test : nommer chef d'une organisation un commandant : refus ; lui faire commander deux vaisseaux : accepté ; ajouter une autorité d'équipage : refus.*
+- **MCD-3.** Un personnage exerce au plus une fonction : autorité dans un équipage, autorité dans une organisation, ou commandement ; il commande au plus un vaisseau et un personnage contrôlé par un joueur en commande exactement un. *Test : nommer chef d'une organisation un commandant : refus ; faire commander deux vaisseaux par le même personnage : refus ; un personnage contrôlé par un joueur sans vaisseau commandé : état incomplet.*
 - **MCD-4.** Un seul chef par équipage ou organisation ; plusieurs intérimaires possibles. *Test : nommer un second chef : refus ; nommer deux intérimaires : accepté.*
 - **MCD-5.** L'allégeance personnelle concorde avec celle de l'équipage du personnage, si celui-ci en a une. *Test : un membre d'un équipage allié à A prête allégeance à B : refus ; sans allégeance d'équipage : accepté.*
 - **MCD-6.** Un équipage qui perd son dernier membre est dissous. *Test : retirer le dernier membre (mort ou exclusion) : l'équipage n'existe plus, un fait de dissolution est émis (nom à fixer au codage).*
@@ -149,6 +149,8 @@ Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un t
 **Transversale**
 
 - **MCD-26.** Tout fait de création porte les liens de cardinalité (1,1) de l'entité créée (décision `2026-11-22-faits-de-creation-complets.md`, qui fixe l'ordre de création et les cinq faits de la tranche). *Test : un fait de création sans l'un de ces liens est rejeté et n'entre pas dans le journal ; avec tous, il est accepté et le MCD est respecté juste après le fait.*
+- **MCD-27.** Un vaisseau et un équipage sont liés réciproquement un-à-un ; le commandant appartient à l'équipage. *Test : tout lien multiple ou commandant extérieur est refusé.*
+- **MCD-28.** Un personnage appartient à au plus un équipage ; un PNJ quitte son équipage avant d'en rejoindre un autre. *Test : double affectation refusée, réaffectation après départ acceptée.*
 
 ## 4. Impacts sur l'existant (liste, aucun changement)
 

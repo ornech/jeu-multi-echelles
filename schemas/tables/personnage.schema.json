@@ -53,6 +53,17 @@
         }
       ]
     },
+    "commander": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "controler": {
       "anyOf": [
         {
@@ -131,12 +142,16 @@
     "appartenir_equipage": "equipage",
     "capturer_par_organisation": "organisation",
     "capturer_par_equipage": "equipage",
+    "commander": "vaisseau",
     "detenir_autorite_organisation": "organisation",
     "detenir_autorite_equipage": "equipage",
     "preter_allegeance_personnage": "organisation",
     "se_trouver_personnage": "lieu"
   },
   "x-unique": [
+    [
+      "commander"
+    ],
     [
       "controler"
     ]

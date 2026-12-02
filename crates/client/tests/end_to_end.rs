@@ -8,7 +8,8 @@ use client::render::render;
 use client::session::Session;
 use ed25519_dalek::SigningKey;
 use kernel::{
-    EntityId, Intent, IntentRejection, Kernel, LogbookView, PositionView, QueryRefusal, VesselView,
+    EntityId, FactPayload, Intent, IntentRejection, Kernel, LogbookView, PositionView,
+    QueryRefusal, VesselView,
 };
 use po_catalog::Catalog;
 use protocol::signing::encode_device_key;
@@ -74,6 +75,10 @@ async fn start() -> Running {
     let layout = world::Layout::under(&root);
     let time = WorldTime::from(world::read_time(&layout).unwrap());
     let kernel = world::load("r1", &layout).unwrap();
+    start_with_world(Box::new(WithGabrielAccount(kernel)), time).await
+}
+
+async fn start_with_world(world: Box<dyn WorldPort>, time: WorldTime) -> Running {
     let lines: String = [("compte-test", 1u8), (GABRIEL_ACCOUNT, 2)]
         .iter()
         .map(|(a, s)| {
@@ -87,7 +92,7 @@ async fn start() -> Running {
         Enrollments::parse(&lines, |_| true).unwrap(),
         Arc::new(MonotonicClock::new()),
         Box::new(SystemEntropy),
-        Box::new(WithGabrielAccount(kernel)),
+        world,
         time,
     );
     let cert = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();
@@ -106,6 +111,126 @@ async fn start() -> Running {
     Running {
         addr,
         cert: cert.cert.der().clone(),
+    }
+}
+
+#[tokio::test]
+async fn two_accounts_receive_only_their_own_vessels_present_crew() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let layout = world::Layout::under(&root);
+    let time = WorldTime::from(world::read_time(&layout).unwrap());
+    let sources = world::read_sources(&layout).unwrap();
+    let mut facts = world::build_facts(&sources).unwrap();
+    for fact in &mut facts {
+        if let FactPayload::VesselClassDefined {
+            vessel_class, plan, ..
+        } = fact
+            && vessel_class == "light_freighter"
+        {
+            plan.pieces.retain(|piece| piece.kind == "bridge");
+            plan.doors.clear();
+        }
+    }
+    let reason = facts
+        .iter_mut()
+        .find_map(|fact| match fact {
+            FactPayload::CharacterCreationCompleted {
+                character,
+                place,
+                reason,
+                ..
+            } if *character == EntityId(4) => {
+                *place = EntityId(43);
+                Some(reason.clone())
+            }
+            _ => None,
+        })
+        .unwrap();
+    for (id, name, place) in [
+        (1001, "Alice", 2),
+        (1002, "Basile", 43),
+        (1003, "Passenger", 2),
+        (1004, "Ashore", 1),
+    ] {
+        facts.push(FactPayload::CharacterCreationCompleted {
+            character: EntityId(id),
+            name: name.into(),
+            place: EntityId(place),
+            reason: reason.clone(),
+        });
+    }
+    facts.push(FactPayload::CharacterControlAssigned {
+        character: EntityId(4),
+        account: GABRIEL_ACCOUNT.into(),
+        reason: reason.clone(),
+    });
+    for (vessel, character, role) in [
+        (5, 3, Some("captain")),
+        (5, 1001, None),
+        (5, 1004, None),
+        (44, 4, Some("captain")),
+        (44, 1002, None),
+    ] {
+        facts.push(FactPayload::VesselCrewMemberAssigned {
+            vessel: EntityId(vessel),
+            character: EntityId(character),
+            role: role.map(str::to_string),
+            reason: reason.clone(),
+        });
+    }
+    let kernel = Kernel::from_genesis("r1", facts).unwrap();
+    let run = start_with_world(Box::new(kernel), time).await;
+    for (device, vessel, crew) in [
+        (
+            1,
+            5,
+            json!([{"id": 3, "name": "Alma", "role": "captain"}, {"id": 1001, "name": "Alice"}]),
+        ),
+        (
+            2,
+            44,
+            json!([{"id": 4, "name": "Gabriel", "role": "captain"}, {"id": 1002, "name": "Basile"}]),
+        ),
+    ] {
+        let mut session = Session::connect(&run.addr, run.cert.clone(), key(device))
+            .await
+            .unwrap();
+        let view = serde_json::to_value(session.vessel().await.unwrap()).unwrap();
+        assert_eq!(view["vessel"], vessel, "{view}");
+        assert_eq!(view["plan"]["pieces"].as_array().unwrap().len(), 1);
+        assert_eq!(view["crew"], crew, "{view}");
+    }
+    if let Some(godot) = std::env::var_os("SILLAGE_TEST_GODOT") {
+        let dir = agent_dir("godot-crew");
+        let trust = write_cert(&dir, &run.cert);
+        let device = |seed: u8| {
+            let folder = dir.join(seed.to_string());
+            std::fs::create_dir(&folder).unwrap();
+            write_key(&folder, seed)
+        };
+        let (key_a, unknown) = (device(1), device(9));
+        let status = tokio::task::spawn_blocking(move || {
+            let mut command = Command::new(godot);
+            command.arg("--path").arg(root.join("tools/deck-rework"));
+            if std::env::var_os("SILLAGE_CREW_WINDOW").is_none() {
+                command.arg("--headless").env("SILLAGE_CHECK_DECK", "1");
+            } else {
+                println!("Godot : connecte le joueur de test à son vaisseau. Ferme la fenêtre pour terminer.");
+            }
+            command.args(["res://crew_trial.tscn", "--"])
+                .args(["--agent", env!("CARGO_BIN_EXE_client"), "--key"])
+                .arg(key_a)
+                .arg("--trust")
+                .arg(trust)
+                .arg("--server")
+                .arg(run.addr)
+                .env("SILLAGE_UNKNOWN_DEVICE", unknown)
+                .status()
+                .unwrap()
+        })
+        .await
+        .unwrap();
+        assert!(status.success(), "Godot exited with {status}");
     }
 }
 

@@ -8,6 +8,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "exploiter": {
+      "type": "integer",
+      "minimum": 0
+    },
     "preter_allegeance_equipage": {
       "anyOf": [
         {
@@ -21,7 +25,8 @@
     }
   },
   "required": [
-    "id"
+    "id",
+    "exploiter"
   ],
   "additionalProperties": false,
   "x-scope": "world",
@@ -29,8 +34,13 @@
     "id"
   ],
   "x-references": {
+    "exploiter": "vaisseau",
     "preter_allegeance_equipage": "organisation"
   },
-  "x-unique": [],
+  "x-unique": [
+    [
+      "exploiter"
+    ]
+  ],
   "x-constraints": []
 }

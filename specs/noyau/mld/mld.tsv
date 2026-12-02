@@ -134,6 +134,7 @@ ENTRÉE	id journal	!		foreign_key	False	JOURNAL	JOURNAL	CONTENIR_ENTRÉE
 ENTRÉE	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	ÉCRIRE_PERSONNAGE		
 ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT		
 ÉQUIPAGE	id équipage	!		primary_key	True					
+ÉQUIPAGE	id vaisseau	!	1	foreign_key	False	VAISSEAU	VAISSEAU	EXPLOITER		
 ÉQUIPAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	PRÊTER_ALLÉGEANCE_ÉQUIPAGE		
 ÊTRE_AFFIRMABLE	id type de fait	!		primary_foreign_key	True	TYPE_AFFIRMABLE	TYPE_AFFIRMABLE	ÊTRE_AFFIRMABLE		
 ÊTRE_AFFIRMABLE	id catégorie	!		primary_foreign_key	True	CATÉGORIE_D_ENTRÉE	CATÉGORIE_D_ENTRÉE	ÊTRE_AFFIRMABLE		
@@ -252,7 +253,8 @@ PERSONNAGE	état			normal_attribute	False
 PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	APPARTENIR_ÉQUIPAGE		
 PERSONNAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	CAPTURER_PAR_ORGANISATION		
 PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	CAPTURER_PAR_ÉQUIPAGE		
-PERSONNAGE	id compte	?	1	ex_foreign_key	False	JOUEUR	JOUEUR	CONTRÔLER		
+PERSONNAGE	id vaisseau	?	1	foreign_key	False	VAISSEAU	VAISSEAU	COMMANDER		
+PERSONNAGE	id compte	?	2	ex_foreign_key	False	JOUEUR	JOUEUR	CONTRÔLER		
 PERSONNAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	DÉTENIR_AUTORITÉ_ORGANISATION		
 PERSONNAGE	fonction			outer_attribute	False			DÉTENIR_AUTORITÉ_ORGANISATION		
 PERSONNAGE	durée			outer_attribute	False			DÉTENIR_AUTORITÉ_ORGANISATION		
@@ -345,9 +347,7 @@ VAISSEAU	identité permanente			normal_attribute	False
 VAISSEAU	nom			normal_attribute	False					
 VAISSEAU	pavillon			normal_attribute	False					
 VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	AMARRER		
-VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	COMMANDER		
 VAISSEAU	id lieu	!	1	foreign_key	False	LIEU	LIEU	CONSTITUER_LIEU		
-VAISSEAU	id équipage	?	2	foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	EXPLOITER		
 VAISSEAU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_PAR_ORGANISATION		
 VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_PAR_PERSONNAGE		
 VAISSEAU	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	ÊTRE_DE_CLASSE		

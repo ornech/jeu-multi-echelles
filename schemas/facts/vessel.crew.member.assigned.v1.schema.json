@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.crew.member.assigned.v1.schema.json",
+  "title": "vessel.crew.member.assigned",
+  "description": "Initial assignment of a character to a vessel's crew.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["vessel", "character", "reason"],
+  "properties": {
+    "vessel": { "type": "integer", "minimum": 0 },
+    "character": { "type": "integer", "minimum": 0 },
+    "role": { "type": ["string", "null"], "minLength": 1 },
+    "reason": { "type": "string", "minLength": 1 }
+  }
+}

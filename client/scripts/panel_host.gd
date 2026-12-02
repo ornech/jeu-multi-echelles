@@ -46,7 +46,7 @@ func show_view(view: Dictionary) -> void:
 		candidate.free()
 		_refuse(INVALID_VIEW)
 		return
-	_clear()
+	clear()
 	panel = candidate
 	_fill(panel)
 	panel.display(view, texts)
@@ -59,11 +59,15 @@ func refuse(id: String, params: Dictionary = {}) -> void:
 
 
 func _refuse(id: String, params: Dictionary = {}) -> void:
-	_clear()
+	show_text(texts.text(id, params))
 	refusal = id
+
+
+func show_text(value: String) -> void:
+	clear()
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.text = texts.text(id, params)
+	label.text = value
 	_fill(label)
 
 
@@ -72,7 +76,7 @@ func _fill(child: Control) -> void:
 	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _clear() -> void:
+func clear() -> void:
 	panel = null
 	refusal = ""
 	for child in get_children():

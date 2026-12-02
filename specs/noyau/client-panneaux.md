@@ -59,7 +59,7 @@ Un identifiant sans traduction s'affiche tel quel, suivi de ses paramètres, ave
 
 ### 3.4 Lancement
 
-`godot --path client` ouvre la liste des fichiers d'exemple, par nom de fichier, et la zone d'écran. Choisir un exemple l'affiche dans la zone.
+`godot --path client -- --examples` ouvre la liste des fichiers d'exemple, par nom de fichier, et la zone d'écran. Choisir un exemple l'affiche dans la zone.
 
 ## 4. Invariants
 

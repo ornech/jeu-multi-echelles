@@ -31,31 +31,9 @@
         }
       ]
     },
-    "commander": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "constituer_lieu": {
       "type": "integer",
       "minimum": 0
-    },
-    "exploiter": {
-      "anyOf": [
-        {
-          "type": "integer",
-          "minimum": 0
-        },
-        {
-          "type": "null"
-        }
-      ]
     },
     "posseder_par_organisation": {
       "anyOf": [
@@ -96,9 +74,7 @@
   ],
   "x-references": {
     "amarrer": "lieu",
-    "commander": "personnage",
     "constituer_lieu": "lieu",
-    "exploiter": "equipage",
     "posseder_par_organisation": "organisation",
     "posseder_par_personnage": "personnage",
     "etre_de_classe": "classe_de_vaisseau"
@@ -106,9 +82,6 @@
   "x-unique": [
     [
       "constituer_lieu"
-    ],
-    [
-      "exploiter"
     ]
   ],
   "x-constraints": [

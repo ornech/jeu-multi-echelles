@@ -126,6 +126,11 @@ pub(crate) struct Entities {
     /// Characters an account controls, with the assignment.
     #[serde(serialize_with = "as_pairs")]
     controlled: BTreeMap<EntityId, usize>,
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    crew: BTreeMap<EntityId, BTreeMap<EntityId, Option<String>>>,
 }
 
 impl Entities {
@@ -223,6 +228,17 @@ impl Entities {
                     .or_insert((position, *character));
                 self.controlled.entry(*character).or_insert(position);
             }
+            FactPayload::VesselCrewMemberAssigned {
+                vessel,
+                character,
+                role,
+                ..
+            } => {
+                self.crew
+                    .entry(*vessel)
+                    .or_default()
+                    .insert(*character, role.clone());
+            }
             FactPayload::Declared(declared) => {
                 if let Some(container) = Cargo::declared_container(declared) {
                     self.known.insert(container, EntityKind::CargoContainer);
@@ -235,6 +251,13 @@ impl Entities {
     /// Every entity created so far, by kind.
     pub(crate) fn known(&self) -> &Known {
         &self.known
+    }
+
+    pub(crate) fn crew_of(
+        &self,
+        vessel: EntityId,
+    ) -> impl Iterator<Item = (&EntityId, &Option<String>)> {
+        self.crew.get(&vessel).into_iter().flatten()
     }
 
     /// Place of a character or a robot: the one its creation fact gave.
@@ -518,6 +541,16 @@ pub(crate) fn validate(
                     CreationError::CharacterAlreadyControlled,
                 ],
             )
+        }
+        FactPayload::VesselCrewMemberAssigned {
+            vessel,
+            character,
+            reason,
+            ..
+        } => {
+            check_reason(catalog, reason)?;
+            require(known, *vessel, EntityKind::Vessel, stringify!(vessel))?;
+            require(known, *character, EntityKind::Character, "character")
         }
         FactPayload::LogbookCreationCompleted {
             logbook,

@@ -321,6 +321,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "region.id_block_assigned",
     "robot.model_version.installed",
     "character.control.assigned",
+    "vessel.crew.member.assigned",
     "region.checkpointed",
     "rule.defined",
     "fact_type.defined",
@@ -760,6 +761,13 @@ pub enum FactPayload {
         account: String,
         reason: String,
     },
+    /// Assigns a character to the crew of a vessel at world creation.
+    VesselCrewMemberAssigned {
+        vessel: EntityId,
+        character: EntityId,
+        role: Option<String>,
+        reason: String,
+    },
     /// `rule.defined` v1: one version of a rule (specs/noyau/chargeur-de-regles.md, section 6).
     RuleDefined(Box<RuleDefinition>),
     /// `fact_type.defined` v1: one version of a fact type usable by rules.
@@ -1119,6 +1127,13 @@ enum FactPayloadByType {
         region_tick: u64,
         state_hash: String,
     },
+    #[serde(rename = "vessel.crew.member.assigned")]
+    VesselCrewMemberAssigned {
+        vessel: EntityId,
+        character: EntityId,
+        role: Option<String>,
+        reason: String,
+    },
     #[serde(rename = "entity.created")]
     EntityCreated {
         entity: EntityId,
@@ -1295,6 +1310,7 @@ impl FactPayload {
             FactPayload::RegionIdBlockAssigned { .. } => "region.id_block_assigned",
             FactPayload::RobotModelVersionInstalled { .. } => "robot.model_version.installed",
             FactPayload::CharacterControlAssigned { .. } => "character.control.assigned",
+            FactPayload::VesselCrewMemberAssigned { .. } => "vessel.crew.member.assigned",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
             FactPayload::RuleDefined(_) => "rule.defined",
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
@@ -1329,6 +1345,7 @@ impl FactPayload {
                 | FactPayload::LogbookCreationCompleted { .. }
                 | FactPayload::RobotCreationCompleted { .. }
                 | FactPayload::CharacterControlAssigned { .. }
+                | FactPayload::VesselCrewMemberAssigned { .. }
         )
     }
 
@@ -1343,6 +1360,7 @@ impl FactPayload {
             | FactPayload::LogbookCreationCompleted { reason, .. }
             | FactPayload::RobotCreationCompleted { reason, .. }
             | FactPayload::CharacterControlAssigned { reason, .. }
+            | FactPayload::VesselCrewMemberAssigned { reason, .. }
             | FactPayload::VesselModuleDefined { reason, .. }
             | FactPayload::VesselSystemDefined { reason, .. }
             | FactPayload::VesselClassDefined { reason, .. }

@@ -4,6 +4,13 @@
   "view": "vessel",
   "vessel": 903,
   "name": "Vaisseau d'exemple",
+  "crew": [
+    {
+      "id": 1,
+      "name": "Alma",
+      "role": "commandant"
+    }
+  ],
   "vessel_class": "light_freighter",
   "class_designation": "vessel_class.light_freighter",
   "module_places": 4,

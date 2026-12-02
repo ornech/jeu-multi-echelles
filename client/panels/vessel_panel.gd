@@ -26,10 +26,11 @@ var _texts: Texts
 func conforms(view: Dictionary) -> bool:
 	var modules := _ids(view.get("modules"), "module")
 	var categories := _ids(view.get("categories"), "category")
-	return is_view(view, "vessel", [
-				"vessel", "name", "vessel_class", "class_designation", "module_places",
-				"properties", "categories", "modules", "screens", "plan",
-			]) \
+	var fields := ["vessel", "name", "vessel_class", "class_designation", "module_places",
+		"crew", "properties", "categories", "modules", "screens", "plan"]
+	if not view.get("crew") is Array or not view.crew.all(_is_crew_member):
+		return false
+	return is_view(view, "vessel", fields) \
 			and is_count(view.vessel) and is_name(view.name) \
 			and is_name(view.vessel_class) and is_name(view.class_designation) \
 			and is_count(view.module_places) \
@@ -38,6 +39,14 @@ func conforms(view: Dictionary) -> bool:
 			and view.modules is Array and view.modules.all(_is_module) \
 			and view.screens is Array and view.screens.all(_is_screen.bind(modules)) \
 			and _is_plan(view.plan, modules, categories)
+
+
+func _is_crew_member(member: Variant) -> bool:
+	if not member is Dictionary:
+		return false
+	var fields := ["id", "name", "role"] if member.has("role") else ["id", "name"]
+	return has_exactly(member, fields) and is_count(member.id) and is_name(member.name) \
+		and (not member.has("role") or is_name(member.role))
 
 
 func display(view: Dictionary, texts: Texts) -> void:

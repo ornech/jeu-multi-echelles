@@ -15,8 +15,9 @@ const VesselPlan := preload("res://panels/vessel_plan.gd")
 const AddedPanel := preload("res://tests/added_panel.gd")
 
 const TESTS := [
-	"test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
-	"test_missing_translations", "test_area_sizes", "test_feed", "test_interior_pieces",
+	"test_default_launch", "test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
+	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
+	"test_interior_pieces",
 	"test_interior_posts", "test_generated_deck", "test_plan_variants", "test_plan_refusals",
 	"test_plan_from_view", "test_walls", "test_no_writes", "test_same_model",
 	"test_projection", "test_camera", "test_deck_sprites", "test_asset_provenance",
@@ -54,6 +55,54 @@ func _run() -> void:
 func expect(condition: bool, message: String) -> void:
 	if not condition:
 		failures.append(message)
+
+
+func test_default_launch() -> bool:
+	var main := Main.new()
+	var config_path := folder.get_current_dir().path_join("connection.local.cfg")
+	main.connection_config_path = config_path
+	root.add_child(main)
+	await process_frame
+	expect(main.list.item_count == 0, "the default launch does not list examples")
+	expect(main.connection_fields.size() == 4 and main.connect_button.is_visible_in_tree(),
+		"the default launch shows the connection form")
+	main.connect_button.pressed.emit()
+	_expect_refused(main.host, "client.connection_key_required", "missing device key")
+	var agent := _stub("form_position", """#!/bin/sh
+if [ "$2" = "/a" ] && [ "$4" = "position" ] && [ "$6" = "localhost:8443" ] && [ "$8" = "/t" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":1,"name":"Base"}'
+else
+  printf '{"type":"refusal","reason":"auth.unknown_device"}'
+fi
+""")
+	main.connection_fields["server"].text = "localhost:8443"
+	main.connection_fields["agent"].text = agent
+	main.connection_fields["key"].text = "/a"
+	main.connection_fields["trust"].text = "/t"
+	main.connect_button.pressed.emit()
+	await process_frame
+	expect(main.list.item_count == 3, "a successful connection shows the view list")
+	expect(main.host.panel != null and main.host.panel.get_script() == PositionPanel,
+		"a successful connection opens the position panel")
+	expect(_shown(main.host) == ["Vous êtes à Base."],
+		"a successful connection shows the current position")
+	expect(main.connection_background == null and main.layout.is_visible_in_tree(),
+		"a successful connection hides the connection form")
+	main.feed.key = "/unknown"
+	main.list.item_selected.emit(0)
+	_expect_refused(main.host, "auth.unknown_device", "the connected view displays authentication refusals")
+	main.free()
+	var reopened := Main.new()
+	reopened.connection_config_path = config_path
+	root.add_child(reopened)
+	await process_frame
+	expect(reopened.connection_fields["server"].text == "localhost:8443"
+		and reopened.connection_fields["agent"].text == agent
+		and reopened.connection_fields["key"].text == "/a"
+		and reopened.connection_fields["trust"].text == "/t",
+		"the next launch restores the last successful connection")
+	reopened.free()
+	return true
 
 
 # PN-T02, and section 6: an empty logbook, no example, the same view twice. VV-T08
@@ -300,7 +349,7 @@ func test_feed() -> bool:
 	var view_stub := _stub("view", """#!/bin/sh
 case "$4" in
   position) printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}' ;;
-  vessel) printf '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube","vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter","module_places":4,"properties":[],"categories":[],"modules":[],"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge","rect":[0,0,4,4]},{"piece":"corridor","kind":"corridor","rect":[4,1,6,2]}],"doors":[]}}' ;;
+  vessel) printf '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube","crew":[],"vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter","module_places":4,"properties":[],"categories":[],"modules":[],"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge","rect":[0,0,4,4]},{"piece":"corridor","kind":"corridor","rect":[4,1,6,2]}],"doors":[]}}' ;;
   *) printf '{"type":"view","request":0,"view":"logbook","entries":[]}' ;;
 esac
 """)
@@ -388,6 +437,38 @@ esac
 	_expect_refused(host, "client.feed_failed", "absent agent")
 	expect(host.texts.missing.is_empty(), "missing: %s" % [host.texts.missing])
 	host.free()
+	return true
+
+
+func test_single_connection_crew() -> bool:
+	var calls := folder.get_current_dir().path_join("crew_connection_keys.txt")
+	var view := _vessel_stub().replace('"crew":[]', '"crew":[{"id":3,"name":"Alma"}]')
+	var agent := _stub("single_crew_connection", """#!/bin/sh
+echo "$2" >> '%s'
+if [ "$2" = "/a" ]; then
+  printf '%%s\\n' '%s'
+else
+  printf '{"type":"refusal","reason":"auth.unknown_device"}'
+fi
+""" % [calls, view])
+	var main := Main.new()
+	main.arguments = PackedStringArray(["--agent", agent, "--key", "/a", "--trust", "/t"])
+	root.add_child(main)
+	await process_frame
+	expect(Array(_items(main.list)) == ["Position", "Journal de bord", "Fiche du vaisseau"],
+		"one connection offers the normal view list")
+	main.list.item_selected.emit(2)
+	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
+		"the connection does not show its vessel")
+	var sheet: Dictionary = main.host.panel.get("_sheet")
+	expect(sheet.get("name") == "Aube" and sheet.get("crew", []).size() == 1
+		and sheet.crew[0].name == "Alma", "the connection shows the current vessel and crew")
+	expect(FileAccess.get_file_as_string(calls).split("\n", false) == PackedStringArray(["/a", "/a"]),
+		"each view request uses the same active player key")
+	main.feed.key = "/unknown"
+	main.list.item_selected.emit(2)
+	_expect_refused(main.host, "auth.unknown_device", "a refused connection clears the vessel")
+	main.free()
 	return true
 
 
@@ -809,6 +890,7 @@ func _walk_to(plan: Node, waypoints: Array) -> bool:
 ## A conforming vessel view with a small deck, for the agent of a test.
 func _vessel_stub() -> String:
 	return '{"type":"view","request":0,"view":"vessel","vessel":5,"name":"Aube",' \
+			+ '"crew":[],' \
 			+ '"vessel_class":"light_freighter","class_designation":"vessel_class.light_freighter",' \
 			+ '"module_places":4,"properties":[],"categories":[],"modules":[],' \
 			+ '"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge",' \
@@ -884,8 +966,8 @@ func _expect_refused(host: PanelHost, id: String, case: String) -> void:
 	expect(host.get_child_count() == 1, "%s: something of the previous view stays" % case)
 
 
-## Copies of `view` with one thing wrong. The parameters of a message are free, and so are the
-## names of claim parameters; `class_value` is the only optional field.
+## Copies of `view` with one thing wrong. Message and claim parameters are free; `class_value`,
+## crew `role`, and a module bay's `module` are optional.
 func _mutations(view: Dictionary) -> Array:
 	var found := []
 	_mutate(view, view, [], found)
@@ -918,7 +1000,7 @@ func _mutate(view: Dictionary, node: Variant, path: Array, found: Array) -> void
 ## A field the view may lack: `class_value` anywhere, and the `module` of a module bay (an empty
 ## place keeps its piece, without a module).
 func _optional(key: String, path: Array, node: Dictionary) -> bool:
-	if key == "class_value":
+	if key == "class_value" or (key == "role" and path.size() == 2 and path[0] == "crew"):
 		return true
 	return path.size() >= 2 and path[-2] is String and path[-2] == "pieces" \
 			and key == "module" and node.get("kind") == "module_bay"

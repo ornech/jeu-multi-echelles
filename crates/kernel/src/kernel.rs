@@ -1102,6 +1102,7 @@ impl Kernel {
             | FactPayload::LogbookCreationCompleted { .. }
             | FactPayload::RobotCreationCompleted { .. }
             | FactPayload::CharacterControlAssigned { .. }
+            | FactPayload::VesselCrewMemberAssigned { .. }
             | FactPayload::VesselModuleDefined { .. }
             | FactPayload::VesselSystemDefined { .. }
             | FactPayload::VesselClassDefined { .. }

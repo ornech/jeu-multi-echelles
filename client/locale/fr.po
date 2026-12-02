@@ -60,6 +60,51 @@ msgstr "Journal de bord"
 msgid "client.feed_configure"
 msgstr "L'agent de vues demande sa clé et son certificat (--key, --trust)."
 
+msgid "client.connection_title"
+msgstr "Connexion à Sillage"
+
+msgid "client.connection_help"
+msgstr "Sélectionne la clé de ton appareil et le certificat fourni pour ce serveur."
+
+msgid "client.connection_advanced"
+msgstr "Réglages avancés"
+
+msgid "client.connection_file"
+msgstr "Sélectionner un fichier…"
+
+msgid "client.connection_browse"
+msgstr "Parcourir"
+
+msgid "client.connection_server"
+msgstr "Adresse du serveur (hôte:port)"
+
+msgid "client.connection_agent"
+msgstr "Chemin de l’agent client"
+
+msgid "client.connection_key"
+msgstr "Fichier de clé de l’appareil"
+
+msgid "client.connection_trust"
+msgstr "Certificat du serveur (.der)"
+
+msgid "client.connect"
+msgstr "Se connecter"
+
+msgid "client.connection_ok"
+msgstr "Connexion réussie."
+
+msgid "client.connection_address_required"
+msgstr "Renseigne l’adresse du serveur."
+
+msgid "client.connection_key_required"
+msgstr "Sélectionne le fichier de clé de ton appareil."
+
+msgid "client.connection_trust_required"
+msgstr "Sélectionne le certificat du serveur."
+
+msgid "client.connection_agent_missing"
+msgstr "Agent client introuvable. Vérifie son chemin dans les réglages avancés."
+
 msgid "client.feed_failed"
 msgstr "L'agent de vues n'a pas répondu."
 

@@ -44,7 +44,7 @@ func configured() -> bool:
 ## The answer to `view`: a view, or a refusal with its reason and parameters. Never a partial
 ## answer: a launch that gives no line, or several, is a failure.
 func request(view: String) -> Dictionary:
-	if not configured():
+	if agent.is_empty() or key.is_empty() or trust.is_empty():
 		return _refusal(CONFIGURE)
 	if not FileAccess.file_exists(agent):
 		return _refusal(FAILED)

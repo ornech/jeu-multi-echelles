@@ -62,7 +62,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-workflow-gherkin.md | Workflow Gherkin + cucumber-rs : correspondance avec le moteur, anti-conflit, avancement, conventions d'écriture (section 9) | acceptée |
 | 2026-11-22-personnage-unique-et-journal-transmis.md | Un seul personnage, contenu de la transmission du journal, mémoire du robot (reprend les parties valables de transmission-journal) | acceptée, modifiée par 2026-11-22-nouveau-depart-apres-fin-de-lignee.md |
 | 2026-11-22-consignation-reactive-du-robot.md | Le robot consigne par réaction à des faits, selon un protocole en données | acceptée |
-| 2026-11-22-rattachements-tranche-verticale.md | Joueur = compte ; droits sur le journal au personnage ; emplacement de l'original ; robot fidèle au détenteur des droits ; vaisseau = lieu mobile | acceptée |
+| 2026-11-22-rattachements-tranche-verticale.md | Joueur = compte ; droits sur le journal au personnage ; emplacement de l'original ; robot fidèle au détenteur des droits ; vaisseau = lieu mobile | acceptée, modifiée par 2026-12-02-commandement-equipage-embarquement.md |
 | 2026-11-22-auteurs-du-journal.md | Auteur d'une entrée du journal : personnage ou robot, jamais un autre | acceptée |
 | 2026-11-22-nouveau-depart-apres-fin-de-lignee.md | Après une fin de lignée, le compte peut recommencer avec un nouveau personnage | acceptée |
 | 2026-11-22-entrees-structurees-du-journal.md | Une entrée écrite par un personnage est une affirmation structurée ; notes libres supprimées | acceptée |
@@ -159,3 +159,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-02-prototype-visuel-godot.md | Le prototype Godot `tools/deck` devient la référence visuelle ; vue de dessus, pièces rondes permises et circulation adaptée | acceptée |
 | 2026-12-02-architecture-electrique-vaisseau.md | Architecture électrique du prototype retenue comme base ; valeurs numériques non validées | acceptée |
 | 2026-12-02-dechargement-caissons-cargo.md | Caissons numérotés et livrés un par un via un axe réservé ; état de déchargement visible et repris après reconnexion | proposée |
+| 2026-12-02-commandement-equipage-embarquement.md | Un joueur commande un vaisseau ; équipage lié au vaisseau ; autorisation d'embarquement ; vue limitée à l'équipage présent ; débarquement des personnes non autorisées au départ | acceptée |

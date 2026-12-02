@@ -8,9 +8,10 @@ use std::sync::{Arc, Mutex};
 
 use kernel::{Claim, EntityId, Intent};
 use protocol::message::{
-    Author, CharacterAuthor, ClaimContent, Content, Entry, MessageContent, Outcome, QueryBody,
-    RobotMarker, ServerMessage, Signed, SubmitBody, VesselCategory, VesselDoor, VesselModule,
-    VesselPiece, VesselPlan, VesselProperty, VesselScreen, VesselSystem, ViewContent, reason,
+    Author, CharacterAuthor, ClaimContent, Content, CrewMember, Entry, MessageContent, Outcome,
+    QueryBody, RobotMarker, ServerMessage, Signed, SubmitBody, VesselCategory, VesselDoor,
+    VesselModule, VesselPiece, VesselPlan, VesselProperty, VesselScreen, VesselSystem, ViewContent,
+    reason,
 };
 use serde::Deserialize;
 
@@ -62,9 +63,19 @@ pub(crate) fn handle(
     let mut port = world.port.lock().expect("world lock");
     let request = match message {
         Signed::IntentSubmit(b) => b.request,
-        Signed::Query(QueryBody::Position { request }) => *request,
-        Signed::Query(QueryBody::Logbook { request, .. }) => *request,
-        Signed::Query(QueryBody::Vessel { request }) => *request,
+        Signed::Query(query) => {
+            let (request, view) = match query {
+                QueryBody::Position { request } => (*request, "position"),
+                QueryBody::Logbook { request, .. } => (*request, "logbook"),
+                QueryBody::Vessel { request } => (*request, "vessel"),
+            };
+            logs.write(
+                Category::Query,
+                Level::Debug,
+                format_args!("Requête {request} vérifiée ({view})",),
+            );
+            request
+        }
         Signed::AuthResponse(_) => {
             return ServerMessage::Refusal {
                 request: None,
@@ -90,7 +101,7 @@ pub(crate) fn handle(
             } else {
                 None
             };
-            let answer = submit(&mut **port, world.time, clock, character, body);
+            let answer = submit(&mut **port, world.time, clock, character, body, logs);
             if let Some((previous, log)) = previous.zip(port.fact_log()) {
                 for fact in log.iter().skip(previous) {
                     logs.write(
@@ -109,22 +120,13 @@ pub(crate) fn handle(
                     );
                 }
             }
-            logs.write(
-                Category::IntentReceived,
-                Level::Debug,
-                format_args!(
-                    "Résultat de la requête {request} : {}",
-                    match &answer {
-                        ServerMessage::IntentResult {
-                            outcome: Outcome::Accepted,
-                            ..
-                        } => "acceptée",
-                        ServerMessage::IntentResult { .. } | ServerMessage::Refusal { .. } =>
-                            "refusée",
-                        _ => "inattendu",
-                    },
-                ),
-            );
+            if let ServerMessage::Refusal { reason, .. } = &answer {
+                logs.write(
+                    Category::IntentReceived,
+                    Level::Error,
+                    format_args!("Intention de la requête {request} refusée ({reason})",),
+                );
+            }
             answer
         }
         Signed::Query(QueryBody::Position { request }) => match port.where_am_i(character) {
@@ -157,6 +159,15 @@ pub(crate) fn handle(
                     vessel_class: view.vessel_class,
                     class_designation: view.class_designation,
                     module_places: view.module_places,
+                    crew: view
+                        .crew
+                        .into_iter()
+                        .map(|member| CrewMember {
+                            id: member.id.0,
+                            name: member.name,
+                            role: member.role,
+                        })
+                        .collect(),
                     properties: view.properties.into_iter().map(vessel_property).collect(),
                     categories: view.categories.into_iter().map(vessel_category).collect(),
                     modules: view.modules.into_iter().map(vessel_module).collect(),
@@ -207,6 +218,7 @@ fn submit(
     clock: &Arc<dyn Clock>,
     character: EntityId,
     body: &SubmitBody,
+    logs: Logs,
 ) -> ServerMessage {
     let request = body.request;
     let malformed = || refusal(request, reason::MALFORMED);
@@ -253,7 +265,14 @@ fn submit(
         reason: None,
     };
     match port.intent_status(&intent) {
-        PortStatus::Same => accepted,
+        PortStatus::Same => {
+            logs.write(
+                Category::IntentReceived,
+                Level::Info,
+                format_args!("Intention de la requête {request} déjà traitée",),
+            );
+            accepted
+        }
         PortStatus::Different => refusal(request, reason::INTENT_ID_REUSED),
         PortStatus::Unknown => {
             // The tick is read inside the guard, at the moment of writing.

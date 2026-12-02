@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/views/vessel.schema.json",
   "title": "view vessel v1",
-  "description": "The sheet of the player's character's vessel (the DATA screen): class, declared and computed properties, onboard systems by category, modules, consultable screens and the deck plan. No hold content.",
+  "description": "The vessel where the player's character is currently located: class, declared and computed properties, crew members present, onboard systems by category, modules, consultable screens and the deck plan. No passengers, visitors or hold content.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,6 +14,7 @@
     "vessel_class",
     "class_designation",
     "module_places",
+    "crew",
     "properties",
     "categories",
     "modules",
@@ -21,6 +22,19 @@
     "plan"
   ],
   "properties": {
+    "crew": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string", "minLength": 1 },
+          "role": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "type": {
       "const": "view"
     },

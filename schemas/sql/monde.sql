@@ -320,8 +320,10 @@ create table monde."entree" (
 create table monde."equipage" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
+  "exploiter" bigint not null check ("exploiter" >= 0),
   "preter_allegeance_equipage" bigint check ("preter_allegeance_equipage" >= 0),
   primary key ("id"),
+  unique ("exploiter"),
   unique ("rang")
 );
 
@@ -573,6 +575,7 @@ create table monde."personnage" (
   "appartenir_equipage" bigint check ("appartenir_equipage" >= 0),
   "capturer_par_organisation" bigint check ("capturer_par_organisation" >= 0),
   "capturer_par_equipage" bigint check ("capturer_par_equipage" >= 0),
+  "commander" bigint check ("commander" >= 0),
   "controler" text check (length("controler") > 0),
   "detenir_autorite_organisation" bigint check ("detenir_autorite_organisation" >= 0),
   "detenir_autorite_organisation_fonction" text check (length("detenir_autorite_organisation_fonction") > 0),
@@ -583,6 +586,7 @@ create table monde."personnage" (
   "preter_allegeance_personnage" bigint check ("preter_allegeance_personnage" >= 0),
   "se_trouver_personnage" bigint not null check ("se_trouver_personnage" >= 0),
   primary key ("id"),
+  unique ("commander"),
   unique ("controler"),
   unique ("rang"),
   check (num_nonnulls("capturer_par_organisation", "capturer_par_equipage") <= 1),
@@ -831,15 +835,12 @@ create table monde."vaisseau" (
   "nom" text not null check (length("nom") > 0),
   "pavillon" text not null check (length("pavillon") > 0),
   "amarrer" bigint check ("amarrer" >= 0),
-  "commander" bigint check ("commander" >= 0),
   "constituer_lieu" bigint not null check ("constituer_lieu" >= 0),
-  "exploiter" bigint check ("exploiter" >= 0),
   "posseder_par_organisation" bigint check ("posseder_par_organisation" >= 0),
   "posseder_par_personnage" bigint check ("posseder_par_personnage" >= 0),
   "etre_de_classe" text not null check (length("etre_de_classe") > 0),
   primary key ("id"),
   unique ("constituer_lieu"),
-  unique ("exploiter"),
   unique ("rang"),
   check (num_nonnulls("posseder_par_organisation", "posseder_par_personnage") = 1),
   check ("amarrer" <> "constituer_lieu")
@@ -988,6 +989,9 @@ alter table monde."entree" add foreign key ("ecrire_personnage")
 alter table monde."entree" add foreign key ("ecrire_robot")
   references monde."robot" ("id") deferrable initially deferred;
 
+alter table monde."equipage" add foreign key ("exploiter")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
 alter table monde."equipage" add foreign key ("preter_allegeance_equipage")
   references monde."organisation" ("id") deferrable initially deferred;
 
@@ -1087,6 +1091,9 @@ alter table monde."personnage" add foreign key ("capturer_par_organisation")
 alter table monde."personnage" add foreign key ("capturer_par_equipage")
   references monde."equipage" ("id") deferrable initially deferred;
 
+alter table monde."personnage" add foreign key ("commander")
+  references monde."vaisseau" ("id") deferrable initially deferred;
+
 alter table monde."personnage" add foreign key ("detenir_autorite_organisation")
   references monde."organisation" ("id") deferrable initially deferred;
 
@@ -1183,14 +1190,8 @@ alter table monde."systeme_embarque" add foreign key ("avoir_sorte")
 alter table monde."vaisseau" add foreign key ("amarrer")
   references monde."lieu" ("id") deferrable initially deferred;
 
-alter table monde."vaisseau" add foreign key ("commander")
-  references monde."personnage" ("id") deferrable initially deferred;
-
 alter table monde."vaisseau" add foreign key ("constituer_lieu")
   references monde."lieu" ("id") deferrable initially deferred;
-
-alter table monde."vaisseau" add foreign key ("exploiter")
-  references monde."equipage" ("id") deferrable initially deferred;
 
 alter table monde."vaisseau" add foreign key ("posseder_par_organisation")
   references monde."organisation" ("id") deferrable initially deferred;

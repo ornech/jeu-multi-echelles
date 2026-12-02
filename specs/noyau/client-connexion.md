@@ -48,13 +48,13 @@ Aucune autre écriture sur la sortie standard ; le détail réservé au dévelop
 
 ### 3.2 Lancement du client Godot
 
-`godot --path client` sans argument garde la liste des fichiers d'exemple (PN, section 3.4). Avec agent :
+`godot --path client` sans argument ouvre le formulaire de connexion. Il demande l’adresse du serveur, le chemin de l’agent, le fichier de clé d’appareil et le certificat DER. Le bouton lance `position` via l’agent. En cas de succès, le formulaire disparaît, la liste des vues apparaît et la vue `position` du personnage authentifié s’ouvre automatiquement ; les champs sont mémorisés dans `client/connection.local.cfg`. Les refus s’affichent dans le formulaire. L'option `-- --examples` ouvre les fichiers d'exemple (PN, section 3.4). Les paramètres peuvent aussi être transmis à l’ouverture :
 
 ```
 godot --path client -- --agent <chemin> --key <fichier> --trust <DER> [--server <hôte:port>] [--logbook N]
 ```
 
-La liste offre trois entrées, `client.view.position`, `client.view.logbook` et `client.view.vessel`, dans cet ordre. Choisir une entrée lance `<agent> --key <clé> view <nom> --trust <DER> [--server …] [--logbook …]`, attend la fin du processus, lit sa sortie standard et affiche la ligne par la zone d'écran.
+Avec les paramètres de connexion, le client ouvre aussi automatiquement `position` après authentification. La liste offre ensuite trois entrées, `client.view.position`, `client.view.logbook` et `client.view.vessel`, dans cet ordre. Choisir une entrée lance `<agent> --key <clé> view <nom> --trust <DER> [--server …] [--logbook …]`, attend la fin du processus, lit sa sortie standard et affiche la ligne par la zone d'écran.
 
 Avec `--agent` mais sans `--key` ou sans `--trust`, la zone affiche `client.feed_configure` et aucun lancement n'a lieu.
 
@@ -92,6 +92,7 @@ Tests Rust dans `crates/client/tests/`, tests Godot dans `client/tests/` (lancé
 | `CX-T05` | section 3.3, `CX-I5` | Chaque cas d'erreur (agent absent, sortie illisible, code non nul, refus du serveur) affiche son message traduit et rien de la vue précédente. | négatif |
 | `CX-T06` | `CX-I3` | Toute clé nouvelle des deux vues et des erreurs est traduite ; aucun identifiant affichable n'est écrit dans un GDScript. | propriété |
 | `CX-T07` | `CX-I1` | Aucun GDScript du client ne contient de signature, de clé ni de construction de message du protocole. | propriété |
+| `CX-T08` | section 3.2 | Après une connexion réussie par formulaire, la liste des vues apparaît et la vue `position` du personnage authentifié est affichée sans second choix du joueur. | exemple |
 
 ## 6. Cas limites
 

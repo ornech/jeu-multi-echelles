@@ -4,6 +4,13 @@
   "view": "vessel",
   "vessel": 106,
   "name": "Navette d'exemple",
+  "crew": [
+    {
+      "id": 2,
+      "name": "Mika",
+      "role": "commandant"
+    }
+  ],
   "vessel_class": "belt_shuttle",
   "class_designation": "vessel_class.belt_shuttle",
   "module_places": 1,

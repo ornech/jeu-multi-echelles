@@ -1,11 +1,13 @@
 % Vue 1 : personnes, équipages, organisations.
-% Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Statut : base validée par JF le 2026-11-22 ; révision commandement-équipage acceptée par JF le 2026-12-02 dans `2026-12-02-commandement-equipage-embarquement.md`. Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Modification : attribut `nom`, unique, ajouté à ORGANISATION (specs/noyau/cohortes.md, section 3.6, validée par JF le 2026-11-27).
 % Contraintes (non dessinées, testées dans le noyau) :
 %  - des statuts régissent une organisation (RÉGIR_ORGANISATION) ; plus aucun équipage (décision proposée `2026-11-25-statuts-propriete-consequences.md`) ;
 %  - un captif l'est d'un équipage ou d'une organisation, au plus l'un des deux ;
 %  - un personnage exerce au plus une fonction : autorité dans un équipage, autorité dans une organisation, ou commandement (COMMANDER, vue 2a) ;
+%  - un personnage contrôlé par un joueur commande exactement un vaisseau ; un personnage ne commande au plus qu'un vaisseau ;
+%  - le personnage commandant d'un vaisseau est membre de l'équipage qui l'exploite ;
 %  - un seul chef par équipage ou organisation ; plusieurs intérimaires possibles ;
 %  - l'allégeance personnelle concorde avec celle de l'équipage du personnage, si celui-ci en a une ;
 %  - un équipage qui perd son dernier membre est dissous.
