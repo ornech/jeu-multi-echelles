@@ -200,8 +200,8 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | agent de vues (processus Rust lancé par le client Godot : détient la clé, ouvre la session et écrit la réponse du serveur en une ligne JSON ; `specs/noyau/client-connexion.md`) | `ViewAgent` |
 | vue « où suis-je » (lieu et nom propre du lieu) | `PositionView` |
 | vue du vaisseau (écran du vaisseau : la fiche — classe, propriétés déclarées et calculées, systèmes embarqués par catégorie, modules —, les écrans consultables et le plan du pont de la classe, places de module remplies ; `specs/noyau/vue-du-vaisseau.md`) | `VesselView` |
-| vue de dessus (ancien point de vue de l'intérieur d'un vaisseau, en plan ; remplacé par la vue en trois quarts ; `docs/decisions/2026-11-29-vue-de-dessus.md`, modifiée) | `TopDownView` |
-| vue en trois quarts (point de vue de l'intérieur d'un vaisseau : on voit le dessus et la face avant des cloisons et du mobilier ; `docs/decisions/2026-11-30-vue-trois-quarts-du-vaisseau.md`) | `ThreeQuarterView` |
+| vue de dessus (point de vue actuel de l'intérieur d'un vaisseau, selon le prototype Godot ; `docs/decisions/2026-12-02-prototype-visuel-godot.md`) | `TopDownView` |
+| vue en trois quarts (ancien point de vue de l'intérieur d'un vaisseau : on voit le dessus et la face avant des cloisons et du mobilier ; remplacé par la vue de dessus, `docs/decisions/2026-11-30-vue-trois-quarts-du-vaisseau.md`, modifiée) | `ThreeQuarterView` |
 | sprite pré-rendu (image d'un modèle 3D rendue hors du jeu, retouchée, posée en 2D ; aucun moteur 3D à l'exécution ; même décision) | `PreRenderedSprite` |
 | plan du pont (donnée de la fiche de classe : cadre, pièces, portes ; la vue le transmet, le client le dessine ; `specs/noyau/classes-et-prereglages.md`, section 3.4) | `DeckLayout` |
 | tuile de pont (pièce réutilisable d'un plan du pont : genre, empreinte et portes ; `specs/noyau/tuiles-du-pont.md`) | `DeckTile` |

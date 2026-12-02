@@ -119,7 +119,7 @@ Principe directeur : **toute information présentée au joueur est une croyance 
 
 - **Options** : vue de côté ou de dessus stylisée (modèles *Barotrauma*, *RimWorld*) ; troisième personne ; première personne.
 - **Recommandation** : vue de côté ou de dessus stylisée pour le vaisseau et les stations. Moins coûteuse à produire, lisible pour gérer un équipage, compatible avec un graphisme sobre mais immersif.
-- **Statut** : décidé : l'intérieur d'un vaisseau se voit en trois quarts, en sprites pré-rendus (`docs/decisions/2026-11-30-vue-trois-quarts-du-vaisseau.md`, qui modifie VD1 de `docs/decisions/2026-11-29-vue-de-dessus.md`) ; la coupe reste la vue des stations ; direction artistique et 2D ou 3D orthographique à trancher par prototypes en phase 5.
+- **Statut** : décidé : l'intérieur d'un vaisseau se voit de dessus selon le prototype Godot `tools/deck` ; les pièces rondes sont autorisées, avec une salle commune de l'équipage pour les repas et le repos envisagée en premier, et des axes de circulation adaptés (`docs/decisions/2026-12-02-prototype-visuel-godot.md`) ; la coupe reste la vue des stations ; la direction artistique générale reste à préciser.
 
 ### 3.2 Interfaces diégétiques
 

@@ -1,7 +1,7 @@
 # Décision : l'intérieur d'un vaisseau vu en trois quarts, en sprites pré-rendus
 
 - **Date** : 2026-11-30
-- **Statut** : acceptée (JF, 2026-11-30, réponse « accepté » aux questions fermées du même jour)
+- **Statut** : acceptée (JF, 2026-11-30, réponse « accepté » aux questions fermées du même jour), modifiée par `2026-12-02-prototype-visuel-godot.md` (le point de vue en trois quarts est remplacé par la vue de dessus)
 - **Modifie** : `2026-11-29-vue-de-dessus.md`, **VD1 seulement** : le point de vue n'est plus le plan de dessus, mais une vue en trois quarts. VD2 (2D en couches, aucun moteur 3D à l'exécution), VD3 (apparence par recette côté client), VD4 (assets CC0 avec provenance) et VD5 (kit Quaternius) restent entiers.
 - **Concerne** : `2026-11-30-plan-du-vaisseau-a-l-ecran.md` (IJ1 : l'écran du vaisseau reste le même, seule la façon de le dessiner change) ; `2026-11-20-interface-visualisation.md` §1 (point de vue, déjà modifié par vue-de-dessus) ; `2026-11-29-mfd-et-installations-de-bord.md` (IB4, IB5) ; `docs/experience-joueur.md` (question 3.1)
 - **Origine** : message de JF du 2026-11-30 (« Retrouve cette discussion ») et réponses aux questions fermées du même jour : sprites pré-rendus ; trois quarts ; coque visible ; caméra qui suit et zoome ; tous les modules ouvrent leur écran en plein écran ; kit Quaternius retouché ; ambiance plus tard ; première image sur la passerelle et la coursive.
