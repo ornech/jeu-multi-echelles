@@ -807,6 +807,22 @@ Statut : provisoire, introduits avec `specs/noyau/cohortes.md`.
 | part partie (part de la cohorte partie à la période précédente, en pour mille) | `share left` |
 | candidats au départ (membres qui veulent partir à une évaluation) | `departure candidates` |
 
+## États, marines et attitudes
+
+Statut : provisoire, introduits avec `specs/noyau/etats-marines-et-attitudes-de-depart.md`.
+
+| Français | Anglais |
+| --- | --- |
+| État (organisation qui exerce l'autorité sur un territoire et ses habitants) | `State` |
+| marine (organisation armée d'un État, avec ses vaisseaux) | `Navy` |
+| métier (activité attribuée à un personnage dans les données de départ) | `Profession` |
+| affiliation initiale (lien initial d'un personnage à une organisation et à son métier) | `InitialAffiliation` |
+| attitude (position d'une organisation envers une autre, asymétrique, échelle de l'alliance au conflit ouvert) | `Attitude` |
+| conflit ouvert (dernier échelon de l'attitude, déclaré par un fait d'état) | `open conflict` |
+| fait de modification (fait daté qui corrige une valeur du monde, avec auteur et motif) | `amendment fact` |
+| règle d'engagement (ligne d'une organisation : cible, condition, posture, seuil de gravité) | `EngagementRule` |
+| posture (réaction prévue par une règle d'engagement : ignorer, surveiller, intercepter, contrôler, sommer, riposter, ouvrir le feu) | `posture` |
+
 ## Démographie
 
 Statut : provisoire, introduits avec `specs/regles/demographie.md`.

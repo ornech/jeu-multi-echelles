@@ -138,6 +138,11 @@ ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT
 ÉQUIPAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	PRÊTER_ALLÉGEANCE_ÉQUIPAGE		
 ÊTRE_AFFIRMABLE	id type de fait	!		primary_foreign_key	True	TYPE_AFFIRMABLE	TYPE_AFFIRMABLE	ÊTRE_AFFIRMABLE		
 ÊTRE_AFFIRMABLE	id catégorie	!		primary_foreign_key	True	CATÉGORIE_D_ENTRÉE	CATÉGORIE_D_ENTRÉE	ÊTRE_AFFIRMABLE		
+ÊTRE_ENVERS	id organisation	!		primary_foreign_key	True	ORGANISATION	ORGANISATION	ÊTRE_ENVERS		de
+ÊTRE_ENVERS	id organisation	!		primary_foreign_key	True	ORGANISATION	ORGANISATION	ÊTRE_ENVERS		envers
+ÊTRE_ENVERS	niveau			association_attribute	False			ÊTRE_ENVERS		
+ÊTRE_ENVERS	statut			association_attribute	False			ÊTRE_ENVERS		
+ÊTRE_ENVERS	source			association_attribute	False			ÊTRE_ENVERS		
 INTERFACE	id interface	!		primary_key	True					
 INTERFACE	id lieu	?		foreign_key	False	LIEU	LIEU	ÉQUIPER_LIEU		
 INTERFACE	id type d interface	!		foreign_key	False	TYPE_D_INTERFACE	TYPE_D_INTERFACE	ÊTRE_D_UN_TYPE_D_INTERFACE		
@@ -290,6 +295,15 @@ RÈGLE_DE_CONSIGNATION	type de fait			normal_attribute	False
 RÈGLE_DE_CONSIGNATION	identifiant de message			normal_attribute	False					
 RÈGLE_DE_CONSIGNATION	id catégorie	!		foreign_key	False	CATÉGORIE_D_ENTRÉE	CATÉGORIE_D_ENTRÉE	CLASSER_EN		
 RÈGLE_DE_CONSIGNATION	id version de modèle de robot	!		foreign_key	False	VERSION_DE_MODÈLE_DE_ROBOT	VERSION_DE_MODÈLE_DE_ROBOT	CONSIGNER_SELON		
+RÈGLE_D_ENGAGEMENT	id règle d'engagement	!		primary_key	True					
+RÈGLE_D_ENGAGEMENT	posture			normal_attribute	False					
+RÈGLE_D_ENGAGEMENT	condition			normal_attribute	False					
+RÈGLE_D_ENGAGEMENT	seuil de gravité			normal_attribute	False					
+RÈGLE_D_ENGAGEMENT	attitude visée			normal_attribute	False					
+RÈGLE_D_ENGAGEMENT	statut			normal_attribute	False					
+RÈGLE_D_ENGAGEMENT	source			normal_attribute	False					
+RÈGLE_D_ENGAGEMENT	id organisation	!		foreign_key	False	ORGANISATION	ORGANISATION	PORTER_RÈGLE_D_ENGAGEMENT		
+RÈGLE_D_ENGAGEMENT	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	VISER_ORGANISATION		cible
 RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
 RELIER	id interface	!		primary_foreign_key	True	INTERFACE	INTERFACE	RELIER		
 REMPLIR_AU_DÉPART	id vaisseau	!		primary_foreign_key	True	VAISSEAU	VAISSEAU	REMPLIR_AU_DÉPART		

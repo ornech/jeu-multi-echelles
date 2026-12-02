@@ -679,6 +679,11 @@ impl Kernel {
         self.entities().location_of(entity)
     }
 
+    /// Initial organization and profession of a character, when recorded.
+    pub fn initial_affiliation_of(&self, character: EntityId) -> Option<(EntityId, &str)> {
+        self.entities().initial_affiliation_of(character)
+    }
+
     /// Logbook whose original is placed in `vessel`, deduced from the
     /// creation facts.
     pub fn logbook_of_vessel(&self, vessel: EntityId) -> Option<EntityId> {
@@ -1102,6 +1107,7 @@ impl Kernel {
             | FactPayload::LogbookCreationCompleted { .. }
             | FactPayload::RobotCreationCompleted { .. }
             | FactPayload::CharacterControlAssigned { .. }
+            | FactPayload::CharacterInitialAffiliationAssigned { .. }
             | FactPayload::VesselCrewMemberAssigned { .. }
             | FactPayload::VesselModuleDefined { .. }
             | FactPayload::VesselSystemDefined { .. }

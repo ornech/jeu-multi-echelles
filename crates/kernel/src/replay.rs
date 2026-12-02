@@ -23,6 +23,11 @@ impl RegionState for Replay {
 }
 
 impl Replay {
+    /// Initial organization and profession of a character, when recorded.
+    pub fn initial_affiliation_of(&self, character: EntityId) -> Option<(EntityId, &str)> {
+        self.0.entities.initial_affiliation_of(character)
+    }
+
     /// Query: where a vessel stands.
     pub fn vessel_state(&self, vessel: EntityId) -> Result<VesselState, FlightError> {
         self.0.flight.state(vessel, &self.0.around_flight())

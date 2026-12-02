@@ -335,6 +335,17 @@ create table monde."etre_affirmable" (
   unique ("rang")
 );
 
+create table monde."etre_envers" (
+  "rang" bigint not null check ("rang" >= 0),
+  "de" bigint not null check ("de" >= 0),
+  "envers" bigint not null check ("envers" >= 0),
+  "niveau" text check (length("niveau") > 0),
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
+  primary key ("de", "envers"),
+  unique ("rang")
+);
+
 create table monde."interface" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -660,6 +671,21 @@ create table monde."regle_active" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
   "version" bigint not null check ("version" >= 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."regle_d_engagement" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "posture" text check (length("posture") > 0),
+  "condition" text check (length("condition") > 0),
+  "seuil_de_gravite" text check (length("seuil_de_gravite") > 0),
+  "attitude_visee" text check (length("attitude_visee") > 0),
+  "statut" text check (length("statut") > 0),
+  "source" text check (length("source") > 0),
+  "porter_regle_d_engagement" bigint not null check ("porter_regle_d_engagement" >= 0),
+  "viser_organisation" bigint check ("viser_organisation" >= 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -1001,6 +1027,12 @@ alter table monde."etre_affirmable" add foreign key ("type_affirmable")
 alter table monde."etre_affirmable" add foreign key ("categorie_d_entree")
   references monde."categorie_d_entree" ("id") deferrable initially deferred;
 
+alter table monde."etre_envers" add foreign key ("de")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."etre_envers" add foreign key ("envers")
+  references monde."organisation" ("id") deferrable initially deferred;
+
 alter table monde."interface" add foreign key ("equiper_lieu")
   references monde."lieu" ("id") deferrable initially deferred;
 
@@ -1123,6 +1155,12 @@ alter table monde."plein_initial" add foreign key ("unite")
 
 alter table monde."prereglage" add foreign key ("configurer")
   references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."regle_d_engagement" add foreign key ("porter_regle_d_engagement")
+  references monde."organisation" ("id") deferrable initially deferred;
+
+alter table monde."regle_d_engagement" add foreign key ("viser_organisation")
+  references monde."organisation" ("id") deferrable initially deferred;
 
 alter table monde."regle_de_consignation" add foreign key ("classer_en")
   references monde."categorie_d_entree" ("id") deferrable initially deferred;

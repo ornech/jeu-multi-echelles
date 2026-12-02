@@ -321,6 +321,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "region.id_block_assigned",
     "robot.model_version.installed",
     "character.control.assigned",
+    "character.initial_affiliation.assigned",
     "vessel.crew.member.assigned",
     "region.checkpointed",
     "rule.defined",
@@ -761,6 +762,13 @@ pub enum FactPayload {
         account: String,
         reason: String,
     },
+    /// Assigns the initial organization and profession of a character.
+    CharacterInitialAffiliationAssigned {
+        character: EntityId,
+        organization: EntityId,
+        profession: String,
+        reason: String,
+    },
     /// Assigns a character to the crew of a vessel at world creation.
     VesselCrewMemberAssigned {
         vessel: EntityId,
@@ -1121,6 +1129,13 @@ enum FactPayloadByType {
         account: String,
         reason: String,
     },
+    #[serde(rename = "character.initial_affiliation.assigned")]
+    CharacterInitialAffiliationAssigned {
+        character: EntityId,
+        organization: EntityId,
+        profession: String,
+        reason: String,
+    },
     #[serde(rename = "region.checkpointed")]
     RegionCheckpointed {
         world_time_ms: i64,
@@ -1310,6 +1325,9 @@ impl FactPayload {
             FactPayload::RegionIdBlockAssigned { .. } => "region.id_block_assigned",
             FactPayload::RobotModelVersionInstalled { .. } => "robot.model_version.installed",
             FactPayload::CharacterControlAssigned { .. } => "character.control.assigned",
+            FactPayload::CharacterInitialAffiliationAssigned { .. } => {
+                "character.initial_affiliation.assigned"
+            }
             FactPayload::VesselCrewMemberAssigned { .. } => "vessel.crew.member.assigned",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
             FactPayload::RuleDefined(_) => "rule.defined",
@@ -1345,6 +1363,7 @@ impl FactPayload {
                 | FactPayload::LogbookCreationCompleted { .. }
                 | FactPayload::RobotCreationCompleted { .. }
                 | FactPayload::CharacterControlAssigned { .. }
+                | FactPayload::CharacterInitialAffiliationAssigned { .. }
                 | FactPayload::VesselCrewMemberAssigned { .. }
         )
     }
@@ -1360,6 +1379,7 @@ impl FactPayload {
             | FactPayload::LogbookCreationCompleted { reason, .. }
             | FactPayload::RobotCreationCompleted { reason, .. }
             | FactPayload::CharacterControlAssigned { reason, .. }
+            | FactPayload::CharacterInitialAffiliationAssigned { reason, .. }
             | FactPayload::VesselCrewMemberAssigned { reason, .. }
             | FactPayload::VesselModuleDefined { reason, .. }
             | FactPayload::VesselSystemDefined { reason, .. }

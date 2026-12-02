@@ -160,3 +160,4 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-02-architecture-electrique-vaisseau.md | Architecture électrique du prototype retenue comme base ; valeurs numériques non validées | acceptée |
 | 2026-12-02-dechargement-caissons-cargo.md | Caissons numérotés et livrés un par un via un axe réservé ; état de déchargement visible et repris après reconnexion | proposée |
 | 2026-12-02-commandement-equipage-embarquement.md | Un joueur commande un vaisseau ; équipage lié au vaisseau ; autorisation d'embarquement ; vue limitée à l'équipage présent ; débarquement des personnes non autorisées au départ | acceptée |
+| 2026-12-02-population-etats-et-attitudes-de-depart.md | Monde de départ : 300 000 habitants, 2 351 organisations, 8 États, 4 marines, attitudes initiales sans conflit ouvert ; fichiers TOML traduits en faits ; corrections par faits de modification | proposée |

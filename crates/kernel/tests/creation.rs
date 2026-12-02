@@ -17,6 +17,7 @@ const LOGBOOK: EntityId = EntityId(5);
 const ROBOT: EntityId = EntityId(6);
 const PORT: EntityId = EntityId(7);
 const UNKNOWN: EntityId = EntityId(999);
+const ORGANIZATION: EntityId = EntityId(20);
 
 fn record(k: &mut Kernel, p: FactPayload) -> Result<(), SubmitError> {
     k.record_world_fact(100, p).map(|_| ())
@@ -133,6 +134,93 @@ fn assert_rejected(k: &mut Kernel, p: FactPayload) {
         k.fact_log().len(),
         before,
         "a rejected fact entered the log"
+    );
+}
+
+fn initial_affiliation(
+    character: EntityId,
+    organization: EntityId,
+    profession: &str,
+) -> FactPayload {
+    FactPayload::CharacterInitialAffiliationAssigned {
+        character,
+        organization,
+        profession: profession.into(),
+        reason: common::reason(),
+    }
+}
+
+#[test]
+fn pnj_t04_initial_affiliation_is_validated_and_replayed() {
+    let affiliation = initial_affiliation(CHARACTER, ORGANIZATION, "mechanic");
+    let json = serde_json::to_value(&affiliation).unwrap();
+    assert_eq!(
+        FactPayload::deserialize_typed("character.initial_affiliation.assigned", 1, &json).unwrap(),
+        affiliation
+    );
+    assert!(
+        validate_against_schema("character.initial_affiliation.assigned", &affiliation).is_empty()
+    );
+    let mut facts = common::definitions();
+    facts.extend([
+        place(),
+        character(),
+        FactPayload::OrganizationDeclared {
+            organization: ORGANIZATION,
+            name: "test_organization".into(),
+            organization_type: "test".into(),
+        },
+        affiliation,
+    ]);
+    let mut invalid_facts = facts.clone();
+    invalid_facts.push(initial_affiliation(CHARACTER, UNKNOWN, "mechanic"));
+    assert!(Kernel::from_genesis("r1", invalid_facts).is_err());
+    let kernel = Kernel::from_genesis("r1", facts).expect("valid genesis");
+    assert_eq!(
+        kernel.initial_affiliation_of(CHARACTER),
+        Some((ORGANIZATION, "mechanic"))
+    );
+    let replayed = kernel::replay(kernel::Replay::default(), kernel.fact_log()).expect("replay");
+    assert_eq!(
+        replayed.initial_affiliation_of(CHARACTER),
+        Some((ORGANIZATION, "mechanic"))
+    );
+}
+
+#[test]
+fn pnj_t04_invalid_initial_affiliations_are_refused() {
+    let mut k = new_kernel();
+    record(&mut k, place()).unwrap();
+    record(&mut k, character()).unwrap();
+    record(
+        &mut k,
+        FactPayload::OrganizationDeclared {
+            organization: ORGANIZATION,
+            name: "test_organization".into(),
+            organization_type: "test".into(),
+        },
+    )
+    .unwrap();
+    for invalid in [
+        initial_affiliation(UNKNOWN, ORGANIZATION, "mechanic"),
+        initial_affiliation(STATION, ORGANIZATION, "mechanic"),
+        initial_affiliation(CHARACTER, UNKNOWN, "mechanic"),
+        initial_affiliation(CHARACTER, ORGANIZATION, " "),
+    ] {
+        assert_rejected(&mut k, invalid);
+    }
+    record(
+        &mut k,
+        initial_affiliation(CHARACTER, ORGANIZATION, "mechanic"),
+    )
+    .unwrap();
+    assert_rejected(
+        &mut k,
+        initial_affiliation(CHARACTER, ORGANIZATION, "navigator"),
+    );
+    assert_eq!(
+        k.initial_affiliation_of(CHARACTER),
+        Some((ORGANIZATION, "mechanic"))
     );
 }
 

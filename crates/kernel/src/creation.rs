@@ -71,6 +71,10 @@ pub enum CreationError {
     AccountAlreadyControls,
     /// The character is already controlled by an account (one account per character).
     CharacterAlreadyControlled,
+    /// An initial affiliation was already recorded for the character.
+    InitialAffiliationExists,
+    /// The initial profession is empty.
+    EmptyProfession,
     Log(FactLogError),
 }
 
@@ -131,6 +135,11 @@ pub(crate) struct Entities {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     crew: BTreeMap<EntityId, BTreeMap<EntityId, Option<String>>>,
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    initial_affiliations: BTreeMap<EntityId, (EntityId, String)>,
 }
 
 impl Entities {
@@ -239,6 +248,16 @@ impl Entities {
                     .or_default()
                     .insert(*character, role.clone());
             }
+            FactPayload::CharacterInitialAffiliationAssigned {
+                character,
+                organization,
+                profession,
+                ..
+            } => {
+                self.initial_affiliations
+                    .entry(*character)
+                    .or_insert_with(|| (*organization, profession.clone()));
+            }
             FactPayload::Declared(declared) => {
                 if let Some(container) = Cargo::declared_container(declared) {
                     self.known.insert(container, EntityKind::CargoContainer);
@@ -263,6 +282,12 @@ impl Entities {
     /// Place of a character or a robot: the one its creation fact gave.
     pub(crate) fn location_of(&self, entity: EntityId) -> Option<EntityId> {
         self.locations.get(&entity).copied()
+    }
+
+    pub(crate) fn initial_affiliation_of(&self, character: EntityId) -> Option<(EntityId, &str)> {
+        self.initial_affiliations
+            .get(&character)
+            .map(|(organization, profession)| (*organization, profession.as_str()))
     }
 
     /// Proper noun of a place: the name of its creation fact, or else the name of the vessel
@@ -551,6 +576,27 @@ pub(crate) fn validate(
             check_reason(catalog, reason)?;
             require(known, *vessel, EntityKind::Vessel, stringify!(vessel))?;
             require(known, *character, EntityKind::Character, "character")
+        }
+        FactPayload::CharacterInitialAffiliationAssigned {
+            character,
+            organization,
+            profession,
+            reason,
+        } => {
+            check_reason(catalog, reason)?;
+            require(known, *character, EntityKind::Character, "character")?;
+            if !population.declares_organization(*organization) {
+                return Err(CreationError::UnknownEntity {
+                    link: "organization",
+                });
+            }
+            if profession.trim().is_empty() {
+                return Err(CreationError::EmptyProfession);
+            }
+            if entities.initial_affiliations.contains_key(character) {
+                return Err(CreationError::InitialAffiliationExists);
+            }
+            Ok(())
         }
         FactPayload::LogbookCreationCompleted {
             logbook,
