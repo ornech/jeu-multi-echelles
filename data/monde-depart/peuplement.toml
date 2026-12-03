@@ -1,6 +1,6 @@
 # Organisations engendrées (hors États et marines, nommés dans etats.toml).
 # Total annoncé : 2339 engendrées + 8 États + 4 marines = 2351.
-# `sieges` : parts de 1000 par lieu ; les organisations du type y sont réparties par rang.
+# `sieges` : parts de 1000 par zone (`zone` de lieux.toml, ou la zone à bord).
 # `metiers` : effectifs par organisation ; contrôlés par le chargeur, sans création de PNJ à ce stade.
 # Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
 total_organisations = 2351

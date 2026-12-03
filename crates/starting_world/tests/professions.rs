@@ -28,7 +28,7 @@ fn unusable_name_lists_are_refused() {
         let mut data = sources();
         data.names = names.into();
         let error = load(&data, 42).expect_err("unusable names must be refused");
-        assert_eq!(error.reason, "noms-inutilisables");
+        assert_eq!(error.reason, "genesis.unusable_names");
     }
 }
 
@@ -37,7 +37,7 @@ fn unreadable_name_data_is_refused() {
     let mut data = sources();
     data.names = "prenoms = [".into();
     let error = load(&data, 42).expect_err("invalid TOML must be refused");
-    assert_eq!(error.reason, "fichier-illisible");
+    assert_eq!(error.reason, "genesis.unreadable_file");
     assert!(error.detail.contains("noms-pnj"));
 }
 
@@ -50,7 +50,7 @@ fn missing_profiles_are_refused() {
         "# metiers = { commandant",
     );
     let error = refusal(&without_org_profile);
-    assert_eq!(error.reason, "metiers-manquants");
+    assert_eq!(error.reason, "genesis.missing_professions");
     assert!(error.detail.contains("equipage_independant"));
 
     let mut without_navy_profile = sources();
@@ -60,7 +60,7 @@ fn missing_profiles_are_refused() {
         "# marine_metiers = {",
     );
     let error = refusal(&without_navy_profile);
-    assert_eq!(error.reason, "metiers-manquants");
+    assert_eq!(error.reason, "genesis.missing_professions");
     assert!(error.detail.contains("marine"));
 }
 
@@ -73,7 +73,7 @@ fn incorrect_or_invalid_profession_counts_are_refused() {
         "commandant = 2",
     );
     let error = refusal(&incorrect_org);
-    assert_eq!(error.reason, "metiers-incoherents");
+    assert_eq!(error.reason, "genesis.professions_mismatch");
     assert!(error.detail.contains("equipage_independant"));
 
     let mut incorrect_navy = sources();
@@ -83,7 +83,7 @@ fn incorrect_or_invalid_profession_counts_are_refused() {
         "membre_equipage = 599",
     );
     let error = refusal(&incorrect_navy);
-    assert_eq!(error.reason, "metiers-incoherents");
+    assert_eq!(error.reason, "genesis.professions_mismatch");
     assert!(error.detail.contains("marine"));
 
     let mut negative_count = sources();
@@ -98,7 +98,7 @@ fn incorrect_or_invalid_profession_counts_are_refused() {
         "navigateur_communicant = 3",
     );
     let error = refusal(&negative_count);
-    assert_eq!(error.reason, "metiers-incoherents");
+    assert_eq!(error.reason, "genesis.professions_mismatch");
 
     let mut overflow = sources();
     overflow.settlement = replace_once(
@@ -106,5 +106,5 @@ fn incorrect_or_invalid_profession_counts_are_refused() {
         "commandant = 1",
         "commandant = 9223372036854775807",
     );
-    assert_eq!(refusal(&overflow).reason, "metiers-incoherents");
+    assert_eq!(refusal(&overflow).reason, "genesis.professions_mismatch");
 }

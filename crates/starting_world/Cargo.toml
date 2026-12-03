@@ -4,8 +4,13 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-# Reads the starting-world files (specs/noyau/chargeur-du-monde-de-depart.md), same pin as rule_loader.
+# Reads the starting-world files (specs/noyau/genese-du-monde-de-depart.md), same pin as rule_loader.
 toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+serde_json = "1.0.154"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+# Checks the rows against schemas/tables/, same pin as world.
+jsonschema = { version = "0.62.0", default-features = false }

@@ -682,7 +682,7 @@ create table monde."regle_d_engagement" (
   "id" bigint not null check ("id" >= 0),
   "posture" text check (length("posture") > 0),
   "condition" text check (length("condition") > 0),
-  "seuil_de_gravite" text check (length("seuil_de_gravite") > 0),
+  "seuil_de_gravite" bigint check ("seuil_de_gravite" >= 0),
   "attitude_visee" text check (length("attitude_visee") > 0),
   "statut" text check (length("statut") > 0),
   "source" text check (length("source") > 0),

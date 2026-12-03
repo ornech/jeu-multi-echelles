@@ -1,28 +1,514 @@
-# Population cible par lieu (specs/noyau/etats-marines-et-attitudes-de-depart.md).
-# Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
+# Établissements du monde de départ (docs/decisions/2026-12-03-lieux-et-classes-du-depart.md,
+# specs/noyau/etats-marines-et-attitudes-de-depart.md, specs/noyau/genese-du-monde-de-depart.md).
+# Statut : CHOIX FICTIF pour les établissements, leurs populations et leurs docks ; source : aucune.
+# `zone` : zone de siège des organisations (peuplement.toml) ; `astre` : corps auquel l'établissement
+# est rattaché, à son centre (docs/decisions/2026-12-03-positions-de-la-genese.md) ; `etat` : État de
+# rattachement, absent pour la ceinture hors Protectorat. Les noms des stations sont descriptifs,
+# en attendant leurs noms (« noms à définir »).
+# `total` : habitants hors Terre, dont `a_bord` à bord des vaisseaux, comptés à part, même à quai ;
+# sa `zone` est celle des organisations qui siègent à bord.
 total = 300000
+a_bord = { zone = "vaisseaux", habitants = 25000 }
 
-[[lieu]]
-id = "lune"
-nom = "Lune"
-habitants = 105000
+# Simplifications provisoires de la décision du 2026-12-03 (section 1).
+[[simplification]]
+id = "repartition_secondaires"
+statut = "DÉCISION DE CONCEPTION"
+provisoire = "40 % des habitants d'un État au sol hors stations dans ses deux établissements secondaires, à parts égales"
+remplace_par = "répartition issue de la préhistoire et de la géographie des établissements"
 
-[[lieu]]
-id = "mars"
-nom = "Mars"
-habitants = 90000
+[[simplification]]
+id = "habitats_sans_dock"
+statut = "CHOIX FICTIF"
+provisoire = "habitats de la ceinture sans dock ; leurs vaisseaux attendent près de la station voisine"
+remplace_par = "docks des habitats, selon leur conception"
 
-[[lieu]]
-id = "orbite"
-nom = "Orbite terrestre"
-habitants = 40000
+[[simplification]]
+id = "noms_descriptifs"
+statut = "CHOIX FICTIF"
+provisoire = "noms descriptifs des stations, relais et capitales orbitales"
+remplace_par = "noms des établissements, à définir"
 
-[[lieu]]
-id = "ceinture"
-nom = "Ceinture d'astéroïdes"
-habitants = 40000
+[[etablissement]]
+id = "kourou"
+nom = "Station capitale de Kourou"
+genre = "capitale"
+zone = "orbite"
+astre = "terre"
+etat = "kourou"
+habitants = 24000
+docks = 40
 
-[[lieu]]
-id = "vaisseaux"
-nom = "En vaisseau"
-habitants = 25000
+[[etablissement]]
+id = "kourou-54o"
+nom = "Station de Kourou 54° O"
+genre = "station"
+zone = "orbite"
+astre = "terre"
+etat = "kourou"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "kourou-52o"
+nom = "Station de Kourou 52° O"
+genre = "station"
+zone = "orbite"
+astre = "terre"
+etat = "kourou"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "lagrange"
+nom = "Station capitale de Lagrange"
+genre = "capitale"
+zone = "orbite"
+astre = "terre"
+etat = "lagrange"
+habitants = 14000
+docks = 30
+
+[[etablissement]]
+id = "lagrange-9e"
+nom = "Station de Lagrange 9° E"
+genre = "station"
+zone = "orbite"
+astre = "terre"
+etat = "lagrange"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "lagrange-11e"
+nom = "Station de Lagrange 11° E"
+genre = "station"
+zone = "orbite"
+astre = "terre"
+etat = "lagrange"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "tycho"
+nom = "Colonie de Tycho"
+genre = "capitale"
+zone = "lune"
+astre = "lune"
+etat = "tycho"
+habitants = 29400
+docks = 12
+
+[[etablissement]]
+id = "clavius"
+nom = "Colonie de Clavius"
+genre = "secondaire"
+zone = "lune"
+astre = "lune"
+etat = "tycho"
+habitants = 9800
+docks = 6
+
+[[etablissement]]
+id = "pitatus"
+nom = "Colonie de Pitatus"
+genre = "secondaire"
+zone = "lune"
+astre = "lune"
+etat = "tycho"
+habitants = 9800
+docks = 6
+
+[[etablissement]]
+id = "station-lunaire-1"
+nom = "Station lunaire 1"
+genre = "station"
+zone = "lune"
+astre = "lune"
+etat = "tycho"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "station-lunaire-2"
+nom = "Station lunaire 2"
+genre = "station"
+zone = "lune"
+astre = "lune"
+etat = "tycho"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "serenitatis"
+nom = "Colonie de Serenitatis"
+genre = "capitale"
+zone = "lune"
+astre = "lune"
+etat = "serenitatis"
+habitants = 20550
+docks = 12
+
+[[etablissement]]
+id = "posidonius"
+nom = "Colonie de Posidonius"
+genre = "secondaire"
+zone = "lune"
+astre = "lune"
+etat = "serenitatis"
+habitants = 6850
+docks = 6
+
+[[etablissement]]
+id = "plinius"
+nom = "Colonie de Plinius"
+genre = "secondaire"
+zone = "lune"
+astre = "lune"
+etat = "serenitatis"
+habitants = 6850
+docks = 6
+
+[[etablissement]]
+id = "station-lunaire-3"
+nom = "Station lunaire 3"
+genre = "station"
+zone = "lune"
+astre = "lune"
+etat = "serenitatis"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "station-lunaire-4"
+nom = "Station lunaire 4"
+genre = "station"
+zone = "lune"
+astre = "lune"
+etat = "serenitatis"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "shackleton"
+nom = "Colonie de Shackleton"
+genre = "capitale"
+zone = "lune"
+astre = "lune"
+etat = "shackleton"
+habitants = 11700
+docks = 12
+
+[[etablissement]]
+id = "shoemaker"
+nom = "Colonie de Shoemaker"
+genre = "secondaire"
+zone = "lune"
+astre = "lune"
+etat = "shackleton"
+habitants = 3900
+docks = 6
+
+[[etablissement]]
+id = "malapert"
+nom = "Colonie de Malapert"
+genre = "secondaire"
+zone = "lune"
+astre = "lune"
+etat = "shackleton"
+habitants = 3900
+docks = 6
+
+[[etablissement]]
+id = "station-lunaire-5"
+nom = "Station lunaire 5"
+genre = "station"
+zone = "lune"
+astre = "lune"
+etat = "shackleton"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "tharsis"
+nom = "Ville de Tharsis"
+genre = "capitale"
+zone = "mars"
+astre = "mars"
+etat = "tharsis"
+habitants = 31950
+docks = 12
+
+[[etablissement]]
+id = "arsia"
+nom = "Colonie d'Arsia"
+genre = "secondaire"
+zone = "mars"
+astre = "mars"
+etat = "tharsis"
+habitants = 10650
+docks = 6
+
+[[etablissement]]
+id = "noctis"
+nom = "Colonie de Noctis"
+genre = "secondaire"
+zone = "mars"
+astre = "mars"
+etat = "tharsis"
+habitants = 10650
+docks = 6
+
+[[etablissement]]
+id = "areo-120o"
+nom = "Station aréostationnaire 120° O"
+genre = "station"
+zone = "mars"
+astre = "mars"
+etat = "tharsis"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "areo-110o"
+nom = "Station aréostationnaire 110° O"
+genre = "station"
+zone = "mars"
+astre = "mars"
+etat = "tharsis"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "areo-100o"
+nom = "Station aréostationnaire 100° O"
+genre = "station"
+zone = "mars"
+astre = "mars"
+etat = "tharsis"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "phobos-l1"
+nom = "Relais de Phobos L1"
+genre = "relais"
+zone = "mars"
+astre = "phobos"
+etat = "tharsis"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "phobos-l2"
+nom = "Relais de Phobos L2"
+genre = "relais"
+zone = "mars"
+astre = "phobos"
+etat = "tharsis"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "hellas"
+nom = "Ville de Hellas"
+genre = "capitale"
+zone = "mars"
+astre = "mars"
+etat = "hellas"
+habitants = 20100
+docks = 12
+
+[[etablissement]]
+id = "hadriacus"
+nom = "Colonie d'Hadriacus"
+genre = "secondaire"
+zone = "mars"
+astre = "mars"
+etat = "hellas"
+habitants = 6700
+docks = 6
+
+[[etablissement]]
+id = "peneus"
+nom = "Colonie de Peneus"
+genre = "secondaire"
+zone = "mars"
+astre = "mars"
+etat = "hellas"
+habitants = 6700
+docks = 6
+
+[[etablissement]]
+id = "areo-60e"
+nom = "Station aréostationnaire 60° E"
+genre = "station"
+zone = "mars"
+astre = "mars"
+etat = "hellas"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "areo-70e"
+nom = "Station aréostationnaire 70° E"
+genre = "station"
+zone = "mars"
+astre = "mars"
+etat = "hellas"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "deimos-l1"
+nom = "Relais de Déimos L1"
+genre = "relais"
+zone = "mars"
+astre = "deimos"
+etat = "hellas"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "deimos-l2"
+nom = "Relais de Déimos L2"
+genre = "relais"
+zone = "mars"
+astre = "deimos"
+etat = "hellas"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "ceres"
+nom = "Colonie de Cérès"
+genre = "capitale"
+zone = "ceinture"
+astre = "ceres"
+etat = "ceres"
+habitants = 7200
+docks = 12
+
+[[etablissement]]
+id = "occator"
+nom = "Colonie d'Occator"
+genre = "secondaire"
+zone = "ceinture"
+astre = "ceres"
+etat = "ceres"
+habitants = 2400
+docks = 6
+
+[[etablissement]]
+id = "ahuna"
+nom = "Colonie d'Ahuna"
+genre = "secondaire"
+zone = "ceinture"
+astre = "ceres"
+etat = "ceres"
+habitants = 2400
+docks = 6
+
+[[etablissement]]
+id = "ceres-l1"
+nom = "Station de Cérès L1"
+genre = "station"
+zone = "ceinture"
+astre = "ceres"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "ceres-l2"
+nom = "Station de Cérès L2"
+genre = "station"
+zone = "ceinture"
+astre = "ceres"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "habitat-ceres"
+nom = "Habitat de Cérès"
+genre = "habitat"
+zone = "ceinture"
+astre = "ceres"
+habitants = 6250
+
+[[etablissement]]
+id = "vesta-l1"
+nom = "Station de Vesta L1"
+genre = "station"
+zone = "ceinture"
+astre = "vesta"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "vesta-l2"
+nom = "Station de Vesta L2"
+genre = "station"
+zone = "ceinture"
+astre = "vesta"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "habitat-vesta"
+nom = "Habitat de Vesta"
+genre = "habitat"
+zone = "ceinture"
+astre = "vesta"
+habitants = 6250
+
+[[etablissement]]
+id = "pallas-l1"
+nom = "Station de Pallas L1"
+genre = "station"
+zone = "ceinture"
+astre = "pallas"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "pallas-l2"
+nom = "Station de Pallas L2"
+genre = "station"
+zone = "ceinture"
+astre = "pallas"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "habitat-pallas"
+nom = "Habitat de Pallas"
+genre = "habitat"
+zone = "ceinture"
+astre = "pallas"
+habitants = 6250
+
+[[etablissement]]
+id = "hygie-l1"
+nom = "Station de Hygie L1"
+genre = "station"
+zone = "ceinture"
+astre = "hygie"
+habitants = 500
+docks = 6
+
+[[etablissement]]
+id = "hygie-l2"
+nom = "Station de Hygie L2"
+genre = "station"
+zone = "ceinture"
+astre = "hygie"
+habitants = 250
+docks = 3
+
+[[etablissement]]
+id = "habitat-hygie"
+nom = "Habitat de Hygie"
+genre = "habitat"
+zone = "ceinture"
+astre = "hygie"
+habitants = 6250

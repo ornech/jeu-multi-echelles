@@ -44,6 +44,7 @@ CATALOGUE_TABLES = {
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
     ("LIEU", "nombre de docks"),
+    ("RÈGLE_D_ENGAGEMENT", "seuil de gravité"),
     ("VAISSEAU", "numéro de dock"),
     ("VAISSEAU", "depuis le tick"),
     ("EMPORTER_SYSTÈME", "quantité"),

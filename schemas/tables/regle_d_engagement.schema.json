@@ -17,8 +17,8 @@
       "minLength": 1
     },
     "seuil_de_gravite": {
-      "type": "string",
-      "minLength": 1
+      "type": "integer",
+      "minimum": 0
     },
     "attitude_visee": {
       "type": "string",

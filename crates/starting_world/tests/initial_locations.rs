@@ -15,7 +15,7 @@ fn independent_crews_without_enough_vessels_are_refused() {
         Err(error) => error,
         Ok(_) => panic!("a crew without a vessel must be refused"),
     };
-    assert_eq!(error.reason, "affectation-vaisseau-manquant");
+    assert_eq!(error.reason, "genesis.independent_crew_without_vessel");
     assert!(error.detail.contains("equipage_independant"));
 }
 
@@ -31,7 +31,7 @@ fn missing_simplification_metadata_is_refused() {
         Err(error) => error,
         Ok(_) => panic!("missing provisional metadata must be refused"),
     };
-    assert_eq!(error.reason, "champ-manquant");
+    assert_eq!(error.reason, "genesis.missing_field");
     assert_eq!(error.detail, "provisoire");
 }
 
@@ -47,6 +47,6 @@ fn unknown_location_mode_is_refused() {
         Err(error) => error,
         Ok(_) => panic!("unknown location mode must be refused"),
     };
-    assert_eq!(error.reason, "affectation-invalide");
+    assert_eq!(error.reason, "genesis.invalid_location_mode");
     assert!(error.detail.contains("equipage_independant"));
 }

@@ -2,6 +2,8 @@
 # (specs/noyau/etats-marines-et-attitudes-de-depart.md, section 7).
 # Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
 # Une posture à niveau minimal ne s'applique pas à une attitude moins hostile, sauf exception.
+statut = "CHOIX FICTIF"
+source = "aucune"
 
 [posture.ouvrir_le_feu]
 niveau_minimum = "hostilite"

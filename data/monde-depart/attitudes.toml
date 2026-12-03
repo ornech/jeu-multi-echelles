@@ -1,7 +1,9 @@
 # Attitudes de départ (specs/noyau/etats-marines-et-attitudes-de-depart.md, section 4).
 # Aucun conflit ouvert au départ. Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
-# Sélecteurs : identifiant ; "etats:<lieu>" ; "type:<type>" ; "marines" ; "son-etat" et
+# Sélecteurs : identifiant ; "etats:<zone>" ; "type:<type>" ; "marines" ; "son-etat" et
 # "autres-etats" (pour une marine). Une attitude va de `de` vers `envers`, jamais l'inverse.
+statut = "CHOIX FICTIF"
+source = "aucune"
 niveaux = ["alliance", "amitie", "neutralite", "mefiance", "rivalite", "hostilite", "conflit_ouvert"]
 
 [[attitude]]
