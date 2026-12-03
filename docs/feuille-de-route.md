@@ -71,6 +71,27 @@ Plan de remise en cohérence, dans l'ordre :
 5. Code, par incréments vérifiés : lieux et organisations, vaisseaux avec classe et équipage, personnages ; mesure du volume au premier raccordement.
 6. Garde-fous : vérification complète avec récapitulatif, types de faits émis pourvus d'un schéma, aucun fichier indexé ne cite un fichier non suivi, crate rattachée à une spécification validée (faits le 2026-12-03 : `tools/verifier.sh`, `crates/world/tests/fact_schemas.rs`, `tools/garde_fichiers_suivis.py`, `tools/check_docs.py`).
 
+## Étape suivante : le monde vivant, vu par le joueur (JF, 2026-12-03)
+
+S'ouvre quand la remise en cohérence du monde de départ est terminée (étape 5 ci-dessus : objets du monde créés à leur position). Objectif démontrable : un joueur à quai voit un autre vaisseau quitter le dock, sans rien demander. Constat du 2026-12-03 : le serveur n'appelle jamais `Kernel::advance_to`, le joueur ne peut consulter que sa position, son journal de bord et son propre vaisseau, et le protocole ne connaît que la requête suivie de sa réponse. Ces briques sont aussi le socle de toute bulle (phase 4) : avance du monde par le serveur et envoi sans requête.
+
+Briques, une spécification chacune, dans l'ordre :
+
+1. **Avance du monde par le serveur** : une tâche appelle `advance_to` à chaque tick de région, et toute intention est précédée d'un `advance_to` à son tick, sous le verrou unique du monde. Garantie à tester : avancer d'un seul saut jusqu'au tick T ou par sauts quelconques donne les mêmes faits. Rattrapage d'un long retard par tranches, sans bloquer les sessions. Le redémarrage exige l'origine du temps du monde persistée (sujet « Origine du temps du monde », ci-dessous).
+2. **Perception** : fonction déterministe du noyau qui, d'un fait et de l'état à son tick, dit ce qu'un personnage en perçoit. L'observation n'est pas le fait : ni identifiant de fait, ni champ que la règle de perception n'expose. Garanties à tester : un personnage absent ne reçoit rien ; aucune observation ne porte un champ non autorisé ; le rejeu redonne les mêmes observations. Ouvre le sujet « Occupants d'un lieu » (ci-dessous).
+3. **Vue du dock** : requête « vaisseaux amarrés à mon lieu », calculée sur l'état, filtrée par la même règle de perception, avec son schéma de vue.
+4. **Envoi par le serveur** : état complet puis changements numérotés sans trou. La vue indique la position de l'historique qu'elle couvre ; un trou, une reconnexion ou un historique supprimé font redemander l'état complet ; un doublon est ignoré. La tâche du monde n'attend jamais un client : file bornée par session, flux coupé et rechargement demandé en cas de débordement.
+5. **Affichage dans le client Godot** : état complet puis changements appliqués sans déduction ; animation du départ propre au client. Test par rejeu d'une suite de messages enregistrée (doublons, trou puis rechargement, reconnexion).
+
+Test de bout en bout : avec une horloge factice, un vaisseau du service de ravitaillement part au tick prévu ; le personnage à quai reçoit une seule observation ; un personnage ailleurs ne reçoit rien.
+
+Questions à poser à JF avant les spécifications concernées (règles du jeu) :
+
+- brique 1 : pendant un arrêt du serveur, le monde rattrape-t-il le temps écoulé au redémarrage, ou le temps s'arrête-t-il avec le serveur ?
+- brique 2 : qui voit un départ au dock (tout personnage de la station, seulement près du dock, ou par un écran de trafic) ?
+- brique 2 : que révèle l'observation (nom du vaisseau, destination annoncée, ou seulement « un vaisseau ») ?
+- brique 2 : les observations sont-elles conservées comme faits, pour qu'un joueur les retrouve après une reconnexion, ou seulement envoyées sur le moment ?
+
 ## Étape en cours
 
 - Phase : 3 (G2 franchie le 2026-11-27)
@@ -116,11 +137,11 @@ Chaque sujet ne s'ouvre que quand son déclencheur est atteint ; aucune spécifi
 | Frontière client | Avant les règles de lecture du journal (règles 4 à 6 de `journal_de_bord.feature`) | Le client n'envoie que des intentions et des requêtes, ne reçoit que la perception de son personnage et traduit lui-même les identifiants de message : à inscrire comme règles vérifiables | `2026-11-20-frontiere-client.md` (principe, A15) |
 | Technologie du client | Phase 5 (2D ou 3D, place éventuelle du noyau embarqué) ; moteur décidé : Godot, GDScript | 2D en couches ou 3D orthographique ; place éventuelle du noyau embarqué ; pour l'intérieur d'un vaisseau, vue de dessus selon le prototype Godot, pièces rondes permises et circulation adaptée (`2026-12-02-prototype-visuel-godot.md`) | `2026-11-26-client-godot.md` |
 | Persistance | Quand la tranche verticale doit survivre à un redémarrage du serveur | Stockage du journal de faits, instantanés, vues de lecture | `2026-11-20-format-des-faits.md` ; persistance minimale : déclencheur avancé par `2026-11-26-carte-3d-et-priorites.md` |
-| Origine du temps du monde (dette) | Avec la persistance | L'horloge monotone du serveur repart à 0 à chaque redémarrage, donc le tick aussi : il faudra une origine du temps du monde persistée (JF, 2026-11-22) | `specs/noyau/temps-logique-et-ticks.md` |
+| Origine du temps du monde (dette) | Avec la persistance, et au plus tard au redémarrage de la brique 1 de l'étape suivante (« Le monde vivant, vu par le joueur ») | L'horloge monotone du serveur repart à 0 à chaque redémarrage, donc le tick aussi : il faudra une origine du temps du monde persistée (JF, 2026-11-22) | `specs/noyau/temps-logique-et-ticks.md` |
 | Organisations | Phase de conception dédiée, avant tout code touchant une seconde organisation | (a) modèle minimal : équipage, statuts, désignation, avec les règles de `succession.feature` ; (b) peuplement initial du monde : générateur, données sourcées ; (c) dynamique : modèles de décision par type, niveau de détail selon la présence des joueurs | `2026-11-20-gouvernance-statuts.md`, `2026-11-20-postes-competences-organisations.md` |
 | Vue MCD cargaison | Première règle de commerce ou manifeste, selon ce qui vient en premier ; à ouvrir avec le transport (caissons standardisés choisis le 2026-11-28) | Vue du MCD pour la cargaison : soute, espaces cargo disponibles, caissons, volume transportable. Méthode : série de questions fermées à JF, comme pour le MCD de la tranche verticale. Tant qu'elle n'est pas faite, la catégorie d'entrée `cargo` ne liste aucun type affirmable (`value.transferred` est un transfert d'argent, pas un mouvement de cargaison) | `docs/decisions/` : décision sur les catégories d'entrée du journal (à lier lors de l'ouverture du sujet) |
 | Détail d'un lieu | Après le squelette, au premier besoin du client au-delà du nom | Une requête unique « détail du lieu » : type, établissement, quartier, lieu englobant, état du lieu-vaisseau | `specs/noyau/squelette-protocole.md` §6 des vues |
-| Occupants d'un lieu | Après une règle de perception sourcée | Qui voit qui dans un lieu ; aucun occupant n'est exposé avant | `2026-11-20-frontiere-client.md` (A15) |
+| Occupants d'un lieu | Après une règle de perception sourcée ; ouvert par la brique 2 de l'étape suivante (« Le monde vivant, vu par le joueur ») | Qui voit qui dans un lieu ; aucun occupant n'est exposé avant | `2026-11-20-frontiere-client.md` (A15) |
 | Client du squelette : erreurs de connexion (dette) | Au vrai client (phase 5) | Erreurs de connexion traduites, sans texte brut de rustls (ex. « invalid peer certificate: UnknownIssuer ») ; le détail technique seulement avec `--verbose` (JF, 2026-11-22) | `specs/noyau/client-commandes.md` |
 | Client du squelette : aide et arguments (dette) | Au vrai client (phase 5) | Aide et erreurs d'arguments traduites, sans texte anglais de clap (JF, 2026-11-22) | `specs/noyau/client-commandes.md` |
 | Client du squelette : dossier par défaut (dette) | Au vrai client (phase 5) | Dossier par défaut pour la clé et le certificat (0700 pour le dossier, 0600 pour les fichiers) (JF, 2026-11-22) | `specs/noyau/squelette-protocole.md` §8 |
