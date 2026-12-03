@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
-use starting_world::{Catalogue, Sources};
+use starting_world::Sources;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -25,26 +25,11 @@ fn texts(directory: &str) -> Vec<String> {
 }
 
 pub fn sources() -> Sources {
-    let data = repo().join("data/monde-depart");
-    let read = |name| fs::read_to_string(data.join(name)).expect("starting-world data");
-    Sources {
-        places: read("lieux.toml"),
-        states: read("etats.toml"),
-        families: read("familles.toml"),
-        settlement: read("peuplement.toml"),
-        attitudes: read("attitudes.toml"),
-        names: read("noms-pnj.toml"),
-        catalogue: Catalogue {
-            classes: texts("vaisseaux"),
-            presets: texts("prereglages"),
-            equipment: texts("equipements"),
-            modules: texts("modules"),
-            sorts: fs::read_to_string(repo().join("data/catalogue/sortes.json"))
-                .expect("the sorts"),
-            flight: fs::read_to_string(repo().join("data/catalogue/convention_de_vol.json"))
-                .expect("the flight convention"),
-        },
-    }
+    Sources::read(
+        &repo().join("data/monde-depart"),
+        &repo().join("data/catalogue"),
+    )
+    .expect("the starting-world files")
 }
 
 /// A column of the one flight convention of the catalogue.

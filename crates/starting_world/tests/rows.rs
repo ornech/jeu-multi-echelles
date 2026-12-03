@@ -549,3 +549,17 @@ fn every_organization_has_its_own_name() {
     let distinct: BTreeSet<&str> = names.iter().copied().collect();
     assert_eq!(distinct.len(), names.len());
 }
+
+#[test]
+fn the_written_rows_read_back_table_by_table() {
+    let rows = rows();
+    let directory = std::env::temp_dir().join(format!("starting-rows-{}", std::process::id()));
+    starting_world::write_rows(&rows, &directory).expect("written");
+    for (table, lines) in &rows {
+        let text =
+            std::fs::read_to_string(directory.join(format!("{table}.json"))).expect("a file");
+        let read: Vec<Value> = serde_json::from_str(&text).expect("JSON rows");
+        assert_eq!(&read, lines, "{table}");
+    }
+    std::fs::remove_dir_all(&directory).expect("removed");
+}

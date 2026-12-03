@@ -3,7 +3,6 @@
 //! checkpoint of tick 0 carries a fingerprint the audit compares (GE-T01, GE-T02, GE-T04,
 //! GE-T07 and the audit of section 4).
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -17,41 +16,13 @@ fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// The text of every file of a catalogue directory, in name order.
-fn texts(directory: &str) -> Vec<String> {
-    let mut files: Vec<PathBuf> = fs::read_dir(repo().join("data/catalogue").join(directory))
-        .expect("a catalogue directory")
-        .map(|entry| entry.expect("a catalogue file").path())
-        .collect();
-    files.sort();
-    files
-        .iter()
-        .map(|path| fs::read_to_string(path).expect("a catalogue file"))
-        .collect()
-}
-
 /// The files of the starting world, as `starting_world` reads them.
 fn starting_files() -> starting_world::Sources {
-    let data = repo().join("data/monde-depart");
-    let read = |name| fs::read_to_string(data.join(name)).expect("starting-world data");
-    let catalogue =
-        |name| fs::read_to_string(repo().join("data/catalogue").join(name)).expect("catalogue");
-    starting_world::Sources {
-        places: read("lieux.toml"),
-        states: read("etats.toml"),
-        families: read("familles.toml"),
-        settlement: read("peuplement.toml"),
-        attitudes: read("attitudes.toml"),
-        names: read("noms-pnj.toml"),
-        catalogue: starting_world::Catalogue {
-            classes: texts("vaisseaux"),
-            presets: texts("prereglages"),
-            equipment: texts("equipements"),
-            modules: texts("modules"),
-            sorts: catalogue("sortes.json"),
-            flight: catalogue("convention_de_vol.json"),
-        },
-    }
+    starting_world::Sources::read(
+        &repo().join("data/monde-depart"),
+        &repo().join("data/catalogue"),
+    )
+    .expect("the starting-world files")
 }
 
 /// The catalogue of the repository and the rows of the starting world drawn from `root`.

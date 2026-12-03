@@ -35,7 +35,7 @@ const TESTS := [
 	"test_refusals", "test_positions", "test_dates", "test_opening", "test_markers",
 	"test_navigation", "test_orbits", "test_search", "test_filters", "test_sheet",
 	"test_distances", "test_texts", "test_world_refusals", "test_world_list",
-	"test_world_markers", "test_real_sizes", "test_scale_bar", "test_framing",
+	"test_world_markers", "test_holding_vessels", "test_real_sizes", "test_scale_bar", "test_framing",
 	"test_true_size", "test_default_orbits", "test_work_budget", "test_names",
 	"test_fact_filters", "test_fact_click", "test_station_values", "test_station_curves",
 	"test_history_bounds", "test_history_refusals", "test_without_history",
@@ -723,8 +723,8 @@ func test_texts() -> bool:
 func test_world_refusals() -> bool:
 	# TR-T04 : version ou tailles illisibles, les astres restent.
 	var data := _world_data()
-	data.version_format = 1
-	await _world_refused(_write(data), "refusal.world_version", {"version": 1.0})
+	data.version_format = 2
+	await _world_refused(_write(data), "refusal.world_version", {"version": 2.0})
 	await _world_refused(_write_raw("{\n\"stations\": ,\n}"),
 			"refusal.world_invalid_json", {"line": 2})
 
@@ -734,6 +734,11 @@ func test_world_refusals() -> bool:
 
 	data = _world_data()
 	data.vaisseaux[0].erase("immatriculation")
+	await _world_refused(_write(data), "refusal.world_field", {"field": "vaisseaux"})
+
+	# CMD-T04
+	data = _world_data()
+	data.vaisseaux[0].attente = "oui"
 	await _world_refused(_write(data), "refusal.world_field", {"field": "vaisseaux"})
 
 	data = _world_data()
@@ -840,12 +845,45 @@ func test_world_markers() -> bool:
 	return true
 
 
+# CMD-T05
+func test_holding_vessels() -> bool:
+	var data := _world_data()
+	data.vaisseaux.append({"id": 1, "nom": "Zz Attente", "immatriculation": "ZZ-1",
+			"station": 2, "attente": true,
+			"dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}})
+	world_file = _write(data)
+	await _open(_view_data())
+	var state: RefCounted = app.state
+	expect(not app.filters.holding.button_pressed, "the holding filter starts checked")
+	expect(not _listed().has("vessel:1"), "a holding vessel is listed with the filter off")
+	expect(MapView.markers(state, SIZE).all(func(marker: Dictionary) -> bool:
+		return marker.id != "vessel:1"), "a holding vessel is drawn with the filter off")
+	expect(_listed().has("vessel:9"), "the filter hides a moored vessel")
+	app.filters.holding.button_pressed = true
+	var listed: Array = _listed()
+	expect(listed.slice(0, 4) == ["station:2", "vessel:4", "vessel:9", "vessel:1"],
+			"holding rows: %s" % [listed])
+	var markers: Array = MapView.markers(state, SIZE)
+	var moon: Vector2 = _marker(markers, "zz_moon").position
+	var shift := Vector2(state.settings.world_offset_px[0], state.settings.world_offset_px[1])
+	expect(_marker(markers, "vessel:1").position.is_equal_approx(
+			moon + shift + Vector2(0, 3 * state.settings.world_row_px)),
+			"a holding vessel does not follow the moored ones")
+	_click_row("vessel:1", false)
+	for wanted in [texts.text("type.vessel_holding"), texts.text("label.holding_near"),
+			"Zz Quai", "ZZ-1"]:
+		expect(app.sheet_label.text.contains(wanted), "the sheet misses " + wanted)
+	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
+	world_file = ""
+	return true
+
+
 # TR-T05 à TR-T10
 func test_real_sizes() -> bool:
 	var data := _view_data()
 	_body(data, "zz_alpha").size = {"mean_radius_km": 6.0, "source": "zz_src"}
 	world_file = _write({
-		"version_format": 2,
+		"version_format": 3,
 		"stations": [
 			{"id": 2, "nom": "Zz Quai", "corps": "zz_alpha", "diametre_m": 300},
 			{"id": 3, "nom": "Zz Sans", "corps": "zz_alpha"},
@@ -898,7 +936,7 @@ func test_real_sizes() -> bool:
 	# TR-T08 : la plus grande dimension, pas la moyenne des trois.
 	_body(data, "zz_alpha").size = {"mean_radius_km": 0.2, "source": "zz_src"}
 	world_file = _write({
-		"version_format": 2,
+		"version_format": 3,
 		"stations": [{"id": 2, "nom": "Zz Quai", "corps": "zz_alpha"}],
 		"vaisseaux": [
 			{"id": 4, "nom": "Zz Canot", "immatriculation": "ZZ-4", "station": 2,
@@ -1035,7 +1073,7 @@ func test_true_size() -> bool:
 	_body(data, "zz_alpha").size = {"radii_km": [130.0, 90.0, 80.0], "source": "zz_src"}
 	_body(data, "zz_moon").orbit.mean_anomaly_deg = 90.0
 	_body(data, "zz_beta").size = {"mean_radius_km": 1900.0, "source": "zz_src"}
-	world_file = _write({"version_format": 2, "vaisseaux": [],
+	world_file = _write({"version_format": 3, "vaisseaux": [],
 			"stations": [{"id": 2, "nom": "Zz Quai", "corps": "zz_alpha"}]})
 	await _open(data)
 	var state: RefCounted = app.state
@@ -1192,7 +1230,7 @@ func _world_refused(path: String, key: String, args: Dictionary) -> void:
 ## both vessels declare a size; the other station does not.
 func _world_data() -> Dictionary:
 	return {
-		"version_format": 2,
+		"version_format": 3,
 		"stations": [
 			{"id": 3, "nom": "Zz Depot", "corps": "zz_rock"},
 			{"id": 2, "nom": "Zz Quai", "corps": "zz_moon", "diametre_m": 300},

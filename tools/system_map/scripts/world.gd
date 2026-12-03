@@ -14,7 +14,13 @@ static func rows(state: RefCounted) -> Array:
 		return []
 	var wanted := Listing.fold(state.search)
 	return state.world.keys.filter(func(key: String) -> bool:
-		return wanted.is_empty() or Listing.fold(state.world.entries[key].name).contains(wanted))
+		return _shown(state, key) and (wanted.is_empty()
+				or Listing.fold(state.world.entries[key].name).contains(wanted)))
+
+
+## A vessel holding near its station is shown only when the filter asks for it.
+static func _shown(state: RefCounted, key: String) -> bool:
+	return state.show_holding or not state.world.entries[key].get("holding", false)
 
 
 static func row_text(state: RefCounted, texts: RefCounted, key: String) -> String:
@@ -105,12 +111,13 @@ static func _placed(state: RefCounted, time_ms: int) -> Array:
 	var found: Array = []
 	if state.history.is_empty():
 		for key in state.world.keys:
-			found.append({"key": key, "body": state.world.entries[key].body})
+			if _shown(state, key):
+				found.append({"key": key, "body": state.world.entries[key].body})
 		return found
 	var there := {}
 	for key in state.world.keys:
 		var entry: Dictionary = state.world.entries[key]
-		if entry.kind != "vessel":
+		if entry.kind != "vessel" or not _shown(state, key):
 			continue
 		var id := int(key.get_slice(":", 1))
 		var at := Traffic.situation(state.history, id, time_ms)
@@ -136,13 +143,15 @@ static func _placed(state: RefCounted, time_ms: int) -> Array:
 ## Sheet of the selected station or vessel, shaped like the sheet of a body.
 static func sections(state: RefCounted, texts: RefCounted) -> Array:
 	var entry: Dictionary = state.world.entries[state.selected_object]
+	var holding: bool = entry.get("holding", false)
 	var identity: Array = [
 		["label.name", entry.name],
-		["label.type", texts.text("type." + entry.kind)],
+		["label.type", texts.text("type.vessel_holding" if holding else "type." + entry.kind)],
 	]
 	if entry.kind == "vessel":
 		identity.append(["label.registration", entry.registration])
-		identity.append(["label.station", state.world.entries[entry.station].name])
+		identity.append(["label.holding_near" if holding else "label.station",
+				state.world.entries[entry.station].name])
 	identity.append(["label.body", Listing.display_name(state.model, texts, entry.body)])
 	return [
 		{"title": TITLES[entry.kind], "rows": identity},

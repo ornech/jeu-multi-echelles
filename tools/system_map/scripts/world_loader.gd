@@ -1,5 +1,7 @@
 extends RefCounted
-## Reads and checks the world export (specs/noyau/carte-tailles-reelles.md, 3.2).
+## Reads and checks the world export (specs/noyau/carte-tailles-reelles.md, 3.2;
+## specs/noyau/carte-monde-de-depart.md, 2.2). A vessel holding near its station has
+## "holding" true and comes after the vessels moored there.
 ## Returns {"world": ...} or {"refusal": translation key, "args": ...}.
 ## A world is {"keys": [display order], "entries": {key: entry}}.
 
@@ -24,7 +26,7 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 	if not data is Dictionary:
 		return _invalid("version_format")
 	var version: Variant = data.get("version_format")
-	if not (version is float and version == 2.0):
+	if not (version is float and version == 3.0):
 		return _refuse("refusal.world_version", {"version": version})
 	for field in ["stations", "vaisseaux"]:
 		var rows: Variant = data.get(field)
@@ -51,7 +53,8 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 	for row in data.vaisseaux:
 		var id := int(row.id)
 		if seen.has(id) or not row.get("immatriculation") is String \
-				or not row.get("station") is float:
+				or not row.get("station") is float \
+				or not row.get("attente", false) is bool:
 			return _invalid("vaisseaux")
 		seen[id] = true
 		var station := int(row.station)
@@ -71,10 +74,11 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 			return _refuse("refusal.world_size", {"name": row.nom})
 		if not moored.has(station):
 			moored[station] = []
+		var holding: bool = row.get("attente", false)
 		moored[station].append([id, {
 			"kind": "vessel", "name": row.nom, "body": stations[station].body,
 			"station": _key("station", station), "registration": row.immatriculation,
-			"size_m": largest,
+			"size_m": largest, "holding": holding,
 		}])
 
 	var keys: Array[String] = []
@@ -85,7 +89,10 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 		keys.append(_key("station", id))
 		entries[keys[-1]] = stations[id]
 		var vessels: Array = moored.get(id, [])
-		vessels.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		vessels.sort_custom(func(a: Array, b: Array) -> bool:
+			if a[1].holding != b[1].holding:
+				return b[1].holding
+			return a[0] < b[0])
 		for vessel in vessels:
 			keys.append(_key("vessel", vessel[0]))
 			entries[keys[-1]] = vessel[1]

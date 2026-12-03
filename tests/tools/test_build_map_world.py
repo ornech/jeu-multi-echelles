@@ -1,4 +1,5 @@
-"""World export of the system map (specs/noyau/carte-tailles-reelles.md, section 3.2)."""
+"""World export of the system map (specs/noyau/carte-tailles-reelles.md, section 3.2;
+specs/noyau/carte-monde-de-depart.md, section 2.2)."""
 
 import contextlib
 import io
@@ -23,6 +24,9 @@ VESSELS = [
      "etre_de_classe": "zz_boat"},
     {"id": 8, "nom": "Zz elsewhere", "identite_permanente": "ZZ-8", "amarrer": 5},
     {"id": 6, "nom": "Zz adrift", "identite_permanente": "ZZ-6"},
+    {"id": 11, "nom": "Zz waiting", "identite_permanente": "ZZ-11", "attendre": 3,
+     "etre_de_classe": "zz_boat"},
+    {"id": 12, "nom": "Zz waiting elsewhere", "identite_permanente": "ZZ-12", "attendre": 5},
 ]
 ARCHETYPES = {
     "zz_relais": {
@@ -59,12 +63,12 @@ class BuildMapWorld(unittest.TestCase):
         for identifier, sheet in sheets.items():
             (directory / f"{identifier}.json").write_text(json.dumps(sheet), encoding="utf-8")
 
-    # TR-T01, TR-T02
+    # TR-T01, TR-T02, CMD-T02
     def test_exports_station_diameters_and_vessel_dimensions(self):
         code, written, _ = self.run_tool(PLACES, VESSELS)
         self.assertEqual(code, 0)
         self.assertEqual(written, {
-            "version_format": 2,
+            "version_format": 3,
             "stations": [
                 {"id": 3, "nom": "Zz first", "corps": "zz_rock"},
                 {"id": 7, "nom": "Zz second", "corps": "zz_moon", "diametre_m": 300},
@@ -72,8 +76,19 @@ class BuildMapWorld(unittest.TestCase):
             "vaisseaux": [
                 {"id": 9, "nom": "Zz boat", "immatriculation": "ZZ-9", "station": 7,
                  "dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14}},
+                {"id": 11, "nom": "Zz waiting", "immatriculation": "ZZ-11", "station": 3,
+                 "dimensions_m": {"longueur": 60, "largeur": 18, "hauteur": 14},
+                 "attente": True},
             ],
         })
+
+    # CMD-T03
+    def test_refuses_a_vessel_both_moored_and_holding_without_writing(self):
+        both = [dict(VESSELS[0], attendre=3)]
+        code, written, errors = self.run_tool(PLACES, both)
+        self.assertEqual(code, 1)
+        self.assertIsNone(written)
+        self.assertIn("vaisseau 9", errors)
 
     # CSV-T02
     def test_refuses_a_nameless_station_or_vessel_without_writing(self):

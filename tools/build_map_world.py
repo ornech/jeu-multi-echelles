@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the world export read by the system map (specs/noyau/carte-tailles-reelles.md, section 3.2)."""
+"""Write the world export read by the system map (specs/noyau/carte-monde-de-depart.md, section 2.2)."""
 
 import argparse
 import json
@@ -68,7 +68,7 @@ def _dimensions(vessel, catalogue):
 
 
 def build(data_dir, catalogue_dir):
-    """Stations are places attached to a body; vessels are those moored at one of them."""
+    """Stations are places attached to a body; vessels are those moored at or holding near one."""
     stations = []
     for place in _rows(data_dir, "lieu.json"):
         if place.get("se_rattacher") is None:
@@ -80,19 +80,26 @@ def build(data_dir, catalogue_dir):
             station["diametre_m"] = diameter
         stations.append(station)
     moorings = {station["id"] for station in stations}
-    vessels = [
-        {
+    vessels = []
+    for vessel in _rows(data_dir, "vaisseau.json"):
+        moored, holding = vessel.get("amarrer"), vessel.get("attendre")
+        if moored is not None and holding is not None:
+            raise Refusal(f"vaisseau {vessel.get('id')} : à quai et en attente")
+        station = holding if moored is None else moored
+        if station not in moorings:
+            continue
+        row = {
             "id": vessel["id"],
             "nom": _name(vessel, "vaisseau"),
             "immatriculation": vessel["identite_permanente"],
-            "station": vessel["amarrer"],
+            "station": station,
             "dimensions_m": _dimensions(vessel, catalogue_dir),
         }
-        for vessel in _rows(data_dir, "vaisseau.json")
-        if vessel.get("amarrer") in moorings
-    ]
+        if moored is None:
+            row["attente"] = True
+        vessels.append(row)
     return {
-        "version_format": 2,
+        "version_format": 3,
         "stations": sorted(stations, key=lambda row: row["id"]),
         "vaisseaux": sorted(vessels, key=lambda row: row["id"]),
     }

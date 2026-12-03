@@ -132,6 +132,8 @@ func _build() -> void:
 	left.add_child(body_list)
 	_add_filter(left, "world", "filter.world", state.show_world,
 			func(on: bool) -> void: state.show_world = on)
+	_add_filter(left, "holding", "filter.holding", state.show_holding,
+			func(on: bool) -> void: state.show_holding = on)
 	for type in state.settings.type_priority:
 		_add_filter(left, type, "filter.type." + type, true,
 				func(on: bool) -> void: state.set_type_shown(type, on))

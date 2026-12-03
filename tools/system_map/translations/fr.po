@@ -336,6 +336,9 @@ msgstr "Constante au_m absente"
 msgid "filter.world"
 msgstr "stations et vaisseaux"
 
+msgid "filter.holding"
+msgstr "vaisseaux en attente"
+
 msgid "format.station_row"
 msgstr "■ {name}"
 
@@ -348,11 +351,17 @@ msgstr "station"
 msgid "type.vessel"
 msgstr "vaisseau à quai"
 
+msgid "type.vessel_holding"
+msgstr "vaisseau en attente"
+
 msgid "label.registration"
 msgstr "immatriculation"
 
 msgid "label.station"
 msgstr "à quai"
+
+msgid "label.holding_near"
+msgstr "en attente près de"
 
 msgid "label.body"
 msgstr "corps"

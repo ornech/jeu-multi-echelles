@@ -9,6 +9,8 @@ mod catalogue;
 mod fleet;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
 
 pub use amendment::{Amendment, AmendmentLog};
 pub use catalogue::Catalogue;
@@ -26,6 +28,59 @@ pub struct Sources {
     pub names: String,
     /// The description files of the vessel classes, presets and equipment.
     pub catalogue: Catalogue,
+}
+
+impl Sources {
+    /// Reads the files of the starting world under `data` and the description files under
+    /// `catalogue`, the directories in name order.
+    pub fn read(data: &Path, catalogue: &Path) -> Result<Sources, LoadError> {
+        let read = |path: &Path| {
+            fs::read_to_string(path)
+                .or_else(|_| refuse("genesis.unreadable", path.display().to_string()))
+        };
+        let texts = |directory: &str| -> Result<Vec<String>, LoadError> {
+            let directory = catalogue.join(directory);
+            let mut files: Vec<_> = fs::read_dir(&directory)
+                .or_else(|_| refuse("genesis.unreadable", directory.display().to_string()))?
+                .filter_map(|entry| entry.ok().map(|e| e.path()))
+                .collect();
+            files.sort();
+            files.iter().map(|path| read(path)).collect()
+        };
+        Ok(Sources {
+            places: read(&data.join("lieux.toml"))?,
+            states: read(&data.join("etats.toml"))?,
+            families: read(&data.join("familles.toml"))?,
+            settlement: read(&data.join("peuplement.toml"))?,
+            attitudes: read(&data.join("attitudes.toml"))?,
+            names: read(&data.join("noms-pnj.toml"))?,
+            catalogue: Catalogue {
+                classes: texts("vaisseaux")?,
+                presets: texts("prereglages")?,
+                equipment: texts("equipements")?,
+                modules: texts("modules")?,
+                sorts: read(&catalogue.join("sortes.json"))?,
+                flight: read(&catalogue.join("convention_de_vol.json"))?,
+            },
+        })
+    }
+}
+
+/// Writes each table of `rows` to `<directory>/<table>.json`, a JSON array of its rows.
+pub fn write_rows(rows: &Rows, directory: &Path) -> Result<(), LoadError> {
+    let unwritable = |_| LoadError {
+        reason: "genesis.unwritable",
+        detail: directory.display().to_string(),
+    };
+    fs::create_dir_all(directory).map_err(unwritable)?;
+    for (table, lines) in rows {
+        let text = serde_json::to_string_pretty(lines).map_err(|_| LoadError {
+            reason: "genesis.unwritable",
+            detail: (*table).to_string(),
+        })?;
+        fs::write(directory.join(format!("{table}.json")), text + "\n").map_err(unwritable)?;
+    }
+    Ok(())
 }
 
 /// A refusal: a stable reason, and a detail for the reader.
