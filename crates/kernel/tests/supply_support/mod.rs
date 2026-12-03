@@ -303,6 +303,7 @@ pub fn bare_world(setup: &Setup) -> Kernel {
             reason: common::reason(),
         });
     }
+    facts.push(market_support::flight_convention(common::reason()));
     for good in GOODS.into_iter().chain([OTHER_UNIT_GOOD]) {
         let unit = if good == OTHER_UNIT_GOOD {
             "unit.other"

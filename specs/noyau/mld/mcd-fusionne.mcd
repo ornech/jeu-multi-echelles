@@ -11,6 +11,7 @@ CATÉGORIE_D_ENTRÉE: id catégorie, désignation
 CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module, amarrable
 COHORTE: id cohorte, effectif, enfants, statut, source
 COMPOSANT: id composant, état
+CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source
 CORPS: id corps, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par
 ENTRÉE: id entrée, catégorie, contenu, tick
 INTERFACE: id interface

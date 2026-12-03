@@ -2,6 +2,7 @@
 
 - Statut : validée par JF le 2026-11-28 ; amendée le même jour à sa demande : destination programmable à la dérive (§3.2, 3.4, 3.9) ; trajectoire et valeurs de contrôle remplacées par `specs/noyau/trajectoire-a-bascule-libre.md` (validée par JF le 2026-11-28)
 - Code : fait le 2026-11-28 ; précisions tirées du code en §3.1, 3.8 et 3.9
+- Amendement du 2026-12-03, à la demande de JF : la convention de vol (unité, motifs, propriétés lues) passe dans les données (§3.1, 3.3, 3.9, FL-I7, FL-T14)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; deuxième spécification du transport de marchandises
 - Met en œuvre `docs/decisions/2026-11-28-vol-carburant-et-panne.md` et `docs/decisions/2026-11-25-acceleration-des-vaisseaux.md` (acceptées), et `docs/decisions/2026-11-28-arrivee-et-amarrage.md` (acceptée)
@@ -39,13 +40,14 @@ Le fait `vessel.departure.occurred` v1, utilisé par le journal de bord, reste i
 | unité `fuel` | désignation, 0 décimale : un kilogramme de carburant | `data/catalogue/unite.json` | DÉCISION DE CONCEPTION |
 | motifs `fuel.initial`, `fuel.refuel` (création), `fuel.burn` (destruction) | désignation, sens | `data/catalogue/motif_comptable.json` | — |
 | limite de vol | accélération maximale : 9 810 mm/s² | `data/catalogue/limite_de_vol.json` | DÉCISION DE CONCEPTION |
+| convention de vol | identifiants lus par le composant : unité des réservoirs (`fuel`), motifs du plein initial, du plein et de la combustion, propriétés de masse, de poussée, de vitesse d'éjection, de capacité du réservoir et de capacité de caisson | `data/catalogue/convention_de_vol.json` | DÉCISION DE CONCEPTION |
 | plein initial | vaisseau, unité, quantité en kg, statut, source ; au plus un par vaisseau | `data/monde-reference/plein_initial.json` | Aube et Navette : 24 000 kg chacune, CHOIX FICTIF |
 
-Vue 14, « vol », du modèle de données : entité LIMITE_DE_VOL ; association REMPLIR_AU_DÉPART entre un vaisseau et une unité, portant la quantité, le statut et la source, unique par vaisseau, table « plein_initial ».
+Vue 14, « vol », du modèle de données : entités LIMITE_DE_VOL et CONVENTION_DE_VOL ; association REMPLIR_AU_DÉPART entre un vaisseau et une unité, portant la quantité, le statut et la source, unique par vaisseau, table « plein_initial ».
 
-Le chargeur refuse un plein initial exprimé dans une autre unité que `fuel`.
+Le chargeur refuse un plein initial exprimé dans une autre unité que celle de la convention de vol.
 
-Les propriétés lues sur un vaisseau sont `mass`, `thrust`, `exhaust_velocity` et `fuel_capacity` (`specs/noyau/calibrage-du-cargo-temoin.md`).
+Les propriétés lues sur un vaisseau sont celles que nomme la convention de vol : aujourd'hui `mass`, `thrust`, `exhaust_velocity` et `fuel_capacity` (`specs/noyau/calibrage-du-cargo-temoin.md`). Renommer une unité, un motif ou une propriété se fait dans les données, sans toucher au code. Le noyau refuse une convention dont l'unité n'est pas définie ou dont un motif est absent ou de mauvais sens ; une propriété absente est refusée là où un vaisseau est lu.
 
 ### 3.2 États d'un vaisseau
 
@@ -64,6 +66,7 @@ Genre `world`, émetteur : moteur du monde, version 1, champs entiers à plat sa
 
 | Type | Champs | Origine |
 | --- | --- | --- |
+| `flight.convention.defined` (définition) | unité, trois motifs, cinq propriétés, motif de création | amorçage, après les unités |
 | `flight.limit.defined` (définition) | accélération maximale, motif de création | amorçage |
 | `vessel.tank.filled` | vaisseau, quantité | amorçage, scénario |
 | `vessel.refuel.completed` | vaisseau, station, quantité | source |
@@ -138,8 +141,9 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | Code | Fait | Cas |
 | --- | --- | --- |
 | `flight_limit_exists`, `flight_bad_limit` | limite | seconde limite ; valeur nulle ou négative |
+| `flight_convention_exists`, `flight_unit_undefined`, `unknown_reason` | convention | seconde convention ; unité non définie ; motif absent ou de mauvais sens |
 | `flight_unknown_vessel` | tous, requêtes | vaisseau non immatriculé |
-| `flight_unit_undefined` | plein initial, plein | unité `fuel` non définie |
+| `flight_unit_undefined` | plein initial, plein | convention de vol non définie |
 | `unknown_reason` | plein initial, plein, programmation | motif absent du registre ou de mauvais sens |
 | `flight_tank_exists` | plein initial | réservoir déjà rempli au départ |
 | `flight_bad_quantity` | pleins | quantité négative (plein initial), nulle ou négative (plein), ou au-delà de la capacité |
@@ -190,7 +194,7 @@ S'ajoutent les simplifications du trajet (`specs/noyau/positions-orbitales.md`, 
 - **FL-I4** Un départ est suivi d'une arrivée ou d'une panne, jamais des deux, jamais deux fois.
 - **FL-I5** Mêmes faits, mêmes états, au rejeu complet comme depuis un instantané, y compris les faits écrits par le moteur.
 - **FL-I6** Une requête ne change ni l'état ni le FactLog.
-- **FL-I7** Aucune limite, masse, quantité ou station n'est écrite dans le code ; les identifiants des propriétés lues, l'unité `fuel` et les trois motifs sont une convention avec les données.
+- **FL-I7** Aucune limite, masse, quantité ou station n'est écrite dans le code, ni aucun identifiant du catalogue : l'unité, les trois motifs et les propriétés lues viennent de la convention de vol.
 - **FL-I8** Un monde sans plein ni limite de vol garde les empreintes de référence figées.
 
 ## 6. Critères d'acceptation
@@ -210,7 +214,7 @@ S'ajoutent les simplifications du trajet (`specs/noyau/positions-orbitales.md`, 
 | FL-T11 | FL-I6 | Après des milliers de requêtes, FactLog et instantané sont inchangés. | métamorphique |
 | FL-T12 | FL-I8 | Les empreintes de référence existantes sont inchangées. | porte |
 | FL-T13 | 3.1 | Le chargeur refuse un plein sans statut, négatif, décimal, d'un vaisseau inconnu, au-delà de la capacité, ou double. | négatif |
-| FL-T14 | FL-I7 | La garde des identifiants ne trouve dans le noyau, hors la convention, aucun identifiant de donnée. | négatif |
+| FL-T14 | FL-I7 | La garde des identifiants ne trouve dans le composant aucun identifiant de donnée, pas même ceux de la convention. | négatif |
 | FL-T15 | 3.4 | À réservoir vide, à quai ou à la dérive, la destination est programmée et rien ne bouge ; à quai, un plein ne fait pas partir. | exemple |
 
 ## 7. Scénarios d'acceptation
@@ -241,6 +245,7 @@ Le monde de référence n'a qu'une station rattachée : les scénarios créent l
 | à la dérive | `adrift` |
 | plein | `refuel` |
 | limite de vol | `flight limit` |
+| convention de vol | `flight convention` |
 
 ## 9. Sources
 

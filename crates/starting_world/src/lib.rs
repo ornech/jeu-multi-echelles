@@ -497,8 +497,6 @@ struct Settlement {
     class_draw: fleet::ClassDraw,
     flag: String,
     vessel_status: Status,
-    tank_unit: String,
-    tank_capacity: String,
     member_status: String,
     member_state: String,
 }
@@ -630,8 +628,6 @@ fn read_settlement(
         class_draw,
         flag: setting("pavillon")?,
         vessel_status: status(vessels)?,
-        tank_unit: setting("unite_du_plein")?,
-        tank_capacity: setting("capacite_du_plein")?,
         member_status: setting("statut_des_membres")?,
         member_state: setting("etat_des_membres")?,
     })
@@ -992,7 +988,8 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 .and_then(|n| places.establishments.iter().position(|o| &o.id == n)),
         })
         .collect();
-    let classes = catalogue::classes(&src.catalogue, &settlement.tank_capacity)?;
+    let (tank_unit, tank_capacity) = catalogue::tank(&src.catalogue)?;
+    let classes = catalogue::classes(&src.catalogue, &tank_capacity)?;
     let vessels = fleet::vessels(
         root,
         &fleets,
@@ -1046,7 +1043,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         }));
         rows.entry("plein_initial").or_default().push(json!({
             "vaisseau": vessel,
-            "unite": settlement.tank_unit,
+            "unite": tank_unit,
             "quantite": class.full_tank,
             "statut": settlement.vessel_status.status,
             "source": settlement.vessel_status.source,

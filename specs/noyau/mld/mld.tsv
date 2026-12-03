@@ -75,6 +75,18 @@ CONSOMMER	durée de période			association_attribute	False			CONSOMMER
 CONSOMMER	poids de privation			association_attribute	False			CONSOMMER		
 CONSOMMER	statut			association_attribute	False			CONSOMMER		
 CONSOMMER	source			association_attribute	False			CONSOMMER		
+CONVENTION_DE_VOL	id convention de vol	!		primary_key	True					
+CONVENTION_DE_VOL	unité			normal_attribute	False					
+CONVENTION_DE_VOL	motif initial			normal_attribute	False					
+CONVENTION_DE_VOL	motif de plein			normal_attribute	False					
+CONVENTION_DE_VOL	motif de combustion			normal_attribute	False					
+CONVENTION_DE_VOL	masse			normal_attribute	False					
+CONVENTION_DE_VOL	poussée			normal_attribute	False					
+CONVENTION_DE_VOL	vitesse d éjection			normal_attribute	False					
+CONVENTION_DE_VOL	capacité du réservoir			normal_attribute	False					
+CONVENTION_DE_VOL	capacité de caisson			normal_attribute	False					
+CONVENTION_DE_VOL	statut			normal_attribute	False					
+CONVENTION_DE_VOL	source			normal_attribute	False					
 CORPS	id corps	!		primary_key	True					
 CORPS	désignation			normal_attribute	False					
 CORPS	rayon d orbite			normal_attribute	False					

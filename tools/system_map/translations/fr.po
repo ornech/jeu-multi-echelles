@@ -624,6 +624,9 @@ msgstr "nature de détresse définie"
 msgid "fact.fact_type.defined"
 msgstr "type de fait défini"
 
+msgid "fact.flight.convention.defined"
+msgstr "convention de vol définie"
+
 msgid "fact.flight.limit.defined"
 msgstr "limite de vol définie"
 

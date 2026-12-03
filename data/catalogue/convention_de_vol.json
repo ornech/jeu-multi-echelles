@@ -1,0 +1,16 @@
+[
+  {
+    "id": "flight",
+    "unite": "fuel",
+    "motif_initial": "fuel.initial",
+    "motif_de_plein": "fuel.refuel",
+    "motif_de_combustion": "fuel.burn",
+    "masse": "mass",
+    "poussee": "thrust",
+    "vitesse_d_ejection": "exhaust_velocity",
+    "capacite_du_reservoir": "fuel_capacity",
+    "capacite_de_caisson": "container_capacity",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  }
+]

@@ -12,6 +12,22 @@ pub struct Catalogue {
     pub classes: Vec<String>,
     pub presets: Vec<String>,
     pub equipment: Vec<String>,
+    /// The flight convention (`convention_de_vol.json`): the unit of the tanks and the property
+    /// of their capacity.
+    pub flight: String,
+}
+
+/// The unit of the tanks and the property that gives their capacity, from the one flight
+/// convention of the catalogue.
+pub(crate) fn tank(catalogue: &Catalogue) -> Result<(String, String), LoadError> {
+    let rows = json(&catalogue.flight, "convention_de_vol")?;
+    match rows.as_array().map(Vec::as_slice) {
+        Some([row]) => Ok((
+            string(row, &["unite"], "convention_de_vol")?,
+            string(row, &["capacite_du_reservoir"], "convention_de_vol")?,
+        )),
+        _ => refuse("genesis.missing_field", "convention_de_vol"),
+    }
 }
 
 /// What the starting world needs to know of a class.

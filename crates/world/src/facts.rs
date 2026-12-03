@@ -619,6 +619,8 @@ fn facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(market::goods(src, &reason)?);
     // After the ledger reasons, one of which opens the accounts.
     facts.extend(credit::units(src, &reason)?);
+    // After the units, the ledger reasons and the properties the convention names.
+    facts.extend(flight::conventions(src, &reason)?);
     facts.extend(flight::limits(src, &reason)?);
     facts.extend(distress::natures(src, &reason)?);
     facts.extend(rescue::responses(src, &reason)?);

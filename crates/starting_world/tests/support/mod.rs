@@ -38,8 +38,18 @@ pub fn sources() -> Sources {
             classes: texts("vaisseaux"),
             presets: texts("prereglages"),
             equipment: texts("equipements"),
+            flight: fs::read_to_string(repo().join("data/catalogue/convention_de_vol.json"))
+                .expect("the flight convention"),
         },
     }
+}
+
+/// A column of the one flight convention of the catalogue.
+pub fn convention(column: &str) -> String {
+    let text = fs::read_to_string(repo().join("data/catalogue/convention_de_vol.json"))
+        .expect("the flight convention");
+    let rows: Vec<Value> = serde_json::from_str(&text).expect("JSON rows");
+    rows[0][column].as_str().expect("a text").to_string()
 }
 
 /// The JSON files of a catalogue directory, as the tests read them.

@@ -7,7 +7,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, EntityId, Fact, FactPayload, Flight, Market, ModuleSpec, OrbitalPoint, Owner,
+    Cargo, Credit, EntityId, Fact, FactPayload, Market, ModuleSpec, OrbitalPoint, Owner,
     Population, RegionState, Replay, SystemSpec, TickDuration, VesselState,
 };
 use serde::Serialize;
@@ -727,10 +727,11 @@ fn vessel_entry(
     let id = entity(vessel).expect("a registered vessel");
     let property = |name: &str| replay.vessel_property(id, name).ok();
     // The capacities are shown with what they bound.
+    let tank = replay.tank_capacity_property();
     let bounds = [
-        Flight::TANK_CAPACITY,
-        Cargo::CONTAINER_CAPACITY,
-        Cargo::CONTAINER_SLOTS,
+        tank,
+        Some(Cargo::CONTAINER_CAPACITY),
+        Some(Cargo::CONTAINER_SLOTS),
     ];
     VesselEntry {
         id: vessel,
@@ -739,12 +740,12 @@ fn vessel_entry(
         classe: registration.vessel_class.clone(),
         pavillon: registration.flag.clone(),
         proprietaire: declared.names.get(&registration.owner).cloned(),
-        capacite_reservoir: property(Flight::TANK_CAPACITY),
+        capacite_reservoir: tank.and_then(property),
         capacite_caisson: property(Cargo::CONTAINER_CAPACITY),
         caracteristiques: declared
             .properties
             .keys()
-            .filter(|name| !bounds.contains(&name.as_str()))
+            .filter(|name| !bounds.contains(&Some(name.as_str())))
             .filter_map(|name| {
                 property(name).map(|valeur| Characteristic {
                     propriete: name.clone(),

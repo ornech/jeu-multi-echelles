@@ -12,7 +12,7 @@ use std::path::Path;
 
 use serde_json::Value;
 use starting_world::{Rows, load};
-use support::{catalogue, data, replace_once, sources};
+use support::{catalogue, convention, data, replace_once, sources};
 
 fn rows() -> Rows {
     load(&sources(), 42).expect("the starting world loads")
@@ -82,8 +82,7 @@ struct Expected {
 }
 
 fn expected() -> Expected {
-    let settlement = data("peuplement.toml");
-    let capacity = text(table(&settlement, "vaisseaux"), "capacite_du_plein");
+    let capacity = convention("capacite_du_reservoir");
     let equipment: BTreeMap<String, Value> = catalogue("equipements")
         .into_iter()
         .map(|e| (e["id"].as_str().expect("an id").to_string(), e))
@@ -97,7 +96,7 @@ fn expected() -> Expected {
             .expect("systems")
             .iter()
             .map(|s| {
-                equipment[s["systeme"].as_str().expect("a system")]["proprietes"][capacity]
+                equipment[s["systeme"].as_str().expect("a system")]["proprietes"][capacity.as_str()]
                     .as_i64()
                     .unwrap_or(0)
                     * s["quantite"].as_i64().expect("a quantity")
@@ -356,8 +355,7 @@ fn the_capped_classes_are_capped_and_the_reserved_ones_kept_for_the_states() {
 fn every_vessel_has_the_preset_of_its_class_and_a_full_tank() {
     let rows = rows();
     let expected = expected();
-    let settlement = data("peuplement.toml");
-    let unit = text(table(&settlement, "vaisseaux"), "unite_du_plein");
+    let unit = convention("unite");
     let tanks: BTreeMap<i64, &Value> = rows["plein_initial"]
         .iter()
         .map(|p| (p["vaisseau"].as_i64().expect("a vessel"), p))

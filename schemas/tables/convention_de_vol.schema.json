@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "convention_de_vol",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "motif_initial": {
+      "type": "string",
+      "minLength": 1
+    },
+    "motif_de_plein": {
+      "type": "string",
+      "minLength": 1
+    },
+    "motif_de_combustion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "masse": {
+      "type": "string",
+      "minLength": 1
+    },
+    "poussee": {
+      "type": "string",
+      "minLength": 1
+    },
+    "vitesse_d_ejection": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capacite_du_reservoir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capacite_de_caisson": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "unite"
+    },
+    {
+      "kind": "required",
+      "column": "motif_initial"
+    },
+    {
+      "kind": "required",
+      "column": "motif_de_plein"
+    },
+    {
+      "kind": "required",
+      "column": "motif_de_combustion"
+    },
+    {
+      "kind": "required",
+      "column": "masse"
+    },
+    {
+      "kind": "required",
+      "column": "poussee"
+    },
+    {
+      "kind": "required",
+      "column": "vitesse_d_ejection"
+    },
+    {
+      "kind": "required",
+      "column": "capacite_du_reservoir"
+    },
+    {
+      "kind": "required",
+      "column": "capacite_de_caisson"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    }
+  ]
+}

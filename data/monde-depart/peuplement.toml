@@ -24,9 +24,8 @@ largeur_en_rangs = 1
 # docs/decisions/2026-12-03-lieux-et-classes-du-depart.md, point 12).
 [vaisseaux]
 pavillon = "libre"
-# Le plein : unité du catalogue (unite.json) et propriété d'équipement qui donne la capacité d'un réservoir.
-unite_du_plein = "fuel"
-capacite_du_plein = "fuel_capacity"
+# L'unité du plein et la propriété qui donne la capacité d'un réservoir viennent de la convention de vol du
+# catalogue (data/catalogue/convention_de_vol.json).
 # Statut et état des membres d'équipage créés à la genèse (valeurs de `personnage.statut` et `personnage.etat`).
 statut_des_membres = "actif"
 etat_des_membres = "valide"

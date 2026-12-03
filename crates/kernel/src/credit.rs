@@ -190,6 +190,11 @@ impl Credit {
         self.units.is_empty()
     }
 
+    /// Whether the catalogue defines `unit`.
+    pub(crate) fn has_unit(&self, unit: &str) -> bool {
+        self.units.contains_key(unit)
+    }
+
     /// Whether a unit definition not yet recorded is accepted.
     pub(crate) fn check_definition(&self, payload: &FactPayload) -> Result<(), CreditError> {
         let FactPayload::LedgerUnitDefined { unit, decimals, .. } = payload else {

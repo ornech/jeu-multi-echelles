@@ -679,6 +679,16 @@ impl Kernel {
                     .check_definition(&payload)
                     .map_err(DefinitionError::Flight)?;
             }
+            FactPayload::FlightConventionDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                let state = self.log.state();
+                state
+                    .flight
+                    .check_convention(&payload, &state.catalog, &state.credit)
+                    .map_err(DefinitionError::Flight)?;
+            }
             FactPayload::DistressNatureDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
@@ -1178,6 +1188,7 @@ impl Kernel {
             | FactPayload::PropertyDefined { .. }
             | FactPayload::LedgerUnitDefined { .. }
             | FactPayload::FlightLimitDefined { .. }
+            | FactPayload::FlightConventionDefined { .. }
             | FactPayload::DistressNatureDefined { .. }
             | FactPayload::RescueResponseDefined { .. }
             | FactPayload::CohortChildrenLeft { .. }

@@ -169,7 +169,7 @@ Définies dans `crates/kernel/tests/flight_steps/mod.rs`, avec les étapes de la
 
 | Étape | Faits créés ou lecture |
 | --- | --- |
-| `la limite de vol de A mm/s²` | motifs `fuel.initial`, `fuel.refuel`, `fuel.burn`, unité `fuel`, types de faits, puis `flight.limit.defined` |
+| `la limite de vol de A mm/s²` | motifs `fuel.initial`, `fuel.refuel`, `fuel.burn`, unité `fuel`, convention de vol, types de faits, puis `flight.limit.defined` |
 | `le réservoir de V rempli de Q kg` | `vessel.tank.filled`, accepté |
 | `la destination S est programmée pour V à A mm/s²` | `vessel.destination.programmed`, accepté (étant donné) ou accepté ou refusé (quand) |
 | `le plein de Q kg de V à S est enregistré` | `vessel.refuel.completed`, accepté (étant donné) ou accepté ou refusé (quand) |

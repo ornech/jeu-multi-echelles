@@ -161,6 +161,22 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         "limite_de_vol",
         &["acceleration_maximale", "statut", "source"],
     ),
+    (
+        "convention_de_vol",
+        &[
+            "unite",
+            "motif_initial",
+            "motif_de_plein",
+            "motif_de_combustion",
+            "masse",
+            "poussee",
+            "vitesse_d_ejection",
+            "capacite_du_reservoir",
+            "capacite_de_caisson",
+            "statut",
+            "source",
+        ],
+    ),
     ("classer", &[]),
     (
         "classe_de_vaisseau",

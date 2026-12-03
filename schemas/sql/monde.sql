@@ -222,6 +222,25 @@ create table monde."consommation_par_habitant" (
   check ("duree_de_periode" > 0)
 );
 
+create table monde."convention_de_vol" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "unite" text not null check (length("unite") > 0),
+  "motif_initial" text not null check (length("motif_initial") > 0),
+  "motif_de_plein" text not null check (length("motif_de_plein") > 0),
+  "motif_de_combustion" text not null check (length("motif_de_combustion") > 0),
+  "masse" text not null check (length("masse") > 0),
+  "poussee" text not null check (length("poussee") > 0),
+  "vitesse_d_ejection" text not null check (length("vitesse_d_ejection") > 0),
+  "capacite_du_reservoir" text not null check (length("capacite_du_reservoir") > 0),
+  "capacite_de_caisson" text not null check (length("capacite_de_caisson") > 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
 create table monde."corps" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),

@@ -37,6 +37,7 @@ pub(crate) fn flight_limit(world: &mut KernelWorld, max_acceleration: i64) {
             reason: common::reason(),
         },
     );
+    record(world, market_support::flight_convention(common::reason()));
     let tick = world.tick;
     world
         .kernel

@@ -695,13 +695,40 @@ fn fl_t09_each_refused_filling_or_refuel_changes_nothing() {
         ([Creation, Creation, Creation], 2),
     ] {
         let mut kernel = world_of(Setup { reasons, ..SETUP });
+        let len = kernel.fact_log().len();
+        assert_eq!(
+            kernel.record_world_fact(0, market_support::flight_convention(common::reason())),
+            Err(SubmitError::Definition(DefinitionError::Flight(
+                FlightError::UnknownReason
+            ))),
+            "reason {wrong}"
+        );
+        assert_eq!(kernel.fact_log().len(), len);
         register(&mut kernel, AUBE, B1, &[DRIVE]);
-        assert_refused(&mut kernel, 0, "unknown_reason", |k| match wrong {
+        assert_refused(&mut kernel, 0, "flight_unit_undefined", |k| match wrong {
             0 => fill(k, 0, AUBE, 1),
             1 => refuel(k, 0, AUBE, B1, 1),
             _ => program(k, 0, AUBE, P1, LIMIT),
         });
     }
+    // The convention is defined once, and only with a defined unit.
+    let mut kernel = world_of(SETUP);
+    assert_eq!(
+        kernel.record_world_fact(0, market_support::flight_convention(common::reason())),
+        Err(SubmitError::Definition(DefinitionError::Flight(
+            FlightError::ConventionExists
+        )))
+    );
+    let mut kernel = world_of(Setup {
+        fuel_unit: false,
+        ..SETUP
+    });
+    assert_eq!(
+        kernel.record_world_fact(0, market_support::flight_convention(common::reason())),
+        Err(SubmitError::Definition(DefinitionError::Flight(
+            FlightError::UnitUndefined
+        )))
+    );
 
     // Two tanks whose sum no integer holds.
     let mut kernel = world_of(Setup {
@@ -1054,10 +1081,10 @@ fn vm_t01_the_progress_agrees_with_the_position() {
     );
 }
 
-/// FL-T14 (FL-I7): the component names no data identifier beyond the convention, and no
-/// value of the world.
+/// FL-T14 (FL-I7): the component names no data identifier, not even those of its convention,
+/// which the catalogue gives it, and no value of the world.
 #[test]
-fn fl_t14_the_flight_names_no_data_beyond_the_convention() {
+fn fl_t14_the_flight_names_no_data_identifier() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut ids = Vec::new();
     for file in [
@@ -1065,6 +1092,7 @@ fn fl_t14_the_flight_names_no_data_beyond_the_convention() {
         "motif_comptable.json",
         "propriete.json",
         "limite_de_vol.json",
+        "convention_de_vol.json",
         "bien.json",
         "corps.json",
     ] {
@@ -1088,7 +1116,6 @@ fn fl_t14_the_flight_names_no_data_beyond_the_convention() {
     for name in FLIGHT_CONVENTION {
         assert!(ids.iter().any(|id| id == name), "{name} is not in the data");
     }
-    ids.retain(|id| !FLIGHT_CONVENTION.contains(&id.as_str()));
     let source = std::fs::read_to_string(root.join("src/flight.rs")).expect("readable source");
     let mut literals = 0;
     for line in source.lines() {

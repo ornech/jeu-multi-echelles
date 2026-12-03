@@ -12,6 +12,7 @@ use serde::Serialize;
 use crate::cargo::{Cargo, CargoError};
 use crate::catalog::Catalog;
 use crate::creation::{DockError, Entities, EntityKind};
+use crate::credit::Credit;
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::ledger::{Ledger, LedgerDirection, LedgerRegistry};
 use crate::market::{ComponentFact, as_pairs};
@@ -45,18 +46,20 @@ const DOCKING_VERSION: u32 = 2;
 const NO_FREE_DOCK: i64 = 1;
 const CLASS_NOT_DOCKABLE: i64 = 2;
 
-/// The unit of the tanks, the reasons that move fuel and the properties read on a vessel: a
-/// convention between the data and the code, the only data identifiers the component names
-/// (FL-I7).
-const UNIT: &str = "fuel";
-const INITIAL_REASON: &str = "fuel.initial";
-const REFUEL_REASON: &str = "fuel.refuel";
-const BURN_REASON: &str = "fuel.burn";
-const MASS: &str = "mass";
-const THRUST: &str = "thrust";
-const EXHAUST_VELOCITY: &str = "exhaust_velocity";
-const FUEL_CAPACITY: &str = "fuel_capacity";
-const CONTAINER_CAPACITY: &str = "container_capacity";
+/// The unit of the tanks, the reasons that move fuel and the properties read on a vessel, as
+/// the catalogue names them (`flight.convention.defined`): the component names none (FL-I7).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct FlightConvention {
+    unit: String,
+    initial_reason: String,
+    refuel_reason: String,
+    burn_reason: String,
+    mass: String,
+    thrust: String,
+    exhaust_velocity: String,
+    tank_capacity: String,
+    container_capacity: String,
+}
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 /// Fraction bits of the exponential.
@@ -70,6 +73,8 @@ const LN_2: u128 = 3_196_577_161_300_663_915;
 pub enum FlightError {
     LimitExists,
     BadLimit,
+    /// The catalogue already defines the convention of the flight.
+    ConventionExists,
     UnknownVessel,
     UnitUndefined,
     UnknownReason,
@@ -107,6 +112,7 @@ impl FlightError {
         match self {
             Self::LimitExists => "flight_limit_exists",
             Self::BadLimit => "flight_bad_limit",
+            Self::ConventionExists => "flight_convention_exists",
             Self::UnknownVessel => "flight_unknown_vessel",
             Self::UnitUndefined => "flight_unit_undefined",
             Self::UnknownReason => "unknown_reason",
@@ -279,7 +285,9 @@ pub(crate) struct Around<'a> {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Flight {
     max_acceleration_mm_s2: Option<i64>,
-    /// `None` until the unit of the tanks is defined.
+    /// `None` until the convention of the flight is defined.
+    convention: Option<FlightConvention>,
+    /// `None` until the convention, hence the unit of the tanks, is defined.
     ledger: Option<Ledger>,
     /// Vessels whose tank was filled at the start.
     filled: BTreeSet<EntityId>,
@@ -326,11 +334,6 @@ fn integer(id: EntityId) -> i64 {
 }
 
 impl Flight {
-    /// The unit of the tanks, which the data must define.
-    pub const TANK_UNIT: &str = UNIT;
-    /// The property that bounds the tanks, by a convention between the data and the code.
-    pub const TANK_CAPACITY: &str = FUEL_CAPACITY;
-
     /// The filling of a tank at the start of the world, to submit as a source fact.
     pub fn tank_filling(vessel: i64, quantity: i64) -> FactPayload {
         let fields = [("vessel_id", vessel), ("quantity", quantity)];
@@ -444,7 +447,56 @@ impl Flight {
     /// A world without flight limit nor fuel unit holds nothing to hash: its snapshot does
     /// not change (FL-I8).
     pub(crate) fn is_unused(&self) -> bool {
-        self.max_acceleration_mm_s2.is_none() && self.ledger.is_none()
+        self.max_acceleration_mm_s2.is_none() && self.convention.is_none()
+    }
+
+    /// Whether a flight convention not yet recorded is accepted: its unit and its reasons, with
+    /// their direction, are defined. A property it names and the catalogue lacks is refused
+    /// where a vessel is read.
+    pub(crate) fn check_convention(
+        &self,
+        payload: &FactPayload,
+        catalog: &Catalog,
+        credit: &Credit,
+    ) -> Result<(), FlightError> {
+        let FactPayload::FlightConventionDefined {
+            unit,
+            initial_reason,
+            refuel_reason,
+            burn_reason,
+            ..
+        } = payload
+        else {
+            return Ok(());
+        };
+        if self.convention.is_some() {
+            return Err(FlightError::ConventionExists);
+        }
+        if !credit.has_unit(unit) {
+            return Err(FlightError::UnitUndefined);
+        }
+        let reasons = [
+            (initial_reason, LedgerDirection::Creation),
+            (refuel_reason, LedgerDirection::Creation),
+            (burn_reason, LedgerDirection::Destruction),
+        ];
+        if reasons
+            .iter()
+            .any(|(reason, direction)| catalog.ledger_direction(reason) != Some(*direction))
+        {
+            return Err(FlightError::UnknownReason);
+        }
+        Ok(())
+    }
+
+    /// The identifiers the component reads, once the convention is defined.
+    fn names(&self) -> Result<&FlightConvention, FlightError> {
+        self.convention.as_ref().ok_or(FlightError::UnitUndefined)
+    }
+
+    /// The property that bounds the tanks, once the convention is defined.
+    pub(crate) fn tank_capacity_property(&self) -> Option<&str> {
+        self.convention.as_ref().map(|c| c.tank_capacity.as_str())
     }
 
     /// Whether a flight limit not yet recorded is accepted.
@@ -565,7 +617,7 @@ impl Flight {
     }
 
     fn check_filling(&self, fact: &DeclaredFact, around: &Around) -> Result<(), FlightError> {
-        let vessel = self.filled_vessel(fact, around, INITIAL_REASON)?;
+        let vessel = self.filled_vessel(fact, around, &self.names()?.initial_reason)?;
         if self.filled.contains(&vessel) {
             return Err(FlightError::TankExists);
         }
@@ -574,7 +626,7 @@ impl Flight {
     }
 
     fn check_refuel(&self, fact: &DeclaredFact, around: &Around) -> Result<(), FlightError> {
-        let vessel = self.filled_vessel(fact, around, REFUEL_REASON)?;
+        let vessel = self.filled_vessel(fact, around, &self.names()?.refuel_reason)?;
         let berth = around.entities.moored_at(vessel);
         if berth.is_none() || berth != entity(field(fact, "station")?) {
             return Err(FlightError::NotMooredHere);
@@ -591,7 +643,8 @@ impl Flight {
         least: i64,
         around: &Around,
     ) -> Result<(), FlightError> {
-        let capacity = around.cargo.vessel_property(vessel, FUEL_CAPACITY)?;
+        let names = self.names()?;
+        let capacity = around.cargo.vessel_property(vessel, &names.tank_capacity)?;
         if quantity < least || quantity > capacity - self.tank(vessel) {
             return Err(FlightError::BadQuantity);
         }
@@ -599,7 +652,7 @@ impl Flight {
         let total = self
             .ledger
             .as_ref()
-            .and_then(|ledger| ledger.total(UNIT).ok())
+            .and_then(|ledger| ledger.total(&names.unit).ok())
             .unwrap_or(0)
             .checked_add(u128::from(quantity.unsigned_abs()));
         match total {
@@ -617,9 +670,10 @@ impl Flight {
         around: &Around,
     ) -> Result<(i64, i64), FlightError> {
         let cargo = around.cargo;
-        let dry_mass = cargo.vessel_property(vessel, MASS)?;
-        let capacity_unit = cargo.property_unit(CONTAINER_CAPACITY);
-        if capacity_unit.is_some() && capacity_unit != cargo.property_unit(MASS) {
+        let names = self.names()?;
+        let dry_mass = cargo.vessel_property(vessel, &names.mass)?;
+        let capacity_unit = cargo.property_unit(&names.container_capacity);
+        if capacity_unit.is_some() && capacity_unit != cargo.property_unit(&names.mass) {
             return Err(FlightError::UnitMismatch);
         }
         let mass = dry_mass
@@ -627,7 +681,7 @@ impl Flight {
             .and_then(|mass| mass.checked_add(self.tank(vessel)))
             .and_then(|mass| mass.checked_add(besides))
             .ok_or(FlightError::Overflow)?;
-        let thrust = cargo.vessel_property(vessel, THRUST)?;
+        let thrust = cargo.vessel_property(vessel, &names.thrust)?;
         // Thrust in newtons over mass in kilograms, in mm/s^2, rounded down.
         let pushed = (i128::from(thrust) * 1_000)
             .checked_div(i128::from(mass))
@@ -650,7 +704,9 @@ impl Flight {
 
     /// What the tank of a vessel can still receive.
     pub(crate) fn room(&self, vessel: EntityId, around: &Around) -> Result<i64, FlightError> {
-        let capacity = around.cargo.vessel_property(vessel, FUEL_CAPACITY)?;
+        let capacity = around
+            .cargo
+            .vessel_property(vessel, &self.names()?.tank_capacity)?;
         Ok(capacity - self.tank(vessel))
     }
 
@@ -664,7 +720,9 @@ impl Flight {
         cause: &str,
     ) -> Result<Option<Trip>, FlightError> {
         let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
-        if around.catalog.ledger_direction(BURN_REASON) != Some(LedgerDirection::Destruction) {
+        if around.catalog.ledger_direction(&self.names()?.burn_reason)
+            != Some(LedgerDirection::Destruction)
+        {
             return Err(FlightError::UnknownReason);
         }
         let berth = match self.courses.get(&vessel) {
@@ -734,7 +792,9 @@ impl Flight {
         Ok(Burn {
             mass,
             acceleration_mm_s2: acceleration,
-            exhaust_m_s: around.cargo.vessel_property(vessel, EXHAUST_VELOCITY)?,
+            exhaust_m_s: around
+                .cargo
+                .vessel_property(vessel, &self.names()?.exhaust_velocity)?,
         })
     }
 
@@ -747,7 +807,9 @@ impl Flight {
         cause: &str,
     ) -> Result<Trip, FlightError> {
         let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
-        if around.catalog.ledger_direction(BURN_REASON) != Some(LedgerDirection::Destruction) {
+        if around.catalog.ledger_direction(&self.names()?.burn_reason)
+            != Some(LedgerDirection::Destruction)
+        {
             return Err(FlightError::UnknownReason);
         }
         let origin = self.origin(vessel, around).ok_or(FlightError::NotMoored)?;
@@ -856,7 +918,9 @@ impl Flight {
         cause: &str,
     ) -> Result<Trip, FlightError> {
         let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
-        if around.catalog.ledger_direction(BURN_REASON) != Some(LedgerDirection::Destruction) {
+        if around.catalog.ledger_direction(&self.names()?.burn_reason)
+            != Some(LedgerDirection::Destruction)
+        {
             return Err(FlightError::UnknownReason);
         }
         let fuel = self.tank(vessel);
@@ -967,12 +1031,36 @@ impl Flight {
             FactPayload::FlightLimitDefined {
                 max_acceleration, ..
             } => self.max_acceleration_mm_s2 = Some(*max_acceleration),
-            FactPayload::LedgerUnitDefined { unit, .. } if unit == UNIT => {
-                let registry = [INITIAL_REASON, REFUEL_REASON, BURN_REASON]
+            FactPayload::FlightConventionDefined {
+                unit,
+                initial_reason,
+                refuel_reason,
+                burn_reason,
+                mass_property,
+                thrust_property,
+                exhaust_velocity_property,
+                tank_capacity_property,
+                container_capacity_property,
+                ..
+            } => {
+                let registry = [initial_reason, refuel_reason, burn_reason]
                     .into_iter()
-                    .fold(LedgerRegistry::new(), LedgerRegistry::with_reason);
+                    .fold(LedgerRegistry::new(), |registry, reason| {
+                        registry.with_reason(reason)
+                    });
                 // A granularity of 1 is never refused.
-                self.ledger = registry.with_unit(UNIT, 1).ok().map(Ledger::new);
+                self.ledger = registry.with_unit(unit, 1).ok().map(Ledger::new);
+                self.convention = Some(FlightConvention {
+                    unit: unit.clone(),
+                    initial_reason: initial_reason.clone(),
+                    refuel_reason: refuel_reason.clone(),
+                    burn_reason: burn_reason.clone(),
+                    mass: mass_property.clone(),
+                    thrust: thrust_property.clone(),
+                    exhaust_velocity: exhaust_velocity_property.clone(),
+                    tank_capacity: tank_capacity_property.clone(),
+                    container_capacity: container_capacity_property.clone(),
+                });
             }
             FactPayload::Declared(declared)
                 if declared.fact.version == VERSION || Self::is_current_docking(&declared.fact) =>
@@ -1010,9 +1098,9 @@ impl Flight {
         match declared.fact.name.as_str() {
             TANK_FILLED => {
                 self.filled.insert(vessel);
-                self.create(vessel, read("quantity")?, INITIAL_REASON);
+                self.create(vessel, read("quantity")?, |c| &c.initial_reason);
             }
-            REFUEL_COMPLETED => self.create(vessel, read("quantity")?, REFUEL_REASON),
+            REFUEL_COMPLETED => self.create(vessel, read("quantity")?, |c| &c.refuel_reason),
             DESTINATION_PROGRAMMED => {
                 let trip = self.plan(declared, around, tick, fact.id()).ok()?;
                 let destination = read("destination").and_then(entity)?;
@@ -1056,9 +1144,10 @@ impl Flight {
             }
             FUEL_TRANSFERRED => {
                 let (_, receiver, quantity) = self.check_transfer(declared, around).ok()?;
+                let unit = &self.convention.as_ref()?.unit;
                 self.ledger
                     .as_mut()?
-                    .transfer(UNIT, vessel, receiver, quantity.unsigned_abs())
+                    .transfer(unit, vessel, receiver, quantity.unsigned_abs())
                     .expect("only accepted facts are recorded");
             }
             TOW_PROGRAMMED => {
@@ -1169,34 +1258,39 @@ impl Flight {
         self.courses.insert(vessel, Course::Adrift(drift));
     }
 
-    fn create(&mut self, vessel: EntityId, quantity: i64, reason: &str) {
+    fn create(
+        &mut self,
+        vessel: EntityId,
+        quantity: i64,
+        reason: fn(&FlightConvention) -> &String,
+    ) {
         let quantity = quantity.unsigned_abs();
-        if let Some(ledger) = self.ledger.as_mut()
+        if let (Some(ledger), Some(names)) = (self.ledger.as_mut(), self.convention.as_ref())
             && quantity > 0
         {
             ledger
-                .create(UNIT, vessel, quantity, reason)
+                .create(&names.unit, vessel, quantity, reason(names))
                 .expect("only accepted facts are recorded");
         }
     }
 
     fn destroy(&mut self, vessel: EntityId, quantity: i64) {
         let quantity = quantity.unsigned_abs();
-        if let Some(ledger) = self.ledger.as_mut()
+        if let (Some(ledger), Some(names)) = (self.ledger.as_mut(), self.convention.as_ref())
             && quantity > 0
         {
             ledger
-                .destroy(UNIT, vessel, quantity, BURN_REASON)
+                .destroy(&names.unit, vessel, quantity, &names.burn_reason)
                 .expect("a flight burns no more than its tank");
         }
     }
 
     /// What the tank holds according to the recorded facts.
     fn tank(&self, vessel: EntityId) -> i64 {
-        let held = self
-            .ledger
-            .as_ref()
-            .map_or(0, |ledger| ledger.balance(UNIT, vessel));
+        let held = match (self.ledger.as_ref(), self.convention.as_ref()) {
+            (Some(ledger), Some(names)) => ledger.balance(&names.unit, vessel),
+            _ => 0,
+        };
         // No tank exceeds the sum of the fillings, which fits.
         i64::try_from(held).unwrap_or(i64::MAX)
     }

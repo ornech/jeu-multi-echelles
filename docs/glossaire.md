@@ -740,6 +740,7 @@ Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée
 | plein (ajout de carburant à un réservoir) | `refuel` |
 | plein initial (carburant d'un réservoir au départ du monde) | `tank filling` |
 | limite de vol (accélération maximale d'un vaisseau) | `flight limit` |
+| convention de vol (identifiants du catalogue que lit le vol : unité, motifs, propriétés) | `flight convention`, `FlightConvention` |
 
 ## Appels de détresse
 

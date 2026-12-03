@@ -116,6 +116,34 @@ pub const FLIGHT_CONVENTION: [&str; 9] = [
     "container_capacity",
 ];
 
+/// The flight convention of the test worlds, which names the identifiers of
+/// [`FLIGHT_CONVENTION`]; the unit and the three reasons must be defined before it.
+pub fn flight_convention(reason: String) -> FactPayload {
+    let [
+        unit,
+        initial_reason,
+        refuel_reason,
+        burn_reason,
+        mass,
+        thrust,
+        exhaust_velocity,
+        tank_capacity,
+        container_capacity,
+    ] = FLIGHT_CONVENTION.map(String::from);
+    FactPayload::FlightConventionDefined {
+        unit,
+        initial_reason,
+        refuel_reason,
+        burn_reason,
+        mass_property: mass,
+        thrust_property: thrust,
+        exhaust_velocity_property: exhaust_velocity,
+        tank_capacity_property: tank_capacity,
+        container_capacity_property: container_capacity,
+        reason,
+    }
+}
+
 fn fact_type(name: &str) -> FactTypeDefinition {
     versioned_type(name, 1)
 }

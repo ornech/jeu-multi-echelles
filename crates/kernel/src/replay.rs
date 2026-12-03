@@ -54,6 +54,11 @@ impl Replay {
         self.0.cargo.vessel_property(vessel, property)
     }
 
+    /// Query: the property that bounds the tanks, as the flight convention names it.
+    pub fn tank_capacity_property(&self) -> Option<&str> {
+        self.0.flight.tank_capacity_property()
+    }
+
     /// Query: a declared cargo container.
     pub fn cargo_container(&self, container: EntityId) -> Option<&CargoContainer> {
         self.0.cargo.container(container)

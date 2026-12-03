@@ -582,6 +582,20 @@ pub enum FactPayload {
         max_acceleration: i64,
         reason: String,
     },
+    /// `flight.convention.defined` v1: the identifiers of the catalogue the flight component
+    /// reads, so that none is written in the code.
+    FlightConventionDefined {
+        unit: String,
+        initial_reason: String,
+        refuel_reason: String,
+        burn_reason: String,
+        mass_property: String,
+        thrust_property: String,
+        exhaust_velocity_property: String,
+        tank_capacity_property: String,
+        container_capacity_property: String,
+        reason: String,
+    },
     /// `distress.nature.defined` v1: `code` is what distress facts carry.
     DistressNatureDefined {
         nature: String,
@@ -1080,6 +1094,19 @@ enum FactPayloadByType {
         max_acceleration: i64,
         reason: String,
     },
+    #[serde(rename = "flight.convention.defined")]
+    FlightConventionDefined {
+        unit: String,
+        initial_reason: String,
+        refuel_reason: String,
+        burn_reason: String,
+        mass_property: String,
+        thrust_property: String,
+        exhaust_velocity_property: String,
+        tank_capacity_property: String,
+        container_capacity_property: String,
+        reason: String,
+    },
     #[serde(rename = "distress.nature.defined")]
     DistressNatureDefined {
         nature: String,
@@ -1325,6 +1352,7 @@ impl FactPayload {
             FactPayload::PropertyDefined { .. } => "catalog.property.defined",
             FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
             FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
+            FactPayload::FlightConventionDefined { .. } => "flight.convention.defined",
             FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
             FactPayload::RescueResponseDefined { .. } => "rescue.response.defined",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
@@ -1421,6 +1449,7 @@ impl FactPayload {
             | FactPayload::PropertyDefined { reason, .. }
             | FactPayload::LedgerUnitDefined { reason, .. }
             | FactPayload::FlightLimitDefined { reason, .. }
+            | FactPayload::FlightConventionDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
             | FactPayload::RescueResponseDefined { reason, .. } => Some(reason),
             _ => None,
@@ -1465,6 +1494,7 @@ impl FactPayload {
                 | FactPayload::PropertyDefined { .. }
                 | FactPayload::LedgerUnitDefined { .. }
                 | FactPayload::FlightLimitDefined { .. }
+                | FactPayload::FlightConventionDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }
                 | FactPayload::RescueResponseDefined { .. }
         )
