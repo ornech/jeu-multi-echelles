@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "convention_de_cargaison",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "places_de_caissons": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capacite_de_caisson": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "places_de_caissons"
+    },
+    {
+      "kind": "required",
+      "column": "capacite_de_caisson"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    }
+  ]
+}

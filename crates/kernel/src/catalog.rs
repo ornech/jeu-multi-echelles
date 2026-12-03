@@ -20,6 +20,7 @@ use crate::fact::{ClaimableType, DeckPlan, FactPayload, ProtocolLine, Screen, Sy
 use crate::fact_log::FactLogError;
 use crate::flight::FlightError;
 use crate::ledger::{LedgerDirection, LedgerRegistry};
+use crate::population::PopulationError;
 use crate::rescue::RescueError;
 use crate::space::SpaceError;
 
@@ -87,8 +88,10 @@ pub enum DefinitionError {
     Cargo(CargoError),
     /// A unit definition was refused.
     Credit(CreditError),
-    /// A flight limit was refused.
+    /// A flight limit or the flight convention was refused.
     Flight(FlightError),
+    /// The population convention was refused.
+    Population(PopulationError),
     /// A distress nature was refused.
     Distress(DistressError),
     /// A response to a distress nature was refused.

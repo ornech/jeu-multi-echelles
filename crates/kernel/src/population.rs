@@ -38,12 +38,13 @@ const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 /// A child consumes a share of an adult: needs are counted in thousandths of a resident.
 const MOUTHS: i128 = RESIDENTS * PER_MILLE;
 
-/// Ledger reason under which a declared headcount is created.
-const INITIAL_REASON: &str = "population.initial";
-
 /// Why the population refused a fact.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PopulationError {
+    /// The catalogue already defines the convention of the population.
+    ConventionExists,
+    /// No convention names the reason of a declared headcount.
+    ConventionMissing,
     OrganizationExists,
     UnknownOrganization,
     AuthorityExists,
@@ -85,6 +86,8 @@ impl PopulationError {
     /// Error code of the specifications of the cohorts, the departures and the demography.
     pub fn code(self) -> &'static str {
         match self {
+            Self::ConventionExists => "population_convention_exists",
+            Self::ConventionMissing => "population_convention_missing",
             Self::OrganizationExists => "organization_exists",
             Self::UnknownOrganization => "organization_unknown",
             Self::AuthorityExists => "place_authority_exists",
@@ -223,6 +226,10 @@ pub struct Population {
     demographies: BTreeMap<i64, Demography>,
     /// The cohorts whose children were declared.
     declared_children: BTreeSet<EntityId>,
+    /// Ledger reason under which a declared headcount is created, as the catalogue names it
+    /// (`population.convention.defined`); `None` until then.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    initial_reason: Option<String>,
     #[serde(serialize_with = "as_pairs")]
     carried: BTreeMap<EntityId, Carried>,
     #[serde(serialize_with = "as_pairs")]
@@ -891,7 +898,7 @@ impl Population {
                 if !self.demographies.contains_key(&declared.category) {
                     return Err(PopulationError::MissingDemography);
                 }
-                around.ledger_reason(INITIAL_REASON, LedgerDirection::Creation)?;
+                self.initial_reason(around)?;
             }
             FactPayload::CohortDeclared {
                 cohort,
@@ -920,7 +927,7 @@ impl Population {
                 for (consumption, good) in self.consumed_by(*category) {
                     around.line(*station, good, consumption.period_ms)?;
                 }
-                around.ledger_reason(INITIAL_REASON, LedgerDirection::Creation)?;
+                self.initial_reason(around)?;
             }
             FactPayload::CohortMembersMoved { from, to, count } => {
                 let leaving = self.headcount_of(*from)?;
@@ -1069,9 +1076,37 @@ impl Population {
         part.demands_fit().is_ok() && part.departures_whole().is_ok()
     }
 
+    /// Whether a population convention not yet recorded is accepted: its reason is a defined
+    /// creation reason.
+    pub(crate) fn check_convention(
+        &self,
+        payload: &FactPayload,
+        catalog: &Catalog,
+    ) -> Result<(), PopulationError> {
+        let FactPayload::PopulationConventionDefined { initial_reason, .. } = payload else {
+            return Ok(());
+        };
+        if self.initial_reason.is_some() {
+            return Err(PopulationError::ConventionExists);
+        }
+        known(catalog.ledger_direction(initial_reason) == Some(LedgerDirection::Creation))
+    }
+
+    /// The reason of a declared headcount: named by the convention, defined as a creation.
+    fn initial_reason(&self, around: &Surroundings) -> Result<(), PopulationError> {
+        let reason = self
+            .initial_reason
+            .as_deref()
+            .ok_or(PopulationError::ConventionMissing)?;
+        around.ledger_reason(reason, LedgerDirection::Creation)
+    }
+
     /// Applies an accepted fact.
     fn record(&mut self, payload: &FactPayload) -> Result<(), PopulationError> {
         match payload {
+            FactPayload::PopulationConventionDefined { initial_reason, .. } => {
+                self.initial_reason = Some(initial_reason.clone());
+            }
             FactPayload::OrganizationDeclared {
                 organization,
                 name,

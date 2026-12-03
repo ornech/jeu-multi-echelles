@@ -94,7 +94,7 @@ Tous en version 1, de nature `world` ; la définition porte aussi le motif de cr
 
 - `categorie_de_population.json` reçoit les colonnes facultatives `taux_de_naissance`, `taux_de_mort`, `annees_d_enfance`, `consommation_d_un_enfant`, `seuil_de_crise_des_naissances`, `part_rattrapable`, `rythme_de_rattrapage`, `motif_de_naissance`, `motif_de_mort` : toutes les neuf, ou aucune ;
 - `cohorte.json` reçoit la colonne facultative `enfants` ;
-- motifs `population.birth` (création) et `population.death` (destruction) au registre ; les enfants déclarés sont créés au motif `population.initial` ;
+- motifs `population.birth` (création) et `population.death` (destruction) au registre ; les enfants déclarés sont créés au motif de la convention de population (`population.initial`, `specs/noyau/cohortes.md`) ;
 - vue `specs/noyau/mcd/10-population.mcd` : ces attributs facultatifs sur CATÉGORIE_DE_POPULATION et COHORTE, associations facultatives vers MOTIF_COMPTABLE ;
 - la règle `cohort_demography` version 1 entre dans les règles actives.
 

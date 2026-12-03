@@ -71,6 +71,14 @@ pub(crate) fn define_properties(world: &mut KernelWorld, rows: &[Vec<String>]) {
             },
         );
     }
+    // The catalogue names the properties of a hold once both are defined, as the data does.
+    let defined = |name: &str| rows.iter().skip(1).any(|row| row[0] == name);
+    if market_support::CARGO_CONVENTION
+        .iter()
+        .all(|name| defined(name))
+    {
+        record(world, market_support::cargo_convention(common::reason()));
+    }
 }
 
 /// A model of the test catalogue keeps its definition; another one is defined here with the

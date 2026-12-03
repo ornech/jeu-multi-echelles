@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 
 use cargo_support::*;
 use kernel::{
-    AdmissionCause, EntityId, FactPayload, Kernel, LedgerDirection, SubmitError, TypeRef,
-    philox4x64_10,
+    AdmissionCause, DefinitionError, EntityId, FactPayload, Kernel, LedgerDirection, SubmitError,
+    TypeRef, philox4x64_10,
 };
 use market_support::{TICK_MS, fields, inject};
 
@@ -78,7 +78,11 @@ fn bare_world() -> Kernel {
 
 fn credit_world() -> Kernel {
     let mut kernel = bare_world();
-    accept(&mut kernel, vec![motive(LedgerDirection::Creation), unit()]);
+    let convention = market_support::credit_convention(common::reason());
+    accept(
+        &mut kernel,
+        vec![motive(LedgerDirection::Creation), unit(), convention],
+    );
     kernel
 }
 
@@ -215,7 +219,9 @@ fn assert_refused(
     let log = kernel.fact_log().clone();
     let before = kernel.clone().snapshot(1).expect("taken").state_hash();
     let found = match attempt(kernel).expect_err("refused") {
-        SubmitError::Credit(error) => error.code(),
+        SubmitError::Credit(error) | SubmitError::Definition(DefinitionError::Credit(error)) => {
+            error.code()
+        }
         other => panic!("{code}: {other:?}"),
     };
     assert_eq!(found, code);
@@ -236,8 +242,19 @@ fn pd_t03_each_refusal_changes_nothing() {
         bill(k, 1, CHARACTER, STATION, 1)
     });
     accept(&mut kernel, vec![unit()]);
-    assert_refused(&mut kernel, "unknown_reason", |k| open(k, 1, CHARACTER, 1));
-    accept(&mut kernel, vec![motive(LedgerDirection::Creation)]);
+    // No convention names the unit of the accounts yet; it needs a defined opening reason.
+    assert_refused(&mut kernel, "credit_unit_undefined", |k| {
+        open(k, 1, CHARACTER, 1)
+    });
+    assert_refused(&mut kernel, "unknown_reason", |k| {
+        let convention = market_support::credit_convention(common::reason());
+        k.record_world_fact(1, convention).map(drop)
+    });
+    let convention = market_support::credit_convention(common::reason());
+    accept(
+        &mut kernel,
+        vec![motive(LedgerDirection::Creation), convention],
+    );
     // A station, an entity that is no owner, an unknown entity.
     for unknown in [STATION, 9_999, -1] {
         assert_refused(&mut kernel, "credit_unknown_owner", |k| {

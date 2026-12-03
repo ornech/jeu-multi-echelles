@@ -727,6 +727,53 @@ fn facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts_of(src, false)
 }
 
+/// The conventions of the credit, the cargo and the population: by catalogue table, its fact
+/// type and the fields of the fact, by column.
+/// A catalogue table, the fact type it gives and the field of each column.
+type Convention = (
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
+
+const CONVENTIONS: [Convention; 3] = [
+    (
+        "convention_de_credit",
+        "credit.convention.defined",
+        &[("unite", "unit"), ("motif_d_ouverture", "opening_reason")],
+    ),
+    (
+        "convention_de_cargaison",
+        "cargo.convention.defined",
+        &[
+            ("places_de_caissons", "slots_property"),
+            ("capacite_de_caisson", "capacity_property"),
+        ],
+    ),
+    (
+        "convention_de_population",
+        "population.convention.defined",
+        &[("motif_initial", "initial_reason")],
+    ),
+];
+
+/// The conventions of the catalogue, by table then in file order: the kernel accepts one of
+/// each.
+fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
+    let mut out = Vec::new();
+    for (table, fact_type, columns) in CONVENTIONS {
+        for r in each(&src.catalogue, table) {
+            let mut fields = serde_json::Map::new();
+            for (column, field) in columns {
+                fields.insert((*field).to_string(), json!(r.text(column)?));
+            }
+            fields.insert("reason".to_string(), json!(reason));
+            out.push(typed(fact_type, fields.into())?);
+        }
+    }
+    Ok(out)
+}
+
 fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     // The reason of the genesis facts is the first one the catalogue marks as
     // admitted at genesis (never chosen by its name).
@@ -742,6 +789,8 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(market::goods(src, &reason)?);
     // After the ledger reasons, one of which opens the accounts.
     facts.extend(credit::units(src, &reason)?);
+    // After the units, the ledger reasons and the properties the conventions name.
+    facts.extend(conventions(src, &reason)?);
     // After the units, the ledger reasons and the properties the convention names.
     facts.extend(flight::conventions(src, &reason)?);
     facts.extend(flight::limits(src, &reason)?);

@@ -11,8 +11,10 @@
 %  - un caisson partage l'espace d'identifiants des entités ; sa soute est un module installé dont le module déclare
 %    container_capacity ; le nombre de caissons est fixé par la classe du vaisseau ;
 %  - le contenu d'un caisson n'est pas une donnée de départ : tout caisson commence vide.
+%  - la convention de cargaison nomme la propriété de classe qui donne le nombre de caissons et la propriété de module qui donne la capacité d'un caisson ; une seule pour un monde ; le noyau refuse une propriété non définie (demande de JF du 2026-12-03).
 
 PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
+CONVENTION_DE_CARGAISON: id convention de cargaison, places de caissons, capacité de caisson, statut, source
 
 CAISSON: id caisson
 RANGER, 11 CAISSON, 0N MODULE_INSTALLÉ

@@ -22,10 +22,14 @@ pub(crate) const CONTAINER_LOADED: &str = "cargo.container.loaded";
 pub(crate) const CONTAINER_UNLOADED: &str = "cargo.container.unloaded";
 const VERSION: u32 = 1;
 
-/// The two properties that bound a hold: a convention between the data and the code, the only
-/// data identifiers the component names (CG-I8). Without them no component is a hold.
-const SLOTS: &str = "container_slots";
-const CAPACITY: &str = "container_capacity";
+/// The two properties that bound a hold, as the catalogue names them
+/// (`cargo.convention.defined`): the component names none (CG-I8). Without them no component
+/// is a hold.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct CargoConvention {
+    slots: String,
+    capacity: String,
+}
 
 /// How the property of a whole is deduced from those of its parts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +45,8 @@ pub enum Aggregation {
 pub enum CargoError {
     PropertyExists,
     UnknownProperty,
+    /// The catalogue already defines the convention of the cargo.
+    ConventionExists,
     UnknownModel,
     ValueExists,
     BadValue,
@@ -70,6 +76,7 @@ impl CargoError {
     pub fn code(self) -> &'static str {
         match self {
             Self::PropertyExists => "property_exists",
+            Self::ConventionExists => "cargo_convention_exists",
             Self::UnknownProperty => "property_unknown",
             Self::UnknownModel => "property_unknown_model",
             Self::ValueExists => "property_value_exists",
@@ -167,6 +174,9 @@ pub struct Cargo {
     parts: BTreeMap<EntityId, Installed>,
     #[serde(serialize_with = "as_pairs")]
     containers: BTreeMap<EntityId, CargoContainer>,
+    /// `None` until the convention of the cargo is defined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    convention: Option<CargoConvention>,
 }
 
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, CargoError> {
@@ -182,9 +192,43 @@ fn entity(value: i64) -> Option<EntityId> {
 }
 
 impl Cargo {
-    /// The properties that bound a hold, by a convention between the data and the code.
-    pub const CONTAINER_SLOTS: &str = SLOTS;
-    pub const CONTAINER_CAPACITY: &str = CAPACITY;
+    /// The class property of the number of containers aboard, as the convention names it.
+    pub fn container_slots_property(&self) -> Option<&str> {
+        self.convention.as_ref().map(|c| c.slots.as_str())
+    }
+
+    /// The module property of the capacity of a container, as the convention names it.
+    pub fn container_capacity_property(&self) -> Option<&str> {
+        self.convention.as_ref().map(|c| c.capacity.as_str())
+    }
+
+    /// The declared value of the container capacity of a model.
+    fn capacity(&self, model: &str) -> Option<i64> {
+        self.value(model, self.container_capacity_property()?)
+    }
+
+    /// Whether a cargo convention not yet recorded is accepted: its two properties are
+    /// defined.
+    pub(crate) fn check_convention(&self, payload: &FactPayload) -> Result<(), CargoError> {
+        let FactPayload::CargoConventionDefined {
+            slots_property,
+            capacity_property,
+            ..
+        } = payload
+        else {
+            return Ok(());
+        };
+        if self.convention.is_some() {
+            return Err(CargoError::ConventionExists);
+        }
+        if [slots_property, capacity_property]
+            .iter()
+            .any(|property| !self.properties.contains_key(*property))
+        {
+            return Err(CargoError::UnknownProperty);
+        }
+        Ok(())
+    }
 
     /// The fact types of the component, which a world with containers must define.
     pub fn fact_types() -> [TypeRef; 3] {
@@ -310,14 +354,15 @@ impl Cargo {
             .and_then(|id| self.parts.get(&id))
             .ok_or(CargoError::UnknownHold)?;
         // A hold is a module whose sheet declares a container capacity.
-        if hold.kind != PartKind::Module || self.value(&hold.model, CAPACITY).is_none() {
+        if hold.kind != PartKind::Module || self.capacity(&hold.model).is_none() {
             return Err(CargoError::NotAHold);
         }
         // The class of the vessel admits a number of containers aboard, all holds together.
         let slots = self
             .vessel_classes
             .get(&hold.vessel)
-            .and_then(|class| self.class_value(class, SLOTS))
+            .zip(self.container_slots_property())
+            .and_then(|(class, slots)| self.class_value(class, slots))
             .unwrap_or(0);
         let aboard = self
             .vessels
@@ -373,14 +418,17 @@ impl Cargo {
             return Err(CargoError::ContainerNotEmpty);
         }
         let capacity = self
-            .value(&hold.model, CAPACITY)
+            .capacity(&hold.model)
             .filter(|_| hold.kind == PartKind::Module)
             .ok_or(CargoError::NotAHold)?;
         let quantity = field(fact, "quantity")?;
         if quantity <= 0 || quantity > capacity {
             return Err(CargoError::BadQuantity);
         }
-        let capacity_unit = self.properties.get(CAPACITY).map(|p| &p.unit);
+        let capacity_unit = self
+            .container_capacity_property()
+            .and_then(|property| self.properties.get(property))
+            .map(|p| &p.unit);
         if self.good_units.get(&field(fact, "good")?) != capacity_unit {
             return Err(CargoError::UnitMismatch);
         }
@@ -409,6 +457,16 @@ impl Cargo {
     /// Takes into account a recorded fact.
     pub(crate) fn follow(&mut self, payload: &FactPayload) {
         match payload {
+            FactPayload::CargoConventionDefined {
+                slots_property,
+                capacity_property,
+                ..
+            } => {
+                self.convention = Some(CargoConvention {
+                    slots: slots_property.clone(),
+                    capacity: capacity_property.clone(),
+                });
+            }
             FactPayload::PropertyDefined {
                 property,
                 designation,
@@ -656,14 +714,18 @@ impl Cargo {
     /// The capacity of a container, as the module of its hold declares it.
     pub(crate) fn capacity_of(&self, container: EntityId) -> Option<i64> {
         let hold = self.containers.get(&container)?.hold;
-        self.value(&self.parts.get(&hold)?.model, CAPACITY)
+        self.capacity(&self.parts.get(&hold)?.model)
     }
 
     /// Whether containers can receive a good: it is counted in the unit of their capacity.
     pub(crate) fn carries(&self, good: i64) -> bool {
         self.good_units
             .get(&good)
-            .is_some_and(|unit| Some(unit.as_str()) == self.property_unit(CAPACITY))
+            .zip(
+                self.container_capacity_property()
+                    .and_then(|property| self.property_unit(property)),
+            )
+            .is_some_and(|(unit, capacity)| unit == capacity)
     }
 
     /// The quantity of a good that containers hold for a station.

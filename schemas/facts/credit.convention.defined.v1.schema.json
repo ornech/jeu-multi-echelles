@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/credit.convention.defined.v1.schema.json",
+  "title": "credit.convention.defined",
+  "description": "Definition of the catalogue identifiers the credit component reads: the unit of the accounts and the reason that opens them.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "unit",
+    "opening_reason",
+    "reason"
+  ],
+  "properties": {
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger unit of the accounts."
+    },
+    "opening_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of the opening balance of an account (creation)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

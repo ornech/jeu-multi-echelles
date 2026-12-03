@@ -120,6 +120,7 @@ pub fn definitions() -> Vec<FactPayload> {
         property(REACH, Aggregation::Maximum, false),
         property(SLOTS, Aggregation::Sum, false),
         property(CAPACITY, Aggregation::Minimum, false),
+        market_support::cargo_convention(common::reason()),
         module(HOLD, &[(MASS, 30), (CAPACITY, HOLD_CAPACITY)]),
         system(ENGINE, &[(MASS, 40), (PUSH, 700), (SPEED, 90), (REACH, 90)]),
         system(

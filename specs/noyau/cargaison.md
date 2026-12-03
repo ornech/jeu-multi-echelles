@@ -5,6 +5,7 @@
 - Porte visée : aucune en propre ; première des trois spécifications du transport (`docs/decisions/2026-11-28-choix-du-transport.md`, acceptée)
 - Complète `specs/noyau/catalogue-des-vaisseaux.md` ; valeurs : `specs/noyau/calibrage-du-cargo-temoin.md`
 - Suppose : `specs/noyau/marche-de-station.md` et `specs/noyau/entites.md`
+- Amendement du 2026-12-03, à la demande de JF : la convention de cargaison (propriétés d'une soute) passe dans les données (§3.2, 3.3, 3.6, CG-I8, CG-T10)
 - Modifiée par `specs/noyau/credits-et-achats.md`, section 3.4 (validée par JF le 2026-11-28) : propriétaire d'un contenu et déchargement
 
 ## 1. Objet
@@ -56,6 +57,8 @@ Fichiers : `data/catalogue/propriete.json`, les fiches de module pour les valeur
 
 Les valeurs sont celles du calibrage, avec leur statut DÉCISION DE CONCEPTION, provisoires.
 
+La convention de cargaison (`data/catalogue/convention_de_cargaison.json`, DÉCISION DE CONCEPTION, entité CONVENTION_DE_CARGAISON de la vue 12) nomme les deux propriétés qui bornent une soute : le nombre de caissons d'une classe (`container_slots`) et la capacité d'un caisson (`container_capacity`). Les fiches de classe déclarent leur nombre de caissons sous la propriété qu'elle nomme. Le noyau refuse une convention qui cite une propriété non définie.
+
 Données ajoutées avec elles : le module de vaisseau `fuel_tank` (système de propulsion), sa ligne dans les modules emportés par `light_freighter`, un composant de ce module dans la propulsion de l'Aube, et quatre caissons dans sa soute.
 
 ### 3.3 Propriété d'un vaisseau
@@ -79,6 +82,7 @@ Genre `world`, émetteur : moteur du monde, version 1, champs entiers à plat co
 | Type | Champs | Effet |
 | --- | --- | --- |
 | `catalog.property.defined` (définition) | propriété, désignation, unité, agrégation, exigée | définit une propriété |
+| `cargo.convention.defined` (définition) | propriété du nombre de caissons, propriété de capacité, motif de création | nomme les propriétés d'une soute ; après les propriétés |
 | `vessel.module.property.declared` (définition) | module, propriété, valeur | donne une valeur à un module |
 | `cargo.container.declared` | caisson, soute | crée un caisson vide dans une soute |
 | `cargo.container.loaded` | caisson, station, bien, quantité | retire la quantité du stock de la station et la met dans le caisson |
@@ -101,7 +105,8 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | `property_bad_value` | déclaration | valeur nulle ou négative |
 | `cargo_container_exists` | caisson | identifiant déjà pris par une entité |
 | `cargo_unknown_hold` | caisson | composant non créé |
-| `cargo_not_a_hold` | caisson | le module du composant ne déclare pas `container_slots` et `container_capacity` |
+| `cargo_convention_exists`, `property_unknown` | convention | seconde convention ; propriété non définie |
+| `cargo_not_a_hold` | caisson | pas de convention de cargaison, ou le module du composant ne déclare pas la capacité qu'elle nomme |
 | `cargo_hold_full` | caisson | la soute porte déjà autant de caissons que son module en admet |
 | `cargo_unknown_container` | chargement, déchargement | caisson non déclaré |
 | `cargo_not_docked` | chargement, déchargement | le vaisseau de la soute n'est pas amarré à la station |
@@ -139,9 +144,9 @@ La masse propre d'un caisson et l'état des composants sont traités au calibrag
 - **CG-I5** Mêmes faits, mêmes contenus et mêmes valeurs calculées, au rejeu complet comme depuis un instantané.
 - **CG-I6** Un fait refusé laisse l'état et le FactLog inchangés.
 - **CG-I7** Un monde sans caisson ni propriété garde les empreintes de référence figées.
-- **CG-I8** Aucune propriété, aucun module et aucune valeur n'est nommé dans le code du noyau, hors les deux propriétés de soute que le composant lit.
+- **CG-I8** Aucune propriété, aucun module et aucune valeur n'est nommé dans le code du noyau, pas même les deux propriétés de soute : la convention de cargaison les donne.
 
-Exception de CG-I8 : le composant doit savoir quelles propriétés bornent une soute. Leurs identifiants, `container_slots` et `container_capacity`, sont une convention entre les données et le code, comme les motifs que le marché attend : si l'une manque aux données, tout caisson est refusé (`cargo_not_a_hold`). Le vol a sa propre convention, qui reprend notamment `container_capacity` (`specs/noyau/vol-et-carburant.md`, FL-I7).
+Sans convention de cargaison, tout caisson est refusé (`cargo_not_a_hold`). Le vol a sa propre convention, qui reprend notamment la propriété de capacité (`specs/noyau/vol-et-carburant.md`, FL-I7).
 
 ## 6. Critères d'acceptation
 
@@ -156,7 +161,7 @@ Exception de CG-I8 : le composant doit savoir quelles propriétés bornent une s
 | CG-T07 | CG-I5 | Rejeu complet et rejeu depuis un instantané donnent les mêmes contenus et le même fait suivant. | métamorphique |
 | CG-T08 | 3.6 | L'échéance qui suit un chargement part du stock diminué. | acceptation |
 | CG-T09 | CG-I7 | Les empreintes de référence existantes sont inchangées. | porte |
-| CG-T10 | CG-I8 | La garde des identifiants de catalogue ne trouve, hors les deux propriétés de soute, aucun identifiant de donnée dans le noyau. | négatif |
+| CG-T10 | CG-I8 | La garde des identifiants de catalogue ne trouve aucun identifiant de propriété ni de module dans le noyau, pas même les deux propriétés de soute. | négatif |
 | CG-T11 | 3.1 | Le chargeur refuse une propriété ou une valeur sans statut, une valeur décimale, un module sans propriété exigée, une agrégation inconnue et un caisson hors d'une soute. | négatif |
 | CG-T12 | 3.2 | Le monde de référence contient le réservoir de l'Aube et ses quatre caissons vides. | acceptation |
 

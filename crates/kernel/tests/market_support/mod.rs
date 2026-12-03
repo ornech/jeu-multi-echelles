@@ -116,6 +116,31 @@ pub const FLIGHT_CONVENTION: [&str; 9] = [
     "container_capacity",
 ];
 
+/// The credit convention of the test worlds: the unit of the accounts and their opening
+/// reason, both to define before it.
+pub const CREDIT_CONVENTION: [&str; 2] = ["credit", "credit.initial"];
+
+pub fn credit_convention(reason: String) -> FactPayload {
+    let [unit, opening_reason] = CREDIT_CONVENTION.map(String::from);
+    FactPayload::CreditConventionDefined {
+        unit,
+        opening_reason,
+        reason,
+    }
+}
+
+/// The cargo convention of the test worlds: the two properties of a hold, to define before it.
+pub const CARGO_CONVENTION: [&str; 2] = ["container_slots", "container_capacity"];
+
+pub fn cargo_convention(reason: String) -> FactPayload {
+    let [slots_property, capacity_property] = CARGO_CONVENTION.map(String::from);
+    FactPayload::CargoConventionDefined {
+        slots_property,
+        capacity_property,
+        reason,
+    }
+}
+
 /// The flight convention of the test worlds, which names the identifiers of
 /// [`FLIGHT_CONVENTION`]; the unit and the three reasons must be defined before it.
 pub fn flight_convention(reason: String) -> FactPayload {

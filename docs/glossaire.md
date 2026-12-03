@@ -741,6 +741,7 @@ Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée
 | plein initial (carburant d'un réservoir au départ du monde) | `tank filling` |
 | limite de vol (accélération maximale d'un vaisseau) | `flight limit` |
 | convention de vol (identifiants du catalogue que lit le vol : unité, motifs, propriétés) | `flight convention`, `FlightConvention` |
+| convention de crédit, de cargaison, de population (identifiants du catalogue que lit chacun de ces composants) | `credit convention`, `cargo convention`, `population convention` ; `CreditConvention`, `CargoConvention` |
 
 ## Appels de détresse
 

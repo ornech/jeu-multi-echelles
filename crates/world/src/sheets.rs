@@ -302,6 +302,7 @@ fn vessel_class(
     layout: &Layout,
     sheet: &Sheet,
     categories: &BTreeSet<&str>,
+    class_values: &[(String, &str)],
 ) -> Result<(), LoadError> {
     let (row, fields) = head(
         sheet,
@@ -351,11 +352,10 @@ fn vessel_class(
             None => return Err(sheet.refused(Cause::SchemaViolation, &path)),
         }
     }
-    // The values the class declares: its dry mass and its container slots.
-    for (property, path) in [
-        ("mass", "masse_a_vide_kg"),
-        ("container_slots", "soute/caissons"),
-    ] {
+    // The values the class declares, under the properties the conventions name: its dry mass
+    // and its container slots.
+    for (property, path) in class_values {
+        let path = *path;
         let mut row = Map::from_iter([
             ("classe_de_vaisseau".to_string(), json!(sheet.id)),
             ("propriete".to_string(), json!(property)),
@@ -648,7 +648,12 @@ fn preset(sheets: &mut Sheets, layout: &Layout, sheet: &Sheet) -> Result<(), Loa
 
 /// Reads the sheets of `layout`. A missing directory holds none. `categories` gives the known
 /// categories of the catalogue.
-pub(crate) fn read(layout: &Layout, categories: &BTreeSet<&str>) -> Result<Sheets, LoadError> {
+/// `class_values` gives the property each value of a class sheet declares, by its path.
+pub(crate) fn read(
+    layout: &Layout,
+    categories: &BTreeSet<&str>,
+    class_values: &[(String, &str)],
+) -> Result<Sheets, LoadError> {
     let directories = sheet_directories(layout);
     let mut sheets_of = Vec::new();
     for (directory, schema) in directories.iter().zip(SHEET_SCHEMAS) {
@@ -667,7 +672,7 @@ pub(crate) fn read(layout: &Layout, categories: &BTreeSet<&str>) -> Result<Sheet
         onboard_system(&mut sheets, layout, sheet);
     }
     for sheet in &classes {
-        vessel_class(&mut sheets, layout, sheet, categories)?;
+        vessel_class(&mut sheets, layout, sheet, categories, class_values)?;
     }
     for sheet in &presets {
         preset(&mut sheets, layout, sheet)?;

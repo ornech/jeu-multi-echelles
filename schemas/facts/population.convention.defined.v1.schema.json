@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/population.convention.defined.v1.schema.json",
+  "title": "population.convention.defined",
+  "description": "Definition of the catalogue identifier the population component reads: the reason that creates a declared headcount.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "initial_reason",
+    "reason"
+  ],
+  "properties": {
+    "initial_reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Ledger reason of a declared headcount or of declared children (creation)."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

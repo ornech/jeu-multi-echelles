@@ -9,8 +9,10 @@
 %  - au plus une caisse par personnage et par organisation (tables « caisse_de_personnage » et « caisse_d_organisation ») ;
 %  - le solde initial est un entier en unités indivisibles (millièmes de crédit), nul admis ;
 %  - statut obligatoire, source « aucune » admise ; une caisse décrit l'état initial : le solde courant vient des faits du monde.
+%  - la convention de crédit nomme l'unité des comptes et le motif de leur ouverture ; une seule pour un monde ; le noyau refuse une unité ou un motif non définis (demande de JF du 2026-12-03).
 
 UNITÉ: id unité, désignation, décimales, statut, source
+CONVENTION_DE_CRÉDIT: id convention de crédit, unité, motif d ouverture, statut, source
 OUVRIR_CAISSE, 0N LIEU, 0N UNITÉ: solde initial, statut, source
 LIEU: id lieu
 

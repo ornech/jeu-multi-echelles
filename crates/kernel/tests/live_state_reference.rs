@@ -7,6 +7,11 @@
 //! `regles/`, `schemas/facts/` and `tests/data/catalogue-test.json`: if one of them changes,
 //! the references must be regenerated from a build of the kernel that predates the change
 //! under test. Every name and value here is test data.
+//!
+//! Regenerated on 2026-12-03 for the worlds that declare a population, which must now define
+//! the population convention (`population.convention.defined`) before their cohorts: the added
+//! fact moves the head of their FactLog, the fact ids that follow it and the population state;
+//! the transcripts of the two- and six-station worlds were unchanged.
 
 mod common;
 mod market_support;
@@ -211,15 +216,15 @@ fn em_t07_market_and_population_forms() {
     assert_eq!(
         state_references(1, 2),
         expected(
-            "6d522a5261fbe7a17bf433e4b3b25c4402791294a64599d9ac40764c64c59213",
-            "2c74ab8aacf99c1ace0f91e4984139ff7cf6c66d21a67a5d20d16ed4bda3909c"
+            "cefefb0e584a8f1e16887e0ae727e58781dfca00e1d75f4982bfcb23a03f7d68",
+            "629421df376f97a02d2f8200882d93b7c41cdc0b710fe251c47dadd79760262d"
         )
     );
     assert_eq!(
         state_references(2, 6),
         expected(
-            "964b00ea19e2dd636ad88224aaead66b31893853f2a6c720ce99342b151ef638",
-            "f8902a81e2bc995721b1477e60214d30020e4d7ac615b5d01ec9d8e8c859c37d"
+            "f433ef43378745e5b340887a25599e33ed19bef4bbf505e550e05e1d077335b8",
+            "824ccc7cff0943a96515e9f9b3e14e753ff4cc515b2d3794403710fc41197fc7"
         )
     );
 }
@@ -229,7 +234,7 @@ fn em_t01_two_stations() {
     assert_eq!(
         station_reference(1, 2),
         expected(
-            "8ee4166e82a5016c33981e25639f99d5963ea9c7ebf30371487daedbc728338d",
+            "51a865433eae513c05e7930ca279ebb5b05b4b21379d657c32e33feec174551a",
             "3a12f081867ed33067d770313b22baf3978fb1a937e59b060492061154aef619",
         )
     );
@@ -240,7 +245,7 @@ fn em_t01_six_stations() {
     assert_eq!(
         station_reference(2, 6),
         expected(
-            "c35b1cb17e771fba8fd063b9362b9a30e13a123197d8e29d9a553af2068df1e4",
+            "c8b7345e31ade482b61b950de9d5ab570dcb3d8dfa984da5cc0e608caf8b8d16",
             "87a981b84131a285ea90fc270a37c431ebe00a8d85f241336e2b99bfca88f37a",
         )
     );
@@ -264,8 +269,8 @@ fn em_t01_genesis_and_its_refusals() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "9c22e464beedb1636bc10096ad02f4d09dae2847c8cf2e6733cfba0723e8f0f7",
-            "90fa0f0c8ee8506c722eaf5a18eddb08f56e676c22202edd8f6fb9da52508a93",
+            "0374033e4c5f39e62c57ddc38af882a2ba7c23ee7f62852c4ce7b88f25923053",
+            "357c0fecd61397bb465e4071508e1640aa2d175072c21be8040fb4bf9579c37b",
         )
     );
 }

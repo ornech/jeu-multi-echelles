@@ -43,6 +43,7 @@ pub(crate) fn open_credits(world: &mut KernelWorld) {
             reason: common::reason(),
         },
     );
+    record(world, market_support::credit_convention(common::reason()));
     let tick = world.tick;
     world
         .kernel

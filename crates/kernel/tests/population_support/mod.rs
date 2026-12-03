@@ -12,7 +12,7 @@ use crate::market_support::{ledger_reason, rule_file};
 
 /// The organization in power at the station of the tests.
 pub const ORGANIZATION: &str = "test_authority";
-/// Ledger reason of a declared headcount, named by the specification.
+/// Ledger reason of a declared headcount, named by the convention of the tests.
 pub const INITIAL: &str = "population.initial";
 /// Ledger reasons of the movements of the tests.
 pub const ARRIVAL: &str = "test.arrival";
@@ -29,11 +29,23 @@ pub const REASONS: [(&str, LedgerDirection); 5] = [
     (DEATH, LedgerDirection::Destruction),
 ];
 
-/// Defines the ledger reasons of the population, after those of the market.
+/// Defines the ledger reasons of the population, after those of the market, then the
+/// convention that names the reason of a declared headcount.
 pub fn define_population_reasons(kernel: &mut Kernel) {
     for (reason, direction) in REASONS {
         let fact = ledger_reason(reason, direction);
         kernel.record_world_fact(0, fact).expect("a new reason");
+    }
+    kernel
+        .record_world_fact(0, convention())
+        .expect("a new convention");
+}
+
+/// The population convention of the tests: [`INITIAL`] names the reason of a declared headcount.
+pub fn convention() -> FactPayload {
+    FactPayload::PopulationConventionDefined {
+        initial_reason: INITIAL.into(),
+        reason: "test".into(),
     }
 }
 

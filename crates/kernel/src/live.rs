@@ -245,7 +245,7 @@ impl LiveState {
     pub(crate) fn check_credit(&self, fact: &DeclaredFact) -> Result<(), CreditRefusal> {
         if Credit::is_opening(&fact.fact) {
             self.credit
-                .check_opening(fact, &self.entities, &self.population, &self.catalog)?;
+                .check_opening(fact, &self.entities, &self.population)?;
         } else if Credit::is_purchase(&fact.fact) {
             self.credit.check_parties(fact)?;
             self.cargo

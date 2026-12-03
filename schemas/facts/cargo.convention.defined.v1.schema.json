@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.convention.defined.v1.schema.json",
+  "title": "cargo.convention.defined",
+  "description": "Definition of the catalogue identifiers the cargo component reads: the properties that bound a hold.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "slots_property",
+    "capacity_property",
+    "reason"
+  ],
+  "properties": {
+    "slots_property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Class property of the number of containers a vessel carries."
+    },
+    "capacity_property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Module property of the capacity of a container."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

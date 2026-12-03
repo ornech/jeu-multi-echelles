@@ -14,6 +14,7 @@
 %  - seuils, rythme, contagion en pour mille ; poids de privation facultatif, entier ;
 %  - les sept valeurs de démographie et les motifs de naissance et de mort d'une catégorie : tous les neuf, ou aucun ; nombre d'enfants d'une cohorte facultatif (specs/regles/demographie.md, validée par JF le 2026-11-27) ;
 %  - taux de naissance et de mort pour mille et par an ; années d'enfance non nulles ; autres valeurs de démographie en pour mille.
+%  - la convention de population nomme le motif de création des effectifs déclarés ; une seule pour un monde ; le noyau refuse un motif non défini ou de destruction (demande de JF du 2026-12-03).
 
 EXERCER_LE_POUVOIR, 01 LIEU, 0N ORGANISATION
 LIEU: id lieu
@@ -22,6 +23,7 @@ HABITER, 11 COHORTE, 0N LIEU
 ORGANISATION: id organisation
 DÉFINIR, 11 CATÉGORIE_DE_POPULATION, 0N ORGANISATION
 COHORTE: id cohorte, effectif, enfants, statut, source
+CONVENTION_DE_POPULATION: id convention de population, motif initial, statut, source
 
 BIEN: id bien
 CONSOMMER, 0N CATÉGORIE_DE_POPULATION, 0N BIEN: quantité pour mille habitants, durée de période, poids de privation, statut, source

@@ -39,7 +39,8 @@ CATALOGUE_TABLES = {
     "TYPE_AFFIRMABLE", "CLASSE_DE_VAISSEAU", "TYPE_D_INTERFACE", "VERSION_DE_MODÈLE_DE_ROBOT",
     "ASTÉROÏDE", "MODÈLE_DE_FOREUSE", "MODÈLE_DE_MINE", "SOURCE_DE_PIÈCES", "VALEUR_SOURCÉE",
     "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "UNITÉ",
-    "LIMITE_DE_VOL", "CONVENTION_DE_VOL", "NATURE_DE_DÉTRESSE", "PIÈCE_DE_PONT", "PERCER",
+    "LIMITE_DE_VOL", "CONVENTION_DE_VOL", "CONVENTION_DE_CRÉDIT", "CONVENTION_DE_CARGAISON",
+    "CONVENTION_DE_POPULATION", "NATURE_DE_DÉTRESSE", "PIÈCE_DE_PONT", "PERCER",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -300,6 +301,9 @@ CONSTRAINTS = {
         ),
         SOURCED,
     ],
+    "convention_de_credit": [*required("unite", "motif_d_ouverture"), SOURCED],
+    "convention_de_cargaison": [*required("places_de_caissons", "capacite_de_caisson"), SOURCED],
+    "convention_de_population": [*required("motif_initial"), SOURCED],
     "nature_de_detresse": [
         *required("code", "designation", "code_de_transpondeur", "reponse"),
         SOURCED,

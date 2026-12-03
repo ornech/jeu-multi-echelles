@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, EntityId, Fact, FactPayload, Market, ModuleSpec, OrbitalPoint, Owner,
-    Population, RegionState, Replay, SystemSpec, TickDuration, VesselState,
+    Credit, EntityId, Fact, FactPayload, Market, ModuleSpec, OrbitalPoint, Owner, Population,
+    RegionState, Replay, SystemSpec, TickDuration, VesselState,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -728,11 +728,8 @@ fn vessel_entry(
     let property = |name: &str| replay.vessel_property(id, name).ok();
     // The capacities are shown with what they bound.
     let tank = replay.tank_capacity_property();
-    let bounds = [
-        tank,
-        Some(Cargo::CONTAINER_CAPACITY),
-        Some(Cargo::CONTAINER_SLOTS),
-    ];
+    let (slots, capacity) = replay.container_properties();
+    let bounds = [tank, capacity, slots];
     VesselEntry {
         id: vessel,
         nom: registration.name.clone(),
@@ -741,7 +738,7 @@ fn vessel_entry(
         pavillon: registration.flag.clone(),
         proprietaire: declared.names.get(&registration.owner).cloned(),
         capacite_reservoir: tank.and_then(property),
-        capacite_caisson: property(Cargo::CONTAINER_CAPACITY),
+        capacite_caisson: capacity.and_then(property),
         caracteristiques: declared
             .properties
             .keys()

@@ -161,6 +161,7 @@ fn bare_world() -> Kernel {
                 direction: kernel::LedgerDirection::Creation,
                 reason: common::reason(),
             },
+            market_support::credit_convention(common::reason()),
         ],
     );
     accept(

@@ -1,0 +1,9 @@
+[
+  {
+    "id": "cargo",
+    "places_de_caissons": "container_slots",
+    "capacite_de_caisson": "container_capacity",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune"
+  }
+]

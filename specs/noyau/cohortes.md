@@ -1,6 +1,7 @@
 # Composant : cohortes et consommation de référence
 
 - Statut : validée par JF le 2026-11-27, avec la modification sur la production acceptée le même jour ; période unique par station ajoutée le même jour (choix de JF, question fermée)
+- Amendement du 2026-12-03, à la demande de JF : le motif des effectifs déclarés passe dans la convention de population (§3.1, 3.3, 3.4)
 - Date : 2026-11-27
 - Porte visée : G3 (premier incrément des exigences A3 ; A5 non couverte)
 - Suppose : `specs/noyau/marche-de-station.md`, `specs/noyau/marche-au-lancement.md`, `specs/noyau/conservation.md`
@@ -36,6 +37,7 @@ Hors périmètre : seuil de cohésion et départs qu'il provoque (`specs/regles/
 | `data/monde-reference/consommation_par_habitant.json` | catégorie, bien, quantité pour 1 000 habitants et par période, durée de la période |
 | `data/monde-reference/cohorte.json` | identifiant, lieu, catégorie, effectif ; enfants, facultatif (`specs/regles/demographie.md`) |
 | `data/catalogue/motif_comptable.json` | ajout du sens de chaque motif (création ou destruction) et du motif `population.initial` (création) |
+| `data/catalogue/convention_de_population.json` | motif des effectifs déclarés (`population.initial`), DÉCISION DE CONCEPTION ; entité CONVENTION_DE_POPULATION de la vue 10 |
 
 Statut de toutes les valeurs : CHOIX FICTIF, sans source (`docs/decisions/2026-11-25-valeurs-de-catalogue-sans-source.md`) ; l'organisation de test et ses catégories sont provisoires.
 
@@ -72,6 +74,7 @@ La valeur de la ligne est une simplification provisoire, employée tant que la s
 | `place.authority.declared` | lieu, nom de l'organisation au pouvoir | amorçage |
 | `population.category.defined` | code, désignation, nom de l'organisation, motif de création | amorçage |
 | `population.consumption.defined` | code de catégorie, code de bien, quantité pour 1 000 habitants, période, motif de création | amorçage |
+| `population.convention.defined` (définition) | motif des effectifs déclarés, motif de création | amorçage, après les motifs |
 | `cohort.declared` | cohorte, station, code de catégorie, effectif | moteur du monde (état initial, scénario) |
 | `cohort.members.moved` | cohorte de départ, cohorte d'arrivée, nombre | moteur du monde (scénario) |
 | `cohort.members.entered` | cohorte, nombre, motif de création | moteur du monde (scénario) |
@@ -79,7 +82,7 @@ La valeur de la ligne est une simplification provisoire, employée tant que la s
 
 Tous en version 1, de nature `world`, avec leur schéma créé avec le code. Les définitions portent le motif de création du chargement, comme les autres définitions du catalogue.
 
-- L'effectif déclaré est une création au motif `population.initial`.
+- L'effectif déclaré est une création au motif que nomme la convention de population ; le code ne le nomme pas.
 - Un déplacement ne crée ni ne détruit personne ; il relie deux cohortes quelconques, de stations et de catégories égales ou non, sans durée (simplification provisoire, remplacée par le transport).
 - Une entrée ou une sortie du monde porte un motif du registre, dans le bon sens.
 - Un mouvement compte à partir de la première échéance traitée après lui ; les échéances au tick du mouvement ou avant passent d'abord.
@@ -94,6 +97,9 @@ Ordre d'amorçage, inséré dans celui de `specs/noyau/marche-au-lancement.md` :
 | `organization_exists` | identifiant ou nom d'organisation déjà pris |
 | `organization_unknown` | catégorie ou pouvoir qui nomme une organisation non déclarée |
 | `place_authority_exists` | second pouvoir déclaré sur un lieu |
+| `population_convention_exists` | convention définie deux fois |
+| `unknown_reason` | convention dont le motif est absent du registre ou de destruction |
+| `population_convention_missing` | cohorte ou enfants déclarés sans convention de population |
 | `population_category_exists` | catégorie définie deux fois |
 | `population_unknown_category` | consommation ou cohorte d'une catégorie non définie |
 | `population_consumption_exists` | consommation définie deux fois pour un couple catégorie et bien |

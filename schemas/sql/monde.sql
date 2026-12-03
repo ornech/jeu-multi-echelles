@@ -222,6 +222,41 @@ create table monde."consommation_par_habitant" (
   check ("duree_de_periode" > 0)
 );
 
+create table monde."convention_de_cargaison" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "places_de_caissons" text not null check (length("places_de_caissons") > 0),
+  "capacite_de_caisson" text not null check (length("capacite_de_caisson") > 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
+create table monde."convention_de_credit" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "unite" text not null check (length("unite") > 0),
+  "motif_d_ouverture" text not null check (length("motif_d_ouverture") > 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
+create table monde."convention_de_population" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "motif_initial" text not null check (length("motif_initial") > 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
 create table monde."convention_de_vol" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),

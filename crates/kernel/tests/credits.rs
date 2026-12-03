@@ -58,6 +58,7 @@ fn credit_world() -> Kernel {
     let facts = vec![
         creation_motive(LedgerDirection::Creation),
         unit("credit", 3),
+        market_support::credit_convention(common::reason()),
     ];
     accept(&mut kernel, facts);
     kernel
@@ -481,15 +482,37 @@ fn ca_t07_each_refused_unit_or_opening_leaves_the_log_and_the_state_unchanged() 
     assert_refused(&mut kernel, "ledger_unit_exists", |k| {
         record(k, unit("credit", 3))
     });
-    // The opening reason is missing.
-    assert_refused(&mut kernel, "unknown_reason", |k| open(k, 1, PORT_A, 1));
+    // No convention names the unit of the accounts yet.
+    assert_refused(&mut kernel, "credit_unit_undefined", |k| {
+        open(k, 1, PORT_A, 1)
+    });
+    // The convention needs a defined unit and a creation reason, and is defined once.
+    let convention = || market_support::credit_convention(common::reason());
+    assert_refused(&mut kernel, "unknown_reason", |k| record(k, convention()));
     let mut destroying = bare_world();
     let facts = vec![
         creation_motive(LedgerDirection::Destruction),
         unit("credit", 3),
     ];
     accept(&mut destroying, facts);
-    assert_refused(&mut destroying, "unknown_reason", |k| open(k, 1, PORT_A, 1));
+    assert_refused(&mut destroying, "unknown_reason", |k| {
+        record(k, convention())
+    });
+    let mut unitless = bare_world();
+    accept(
+        &mut unitless,
+        vec![creation_motive(LedgerDirection::Creation)],
+    );
+    assert_refused(&mut unitless, "credit_unit_undefined", |k| {
+        record(k, convention())
+    });
+    accept(
+        &mut kernel,
+        vec![creation_motive(LedgerDirection::Creation), convention()],
+    );
+    assert_refused(&mut kernel, "credit_convention_exists", |k| {
+        record(k, convention())
+    });
 
     let mut kernel = credit_world();
     let character = i64::try_from(OWNER.0).unwrap();
@@ -775,12 +798,12 @@ fn a_rule_that_emits_a_credit_fact_is_refused_at_admission() {
     }
 }
 
-/// CA-T12 (CA-I7): apart from the unit of the accounts and the reasons that are a convention
-/// with the data, no unit, ledger reason nor good of the game data is named in the kernel.
+/// CA-T12 (CA-I7): no unit, ledger reason nor good of the game data is named in the kernel,
+/// not even the unit of the accounts and the reasons the conventions give it.
 #[test]
 fn ca_t12_no_unit_reason_nor_good_of_the_game_data_is_a_literal_of_the_kernel() {
-    // This component's convention, then that of the market.
-    let convention = ["credit", "credit.initial"];
+    // The conventions of the credit and of the population, which the catalogue gives.
+    let convention = ["credit", "credit.initial", "population.initial"];
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut ids = Vec::new();
     for file in ["unite.json", "motif_comptable.json", "bien.json"] {
@@ -795,12 +818,7 @@ fn ca_t12_no_unit_reason_nor_good_of_the_game_data_is_a_literal_of_the_kernel() 
     for name in convention {
         assert!(ids.iter().any(|id| id == name), "{name} is not in the data");
     }
-    ids.retain(|id| {
-        !convention.contains(&id.as_str()) && !market_support::REASONS.contains(&id.as_str())
-    });
-    ids.retain(|id| !market_support::FLIGHT_CONVENTION.contains(&id.as_str()));
-    // The population reasons are the convention of that component.
-    ids.retain(|id| !id.starts_with("population."));
+    ids.retain(|id| !market_support::REASONS.contains(&id.as_str()));
     assert!(!ids.is_empty(), "the guard must know the goods");
     let mut sources = 0;
     for entry in std::fs::read_dir(root.join("src")).expect("src is readable") {

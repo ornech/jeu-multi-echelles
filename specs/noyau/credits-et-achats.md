@@ -1,6 +1,7 @@
 # Composant du noyau : crédits et achats entre stations
 
 - Statut : validée par JF le 2026-11-28
+- Amendement du 2026-12-03, à la demande de JF : la convention de crédit (unité des comptes, motif d'ouverture) passe dans les données (§3.1, 3.3, 3.6, CA-I7, CA-T12)
 - Date : 2026-11-28
 - Porte visée : aucune en propre ; ajoutée au transport par `docs/decisions/2026-11-28-achats-en-credits.md` (acceptée)
 - Complète `specs/noyau/cargaison.md` ; modifie le périmètre de `specs/noyau/marche-de-station.md` (« ni achat, ni monnaie »)
@@ -33,9 +34,10 @@ Hors périmètre : service de ravitaillement, seconde station dans le monde de r
 | --- | --- | --- |
 | unité | identifiant `credit`, désignation, décimales affichées (3), statut, source | `data/catalogue/unite.json` |
 | motif comptable | `credit.initial`, sens : création | `data/catalogue/motif_comptable.json` |
+| convention de crédit | identifiants lus par le composant : unité des comptes (`credit`), motif d'ouverture (`credit.initial`) ; DÉCISION DE CONCEPTION | `data/catalogue/convention_de_credit.json` |
 | caisse | lieu, unité, solde initial en millièmes de crédit, statut, source | `data/monde-reference/caisse.json` |
 
-Ces données entrent dans le modèle de données par une vue 13, « crédits » : entité UNITÉ ; association OUVRIR_CAISSE entre un lieu et une unité, portant le solde initial, le statut et la source, avec au plus une caisse par lieu (unicité du lieu) ; sa table s'appelle « caisse ». Les tables, la définition SQL et les contrôles du chargeur en sont déduits comme pour les autres vues.
+Ces données entrent dans le modèle de données par une vue 13, « crédits » : entités UNITÉ et CONVENTION_DE_CRÉDIT ; association OUVRIR_CAISSE entre un lieu et une unité, portant le solde initial, le statut et la source, avec au plus une caisse par lieu (unicité du lieu) ; sa table s'appelle « caisse ». Les tables, la définition SQL et les contrôles du chargeur en sont déduits comme pour les autres vues.
 
 Monde de référence : la caisse de B1 s'ouvre avec 10 000 000 crédits, soit 10 000 000 000 millièmes (CHOIX FICTIF). La colonie des Serres d'Utopia, qui remplace le Comptoir de Stickney, ouvre la sienne avec le même montant (`specs/noyau/colonie-et-navette.md`).
 
@@ -50,6 +52,7 @@ Genre `world`, émetteur : moteur du monde, version 1.
 | Type | Champs | Effet |
 | --- | --- | --- |
 | `ledger.unit.defined` (définition) | unité, désignation, décimales, motif de création | déclare une unité |
+| `credit.convention.defined` (définition) | unité des comptes, motif d'ouverture, motif de création | nomme ce que lit le composant ; après les unités et les motifs |
 | `credit.account.opened` | station, solde initial | ouvre la caisse et crée le solde |
 | `cargo.container.purchased` | caisson, station vendeuse, station acheteuse, bien, quantité, prix unitaire | remplit le caisson depuis le stock vendeur ; transfère le montant ; le contenu appartient à l'acheteuse |
 
@@ -90,11 +93,11 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | --- | --- | --- |
 | `ledger_unit_exists` | unité | unité déjà définie |
 | `ledger_bad_unit` | unité | décimales hors de 0 à 18 |
-| `credit_unit_undefined` | ouverture | unité `credit` non définie |
+| `credit_convention_exists`, `credit_unit_undefined`, `unknown_reason` | convention | seconde convention ; unité non définie ; motif d'ouverture absent ou de mauvais sens |
+| `credit_unit_undefined` | ouverture | convention de crédit non définie |
 | `credit_unknown_station` | ouverture | lieu non créé |
 | `credit_account_exists` | ouverture | la station a déjà une caisse |
 | `credit_bad_amount` | ouverture | solde initial négatif |
-| `unknown_reason` | ouverture | motif `credit.initial` absent du registre |
 | `credit_unknown_account` | achat | acheteuse ou vendeuse sans caisse |
 | `purchase_same_station` | achat | acheteuse et vendeuse identiques |
 | `market_unknown_line` | achat | l'une des deux n'a pas de ligne pour ce bien |
@@ -129,7 +132,7 @@ Elles sont déclarées ici et par l'étiquette `@simplification` des scénarios.
 - **CA-I6** Un monde sans caisse ni caisson garde les empreintes de référence figées.
 - **CA-I7** Aucun montant, aucune station et aucun bien n'est nommé dans le code du noyau.
 
-Exception de CA-I7 : l'unité `credit` et le motif `credit.initial` sont une convention entre les données et le code, comme les motifs du marché et la convention du vol (`specs/noyau/vol-et-carburant.md`, FL-I7).
+Aucun identifiant du catalogue n'est nommé non plus : l'unité des comptes et le motif d'ouverture viennent de la convention de crédit, comme ceux du vol (`specs/noyau/vol-et-carburant.md`, FL-I7). Seuls les motifs du marché restent une convention entre les données et le code.
 
 ## 6. Critères d'acceptation
 
@@ -146,7 +149,7 @@ Exception de CA-I7 : l'unité `credit` et le motif `credit.initial` sont une con
 | CA-T09 | CA-I5 | Rejeu complet et rejeu depuis un instantané donnent les mêmes soldes, les mêmes propriétaires et le même fait suivant. | métamorphique |
 | CA-T10 | CA-I6 | Les empreintes de référence existantes sont inchangées. | porte |
 | CA-T11 | 3.1 | Le chargeur refuse une caisse sans statut, un solde négatif ou décimal, un lieu inconnu et deux caisses pour un lieu. | négatif |
-| CA-T12 | CA-I7 | La garde des identifiants de catalogue ne trouve dans le noyau, hors la convention, aucun identifiant de donnée. | négatif |
+| CA-T12 | CA-I7 | La garde des identifiants de catalogue ne trouve dans le noyau, hors les motifs du marché, aucun identifiant de donnée, pas même ceux des conventions de crédit et de population. | négatif |
 
 ## 7. Scénarios d'acceptation
 

@@ -75,6 +75,20 @@ CONSOMMER	durée de période			association_attribute	False			CONSOMMER
 CONSOMMER	poids de privation			association_attribute	False			CONSOMMER		
 CONSOMMER	statut			association_attribute	False			CONSOMMER		
 CONSOMMER	source			association_attribute	False			CONSOMMER		
+CONVENTION_DE_CARGAISON	id convention de cargaison	!		primary_key	True					
+CONVENTION_DE_CARGAISON	places de caissons			normal_attribute	False					
+CONVENTION_DE_CARGAISON	capacité de caisson			normal_attribute	False					
+CONVENTION_DE_CARGAISON	statut			normal_attribute	False					
+CONVENTION_DE_CARGAISON	source			normal_attribute	False					
+CONVENTION_DE_CRÉDIT	id convention de crédit	!		primary_key	True					
+CONVENTION_DE_CRÉDIT	unité			normal_attribute	False					
+CONVENTION_DE_CRÉDIT	motif d ouverture			normal_attribute	False					
+CONVENTION_DE_CRÉDIT	statut			normal_attribute	False					
+CONVENTION_DE_CRÉDIT	source			normal_attribute	False					
+CONVENTION_DE_POPULATION	id convention de population	!		primary_key	True					
+CONVENTION_DE_POPULATION	motif initial			normal_attribute	False					
+CONVENTION_DE_POPULATION	statut			normal_attribute	False					
+CONVENTION_DE_POPULATION	source			normal_attribute	False					
 CONVENTION_DE_VOL	id convention de vol	!		primary_key	True					
 CONVENTION_DE_VOL	unité			normal_attribute	False					
 CONVENTION_DE_VOL	motif initial			normal_attribute	False					

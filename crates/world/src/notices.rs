@@ -177,6 +177,23 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "source",
         ],
     ),
+    (
+        "convention_de_credit",
+        &["unite", "motif_d_ouverture", "statut", "source"],
+    ),
+    (
+        "convention_de_cargaison",
+        &[
+            "places_de_caissons",
+            "capacite_de_caisson",
+            "statut",
+            "source",
+        ],
+    ),
+    (
+        "convention_de_population",
+        &["motif_initial", "statut", "source"],
+    ),
     ("classer", &[]),
     (
         "classe_de_vaisseau",

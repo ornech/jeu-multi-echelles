@@ -232,7 +232,11 @@ impl GenesisError {
                 cause: SubmitError::Market(error),
                 ..
             } => Some(error.code()),
-            Self::Submission {
+            Self::Definition {
+                cause: DefinitionError::Population(error),
+                ..
+            }
+            | Self::Submission {
                 cause: SubmitError::Population(error),
                 ..
             } => Some(error.code()),
@@ -688,6 +692,36 @@ impl Kernel {
                     .flight
                     .check_convention(&payload, &state.catalog, &state.credit)
                     .map_err(DefinitionError::Flight)?;
+            }
+            FactPayload::CreditConventionDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .credit
+                    .check_convention(&payload, self.catalog())
+                    .map_err(DefinitionError::Credit)?;
+            }
+            FactPayload::CargoConventionDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .cargo
+                    .check_convention(&payload)
+                    .map_err(DefinitionError::Cargo)?;
+            }
+            FactPayload::PopulationConventionDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .population
+                    .check_convention(&payload, self.catalog())
+                    .map_err(DefinitionError::Population)?;
             }
             FactPayload::DistressNatureDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
@@ -1201,6 +1235,9 @@ impl Kernel {
             | FactPayload::LedgerUnitDefined { .. }
             | FactPayload::FlightLimitDefined { .. }
             | FactPayload::FlightConventionDefined { .. }
+            | FactPayload::CreditConventionDefined { .. }
+            | FactPayload::CargoConventionDefined { .. }
+            | FactPayload::PopulationConventionDefined { .. }
             | FactPayload::DistressNatureDefined { .. }
             | FactPayload::RescueResponseDefined { .. }
             | FactPayload::CohortChildrenLeft { .. }

@@ -26,11 +26,6 @@ const OWNER_ACCOUNT_OPENED: &str = "credit.owner_account.opened";
 pub(crate) const BILL_ISSUED: &str = "credit.bill.issued";
 const VERSION: u32 = 1;
 
-/// The unit of the accounts and the reason that opens them: a convention between the data and
-/// the code, the only data identifiers the component names (CA-I7).
-const UNIT: &str = "credit";
-const OPENING_REASON: &str = "credit.initial";
-
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
 
 /// Largest number of display decimals a unit may declare.
@@ -41,6 +36,8 @@ const MAX_DECIMALS: i64 = 18;
 pub enum CreditError {
     UnitExists,
     BadUnit,
+    /// The catalogue already defines the convention of the credit.
+    ConventionExists,
     UnitUndefined,
     UnknownStation,
     UnknownOwner,
@@ -64,6 +61,7 @@ impl CreditError {
         match self {
             Self::UnitExists => "ledger_unit_exists",
             Self::BadUnit => "ledger_bad_unit",
+            Self::ConventionExists => "credit_convention_exists",
             Self::UnitUndefined => "credit_unit_undefined",
             Self::UnknownStation => "credit_unknown_station",
             Self::UnknownOwner => "credit_unknown_owner",
@@ -99,12 +97,23 @@ pub struct Debt {
     pub since_ms: i64,
 }
 
+/// The unit of the accounts and the reason that opens them, as the catalogue names them
+/// (`credit.convention.defined`): the component names none (CA-I7).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct CreditConvention {
+    unit: String,
+    opening_reason: String,
+}
+
 /// The units, accounts, balances and debts of a region.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Credit {
     units: BTreeMap<String, Unit>,
     accounts: BTreeSet<EntityId>,
-    /// `None` until the unit of the accounts is defined.
+    /// `None` until the convention of the credit is defined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    convention: Option<CreditConvention>,
+    /// `None` until the convention, hence the unit of the accounts, is defined.
     ledger: Option<Ledger>,
     /// The debts of each debtor, in the order of their bills.
     #[serde(
@@ -209,6 +218,41 @@ impl Credit {
         Ok(())
     }
 
+    /// Whether a credit convention not yet recorded is accepted: its unit and its creation
+    /// reason are defined.
+    pub(crate) fn check_convention(
+        &self,
+        payload: &FactPayload,
+        catalog: &Catalog,
+    ) -> Result<(), CreditError> {
+        let FactPayload::CreditConventionDefined {
+            unit,
+            opening_reason,
+            ..
+        } = payload
+        else {
+            return Ok(());
+        };
+        if self.convention.is_some() {
+            return Err(CreditError::ConventionExists);
+        }
+        if !self.units.contains_key(unit) {
+            return Err(CreditError::UnitUndefined);
+        }
+        if catalog.ledger_direction(opening_reason) != Some(LedgerDirection::Creation) {
+            return Err(CreditError::UnknownReason);
+        }
+        Ok(())
+    }
+
+    /// The unit of the accounts, once the convention is defined.
+    fn unit(&self) -> Result<&str, CreditError> {
+        self.convention
+            .as_ref()
+            .map(|c| c.unit.as_str())
+            .ok_or(CreditError::UnitUndefined)
+    }
+
     /// Whether the opening of an account not yet recorded is accepted: that of a station, or
     /// that of an owner.
     pub(crate) fn check_opening(
@@ -216,11 +260,8 @@ impl Credit {
         fact: &DeclaredFact,
         entities: &Entities,
         population: &Population,
-        catalog: &Catalog,
     ) -> Result<(), CreditError> {
-        if !self.units.contains_key(UNIT) {
-            return Err(CreditError::UnitUndefined);
-        }
+        self.unit()?;
         let kind = |id: &EntityId| entities.known().get(id).copied();
         let holder = if fact.fact.name == ACCOUNT_OPENED {
             entity(field(fact, "station")?)
@@ -240,9 +281,6 @@ impl Credit {
         if balance < 0 {
             return Err(CreditError::BadAmount);
         }
-        if catalog.ledger_direction(OPENING_REASON) != Some(LedgerDirection::Creation) {
-            return Err(CreditError::UnknownReason);
-        }
         // The sum of all balances stays an integer a balance can hold.
         let total = self.total().checked_add(u128::from(balance.unsigned_abs()));
         match total {
@@ -254,9 +292,7 @@ impl Credit {
     /// What a bill does: the debtor, the creditor, what is paid at once and what remains owed
     /// (specs/noyau/comptes-des-proprietaires.md, section 3.2).
     pub(crate) fn check_bill(&self, fact: &DeclaredFact) -> Result<Bill, CreditError> {
-        if !self.units.contains_key(UNIT) {
-            return Err(CreditError::UnitUndefined);
-        }
+        self.unit()?;
         let (debtor, creditor) = (field(fact, "debtor")?, field(fact, "creditor")?);
         if debtor == creditor {
             return Err(CreditError::SameHolder);
@@ -340,11 +376,19 @@ impl Credit {
                     decimals: *decimals,
                 };
                 self.units.insert(unit.clone(), definition);
-                if unit == UNIT {
-                    let registry = LedgerRegistry::new().with_reason(OPENING_REASON);
-                    // A granularity of 1 is never refused.
-                    self.ledger = registry.with_unit(UNIT, 1).ok().map(Ledger::new);
-                }
+            }
+            FactPayload::CreditConventionDefined {
+                unit,
+                opening_reason,
+                ..
+            } => {
+                let registry = LedgerRegistry::new().with_reason(opening_reason);
+                // A granularity of 1 is never refused.
+                self.ledger = registry.with_unit(unit, 1).ok().map(Ledger::new);
+                self.convention = Some(CreditConvention {
+                    unit: unit.clone(),
+                    opening_reason: opening_reason.clone(),
+                });
             }
             FactPayload::Declared(declared) if declared.fact.version == VERSION => {
                 if declared.fact.name == BILL_ISSUED {
@@ -364,10 +408,15 @@ impl Credit {
             return;
         };
         if bill.paid > 0
-            && let Some(ledger) = self.ledger.as_mut()
+            && let (Some(ledger), Some(names)) = (self.ledger.as_mut(), self.convention.as_ref())
         {
             ledger
-                .transfer(UNIT, bill.debtor, bill.creditor, bill.paid.unsigned_abs())
+                .transfer(
+                    &names.unit,
+                    bill.debtor,
+                    bill.creditor,
+                    bill.paid.unsigned_abs(),
+                )
                 .expect("only accepted facts are recorded");
         }
         if bill.owed > 0 {
@@ -387,7 +436,7 @@ impl Credit {
     /// and the ledger cannot refuse it. An amount of zero moves nothing.
     fn follow_credit(&mut self, fact: &DeclaredFact) {
         let id = |name| field(fact, name).ok().and_then(entity);
-        let Some(ledger) = self.ledger.as_mut() else {
+        let (Some(ledger), Some(names)) = (self.ledger.as_mut(), self.convention.as_ref()) else {
             return;
         };
         let opened = match fact.fact.name.as_str() {
@@ -403,7 +452,7 @@ impl Credit {
             let balance = balance.unsigned_abs();
             if balance > 0 {
                 ledger
-                    .create(UNIT, holder, balance, OPENING_REASON)
+                    .create(&names.unit, holder, balance, &names.opening_reason)
                     .expect("only accepted facts are recorded");
             }
         } else if fact.fact.name == CONTAINER_PURCHASED {
@@ -413,26 +462,26 @@ impl Credit {
             };
             if amount > 0 {
                 ledger
-                    .transfer(UNIT, buyer, seller, amount.unsigned_abs())
+                    .transfer(&names.unit, buyer, seller, amount.unsigned_abs())
                     .expect("only accepted facts are recorded");
             }
         }
     }
 
     fn held(&self, station: EntityId) -> i64 {
-        let held = self
-            .ledger
-            .as_ref()
-            .map_or(0, |ledger| ledger.balance(UNIT, station));
+        let held = match (self.ledger.as_ref(), self.unit()) {
+            (Some(ledger), Ok(unit)) => ledger.balance(unit, station),
+            _ => 0,
+        };
         // No balance exceeds the sum of the openings, which fits.
         i64::try_from(held).unwrap_or(i64::MAX)
     }
 
     fn total(&self) -> u128 {
-        self.ledger
-            .as_ref()
-            .and_then(|ledger| ledger.total(UNIT).ok())
-            .unwrap_or(0)
+        match (self.ledger.as_ref(), self.unit()) {
+            (Some(ledger), Ok(unit)) => ledger.total(unit).unwrap_or(0),
+            _ => 0,
+        }
     }
 
     /// The balance of a holder, in thousandths of a credit; `None` without an account.

@@ -223,6 +223,7 @@ pub fn catalogue_facts(setup: Setup) -> Vec<FactPayload> {
             Aggregation::Minimum,
             false,
         ),
+        market_support::cargo_convention(common::reason()),
         body("mars", None),
         body(
             "phobos",

@@ -8,8 +8,8 @@ mod population_support;
 use std::collections::BTreeMap;
 
 use kernel::{
-    BOOTSTRAP_REASON, EntityId, FactLog, FactPayload, GenesisError, Kernel, LedgerDirection,
-    Market, Population, Snapshot, SubmitError, WorldTime, philox4x64_10, replay,
+    BOOTSTRAP_REASON, DefinitionError, EntityId, FactLog, FactPayload, GenesisError, Kernel,
+    LedgerDirection, Market, Population, Snapshot, SubmitError, WorldTime, philox4x64_10, replay,
     replay_from_snapshot, state_hash,
 };
 use market_support::{
@@ -18,7 +18,8 @@ use market_support::{
 };
 use population_support::{
     ARRIVAL, DEPARTURE, INITIAL, ORGANIZATION, authority, category, cohort, consumption,
-    define_population_reasons, entered, good, left, moved, organization, place, population, record,
+    convention, define_population_reasons, entered, good, left, moved, organization, place,
+    population, record,
 };
 
 const OTHER: &str = "other_authority";
@@ -202,7 +203,10 @@ fn ch_t03_replay_and_snapshot_give_the_same_headcounts_and_hash() {
 fn refused(kernel: &mut Kernel, fact: FactPayload, code: &str) {
     let before = kernel.fact_log().clone();
     match record(kernel, 0, fact.clone()) {
-        Err(SubmitError::Population(error)) => assert_eq!(error.code(), code, "{fact:?}"),
+        Err(
+            SubmitError::Population(error)
+            | SubmitError::Definition(DefinitionError::Population(error)),
+        ) => assert_eq!(error.code(), code, "{fact:?}"),
         other => panic!("{fact:?}: {other:?}"),
     }
     assert_eq!(kernel.fact_log(), &before);
@@ -355,7 +359,7 @@ fn ch_t05_declarations_check_periods_and_reasons() {
         }
         refused(&mut kernel, fact, "unknown_reason");
     }
-    // Without the ledger reason of a declared headcount.
+    // Without the convention that names the reason of a declared headcount.
     let mut partial = kernel_with(rules());
     for fact in [
         place(1),
@@ -365,11 +369,18 @@ fn ch_t05_declarations_check_periods_and_reasons() {
     ] {
         record(&mut partial, 0, fact).unwrap();
     }
-    refused(&mut partial, cohort(101, 1, 1, 1), "unknown_reason");
-    // With that reason defined as a destruction.
+    refused(
+        &mut partial,
+        cohort(101, 1, 1, 1),
+        "population_convention_missing",
+    );
+    // The convention names a defined reason, and a reason of creation.
+    refused(&mut partial, convention(), "unknown_reason");
     let wrong = ledger_reason(INITIAL, LedgerDirection::Destruction);
     record(&mut partial, 0, wrong).unwrap();
-    refused(&mut partial, cohort(101, 1, 1, 1), "unknown_reason");
+    refused(&mut partial, convention(), "unknown_reason");
+    // The convention is defined once.
+    refused(&mut kernel, convention(), "population_convention_exists");
 }
 
 /// The facts of the market after the declarations: tick, type and fields, in log order.
@@ -465,6 +476,7 @@ fn genesis() -> Vec<FactPayload> {
             .into_iter()
             .map(|(id, direction)| ledger_reason(id, direction)),
     );
+    facts.push(convention());
     facts.extend([good(1), organization(35, ORGANIZATION)]);
     facts.extend([category(1, ORGANIZATION), consumption(1, 1, 1_000, PERIOD)]);
     facts.extend(

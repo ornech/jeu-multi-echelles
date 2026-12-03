@@ -657,6 +657,15 @@ msgstr "type de fait défini"
 msgid "fact.flight.convention.defined"
 msgstr "convention de vol définie"
 
+msgid "fact.credit.convention.defined"
+msgstr "convention de crédit définie"
+
+msgid "fact.cargo.convention.defined"
+msgstr "convention de cargaison définie"
+
+msgid "fact.population.convention.defined"
+msgstr "convention de population définie"
+
 msgid "fact.flight.limit.defined"
 msgstr "limite de vol définie"
 

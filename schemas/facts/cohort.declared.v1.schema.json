@@ -35,7 +35,7 @@
     "headcount": {
       "type": "integer",
       "minimum": 0,
-      "description": "Number of residents, created under the population.initial ledger reason."
+      "description": "Number of residents, created under the initial reason of the population convention."
     }
   }
 }

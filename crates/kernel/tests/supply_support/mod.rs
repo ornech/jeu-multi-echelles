@@ -304,6 +304,7 @@ pub fn bare_world(setup: &Setup) -> Kernel {
         });
     }
     facts.push(market_support::flight_convention(common::reason()));
+    facts.push(market_support::credit_convention(common::reason()));
     for good in GOODS.into_iter().chain([OTHER_UNIT_GOOD]) {
         let unit = if good == OTHER_UNIT_GOOD {
             "unit.other"
@@ -329,6 +330,7 @@ pub fn bare_world(setup: &Setup) -> Kernel {
         property("fuel_capacity", UNIT, Aggregation::Sum, false),
         property("container_slots", "unit.slot", Aggregation::Sum, false),
         property("container_capacity", UNIT, Aggregation::Minimum, false),
+        market_support::cargo_convention(common::reason()),
         body("mars", None),
         body(
             "phobos",

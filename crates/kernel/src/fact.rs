@@ -596,6 +596,24 @@ pub enum FactPayload {
         container_capacity_property: String,
         reason: String,
     },
+    /// `credit.convention.defined` v1: the unit of the accounts and the reason that opens them,
+    /// so that the credit component names no identifier of the catalogue.
+    CreditConventionDefined {
+        unit: String,
+        opening_reason: String,
+        reason: String,
+    },
+    /// `cargo.convention.defined` v1: the two properties that bound a hold.
+    CargoConventionDefined {
+        slots_property: String,
+        capacity_property: String,
+        reason: String,
+    },
+    /// `population.convention.defined` v1: the reason that creates a declared headcount.
+    PopulationConventionDefined {
+        initial_reason: String,
+        reason: String,
+    },
     /// `distress.nature.defined` v1: `code` is what distress facts carry.
     DistressNatureDefined {
         nature: String,
@@ -1107,6 +1125,23 @@ enum FactPayloadByType {
         container_capacity_property: String,
         reason: String,
     },
+    #[serde(rename = "credit.convention.defined")]
+    CreditConventionDefined {
+        unit: String,
+        opening_reason: String,
+        reason: String,
+    },
+    #[serde(rename = "cargo.convention.defined")]
+    CargoConventionDefined {
+        slots_property: String,
+        capacity_property: String,
+        reason: String,
+    },
+    #[serde(rename = "population.convention.defined")]
+    PopulationConventionDefined {
+        initial_reason: String,
+        reason: String,
+    },
     #[serde(rename = "distress.nature.defined")]
     DistressNatureDefined {
         nature: String,
@@ -1353,6 +1388,9 @@ impl FactPayload {
             FactPayload::LedgerUnitDefined { .. } => "ledger.unit.defined",
             FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
             FactPayload::FlightConventionDefined { .. } => "flight.convention.defined",
+            FactPayload::CreditConventionDefined { .. } => "credit.convention.defined",
+            FactPayload::CargoConventionDefined { .. } => "cargo.convention.defined",
+            FactPayload::PopulationConventionDefined { .. } => "population.convention.defined",
             FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
             FactPayload::RescueResponseDefined { .. } => "rescue.response.defined",
             FactPayload::CohortChildrenDeclared { .. } => "cohort.children.declared",
@@ -1450,6 +1488,9 @@ impl FactPayload {
             | FactPayload::LedgerUnitDefined { reason, .. }
             | FactPayload::FlightLimitDefined { reason, .. }
             | FactPayload::FlightConventionDefined { reason, .. }
+            | FactPayload::CreditConventionDefined { reason, .. }
+            | FactPayload::CargoConventionDefined { reason, .. }
+            | FactPayload::PopulationConventionDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
             | FactPayload::RescueResponseDefined { reason, .. } => Some(reason),
             _ => None,
@@ -1495,6 +1536,9 @@ impl FactPayload {
                 | FactPayload::LedgerUnitDefined { .. }
                 | FactPayload::FlightLimitDefined { .. }
                 | FactPayload::FlightConventionDefined { .. }
+                | FactPayload::CreditConventionDefined { .. }
+                | FactPayload::CargoConventionDefined { .. }
+                | FactPayload::PopulationConventionDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }
                 | FactPayload::RescueResponseDefined { .. }
         )

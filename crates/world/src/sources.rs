@@ -282,7 +282,23 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
             .flat_map(|t| &t.rows)
             .filter_map(|row| row["id"].as_str())
             .collect();
-        sheets::read(layout, &categories)?
+        // The class values the sheets give, under the properties the conventions name.
+        let convention = |table: &str, column: &str| -> Option<String> {
+            catalogue.get(table)?.rows.first()?[column]
+                .as_str()
+                .map(str::to_string)
+        };
+        let class_values = [
+            (convention("convention_de_vol", "masse"), "masse_a_vide_kg"),
+            (
+                convention("convention_de_cargaison", "places_de_caissons"),
+                "soute/caissons",
+            ),
+        ]
+        .into_iter()
+        .filter_map(|(property, path)| Some((property?, path)))
+        .collect::<Vec<_>>();
+        sheets::read(layout, &categories, &class_values)?
     };
     catalogue.extend(sheets.tables);
     Ok(Sources {

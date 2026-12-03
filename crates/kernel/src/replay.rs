@@ -59,6 +59,15 @@ impl Replay {
         self.0.flight.tank_capacity_property()
     }
 
+    /// Query: the properties that bound a hold, the number of containers then their
+    /// capacity, as the cargo convention names them.
+    pub fn container_properties(&self) -> (Option<&str>, Option<&str>) {
+        (
+            self.0.cargo.container_slots_property(),
+            self.0.cargo.container_capacity_property(),
+        )
+    }
+
     /// Query: a declared cargo container.
     pub fn cargo_container(&self, container: EntityId) -> Option<&CargoContainer> {
         self.0.cargo.container(container)
