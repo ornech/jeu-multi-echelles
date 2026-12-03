@@ -346,6 +346,44 @@ impl Flight {
         })
     }
 
+    /// A vessel of the zero state of a world that holds near `station` from the start, for no
+    /// free dock or for a class that cannot dock (`specs/noyau/genese-du-monde-de-depart.md`,
+    /// section 3; `docs/decisions/2026-12-03-attente-et-docks.md`).
+    pub fn holding(vessel: i64, station: i64, dockable: bool) -> FactPayload {
+        let reason = if dockable {
+            NO_FREE_DOCK
+        } else {
+            CLASS_NOT_DOCKABLE
+        };
+        let fields = [
+            ("vessel_id", vessel),
+            ("station", station),
+            ("reason", reason),
+        ];
+        FactPayload::Declared(DeclaredFact {
+            fact: TypeRef {
+                name: HOLDING_STARTED.into(),
+                version: VERSION,
+            },
+            fields: fields
+                .into_iter()
+                .map(|(name, value)| (String::from(name), value))
+                .collect(),
+        })
+    }
+
+    /// The vessel and the station of a holding, if `payload` is one.
+    pub(crate) fn holding_of(payload: &FactPayload) -> Option<(EntityId, Option<EntityId>)> {
+        let FactPayload::Declared(fact) = payload else {
+            return None;
+        };
+        if fact.fact.name != HOLDING_STARTED || fact.fact.version != VERSION {
+            return None;
+        }
+        let vessel = fact.fields.get("vessel_id").copied().and_then(entity)?;
+        Some((vessel, fact.fields.get("station").copied().and_then(entity)))
+    }
+
     /// The fact types of the component, which a world with flights must define.
     pub fn fact_types() -> [TypeRef; 13] {
         [

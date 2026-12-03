@@ -533,6 +533,18 @@ pub(crate) fn validate(
     catalog: &Catalog,
     payload: &FactPayload,
 ) -> Result<(), CreationError> {
+    validate_with(entities, population, catalog, payload, true)
+}
+
+/// [`validate`], with the dock of a vessel checked or not: a vessel of the zero state that
+/// holds near its station occupies no dock there.
+pub(crate) fn validate_with(
+    entities: &Entities,
+    population: &Population,
+    catalog: &Catalog,
+    payload: &FactPayload,
+    docks_checked: bool,
+) -> Result<(), CreationError> {
     let known = entities.known();
     match payload {
         FactPayload::PlaceCreationCompleted {
@@ -594,9 +606,11 @@ pub(crate) fn validate(
                 .ok_or(CreationError::UnknownVesselClass)?;
             // Where a vessel created during play is born is not specified: only the docks are
             // checked here (AD-T06), not its class.
-            entities
-                .check_dock(*moored_at, *dock, true)
-                .map_err(CreationError::Dock)?;
+            if docks_checked {
+                entities
+                    .check_dock(*moored_at, *dock, true)
+                    .map_err(CreationError::Dock)?;
+            }
             // Identifiers of the new entities: all distinct, none used.
             let mut ids = BTreeSet::new();
             let mut all = alloc::vec![*vessel];

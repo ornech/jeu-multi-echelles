@@ -44,6 +44,7 @@ mod space;
 mod supply;
 mod time;
 mod trajectory;
+mod zero_state;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
@@ -107,3 +108,4 @@ pub use supply::{Supply, SupplyError};
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,
 };
+pub use zero_state::{ZeroObjectError, ZeroStateError};

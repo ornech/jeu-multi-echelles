@@ -154,6 +154,28 @@ pub fn limit(max_acceleration: i64) -> FactPayload {
 pub fn world_of(setup: Setup) -> Kernel {
     let mut kernel = Kernel::new("r1");
     common::record_catalog(&mut kernel, 0);
+    let mut facts = catalogue_facts(setup);
+    facts.extend(objects());
+    accept(&mut kernel, facts);
+    record_types(&mut kernel, setup);
+    kernel
+}
+
+/// The fact types of the flights, then the flight limit of `setup`.
+pub fn record_types(kernel: &mut Kernel, setup: Setup) {
+    let mut types = market_support::types();
+    types.extend(market_support::cargo_types());
+    types.extend(market_support::flight_types());
+    kernel
+        .record_rules(0, types, Vec::new())
+        .expect("admitted types");
+    if let Some(max) = setup.limit {
+        accept(kernel, vec![limit(max)]);
+    }
+}
+
+/// What the world of the tests defines: bodies, properties, models, the fuel.
+pub fn catalogue_facts(setup: Setup) -> Vec<FactPayload> {
     let ledger = |name: &str, direction| FactPayload::LedgerReasonDefined {
         ledger_reason: name.to_string(),
         designation: format!("ledger_reason.{name}"),
@@ -226,7 +248,12 @@ pub fn world_of(setup: Setup) -> Kernel {
         &[("mass", 3_500), ("container_capacity", CONTAINER)],
     ));
     facts.push(system(HULL, &[("mass", 1_000)]));
-    facts.extend([place(B1), place(P1), place(R1), place(NOWHERE)]);
+    facts
+}
+
+/// The objects of the world of the tests: four stations, three on a body, and the owner.
+pub fn objects() -> Vec<FactPayload> {
+    let mut facts = vec![place(B1), place(P1), place(R1), place(NOWHERE)];
     for (station, name) in [(B1, "deimos"), (P1, "phobos"), (R1, "test_body")] {
         facts.push(FactPayload::PlaceBodyDeclared {
             place: id(station),
@@ -239,21 +266,18 @@ pub fn world_of(setup: Setup) -> Kernel {
         place: id(B1),
         reason: common::reason(),
     });
-    accept(&mut kernel, facts);
-    let mut types = market_support::types();
-    types.extend(market_support::cargo_types());
-    types.extend(market_support::flight_types());
-    kernel
-        .record_rules(0, types, Vec::new())
-        .expect("admitted types");
-    if let Some(max) = setup.limit {
-        accept(&mut kernel, vec![limit(max)]);
-    }
-    kernel
+    facts
 }
 
 /// Registers vessel `vessel`, berthed at `station`; its hold is module `100 * vessel + 2`.
 pub fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
+    let mut facts = class_facts(vessel, models, None);
+    facts.extend(registration(vessel, station, models));
+    accept(kernel, facts);
+}
+
+/// The class of vessel `vessel`, made of `models`, which can dock unless `dockable` says not.
+pub fn class_facts(vessel: u64, models: &[&str], dockable: Option<bool>) -> Vec<FactPayload> {
     let mut slots: Vec<SystemSlot> = Vec::new();
     let mut module_places = 0u32;
     for model in models {
@@ -267,6 +291,35 @@ pub fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str])
             });
         }
     }
+    let vessel_class = format!("test_type.{vessel}");
+    vec![
+        FactPayload::VesselClassDefined {
+            vessel_class: vessel_class.clone(),
+            designation: format!("vessel.{vessel}"),
+            categories: vec!["test_fitting".to_string()],
+            slots,
+            module_places,
+            plan: common::plan(),
+            reason: common::reason(),
+            dockable,
+        },
+        FactPayload::VesselClassPropertyDeclared {
+            vessel_class: vessel_class.clone(),
+            property: "mass".to_string(),
+            value: 1_000,
+            reason: common::reason(),
+        },
+        FactPayload::VesselClassPropertyDeclared {
+            vessel_class,
+            property: "container_slots".to_string(),
+            value: 4,
+            reason: common::reason(),
+        },
+    ]
+}
+
+/// The interior of vessel `vessel` and its registration, berthed at `station`.
+pub fn registration(vessel: u64, station: i64, models: &[&str]) -> [FactPayload; 2] {
     let mut components = Vec::new();
     let mut modules = Vec::new();
     for (model, rank) in models.iter().zip(1..) {
@@ -294,51 +347,25 @@ pub fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str])
             components,
         }]
     };
-    let vessel_class = format!("test_type.{vessel}");
     let hull = EntityId(100 * vessel + 99);
-    accept(
-        kernel,
-        vec![
-            FactPayload::VesselClassDefined {
-                vessel_class: vessel_class.clone(),
-                designation: format!("vessel.{vessel}"),
-                categories: vec!["test_fitting".to_string()],
-                slots,
-                module_places,
-                plan: common::plan(),
-                reason: common::reason(),
-                dockable: None,
-            },
-            FactPayload::VesselClassPropertyDeclared {
-                vessel_class: vessel_class.clone(),
-                property: "mass".to_string(),
-                value: 1_000,
-                reason: common::reason(),
-            },
-            FactPayload::VesselClassPropertyDeclared {
-                vessel_class: vessel_class.clone(),
-                property: "container_slots".to_string(),
-                value: 4,
-                reason: common::reason(),
-            },
-            place(i64::try_from(hull.0).unwrap()),
-            FactPayload::VesselRegistrationCompleted {
-                vessel: EntityId(vessel),
-                owner: Owner::Character(OWNER),
-                vessel_class,
-                place: hull,
-                moored_at: id(station),
-                permanent_identity: format!("PI-{vessel}"),
-                name: format!("vessel {vessel}"),
-                flag: "reference_flag".to_string(),
-                categories: vec!["test_fitting".to_string()],
-                systems,
-                modules,
-                reason: common::reason(),
-                dock: None,
-            },
-        ],
-    );
+    [
+        place(i64::try_from(hull.0).unwrap()),
+        FactPayload::VesselRegistrationCompleted {
+            vessel: EntityId(vessel),
+            owner: Owner::Character(OWNER),
+            vessel_class: format!("test_type.{vessel}"),
+            place: hull,
+            moored_at: id(station),
+            permanent_identity: format!("PI-{vessel}"),
+            name: format!("vessel {vessel}"),
+            flag: "reference_flag".to_string(),
+            categories: vec!["test_fitting".to_string()],
+            systems,
+            modules,
+            reason: common::reason(),
+            dock: None,
+        },
+    ]
 }
 
 /// The default world with the control vessel at B1.

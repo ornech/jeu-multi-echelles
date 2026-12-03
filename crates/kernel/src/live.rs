@@ -185,6 +185,27 @@ impl LiveState {
             .extend(self.population.stations_changed_by(fact.payload()));
     }
 
+    /// Takes into account an object of the zero state of a world: what the fact that would
+    /// have created it changes, with no fact recorded (`specs/noyau/genese-du-monde-de-depart.md`,
+    /// section 2, point 4). A vessel that holds occupies no dock.
+    pub(crate) fn absorb(&mut self, payload: FactPayload) {
+        let holding = Flight::holding_of(&payload).map(|(vessel, _)| vessel);
+        let fact = Fact {
+            id: String::new(),
+            tick: 0,
+            sequence: 0,
+            executor: None,
+            causation: None,
+            produced_by: None,
+            payload,
+            prev_hash: Hash([0; 32]),
+        };
+        self.follow(&fact);
+        if let Some(vessel) = holding {
+            self.entities.set_berth(vessel, None);
+        }
+    }
+
     /// The indexes of the facts a kernel hands back.
     fn index(&mut self, fact: &Fact) {
         if let Some(intent) = fact.produced_by() {
@@ -372,6 +393,19 @@ impl LiveLog {
     }
 
     /// The log itself, for callers outside the kernel. The kernel does not read it back.
+    /// Whether the log holds a checkpoint: a world already started, or already restored.
+    pub(crate) fn has_checkpoint(&self) -> bool {
+        self.facts
+            .facts()
+            .iter()
+            .any(|f| f.payload().as_checkpoint().is_some())
+    }
+
+    /// Replaces the state by the one the zero state of the world gives, before its checkpoint.
+    pub(crate) fn set_zero_state(&mut self, state: LiveState) {
+        self.state = state;
+    }
+
     pub(crate) fn as_fact_log(&self) -> &FactLog {
         &self.facts
     }

@@ -32,6 +32,7 @@ use crate::rule::{
 };
 use crate::space::{OrbitalPoint, SpaceError, TravelEstimate};
 use crate::supply::{Supply, SupplyError};
+use crate::zero_state::{self, ZeroStateError};
 #[cfg(feature = "test-support")]
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
@@ -288,6 +289,31 @@ impl Kernel {
         let mut kernel = Kernel::new(region);
         kernel.apply_genesis(facts)?;
         Ok(kernel)
+    }
+
+    /// Imports the zero state of the world (`specs/noyau/genese-du-monde-de-depart.md`,
+    /// section 2, point 4): `objects` describe the objects of the starting world, each in the
+    /// form of the fact that would have created it, in an order where every object follows
+    /// what it cites. They enter the live state as one block, with no fact recorded, once each
+    /// passed its structural checks; then the checkpoint of tick 0 carries the fingerprint of the
+    /// state. The snapshot returned is the zero state, which a replay starts from. A refusal
+    /// leaves the kernel as it was.
+    pub fn import_zero_state(
+        &mut self,
+        objects: Vec<FactPayload>,
+    ) -> Result<KernelSnapshot, ZeroStateError> {
+        if self.log.has_checkpoint() || !self.entities().known().is_empty() {
+            return Err(ZeroStateError::AlreadyInitialized);
+        }
+        let holding = zero_state::holding_vessels(&objects);
+        let mut state = self.log.state().clone();
+        for (index, object) in objects.into_iter().enumerate() {
+            zero_state::check(&mut state, &object, &holding)
+                .map_err(|cause| ZeroStateError::Object { index, cause })?;
+            state.absorb(object);
+        }
+        self.log.set_zero_state(state);
+        self.snapshot(0).map_err(ZeroStateError::Checkpoint)
     }
 
     fn apply_genesis(&mut self, facts: Vec<FactPayload>) -> Result<(), GenesisError> {
