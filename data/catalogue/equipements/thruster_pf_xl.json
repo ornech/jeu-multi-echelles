@@ -1,0 +1,19 @@
+{
+  "id": "thruster_pf_xl",
+  "designation": "onboard_system.thruster_pf_xl",
+  "sorte": "thruster",
+  "etat_initial": "operational",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "propulsion_range_calibration",
+  "remplace_par": "un calibrage de propulsion tenant compte des bilans énergétiques et thermiques",
+  "proprietes": {
+    "exhaust_velocity": 1000000,
+    "mass": 64000,
+    "thrust": 9731520
+  },
+  "ecran": {
+    "nom": "propulsion",
+    "designation": "screen.propulsion"
+  }
+}

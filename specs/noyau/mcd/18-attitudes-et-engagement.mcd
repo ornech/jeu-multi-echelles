@@ -1,0 +1,17 @@
+% Vue 18 : attitudes entre organisations et règles d'engagement.
+% Statut : proposée, à valider par JF (« ok » du 2026-12-02 à l'ajout au MCD). Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composants : specs/noyau/etats-marines-et-attitudes-de-depart.md (sections 3, 4 et 7) ; specs/noyau/chargeur-du-monde-de-depart.md.
+% Contraintes et notes :
+%  - une attitude est asymétrique : au plus une par couple ordonné (organisation de, organisation envers) ; une organisation n'en a aucune envers elle-même ;
+%  - niveau : alliance, amitié, neutralité, méfiance, rivalité, hostilité, conflit ouvert ; il ne change que par des faits datés (le journal garde l'historique) ;
+%  - une règle d'engagement appartient à une organisation ; sa cible est une organisation précise ou, à défaut, une attitude visée (attribut) ; une des deux au moins ;
+%  - posture : ignorer, surveiller, intercepter, contrôler, sommer, riposter, ouvrir le feu ; la posture ne dépasse pas ce que l'attitude permet (« ouvrir le feu » exige au moins l'hostilité, hors riposte à un tir reçu) ;
+%  - statut obligatoire, source « aucune » admise.
+
+ÊTRE_ENVERS, 0N [de] ORGANISATION, 0N [envers] ORGANISATION: niveau, statut, source
+ORGANISATION: id organisation
+
+PORTER_RÈGLE_D_ENGAGEMENT, 11 RÈGLE_D_ENGAGEMENT, 0N ORGANISATION
+RÈGLE_D_ENGAGEMENT: id règle d'engagement, posture, condition, seuil de gravité, attitude visée, statut, source
+VISER_ORGANISATION, 01 RÈGLE_D_ENGAGEMENT, 0N [cible] ORGANISATION

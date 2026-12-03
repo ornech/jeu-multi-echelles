@@ -1,0 +1,13 @@
+{
+  "id": "radiator_pf_m_long_range",
+  "designation": "onboard_system.radiator_pf_m_long_range",
+  "sorte": "radiator",
+  "etat_initial": "operational",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "starting_world_equipment_calibration",
+  "remplace_par": "des équipements dont les masses et les bilans sont vérifiés en configuration",
+  "proprietes": {
+    "mass": 60000
+  }
+}

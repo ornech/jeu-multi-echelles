@@ -1,0 +1,11 @@
+[package]
+name = "starting_world"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Reads the starting-world files (specs/noyau/chargeur-du-monde-de-depart.md), same pin as rule_loader.
+toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+
+[lints]
+workspace = true

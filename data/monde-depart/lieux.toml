@@ -1,0 +1,28 @@
+# Population cible par lieu (specs/noyau/etats-marines-et-attitudes-de-depart.md).
+# Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
+total = 300000
+
+[[lieu]]
+id = "lune"
+nom = "Lune"
+habitants = 105000
+
+[[lieu]]
+id = "mars"
+nom = "Mars"
+habitants = 90000
+
+[[lieu]]
+id = "orbite"
+nom = "Orbite terrestre"
+habitants = 40000
+
+[[lieu]]
+id = "ceinture"
+nom = "Ceinture d'astéroïdes"
+habitants = 40000
+
+[[lieu]]
+id = "vaisseaux"
+nom = "En vaisseau"
+habitants = 25000

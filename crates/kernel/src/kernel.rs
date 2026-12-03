@@ -796,6 +796,21 @@ impl Kernel {
         self.entities().moored_at(vessel)
     }
 
+    /// Approximate exterior place recorded for a vessel.
+    pub fn approximate_place(&self, vessel: EntityId) -> Option<EntityId> {
+        self.entities().approximate_place(vessel)
+    }
+
+    /// Crew created with a vessel's version 2 registration.
+    pub fn vessel_crew(&self, vessel: EntityId) -> Option<EntityId> {
+        self.entities().vessel_crew(vessel)
+    }
+
+    /// Vessel constituting a place.
+    pub fn vessel_at(&self, place: EntityId) -> Option<EntityId> {
+        self.entities().vessel_at(place)
+    }
+
     /// Records a fact of the world at `tick`, as the world engine does (no
     /// actor, no intention), then lets the robot of the vessel react to it.
     /// Refused for a type whose `x-emitters` does not list the world engine.
@@ -1104,6 +1119,7 @@ impl Kernel {
             | FactPayload::PlaceCreationCompleted { .. }
             | FactPayload::CharacterCreationCompleted { .. }
             | FactPayload::VesselRegistrationCompleted { .. }
+            | FactPayload::VesselRegistrationCompletedV2 { .. }
             | FactPayload::LogbookCreationCompleted { .. }
             | FactPayload::RobotCreationCompleted { .. }
             | FactPayload::CharacterControlAssigned { .. }

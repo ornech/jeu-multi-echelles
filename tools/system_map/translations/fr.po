@@ -903,6 +903,18 @@ msgstr "Cargo de ligne"
 msgid "vessel_preset.light_freighter.standard"
 msgstr "Cargo léger standard"
 
+msgid "vessel_class.polo"
+msgstr "Polo"
+
+msgid "vessel_class.polo.description"
+msgstr "Cargo léger prévu pour un équipage de six personnes au plus."
+
+msgid "vessel_class.polo.role"
+msgstr "Cargo léger"
+
+msgid "vessel_preset.polo.standard"
+msgstr "Polo standard"
+
 msgid "module.hold"
 msgstr "Soute"
 
@@ -930,11 +942,29 @@ msgstr "Générateur"
 msgid "onboard_system.radiator"
 msgstr "Radiateur"
 
+msgid "onboard_system.radiator_polo"
+msgstr "Radiateur du Polo"
+
 msgid "onboard_system.recycler"
 msgstr "Recycleur"
 
 msgid "onboard_system.thruster"
 msgstr "Propulseur"
+
+msgid "onboard_system.thruster_pf_s"
+msgstr "Propulseur PF-S"
+
+msgid "onboard_system.thruster_pf_l"
+msgstr "Propulseur PF-L"
+
+msgid "onboard_system.thruster_pf_xl"
+msgstr "Propulseur PF-XL"
+
+msgid "onboard_system.thruster_pf_xxl"
+msgstr "Propulseur PF-XXL"
+
+msgid "onboard_system.thruster_pf_m_long_range"
+msgstr "Propulseur PF-M longue portée"
 
 msgid "property.mass"
 msgstr "Masse des modules"
@@ -1199,3 +1229,186 @@ msgstr "Orientation inconnue : l'astre ne tourne pas"
 
 msgid "simplification.periodic_rotation_terms_ignored"
 msgstr "Termes périodiques de rotation ignorés"
+
+msgid "onboard_system.reactor_pf_l"
+msgstr "Réacteur PF-L"
+
+msgid "onboard_system.generator_pf_l"
+msgstr "Générateur PF-L"
+
+msgid "onboard_system.radiator_pf_l"
+msgstr "Radiateur PF-L"
+
+msgid "onboard_system.reactor_pf_xl"
+msgstr "Réacteur PF-XL"
+
+msgid "onboard_system.generator_pf_xl"
+msgstr "Générateur PF-XL"
+
+msgid "onboard_system.radiator_pf_xl"
+msgstr "Radiateur PF-XL"
+
+msgid "onboard_system.reactor_pf_xxl"
+msgstr "Réacteur PF-XXL"
+
+msgid "onboard_system.generator_pf_xxl"
+msgstr "Générateur PF-XXL"
+
+msgid "onboard_system.radiator_pf_xxl"
+msgstr "Radiateur PF-XXL"
+
+msgid "onboard_system.reactor_pf_m_long_range"
+msgstr "Réacteur PF-M longue portée"
+
+msgid "onboard_system.generator_pf_m_long_range"
+msgstr "Générateur PF-M longue portée"
+
+msgid "onboard_system.radiator_pf_m_long_range"
+msgstr "Radiateur PF-M longue portée"
+
+msgid "onboard_system.fuel_tank_x4"
+msgstr "Réservoir × 4"
+
+msgid "onboard_system.fuel_tank_x8"
+msgstr "Réservoir × 8"
+
+msgid "onboard_system.fuel_tank_x16"
+msgstr "Réservoir × 16"
+
+msgid "onboard_system.fuel_tank_x32"
+msgstr "Réservoir × 32"
+
+msgid "onboard_system.fuel_tank_x128"
+msgstr "Réservoir × 128"
+
+msgid "vessel_class.hellas"
+msgstr "Hellas"
+
+msgid "vessel_class.hellas.description"
+msgstr "Cargo lourd ; configuration provisoire."
+
+msgid "vessel_class.hellas.role"
+msgstr "Cargo lourd"
+
+msgid "vessel_preset.hellas.standard"
+msgstr "Hellas standard"
+
+msgid "vessel_class.gagarine"
+msgstr "Gagarine"
+
+msgid "vessel_class.gagarine.description"
+msgstr "Transport de passagers ; configuration provisoire."
+
+msgid "vessel_class.gagarine.role"
+msgstr "Transport de passagers"
+
+msgid "vessel_preset.gagarine.standard"
+msgstr "Gagarine standard"
+
+msgid "vessel_class.pallas"
+msgstr "Pallas"
+
+msgid "vessel_class.pallas.description"
+msgstr "Transport de minerai ; configuration provisoire."
+
+msgid "vessel_class.pallas.role"
+msgstr "Transport de minerai"
+
+msgid "vessel_preset.pallas.standard"
+msgstr "Pallas standard"
+
+msgid "vessel_class.encelade"
+msgstr "Encelade"
+
+msgid "vessel_class.encelade.description"
+msgstr "Transport de glace et de fluides ; configuration provisoire."
+
+msgid "vessel_class.encelade.role"
+msgstr "Transport de glace et de fluides"
+
+msgid "vessel_preset.encelade.standard"
+msgstr "Encelade standard"
+
+msgid "vessel_class.ceres"
+msgstr "Cérès"
+
+msgid "vessel_class.ceres.description"
+msgstr "Extraction minière ; configuration provisoire."
+
+msgid "vessel_class.ceres.role"
+msgstr "Extraction minière"
+
+msgid "vessel_preset.ceres.standard"
+msgstr "Cérès standard"
+
+msgid "vessel_class.hopper"
+msgstr "Hopper"
+
+msgid "vessel_class.hopper.description"
+msgstr "Remorquage et secours ; configuration provisoire."
+
+msgid "vessel_class.hopper.role"
+msgstr "Remorquage et secours"
+
+msgid "vessel_preset.hopper.standard"
+msgstr "Hopper standard"
+
+msgid "vessel_class.hypatie"
+msgstr "Hypatie"
+
+msgid "vessel_class.hypatie.description"
+msgstr "Recherche scientifique ; configuration provisoire."
+
+msgid "vessel_class.hypatie.role"
+msgstr "Recherche scientifique"
+
+msgid "vessel_preset.hypatie.standard"
+msgstr "Hypatie standard"
+
+msgid "vessel_class.cassini"
+msgstr "Cassini"
+
+msgid "vessel_class.cassini.description"
+msgstr "Patrouille de police ; configuration provisoire."
+
+msgid "vessel_class.cassini.role"
+msgstr "Patrouille de police"
+
+msgid "vessel_preset.cassini.standard"
+msgstr "Cassini standard"
+
+msgid "vessel_class.jackson"
+msgstr "Jackson"
+
+msgid "vessel_class.jackson.description"
+msgstr "Corvette ; configuration provisoire."
+
+msgid "vessel_class.jackson.role"
+msgstr "Corvette"
+
+msgid "vessel_preset.jackson.standard"
+msgstr "Jackson standard"
+
+msgid "vessel_class.terechkova"
+msgstr "Terechkova"
+
+msgid "vessel_class.terechkova.description"
+msgstr "Frégate ; configuration provisoire."
+
+msgid "vessel_class.terechkova.role"
+msgstr "Frégate"
+
+msgid "vessel_preset.terechkova.standard"
+msgstr "Terechkova standard"
+
+msgid "vessel_class.copernic"
+msgstr "Copernic"
+
+msgid "vessel_class.copernic.description"
+msgstr "Croiseur ; configuration provisoire."
+
+msgid "vessel_class.copernic.role"
+msgstr "Croiseur"
+
+msgid "vessel_preset.copernic.standard"
+msgstr "Copernic standard"

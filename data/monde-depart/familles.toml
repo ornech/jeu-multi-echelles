@@ -1,0 +1,72 @@
+# Les 5 familles d'organisations et leurs règles d'engagement par défaut
+# (specs/noyau/etats-marines-et-attitudes-de-depart.md, section 7).
+# Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
+# Une posture à niveau minimal ne s'applique pas à une attitude moins hostile, sauf exception.
+
+[posture.ouvrir_le_feu]
+niveau_minimum = "hostilite"
+exceptions = ["tir_recu"]
+
+[posture.intercepter]
+niveau_minimum = "mefiance"
+
+[[famille.armee_ordre.regle]]
+cible = "mefiance"
+condition = "approche"
+posture = "surveiller"
+seuil = 100
+
+[[famille.armee_ordre.regle]]
+cible = "hostilite"
+condition = "approche"
+posture = "sommer"
+seuil = 300
+
+[[famille.armee_ordre.regle]]
+cible = "hostilite"
+condition = "refus_controle"
+posture = "ouvrir_le_feu"
+seuil = 700
+
+[[famille.armee_ordre.regle]]
+condition = "tir_recu"
+posture = "riposter"
+seuil = 100
+
+[[famille.etat_administration.regle]]
+cible = "mefiance"
+condition = "approche"
+posture = "controler"
+seuil = 300
+
+[[famille.etat_administration.regle]]
+condition = "tir_recu"
+posture = "riposter"
+seuil = 100
+
+[[famille.commerce_industrie.regle]]
+cible = "hostilite"
+condition = "approche"
+posture = "surveiller"
+seuil = 200
+
+[[famille.commerce_industrie.regle]]
+condition = "tir_recu"
+posture = "riposter"
+seuil = 300
+
+[[famille.equipage_petits_groupes.regle]]
+condition = "tir_recu"
+posture = "riposter"
+seuil = 500
+
+[[famille.reseaux.regle]]
+cible = "rivalite"
+condition = "approche"
+posture = "intercepter"
+seuil = 400
+
+[[famille.reseaux.regle]]
+condition = "tir_recu"
+posture = "riposter"
+seuil = 100

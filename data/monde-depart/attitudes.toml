@@ -1,0 +1,75 @@
+# Attitudes de départ (specs/noyau/etats-marines-et-attitudes-de-depart.md, section 4).
+# Aucun conflit ouvert au départ. Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
+# Sélecteurs : identifiant ; "etats:<lieu>" ; "type:<type>" ; "marines" ; "son-etat" et
+# "autres-etats" (pour une marine). Une attitude va de `de` vers `envers`, jamais l'inverse.
+niveaux = ["alliance", "amitie", "neutralite", "mefiance", "rivalite", "hostilite", "conflit_ouvert"]
+
+[[attitude]]
+de = "tycho"
+envers = "serenitatis"
+niveau = "rivalite"
+
+[[attitude]]
+de = "serenitatis"
+envers = "tycho"
+niveau = "rivalite"
+
+[[attitude]]
+de = "shackleton"
+envers = "tycho"
+niveau = "neutralite"
+
+[[attitude]]
+de = "shackleton"
+envers = "serenitatis"
+niveau = "neutralite"
+
+[[attitude]]
+de = "tharsis"
+envers = "hellas"
+niveau = "rivalite"
+
+[[attitude]]
+de = "hellas"
+envers = "tharsis"
+niveau = "mefiance"
+
+[[attitude]]
+de = "kourou"
+envers = "lagrange"
+niveau = "neutralite"
+
+[[attitude]]
+de = "lagrange"
+envers = "kourou"
+niveau = "neutralite"
+
+[[attitude]]
+de = "etats:lune"
+envers = "etats:mars"
+niveau = "neutralite"
+
+[[attitude]]
+de = "etats:mars"
+envers = "etats:lune"
+niveau = "neutralite"
+
+[[attitude]]
+de = "ceres"
+envers = "type:bande_pirate"
+niveau = "mefiance"
+
+[[attitude]]
+de = "type:bande_pirate"
+envers = "marines"
+niveau = "hostilite"
+
+[[attitude]]
+de = "marines"
+envers = "son-etat"
+niveau = "alliance"
+
+[[attitude]]
+de = "marines"
+envers = "autres-etats"
+niveau = "neutralite"

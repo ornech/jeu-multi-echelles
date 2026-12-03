@@ -115,6 +115,258 @@ fn cp_t02_another_onboard_system_changes_the_propulsion_only() {
     assert_eq!(kernel.vessel_property(AUBE, "container_slots"), Ok(4));
 }
 
+#[test]
+fn cp_t02_polo_class_and_preset_load_with_the_validated_equipment() {
+    let mut s = sources();
+    let polo = rows(&mut s, "classe_de_vaisseau")
+        .iter()
+        .find(|row| row["id"] == json!("polo"))
+        .expect("the Polo class");
+    assert_eq!(polo["equipage_minimum"], 1);
+    assert_eq!(polo["equipage_maximum"], 6);
+    rows(&mut s, "vaisseau")
+        .iter_mut()
+        .find(|row| row["id"] == json!(AUBE.0))
+        .expect("Aube")["etre_de_classe"] = json!("polo");
+    let heat_system = rows(&mut s, "systeme")
+        .iter()
+        .find(|row| {
+            row["comprendre_systeme"] == json!(AUBE.0)
+                && row["concretiser_systeme"] == json!("heat_rejection")
+        })
+        .and_then(|row| row["id"].as_i64())
+        .expect("Aube's heat-rejection system");
+    let radiator = rows(&mut s, "composant")
+        .iter_mut()
+        .find(|row| {
+            row["integrer_composant"] == json!(heat_system)
+                && row["installer_systeme"] == json!("radiator")
+        })
+        .expect("Aube's radiator");
+    radiator["installer_systeme"] = json!("radiator_polo");
+    let kernel = load_sources("r1", &s).expect("the Polo configuration loads");
+    for (property, expected) in [
+        ("mass", 92_000),
+        ("thrust", 1_216_440),
+        ("exhaust_velocity", 1_000_000),
+        ("fuel_capacity", 24_000),
+    ] {
+        assert_eq!(kernel.vessel_property(AUBE, property), Ok(expected));
+    }
+    let systems = kernel
+        .fact_log()
+        .iter()
+        .find_map(|fact| match fact.payload() {
+            FactPayload::VesselPresetDefined {
+                vessel_preset,
+                vessel_class,
+                systems,
+                ..
+            } if vessel_preset == "polo.standard" && vessel_class == "polo" => Some(systems),
+            _ => None,
+        })
+        .expect("the Polo preset");
+    for (expected, quantity) in [("thruster", 2), ("radiator_polo", 1)] {
+        assert!(
+            systems
+                .iter()
+                .flat_map(|category| &category.onboard_systems)
+                .any(|system| system.onboard_system == expected && system.quantity == quantity),
+            "missing {expected}"
+        );
+    }
+}
+
+#[test]
+fn cp_t07_validated_thrusters_are_loaded_as_definition_facts() {
+    let kernel = load_sources("r1", &sources()).expect("the catalogue loads");
+    for (id, mass, thrust, exhaust_velocity) in [
+        ("thruster_pf_s", 800, 121_644, 1_000_000),
+        ("thruster_pf_l", 16_000, 2_432_880, 1_000_000),
+        ("thruster_pf_xl", 64_000, 9_731_520, 1_000_000),
+        ("thruster_pf_xxl", 256_000, 38_926_080, 1_000_000),
+        ("thruster_pf_m_long_range", 6_000, 608_220, 3_000_000),
+    ] {
+        let properties = kernel
+            .fact_log()
+            .iter()
+            .find_map(|fact| match fact.payload() {
+                FactPayload::VesselSystemDefined {
+                    onboard_system,
+                    sort,
+                    properties,
+                    ..
+                } if onboard_system == id && sort == "thruster" => Some(properties),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing thruster {id}"));
+        for (name, value) in [
+            ("mass", mass),
+            ("thrust", thrust),
+            ("exhaust_velocity", exhaust_velocity),
+        ] {
+            assert!(
+                properties
+                    .iter()
+                    .any(|property| property.property == name && property.value == value),
+                "{id}: missing {name}={value}"
+            );
+        }
+    }
+}
+
+#[test]
+fn cp_t02_validated_thrusters_can_be_installed_in_existing_slots() {
+    for (id, mass, thrust, exhaust_velocity) in [
+        ("thruster_pf_s", 53_600, 243_288, 1_000_000),
+        ("thruster_pf_l", 84_000, 4_865_760, 1_000_000),
+        ("thruster_pf_xl", 180_000, 19_463_040, 1_000_000),
+        ("thruster_pf_xxl", 564_000, 77_852_160, 1_000_000),
+        ("thruster_pf_m_long_range", 64_000, 1_216_440, 3_000_000),
+    ] {
+        let mut s = sources();
+        for component in rows(&mut s, "composant") {
+            if component["integrer_composant"] == json!(AUBE_PROPULSION)
+                && component["installer_systeme"] == json!("thruster")
+            {
+                component["installer_systeme"] = json!(id);
+            }
+        }
+        let kernel = load_sources("r1", &s).expect("the installed thrusters load");
+        for (property, expected) in [
+            ("mass", mass),
+            ("thrust", thrust),
+            ("exhaust_velocity", exhaust_velocity),
+        ] {
+            assert_eq!(kernel.vessel_property(AUBE, property), Ok(expected), "{id}");
+        }
+    }
+}
+
+#[test]
+fn cp_t02_starting_classes_load_with_their_validated_propulsion_presets() {
+    let catalogue = load_sources("r1", &sources()).expect("the catalogue loads");
+    for (class, model, count, tank_factor, mass, thrust, exhaust_velocity) in [
+        (
+            "hellas",
+            "pf_xxl",
+            4,
+            128,
+            10_633_000,
+            155_704_320,
+            1_000_000,
+        ),
+        ("gagarine", "pf_l", 4, 8, 673_000, 9_731_520, 1_000_000),
+        ("pallas", "pf_xl", 4, 32, 2_665_000, 38_926_080, 1_000_000),
+        ("encelade", "pf_xl", 2, 16, 1_337_000, 19_463_040, 1_000_000),
+        ("ceres", "pf_l", 2, 4, 341_000, 4_865_760, 1_000_000),
+        ("hopper", "pf_l", 2, 4, 341_000, 4_865_760, 1_000_000),
+        (
+            "hypatie",
+            "pf_m_long_range",
+            2,
+            1,
+            242_000,
+            1_216_440,
+            3_000_000,
+        ),
+        ("cassini", "pf_l", 2, 4, 341_000, 4_865_760, 1_000_000),
+        ("jackson", "pf_l", 4, 8, 673_000, 9_731_520, 1_000_000),
+        (
+            "terechkova",
+            "pf_xl",
+            4,
+            32,
+            2_665_000,
+            38_926_080,
+            1_000_000,
+        ),
+        (
+            "copernic",
+            "pf_xxl",
+            4,
+            128,
+            10_633_000,
+            155_704_320,
+            1_000_000,
+        ),
+    ] {
+        let preset_id = format!("{class}.standard");
+        let systems = catalogue
+            .fact_log()
+            .iter()
+            .find_map(|fact| match fact.payload() {
+                FactPayload::VesselPresetDefined {
+                    vessel_preset,
+                    vessel_class,
+                    systems,
+                    ..
+                } if vessel_preset == &preset_id && vessel_class == class => Some(systems),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing preset for {class}"));
+        let engine = format!("thruster_{model}");
+        assert!(
+            systems
+                .iter()
+                .flat_map(|category| &category.onboard_systems)
+                .any(|system| system.onboard_system == engine && system.quantity == count),
+            "{class}: missing {count} {engine}"
+        );
+
+        let mut s = sources();
+        rows(&mut s, "vaisseau")
+            .iter_mut()
+            .find(|row| row["id"] == json!(AUBE.0))
+            .expect("Aube")["etre_de_classe"] = json!(class);
+        let tank = if tank_factor == 1 {
+            "fuel_tank".to_owned()
+        } else {
+            format!("fuel_tank_x{tank_factor}")
+        };
+        let replacements = [
+            ("fusion_reactor", format!("reactor_{model}"), 9, count),
+            ("thruster", engine, 9, count),
+            ("fuel_tank", tank, 9, 1),
+            ("generator", format!("generator_{model}"), 10, count),
+            ("radiator", format!("radiator_{model}"), 11, count),
+        ];
+        let mut next_id = 9_000;
+        for (old, new, system_id, quantity) in replacements {
+            let mut existing = 0;
+            for component in rows(&mut s, "composant") {
+                if component["integrer_composant"] == json!(system_id)
+                    && component["installer_systeme"] == json!(old)
+                {
+                    component["installer_systeme"] = json!(new);
+                    existing += 1;
+                }
+            }
+            assert!(existing > 0 && existing <= quantity, "{class}: {old}");
+            for _ in existing..quantity {
+                rows(&mut s, "composant").push(json!({
+                    "id": next_id, "etat": "operational",
+                    "installer_systeme": new, "integrer_composant": system_id,
+                }));
+                next_id += 1;
+            }
+        }
+        let kernel = load_sources("r1", &s).expect("the class configuration loads");
+        for (property, expected) in [
+            ("mass", mass),
+            ("thrust", thrust),
+            ("exhaust_velocity", exhaust_velocity),
+            ("fuel_capacity", 24_000 * tank_factor),
+        ] {
+            assert_eq!(
+                kernel.vessel_property(AUBE, property),
+                Ok(expected),
+                "{class}"
+            );
+        }
+    }
+}
+
 /// CP-T05 (CP-I3, section 3.6): a vessel within its slots and places is admitted.
 #[test]
 fn cp_t05_a_vessel_within_its_slots_is_admitted() {

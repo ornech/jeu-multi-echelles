@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "etre_envers",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "de": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "envers": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "niveau": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "de",
+    "envers"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "de",
+    "envers"
+  ],
+  "x-references": {
+    "de": "organisation",
+    "envers": "organisation"
+  },
+  "x-unique": [],
+  "x-constraints": []
+}

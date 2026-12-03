@@ -15,6 +15,7 @@ mod orbit_steps;
 mod population_steps;
 mod population_support;
 mod preset_steps;
+mod registration_steps;
 mod rendezvous_steps;
 mod rescue_steps;
 mod resumption_steps;
@@ -77,6 +78,7 @@ struct KernelWorld {
     distress: distress_steps::Distress,
     /// Starting-world loader steps.
     start: start_steps::Start,
+    registration: registration_steps::Registration,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -124,6 +126,7 @@ impl Default for KernelWorld {
             presets: preset_steps::Presets::default(),
             distress: distress_steps::Distress::default(),
             start: start_steps::Start::default(),
+            registration: registration_steps::Registration::default(),
         }
     }
 }

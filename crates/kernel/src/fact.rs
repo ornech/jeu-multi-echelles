@@ -397,6 +397,26 @@ pub enum FactPayload {
         modules: Vec<ModuleSpec>,
         reason: String,
     },
+    /// `vessel.registration.completed` v2.
+    VesselRegistrationCompletedV2 {
+        vessel: EntityId,
+        owner: Owner,
+        vessel_class: String,
+        place: EntityId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        moored_at: Option<EntityId>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        approximate_place: Option<EntityId>,
+        permanent_identity: String,
+        name: String,
+        flag: String,
+        categories: Vec<String>,
+        systems: Vec<SystemSpec>,
+        modules: Vec<ModuleSpec>,
+        crew: EntityId,
+        crew_members: Vec<EntityId>,
+        reason: String,
+    },
     /// `logbook.creation.completed` v1.
     LogbookCreationCompleted {
         logbook: EntityId,
@@ -820,6 +840,26 @@ enum FactPayloadByType {
         categories: Vec<String>,
         systems: Vec<SystemSpec>,
         modules: Vec<ModuleSpec>,
+        reason: String,
+    },
+    #[serde(rename = "vessel.registration.completed.v2")]
+    VesselRegistrationCompletedV2 {
+        vessel: EntityId,
+        owner: Owner,
+        vessel_class: String,
+        place: EntityId,
+        #[serde(default, deserialize_with = "present_entity")]
+        moored_at: Option<EntityId>,
+        #[serde(default, deserialize_with = "present_entity")]
+        approximate_place: Option<EntityId>,
+        permanent_identity: String,
+        name: String,
+        flag: String,
+        categories: Vec<String>,
+        systems: Vec<SystemSpec>,
+        modules: Vec<ModuleSpec>,
+        crew: EntityId,
+        crew_members: Vec<EntityId>,
         reason: String,
     },
     #[serde(rename = "logbook.creation.completed")]
@@ -1246,6 +1286,12 @@ impl<'de, D: Deserializer<'de>> VariantAccess<'de> for Content<D> {
     }
 }
 
+fn present_entity<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<EntityId>, D::Error> {
+    EntityId::deserialize(deserializer).map(Some)
+}
+
 impl FactPayload {
     /// Reads a payload whose variant is chosen by the type carried by the
     /// envelope (`fact_type`, `version`), never by trying the variants in
@@ -1256,7 +1302,13 @@ impl FactPayload {
         version: u32,
         deserializer: D,
     ) -> Result<Self, D::Error> {
-        if version != 1 {
+        if fact_type == "vessel.registration.completed" && version == 2 {
+            return FactPayloadByType::deserialize(TypeSelected {
+                name: "vessel.registration.completed.v2",
+                inner: deserializer,
+            });
+        }
+        if version != 1 || fact_type == "vessel.registration.completed.v2" {
             return Err(D::Error::custom("unsupported fact type version"));
         }
         if fact_type == "logbook.entry.recorded" {
@@ -1278,7 +1330,8 @@ impl FactPayload {
             FactPayload::VesselDepartureOccurred { .. } => "vessel.departure.occurred",
             FactPayload::PlaceCreationCompleted { .. } => "place.creation.completed",
             FactPayload::CharacterCreationCompleted { .. } => "character.creation.completed",
-            FactPayload::VesselRegistrationCompleted { .. } => "vessel.registration.completed",
+            FactPayload::VesselRegistrationCompleted { .. }
+            | FactPayload::VesselRegistrationCompletedV2 { .. } => "vessel.registration.completed",
             FactPayload::LogbookCreationCompleted { .. } => "logbook.creation.completed",
             FactPayload::RobotCreationCompleted { .. } => "robot.creation.completed",
             FactPayload::VesselModuleDefined { .. } => "vessel.module.defined",
@@ -1341,6 +1394,7 @@ impl FactPayload {
     pub fn type_version(&self) -> u32 {
         match self {
             FactPayload::Declared(declared) => declared.fact.version,
+            FactPayload::VesselRegistrationCompletedV2 { .. } => 2,
             _ => 1,
         }
     }
@@ -1360,6 +1414,7 @@ impl FactPayload {
             FactPayload::PlaceCreationCompleted { .. }
                 | FactPayload::CharacterCreationCompleted { .. }
                 | FactPayload::VesselRegistrationCompleted { .. }
+                | FactPayload::VesselRegistrationCompletedV2 { .. }
                 | FactPayload::LogbookCreationCompleted { .. }
                 | FactPayload::RobotCreationCompleted { .. }
                 | FactPayload::CharacterControlAssigned { .. }
@@ -1376,6 +1431,7 @@ impl FactPayload {
             FactPayload::PlaceCreationCompleted { reason, .. }
             | FactPayload::CharacterCreationCompleted { reason, .. }
             | FactPayload::VesselRegistrationCompleted { reason, .. }
+            | FactPayload::VesselRegistrationCompletedV2 { reason, .. }
             | FactPayload::LogbookCreationCompleted { reason, .. }
             | FactPayload::RobotCreationCompleted { reason, .. }
             | FactPayload::CharacterControlAssigned { reason, .. }

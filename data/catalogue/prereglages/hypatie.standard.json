@@ -1,0 +1,51 @@
+{
+  "id": "hypatie.standard",
+  "classe": "hypatie",
+  "designation": "vessel_preset.hypatie.standard",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "starting_world_preset_calibration",
+  "remplace_par": "une configuration dont les équipements et les bilans sont vérifiés",
+  "systemes": [
+    {
+      "systeme": "reactor_pf_m_long_range",
+      "quantite": 2
+    },
+    {
+      "systeme": "thruster_pf_m_long_range",
+      "quantite": 2
+    },
+    {
+      "systeme": "fuel_tank",
+      "quantite": 1
+    },
+    {
+      "systeme": "generator_pf_m_long_range",
+      "quantite": 2
+    },
+    {
+      "systeme": "radiator_pf_m_long_range",
+      "quantite": 2
+    },
+    {
+      "systeme": "recycler",
+      "quantite": 1
+    },
+    {
+      "systeme": "antenna",
+      "quantite": 1
+    },
+    {
+      "systeme": "flight_computer",
+      "quantite": 1
+    },
+    {
+      "systeme": "airlock_control",
+      "quantite": 1
+    }
+  ],
+  "modules": [
+    "hold",
+    "infirmary"
+  ]
+}

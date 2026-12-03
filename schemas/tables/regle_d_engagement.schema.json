@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "regle_d_engagement",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "posture": {
+      "type": "string",
+      "minLength": 1
+    },
+    "condition": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seuil_de_gravite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attitude_visee": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "porter_regle_d_engagement": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "viser_organisation": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "id",
+    "porter_regle_d_engagement"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {
+    "porter_regle_d_engagement": "organisation",
+    "viser_organisation": "organisation"
+  },
+  "x-unique": [],
+  "x-constraints": []
+}

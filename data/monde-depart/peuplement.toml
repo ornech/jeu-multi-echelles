@@ -1,0 +1,135 @@
+# Organisations engendrées (hors États et marines, nommés dans etats.toml).
+# Total annoncé : 2339 engendrées + 8 États + 4 marines = 2351.
+# `sieges` : parts de 1000 par lieu ; les organisations du type y sont réparties par rang.
+# `metiers` : effectifs par organisation ; contrôlés par le chargeur, sans création de PNJ à ce stade.
+# Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
+total_organisations = 2351
+syllabes = ["ka", "ro", "mi", "ta", "ven", "lor", "dun", "sel", "bar", "ix", "or", "an", "el", "tur", "nes"]
+
+[affectation_lieux]
+statut = "CHOIX FICTIF"
+source = "aucune"
+provisoire = "affectation_par_siege_et_vaisseau_independant"
+remplace_par = "affectations individuelles et déplacements détaillés"
+defaut = "siege_agrege"
+equipage_independant = "vaisseau_de_l_equipage"
+
+[[type]]
+id = "equipage_independant"
+famille = "equipage_petits_groupes"
+nombre = 1493
+membres = 6
+metiers = { commandant = 1, navigateur_communicant = 1, mecanicien_propulsion = 1, technicien_energie_support_vie = 1, responsable_cargaison = 1, soignant = 1 }
+vaisseaux_total = 1493
+modele = "Équipage {nom}"
+sieges = { vaisseaux = 1000 }
+
+[[type]]
+id = "equipe_miniere"
+famille = "commerce_industrie"
+nombre = 600
+membres = 25
+metiers = { responsable = 1, prospecteur = 2, agent_extraction = 12, mecanicien = 4, operateur_traitement = 3, logisticien = 2, soignant = 1 }
+vaisseaux_total = 0
+modele = "Mine {nom}"
+sieges = { lune = 150, mars = 50, ceinture = 800 }
+
+[[type]]
+id = "compagnie_marchande"
+famille = "commerce_industrie"
+nombre = 45
+membres = 400
+metiers = { membre_equipage = 240, logisticien = 65, technicien = 45, administratif = 30, commercial = 20 }
+vaisseaux_total = 750
+modele = "Compagnie {nom}"
+sieges = { lune = 150, mars = 150, orbite = 200, vaisseaux = 500 }
+
+[[type]]
+id = "bande_pirate"
+famille = "reseaux"
+nombre = 30
+membres = 40
+metiers = { equipier_polyvalent = 20, navigateur = 6, technicien = 6, logisticien = 4, responsable = 4 }
+vaisseaux_total = 42
+modele = "Bande {nom}"
+sieges = { ceinture = 600, vaisseaux = 400 }
+
+[[type]]
+id = "entreprise_industrielle"
+famille = "commerce_industrie"
+nombre = 30
+membres = 1500
+metiers = { agent_production = 800, technicien_maintenance = 250, logisticien = 120, ingenieur = 120, administratif = 110, agent_securite = 100 }
+vaisseaux_total = 0
+modele = "Industries {nom}"
+sieges = { lune = 400, mars = 400, orbite = 100, ceinture = 100 }
+
+[[type]]
+id = "mercenaires"
+famille = "armee_ordre"
+nombre = 30
+membres = 60
+metiers = { agent_securite = 36, navigateur = 8, technicien = 8, responsable = 4, logisticien = 4 }
+vaisseaux_total = 28
+modele = "Compagnie libre {nom}"
+sieges = { lune = 150, mars = 150, ceinture = 300, vaisseaux = 400 }
+
+[[type]]
+id = "syndicat"
+famille = "reseaux"
+nombre = 22
+membres = 800
+metiers = { travailleur_production = 480, travailleur_transport_logistique = 160, soignant = 80, administratif = 40, representant_syndical = 40 }
+vaisseaux_total = 0
+modele = "Syndicat {nom}"
+sieges = { lune = 400, mars = 350, orbite = 150, ceinture = 100 }
+
+[[type]]
+id = "groupe_religieux"
+famille = "reseaux"
+nombre = 45
+membres = 200
+metiers = { agent_production = 80, technicien_entretien = 40, soignant = 30, enseignant = 30, administratif = 10, responsable_spirituel = 10 }
+vaisseaux_total = 0
+modele = "Communauté {nom}"
+sieges = { lune = 400, mars = 400, orbite = 100, ceinture = 100 }
+
+[[type]]
+id = "syndicat_criminel"
+famille = "reseaux"
+nombre = 16
+membres = 150
+metiers = { travailleur_transport_logistique = 60, travailleur_services = 30, technicien = 25, administratif = 20, responsable = 15 }
+vaisseaux_total = 24
+modele = "Famille {nom}"
+sieges = { lune = 200, mars = 200, ceinture = 400, vaisseaux = 200 }
+
+[[type]]
+id = "administration"
+famille = "etat_administration"
+nombre = 12
+membres = 3000
+metiers = { administratif = 1200, agent_infrastructure = 600, logisticien = 300, soignant = 300, enseignant = 250, agent_securite = 200, responsable = 150 }
+vaisseaux_total = 0
+modele = "Administration {nom}"
+sieges = { lune = 450, mars = 400, orbite = 150 }
+
+[[type]]
+id = "secours"
+famille = "etat_administration"
+nombre = 10
+membres = 300
+metiers = { secouriste = 120, soignant = 60, pilote_manoeuvrier = 60, technicien = 30, operateur_communication = 20, administratif = 10 }
+vaisseaux_total = 30
+modele = "Secours {nom}"
+sieges = { lune = 150, mars = 150, orbite = 200, vaisseaux = 500 }
+
+[[type]]
+id = "agence_scientifique"
+famille = "etat_administration"
+nombre = 6
+membres = 500
+metiers = { chercheur = 200, technicien = 120, agent_terrain = 60, technicien_maintenance = 40, operateur = 40, administratif = 40 }
+vaisseaux_total = 0
+modele = "Institut {nom}"
+sieges = { lune = 300, mars = 300, orbite = 200, ceinture = 200 }

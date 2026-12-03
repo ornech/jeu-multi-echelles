@@ -35,6 +35,17 @@
       "type": "integer",
       "minimum": 0
     },
+    "localiser_approximativement": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "posseder_par_organisation": {
       "anyOf": [
         {
@@ -75,6 +86,7 @@
   "x-references": {
     "amarrer": "lieu",
     "constituer_lieu": "lieu",
+    "localiser_approximativement": "lieu",
     "posseder_par_organisation": "organisation",
     "posseder_par_personnage": "personnage",
     "etre_de_classe": "classe_de_vaisseau"

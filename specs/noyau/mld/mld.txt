@@ -67,6 +67,6 @@
 - TYPE_AFFIRMABLE (_id type de fait_, désignation)
 - TYPE_D_INTERFACE (_id type d interface_, désignation)
 - UNITÉ (_id unité_, désignation, décimales, statut, source)
-- VAISSEAU (_id vaisseau_, identité permanente, nom, pavillon, #id lieu 1?, #id lieu 2!¹, #id organisation?, #id personnage?, #id classe de vaisseau!)
+- VAISSEAU (_id vaisseau_, identité permanente, nom, pavillon, #id lieu 1?, #id lieu 2!¹, #id lieu 3?, #id organisation?, #id personnage?, #id classe de vaisseau!)
 - VALEUR_SOURCÉE (_id valeur sourcée_, valeur, unité, statut, source)
 - VERSION_DE_MODÈLE_DE_ROBOT (_id version de modèle de robot_, numéro de version, #id modèle de robot!)

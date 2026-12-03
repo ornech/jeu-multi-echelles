@@ -1,0 +1,13 @@
+{
+  "id": "radiator_polo",
+  "designation": "onboard_system.radiator_polo",
+  "sorte": "radiator",
+  "etat_initial": "operational",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "polo_radiator_calibration",
+  "remplace_par": "un radiateur dont la masse et le bilan thermique sont vérifiés en configuration",
+  "proprietes": {
+    "mass": 40000
+  }
+}

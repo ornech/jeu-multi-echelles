@@ -1,0 +1,66 @@
+# Les 8 États et leurs marines (specs/noyau/etats-marines-et-attitudes-de-depart.md, section 2).
+# Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
+# Effectifs par marine ; contrôlés par le chargeur, sans création de PNJ à ce stade.
+famille_etat = "etat_administration"
+famille_marine = "armee_ordre"
+marine_metiers = { membre_equipage = 600, technicien_a_terre = 400, logisticien = 200, soignant_soutien = 150, commandement_administration = 150 }
+
+[[etat]]
+id = "tycho"
+nom = "République de Tycho"
+lieu = "lune"
+habitants = 50000
+marine = "Garde de Tycho"
+marine_membres = 1500
+marine_vaisseaux = 6
+
+[[etat]]
+id = "serenitatis"
+nom = "Union de Mare Serenitatis"
+lieu = "lune"
+habitants = 35000
+marine = "Flotte sérénienne"
+marine_membres = 1500
+marine_vaisseaux = 6
+
+[[etat]]
+id = "shackleton"
+nom = "Autorité de Shackleton"
+lieu = "lune"
+habitants = 20000
+
+[[etat]]
+id = "tharsis"
+nom = "Fédération de Tharsis"
+lieu = "mars"
+habitants = 55000
+marine = "Marine tharsienne"
+marine_membres = 1500
+marine_vaisseaux = 6
+
+[[etat]]
+id = "hellas"
+nom = "Commune de Hellas"
+lieu = "mars"
+habitants = 35000
+marine = "Garde d'Hellas"
+marine_membres = 1500
+marine_vaisseaux = 6
+
+[[etat]]
+id = "kourou"
+nom = "Consortium de Kourou"
+lieu = "orbite"
+habitants = 25000
+
+[[etat]]
+id = "lagrange"
+nom = "Ligue de Lagrange"
+lieu = "orbite"
+habitants = 15000
+
+[[etat]]
+id = "ceres"
+nom = "Protectorat de Cérès"
+lieu = "ceinture"
+habitants = 12000

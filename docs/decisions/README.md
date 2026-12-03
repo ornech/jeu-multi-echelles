@@ -66,7 +66,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-22-auteurs-du-journal.md | Auteur d'une entrée du journal : personnage ou robot, jamais un autre | acceptée |
 | 2026-11-22-nouveau-depart-apres-fin-de-lignee.md | Après une fin de lignée, le compte peut recommencer avec un nouveau personnage | acceptée |
 | 2026-11-22-entrees-structurees-du-journal.md | Une entrée écrite par un personnage est une affirmation structurée ; notes libres supprimées | acceptée |
-| 2026-11-22-faits-de-creation-complets.md | Fait de création complet (liens (1,1)), genre `world`, motif en registre, ordre et cinq faits de création, schémas corrigés en place | acceptée, modifiée par 2026-11-22-version-installee-a-la-creation-du-robot.md et 2026-11-22-le-vaisseau-cite-son-lieu.md |
+| 2026-11-22-faits-de-creation-complets.md | Fait de création complet (liens (1,1)), genre `world`, motif en registre, ordre et cinq faits de création, schémas corrigés en place | remplacée par 2026-12-02-creation-de-vaisseaux-sans-amarrage.md |
 | 2026-11-22-aucune-donnee-du-monde-dans-le-code.md | Aucune donnée du monde dans le Rust ; catalogue transmis par des faits de définition (option B), modèles d'équipement partagés, versions de robot, un fait par définition complète | acceptée, modifiée par 2026-11-29-fiches-de-modules.md, 2026-11-29-classe-de-vaisseau.md |
 | 2026-11-22-version-installee-a-la-creation-du-robot.md | `robot.creation.completed` cite la version de modèle installée (lien obligatoire) | acceptée |
 | 2026-11-22-le-vaisseau-cite-son-lieu.md | `vessel.registration.completed` cite un lieu existant au lieu de le créer (CONSTITUER_LIEU vaisseau 1,1, lieu 0,1) | acceptée |
@@ -161,3 +161,6 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-02-dechargement-caissons-cargo.md | Caissons numérotés et livrés un par un via un axe réservé ; état de déchargement visible et repris après reconnexion | proposée |
 | 2026-12-02-commandement-equipage-embarquement.md | Un joueur commande un vaisseau ; équipage lié au vaisseau ; autorisation d'embarquement ; vue limitée à l'équipage présent ; débarquement des personnes non autorisées au départ | acceptée |
 | 2026-12-02-population-etats-et-attitudes-de-depart.md | Monde de départ : 300 000 habitants, 2 351 organisations, 8 États, 4 marines, attitudes initiales sans conflit ouvert ; fichiers TOML traduits en faits ; corrections par faits de modification | proposée |
+| 2026-12-02-creation-de-vaisseaux-sans-amarrage.md | Création sans amarrage à la genèse, localisation provisoire et immatriculation unique servant de nom initial (remplace faits-de-creation-complets à l'acceptation) | acceptée |
+| 2026-12-02-grands-vaisseaux-sans-amarrage.md | Plus gros vaisseaux sans amarrage ni dock ; critère et sourçage à définir (remplace arrivée et amarrage à l'acceptation) | proposée |
+| 2026-12-03-etat-initial-et-equipages.md | Chargement direct de l'état initial, faits enregistrés par le moteur, équipages initiaux selon le minimum de la classe | proposée |

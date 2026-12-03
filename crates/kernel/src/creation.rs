@@ -5,7 +5,7 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::cargo::Cargo;
 use crate::catalog::Catalog;
@@ -21,6 +21,7 @@ pub enum EntityKind {
     Place,
     Character,
     Vessel,
+    Crew,
     System,
     Component,
     Logbook,
@@ -65,6 +66,10 @@ pub enum CreationError {
     VesselAlreadyHoldsOriginal,
     /// The cited place is already constituted by another vessel (CONSTITUER_LIEU, place 0,1).
     PlaceAlreadyConstituted,
+    InvalidVesselLocation,
+    EmptyCrew,
+    DuplicateCrewMember,
+    CrewMemberAlreadyAssigned,
     /// The account identifier is empty.
     EmptyAccount,
     /// The account already controls a character (one character per account).
@@ -131,7 +136,7 @@ pub(crate) struct Entities {
     #[serde(serialize_with = "as_pairs")]
     controlled: BTreeMap<EntityId, usize>,
     #[serde(
-        serialize_with = "as_pairs",
+        serialize_with = "crew_as_pairs",
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     crew: BTreeMap<EntityId, BTreeMap<EntityId, Option<String>>>,
@@ -139,7 +144,28 @@ pub(crate) struct Entities {
         serialize_with = "as_pairs",
         skip_serializing_if = "BTreeMap::is_empty"
     )]
+    vessel_crews: BTreeMap<EntityId, EntityId>,
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    approximate_places: BTreeMap<EntityId, EntityId>,
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
     initial_affiliations: BTreeMap<EntityId, (EntityId, String)>,
+}
+
+fn crew_as_pairs<S: Serializer>(
+    crews: &BTreeMap<EntityId, BTreeMap<EntityId, Option<String>>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(
+        crews
+            .iter()
+            .map(|(vessel, members)| (vessel, members.iter().collect::<alloc::vec::Vec<_>>())),
+    )
 }
 
 impl Entities {
@@ -168,7 +194,13 @@ impl Entities {
                 vessel,
                 name,
                 place,
-                moored_at,
+                systems,
+                ..
+            }
+            | FactPayload::VesselRegistrationCompletedV2 {
+                vessel,
+                name,
+                place,
                 systems,
                 ..
             } => {
@@ -184,7 +216,32 @@ impl Entities {
                 self.place_names
                     .entry(*place)
                     .or_insert_with(|| name.clone());
-                self.berths.insert(*vessel, *moored_at);
+                match payload {
+                    FactPayload::VesselRegistrationCompleted { moored_at, .. } => {
+                        self.berths.insert(*vessel, *moored_at);
+                    }
+                    FactPayload::VesselRegistrationCompletedV2 {
+                        moored_at,
+                        approximate_place,
+                        crew,
+                        crew_members,
+                        ..
+                    } => {
+                        if let Some(berth) = moored_at {
+                            self.berths.insert(*vessel, *berth);
+                        }
+                        if let Some(place) = approximate_place {
+                            self.approximate_places.insert(*vessel, *place);
+                        }
+                        self.known.insert(*crew, EntityKind::Crew);
+                        self.vessel_crews.insert(*vessel, *crew);
+                        let members = self.crew.entry(*vessel).or_default();
+                        for member in crew_members {
+                            members.insert(*member, None);
+                        }
+                    }
+                    _ => unreachable!(),
+                }
                 self.constituted.insert(*place);
                 self.vessel_places.entry(*vessel).or_insert(*place);
             }
@@ -311,6 +368,14 @@ impl Entities {
         self.berths.get(&vessel).copied()
     }
 
+    pub(crate) fn approximate_place(&self, vessel: EntityId) -> Option<EntityId> {
+        self.approximate_places.get(&vessel).copied()
+    }
+
+    pub(crate) fn vessel_crew(&self, vessel: EntityId) -> Option<EntityId> {
+        self.vessel_crews.get(&vessel).copied()
+    }
+
     /// The vessel whose registration constitutes `place`. The data loader admits only one
     /// (CONSTITUER_LIEU, place 0,1), so a parcours suffices.
     pub(crate) fn vessel_at(&self, place: EntityId) -> Option<EntityId> {
@@ -431,6 +496,37 @@ pub(crate) fn validate(
     payload: &FactPayload,
 ) -> Result<(), CreationError> {
     let known = entities.known();
+    if let FactPayload::VesselRegistrationCompletedV2 {
+        place,
+        moored_at,
+        approximate_place,
+        crew,
+        crew_members,
+        ..
+    } = payload
+    {
+        match (moored_at, approximate_place) {
+            (Some(berth), None) => require(known, *berth, EntityKind::Place, "moored_at")?,
+            (None, Some(outer)) if outer != place => {
+                require(known, *outer, EntityKind::Place, "approximate_place")?;
+            }
+            _ => return Err(CreationError::InvalidVesselLocation),
+        }
+        fresh(known, *crew)?;
+        if crew_members.is_empty() {
+            return Err(CreationError::EmptyCrew);
+        }
+        let mut members = BTreeSet::new();
+        for member in crew_members {
+            require(known, *member, EntityKind::Character, "crew_members")?;
+            if !members.insert(*member) {
+                return Err(CreationError::DuplicateCrewMember);
+            }
+            if entities.crew.values().any(|crew| crew.contains_key(member)) {
+                return Err(CreationError::CrewMemberAlreadyAssigned);
+            }
+        }
+    }
     match payload {
         FactPayload::PlaceCreationCompleted {
             place,
@@ -460,7 +556,17 @@ pub(crate) fn validate(
             owner,
             vessel_class,
             place,
-            moored_at,
+            categories,
+            systems,
+            modules,
+            reason,
+            ..
+        }
+        | FactPayload::VesselRegistrationCompletedV2 {
+            vessel,
+            owner,
+            vessel_class,
+            place,
             categories,
             systems,
             modules,
@@ -476,7 +582,9 @@ pub(crate) fn validate(
                     }
                 }
             }
-            require(known, *moored_at, EntityKind::Place, "moored_at")?;
+            if let FactPayload::VesselRegistrationCompleted { moored_at, .. } = payload {
+                require(known, *moored_at, EntityKind::Place, "moored_at")?;
+            }
             require(known, *place, EntityKind::Place, "place")?;
             if entities.constituted.contains(place) {
                 return Err(CreationError::PlaceAlreadyConstituted);
@@ -487,6 +595,9 @@ pub(crate) fn validate(
             // Identifiers of the new entities: all distinct, none used.
             let mut ids = BTreeSet::new();
             let mut all = alloc::vec![*vessel];
+            if let FactPayload::VesselRegistrationCompletedV2 { crew, .. } = payload {
+                all.push(*crew);
+            }
             for s in systems {
                 all.push(s.system);
                 all.extend(s.components.iter().map(|c| c.component));

@@ -49,6 +49,7 @@ Conventions :
 | EXPLOITER | non nommé | non nommé | RV ; CE |
 | AMARRER | non nommé | `vessel.departure.occurred` | MD 3 ; DJF s7 |
 | EN_VOL | non nommé (segment créé par le départ) | non nommé (arrivée) | DJF s13, s19 |
+| LOCALISER_APPROXIMATIVEMENT | `vessel.registration.completed` v2 (proposé) | résolution de localisation : non nommé | `2026-12-02-creation-de-vaisseaux-sans-amarrage.md` ; `specs/noyau/creation-sans-amarrage.md` (proposée) |
 | CONSTITUER_LIEU | `vessel.registration.completed` (proposé) | aucun | RV 5 ; DJF s7 |
 | COMMANDER | non nommé (conféré par le propriétaire) | non nommé ; `character.death.occurred` | OC 3 ; SC 1 ; DJF s4, s5, s8 ; CE |
 
@@ -115,7 +116,7 @@ Chaque exigence reprend une contrainte des en-têtes des vues. Elle devient un t
 **Vue 2a**
 
 - **MCD-7.** Le propriétaire d'un vaisseau est un personnage ou une organisation, exactement l'un des deux. *Test : lier un vaisseau aux deux, puis à aucun : refus ; un seul : accepté.*
-- **MCD-8.** Un vaisseau est amarré (AMARRER) ou en vol (EN_VOL), exactement l'un des deux ; EN_VOL est maintenu par le moteur à partir des faits de mouvement. *Test : après `vessel.departure.occurred`, le vaisseau n'est plus amarré et a un segment en cours ; après l'arrivée, l'inverse ; aucun état intermédiaire observable.*
+- **MCD-8.** AMARRER et EN_VOL s'excluent ; EN_VOL suit les mouvements. À la genèse, LOCALISER_APPROXIMATIVEMENT exclut les deux (`2026-12-02-creation-de-vaisseaux-sans-amarrage.md`). *Tests : départ : quai supprimé, segment créé ; arrivée : inverse ; création avec repère : aucun des deux.*
 - **MCD-9.** Le commandement est conféré par le propriétaire (ses statuts si c'est une organisation) et compte comme une fonction. *Test : un tiers sans autorité tente de nommer un commandant : rejet `organization.authority_not_conferred` ; le propriétaire se nomme lui-même : accepté.*
 
 **Vue 2b**

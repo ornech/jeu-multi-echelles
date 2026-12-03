@@ -1,0 +1,14 @@
+{
+  "id": "fuel_tank_x8",
+  "designation": "onboard_system.fuel_tank_x8",
+  "sorte": "fuel_tank",
+  "etat_initial": "operational",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "starting_world_equipment_calibration",
+  "remplace_par": "un réservoir dont la masse, la capacité et la matière sont vérifiées",
+  "proprietes": {
+    "fuel_capacity": 192000,
+    "mass": 16000
+  }
+}
