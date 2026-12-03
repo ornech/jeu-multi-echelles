@@ -38,6 +38,9 @@ pub fn sources() -> Sources {
             classes: texts("vaisseaux"),
             presets: texts("prereglages"),
             equipment: texts("equipements"),
+            modules: texts("modules"),
+            sorts: fs::read_to_string(repo().join("data/catalogue/sortes.json"))
+                .expect("the sorts"),
             flight: fs::read_to_string(repo().join("data/catalogue/convention_de_vol.json"))
                 .expect("the flight convention"),
         },

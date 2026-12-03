@@ -8,7 +8,7 @@ mod amendment;
 mod catalogue;
 mod fleet;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use amendment::{Amendment, AmendmentLog};
 pub use catalogue::Catalogue;
@@ -501,6 +501,9 @@ struct Settlement {
     member_state: String,
 }
 
+/// Draws of a name before an organization type is refused for lack of free names.
+const NAME_ATTEMPTS: u64 = 64;
+
 fn read_settlement(
     src: &Sources,
     root: u64,
@@ -521,6 +524,8 @@ fn read_settlement(
         &["statut", "source", "provisoire", "remplace_par", "defaut"],
     )?;
     let mut orgs = Vec::new();
+    // A name is unique (table `organisation`): a name already taken is drawn again.
+    let mut taken = BTreeSet::new();
     for t in tables(&file, "type")? {
         let kind = text(t, "id")?;
         let family = text(t, "famille")?;
@@ -579,20 +584,36 @@ fn read_settlement(
                 .find(|(upto, _)| position < *upto)
                 .map(|(_, zone)| zone.clone())
                 .unwrap_or_default();
-            let word = (0..3).fold(String::new(), |mut w, i| {
-                let r = draw(root, kind, u64::try_from(rank).unwrap_or(0), i);
-                let n = u64::try_from(syllables.len()).unwrap_or(1);
-                w.push_str(&syllables[usize::try_from(r % n).unwrap_or(0)]);
-                w
-            });
-            let mut chars = word.chars();
-            let word = chars
-                .next()
-                .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
-                .unwrap_or_default();
+            let mut attempt = 0;
+            let name = loop {
+                if attempt == NAME_ATTEMPTS {
+                    return refuse("genesis.names_exhausted", kind);
+                }
+                let word = (0..3).fold(String::new(), |mut w, i| {
+                    let r = draw(
+                        root,
+                        kind,
+                        u64::try_from(rank).unwrap_or(0),
+                        3 * attempt + i,
+                    );
+                    let n = u64::try_from(syllables.len()).unwrap_or(1);
+                    w.push_str(&syllables[usize::try_from(r % n).unwrap_or(0)]);
+                    w
+                });
+                let mut chars = word.chars();
+                let word = chars
+                    .next()
+                    .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+                    .unwrap_or_default();
+                let name = pattern.replace("{nom}", &word);
+                if taken.insert(name.clone()) {
+                    break name;
+                }
+                attempt += 1;
+            };
             orgs.push(Org {
                 id: format!("{kind}-{rank:04}"),
-                name: pattern.replace("{nom}", &word),
+                name,
                 kind: kind.to_string(),
                 family: family.to_string(),
                 zone,
@@ -1036,6 +1057,30 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             }
         }
         rows.entry("vaisseau").or_default().push(row);
+        for (category, components) in &class.fitting.systems {
+            let system = new_id();
+            rows.entry("systeme").or_default().push(json!({
+                "id": system,
+                "comprendre_systeme": vessel,
+                "concretiser_systeme": category,
+            }));
+            for (equipment, state) in components {
+                rows.entry("composant").or_default().push(json!({
+                    "id": new_id(),
+                    "etat": state,
+                    "installer_systeme": equipment,
+                    "integrer_composant": system,
+                }));
+            }
+        }
+        for (module, state) in &class.fitting.modules {
+            rows.entry("module_installe").or_default().push(json!({
+                "id": new_id(),
+                "etat": state,
+                "installer_module": module,
+                "equiper_vaisseau": vessel,
+            }));
+        }
         rows.entry("equipage").or_default().push(json!({
             "id": crew,
             "exploiter": vessel,

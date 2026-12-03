@@ -168,8 +168,9 @@ pub(crate) struct Entities {
     /// Characters an account controls, with the assignment.
     #[serde(serialize_with = "as_pairs")]
     controlled: BTreeMap<EntityId, usize>,
+    /// Members of each crew, with their role; nested pairs, a canonical map having text keys.
     #[serde(
-        serialize_with = "as_pairs",
+        serialize_with = "crew_pairs",
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     crew: BTreeMap<EntityId, BTreeMap<EntityId, Option<String>>>,
@@ -178,6 +179,18 @@ pub(crate) struct Entities {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     initial_affiliations: BTreeMap<EntityId, (EntityId, String)>,
+}
+
+/// The crews as pairs of a vessel and the pairs of its members and their roles.
+fn crew_pairs<S: serde::Serializer>(
+    crews: &BTreeMap<EntityId, BTreeMap<EntityId, Option<String>>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(
+        crews
+            .iter()
+            .map(|(vessel, members)| (vessel, members.iter().collect::<alloc::vec::Vec<_>>())),
+    )
 }
 
 impl Entities {

@@ -26,7 +26,7 @@ mod validate;
 mod tests;
 
 pub use error::{Cause, LoadError, Location};
-pub use facts::build_facts;
+pub use facts::{build_facts, build_zero_state};
 pub use notices::{Notice, notices};
 pub use retention::{KeptSort, RetentionParameters, check_retention};
 pub use sheets::{RowOrigin, sheet_directories};
@@ -36,7 +36,7 @@ pub use sources::{
 pub use time::{TimeParameters, check_time, read_time};
 pub use validate::validate;
 
-use kernel::Kernel;
+use kernel::{Kernel, KernelSnapshot};
 
 /// Checks `sources`, builds the facts and submits them, then applies the constraints of the
 /// table schemas. Nothing is submitted when the data fails the first checks, and no kernel is
@@ -48,6 +48,37 @@ pub fn load_sources(region: &str, sources: &Sources) -> Result<Kernel, LoadError
         Kernel::from_genesis(region, facts).map_err(|e| LoadError::new(Cause::Genesis(e)))?;
     constraints::check(sources).map_err(|e| sources.locate(e))?;
     Ok(kernel)
+}
+
+/// Checks `sources`, records the facts of the catalogue, then imports the objects of the
+/// starting world as the zero state (`specs/noyau/genese-du-monde-de-depart.md`, section 2):
+/// the kernel returned holds the definitions, then the checkpoint of tick 0; the snapshot is
+/// the zero state a replay starts from.
+pub fn load_zero_state(
+    region: &str,
+    sources: &Sources,
+) -> Result<(Kernel, KernelSnapshot), LoadError> {
+    validate(sources)?;
+    let (definitions, objects) = build_zero_state(sources)?;
+    let mut kernel =
+        Kernel::from_genesis(region, definitions).map_err(|e| LoadError::new(Cause::Genesis(e)))?;
+    let snapshot = kernel
+        .import_zero_state(objects)
+        .map_err(|e| LoadError::new(Cause::ZeroState(e)))?;
+    constraints::check(sources).map_err(|e| sources.locate(e))?;
+    Ok((kernel, snapshot))
+}
+
+/// The audit of a zero state (section 4): rebuilds it from `sources` and compares its
+/// fingerprint with `recorded`, the one the checkpoint of tick 0 carries. A difference is a
+/// refusal, never a world loaded in silence.
+pub fn audit_zero_state(region: &str, sources: &Sources, recorded: &str) -> Result<(), LoadError> {
+    let (_, snapshot) = load_zero_state(region, sources)?;
+    if snapshot.state_hash().to_hex() == recorded {
+        Ok(())
+    } else {
+        Err(LoadError::new(Cause::ZeroStateMismatch))
+    }
 }
 
 /// Reads the files of `layout`, then loads them.

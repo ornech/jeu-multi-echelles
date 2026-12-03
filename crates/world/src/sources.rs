@@ -85,6 +85,28 @@ pub struct Sources {
 }
 
 impl Sources {
+    /// The same catalogue and definitions with the tables of the world replaced by `rows`, those
+    /// a starting world develops (`specs/noyau/genese-du-monde-de-depart.md`, section 2). The
+    /// parameters of the reference world do not follow: a starting world without its own
+    /// retention never deletes a fact.
+    pub fn with_world_rows<'a>(
+        mut self,
+        rows: impl IntoIterator<Item = (&'a str, Vec<Value>)>,
+    ) -> Self {
+        self.world = rows
+            .into_iter()
+            .map(|(name, rows)| {
+                let table = Table {
+                    file: format!("monde-depart/{name}"),
+                    rows,
+                };
+                (name.to_string(), table)
+            })
+            .collect();
+        self.retention = None;
+        self
+    }
+
     /// The place to report for `at`: the sheet and the field for a row taken from a sheet,
     /// `at` itself for any other.
     pub fn place(&self, mut at: Location) -> Location {

@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kernel::{BOOTSTRAP_REASON, FactPayload};
+use kernel::{BOOTSTRAP_REASON, FactPayload, Flight};
 use serde_json::{Value, json};
 
 use crate::cargo;
@@ -465,8 +465,10 @@ pub(crate) fn by_id<'a>(w: &'a BTreeMap<String, Table>, name: &'a str) -> Vec<Ro
 }
 
 /// Creation facts: places, characters, vessels, logbooks, robots. A vessel
-/// cites its place, so every place exists before the vessels.
-fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
+/// cites its place, so every place exists before the vessels. For a zero state, a vessel may
+/// hold near an establishment instead of being moored: it is registered at that establishment,
+/// and its holding follows the registrations.
+fn creations(src: &Sources, reason: &str, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     let (c, w) = (&src.catalogue, &src.world);
     let mut out = Vec::new();
     for r in by_id(w, "lieu") {
@@ -507,6 +509,27 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
             )?);
         }
     }
+    let mut holdings = Vec::new();
+    // Indexed once: systems by vessel, components by system, modules by vessel, in id order.
+    let mut systems_of: BTreeMap<u64, Vec<Row>> = BTreeMap::new();
+    for s in by_id(w, "systeme") {
+        if let Some(vessel) = s.row["comprendre_systeme"].as_u64() {
+            systems_of.entry(vessel).or_default().push(s);
+        }
+    }
+    let mut components_of: BTreeMap<u64, Vec<Row>> = BTreeMap::new();
+    for k in by_id(w, "composant") {
+        if let Some(system) = k.row["integrer_composant"].as_u64() {
+            components_of.entry(system).or_default().push(k);
+        }
+    }
+    let mut modules_of: BTreeMap<u64, Vec<Row>> = BTreeMap::new();
+    for m in by_id(w, "module_installe") {
+        if let Some(vessel) = m.row["equiper_vaisseau"].as_u64() {
+            modules_of.entry(vessel).or_default().push(m);
+        }
+    }
+    let categories_order = categories_in_order(c)?;
     for r in by_id(w, "vaisseau") {
         let vessel = r.id("id")?;
         let owner = match (
@@ -524,7 +547,23 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
                 ));
             }
         };
-        let Some(moored_at) = r.row["amarrer"].as_u64() else {
+        let holding = r
+            .row
+            .get("attendre")
+            .and_then(Value::as_u64)
+            .filter(|_| zero);
+        if let Some(station) = holding {
+            let dockable = each(c, "classe_de_vaisseau")
+                .find(|k| same(k.row, "id", &r.text("etre_de_classe").unwrap_or_default()))
+                .and_then(|k| k.row.get("amarrable").and_then(Value::as_bool))
+                .unwrap_or(true);
+            holdings.push(Flight::holding(
+                i64::try_from(vessel).map_err(|_| r.bad("id"))?,
+                i64::try_from(station).map_err(|_| r.bad("attendre"))?,
+                dockable,
+            ));
+        }
+        let Some(moored_at) = r.row["amarrer"].as_u64().or(holding) else {
             return Err(LoadError::at(
                 Cause::NotMooredAtCreation,
                 r.file,
@@ -534,26 +573,21 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
         };
         let vessel_class = r.text("etre_de_classe")?;
         let mut systems = Vec::new();
-        for s in by_id(w, "systeme")
-            .into_iter()
-            .filter(|s| s.row["comprendre_systeme"].as_u64() == Some(vessel))
-        {
+        for s in systems_of.get(&vessel).into_iter().flatten() {
             let system = s.id("id")?;
             let category = s.text("concretiser_systeme")?;
             let mut components = Vec::new();
-            for k in by_id(w, "composant")
-                .into_iter()
-                .filter(|k| k.row["integrer_composant"].as_u64() == Some(system))
-            {
+            for k in components_of.get(&system).into_iter().flatten() {
                 components.push(json!({"component": k.id("id")?,
                                        "onboard_system": k.text("installer_systeme")?,
                                        "state": k.text("etat")?}));
             }
             systems.push(json!({"system": system, "category": category, "components": components}));
         }
-        let modules: Vec<Value> = by_id(w, "module_installe")
+        let modules: Vec<Value> = modules_of
+            .get(&vessel)
             .into_iter()
-            .filter(|m| m.row["equiper_vaisseau"].as_u64() == Some(vessel))
+            .flatten()
             .map(|m| {
                 Ok(
                     json!({"installed_module": m.id("id")?, "module": m.text("installer_module")?,
@@ -561,7 +595,7 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
                 )
             })
             .collect::<Result<_, LoadError>>()?;
-        let categories = categories_of(c, &vessel_class, &categories_in_order(c)?);
+        let categories = categories_of(c, &vessel_class, &categories_order);
         out.push(typed(
             "vessel.registration.completed",
             json!({"vessel": vessel, "owner": owner, "vessel_class": vessel_class,
@@ -572,6 +606,10 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
                    "categories": categories, "systems": systems, "modules": modules,
                    "reason": reason}),
         )?);
+    }
+    out.extend(holdings);
+    if zero {
+        out.extend(crews(src, reason)?);
     }
     for r in by_id(w, "journal") {
         out.push(typed(
@@ -597,6 +635,71 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
     Ok(out)
 }
 
+/// The crew of each vessel and the initial affiliation of its members: a character of a crew
+/// serves the organization its crew owes allegiance to, in its trade (column `metier`).
+fn crews(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
+    let w = &src.world;
+    let crews: BTreeMap<u64, (u64, u64)> = by_id(w, "equipage")
+        .into_iter()
+        .map(|r| {
+            Ok((
+                r.id("id")?,
+                (r.id("exploiter")?, r.id("preter_allegeance_equipage")?),
+            ))
+        })
+        .collect::<Result<_, LoadError>>()?;
+    let mut out = Vec::new();
+    for r in by_id(w, "personnage") {
+        let Some(crew) = r.row.get("appartenir_equipage").and_then(Value::as_u64) else {
+            continue;
+        };
+        let (vessel, organization) = *crews
+            .get(&crew)
+            .ok_or_else(|| r.bad("appartenir_equipage"))?;
+        let character = r.id("id")?;
+        out.push(typed(
+            "vessel.crew.member.assigned",
+            json!({"vessel": vessel, "character": character, "reason": reason}),
+        )?);
+        out.push(typed(
+            "character.initial_affiliation.assigned",
+            json!({"character": character, "organization": organization,
+                   "profession": r.text("metier")?, "reason": reason}),
+        )?);
+    }
+    Ok(out)
+}
+
+/// The definitions and the objects of the zero state of a starting world
+/// (`specs/noyau/genese-du-monde-de-depart.md`, section 2): the facts of the catalogue, to record,
+/// then the objects, each in the form of the fact that would have created it, to import without
+/// any fact.
+pub fn build_zero_state(src: &Sources) -> Result<(Vec<FactPayload>, Vec<FactPayload>), LoadError> {
+    let facts = facts_of(src, true).map_err(|e| src.locate(e))?;
+    let (definitions, objects): (Vec<_>, Vec<_>) = facts.into_iter().partition(|f| !is_object(f));
+    // The authority over a place follows every place.
+    let (authorities, mut objects): (Vec<_>, Vec<_>) = objects
+        .into_iter()
+        .partition(|f| matches!(f, FactPayload::PlaceAuthorityDeclared { .. }));
+    objects.extend(authorities);
+    Ok((definitions, objects))
+}
+
+/// Whether a fact describes an object of the zero state rather than a definition.
+fn is_object(fact: &FactPayload) -> bool {
+    matches!(
+        fact,
+        FactPayload::OrganizationDeclared { .. }
+            | FactPayload::PlaceAuthorityDeclared { .. }
+            | FactPayload::PlaceCreationCompleted { .. }
+            | FactPayload::PlaceBodyDeclared { .. }
+            | FactPayload::CharacterCreationCompleted { .. }
+            | FactPayload::VesselRegistrationCompleted { .. }
+            | FactPayload::VesselCrewMemberAssigned { .. }
+            | FactPayload::CharacterInitialAffiliationAssigned { .. }
+    ) || Flight::is_zero_state_object(fact)
+}
+
 /// The facts of the genesis, in the order the kernel expects
 /// (specs/noyau/marche-au-lancement.md, section 3.2, and specs/noyau/cohortes.md,
 /// section 3.3).
@@ -605,6 +708,10 @@ pub fn build_facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
 }
 
 fn facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    facts_of(src, false)
+}
+
+fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     // The reason of the genesis facts is the first one the catalogue marks as
     // admitted at genesis (never chosen by its name).
     let mut reason = None;
@@ -628,7 +735,7 @@ fn facts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(market::rules(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.
     facts.extend(retention::definitions(src, &reason)?);
-    facts.extend(creations(src, &reason)?);
+    facts.extend(creations(src, &reason, zero)?);
     facts.extend(market::lines(src)?);
     facts.extend(population::residents(src)?);
     // After the market, which gives the goods and their units, and after every entity, so that

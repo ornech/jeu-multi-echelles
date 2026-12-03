@@ -1,0 +1,215 @@
+//! The zero state of the starting world (`specs/noyau/genese-du-monde-de-depart.md`): the rows
+//! `starting_world` develops are checked, then imported without any fact of creation; the
+//! checkpoint of tick 0 carries a fingerprint the audit compares (GE-T01, GE-T02, GE-T04,
+//! GE-T07 and the audit of section 4).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+use kernel::{EntityId, Kernel, KernelSnapshot, Payload, VesselState};
+use serde_json::Value;
+use world::{Layout, LoadError, Sources, audit_zero_state, load_zero_state, read_sources};
+
+const ROOT: u64 = 42;
+
+fn repo() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The text of every file of a catalogue directory, in name order.
+fn texts(directory: &str) -> Vec<String> {
+    let mut files: Vec<PathBuf> = fs::read_dir(repo().join("data/catalogue").join(directory))
+        .expect("a catalogue directory")
+        .map(|entry| entry.expect("a catalogue file").path())
+        .collect();
+    files.sort();
+    files
+        .iter()
+        .map(|path| fs::read_to_string(path).expect("a catalogue file"))
+        .collect()
+}
+
+/// The files of the starting world, as `starting_world` reads them.
+fn starting_files() -> starting_world::Sources {
+    let data = repo().join("data/monde-depart");
+    let read = |name| fs::read_to_string(data.join(name)).expect("starting-world data");
+    let catalogue =
+        |name| fs::read_to_string(repo().join("data/catalogue").join(name)).expect("catalogue");
+    starting_world::Sources {
+        places: read("lieux.toml"),
+        states: read("etats.toml"),
+        families: read("familles.toml"),
+        settlement: read("peuplement.toml"),
+        attitudes: read("attitudes.toml"),
+        names: read("noms-pnj.toml"),
+        catalogue: starting_world::Catalogue {
+            classes: texts("vaisseaux"),
+            presets: texts("prereglages"),
+            equipment: texts("equipements"),
+            modules: texts("modules"),
+            sorts: catalogue("sortes.json"),
+            flight: catalogue("convention_de_vol.json"),
+        },
+    }
+}
+
+/// The catalogue of the repository and the rows of the starting world drawn from `root`.
+fn sources(root: u64) -> Sources {
+    let rows = starting_world::load(&starting_files(), root).expect("the starting world develops");
+    read_sources(&Layout::under(&repo()))
+        .expect("the files are readable")
+        .with_world_rows(rows)
+}
+
+fn rows(sources: &Sources, table: &str) -> Vec<Value> {
+    sources
+        .world
+        .get(table)
+        .map(|t| t.rows.clone())
+        .unwrap_or_default()
+}
+
+/// The starting world, imported once for the tests that only read it.
+fn imported() -> &'static (Sources, Kernel, KernelSnapshot) {
+    static WORLD: OnceLock<(Sources, Kernel, KernelSnapshot)> = OnceLock::new();
+    WORLD.get_or_init(|| {
+        let sources = sources(ROOT);
+        let (kernel, snapshot) = load_zero_state("r1", &sources).expect("the zero state enters");
+        (sources, kernel, snapshot)
+    })
+}
+
+/// GE-T02: the definitions of the catalogue, then one checkpoint, and no creation.
+#[test]
+fn ge_t02_the_log_holds_the_definitions_then_one_checkpoint() {
+    let (_, kernel, snapshot) = imported();
+    let facts = kernel.fact_log().facts();
+    let last = facts.last().expect("a checkpoint");
+    assert!(last.payload().as_checkpoint().is_some());
+    assert_eq!(last.id(), snapshot.checkpoint_id());
+    let objects = [
+        "organization.declared",
+        "place.authority.declared",
+        "place.body.declared",
+        "vessel.crew.member.assigned",
+        "character.initial_affiliation.assigned",
+        "vessel.tank.filled",
+        "vessel.holding.started",
+    ];
+    for fact in &facts[..facts.len() - 1] {
+        assert!(!fact.payload().is_creation(), "{}", fact.fact_type());
+        assert!(!objects.contains(&fact.fact_type()), "{}", fact.fact_type());
+        assert!(fact.payload().as_checkpoint().is_none());
+    }
+    assert!(facts.iter().all(|f| f.tick() == 0));
+}
+
+/// GE-T04: every vessel where its row says, moored at its dock or holding.
+#[test]
+fn ge_t04_every_vessel_is_where_its_row_says() {
+    let (sources, kernel, _) = imported();
+    let vessels = rows(sources, "vaisseau");
+    assert!(!vessels.is_empty());
+    let mut moored = 0;
+    for v in &vessels {
+        let id = EntityId(v["id"].as_u64().expect("an id"));
+        match (v["amarrer"].as_u64(), v["attendre"].as_u64()) {
+            (Some(station), None) => {
+                moored += 1;
+                assert_eq!(kernel.moored_at(id), Some(EntityId(station)));
+                let dock = v["amarrer_numero_de_dock"].as_u64().expect("a dock");
+                assert_eq!(kernel.dock_of(id).map(u64::from), Some(dock));
+            }
+            (None, Some(station)) => assert_eq!(
+                kernel.vessel_state(id),
+                Ok(VesselState::Holding {
+                    station: EntityId(station)
+                })
+            ),
+            _ => panic!("vessel {id:?} is not in one position"),
+        }
+    }
+    assert!(moored > 0 && moored < vessels.len());
+}
+
+/// GE-T04, GE-T05: each tank full, each member aboard and in its trade.
+#[test]
+fn ge_t05_tanks_are_full_and_members_aboard() {
+    let (sources, kernel, _) = imported();
+    for tank in rows(sources, "plein_initial") {
+        let vessel = EntityId(tank["vaisseau"].as_u64().expect("a vessel"));
+        let quantity = tank["quantite"].as_i64().expect("a quantity");
+        assert_eq!(kernel.fuel_on_board(vessel, 0), Ok(quantity));
+    }
+    let crews: Vec<Value> = rows(sources, "equipage");
+    for member in rows(sources, "personnage") {
+        let id = EntityId(member["id"].as_u64().expect("an id"));
+        let place = member["se_trouver_personnage"].as_u64().expect("a place");
+        assert_eq!(kernel.location_of(id), Some(EntityId(place)));
+        let crew = crews
+            .iter()
+            .find(|c| c["id"] == member["appartenir_equipage"])
+            .expect("a crew");
+        let organization = EntityId(crew["preter_allegeance_equipage"].as_u64().expect("an org"));
+        assert_eq!(
+            kernel.initial_affiliation_of(id),
+            Some((organization, member["metier"].as_str().expect("a trade")))
+        );
+    }
+}
+
+/// GE-T01 and the audit: the same files and root give the same fingerprint; files changed
+/// since are refused with their reason.
+#[test]
+fn ge_t01_the_audit_compares_the_fingerprint() {
+    let (_, _, snapshot) = imported();
+    let recorded = snapshot.state_hash().to_hex();
+    audit_zero_state("r1", &sources(ROOT), &recorded).expect("the same zero state");
+    let mut changed = sources(ROOT);
+    let vessel = &mut changed.world.get_mut("vaisseau").expect("vessels").rows[0];
+    vessel["nom"] = Value::from(format!("{}-bis", vessel["nom"].as_str().expect("a name")));
+    let refusal: LoadError =
+        audit_zero_state("r1", &changed, &recorded).expect_err("another zero state");
+    assert_eq!(refusal.cause.id(), "genesis.zero_state_mismatch");
+}
+
+/// GE-T07: a vessel of the zero state leaves by an ordinary fact.
+#[test]
+fn ge_t07_a_moored_vessel_of_the_zero_state_leaves_by_a_fact() {
+    let (sources, kernel, _) = imported();
+    let mut kernel = kernel.clone();
+    let vessel = rows(sources, "vaisseau")
+        .into_iter()
+        .find(|v| v["amarrer"].is_u64())
+        .expect("a moored vessel");
+    let id = EntityId(vessel["id"].as_u64().expect("an id"));
+    let station = vessel["amarrer"].as_i64().expect("a station");
+    let before = kernel.fact_log().len();
+    // A flight goes to another body around the same center: the first such establishment.
+    let departed = rows(sources, "lieu")
+        .iter()
+        .filter(|p| p["se_rattacher"].is_string())
+        .filter_map(|p| p["id"].as_i64())
+        .filter(|p| *p != station)
+        .find_map(|destination| {
+            let mut fields = std::collections::BTreeMap::new();
+            fields.insert("vessel_id".to_string(), i64::try_from(id.0).expect("an id"));
+            fields.insert("destination".to_string(), destination);
+            fields.insert("acceleration".to_string(), 1);
+            kernel
+                .inject_source_fact(
+                    1,
+                    kernel::Emitter::WorldEngine,
+                    kernel::TypeRef {
+                        name: "vessel.destination.programmed".to_string(),
+                        version: 1,
+                    },
+                    fields,
+                )
+                .ok()
+        });
+    assert!(departed.is_some(), "a departure");
+    assert_eq!(kernel.moored_at(id), None);
+    assert!(kernel.fact_log().len() > before);
+}

@@ -338,7 +338,14 @@ fn check_cross(src: &Sources) -> Result<(), LoadError> {
                     .iter()
                     .any(|s| id.is_some() && s.get("en_vol").and_then(Value::as_u64) == id)
             });
-            if is_null(row.get("amarrer")) == !in_flight {
+            // Moored, holding near an establishment, or in flight: exactly one
+            // (docs/decisions/2026-12-03-attente-et-docks.md).
+            let positions = [
+                !is_null(row.get("amarrer")),
+                !is_null(row.get("attendre")),
+                in_flight,
+            ];
+            if positions.iter().filter(|p| **p).count() != 1 {
                 return Err(at(Cause::MooringNotExactlyOne, "amarrer"));
             }
         }

@@ -375,6 +375,17 @@ impl Flight {
         })
     }
 
+    /// Whether `payload` is an object of a zero state the flight component takes: a tank
+    /// filled at the start, or a vessel holding near a station.
+    pub fn is_zero_state_object(payload: &FactPayload) -> bool {
+        match payload {
+            FactPayload::Declared(fact) => {
+                Self::is_tank_filling(&fact.fact) || Self::holding_of(payload).is_some()
+            }
+            _ => false,
+        }
+    }
+
     /// The vessel and the station of a holding, if `payload` is one.
     pub(crate) fn holding_of(payload: &FactPayload) -> Option<(EntityId, Option<EntityId>)> {
         let FactPayload::Declared(fact) = payload else {

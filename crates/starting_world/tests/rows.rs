@@ -472,3 +472,80 @@ fn too_few_dockable_vessels_for_the_occupied_docks_is_refused() {
     }
     assert_eq!(reason(&data), "genesis.docked_count_mismatch");
 }
+
+#[test]
+fn every_vessel_carries_what_its_preset_installs() {
+    let rows = rows();
+    let presets: BTreeMap<String, Value> = catalogue("prereglages")
+        .into_iter()
+        .map(|p| (p["id"].as_str().expect("an id").to_string(), p))
+        .collect();
+    let states: BTreeMap<String, String> = catalogue("equipements")
+        .into_iter()
+        .chain(catalogue("modules"))
+        .map(|e| {
+            let id = e["id"].as_str().expect("an id").to_string();
+            (id, e["etat_initial"].as_str().expect("a state").to_string())
+        })
+        .collect();
+    let system_of: BTreeMap<i64, i64> = rows["systeme"]
+        .iter()
+        .map(|s| {
+            let id = s["id"].as_i64().expect("an id");
+            (id, s["comprendre_systeme"].as_i64().expect("a vessel"))
+        })
+        .collect();
+    let mut fitted: BTreeMap<i64, BTreeMap<String, i64>> = BTreeMap::new();
+    for c in &rows["composant"] {
+        let equipment = c["installer_systeme"].as_str().expect("an equipment");
+        assert_eq!(c["etat"].as_str(), Some(states[equipment].as_str()));
+        let vessel = system_of[&c["integrer_composant"].as_i64().expect("a system")];
+        *fitted
+            .entry(vessel)
+            .or_default()
+            .entry(equipment.to_string())
+            .or_default() += 1;
+    }
+    let mut modules: BTreeMap<i64, Vec<String>> = BTreeMap::new();
+    for m in &rows["module_installe"] {
+        let module = m["installer_module"].as_str().expect("a module");
+        assert_eq!(m["etat"].as_str(), Some(states[module].as_str()));
+        modules
+            .entry(m["equiper_vaisseau"].as_i64().expect("a vessel"))
+            .or_default()
+            .push(module.to_string());
+    }
+    for v in &rows["vaisseau"] {
+        let id = v["id"].as_i64().expect("an id");
+        let preset = &presets[v["appliquer_prereglage"].as_str().expect("a preset")];
+        let mut expected: BTreeMap<String, i64> = BTreeMap::new();
+        for s in preset["systemes"].as_array().expect("systems") {
+            *expected
+                .entry(s["systeme"].as_str().expect("a system").to_string())
+                .or_default() += s["quantite"].as_i64().expect("a quantity");
+        }
+        assert_eq!(fitted.get(&id), Some(&expected), "vessel {id}");
+        let named: Vec<String> = preset["modules"]
+            .as_array()
+            .expect("modules")
+            .iter()
+            .map(|m| m.as_str().expect("a module").to_string())
+            .collect();
+        assert_eq!(
+            modules.get(&id).cloned().unwrap_or_default(),
+            named,
+            "vessel {id}"
+        );
+    }
+}
+
+#[test]
+fn every_organization_has_its_own_name() {
+    let rows = rows();
+    let names: Vec<&str> = rows["organisation"]
+        .iter()
+        .map(|o| o["nom"].as_str().expect("a name"))
+        .collect();
+    let distinct: BTreeSet<&str> = names.iter().copied().collect();
+    assert_eq!(distinct.len(), names.len());
+}

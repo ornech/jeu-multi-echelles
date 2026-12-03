@@ -1,7 +1,7 @@
 //! Loader errors. No displayable text (A12): a cause identifier and the
 //! place in the data (file, line, column) that the caller may translate.
 
-use kernel::GenesisError;
+use kernel::{GenesisError, ZeroStateError};
 
 /// Where in the data an error was found. `line` is the 1-based rank of the
 /// row in the array of the file; `column` is the name of the column.
@@ -47,7 +47,7 @@ pub enum Cause {
     HigherRank,
     /// A vessel has two owners or none (MCD-7).
     OwnerNotExactlyOne,
-    /// A vessel is moored and in flight, or neither (MCD-8).
+    /// A vessel is not in exactly one of moored, holding and in flight (MCD-8).
     MooringNotExactlyOne,
     /// A vessel in flight cannot be registered: the fact needs its berth.
     NotMooredAtCreation,
@@ -81,6 +81,10 @@ pub enum Cause {
     RuleRefused(rule_loader::LoadError),
     /// The kernel refused the facts.
     Genesis(GenesisError),
+    /// The kernel refused the zero state of the starting world.
+    ZeroState(ZeroStateError),
+    /// The zero state rebuilt from the files has not the fingerprint of the checkpoint of tick 0.
+    ZeroStateMismatch,
 }
 
 impl Cause {
@@ -120,6 +124,8 @@ impl Cause {
             Cause::RuleUnavailable => "world_rule_unavailable",
             Cause::RuleRefused(error) => error.cause.code(),
             Cause::Genesis(_) => "world.genesis_refused",
+            Cause::ZeroState(error) => error.code().unwrap_or("world.zero_state_refused"),
+            Cause::ZeroStateMismatch => "genesis.zero_state_mismatch",
         }
     }
 }
