@@ -346,7 +346,7 @@ def small_bodies(name, data, source, kind, rules, au_km, estimate=None):
         if spkid in rules["excluded"]:
             continue
         comet = values.get("class") in rules["comet_classes"]
-        body_id = f"{'com' if comet else 'ast'}-{spkid}"
+        body_id = rules.get("named", {}).get(spkid) or f"{'com' if comet else 'ast'}-{spkid}"
         if require(values, "equinox", body_id) != "J2000":
             raise AstroError(f"{body_id}: frame other than J2000")
         orbit = {"frame": FRAME, "epoch_jd_tdb": number(require(values, "epoch", body_id), body_id)}
@@ -430,6 +430,7 @@ def build(files_directory, epoch, entry, keys):
         "centre": require(small, "centre", "small bodies"),
         "comet_classes": set(small.get("classes_de_comete", [])),
         "excluded": {str(spkid) for spkid in small.get("ecartes", [])},
+        "named": {str(spkid): name for spkid, name in small.get("noms", {}).items()},
     }
     for item in require(small, "fichiers", "small bodies"):
         source = require(item, "source", "small bodies")

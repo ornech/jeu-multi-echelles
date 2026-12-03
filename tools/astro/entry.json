@@ -49,6 +49,7 @@
     "centre": "sun",
     "classes_de_comete": ["COM", "CTc", "ETc", "HTC", "HYP", "JFC", "JFc", "PAR"],
     "ecartes": [20134340],
+    "noms": {"20000001": "ceres", "20000002": "pallas", "20000004": "vesta", "20000010": "hygiea"},
     "fichiers": [
       {"source": "sbdb-main-belt", "type": "asteroid"},
       {"source": "sbdb-neo", "type": "near_earth_asteroid"},
@@ -101,8 +102,8 @@
     {"id": "phobos", "categorie": "rocky", "statut": "DÉCISION DE CONCEPTION"},
     {"id": "deimos", "categorie": "rocky", "statut": "DÉCISION DE CONCEPTION"},
     {"id": "sat-501", "categorie": "rocky", "statut": "DÉCISION DE CONCEPTION"},
-    {"id": "ast-20000001", "categorie": "rocky", "statut": "DÉCISION DE CONCEPTION"},
-    {"id": "ast-20000004", "categorie": "rocky", "statut": "DÉCISION DE CONCEPTION"},
+    {"id": "ceres", "categorie": "rocky", "statut": "DÉCISION DE CONCEPTION"},
+    {"id": "vesta", "categorie": "rocky", "statut": "DÉCISION DE CONCEPTION"},
     {"id": "ast-20000016", "categorie": "metallic", "statut": "DÉCISION DE CONCEPTION"},
     {"id": "sat-502", "categorie": "icy", "statut": "DÉCISION DE CONCEPTION"},
     {"id": "sat-503", "categorie": "icy", "statut": "DÉCISION DE CONCEPTION"},

@@ -725,6 +725,13 @@ class SmallBodies(ImportCase):
         _, bodies = self.export()
         self.assertNotIn("ast-8002", bodies)
 
+    def test_t13_a_named_small_body_takes_its_name(self):
+        self.fixture.entry["petits_corps"]["noms"] = {"8001": "zedrock"}
+        self.fixture.prepare()
+        _, bodies = self.export()
+        self.assertEqual(bodies["zedrock"]["type"], "jupiter_trojan")
+        self.assertNotIn("ast-8001", bodies)
+
     # AST-T14
     def test_t14_exported_mass_is_the_body_alone(self):
         document, bodies = self.export()

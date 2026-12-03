@@ -1,6 +1,6 @@
 # Composant : import des données astronomiques (fichiers locaux vers export JSON)
 
-- Statut : validée par JF le 2026-11-26 ; compléments validés par JF le 2026-11-28 ; taille estimée (§3.7, AST-I2, AST-I3, AST-T17) : validée par JF le 2026-11-28
+- Statut : validée par JF le 2026-11-26 ; compléments validés par JF le 2026-11-28 ; taille estimée (§3.7, AST-I2, AST-I3, AST-T17) : validée par JF le 2026-11-28 ; noms des petits corps du catalogue : choix de JF du 2026-12-03
 - Date : 2026-11-26
 - Porte visée : aucune (lot 1, travail anticipé sous dérogation)
 - Complétée par : `specs/noyau/carte-textures.md` (orientation des astres, export au format 4)
@@ -50,7 +50,7 @@ Il porte toutes les données que le programme ne doit pas contenir :
 - `provisoire` : les simplifications des décisions, avec les corps concernés ou la règle qui les désigne (§3.6) ;
 - `corps` : corps déclarés un à un (Soleil, planètes, Lune, Phobos, Deimos, Pluton) : identifiant, type, corps central ; code NAIF de l'orbite, code du centre, fichier d'orbite ; code NAIF des grandeurs physiques ; paramètres gravitationnels à additionner ; paramètre gravitationnel du corps (fichier et nom ou code), quand il est publié ;
 - `satellites` : des groupes, un par fichier : corps central, liste explicite des codes NAIF ; noms qui complètent ou remplacent ceux des tableaux (code sans nom, coquille, nom attribué depuis) ;
-- `petits_corps` : pour chaque fichier de la base, le type donné à ses corps ; les classes de la base qui désignent une comète ; les identifiants à ne pas reprendre (Pluton) ;
+- `petits_corps` : pour chaque fichier de la base, le type donné à ses corps ; les classes de la base qui désignent une comète ; les identifiants à ne pas reprendre (Pluton) ; le nom des petits corps que cite le catalogue (`ceres`, `pallas`, `vesta`, `hygiea`) ;
 - `compositions` : catégorie par identifiant de corps, avec son statut ; valeurs du §4 de la décision sur les compléments.
 
 ### 3.2 Fichiers retenus
@@ -87,7 +87,7 @@ Un fichier `.bsp` n'est jamais chargé en entier : son empreinte est calculée p
 | Soleil, planètes | `sun`, `mercury` … `neptune` | `star`, `planet` | 1 et 8 |
 | Lune, Phobos, Deimos | `moon`, `phobos`, `deimos` | `satellite` | 3 |
 | autres lunes | `sat-<code NAIF>` | `satellite` | 453 |
-| ceinture principale | `ast-<identifiant SBDB>` | `asteroid` | 210 |
+| ceinture principale | `ast-<identifiant SBDB>`, ou son nom | `asteroid` | 210 |
 | géocroiseurs | `ast-<identifiant SBDB>` | `near_earth_asteroid` | 403 |
 | comètes | `com-<identifiant SBDB>` | `comet` | 19 |
 | troyens de Jupiter | `ast-<identifiant SBDB>` | `jupiter_trojan` | 17 |
