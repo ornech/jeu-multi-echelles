@@ -87,12 +87,7 @@ Test de bout en bout : avec une horloge factice, un vaisseau du service de ravit
 
 Après cette étape (`docs/decisions/2026-12-03-bases-au-sol-points-ouverts.md`, proposée) : base en latitude et longitude et positions en 3D, évitement des astres, orbite, descente et montée par navettes, affichage de ces phases ; une spécification chacun.
 
-Questions à poser à JF avant les spécifications concernées (règles du jeu) :
-
-- brique 1 : pendant un arrêt du serveur, le monde rattrape-t-il le temps écoulé au redémarrage, ou le temps s'arrête-t-il avec le serveur ?
-- brique 2 : qui voit un départ au dock (tout personnage de la station, seulement près du dock, ou par un écran de trafic) ?
-- brique 2 : que révèle l'observation (nom du vaisseau, destination annoncée, ou seulement « un vaisseau ») ?
-- brique 2 : les observations sont-elles conservées comme faits, pour qu'un joueur les retrouve après une reconnexion, ou seulement envoyées sur le moment ?
+Réponses de JF du 2026-12-03 aux questions des briques 1 et 2 (`docs/decisions/2026-12-03-perception-et-radar.md`, proposée) : le temps du monde s'arrête avec le serveur ; un départ est perçu au dock et par écran ou radar de trafic ; un vaisseau à transpondeur actif apparaît comme un plot avec classe et immatriculation, sinon comme un plot seul ; les observations sont envoyées sur le moment, non conservées. Brique 5, à la demande de JF du 2026-12-03 : radar MFD 2D du cockpit (plots, vecteurs vitesse, étiquettes, interpolation sans saut de plus de 10 m, moins de 16 ms par image avec 20 voisins et plus) et vue rapprochée par modèle 3D de chaque classe, vérifié à ±5 % des dimensions du catalogue.
 
 ## Étape en cours
 
