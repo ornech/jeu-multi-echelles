@@ -6,6 +6,7 @@
 - Complète `specs/noyau/carte-affichage.md`
 - Complétée par : `specs/noyau/carte-tailles-reelles.md` (export du monde version 2, tailles réelles des stations et des vaisseaux)
 - Origine : demande de JF du 2026-11-28 (voir les stations et les vaisseaux)
+- Remplacé en partie par : `specs/noyau/carte-monde-de-depart.md` (§2.3 : vaisseaux à quai comptés et non dessinés, sauf le vaisseau sélectionné ; liste repliée par station)
 
 ## 1. Objet
 

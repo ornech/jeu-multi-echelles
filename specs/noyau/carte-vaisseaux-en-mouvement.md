@@ -9,6 +9,7 @@
 - Complétée par : `specs/noyau/carte-tailles-reelles.md` (taille réelle d'un vaisseau en vol)
 - Complète `specs/noyau/carte-stations-et-vaisseaux.md`, `specs/noyau/carte-tableau-de-bord.md`, `specs/noyau/prehistoire-histoire-et-carte.md` et `specs/noyau/vol-et-carburant.md`
 - Origine : demande de JF du 2026-11-28 (vaisseaux en mouvement et suivi des événements) ; réponses du même jour à des questions fermées
+- Remplacé en partie par : `specs/noyau/carte-monde-de-depart.md` (§2.3 : vaisseaux à quai comptés et non dessinés, sauf le vaisseau sélectionné ; liste repliée par station)
 
 ## 1. Objet
 

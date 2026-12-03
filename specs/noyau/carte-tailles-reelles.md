@@ -5,6 +5,7 @@
 - Porte visée : aucune (lot 2, travail anticipé)
 - Complète `specs/noyau/carte-affichage.md` (tailles réelles des astres, §3.3 et CAR-T15), `specs/noyau/carte-stations-et-vaisseaux.md` (export du monde, §2.1, et affichage, §2.2) et `specs/noyau/carte-vaisseaux-en-mouvement.md` (vaisseaux en vol)
 - Origine : demande de JF du 2026-11-28, reportée le même jour, reprise le 2026-11-30 ; réponses de JF du 2026-11-30 à deux questions fermées : diamètre de la station B1 de 300 m ; rangement du diamètre par archétype de lieu
+- Remplacé en partie par : `specs/noyau/carte-monde-de-depart.md` (§2.3 : vaisseaux à quai comptés et non dessinés, sauf le vaisseau sélectionné ; liste repliée par station)
 
 ## 1. Objet
 

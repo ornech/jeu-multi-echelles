@@ -110,8 +110,16 @@ func _draw_overlay() -> void:
 	for marker in _markers:
 		if marker.name_shown:
 			var offset := label_offset(settings, marker.diameter)
-			var label: String = marker.label if marker.has("label") \
-					else Listing.display_name(state.model, texts, marker.id)
+			var label: String
+			if marker.has("label_key"):
+				var args: Dictionary = marker.label_args.duplicate()
+				if args.has("body"):
+					args.body = Listing.display_name(state.model, texts, args.body)
+				label = texts.text(marker.label_key, args)
+			elif marker.has("label"):
+				label = marker.label
+			else:
+				label = Listing.display_name(state.model, texts, marker.id)
 			_overlay.draw_string(ThemeDB.fallback_font, marker.position + offset, label,
 					HORIZONTAL_ALIGNMENT_LEFT, -1, int(settings.name_size_px),
 					Color(settings.name_color))

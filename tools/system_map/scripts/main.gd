@@ -58,6 +58,8 @@ var mention_label: Label
 ## Sizes shown by the current detail tier.
 var detail_label: Label
 var sheet_label: Label
+## Station whose vessels the list shows; the list is filled again when it changes.
+var listed_station := ""
 
 
 static func path_from_arguments(arguments: PackedStringArray, option := "--export",
@@ -132,8 +134,6 @@ func _build() -> void:
 	left.add_child(body_list)
 	_add_filter(left, "world", "filter.world", state.show_world,
 			func(on: bool) -> void: state.show_world = on)
-	_add_filter(left, "holding", "filter.holding", state.show_holding,
-			func(on: bool) -> void: state.show_holding = on)
 	for type in state.settings.type_priority:
 		_add_filter(left, type, "filter.type." + type, true,
 				func(on: bool) -> void: state.set_type_shown(type, on))
@@ -277,6 +277,7 @@ func _refresh_time() -> void:
 
 
 func _fill_list() -> void:
+	listed_station = World.open_station(state)
 	body_list.clear()
 	for key in World.rows(state):
 		var row := body_list.add_item(World.row_text(state, texts, key))
@@ -292,10 +293,13 @@ func _highlight() -> void:
 	for index in body_list.item_count:
 		if body_list.get_item_metadata(index) == state.selected_key():
 			body_list.select(index)
+			body_list.ensure_current_is_visible()
 
 
 func _refresh() -> void:
 	state.follow()
+	if World.open_station(state) != listed_station:
+		_fill_list()
 	_refresh_time()
 	_highlight()
 	var selected := Listing.display_name(state.model, texts, state.selected_id)

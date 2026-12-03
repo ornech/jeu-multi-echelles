@@ -45,6 +45,7 @@
   "world_offset_px": [16, 16],
   "world_row_px": 16,
   "world_gap_px": 5,
+  "world_label_width_px": 280,
   "background_color": "#05070d",
   "name_color": "#e6e6e6",
   "name_size_px": 13,

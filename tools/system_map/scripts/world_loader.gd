@@ -74,6 +74,9 @@ static func _check(data: Variant, model: Dictionary) -> Dictionary:
 			return _refuse("refusal.world_size", {"name": row.nom})
 		if not moored.has(station):
 			moored[station] = []
+		stations[station].vessels = stations[station].get("vessels", 0) + 1
+		if row.get("attente", false):
+			stations[station].holding = stations[station].get("holding", 0) + 1
 		var holding: bool = row.get("attente", false)
 		moored[station].append([id, {
 			"kind": "vessel", "name": row.nom, "body": stations[station].body,

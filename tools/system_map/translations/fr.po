@@ -45,6 +45,18 @@ msgstr "Deimos"
 msgid "body.pluto"
 msgstr "Pluton"
 
+msgid "body.ceres"
+msgstr "Cérès"
+
+msgid "body.pallas"
+msgstr "Pallas"
+
+msgid "body.vesta"
+msgstr "Vesta"
+
+msgid "body.hygiea"
+msgstr "Hygie"
+
 msgid "type.star"
 msgstr "étoile"
 
@@ -336,11 +348,14 @@ msgstr "Constante au_m absente"
 msgid "filter.world"
 msgstr "stations et vaisseaux"
 
-msgid "filter.holding"
-msgstr "vaisseaux en attente"
-
 msgid "format.station_row"
-msgstr "■ {name}"
+msgstr "■ {name} ({vessels})"
+
+msgid "format.station_counts"
+msgstr "{name} · {moored} à quai · {holding} en attente"
+
+msgid "format.body_group"
+msgstr "{body} · {stations} établissements · {vessels} vaisseaux"
 
 msgid "format.vessel_row"
 msgstr "     ▲ {name}"
@@ -362,6 +377,12 @@ msgstr "à quai"
 
 msgid "label.holding_near"
 msgstr "en attente près de"
+
+msgid "label.moored_count"
+msgstr "vaisseaux à quai"
+
+msgid "label.holding_count"
+msgstr "vaisseaux en attente"
 
 msgid "label.body"
 msgstr "corps"

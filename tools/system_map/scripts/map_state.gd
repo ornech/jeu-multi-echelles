@@ -37,8 +37,6 @@ var selected_fact := -1
 ## Whether the feed shows the facts of the selected station or vessel only.
 var chosen_only := false
 var show_world := true
-## Whether the vessels holding near a station are listed and drawn.
-var show_holding := false
 ## Empty when no distance is measured.
 var measured_id := ""
 var shown_types := {}
@@ -195,6 +193,9 @@ func epoch_offset(id: String) -> float:
 
 ## A station or a vessel stands for the body that carries it.
 func activate(key: String, measure: bool) -> void:
+	# A group of stations stands for its body.
+	if key.begins_with("group:"):
+		key = key.substr(6)
 	var entry: Variant = world.entries.get(key)
 	var id: String = key if entry == null else entry.body
 	if measure:

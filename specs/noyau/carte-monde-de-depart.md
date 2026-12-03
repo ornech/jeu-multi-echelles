@@ -1,15 +1,15 @@
 # Composant : le monde de départ sur la carte (outil de développement)
 
-- Statut : validée par Claude sur délégation de JF du 2026-11-24 (demande de JF du 2026-12-03 : « affiche le monde de départ sur la carte ») ; noms des astéroïdes : choix de JF du 2026-12-03 (question fermée)
+- Statut : validée par Claude sur délégation de JF du 2026-11-24 (demande de JF du 2026-12-03 : « affiche le monde de départ sur la carte ») ; noms des astéroïdes et affichage par compteurs : choix de JF du 2026-12-03 (questions fermées)
 - Date : 2026-12-03
 - Porte visée : aucune (outil de développement)
-- Complète `specs/noyau/carte-stations-et-vaisseaux.md` (§2.1, §2.2) et `specs/noyau/carte-tailles-reelles.md` (§3.2, export version 2) ; s'appuie sur `specs/noyau/genese-du-monde-de-depart.md` (lignes du monde de départ) et `specs/noyau/import-astronomique.md` (§3.2, noms des petits corps)
+- Complète `specs/noyau/carte-stations-et-vaisseaux.md` (§2.1, §2.2) et `specs/noyau/carte-tailles-reelles.md` (§3.2, export version 2) ; l'emporte sur eux et sur `specs/noyau/carte-vaisseaux-en-mouvement.md` (§3, vaisseau à quai) quant aux vaisseaux dessinés à côté d'un astre et aux lignes de la liste ; s'appuie sur `specs/noyau/genese-du-monde-de-depart.md` (lignes du monde de départ) et `specs/noyau/import-astronomique.md` (§3.2, noms des petits corps)
 
 ## 1. Objet
 
 La carte ne montre que le monde de référence : 2 stations et 3 vaisseaux. Le monde de départ compte 50 établissements, rattachés à la Terre, à la Lune, à Mars, à Phobos, à Déimos, à Cérès, à Vesta, à Pallas et à Hygie, et 2 391 vaisseaux : 117 sont à quai, les autres attendent près d'un établissement (décision `2026-12-03-attente-et-docks.md`).
 
-Ce composant permet de voir ce monde sur la carte, dans son état zéro. Exemple : sur Cérès, les établissements de la ceinture et, filtre coché, les vaisseaux qui attendent près de chacun.
+Ce composant permet de voir ce monde sur la carte, dans son état zéro, sans qu'une ligne par vaisseau ne rende la vue illisible. Exemple : vue du Soleil, « Terre · 6 établissements · 458 vaisseaux » ; Cérès sélectionnée, « Colonie de Cérès · 4 à quai · 44 en attente ».
 
 Hors périmètre :
 
@@ -53,11 +53,23 @@ godot --path tools/system_map -- --export "$PWD/data/astronomy/map_export.json" 
 
 `--history ""` écarte l'histoire du monde de référence, qui ne concerne pas ce monde-là.
 
+Une ligne par vaisseau ne tient pas à côté d'un astre qui en compte des centaines : la carte compte au lieu d'énumérer.
+
 | Élément | Affichage |
 | --- | --- |
-| vaisseau en attente | même triangle, rangé sous sa station après les vaisseaux à quai |
-| filtre | « vaisseaux en attente », décoché à l'ouverture ; décoché, il retire de la liste et de la vue les vaisseaux en attente, et rien d'autre |
-| fiche | type « vaisseau en attente » ; ligne « en attente près de » suivie du nom de la station, à la place de « à quai » |
+| astre non sélectionné | un seul marqueur carré : « {astre} · {n} établissements · {m} vaisseaux » |
+| astre sélectionné (ou celui de la station ou du vaisseau sélectionné) | un marqueur par station : « {nom} · {a} à quai · {b} en attente » |
+| vaisseau à quai ou en attente | compté, non dessiné ; dessiné sous sa station seulement s'il est sélectionné |
+| vaisseau en vol | inchangé, sur sa trajectoire (`carte-vaisseaux-en-mouvement.md`) |
+| libellés de groupe | le nom d'un groupe qui recouvre celui d'un groupe plus peuplé est masqué (boîte de `world_label_width_px` sur `world_row_px`) ; le marqueur reste et se clique |
+| clic sur un groupe | sélectionne son astre |
+| liste | les stations, chacune suivie de son nombre de vaisseaux ; les vaisseaux de la station ouverte (sélectionnée, ou portant le vaisseau sélectionné) ; avec une recherche, les stations et les vaisseaux dont le nom correspond |
+| fiche d'une station | nombres de vaisseaux à quai et en attente |
+| fiche d'un vaisseau en attente | type « vaisseau en attente » ; ligne « en attente près de » suivie du nom de la station, à la place de « à quai » |
+
+Avec une histoire, les nombres sont ceux de la date affichée : un vaisseau amarré ou arrivé compte à quai de sa station ; un vaisseau que l'histoire ne connaît pas compte là où l'export le place.
+
+Cérès, Pallas, Vesta et Hygie prennent leur nom français dans le fichier `.po` de la carte.
 
 La carte refuse, avec le message déjà prévu, un fichier de monde dont la version n'est pas 3, ou dont le champ `attente` d'un vaisseau est présent sans être un booléen. Elle garde alors les astres.
 
@@ -74,8 +86,9 @@ La carte refuse, avec le message déjà prévu, un fichier de monde dont la vers
 | CMD-T02 | L'export d'un monde fictif contient un vaisseau en attente avec `attente` à vrai, un vaisseau à quai sans ce champ, et la version 3. | exemple |
 | CMD-T03 | L'outil d'export refuse un vaisseau qui est à la fois à quai et en attente, sans écrire de fichier. | négatif |
 | CMD-T04 | La carte refuse une version autre que 3 et un champ `attente` qui n'est pas un booléen, et garde les astres. | négatif |
-| CMD-T05 | Filtre décoché, aucun vaisseau en attente n'est listé ni dessiné ; coché, chacun suit les vaisseaux à quai de sa station, et sa fiche dit « en attente près de ». | propriété |
+| CMD-T05 | Un astre non sélectionné porte un seul marqueur qui compte ses stations et ses vaisseaux ; l'astre sélectionné porte ses stations avec leurs nombres à quai et en attente ; seul le vaisseau sélectionné est dessiné à côté d'un astre ; la liste et la fiche suivent la section 2.3. | propriété |
+| CMD-T06 | Le nom d'un groupe qui recouvre celui d'un groupe plus peuplé est masqué, les autres restent. | exemple |
 
 ## 5. Contrôle à l'œil par JF
 
-Sur Cérès : les établissements de la ceinture. Filtre coché, les vaisseaux qui attendent près de chacun.
+Vue du Soleil : quelques libellés de groupe, sans chevauchement. Terre sélectionnée : ses six stations et leurs nombres, la Lune en un seul libellé. Une station de Cérès sélectionnée : ses vaisseaux dans la liste.

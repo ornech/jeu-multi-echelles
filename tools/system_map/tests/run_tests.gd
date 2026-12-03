@@ -9,6 +9,7 @@ const Texts := preload("res://scripts/texts.gd")
 const ExportLoader := preload("res://scripts/export_loader.gd")
 const MapState := preload("res://scripts/map_state.gd")
 const MapView := preload("res://scripts/map_view.gd")
+const World := preload("res://scripts/world.gd")
 const MapCanvas := preload("res://scripts/map_canvas.gd")
 const Orbit := preload("res://scripts/orbit.gd")
 const Calendar := preload("res://scripts/calendar.gd")
@@ -776,9 +777,14 @@ func test_world_list() -> bool:
 	await _open(_view_data())
 	expect(not app.world_label.visible, "a valid world export is refused")
 	var listed: Array = _listed()
+	# CMD-T05 : les stations seules, avec leur nombre de vaisseaux.
+	expect(listed.slice(0, 2) == ["station:2", "station:3"], "world rows: %s" % [listed])
+	expect(listed.size() == 2 + app.state.model.ids.size(), "bodies are missing from the list")
+	expect(app.body_list.get_item_text(0).contains("(2)"), "the station row has no count")
+	_click_row("station:2", false)
+	listed = _listed()
 	expect(listed.slice(0, 4) == ["station:2", "vessel:4", "vessel:9", "station:3"],
-			"world rows: %s" % [listed])
-	expect(listed.size() == 4 + app.state.model.ids.size(), "bodies are missing from the list")
+			"open station rows: %s" % [listed])
 
 	app.search_edit.text = "barque"
 	app.search_edit.text_changed.emit("barque")
@@ -811,36 +817,66 @@ func test_world_list() -> bool:
 	return true
 
 
-# CSV-T05
+# CSV-T05, CMD-T05
 func test_world_markers() -> bool:
 	world_file = _write(_world_data())
 	await _open(_view_data())
 	var state: RefCounted = app.state
 	var shift := Vector2(state.settings.world_offset_px[0], state.settings.world_offset_px[1])
 	var row: float = state.settings.world_row_px
-	for step in [0, 1]:
-		var markers: Array = MapView.markers(state, SIZE)
+	# Far from the selected system: one marker per body, with its counts.
+	var markers: Array = MapView.markers(state, SIZE)
+	var group := _marker(markers, "group:zz_moon")
+	expect(group.get("label_args") == {"body": "zz_moon", "stations": 1, "vessels": 2},
+			"the group of zz_moon: %s" % [group])
+	expect(_marker(markers, "station:2").is_empty() and _marker(markers, "vessel:9").is_empty(),
+			"a station or a vessel is drawn far from the selected system")
+	expect(group.position.is_equal_approx(_marker(markers, "zz_moon").position + shift),
+			"the group does not follow its body")
+	state.click(group.position, false, SIZE)
+	expect(state.selected_id == "zz_moon" and state.selected_object.is_empty(),
+			"a click on a group does not select its body")
+	for step in [0, 1, 2]:
+		if step == 2:
+			_click_row("vessel:9", false)
+		markers = MapView.markers(state, SIZE)
 		var moon: Vector2 = _marker(markers, "zz_moon").position
-		for index in 3:
-			var key: String = ["station:2", "vessel:4", "vessel:9"][index]
-			var marker := _marker(markers, key)
-			expect(marker.position.is_equal_approx(moon + shift + Vector2(0, index * row)),
-					"%s does not follow its body" % key)
-			expect(MapView.pick(markers, marker.position) == key, "%s cannot be picked" % key)
-		for key in state.world.keys:
+		var quai := _marker(markers, "station:2")
+		expect(quai.get("label_args") == {"name": "Zz Quai", "moored": 2, "holding": 0},
+				"station counts: %s" % [quai])
+		expect(quai.position.is_equal_approx(moon + shift), "station:2 does not follow its body")
+		expect(MapView.pick(markers, quai.position) == "station:2", "station:2 cannot be picked")
+		expect(_marker(markers, "vessel:4").is_empty(), "an unselected vessel is drawn")
+		var boat := _marker(markers, "vessel:9")
+		expect(boat.is_empty() == (step < 2), "the selected vessel at step %d: %s" % [step, boat])
+		if step == 2:
+			expect(boat.position.is_equal_approx(moon + shift + Vector2(0, row)),
+					"the selected vessel is not under its station")
+		for marker in markers:
+			if not (marker.id.begins_with("station:") or marker.id.begins_with("vessel:")):
+				continue
 			for other in markers:
-				var marker := _marker(markers, key)
-				expect(other.id == key or marker.position.distance_to(other.position)
+				expect(other.id == marker.id or marker.position.distance_to(other.position)
 						>= (marker.diameter + other.diameter) / 2.0
-						or state.world.entries.get(other.id, {}).get("body", other.id)
-								!= state.world.entries[key].body,
-						"%s overlaps %s" % [key, other.id])
+						or not (other.id.begins_with("station:") or other.id.begins_with("vessel:")),
+						"%s overlaps %s" % [marker.id, other.id])
 		if step == 0:
 			state.jd += 31.0
 			state.zoom(3)
 	state.show_world = false
 	expect(MapView.markers(state, SIZE).all(func(marker: Dictionary) -> bool:
-		return not state.world.entries.has(marker.id)), "hidden world markers are drawn")
+		return not state.world.entries.has(marker.id) and not marker.id.begins_with("group:")),
+		"hidden world markers are drawn")
+	# CMD-T06 : the name of a group covering that of a more crowded one is hidden.
+	var width: float = state.settings.world_label_width_px
+	var groups: Array = []
+	for case in [["group:zz_a", Vector2(100, 100), 5], ["group:zz_b", Vector2(110, 104), 9],
+			["group:zz_c", Vector2(110 + width + 1, 100), 1], ["station:7", Vector2(100, 100), 0]]:
+		groups.append({"id": case[0], "position": case[1], "name_shown": true,
+				"label_args": {"vessels": case[2]}})
+	World._hide_covered_groups(state.settings, groups)
+	expect(groups.map(func(marker: Dictionary) -> bool: return marker.name_shown)
+			== [false, true, true, true], "covered group names: %s" % [groups])
 	world_file = ""
 	return true
 
@@ -854,25 +890,29 @@ func test_holding_vessels() -> bool:
 	world_file = _write(data)
 	await _open(_view_data())
 	var state: RefCounted = app.state
-	expect(not app.filters.holding.button_pressed, "the holding filter starts checked")
-	expect(not _listed().has("vessel:1"), "a holding vessel is listed with the filter off")
-	expect(MapView.markers(state, SIZE).all(func(marker: Dictionary) -> bool:
-		return marker.id != "vessel:1"), "a holding vessel is drawn with the filter off")
-	expect(_listed().has("vessel:9"), "the filter hides a moored vessel")
-	app.filters.holding.button_pressed = true
-	var listed: Array = _listed()
-	expect(listed.slice(0, 4) == ["station:2", "vessel:4", "vessel:9", "vessel:1"],
-			"holding rows: %s" % [listed])
-	var markers: Array = MapView.markers(state, SIZE)
-	var moon: Vector2 = _marker(markers, "zz_moon").position
-	var shift := Vector2(state.settings.world_offset_px[0], state.settings.world_offset_px[1])
-	expect(_marker(markers, "vessel:1").position.is_equal_approx(
-			moon + shift + Vector2(0, 3 * state.settings.world_row_px)),
-			"a holding vessel does not follow the moored ones")
+	expect(_marker(MapView.markers(state, SIZE), "group:zz_moon").get("label_args")
+			== {"body": "zz_moon", "stations": 1, "vessels": 3},
+			"the group does not count the holding vessel")
+	expect(not _listed().has("vessel:1"), "a vessel of a closed station is listed")
+	_click_row("station:2", false)
+	expect(_listed().slice(0, 4) == ["station:2", "vessel:4", "vessel:9", "vessel:1"],
+			"holding rows: %s" % [_listed()])
+	expect(_marker(MapView.markers(state, SIZE), "station:2").get("label_args")
+			== {"name": "Zz Quai", "moored": 2, "holding": 1}, "the station counts")
+	for wanted in [texts.text("label.moored_count") + " : 2",
+			texts.text("label.holding_count") + " : 1"]:
+		expect(app.sheet_label.text.contains(wanted), "the station sheet misses " + wanted)
 	_click_row("vessel:1", false)
 	for wanted in [texts.text("type.vessel_holding"), texts.text("label.holding_near"),
 			"Zz Quai", "ZZ-1"]:
 		expect(app.sheet_label.text.contains(wanted), "the sheet misses " + wanted)
+	expect(not _marker(MapView.markers(state, SIZE), "vessel:1").is_empty(),
+			"the selected holding vessel is not drawn")
+	app.search_edit.text = "attente"
+	app.search_edit.text_changed.emit("attente")
+	expect(_listed() == ["vessel:1"], "search: %s" % [_listed()])
+	app.search_edit.text = ""
+	app.search_edit.text_changed.emit("")
 	expect(app.texts.missing.is_empty(), "missing keys: %s" % [app.texts.missing])
 	world_file = ""
 	return true
@@ -897,7 +937,8 @@ func test_real_sizes() -> bool:
 	})
 	await _open(data)
 	var state: RefCounted = app.state
-	state.activate("zz_alpha", false)
+	# A vessel at a station is drawn when selected (carte-monde-de-depart.md, 2.3).
+	state.activate("vessel:4", false)
 	var focal: float = MapView.camera(state, SIZE).focal
 	# 12 km, soit 2 rayons de 6 km : le plus près possible.
 	state.distance_au = 0.012
@@ -918,7 +959,7 @@ func test_real_sizes() -> bool:
 	expect(quai.position.distance_to(body.position) >= (body.diameter + quai.diameter) / 2.0,
 			"the station overlaps the disc")
 	# TR-T07
-	var beside := ["station:2", "vessel:4", "vessel:6", "station:3"]
+	var beside := ["station:2", "vessel:4", "station:3"]
 	for first in range(beside.size()):
 		for second in range(first + 1, beside.size()):
 			var one := _marker(markers, beside[first])
@@ -945,7 +986,7 @@ func test_real_sizes() -> bool:
 	})
 	await _open(data)
 	state = app.state
-	state.activate("zz_alpha", false)
+	state.activate("vessel:4", false)
 	state.distance_au = 0.0004
 	markers = MapView.markers(state, SIZE)
 	focal = MapView.camera(state, SIZE).focal
@@ -1967,7 +2008,6 @@ func test_traffic_places() -> bool:
 	await _open_traffic(data)
 	var state: RefCounted = app.state
 	var size: Vector2 = app.canvas.size
-	var row_px: float = state.settings.world_row_px
 	var seen := {}
 	var instants: Array = []
 	for vessel in data.vaisseaux:
@@ -2003,17 +2043,17 @@ func test_traffic_places() -> bool:
 		# A vessel in flight is in front of every other marker.
 		for index in flying:
 			expect(index < flying.size(), "a vessel in flight behind at %d" % at)
+		# A vessel at a station is counted there, not drawn (carte-monde-de-depart.md, 2.3).
 		for station in there:
 			var base := _marker(markers, "station:%d" % station)
-			var ids: Array = there[station]
-			ids.sort()
-			for index in ids.size():
-				var marker := _marker(markers, "vessel:%d" % ids[index])
-				var wanted: Vector2 = base.position + Vector2(0, (index + 1) * row_px)
-				expect(not marker.is_empty() and marker.position.distance_to(wanted) < 0.01,
-						"vessel %d not under station %d at %d" % [ids[index], station, at])
+			expect(base.is_empty() or base.label_args.moored == there[station].size(),
+					"station %d counts %s at %d" % [station, base.get("label_args"), at])
+			for id in there[station]:
+				expect(_marker(markers, "vessel:%d" % id).is_empty(),
+						"vessel %d drawn at its station at %d" % [id, at])
 		for station in [2, 3, 5]:
-			expect(not _marker(markers, "station:%d" % station).is_empty(),
+			expect(not _marker(markers, "station:%d" % station).is_empty()
+					or not _marker(markers, "group:" + _station_body(station)).is_empty(),
 					"station %d lost at %d" % [station, at])
 	for kind in ["docked", "flying", "arrived", "absent", "outside"]:
 		expect(seen.has(kind), "never drawn: " + kind)
@@ -2660,7 +2700,10 @@ func _history_refused(path: String, key: String, args: Dictionary, view := {},
 			"expected refusal: %s, found: %s" % [expected, app.history_label.text])
 	expect(app.state.history.is_empty() and app.feed == null,
 			"a refused history is shown: " + key)
-	expect(_listed().size() == entries + app.state.model.ids.size()
+	var stations: int = app.state.world.keys.filter(func(key: String) -> bool:
+		return key.begins_with("station:")).size()
+	expect(app.state.world.keys.size() == entries
+			and _listed().size() == stations + app.state.model.ids.size()
 			and not app.world_label.visible,
 			"a refused history loses bodies, stations or vessels: " + key)
 
@@ -3349,6 +3392,12 @@ func _click(at: Vector2, shift: bool) -> void:
 
 func _click_row(id: String, shift: bool) -> void:
 	expect(Input.is_key_pressed(KEY_SHIFT) == shift, "Shift key not simulated")
+	# A vessel is listed once its station is open (carte-monde-de-depart.md, 2.3).
+	var entry: Dictionary = app.state.world.entries.get(id, {})
+	if not shift and entry.get("kind") == "vessel" and not _listed().has(id) \
+			and _listed().has(entry.station):
+		app.body_list.item_clicked.emit(_listed().find(entry.station), Vector2.ZERO,
+				MOUSE_BUTTON_LEFT)
 	var index := _listed().find(id)
 	expect(index >= 0, "no row for " + id)
 	if index >= 0:
