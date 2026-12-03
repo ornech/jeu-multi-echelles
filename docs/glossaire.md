@@ -821,6 +821,10 @@ Statut : provisoire, introduits avec `specs/noyau/etats-marines-et-attitudes-de-
 | État (organisation qui exerce l'autorité sur un territoire et ses habitants) | `State` |
 | marine (organisation armée d'un État, avec ses vaisseaux) | `Navy` |
 | métier (activité attribuée à un personnage dans les données de départ) | `Profession` |
+| siège (établissement où une organisation a son siège ; relation `SIÉGER` du MCD) | `Seat` |
+| port d'attache (établissement où les vaisseaux d'une organisation sans siège au sol sont à quai ou en attente ; relation `ATTACHER_AU_PORT` du MCD) | `HomePort` |
+| immatriculation (identité permanente d'un vaisseau, par exemple `CM0012-03`) | `Registration` |
+| plafond (nombre maximal de vaisseaux de certaines classes par État, marine comprise) | `Cap` |
 | affiliation initiale (lien initial d'un personnage à une organisation et à son métier) | `InitialAffiliation` |
 | attitude (position d'une organisation envers une autre, asymétrique, échelle de l'alliance au conflit ouvert) | `Attitude` |
 | conflit ouvert (dernier échelon de l'attitude, déclaré par un fait d'état) | `open conflict` |

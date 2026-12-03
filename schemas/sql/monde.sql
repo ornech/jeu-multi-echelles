@@ -538,11 +538,14 @@ create table monde."organisation" (
   "id" bigint not null check ("id" >= 0),
   "nom" text not null check (length("nom") > 0),
   "type" text not null check (length("type") > 0),
+  "attacher_au_port" bigint check ("attacher_au_port" >= 0),
   "regir_organisation" bigint not null check ("regir_organisation" >= 0),
+  "sieger" bigint check ("sieger" >= 0),
   primary key ("id"),
   unique ("nom"),
   unique ("regir_organisation"),
-  unique ("rang")
+  unique ("rang"),
+  check (num_nonnulls("sieger", "attacher_au_port") <= 1)
 );
 
 create table monde."parametre_affirmable" (
@@ -585,6 +588,7 @@ create table monde."personnage" (
   "nom" text not null check (length("nom") > 0),
   "statut" text check (length("statut") > 0),
   "etat" text check (length("etat") > 0),
+  "metier" text check (length("metier") > 0),
   "appartenir_equipage" bigint check ("appartenir_equipage" >= 0),
   "capturer_par_organisation" bigint check ("capturer_par_organisation" >= 0),
   "capturer_par_equipage" bigint check ("capturer_par_equipage" >= 0),
@@ -864,6 +868,7 @@ create table monde."vaisseau" (
   "pavillon" text not null check (length("pavillon") > 0),
   "amarrer" bigint check ("amarrer" >= 0),
   "amarrer_numero_de_dock" bigint check ("amarrer_numero_de_dock" >= 0),
+  "appliquer_prereglage" text check (length("appliquer_prereglage") > 0),
   "attendre" bigint check ("attendre" >= 0),
   "attendre_depuis_le_tick" bigint check ("attendre_depuis_le_tick" >= 0),
   "constituer_lieu" bigint not null check ("constituer_lieu" >= 0),
@@ -1104,8 +1109,14 @@ alter table monde."offrir" add foreign key ("classe_de_vaisseau")
 alter table monde."offrir" add foreign key ("sorte")
   references monde."sorte" ("id") deferrable initially deferred;
 
+alter table monde."organisation" add foreign key ("attacher_au_port")
+  references monde."lieu" ("id") deferrable initially deferred;
+
 alter table monde."organisation" add foreign key ("regir_organisation")
   references monde."statuts" ("id") deferrable initially deferred;
+
+alter table monde."organisation" add foreign key ("sieger")
+  references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."parametre_affirmable" add foreign key ("decrire_parametre")
   references monde."type_affirmable" ("id") deferrable initially deferred;
@@ -1232,6 +1243,9 @@ alter table monde."systeme_embarque" add foreign key ("avoir_sorte")
 
 alter table monde."vaisseau" add foreign key ("amarrer")
   references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("appliquer_prereglage")
+  references monde."prereglage" ("id") deferrable initially deferred;
 
 alter table monde."vaisseau" add foreign key ("attendre")
   references monde."lieu" ("id") deferrable initially deferred;

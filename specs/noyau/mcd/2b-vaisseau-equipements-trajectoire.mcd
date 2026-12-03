@@ -9,6 +9,7 @@
 %  - un système réel cite la catégorie de sa classe qu'il concrétise ;
 %  - un seul état par composant et par module installé (l'état réel) ; ce qu'en sait un personnage est une croyance ;
 %  - segment de trajectoire : paramètres seuls ; lieux de départ et d'arrivée dans les faits de mouvement ;
+%  - un vaisseau du monde de départ cite le préréglage de sa classe (APPLIQUER_PRÉRÉGLAGE), dont il reçoit les systèmes et les modules à l'import (specs/noyau/genese-du-monde-de-depart.md, section 3) ;
 %  - plus tard : consommables, pièces détachées, MEL.
 
 SEGMENT_TRAJECTOIRE: id segment, tick de début, état cinématique, manœuvre
@@ -19,6 +20,8 @@ COMPRENDRE_SYSTÈME, 11 SYSTÈME, 1N VAISSEAU
 :
 CLASSE_DE_VAISSEAU: id classe de vaisseau
 ÊTRE_DE_CLASSE, 11 VAISSEAU, 0N CLASSE_DE_VAISSEAU
+APPLIQUER_PRÉRÉGLAGE, 01 VAISSEAU, 0N PRÉRÉGLAGE
+PRÉRÉGLAGE: id préréglage
 SYSTÈME: id système
 CONCRÉTISER_SYSTÈME, 11 SYSTÈME, 0N CATÉGORIE_DE_SYSTÈME
 INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME

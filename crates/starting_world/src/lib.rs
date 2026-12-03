@@ -5,10 +5,12 @@
 //! rank, draw index), never by a generator with a global state.
 
 mod amendment;
+mod fleet;
 
 use std::collections::BTreeMap;
 
 pub use amendment::{Amendment, AmendmentLog};
+pub use fleet::VesselClass;
 use serde_json::{Value as JsonValue, json};
 use toml::{Table, Value};
 
@@ -21,6 +23,8 @@ pub struct Sources {
     pub settlement: String,
     pub attitudes: String,
     pub names: String,
+    /// The classes of the catalogue, as the draw of the vessels needs them.
+    pub classes: Vec<VesselClass>,
 }
 
 /// A refusal: a stable reason, and a detail for the reader.
@@ -56,13 +60,20 @@ fn number(t: &Table, key: &str) -> Result<i64, LoadError> {
     }
 }
 
-fn check_professions(t: &Table, key: &str, members: i64, owner: &str) -> Result<(), LoadError> {
+/// The profile of professions under `key`, checked against the number of members.
+fn check_professions(
+    t: &Table,
+    key: &str,
+    members: i64,
+    owner: &str,
+) -> Result<Vec<(String, i64)>, LoadError> {
     let profile = match t.get(key) {
         None => return refuse("genesis.missing_professions", format!("{owner}: {key}")),
         Some(Value::Table(profile)) => profile,
         Some(_) => return refuse("genesis.professions_mismatch", format!("{owner}: {key}")),
     };
     let mut total = 0_i64;
+    let mut counts = Vec::new();
     for (profession, value) in profile {
         let Some(count) = value.as_integer().filter(|count| *count >= 0) else {
             return refuse(
@@ -70,6 +81,7 @@ fn check_professions(t: &Table, key: &str, members: i64, owner: &str) -> Result<
                 format!("{owner}: {key}.{profession}"),
             );
         };
+        counts.push((profession.clone(), count));
         total = match total.checked_add(count) {
             Some(total) => total,
             None => return refuse("genesis.professions_mismatch", format!("{owner}: {key}")),
@@ -81,7 +93,7 @@ fn check_professions(t: &Table, key: &str, members: i64, owner: &str) -> Result<
             format!("{owner}: {total} au lieu de {members}"),
         );
     }
-    Ok(())
+    Ok(counts)
 }
 
 fn tables<'a>(t: &'a Table, key: &str) -> Result<Vec<&'a Table>, LoadError> {
@@ -115,7 +127,8 @@ fn strings(t: &Table, key: &str) -> Result<Vec<String>, LoadError> {
     }
 }
 
-fn check_names(src: &Sources) -> Result<(), LoadError> {
+/// The first names and the names, checked: none empty, none with a digit.
+fn check_names(src: &Sources) -> Result<(Vec<String>, Vec<String>), LoadError> {
     let file = parse(&src.names, "noms-pnj")?;
     for key in ["prenoms", "noms"] {
         let Some(Value::Array(names)) = file.get(key) else {
@@ -130,7 +143,7 @@ fn check_names(src: &Sources) -> Result<(), LoadError> {
             return refuse("genesis.unusable_names", key);
         }
     }
-    Ok(())
+    Ok((strings(&file, "prenoms")?, strings(&file, "noms")?))
 }
 
 fn mix(z: u64) -> u64 {
@@ -155,6 +168,12 @@ fn draw(root: u64, kind: &str, rank: u64, index: u64) -> u64 {
 struct Places {
     establishments: Vec<Establishment>,
     zones: Vec<String>,
+    /// The zone of the organizations that have their seat aboard.
+    aboard_zone: String,
+    /// The people aboard the vessels: their crews.
+    aboard: i64,
+    /// The docks occupied at the start.
+    occupied: i64,
 }
 
 struct Establishment {
@@ -165,18 +184,23 @@ struct Establishment {
     state: Option<String>,
     population: i64,
     docks: Option<i64>,
+    neighbour: Option<String>,
 }
 
 struct State {
     id: String,
     name: String,
     zone: String,
+    capital: usize,
     navy: Option<Navy>,
 }
 
 struct Navy {
     id: String,
     name: String,
+    members: i64,
+    vessels: i64,
+    professions: Vec<(String, i64)>,
 }
 
 struct Org {
@@ -184,6 +208,13 @@ struct Org {
     name: String,
     kind: String,
     family: String,
+    rank: i64,
+    zone: String,
+    members: i64,
+    vessels: i64,
+    professions: Vec<(String, i64)>,
+    classes: Vec<String>,
+    aboard: bool,
 }
 
 struct Rule {
@@ -285,11 +316,12 @@ fn read_places(src: &Sources) -> Result<Places, LoadError> {
                 state: t.get("etat").and_then(Value::as_str).map(str::to_string),
                 population: number(t, "habitants")?,
                 docks: t.get("docks").and_then(Value::as_integer),
+                neighbour: t.get("voisin").and_then(Value::as_str).map(str::to_string),
             })
         })
         .collect::<Result<Vec<_>, LoadError>>()?;
-    let sum: i64 =
-        establishments.iter().map(|e| e.population).sum::<i64>() + number(aboard, "habitants")?;
+    let crews = number(aboard, "habitants")?;
+    let sum: i64 = establishments.iter().map(|e| e.population).sum::<i64>() + crews;
     if sum != total {
         return refuse(
             "genesis.population_total_mismatch",
@@ -302,38 +334,65 @@ fn read_places(src: &Sources) -> Result<Places, LoadError> {
             zones.push(e.zone.clone());
         }
     }
-    zones.push(text(aboard, "zone")?.to_string());
+    let aboard_zone = text(aboard, "zone")?.to_string();
+    zones.push(aboard_zone.clone());
+    for e in &establishments {
+        if let Some(n) = &e.neighbour
+            && !establishments
+                .iter()
+                .any(|o| &o.id == n && o.docks.is_some())
+        {
+            return refuse("genesis.unknown_neighbour", format!("{}: {n}", e.id));
+        }
+    }
     Ok(Places {
         establishments,
         zones,
+        aboard_zone,
+        aboard: crews,
+        occupied: number(&file, "docks_occupes")?,
     })
 }
 
-fn read_states(src: &Sources, places: &Places) -> Result<(Vec<State>, String, String), LoadError> {
+/// The states, their navies and what `etats.toml` says of all of them.
+struct States {
+    states: Vec<State>,
+    state_family: String,
+    navy_family: String,
+    navy_classes: Vec<String>,
+    cap: fleet::Cap,
+}
+
+fn read_states(src: &Sources, places: &Places) -> Result<States, LoadError> {
     let file = parse(&src.states, "etats")?;
     let state_family = text(&file, "famille_etat")?.to_string();
     let navy_family = text(&file, "famille_marine")?.to_string();
+    let cap = match file.get("plafond") {
+        Some(Value::Table(cap)) => fleet::Cap {
+            classes: strings(cap, "classes")?,
+            vessels: number(cap, "vaisseaux")?,
+            reserved: strings(&file, "reservees_aux_etats")?,
+        },
+        _ => return refuse("genesis.missing_field", "plafond"),
+    };
     let mut states = Vec::new();
     for t in tables(&file, "etat")? {
         let id = text(t, "id")?.to_string();
         let capital = text(t, "capitale")?;
-        let Some(seat) = places.establishments.iter().find(|e| e.id == capital) else {
+        let Some(capital) = places.establishments.iter().position(|e| e.id == capital) else {
             return refuse("genesis.seat_missing", format!("{id}: {capital}"));
         };
         let navy = match t.get("marine") {
             Some(Value::String(name)) => {
-                let navy = Navy {
-                    id: format!("marine-{id}"),
+                let navy_id = format!("marine-{id}");
+                let members = number(t, "marine_membres")?;
+                Some(Navy {
+                    professions: check_professions(&file, "marine_metiers", members, &navy_id)?,
+                    id: navy_id,
                     name: name.clone(),
-                };
-                check_professions(
-                    &file,
-                    "marine_metiers",
-                    number(t, "marine_membres")?,
-                    &navy.id,
-                )?;
-                number(t, "marine_vaisseaux")?;
-                Some(navy)
+                    members,
+                    vessels: number(t, "marine_vaisseaux")?,
+                })
             }
             _ => None,
         };
@@ -341,7 +400,8 @@ fn read_states(src: &Sources, places: &Places) -> Result<(Vec<State>, String, St
             State {
                 id,
                 name: text(t, "nom")?.to_string(),
-                zone: seat.zone.clone(),
+                zone: places.establishments[capital].zone.clone(),
+                capital,
                 navy,
             },
             number(t, "habitants")?,
@@ -368,8 +428,13 @@ fn read_states(src: &Sources, places: &Places) -> Result<(Vec<State>, String, St
             );
         }
     }
-    let states = states.into_iter().map(|(state, _)| state).collect();
-    Ok((states, state_family, navy_family))
+    Ok(States {
+        states: states.into_iter().map(|(state, _)| state).collect(),
+        state_family,
+        navy_family,
+        navy_classes: strings(&file, "marine_classes")?,
+        cap,
+    })
 }
 
 type Defaults = BTreeMap<String, Vec<Rule>>;
@@ -422,6 +487,9 @@ fn read_families(
 struct Settlement {
     expected: i64,
     orgs: Vec<Org>,
+    class_draw: fleet::ClassDraw,
+    flag: String,
+    vessel_status: Status,
 }
 
 fn read_settlement(
@@ -452,38 +520,52 @@ fn read_settlement(
         }
         let count = number(t, "nombre")?;
         let members = number(t, "membres")?;
-        check_professions(t, "metiers", members, kind)?;
+        let professions = check_professions(t, "metiers", members, kind)?;
         let vessels = number(t, "vaisseaux_total")?;
+        let classes = strings(t, "classes")?;
         let location_mode = match locations.get(kind) {
             Some(Value::String(mode)) => mode.as_str(),
             Some(_) => return refuse("genesis.invalid_location_mode", kind),
             None => text(locations, "defaut")?,
         };
-        match location_mode {
-            "siege_agrege" => {}
+        let aboard = match location_mode {
+            "siege_agrege" => false,
             "vaisseau_de_l_equipage" => {
                 if count < 0 || vessels < count {
                     return refuse("genesis.independent_crew_without_vessel", kind);
                 }
+                true
             }
             _ => return refuse("genesis.invalid_location_mode", kind),
-        }
+        };
         let pattern = text(t, "modele")?;
         let weights = match t.get("sieges") {
             Some(Value::Table(w)) if !w.is_empty() => w,
             _ => return refuse("genesis.seat_missing", kind),
         };
-        let mut sum = 0;
-        for (zone, weight) in weights {
+        for zone in weights.keys() {
             if !places.zones.contains(zone) {
                 return refuse("genesis.seat_missing", format!("{kind}: {zone}"));
             }
-            sum += weight.as_integer().unwrap_or(0);
         }
-        if sum != 1000 {
+        let mut cumulative = Vec::new();
+        let mut running = 0;
+        for zone in &places.zones {
+            if let Some(w) = weights.get(zone).and_then(Value::as_integer) {
+                running += w;
+                cumulative.push((running, zone.clone()));
+            }
+        }
+        if running != 1000 {
             return refuse("genesis.seat_weights_mismatch", kind);
         }
         for rank in 0..count {
+            let position = rank * 1000 / count.max(1);
+            let zone = cumulative
+                .iter()
+                .find(|(upto, _)| position < *upto)
+                .map(|(_, zone)| zone.clone())
+                .unwrap_or_default();
             let word = (0..3).fold(String::new(), |mut w, i| {
                 let r = draw(root, kind, u64::try_from(rank).unwrap_or(0), i);
                 let n = u64::try_from(syllables.len()).unwrap_or(1);
@@ -500,12 +582,40 @@ fn read_settlement(
                 name: pattern.replace("{nom}", &word),
                 kind: kind.to_string(),
                 family: family.to_string(),
+                rank,
+                zone,
+                members,
+                vessels: vessels / count.max(1) + i64::from(rank < vessels % count.max(1)),
+                professions: professions.clone(),
+                classes: classes.clone(),
+                aboard,
             });
         }
     }
+    let class_draw = match file.get("tirage_des_classes") {
+        Some(Value::Table(t)) => {
+            check_simplification(t, &["statut", "source", "provisoire", "remplace_par"])?;
+            fleet::ClassDraw {
+                lightest_members: number(t, "effectif_le_plus_leger")?,
+                heaviest_members: number(t, "effectif_le_plus_lourd")?,
+                width_in_ranks: number(t, "largeur_en_rangs")?,
+            }
+        }
+        _ => return refuse("genesis.missing_field", "tirage_des_classes"),
+    };
+    let (flag, vessel_status) = match file.get("vaisseaux") {
+        Some(Value::Table(t)) => {
+            check_simplification(t, &["statut", "source", "provisoire", "remplace_par"])?;
+            (text(t, "pavillon")?.to_string(), status(t)?)
+        }
+        _ => return refuse("genesis.missing_field", "vaisseaux"),
+    };
     Ok(Settlement {
         expected: number(&file, "total_organisations")?,
         orgs,
+        class_draw,
+        flag,
+        vessel_status,
     })
 }
 
@@ -597,25 +707,68 @@ fn read_attitudes(
 /// The rows of the starting world, by table (`schemas/tables/`), in a stable order.
 pub type Rows = BTreeMap<&'static str, Vec<JsonValue>>;
 
-/// An organization of the starting world: its id in the files, its row, its family.
+/// An organization of the starting world: its id in the files, its row, its family, its seat or
+/// its home port, and its fleet.
 struct Owner<'a> {
     id: String,
     name: String,
     kind: &'a str,
     family: &'a str,
+    seat: Option<usize>,
+    port: Option<usize>,
+    fleet: Option<FleetSource<'a>>,
+}
+
+/// What an organization brings to the draw of its vessels.
+struct FleetSource<'a> {
+    prefix: String,
+    state: Option<String>,
+    members: i64,
+    vessels: i64,
+    classes: &'a [String],
+    professions: &'a [(String, i64)],
+    fixed_crew: Option<i64>,
+}
+
+/// An establishment drawn by population among `candidates`.
+fn by_population(
+    root: u64,
+    kind: &str,
+    rank: u64,
+    places: &Places,
+    candidates: &[usize],
+) -> Result<usize, LoadError> {
+    let total: i64 = candidates
+        .iter()
+        .map(|e| places.establishments[*e].population)
+        .sum();
+    if total <= 0 {
+        return refuse("genesis.seat_missing", kind.to_string());
+    }
+    let mut r =
+        i64::try_from(draw(root, kind, rank, 0) % u64::try_from(total).unwrap_or(1)).unwrap_or(0);
+    for e in candidates {
+        let p = places.establishments[*e].population;
+        if r < p {
+            return Ok(*e);
+        }
+        r -= p;
+    }
+    refuse("genesis.seat_missing", kind.to_string())
 }
 
 /// Loads the starting world: the rows of its tables, or a refusal.
 pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
-    check_names(src)?;
+    let (first_names, last_names) = check_names(src)?;
     let places = read_places(src)?;
-    let (states, state_family, navy_family) = read_states(src, &places)?;
+    let all_states = read_states(src, &places)?;
+    let states = &all_states.states;
     // The levels come first: the rules of the families are checked against them.
     let attitude_file = parse(&src.attitudes, "attitudes")?;
     let levels = Levels(strings(&attitude_file, "niveaux")?);
     let (families, nominative, rule_status) = read_families(src, &levels)?;
     let settlement = read_settlement(src, root, &places, &families)?;
-    let attitudes = read_attitudes(&attitude_file, &levels, &states, &settlement.orgs)?;
+    let attitudes = read_attitudes(&attitude_file, &levels, states, &settlement.orgs)?;
     let attitude_status = status(&attitude_file)?;
 
     let mut owners: Vec<Owner> = states
@@ -624,7 +777,10 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             id: s.id.clone(),
             name: s.name.clone(),
             kind: "etat",
-            family: &state_family,
+            family: &all_states.state_family,
+            seat: Some(s.capital),
+            port: None,
+            fleet: None,
         })
         .collect();
     owners.extend(states.iter().filter_map(|s| {
@@ -632,15 +788,57 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             id: n.id.clone(),
             name: n.name.clone(),
             kind: "marine",
-            family: &navy_family,
+            family: &all_states.navy_family,
+            seat: Some(s.capital),
+            port: None,
+            fleet: Some(FleetSource {
+                prefix: fleet::navy_prefix(&s.id),
+                state: Some(s.id.clone()),
+                members: n.members,
+                vessels: n.vessels,
+                classes: &all_states.navy_classes,
+                professions: &n.professions,
+                fixed_crew: None,
+            }),
         })
     }));
-    owners.extend(settlement.orgs.iter().map(|o| Owner {
-        id: o.id.clone(),
-        name: o.name.clone(),
-        kind: &o.kind,
-        family: &o.family,
-    }));
+    let all: Vec<usize> = (0..places.establishments.len()).collect();
+    for (n, o) in settlement.orgs.iter().enumerate() {
+        let rank = u64::try_from(n).unwrap_or(0);
+        let (seat, port) = if o.zone == places.aboard_zone {
+            (
+                None,
+                Some(by_population(root, "home_port", rank, &places, &all)?),
+            )
+        } else {
+            let zone: Vec<usize> = all
+                .iter()
+                .copied()
+                .filter(|e| places.establishments[*e].zone == o.zone)
+                .collect();
+            (
+                Some(by_population(root, "seat", rank, &places, &zone)?),
+                None,
+            )
+        };
+        owners.push(Owner {
+            id: o.id.clone(),
+            name: o.name.clone(),
+            kind: &o.kind,
+            family: &o.family,
+            seat,
+            port,
+            fleet: (o.vessels > 0).then(|| FleetSource {
+                prefix: fleet::generated_prefix(&o.kind, o.rank),
+                state: None,
+                members: o.members,
+                vessels: o.vessels,
+                classes: &o.classes,
+                professions: &o.professions,
+                fixed_crew: o.aboard.then_some(o.members),
+            }),
+        });
+    }
     let count = i64::try_from(owners.len()).unwrap_or(i64::MAX);
     if count != settlement.expected {
         return refuse(
@@ -653,10 +851,19 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             return refuse("genesis.unknown_organization", who.clone());
         }
     }
+
+    // One sequence of ids for every row with an id, as in the reference world.
+    let mut next = 0_usize;
+    let mut new_id = || {
+        next += 1;
+        next
+    };
+    let place_ids: Vec<usize> = places.establishments.iter().map(|_| new_id()).collect();
+    let owner_ids: Vec<usize> = owners.iter().map(|_| new_id()).collect();
     let number_of: BTreeMap<&str, usize> = owners
         .iter()
-        .enumerate()
-        .map(|(n, o)| (o.id.as_str(), n + 1))
+        .zip(&owner_ids)
+        .map(|(o, id)| (o.id.as_str(), *id))
         .collect();
     let state_name: BTreeMap<&str, &str> = states
         .iter()
@@ -664,9 +871,9 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         .collect();
 
     let mut rows = Rows::new();
-    for (n, e) in places.establishments.iter().enumerate() {
+    for (e, id) in places.establishments.iter().zip(&place_ids) {
         let mut row = json!({
-            "id": n + 1,
+            "id": id,
             "nom": e.name,
             "etablissement": e.id,
             "se_rattacher": e.body,
@@ -677,16 +884,24 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         }
         rows.entry("lieu").or_default().push(row);
     }
-    for (n, o) in owners.iter().enumerate() {
+    for (o, id) in owners.iter().zip(&owner_ids) {
+        let statutes = new_id();
         rows.entry("statuts")
             .or_default()
-            .push(json!({ "id": n + 1 }));
-        rows.entry("organisation").or_default().push(json!({
-            "id": n + 1,
+            .push(json!({ "id": statutes }));
+        let mut row = json!({
+            "id": id,
             "nom": o.name,
             "type": o.kind,
-            "regir_organisation": n + 1,
-        }));
+            "regir_organisation": statutes,
+        });
+        if let Some(seat) = o.seat {
+            row["sieger"] = json!(place_ids[seat]);
+        }
+        if let Some(port) = o.port {
+            row["attacher_au_port"] = json!(place_ids[port]);
+        }
+        rows.entry("organisation").or_default().push(row);
     }
     for a in &attitudes {
         rows.entry("etre_envers").or_default().push(json!({
@@ -709,7 +924,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             .map(|(_, r)| r);
         for rule in defaults.iter().chain(own) {
             let mut row = json!({
-                "id": rule_rows.len() + 1,
+                "id": new_id(),
                 "posture": rule.posture,
                 "condition": rule.condition,
                 "seuil_de_gravite": rule.threshold,
@@ -724,5 +939,106 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         }
     }
     rows.insert("regle_d_engagement", rule_rows);
+
+    // Vessels and crews.
+    let mut fleets = Vec::new();
+    for (o, id) in owners.iter().zip(&owner_ids) {
+        let Some(f) = &o.fleet else { continue };
+        let Some(port) = o.port.or(o.seat) else {
+            return refuse("genesis.seat_missing", o.id.clone());
+        };
+        fleets.push(fleet::Fleet {
+            owner: *id,
+            prefix: f.prefix.clone(),
+            state: f.state.clone(),
+            members: f.members,
+            vessels: f.vessels,
+            classes: f.classes.to_vec(),
+            professions: f.professions.to_vec(),
+            port,
+            fixed_crew: f.fixed_crew,
+        });
+    }
+    let ports: Vec<fleet::Port> = places
+        .establishments
+        .iter()
+        .map(|e| fleet::Port {
+            docks: e.docks,
+            neighbour: e
+                .neighbour
+                .as_ref()
+                .and_then(|n| places.establishments.iter().position(|o| &o.id == n)),
+        })
+        .collect();
+    let vessels = fleet::vessels(
+        root,
+        &fleets,
+        &src.classes,
+        &fleet::Rules {
+            draw: &settlement.class_draw,
+            cap: &all_states.cap,
+            crew_total: places.aboard,
+            occupied: places.occupied,
+        },
+        &ports,
+    )?;
+    let members = fleet::members(root, &vessels, &fleets, &first_names, &last_names)?;
+    let mut crew_ids = Vec::new();
+    let mut interior_ids = Vec::new();
+    for v in &vessels {
+        let class = &src.classes[v.class];
+        let interior = new_id();
+        let vessel = new_id();
+        let crew = new_id();
+        interior_ids.push(interior);
+        crew_ids.push(crew);
+        rows.entry("lieu")
+            .or_default()
+            .push(json!({ "id": interior }));
+        let mut row = json!({
+            "id": vessel,
+            "identite_permanente": v.registration,
+            "nom": v.registration,
+            "pavillon": settlement.flag,
+            "constituer_lieu": interior,
+            "posseder_par_organisation": fleets[v.fleet].owner,
+            "etre_de_classe": class.id,
+            "appliquer_prereglage": class.preset,
+        });
+        match v.dock {
+            Some(dock) => {
+                row["amarrer"] = json!(place_ids[v.place]);
+                row["amarrer_numero_de_dock"] = json!(dock);
+            }
+            None => {
+                row["attendre"] = json!(place_ids[v.place]);
+                row["attendre_depuis_le_tick"] = json!(0);
+            }
+        }
+        rows.entry("vaisseau").or_default().push(row);
+        rows.entry("equipage").or_default().push(json!({
+            "id": crew,
+            "exploiter": vessel,
+            "preter_allegeance_equipage": fleets[v.fleet].owner,
+        }));
+        rows.entry("plein_initial").or_default().push(json!({
+            "vaisseau": vessel,
+            "unite": "fuel",
+            "quantite": class.fuel_kg,
+            "statut": settlement.vessel_status.status,
+            "source": settlement.vessel_status.source,
+        }));
+    }
+    for m in &members {
+        rows.entry("personnage").or_default().push(json!({
+            "id": new_id(),
+            "nom": m.name,
+            "statut": "actif",
+            "etat": "valide",
+            "metier": m.profession,
+            "appartenir_equipage": crew_ids[m.vessel],
+            "se_trouver_personnage": interior_ids[m.vessel],
+        }));
+    }
     Ok(rows)
 }

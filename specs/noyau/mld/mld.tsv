@@ -223,7 +223,9 @@ OFFRIR	emplacements			association_attribute	False			OFFRIR
 ORGANISATION	id organisation	!		primary_key	True					
 ORGANISATION	nom		1	normal_attribute	False					
 ORGANISATION	type			normal_attribute	False					
+ORGANISATION	id lieu	?		foreign_key	False	LIEU	LIEU	ATTACHER_AU_PORT		
 ORGANISATION	id statuts	!	2	foreign_key	False	STATUTS	STATUTS	RÉGIR_ORGANISATION		
+ORGANISATION	id lieu	?		foreign_key	False	LIEU	LIEU	SIÉGER		
 OUVRIR_CAISSE	id lieu	!		primary_foreign_key	True	LIEU	LIEU	OUVRIR_CAISSE		
 OUVRIR_CAISSE	id unité	!		primary_foreign_key	True	UNITÉ	UNITÉ	OUVRIR_CAISSE		
 OUVRIR_CAISSE	solde initial			association_attribute	False			OUVRIR_CAISSE		
@@ -257,6 +259,7 @@ PERSONNAGE	id personnage	!		primary_key	True
 PERSONNAGE	nom			normal_attribute	False					
 PERSONNAGE	statut			normal_attribute	False					
 PERSONNAGE	état			normal_attribute	False					
+PERSONNAGE	métier			normal_attribute	False					
 PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	APPARTENIR_ÉQUIPAGE		
 PERSONNAGE	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	CAPTURER_PAR_ORGANISATION		
 PERSONNAGE	id équipage	?		foreign_key	False	ÉQUIPAGE	ÉQUIPAGE	CAPTURER_PAR_ÉQUIPAGE		
@@ -364,6 +367,7 @@ VAISSEAU	nom			normal_attribute	False
 VAISSEAU	pavillon			normal_attribute	False					
 VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	AMARRER		
 VAISSEAU	numéro de dock			outer_attribute	False			AMARRER		
+VAISSEAU	id préréglage	?		foreign_key	False	PRÉRÉGLAGE	PRÉRÉGLAGE	APPLIQUER_PRÉRÉGLAGE		
 VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	ATTENDRE		
 VAISSEAU	depuis le tick			outer_attribute	False			ATTENDRE		
 VAISSEAU	id lieu	!	1	foreign_key	False	LIEU	LIEU	CONSTITUER_LIEU		

@@ -16,9 +16,31 @@
       "type": "string",
       "minLength": 1
     },
+    "attacher_au_port": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "regir_organisation": {
       "type": "integer",
       "minimum": 0
+    },
+    "sieger": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
@@ -31,7 +53,9 @@
     "id"
   ],
   "x-references": {
-    "regir_organisation": "statuts"
+    "attacher_au_port": "lieu",
+    "regir_organisation": "statuts",
+    "sieger": "lieu"
   },
   "x-unique": [
     [
@@ -49,6 +73,13 @@
     {
       "kind": "required",
       "column": "type"
+    },
+    {
+      "kind": "at_most_one",
+      "columns": [
+        "sieger",
+        "attacher_au_port"
+      ]
     }
   ]
 }

@@ -35,6 +35,17 @@
       "type": "integer",
       "minimum": 0
     },
+    "appliquer_prereglage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "attendre": {
       "anyOf": [
         {
@@ -93,6 +104,7 @@
   ],
   "x-references": {
     "amarrer": "lieu",
+    "appliquer_prereglage": "prereglage",
     "attendre": "lieu",
     "constituer_lieu": "lieu",
     "posseder_par_organisation": "organisation",

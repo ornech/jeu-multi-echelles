@@ -250,7 +250,7 @@ CONSTRAINTS = {
     "modele_de_robot": required("designation"),
     "motif_comptable": [*required("designation", "sens"), one_of("sens", "creation", "destruction")],
     "motif_de_creation": [*required("designation"), one_of("admis_en_genese", 0, 1)],
-    "organisation": required("nom", "type"),
+    "organisation": [*required("nom", "type"), columns_rule("at_most_one", "sieger", "attacher_au_port")],
     "parametre_affirmable": [
         *required("nom", "nature"),
         {"kind": "value_or_prefix", "column": "nature", "values": ["text"], "prefix": "entity:"},

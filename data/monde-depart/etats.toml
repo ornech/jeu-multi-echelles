@@ -5,6 +5,11 @@
 famille_etat = "etat_administration"
 famille_marine = "armee_ordre"
 marine_metiers = { membre_equipage = 600, technicien_a_terre = 400, logisticien = 200, soignant_soutien = 150, commandement_administration = 150 }
+marine_classes = ["cassini", "jackson", "terechkova", "copernic"]
+# Plafond par État, marine comprise, et classes réservées aux États et à leurs marines
+# (docs/decisions/2026-12-03-lieux-et-classes-du-depart.md, point 8 ; specs/noyau/classes-du-monde-de-depart.md).
+plafond = { classes = ["copernic", "terechkova"], vaisseaux = 6 }
+reservees_aux_etats = ["copernic"]
 
 [[etat]]
 id = "tycho"

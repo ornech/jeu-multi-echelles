@@ -9,6 +9,8 @@
 # sa `zone` est celle des organisations qui siègent à bord.
 total = 300000
 a_bord = { zone = "vaisseaux", habitants = 25000 }
+# Docks occupés au départ (point 15 de la décision) ; le reste des vaisseaux attend près de son port.
+docks_occupes = 117
 
 # Simplifications provisoires de la décision du 2026-12-03 (section 1).
 [[simplification]]
@@ -20,8 +22,14 @@ remplace_par = "répartition issue de la préhistoire et de la géographie des �
 [[simplification]]
 id = "habitats_sans_dock"
 statut = "CHOIX FICTIF"
-provisoire = "habitats de la ceinture sans dock ; leurs vaisseaux attendent près de la station voisine"
+provisoire = "habitats de la ceinture sans dock ; leurs vaisseaux attendent près de la station voisine (`voisin`, la station L1 du même astre)"
 remplace_par = "docks des habitats, selon leur conception"
+
+[[simplification]]
+id = "sieges_ports_et_docks_occupes"
+statut = "DÉCISION DE CONCEPTION"
+provisoire = "siège tiré dans la zone et port d'attache tiré au prorata des habitants ; docks occupés au prorata des docks, plus forts restes"
+remplace_par = "affectations issues de la préhistoire"
 
 [[simplification]]
 id = "noms_descriptifs"
@@ -434,6 +442,7 @@ genre = "habitat"
 zone = "ceinture"
 astre = "ceres"
 habitants = 6250
+voisin = "ceres-l1"
 
 [[etablissement]]
 id = "vesta-l1"
@@ -460,6 +469,7 @@ genre = "habitat"
 zone = "ceinture"
 astre = "vesta"
 habitants = 6250
+voisin = "vesta-l1"
 
 [[etablissement]]
 id = "pallas-l1"
@@ -486,6 +496,7 @@ genre = "habitat"
 zone = "ceinture"
 astre = "pallas"
 habitants = 6250
+voisin = "pallas-l1"
 
 [[etablissement]]
 id = "hygie-l1"
@@ -512,3 +523,4 @@ genre = "habitat"
 zone = "ceinture"
 astre = "hygiea"
 habitants = 6250
+voisin = "hygie-l1"
