@@ -18,7 +18,7 @@
     "largeur": 108,
     "hauteur": 84
   },
-  "masse_a_vide_kg": 1920000,
+  "masse_a_vide_kg": 2400000,
   "categories": {
     "propulsion": true,
     "power": true,

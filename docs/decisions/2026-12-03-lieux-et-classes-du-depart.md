@@ -1,7 +1,7 @@
 # Décision : lieux, équipages et classes du monde de départ
 
 - **Date** : 2026-12-03
-- **Statut** : acceptée (JF, 2026-12-03, réponses aux questions fermées Q1a à Q1e, Q2a à Q2c, Q6, Q7, répartition des habitats et carburant)
+- **Statut** : acceptée (JF, 2026-12-03, réponses aux questions fermées Q1a à Q1e, Q2a à Q2c, Q6, Q7, répartition des habitats, carburant, sièges, ports d'attache et docks occupés)
 - **Modifie** : `2026-12-03-etat-zero-du-monde.md` (point 5 : l'effectif initial n'est plus le minimum de la classe) ; `specs/noyau/etats-marines-et-attitudes-de-depart.md` (validée : douze établissements secondaires et 72 docks s'ajoutent aux 268) ; `specs/noyau/classes-du-monde-de-depart.md` (masse de Copernic, paramètres du tirage, classes du plafond)
 - **Concerne** : `specs/noyau/genese-du-monde-de-depart.md` ; `2026-12-03-attente-et-docks.md` ; `data/monde-depart/lieux.toml`, jugé obsolète par JF
 
@@ -27,6 +27,14 @@ Statut : **CHOIX FICTIFS** ; la répartition de 40 % et l'absence de docks des h
 ## 3 bis. Carburant
 
 12. Chaque vaisseau de l'état zéro a son réservoir plein, selon sa classe. **DÉCISION DE CONCEPTION provisoire.**
+
+## 3 ter. Sièges, ports d'attache et docks occupés
+
+13. **Sièges.** Dans une zone, l'établissement de siège d'une organisation est tiré au hasard à compteur, pondéré par la population des établissements de la zone.
+14. **Port d'attache.** Une organisation qui siège à bord reçoit un port d'attache parmi les 50 établissements, tiré de même au prorata des habitants ; ses vaisseaux y sont, à quai ou en attente.
+15. **Docks occupés.** Chaque établissement occupe environ 117/340 de ses docks (arrondi par la méthode des plus forts restes, total 117), avec des vaisseaux amarrables de son port, tirés au hasard à compteur ; les docks qu'un établissement ne peut remplir faute de vaisseau sont reportés sur les autres, dans le même tirage.
+
+Statut : **DÉCISION DE CONCEPTION provisoire** (à remplacer par des affectations issues de la préhistoire).
 
 ## 4. Rattachement des stations (Q6)
 

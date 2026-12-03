@@ -286,7 +286,7 @@ fn cp_t02_starting_classes_load_with_their_validated_propulsion_presets() {
             "pf_xxl",
             4,
             128,
-            10_633_000,
+            11_113_000,
             155_704_320,
             1_000_000,
         ),
