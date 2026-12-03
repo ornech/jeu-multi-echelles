@@ -87,7 +87,7 @@ Test de bout en bout : avec une horloge factice, un vaisseau du service de ravit
 
 Après cette étape (`docs/decisions/2026-12-03-bases-au-sol-points-ouverts.md`, proposée) : base en latitude et longitude et positions en 3D, évitement des astres, orbite, descente et montée par navettes, affichage de ces phases ; une spécification chacun.
 
-Réponses de JF du 2026-12-03 aux questions des briques 1 et 2 (`docs/decisions/2026-12-03-perception-et-radar.md`, proposée) : le temps du monde s'arrête avec le serveur ; un départ est perçu au dock et par écran ou radar de trafic ; un vaisseau à transpondeur actif apparaît comme un plot avec classe et immatriculation, sinon comme un plot seul ; les observations sont envoyées sur le moment, non conservées. Brique 5, à la demande de JF du 2026-12-03 : radar MFD 2D du cockpit (plots, vecteurs vitesse, étiquettes, interpolation sans saut de plus de 10 m, moins de 16 ms par image avec 20 voisins et plus) et vue rapprochée par modèle 3D de chaque classe, vérifié à ±5 % des dimensions du catalogue.
+Réponses de JF du 2026-12-03 aux questions des briques 1 et 2 (`docs/decisions/2026-12-03-perception-et-radar.md`, acceptée) : le temps du monde s'arrête avec le serveur ; un départ est perçu au dock et par écran ou radar de trafic ; un vaisseau à transpondeur actif apparaît comme un plot avec classe et immatriculation, sinon comme un plot seul ; les observations sont envoyées sur le moment, non conservées. Brique 5, à la demande de JF du 2026-12-03 : radar MFD 2D du cockpit (plots, vecteurs vitesse, étiquettes, interpolation sans saut de plus de 10 m, moins de 16 ms par image avec 20 voisins et plus) et vue rapprochée par modèle 3D de chaque classe, vérifié à ±5 % des dimensions du catalogue.
 
 ## Étape en cours
 
