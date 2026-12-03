@@ -7,7 +7,7 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
   GE-T09 (starting_world ne produit que des lignes de tables) est une garantie technique : test Rust, pas de scénario.
   Valeurs du monde : CHOIX FICTIF ou DÉCISION DE CONCEPTION, selon les décisions citées.
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
-  Proposé à JF ; aucune définition d'étape avant validation.
+  Validé par JF le 2026-12-03 (« je valide les scénarios de la genèse ») : ne se modifie plus sans son accord.
 
   @wip
   Règle: La genèse est reproductible et vérifiable (GE-T01, GE-T08)
