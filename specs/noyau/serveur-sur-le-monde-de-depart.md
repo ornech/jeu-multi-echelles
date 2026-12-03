@@ -1,0 +1,89 @@
+# Composant : serveur sur le monde de départ
+
+- Statut : validée par JF le 2026-12-03 (« je valide », avec le fichier `partie.toml` et la lecture depuis les fichiers seuls)
+- Date : 2026-12-03
+- Porte visée : G3
+- Origine : `specs/noyau/genese-du-monde-de-depart.md` (validée par JF le 2026-12-03, section 6 et réponse Q4 : « le serveur démarre sur le monde de départ dès le premier palier ») ; `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, point 4) ; réponses de JF du 2026-12-03 (personnage tiré à un lieu, compte de test à Kourou)
+- Suppose : `specs/noyau/squelette.md`, `specs/noyau/genese-du-monde-de-depart.md`, `specs/noyau/hasard-a-compteur.md`
+
+## 1. Objet
+
+Faire démarrer le serveur (`server run`) sur le monde de départ au lieu du monde de référence, et donner à chaque compte inscrit un personnage de ce monde. C'est la condition d'ouverture de l'étape « le monde vivant, vu par le joueur » (`docs/feuille-de-route.md`) : un joueur à quai, dans un monde peuplé.
+
+Hors périmètre : l'avance du monde par le serveur (brique 1 de l'étape suivante) ; la conservation du FactLog entre deux démarrages (le temps du monde s'arrête avec le serveur, `2026-12-03-perception-et-radar.md`) ; le monde de départ lu depuis la base de données ; le choix du personnage par le joueur ; la migration des tests du monde de référence.
+
+## 2. Ce qui change au démarrage
+
+```
+data/catalogue/ + data/monde-depart/*.toml + partie.toml
+        ──► starting_world : lignes des tables, dont `personnage.controler`
+        ──► world::load_zero_state(région, sources) ──► noyau (définitions, point de contrôle du tick 0)
+        ──► inscriptions : chaque compte doit contrôler un personnage (contrôle inchangé)
+```
+
+1. **Monde chargé.** `server run` charge le monde de départ par `world::load_zero_state`, avec la racine de hasard de `partie.toml`. Le monde de référence n'est plus chargé par le serveur ; il reste le jeu d'essai des tests (`genese-du-monde-de-depart.md`, section 6).
+2. **Origine des données.** Le monde de départ est lu depuis les fichiers. L'option `--pg-config` (lecture du monde de référence en base) est refusée par `server run` avec le motif `world.database_not_supported` ; l'option `--from-files` devient sans objet et est retirée. *Provisoire* : remplacé par la lecture en base quand le monde de départ y sera stocké.
+3. **Paramètres de temps.** `k` et la durée du tick de région restent lus dans `data/monde-reference/parametres/temps.json`. *Provisoire* : remplacé par un fichier de paramètres du monde de départ à la migration du monde de référence.
+4. **Contrôle des inscriptions** : inchangé (un compte inscrit qui ne contrôle aucun personnage fait refuser le démarrage, `auth.unknown_account`).
+
+## 3. Le fichier de la partie
+
+Nouveau fichier `data/monde-depart/partie.toml`, lu par `starting_world` :
+
+```toml
+racine = 1                       # racine de hasard de la genèse
+
+[[compte]]
+compte = "compte-test"           # identifiant opaque du compte
+etablissement = "Station capitale de Kourou"
+```
+
+- `racine` : entier positif. La même racine et les mêmes fichiers redonnent le même monde et les mêmes personnages contrôlés (GE-T01).
+- `compte` : identifiant de compte, non vide, unique dans le fichier. Il n'est jamais envoyé à un client.
+- `etablissement` : nom d'un établissement de `lieux.toml`.
+- Statut des valeurs : DÉCISION DE CONCEPTION (réponses de JF du 2026-12-03) ; `compte-test` est une donnée d'essai.
+
+## 4. Attribution d'un personnage à un compte
+
+Pour chaque compte, dans l'ordre du fichier :
+
+1. Les candidats sont les membres d'équipage des vaisseaux **à quai** à l'établissement nommé, sans compte déjà attribué, rangés par identifiant de personnage.
+2. Un candidat est tiré par le hasard à compteur : racine de `partie.toml`, type de tirage `compte`, rang du compte dans le fichier.
+3. La ligne `personnage` du candidat reçoit le compte dans sa colonne `controler`, celle que le monde de référence emploie déjà.
+
+L'attribution ne crée ni ne retire aucun habitant : les totaux de la genèse (300 000 habitants, 25 000 personnages, effectifs d'équipage) restent inchangés.
+
+**Dans le noyau.** L'état zéro admet l'attribution du contrôle d'un personnage (même description que le fait `character.control.assigned`), après le personnage qu'elle cite. Le noyau la contrôle comme ce fait : personnage existant, un seul compte par personnage, un seul personnage par compte. Aucun fait n'est inscrit (`2026-12-03-etat-zero-du-monde.md`, point 1).
+
+## 5. Refus
+
+Chaque refus arrête le chargement avant toute écoute réseau ; il porte un motif stable et nomme la donnée fautive.
+
+| Cas | Motif |
+| --- | --- |
+| `partie.toml` absent, illisible ou de champ inconnu | `genesis.game_file_malformed` |
+| racine absente ou non entière positive | `genesis.game_file_malformed` |
+| compte vide ou présent deux fois | `genesis.duplicate_account` |
+| établissement inconnu | `genesis.unknown_place` |
+| aucun candidat restant à cet établissement | `genesis.no_character_available` |
+| `--pg-config` donné à `server run` | `world.database_not_supported` |
+
+## 6. Garanties à traduire en tests et scénarios
+
+| Repère | Garantie |
+| --- | --- |
+| SM-T01 | Le serveur démarre sur le monde de départ : le FactLog contient les faits de définition puis un seul `region.checkpointed`, et le compte de test contrôle un personnage. |
+| SM-T02 | Le personnage du compte de test est membre d'équipage d'un vaisseau à quai à la Station capitale de Kourou. |
+| SM-T03 | Même fichiers et même racine : même personnage attribué et même empreinte au tick 0 ; deux comptes au même établissement reçoivent deux personnages distincts. |
+| SM-T04 | L'attribution ne change aucun total de la genèse (GE-T03 et GE-T05 restent vrais). |
+| SM-T05 | Chaque cas de la section 5 refuse le chargement avec son motif ; le serveur n'écoute pas. |
+| SM-T06 | Le noyau refuse dans l'état zéro une attribution à un personnage inexistant, deux comptes pour un personnage, deux personnages pour un compte. |
+| SM-T07 | Un client connecté avec le compte de test obtient sa position (requête existante) : le lieu intérieur de son vaisseau. |
+
+Les scénarios suivront la validation de la présente spécification ; SM-T05 (option du serveur) et SM-T06 sont des garanties techniques, testées en Rust.
+
+## 7. Choix confirmés par JF le 2026-12-03
+
+- La racine et les comptes vont dans un fichier du monde de départ plutôt qu'en option du serveur : un redémarrage ne peut pas oublier la racine.
+- Seuls les vaisseaux à quai fournissent des candidats, pour que le joueur commence à quai.
+- Le monde de départ n'est pas lu en base à ce palier.
