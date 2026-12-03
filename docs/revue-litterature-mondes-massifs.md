@@ -1,7 +1,7 @@
 # Revue de littérature : mondes en ligne massifs, du problème au test
 
 - **Date de la recherche** : 2026-11-23
-- **Statut** : brouillon ; formulations dérivées des exigences MM-7 à MM-13 et contrôles de la section 5 validés par JF le 2026-11-23 ; les sources restent `a-verifier`
+- **Statut** : brouillon ; formulations dérivées des exigences MM-7 à MM-13 et contrôles de la section 5 validés par JF le 2026-11-23 ; MM-14 et MM-15 (section 6, 2026-12-03) proposées, à valider par JF ; les sources restent `a-verifier`
 - **Décision liée** : `docs/decisions/2026-11-23-garde-fous-et-tests-massif.md` (table des exigences `MM-n`, statut « proposée »)
 
 ## 1. Ce que ce document garantit, et ce qu'il ne garantit pas
@@ -59,6 +59,8 @@ Les exigences MM-1 à MM-6 sont dans la décision liée. Les exigences ci-dessou
 | MM-10 | Chaque classe de triche de la taxonomie retenue est soit refusée par le validateur d'intentions, soit déclarée hors périmètre avec sa raison | Un test par classe retenue | création du serveur de régions (reportée par JF le 2026-11-23) |
 | MM-12 | Une entité simulée à faible niveau de détail garde les mêmes invariants de conservation qu'à haut niveau de détail lorsqu'elle est promue dans une bulle | Propriété : bilan nul avant et après promotion | à la création des bulles |
 | MM-13 | La tête de chaîne chargée est confrontée à une valeur attendue ; les preuves de cohérence de Merkle sont reportées | Test existant du chargement ancré (refus si la tête diffère) | existant ; Merkle reporté |
+| MM-14 | Le coût de la détection des conflits d'un départ (trajectoire contre astres, orbites d'attente et couloirs d'approche) ne dépend pas du nombre de vaisseaux du monde ; il ne dépend que des zones des astres de départ et d'arrivée | Mesure : coût d'un départ avec N puis 10 N vaisseaux en vol, rapporté par le banc | spécification de l'évitement des astres |
+| MM-15 | Le coût de l'avance du monde est proportionnel au nombre d'événements échus, ni au nombre de ticks écoulés ni au nombre de vaisseaux en vol | Mesure : avance sur une même durée avec N puis 10 N vaisseaux en vol sans événement échu | spécification de l'avance du monde par le serveur |
 
 MM-11 n'est pas attribué : le thème des économies virtuelles est écarté faute de source (section 3).
 
@@ -70,3 +72,19 @@ MM-11 n'est pas attribué : le thème des économies virtuelles est écarté fau
 4. Aucune entrée de la bibliographie ne passe à `verifiee` sans JF (déjà garanti par la règle des sources).
 
 Les contrôles ont été validés par JF le 2026-11-23.
+
+## 6. Complément du 2026-12-03 : coût du calcul des trajectoires
+
+Question de JF : avec des bases en latitude et longitude, l'évitement des astres et des orbites d'attente, le calcul des trajectoires risque-t-il de surcharger le serveur ?
+
+**Limite, à ne pas masquer** : ce complément ne suit pas le protocole de la section 2. Aucune recherche n'a été faite ; les sources nouvelles sont citées de mémoire par Claude, sans lecture du texte. Le protocole est à relancer sur ce thème avant la spécification de l'évitement des astres.
+
+Constat de départ : un vol tient en un fait de départ ; sa trajectoire se déduit de la programmation et sa position est calculée à la lecture (`specs/noyau/trajectoire-a-bascule-libre.md`, section 3). Un vaisseau en vol sans témoin ne coûte rien entre deux événements. Les points de coût sont le calcul d'un départ (une fois par vol), la détection des conflits entre trajectoires et la perception.
+
+| Source | Problème relevé | Recommandation (de mémoire, texte non lu) | Décision |
+| --- | --- | --- | --- |
+| [@boulanger2006comparing], [@interestmanagement2014survey] | La perception de chaque joueur parcourt tous les vaisseaux | Zone d'intérêt ; pour ce noyau, découpage par lieu ou zone orbitale, déjà connus de l'état | retenue → MM-1 (inchangée) |
+| [@hoots1984closeapproaches] | Comparer chaque trajectoire à toutes les autres croît comme le carré du nombre d'objets | Filtres successifs (altitude, plans, fenêtres de temps) avant le calcul exact des rares paires restantes | retenue → MM-14 |
+| [@basch1999mobiledata] | Recalculer les voisinages d'objets mobiles à chaque pas | Structures cinétiques : recalcul aux seuls instants où l'ordre change | reportée → MM-14 (les orbites d'attente et couloirs sont des volumes fixes et peu nombreux : les filtres suffisent tant que la mesure ne dit pas le contraire) |
+| [@brown1988calendarqueues], [@varghese1987timingwheels] | Avancer le monde tick par tick coûte même sans événement | File des prochains événements ; file calendrier ou roue de minuteries quand les événements sont très nombreux | retenue → MM-15 (tas binaire d'abord ; structure plus fine seulement si la mesure l'exige) |
+| [@ccp2011tidi] | Surcharge locale d'une région | Ralentir l'horloge de la région plutôt que perdre des calculs | retenue → MM-7 (inchangée) |

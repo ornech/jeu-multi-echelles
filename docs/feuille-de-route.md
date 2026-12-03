@@ -85,6 +85,8 @@ Briques, une spécification chacune, dans l'ordre :
 
 Test de bout en bout : avec une horloge factice, un vaisseau du service de ravitaillement part au tick prévu ; le personnage à quai reçoit une seule observation ; un personnage ailleurs ne reçoit rien.
 
+Après cette étape (`docs/decisions/2026-12-03-bases-au-sol-points-ouverts.md`, proposée) : base en latitude et longitude et positions en 3D, évitement des astres, orbite, descente et montée par navettes, affichage de ces phases ; une spécification chacun.
+
 Questions à poser à JF avant les spécifications concernées (règles du jeu) :
 
 - brique 1 : pendant un arrêt du serveur, le monde rattrape-t-il le temps écoulé au redémarrage, ou le temps s'arrête-t-il avec le serveur ?
