@@ -1,6 +1,6 @@
 # Composant : genèse du monde de départ (état zéro)
 
-- Statut : proposée, à valider par JF (questions fermées de la section 8)
+- Statut : proposée, à valider par JF (questions de la section 8 tranchées le 2026-12-03)
 - Date : 2026-12-03
 - Porte visée : G3
 - Origine : `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, points 7 et 8 confirmés par JF le 2026-12-03) ; `docs/decisions/2026-12-03-attente-et-docks.md` (acceptée) ; plan de remise en cohérence de `docs/feuille-de-route.md` (section « Écart à la méthode constaté le 2026-12-03 »)
@@ -98,7 +98,4 @@ Les scénarios de `monde_de_depart.feature` et `affectation_initiale_pnj.feature
 
 ## 8. Questions à JF
 
-Q1 à Q5 sont tranchées par `2026-12-03-attente-et-docks.md`, `2026-12-03-lieux-et-classes-du-depart.md` et la réponse Q4 (serveur sur le monde de départ dès le premier palier). Restent, avant validation :
-
-- **Q6.** État de rattachement des stations lunaires et martiennes.
-- **Q7.** Noms et positions des douze établissements secondaires et des quatre habitats de la ceinture.
+Toutes les questions sont tranchées : `2026-12-03-attente-et-docks.md`, `2026-12-03-lieux-et-classes-du-depart.md` (dont Q6 et Q7) et la réponse Q4 (serveur sur le monde de départ dès le premier palier). Reste la validation de la présente spécification par JF.
