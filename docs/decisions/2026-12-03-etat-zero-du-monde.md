@@ -1,7 +1,7 @@
 # Décision : état zéro du monde importé, faits ensuite
 
 - **Date** : 2026-12-03
-- **Statut** : acceptée (JF, 2026-12-03 : « Corrige la décision bloquante de CLAUDE.md. On va commencer par un état 0 du monde avec cette importation des objets ») ; points 7 et 8 confirmés par JF le 2026-12-03 ; point 9 et dernière conséquence modifiés par `2026-12-03-attente-et-docks.md`
+- **Statut** : acceptée (JF, 2026-12-03 : « Corrige la décision bloquante de CLAUDE.md. On va commencer par un état 0 du monde avec cette importation des objets ») ; points 7 et 8 confirmés par JF le 2026-12-03 ; point 9 et dernière conséquence modifiés par `2026-12-03-attente-et-docks.md` ; point 5 modifié par `2026-12-03-lieux-et-classes-du-depart.md`
 - **Modifie** : `2026-11-22-aucune-donnee-du-monde-dans-le-code.md` (points 2, 4 et 5, pour les objets du monde seulement) ; `2026-12-02-creation-de-vaisseaux-sans-amarrage.md` (point 1 : le vaisseau initial entre par l'état zéro, non par un fait de création)
 - **Remplace** : `2026-12-03-etat-initial-et-equipages.md` (proposée), dont les points 2 à 4 sont repris ci-dessous
 - **Concerne** : `CLAUDE.md` (règle « Aucune donnée du monde codée en dur ») ; `specs/noyau/journal-et-instantanes.md` ; `specs/noyau/monde-de-reference.md` ; `specs/noyau/chargeur-du-monde-de-depart.md` ; `specs/noyau/pnj-du-monde-de-depart.md` ; `2026-11-28-prehistoire-sans-graines.md`

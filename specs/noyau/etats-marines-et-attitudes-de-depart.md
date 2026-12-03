@@ -1,6 +1,6 @@
 # Composant : États, marines et attitudes de départ
 
-- Statut : validée par JF le 2026-12-02 (« Je valide », format TOML compris)
+- Statut : validée par JF le 2026-12-02 (« Je valide », format TOML compris) ; modifiée par `docs/decisions/2026-12-03-lieux-et-classes-du-depart.md` (2026-12-03)
 - Date : 2026-12-02
 - Porte visée : G3
 - Origine : choix de JF du 2026-12-02 (300 000 habitants, 2 351 organisations, 8 États, 4 marines, libellés de l'échelle d'attitude, attitudes de départ, « pour test ») ; `docs/decisions/2026-11-25-statuts-propriete-consequences.md` (proposée), section « Spectre social »

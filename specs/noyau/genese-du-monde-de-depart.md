@@ -36,18 +36,18 @@ Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
 
 | Objet | Source | Nombre attendu | Remarque |
 | --- | --- | --- | --- |
-| Lieux | `lieux.toml`, à corriger (Q1) | établissements de la spécification des États | capitales, stations et relais validés le 2026-12-02, avec leur nombre de docks |
+| Lieux | `lieux.toml`, à corriger | capitales, stations et relais validés le 2026-12-02, 12 établissements secondaires, 4 habitats de la ceinture | 340 docks (`2026-12-03-lieux-et-classes-du-depart.md`) |
 | États | `etats.toml` | 8 | organisation de type `etat`, siège dans un lieu |
 | Marines | `etats.toml` | 4 | organisation de type `marine`, rattachée à son État |
 | Organisations engendrées | `peuplement.toml` | 2 339 | type, famille, siège, effectif |
 | Vaisseaux | `peuplement.toml`, `etats.toml` | somme des `vaisseaux_total` et `marine_vaisseaux` | classe, préréglage, propriétaire, immatriculation, à quai ou en attente |
-| Personnages | membres des équipages | effectif minimal de la classe de chaque vaisseau, six pour un équipage indépendant | nom, métier, organisation, à bord de son vaisseau |
+| Personnages | membres des équipages | 25 000, chaque vaisseau entre le minimum et le maximum de sa classe, six pour un équipage indépendant | nom, métier, organisation, à bord de son vaisseau |
 | Effectifs agrégés | le reste | 300 000 moins les personnages | une cohorte par lieu, sans double compte |
 | Attitudes | `attitudes.toml` | ~15 | table `etre_envers` |
 | Règles d'engagement | `familles.toml`, `attitudes.toml` | une série par organisation | table `regle_d_engagement` ; posées, non appliquées |
 
 **Vaisseaux.** Chaque vaisseau reçoit :
-- une **classe** et son **préréglage** du catalogue, par le tirage selon la masse de coque validé le 2026-12-02 (`classes-du-monde-de-depart.md`), au hasard à compteur ; ses paramètres sont à fixer (Q2) ;
+- une **classe** et son **préréglage** du catalogue, par le tirage selon la masse de coque validé le 2026-12-02 (`classes-du-monde-de-depart.md`), au hasard à compteur, avec les paramètres de `2026-12-03-lieux-et-classes-du-depart.md` (rang, Copernic à 2 400 t, plafond Copernic et Terechkova) ;
 - ses systèmes et modules, ceux du préréglage ;
 - une **immatriculation unique** servant de nom initial, préfixée par l'organisation propriétaire (décision du 2026-12-02, point 2) ;
 - une **position** : à quai sur un dock libre de l'établissement de son propriétaire, dans la limite des 117 docks occupés au départ, ou **en attente près de cet établissement** ; une classe non amarrable est toujours en attente (`2026-12-03-attente-et-docks.md`). Son lieu intérieur reste distinct.
@@ -88,7 +88,7 @@ Le chemin actuel du monde de référence (tables → faits de création → `Ker
 | GE-T02 | Le FactLog après la genèse contient les faits de définition du catalogue puis un seul `region.checkpointed`, et aucun fait de création d'objet du monde de départ. |
 | GE-T03 | L'état zéro contient 8 États, 4 marines, 2 339 organisations engendrées, les vaisseaux annoncés et 300 000 habitants (personnages et effectifs agrégés), sans double compte. |
 | GE-T04 | Chaque vaisseau a une classe et un préréglage du catalogue, une immatriculation unique ; 117 sont à quai, au plus un par dock, les autres en attente près de l'établissement de leur propriétaire. |
-| GE-T05 | Chaque vaisseau a un équipage d'au moins l'effectif minimal de sa classe ; un équipage indépendant a six membres ; chaque personnage a un métier du profil de son organisation, un nom sans chiffre, et est à bord de son vaisseau. |
+| GE-T05 | Chaque vaisseau a un équipage entre le minimum et le maximum de sa classe, 25 000 au total ; un équipage indépendant a six membres ; chaque personnage a un métier du profil de son organisation, un nom sans chiffre, et est à bord de son vaisseau. |
 | GE-T06 | Un contrôle violé (section 5) refuse tout l'import avec son motif ; le noyau reste vide. |
 | GE-T07 | Après la genèse, un fait ordinaire (par exemple un départ de vaisseau) s'applique à un objet de l'état zéro comme à un objet créé par un fait. |
 | GE-T08 | L'audit réimporte l'état zéro et retrouve l'empreinte ; des fichiers modifiés donnent un refus explicite. |
@@ -98,8 +98,7 @@ Les scénarios de `monde_de_depart.feature` et `affectation_initiale_pnj.feature
 
 ## 8. Questions à JF
 
-- **Q1. Lieux.** Réponse de JF du 2026-12-03 : `lieux.toml` est obsolète et doit être corrigé. Il reprendra les établissements validés de la spécification des États ; restent à trancher les points listés dans le compte rendu du 2026-12-03 (population des capitales au sol, sort des 25 000 personnes à bord).
-- **Q2. Classes.** Réponse de JF du 2026-12-03 : tirage selon la masse de coque dès le premier palier ; paramètres de la courbe, masse de Copernic et plafond à fixer.
-- **Q3. Amarrage au tick 0.** Tranché par `2026-12-03-attente-et-docks.md` : 117 à quai, les autres en attente.
-- **Q4. Bascule du serveur.** Réponse de JF du 2026-12-03 : le serveur démarre sur le monde de départ dès le premier palier, conformément au point 4 de la décision.
-- **Q5. `creation_sans_amarrage.feature`.** Retiré avec le fait v2 (`2026-12-03-attente-et-docks.md`).
+Q1 à Q5 sont tranchées par `2026-12-03-attente-et-docks.md`, `2026-12-03-lieux-et-classes-du-depart.md` et la réponse Q4 (serveur sur le monde de départ dès le premier palier). Restent, avant validation :
+
+- **Q6.** État de rattachement des stations lunaires et martiennes.
+- **Q7.** Noms et positions des douze établissements secondaires et des quatre habitats de la ceinture.

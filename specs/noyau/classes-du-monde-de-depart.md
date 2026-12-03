@@ -1,6 +1,6 @@
 # Classes de vaisseaux du monde de départ
 
-- Statut : noms, rôles, dotations de principe et bases des douze classes validés par JF ; fiches et préréglages provisoires établis, équipements de mission et bilans à vérifier
+- Statut : noms, rôles, dotations de principe et bases des douze classes validés par JF ; fiches et préréglages provisoires établis, équipements de mission et bilans à vérifier ; modifiée par `docs/decisions/2026-12-03-lieux-et-classes-du-depart.md` (2026-12-03)
 - Date : 2026-12-02
 - Porte visée : G3
 - Origine : choix de JF du 2026-12-02 ; `docs/decisions/2026-11-29-module-et-systeme-embarque.md`, `docs/decisions/2026-11-29-prereglages-et-emplacements.md` et `docs/decisions/2026-12-02-architecture-electrique-vaisseau.md` (acceptées)
