@@ -7,7 +7,8 @@ edition = "2024"
 protocol = { path = "../protocol" }
 kernel = { path = "../kernel" }
 world = { path = "../world" }
-world_db = { path = "../world_db" }
+# The starting world the server runs (specs/noyau/serveur-sur-le-monde-de-depart.md).
+starting_world = { path = "../starting_world" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }

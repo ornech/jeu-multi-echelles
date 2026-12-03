@@ -2027,11 +2027,11 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "starting_world",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
  "world",
- "world_db",
 ]
 
 [[package]]

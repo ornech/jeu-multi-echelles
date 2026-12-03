@@ -73,7 +73,9 @@ pub(crate) fn check(
         FactPayload::PlaceCreationCompleted { .. }
         | FactPayload::CharacterCreationCompleted { .. }
         | FactPayload::VesselCrewMemberAssigned { .. }
-        | FactPayload::CharacterInitialAffiliationAssigned { .. } => {
+        | FactPayload::CharacterInitialAffiliationAssigned { .. }
+        // The account that controls a character (specs/noyau/serveur-sur-le-monde-de-depart.md).
+        | FactPayload::CharacterControlAssigned { .. } => {
             creation::validate(&state.entities, &state.population, &state.catalog, object)
                 .map_err(ZeroObjectError::Creation)
         }

@@ -113,6 +113,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | Français | Anglais |
 | --- | --- |
 | personnage | `Character` |
+| compte d'un joueur (identifiant opaque, contrôle un personnage) | `account` |
+| partie (fichier `partie.toml` du monde de départ : racine et comptes) | `game` |
 | joueur | `Player` |
 | PNJ | `Npc` |
 | équipage | `Crew` |

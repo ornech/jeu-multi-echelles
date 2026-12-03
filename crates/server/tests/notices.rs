@@ -1,5 +1,7 @@
 //! QD-T10 (`specs/noyau/controles-des-donnees-du-monde.md`, section 3.4): the launch of the
-//! server writes the unloaded data on its error output.
+//! server writes the unloaded data on its error output. Since 2026-12-03 the server runs the
+//! starting world (`specs/noyau/serveur-sur-le-monde-de-depart.md`): the expected notices are
+//! those of its data.
 
 use std::path::Path;
 use std::process::Command;
@@ -13,9 +15,9 @@ fn the_launch_signals_the_unloaded_data() {
     let _ = std::fs::remove_file(&enrolments);
     // An address nothing can listen on: the launch stops after the loading.
     let output = Command::new(env!("CARGO_BIN_EXE_server"))
-        .args(["run", "--from-files", "--listen", "not-an-address"])
+        .args(["run", "--listen", "not-an-address"])
         .arg("--data")
-        .arg(root)
+        .arg(&root)
         .arg("--enrolments")
         .arg(&enrolments)
         .arg("--cert-out")
@@ -24,10 +26,13 @@ fn the_launch_signals_the_unloaded_data() {
         .expect("the server starts");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success(), "{stderr}");
-    assert!(
-        stderr
-            .lines()
-            .any(|line| line == "[world] world.column_not_loaded lieu quartier 1"),
-        "{stderr}"
-    );
+    let expected = server::starting::load(&root)
+        .expect("the starting world")
+        .notices;
+    assert!(!expected.is_empty());
+    let written: Vec<&str> = stderr
+        .lines()
+        .filter_map(|line| line.strip_prefix("[world] "))
+        .collect();
+    assert_eq!(written, expected);
 }

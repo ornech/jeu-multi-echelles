@@ -9,8 +9,8 @@ mod market_support;
 
 use flight_support::*;
 use kernel::{
-    DockError, EntityId, FactPayload, Flight, FlightError, Kernel, KernelSnapshot, Owner, Payload,
-    SubmitError, VesselState, ZeroObjectError, ZeroStateError,
+    CreationError, DockError, EntityId, FactPayload, Flight, FlightError, Kernel, KernelSnapshot,
+    Owner, Payload, SubmitError, VesselState, ZeroObjectError, ZeroStateError,
 };
 
 /// A vessel of the zero state that holds near P1.
@@ -171,5 +171,85 @@ fn ge_t07_a_vessel_of_the_zero_state_leaves_by_a_fact() {
     assert!(
         after.contains(&"vessel.destination.programmed"),
         "{after:?}"
+    );
+}
+
+/// The control of a character by an account, as the zero state describes it.
+fn control(character: EntityId, account: &str) -> FactPayload {
+    FactPayload::CharacterControlAssigned {
+        character,
+        account: account.to_string(),
+        reason: common::reason(),
+    }
+}
+
+/// A second character at B1, besides OWNER.
+const SECOND: EntityId = EntityId(5_006);
+
+fn with_second(extra: Vec<FactPayload>) -> Vec<FactPayload> {
+    let mut objects = zero_objects(true);
+    objects.push(FactPayload::CharacterCreationCompleted {
+        character: SECOND,
+        name: "second".to_string(),
+        place: EntityId(u64::try_from(B1).expect("an id")),
+        reason: common::reason(),
+    });
+    objects.extend(extra);
+    objects
+}
+
+fn refusal_of(objects: Vec<FactPayload>) -> ZeroObjectError {
+    let mut kernel = catalogue(None);
+    let len = kernel.fact_log().len();
+    let refusal = kernel.import_zero_state(objects).expect_err("refused");
+    assert_eq!(kernel.fact_log().len(), len);
+    match refusal {
+        ZeroStateError::Object { cause, .. } => cause,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// SM-T06 (`specs/noyau/serveur-sur-le-monde-de-depart.md`): the zero state carries the
+/// control of a character by an account, checked as the fact that describes it.
+#[test]
+fn sm_t06_the_zero_state_gives_a_character_to_an_account() {
+    let mut kernel = catalogue(None);
+    let len = kernel.fact_log().len();
+    kernel
+        .import_zero_state(with_second(vec![control(OWNER, "account-a")]))
+        .expect("the zero state enters");
+    assert_eq!(kernel.controlled_character("account-a"), Some(OWNER));
+    assert_eq!(kernel.controlled_character("account-b"), None);
+    // No fact is recorded for it: only the checkpoint follows the definitions.
+    assert_eq!(kernel.fact_log().len(), len + 1);
+}
+
+#[test]
+fn sm_t06_the_zero_state_refuses_a_control_of_an_unknown_character() {
+    assert!(matches!(
+        refusal_of(with_second(vec![control(EntityId(999_999), "account-a")])),
+        ZeroObjectError::Creation(CreationError::UnknownEntity { .. })
+    ));
+}
+
+#[test]
+fn sm_t06_the_zero_state_refuses_two_accounts_for_one_character() {
+    assert_eq!(
+        refusal_of(with_second(vec![
+            control(OWNER, "account-a"),
+            control(OWNER, "account-b"),
+        ])),
+        ZeroObjectError::Creation(CreationError::CharacterAlreadyControlled)
+    );
+}
+
+#[test]
+fn sm_t06_the_zero_state_refuses_two_characters_for_one_account() {
+    assert_eq!(
+        refusal_of(with_second(vec![
+            control(OWNER, "account-a"),
+            control(SECOND, "account-a"),
+        ])),
+        ZeroObjectError::Creation(CreationError::AccountAlreadyControls)
     );
 }

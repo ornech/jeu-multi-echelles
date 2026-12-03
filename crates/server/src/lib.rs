@@ -12,4 +12,5 @@ pub mod entropy;
 pub mod logging;
 pub mod net;
 pub(crate) mod service;
+pub mod starting;
 pub mod world_port;

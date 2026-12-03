@@ -63,7 +63,7 @@ La base est entièrement dérivée : l'import la reconstruit sans condition. Auc
 
 ### 3.3 Lecture au lancement
 
-Le serveur et l'outil d'observation lisent les lignes et les paramètres dans la base. Les schémas de table restent lus dans le dépôt : ils sont un contrat de format, non une donnée du monde. L'option `--from-files` lit les fichiers, pour les tests et les postes sans serveur ; elle est exclusive de `--pg-config`.
+Le serveur et l'outil d'observation lisent les lignes et les paramètres dans la base. Depuis le 2026-12-03, le serveur lit le monde de départ dans les fichiers et refuse `--pg-config` (`specs/noyau/serveur-sur-le-monde-de-depart.md`, section 2) ; l'outil d'observation garde la base. Les schémas de table restent lus dans le dépôt : ils sont un contrat de format, non une donnée du monde. L'option `--from-files` lit les fichiers, pour les tests et les postes sans serveur ; elle est exclusive de `--pg-config`.
 
 Les lignes sont lues par `rang` croissant ; une colonne nulle est une clé absente. La suite est le chargeur actuel, inchangé : mêmes contrôles, mêmes faits, même point d'entrée d'amorçage. Aucun repli silencieux de la base vers les fichiers : une base injoignable, absente ou incomplète arrête le lancement.
 

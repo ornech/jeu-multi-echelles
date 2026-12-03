@@ -7,6 +7,7 @@
 mod amendment;
 mod catalogue;
 mod fleet;
+mod game;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -26,6 +27,8 @@ pub struct Sources {
     pub settlement: String,
     pub attitudes: String,
     pub names: String,
+    /// The game file: the root and the accounts (`partie.toml`).
+    pub game: String,
     /// The description files of the vessel classes, presets and equipment.
     pub catalogue: Catalogue,
 }
@@ -54,6 +57,7 @@ impl Sources {
             settlement: read(&data.join("peuplement.toml"))?,
             attitudes: read(&data.join("attitudes.toml"))?,
             names: read(&data.join("noms-pnj.toml"))?,
+            game: read(&data.join("partie.toml"))?,
             catalogue: Catalogue {
                 classes: texts("vaisseaux")?,
                 presets: texts("prereglages")?,
@@ -920,7 +924,13 @@ fn by_population(
 }
 
 /// Loads the starting world: the rows of its tables, or a refusal.
+/// The root of the genesis the game file names (`specs/noyau/serveur-sur-le-monde-de-depart.md`).
+pub fn game_root(src: &Sources) -> Result<u64, LoadError> {
+    Ok(game::read(&src.game)?.root)
+}
+
 pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
+    let game = game::read(&src.game)?;
     let (first_names, last_names) = check_names(src)?;
     let places = read_places(src)?;
     let all_states = read_states(src, &places)?;
@@ -1241,8 +1251,25 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "source": settlement.vessel_status.source,
         }));
     }
-    for m in &members {
-        rows.entry("personnage").or_default().push(json!({
+    // Each account controls a crew member of a vessel moored at its establishment; the
+    // members are in id order, their rows being written in that order below.
+    let controllers: BTreeMap<usize, String> = game::assign(
+        &game,
+        root,
+        |name| places.establishments.iter().position(|e| e.name == name),
+        |at| {
+            (0..members.len())
+                .filter(|m| {
+                    let v = &vessels[members[*m].vessel];
+                    v.place == at && v.dock.is_some()
+                })
+                .collect()
+        },
+    )?
+    .into_iter()
+    .collect();
+    for (n, m) in members.iter().enumerate() {
+        let mut row = json!({
             "id": new_id(),
             "nom": m.name,
             "statut": settlement.member_status,
@@ -1250,7 +1277,11 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "metier": m.profession,
             "appartenir_equipage": crew_ids[m.vessel],
             "se_trouver_personnage": interior_ids[m.vessel],
-        }));
+        });
+        if let Some(account) = controllers.get(&n) {
+            row["controler"] = json!(account);
+        }
+        rows.entry("personnage").or_default().push(row);
     }
 
     // One population category by organization in power, then one cohort by establishment:

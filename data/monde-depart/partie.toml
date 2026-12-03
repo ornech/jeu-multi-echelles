@@ -1,0 +1,10 @@
+# Partie du monde de départ (specs/noyau/serveur-sur-le-monde-de-depart.md, section 3).
+# Statut : DÉCISION DE CONCEPTION (réponses de JF du 2026-12-03). La racine est celle de la
+# carte et des tests de la genèse (specs/noyau/carte-monde-de-depart.md, section 2.1) ;
+# les comptes sont des données d'essai.
+
+racine = 42
+
+[[compte]]
+compte = "compte-test"
+etablissement = "Station capitale de Kourou"

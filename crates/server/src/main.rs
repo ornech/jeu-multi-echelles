@@ -1,4 +1,4 @@
-//! The `server` command: `enroll` appends a device, `run` serves the reference world over TLS.
+//! The `server` command: `enroll` appends a device, `run` serves the starting world over TLS.
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -9,12 +9,27 @@ use server::clock::MonotonicClock;
 use server::connection::Server;
 use server::entropy::SystemEntropy;
 use server::logging::{Category, Level, LogSetting, Logs};
-use server::world_port::WorldTime;
+use server::starting::StartingWorld;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 
+/// The game server of Sillage: serves the starting world to enrolled devices over TLS and
+/// WebSocket.
 #[derive(Parser)]
-#[command(name = "server")]
+#[command(
+    name = "server",
+    about = "Game server: serves the starting world to enrolled devices over TLS and WebSocket.",
+    long_about = "Game server: serves the starting world to enrolled devices over TLS and WebSocket.
+
+Two steps: `server enroll` records the public key of a device for an account, then
+`server run` loads the world and serves it. Every refusal is written on the error output as a
+stable reason, and the command exits with status 1.
+
+Typical session (the key comes from `client keygen`):
+  server enroll --enrolments enrol.jsonl --account compte-test --public-key <KEY>
+  server run --data . --enrolments enrol.jsonl --cert-out cert.der",
+    after_help = "Run `server help <COMMAND>` or `server <COMMAND> --help` for the options of a command."
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -22,32 +37,78 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Appends one device to the enrollment file, and does nothing else.
+    /// Records one device of an account in the enrollment file, and does nothing else.
+    #[command(
+        long_about = "Records one device of an account in the enrollment file, and does \
+nothing else: no world is loaded, nothing is opened on the network.
+
+The file holds one JSON line {\"account\", \"public_key\"} per device, public data only; it is
+created if absent. A key that is not a valid public key is refused before anything is written.
+The account must control a character of the world when `server run` starts, otherwise the start
+is refused (auth.unknown_account): the accounts of the starting world are those of
+data/monde-depart/partie.toml."
+    )]
     Enroll {
-        #[arg(long)]
+        /// Account the device belongs to: an opaque identifier, never sent to a client
+        /// (for instance `compte-test`, the account of data/monde-depart/partie.toml).
+        #[arg(long, value_name = "ACCOUNT")]
         account: String,
-        #[arg(long)]
+        /// Public key of the device, as `client keygen` prints it (Ed25519, base64url).
+        #[arg(long, value_name = "KEY")]
         public_key: String,
-        #[arg(long)]
+        /// Enrollment file to append to (one JSON line per device), created if absent.
+        #[arg(long, value_name = "FILE")]
         enrolments: PathBuf,
     },
-    /// Loads the reference world and serves it over TLS and WebSocket.
+    /// Loads the starting world and serves it over TLS and WebSocket.
+    #[command(
+        long_about = "Loads the starting world and serves it over TLS and WebSocket.
+
+Start-up, in order; any refusal stops the command before it listens:
+  1. reads data/monde-depart/ and data/catalogue/ under --data, develops the starting world
+     with the root of data/monde-depart/partie.toml, gives each account of that file a crew
+     member of a vessel moored at its establishment, and imports the zero state;
+  2. writes on the error output, as [world] lines, the data that was not loaded;
+  3. reads --enrolments: every enrolled account must control a character;
+  4. writes the self-signed certificate to --cert-out, then listens on --listen.
+
+The time of the world (k and the duration of a region tick) is read from
+data/monde-reference/parametres/temps.json (provisional). The world starts at tick 0 on every
+start: the time of the world stops with the server.
+
+Exit status: 0 when the server stops normally, 1 on a refusal (reason on the error output).",
+        after_help = "Example:
+  server run --data . --enrolments enrol.jsonl --cert-out cert.der --log type=world,auth"
+    )]
     Run {
-        /// Repository root holding `data/`, `schemas/` and `regles/`.
-        #[arg(long)]
+        /// Repository root holding data/catalogue/, data/monde-depart/, schemas/ and regles/.
+        #[arg(long, value_name = "DIR")]
         data: PathBuf,
-        #[command(flatten)]
-        origin: world_db::OriginArgs,
-        #[arg(long, default_value = "127.0.0.1:8443")]
+        /// Not supported: the starting world is read from the files only. Given, the start is
+        /// refused with world.database_not_supported.
+        #[arg(long, value_name = "FILE")]
+        pg_config: Option<PathBuf>,
+        /// Address and port to listen on (TLS, then WebSocket).
+        #[arg(long, value_name = "ADDRESS:PORT", default_value = "127.0.0.1:8443")]
         listen: String,
-        #[arg(long)]
+        /// Enrollment file written by `server enroll`. Read once at start-up; an absent file
+        /// means no device is enrolled.
+        #[arg(long, value_name = "FILE")]
         enrolments: PathBuf,
-        /// Where the self-signed certificate (DER) is written, for the client to trust.
-        #[arg(long)]
+        /// Where the self-signed certificate (DER) is written at each start, for the client to
+        /// trust (`client --trust`). A new certificate is made at each start.
+        #[arg(long, value_name = "FILE")]
         cert_out: PathBuf,
-        /// Terminal logs, comma-separated and repeatable. Types: all, error, network, auth, query,
-        /// intent-received, fact-emitted, world. Levels: off, error, info, debug (default).
-        /// Bare --log and --log type=debug enable every type at debug level.
+        /// Terminal logs on the error output, one [type] line per event. Repeatable; later
+        /// settings override earlier ones.
+        ///
+        /// Types: network, auth, query, intent-received, fact-emitted, world; `all` for every
+        /// type; `error` raises every type to at least the error level.
+        /// Levels: off, error, info, debug (default when level= is omitted).
+        /// Without --log: network, auth, query and world at info; intent-received and
+        /// fact-emitted off. A bare --log enables every type at debug.
+        ///
+        /// Examples: --log type=world  --log type=auth,query,level=info  --log type=all,level=off
         #[arg(long, num_args = 0..=1, default_missing_value = "type=debug",
               value_name = "type=NAME[,NAME...][,level=LEVEL]", verbatim_doc_comment)]
         log: Vec<LogSetting>,
@@ -64,14 +125,14 @@ fn main() -> ExitCode {
             .map_err(|e| e.to_string()),
         Command::Run {
             data,
-            origin,
+            pg_config,
             listen,
             enrolments,
             cert_out,
             log,
         } => run(
             data,
-            origin.origin(),
+            pg_config,
             listen,
             enrolments,
             cert_out,
@@ -89,7 +150,7 @@ fn main() -> ExitCode {
 
 fn run(
     data: PathBuf,
-    origin: world_db::Origin,
+    pg_config: Option<PathBuf>,
     listen: String,
     enrolments: PathBuf,
     cert_out: PathBuf,
@@ -100,11 +161,16 @@ fn run(
         Level::Debug,
         format_args!("Chargement du monde"),
     );
-    let world_data = world_db::read_world(&data, &origin).map_err(|e| e.to_string())?;
+    if pg_config.is_some() {
+        return Err("world.database_not_supported".to_owned());
+    }
     // k and the region tick duration are world data, not options.
-    let time = WorldTime::from(world_data.time);
-    let kernel = world::load_sources("r1", &world_data.sources).map_err(|e| format!("{e:?}"))?;
-    for notice in world::notices(&world_data.sources) {
+    let StartingWorld {
+        kernel,
+        time,
+        notices,
+    } = server::starting::load(&data)?;
+    for notice in notices {
         logs.write(Category::World, Level::Info, format_args!("{notice}"));
     }
     // An enrolled account must control a character of the world: otherwise the start is refused.

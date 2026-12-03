@@ -1,4 +1,5 @@
-//! Acceptance tests of the genesis: runs `genese_du_monde.feature`, kept with the other
+//! Acceptance tests of the genesis: runs `genese_du_monde.feature` and
+//! `comptes_du_monde_de_depart.feature`, kept with the other
 //! scenarios in `crates/kernel/tests/features/`. The kernel alone cannot develop the starting
 //! world, so its scenarios run here, against `starting_world` and `world`; the kernel harness
 //! leaves this file out. Step definitions contain no game logic: they change the starting
@@ -10,13 +11,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use cucumber::tag::Ext as _;
 use cucumber::{World as _, given, then, when};
 use kernel::{EntityId, Kernel, KernelSnapshot, Payload, SubmitError, VesselState, ZeroStateError};
 use serde_json::Value;
 use world::{Layout, LoadError, Sources, audit_zero_state, build_zero_state, load_zero_state};
 
-/// The feature this harness runs, relative to this crate.
-const FEATURE: &str = "../kernel/tests/features/genese_du_monde.feature";
+/// The directory of the features, relative to this crate, and the ones this harness runs.
+const FEATURES: &str = "../kernel/tests/features";
+const RUN_HERE: [&str; 2] = [
+    "genese_du_monde.feature",
+    "comptes_du_monde_de_depart.feature",
+];
 
 /// The integer root of the draws of `starting_world` for each root named by the scenarios:
 /// the root of the genesis tests (`specs/noyau/carte-monde-de-depart.md`, section 2.1).
@@ -134,6 +140,14 @@ fn create(files: &starting_world::Sources, region: &str) -> Result<Created, Stri
     })
 }
 
+/// The character each account controls, from the `controler` column of the characters.
+fn controllers(rows: &starting_world::Rows) -> BTreeMap<String, i64> {
+    rows["personnage"]
+        .iter()
+        .filter_map(|p| Some((p["controler"].as_str()?.to_string(), int(&p["id"]))))
+        .collect()
+}
+
 fn reason(error: &LoadError) -> String {
     error.cause.id().to_string()
 }
@@ -157,6 +171,8 @@ struct GenesisWorld {
     created: Option<Created>,
     refusal: Option<String>,
     fingerprints: Vec<String>,
+    /// For each world created by "deux fois", the character each account controls.
+    controlled: Vec<BTreeMap<String, i64>>,
     audit: Option<Result<(), String>>,
     vessel: Option<(EntityId, EntityId, i64)>,
     facts_before: usize,
@@ -172,6 +188,7 @@ impl Default for GenesisWorld {
             created: None,
             refusal: None,
             fingerprints: Vec::new(),
+            controlled: Vec::new(),
             audit: None,
             vessel: None,
             facts_before: 0,
@@ -228,6 +245,45 @@ impl GenesisWorld {
 
 // ---------------------------------------------------------------- Given
 
+#[given(regex = r#"^un compte "(.+)" à la (.+)$"#)]
+fn account_at(world: &mut GenesisWorld, account: String, place: String) {
+    world.files.game.push_str(&format!(
+        "\n[[compte]]\ncompte = \"{account}\"\netablissement = \"{place}\"\n"
+    ));
+    world.changed = true;
+}
+
+#[given(regex = r#"^un compte "(.+)" à un établissement où aucun vaisseau n'est à quai$"#)]
+fn account_without_moored_vessel(world: &mut GenesisWorld, account: String) {
+    let rows = unchanged(&world.region).rows;
+    let moored: BTreeSet<i64> = rows["vaisseau"]
+        .iter()
+        .filter_map(|v| v["amarrer"].as_i64())
+        .collect();
+    let place = rows["lieu"]
+        .iter()
+        .find(|l| !l["etablissement"].is_null() && !moored.contains(&int(&l["id"])))
+        .map(|l| l["nom"].as_str().expect("a name").to_string())
+        .expect("an establishment without a moored vessel");
+    account_at(world, account, place);
+}
+
+#[given("un fichier de la partie sans racine")]
+fn game_without_root(world: &mut GenesisWorld) {
+    let kept: Vec<&str> = world
+        .files
+        .game
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("racine"))
+        .collect();
+    assert!(
+        kept.len() < world.files.game.lines().count(),
+        "missing fixture: racine"
+    );
+    world.files.game = kept.join("\n");
+    world.changed = true;
+}
+
 #[given(expr = "les fichiers de départ et la racine de hasard {string}")]
 fn files_and_root(world: &mut GenesisWorld, root: String) {
     world.kernel = Kernel::new(&root);
@@ -243,7 +299,17 @@ fn created_with_root(world: &mut GenesisWorld, root: String) {
 
 #[given("un fichier de départ modifié depuis")]
 fn changed_file(world: &mut GenesisWorld) {
-    world.files.places = replace_once(&world.files.places, "\nnom = \"", "\nnom = \"Nouvelle ");
+    // An establishment no account names: the change must reach the zero state, not the game file.
+    let places = &world.files.places;
+    let at = places
+        .match_indices("\nnom = \"")
+        .map(|(i, m)| i + m.len())
+        .find(|start| {
+            let name = &places[*start..start + places[*start..].find('"').expect("a name")];
+            !world.files.game.contains(&format!("\"{name}\""))
+        })
+        .expect("an establishment no account names");
+    world.files.places = format!("{}Nouvelle {}", &places[..at], &places[at..]);
     world.changed = true;
 }
 
@@ -529,6 +595,7 @@ fn genesis_twice(world: &mut GenesisWorld) {
     for _ in 0..2 {
         let created = create(&world.files, &world.region).expect("the starting world");
         world.fingerprints.push(checkpoint_hash(&created.kernel));
+        world.controlled.push(controllers(&created.rows));
     }
 }
 
@@ -1154,6 +1221,50 @@ fn kernel_without_objects(world: &mut GenesisWorld) {
     );
 }
 
+/// The character `account` controls in the created world, checked in the rows and in the kernel.
+fn controlled_by(world: &GenesisWorld, account: &str) -> i64 {
+    let character = *controllers(&world.created().rows)
+        .get(account)
+        .unwrap_or_else(|| panic!("no character for {account}"));
+    assert_eq!(
+        world.kernel.controlled_character(account),
+        Some(EntityId(u64::try_from(character).expect("an id")))
+    );
+    character
+}
+
+#[then(
+    regex = r#"^le compte "(.+)" contrôle un membre d'équipage d'un vaisseau à quai à la (.+)$"#
+)]
+fn controls_moored_member(world: &mut GenesisWorld, account: String, place: String) {
+    let character = controlled_by(world, &account);
+    let find = |table: &str, key: &str, value: i64| -> Value {
+        world
+            .rows(table)
+            .iter()
+            .find(|r| r[key].as_i64() == Some(value))
+            .unwrap_or_else(|| panic!("no {table} with {key} = {value}"))
+            .clone()
+    };
+    let member = find("personnage", "id", character);
+    let crew = find("equipage", "id", int(&member["appartenir_equipage"]));
+    let vessel = find("vaisseau", "id", int(&crew["exploiter"]));
+    let station = find("lieu", "id", int(&vessel["amarrer"]));
+    assert_eq!(station["nom"], place);
+}
+
+#[then(regex = r#"^le compte "(.+)" contrôle le même personnage dans les deux mondes$"#)]
+fn same_character(world: &mut GenesisWorld, account: String) {
+    assert_eq!(world.controlled.len(), 2);
+    let first = world.controlled[0].get(&account).expect("a character");
+    assert_eq!(world.controlled[1].get(&account), Some(first));
+}
+
+#[then(regex = r#"^les comptes "(.+)" et "(.+)" contrôlent deux personnages distincts$"#)]
+fn distinct_characters(world: &mut GenesisWorld, first: String, second: String) {
+    assert_ne!(controlled_by(world, &first), controlled_by(world, &second));
+}
+
 #[then("le FactLog est vide")]
 fn empty_log(world: &mut GenesisWorld) {
     assert!(world.kernel.fact_log().is_empty());
@@ -1201,12 +1312,31 @@ fn still_moored(world: &mut GenesisWorld) {
 #[tokio::main]
 async fn main() {
     let mut cli = cucumber::cli::Opts::<_, _, _, cucumber::cli::Empty>::parsed();
-    if cli.tags_filter.is_none() && cli.re_filter.is_none() {
-        cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
-    }
+    // The tag filter is applied here, with the files of the other harnesses left out: a filter
+    // given to cucumber would replace the one below.
+    let tags = cli.tags_filter.take().or_else(|| {
+        cli.re_filter
+            .is_none()
+            .then(|| "not @wip".parse().expect("valid tag expression"))
+    });
     GenesisWorld::cucumber()
         .fail_on_skipped()
         .with_cli(cli)
-        .run_and_exit(FEATURE)
+        .filter_run_and_exit(FEATURES, move |feature, rule, scenario| {
+            let here = feature
+                .path
+                .as_ref()
+                .and_then(|p| p.file_name())
+                .is_some_and(|name| RUN_HERE.iter().any(|file| name == *file));
+            here && tags.as_ref().is_none_or(|tags| {
+                tags.eval(
+                    feature
+                        .tags
+                        .iter()
+                        .chain(rule.iter().flat_map(|r| &r.tags))
+                        .chain(scenario.tags.iter()),
+                )
+            })
+        })
         .await;
 }
