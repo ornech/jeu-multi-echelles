@@ -52,6 +52,7 @@ pub fn place(id: u64) -> FactPayload {
         enclosing_place: None,
         name: None,
         reason: "test".into(),
+        docks: None,
     }
 }
 

@@ -264,7 +264,6 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
     assert_eq!(
         notices(&sources()),
         [
-            column_notice("classe_de_vaisseau", "amarrable", 14),
             column_notice("corps", "provisoire", 2),
             column_notice("corps", "remplace_par", 2),
             column_notice("declarer_classe", "provisoire", 28),
@@ -275,19 +274,17 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("declarer_systeme", "remplace_par", 50),
             column_notice("lieu", "archetype", 1),
             column_notice("lieu", "etablissement", 1),
-            column_notice("lieu", "nombre_de_docks", 2),
             column_notice("lieu", "quartier", 1),
             column_notice("organisation", "regir_organisation", 2),
             column_notice("personnage", "etat", 2),
             column_notice("personnage", "statut", 2),
             column_notice("robot", "installer_version_tick_d_installation", 1),
             column_notice("type_affirmable", "designation", 2),
-            column_notice("vaisseau", "amarrer_numero_de_dock", 3),
         ]
     );
     assert_eq!(
         notices(&sources())[0].to_string(),
-        "world.column_not_loaded classe_de_vaisseau amarrable 14"
+        "world.column_not_loaded corps provisoire 2"
     );
 }
 
@@ -366,7 +363,7 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 18);
+    assert_eq!(all.len(), 15);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.

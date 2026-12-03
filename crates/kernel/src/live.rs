@@ -256,6 +256,11 @@ impl LiveState {
         self.rescue.check(fact, &self.around_rescue())
     }
 
+    /// The next fact the flights owe at `tick` or before.
+    pub(crate) fn flight_due(&self, tick: u64) -> Option<ComponentFact> {
+        self.flight.next_due(tick, &self.around_flight())
+    }
+
     /// The next fact the rescue services owe at `tick` or before.
     pub(crate) fn rescue_due(&self, tick: u64) -> Option<ComponentFact> {
         let accepts = |fact: &DeclaredFact, at| self.accepts(fact, at);

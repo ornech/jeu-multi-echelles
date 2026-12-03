@@ -98,6 +98,7 @@ pub fn place(id: EntityId) -> FactPayload {
         enclosing_place: None,
         name: Some(format!("place {}", id.0)),
         reason: common::reason(),
+        docks: None,
     }
 }
 
@@ -235,6 +236,7 @@ pub fn register(
                 module_places,
                 plan: common::plan(),
                 reason: common::reason(),
+                dockable: None,
             },
             FactPayload::VesselClassPropertyDeclared {
                 vessel_class: vessel_class.clone(),
@@ -256,6 +258,7 @@ pub fn register(
                 systems,
                 modules,
                 reason: common::reason(),
+                dock: None,
             },
         ],
     );

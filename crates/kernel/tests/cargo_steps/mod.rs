@@ -46,9 +46,14 @@ pub(crate) fn record(world: &mut KernelWorld, fact: FactPayload) {
 
 #[given("ces propriétés de modules")]
 fn properties(world: &mut KernelWorld, step: &Step) {
-    world.ensure_catalog();
     let table = step.table.as_ref().expect("a table of properties");
-    for row in table.rows.iter().skip(1) {
+    define_properties(world, &table.rows);
+}
+
+/// The properties of a table, its header first.
+pub(crate) fn define_properties(world: &mut KernelWorld, rows: &[Vec<String>]) {
+    world.ensure_catalog();
+    for row in rows.iter().skip(1) {
         let aggregation = match row[2].as_str() {
             "somme" => Aggregation::Sum,
             "minimum" => Aggregation::Minimum,
@@ -72,10 +77,15 @@ fn properties(world: &mut KernelWorld, step: &Step) {
 /// values of the table. The hold and the infirmary are spaces (modules), the others systems.
 #[given("ces modules de vaisseau avec leurs valeurs")]
 fn models(world: &mut KernelWorld, step: &Step) {
-    world.ensure_catalog();
     let table = step.table.as_ref().expect("a table of models");
-    let header = &table.rows[0];
-    for row in table.rows.iter().skip(1) {
+    define_models(world, &table.rows);
+}
+
+/// The models of a table, its header first.
+pub(crate) fn define_models(world: &mut KernelWorld, rows: &[Vec<String>]) {
+    world.ensure_catalog();
+    let header = &rows[0];
+    for row in rows.iter().skip(1) {
         let model = row[0].clone();
         let known = common::definitions()
             .into_iter()
@@ -148,6 +158,15 @@ fn models(world: &mut KernelWorld, step: &Step) {
 
 /// The place of a station, created once.
 pub(crate) fn station(world: &mut KernelWorld, name: &str) -> EntityId {
+    station_with_docks(world, name, None)
+}
+
+/// The place of a station whose docks are counted or not, created once.
+pub(crate) fn station_with_docks(
+    world: &mut KernelWorld,
+    name: &str,
+    docks: Option<u32>,
+) -> EntityId {
     world.ensure_catalog();
     let fresh = !world.ids.contains_key(name);
     let place = world.id_of(name);
@@ -159,6 +178,7 @@ pub(crate) fn station(world: &mut KernelWorld, name: &str) -> EntityId {
                 enclosing_place: None,
                 name: Some(name.to_string()),
                 reason: common::reason(),
+                docks,
             },
         );
     }
@@ -168,12 +188,34 @@ pub(crate) fn station(world: &mut KernelWorld, name: &str) -> EntityId {
 /// A vessel of its own type: a slot per sort it carries, a module place per module.
 #[given(expr = "un vaisseau {string} amarré à {string} avec ces modules")]
 fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
-    let moored_at = station(world, &base);
-    let owner = world.ensure_character(&format!("propriétaire de {name}"));
     let table = step.table.as_ref().expect("a table of modules");
+    let berth = Berth {
+        base,
+        dock: None,
+        dockable: None,
+    };
+    register_vessel(world, name, &berth, &table.rows);
+}
+
+/// Where a vessel is registered, and whether its class can dock.
+pub(crate) struct Berth {
+    pub(crate) base: String,
+    pub(crate) dock: Option<u32>,
+    pub(crate) dockable: Option<bool>,
+}
+
+/// A vessel with the modules of a table, its header first.
+pub(crate) fn register_vessel(
+    world: &mut KernelWorld,
+    name: String,
+    berth: &Berth,
+    rows: &[Vec<String>],
+) {
+    let moored_at = station(world, &berth.base);
+    let owner = world.ensure_character(&format!("propriétaire de {name}"));
     let mut slots: Vec<SystemSlot> = Vec::new();
     let mut module_places = 0u32;
-    for row in table.rows.iter().skip(1) {
+    for row in rows.iter().skip(1) {
         let model = row[0].clone();
         let quantity: u32 = row[1].parse().expect("a whole number");
         if world.cargo.models[&model].0.is_empty() {
@@ -197,6 +239,7 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
             module_places,
             plan: common::plan(),
             reason: common::reason(),
+            dockable: berth.dockable,
         },
     );
     if let Some(value) = world.cargo.container_slots {
@@ -212,7 +255,7 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
     }
     let mut components = Vec::new();
     let mut installed = Vec::new();
-    for row in table.rows.iter().skip(1) {
+    for row in rows.iter().skip(1) {
         let model = row[0].clone();
         let quantity: u32 = row[1].parse().expect("a whole number");
         let (category, state) = world.cargo.models[&model].clone();
@@ -257,6 +300,7 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
             enclosing_place: None,
             name: None,
             reason: common::reason(),
+            docks: None,
         },
     );
     record(
@@ -274,6 +318,7 @@ fn vessel(world: &mut KernelWorld, name: String, base: String, step: &Step) {
             systems,
             modules: installed,
             reason: common::reason(),
+            dock: berth.dock,
         },
     );
 }

@@ -367,6 +367,10 @@ pub enum FactPayload {
         /// place is unnamed. A vessel's place takes the vessel's name instead.
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<String>,
+        /// Number of docks of an establishment (specs/noyau/attente-et-docks.md): absent
+        /// for a place whose docks are not counted.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        docks: Option<u32>,
         reason: String,
     },
     /// `character.creation.completed` v1.
@@ -387,6 +391,9 @@ pub enum FactPayload {
         place: EntityId,
         /// AMARRER: the vessel is created moored here (MCD-8).
         moored_at: EntityId,
+        /// Number of the dock it occupies there: absent where the docks are not counted.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        dock: Option<u32>,
         permanent_identity: String,
         name: String,
         flag: String,
@@ -453,6 +460,10 @@ pub enum FactPayload {
         slots: Vec<SystemSlot>,
         module_places: u32,
         plan: DeckPlan,
+        /// Whether its vessels can occupy a dock (specs/noyau/attente-et-docks.md): absent
+        /// for a class defined before the docks were counted, which can.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        dockable: Option<bool>,
         reason: String,
     },
     /// `vessel.class.property.declared` v1: the value a vessel class gives to a property.
@@ -798,6 +809,7 @@ enum FactPayloadByType {
         place: EntityId,
         enclosing_place: Option<EntityId>,
         name: Option<String>,
+        docks: Option<u32>,
         reason: String,
     },
     #[serde(rename = "character.creation.completed")]
@@ -814,6 +826,7 @@ enum FactPayloadByType {
         vessel_class: String,
         place: EntityId,
         moored_at: EntityId,
+        dock: Option<u32>,
         permanent_identity: String,
         name: String,
         flag: String,
@@ -866,6 +879,7 @@ enum FactPayloadByType {
         slots: Vec<SystemSlot>,
         module_places: u32,
         plan: DeckPlan,
+        dockable: Option<bool>,
         reason: String,
     },
     #[serde(rename = "vessel.class.property.declared")]

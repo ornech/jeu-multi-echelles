@@ -86,6 +86,7 @@ fn vessel_class(world: &mut KernelWorld, name: String, empty_mass: i64, places: 
             module_places: places,
             plan: common::plan(),
             reason: common::reason(),
+            dockable: None,
         },
     );
     cargo_steps::record(
@@ -248,6 +249,7 @@ fn register(
             enclosing_place: None,
             name: None,
             reason: common::reason(),
+            docks: None,
         },
     );
     world.presets.facts_before = world.kernel.fact_log().len();
@@ -264,6 +266,7 @@ fn register(
         systems,
         modules,
         reason: common::reason(),
+        dock: None,
     };
     match world.kernel.record_world_fact(world.tick, fact) {
         Ok(recorded) => {

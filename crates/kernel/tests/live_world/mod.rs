@@ -62,6 +62,7 @@ pub fn crew_facts(first: u64) -> Vec<FactPayload> {
             enclosing_place: None,
             name: None,
             reason: reason(),
+            docks: None,
         },
         FactPayload::CharacterCreationCompleted {
             character,
@@ -82,6 +83,7 @@ pub fn crew_facts(first: u64) -> Vec<FactPayload> {
             categories: common::vessel_class().1,
             modules: Vec::new(),
             reason: reason(),
+            dock: None,
         },
         FactPayload::LogbookCreationCompleted {
             logbook,
@@ -134,6 +136,7 @@ pub fn world_keeping(period: i64, retention: &[FactPayload]) -> Kernel {
         enclosing_place: None,
         name: Some("Base".into()),
         reason: "test".into(),
+        docks: None,
     };
     for fact in [base, place(2), good(1), good(2)] {
         record(&mut kernel, 0, fact).expect("accepted");

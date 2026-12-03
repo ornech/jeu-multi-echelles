@@ -177,6 +177,10 @@
         }
       }
     },
+    "dockable": {
+      "type": "boolean",
+      "description": "Whether vessels of the class can occupy a dock (specs/noyau/attente-et-docks.md); absent: they can."
+    },
     "reason": {
       "type": "string",
       "minLength": 1,

@@ -29,6 +29,11 @@
       "minLength": 1,
       "description": "Proper noun of the place (world data, not translated). A place constituted by a vessel bears the vessel's name and carries none; the data loader requires a name for every other place."
     },
+    "docks": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of docks of an establishment (specs/noyau/attente-et-docks.md); absent for a place whose docks are not counted."
+    },
     "reason": {
       "type": "string",
       "minLength": 1,

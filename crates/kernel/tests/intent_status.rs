@@ -42,6 +42,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
             enclosing_place: None,
             name: None,
             reason: reason(),
+            docks: None,
         },
         FactPayload::CharacterCreationCompleted {
             character: OWNER,
@@ -54,6 +55,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
             enclosing_place: None,
             name: None,
             reason: reason(),
+            docks: None,
         },
         FactPayload::VesselRegistrationCompleted {
             vessel: VESSEL,
@@ -68,6 +70,7 @@ fn world_at(alma_place: EntityId) -> Kernel {
             categories: common::vessel_class().1,
             modules: Vec::new(),
             reason: reason(),
+            dock: None,
         },
         FactPayload::CharacterCreationCompleted {
             character: ALMA,

@@ -26,12 +26,12 @@
       "description": "Entity identifier of the station."
     },
     "reason": {
-      "type": "string",
+      "type": "integer",
       "enum": [
-        "no_free_dock",
-        "class_not_dockable"
+        1,
+        2
       ],
-      "description": "Why the vessel holds: no free dock, or a class that cannot dock."
+      "description": "Why the vessel holds: 1, no free dock (no_free_dock); 2, a class that cannot dock (class_not_dockable)."
     }
   }
 }

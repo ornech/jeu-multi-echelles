@@ -543,6 +543,11 @@ impl Cargo {
 
     /// The value of a property for a vessel: its aggregation over the values of its class, of
     /// its onboard systems and of its modules. The state of a part is ignored (provisional).
+    /// The class of a registered vessel.
+    pub(crate) fn class_of(&self, vessel: EntityId) -> Option<&str> {
+        self.vessel_classes.get(&vessel).map(String::as_str)
+    }
+
     pub(crate) fn vessel_property(
         &self,
         vessel: EntityId,
@@ -743,6 +748,7 @@ mod tests {
             }],
             modules: Vec::new(),
             reason: "r".to_string(),
+            dock: None,
         });
         let before = cargo.clone();
         assert_eq!(cargo.vessel_property(EntityId(1), "p"), Ok(first + second));

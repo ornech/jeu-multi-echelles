@@ -209,6 +209,7 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "categories": present, "slots": slots,
                    "module_places": r.number("places_de_module")?,
                    "plan": plan_of(c, &vessel_class, [r.number("longueur")?, r.number("largeur")?])?,
+                   "dockable": r.row.get("amarrable").filter(|v| !v.is_null()),
                    "reason": reason}),
         )?);
     }
@@ -476,6 +477,9 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
         if let Some(name) = r.row["nom"].as_str() {
             p["name"] = json!(name);
         }
+        if let Some(docks) = r.row.get("nombre_de_docks").and_then(Value::as_u64) {
+            p["docks"] = json!(docks);
+        }
         out.push(typed("place.creation.completed", p)?);
     }
     // Body attachments, after every place exists.
@@ -562,6 +566,7 @@ fn creations(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError>
             "vessel.registration.completed",
             json!({"vessel": vessel, "owner": owner, "vessel_class": vessel_class,
                    "place": r.id("constituer_lieu")?, "moored_at": moored_at,
+                   "dock": r.row.get("amarrer_numero_de_dock").filter(|v| !v.is_null()),
                    "permanent_identity": r.text("identite_permanente")?,
                    "name": r.text("nom")?, "flag": r.text("pavillon")?,
                    "categories": categories, "systems": systems, "modules": modules,

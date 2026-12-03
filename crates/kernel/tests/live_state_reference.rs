@@ -292,6 +292,7 @@ fn crew_facts(first: u64) -> Vec<FactPayload> {
             enclosing_place: None,
             name: None,
             reason: reason(),
+            docks: None,
         },
         FactPayload::CharacterCreationCompleted {
             character,
@@ -313,6 +314,7 @@ fn crew_facts(first: u64) -> Vec<FactPayload> {
             categories: common::vessel_class().1,
             modules: Vec::new(),
             reason: reason(),
+            dock: None,
         },
         FactPayload::LogbookCreationCompleted {
             logbook,
@@ -425,6 +427,7 @@ fn em_t01_intentions_queries_and_robot_reactions() {
         enclosing_place: None,
         name: Some("Base".into()),
         reason: common::reason(),
+        docks: None,
     };
     transcript.note(record(&mut kernel, 1, base));
     for first in CREWS {

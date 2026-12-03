@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use crate::cargo::{Cargo, CargoError};
 use crate::catalog::Catalog;
-use crate::creation::{Entities, EntityKind};
+use crate::creation::{DockError, Entities, EntityKind};
 use crate::fact::{EntityId, Fact, FactPayload};
 use crate::ledger::{Ledger, LedgerDirection, LedgerRegistry};
 use crate::market::{ComponentFact, as_pairs};
@@ -36,7 +36,14 @@ pub(crate) const RENDEZVOUS_COMPLETED: &str = "vessel.rendezvous.completed";
 pub(crate) const RESUMPTION_PROGRAMMED: &str = "vessel.resumption.programmed";
 pub(crate) const FUEL_TRANSFERRED: &str = "vessel.fuel.transferred";
 pub(crate) const TOW_PROGRAMMED: &str = "vessel.tow.programmed";
+pub(crate) const HOLDING_STARTED: &str = "vessel.holding.started";
 const VERSION: u32 = 1;
+/// The docking names its dock (specs/noyau/attente-et-docks.md); version 1, without one,
+/// stays readable.
+const DOCKING_VERSION: u32 = 2;
+/// Why a vessel holds (`vessel.holding.started`, field `reason`).
+const NO_FREE_DOCK: i64 = 1;
+const CLASS_NOT_DOCKABLE: i64 = 2;
 
 /// The unit of the tanks, the reasons that move fuel and the properties read on a vessel: a
 /// convention between the data and the code, the only data identifiers the component names
@@ -89,6 +96,8 @@ pub enum FlightError {
     Overflow,
     /// The type definition of the fact lacks a field the component needs.
     MissingField,
+    /// A docking refused (specs/noyau/attente-et-docks.md).
+    Dock(DockError),
 }
 
 impl FlightError {
@@ -120,6 +129,7 @@ impl FlightError {
             Self::Property(error) => error.code(),
             Self::Overflow => "depassement",
             Self::MissingField => "champs_non_conformes",
+            Self::Dock(error) => error.code(),
         }
     }
 }
@@ -147,6 +157,10 @@ pub enum VesselState {
         destination: EntityId,
     },
     Approaching {
+        station: EntityId,
+    },
+    /// Near an establishment, without a dock (specs/noyau/attente-et-docks.md).
+    Holding {
         station: EntityId,
     },
     Adrift,
@@ -234,6 +248,13 @@ enum Course {
         cause: String,
         tick: u64,
     },
+    /// Near an establishment, without a dock. The cause is the fact that freed a dock for
+    /// it, once the engine is to dock it.
+    Holding {
+        station: EntityId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cause: Option<String>,
+    },
     Adrift(Drift),
     /// With a vessel it has joined, along the drift of that vessel.
     Alongside {
@@ -275,6 +296,18 @@ pub struct Flight {
     due: BTreeSet<(u64, EntityId)>,
 }
 
+/// Where a vessel is moored: the station, and its dock when numbered.
+pub(crate) type Berth = (EntityId, Option<u32>);
+
+/// Whether the class of a vessel can occupy a dock; a vessel of unknown class can.
+fn dockable(vessel: EntityId, around: &Around) -> bool {
+    around
+        .cargo
+        .class_of(vessel)
+        .and_then(|class| around.catalog.vessel_class(class))
+        .is_none_or(|class| class.dockable)
+}
+
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, FlightError> {
     fact.fields
         .get(name)
@@ -314,7 +347,7 @@ impl Flight {
     }
 
     /// The fact types of the component, which a world with flights must define.
-    pub fn fact_types() -> [TypeRef; 12] {
+    pub fn fact_types() -> [TypeRef; 13] {
         [
             TANK_FILLED,
             REFUEL_COMPLETED,
@@ -328,10 +361,15 @@ impl Flight {
             RESUMPTION_PROGRAMMED,
             FUEL_TRANSFERRED,
             TOW_PROGRAMMED,
+            HOLDING_STARTED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
-            version: VERSION,
+            version: if name == DOCKING_COMPLETED {
+                DOCKING_VERSION
+            } else {
+                VERSION
+            },
         })
     }
 
@@ -350,8 +388,14 @@ impl Flight {
             FLIGHT_EXHAUSTED,
             DOCKING_COMPLETED,
             RENDEZVOUS_COMPLETED,
+            HOLDING_STARTED,
         ]
         .contains(&fact.name.as_str())
+    }
+
+    /// The docking the engine writes now, which names its dock.
+    pub(crate) fn is_current_docking(fact: &TypeRef) -> bool {
+        fact.name == DOCKING_COMPLETED && fact.version == DOCKING_VERSION
     }
 
     /// The only flight fact a genesis admits.
@@ -389,6 +433,9 @@ impl Flight {
         around: &Around,
         tick: u64,
     ) -> Result<(), FlightError> {
+        if Self::is_current_docking(&fact.fact) {
+            return self.check_docking(fact, around);
+        }
         if fact.fact.version != VERSION {
             return Ok(());
         }
@@ -402,6 +449,57 @@ impl Flight {
             FUEL_TRANSFERRED => self.check_transfer(fact, around).map(drop),
             TOW_PROGRAMMED => self.plan_tow(fact, around, tick, "").map(drop),
             _ => Ok(()),
+        }
+    }
+
+    /// Whether a docking respects the docks (AD-T03, AD-T06): one that the engine did not
+    /// write is judged like the engine's, before it is refused for its emitter.
+    fn check_docking(&self, fact: &DeclaredFact, around: &Around) -> Result<(), FlightError> {
+        let vessel = Self::vessel(field(fact, "vessel_id")?, around)?;
+        let station = entity(field(fact, "station")?)
+            .filter(|id| around.entities.known().get(id) == Some(&EntityKind::Place))
+            .ok_or(FlightError::Space(SpaceError::UnknownPlace))?;
+        let dock = u32::try_from(field(fact, "dock")?).map_err(|_| DockError::UnknownDock);
+        around
+            .entities
+            .check_dock(
+                station,
+                Some(dock.map_err(FlightError::Dock)?),
+                dockable(vessel, around),
+            )
+            .map_err(FlightError::Dock)
+    }
+
+    /// The station a vessel leaves: its berth, or the establishment it holds near (AD-T04).
+    fn origin(&self, vessel: EntityId, around: &Around) -> Option<EntityId> {
+        match self.courses.get(&vessel) {
+            None => around.entities.moored_at(vessel),
+            Some(Course::Holding { station, .. }) => Some(*station),
+            Some(_) => None,
+        }
+    }
+
+    /// A dock frees at `station`: the dockable vessel holding there longest, the smallest
+    /// identifier first, is to dock at the same tick (AD-T05).
+    fn call_holder(&mut self, station: EntityId, cause: &str, tick: u64, around: &Around) {
+        let longest = self
+            .courses
+            .iter()
+            .filter(|(vessel, course)| {
+                matches!(course, Course::Holding { station: near, cause: None } if *near == station)
+                    && dockable(**vessel, around)
+            })
+            .map(|(vessel, _)| (self.since.get(vessel).copied().unwrap_or(0), *vessel))
+            .min();
+        if let Some((_, vessel)) = longest {
+            self.courses.insert(
+                vessel,
+                Course::Holding {
+                    station,
+                    cause: Some(cause.to_string()),
+                },
+            );
+            self.due.insert((tick, vessel));
         }
     }
 
@@ -532,14 +630,8 @@ impl Flight {
             return Err(FlightError::UnknownReason);
         }
         let berth = match self.courses.get(&vessel) {
-            None => Some(
-                around
-                    .entities
-                    .moored_at(vessel)
-                    .ok_or(FlightError::NotMoored)?,
-            ),
             Some(Course::Adrift(_)) => None,
-            Some(_) => return Err(FlightError::NotMoored),
+            _ => Some(self.origin(vessel, around).ok_or(FlightError::NotMoored)?),
         };
         let acceleration = field(fact, "acceleration")?;
         let burn = self.burn(vessel, acceleration, around)?;
@@ -620,10 +712,7 @@ impl Flight {
         if around.catalog.ledger_direction(BURN_REASON) != Some(LedgerDirection::Destruction) {
             return Err(FlightError::UnknownReason);
         }
-        let origin = around
-            .entities
-            .moored_at(vessel)
-            .ok_or(FlightError::NotMoored)?;
+        let origin = self.origin(vessel, around).ok_or(FlightError::NotMoored)?;
         let target = Self::vessel(field(fact, "target")?, around)?;
         let Some(Course::Adrift(drift)) = self.courses.get(&target) else {
             return Err(FlightError::TargetNotAdrift);
@@ -830,12 +919,12 @@ impl Flight {
     }
 
     /// Takes into account a recorded fact. Returns the berth it changes: the vessel and where
-    /// it is now moored, `None` when it leaves.
+    /// it is now moored, with its dock, `None` when it leaves.
     pub(crate) fn follow(
         &mut self,
         fact: &Fact,
         around: &Around,
-    ) -> Option<(EntityId, Option<EntityId>)> {
+    ) -> Option<(EntityId, Option<Berth>)> {
         match fact.payload() {
             FactPayload::FlightLimitDefined {
                 max_acceleration, ..
@@ -847,8 +936,19 @@ impl Flight {
                 // A granularity of 1 is never refused.
                 self.ledger = registry.with_unit(UNIT, 1).ok().map(Ledger::new);
             }
-            FactPayload::Declared(declared) if declared.fact.version == VERSION => {
-                return self.follow_flight(fact, declared, around);
+            FactPayload::Declared(declared)
+                if declared.fact.version == VERSION || Self::is_current_docking(&declared.fact) =>
+            {
+                let vessel = field(declared, "vessel_id").ok().and_then(entity);
+                let freed = vessel
+                    .filter(|vessel| !self.courses.contains_key(vessel))
+                    .and_then(|vessel| around.entities.moored_at(vessel));
+                let berth = self.follow_flight(fact, declared, around);
+                // A vessel that leaves its dock frees it.
+                if let (Some(station), Some((_, None))) = (freed, berth) {
+                    self.call_holder(station, fact.id(), fact.tick(), around);
+                }
+                return berth;
             }
             _ => {}
         }
@@ -862,7 +962,7 @@ impl Flight {
         fact: &Fact,
         declared: &DeclaredFact,
         around: &Around,
-    ) -> Option<(EntityId, Option<EntityId>)> {
+    ) -> Option<(EntityId, Option<Berth>)> {
         if !Self::is_flight_type(&declared.fact) {
             return None;
         }
@@ -972,11 +1072,23 @@ impl Flight {
             }
             DOCKING_COMPLETED => {
                 let station = read("station").and_then(entity)?;
+                let dock = read("dock").and_then(|dock| u32::try_from(dock).ok());
                 self.due.retain(|&(_, due)| due != vessel);
                 let docked_ms = i64::try_from(tick).ok()?.checked_mul(TICK_MS)?;
                 self.since.insert(vessel, docked_ms);
                 self.courses.remove(&vessel);
-                return Some((vessel, Some(station)));
+                return Some((vessel, Some((station, dock))));
+            }
+            HOLDING_STARTED => {
+                let station = read("station").and_then(entity)?;
+                self.due.retain(|&(_, due)| due != vessel);
+                let held_ms = i64::try_from(tick).ok()?.checked_mul(TICK_MS)?;
+                self.since.insert(vessel, held_ms);
+                let holding = Course::Holding {
+                    station,
+                    cause: None,
+                };
+                self.courses.insert(vessel, holding);
             }
             _ => {}
         }
@@ -1053,14 +1165,20 @@ impl Flight {
 
     /// The next fact the engine owes a vessel at `tick` or before: how its flight ends, or
     /// its docking. By tick, then by vessel.
-    pub(crate) fn next_due(&self, tick: u64) -> Option<ComponentFact> {
+    pub(crate) fn next_due(&self, tick: u64, around: &Around) -> Option<ComponentFact> {
         let (at, vessel) = self.due.first().copied().filter(|&(at, _)| at <= tick)?;
-        let owed = self.owed(at, vessel);
+        let owed = self.owed(at, vessel, around);
         Some(owed.expect("a programmed flight was computed up to its end"))
     }
 
-    fn owed(&self, tick: u64, vessel: EntityId) -> Result<ComponentFact, FlightError> {
+    fn owed(
+        &self,
+        tick: u64,
+        vessel: EntityId,
+        around: &Around,
+    ) -> Result<ComponentFact, FlightError> {
         let id = integer(vessel);
+        let mut version = VERSION;
         let (name, cause, fields) = match self.courses.get(&vessel) {
             Some(Course::Flying(trip)) if trip.runs_dry => {
                 let (point, velocity) = trip.at(trip.end_ms)?;
@@ -1093,9 +1211,32 @@ impl Flight {
                 ];
                 (FLIGHT_ARRIVED, &trip.cause, fields)
             }
-            Some(Course::Approaching { station, cause, .. }) => {
-                let fields = alloc::vec![("vessel_id", id), ("station", integer(*station))];
-                (DOCKING_COMPLETED, cause, fields)
+            // At the smallest free dock, or near the station (AD-T01 to AD-T03).
+            Some(
+                Course::Approaching { station, cause, .. }
+                | Course::Holding {
+                    station,
+                    cause: Some(cause),
+                },
+            ) => {
+                let mut fields = alloc::vec![("vessel_id", id), ("station", integer(*station))];
+                let free = around.entities.free_dock(*station);
+                match free.filter(|_| dockable(vessel, around)) {
+                    Some(dock) => {
+                        version = DOCKING_VERSION;
+                        fields.push(("dock", i64::from(dock)));
+                        (DOCKING_COMPLETED, cause, fields)
+                    }
+                    None => {
+                        let reason = if dockable(vessel, around) {
+                            NO_FREE_DOCK
+                        } else {
+                            CLASS_NOT_DOCKABLE
+                        };
+                        fields.push(("reason", reason));
+                        (HOLDING_STARTED, cause, fields)
+                    }
+                }
             }
             // Only a flight and an approach are due.
             _ => return Err(FlightError::NotMoored),
@@ -1110,7 +1251,7 @@ impl Flight {
             fact: DeclaredFact {
                 fact: TypeRef {
                     name: name.into(),
-                    version: VERSION,
+                    version,
                 },
                 fields,
             },
@@ -1131,6 +1272,7 @@ impl Flight {
             Some(Course::Approaching { station, .. }) => {
                 VesselState::Approaching { station: *station }
             }
+            Some(Course::Holding { station, .. }) => VesselState::Holding { station: *station },
             Some(Course::Adrift(_)) => VesselState::Adrift,
             Some(Course::Alongside { target, .. }) => VesselState::Alongside { target: *target },
             Some(Course::Towed { tug }) => VesselState::Towed { tug: *tug },
@@ -1235,7 +1377,7 @@ impl Flight {
             Some(Course::Adrift(drift) | Course::Alongside { drift, .. }) => {
                 return drift.at(time_ms);
             }
-            Some(Course::Approaching { station, .. }) => *station,
+            Some(Course::Approaching { station, .. } | Course::Holding { station, .. }) => *station,
             // A vessel in flight or towed was answered above.
             Some(Course::Flying(_) | Course::Towed { .. }) | None => around
                 .entities

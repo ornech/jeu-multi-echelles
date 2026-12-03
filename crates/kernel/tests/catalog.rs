@@ -42,6 +42,7 @@ fn vessel_with(vessel_class: String, systems: Vec<kernel::SystemSpec>) -> FactPa
         categories: common::vessel_class().1,
         modules: Vec::new(),
         reason: common::reason(),
+        dock: None,
     }
 }
 
@@ -73,6 +74,7 @@ fn world_facts() -> Vec<FactPayload> {
             enclosing_place: None,
             name: None,
             reason: common::reason(),
+            docks: None,
         },
         FactPayload::CharacterCreationCompleted {
             character: CHARACTER,
@@ -85,6 +87,7 @@ fn world_facts() -> Vec<FactPayload> {
             enclosing_place: None,
             name: None,
             reason: common::reason(),
+            docks: None,
         },
         vessel_with(common::vessel_class().0, systems()),
         FactPayload::LogbookCreationCompleted {
@@ -295,6 +298,7 @@ fn c10_a_slot_of_an_absent_category_is_refused() {
         module_places: 0,
         plan: common::plan(),
         reason: common::reason(),
+        dockable: None,
     };
     assert_eq!(
         define(&mut k, p),
@@ -331,6 +335,7 @@ fn c10_a_preset_system_of_another_category_is_refused() {
             module_places: 0,
             plan: common::plan(),
             reason: common::reason(),
+            dockable: None,
         },
     )
     .unwrap();
@@ -372,6 +377,7 @@ fn a_preset_citing_an_undefined_onboard_system_is_refused() {
             module_places: 0,
             plan: common::plan(),
             reason: common::reason(),
+            dockable: None,
         },
     )
     .unwrap();

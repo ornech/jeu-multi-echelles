@@ -404,7 +404,8 @@ impl Kernel {
         if !definition.emitters.contains(&emitter)
             || Market::is_component_type(&source.fact)
             || Population::is_component_type(&source.fact)
-            || Flight::is_component_type(&source.fact)
+            || (Flight::is_component_type(&source.fact)
+                && !Flight::is_current_docking(&source.fact))
             || Supply::is_component_type(&source.fact)
             || Rescue::is_component_type(&source.fact)
         {
@@ -412,6 +413,15 @@ impl Kernel {
         }
         if !source.fields.keys().eq(definition.fields.keys()) {
             return Err(SubmitError::FieldsMismatch);
+        }
+        // Only the engine docks a vessel: a docking submitted is judged as the engine would
+        // judge it (one that breaks the docks, AD-T06), then refused.
+        if Flight::is_current_docking(&source.fact) {
+            self.log
+                .state()
+                .check_flight(&source, tick)
+                .map_err(SubmitError::Flight)?;
+            return Err(SubmitError::EmitterNotAllowed);
         }
         let registry = self.catalog().ledger_registry();
         // The line the fact names, if any: enough to judge it.
@@ -513,10 +523,6 @@ impl Kernel {
         &self.log.state().population
     }
 
-    fn flight(&self) -> &Flight {
-        &self.log.state().flight
-    }
-
     pub fn fact_log(&self) -> &FactLog {
         self.log.as_fact_log()
     }
@@ -532,7 +538,7 @@ impl Kernel {
     /// `tick` by the caller, which receives the reactions.
     pub fn snapshot(&mut self, tick: u64) -> Result<KernelSnapshot, RetentionError> {
         if self.market().next_due(tick, self.population()).is_some()
-            || self.flight().next_due(tick).is_some()
+            || self.log.state().flight_due(tick).is_some()
         {
             return Err(RetentionError::DeadlinesPending);
         }
@@ -796,6 +802,12 @@ impl Kernel {
         self.entities().moored_at(vessel)
     }
 
+    /// Dock a moored vessel occupies, when its berth numbers its docks
+    /// (specs/noyau/attente-et-docks.md).
+    pub fn dock_of(&self, vessel: EntityId) -> Option<u32> {
+        self.entities().dock_of(vessel)
+    }
+
     /// Records a fact of the world at `tick`, as the world engine does (no
     /// actor, no intention), then lets the robot of the vessel react to it.
     /// Refused for a type whose `x-emitters` does not list the world engine.
@@ -906,7 +918,7 @@ impl Kernel {
     /// right after its exhaustion.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
         if self.market().next_due(tick, self.population()).is_none()
-            && self.flight().next_due(tick).is_none()
+            && self.log.state().flight_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
             && self.log.state().rescue_due(tick).is_none()
         {
@@ -920,7 +932,7 @@ impl Kernel {
                 continue;
             }
             let station_due = self.market().next_due(tick, self.population());
-            let flight_due = self.flight().next_due(tick);
+            let flight_due = self.log.state().flight_due(tick);
             let others = [&station_due, &flight_due]
                 .into_iter()
                 .flatten()

@@ -78,6 +78,7 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
                 module_places: 1,
                 plan: common::plan(),
                 reason: common::reason(),
+                dockable: None,
             },
             FactPayload::VesselClassPropertyDeclared {
                 vessel_class: vessel_class.clone(),
@@ -111,6 +112,7 @@ fn register_owned(kernel: &mut Kernel, vessel: u64, station: i64) {
                     state: "test_state".to_string(),
                 }],
                 reason: common::reason(),
+                dock: None,
             },
         ],
     );

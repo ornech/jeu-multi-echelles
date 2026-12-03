@@ -25,6 +25,7 @@ fn station(world: &mut KernelWorld, name: &str) -> EntityId {
                 enclosing_place: None,
                 name: Some(name.to_string()),
                 reason: common::reason(),
+                docks: None,
             },
         );
     }
@@ -35,9 +36,14 @@ fn station(world: &mut KernelWorld, name: &str) -> EntityId {
 /// identifier, since the scenarios display nothing.
 #[given("ces corps célestes")]
 fn bodies(world: &mut KernelWorld, step: &Step) {
-    world.ensure_catalog();
     let table = step.table.as_ref().expect("a table of bodies");
-    for row in table.rows.iter().skip(1) {
+    define_bodies(world, &table.rows);
+}
+
+/// The bodies of a table, its header first.
+pub(crate) fn define_bodies(world: &mut KernelWorld, rows: &[Vec<String>]) {
+    world.ensure_catalog();
+    for row in rows.iter().skip(1) {
         let text = |i: usize| Some(row[i].clone()).filter(|cell| !cell.is_empty());
         let number = |i: usize| text(i).map(|cell| cell.parse().expect("a whole number"));
         record(

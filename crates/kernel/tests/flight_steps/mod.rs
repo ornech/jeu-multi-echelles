@@ -12,7 +12,7 @@ use crate::{KernelWorld, QueryResult, common, market_support};
 
 /// The unit, the reasons, the fact types and the limit a flight needs.
 #[given(regex = r"^la limite de vol de (\d+) mm/s²$")]
-fn flight_limit(world: &mut KernelWorld, max_acceleration: i64) {
+pub(crate) fn flight_limit(world: &mut KernelWorld, max_acceleration: i64) {
     for (id, direction) in [
         ("fuel.initial", LedgerDirection::Creation),
         ("fuel.refuel", LedgerDirection::Creation),
@@ -52,7 +52,7 @@ fn flight_limit(world: &mut KernelWorld, max_acceleration: i64) {
 }
 
 #[given(expr = "le réservoir de {string} rempli de {int} kg")]
-fn filled_tank(world: &mut KernelWorld, vessel: String, quantity: i64) {
+pub(crate) fn filled_tank(world: &mut KernelWorld, vessel: String, quantity: i64) {
     let vessel = number(world, &vessel);
     attempt(
         world,
@@ -62,7 +62,7 @@ fn filled_tank(world: &mut KernelWorld, vessel: String, quantity: i64) {
     accepted(world);
 }
 
-fn program(world: &mut KernelWorld, destination: &str, vessel: &str, acceleration: i64) {
+pub(crate) fn program(world: &mut KernelWorld, destination: &str, vessel: &str, acceleration: i64) {
     let fields = [
         ("vessel_id", number(world, vessel)),
         ("destination", number(world, destination)),
@@ -126,7 +126,7 @@ fn loaded_containers(
     }
 }
 
-fn advance(world: &mut KernelWorld, tick: u64) {
+pub(crate) fn advance(world: &mut KernelWorld, tick: u64) {
     world.kernel.advance_to(tick).expect("the time advances");
     world.tick = tick;
     for fact in world.kernel.fact_log().iter() {
@@ -227,7 +227,7 @@ fn docking_recorded(world: &mut KernelWorld, vessel: String, station: String, ti
     assert_eq!((found, fields["station"]), (tick, number(world, &station)));
 }
 
-fn state(world: &mut KernelWorld, vessel: &str) -> VesselState {
+pub(crate) fn state(world: &mut KernelWorld, vessel: &str) -> VesselState {
     let vessel = world.id_of(vessel);
     world.kernel.vessel_state(vessel).expect("a vessel")
 }

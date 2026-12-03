@@ -16,6 +16,7 @@ fn world() -> Kernel {
         enclosing_place: None,
         name: None,
         reason: common::reason(),
+        docks: None,
     };
     k.record_world_fact(2, place).expect("place");
     for c in [ALMA, GABRIEL] {
@@ -139,6 +140,7 @@ fn genesis_admits_the_assignment_and_the_query_writes_nothing() {
         enclosing_place: None,
         name: None,
         reason: common::genesis_reason(),
+        docks: None,
     });
     facts.push(FactPayload::CharacterCreationCompleted {
         character: ALMA,

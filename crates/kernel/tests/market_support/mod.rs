@@ -22,7 +22,7 @@ const TYPES: [&str; 6] = [
     "market.price.assessed",
 ];
 
-fn repository_file(path: &str) -> String {
+pub fn repository_file(path: &str) -> String {
     let full = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .join(path);
@@ -60,23 +60,10 @@ pub fn credit_types() -> Vec<FactTypeDefinition> {
 
 /// The fact types of the flights, which a world with a flight limit or filled tanks adds.
 pub fn flight_types() -> Vec<FactTypeDefinition> {
-    [
-        "vessel.tank.filled",
-        "vessel.refuel.completed",
-        "vessel.destination.programmed",
-        "vessel.flight.arrived",
-        "vessel.flight.exhausted",
-        "vessel.docking.completed",
-        "vessel.engine.cut",
-        "vessel.rendezvous.programmed",
-        "vessel.rendezvous.completed",
-        "vessel.resumption.programmed",
-        "vessel.fuel.transferred",
-        "vessel.tow.programmed",
-    ]
-    .iter()
-    .map(|name| fact_type(name))
-    .collect()
+    kernel::Flight::fact_types()
+        .iter()
+        .map(|fact| versioned_type(&fact.name, fact.version))
+        .collect()
 }
 
 /// The source fact types of the distress calls, which a world with distress natures adds.
@@ -130,7 +117,11 @@ pub const FLIGHT_CONVENTION: [&str; 9] = [
 ];
 
 fn fact_type(name: &str) -> FactTypeDefinition {
-    let schema = repository_file(&format!("schemas/facts/{name}.v1.schema.json"));
+    versioned_type(name, 1)
+}
+
+fn versioned_type(name: &str, version: u32) -> FactTypeDefinition {
+    let schema = repository_file(&format!("schemas/facts/{name}.v{version}.schema.json"));
     rule_loader::load_fact_type(&schema).expect("loadable schema")
 }
 

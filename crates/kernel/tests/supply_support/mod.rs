@@ -116,6 +116,7 @@ fn place(station: i64) -> FactPayload {
         enclosing_place: None,
         name: Some(format!("place {station}")),
         reason: common::reason(),
+        docks: None,
     }
 }
 
@@ -230,6 +231,7 @@ fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
                 module_places,
                 plan: common::plan(),
                 reason: common::reason(),
+                dockable: None,
             },
             FactPayload::VesselClassPropertyDeclared {
                 vessel_class: vessel_class.clone(),
@@ -257,6 +259,7 @@ fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
                 systems,
                 modules,
                 reason: common::reason(),
+                dock: None,
             },
         ],
     );

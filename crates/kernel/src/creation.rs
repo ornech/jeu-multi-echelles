@@ -75,7 +75,33 @@ pub enum CreationError {
     InitialAffiliationExists,
     /// The initial profession is empty.
     EmptyProfession,
+    /// The dock of a place or of a moored vessel is refused.
+    Dock(DockError),
     Log(FactLogError),
+}
+
+/// Why a dock count, a dock or a docking is refused (specs/noyau/attente-et-docks.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DockError {
+    /// The dock is occupied by another vessel (AD-T06).
+    DockOccupied,
+    /// The number exceeds the docks of the place, or a counted place gets no number.
+    UnknownDock,
+    /// The class of the vessel cannot occupy a dock (AD-T03).
+    ClassNotDockable,
+    /// An establishment has at least one dock.
+    NoDock,
+}
+
+impl DockError {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::DockOccupied => "docking.dock_occupied",
+            Self::UnknownDock => "docking.unknown_dock",
+            Self::ClassNotDockable => "docking.class_not_dockable",
+            Self::NoDock => "docking.no_dock",
+        }
+    }
 }
 
 type Known = BTreeMap<EntityId, EntityKind>;
@@ -96,6 +122,18 @@ pub(crate) struct Entities {
     /// Proper noun of a character or a vessel.
     #[serde(serialize_with = "as_pairs")]
     names: BTreeMap<EntityId, String>,
+    /// Number of docks of the places whose docks are counted.
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    docks: BTreeMap<EntityId, u32>,
+    /// Dock occupied by each moored vessel that has a numbered one.
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    dock_numbers: BTreeMap<EntityId, u32>,
     /// Berth of the vessels that have not left it.
     #[serde(serialize_with = "as_pairs")]
     berths: BTreeMap<EntityId, EntityId>,
@@ -146,8 +184,13 @@ impl Entities {
     /// Takes into account the fact recorded at `position`.
     pub(crate) fn apply(&mut self, position: usize, payload: &FactPayload) {
         match payload {
-            FactPayload::PlaceCreationCompleted { place, name, .. } => {
+            FactPayload::PlaceCreationCompleted {
+                place, name, docks, ..
+            } => {
                 self.known.insert(*place, EntityKind::Place);
+                if let Some(docks) = docks {
+                    self.docks.entry(*place).or_insert(*docks);
+                }
                 if let Some(name) = name {
                     self.place_names
                         .entry(*place)
@@ -169,6 +212,7 @@ impl Entities {
                 name,
                 place,
                 moored_at,
+                dock,
                 systems,
                 ..
             } => {
@@ -184,12 +228,12 @@ impl Entities {
                 self.place_names
                     .entry(*place)
                     .or_insert_with(|| name.clone());
-                self.berths.insert(*vessel, *moored_at);
+                self.set_berth(*vessel, Some((*moored_at, *dock)));
                 self.constituted.insert(*place);
                 self.vessel_places.entry(*vessel).or_insert(*place);
             }
             FactPayload::VesselDepartureOccurred { vessel, .. } => {
-                self.berths.remove(vessel);
+                self.set_berth(*vessel, None);
             }
             FactPayload::LogbookCreationCompleted {
                 logbook,
@@ -320,12 +364,71 @@ impl Entities {
             .map(|(vessel, _)| *vessel)
     }
 
-    /// Moves a vessel: to the berth of a station, or away from any.
-    pub(crate) fn set_berth(&mut self, vessel: EntityId, berth: Option<EntityId>) {
+    /// Moves a vessel: to the berth of a station, at a numbered dock or not, or away from
+    /// any.
+    pub(crate) fn set_berth(&mut self, vessel: EntityId, berth: Option<(EntityId, Option<u32>)>) {
+        self.dock_numbers.remove(&vessel);
         match berth {
-            Some(station) => self.berths.insert(vessel, station),
-            None => self.berths.remove(&vessel),
+            Some((station, dock)) => {
+                self.berths.insert(vessel, station);
+                if let Some(dock) = dock {
+                    self.dock_numbers.insert(vessel, dock);
+                }
+            }
+            None => {
+                self.berths.remove(&vessel);
+            }
+        }
+    }
+
+    /// Number of docks of a place, when they are counted.
+    pub(crate) fn docks_of(&self, place: EntityId) -> Option<u32> {
+        self.docks.get(&place).copied()
+    }
+
+    /// Dock a moored vessel occupies, when it is numbered.
+    pub(crate) fn dock_of(&self, vessel: EntityId) -> Option<u32> {
+        self.dock_numbers.get(&vessel).copied()
+    }
+
+    /// Whether a vessel at `station` occupies `dock`.
+    fn occupied(&self, station: EntityId, dock: u32) -> bool {
+        self.dock_numbers
+            .iter()
+            .any(|(vessel, number)| *number == dock && self.moored_at(*vessel) == Some(station))
+    }
+
+    /// The smallest dock free at `station`: within its count, or with no bound when its
+    /// docks are not counted (AD-T01).
+    pub(crate) fn free_dock(&self, station: EntityId) -> Option<u32> {
+        let last = self.docks_of(station).unwrap_or(u32::MAX);
+        (1..=last).find(|dock| !self.occupied(station, *dock))
+    }
+
+    /// Whether a vessel of a class that can dock or not may occupy `dock` at `station`
+    /// (AD-T03, AD-T06). A place whose docks are not counted admits a vessel without a number.
+    pub(crate) fn check_dock(
+        &self,
+        station: EntityId,
+        dock: Option<u32>,
+        dockable: bool,
+    ) -> Result<(), DockError> {
+        if !dockable {
+            return Err(DockError::ClassNotDockable);
+        }
+        let Some(dock) = dock else {
+            return match self.docks_of(station) {
+                Some(_) => Err(DockError::UnknownDock),
+                None => Ok(()),
+            };
         };
+        if dock == 0 || self.docks_of(station).is_some_and(|count| dock > count) {
+            return Err(DockError::UnknownDock);
+        }
+        if self.occupied(station, dock) {
+            return Err(DockError::DockOccupied);
+        }
+        Ok(())
     }
 
     /// Logbook whose original is placed in `vessel` (PLACER_ORIGINAL).
@@ -437,9 +540,13 @@ pub(crate) fn validate(
             enclosing_place,
             name: _,
             reason,
+            docks,
         } => {
             check_reason(catalog, reason)?;
             fresh(known, *place)?;
+            if *docks == Some(0) {
+                return Err(CreationError::Dock(DockError::NoDock));
+            }
             if let Some(outer) = enclosing_place {
                 require(known, *outer, EntityKind::Place, "enclosing_place")?;
             }
@@ -461,6 +568,7 @@ pub(crate) fn validate(
             vessel_class,
             place,
             moored_at,
+            dock,
             categories,
             systems,
             modules,
@@ -484,6 +592,11 @@ pub(crate) fn validate(
             let class = catalog
                 .vessel_class(vessel_class)
                 .ok_or(CreationError::UnknownVesselClass)?;
+            // Where a vessel created during play is born is not specified: only the docks are
+            // checked here (AD-T06), not its class.
+            entities
+                .check_dock(*moored_at, *dock, true)
+                .map_err(CreationError::Dock)?;
             // Identifiers of the new entities: all distinct, none used.
             let mut ids = BTreeSet::new();
             let mut all = alloc::vec![*vessel];

@@ -8,6 +8,7 @@ mod cargo_steps;
 mod common;
 mod credit_steps;
 mod distress_steps;
+mod dock_steps;
 mod flight_steps;
 mod market_steps;
 mod market_support;
@@ -74,6 +75,8 @@ struct KernelWorld {
     presets: preset_steps::Presets,
     /// Distress call steps.
     distress: distress_steps::Distress,
+    /// Dock and holding steps.
+    docks: dock_steps::Docks,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -120,6 +123,7 @@ impl Default for KernelWorld {
             cargo: cargo_steps::Cargo::default(),
             presets: preset_steps::Presets::default(),
             distress: distress_steps::Distress::default(),
+            docks: dock_steps::Docks::default(),
         }
     }
 }
@@ -211,6 +215,7 @@ fn vessel_with_captain_and_robot(
             enclosing_place: None,
             name: Some("B1".to_string()),
             reason: reason(),
+            docks: None,
         },
         FactPayload::CharacterCreationCompleted {
             character,
@@ -223,6 +228,7 @@ fn vessel_with_captain_and_robot(
             enclosing_place: None,
             name: None,
             reason: reason(),
+            docks: None,
         },
         FactPayload::VesselRegistrationCompleted {
             vessel: vessel_id,
@@ -237,6 +243,7 @@ fn vessel_with_captain_and_robot(
             categories: common::vessel_class().1,
             modules: Vec::new(),
             reason: reason(),
+            dock: None,
         },
         FactPayload::LogbookCreationCompleted {
             logbook,
@@ -280,6 +287,7 @@ impl KernelWorld {
                 enclosing_place: None,
                 name: Some("B1".to_string()),
                 reason: common::reason(),
+                docks: None,
             });
         }
         base
@@ -316,6 +324,7 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
         enclosing_place: None,
         name: None,
         reason: common::reason(),
+        docks: None,
     });
     world.record(FactPayload::VesselRegistrationCompleted {
         vessel: vessel_id,
@@ -330,6 +339,7 @@ fn registered_vessel(world: &mut KernelWorld, vessel: String) {
         categories: common::vessel_class().1,
         modules: Vec::new(),
         reason: common::reason(),
+        dock: None,
     });
 }
 
@@ -442,6 +452,7 @@ fn place_fact_is_recorded(world: &mut KernelWorld, fact_type: String, place: Str
                 enclosing_place: None,
                 name: None,
                 reason: common::reason(),
+                docks: None,
             },
         )
         .expect("the world fact must be recorded");
@@ -1081,7 +1092,8 @@ fn still_broken_without_parts(world: &mut KernelWorld) {
 }
 
 /// Names of the features whose world starts at tick 0.
-const FROM_TIME_ZERO: [&str; 6] = [
+const FROM_TIME_ZERO: [&str; 7] = [
+    "Attente près d'un établissement et docks comptés",
     "Appels de détresse",
     "Dépannage",
     "Rendez-vous",

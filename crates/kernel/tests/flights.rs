@@ -406,6 +406,8 @@ fn check_fleet(kernel: &Kernel, tick: u64) -> Tally {
             VesselState::Approaching { .. } => panic!("vessel {vessel} left approaching"),
             VesselState::Alongside { .. } => panic!("vessel {vessel} joined without rendezvous"),
             VesselState::Towed { .. } => panic!("vessel {vessel} towed without rendezvous"),
+            // Its stations do not count their docks.
+            VesselState::Holding { .. } => panic!("vessel {vessel} holds without a dock count"),
         }
     }
     tally
@@ -781,17 +783,23 @@ fn fl_t09_each_refused_programming_or_query_changes_nothing() {
 #[test]
 fn flight_facts_come_from_the_engine_or_a_source_only() {
     let mut kernel = world();
-    for name in [
-        "vessel.flight.arrived",
-        "vessel.flight.exhausted",
-        "vessel.docking.completed",
+    let docking = [("vessel_id", 5), ("station", P1), ("dock", 1)];
+    for (name, version, fields) in [
+        ("vessel.flight.arrived", 1, &[][..]),
+        ("vessel.flight.exhausted", 1, &[][..]),
+        // A docking that respects the docks is refused too (specs/noyau/attente-et-docks.md).
+        ("vessel.docking.completed", 2, &docking[..]),
     ] {
         let log = kernel.fact_log().clone();
         let fact = TypeRef {
             name: name.to_string(),
-            version: 1,
+            version,
         };
-        let refused = kernel.inject_source_fact(0, Emitter::WorldEngine, fact, BTreeMap::new());
+        let fields = fields
+            .iter()
+            .map(|(name, value)| (name.to_string(), *value))
+            .collect();
+        let refused = kernel.inject_source_fact(0, Emitter::WorldEngine, fact, fields);
         assert_eq!(refused.map(drop), Err(SubmitError::EmitterNotAllowed));
         assert_eq!(kernel.fact_log(), &log);
     }

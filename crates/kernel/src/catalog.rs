@@ -124,6 +124,15 @@ pub(crate) struct VesselClass {
     pub slots: Vec<SystemSlot>,
     pub module_places: u32,
     pub plan: DeckPlan,
+    /// Whether its vessels can occupy a dock (specs/noyau/attente-et-docks.md).
+    #[serde(skip_serializing_if = "is_dockable")]
+    pub dockable: bool,
+}
+
+/// A class can dock unless its definition says otherwise: such a class is serialised as before
+/// the docks were counted.
+fn is_dockable(dockable: &bool) -> bool {
+    *dockable
 }
 
 impl VesselClass {
@@ -292,6 +301,7 @@ impl Catalog {
                 slots,
                 module_places,
                 plan,
+                dockable,
                 ..
             } => {
                 self.vessel_classes.insert(
@@ -302,6 +312,7 @@ impl Catalog {
                         slots: slots.clone(),
                         module_places: *module_places,
                         plan: plan.clone(),
+                        dockable: dockable.unwrap_or(true),
                     },
                 );
             }

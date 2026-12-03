@@ -347,7 +347,10 @@ impl Rescue {
                     self.responses.insert(*nature, answer);
                 }
             }
-            FactPayload::Declared(declared) if declared.fact.version == VERSION => {
+            FactPayload::Declared(declared)
+                if declared.fact.version == VERSION
+                    || Flight::is_current_docking(&declared.fact) =>
+            {
                 self.follow_declared(fact, declared, around);
                 self.close(around);
                 self.look(fact, around);

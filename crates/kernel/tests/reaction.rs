@@ -51,6 +51,7 @@ fn add_vessel(
             enclosing_place: None,
             name: None,
             reason: reason(),
+            docks: None,
         },
         FactPayload::VesselRegistrationCompleted {
             vessel,
@@ -65,6 +66,7 @@ fn add_vessel(
             categories: common::vessel_class().1,
             modules: Vec::new(),
             reason: reason(),
+            dock: None,
         },
         FactPayload::LogbookCreationCompleted {
             logbook: EntityId(logbook),
@@ -105,6 +107,7 @@ fn kernel_with_robot() -> Kernel {
                 enclosing_place: None,
                 name: None,
                 reason: common::reason(),
+                docks: None,
             },
         )
         .unwrap();

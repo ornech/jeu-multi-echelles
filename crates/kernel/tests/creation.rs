@@ -29,6 +29,7 @@ fn place() -> FactPayload {
         enclosing_place: None,
         name: None,
         reason: common::reason(),
+        docks: None,
     }
 }
 
@@ -69,6 +70,7 @@ fn vessel_with(owner: Owner, moored_at: EntityId, systems: Vec<SystemSpec>) -> F
         categories: common::vessel_class().1,
         modules: Vec::new(),
         reason: common::reason(),
+        dock: None,
     }
 }
 
@@ -78,6 +80,7 @@ fn vessel_place() -> FactPayload {
         enclosing_place: None,
         name: None,
         reason: common::reason(),
+        docks: None,
     }
 }
 
@@ -268,6 +271,7 @@ fn mcd26_place_inside_unknown_place_is_rejected() {
         enclosing_place: Some(UNKNOWN),
         name: None,
         reason: common::reason(),
+        docks: None,
     };
     assert_rejected(&mut k, p);
 }
@@ -332,6 +336,7 @@ fn mcd26_unknown_reason_or_interface_type_is_rejected() {
         enclosing_place: None,
         name: None,
         reason: "not_in_registry".into(),
+        docks: None,
     };
     assert_rejected(&mut k, p);
     let mut k = full_world();
@@ -1036,6 +1041,7 @@ fn other_vessel_citing(place: EntityId) -> FactPayload {
             systems,
             modules,
             reason,
+            dock: None,
         },
         _ => unreachable!(),
     }
@@ -1112,6 +1118,7 @@ fn a_place_constituted_by_no_vessel_stays_an_ordinary_place() {
             enclosing_place: Some(VESSEL_PLACE),
             name: None,
             reason: common::reason(),
+            docks: None,
         },
     )
     .unwrap();

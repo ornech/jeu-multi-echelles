@@ -133,6 +133,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &[
             "contenir_lieu",
             "nom",
+            "nombre_de_docks",
             "organisation_au_pouvoir",
             "se_rattacher",
         ],
@@ -173,6 +174,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "largeur",
             "hauteur",
             "places_de_module",
+            "amarrable",
         ],
     ),
     (
@@ -301,6 +303,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "posseder_par_personnage",
             "posseder_par_organisation",
             "amarrer",
+            "amarrer_numero_de_dock",
             "constituer_lieu",
             "etre_de_classe",
             "identite_permanente",

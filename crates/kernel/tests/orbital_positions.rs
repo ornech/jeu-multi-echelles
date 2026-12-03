@@ -76,6 +76,7 @@ fn place(id: EntityId) -> FactPayload {
         enclosing_place: None,
         name: Some(format!("place {}", id.0)),
         reason: common::reason(),
+        docks: None,
     }
 }
 

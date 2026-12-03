@@ -8,7 +8,7 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
   Q-E1 : l'intention d'embarquer n'est pas encore spécifiée (2026-12-02-commandement-equipage-embarquement.md, section 2).
   Validé par JF le 2026-12-03 : ne se modifie plus sans son accord.
 
-  @wip @simplification
+  @simplification
   Règle: À l'arrivée, un vaisseau amarrable prend le plus petit dock libre (AD-T01, AD-T06)
 
     Exemple: un dock libre
@@ -25,7 +25,7 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
       Quand l'amarrage de "Aube" à "P1" au dock 1 est soumis
       Alors l'amarrage est rejeté avec le motif "docking.dock_occupied"
 
-  @wip @simplification
+  @simplification
   Règle: Sans dock libre, le vaisseau attend près de l'établissement (AD-T02)
 
     Exemple: tous les docks occupés
@@ -42,7 +42,7 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
       Quand l'amarrage de "Aube" à "P1" au dock 3 est soumis
       Alors l'amarrage est rejeté avec le motif "docking.unknown_dock"
 
-  @wip @simplification
+  @simplification
   Règle: Une classe non amarrable attend toujours (AD-T03)
 
     Exemple: un Copernic devant une station aux docks libres
@@ -75,7 +75,7 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
       Alors la programmation est refusée avec le motif "flight_bad_acceleration"
       Et "Aube" est en attente près de "P1"
 
-  @wip @simplification
+  @simplification
   Règle: Un dock libéré revient au plus ancien vaisseau amarrable en attente (AD-T05)
 
     Exemple: le plus ancien s'amarre

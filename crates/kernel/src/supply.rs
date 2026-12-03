@@ -594,7 +594,7 @@ impl Supply {
         // What was owed at an earlier tick and wrote nothing is over.
         self.expire(fact.tick());
         if let FactPayload::Declared(declared) = fact.payload()
-            && declared.fact.version == VERSION
+            && (declared.fact.version == VERSION || Flight::is_current_docking(&declared.fact))
         {
             self.follow_declared(fact, declared, around);
         }
