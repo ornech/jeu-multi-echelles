@@ -9,7 +9,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Validé par JF le 2026-12-03 (« je valide les scénarios de la genèse ») : ne se modifie plus sans son accord.
 
-  @wip
   Règle: La genèse est reproductible et vérifiable (GE-T01, GE-T08)
 
     Exemple: mêmes fichiers, même racine, même empreinte
@@ -28,7 +27,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand l'état zéro est vérifié avec les mêmes fichiers et la même racine
       Alors la vérification est refusée avec le motif "genesis.zero_state_mismatch"
 
-  @wip
   Règle: La genèse n'inscrit aucun fait de création d'objet du monde (GE-T02)
 
     Exemple: le FactLog après la genèse
@@ -79,7 +77,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors la genèse est refusée avec le motif "genesis.unknown_state"
 
-  @wip
   Règle: Chaque vaisseau a une classe, une immatriculation et une position (GE-T04)
 
     Exemple: vaisseaux de l'état zéro
@@ -102,7 +99,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors la genèse est refusée avec le motif "genesis.dock_capacity_exceeded"
 
-  @wip
   Règle: Les classes sont tirées selon la masse de coque, dans les limites de l'équipage et du plafond (2026-12-03-lieux-et-classes-du-depart.md, points 6 à 8)
 
     Exemple: classes compatibles et plafond respecté
@@ -117,7 +113,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors la genèse est refusée avec le motif "genesis.crew_insufficient"
 
-  @wip
   Règle: Les équipages sont des personnages à bord de leur vaisseau (GE-T05)
 
     Exemple: équipages de l'état zéro
@@ -139,7 +134,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors la genèse est refusée avec le motif "genesis.unusable_names"
 
-  @wip
   Règle: Les attitudes et les règles d'engagement de départ sont posées sans conflit ouvert (specs/noyau/etats-marines-et-attitudes-de-depart.md)
 
     Exemple: attitudes asymétriques
@@ -164,7 +158,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors la genèse est refusée avec le motif "genesis.posture_exceeds_attitude"
 
-  @wip
   Règle: Un import refusé laisse le noyau vide (GE-T06)
 
     Exemple: refus sans monde partiel
@@ -174,7 +167,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Et le noyau ne contient aucun objet du monde
       Et le FactLog est vide
 
-  @wip
   Règle: Après la genèse, un objet de l'état zéro évolue par des faits comme un objet créé par un fait (GE-T07)
 
     Exemple: un vaisseau à quai de l'état zéro part

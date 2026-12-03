@@ -94,7 +94,7 @@ Le chemin actuel du monde de référence (tables → faits de création → `Ker
 | GE-T08 | L'audit réimporte l'état zéro et retrouve l'empreinte ; des fichiers modifiés donnent un refus explicite. |
 | GE-T09 | `starting_world` ne produit que des lignes de tables ; tout fait que `world` remet au noyau a son schéma dans `schemas/facts/` (garde du 2026-12-03). |
 
-Les scénarios, validés par JF le 2026-12-03, sont dans `crates/kernel/tests/features/genese_du_monde.feature` ; ils remplacent `monde_de_depart.feature` (non validé) et `affectation_initiale_pnj.feature` (validé par JF le 2026-12-02, retiré avec son accord le 2026-12-03). `creation_sans_amarrage.feature` est retiré avec l'accord de JF (`2026-12-03-attente-et-docks.md`).
+Les scénarios, validés par JF le 2026-12-03, sont dans `crates/kernel/tests/features/genese_du_monde.feature` ; ils remplacent `monde_de_depart.feature` (non validé) et `affectation_initiale_pnj.feature` (validé par JF le 2026-12-02, retiré avec son accord le 2026-12-03). `creation_sans_amarrage.feature` est retiré avec l'accord de JF (`2026-12-03-attente-et-docks.md`). Le noyau seul ne développe pas le monde de départ : ces scénarios sont exécutés par le harnais du paquet `world` (`cargo test -p world --test acceptance`, mêmes conventions pour `@wip`), et le harnais du noyau les écarte.
 
 ## 8. Questions à JF
 

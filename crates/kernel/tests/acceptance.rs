@@ -24,6 +24,7 @@ mod supply_steps;
 
 use std::collections::BTreeMap;
 
+use cucumber::tag::Ext as _;
 use cucumber::{World as _, given, then, when};
 use kernel::{
     Claim, ClaimParams, ClaimValue, EntityId, EntryContent, FactPayload, Intent, IntentBody,
@@ -1102,14 +1103,22 @@ const FROM_TIME_ZERO: [&str; 7] = [
     "Vol et carburant",
 ];
 
+/// Features run by another harness: the genesis needs `starting_world` and `world`, whose
+/// acceptance harness runs it (crates/world/tests/acceptance.rs).
+const OTHER_HARNESSES: [&str; 1] = ["genese_du_monde.feature"];
+
 /// Without `--tags`, the `@wip` rules are excluded so that `cargo test` is green;
 /// `-- --tags '@wip'` measures the progress (docs/decisions/2026-11-22-workflow-gherkin.md, section 1).
 #[tokio::main]
 async fn main() {
     let mut cli = cucumber::cli::Opts::<_, _, _, cucumber::cli::Empty>::parsed();
-    if cli.tags_filter.is_none() && cli.re_filter.is_none() {
-        cli.tags_filter = Some("not @wip".parse().expect("valid tag expression"));
-    }
+    // The tag filter is applied here, with the files run by other harnesses left out: a
+    // filter given to cucumber would replace the one below.
+    let tags = cli.tags_filter.take().or_else(|| {
+        cli.re_filter
+            .is_none()
+            .then(|| "not @wip".parse().expect("valid tag expression"))
+    });
     KernelWorld::cucumber()
         // The flight, rendezvous, supply and distress examples count the world time from 0:
         // their first fact is at tick 0.
@@ -1121,6 +1130,22 @@ async fn main() {
         })
         .fail_on_skipped()
         .with_cli(cli)
-        .run_and_exit("tests/features")
+        .filter_run_and_exit("tests/features", move |feature, rule, scenario| {
+            let elsewhere = feature
+                .path
+                .as_ref()
+                .and_then(|p| p.file_name())
+                .is_some_and(|name| OTHER_HARNESSES.iter().any(|other| name == *other));
+            !elsewhere
+                && tags.as_ref().is_none_or(|tags| {
+                    tags.eval(
+                        feature
+                            .tags
+                            .iter()
+                            .chain(rule.iter().flat_map(|r| &r.tags))
+                            .chain(scenario.tags.iter()),
+                    )
+                })
+        })
         .await;
 }

@@ -14,6 +14,15 @@ serde_json = "1.0.154"
 kernel = { path = "../kernel", features = ["test-support"] }
 # Develops the starting world whose zero state the tests import.
 starting_world = { path = "../starting_world" }
+# Runs the scenarios of the genesis (crates/kernel/tests/features/genese_du_monde.feature).
+cucumber = "0.23.0"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }
+# Reads the starting-world files the scenarios change.
+toml = { version = "=1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+
+[[test]]
+name = "acceptance"
+harness = false
 
 [lints]
 workspace = true
