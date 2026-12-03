@@ -61,4 +61,4 @@ Le chargeur actuel contrôle les profils de métiers, les listes de noms et la p
 - Passage du lieu agrégé à une position détaillée : le siège d'une organisation ne détermine pas les positions individuelles réelles.
 - Classes et équipements des vaisseaux, puis répartition des équipages à bord, notamment pour les quatre marines.
 - Conservation des effectifs au passage entre représentation individuelle et agrégée, et mode de simulation des personnages éloignés.
-- Scénarios exécutables : `crates/kernel/tests/features/affectation_initiale_pnj.feature` a été validé par JF le 2026-12-02 ; il reste à implémenter sans modifier les scénarios validés.
+- Scénarios exécutables : `affectation_initiale_pnj.feature`, validé par JF le 2026-12-02, est retiré avec son accord le 2026-12-03 : seuls les équipages sont des personnages au premier palier (`docs/decisions/2026-12-03-etat-zero-du-monde.md`) ; ses cas utiles sont repris dans `crates/kernel/tests/features/genese_du_monde.feature`.

@@ -58,7 +58,7 @@ Du 2026-12-02 au 2026-12-03, le monde de départ (`data/monde-depart/`, crate `s
 - les vaisseaux du monde de départ n'ont pas de classe ; les personnages ne sont pas créés ;
 - `docs/decisions/2026-12-03-etat-initial-et-equipages.md` (proposée) remet en cause la création par faits pendant la mise en œuvre de l'immatriculation v2.
 
-**Gel** : la crate `starting_world` et ses scénarios (`monde_de_depart.feature`, `affectation_initiale_pnj.feature`, tous en `@wip` ; `creation_sans_amarrage.feature` est retiré le 2026-12-03 par `docs/decisions/2026-12-03-attente-et-docks.md`) étaient **acquis mais gelés** jusqu'à la validation de la spécification de la genèse ; gel levé le 2026-12-03 par cette validation. Les deux scénarios restent `@wip` et seront réécrits sur les garanties GE-T01 à GE-T09.
+**Gel** : la crate `starting_world` et ses scénarios (`monde_de_depart.feature` et `affectation_initiale_pnj.feature`, remplacés le 2026-12-03 par `genese_du_monde.feature`, à valider par JF ; `creation_sans_amarrage.feature` est retiré le 2026-12-03 par `docs/decisions/2026-12-03-attente-et-docks.md`) étaient **acquis mais gelés** jusqu'à la validation de la spécification de la genèse ; gel levé le 2026-12-03 par cette validation. Les deux scénarios restent `@wip` et seront réécrits sur les garanties GE-T01 à GE-T09.
 
 Choix de JF du 2026-12-03 : état zéro du monde importé sans fait de création, import par `crates/world`, équipages seuls individualisés au premier palier, monde de départ remplaçant progressivement le monde de référence, préhistoire par graines seulement quand la création du monde fonctionne (`docs/decisions/2026-12-03-etat-zero-du-monde.md`, acceptée, points 7 et 8 confirmés le 2026-12-03) ; mise en place des quatre garde-fous de l'étape 6.
 

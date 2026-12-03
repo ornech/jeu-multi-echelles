@@ -19,7 +19,6 @@ mod rendezvous_steps;
 mod rescue_steps;
 mod resumption_steps;
 mod rules;
-mod start_steps;
 mod supply_steps;
 
 use std::collections::BTreeMap;
@@ -75,8 +74,6 @@ struct KernelWorld {
     presets: preset_steps::Presets,
     /// Distress call steps.
     distress: distress_steps::Distress,
-    /// Starting-world loader steps.
-    start: start_steps::Start,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -123,7 +120,6 @@ impl Default for KernelWorld {
             cargo: cargo_steps::Cargo::default(),
             presets: preset_steps::Presets::default(),
             distress: distress_steps::Distress::default(),
-            start: start_steps::Start::default(),
         }
     }
 }

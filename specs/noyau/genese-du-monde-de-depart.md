@@ -48,7 +48,7 @@ Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
 
 **Vaisseaux.** Chaque vaisseau reçoit :
 - une **classe** et son **préréglage** du catalogue, par le tirage selon la masse de coque validé le 2026-12-02 (`classes-du-monde-de-depart.md`), au hasard à compteur, avec les paramètres de `2026-12-03-lieux-et-classes-du-depart.md` (rang, Copernic à 2 400 t, plafond Copernic et Terechkova) ;
-- ses systèmes et modules, ceux du préréglage ;
+- ses systèmes et modules, ceux du préréglage, et son réservoir plein (`2026-12-03-lieux-et-classes-du-depart.md`, point 12) ;
 - une **immatriculation unique** servant de nom initial, préfixée par l'organisation propriétaire (décision du 2026-12-02, point 2) ;
 - une **position** : à quai sur un dock libre de l'établissement de son propriétaire, dans la limite des 117 docks occupés au départ, ou **en attente près de cet établissement** ; une classe non amarrable est toujours en attente (`2026-12-03-attente-et-docks.md`). Son lieu intérieur reste distinct.
 
@@ -87,14 +87,14 @@ Le chemin actuel du monde de référence (tables → faits de création → `Ker
 | GE-T01 | Les mêmes fichiers et la même racine donnent le même état zéro, donc la même empreinte au point de contrôle du tick 0. |
 | GE-T02 | Le FactLog après la genèse contient les faits de définition du catalogue puis un seul `region.checkpointed`, et aucun fait de création d'objet du monde de départ. |
 | GE-T03 | L'état zéro contient 8 États, 4 marines, 2 339 organisations engendrées, les vaisseaux annoncés et 300 000 habitants (personnages et effectifs agrégés), sans double compte. |
-| GE-T04 | Chaque vaisseau a une classe et un préréglage du catalogue, une immatriculation unique ; 117 sont à quai, au plus un par dock, les autres en attente près de l'établissement de leur propriétaire. |
+| GE-T04 | Chaque vaisseau a une classe et un préréglage du catalogue, une immatriculation unique et son réservoir plein ; 117 sont à quai, au plus un par dock, les autres en attente près de l'établissement de leur propriétaire. |
 | GE-T05 | Chaque vaisseau a un équipage entre le minimum et le maximum de sa classe, 25 000 au total ; un équipage indépendant a six membres ; chaque personnage a un métier du profil de son organisation, un nom sans chiffre, et est à bord de son vaisseau. |
 | GE-T06 | Un contrôle violé (section 5) refuse tout l'import avec son motif ; le noyau reste vide. |
 | GE-T07 | Après la genèse, un fait ordinaire (par exemple un départ de vaisseau) s'applique à un objet de l'état zéro comme à un objet créé par un fait. |
 | GE-T08 | L'audit réimporte l'état zéro et retrouve l'empreinte ; des fichiers modifiés donnent un refus explicite. |
 | GE-T09 | `starting_world` ne produit que des lignes de tables ; tout fait que `world` remet au noyau a son schéma dans `schemas/facts/` (garde du 2026-12-03). |
 
-Les scénarios de `monde_de_depart.feature` et `affectation_initiale_pnj.feature` (non validés) seront réécrits sur ces garanties. `creation_sans_amarrage.feature` est retiré avec l'accord de JF (`2026-12-03-attente-et-docks.md`).
+Les scénarios sont dans `crates/kernel/tests/features/genese_du_monde.feature` ; ils remplacent `monde_de_depart.feature` (non validé) et `affectation_initiale_pnj.feature` (validé par JF le 2026-12-02, retiré avec son accord le 2026-12-03). `creation_sans_amarrage.feature` est retiré avec l'accord de JF (`2026-12-03-attente-et-docks.md`).
 
 ## 8. Questions à JF
 

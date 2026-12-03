@@ -1,7 +1,7 @@
 # Décision : lieux, équipages et classes du monde de départ
 
 - **Date** : 2026-12-03
-- **Statut** : acceptée (JF, 2026-12-03, réponses aux questions fermées Q1a à Q1e, Q2a à Q2c, Q6, Q7 et répartition des habitats)
+- **Statut** : acceptée (JF, 2026-12-03, réponses aux questions fermées Q1a à Q1e, Q2a à Q2c, Q6, Q7, répartition des habitats et carburant)
 - **Modifie** : `2026-12-03-etat-zero-du-monde.md` (point 5 : l'effectif initial n'est plus le minimum de la classe) ; `specs/noyau/etats-marines-et-attitudes-de-depart.md` (validée : douze établissements secondaires et 72 docks s'ajoutent aux 268) ; `specs/noyau/classes-du-monde-de-depart.md` (masse de Copernic, paramètres du tirage, classes du plafond)
 - **Concerne** : `specs/noyau/genese-du-monde-de-depart.md` ; `2026-12-03-attente-et-docks.md` ; `data/monde-depart/lieux.toml`, jugé obsolète par JF
 
@@ -23,6 +23,10 @@ Statut : **CHOIX FICTIFS** ; la répartition de 40 % et l'absence de docks des h
 6. **Tirage sur le rang.** Les classes compatibles avec la mission et l'équipage disponible sont classées par masse de coque ; le centre de la courbe de Gauss est un rang proportionnel au logarithme de l'effectif de l'organisation (6 membres : la plus légère ; 1 500 : la plus lourde) ; la largeur est d'un rang. **DÉCISION DE CONCEPTION provisoire**, à ajuster au vu du résultat.
 7. **Copernic** : masse à vide 2 400 t (**CHOIX FICTIF provisoire** ; bilans de propulsion à revérifier).
 8. **Plafond** : six vaisseaux des classes Copernic et Terechkova au plus par État, marine comprise.
+
+## 3 bis. Carburant
+
+12. Chaque vaisseau de l'état zéro a son réservoir plein, selon sa classe. **DÉCISION DE CONCEPTION provisoire.**
 
 ## 4. Rattachement des stations (Q6)
 
