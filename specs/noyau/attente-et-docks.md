@@ -1,6 +1,6 @@
 # Composant : attente près d'un établissement et docks comptés
 
-- Statut : proposée, à valider par JF (questions de la section 7)
+- Statut : validée par JF le 2026-12-03
 - Date : 2026-12-03
 - Porte visée : G3
 - Origine : `docs/decisions/2026-12-03-attente-et-docks.md` (acceptée) ; `docs/decisions/2026-12-03-lieux-et-classes-du-depart.md` (acceptée, points 2 et 15)
@@ -16,7 +16,7 @@ Hors périmètre : la séquence d'approche, la file d'attente et les priorités 
 
 | Élément | Vue | Changement |
 | --- | --- | --- |
-| `LIEU` | 3 | attribut **nombre de docks** (entier ≥ 0, statut, source, provisoire, remplacé par), facultatif (Q1) |
+| `LIEU` | 3 | attribut **nombre de docks** (entier ≥ 1, statut, source, provisoire, remplacé par), obligatoire pour tout établissement, station, colonie ou autre (réponse de JF du 2026-12-03 : « tous les lieux ont au moins un dock ») |
 | `AMARRER` | 2a | attribut **numéro de dock** ; un numéro est occupé par au plus un vaisseau dans un même lieu, et ne dépasse pas le nombre de docks |
 | `ATTENDRE` | 2a | nouvelle association : `ATTENDRE, 01 VAISSEAU, 0N LIEU` (le lieu est un établissement) |
 | `CLASSE_DE_VAISSEAU` | 7 | attribut **amarrable** (booléen, statut, source) |
@@ -27,7 +27,7 @@ Contrainte MCD-8 révisée : un vaisseau est dans exactement un des trois états
 
 1. **Arrivée.** À l'arrivée à un établissement, un vaisseau d'une classe amarrable prend le plus petit numéro de dock libre ; s'il n'y en a aucun, ou si sa classe n'est pas amarrable, il passe en attente près de l'établissement. Le moteur enregistre l'amarrage, avec son numéro de dock, ou le passage en attente (section 4).
 2. **Départ.** Un vaisseau à quai ou en attente peut partir dans les mêmes conditions ; le départ libère son dock ou met fin à son attente.
-3. **Libération d'un dock.** Quand un dock se libère, le vaisseau amarrable qui attend depuis le plus longtemps près de cet établissement s'y amarre (Q2) ; à égalité, le plus petit identifiant. Le fait d'amarrage est enregistré par le moteur.
+3. **Libération d'un dock.** Quand un dock se libère, le vaisseau amarrable qui attend depuis le plus longtemps près de cet établissement s'y amarre automatiquement (réponse de JF du 2026-12-03, provisoire jusqu'à la séquence d'approche) ; à égalité, le plus petit identifiant. Le fait d'amarrage est enregistré par le moteur.
 4. **Embarquement et débarquement** : seulement à quai (simplification provisoire, décision, point 5).
 5. **Genèse.** L'état zéro place chaque vaisseau à quai (avec son numéro de dock) ou en attente, selon le point 15 de `2026-12-03-lieux-et-classes-du-depart.md`, et satisfait les mêmes contraintes.
 
@@ -58,7 +58,7 @@ Les schémas sont écrits dans `schemas/facts/` avant le code.
 | AD-T07 | Embarquer ou débarquer depuis un vaisseau en attente est refusé. |
 | AD-T08 | Le rejeu et un instantané reproduisent à l'identique docks occupés et attentes. |
 
-## 7. Questions à JF
+## 7. Réponses de JF (2026-12-03)
 
-- **Q1. Lieux sans nombre de docks** (monde de référence, lieux non établissements) : (a) docks non limités, provisoirement, jusqu'à la migration du monde de référence ; (b) aucun dock, donc tout vaisseau y attend. *Proposition : (a), marquée provisoire, pour ne casser aucun scénario validé du monde de référence.*
-- **Q2. Amarrage depuis l'attente** : (a) automatique, le plus ancien d'abord, comme ci-dessus ; (b) sur intention du commandant seulement. *Proposition : (a), provisoire jusqu'à la séquence d'approche.*
+- Tout établissement a au moins un dock ; les établissements du monde de référence reçoivent donc aussi un nombre de docks (CHOIX FICTIF provisoire, jusqu'à leur migration vers le monde de départ).
+- L'amarrage depuis l'attente est automatique, le plus ancien d'abord.
