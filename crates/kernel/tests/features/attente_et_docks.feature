@@ -6,7 +6,7 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
   Valeurs : DÉCISION DE CONCEPTION ; nombres de docks et classes non amarrables : CHOIX FICTIF.
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Q-E1 : l'intention d'embarquer n'est pas encore spécifiée (2026-12-02-commandement-equipage-embarquement.md, section 2).
-  Validé par JF le 2026-12-03 : ne se modifie plus sans son accord.
+  Validé par JF le 2026-12-03 : ne se modifie plus sans son accord. Motif de AD-T08 corrigé en "chain_broken" avec son accord (2026-12-03).
 
   @simplification
   Règle: À l'arrivée, un vaisseau amarrable prend le plus petit dock libre (AD-T01, AD-T06)
@@ -114,7 +114,6 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
       Quand "Alma" demande à embarquer dans "Aube"
       Alors l'intention est rejetée avec le motif "boarding.vessel_not_moored"
 
-  @wip
   Règle: Le rejeu reproduit docks et attentes (AD-T08)
 
     Exemple: rejeu et instantané
@@ -130,4 +129,4 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
       Et "Aube" est en attente près de "P1" depuis le tick 10
       Et un fait du FactLog altéré après son enregistrement
       Quand le FactLog est rejoué depuis l'instantané du tick 0
-      Alors le rejeu est refusé avec le motif "factlog.chain_broken"
+      Alors le rejeu est refusé avec le motif "chain_broken"
