@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.docking.completed.v2.schema.json",
+  "title": "vessel.docking.completed",
+  "description": "A vessel that arrived, or that was holding near the station, is moored at a numbered dock (specs/noyau/attente-et-docks.md).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "station",
+    "dock"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "dock": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number of the dock occupied, from 1 to the dock count of the station."
+    }
+  }
+}

@@ -159,6 +159,10 @@
     "places_de_module": {
       "$ref": "#/$defs/entier"
     },
+    "amarrable": {
+      "type": "boolean",
+      "description": "Le vaisseau peut occuper un dock (specs/noyau/attente-et-docks.md) ; CHOIX FICTIF."
+    },
     "emplacements": {
       "type": "object",
       "additionalProperties": {
@@ -269,6 +273,7 @@
     "categories",
     "soute",
     "places_de_module",
+    "amarrable",
     "emplacements",
     "plan"
   ]

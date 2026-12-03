@@ -35,6 +35,7 @@
     "caissons": 0
   },
   "places_de_module": 1,
+  "amarrable": true,
   "emplacements": {
     "reactor": 1,
     "thruster": 2,

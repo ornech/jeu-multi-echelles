@@ -101,6 +101,9 @@ def column_sql(table, name, schema, mandatory):
         sql, check = "bigint", f'"{name}" >= 0'
     elif kind == "string":
         sql, check = "text", f'length("{name}") > 0'
+    elif kind == "boolean":
+        not_null = " not null" if mandatory else ""
+        return f'  "{name}" boolean{not_null}'
     else:
         raise SqlError(f"{table}.{name} : type non pris en charge")
     not_null = " not null" if mandatory else ""

@@ -121,9 +121,13 @@ class RuleTests(unittest.TestCase):
         self.assertIn('"contenu" json not null', sql)
         self.assertIn('create table monde."import"', sql)
 
+    def test_a_boolean_column_has_no_check(self):
+        sql = bws.generate({"a": table({"id": INTEGER, "b": {"type": "boolean"}})})
+        self.assertIn('"b" boolean', sql)
+
     def test_unknown_type_missing_key_and_unknown_target_are_refused(self):
         for schemas in (
-            {"a": table({"id": {"type": "boolean"}})},
+            {"a": table({"id": {"type": "number"}})},
             {"a": table({"id": INTEGER}, primary=())},
             {"a": table({"id": INTEGER, "x": INTEGER}, references={"x": "absent"})},
         ):

@@ -1,9 +1,9 @@
 % Vue 2a : rattachements du vaisseau.
-% Statut : base validée par JF le 2026-11-22 ; révision commandement-équipage acceptée par JF le 2026-12-02 dans `2026-12-02-commandement-equipage-embarquement.md`. Syntaxe Mocodo 4.3.3.
+% Statut : base validée par JF le 2026-11-22 ; révision commandement-équipage acceptée par JF le 2026-12-02 dans `2026-12-02-commandement-equipage-embarquement.md` ; dock et attente selon `specs/noyau/attente-et-docks.md` (validée le 2026-12-03). Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Contraintes (non dessinées, testées dans le noyau) :
 %  - propriétaire : un personnage ou une organisation, exactement l'un des deux ;
-%  - amarré (AMARRER) ou en vol (EN_VOL), exactement l'un des deux ; EN_VOL est maintenu par le moteur à partir des faits de mouvement ;
+%  - amarré (AMARRER), en attente près d'un établissement (ATTENDRE) ou en vol (EN_VOL), exactement l'un des trois ; un numéro de dock est occupé par au plus un vaisseau dans un lieu et ne dépasse pas son nombre de docks ; EN_VOL est maintenu par le moteur à partir des faits de mouvement ;
 %  - un vaisseau et un équipage sont liés exactement l'un à l'autre par EXPLOITER ;
 %  - un personnage commande au plus un vaisseau ; chaque personnage contrôlé par un joueur en commande exactement un ;
 %  - le commandant d'un vaisseau est membre de l'équipage qui l'exploite ;
@@ -16,12 +16,13 @@ EXPLOITER, 11 ÉQUIPAGE, 11 VAISSEAU
 :
 
 :
-AMARRER, 01 VAISSEAU, 0N LIEU
+AMARRER, 01 VAISSEAU, 0N LIEU: numéro de dock
 VAISSEAU: id vaisseau, identité permanente, nom, pavillon
 EN_VOL, 01 VAISSEAU, 01 SEGMENT_TRAJECTOIRE
 SEGMENT_TRAJECTOIRE: id segment
 
 LIEU: id lieu
+ATTENDRE, 01 VAISSEAU, 0N LIEU: depuis le tick
 CONSTITUER_LIEU, 11 VAISSEAU, 01 LIEU
 COMMANDER, 01 VAISSEAU, 01 PERSONNAGE
 POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE

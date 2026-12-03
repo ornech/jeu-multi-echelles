@@ -161,6 +161,7 @@ create table monde."classe_de_vaisseau" (
   "largeur" bigint not null check ("largeur" >= 0),
   "hauteur" bigint not null check ("hauteur" >= 0),
   "places_de_module" bigint not null check ("places_de_module" >= 0),
+  "amarrable" boolean not null,
   primary key ("id"),
   unique ("rang"),
   check ("equipage_minimum" <= "equipage_maximum"),
@@ -373,6 +374,7 @@ create table monde."lieu" (
   "etablissement" text check (length("etablissement") > 0),
   "quartier" text check (length("quartier") > 0),
   "archetype" text check (length("archetype") > 0),
+  "nombre_de_docks" bigint check ("nombre_de_docks" >= 0),
   "contenir_lieu" bigint check ("contenir_lieu" >= 0),
   "organisation_au_pouvoir" text check (length("organisation_au_pouvoir") > 0),
   "posseder_lieu_par_organisation" bigint check ("posseder_lieu_par_organisation" >= 0),
@@ -861,6 +863,9 @@ create table monde."vaisseau" (
   "nom" text not null check (length("nom") > 0),
   "pavillon" text not null check (length("pavillon") > 0),
   "amarrer" bigint check ("amarrer" >= 0),
+  "amarrer_numero_de_dock" bigint check ("amarrer_numero_de_dock" >= 0),
+  "attendre" bigint check ("attendre" >= 0),
+  "attendre_depuis_le_tick" bigint check ("attendre_depuis_le_tick" >= 0),
   "constituer_lieu" bigint not null check ("constituer_lieu" >= 0),
   "posseder_par_organisation" bigint check ("posseder_par_organisation" >= 0),
   "posseder_par_personnage" bigint check ("posseder_par_personnage" >= 0),
@@ -1226,6 +1231,9 @@ alter table monde."systeme_embarque" add foreign key ("avoir_sorte")
   references monde."sorte" ("id") deferrable initially deferred;
 
 alter table monde."vaisseau" add foreign key ("amarrer")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."vaisseau" add foreign key ("attendre")
   references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."vaisseau" add foreign key ("constituer_lieu")

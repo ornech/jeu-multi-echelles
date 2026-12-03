@@ -1,5 +1,5 @@
 % Vue 3 : lieux, positions, interfaces.
-% Statut : validée par JF le 2026-11-22 (séries de questions). Syntaxe Mocodo 4.3.3.
+% Statut : validée par JF le 2026-11-22 (séries de questions) ; nombre de docks selon `specs/noyau/attente-et-docks.md` (validée le 2026-12-03). Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Contraintes et notes :
 %  - une interface est fixée à un lieu ou à un robot (sa prise), exactement l'un des deux ;
@@ -16,7 +16,7 @@ ROBOT: id robot
 :
 
 SE_TROUVER_MÉMOIRE, 01 MÉMOIRE, 0N LIEU
-LIEU: id lieu, nom, établissement, quartier, archétype
+LIEU: id lieu, nom, établissement, quartier, archétype, nombre de docks
 ÉQUIPER_LIEU, 01 INTERFACE, 0N LIEU
 INTERFACE: id interface
 RELIER, 0N INTERFACE, 0N INTERFACE

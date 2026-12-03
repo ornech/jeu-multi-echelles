@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.holding.started.v1.schema.json",
+  "title": "vessel.holding.started",
+  "description": "A vessel that arrived holds near the station without a dock (specs/noyau/attente-et-docks.md).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel_id",
+    "station",
+    "reason"
+  ],
+  "properties": {
+    "vessel_id": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "no_free_dock",
+        "class_not_dockable"
+      ],
+      "description": "Why the vessel holds: no free dock, or a class that cannot dock."
+    }
+  }
+}

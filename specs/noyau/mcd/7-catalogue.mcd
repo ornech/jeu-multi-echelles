@@ -31,7 +31,7 @@ APPARTENIR, 11 SORTE, 0N CATÉGORIE_DE_SYSTÈME
 SYSTÈME_EMBARQUÉ: id système embarqué, désignation, état initial, écran, désignation d écran
 AVOIR_SORTE, 11 SYSTÈME_EMBARQUÉ, 0N SORTE
 MODULE: id module, désignation, état initial, écran, désignation d écran
-CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module
+CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module, amarrable
 
 CLASSER, 0N CLASSE_DE_VAISSEAU, 0N CATÉGORIE_DE_SYSTÈME
 OFFRIR, 0N CLASSE_DE_VAISSEAU, 0N SORTE: emplacements

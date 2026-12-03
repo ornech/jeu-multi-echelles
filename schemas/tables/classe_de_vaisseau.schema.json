@@ -43,6 +43,9 @@
     "places_de_module": {
       "type": "integer",
       "minimum": 0
+    },
+    "amarrable": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -91,6 +94,10 @@
     {
       "kind": "required",
       "column": "places_de_module"
+    },
+    {
+      "kind": "required",
+      "column": "amarrable"
     },
     {
       "kind": "not_above",

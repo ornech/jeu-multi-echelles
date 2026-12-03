@@ -9,7 +9,8 @@
     "posseder_lieu_par_organisation": null,
     "posseder_lieu_par_personnage": null,
     "organisation_au_pouvoir": "regie_test_b1",
-    "se_rattacher": "deimos"
+    "se_rattacher": "deimos",
+    "nombre_de_docks": 3
   },
   {
     "id": 2,
@@ -25,7 +26,8 @@
     "posseder_lieu_par_organisation": null,
     "posseder_lieu_par_personnage": null,
     "organisation_au_pouvoir": "regie_test_b1",
-    "se_rattacher": "mars"
+    "se_rattacher": "mars",
+    "nombre_de_docks": 12
   },
   {
     "id": 43,

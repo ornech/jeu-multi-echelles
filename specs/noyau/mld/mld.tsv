@@ -55,6 +55,7 @@ CLASSE_DE_VAISSEAU	longueur			normal_attribute	False
 CLASSE_DE_VAISSEAU	largeur			normal_attribute	False					
 CLASSE_DE_VAISSEAU	hauteur			normal_attribute	False					
 CLASSE_DE_VAISSEAU	places de module			normal_attribute	False					
+CLASSE_DE_VAISSEAU	amarrable			normal_attribute	False					
 COHORTE	id cohorte	!		primary_key	True					
 COHORTE	effectif			normal_attribute	False					
 COHORTE	enfants			normal_attribute	False					
@@ -154,6 +155,7 @@ LIEU	nom			normal_attribute	False
 LIEU	établissement			normal_attribute	False					
 LIEU	quartier			normal_attribute	False					
 LIEU	archétype			normal_attribute	False					
+LIEU	nombre de docks			normal_attribute	False					
 LIEU	id lieu	?		foreign_key	False	LIEU	LIEU	CONTENIR_LIEU		
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	EXERCER_LE_POUVOIR		
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_LIEU_PAR_ORGANISATION		
@@ -361,6 +363,9 @@ VAISSEAU	identité permanente			normal_attribute	False
 VAISSEAU	nom			normal_attribute	False					
 VAISSEAU	pavillon			normal_attribute	False					
 VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	AMARRER		
+VAISSEAU	numéro de dock			outer_attribute	False			AMARRER		
+VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	ATTENDRE		
+VAISSEAU	depuis le tick			outer_attribute	False			ATTENDRE		
 VAISSEAU	id lieu	!	1	foreign_key	False	LIEU	LIEU	CONSTITUER_LIEU		
 VAISSEAU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_PAR_ORGANISATION		
 VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_PAR_PERSONNAGE		

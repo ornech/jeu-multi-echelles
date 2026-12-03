@@ -1,0 +1,81 @@
+extends Node2D
+## Throwaway mock-up: a two-leaf sliding door. Its leaves stop light, so the next room lights up as
+## they open. Drawn along the local x axis and rotated for vertical walls.
+
+const PX := 96.0
+
+var openness := 0.0
+## Whether the door was last told to open.
+var wanted_open := false
+var length := 1.4
+var centre := Vector2.ZERO
+var _occluders: Array[LightOccluder2D] = []
+var _lamp: Node2D
+
+
+func setup(door: Dictionary) -> void:
+	length = door.hi - door.lo
+	var mid: float = (door.lo + door.hi) * 0.5
+	centre = Vector2(door.line, mid) if door.axis == "v" else Vector2(mid, door.line)
+	position = centre * PX
+	rotation = PI * 0.5 if door.axis == "v" else 0.0
+	z_index = 9
+	var half := length * PX * 0.5
+	for side in 2:
+		var occluder := LightOccluder2D.new()
+		var shape := OccluderPolygon2D.new()
+		var x0 := -half if side == 0 else 0.0
+		shape.polygon = PackedVector2Array([Vector2(x0, -3), Vector2(x0 + half, -3),
+				Vector2(x0 + half, 3), Vector2(x0, 3)])
+		occluder.occluder = shape
+		add_child(occluder)
+		_occluders.append(occluder)
+	_lamp = preload("res://layer.gd").new()
+	var unshaded := CanvasItemMaterial.new()
+	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_lamp.material = unshaded
+	_lamp.painter = _paint_lamps
+	add_child(_lamp)
+
+
+func advance(delta: float, wanted: bool) -> void:
+	wanted_open = wanted
+	var before := openness
+	openness = move_toward(openness, 1.0 if wanted else 0.0, delta * 2.6)
+	if is_equal_approx(before, openness):
+		return
+	var slide := openness * length * PX * 0.5 * 0.94
+	_occluders[0].position.x = -slide
+	_occluders[1].position.x = slide
+	queue_redraw()
+	_lamp.queue_redraw()
+
+
+func _draw() -> void:
+	var half := length * PX * 0.5
+	# Sill and jambs.
+	draw_rect(Rect2(-half, -10, half * 2.0, 20), Color("171c21"))
+	for x: float in [-half + 8.0, half - 14.0]:
+		draw_rect(Rect2(x, -10, 6, 20), Color("c9a236"))
+	var visible_width := half * (1.0 - openness * 0.94)
+	for side: float in [-1.0, 1.0]:
+		var leaf := Rect2(-half if side < 0.0 else half - visible_width, -9, visible_width, 18)
+		if leaf.size.x < 2.0:
+			continue
+		draw_rect(leaf, Color("8794a2"))
+		draw_rect(leaf, Color("0b0f13"), false, 2.0)
+		draw_rect(Rect2(leaf.position + Vector2(3, 3), Vector2(maxf(leaf.size.x - 6, 0), 3)),
+				Color(1, 1, 1, 0.22))
+		var edge := leaf.end.x - 6.0 if side < 0.0 else leaf.position.x + 2.0
+		draw_rect(Rect2(edge, -7, 4, 14), Color("2a323a"))
+	for x: float in [-half - 12.0, half - 6.0]:
+		draw_rect(Rect2(x, -17, 18, 34), Color("414b55"))
+		draw_rect(Rect2(x, -17, 18, 34), Color("0b0f13"), false, 2.0)
+
+
+func _paint_lamps(c: CanvasItem) -> void:
+	var half := length * PX * 0.5
+	var colour := Color("63e6a0") if openness > 0.6 else Color("ffb347")
+	for x: float in [-half - 3.0, half + 3.0]:
+		c.draw_circle(Vector2(x, 0), 9.0, Color(colour, 0.14))
+		c.draw_circle(Vector2(x, 0), 3.2, colour)

@@ -316,6 +316,7 @@ fn vessel_class(
             ("largeur", "dimensions_m/largeur"),
             ("hauteur", "dimensions_m/hauteur"),
             ("places_de_module", "places_de_module"),
+            ("amarrable", "amarrable"),
         ],
     );
     sheets.push(

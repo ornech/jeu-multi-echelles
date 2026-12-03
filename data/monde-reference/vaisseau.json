@@ -7,7 +7,8 @@
     "amarrer": 1,
     "constituer_lieu": 2,
     "posseder_par_personnage": 3,
-    "etre_de_classe": "light_freighter"
+    "etre_de_classe": "light_freighter",
+    "amarrer_numero_de_dock": 1
   },
   {
     "id": 44,
@@ -17,7 +18,8 @@
     "amarrer": 42,
     "constituer_lieu": 43,
     "posseder_par_organisation": 35,
-    "etre_de_classe": "light_freighter"
+    "etre_de_classe": "light_freighter",
+    "amarrer_numero_de_dock": 1
   },
   {
     "id": 81,
@@ -27,6 +29,7 @@
     "amarrer": 1,
     "constituer_lieu": 80,
     "posseder_par_organisation": 78,
-    "etre_de_classe": "light_freighter"
+    "etre_de_classe": "light_freighter",
+    "amarrer_numero_de_dock": 2
   }
 ]

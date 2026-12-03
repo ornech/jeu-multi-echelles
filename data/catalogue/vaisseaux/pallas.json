@@ -35,6 +35,7 @@
     "caissons": 96
   },
   "places_de_module": 4,
+  "amarrable": true,
   "emplacements": {
     "reactor": 4,
     "thruster": 4,

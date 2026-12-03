@@ -8,7 +8,7 @@ CAISSON: id caisson
 CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_DE_SYSTÈME: id catégorie de système, désignation
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
-CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module
+CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module, amarrable
 COHORTE: id cohorte, effectif, enfants, statut, source
 COMPOSANT: id composant, état
 CORPS: id corps, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par
@@ -16,7 +16,7 @@ ENTRÉE: id entrée, catégorie, contenu, tick
 INTERFACE: id interface
 JOUEUR: id compte
 JOURNAL: id journal
-LIEU: id lieu, nom, établissement, quartier, archétype
+LIEU: id lieu, nom, établissement, quartier, archétype, nombre de docks
 LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
 LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
 MODULE: id module, désignation, état initial, écran, désignation d écran
@@ -54,11 +54,12 @@ VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
 VERSION_DE_MODÈLE_DE_ROBOT: id version de modèle de robot, numéro de version
 ÉQUIPAGE: id équipage
 
-AMARRER, 01 VAISSEAU, 0N LIEU
+AMARRER, 01 VAISSEAU, 0N LIEU: numéro de dock
 ANNOTER, 11 ANNOTATION, 0N ENTRÉE
 APPARTENIR, 11 SORTE, 0N CATÉGORIE_DE_SYSTÈME
 APPARTENIR_ÉQUIPAGE, 01 PERSONNAGE, 1N ÉQUIPAGE
 APPROVISIONNER, 11 SOURCE_DE_PIÈCES, 0N VALEUR_SOURCÉE
+ATTENDRE, 01 VAISSEAU, 0N LIEU: depuis le tick
 AVOIR_SORTE, 11 SYSTÈME_EMBARQUÉ, 0N SORTE
 CAPTURER_PAR_ORGANISATION, 01 PERSONNAGE, 0N ORGANISATION
 CAPTURER_PAR_ÉQUIPAGE, 01 PERSONNAGE, 0N ÉQUIPAGE

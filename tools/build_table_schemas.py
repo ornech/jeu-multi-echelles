@@ -43,6 +43,9 @@ CATALOGUE_TABLES = {
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
+    ("LIEU", "nombre de docks"),
+    ("VAISSEAU", "numéro de dock"),
+    ("VAISSEAU", "depuis le tick"),
     ("EMPORTER_SYSTÈME", "quantité"),
     ("OFFRIR", "emplacements"),
     ("PROPRIÉTÉ", "exigée"),
@@ -121,6 +124,9 @@ INTEGER_ATTRIBUTES = {
 }
 # Tables du monde dont l'identifiant est une chaîne (specs/noyau/cohortes.md, section 3.1).
 TEXT_ID_TABLES = {"CATÉGORIE_DE_POPULATION"}
+
+# Attributes holding a yes/no value (specs/noyau/attente-et-docks.md).
+BOOLEAN_ATTRIBUTES = {("CLASSE_DE_VAISSEAU", "amarrable")}
 # Associations écrites dans les données sous le nom de l'organisation visée, sans clé étrangère : le noyau refuse un nom
 # non déclaré (specs/noyau/cohortes.md, sections 3.1 et 3.4). (table, association) -> colonne.
 NAME_REFERENCES = {
@@ -269,7 +275,7 @@ CONSTRAINTS = {
     "type_d_interface": required("designation"),
     "classe_de_vaisseau": [
         *required("designation", "description", "role", "equipage_minimum", "equipage_maximum",
-                  "longueur", "largeur", "hauteur", "places_de_module"),
+                  "longueur", "largeur", "hauteur", "places_de_module", "amarrable"),
         pair("not_above", "equipage_minimum", "equipage_maximum"),
         bound("greater_than", "equipage_minimum", 0),
         bound("greater_than", "equipage_maximum", 0),
@@ -421,7 +427,10 @@ def build_schema(table, rows):
             add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
         elif nature in ("normal_attribute", "association_attribute"):
             key = ascii_name(r["attribute"])
-            add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
+            if (table, r["attribute"]) in BOOLEAN_ATTRIBUTES:
+                add(key, {"type": "boolean"}, False)
+            else:
+                add(key, type_for(table, True, (table, r["attribute"]) in INTEGER_ATTRIBUTES), False)
             if r["unicities"] and nature == "normal_attribute":
                 unique.setdefault(r["unicities"], []).append(key)
         else:

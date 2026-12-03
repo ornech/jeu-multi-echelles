@@ -6,7 +6,7 @@ Fonctionnalité: Attente près d'un établissement et docks comptés
   Valeurs : DÉCISION DE CONCEPTION ; nombres de docks et classes non amarrables : CHOIX FICTIF.
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Q-E1 : l'intention d'embarquer n'est pas encore spécifiée (2026-12-02-commandement-equipage-embarquement.md, section 2).
-  Proposé à JF ; aucune définition d'étape avant validation.
+  Validé par JF le 2026-12-03 : ne se modifie plus sans son accord.
 
   @wip @simplification
   Règle: À l'arrivée, un vaisseau amarrable prend le plus petit dock libre (AD-T01, AD-T06)
