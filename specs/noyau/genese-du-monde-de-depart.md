@@ -1,0 +1,105 @@
+# Composant : genèse du monde de départ (état zéro)
+
+- Statut : proposée, à valider par JF (questions fermées de la section 8)
+- Date : 2026-12-03
+- Porte visée : G3
+- Origine : `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, points 7 et 8 confirmés par JF le 2026-12-03) ; `docs/decisions/2026-12-03-attente-et-docks.md` (acceptée) ; plan de remise en cohérence de `docs/feuille-de-route.md` (section « Écart à la méthode constaté le 2026-12-03 »)
+- Remplace, à sa validation : `specs/noyau/chargeur-du-monde-de-depart.md` (proposée)
+- Suppose : `specs/noyau/etats-marines-et-attitudes-de-depart.md` (validée), `specs/noyau/classes-du-monde-de-depart.md`, `specs/noyau/pnj-du-monde-de-depart.md`, `specs/noyau/controles-des-donnees-du-monde.md` (validée), `specs/noyau/journal-et-instantanes.md` (validé), `specs/noyau/hasard-a-compteur.md` (validé)
+
+## 1. Objet
+
+Faire exister le monde de départ (300 000 habitants, 2 351 organisations, leurs vaisseaux et leurs équipages) dans le noyau au tick 0, sans fait de création, puis le laisser évoluer par des faits. Le monde de départ remplace progressivement le monde de référence.
+
+Hors périmètre : la préhistoire par graines (elle vient quand la genèse fonctionne, point 6 de la décision) ; le passage d'un effectif agrégé à un personnage individualisé en cours de partie ; le stockage durable de l'état zéro hors des fichiers de départ ; les comportements des organisations (attitudes et règles d'engagement sont posées, pas encore appliquées).
+
+## 2. Chaîne d'import
+
+```
+data/catalogue/            ──► faits de définition (inchangé) ─────────────┐
+data/monde-depart/*.toml   ──► starting_world : développement des TOML     │
+                               en lignes des tables de schemas/tables/     │
+                           ──► world : contrôles des tables (QD) ──► état zéro ──► noyau
+                                                                            │
+                                                     region.checkpointed ◄──┘ (empreinte)
+```
+
+1. **Catalogue.** `world` lit `data/catalogue/` et produit les faits de définition, inscrits au tick 0 comme aujourd'hui (décision, point 7).
+2. **Développement.** `starting_world` lit les six fichiers de `data/monde-depart/` et les développe en **lignes des tables existantes** : `lieu`, `organisation`, `vaisseau`, `cohorte`, `personnage`, `etre_envers`, `regle_d_engagement`, et les tables de rattachement que ces lignes exigent. Les 2 339 organisations engendrées le sont par le hasard à compteur (racine, type, rang, tirage), comme aujourd'hui. Son format de faits propre (`place.creation`, `organization.creation`…) disparaît.
+3. **Contrôle.** `world` contrôle ces lignes avec les contrôles des données du monde (`controles-des-donnees-du-monde.md` : types, clés, références, unités, statuts) et les contrôles propres au départ (section 5).
+4. **Import.** `world` remet au noyau l'état zéro : la liste des objets, sans fait. Le noyau les fait entrer dans l'état courant (`LiveState`) d'un bloc (`import_zero_state`), après ses propres contrôles structurels (identifiants uniques, références existantes, catalogue défini).
+5. **Point de contrôle.** Le noyau inscrit aussitôt un fait `region.checkpointed` au tick 0, qui porte l'empreinte de l'état (catalogue et objets). Le FactLog contient alors les faits de définition puis ce point de contrôle ; tout fait ultérieur s'enchaîne après lui.
+
+Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
+
+## 3. Ce que contient l'état zéro, premier palier
+
+| Objet | Source | Nombre attendu | Remarque |
+| --- | --- | --- | --- |
+| Lieux | `lieux.toml`, à corriger (Q1) | établissements de la spécification des États | capitales, stations et relais validés le 2026-12-02, avec leur nombre de docks |
+| États | `etats.toml` | 8 | organisation de type `etat`, siège dans un lieu |
+| Marines | `etats.toml` | 4 | organisation de type `marine`, rattachée à son État |
+| Organisations engendrées | `peuplement.toml` | 2 339 | type, famille, siège, effectif |
+| Vaisseaux | `peuplement.toml`, `etats.toml` | somme des `vaisseaux_total` et `marine_vaisseaux` | classe, préréglage, propriétaire, immatriculation, à quai ou en attente |
+| Personnages | membres des équipages | effectif minimal de la classe de chaque vaisseau, six pour un équipage indépendant | nom, métier, organisation, à bord de son vaisseau |
+| Effectifs agrégés | le reste | 300 000 moins les personnages | une cohorte par lieu, sans double compte |
+| Attitudes | `attitudes.toml` | ~15 | table `etre_envers` |
+| Règles d'engagement | `familles.toml`, `attitudes.toml` | une série par organisation | table `regle_d_engagement` ; posées, non appliquées |
+
+**Vaisseaux.** Chaque vaisseau reçoit :
+- une **classe** et son **préréglage** du catalogue, par le tirage selon la masse de coque validé le 2026-12-02 (`classes-du-monde-de-depart.md`), au hasard à compteur ; ses paramètres sont à fixer (Q2) ;
+- ses systèmes et modules, ceux du préréglage ;
+- une **immatriculation unique** servant de nom initial, préfixée par l'organisation propriétaire (décision du 2026-12-02, point 2) ;
+- une **position** : à quai sur un dock libre de l'établissement de son propriétaire, dans la limite des 117 docks occupés au départ, ou **en attente près de cet établissement** ; une classe non amarrable est toujours en attente (`2026-12-03-attente-et-docks.md`). Son lieu intérieur reste distinct.
+
+**Personnages.** Un personnage est tiré parmi les membres de l'organisation propriétaire du vaisseau ; son métier vient du profil de l'organisation (contrôlé par le chargeur) ; son nom combine un prénom et un nom des listes de `noms-pnj.toml`, tirés par le hasard à compteur ; les homonymes sont permis ; les identifiants sont distincts. Le personnage est retiré de l'effectif agrégé de son lieu (validé le 2026-12-02).
+
+**Effectifs agrégés.** Par lieu : habitants du lieu moins les personnages qui y sont. Leur somme plus le nombre de personnages vaut 300 000.
+
+## 4. Rejeu, redémarrage et audit
+
+- **Redémarrage.** Le serveur réimporte l'état zéro depuis les fichiers et la même racine de hasard : il obtient le même état, donc la même empreinte au point de contrôle du tick 0, puis rejoue le FactLog conservé après ce point.
+- **Rejeu.** Il part de l'état zéro (instantané du tick 0) et applique les faits postérieurs au point de contrôle. Le FactLog seul ne suffit plus (décision, point 8).
+- **Audit.** Réimporter l'état zéro et comparer l'empreinte à celle du fait `region.checkpointed` du tick 0 : une différence est un refus explicite (fichiers changés depuis la genèse, ou racine différente), jamais un monde chargé en silence.
+- Aucun format de stockage de l'état zéro n'est fixé ici : les fichiers de départ et la racine suffisent à le reconstruire, l'empreinte prouve qu'il est le même.
+
+## 5. Contrôles et refus
+
+Un refus porte un motif stable et nomme la donnée fautive ; aucun monde partiellement importé n'est présenté comme valide.
+
+Contrôles conservés du chargeur actuel : total des habitants, total des organisations, profils de métiers, listes de noms (aucun chiffre), lieu de siège, organisation nommée inconnue, effectifs civils négatifs, équipage indépendant sans vaisseau.
+
+Contrôles ajoutés :
+- classe et préréglage existants au catalogue pour chaque type qui a des vaisseaux ;
+- effectif de l'organisation suffisant pour armer tous ses vaisseaux à l'effectif minimal de leur classe ;
+- immatriculations uniques ;
+- au plus un vaisseau par dock, nombre de docks de chaque établissement respecté, 117 vaisseaux à quai, aucune classe non amarrable à quai ;
+- attitudes et règles d'engagement entre organisations existantes, niveaux de l'échelle connus.
+
+## 6. Monde de référence
+
+Le chemin actuel du monde de référence (tables → faits de création → `Kernel::from_genesis`) reste **inchangé** : ses tests restent valables. Le serveur démarre sur le monde de départ dès le premier palier (Q4). La migration des tests vers le monde de départ, et des stations du monde de référence (relais, colonie, marché, ravitaillement, dépannage) vers celui-ci, fait l'objet d'une spécification ultérieure.
+
+## 7. Garanties à traduire en tests et scénarios
+
+| Repère | Garantie |
+| --- | --- |
+| GE-T01 | Les mêmes fichiers et la même racine donnent le même état zéro, donc la même empreinte au point de contrôle du tick 0. |
+| GE-T02 | Le FactLog après la genèse contient les faits de définition du catalogue puis un seul `region.checkpointed`, et aucun fait de création d'objet du monde de départ. |
+| GE-T03 | L'état zéro contient 8 États, 4 marines, 2 339 organisations engendrées, les vaisseaux annoncés et 300 000 habitants (personnages et effectifs agrégés), sans double compte. |
+| GE-T04 | Chaque vaisseau a une classe et un préréglage du catalogue, une immatriculation unique ; 117 sont à quai, au plus un par dock, les autres en attente près de l'établissement de leur propriétaire. |
+| GE-T05 | Chaque vaisseau a un équipage d'au moins l'effectif minimal de sa classe ; un équipage indépendant a six membres ; chaque personnage a un métier du profil de son organisation, un nom sans chiffre, et est à bord de son vaisseau. |
+| GE-T06 | Un contrôle violé (section 5) refuse tout l'import avec son motif ; le noyau reste vide. |
+| GE-T07 | Après la genèse, un fait ordinaire (par exemple un départ de vaisseau) s'applique à un objet de l'état zéro comme à un objet créé par un fait. |
+| GE-T08 | L'audit réimporte l'état zéro et retrouve l'empreinte ; des fichiers modifiés donnent un refus explicite. |
+| GE-T09 | `starting_world` ne produit que des lignes de tables ; tout fait que `world` remet au noyau a son schéma dans `schemas/facts/` (garde du 2026-12-03). |
+
+Les scénarios de `monde_de_depart.feature` et `affectation_initiale_pnj.feature` (non validés) seront réécrits sur ces garanties. `creation_sans_amarrage.feature` est retiré avec l'accord de JF (`2026-12-03-attente-et-docks.md`).
+
+## 8. Questions à JF
+
+- **Q1. Lieux.** Réponse de JF du 2026-12-03 : `lieux.toml` est obsolète et doit être corrigé. Il reprendra les établissements validés de la spécification des États ; restent à trancher les points listés dans le compte rendu du 2026-12-03 (population des capitales au sol, sort des 25 000 personnes à bord).
+- **Q2. Classes.** Réponse de JF du 2026-12-03 : tirage selon la masse de coque dès le premier palier ; paramètres de la courbe, masse de Copernic et plafond à fixer.
+- **Q3. Amarrage au tick 0.** Tranché par `2026-12-03-attente-et-docks.md` : 117 à quai, les autres en attente.
+- **Q4. Bascule du serveur.** Réponse de JF du 2026-12-03 : le serveur démarre sur le monde de départ dès le premier palier, conformément au point 4 de la décision.
+- **Q5. `creation_sans_amarrage.feature`.** Retiré avec le fait v2 (`2026-12-03-attente-et-docks.md`).

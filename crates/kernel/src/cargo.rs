@@ -460,13 +460,6 @@ impl Cargo {
                 systems,
                 modules,
                 ..
-            }
-            | FactPayload::VesselRegistrationCompletedV2 {
-                vessel,
-                vessel_class,
-                systems,
-                modules,
-                ..
             } => {
                 self.vessel_classes.insert(*vessel, vessel_class.clone());
                 let installed = self.vessels.entry(*vessel).or_default();

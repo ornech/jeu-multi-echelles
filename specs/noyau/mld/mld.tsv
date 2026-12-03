@@ -362,7 +362,6 @@ VAISSEAU	nom			normal_attribute	False
 VAISSEAU	pavillon			normal_attribute	False					
 VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	AMARRER		
 VAISSEAU	id lieu	!	1	foreign_key	False	LIEU	LIEU	CONSTITUER_LIEU		
-VAISSEAU	id lieu	?		foreign_key	False	LIEU	LIEU	LOCALISER_APPROXIMATIVEMENT		
 VAISSEAU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_PAR_ORGANISATION		
 VAISSEAU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_PAR_PERSONNAGE		
 VAISSEAU	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	ÊTRE_DE_CLASSE		

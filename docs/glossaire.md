@@ -16,6 +16,8 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | faits relus (compteur du support de test) | `reread_facts` |
 | FactLog d'une région avec son état courant (seul chemin d'écriture du noyau) | `LiveLog` |
 | instantané | `Snapshot` |
+| état zéro (objets du monde de départ importés au tick 0 sans fait de création, `docs/decisions/2026-12-03-etat-zero-du-monde.md`) | `ZeroState` |
+| import de l'état zéro (entrée des objets dans l'état courant, contrôlée d'un bloc) | `import_zero_state` |
 | en-tête de journal | `JournalHeader` |
 | point de contrôle | `Checkpoint` |
 | chargement ancré (instantané authentifié par le point de contrôle et la suite) | `load_anchored` / `AnchoredLoad` |

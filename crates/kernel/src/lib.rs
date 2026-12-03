@@ -1,4 +1,5 @@
-//! Deterministic simulation kernel (`no_std`, `alloc` only).
+//! Deterministic simulation kernel (`no_std`, `alloc` only). Layout and boundaries:
+//! `specs/noyau/structure-du-depot.md`.
 //!
 //! Actors emit intentions; the kernel validates them and writes facts to the
 //! fact log. A companion robot reacts to facts by its protocol (data) (`.claude/rules/noyau.md`). No clock, no global randomness: the

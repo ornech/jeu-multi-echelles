@@ -1,7 +1,7 @@
 # Décision : destination programmée, arrivée et amarrage automatique
 
 - **Date** : 2026-11-28
-- **Statut** : acceptée
+- **Statut** : acceptée, modifiée par `2026-12-03-attente-et-docks.md`
 - **Concerne** : `2026-11-28-vol-carburant-et-panne.md` (vol d'un vaisseau) ; `2026-11-28-approche-et-controle-de-station.md`
 - **Origine** : réponses de JF du 2026-11-28 ; rédaction de Claude ; acceptée par JF le 2026-11-28
 

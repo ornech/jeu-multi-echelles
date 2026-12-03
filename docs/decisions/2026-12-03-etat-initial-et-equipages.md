@@ -1,7 +1,7 @@
 # Décision proposée : état initial et équipages des vaisseaux
 
 - **Date** : 2026-12-03
-- **Statut** : proposée
+- **Statut** : remplacée par `2026-12-03-etat-zero-du-monde.md`
 - **Remplace, à l'acceptation** : `2026-12-02-creation-de-vaisseaux-sans-amarrage.md`
 - **Concerne** : `2026-11-22-le-vaisseau-cite-son-lieu.md`, `2026-12-02-commandement-equipage-embarquement.md`, `specs/noyau/journal-et-instantanes.md`, `specs/noyau/classes-et-prereglages.md`
 - **Origine** : demandes et réponses de JF du 2026-12-03 : 1A, 2A, 3A

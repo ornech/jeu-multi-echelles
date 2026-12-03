@@ -1,7 +1,7 @@
 # Décision proposée : grands vaisseaux sans amarrage
 
 - **Date** : 2026-12-02
-- **Statut** : proposée
+- **Statut** : remplacée par `2026-12-03-attente-et-docks.md`
 - **Remplace, à l'acceptation** : `2026-11-28-arrivee-et-amarrage.md`
 - **Concerne** : `2026-11-28-arrivee-et-amarrage.md`, `2026-11-28-approche-et-controle-de-station.md`, `specs/noyau/etats-marines-et-attitudes-de-depart.md`, `specs/noyau/calibrage-des-autres-classes.md`
 - **Origine** : demande de JF du 2026-12-02 et commande `/changer-decision`

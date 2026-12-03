@@ -1,4 +1,5 @@
 //! Skeleton client: device key handling and intent identifiers. No game rule here.
+//! Specification: `specs/noyau/squelette.md`.
 
 pub mod intent_id;
 pub mod key;

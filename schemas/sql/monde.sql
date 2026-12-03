@@ -862,7 +862,6 @@ create table monde."vaisseau" (
   "pavillon" text not null check (length("pavillon") > 0),
   "amarrer" bigint check ("amarrer" >= 0),
   "constituer_lieu" bigint not null check ("constituer_lieu" >= 0),
-  "localiser_approximativement" bigint check ("localiser_approximativement" >= 0),
   "posseder_par_organisation" bigint check ("posseder_par_organisation" >= 0),
   "posseder_par_personnage" bigint check ("posseder_par_personnage" >= 0),
   "etre_de_classe" text not null check (length("etre_de_classe") > 0),
@@ -1230,9 +1229,6 @@ alter table monde."vaisseau" add foreign key ("amarrer")
   references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."vaisseau" add foreign key ("constituer_lieu")
-  references monde."lieu" ("id") deferrable initially deferred;
-
-alter table monde."vaisseau" add foreign key ("localiser_approximativement")
   references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."vaisseau" add foreign key ("posseder_par_organisation")

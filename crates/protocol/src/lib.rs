@@ -1,4 +1,4 @@
-//! Wire-level building blocks shared by client and server.
+//! Wire-level building blocks shared by client and server (`specs/noyau/squelette-protocole.md`).
 //!
 //! TLS configuration (TLS 1.3 alone, `aws-lc-rs`), message types, canonical form and signatures.
 

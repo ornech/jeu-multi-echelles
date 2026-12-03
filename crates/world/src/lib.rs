@@ -1,7 +1,8 @@
 //! World loader: reads `data/catalogue/`, `data/monde-reference/`, `regles/` and
 //! `schemas/facts/`, checks the tables against `schemas/tables/`, turns all into facts and submits them to
 //! the kernel (`Kernel::from_genesis`). The kernel never reads a file; this
-//! crate is the only one that does, and the kernel does not depend on it.
+//! crate is the only one that does, and the kernel does not depend on it. Specifications:
+//! `specs/noyau/controles-des-donnees-du-monde.md`, `specs/noyau/fiches-de-catalogue.md`.
 
 mod cargo;
 mod constraints;

@@ -58,18 +58,18 @@ Du 2026-12-02 au 2026-12-03, le monde de départ (`data/monde-depart/`, crate `s
 - les vaisseaux du monde de départ n'ont pas de classe ; les personnages ne sont pas créés ;
 - `docs/decisions/2026-12-03-etat-initial-et-equipages.md` (proposée) remet en cause la création par faits pendant la mise en œuvre de l'immatriculation v2.
 
-**Gel** : la crate `starting_world` et ses scénarios (`monde_de_depart.feature`, `affectation_initiale_pnj.feature`, `creation_sans_amarrage.feature`, tous en `@wip`) sont **acquis mais gelés** : rien n'y est ajouté avant la fin de l'étape 3 ci-dessous.
+**Gel** : la crate `starting_world` et ses scénarios (`monde_de_depart.feature`, `affectation_initiale_pnj.feature`, tous en `@wip` ; `creation_sans_amarrage.feature` est retiré le 2026-12-03 par `docs/decisions/2026-12-03-attente-et-docks.md`) sont **acquis mais gelés** : rien n'y est ajouté avant la fin de l'étape 3 ci-dessous.
 
-Choix de JF du 2026-12-03 (questionnaire) : naissance du monde par un état initial chargé, sans fait de création obligatoire (sens de la décision du 2026-12-03, qui reste proposée tant que JF ne l'a pas acceptée) ; le monde de départ remplace le monde de référence ; mise en place des quatre garde-fous de l'étape 5.
+Choix de JF du 2026-12-03 : état zéro du monde importé sans fait de création, import par `crates/world`, équipages seuls individualisés au premier palier, monde de départ remplaçant progressivement le monde de référence, préhistoire par graines seulement quand la création du monde fonctionne (`docs/decisions/2026-12-03-etat-zero-du-monde.md`, acceptée, points 7 et 8 confirmés le 2026-12-03) ; mise en place des quatre garde-fous de l'étape 6.
 
 Plan de remise en cohérence, dans l'ordre :
 
 1. Stabiliser : vérification au vert, fichiers liés indexés ensemble, commits séparés (fait le 2026-12-03).
 2. Trancher : acceptation des décisions proposées dont dépend le travail (état initial et équipages, population et attitudes, statuts et propriété, grands vaisseaux) ; place du monde de départ dans la phase 3.
-3. Spécifier, du haut vers le bas : naissance du monde (état initial, conservation, rejeu à l'identique), chargeur révisé, PNJ (section 5), sort de la création sans amarrage, migration du monde de référence ; scénarios en dernier.
+3. Spécifier, du haut vers le bas (`specs/noyau/genese-du-monde-de-depart.md` écrite le 2026-12-03, à valider par JF) : naissance du monde (état initial, conservation, rejeu à l'identique), chargeur révisé, PNJ (section 5), sort de la création sans amarrage, migration du monde de référence ; scénarios en dernier.
 4. Données : le monde de départ cite les classes et préréglages du catalogue ; contrôles croisés dans le chargeur.
 5. Code, par incréments vérifiés : lieux et organisations, vaisseaux avec classe et équipage, personnages ; mesure du volume au premier raccordement.
-6. Garde-fous : vérification complète avec récapitulatif, types de faits émis pourvus d'un schéma, aucun fichier indexé ne cite un fichier non suivi, crate rattachée à une spécification validée.
+6. Garde-fous : vérification complète avec récapitulatif, types de faits émis pourvus d'un schéma, aucun fichier indexé ne cite un fichier non suivi, crate rattachée à une spécification validée (faits le 2026-12-03 : `tools/verifier.sh`, `crates/world/tests/fact_schemas.rs`, `tools/garde_fichiers_suivis.py`, `tools/check_docs.py`).
 
 ## Étape en cours
 

@@ -1,4 +1,5 @@
 //! Game server. S1: connection and authentication. S2: intents and queries over the kernel.
+//! Specification: `specs/noyau/squelette.md`.
 //!
 //! The logic is a state machine over text messages with no input/output of its own, so that it
 //! runs in tests without a network, without the real clock and without a random generator.

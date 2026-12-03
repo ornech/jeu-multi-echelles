@@ -254,6 +254,65 @@ def check_literature_review():
             error(f"{mm} est dû ({due}) mais n'apparaît dans aucun test, scénario ni spécification")
 
 
+# 11. Chaque crate cite dans sa documentation de tête (lignes `//!` de src/lib.rs ou src/main.rs)
+#     au moins une spécification de specs/, et chaque spécification citée là est validée. Une crate
+#     gelée (« Frozen » et docs/feuille-de-route.md dans l'en-tête) peut citer une spécification
+#     non validée. Plan du 2026-12-03, docs/feuille-de-route.md, étape 6.
+SPEC_CITATION = re.compile(r"specs/[A-Za-z0-9_/.\-]+\.md")
+VALIDATED = re.compile(r"\bvalidé(?:e|s|es)?\s+(?:par|pour)\b")
+
+
+def spec_status(path):
+    """Texte de la ligne « Statut » d'une spécification, sans gras ; None si elle n'en a pas."""
+    for line in read(path).splitlines():
+        text = line.replace("*", "").strip()
+        if text.startswith("- Statut"):
+            return text.split(":", 1)[1].strip() if ":" in text else ""
+    return None
+
+
+def is_validated(status):
+    status = status.lower()
+    if status.startswith(("proposée", "à valider")):
+        return False
+    return VALIDATED.search(status) is not None
+
+
+def check_crate_specifications():
+    for manifest in sorted((ROOT / "crates").glob("*/Cargo.toml")):
+        if "[package]" not in read(manifest):
+            continue
+        crate = manifest.parent
+        root_file = next(
+            (crate / "src" / name for name in ("lib.rs", "main.rs") if (crate / "src" / name).is_file()),
+            None,
+        )
+        if root_file is None:
+            continue
+        rel = root_file.relative_to(ROOT).as_posix()
+        header = []
+        for line in read(root_file).splitlines():
+            if line.startswith("//!"):
+                header.append(line)
+            elif header or not (line.startswith("//") or not line.strip()):
+                break
+        header = "\n".join(header)
+        cited = sorted(set(SPEC_CITATION.findall(header)))
+        if not cited:
+            warn(f"{rel} : la documentation de tête ne cite aucune spécification de specs/")
+            continue
+        frozen = "Frozen" in header and "docs/feuille-de-route.md" in header
+        for spec in cited:
+            path = ROOT / spec
+            if not path.is_file():
+                error(f"{rel} : cite {spec}, absente")
+                continue
+            status = spec_status(path)
+            if status is None or not is_validated(status):
+                if not frozen:
+                    warn(f"{rel} : s'appuie sur {spec}, non validée (statut : « {status} »)")
+
+
 def main():
     check_decision_index()
     check_decision_statuses()
@@ -266,6 +325,7 @@ def main():
     check_spec_length()
     check_validated_rules_not_wip()
     check_literature_review()
+    check_crate_specifications()
 
     for message in warnings:
         print(f"AVERTISSEMENT : {message}")

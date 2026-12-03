@@ -1,5 +1,5 @@
 //! Reader of the `.po` catalogues, with the French one (`locale/fr.po`) embedded at build
-//! time (A12). Shared by the tools that display text.
+//! time (A12). Shared by the tools that display text (`specs/noyau/outil-observation.md`).
 
 use std::collections::HashMap;
 

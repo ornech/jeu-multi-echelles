@@ -332,8 +332,7 @@ impl Rescue {
         // What was owed at an earlier tick and wrote nothing is over.
         self.expire(fact.tick());
         match fact.payload() {
-            FactPayload::VesselRegistrationCompleted { vessel, owner, .. }
-            | FactPayload::VesselRegistrationCompletedV2 { vessel, owner, .. } => {
+            FactPayload::VesselRegistrationCompleted { vessel, owner, .. } => {
                 let (crate::fact::Owner::Character(owner)
                 | crate::fact::Owner::Organisation(owner)) = *owner;
                 self.owners.insert(*vessel, owner);

@@ -1,7 +1,7 @@
 # Décision proposée : création de vaisseaux sans amarrage
 
 - **Date** : 2026-12-02
-- **Statut** : acceptée par JF le 2026-12-02
+- **Statut** : acceptée par JF le 2026-12-02, modifiée par `2026-12-03-etat-zero-du-monde.md` et `2026-12-03-attente-et-docks.md`
 - **Remplace, à l'acceptation** : `2026-11-22-faits-de-creation-complets.md`
 - **Concerne** : `2026-11-22-le-vaisseau-cite-son-lieu.md`, `2026-11-22-version-installee-a-la-creation-du-robot.md`, `2026-11-20-identite-vaisseau.md`, `specs/noyau/mcd-tranche-verticale.md` (MCD-8)
 - **Origine** : demandes et accords de JF du 2026-12-02

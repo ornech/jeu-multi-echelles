@@ -1,6 +1,6 @@
 # Composant du noyau : création sans amarrage
 
-- Statut : spécification, scénarios et plan de code validés par JF le 2026-12-02 ; mise en œuvre en cours
+- Statut : abandonnée le 2026-12-03 (`docs/decisions/2026-12-03-attente-et-docks.md`, accord de JF) ; scénarios, fait v2, schéma et code retirés. Conservée pour l'historique ; ne fait plus foi.
 - Date : 2026-12-02
 - Porte visée : G3
 - Origine : `docs/decisions/2026-12-02-creation-de-vaisseaux-sans-amarrage.md` (acceptée)
@@ -11,7 +11,7 @@ Permettre à la genèse la création d'un vaisseau sans quai ni trajectoire init
 
 ## 2. Création et rejeu
 
-Les comportements validés figurent dans `crates/kernel/tests/features/creation_sans_amarrage.feature`. Le repère extérieur représente une localisation approximative et non une position précise. Il est obligatoire dans le fait de création sans amarrage.
+Les comportements validés figuraient dans `creation_sans_amarrage.feature`, retiré le 2026-12-03. Le repère extérieur représente une localisation approximative et non une position précise. Il est obligatoire dans le fait de création sans amarrage.
 
 Pour préserver le rejeu, le fait `vessel.registration.completed` version 1 et son schéma restent inchangés. La version 2 proposée reprendrait ses champs et ajouterait `approximate_place`, identifiant du repère extérieur : elle porterait **soit** `moored_at`, **soit** `approximate_place`, jamais les deux ni aucun des deux. Ainsi, elle permettrait aussi d'immatriculer avec équipage un vaisseau initialement à quai. Les contrôles de la version 1 restent applicables aux champs conservés ; le repère approximatif doit être un lieu existant, différent du lieu intérieur. Le noyau conserve la distinction entre les deux versions lors de leur lecture : un fait v1 ne devient jamais une création sans quai. Le fait enregistré n'est pas réécrit.
 
