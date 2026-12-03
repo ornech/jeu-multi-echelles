@@ -35,8 +35,14 @@ fn po_t11_the_reference_world_loads_its_bodies_and_attaches_its_stations() {
     assert_eq!(
         bodies,
         [
+            ("ceres", None),
+            ("earth", None),
+            ("hygiea", None),
             ("mars", None),
+            ("pallas", None),
+            ("vesta", None),
             ("deimos", Some("mars")),
+            ("moon", Some("earth")),
             ("phobos", Some("mars"))
         ]
     );

@@ -42,7 +42,7 @@ Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
 | Organisations engendrées | `peuplement.toml` | 2 339 | type, famille, siège, effectif |
 | Vaisseaux | `peuplement.toml`, `etats.toml` | somme des `vaisseaux_total` et `marine_vaisseaux` | classe, préréglage, propriétaire, immatriculation, à quai ou en attente |
 | Personnages | membres des équipages | 25 000, chaque vaisseau entre le minimum et le maximum de sa classe, six pour un équipage indépendant | nom, métier, organisation, à bord de son vaisseau |
-| Effectifs agrégés | le reste | 300 000 moins les personnages | une cohorte par lieu, sans double compte |
+| Effectifs agrégés | le reste | 300 000 moins les personnages | une cohorte par lieu, sans double compte ; différés à un incrément suivant (`2026-12-03-astres-et-cohortes-de-la-genese.md`) |
 | Attitudes | `attitudes.toml` | ~15 | table `etre_envers` |
 | Règles d'engagement | `familles.toml`, `attitudes.toml` | une série par organisation | table `regle_d_engagement` ; posées, non appliquées |
 

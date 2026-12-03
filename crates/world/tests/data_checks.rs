@@ -264,8 +264,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
     assert_eq!(
         notices(&sources()),
         [
-            column_notice("corps", "provisoire", 2),
-            column_notice("corps", "remplace_par", 2),
+            column_notice("corps", "provisoire", 3),
+            column_notice("corps", "remplace_par", 3),
             column_notice("declarer_classe", "provisoire", 28),
             column_notice("declarer_classe", "remplace_par", 28),
             column_notice("declarer_module", "provisoire", 3),
@@ -284,7 +284,7 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
     );
     assert_eq!(
         notices(&sources())[0].to_string(),
-        "world.column_not_loaded corps provisoire 2"
+        "world.column_not_loaded corps provisoire 3"
     );
 }
 

@@ -18,7 +18,8 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import build_orbits  # noqa: E402
 
-PLANE = "deimos"
+PLANES = {"mars": "deimos", "earth": "moon"}
+PLANE_ARGUMENTS = [argument for plane in PLANES.values() for argument in ("--plane", plane)]
 NO_EXPORT = "astronomical export absent (data/astronomy/map_export.json): PO-T12/PO-T13 not run"
 
 
@@ -32,7 +33,7 @@ def run(*arguments):
 @unittest.skipUnless(build_orbits.EXPORT.exists(), NO_EXPORT)
 class DeliveredOrbits(unittest.TestCase):
     def test_po_t12_the_delivered_file_agrees_with_the_export(self):
-        code, output = run("--plane", PLANE, "--check")
+        code, output = run(*PLANE_ARGUMENTS, "--check")
         self.assertEqual(code, 0, output)
 
     def test_po_t12_a_changed_value_fails_the_check(self):
@@ -43,23 +44,25 @@ class DeliveredOrbits(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "corps.json"
                 path.write_text(json.dumps(rows), encoding="utf-8")
-                code, output = run("--plane", PLANE, "--check", "--bodies", str(path))
+                code, output = run(*PLANE_ARGUMENTS, "--check", "--bodies", str(path))
             self.assertEqual(code, 1, output)
             self.assertIn(f"{changed['id']} : {column}", output)
 
     def test_po_t13_positions_at_time_zero_stay_close_to_the_elliptic_ones(self):
         export = json.loads(build_orbits.EXPORT.read_text(encoding="utf-8"))
         rows = json.loads(build_orbits.BODIES.read_text(encoding="utf-8"))
-        axes = build_orbits.plane_axes(build_orbits.orbit_of(export, PLANE))
         orbiting = [row for row in rows if "orbiter" in row]
         self.assertTrue(orbiting)
         for row in orbiting:
             radius = row["rayon_d_orbite"]
             phase = math.radians(row["phase_initiale"] / 1e9)
             circle = (radius * math.cos(phase), radius * math.sin(phase))
-            ellipse = build_orbits.projected(build_orbits.orbit_of(export, row["id"], row["orbiter"]), axes)
+            axes = build_orbits.plane_axes(build_orbits.orbit_of(export, PLANES[row["orbiter"]]))
+            orbit = build_orbits.orbit_of(export, row["id"], row["orbiter"])
+            ellipse = build_orbits.projected(orbit, axes)
             gap = math.dist(circle, [1000.0 * c for c in ellipse])
-            self.assertLess(gap, 0.02 * radius, row["id"])
+            # 2 %, or what the circle costs an orbit of this eccentricity (JF, 2026-12-03).
+            self.assertLess(gap, max(0.02, 2 * orbit["e"]) * radius, row["id"])
 
 
 def fictitious_orbit(**changes):
@@ -86,6 +89,16 @@ class FictitiousOrbits(unittest.TestCase):
             .replace('"phase_initiale": 1', '"phase_initiale": 270000000000'),
         )
         self.assertEqual(build_orbits.differences(json.loads(text), self.export, "zedplane"), [])
+
+    def test_each_central_body_has_its_own_plane(self):
+        self.export["corps"].append({"id": "yonplane", "centre": "yon", "orbit": fictitious_orbit(
+            i_deg=40.0, node_deg=70.0, mean_anomaly_deg=10.0)})
+        rows = [{"id": "zedother", "orbiter": "zed"}, {"id": "yonplane", "orbiter": "yon"}]
+        both = build_orbits.computed(rows, self.export, ["zedplane", "yonplane"])
+        self.assertEqual(both["zedother"], build_orbits.computed(rows[:1], self.export, "zedplane")["zedother"])
+        self.assertEqual(both["yonplane"]["phase_initiale"], 10_000_000_000)
+        with self.assertRaises(build_orbits.OrbitError):
+            build_orbits.computed(rows, self.export, ["zedplane"])
 
     def test_another_center_or_another_date_is_refused(self):
         rows = json.loads(self.text)

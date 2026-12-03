@@ -223,7 +223,7 @@ Les tests emploient des fichiers construits par eux, aux corps et valeurs manife
 - Rayons exportés tels que publiés : aucun rayon moyen calculé pour les planètes et satellites.
 - Saturne : cinq fichiers donnent la même valeur du paramètre de la planète, `sat415` une valeur légèrement différente ; `sat441` est désigné.
 - L'export n'est régénéré dans le dépôt de travail qu'avec la carte adaptée à son `version_format`.
-- Le calcul des orbites du catalogue (`tools/build_orbits.py --plane deimos --check`) doit rester conforme après régénération.
+- Le calcul des orbites du catalogue (`tools/build_orbits.py --plane deimos --plane moon --check`) doit rester conforme après régénération.
 - Glossaire, avant le code : paramètre gravitationnel, catégorie de composition, géocroiseur, troyen de Jupiter, objet transneptunien, comète.
 
 ## 8. Contrôles à la livraison (choix de JF du 2026-11-28)

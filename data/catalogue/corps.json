@@ -28,5 +28,47 @@
     "source": "naifgenerickernels",
     "provisoire": "circular_orbit, common_orbital_plane",
     "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite"
+  },
+  {
+    "id": "earth",
+    "designation": "body.earth",
+    "statut": "RÉEL",
+    "source": "naifgenerickernels"
+  },
+  {
+    "id": "moon",
+    "designation": "body.moon",
+    "orbiter": "earth",
+    "rayon_d_orbite": 385682357,
+    "mouvement_moyen": 13128503567,
+    "phase_initiale": 118936969507,
+    "statut": "RÉEL",
+    "source": "naifgenerickernels",
+    "provisoire": "circular_orbit, common_orbital_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite"
+  },
+  {
+    "id": "ceres",
+    "designation": "body.ceres",
+    "statut": "RÉEL",
+    "source": "jplsbdbqueryapi"
+  },
+  {
+    "id": "pallas",
+    "designation": "body.pallas",
+    "statut": "RÉEL",
+    "source": "jplsbdbqueryapi"
+  },
+  {
+    "id": "vesta",
+    "designation": "body.vesta",
+    "statut": "RÉEL",
+    "source": "jplsbdbqueryapi"
+  },
+  {
+    "id": "hygiea",
+    "designation": "body.hygiea",
+    "statut": "RÉEL",
+    "source": "jplsbdbqueryapi"
   }
 ]

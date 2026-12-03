@@ -3,11 +3,13 @@
 Spécification : `specs/noyau/positions-orbitales.md`, section 3.2. Outil de développement : ni le noyau ni le serveur
 ne le lancent. L'export (`data/astronomy/map_export.json`) n'est pas suivi par git.
 
-    python3 tools/build_orbits.py --plane <corps> --check
-    python3 tools/build_orbits.py --plane <corps>
+    python3 tools/build_orbits.py --plane <corps> [--plane <corps>…] --check
+    python3 tools/build_orbits.py --plane <corps> [--plane <corps>…]
 
-`--plane` désigne le corps dont l'orbite donne le plan commun et l'origine des angles. Les corps traités sont ceux de
-`data/catalogue/corps.json` qui sont en orbite ; seules les trois valeurs de leur orbite sont écrites ou comparées.
+`--plane` désigne le corps dont l'orbite donne le plan commun et l'origine des angles des corps qui tournent autour du
+même corps central ; il se répète, un par corps central (Déimos pour Mars, la Lune pour la Terre). Les corps traités
+sont ceux de `data/catalogue/corps.json` qui sont en orbite ; seules les trois valeurs de leur orbite sont écrites ou
+comparées.
 """
 
 import argparse
@@ -83,17 +85,27 @@ def orbit_of(export, body, center=None):
     raise OrbitError(f"{body} : absent de l'export")
 
 
+def centre_of(export, body):
+    for entry in export["corps"]:
+        if entry["id"] == body:
+            return entry.get("centre")
+    raise OrbitError(f"{body} : absent de l'export")
+
+
 def computed(rows, export, plane):
-    """{corps: valeurs calculées} pour les lignes en orbite."""
-    axes = plane_axes(orbit_of(export, plane))
-    epochs = {orbit_of(export, plane)["epoch_jd_tdb"]}
+    """{corps: valeurs calculées} pour les lignes en orbite ; `plane` : un corps, ou un par corps central."""
+    planes = [plane] if isinstance(plane, str) else list(plane)
+    axes_by_centre = {centre_of(export, p): plane_axes(orbit_of(export, p)) for p in planes}
+    epochs = {orbit_of(export, p)["epoch_jd_tdb"] for p in planes}
     result = {}
     for row in rows:
         if "orbiter" not in row:
             continue
         orbit = orbit_of(export, row["id"], row["orbiter"])
+        if row["orbiter"] not in axes_by_centre:
+            raise OrbitError(f"{row['id']} : aucun plan commun pour le corps central {row['orbiter']}")
         epochs.add(orbit["epoch_jd_tdb"])
-        result[row["id"]] = values(orbit, axes)
+        result[row["id"]] = values(orbit, axes_by_centre[row["orbiter"]])
     if len(epochs) > 1:
         raise OrbitError(f"les orbites ne sont pas à une date commune : {sorted(epochs)}")
     return result
@@ -124,7 +136,8 @@ def rewritten(text, export, plane):
 
 def main(argv):
     parser = argparse.ArgumentParser(description="Orbites des corps du catalogue, depuis l'export astronomique.")
-    parser.add_argument("--plane", required=True, help="corps dont l'orbite donne le plan commun")
+    parser.add_argument("--plane", required=True, action="append",
+                        help="corps dont l'orbite donne le plan commun de son corps central ; un par corps central")
     parser.add_argument("--check", action="store_true", help="comparer sans écrire")
     parser.add_argument("--export", type=Path, default=EXPORT)
     parser.add_argument("--bodies", type=Path, default=BODIES)

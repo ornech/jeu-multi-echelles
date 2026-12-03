@@ -64,7 +64,7 @@ Calcul :
 
 1. Rayon : demi-grand axe de l'export, arrondi au mètre.
 2. Mouvement moyen : celui de l'export, arrondi au nanodegré par jour.
-3. Phase initiale : position elliptique du corps à la date commune, projetée sur le plan de l'orbite de Deimos ; angle compté depuis le nœud ascendant de cette orbite sur l'écliptique J2000, dans le sens du mouvement.
+3. Phase initiale : position elliptique du corps à la date commune, projetée sur le plan de l'orbite de Deimos (pour la Terre, de l'orbite de la Lune, son seul satellite : ajout du 2026-12-03, `docs/decisions/2026-12-03-astres-et-cohortes-de-la-genese.md`) ; angle compté depuis le nœud ascendant de cette orbite sur l'écliptique J2000, dans le sens du mouvement.
 
 Un outil de développement, `build_orbits.py`, calcule ces lignes depuis l'export et vérifie sur demande que le fichier concorde. Il n'est pas lancé par le noyau ni par le serveur.
 
@@ -210,9 +210,9 @@ Durées de contrôle : `specs/noyau/trajectoire-a-bascule-libre.md`, section 3.5
 | PO-T08 | 3.6 | Un départ sans durée réalisable est refusé. | négatif |
 | PO-T09 | 3.8 | Chaque code de refus est obtenu, l'état restant inchangé. | négatif |
 | PO-T10 | 3.3 | Rejeu complet et rejeu depuis un instantané redonnent corps, rattachements et estimations. | métamorphique |
-| PO-T11 | 3.1, 3.2 | Le monde de référence charge les trois corps, rattache B1 à Deimos et la colonie à Mars ; une ligne sans statut est refusée. | exemple |
+| PO-T11 | 3.1, 3.2 | Le monde de référence charge les corps du catalogue (trois, puis neuf depuis le 2026-12-03), rattache B1 à Deimos et la colonie à Mars ; une ligne sans statut est refusée. | exemple |
 | PO-T12 | 3.2 | La vérification de `build_orbits.py` réussit sur le fichier livré et échoue si une valeur est modifiée. | négatif |
-| PO-T13 | 3.2 | Les positions au temps 0 diffèrent des positions elliptiques projetées de l'export de moins de 2 % du rayon d'orbite. | propriété |
+| PO-T13 | 3.2 | Les positions au temps 0 diffèrent des positions elliptiques projetées de l'export de moins de 2 % du rayon d'orbite, ou de moins de deux fois l'excentricité de l'orbite fois ce rayon si c'est plus (amendé avec l'accord de JF le 2026-12-03 : orbite de la Lune, excentricité ≈ 0,055). | propriété |
 
 PO-T12 et PO-T13 lisent l'export, absent du dépôt : ils s'exécutent là où il est présent et signalent leur omission ailleurs (section 7).
 
