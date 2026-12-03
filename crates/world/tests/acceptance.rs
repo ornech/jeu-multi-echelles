@@ -650,10 +650,55 @@ fn organizations(world: &mut GenesisWorld, states: usize, navies: usize, generat
     };
     assert_eq!(count(state), states);
     assert_eq!(count(navy), navies);
+    // The councils are named in the files, like the states: they are not generated.
+    let councils = tables(&files, "conseil").len();
     assert_eq!(
-        world.rows("organisation").len() - states - navies,
+        world.rows("organisation").len() - states - navies - councils,
         generated
     );
+}
+
+/// Places of the establishments, with their names.
+fn establishment_ids(world: &GenesisWorld) -> Vec<(EntityId, String)> {
+    world
+        .rows("lieu")
+        .iter()
+        .filter(|p| p.get("etablissement").is_some())
+        .map(|p| {
+            (
+                EntityId(p["id"].as_u64().expect("an id")),
+                p["nom"].as_str().expect("a name").to_string(),
+            )
+        })
+        .collect()
+}
+
+#[then(expr = "les personnages et les effectifs agrégés totalisent {int} habitants")]
+fn everyone_counted(world: &mut GenesisWorld, total: i64) {
+    let aggregated: i64 = establishment_ids(world)
+        .iter()
+        .map(|(id, _)| world.kernel.residents_of(*id))
+        .sum();
+    let characters = i64::try_from(world.rows("personnage").len()).expect("a count");
+    assert_eq!(aggregated + characters, total);
+}
+
+#[then("aucun habitant n'est à la fois personnage et compté dans un effectif agrégé")]
+fn counted_once(world: &mut GenesisWorld) {
+    for member in world.rows("personnage") {
+        let id = EntityId(member["id"].as_u64().expect("an id"));
+        let place = world.kernel.location_of(id).expect("a place");
+        assert_eq!(world.kernel.residents_of(place), 0, "{member}");
+    }
+}
+
+#[then(regex = r"^(?:la |le |l')(.+) compte (\d+) habitants$")]
+fn inhabitants(world: &mut GenesisWorld, name: String, count: i64) {
+    let (id, _) = establishment_ids(world)
+        .into_iter()
+        .find(|(_, n)| n == &name)
+        .unwrap_or_else(|| panic!("no establishment {name}"));
+    assert_eq!(world.kernel.residents_of(id), count);
 }
 
 #[then(expr = "l'état zéro contient {int} établissements et {int} docks")]

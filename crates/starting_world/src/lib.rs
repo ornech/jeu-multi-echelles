@@ -238,6 +238,8 @@ struct Establishment {
     zone: String,
     body: String,
     state: Option<String>,
+    /// The council in power where there is no state.
+    council: Option<String>,
     population: i64,
     docks: Option<i64>,
     neighbour: Option<String>,
@@ -249,6 +251,20 @@ struct State {
     zone: String,
     capital: usize,
     navy: Option<Navy>,
+}
+
+/// The local government of establishments without a state.
+struct Council {
+    id: String,
+    name: String,
+    seat: usize,
+}
+
+/// The population category each organization in power gets: its status and the columns of
+/// its row, copied as they are.
+struct CategoryTemplate {
+    status: Status,
+    values: Vec<(String, JsonValue)>,
 }
 
 struct Navy {
@@ -371,6 +387,7 @@ fn read_places(src: &Sources) -> Result<Places, LoadError> {
                 zone: text(t, "zone")?.to_string(),
                 body: text(t, "astre")?.to_string(),
                 state: t.get("etat").and_then(Value::as_str).map(str::to_string),
+                council: t.get("conseil").and_then(Value::as_str).map(str::to_string),
                 population: number(t, "habitants")?,
                 docks: t.get("docks").and_then(Value::as_integer),
                 neighbour: t.get("voisin").and_then(Value::as_str).map(str::to_string),
@@ -420,6 +437,10 @@ struct States {
     navy_kind: String,
     navy_classes: Vec<String>,
     cap: fleet::Cap,
+    councils: Vec<Council>,
+    council_kind: String,
+    council_family: String,
+    category: CategoryTemplate,
 }
 
 fn read_states(src: &Sources, places: &Places) -> Result<States, LoadError> {
@@ -474,6 +495,26 @@ fn read_states(src: &Sources, places: &Places) -> Result<States, LoadError> {
             return refuse("genesis.unknown_state", format!("{}: {state}", e.id));
         }
     }
+    let mut councils = Vec::new();
+    for t in tables(&file, "conseil")? {
+        let id = text(t, "id")?.to_string();
+        let seat = text(t, "siege")?;
+        let Some(seat) = places.establishments.iter().position(|e| e.id == seat) else {
+            return refuse("genesis.seat_missing", format!("{id}: {seat}"));
+        };
+        councils.push(Council {
+            name: text(t, "nom")?.to_string(),
+            id,
+            seat,
+        });
+    }
+    for e in &places.establishments {
+        if let Some(council) = &e.council
+            && (e.state.is_some() || !councils.iter().any(|c| &c.id == council))
+        {
+            return refuse("genesis.unknown_council", format!("{}: {council}", e.id));
+        }
+    }
     for (state, expected) in &states {
         let population: i64 = places
             .establishments
@@ -496,6 +537,37 @@ fn read_states(src: &Sources, places: &Places) -> Result<States, LoadError> {
         navy_kind: text(&file, "type_marine")?.to_string(),
         navy_classes: strings(&file, "marine_classes")?,
         cap,
+        councils,
+        council_kind: text(&file, "type_conseil")?.to_string(),
+        council_family: text(&file, "famille_conseil")?.to_string(),
+        category: read_category(&file)?,
+    })
+}
+
+/// The template of the population categories: integer values and reasons, with the status
+/// and the simplification they make.
+fn read_category(file: &Table) -> Result<CategoryTemplate, LoadError> {
+    let Some(Value::Table(t)) = file.get("categorie") else {
+        return refuse("genesis.missing_field", "categorie");
+    };
+    check_simplification(t, &["statut", "provisoire", "remplace_par"])?;
+    let mut values = Vec::new();
+    for (key, kind) in [("valeurs", "integer"), ("motifs", "string")] {
+        let Some(Value::Table(columns)) = t.get(key) else {
+            return refuse("genesis.missing_field", key);
+        };
+        for (column, value) in columns {
+            let value = match (kind, value) {
+                ("integer", Value::Integer(n)) => json!(n),
+                ("string", Value::String(s)) => json!(s),
+                _ => return refuse("genesis.missing_field", column.clone()),
+            };
+            values.push((column.clone(), value));
+        }
+    }
+    Ok(CategoryTemplate {
+        status: status(t)?,
+        values,
     })
 }
 
@@ -892,6 +964,15 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             }),
         })
     }));
+    owners.extend(all_states.councils.iter().map(|c| Owner {
+        id: c.id.clone(),
+        name: c.name.clone(),
+        kind: &all_states.council_kind,
+        family: &all_states.council_family,
+        seat: Some(c.seat),
+        port: None,
+        fleet: None,
+    }));
     let all: Vec<usize> = (0..places.establishments.len()).collect();
     for (n, o) in settlement.orgs.iter().enumerate() {
         let rank = u64::try_from(n).unwrap_or(0);
@@ -959,10 +1040,21 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         .zip(&owner_ids)
         .map(|(o, id)| (o.id.as_str(), *id))
         .collect();
-    let state_name: BTreeMap<&str, &str> = states
+    // The organizations in power, states then councils, by id: their names.
+    let in_power: Vec<(&str, &str)> = states
         .iter()
         .map(|s| (s.id.as_str(), s.name.as_str()))
+        .chain(
+            all_states
+                .councils
+                .iter()
+                .map(|c| (c.id.as_str(), c.name.as_str())),
+        )
         .collect();
+    let power_of = |e: &Establishment| {
+        let id = e.state.as_deref().or(e.council.as_deref())?;
+        in_power.iter().find(|(i, _)| *i == id).copied()
+    };
 
     let mut rows = Rows::new();
     for (e, id) in places.establishments.iter().zip(&place_ids) {
@@ -971,7 +1063,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "nom": e.name,
             "etablissement": e.id,
             "se_rattacher": e.body,
-            "organisation_au_pouvoir": e.state.as_deref().map(|s| state_name[s]),
+            "organisation_au_pouvoir": power_of(e).map(|(_, name)| name),
         });
         if let Some(docks) = e.docks {
             row["nombre_de_docks"] = json!(docks);
@@ -1158,6 +1250,37 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "metier": m.profession,
             "appartenir_equipage": crew_ids[m.vessel],
             "se_trouver_personnage": interior_ids[m.vessel],
+        }));
+    }
+
+    // One population category by organization in power, then one cohort by establishment:
+    // its inhabitants, none of whom is a character, the characters being aboard.
+    let template = &all_states.category;
+    for (code, (id, name)) in (1_i64..).zip(&in_power) {
+        let mut row = json!({
+            "id": id,
+            "code": code,
+            "designation": format!("population.{id}"),
+            "organisation": name,
+            "statut": template.status.status,
+            "source": template.status.source,
+        });
+        for (column, value) in &template.values {
+            row[column.as_str()] = value.clone();
+        }
+        rows.entry("categorie_de_population").or_default().push(row);
+    }
+    for (e, place) in places.establishments.iter().zip(&place_ids) {
+        let Some((category, _)) = power_of(e) else {
+            return refuse("genesis.authority_missing", e.id.clone());
+        };
+        rows.entry("cohorte").or_default().push(json!({
+            "id": new_id(),
+            "habiter": place,
+            "relever_de": category,
+            "effectif": e.population,
+            "statut": template.status.status,
+            "source": template.status.source,
         }));
     }
     Ok(rows)

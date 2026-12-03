@@ -838,6 +838,18 @@ impl Kernel {
         self.entities().moored_at(vessel)
     }
 
+    /// Inhabitants of a place counted in its cohorts, adults and children
+    /// (specs/noyau/cohortes.md).
+    pub fn residents_of(&self, place: EntityId) -> i64 {
+        self.log
+            .state()
+            .population
+            .cohorts()
+            .filter(|(_, cohort)| cohort.station == place)
+            .map(|(_, cohort)| cohort.headcount + cohort.children)
+            .sum()
+    }
+
     /// Dock a moored vessel occupies, when its berth numbers its docks
     /// (specs/noyau/attente-et-docks.md).
     pub fn dock_of(&self, vessel: EntityId) -> Option<u32> {

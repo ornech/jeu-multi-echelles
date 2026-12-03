@@ -1,11 +1,11 @@
 # Organisations engendrées (hors États et marines, nommés dans etats.toml).
-# Total annoncé : 2339 engendrées + 8 États + 4 marines = 2351.
+# Total annoncé : 2339 engendrées + 8 États + 4 marines + 4 conseils = 2355.
 # `sieges` : parts de 1000 par zone (`zone` de lieux.toml, ou la zone à bord).
 # `metiers` : effectifs par organisation ; les membres d'équipage sont tirés de ce profil.
 # `classes` : classes de vaisseaux que le type peut posséder (validées par JF le 2026-12-03, CHOIX FICTIF).
 # `immatriculation` : préfixe des immatriculations ; suivi du rang de l'organisation et du numéro du vaisseau.
 # Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
-total_organisations = 2351
+total_organisations = 2355
 syllabes = ["ka", "ro", "mi", "ta", "ven", "lor", "dun", "sel", "bar", "ix", "or", "an", "el", "tur", "nes"]
 
 # Tirage des classes (docs/decisions/2026-12-03-lieux-et-classes-du-depart.md, point 6) : les classes

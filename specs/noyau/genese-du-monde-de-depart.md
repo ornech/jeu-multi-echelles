@@ -5,11 +5,12 @@
 - Porte visée : G3
 - Origine : `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, points 7 et 8 confirmés par JF le 2026-12-03) ; `docs/decisions/2026-12-03-attente-et-docks.md` (acceptée) ; plan de remise en cohérence de `docs/feuille-de-route.md` (section « Écart à la méthode constaté le 2026-12-03 »)
 - Remplace : `specs/noyau/chargeur-du-monde-de-depart.md`
+- Modifiée par : `docs/decisions/2026-12-03-cohortes-du-depart.md` (conseils de la ceinture, catégories et cohortes du départ)
 - Suppose : `specs/noyau/etats-marines-et-attitudes-de-depart.md` (validée), `specs/noyau/classes-du-monde-de-depart.md`, `specs/noyau/pnj-du-monde-de-depart.md`, `specs/noyau/controles-des-donnees-du-monde.md` (validée), `specs/noyau/journal-et-instantanes.md` (validé), `specs/noyau/hasard-a-compteur.md` (validé)
 
 ## 1. Objet
 
-Faire exister le monde de départ (300 000 habitants, 2 351 organisations, leurs vaisseaux et leurs équipages) dans le noyau au tick 0, sans fait de création, puis le laisser évoluer par des faits. Le monde de départ remplace progressivement le monde de référence.
+Faire exister le monde de départ (300 000 habitants, 2 355 organisations, leurs vaisseaux et leurs équipages) dans le noyau au tick 0, sans fait de création, puis le laisser évoluer par des faits. Le monde de départ remplace progressivement le monde de référence.
 
 Hors périmètre : la préhistoire par graines (elle vient quand la genèse fonctionne, point 6 de la décision) ; le passage d'un effectif agrégé à un personnage individualisé en cours de partie ; le stockage durable de l'état zéro hors des fichiers de départ ; les comportements des organisations (attitudes et règles d'engagement sont posées, pas encore appliquées).
 
@@ -39,10 +40,11 @@ Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
 | Lieux | `lieux.toml`, à corriger | capitales, stations et relais validés le 2026-12-02, 12 établissements secondaires, 4 habitats de la ceinture | 340 docks (`2026-12-03-lieux-et-classes-du-depart.md`) |
 | États | `etats.toml` | 8 | organisation de type `etat`, siège dans un lieu |
 | Marines | `etats.toml` | 4 | organisation de type `marine`, rattachée à son État |
+| Conseils | `etats.toml` | 4 | organisation de type `administration`, au pouvoir dans les établissements de la ceinture sans État (`2026-12-03-cohortes-du-depart.md`) |
 | Organisations engendrées | `peuplement.toml` | 2 339 | type, famille, siège, effectif |
 | Vaisseaux | `peuplement.toml`, `etats.toml` | somme des `vaisseaux_total` et `marine_vaisseaux` | classe, préréglage, propriétaire, immatriculation, à quai ou en attente |
 | Personnages | membres des équipages | 25 000, chaque vaisseau entre le minimum et le maximum de sa classe, six pour un équipage indépendant | nom, métier, organisation, à bord de son vaisseau |
-| Effectifs agrégés | le reste | 300 000 moins les personnages | une cohorte par lieu, sans double compte ; différés à un incrément suivant (`2026-12-03-astres-et-cohortes-de-la-genese.md`) |
+| Effectifs agrégés | le reste | 300 000 moins les personnages | une cohorte par établissement, dans la catégorie de l'organisation au pouvoir, sans double compte (`2026-12-03-cohortes-du-depart.md`) |
 | Attitudes | `attitudes.toml` | ~15 | table `etre_envers` |
 | Règles d'engagement | `familles.toml`, `attitudes.toml` | une série par organisation | table `regle_d_engagement` ; posées, non appliquées |
 
@@ -54,7 +56,7 @@ Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
 
 **Personnages.** Un personnage est tiré parmi les membres de l'organisation propriétaire du vaisseau ; son métier vient du profil de l'organisation (contrôlé par le chargeur) ; son nom combine un prénom et un nom des listes de `noms-pnj.toml`, tirés par le hasard à compteur ; les homonymes sont permis ; les identifiants sont distincts. Le personnage est retiré de l'effectif agrégé de son lieu (validé le 2026-12-02).
 
-**Effectifs agrégés.** Par lieu : habitants du lieu moins les personnages qui y sont. Leur somme plus le nombre de personnages vaut 300 000.
+**Effectifs agrégés.** Par lieu : habitants du lieu moins les personnages qui y sont ; les personnages étant à bord des vaisseaux, c'est l'effectif de l'établissement. Leur somme plus le nombre de personnages vaut 300 000. Chaque organisation au pouvoir a une catégorie de population, aux paramètres provisoires de `etats.toml` (`2026-12-03-cohortes-du-depart.md`).
 
 ## 4. Rejeu, redémarrage et audit
 

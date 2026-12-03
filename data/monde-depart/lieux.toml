@@ -1,6 +1,7 @@
 # Établissements du monde de départ (docs/decisions/2026-12-03-lieux-et-classes-du-depart.md,
 # specs/noyau/etats-marines-et-attitudes-de-depart.md, specs/noyau/genese-du-monde-de-depart.md).
 # Statut : CHOIX FICTIF pour les établissements, leurs populations et leurs docks ; source : aucune.
+# `conseil` : conseil au pouvoir d'un établissement de la ceinture sans État (etats.toml).
 # `zone` : zone de siège des organisations (peuplement.toml) ; `astre` : corps auquel l'établissement
 # est rattaché, à son centre (docs/decisions/2026-12-03-positions-de-la-genese.md) ; `etat` : État de
 # rattachement, absent pour la ceinture hors Protectorat. Les noms des stations sont descriptifs,
@@ -419,6 +420,7 @@ docks = 6
 
 [[etablissement]]
 id = "ceres-l1"
+conseil = "conseil-ceres"
 nom = "Station de Cérès L1"
 genre = "station"
 zone = "ceinture"
@@ -428,6 +430,7 @@ docks = 6
 
 [[etablissement]]
 id = "ceres-l2"
+conseil = "conseil-ceres"
 nom = "Station de Cérès L2"
 genre = "station"
 zone = "ceinture"
@@ -437,6 +440,7 @@ docks = 3
 
 [[etablissement]]
 id = "habitat-ceres"
+conseil = "conseil-ceres"
 nom = "Habitat de Cérès"
 genre = "habitat"
 zone = "ceinture"
@@ -446,6 +450,7 @@ voisin = "ceres-l1"
 
 [[etablissement]]
 id = "vesta-l1"
+conseil = "conseil-vesta"
 nom = "Station de Vesta L1"
 genre = "station"
 zone = "ceinture"
@@ -455,6 +460,7 @@ docks = 6
 
 [[etablissement]]
 id = "vesta-l2"
+conseil = "conseil-vesta"
 nom = "Station de Vesta L2"
 genre = "station"
 zone = "ceinture"
@@ -464,6 +470,7 @@ docks = 3
 
 [[etablissement]]
 id = "habitat-vesta"
+conseil = "conseil-vesta"
 nom = "Habitat de Vesta"
 genre = "habitat"
 zone = "ceinture"
@@ -473,6 +480,7 @@ voisin = "vesta-l1"
 
 [[etablissement]]
 id = "pallas-l1"
+conseil = "conseil-pallas"
 nom = "Station de Pallas L1"
 genre = "station"
 zone = "ceinture"
@@ -482,6 +490,7 @@ docks = 6
 
 [[etablissement]]
 id = "pallas-l2"
+conseil = "conseil-pallas"
 nom = "Station de Pallas L2"
 genre = "station"
 zone = "ceinture"
@@ -491,6 +500,7 @@ docks = 3
 
 [[etablissement]]
 id = "habitat-pallas"
+conseil = "conseil-pallas"
 nom = "Habitat de Pallas"
 genre = "habitat"
 zone = "ceinture"
@@ -500,6 +510,7 @@ voisin = "pallas-l1"
 
 [[etablissement]]
 id = "hygie-l1"
+conseil = "conseil-hygie"
 nom = "Station de Hygie L1"
 genre = "station"
 zone = "ceinture"
@@ -509,6 +520,7 @@ docks = 6
 
 [[etablissement]]
 id = "hygie-l2"
+conseil = "conseil-hygie"
 nom = "Station de Hygie L2"
 genre = "station"
 zone = "ceinture"
@@ -518,6 +530,7 @@ docks = 3
 
 [[etablissement]]
 id = "habitat-hygie"
+conseil = "conseil-hygie"
 nom = "Habitat de Hygie"
 genre = "habitat"
 zone = "ceinture"

@@ -5,6 +5,9 @@
 # `marine_immatriculation` : préfixe des immatriculations des vaisseaux de la marine.
 famille_etat = "etat_administration"
 famille_marine = "armee_ordre"
+# Type et famille des conseils (section [[conseil]], plus bas).
+type_conseil = "administration"
+famille_conseil = "etat_administration"
 # Types d'organisation des États et des marines (valeurs de `organisation.type`).
 type_etat = "etat"
 type_marine = "marine"
@@ -78,3 +81,38 @@ id = "ceres"
 nom = "Protectorat de Cérès"
 capitale = "ceres"
 habitants = 12000
+
+# Conseils : gouvernement local des établissements de la ceinture sans État, un par astre, au pouvoir
+# dans ses stations et son habitat (lieux.toml, champ `conseil`) ; siège dans l'habitat
+# (docs/decisions/2026-12-03-cohortes-du-depart.md). Noms descriptifs : simplification
+# `noms_descriptifs` de lieux.toml.
+[[conseil]]
+id = "conseil-ceres"
+nom = "Conseil de Cérès"
+siege = "habitat-ceres"
+
+[[conseil]]
+id = "conseil-vesta"
+nom = "Conseil de Vesta"
+siege = "habitat-vesta"
+
+[[conseil]]
+id = "conseil-pallas"
+nom = "Conseil de Pallas"
+siege = "habitat-pallas"
+
+[[conseil]]
+id = "conseil-hygie"
+nom = "Conseil d'Hygie"
+siege = "habitat-hygie"
+
+# Catégorie de population de chaque organisation au pouvoir, État ou conseil ; une cohorte par
+# établissement (docs/decisions/2026-12-03-cohortes-du-depart.md). Valeurs reprises de la catégorie
+# des travailleurs du monde de référence (data/monde-reference/categorie_de_population.json).
+[categorie]
+statut = "CHOIX FICTIF"
+source = "aucune"
+provisoire = "une catégorie par organisation au pouvoir, aux paramètres des travailleurs du monde de référence"
+remplace_par = "catégories sociales propres à chaque organisation, issues de la préhistoire"
+valeurs = { rang_de_service = 1, seuil_de_troubles = 150, seuil_de_depart = 300, rythme_de_depart = 30, poids_de_contagion = 0, taux_de_naissance = 15, taux_de_mort = 12, annees_d_enfance = 18, consommation_d_un_enfant = 500, seuil_de_crise_des_naissances = 150, part_rattrapable = 500, rythme_de_rattrapage = 10 }
+motifs = { motif_de_depart = "population.emigration", motif_de_naissance = "population.birth", motif_de_mort = "population.death" }

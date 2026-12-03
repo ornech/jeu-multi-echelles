@@ -40,7 +40,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand un état zéro est de nouveau importé
       Alors l'import est refusé avec le motif "genesis.already_initialized"
 
-  @wip
   Règle: L'état zéro compte toute la population une seule fois (GE-T03)
 
     Exemple: États, organisations et habitants
@@ -60,7 +59,6 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors la genèse est refusée avec le motif "genesis.seat_missing"
 
-  @wip
   Règle: Les établissements et leurs docks sont ceux des décisions de départ (2026-12-03-lieux-et-classes-du-depart.md)
 
     Exemple: établissements, docks et populations

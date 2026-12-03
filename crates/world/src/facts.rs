@@ -678,10 +678,18 @@ pub fn build_zero_state(src: &Sources) -> Result<(Vec<FactPayload>, Vec<FactPayl
     let facts = facts_of(src, true).map_err(|e| src.locate(e))?;
     let (definitions, objects): (Vec<_>, Vec<_>) = facts.into_iter().partition(|f| !is_object(f));
     // The authority over a place follows every place.
-    let (authorities, mut objects): (Vec<_>, Vec<_>) = objects
+    let (authorities, objects): (Vec<_>, Vec<_>) = objects
         .into_iter()
         .partition(|f| matches!(f, FactPayload::PlaceAuthorityDeclared { .. }));
+    // The cohorts follow the authorities: a cohort's category belongs to the one in power.
+    let (cohorts, mut objects): (Vec<_>, Vec<_>) = objects.into_iter().partition(|f| {
+        matches!(
+            f,
+            FactPayload::CohortDeclared { .. } | FactPayload::CohortChildrenDeclared { .. }
+        )
+    });
     objects.extend(authorities);
+    objects.extend(cohorts);
     Ok((definitions, objects))
 }
 
@@ -691,6 +699,14 @@ fn is_object(fact: &FactPayload) -> bool {
         fact,
         FactPayload::OrganizationDeclared { .. }
             | FactPayload::PlaceAuthorityDeclared { .. }
+            | FactPayload::CohortDeclared { .. }
+            | FactPayload::CohortChildrenDeclared { .. }
+            // The categories belong to the organizations in power, objects of the world.
+            | FactPayload::PopulationCategoryDefined { .. }
+            | FactPayload::PopulationConsumptionDefined { .. }
+            | FactPayload::PopulationWeightDefined { .. }
+            | FactPayload::PopulationDepartureDefined { .. }
+            | FactPayload::PopulationDemographyDefined { .. }
             | FactPayload::PlaceCreationCompleted { .. }
             | FactPayload::PlaceBodyDeclared { .. }
             | FactPayload::CharacterCreationCompleted { .. }

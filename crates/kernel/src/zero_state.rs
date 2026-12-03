@@ -107,11 +107,17 @@ pub(crate) fn check(
                 .check_attachment(object, kind)
                 .map_err(ZeroObjectError::Space)
         }
-        FactPayload::OrganizationDeclared { .. } | FactPayload::PlaceAuthorityDeclared { .. } => {
-            state
-                .check_population(object)
-                .map_err(ZeroObjectError::Population)
-        }
+        FactPayload::OrganizationDeclared { .. }
+        | FactPayload::PlaceAuthorityDeclared { .. }
+        | FactPayload::CohortDeclared { .. }
+        | FactPayload::CohortChildrenDeclared { .. }
+        | FactPayload::PopulationCategoryDefined { .. }
+        | FactPayload::PopulationConsumptionDefined { .. }
+        | FactPayload::PopulationWeightDefined { .. }
+        | FactPayload::PopulationDepartureDefined { .. }
+        | FactPayload::PopulationDemographyDefined { .. } => state
+            .check_population(object)
+            .map_err(ZeroObjectError::Population),
         FactPayload::Declared(fact) if Flight::is_tank_filling(&fact.fact) => {
             state.check_flight(fact, 0).map_err(ZeroObjectError::Flight)
         }
