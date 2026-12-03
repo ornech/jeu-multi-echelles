@@ -1,0 +1,140 @@
+//! The part of the catalogue the vessels of the starting world need: classes, presets and
+//! equipment, read from their description files. No class, preset, equipment or property is
+//! named here: the files and `peuplement.toml` name them.
+
+use serde_json::Value;
+
+use crate::{LoadError, refuse};
+
+/// The description files of the catalogue, one JSON text per file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Catalogue {
+    pub classes: Vec<String>,
+    pub presets: Vec<String>,
+    pub equipment: Vec<String>,
+}
+
+/// What the starting world needs to know of a class.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct VesselClass {
+    pub id: String,
+    /// Empty mass, in kg: the order of the classes in the draw.
+    pub empty_mass_kg: i64,
+    pub crew_min: i64,
+    pub crew_max: i64,
+    pub dockable: bool,
+    /// The preset of the class, if it has exactly one.
+    pub preset: Option<String>,
+    /// What a full tank holds with that preset.
+    pub full_tank: i64,
+}
+
+fn json(text: &str, kind: &str) -> Result<Value, LoadError> {
+    serde_json::from_str(text)
+        .or_else(|e| refuse("genesis.unreadable_file", format!("{kind}: {e}")))
+}
+
+fn field<'a>(v: &'a Value, path: &[&str], what: &str) -> Result<&'a Value, LoadError> {
+    let mut at = v;
+    for key in path {
+        at = match at.get(key) {
+            Some(next) => next,
+            None => {
+                return refuse(
+                    "genesis.missing_field",
+                    format!("{what}: {}", path.join(".")),
+                );
+            }
+        };
+    }
+    Ok(at)
+}
+
+fn int(v: &Value, path: &[&str], what: &str) -> Result<i64, LoadError> {
+    match field(v, path, what)?.as_i64() {
+        Some(n) => Ok(n),
+        None => refuse(
+            "genesis.missing_field",
+            format!("{what}: {}", path.join(".")),
+        ),
+    }
+}
+
+fn string(v: &Value, path: &[&str], what: &str) -> Result<String, LoadError> {
+    match field(v, path, what)?.as_str() {
+        Some(s) => Ok(s.to_string()),
+        None => refuse(
+            "genesis.missing_field",
+            format!("{what}: {}", path.join(".")),
+        ),
+    }
+}
+
+/// The classes of the catalogue, with their preset and what its tanks hold in the property
+/// `capacity`. A class with several presets has none here: the starting world refuses it if a
+/// type of organization may own it, since nothing yet says which preset to apply.
+pub(crate) fn classes(
+    catalogue: &Catalogue,
+    capacity: &str,
+) -> Result<Vec<VesselClass>, LoadError> {
+    let equipment = catalogue
+        .equipment
+        .iter()
+        .map(|text| json(text, "equipement"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let presets = catalogue
+        .presets
+        .iter()
+        .map(|text| json(text, "prereglage"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut classes = Vec::new();
+    for text in &catalogue.classes {
+        let class = json(text, "classe")?;
+        let id = string(&class, &["id"], "classe")?;
+        let own: Vec<&Value> = presets
+            .iter()
+            .filter(|p| p.get("classe").and_then(Value::as_str) == Some(id.as_str()))
+            .collect();
+        let (preset, full_tank) = match own.as_slice() {
+            [preset] => {
+                let preset_id = string(preset, &["id"], "prereglage")?;
+                let mut full = 0_i64;
+                let Some(systems) = field(preset, &["systemes"], &preset_id)?.as_array() else {
+                    return refuse("genesis.missing_field", format!("{preset_id}: systemes"));
+                };
+                for s in systems {
+                    let system = string(s, &["systeme"], &preset_id)?;
+                    let Some(item) = equipment
+                        .iter()
+                        .find(|e| e.get("id").and_then(Value::as_str) == Some(system.as_str()))
+                    else {
+                        return refuse(
+                            "genesis.unknown_equipment",
+                            format!("{preset_id}: {system}"),
+                        );
+                    };
+                    let held = item
+                        .get("proprietes")
+                        .and_then(|p| p.get(capacity))
+                        .and_then(Value::as_i64)
+                        .unwrap_or(0);
+                    full += held * int(s, &["quantite"], &preset_id)?;
+                }
+                (Some(preset_id), full)
+            }
+            _ => (None, 0),
+        };
+        classes.push(VesselClass {
+            empty_mass_kg: int(&class, &["masse_a_vide_kg"], &id)?,
+            crew_min: int(&class, &["informations", "equipage", "minimum"], &id)?,
+            crew_max: int(&class, &["informations", "equipage", "maximum"], &id)?,
+            dockable: field(&class, &["amarrable"], &id)?
+                .as_bool()
+                .unwrap_or(false),
+            id,
+            preset,
+            full_tank,
+        });
+    }
+    Ok(classes)
+}

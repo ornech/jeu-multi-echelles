@@ -3,6 +3,7 @@
 # `sieges` : parts de 1000 par zone (`zone` de lieux.toml, ou la zone à bord).
 # `metiers` : effectifs par organisation ; les membres d'équipage sont tirés de ce profil.
 # `classes` : classes de vaisseaux que le type peut posséder (validées par JF le 2026-12-03, CHOIX FICTIF).
+# `immatriculation` : préfixe des immatriculations ; suivi du rang de l'organisation et du numéro du vaisseau.
 # Statut de toutes les valeurs : CHOIX FICTIF ; source : aucune.
 total_organisations = 2351
 syllabes = ["ka", "ro", "mi", "ta", "ven", "lor", "dun", "sel", "bar", "ix", "or", "an", "el", "tur", "nes"]
@@ -23,9 +24,15 @@ largeur_en_rangs = 1
 # docs/decisions/2026-12-03-lieux-et-classes-du-depart.md, point 12).
 [vaisseaux]
 pavillon = "libre"
+# Le plein : unité du catalogue (unite.json) et propriété d'équipement qui donne la capacité d'un réservoir.
+unite_du_plein = "fuel"
+capacite_du_plein = "fuel_capacity"
+# Statut et état des membres d'équipage créés à la genèse (valeurs de `personnage.statut` et `personnage.etat`).
+statut_des_membres = "actif"
+etat_des_membres = "valide"
 statut = "DÉCISION DE CONCEPTION"
 source = "aucune"
-provisoire = "pavillon libre et réservoir plein pour chaque vaisseau de départ"
+provisoire = "pavillon libre, réservoir plein et membres actifs et valides pour chaque vaisseau de départ"
 remplace_par = "pavillon de l'autorité d'immatriculation ; carburant issu de la préhistoire"
 
 [affectation_lieux]
@@ -44,6 +51,7 @@ membres = 6
 metiers = { commandant = 1, navigateur_communicant = 1, mecanicien_propulsion = 1, technicien_energie_support_vie = 1, responsable_cargaison = 1, soignant = 1 }
 vaisseaux_total = 1493
 classes = ["polo"]
+immatriculation = "EI"
 modele = "Équipage {nom}"
 sieges = { vaisseaux = 1000 }
 
@@ -65,6 +73,7 @@ membres = 400
 metiers = { membre_equipage = 240, logisticien = 65, technicien = 45, administratif = 30, commercial = 20 }
 vaisseaux_total = 750
 classes = ["polo", "gagarine", "encelade", "pallas", "hellas"]
+immatriculation = "CM"
 modele = "Compagnie {nom}"
 sieges = { lune = 150, mars = 150, orbite = 200, vaisseaux = 500 }
 
@@ -76,6 +85,7 @@ membres = 40
 metiers = { equipier_polyvalent = 20, navigateur = 6, technicien = 6, logisticien = 4, responsable = 4 }
 vaisseaux_total = 42
 classes = ["polo", "hopper", "jackson"]
+immatriculation = "BP"
 modele = "Bande {nom}"
 sieges = { ceinture = 600, vaisseaux = 400 }
 
@@ -97,6 +107,7 @@ membres = 60
 metiers = { agent_securite = 36, navigateur = 8, technicien = 8, responsable = 4, logisticien = 4 }
 vaisseaux_total = 28
 classes = ["polo", "hopper", "cassini", "jackson"]
+immatriculation = "M"
 modele = "Compagnie libre {nom}"
 sieges = { lune = 150, mars = 150, ceinture = 300, vaisseaux = 400 }
 
@@ -128,6 +139,7 @@ membres = 150
 metiers = { travailleur_transport_logistique = 60, travailleur_services = 30, technicien = 25, administratif = 20, responsable = 15 }
 vaisseaux_total = 24
 classes = ["polo", "hopper", "gagarine", "encelade"]
+immatriculation = "SC"
 modele = "Famille {nom}"
 sieges = { lune = 200, mars = 200, ceinture = 400, vaisseaux = 200 }
 
@@ -149,6 +161,7 @@ membres = 300
 metiers = { secouriste = 120, soignant = 60, pilote_manoeuvrier = 60, technicien = 30, operateur_communication = 20, administratif = 10 }
 vaisseaux_total = 30
 classes = ["hopper"]
+immatriculation = "S"
 modele = "Secours {nom}"
 sieges = { lune = 150, mars = 150, orbite = 200, vaisseaux = 500 }
 

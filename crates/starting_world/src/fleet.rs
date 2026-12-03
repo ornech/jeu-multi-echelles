@@ -5,22 +5,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::catalogue::VesselClass;
 use crate::{LoadError, draw, refuse};
-
-/// What the starting world needs to know of a class of the catalogue.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VesselClass {
-    pub id: String,
-    /// Empty mass, in kg: the order of the classes in the draw.
-    pub empty_mass_kg: i64,
-    pub crew_min: i64,
-    pub crew_max: i64,
-    pub dockable: bool,
-    /// The preset the vessels of the class receive.
-    pub preset: String,
-    /// What a full tank holds with this preset, in kg.
-    pub fuel_kg: i64,
-}
 
 /// The parameters of the class draw (`peuplement.toml`, `[tirage_des_classes]`).
 pub(crate) struct ClassDraw {
@@ -159,26 +145,6 @@ fn draw_class(
     candidates[candidates.len() - 1]
 }
 
-fn initials(kind: &str) -> String {
-    kind.split('_')
-        .filter_map(|word| word.chars().next())
-        .collect::<String>()
-        .to_uppercase()
-}
-
-/// The registration prefix of a generated organization of `kind` and `rank`.
-pub(crate) fn generated_prefix(kind: &str, rank: i64) -> String {
-    format!("{}{rank:04}", initials(kind))
-}
-
-/// The registration prefix of the navy of a state.
-pub(crate) fn navy_prefix(state: &str) -> String {
-    format!(
-        "M{}",
-        state.chars().take(3).collect::<String>().to_uppercase()
-    )
-}
-
 /// The classes of every vessel, in the order of the fleets.
 fn classes_of(
     root: u64,
@@ -196,8 +162,12 @@ fn classes_of(
     let mut vessels = Vec::new();
     for (f, fleet) in fleets.iter().enumerate() {
         for id in &fleet.classes {
-            if !classes.iter().any(|c| &c.id == id) {
-                return refuse("genesis.unknown_class", id.clone());
+            match classes.iter().find(|c| &c.id == id) {
+                None => return refuse("genesis.unknown_class", id.clone()),
+                Some(c) if c.preset.is_none() => {
+                    return refuse("genesis.preset_missing", id.clone());
+                }
+                Some(_) => {}
             }
         }
         let crewable = |c: &VesselClass| match fleet.fixed_crew {

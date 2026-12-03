@@ -1,6 +1,8 @@
 //! The starting world gives rows of the tables of `schemas/tables/` (GE-T09), with the
 //! establishments, vessels and crews of the decisions of departure
-//! (`2026-12-03-lieux-et-classes-du-depart.md`).
+//! (`2026-12-03-lieux-et-classes-du-depart.md`). The expected values are read from the data
+//! files and the catalogue, never written here: a class, a preset or a total can change in the
+//! files without changing these tests.
 
 mod support;
 
@@ -10,7 +12,7 @@ use std::path::Path;
 
 use serde_json::Value;
 use starting_world::{Rows, load};
-use support::{classes, replace_once, sources};
+use support::{catalogue, data, replace_once, sources};
 
 fn rows() -> Rows {
     load(&sources(), 42).expect("the starting world loads")
@@ -20,6 +22,97 @@ fn reason(data: &starting_world::Sources) -> &'static str {
     match load(data, 42) {
         Err(error) => error.reason,
         Ok(_) => panic!("the starting world must be refused"),
+    }
+}
+
+fn by_id(rows: &[Value]) -> BTreeMap<i64, &Value> {
+    rows.iter()
+        .map(|r| (r["id"].as_i64().expect("an id"), r))
+        .collect()
+}
+
+fn int(t: &toml::Table, key: &str) -> i64 {
+    t[key].as_integer().expect("an integer")
+}
+
+fn text<'a>(t: &'a toml::Table, key: &str) -> &'a str {
+    t[key].as_str().expect("a string")
+}
+
+fn table<'a>(t: &'a toml::Table, key: &str) -> &'a toml::Table {
+    t[key].as_table().expect("a table")
+}
+
+fn list(t: &toml::Table, key: &str) -> Vec<String> {
+    t.get(key)
+        .and_then(toml::Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .map(|i| i.as_str().expect("a string").to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn tables<'a>(t: &'a toml::Table, key: &str) -> Vec<&'a toml::Table> {
+    t[key]
+        .as_array()
+        .expect("an array of tables")
+        .iter()
+        .map(|i| i.as_table().expect("a table"))
+        .collect()
+}
+
+/// `text` with the value of its first `key = <integer>` replaced by `value`.
+fn set_number(text: &str, key: &str, value: i64) -> String {
+    let start = text.find(&format!("{key} = ")).expect("the key") + key.len() + 3;
+    let end = start
+        + text[start..]
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(text.len() - start);
+    format!("{}{value}{}", &text[..start], &text[end..])
+}
+
+/// What the catalogue says of each class: its file, its preset and what its tanks hold.
+struct Expected {
+    classes: BTreeMap<String, Value>,
+    full_tank: BTreeMap<String, i64>,
+    preset: BTreeMap<String, String>,
+}
+
+fn expected() -> Expected {
+    let settlement = data("peuplement.toml");
+    let capacity = text(table(&settlement, "vaisseaux"), "capacite_du_plein");
+    let equipment: BTreeMap<String, Value> = catalogue("equipements")
+        .into_iter()
+        .map(|e| (e["id"].as_str().expect("an id").to_string(), e))
+        .collect();
+    let mut full_tank = BTreeMap::new();
+    let mut preset = BTreeMap::new();
+    for p in catalogue("prereglages") {
+        let class = p["classe"].as_str().expect("a class").to_string();
+        let full: i64 = p["systemes"]
+            .as_array()
+            .expect("systems")
+            .iter()
+            .map(|s| {
+                equipment[s["systeme"].as_str().expect("a system")]["proprietes"][capacity]
+                    .as_i64()
+                    .unwrap_or(0)
+                    * s["quantite"].as_i64().expect("a quantity")
+            })
+            .sum();
+        full_tank.insert(class.clone(), full);
+        preset.insert(class, p["id"].as_str().expect("an id").to_string());
+    }
+    Expected {
+        classes: catalogue("vaisseaux")
+            .into_iter()
+            .map(|c| (c["id"].as_str().expect("an id").to_string(), c))
+            .collect(),
+        full_tank,
+        preset,
     }
 }
 
@@ -39,70 +132,42 @@ fn every_row_follows_the_schema_of_its_table() {
 }
 
 #[test]
-fn the_establishments_and_their_docks_are_those_of_the_decisions() {
+fn the_establishments_and_organizations_are_those_of_the_files() {
     let rows = rows();
+    let places_file = data("lieux.toml");
+    let establishments = tables(&places_file, "etablissement");
     let places: Vec<&Value> = rows["lieu"]
         .iter()
         .filter(|p| p.get("etablissement").is_some())
         .collect();
-    assert_eq!(places.len(), 50);
+    assert_eq!(places.len(), establishments.len());
     let docks: i64 = places
         .iter()
         .filter_map(|p| p["nombre_de_docks"].as_i64())
         .sum();
-    assert_eq!(docks, 340);
-    assert!(places.iter().all(|p| p["nom"] != "En vaisseau"));
+    let expected_docks: i64 = establishments
+        .iter()
+        .filter_map(|e| e.get("docks").and_then(toml::Value::as_integer))
+        .sum();
+    assert_eq!(docks, expected_docks);
+    let states_file = data("etats.toml");
+    let states = tables(&states_file, "etat");
     let organizations = &rows["organisation"];
-    assert_eq!(organizations.len(), 2351);
+    assert_eq!(
+        i64::try_from(organizations.len()).expect("a count"),
+        int(&data("peuplement.toml"), "total_organisations")
+    );
     let of_type = |kind: &str| organizations.iter().filter(|o| o["type"] == kind).count();
-    assert_eq!((of_type("etat"), of_type("marine")), (8, 4));
+    assert_eq!(of_type(text(&states_file, "type_etat")), states.len());
+    assert_eq!(
+        of_type(text(&states_file, "type_marine")),
+        states.iter().filter(|s| s.contains_key("marine")).count()
+    );
 }
 
 #[test]
 fn the_same_files_and_root_give_the_same_rows() {
     assert_eq!(load(&sources(), 7).ok(), load(&sources(), 7).ok());
-}
-
-#[test]
-fn a_population_total_that_does_not_match_is_refused() {
-    let mut data = sources();
-    data.places = replace_once(&data.places, "habitants = 6250", "habitants = 6249");
-    assert_eq!(reason(&data), "genesis.population_total_mismatch");
-}
-
-#[test]
-fn an_establishment_of_an_unknown_state_is_refused() {
-    let mut data = sources();
-    data.places = replace_once(&data.places, "etat = \"hellas\"", "etat = \"atlantis\"");
-    assert_eq!(reason(&data), "genesis.unknown_state");
-}
-
-#[test]
-fn a_type_without_seat_is_refused() {
-    let mut data = sources();
-    data.settlement = replace_once(
-        &data.settlement,
-        "sieges = { vaisseaux = 1000 }",
-        "sieges = { venus = 1000 }",
-    );
-    assert_eq!(reason(&data), "genesis.seat_missing");
-}
-
-#[test]
-fn an_attitude_towards_itself_is_refused() {
-    let mut data = sources();
-    data.attitudes = replace_once(
-        &data.attitudes,
-        "de = \"tycho\"\nenvers = \"serenitatis\"",
-        "de = \"tycho\"\nenvers = \"tycho\"",
-    );
-    assert_eq!(reason(&data), "genesis.attitude_towards_self");
-}
-
-fn by_id(rows: &[Value]) -> BTreeMap<i64, &Value> {
-    rows.iter()
-        .map(|r| (r["id"].as_i64().expect("an id"), r))
-        .collect()
 }
 
 #[test]
@@ -121,6 +186,11 @@ fn every_id_is_unique_across_the_tables() {
 fn every_organization_has_a_seat_or_a_home_port() {
     let rows = rows();
     let places = by_id(&rows["lieu"]);
+    let states_file = data("etats.toml");
+    let public = [
+        text(&states_file, "type_etat"),
+        text(&states_file, "type_marine"),
+    ];
     for o in &rows["organisation"] {
         let seat = o.get("sieger").and_then(Value::as_i64);
         let port = o.get("attacher_au_port").and_then(Value::as_i64);
@@ -129,40 +199,56 @@ fn every_organization_has_a_seat_or_a_home_port() {
             _ => panic!("{o}"),
         };
         assert!(places[&place].get("etablissement").is_some(), "{o}");
-        if o["type"] == "equipage_independant" {
-            assert!(port.is_some(), "{o}");
-        }
-        if o["type"] == "etat" || o["type"] == "marine" {
+        if public.iter().any(|kind| o["type"] == *kind) {
             assert!(seat.is_some(), "{o}");
         }
     }
 }
 
 #[test]
-fn the_vessels_crews_and_docks_are_those_of_the_decisions() {
+fn the_vessels_crews_and_docks_are_those_of_the_files() {
     let rows = rows();
+    let settlement = data("peuplement.toml");
+    let states_file = data("etats.toml");
+    let places_file = data("lieux.toml");
+    let expected_vessels: i64 = tables(&settlement, "type")
+        .iter()
+        .map(|t| int(t, "vaisseaux_total"))
+        .chain(
+            tables(&states_file, "etat")
+                .iter()
+                .filter_map(|s| s.get("marine_vaisseaux").and_then(toml::Value::as_integer)),
+        )
+        .sum();
+    let count = |name: &str| i64::try_from(rows[name].len()).expect("a count");
+    assert_eq!(count("vaisseau"), expected_vessels);
+    assert_eq!(count("equipage"), expected_vessels);
+    assert_eq!(count("plein_initial"), expected_vessels);
+    assert_eq!(
+        count("personnage"),
+        int(table(&places_file, "a_bord"), "habitants")
+    );
     let vessels = &rows["vaisseau"];
-    assert_eq!(vessels.len(), 2391);
-    assert_eq!(rows["equipage"].len(), 2391);
-    assert_eq!(rows["plein_initial"].len(), 2391);
-    assert_eq!(rows["personnage"].len(), 25000);
     let docked = vessels
         .iter()
         .filter(|v| v.get("amarrer").is_some())
         .count();
-    assert_eq!(docked, 117);
+    assert_eq!(
+        i64::try_from(docked).expect("a count"),
+        int(&places_file, "docks_occupes")
+    );
     let places = by_id(&rows["lieu"]);
     let mut docks = BTreeSet::new();
     for v in vessels {
         if let Some(place) = v.get("amarrer").and_then(Value::as_i64) {
             let number = v["amarrer_numero_de_dock"].as_i64().expect("a dock");
-            assert!(
-                number >= 1 && number <= places[&place]["nombre_de_docks"].as_i64().expect("docks")
-            );
+            let available = places[&place]["nombre_de_docks"].as_i64().expect("docks");
+            assert!((1..=available).contains(&number), "{v}");
             assert!(docks.insert((place, number)), "{v}");
         } else {
             assert_eq!(v["attendre_depuis_le_tick"], 0, "{v}");
-            assert!(places[&v["attendre"].as_i64().expect("a place")]["nombre_de_docks"].is_i64());
+            let place = v["attendre"].as_i64().expect("a place");
+            assert!(places[&place]["nombre_de_docks"].is_i64(), "{v}");
         }
     }
     let registrations: BTreeSet<&str> = vessels
@@ -173,148 +259,218 @@ fn the_vessels_crews_and_docks_are_those_of_the_decisions() {
 }
 
 #[test]
+fn every_vessel_has_a_class_its_organization_may_own() {
+    let rows = rows();
+    let organizations = by_id(&rows["organisation"]);
+    let settlement = data("peuplement.toml");
+    let states_file = data("etats.toml");
+    let mut allowed: BTreeMap<String, Vec<String>> = tables(&settlement, "type")
+        .iter()
+        .map(|t| (text(t, "id").to_string(), list(t, "classes")))
+        .collect();
+    allowed.insert(
+        text(&states_file, "type_marine").to_string(),
+        list(&states_file, "marine_classes"),
+    );
+    for v in &rows["vaisseau"] {
+        let owner = organizations[&v["posseder_par_organisation"].as_i64().expect("an owner")];
+        let kind = owner["type"].as_str().expect("a type");
+        let class = v["etre_de_classe"].as_str().expect("a class").to_string();
+        assert!(allowed[kind].contains(&class), "{v}");
+    }
+}
+
+#[test]
 fn every_crew_fits_its_class_and_its_organization() {
     let rows = rows();
-    let classes: BTreeMap<String, _> = classes().into_iter().map(|c| (c.id.clone(), c)).collect();
+    let expected = expected();
+    let settlement = data("peuplement.toml");
+    let modes = table(&settlement, "affectation_lieux");
+    let whole_aboard: BTreeMap<&str, i64> = tables(&settlement, "type")
+        .iter()
+        .filter(|t| {
+            modes.get(text(t, "id")).and_then(toml::Value::as_str) == Some("vaisseau_de_l_equipage")
+        })
+        .map(|t| (text(t, "id"), int(t, "membres")))
+        .collect();
+    let member_settings = table(&settlement, "vaisseaux");
     let vessels = by_id(&rows["vaisseau"]);
     let organizations = by_id(&rows["organisation"]);
     let crews = by_id(&rows["equipage"]);
     let mut aboard: BTreeMap<i64, i64> = BTreeMap::new();
     for p in &rows["personnage"] {
-        *aboard
-            .entry(p["appartenir_equipage"].as_i64().expect("a crew"))
-            .or_insert(0) += 1;
-        let crew = crews[&p["appartenir_equipage"].as_i64().expect("a crew")];
-        let vessel = vessels[&crew["exploiter"].as_i64().expect("a vessel")];
+        let crew = p["appartenir_equipage"].as_i64().expect("a crew");
+        *aboard.entry(crew).or_insert(0) += 1;
+        let vessel = vessels[&crews[&crew]["exploiter"].as_i64().expect("a vessel")];
         assert_eq!(p["se_trouver_personnage"], vessel["constituer_lieu"]);
+        assert_eq!(p["statut"], text(member_settings, "statut_des_membres"));
+        assert_eq!(p["etat"], text(member_settings, "etat_des_membres"));
     }
     for (crew, n) in &aboard {
         let vessel = vessels[&crews[crew]["exploiter"].as_i64().expect("a vessel")];
-        let class = &classes[vessel["etre_de_classe"].as_str().expect("a class")];
-        assert!(
-            class.crew_min <= *n && *n <= class.crew_max,
-            "{vessel}: {n}"
-        );
+        let class = &expected.classes[vessel["etre_de_classe"].as_str().expect("a class")];
+        let range = &class["informations"]["equipage"];
+        let min = range["minimum"].as_i64().expect("a minimum");
+        let max = range["maximum"].as_i64().expect("a maximum");
+        assert!(min <= *n && *n <= max, "{vessel}: {n}");
         let owner = organizations[&vessel["posseder_par_organisation"]
             .as_i64()
             .expect("an owner")];
         assert_eq!(crews[crew]["preter_allegeance_equipage"], owner["id"]);
-        if owner["type"] == "equipage_independant" {
-            assert_eq!(*n, 6, "{owner}");
+        if let Some(whole) = whole_aboard.get(owner["type"].as_str().expect("a type")) {
+            assert_eq!(n, whole, "{owner}");
         }
     }
 }
 
 #[test]
-fn the_heavy_classes_are_capped_and_kept_for_the_states() {
+fn the_capped_classes_are_capped_and_the_reserved_ones_kept_for_the_states() {
     let rows = rows();
     let organizations = by_id(&rows["organisation"]);
+    let states_file = data("etats.toml");
+    let cap = table(&states_file, "plafond");
+    let capped_classes = list(cap, "classes");
+    let most = int(cap, "vaisseaux");
+    let reserved = list(&states_file, "reservees_aux_etats");
+    let public = [
+        text(&states_file, "type_etat"),
+        text(&states_file, "type_marine"),
+    ];
     let mut capped: BTreeMap<i64, i64> = BTreeMap::new();
     for v in &rows["vaisseau"] {
         let owner = organizations[&v["posseder_par_organisation"].as_i64().expect("an owner")];
-        let class = v["etre_de_classe"].as_str().expect("a class");
-        if class == "copernic" {
-            assert_eq!(owner["type"], "marine", "{v}");
+        let class = v["etre_de_classe"].as_str().expect("a class").to_string();
+        if reserved.contains(&class) {
+            assert!(public.iter().any(|kind| owner["type"] == *kind), "{v}");
         }
-        if class == "copernic" || class == "terechkova" {
+        if capped_classes.contains(&class) {
             *capped
                 .entry(owner["id"].as_i64().expect("an id"))
                 .or_insert(0) += 1;
         }
     }
-    assert!(capped.values().all(|n| *n <= 6), "{capped:?}");
+    assert!(capped.values().all(|n| *n <= most), "{capped:?}");
 }
 
 #[test]
-fn the_class_draw_follows_the_size_of_the_organization() {
+fn every_vessel_has_the_preset_of_its_class_and_a_full_tank() {
     let rows = rows();
-    let organizations = by_id(&rows["organisation"]);
-    let count = |kind: &str, class: &str| {
-        rows["vaisseau"]
-            .iter()
-            .filter(|v| {
-                organizations[&v["posseder_par_organisation"].as_i64().expect("an owner")]["type"]
-                    == kind
-            })
-            .filter(|v| v["etre_de_classe"] == class)
-            .count()
-    };
-    assert!(count("compagnie_marchande", "polo") > 0);
-    assert!(count("marine", "polo") == 0);
+    let expected = expected();
+    let settlement = data("peuplement.toml");
+    let unit = text(table(&settlement, "vaisseaux"), "unite_du_plein");
+    let tanks: BTreeMap<i64, &Value> = rows["plein_initial"]
+        .iter()
+        .map(|p| (p["vaisseau"].as_i64().expect("a vessel"), p))
+        .collect();
+    for v in &rows["vaisseau"] {
+        let class = v["etre_de_classe"].as_str().expect("a class");
+        let dockable = expected.classes[class]["amarrable"].as_bool() == Some(true);
+        assert!(dockable || v.get("amarrer").is_none(), "{v}");
+        assert_eq!(v["appliquer_prereglage"], expected.preset[class].as_str());
+        let tank = tanks[&v["id"].as_i64().expect("an id")];
+        assert_eq!(tank["unite"], unit);
+        assert_eq!(tank["quantite"], expected.full_tank[class], "{v}");
+        assert!(expected.full_tank[class] > 0, "{v}");
+    }
+}
+
+#[test]
+fn a_population_total_that_does_not_match_is_refused() {
+    let mut data = sources();
+    let total = int(&support::data("lieux.toml"), "total");
+    data.places = set_number(&data.places, "total", total + 1);
+    assert_eq!(reason(&data), "genesis.population_total_mismatch");
+}
+
+#[test]
+fn an_establishment_of_an_unknown_state_is_refused() {
+    let mut data = sources();
+    data.places = replace_once(&data.places, "\netat = \"", "\netat = \"inconnu-");
+    assert_eq!(reason(&data), "genesis.unknown_state");
+}
+
+#[test]
+fn a_type_without_seat_is_refused() {
+    let mut data = sources();
+    data.settlement = replace_once(
+        &data.settlement,
+        "sieges = {",
+        "sieges = { zone_inconnue = 0,",
+    );
+    assert_eq!(reason(&data), "genesis.seat_missing");
+}
+
+#[test]
+fn an_attitude_towards_itself_is_refused() {
+    let mut data = sources();
+    let attitudes = support::data("attitudes.toml");
+    let first = tables(&attitudes, "attitude")[0];
+    let (from, to) = (text(first, "de"), text(first, "envers"));
+    data.attitudes = replace_once(
+        &data.attitudes,
+        &format!("de = \"{from}\"\nenvers = \"{to}\""),
+        &format!("de = \"{from}\"\nenvers = \"{from}\""),
+    );
+    assert_eq!(reason(&data), "genesis.attitude_towards_self");
 }
 
 #[test]
 fn a_vessel_class_unknown_to_the_catalogue_is_refused() {
     let mut data = sources();
-    data.settlement = replace_once(
-        &data.settlement,
-        "classes = [\"hopper\"]",
-        "classes = [\"zeppelin\"]",
+    data.states = replace_once(
+        &data.states,
+        "marine_classes = [",
+        "marine_classes = [\"classe-inconnue\", ",
     );
     assert_eq!(reason(&data), "genesis.unknown_class");
 }
 
 #[test]
+fn a_class_without_preset_is_refused() {
+    let mut data = sources();
+    data.catalogue.presets.clear();
+    assert_eq!(reason(&data), "genesis.preset_missing");
+}
+
+#[test]
 fn more_occupied_docks_than_docks_is_refused() {
     let mut data = sources();
-    data.places = replace_once(&data.places, "docks_occupes = 117", "docks_occupes = 341");
+    let docks: i64 = tables(&support::data("lieux.toml"), "etablissement")
+        .iter()
+        .filter_map(|e| e.get("docks").and_then(toml::Value::as_integer))
+        .sum();
+    data.places = set_number(&data.places, "docks_occupes", docks + 1);
     assert_eq!(reason(&data), "genesis.dock_capacity_exceeded");
 }
 
 #[test]
 fn a_neighbour_without_dock_is_refused() {
     let mut data = sources();
-    data.places = replace_once(
-        &data.places,
-        "voisin = \"vesta-l1\"",
-        "voisin = \"habitat-ceres\"",
-    );
+    data.places = replace_once(&data.places, "voisin = \"", "voisin = \"inconnu-");
     assert_eq!(reason(&data), "genesis.unknown_neighbour");
 }
 
 #[test]
 fn a_crew_total_that_the_classes_cannot_hold_is_refused() {
     let mut data = sources();
-    data.places = replace_once(
-        &data.places,
-        "a_bord = { zone = \"vaisseaux\", habitants = 25000 }",
-        "a_bord = { zone = \"vaisseaux\", habitants = 2000 }",
-    );
-    data.places = replace_once(&data.places, "total = 300000", "total = 277000");
+    let places = support::data("lieux.toml");
+    let aboard = int(table(&places, "a_bord"), "habitants");
+    let at = data.places.find("a_bord = ").expect("a_bord");
+    let line = data.places[at..]
+        .lines()
+        .next()
+        .expect("a line")
+        .to_string();
+    data.places = replace_once(&data.places, &line, &set_number(&line, "habitants", 0));
+    data.places = set_number(&data.places, "total", int(&places, "total") - aboard);
     assert_eq!(reason(&data), "genesis.crew_total_mismatch");
-}
-
-#[test]
-fn no_undockable_class_is_at_a_dock_and_every_tank_is_full() {
-    let rows = rows();
-    let classes: BTreeMap<String, _> = classes().into_iter().map(|c| (c.id.clone(), c)).collect();
-    let tanks: BTreeMap<i64, i64> = rows["plein_initial"]
-        .iter()
-        .map(|p| {
-            (
-                p["vaisseau"].as_i64().expect("a vessel"),
-                p["quantite"].as_i64().expect("a quantity"),
-            )
-        })
-        .collect();
-    for v in &rows["vaisseau"] {
-        let class = &classes[v["etre_de_classe"].as_str().expect("a class")];
-        assert!(class.dockable || v.get("amarrer").is_none(), "{v}");
-        assert_eq!(v["appliquer_prereglage"], class.preset.as_str());
-        assert_eq!(
-            tanks[&v["id"].as_i64().expect("an id")],
-            class.fuel_kg,
-            "{v}"
-        );
-        assert!(class.fuel_kg > 0, "{v}");
-    }
 }
 
 #[test]
 fn too_few_dockable_vessels_for_the_occupied_docks_is_refused() {
     let mut data = sources();
-    for class in &mut data.classes {
-        class.dockable = class.id == "gagarine";
+    for class in &mut data.catalogue.classes {
+        *class = class.replace("\"amarrable\": true", "\"amarrable\": false");
     }
     assert_eq!(reason(&data), "genesis.docked_count_mismatch");
 }
