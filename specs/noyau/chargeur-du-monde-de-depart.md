@@ -1,6 +1,6 @@
 # Composant : chargeur du monde de départ (TOML vers faits)
 
-- Statut : proposée, à valider par JF
+- Statut : remplacée le 2026-12-03 par `specs/noyau/genese-du-monde-de-depart.md` ; ne fait plus foi
 - Date : 2026-12-02
 - Porte visée : G3
 - Origine : `docs/decisions/2026-12-02-population-etats-et-attitudes-de-depart.md` (P4) ; `specs/noyau/etats-marines-et-attitudes-de-depart.md` ; `specs/noyau/monde-de-reference.md` (§4, correspondance tables vers faits)

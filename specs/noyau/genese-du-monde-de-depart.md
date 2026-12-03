@@ -1,10 +1,10 @@
 # Composant : genèse du monde de départ (état zéro)
 
-- Statut : proposée, à valider par JF (questions de la section 8 tranchées le 2026-12-03)
+- Statut : validée par JF le 2026-12-03 (« je valide la spécification de la genèse »)
 - Date : 2026-12-03
 - Porte visée : G3
 - Origine : `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, points 7 et 8 confirmés par JF le 2026-12-03) ; `docs/decisions/2026-12-03-attente-et-docks.md` (acceptée) ; plan de remise en cohérence de `docs/feuille-de-route.md` (section « Écart à la méthode constaté le 2026-12-03 »)
-- Remplace, à sa validation : `specs/noyau/chargeur-du-monde-de-depart.md` (proposée)
+- Remplace : `specs/noyau/chargeur-du-monde-de-depart.md`
 - Suppose : `specs/noyau/etats-marines-et-attitudes-de-depart.md` (validée), `specs/noyau/classes-du-monde-de-depart.md`, `specs/noyau/pnj-du-monde-de-depart.md`, `specs/noyau/controles-des-donnees-du-monde.md` (validée), `specs/noyau/journal-et-instantanes.md` (validé), `specs/noyau/hasard-a-compteur.md` (validé)
 
 ## 1. Objet
