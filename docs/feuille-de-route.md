@@ -49,6 +49,28 @@ Du 2026-11-22 au 2026-11-23, du travail des phases 2 et 5 a été fait avant la 
 - Graines : `specs/graines/graines.feature` à terminer puis à brancher au harnais (conflit de terme réglé : `2026-11-25-racine-de-hasard.md`).
 - Préhistoire et organisations (statuts, seconde organisation).
 
+## Écart à la méthode constaté le 2026-12-03 (monde de départ)
+
+Du 2026-12-02 au 2026-12-03, le monde de départ (`data/monde-depart/`, crate `starting_world`), le catalogue des douze classes, les PNJ et la création sans amarrage ont avancé en parallèle, hors de l'étape en cours. Constats de l'analyse du 2026-12-03 :
+
+- `specs/noyau/chargeur-du-monde-de-depart.md` est proposée alors que la crate `starting_world` est écrite ;
+- le chargeur émet des types de faits sans schéma dans `schemas/facts/` ; aucun composant hors des tests ne l'utilise ;
+- les vaisseaux du monde de départ n'ont pas de classe ; les personnages ne sont pas créés ;
+- `docs/decisions/2026-12-03-etat-initial-et-equipages.md` (proposée) remet en cause la création par faits pendant la mise en œuvre de l'immatriculation v2.
+
+**Gel** : la crate `starting_world` et ses scénarios (`monde_de_depart.feature`, `affectation_initiale_pnj.feature`, `creation_sans_amarrage.feature`, tous en `@wip`) sont **acquis mais gelés** : rien n'y est ajouté avant la fin de l'étape 3 ci-dessous.
+
+Choix de JF du 2026-12-03 (questionnaire) : naissance du monde par un état initial chargé, sans fait de création obligatoire (sens de la décision du 2026-12-03, qui reste proposée tant que JF ne l'a pas acceptée) ; le monde de départ remplace le monde de référence ; mise en place des quatre garde-fous de l'étape 5.
+
+Plan de remise en cohérence, dans l'ordre :
+
+1. Stabiliser : vérification au vert, fichiers liés indexés ensemble, commits séparés (fait le 2026-12-03).
+2. Trancher : acceptation des décisions proposées dont dépend le travail (état initial et équipages, population et attitudes, statuts et propriété, grands vaisseaux) ; place du monde de départ dans la phase 3.
+3. Spécifier, du haut vers le bas : naissance du monde (état initial, conservation, rejeu à l'identique), chargeur révisé, PNJ (section 5), sort de la création sans amarrage, migration du monde de référence ; scénarios en dernier.
+4. Données : le monde de départ cite les classes et préréglages du catalogue ; contrôles croisés dans le chargeur.
+5. Code, par incréments vérifiés : lieux et organisations, vaisseaux avec classe et équipage, personnages ; mesure du volume au premier raccordement.
+6. Garde-fous : vérification complète avec récapitulatif, types de faits émis pourvus d'un schéma, aucun fichier indexé ne cite un fichier non suivi, crate rattachée à une spécification validée.
+
 ## Étape en cours
 
 - Phase : 3 (G2 franchie le 2026-11-27)
