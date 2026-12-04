@@ -26,6 +26,7 @@ use crate::kernel_snapshot::{
 };
 use crate::market::{ComponentFact, Market};
 use crate::population::{Population, PopulationError, Surroundings};
+use crate::presence::Presence;
 use crate::rescue::{self, Rescue, RescueError};
 use crate::retention::Retention;
 use crate::rule::{DeclaredFact, RuleDefinition, Rulebook};
@@ -107,6 +108,8 @@ pub(crate) struct LiveState {
     pub(crate) distress: Distress,
     #[serde(skip_serializing_if = "Rescue::is_unused")]
     pub(crate) rescue: Rescue,
+    #[serde(skip_serializing_if = "Presence::is_unused")]
+    pub(crate) presence: Presence,
     /// Number of facts taken into account, checkpoints apart: the rank of a new one, which
     /// orders two refusals.
     recorded: usize,
@@ -181,6 +184,7 @@ impl LiveState {
             },
         };
         self.rescue.follow(fact, &around);
+        self.presence.follow(fact);
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
     }

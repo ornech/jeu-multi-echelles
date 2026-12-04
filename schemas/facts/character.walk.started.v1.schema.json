@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.walk.started.v1.schema.json",
+  "title": "character.walk.started",
+  "description": "A character leaves a room of its vessel for another, which it reaches at arrival_tick (specs/noyau/presence-a-bord.md, section 3.5). Produced by the intention character.room.move.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character",
+    "vessel",
+    "from",
+    "to",
+    "arrival_tick"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "vessel": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "from": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of a room of the deck plan of the vessel's class."
+    },
+    "to": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of a room of the deck plan of the vessel's class."
+    },
+    "arrival_tick": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

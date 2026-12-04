@@ -216,7 +216,7 @@ impl Index {
 }
 
 /// Catalogue tables, so that an absent file is read as an empty table.
-const CATALOGUE_TABLES: [&str; 35] = [
+const CATALOGUE_TABLES: [&str; 38] = [
     "bien",
     "categorie_de_systeme",
     "categorie_d_entree",
@@ -225,6 +225,7 @@ const CATALOGUE_TABLES: [&str; 35] = [
     "convention_de_cargaison",
     "convention_de_credit",
     "convention_de_population",
+    "convention_de_presence",
     "convention_de_vol",
     "corps",
     "declarer_classe",
@@ -233,6 +234,7 @@ const CATALOGUE_TABLES: [&str; 35] = [
     "emporter_module",
     "emporter_systeme",
     "etre_affirmable",
+    "genre_reserve",
     "limite_de_vol",
     "modele_de_robot",
     "module",
@@ -252,6 +254,7 @@ const CATALOGUE_TABLES: [&str; 35] = [
     "type_d_interface",
     "unite",
     "version_de_modele_de_robot",
+    "vitesse_de_marche",
 ];
 
 fn text<'a>(row: &'a Value, col: &str) -> Option<&'a str> {

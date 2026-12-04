@@ -1,0 +1,10 @@
+[
+  {
+    "id": "walk",
+    "vitesse": 1400,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "constant_walking_speed",
+    "remplace_par": "vitesse selon la gravité, l'encombrement et l'état du personnage"
+  }
+]

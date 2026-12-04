@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/character.room.reached.v1.schema.json",
+  "title": "character.room.reached",
+  "description": "The end of a walk aboard: the character stands in the room (specs/noyau/presence-a-bord.md, section 3.5).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character",
+    "vessel",
+    "room"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "vessel": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "room": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of a room of the deck plan of the vessel's class."
+    }
+  }
+}

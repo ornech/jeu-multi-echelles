@@ -89,6 +89,12 @@ CONVENTION_DE_POPULATION	id convention de population	!		primary_key	True
 CONVENTION_DE_POPULATION	motif initial			normal_attribute	False					
 CONVENTION_DE_POPULATION	statut			normal_attribute	False					
 CONVENTION_DE_POPULATION	source			normal_attribute	False					
+CONVENTION_DE_PRÉSENCE	id convention de présence	!		primary_key	True					
+CONVENTION_DE_PRÉSENCE	genre de départ			normal_attribute	False					
+CONVENTION_DE_PRÉSENCE	statut			normal_attribute	False					
+CONVENTION_DE_PRÉSENCE	source			normal_attribute	False					
+CONVENTION_DE_PRÉSENCE	provisoire			normal_attribute	False					
+CONVENTION_DE_PRÉSENCE	remplacé par			normal_attribute	False					
 CONVENTION_DE_VOL	id convention de vol	!		primary_key	True					
 CONVENTION_DE_VOL	unité			normal_attribute	False					
 CONVENTION_DE_VOL	motif initial			normal_attribute	False					
@@ -170,6 +176,9 @@ ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT
 ÊTRE_ENVERS	niveau			association_attribute	False			ÊTRE_ENVERS		
 ÊTRE_ENVERS	statut			association_attribute	False			ÊTRE_ENVERS		
 ÊTRE_ENVERS	source			association_attribute	False			ÊTRE_ENVERS		
+GENRE_RÉSERVÉ	id genre réservé	!		primary_key	True					
+GENRE_RÉSERVÉ	statut			normal_attribute	False					
+GENRE_RÉSERVÉ	source			normal_attribute	False					
 INTERFACE	id interface	!		primary_key	True					
 INTERFACE	id lieu	?		foreign_key	False	LIEU	LIEU	ÉQUIPER_LIEU		
 INTERFACE	id type d interface	!		foreign_key	False	TYPE_D_INTERFACE	TYPE_D_INTERFACE	ÊTRE_D_UN_TYPE_D_INTERFACE		
@@ -407,4 +416,10 @@ VALEUR_SOURCÉE	statut			normal_attribute	False
 VALEUR_SOURCÉE	source			normal_attribute	False					
 VERSION_DE_MODÈLE_DE_ROBOT	id version de modèle de robot	!		primary_key	True					
 VERSION_DE_MODÈLE_DE_ROBOT	numéro de version			normal_attribute	False					
-VERSION_DE_MODÈLE_DE_ROBOT	id modèle de robot	!		foreign_key	False	MODÈLE_DE_ROBOT	MODÈLE_DE_ROBOT	VERSIONNER
+VERSION_DE_MODÈLE_DE_ROBOT	id modèle de robot	!		foreign_key	False	MODÈLE_DE_ROBOT	MODÈLE_DE_ROBOT	VERSIONNER		
+VITESSE_DE_MARCHE	id vitesse de marche	!		primary_key	True					
+VITESSE_DE_MARCHE	vitesse			normal_attribute	False					
+VITESSE_DE_MARCHE	statut			normal_attribute	False					
+VITESSE_DE_MARCHE	source			normal_attribute	False					
+VITESSE_DE_MARCHE	provisoire			normal_attribute	False					
+VITESSE_DE_MARCHE	remplacé par			normal_attribute	False

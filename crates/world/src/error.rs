@@ -71,6 +71,8 @@ pub enum Cause {
     ConstraintViolation,
     /// The deck plan of a vessel class breaks the rules of its shape.
     PlanInvalid,
+    /// The starting genre of the presence is absent from the plan of a class, or there twice.
+    PresenceStartAmbiguous,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// A starting market line lacks an attribute.
@@ -119,6 +121,7 @@ impl Cause {
             Cause::ValueWithoutStatusOrSource => "world.value_without_status_or_source",
             Cause::ConstraintViolation => "world.constraint_violation",
             Cause::PlanInvalid => "world.vessel_class_plan_invalid",
+            Cause::PresenceStartAmbiguous => "world.presence_start_ambiguous",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::MarketIncompleteLine => "market_incomplete_line",
             Cause::RuleUnavailable => "world_rule_unavailable",

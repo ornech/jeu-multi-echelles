@@ -264,6 +264,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
     assert_eq!(
         notices(&sources()),
         [
+            column_notice("convention_de_presence", "provisoire", 1),
+            column_notice("convention_de_presence", "remplace_par", 1),
             column_notice("corps", "provisoire", 3),
             column_notice("corps", "remplace_par", 3),
             column_notice("declarer_classe", "provisoire", 28),
@@ -280,10 +282,12 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("personnage", "statut", 2),
             column_notice("robot", "installer_version_tick_d_installation", 1),
             column_notice("type_affirmable", "designation", 2),
+            column_notice("vitesse_de_marche", "provisoire", 1),
+            column_notice("vitesse_de_marche", "remplace_par", 1),
         ]
     );
     assert_eq!(
-        notices(&sources())[0].to_string(),
+        notices(&sources())[2].to_string(),
         "world.column_not_loaded corps provisoire 3"
     );
 }
@@ -363,7 +367,7 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 15);
+    assert_eq!(all.len(), 19);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.

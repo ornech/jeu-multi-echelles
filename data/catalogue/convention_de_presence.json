@@ -1,0 +1,10 @@
+[
+  {
+    "id": "presence",
+    "genre_de_depart": "bridge",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "crew_on_the_bridge",
+    "remplace_par": "affectation selon le métier (grade, métier, lieu de travail, lieu de vie), corrigeable après les tests des bêta-testeurs"
+  }
+]

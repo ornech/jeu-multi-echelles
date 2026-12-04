@@ -162,6 +162,12 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["acceleration_maximale", "statut", "source"],
     ),
     (
+        "convention_de_presence",
+        &["genre_de_depart", "statut", "source"],
+    ),
+    ("genre_reserve", &["statut", "source"]),
+    ("vitesse_de_marche", &["vitesse", "statut", "source"]),
+    (
         "convention_de_vol",
         &[
             "unite",

@@ -14,9 +14,11 @@ COMPOSANT: id composant, état
 CONVENTION_DE_CARGAISON: id convention de cargaison, places de caissons, capacité de caisson, statut, source
 CONVENTION_DE_CRÉDIT: id convention de crédit, unité, motif d ouverture, statut, source
 CONVENTION_DE_POPULATION: id convention de population, motif initial, statut, source
+CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, source, provisoire, remplacé par
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source
 CORPS: id corps, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par
 ENTRÉE: id entrée, catégorie, contenu, tick
+GENRE_RÉSERVÉ: id genre réservé, statut, source
 INTERFACE: id interface
 JOUEUR: id compte
 JOURNAL: id journal
@@ -56,6 +58,7 @@ UNITÉ: id unité, désignation, décimales, statut, source
 VAISSEAU: id vaisseau, identité permanente, nom, pavillon
 VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
 VERSION_DE_MODÈLE_DE_ROBOT: id version de modèle de robot, numéro de version
+VITESSE_DE_MARCHE: id vitesse de marche, vitesse, statut, source, provisoire, remplacé par
 ÉQUIPAGE: id équipage
 
 AMARRER, 01 VAISSEAU, 0N LIEU: numéro de dock

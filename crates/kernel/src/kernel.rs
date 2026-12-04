@@ -21,6 +21,7 @@ use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::population::{Population, PopulationError};
+use crate::presence::RoomOf;
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal, VesselView};
 use crate::rescue::{Rescue, RescueError};
@@ -743,6 +744,11 @@ impl Kernel {
                     .check_definition(&payload)
                     .map_err(DefinitionError::Rescue)?;
             }
+            FactPayload::PresenceConventionDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+            }
             _ => catalog::validate(self.catalog(), self.entities(), &payload)?,
         }
         self.log
@@ -797,20 +803,30 @@ impl Kernel {
             return IntentStatus::Unknown;
         };
         let fact = self.log.indexed(key);
-        let IntentBody::LogbookEntryAdd {
-            logbook,
-            category,
-            claim,
-        } = &intent.body;
-        let produced = FactPayload::LogbookEntryRecorded {
-            logbook: *logbook,
-            category: category.clone(),
-            author: intent.character,
-            content: EntryContent::Character {
-                claim: claim.clone(),
-            },
+        let same = match &intent.body {
+            IntentBody::LogbookEntryAdd {
+                logbook,
+                category,
+                claim,
+            } => {
+                fact.payload()
+                    == &FactPayload::LogbookEntryRecorded {
+                        logbook: *logbook,
+                        category: category.clone(),
+                        author: intent.character,
+                        content: EntryContent::Character {
+                            claim: claim.clone(),
+                        },
+                    }
+            }
+            // The tick of arrival depends on the tick of the move: the room says it all.
+            IntentBody::RoomMove { room } => matches!(
+                fact.payload(),
+                FactPayload::CharacterWalkStarted { character, to, .. }
+                    if *character == intent.character && to == room
+            ),
         };
-        if fact.payload() == &produced {
+        if same {
             IntentStatus::Same(fact)
         } else {
             IntentStatus::Different(fact)
@@ -822,13 +838,16 @@ impl Kernel {
     /// and whose `produced_by` is the intention; refused, it produces no
     /// fact and returns the reason.
     pub fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
-        let IntentBody::LogbookEntryAdd {
-            logbook,
-            category,
-            claim,
-        } = &intent.body;
         // The deadlines reached at this tick run before the intention.
         self.reach(tick).map_err(IntentRejection::Log)?;
+        let (logbook, category, claim) = match &intent.body {
+            IntentBody::LogbookEntryAdd {
+                logbook,
+                category,
+                claim,
+            } => (logbook, category, claim),
+            IntentBody::RoomMove { room } => return self.move_to(tick, intent, room),
+        };
         intent::validate(
             self.entities(),
             self.catalog(),
@@ -854,6 +873,44 @@ impl Kernel {
                 payload,
             )
             .map_err(IntentRejection::Log)
+    }
+
+    /// A move aboard (`specs/noyau/presence-a-bord.md`, section 3.3): the start of a walk,
+    /// produced by the intention.
+    fn move_to(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        room: &str,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let state = self.log.state();
+        let payload = state
+            .presence
+            .walk(intent.character, room, tick, &state.catalog, |vessel| {
+                state.cargo.class_of(vessel)
+            })
+            .map_err(IntentRejection::Move)?;
+        debug_assert!(payload.is_emitted_by_intent_validator());
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    /// Where a character stands aboard (`specs/noyau/presence-a-bord.md`, section 3.6): the
+    /// truth of the engine, never sent as such to a client.
+    pub fn room_of(&self, character: EntityId) -> RoomOf {
+        let state = self.log.state();
+        state.presence.room_of(character, &state.catalog, |vessel| {
+            state.cargo.class_of(vessel)
+        })
     }
 
     /// Robot serving the logbook whose original is in `vessel`, deduced from
@@ -999,7 +1056,8 @@ impl Kernel {
     /// what the supply services owe follows both. The call of a vessel that runs dry comes
     /// right after its exhaustion.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
-        if self.market().next_due(tick, self.population()).is_none()
+        if self.log.state().presence.next_due(tick).is_none()
+            && self.market().next_due(tick, self.population()).is_none()
             && self.log.state().flight_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
             && self.log.state().rescue_due(tick).is_none()
@@ -1008,6 +1066,13 @@ impl Kernel {
         }
         let registry = self.catalog().ledger_registry();
         loop {
+            // An arrival aboard is written once nothing is owed before it.
+            if let Some((at, cause, arrived)) = self.log.state().presence.next_due(tick)
+                && self.first_other_due(tick).is_none_or(|other| at <= other)
+            {
+                self.log.append_caused_by(at, None, Some(cause), arrived)?;
+                continue;
+            }
             // A vessel that has just run dry calls before anything else happens.
             if let Some(call) = self.log.state().distress.next_due(tick) {
                 self.record_component_and_apply(&registry, call)?;
@@ -1082,6 +1147,23 @@ impl Kernel {
             }
         }
         Ok(())
+    }
+
+    /// The earliest tick at which a component other than the presence owes a fact.
+    fn first_other_due(&self, tick: u64) -> Option<u64> {
+        let state = self.log.state();
+        [
+            state.distress.next_due(tick).map(|due| due.tick),
+            self.market()
+                .next_due(tick, self.population())
+                .map(|due| due.tick),
+            state.flight_due(tick).map(|due| due.tick),
+            state.rescue_due(tick).map(|due| due.tick),
+            state.supply_due(tick).map(|due| due.tick),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// Records a fact a component writes, then applies the rules to it.
@@ -1203,6 +1285,9 @@ impl Kernel {
             | FactPayload::CharacterControlAssigned { .. }
             | FactPayload::CharacterInitialAffiliationAssigned { .. }
             | FactPayload::VesselCrewMemberAssigned { .. }
+            | FactPayload::PresenceConventionDefined { .. }
+            | FactPayload::CharacterWalkStarted { .. }
+            | FactPayload::CharacterRoomReached { .. }
             | FactPayload::VesselModuleDefined { .. }
             | FactPayload::VesselSystemDefined { .. }
             | FactPayload::VesselClassDefined { .. }

@@ -323,6 +323,9 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "character.control.assigned",
     "character.initial_affiliation.assigned",
     "vessel.crew.member.assigned",
+    "presence.convention.defined",
+    "character.walk.started",
+    "character.room.reached",
     "region.checkpointed",
     "rule.defined",
     "fact_type.defined",
@@ -819,6 +822,31 @@ pub enum FactPayload {
         role: Option<String>,
         reason: String,
     },
+    /// `presence.convention.defined` v1: where the crew stands at the zero state, how fast a
+    /// character walks aboard and which room genres only the crew enters
+    /// (specs/noyau/presence-a-bord.md, section 3.1).
+    PresenceConventionDefined {
+        starting_genre: String,
+        /// Millimetres per second.
+        walking_speed: u64,
+        crew_only_genres: Vec<String>,
+        reason: String,
+    },
+    /// `character.walk.started` v1: a character leaves a room of its vessel for another, and
+    /// reaches it at `arrival_tick`.
+    CharacterWalkStarted {
+        character: EntityId,
+        vessel: EntityId,
+        from: String,
+        to: String,
+        arrival_tick: u64,
+    },
+    /// `character.room.reached` v1: the end of a walk.
+    CharacterRoomReached {
+        character: EntityId,
+        vessel: EntityId,
+        room: String,
+    },
     /// `rule.defined` v1: one version of a rule (specs/noyau/chargeur-de-regles.md, section 6).
     RuleDefined(Box<RuleDefinition>),
     /// `fact_type.defined` v1: one version of a fact type usable by rules.
@@ -1225,6 +1253,27 @@ enum FactPayloadByType {
         role: Option<String>,
         reason: String,
     },
+    #[serde(rename = "presence.convention.defined")]
+    PresenceConventionDefined {
+        starting_genre: String,
+        walking_speed: u64,
+        crew_only_genres: Vec<String>,
+        reason: String,
+    },
+    #[serde(rename = "character.walk.started")]
+    CharacterWalkStarted {
+        character: EntityId,
+        vessel: EntityId,
+        from: String,
+        to: String,
+        arrival_tick: u64,
+    },
+    #[serde(rename = "character.room.reached")]
+    CharacterRoomReached {
+        character: EntityId,
+        vessel: EntityId,
+        room: String,
+    },
     #[serde(rename = "entity.created")]
     EntityCreated {
         entity: EntityId,
@@ -1409,6 +1458,9 @@ impl FactPayload {
                 "character.initial_affiliation.assigned"
             }
             FactPayload::VesselCrewMemberAssigned { .. } => "vessel.crew.member.assigned",
+            FactPayload::PresenceConventionDefined { .. } => "presence.convention.defined",
+            FactPayload::CharacterWalkStarted { .. } => "character.walk.started",
+            FactPayload::CharacterRoomReached { .. } => "character.room.reached",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
             FactPayload::RuleDefined(_) => "rule.defined",
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
@@ -1492,7 +1544,8 @@ impl FactPayload {
             | FactPayload::CargoConventionDefined { reason, .. }
             | FactPayload::PopulationConventionDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
-            | FactPayload::RescueResponseDefined { reason, .. } => Some(reason),
+            | FactPayload::RescueResponseDefined { reason, .. }
+            | FactPayload::PresenceConventionDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1541,6 +1594,7 @@ impl FactPayload {
                 | FactPayload::PopulationConventionDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }
                 | FactPayload::RescueResponseDefined { .. }
+                | FactPayload::PresenceConventionDefined { .. }
         )
     }
 
@@ -1581,7 +1635,10 @@ impl FactPayload {
     /// Whether the schema of this type lists `intent-validator` in
     /// `x-emitters`.
     pub fn is_emitted_by_intent_validator(&self) -> bool {
-        matches!(self, FactPayload::LogbookEntryRecorded { .. })
+        matches!(
+            self,
+            FactPayload::LogbookEntryRecorded { .. } | FactPayload::CharacterWalkStarted { .. }
+        )
     }
 
     /// Whether the schema of this type lists `world-engine` in `x-emitters`.
@@ -1597,6 +1654,7 @@ impl FactPayload {
                     | FactPayload::EntityCreated { .. }
                     | FactPayload::EntityDestroyed { .. }
                     | FactPayload::RegionIdBlockAssigned { .. }
+                    | FactPayload::CharacterRoomReached { .. }
             )
     }
 }

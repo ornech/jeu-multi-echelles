@@ -9,6 +9,7 @@ use crate::catalog::Catalog;
 use crate::creation::Entities;
 use crate::fact::{Claim, ClaimValue, EntityId};
 use crate::fact_log::FactLogError;
+use crate::presence::MoveRefusal;
 use crate::registry::ParamKind;
 
 /// An authenticated intention. Authentication (session and proof) is done by
@@ -34,6 +35,8 @@ pub enum IntentBody {
         category: String,
         claim: Claim,
     },
+    /// `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.3).
+    RoomMove { room: String },
 }
 
 /// Why an intention produced no fact.
@@ -45,6 +48,8 @@ pub enum IntentRejection {
     UnknownCategory,
     ClaimNotClaimable,
     ClaimMalformed,
+    /// A move aboard was refused (`specs/noyau/presence-a-bord.md`, section 3.3).
+    Move(MoveRefusal),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -59,6 +64,7 @@ impl IntentRejection {
             IntentRejection::UnknownCategory => "logbook.unknown_category",
             IntentRejection::ClaimNotClaimable => "logbook.claim_not_claimable",
             IntentRejection::ClaimMalformed => "logbook.claim_malformed",
+            IntentRejection::Move(refusal) => refusal.reason(),
             IntentRejection::Log(_) => "log.write_refused",
         }
     }

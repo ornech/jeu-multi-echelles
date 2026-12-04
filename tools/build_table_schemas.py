@@ -41,6 +41,7 @@ CATALOGUE_TABLES = {
     "BIEN", "MOTIF_COMPTABLE", "RÈGLE_ACTIVE", "CORPS", "PROPRIÉTÉ", "UNITÉ",
     "LIMITE_DE_VOL", "CONVENTION_DE_VOL", "CONVENTION_DE_CRÉDIT", "CONVENTION_DE_CARGAISON",
     "CONVENTION_DE_POPULATION", "NATURE_DE_DÉTRESSE", "PIÈCE_DE_PONT", "PERCER",
+    "CONVENTION_DE_PRÉSENCE", "VITESSE_DE_MARCHE", "GENRE_RÉSERVÉ",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -73,6 +74,7 @@ INTEGER_ATTRIBUTES = {
     ("OUVRIR_CAISSE_DE_PERSONNAGE", "solde initial"),
     ("OUVRIR_CAISSE_D_ORGANISATION", "solde initial"),
     ("LIMITE_DE_VOL", "accélération maximale"),
+    ("VITESSE_DE_MARCHE", "vitesse"),
     ("NATURE_DE_DÉTRESSE", "code"),
     ("NATURE_DE_DÉTRESSE", "code de transpondeur"),
     ("REMPLIR_AU_DÉPART", "quantité"),
@@ -304,6 +306,9 @@ CONSTRAINTS = {
     "convention_de_credit": [*required("unite", "motif_d_ouverture"), SOURCED],
     "convention_de_cargaison": [*required("places_de_caissons", "capacite_de_caisson"), SOURCED],
     "convention_de_population": [*required("motif_initial"), SOURCED],
+    "convention_de_presence": [*required("genre_de_depart"), SOURCED],
+    "vitesse_de_marche": [*required("vitesse"), SOURCED, bound("greater_than", "vitesse", 0)],
+    "genre_reserve": [SOURCED],
     "nature_de_detresse": [
         *required("code", "designation", "code_de_transpondeur", "reponse"),
         SOURCED,

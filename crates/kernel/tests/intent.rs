@@ -151,7 +151,9 @@ fn an_unknown_character_is_not_the_rights_holder() {
 fn extra_parameters_are_malformed() {
     let mut k = world();
     let mut i = intent(ALMA, ALMA, LOGBOOK, &nav());
-    let IntentBody::LogbookEntryAdd { claim, .. } = &mut i.body;
+    let IntentBody::LogbookEntryAdd { claim, .. } = &mut i.body else {
+        unreachable!("a logbook intent")
+    };
     claim
         .params
         .insert("extra".to_string(), ClaimValue::Text("x".to_string()));
@@ -162,7 +164,9 @@ fn extra_parameters_are_malformed() {
 fn reason_with_value(name: &str, value: ClaimValue) -> &'static str {
     let mut k = world();
     let mut i = intent(ALMA, ALMA, LOGBOOK, &nav());
-    let IntentBody::LogbookEntryAdd { claim, .. } = &mut i.body;
+    let IntentBody::LogbookEntryAdd { claim, .. } = &mut i.body else {
+        unreachable!("a logbook intent")
+    };
     claim.params.insert(name.to_string(), value);
     reason_of(&mut k, &i)
 }
@@ -199,6 +203,7 @@ fn well_typed_values_are_accepted() {
 fn claim_values_serialize_by_their_json_type() {
     let claim = match intent(ALMA, ALMA, LOGBOOK, &nav()).body {
         IntentBody::LogbookEntryAdd { claim, .. } => claim,
+        IntentBody::RoomMove { .. } => unreachable!("a logbook intent"),
     };
     let json = serde_json::to_string(&claim).unwrap();
     assert_eq!(

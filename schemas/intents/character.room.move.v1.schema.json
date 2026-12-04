@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/character.room.move.v1.schema.json",
+  "title": "character.room.move v1 (payload of the intent)",
+  "description": "A character asks to walk to another room of its vessel. The character is the one of the envelope; the walk takes time and ends with character.room.reached. See specs/noyau/presence-a-bord.md, section 3.3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["room"],
+  "properties": {
+    "room": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of a room of the deck plan of the vessel's class."
+    }
+  }
+}

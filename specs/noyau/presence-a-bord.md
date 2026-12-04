@@ -1,6 +1,7 @@
 # Composant : présence d'un personnage à bord de son vaisseau
 
 - Statut : validée par JF le 2026-12-04 (questions fermées : un personnage en chemin finit son trajet ; Q1 reportée à l’affectation selon le métier)
+- Code : fait le 2026-12-04 ; précisions tirées du code en 3.1, 3.7 et section 5
 - Date : 2026-12-04
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur », reprise du radar de bord)
 - Décisions servies : `docs/decisions/2026-12-04-presence-a-bord.md` (PB1 à PB4, proposée) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1, proposée)
@@ -29,7 +30,7 @@ Hors périmètre : l'affectation selon le métier (PB1, plus tard) ; les station
 
 ### 3.1 Données
 
-Un fichier `data/catalogue/presence.json`, transmis au noyau comme fait de définition :
+Trois tables du catalogue, une par valeur pour que chacune porte son statut (vue `specs/noyau/mcd/19-presence.mcd`) : `convention_de_presence.json` (genre de départ), `vitesse_de_marche.json`, `genre_reserve.json` (un genre par ligne). Le chargeur les réunit en un fait de définition `presence.convention.defined` v1 :
 
 | Champ | Valeur | Statut |
 | --- | --- | --- |
@@ -77,7 +78,7 @@ Entre les deux faits, le personnage est **en chemin** : il n'est dans aucune pi�
 
 ### 3.7 Serveur
 
-Le serveur accepte `character.room.move` v1 en plus de `logbook.entry.add` v1, avec le même contrôle de la session (personnage contrôlé, identifiant d'intention valide). Un refus du noyau est rendu avec son code stable, sans texte (A12).
+Le serveur accepte `character.room.move` v1 (`schemas/intents/character.room.move.v1.schema.json`) en plus de `logbook.entry.add` v1, avec le même contrôle de la session (personnage contrôlé, identifiant d'intention valide). Une charge mal formée reçoit le refus de protocole `protocol.malformed` ; un refus du noyau est rendu avec son code stable, sans texte (A12). Le tick 0 est scellé par le point de contrôle de l'état zéro : un déplacement s'y écrit au plus tôt au tick 1.
 
 ## 4. Invariants
 
@@ -94,10 +95,10 @@ Le serveur accepte `character.room.move` v1 en plus de `logbook.entry.add` v1, a
 | PA-T01 | 3.2, PA-I1 | Sur le monde de départ chargé, chaque membre d'équipage de chaque vaisseau est dans la pièce du genre de départ, et le FactLog ne contient aucun fait de présence. | propriété |
 | PA-T02 | 3.3, 3.4 | Dans un vaisseau de test dont le plan est fourni par le test, un membre d'équipage demande une pièce à deux portes de lui : `character.walk.started` porte le tick d'arrivée calculé depuis la longueur et la vitesse des données, puis `character.room.reached` est écrit à ce tick. | exemple |
 | PA-T03 | 3.5, PA-I1 | Entre les deux faits, `room_of` rend `Walking` ; une nouvelle intention de déplacement est refusée avec `presence.not_in_room`. | négatif |
-| PA-T04 | PA-I2 | Un personnage non membre ne peut ni viser ni traverser une pièce réservée (`presence.crew_only`) ; s'il existe un chemin plus long qui l'évite, il est retenu. | négatif |
+| PA-T04 | PA-I2 | Un personnage non membre ne peut ni viser ni traverser une pièce réservée (`presence.crew_only`) ; s'il existe un chemin plus long qui l'évite, il est retenu. Tant que Q1 n'est pas tranchée, un non-membre n'a pas de pièce : le test porte sur le calcul du chemin. | négatif |
 | PA-T05 | 3.3 | Une pièce inconnue, la pièce courante et une pièce sans chemin sont refusées avec leur code. | négatif |
 | PA-T06 | PA-I3 | Avancer jusqu'après l'arrivée d'un seul saut, tick par tick ou par sauts tirés au hasard à compteur sur 5 racines donne le même FactLog. | métamorphique |
-| PA-T07 | PA-I5 | Avec une vitesse et un genre de départ changés dans les données de test, le tick d'arrivée et la pièce de départ changent en conséquence ; les sources du noyau ne contiennent aucun genre de pièce littéral hors du chargeur de plans. | propriété |
+| PA-T07 | PA-I5 | Avec une vitesse et un genre de départ changés dans les données de test, le tick d'arrivée et la pièce de départ changent en conséquence ; les sources du composant de présence (`crates/kernel/src/presence.rs`) ne contiennent aucun genre de pièce littéral (la vue du vaisseau, plus ancienne, en contient : hors de ce composant). | propriété |
 | PA-T08 | PA-I4 | Un noyau reconstruit depuis l'état zéro et le FactLog rend les mêmes pièces que celui qui a vécu les trajets. | métamorphique |
 | PA-T09 | 3.7 | Le serveur transmet au noyau `character.room.move` v1 pour le personnage de la session, refuse une charge mal formée avec `malformed`, et rend le code d'un refus du noyau. | exemple |
 | PA-T10 | 3.2 | Une donnée de départ dont le genre est absent du plan d'une classe, ou y figure deux fois, est refusée au chargement avec `world.presence_start_ambiguous`. | négatif |

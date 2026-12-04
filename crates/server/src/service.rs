@@ -31,6 +31,14 @@ pub(crate) struct World {
     pub(crate) reached: AtomicU64,
 }
 
+/// Payload of `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.7). No
+/// `character` field: the walker is the session's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MovePayload {
+    room: String,
+}
+
 /// Payload of `logbook.entry.add` v1. No `character` field: the author is the session's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -236,42 +244,29 @@ fn submit(
 ) -> ServerMessage {
     let request = body.request;
     let malformed = || refusal(request, reason::MALFORMED);
-    if body.intent.kind != "logbook.entry.add"
-        || body.intent.type_version != 1
-        || !valid_client_id(&body.intent_id)
-    {
+    if body.intent.type_version != 1 || !valid_client_id(&body.intent_id) {
         return malformed();
     }
-    let Ok(payload) = serde_json::from_value::<AddPayload>(body.intent.payload.clone()) else {
-        return malformed();
-    };
-    // The kernel identifier is prefixed by the character, not the account: a character that
-    // changes hands keeps its history (S11 f).
-    let Some(logbook) = payload
-        .logbook
-        .map(EntityId)
-        .or_else(|| port.logbook_held_by(character))
-    else {
-        // No logbook held: the refusal of a foreign logbook, so no oracle.
-        return ServerMessage::IntentResult {
-            request,
-            outcome: Outcome::Rejected,
-            reason: Some(
-                kernel::IntentRejection::AuthorNotRightsHolder
-                    .reason()
-                    .to_owned(),
-            ),
-        };
+    let intent_body = match body.intent.kind.as_str() {
+        "logbook.entry.add" => match logbook_entry(port, character, body) {
+            Ok(intent_body) => intent_body,
+            Err(refused) => return *refused,
+        },
+        "character.room.move" => {
+            match serde_json::from_value::<MovePayload>(body.intent.payload.clone()) {
+                Ok(MovePayload { room }) if !room.is_empty() => {
+                    kernel::IntentBody::RoomMove { room }
+                }
+                _ => return malformed(),
+            }
+        }
+        _ => return malformed(),
     };
     let intent = Intent {
         intent_id: format!("{}:{}", character.0, body.intent_id),
         character,
         session_character: character,
-        body: kernel::IntentBody::LogbookEntryAdd {
-            logbook,
-            category: payload.category,
-            claim: payload.claim,
-        },
+        body: intent_body,
     };
     let accepted = ServerMessage::IntentResult {
         request,
@@ -302,6 +297,42 @@ fn submit(
             }
         }
     }
+}
+
+/// The body of a `logbook.entry.add` v1 intent, or the refusal to send.
+fn logbook_entry(
+    port: &dyn WorldPort,
+    character: EntityId,
+    body: &SubmitBody,
+) -> Result<kernel::IntentBody, Box<ServerMessage>> {
+    let request = body.request;
+    let malformed = || refusal(request, reason::MALFORMED);
+    let Ok(payload) = serde_json::from_value::<AddPayload>(body.intent.payload.clone()) else {
+        return Err(Box::new(malformed()));
+    };
+    // The kernel identifier is prefixed by the character, not the account: a character that
+    // changes hands keeps its history (S11 f).
+    let Some(logbook) = payload
+        .logbook
+        .map(EntityId)
+        .or_else(|| port.logbook_held_by(character))
+    else {
+        // No logbook held: the refusal of a foreign logbook, so no oracle.
+        return Err(Box::new(ServerMessage::IntentResult {
+            request,
+            outcome: Outcome::Rejected,
+            reason: Some(
+                kernel::IntentRejection::AuthorNotRightsHolder
+                    .reason()
+                    .to_owned(),
+            ),
+        }));
+    };
+    Ok(kernel::IntentBody::LogbookEntryAdd {
+        logbook,
+        category: payload.category,
+        claim: payload.claim,
+    })
 }
 
 /// An entry of the kernel view as the protocol sends it: no fact, no cause, no account.

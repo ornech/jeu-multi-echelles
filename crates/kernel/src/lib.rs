@@ -30,6 +30,7 @@ mod live;
 mod market;
 mod mine;
 mod population;
+mod presence;
 mod protocol;
 mod query;
 mod regimes;
@@ -75,6 +76,7 @@ pub use ledger::{Ledger, LedgerDirection, LedgerError, LedgerRegistry, Quantity,
 pub use market::{Market, MarketError, MarketLine};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
 pub use population::{Cohort, Population, PopulationError};
+pub use presence::{MoveRefusal, RoomOf};
 pub use protocol::ParamSource;
 pub use query::{
     AuthorView, ClaimView, ContentView, EntryView, LogbookView, NamedEntity, ParamView,

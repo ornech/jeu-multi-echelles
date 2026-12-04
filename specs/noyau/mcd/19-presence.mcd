@@ -1,0 +1,14 @@
+% Vue 19 : présence à bord (genre de départ, vitesse de marche, genres réservés à l'équipage).
+% Statut : structure tirée de specs/noyau/presence-a-bord.md (section 3.1), validée par JF le 2026-12-04. Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composant : specs/noyau/presence-a-bord.md.
+% Contraintes et notes :
+%  - une seule convention de présence et une seule vitesse de marche pour un monde ;
+%  - le genre de départ est provisoire (affectation selon le métier, plus tard) : il doit nommer un genre présent exactement une fois dans le plan de chaque classe ;
+%  - la vitesse de marche est en mm/s, entier strictement positif, provisoire ;
+%  - un genre réservé n'est franchi que par l'équipage du vaisseau ;
+%  - statut obligatoire, source « aucune » admise.
+
+CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, source, provisoire, remplacé par
+VITESSE_DE_MARCHE: id vitesse de marche, vitesse, statut, source, provisoire, remplacé par
+GENRE_RÉSERVÉ: id genre réservé, statut, source

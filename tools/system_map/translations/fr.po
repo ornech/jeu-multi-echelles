@@ -567,6 +567,9 @@ msgstr "lieu"
 msgid "fact_category.population"
 msgstr "population"
 
+msgid "fact_category.presence"
+msgstr "présence à bord"
+
 msgid "fact_category.retention"
 msgstr "conservation des faits"
 
@@ -656,6 +659,9 @@ msgstr "type de fait défini"
 
 msgid "fact.flight.convention.defined"
 msgstr "convention de vol définie"
+
+msgid "fact.presence.convention.defined"
+msgstr "convention de présence définie"
 
 msgid "fact.credit.convention.defined"
 msgstr "convention de crédit définie"
