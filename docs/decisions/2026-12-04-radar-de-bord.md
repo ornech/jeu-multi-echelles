@@ -8,7 +8,7 @@
 
 ## 1. Raison
 
-Le radar du cockpit demandé par JF est un radar **de bord** : il montre les vaisseaux voisins d'un vaisseau, et non le trafic d'un établissement (écran de la capitainerie, `2026-12-04-perception-par-la-capitainerie.md`). Quatre points manquaient pour le spécifier ; trois autres (RB5 à RB7) ont été tranchés par JF le même jour, avant la spécification.
+Le radar du cockpit demandé par JF est un radar **de bord** : il montre les vaisseaux voisins d'un vaisseau, et non le trafic d'un établissement (écran de la capitainerie, `2026-12-04-perception-par-la-capitainerie.md`). Quatre points manquaient pour le spécifier ; quatre autres (RB5 à RB8) ont été tranchés par JF le même jour, avant la spécification.
 
 ## 2. Décision
 
@@ -21,6 +21,7 @@ Le radar du cockpit demandé par JF est un radar **de bord** : il montre les vai
 | RB5 | Un vaisseau **amarré** a son radar éteint : rien n'apparaît tant qu'il est à quai. | DÉCISION DE CONCEPTION |
 | RB6 | Un plot donne la **position relative** du vaisseau perçu dans le plan commun des orbites, avec sa classe et son immatriculation quand son transpondeur émet ; pas de vitesse. | DÉCISION DE CONCEPTION |
 | RB7 | Le serveur envoie l'image du radar **à chaque tick** de région, sans demande du client. | DÉCISION DE CONCEPTION |
+| RB8 | Un vaisseau **amarré** n'apparaît sur aucun radar : seuls les vaisseaux en vol sont perçus. | DÉCISION DE CONCEPTION |
 
 ## 3. Conséquences
 

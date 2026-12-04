@@ -1,9 +1,9 @@
 # Composant : radar de bord, perçu depuis la passerelle et envoyé au client
 
-- Statut : brouillon de Claude, à valider par JF
+- Statut : validée par JF le 2026-12-04
 - Date : 2026-12-04
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur », reprise du radar de bord)
-- Décisions servies : `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 à RB7, proposée) ; `docs/decisions/2026-12-03-perception-et-radar.md` (acceptée : PR3 plot identifié ou plot seul, PR4 observations envoyées et non conservées)
+- Décisions servies : `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 à RB8, proposée) ; `docs/decisions/2026-12-03-perception-et-radar.md` (acceptée : PR3 plot identifié ou plot seul, PR4 observations envoyées et non conservées)
 - Suppose : `specs/noyau/presence-a-bord.md` (validée), `specs/noyau/avance-du-monde.md` (validée), `specs/noyau/vol-et-carburant.md` (positions des vaisseaux), `specs/noyau/squelette-protocole.md`
 - Source des règles : aucune ; statut DÉCISION DE CONCEPTION ; valeurs provisoires marquées dans les données
 
@@ -17,7 +17,7 @@ Hors périmètre : l'affichage dans le client (radar MFD, modèles 3D, PR5 : bri
 
 | Exigence | Renvoi |
 | --- | --- |
-| radar vu depuis la passerelle, portée, tous émettent, tout vaisseau équipé, éteint à quai, position relative, envoi à chaque tick | `2026-12-04-radar-de-bord.md`, RB1 à RB7 |
+| radar vu depuis la passerelle, portée, tous émettent, tout vaisseau équipé, éteint à quai, amarrés invisibles, position relative, envoi à chaque tick | `2026-12-04-radar-de-bord.md`, RB1 à RB8 |
 | plot identifié par classe et immatriculation ; observations envoyées, non conservées | `2026-12-03-perception-et-radar.md`, PR3, PR4 |
 | le serveur n'envoie que ce que perçoit le personnage, jamais la vérité du moteur (A15) | `.claude/rules/noyau.md` |
 | aucune donnée du monde dans le code ; aucune chaîne affichable (A12) | `CLAUDE.md` |
@@ -40,11 +40,11 @@ Une table du catalogue `convention_de_radar.json` (vue `specs/noyau/mcd/20-radar
 
 - `Unavailable` si le personnage ne se tient pas dans une pièce du genre de consultation (`room_of`, présence à bord) : en chemin, dans une autre pièce, ou hors d'un vaisseau ;
 - `Off` si son vaisseau est amarré (RB5) ;
-- sinon `On { plots }` : un plot pour chaque autre vaisseau dont la distance au sien est au plus la portée, positions prises à `time_ms` (`vessel_position`). Un plot porte la position relative `dx_m`, `dy_m` (vaisseau perçu moins vaisseau du personnage, en mètres entiers) et, transpondeur émettant, la clé de désignation de sa classe et son immatriculation (`permanent_identity`). Aucun identifiant d'entité n'est donné.
+- sinon `On { plots }` : un plot pour chaque autre vaisseau en vol (non amarré, RB8) dont la distance au sien est au plus la portée, positions prises à `time_ms` (`vessel_position`). Un plot porte la position relative `dx_m`, `dy_m` (vaisseau perçu moins vaisseau du personnage, en mètres entiers) et, transpondeur émettant, la clé de désignation de sa classe et son immatriculation (`permanent_identity`). Aucun identifiant d'entité n'est donné.
 
 La distance est comparée au carré, en entiers sur 128 bits : aucun flottant, aucun débordement. Les plots sont triés par distance croissante, puis par immatriculation.
 
-Un vaisseau perçu amarré à une station à portée apparaît comme les autres : RB5 ne concerne que le radar du vaisseau amarré (**Q1**).
+Un vaisseau amarré n'apparaît sur aucun radar, même à portée (RB8, réponse de JF à Q1).
 
 ### 3.3 Envoi par le serveur (RB7)
 
@@ -65,7 +65,7 @@ Une image coûte une position par vaisseau du monde ; le serveur en calcule une 
 
 ## 4. Invariants
 
-- **RD-I1.** Une image ne montre jamais le vaisseau du personnage lui-même.
+- **RD-I1.** Une image ne montre jamais le vaisseau du personnage lui-même, ni un vaisseau amarré.
 - **RD-I2.** Un personnage hors du genre de consultation ne reçoit aucun plot ; un vaisseau amarré n'en montre aucun.
 - **RD-I3.** Calculer une image n'écrit aucun fait et ne change pas l'état du monde.
 - **RD-I4.** Genre de consultation et portée ne viennent que des données.
@@ -75,7 +75,7 @@ Une image coûte une position par vaisseau du monde ; le serveur en calcule une 
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| RD-T01 | 3.2, RD-I1 | Sur un monde de test, un membre d'équipage sur la pièce de consultation d'un vaisseau en vol voit un vaisseau à portée, avec position relative, clé de classe et immatriculation, ne voit pas un vaisseau hors de portée, ni le sien. | exemple |
+| RD-T01 | 3.2, RD-I1 | Sur un monde de test, un membre d'équipage sur la pièce de consultation d'un vaisseau en vol voit un vaisseau à portée, avec position relative, clé de classe et immatriculation, ne voit pas un vaisseau hors de portée, ni un vaisseau amarré, ni le sien. | exemple |
 | RD-T02 | RD-I2 | Le même personnage, vaisseau amarré, a l'état `Off` sans plot ; en chemin ou dans une autre pièce, l'état `Unavailable`. | négatif |
 | RD-T03 | 3.2 | Un vaisseau exactement à la portée est vu ; un mètre au-delà, non ; des coordonnées extrêmes ne débordent pas. | propriété |
 | RD-T04 | RD-I4 | Une portée et un genre de consultation changés dans les données de test changent l'image ; le composant ne contient aucun genre littéral. | propriété |
@@ -92,7 +92,7 @@ Une image coûte une position par vaisseau du monde ; le serveur en calcule une 
 
 ## 7. Questions ouvertes
 
-- **Q1** (règle de jeu, à poser à JF) : un vaisseau amarré à une station à portée apparaît-il sur le radar d'un vaisseau en vol ? Proposition : oui, sans cas particulier.
+- **Q1** (tranchée par JF le 2026-12-04) : un vaisseau amarré n'apparaît pas (RB8).
 
 ## 8. Sources
 
