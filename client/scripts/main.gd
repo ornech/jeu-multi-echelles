@@ -24,9 +24,9 @@ var gauge: ProgressBar
 var loading_label: Label
 ## Why the loading stopped, under the gauge.
 var loading_notice: Label
-## One line per element loaded, in the order of arrival (3.6).
-var loading_list: VBoxContainer
-## The texts of those lines, kept once the gauge is gone.
+## The element loaded last, on a single line (3.6).
+var loading_item: Label
+## The texts of the elements loaded, in the order of arrival, kept once the gauge is gone.
 var loaded: Array[String] = []
 ## The types still awaited.
 var loading_waiting: Label
@@ -250,6 +250,12 @@ func _build_loading() -> void:
 	loading_label = Label.new()
 	loading_label.add_theme_color_override("font_color", Color("#b7c9da"))
 	column.add_child(loading_label)
+	loading_item = Label.new()
+	loading_item.clip_text = true
+	loading_item.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	loading_item.add_theme_font_size_override("font_size", 13)
+	loading_item.add_theme_color_override("font_color", Color("#9fd8c2"))
+	column.add_child(loading_item)
 	loading_waiting = Label.new()
 	loading_waiting.add_theme_color_override("font_color", Color("#7f9aab"))
 	column.add_child(loading_waiting)
@@ -257,26 +263,15 @@ func _build_loading() -> void:
 	loading_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	loading_notice.add_theme_color_override("font_color", Color("#ffb3a0"))
 	column.add_child(loading_notice)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.y = 320
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
-	loading_list = VBoxContainer.new()
-	loading_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(loading_list)
 	_show_waiting()
 
 
-## One more line in the list of what was loaded.
+## One more element loaded: it replaces the previous one on the single line.
 func _detail(text: String) -> void:
-	if loading_list == null:
+	if loading_item == null:
 		return
-	var line := Label.new()
-	line.text = texts.text("client.loading.done", {"item": text})
-	loaded.append(line.text)
-	line.add_theme_font_size_override("font_size", 13)
-	line.add_theme_color_override("font_color", Color("#9fd8c2"))
-	loading_list.add_child(line)
+	loading_item.text = texts.text("client.loading.done", {"item": text})
+	loaded.append(loading_item.text)
 
 
 ## The texts of the lines of the list, in order.
@@ -330,7 +325,7 @@ func _received(kind: String, details: Array) -> void:
 	patience.stop()
 	loading.queue_free()
 	loading = null
-	loading_list = null
+	loading_item = null
 	aboard.show()
 	aboard.frozen = false
 

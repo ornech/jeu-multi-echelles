@@ -1270,6 +1270,7 @@ sleep 5
 	var texts: Texts = main.texts
 	var done := func(item: String) -> String: return texts.text("client.loading.done", {"item": item})
 	var lines := main.loading_lines()
+	expect(main.loading_item.text == lines[-1], "the single line: %s" % main.loading_item.text)
 	for file: String in ["fr.po", "bord.json", "pilote.json", "radar.json"]:
 		expect(lines.has(done.call(texts.text("client.loading.file", {"file": file}))),
 				"no line for %s: %s" % [file, lines])

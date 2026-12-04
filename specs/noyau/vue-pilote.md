@@ -132,7 +132,7 @@ Après « Se connecter », tant que le client n'a pas reçu ce qu'il lui faut po
 
 Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les informations chargées, chaque fichier ou donnée, mais en limitant les requêtes au serveur ») :
 
-- **Liste du chargé.** Sous la barre, une ligne par élément chargé, dans l'ordre d'arrivée :
+- **Élément chargé.** Sous la barre, sur une seule ligne, l'élément chargé en dernier ; le suivant le remplace (demande de JF du 2026-12-04). Les éléments, dans l'ordre d'arrivée :
   - chaque fichier local du client (textes, réglages du bord, de la vue pilote, du radar) ;
   - la position reçue à la connexion, avec le nom du lieu ;
   - chaque astre du ciel, avec son rayon ;
@@ -166,7 +166,7 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 | VP-T09 | 3.5 | Un vaisseau au centre de son astre central voit l'astre devant lui, la caméra étant hors de la sphère. | exemple |
 | VP-T10 | 3.5 | La page NAV affiche les heures et la distance du vol reçu ; hors d'un vol, la mention « aucun vol ». | exemple |
 | VP-T12 | 3.6 | Une suite de messages donnée fait avancer la barre d'un cran par type reçu pour la première fois, affiche le libellé du dernier type reçu, et montre la vue du bord après le dernier type attendu, pas avant. | exemple |
-| VP-T13 | 3.6 | La liste du chargé porte une ligne par fichier local, une par astre du ciel, et les lignes du bord, du pilote et du radar, chacune une seule fois même si le type revient ; la ligne d'attente nomme les types manquants ; aucun appel à l'agent de vues n'est fait pendant le chargement. | exemple |
+| VP-T13 | 3.6 | La ligne du chargé affiche un seul élément à la fois ; la suite des éléments porte un par fichier local, une par astre du ciel, et les lignes du bord, du pilote et du radar, chacune une seule fois même si le type revient ; la ligne d'attente nomme les types manquants ; aucun appel à l'agent de vues n'est fait pendant le chargement. | exemple |
 | VP-T14 | 3.6 | Un serveur qui n'envoie que `aboard` et `radar` laisse la barre en place et, passé le délai, affiche le motif nommant le ciel et le pilote. | négatif |
 | VP-T11 | VP-I4, A12 | Les scripts de la vue pilote ne contiennent aucun astre, classe ni genre du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 
