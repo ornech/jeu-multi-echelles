@@ -1,7 +1,7 @@
 # Décision : inversion des réacteurs au lieu du retournement
 
 - **Date** : 2026-12-04
-- **Statut** : proposée
+- **Statut** : acceptée
 - **Modifie** : `2026-11-28-trajectoire-a-bascule-libre.md` (sens de la bascule seulement : elle n'est plus un pivotement du vaisseau)
 - **Origine** : demande de JF du 2026-12-04 : « je veux supprimer le retournement de l'appareil pour le freinage. Il sera remplacé par un renversement fictif des réacteurs. Du coup le vaisseau n'a plus besoin de se retourner pour l'approche et la destination reste toujours visible. Valide ce choix et code cela directement. » Rédaction de Claude.
 
