@@ -120,6 +120,11 @@ CORPS	rayon moyen			normal_attribute	False
 CORPS	rayon d orbite			normal_attribute	False					
 CORPS	mouvement moyen			normal_attribute	False					
 CORPS	phase initiale			normal_attribute	False					
+CORPS	rotation initiale			normal_attribute	False					
+CORPS	rotation par jour			normal_attribute	False					
+CORPS	rayon synchrone			normal_attribute	False					
+CORPS	distance l1			normal_attribute	False					
+CORPS	distance l2			normal_attribute	False					
 CORPS	statut			normal_attribute	False					
 CORPS	source			normal_attribute	False					
 CORPS	provisoire			normal_attribute	False					
@@ -204,6 +209,9 @@ LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	EXERCER_LE_P
 LIEU	id organisation	?		foreign_key	False	ORGANISATION	ORGANISATION	POSSÉDER_LIEU_PAR_ORGANISATION		
 LIEU	id personnage	?		foreign_key	False	PERSONNAGE	PERSONNAGE	POSSÉDER_LIEU_PAR_PERSONNAGE		
 LIEU	id corps	?		foreign_key	False	CORPS	CORPS	SE_RATTACHER		
+LIEU	ancrage			outer_attribute	False			SE_RATTACHER		
+LIEU	distance			outer_attribute	False			SE_RATTACHER		
+LIEU	angle			outer_attribute	False			SE_RATTACHER		
 LIGNE_DE_MARCHÉ	id ligne de marché	!		primary_key	True					
 LIGNE_DE_MARCHÉ	stock initial			normal_attribute	False					
 LIGNE_DE_MARCHÉ	prix initial			normal_attribute	False					

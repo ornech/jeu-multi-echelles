@@ -332,6 +332,19 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "fact_type.defined",
 ];
 
+/// Where a place stands from the body that carries it
+/// (specs/noyau/positions-des-etablissements.md, section 3.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PlaceAnchor {
+    /// At the centre of the body, as a v1 declaration.
+    Centre,
+    /// Turns with the body, at a longitude.
+    Rotation,
+    /// Keeps its direction from the central body of the body: a Lagrange point.
+    Alignment,
+}
+
 /// Typed payload: one variant per fact type and version.
 ///
 /// Serialized (`untagged`) as the bare payload object of the schema in
@@ -702,8 +715,9 @@ pub enum FactPayload {
         death_reason: String,
         reason: String,
     },
-    /// `space.body.defined` v1: a central body, or a body on a circular orbit around one.
-    /// The four orbit fields are all present or all absent.
+    /// `space.body.defined` v1: a central body, or a body on a circular orbit around another
+    /// one. The four orbit fields are all present or all absent. v2 adds the rotation of the
+    /// body, both fields present (specs/noyau/positions-des-etablissements.md, section 3.2).
     SpaceBodyDefined {
         body: String,
         designation: String,
@@ -717,10 +731,30 @@ pub enum FactPayload {
         mean_motion_ndeg_per_day: Option<i64>,
         #[serde(skip_serializing_if = "Option::is_none")]
         initial_phase_ndeg: Option<i64>,
+        /// Angle of the prime meridian in the common plane at the world time 0 (v2).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        rotation_initial_ndeg: Option<i64>,
+        /// Rotation of the body on itself, in nanodegrees per world day (v2).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        rotation_ndeg_per_day: Option<i64>,
         reason: String,
     },
-    /// `place.body.declared` v1: the body that carries a place.
-    PlaceBodyDeclared { place: EntityId, body: String },
+    /// `place.body.declared` v1: the body that carries a place, at its centre. v2 adds where
+    /// the place stands from the body, the three fields present
+    /// (specs/noyau/positions-des-etablissements.md, section 3.3).
+    PlaceBodyDeclared {
+        place: EntityId,
+        body: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        anchor: Option<PlaceAnchor>,
+        /// From the centre of the body, in metres (v2).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        distance_m: Option<i64>,
+        /// The longitude for `rotation`; for `alignment`, from the direction that goes from the
+        /// central body to the body (v2).
+        #[serde(skip_serializing_if = "Option::is_none")]
+        angle_ndeg: Option<i64>,
+    },
     /// `catalog.property.defined` v1: a property vessel classes, systems and modules may declare.
     PropertyDefined {
         property: String,
@@ -1127,10 +1161,18 @@ enum FactPayloadByType {
         orbit_radius_m: Option<i64>,
         mean_motion_ndeg_per_day: Option<i64>,
         initial_phase_ndeg: Option<i64>,
+        rotation_initial_ndeg: Option<i64>,
+        rotation_ndeg_per_day: Option<i64>,
         reason: String,
     },
     #[serde(rename = "place.body.declared")]
-    PlaceBodyDeclared { place: EntityId, body: String },
+    PlaceBodyDeclared {
+        place: EntityId,
+        body: String,
+        anchor: Option<PlaceAnchor>,
+        distance_m: Option<i64>,
+        angle_ndeg: Option<i64>,
+    },
     #[serde(rename = "catalog.property.defined")]
     PropertyDefined {
         property: String,
@@ -1399,7 +1441,8 @@ impl FactPayload {
         version: u32,
         deserializer: D,
     ) -> Result<Self, D::Error> {
-        if version != 1 {
+        let extended = matches!(fact_type, "space.body.defined" | "place.body.declared");
+        if version != 1 && !(extended && version == 2) {
             return Err(D::Error::custom("unsupported fact type version"));
         }
         if fact_type == "logbook.entry.recorded" {
@@ -1408,10 +1451,15 @@ impl FactPayload {
                 .into_payload()
                 .map_err(D::Error::custom);
         }
-        FactPayloadByType::deserialize(TypeSelected {
+        let payload = FactPayloadByType::deserialize(TypeSelected {
             name: fact_type,
             inner: deserializer,
-        })
+        })?;
+        // The fields of a version 2 are present in it only.
+        if payload.type_version() != version {
+            return Err(D::Error::custom("payload of another version"));
+        }
+        Ok(payload)
     }
 
     /// Fact type name (`domain.object.past_verb`).
@@ -1487,11 +1535,22 @@ impl FactPayload {
         }
     }
 
-    /// The version of a declared type is its own; every type with a shape in the kernel is at
-    /// version 1.
+    /// The version of a declared type is its own; a type with a shape in the kernel is at
+    /// version 1, except the body and place declarations that carry the fields of their v2.
     pub fn type_version(&self) -> u32 {
         match self {
             FactPayload::Declared(declared) => declared.fact.version,
+            FactPayload::SpaceBodyDefined {
+                rotation_initial_ndeg,
+                rotation_ndeg_per_day,
+                ..
+            } if rotation_initial_ndeg.is_some() || rotation_ndeg_per_day.is_some() => 2,
+            FactPayload::PlaceBodyDeclared {
+                anchor,
+                distance_m,
+                angle_ndeg,
+                ..
+            } if anchor.is_some() || distance_m.is_some() || angle_ndeg.is_some() => 2,
             _ => 1,
         }
     }

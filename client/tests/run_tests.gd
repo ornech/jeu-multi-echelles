@@ -34,6 +34,7 @@ const TESTS := [
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_pilot_surfaces",
+	"test_systems_are_frames",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -1099,10 +1100,13 @@ func _sky_message() -> Dictionary:
 
 
 ## A central body of the catalogue with satellites.
+## A frame with satellites: once the systems are set apart, the centre of a body.
 func _frame() -> String:
-	for body: Dictionary in _sky_message().bodies:
-		if body.has("centre"):
-			return body.centre
+	var sky := SkyState.new()
+	sky.take_sky(_sky_message())
+	for key: String in sky.bodies:
+		if sky.bodies[key].has("centre"):
+			return sky.bodies[key].centre
 	return ""
 
 
@@ -1748,5 +1752,34 @@ func test_pilot_surfaces() -> bool:
 				key, surface != null, FileAccess.file_exists(file)])
 	expect(named > 0, "no body of the sky has a real map")
 	windshield.free()
+	return true
+
+
+# PE-T09 (positions-des-etablissements.md, 3.5): a body turning around the root of a world with
+# systems is the origin of its frame; its satellites turn around it; the root is out of it.
+func test_systems_are_frames() -> bool:
+	var sky := SkyState.new()
+	# The sky keeps the entries of its message: read a copy of it.
+	var message := _sky_message()
+	sky.take_sky(_sky_message())
+	var root := ""
+	var satellite := {}
+	for body: Dictionary in message.bodies:
+		if not body.has("centre"):
+			root = body.body
+	for body: Dictionary in message.bodies:
+		var centre := str(body.get("centre", ""))
+		if centre != "" and centre != root:
+			satellite = body
+	expect(root != "" and not satellite.is_empty(), "no world with systems in the catalogue")
+	var system: String = satellite.centre
+	sky.take_pilot({"type": "pilot", "state": "on", "frame": system, "time_ms": 0}, 0)
+	expect(SkyState.orbit_point(sky.bodies[system], 0.0) == Vector2.ZERO, "system off the origin")
+	expect(sky.bodies[system].get("system_centre") == root, "orbit of the system lost")
+	var around := sky.around()
+	expect(around.has(satellite.body) and around[0] == system, "frame: %s" % [around])
+	expect(not around.has(root), "the root is in the frame")
+	var distance := SkyState.orbit_point(sky.bodies[satellite.body], 0.0).length()
+	expect(absf(distance / float(satellite.orbit_radius_m) - 1.0) < 1e-6, "satellite at %f" % distance)
 	return true
 

@@ -68,6 +68,8 @@ fn body(id: &str, center: Option<&str>, orbit: Option<(i64, i64, i64)>) -> FactP
         mean_motion_ndeg_per_day: orbit.map(|o| o.1),
         initial_phase_ndeg: orbit.map(|o| o.2),
         reason: common::reason(),
+        rotation_initial_ndeg: None,
+        rotation_ndeg_per_day: None,
     }
 }
 
@@ -85,6 +87,9 @@ fn attach(place: EntityId, body: &str) -> FactPayload {
     FactPayload::PlaceBodyDeclared {
         place,
         body: body.to_string(),
+        anchor: None,
+        distance_m: None,
+        angle_ndeg: None,
     }
 }
 
@@ -254,8 +259,9 @@ fn po_t05_a_thousand_bodies_change_neither_the_result_nor_what_is_consulted() {
     };
     let (result, count) = consulted(&small);
     assert_eq!(consulted(&large), (result, count));
-    // One body for the position, two for the distance, two for the estimate.
-    assert_eq!(count, 5);
+    // For each place, its body and the central body: two for the position, four for the
+    // distance, four for the estimate (specs/noyau/positions-des-etablissements.md, 3.4).
+    assert_eq!(count, 10);
 }
 
 /// BL-T01, which holds the control durations of PO-T06
@@ -401,12 +407,13 @@ fn po_t09_each_refused_declaration_has_its_code_and_changes_nothing() {
         mean_motion_ndeg_per_day: None,
         initial_phase_ndeg: Some(5),
         reason: common::reason(),
+        rotation_initial_ndeg: None,
+        rotation_ndeg_per_day: None,
     };
     let bad = |orbit| body("new", Some("centre"), Some(orbit));
     let cases = [
         (body("far", None, None), "space_body_exists"),
         (body("new", Some("missing"), orbit), "space_unknown_center"),
-        (body("new", Some("far"), orbit), "space_unknown_center"),
         (incomplete, "space_bad_orbit"),
         (body("new", None, orbit), "space_bad_orbit"),
         (body("new", Some("centre"), None), "space_bad_orbit"),

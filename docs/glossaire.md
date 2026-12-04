@@ -989,3 +989,15 @@ Statut : provisoire, introduits avec `specs/noyau/routine-de-l-equipage.md`, `sp
 | parole (clé de phrase dite par un personnage, traduite par le client) | `utterance` |
 | étiquette (règles de qui parle à qui, quand, et comment il l'adresse) | `etiquette` |
 | place (mobilier où se tient une personne dans la vue du bord, selon son activité) | `spot` |
+
+## Positions des établissements
+
+| Terme | Code |
+| --- | --- |
+| système d'un astre (astre placé sous la racine, origine du repère : la Terre pour la Lune) | `system` |
+| ancrage d'un lieu (au centre de son astre, tournant avec lui, ou aligné sur son corps central) | `PlaceAnchor` |
+| au centre / tournant avec l'astre / aligné (point de Lagrange) | `Centre` / `Rotation` / `Alignment` |
+| rotation propre d'un astre | `Rotation` |
+| cercle parcouru (orbite ou lieu qui tourne) | `Circle` |
+| trace d'un lieu (cercles du lieu jusqu'à son système) | `Track` |
+

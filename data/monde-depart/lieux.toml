@@ -3,7 +3,10 @@
 # Statut : CHOIX FICTIF pour les établissements, leurs populations et leurs docks ; source : aucune.
 # `conseil` : conseil au pouvoir d'un établissement de la ceinture sans État (etats.toml).
 # `zone` : zone de siège des organisations (peuplement.toml) ; `astre` : corps auquel l'établissement
-# est rattaché, à son centre (docs/decisions/2026-12-03-positions-de-la-genese.md) ; `etat` : État de
+# est rattaché ; `position` : où il se tient par rapport à cet astre (specs/noyau/positions-des-etablissements.md, 3.3),
+# `sol` (latitude, longitude en degrés, est et nord positifs), `synchrone` (longitude) ou `lagrange` (point L1 ou L2),
+# valeurs des tables validées (specs/noyau/etats-marines-et-attitudes-de-depart.md ;
+# docs/decisions/2026-12-03-lieux-et-classes-du-depart.md, §5), CHOIX FICTIF ; `etat` : État de
 # rattachement, absent pour la ceinture hors Protectorat. Les noms des stations sont descriptifs,
 # en attendant leurs noms (« noms à définir »).
 # `total` : habitants hors Terre, dont `a_bord` à bord des vaisseaux, comptés à part, même à quai ;
@@ -38,12 +41,31 @@ statut = "CHOIX FICTIF"
 provisoire = "noms descriptifs des stations, relais et capitales orbitales"
 remplace_par = "noms des établissements, à définir"
 
+[[simplification]]
+id = "latitude_in_plane"
+statut = "DÉCISION DE CONCEPTION"
+provisoire = "latitude ignorée : un établissement au sol est placé sur le cercle de son astre, à sa longitude"
+remplace_par = "positions en 3D"
+
+[[simplification]]
+id = "lagrange_held"
+statut = "DÉCISION DE CONCEPTION"
+provisoire = "points de Lagrange tenus exactement, sans maintien en position ni coût"
+remplace_par = "maintien actif, calcul orbital"
+
+[[simplification]]
+id = "lagrange_stacked"
+statut = "DÉCISION DE CONCEPTION"
+provisoire = "décalage de 100 km hors du plan des stations lunaires ignoré ; stations d'un même point superposées"
+remplace_par = "positions en 3D et décalages propres"
+
 [[etablissement]]
 id = "kourou"
 nom = "Station capitale de Kourou"
 genre = "capitale"
 zone = "orbite"
 astre = "earth"
+position = { forme = "synchrone", longitude = -53.0 }
 etat = "kourou"
 habitants = 24000
 docks = 40
@@ -54,6 +76,7 @@ nom = "Station de Kourou 54° O"
 genre = "station"
 zone = "orbite"
 astre = "earth"
+position = { forme = "synchrone", longitude = -54.0 }
 etat = "kourou"
 habitants = 500
 docks = 6
@@ -64,6 +87,7 @@ nom = "Station de Kourou 52° O"
 genre = "station"
 zone = "orbite"
 astre = "earth"
+position = { forme = "synchrone", longitude = -52.0 }
 etat = "kourou"
 habitants = 500
 docks = 6
@@ -74,6 +98,7 @@ nom = "Station capitale de Lagrange"
 genre = "capitale"
 zone = "orbite"
 astre = "earth"
+position = { forme = "synchrone", longitude = 10.0 }
 etat = "lagrange"
 habitants = 14000
 docks = 30
@@ -84,6 +109,7 @@ nom = "Station de Lagrange 9° E"
 genre = "station"
 zone = "orbite"
 astre = "earth"
+position = { forme = "synchrone", longitude = 9.0 }
 etat = "lagrange"
 habitants = 500
 docks = 6
@@ -94,6 +120,7 @@ nom = "Station de Lagrange 11° E"
 genre = "station"
 zone = "orbite"
 astre = "earth"
+position = { forme = "synchrone", longitude = 11.0 }
 etat = "lagrange"
 habitants = 500
 docks = 6
@@ -104,6 +131,7 @@ nom = "Colonie de Tycho"
 genre = "capitale"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = -43.3, longitude = -11.2 }
 etat = "tycho"
 habitants = 29400
 docks = 12
@@ -114,6 +142,7 @@ nom = "Colonie de Clavius"
 genre = "secondaire"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = -58.4, longitude = -14.4 }
 etat = "tycho"
 habitants = 9800
 docks = 6
@@ -124,6 +153,7 @@ nom = "Colonie de Pitatus"
 genre = "secondaire"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = -29.9, longitude = -13.5 }
 etat = "tycho"
 habitants = 9800
 docks = 6
@@ -134,6 +164,7 @@ nom = "Station lunaire 1"
 genre = "station"
 zone = "lune"
 astre = "moon"
+position = { forme = "lagrange", point = "L1" }
 etat = "tycho"
 habitants = 500
 docks = 6
@@ -144,6 +175,7 @@ nom = "Station lunaire 2"
 genre = "station"
 zone = "lune"
 astre = "moon"
+position = { forme = "lagrange", point = "L2" }
 etat = "tycho"
 habitants = 500
 docks = 6
@@ -154,6 +186,7 @@ nom = "Colonie de Serenitatis"
 genre = "capitale"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = 28.0, longitude = 17.0 }
 etat = "serenitatis"
 habitants = 20550
 docks = 12
@@ -164,6 +197,7 @@ nom = "Colonie de Posidonius"
 genre = "secondaire"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = 31.8, longitude = 29.9 }
 etat = "serenitatis"
 habitants = 6850
 docks = 6
@@ -174,6 +208,7 @@ nom = "Colonie de Plinius"
 genre = "secondaire"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = 15.4, longitude = 23.7 }
 etat = "serenitatis"
 habitants = 6850
 docks = 6
@@ -184,6 +219,7 @@ nom = "Station lunaire 3"
 genre = "station"
 zone = "lune"
 astre = "moon"
+position = { forme = "lagrange", point = "L1" }
 etat = "serenitatis"
 habitants = 500
 docks = 6
@@ -194,6 +230,7 @@ nom = "Station lunaire 4"
 genre = "station"
 zone = "lune"
 astre = "moon"
+position = { forme = "lagrange", point = "L2" }
 etat = "serenitatis"
 habitants = 250
 docks = 3
@@ -204,6 +241,7 @@ nom = "Colonie de Shackleton"
 genre = "capitale"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = -89.5, longitude = 0.0 }
 etat = "shackleton"
 habitants = 11700
 docks = 12
@@ -214,6 +252,7 @@ nom = "Colonie de Shoemaker"
 genre = "secondaire"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = -88.1, longitude = 44.9 }
 etat = "shackleton"
 habitants = 3900
 docks = 6
@@ -224,6 +263,7 @@ nom = "Colonie de Malapert"
 genre = "secondaire"
 zone = "lune"
 astre = "moon"
+position = { forme = "sol", latitude = -86.0, longitude = 0.0 }
 etat = "shackleton"
 habitants = 3900
 docks = 6
@@ -234,6 +274,7 @@ nom = "Station lunaire 5"
 genre = "station"
 zone = "lune"
 astre = "moon"
+position = { forme = "lagrange", point = "L1" }
 etat = "shackleton"
 habitants = 500
 docks = 6
@@ -244,6 +285,7 @@ nom = "Ville de Tharsis"
 genre = "capitale"
 zone = "mars"
 astre = "mars"
+position = { forme = "sol", latitude = -5.0, longitude = -110.0 }
 etat = "tharsis"
 habitants = 31950
 docks = 12
@@ -254,6 +296,7 @@ nom = "Colonie d'Arsia"
 genre = "secondaire"
 zone = "mars"
 astre = "mars"
+position = { forme = "sol", latitude = -8.3, longitude = -120.1 }
 etat = "tharsis"
 habitants = 10650
 docks = 6
@@ -264,6 +307,7 @@ nom = "Colonie de Noctis"
 genre = "secondaire"
 zone = "mars"
 astre = "mars"
+position = { forme = "sol", latitude = -7.0, longitude = -102.0 }
 etat = "tharsis"
 habitants = 10650
 docks = 6
@@ -274,6 +318,7 @@ nom = "Station aréostationnaire 120° O"
 genre = "station"
 zone = "mars"
 astre = "mars"
+position = { forme = "synchrone", longitude = -120.0 }
 etat = "tharsis"
 habitants = 500
 docks = 6
@@ -284,6 +329,7 @@ nom = "Station aréostationnaire 110° O"
 genre = "station"
 zone = "mars"
 astre = "mars"
+position = { forme = "synchrone", longitude = -110.0 }
 etat = "tharsis"
 habitants = 500
 docks = 6
@@ -294,6 +340,7 @@ nom = "Station aréostationnaire 100° O"
 genre = "station"
 zone = "mars"
 astre = "mars"
+position = { forme = "synchrone", longitude = -100.0 }
 etat = "tharsis"
 habitants = 250
 docks = 3
@@ -304,6 +351,7 @@ nom = "Relais de Phobos L1"
 genre = "relais"
 zone = "mars"
 astre = "phobos"
+position = { forme = "lagrange", point = "L1" }
 etat = "tharsis"
 habitants = 250
 docks = 3
@@ -314,6 +362,7 @@ nom = "Relais de Phobos L2"
 genre = "relais"
 zone = "mars"
 astre = "phobos"
+position = { forme = "lagrange", point = "L2" }
 etat = "tharsis"
 habitants = 250
 docks = 3
@@ -324,6 +373,7 @@ nom = "Ville de Hellas"
 genre = "capitale"
 zone = "mars"
 astre = "mars"
+position = { forme = "sol", latitude = -42.0, longitude = 70.0 }
 etat = "hellas"
 habitants = 20100
 docks = 12
@@ -334,6 +384,7 @@ nom = "Colonie d'Hadriacus"
 genre = "secondaire"
 zone = "mars"
 astre = "mars"
+position = { forme = "sol", latitude = -32.0, longitude = 91.8 }
 etat = "hellas"
 habitants = 6700
 docks = 6
@@ -344,6 +395,7 @@ nom = "Colonie de Peneus"
 genre = "secondaire"
 zone = "mars"
 astre = "mars"
+position = { forme = "sol", latitude = -58.0, longitude = 52.5 }
 etat = "hellas"
 habitants = 6700
 docks = 6
@@ -354,6 +406,7 @@ nom = "Station aréostationnaire 60° E"
 genre = "station"
 zone = "mars"
 astre = "mars"
+position = { forme = "synchrone", longitude = 60.0 }
 etat = "hellas"
 habitants = 500
 docks = 6
@@ -364,6 +417,7 @@ nom = "Station aréostationnaire 70° E"
 genre = "station"
 zone = "mars"
 astre = "mars"
+position = { forme = "synchrone", longitude = 70.0 }
 etat = "hellas"
 habitants = 500
 docks = 6
@@ -374,6 +428,7 @@ nom = "Relais de Déimos L1"
 genre = "relais"
 zone = "mars"
 astre = "deimos"
+position = { forme = "lagrange", point = "L1" }
 etat = "hellas"
 habitants = 250
 docks = 3
@@ -384,6 +439,7 @@ nom = "Relais de Déimos L2"
 genre = "relais"
 zone = "mars"
 astre = "deimos"
+position = { forme = "lagrange", point = "L2" }
 etat = "hellas"
 habitants = 250
 docks = 3
@@ -394,6 +450,7 @@ nom = "Colonie de Cérès"
 genre = "capitale"
 zone = "ceinture"
 astre = "ceres"
+position = { forme = "sol", latitude = 10.0, longitude = 0.0 }
 etat = "ceres"
 habitants = 7200
 docks = 12
@@ -404,6 +461,7 @@ nom = "Colonie d'Occator"
 genre = "secondaire"
 zone = "ceinture"
 astre = "ceres"
+position = { forme = "sol", latitude = 19.8, longitude = -120.7 }
 etat = "ceres"
 habitants = 2400
 docks = 6
@@ -414,6 +472,7 @@ nom = "Colonie d'Ahuna"
 genre = "secondaire"
 zone = "ceinture"
 astre = "ceres"
+position = { forme = "sol", latitude = -10.5, longitude = -44.0 }
 etat = "ceres"
 habitants = 2400
 docks = 6
@@ -425,6 +484,7 @@ nom = "Station de Cérès L1"
 genre = "station"
 zone = "ceinture"
 astre = "ceres"
+position = { forme = "lagrange", point = "L1" }
 habitants = 500
 docks = 6
 
@@ -435,6 +495,7 @@ nom = "Station de Cérès L2"
 genre = "station"
 zone = "ceinture"
 astre = "ceres"
+position = { forme = "lagrange", point = "L2" }
 habitants = 250
 docks = 3
 
@@ -445,6 +506,7 @@ nom = "Habitat de Cérès"
 genre = "habitat"
 zone = "ceinture"
 astre = "ceres"
+position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
 voisin = "ceres-l1"
 
@@ -455,6 +517,7 @@ nom = "Station de Vesta L1"
 genre = "station"
 zone = "ceinture"
 astre = "vesta"
+position = { forme = "lagrange", point = "L1" }
 habitants = 500
 docks = 6
 
@@ -465,6 +528,7 @@ nom = "Station de Vesta L2"
 genre = "station"
 zone = "ceinture"
 astre = "vesta"
+position = { forme = "lagrange", point = "L2" }
 habitants = 250
 docks = 3
 
@@ -475,6 +539,7 @@ nom = "Habitat de Vesta"
 genre = "habitat"
 zone = "ceinture"
 astre = "vesta"
+position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
 voisin = "vesta-l1"
 
@@ -485,6 +550,7 @@ nom = "Station de Pallas L1"
 genre = "station"
 zone = "ceinture"
 astre = "pallas"
+position = { forme = "lagrange", point = "L1" }
 habitants = 500
 docks = 6
 
@@ -495,6 +561,7 @@ nom = "Station de Pallas L2"
 genre = "station"
 zone = "ceinture"
 astre = "pallas"
+position = { forme = "lagrange", point = "L2" }
 habitants = 250
 docks = 3
 
@@ -505,6 +572,7 @@ nom = "Habitat de Pallas"
 genre = "habitat"
 zone = "ceinture"
 astre = "pallas"
+position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
 voisin = "pallas-l1"
 
@@ -515,6 +583,7 @@ nom = "Station de Hygie L1"
 genre = "station"
 zone = "ceinture"
 astre = "hygiea"
+position = { forme = "lagrange", point = "L1" }
 habitants = 500
 docks = 6
 
@@ -525,6 +594,7 @@ nom = "Station de Hygie L2"
 genre = "station"
 zone = "ceinture"
 astre = "hygiea"
+position = { forme = "lagrange", point = "L2" }
 habitants = 250
 docks = 3
 
@@ -535,5 +605,6 @@ nom = "Habitat de Hygie"
 genre = "habitat"
 zone = "ceinture"
 astre = "hygiea"
+position = { forme = "synchrone", longitude = 0.0 }
 habitants = 6250
 voisin = "hygie-l1"

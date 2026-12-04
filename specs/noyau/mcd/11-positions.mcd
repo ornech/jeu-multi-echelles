@@ -2,14 +2,16 @@
 % Statut : structure validée par JF le 2026-11-28 avec specs/noyau/positions-orbitales.md (section 3.1). Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Contraintes et notes :
-%  - un corps est central, sans orbite, ou en orbite autour d'un corps central ; un seul niveau ; contrôle au noyau ;
+%  - un corps est central, sans orbite, ou en orbite autour d'un corps déjà défini, central ou en orbite (specs/noyau/positions-des-etablissements.md, 3.1) ; contrôle au noyau ;
 %  - l'identifiant d'un corps est celui de l'export astronomique ; la désignation est une clé de libellé (A12) ;
 %  - rayon d'orbite en mètres ; rayon moyen de l'astre en mètres (specs/noyau/vue-pilote.md, 3.1) ; mouvement moyen en nanodegrés par jour du monde ; phase initiale en nanodegrés au temps du monde 0 ;
+%  - rotation initiale en nanodegrés au temps du monde 0, rotation par jour en nanodegrés par jour du monde ; rayon synchrone et distances L1, L2 en mètres, lus par le chargeur du monde de départ seulement (specs/noyau/positions-des-etablissements.md, 3.2) ;
+%  - rattachement : ancrage (centre, rotation ou alignment), distance en mètres, angle en nanodegrés (section 3.3) ;
 %  - statut et source valent pour toutes les valeurs de la ligne ; provisoire et remplacé par nomment les simplifications et les phénomènes remplaçants ;
-%  - un lieu a au plus un rattachement, qui ne change pas ; un corps central ne porte aucun lieu.
+%  - un lieu a au plus un rattachement, qui ne change pas.
 
-CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par
+CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
 ORBITER, 01 CORPS, 0N CORPS
 
 LIEU: id lieu
-SE_RATTACHER, 01 LIEU, 0N CORPS
+SE_RATTACHER, 01 LIEU, 0N CORPS: ancrage, distance, angle

@@ -29,7 +29,7 @@ Hors périmètre : orbites elliptiques ; corps qui tournent autour d'autres corp
 
 ### 3.1 Données
 
-Un **corps céleste** est soit un corps central, sans orbite, soit un corps en orbite autour d'un corps central. Un seul niveau : un corps central ne tourne autour de rien.
+Un **corps céleste** est soit un corps central, sans orbite, soit un corps en orbite autour d'un corps central. Un seul niveau : un corps central ne tourne autour de rien. (Modifié le 2026-12-04 : les corps forment une hiérarchie, `specs/noyau/positions-des-etablissements.md`, 3.1.)
 
 Fichier `data/catalogue/corps.json`, une ligne par corps :
 
@@ -130,7 +130,7 @@ Les deux premières figurent dans les données des corps. Les quatre autres tien
 | Code | Cas |
 | --- | --- |
 | `space_body_exists` | corps défini deux fois |
-| `space_unknown_center` | corps central non défini, ou lui-même en orbite |
+| `space_unknown_center` | corps central non défini (« ou lui-même en orbite » levé le 2026-12-04 : `specs/noyau/positions-des-etablissements.md`, 3.1) |
 | `space_bad_orbit` | orbite incomplète, rayon ou mouvement moyen nul ou négatif, phase hors de ses bornes |
 | `space_unknown_place` | rattachement d'un lieu non créé, ou calcul sur un lieu inconnu |
 | `space_unknown_body` | rattachement à un corps non défini |

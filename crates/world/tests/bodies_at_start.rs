@@ -31,16 +31,18 @@ fn po_t11_the_reference_world_loads_its_bodies_and_attaches_its_stations() {
             _ => None,
         })
         .collect();
-    // The central body first, then by identifier.
+    // Each body after its central body, then by identifier
+    // (specs/noyau/positions-des-etablissements.md, section 3.1).
     assert_eq!(
         bodies,
         [
-            ("ceres", None),
-            ("earth", None),
-            ("hygiea", None),
-            ("mars", None),
-            ("pallas", None),
-            ("vesta", None),
+            ("sun", None),
+            ("ceres", Some("sun")),
+            ("earth", Some("sun")),
+            ("hygiea", Some("sun")),
+            ("mars", Some("sun")),
+            ("pallas", Some("sun")),
+            ("vesta", Some("sun")),
             ("deimos", Some("mars")),
             ("moon", Some("earth")),
             ("phobos", Some("mars"))
@@ -50,7 +52,7 @@ fn po_t11_the_reference_world_loads_its_bodies_and_attaches_its_stations() {
         .fact_log()
         .iter()
         .filter_map(|f| match f.payload() {
-            FactPayload::PlaceBodyDeclared { place, body } => Some((*place, body.as_str())),
+            FactPayload::PlaceBodyDeclared { place, body, .. } => Some((*place, body.as_str())),
             _ => None,
         })
         .collect();

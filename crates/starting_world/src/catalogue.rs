@@ -24,6 +24,21 @@ pub struct Catalogue {
     pub cargo: String,
     /// The credit convention (`convention_de_credit.json`): the unit of the accounts.
     pub credit: String,
+    /// The bodies (`corps.json`): their rotation, synchronous radius and Lagrange distances
+    /// place the establishments (specs/noyau/positions-des-etablissements.md, section 3.3).
+    pub bodies: String,
+}
+
+/// The row of `body` in `corps.json`.
+pub(crate) fn body_row(catalogue: &Catalogue, body: &str) -> Result<Value, LoadError> {
+    json(&catalogue.bodies, "corps")?
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["id"].as_str() == Some(body)))
+        .cloned()
+        .ok_or_else(|| crate::LoadError {
+            reason: "genesis.unknown_body",
+            detail: body.to_string(),
+        })
 }
 
 /// The one row of a convention file, refused unless there is exactly one.

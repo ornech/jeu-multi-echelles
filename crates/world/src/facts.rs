@@ -89,7 +89,13 @@ fn admitted_at_genesis(r: &Row) -> Result<bool, LoadError> {
 }
 
 pub(crate) fn typed(fact_type: &str, payload: Value) -> Result<FactPayload, LoadError> {
-    FactPayload::deserialize_typed(fact_type, 1, &payload)
+    // The body and place declarations carrying the fields of their v2
+    // (specs/noyau/positions-des-etablissements.md, sections 3.2 and 3.3).
+    let extended = ["rotation_initial_ndeg", "anchor"]
+        .iter()
+        .any(|field| payload.get(*field).is_some());
+    let version = if extended { 2 } else { 1 };
+    FactPayload::deserialize_typed(fact_type, version, &payload)
         .map_err(|_| LoadError::new(Cause::FactMalformed))
 }
 
@@ -315,10 +321,31 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                    "initial_lots": sourced(src, &r, "approvisionner")?, "reason": reason}),
         )?);
     }
-    // Central bodies first: an orbit names one already defined.
-    let mut bodies: Vec<Row> = each(c, "corps").collect();
-    bodies.sort_by_key(|r| (!r.row["orbiter"].is_null(), r.row["id"].as_str()));
-    for r in bodies {
+    // Each body after its central body: an orbit names one already defined
+    // (specs/noyau/positions-des-etablissements.md, section 3.1).
+    let all: Vec<Row> = each(c, "corps").collect();
+    let depth = |r: &Row| {
+        let mut depth = 0;
+        let mut at = r.row;
+        while let Some(center) = at["orbiter"].as_str() {
+            match all.iter().find(|o| same(o.row, "id", center)) {
+                Some(o) if depth < all.len() => {
+                    depth += 1;
+                    at = o.row;
+                }
+                _ => break,
+            }
+        }
+        depth
+    };
+    let mut order: Vec<(usize, Option<&str>, usize)> = all
+        .iter()
+        .enumerate()
+        .map(|(at, r)| (depth(r), r.row["id"].as_str(), at))
+        .collect();
+    order.sort();
+    for (_, _, at) in order {
+        let r = &all[at];
         let mut p = json!({"body": r.text("id")?, "designation": r.text("designation")?,
                            "mean_radius_m": r.row["rayon_moyen"], "reason": reason});
         for (field, column) in ORBIT_COLUMNS {
@@ -450,13 +477,15 @@ fn category_of(c: &BTreeMap<String, Table>, system: &str) -> Result<String, Load
         .text("appartenir")
 }
 
-/// Field of the body fact, column of the body that gives it. The kernel refuses an orbit that
-/// has some of them only.
-const ORBIT_COLUMNS: [(&str, &str); 4] = [
+/// Field of the body fact, column of the body that gives it. The kernel refuses an orbit, or a
+/// rotation, that has some of them only.
+const ORBIT_COLUMNS: [(&str, &str); 6] = [
     ("central_body", "orbiter"),
     ("orbit_radius_m", "rayon_d_orbite"),
     ("mean_motion_ndeg_per_day", "mouvement_moyen"),
     ("initial_phase_ndeg", "phase_initiale"),
+    ("rotation_initial_ndeg", "rotation_initiale"),
+    ("rotation_ndeg_per_day", "rotation_par_jour"),
 ];
 
 /// Rows of a world table by ascending id.
@@ -489,10 +518,14 @@ fn creations(src: &Sources, reason: &str, zero: bool) -> Result<Vec<FactPayload>
     // Body attachments, after every place exists.
     for r in by_id(w, "lieu") {
         if !r.row["se_rattacher"].is_null() {
-            out.push(typed(
-                "place.body.declared",
-                json!({"place": r.id("id")?, "body": r.text("se_rattacher")?}),
-            )?);
+            let mut p = json!({"place": r.id("id")?, "body": r.text("se_rattacher")?});
+            // An anchor (specs/noyau/positions-des-etablissements.md, section 3.3).
+            if let Some(anchor) = r.row["se_rattacher_ancrage"].as_str() {
+                p["anchor"] = json!(anchor);
+                p["distance_m"] = json!(r.row["se_rattacher_distance"].as_i64().unwrap_or(0));
+                p["angle_ndeg"] = json!(r.row["se_rattacher_angle"].as_i64().unwrap_or(0));
+            }
+            out.push(typed("place.body.declared", p)?);
         }
     }
     for r in by_id(w, "personnage") {

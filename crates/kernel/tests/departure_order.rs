@@ -31,6 +31,9 @@ fn world_starting_in(starting: usize) -> Kernel {
     objects.push(FactPayload::PlaceBodyDeclared {
         place: id(FAR),
         body: FAR_BODY.to_string(),
+        anchor: None,
+        distance_m: None,
+        angle_ndeg: None,
     });
     facts.extend(objects.into_iter().map(|fact| {
         match fact {

@@ -71,6 +71,7 @@ impl Sources {
                 flight: read(&catalogue.join("convention_de_vol.json"))?,
                 cargo: read(&catalogue.join("convention_de_cargaison.json"))?,
                 credit: read(&catalogue.join("convention_de_credit.json"))?,
+                bodies: read(&catalogue.join("corps.json"))?,
             },
         })
     }
@@ -253,6 +254,99 @@ struct Establishment {
     population: i64,
     docks: Option<i64>,
     neighbour: Option<String>,
+    position: Position,
+}
+
+/// Where an establishment stands from its body
+/// (specs/noyau/positions-des-etablissements.md, section 3.3). Angles in nanodegrees.
+enum Position {
+    Ground { longitude_ndeg: i64 },
+    Synchronous { longitude_ndeg: i64 },
+    Lagrange { second: bool },
+}
+
+const FULL_TURN_NDEG: i64 = 360_000_000_000;
+const HALF_TURN_NDEG: i64 = FULL_TURN_NDEG / 2;
+
+/// Degrees, east or north positive, up to `limit` degrees either way, as nanodegrees: the
+/// decimal writing of the value is read exactly, without float arithmetic.
+fn degrees(t: &Table, key: &str, limit: i64) -> Result<i64, LoadError> {
+    let written = match t.get(key) {
+        Some(Value::Float(v)) => v.to_string(),
+        Some(Value::Integer(v)) => v.to_string(),
+        _ => return refuse("genesis.missing_field", key),
+    };
+    let (negative, digits) = match written.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, written.as_str()),
+    };
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    let bad = || LoadError {
+        reason: "genesis.bad_position",
+        detail: key.to_string(),
+    };
+    if fraction.len() > 9 || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(bad());
+    }
+    let whole: i64 = whole.parse().map_err(|_| bad())?;
+    let fraction: i64 = format!("{fraction:0<9}").parse().map_err(|_| bad())?;
+    let value = whole
+        .checked_mul(1_000_000_000)
+        .and_then(|v| v.checked_add(fraction))
+        .ok_or_else(bad)?;
+    if value > limit * 1_000_000_000 {
+        return Err(bad());
+    }
+    Ok(if negative { -value } else { value })
+}
+
+fn read_position(t: &Table) -> Result<Position, LoadError> {
+    let Some(Value::Table(position)) = t.get("position") else {
+        return refuse("genesis.missing_field", "position");
+    };
+    match text(position, "forme")? {
+        "sol" => {
+            degrees(position, "latitude", 90)?;
+            Ok(Position::Ground {
+                longitude_ndeg: degrees(position, "longitude", 180)?,
+            })
+        }
+        "synchrone" => Ok(Position::Synchronous {
+            longitude_ndeg: degrees(position, "longitude", 180)?,
+        }),
+        "lagrange" => match text(position, "point")? {
+            "L1" => Ok(Position::Lagrange { second: false }),
+            "L2" => Ok(Position::Lagrange { second: true }),
+            other => refuse("genesis.bad_position", other),
+        },
+        other => refuse("genesis.bad_position", other),
+    }
+}
+
+/// The anchor, distance and angle of an establishment, from the row of its body.
+fn anchor(catalogue: &Catalogue, e: &Establishment) -> Result<(&'static str, i64, i64), LoadError> {
+    let row = catalogue::body_row(catalogue, &e.body)?;
+    let column = |name: &str| {
+        row[name].as_i64().ok_or_else(|| LoadError {
+            reason: "genesis.position_unavailable",
+            detail: format!("{} {name}", e.id),
+        })
+    };
+    let east = |longitude: i64| longitude.rem_euclid(FULL_TURN_NDEG);
+    Ok(match e.position {
+        Position::Ground { longitude_ndeg } => {
+            column("rotation_par_jour")?;
+            ("rotation", column("rayon_moyen")?, east(longitude_ndeg))
+        }
+        Position::Synchronous { longitude_ndeg } => {
+            column("rotation_par_jour")?;
+            ("rotation", column("rayon_synchrone")?, east(longitude_ndeg))
+        }
+        Position::Lagrange { second: false } => {
+            ("alignment", column("distance_l1")?, HALF_TURN_NDEG)
+        }
+        Position::Lagrange { second: true } => ("alignment", column("distance_l2")?, 0),
+    })
 }
 
 struct State {
@@ -401,6 +495,7 @@ fn read_places(src: &Sources) -> Result<Places, LoadError> {
                 population: number(t, "habitants")?,
                 docks: t.get("docks").and_then(Value::as_integer),
                 neighbour: t.get("voisin").and_then(Value::as_str).map(str::to_string),
+                position: read_position(t)?,
             })
         })
         .collect::<Result<Vec<_>, LoadError>>()?;
@@ -1091,6 +1186,10 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "se_rattacher": e.body,
             "organisation_au_pouvoir": power_of(e).map(|(_, name)| name),
         });
+        let (anchor, distance, angle) = anchor(&src.catalogue, e)?;
+        row["se_rattacher_ancrage"] = json!(anchor);
+        row["se_rattacher_distance"] = json!(distance);
+        row["se_rattacher_angle"] = json!(angle);
         if let Some(docks) = e.docks {
             row["nombre_de_docks"] = json!(docks);
         }

@@ -82,6 +82,18 @@
           "type": "null"
         }
       ]
+    },
+    "se_rattacher_ancrage": {
+      "type": "string",
+      "minLength": 1
+    },
+    "se_rattacher_distance": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "se_rattacher_angle": {
+      "type": "integer",
+      "minimum": 0
     }
   },
   "required": [
@@ -111,6 +123,15 @@
       "kind": "differs",
       "column": "contenir_lieu",
       "other": "id"
+    },
+    {
+      "kind": "one_of",
+      "column": "se_rattacher_ancrage",
+      "values": [
+        "centre",
+        "rotation",
+        "alignment"
+      ]
     }
   ]
 }

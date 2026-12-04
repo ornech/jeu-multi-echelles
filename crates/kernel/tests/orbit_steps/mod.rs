@@ -57,6 +57,8 @@ pub(crate) fn define_bodies(world: &mut KernelWorld, rows: &[Vec<String>]) {
                 mean_motion_ndeg_per_day: number(3),
                 initial_phase_ndeg: number(4),
                 reason: common::reason(),
+                rotation_initial_ndeg: None,
+                rotation_ndeg_per_day: None,
             },
         );
     }
@@ -65,7 +67,16 @@ pub(crate) fn define_bodies(world: &mut KernelWorld, rows: &[Vec<String>]) {
 #[given(expr = "une station {string} rattachée à {string}")]
 fn attached_station(world: &mut KernelWorld, name: String, body: String) {
     let place = station(world, &name);
-    record(world, FactPayload::PlaceBodyDeclared { place, body });
+    record(
+        world,
+        FactPayload::PlaceBodyDeclared {
+            place,
+            body,
+            anchor: None,
+            distance_m: None,
+            angle_ndeg: None,
+        },
+    );
 }
 
 #[given(expr = "une station {string} sans rattachement")]

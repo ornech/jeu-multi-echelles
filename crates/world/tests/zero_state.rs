@@ -184,3 +184,80 @@ fn ge_t07_a_moored_vessel_of_the_zero_state_leaves_by_a_fact() {
     assert_eq!(kernel.moored_at(id), None);
     assert!(kernel.fact_log().len() > before);
 }
+
+/// PE-T08 (`specs/noyau/positions-des-etablissements.md`, section 3.3): each establishment is
+/// anchored as its `position` says, at the distance the row of its body gives, and the kernel
+/// puts it there.
+#[test]
+fn pe_t08_every_establishment_stands_where_its_position_says() {
+    let (sources, kernel, _) = imported();
+    let text = std::fs::read_to_string(repo().join("data/monde-depart/lieux.toml"))
+        .expect("the establishments");
+    let file: toml::Table = text.parse().expect("a table");
+    let bodies: Vec<Value> = serde_json::from_str(
+        &std::fs::read_to_string(repo().join("data/catalogue/corps.json")).expect("the bodies"),
+    )
+    .expect("rows");
+    let body_row = |id: &str| {
+        bodies
+            .iter()
+            .find(|b| b["id"] == id)
+            .unwrap_or_else(|| panic!("{id}"))
+    };
+    let places = rows(sources, "lieu");
+    let establishments = file["etablissement"].as_array().expect("establishments");
+    assert!(!establishments.is_empty());
+    for e in establishments {
+        let id = e["id"].as_str().expect("an id");
+        let row = places
+            .iter()
+            .find(|p| p["etablissement"] == id)
+            .unwrap_or_else(|| panic!("{id}: no place"));
+        let body = body_row(row["se_rattacher"].as_str().expect("a body"));
+        let position = e["position"].as_table().expect("a position");
+        let (anchor, column, angle) = match position["forme"].as_str().expect("a form") {
+            "sol" => ("rotation", "rayon_moyen", None),
+            "synchrone" => ("rotation", "rayon_synchrone", None),
+            "lagrange" if position["point"].as_str() == Some("L1") => {
+                ("alignment", "distance_l1", Some(180_000_000_000_i64))
+            }
+            "lagrange" => ("alignment", "distance_l2", Some(0)),
+            other => panic!("{id}: {other}"),
+        };
+        assert_eq!(row["se_rattacher_ancrage"], anchor, "{id}");
+        let distance = body[column].as_i64().expect("a distance");
+        assert_eq!(row["se_rattacher_distance"], distance, "{id}");
+        if let Some(angle) = angle {
+            assert_eq!(row["se_rattacher_angle"], angle, "{id}");
+        } else {
+            let longitude = position["longitude"].as_float().expect("a longitude");
+            let expected = ((longitude * 1e9).round() as i64).rem_euclid(360_000_000_000);
+            assert_eq!(row["se_rattacher_angle"], expected, "{id}");
+        }
+        // The kernel: from the centre of its body, at that distance, at any time.
+        let place = EntityId(row["id"].as_u64().expect("an id"));
+        for time in [0, 86_400_000 * 100 + 7] {
+            let at = kernel.place_position(place, time).expect("a position");
+            let centre = match body["orbiter"].as_str().map(body_row) {
+                // A satellite of a system: on its circle around the system.
+                Some(central) if central.get("orbiter").is_some() => {
+                    let angle = (body["phase_initiale"].as_i64().unwrap() as f64
+                        + body["mouvement_moyen"].as_i64().unwrap() as f64 * time as f64
+                            / 86_400_000.0)
+                        / 1e9;
+                    let radius = body["rayon_d_orbite"].as_i64().unwrap() as f64;
+                    (
+                        radius * angle.to_radians().cos(),
+                        radius * angle.to_radians().sin(),
+                    )
+                }
+                _ => (0.0, 0.0),
+            };
+            let from = (at.x_m as f64 - centre.0).hypot(at.y_m as f64 - centre.1);
+            assert!(
+                (from - distance as f64).abs() < 5.0,
+                "{id}: {from} for {distance}"
+            );
+        }
+    }
+}

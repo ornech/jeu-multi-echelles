@@ -1,10 +1,31 @@
 [
   {
+    "id": "sun",
+    "designation": "body.sun",
+    "rayon_moyen": 695700000,
+    "rotation_initiale": 147527089066,
+    "rotation_par_jour": 14184400000,
+    "rayon_synchrone": 25284487085,
+    "statut": "RÉEL",
+    "source": "naifgenerickernels"
+  },
+  {
     "id": "mars",
     "designation": "body.mars",
     "rayon_moyen": 3389514,
+    "orbiter": "sun",
+    "rayon_d_orbite": 227951641915,
+    "mouvement_moyen": 523996245,
+    "phase_initiale": 112148263335,
+    "rotation_initiale": 105179508620,
+    "rotation_par_jour": 350891982443,
+    "rayon_synchrone": 20427685,
+    "distance_l1": 1082394276,
+    "distance_l2": 1085831562,
     "statut": "RÉEL",
-    "source": "naifgenerickernels"
+    "source": "naifgenerickernels",
+    "provisoire": "circular_orbit, common_orbital_plane, equator_in_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; orientation réelle des corps en 3D"
   },
   {
     "id": "phobos",
@@ -14,10 +35,15 @@
     "rayon_d_orbite": 9378562,
     "mouvement_moyen": 1127970594380,
     "phase_initiale": 42245105582,
+    "rotation_initiale": 219612989389,
+    "rotation_par_jour": 1128844759280,
+    "rayon_synchrone": 23887,
+    "distance_l1": 16561,
+    "distance_l2": 16581,
     "statut": "RÉEL",
     "source": "naifgenerickernels",
-    "provisoire": "circular_orbit, common_orbital_plane",
-    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite"
+    "provisoire": "circular_orbit, common_orbital_plane, equator_in_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; orientation réelle des corps en 3D"
   },
   {
     "id": "deimos",
@@ -27,17 +53,33 @@
     "rayon_d_orbite": 23458413,
     "mouvement_moyen": 285137431840,
     "phase_initiale": 197050705314,
+    "rotation_initiale": 16999268269,
+    "rotation_par_jour": 285161888990,
+    "rayon_synchrone": 30715,
+    "distance_l1": 21292,
+    "distance_l2": 21304,
     "statut": "RÉEL",
     "source": "naifgenerickernels",
-    "provisoire": "circular_orbit, common_orbital_plane",
-    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite"
+    "provisoire": "circular_orbit, common_orbital_plane, equator_in_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; orientation réelle des corps en 3D"
   },
   {
     "id": "earth",
     "designation": "body.earth",
     "rayon_moyen": 6371000,
+    "orbiter": "sun",
+    "rayon_d_orbite": 149597256960,
+    "mouvement_moyen": 985615232,
+    "phase_initiale": 63358021916,
+    "rotation_initiale": 98796565077,
+    "rotation_par_jour": 360985623500,
+    "rayon_synchrone": 42164171,
+    "distance_l1": 1491544887,
+    "distance_l2": 1501525605,
     "statut": "RÉEL",
-    "source": "naifgenerickernels"
+    "source": "naifgenerickernels",
+    "provisoire": "circular_orbit, common_orbital_plane, equator_in_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; orientation réelle des corps en 3D"
   },
   {
     "id": "moon",
@@ -47,37 +89,86 @@
     "rayon_d_orbite": 385682357,
     "mouvement_moyen": 13128503567,
     "phase_initiale": 118936969507,
+    "rotation_initiale": 298963562782,
+    "rotation_par_jour": 13176358150,
+    "rayon_synchrone": 88452216,
+    "distance_l1": 58212690,
+    "distance_l2": 64730129,
     "statut": "RÉEL",
     "source": "naifgenerickernels",
-    "provisoire": "circular_orbit, common_orbital_plane",
-    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite"
+    "provisoire": "circular_orbit, common_orbital_plane, equator_in_plane",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; orientation réelle des corps en 3D"
   },
   {
     "id": "ceres",
     "designation": "body.ceres",
     "rayon_moyen": 469700,
+    "orbiter": "sun",
+    "rayon_d_orbite": 413787710356,
+    "mouvement_moyen": 214300000,
+    "phase_initiale": 96753116450,
+    "rotation_initiale": 0,
+    "rotation_par_jour": 952153199687,
+    "rayon_synchrone": 1191819,
+    "distance_l1": 223329227,
+    "distance_l2": 223409613,
     "statut": "RÉEL",
-    "source": "jplsbdbqueryapi"
+    "source": "jplsbdbqueryapi",
+    "provisoire": "circular_orbit, common_orbital_plane, unknown_orientation",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; méridien publié"
   },
   {
     "id": "pallas",
     "designation": "body.pallas",
     "rayon_moyen": 256500,
+    "orbiter": "sun",
+    "rayon_d_orbite": 414386101839,
+    "mouvement_moyen": 213800000,
+    "phase_initiale": 22778410891,
+    "rotation_initiale": 0,
+    "rotation_par_jour": 1105817889661,
+    "rayon_synchrone": 648834,
+    "distance_l1": 134538265,
+    "distance_l2": 134567392,
     "statut": "RÉEL",
-    "source": "jplsbdbqueryapi"
+    "source": "jplsbdbqueryapi",
+    "provisoire": "circular_orbit, common_orbital_plane, unknown_orientation",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; méridien publié"
   },
   {
     "id": "vesta",
     "designation": "body.vesta",
     "rayon_moyen": 261385,
+    "orbiter": "sun",
+    "rayon_d_orbite": 353200572723,
+    "mouvement_moyen": 271600000,
+    "phase_initiale": 30319159668,
+    "rotation_initiale": 0,
+    "rotation_par_jour": 1617333129205,
+    "rayon_synchrone": 545099,
+    "distance_l1": 124130025,
+    "distance_l2": 124159115,
     "statut": "RÉEL",
-    "source": "jplsbdbqueryapi"
+    "source": "jplsbdbqueryapi",
+    "provisoire": "circular_orbit, common_orbital_plane, unknown_orientation",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; méridien publié"
   },
   {
     "id": "hygiea",
     "designation": "body.hygiea",
     "rayon_moyen": 203560,
+    "orbiter": "sun",
+    "rayon_d_orbite": 471382890576,
+    "mouvement_moyen": 176200000,
+    "phase_initiale": 145252868699,
+    "rotation_initiale": 0,
+    "rotation_par_jour": 624819207405,
+    "rayon_synchrone": 760246,
+    "distance_l1": 122562577,
+    "distance_l2": 122583826,
     "statut": "RÉEL",
-    "source": "jplsbdbqueryapi"
+    "source": "jplsbdbqueryapi",
+    "provisoire": "circular_orbit, common_orbital_plane, unknown_orientation",
+    "remplace_par": "orbite à deux corps (ellipse), puis éphémérides ; orientation propre de chaque orbite ; méridien publié"
   }
 ]

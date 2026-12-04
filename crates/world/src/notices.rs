@@ -117,6 +117,13 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "mouvement_moyen",
             "phase_initiale",
             "rayon_moyen",
+            "rotation_initiale",
+            "rotation_par_jour",
+            // Read by the loader of the starting world, which turns them into anchors
+            // (specs/noyau/positions-des-etablissements.md, section 3.3).
+            "rayon_synchrone",
+            "distance_l1",
+            "distance_l2",
             "statut",
             "source",
         ],
@@ -137,6 +144,9 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "nombre_de_docks",
             "organisation_au_pouvoir",
             "se_rattacher",
+            "se_rattacher_ancrage",
+            "se_rattacher_distance",
+            "se_rattacher_angle",
         ],
     ),
     (

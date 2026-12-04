@@ -46,6 +46,8 @@ CATALOGUE_TABLES = {
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
     ("LIEU", "nombre de docks"),
+    ("LIEU", "distance"),
+    ("LIEU", "angle"),
     ("RÈGLE_D_ENGAGEMENT", "seuil de gravité"),
     ("VAISSEAU", "numéro de dock"),
     ("VAISSEAU", "depuis le tick"),
@@ -94,6 +96,11 @@ INTEGER_ATTRIBUTES = {
     ("CORPS", "rayon d orbite"),
     ("CORPS", "mouvement moyen"),
     ("CORPS", "phase initiale"),
+    ("CORPS", "rotation initiale"),
+    ("CORPS", "rotation par jour"),
+    ("CORPS", "rayon synchrone"),
+    ("CORPS", "distance l1"),
+    ("CORPS", "distance l2"),
     ("LIGNE_DE_MARCHÉ", "stock initial"),
     ("LIGNE_DE_MARCHÉ", "prix initial"),
     ("LIGNE_DE_MARCHÉ", "production par période"),
@@ -234,6 +241,7 @@ CONSTRAINTS = {
     "lieu": [
         columns_rule("at_most_one", "posseder_lieu_par_organisation", "posseder_lieu_par_personnage"),
         pair("differs", "contenir_lieu", "id"),
+        one_of("se_rattacher_ancrage", "centre", "rotation", "alignment"),
     ],
     "ligne_de_marche": [
         *required(*MARKET_VALUES),

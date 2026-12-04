@@ -1,21 +1,24 @@
-//! Bodies on circular orbits, the places they carry, their motion, and the estimate of a trip
+//! Bodies on circular orbits, around a central body or around one another, the places they
+//! carry (specs/noyau/positions-des-etablissements.md), their motion, and the estimate of a trip
 //! between two of those places (specs/noyau/positions-orbitales.md). Integers only; no value
 //! of the world.
 //!
 //! A position is computed when it is read: no fact, no state change, and only the bodies asked
 //! for are consulted (PO-I2, PO-I4).
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
+use alloc::vec::Vec;
 
-use serde::Serialize;
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
 
 use crate::creation::EntityKind;
-use crate::fact::{EntityId, FactPayload};
+use crate::fact::{EntityId, FactPayload, PlaceAnchor};
 use crate::market::as_pairs;
 use crate::trajectory::{self, Motion, Trajectory, whole};
 
-use bodies::{Bodies, Body, Orbit};
+use bodies::{Bodies, Body, Circle, Orbit, Rotation};
 
 const DAY_MS: i128 = 86_400_000;
 const QUARTER_TURN_NDEG: i64 = 90_000_000_000;
@@ -39,6 +42,9 @@ pub enum SpaceError {
     UnknownPlace,
     UnknownBody,
     PlaceAttached,
+    BadAnchor,
+    PlaceWithoutRotation,
+    PlaceWithoutOrbit,
     UnattachedPlace,
     SameBody,
     DifferentCenter,
@@ -58,6 +64,9 @@ impl SpaceError {
             Self::UnknownPlace => "space_unknown_place",
             Self::UnknownBody => "space_unknown_body",
             Self::PlaceAttached => "space_place_attached",
+            Self::BadAnchor => "space_bad_anchor",
+            Self::PlaceWithoutRotation => "space_place_without_rotation",
+            Self::PlaceWithoutOrbit => "space_place_without_orbit",
             Self::UnattachedPlace => "travel_unattached_place",
             Self::SameBody => "travel_same_body",
             Self::DifferentCenter => "travel_different_center",
@@ -95,12 +104,37 @@ mod bodies {
 
     use serde::Serialize;
 
+    /// A circle travelled at a constant rate: an orbit, or a place turning around its body.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub(super) struct Circle {
+        pub radius_m: i64,
+        pub mean_motion_ndeg_per_day: i64,
+        pub initial_phase_ndeg: i64,
+    }
+
     #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
     pub(super) struct Orbit {
         pub center: String,
         pub radius_m: i64,
         pub mean_motion_ndeg_per_day: i64,
         pub initial_phase_ndeg: i64,
+    }
+
+    impl Orbit {
+        pub(super) fn circle(&self) -> Circle {
+            Circle {
+                radius_m: self.radius_m,
+                mean_motion_ndeg_per_day: self.mean_motion_ndeg_per_day,
+                initial_phase_ndeg: self.initial_phase_ndeg,
+            }
+        }
+    }
+
+    /// The rotation of a body on itself (specs/noyau/positions-des-etablissements.md, 3.2).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+    pub(super) struct Rotation {
+        pub initial_ndeg: i64,
+        pub ndeg_per_day: i64,
     }
 
     #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -111,6 +145,8 @@ mod bodies {
         /// `None` for a central body.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub orbit: Option<Orbit>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pub rotation: Option<Rotation>,
     }
 
     #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -176,12 +212,50 @@ mod probe {
     impl Eq for Probe {}
 }
 
+/// Where a place stands from its body (specs/noyau/positions-des-etablissements.md, 3.3).
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Attachment {
+    body: String,
+    anchor: PlaceAnchor,
+    distance_m: i64,
+    angle_ndeg: i64,
+}
+
+/// A place at the centre of its body is written as the body alone, as before the anchors.
+impl Serialize for Attachment {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.anchor == PlaceAnchor::Centre {
+            return serializer.serialize_str(&self.body);
+        }
+        let mut out = serializer.serialize_struct("Attachment", 4)?;
+        out.serialize_field("body", &self.body)?;
+        out.serialize_field("anchor", &self.anchor)?;
+        out.serialize_field("distance_m", &self.distance_m)?;
+        out.serialize_field("angle_ndeg", &self.angle_ndeg)?;
+        out.end()
+    }
+}
+
+/// Where a place moves: the circles from the place up to the body of its system, which stands
+/// at the origin of the frame.
+struct Track<'a> {
+    root: &'a str,
+    system: &'a str,
+    body: &'a str,
+    attachment: &'a Attachment,
+    circles: Vec<Circle>,
+}
+
 /// The bodies and the places attached to them.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Space {
     bodies: Bodies,
     #[serde(serialize_with = "as_pairs")]
-    attachments: BTreeMap<EntityId, String>,
+    attachments: BTreeMap<EntityId, Attachment>,
+    /// The central bodies with a body turning around one of their satellites: their systems
+    /// are the bodies just below them (specs/noyau/positions-des-etablissements.md, 3.1).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    deep_roots: BTreeSet<String>,
 }
 
 impl Space {
@@ -198,6 +272,8 @@ impl Space {
             orbit_radius_m,
             mean_motion_ndeg_per_day,
             initial_phase_ndeg,
+            rotation_initial_ndeg,
+            rotation_ndeg_per_day,
             ..
         } = payload
         else {
@@ -205,6 +281,11 @@ impl Space {
         };
         if self.bodies.get(body).is_some() {
             return Err(SpaceError::BodyExists);
+        }
+        match (rotation_initial_ndeg, rotation_ndeg_per_day) {
+            (None, None) => {}
+            (Some(initial), Some(rate)) if (0..FULL_TURN_NDEG).contains(initial) && *rate > 0 => {}
+            _ => return Err(SpaceError::BadOrbit),
         }
         match (
             central_body,
@@ -217,10 +298,11 @@ impl Space {
                 if *radius <= 0 || *motion <= 0 || !(0..FULL_TURN_NDEG).contains(phase) {
                     return Err(SpaceError::BadOrbit);
                 }
-                match self.bodies.get(center) {
-                    Some(Body { orbit: None, .. }) => Ok(()),
-                    _ => Err(SpaceError::UnknownCenter),
-                }
+                // Central or itself in orbit: defined before, so the hierarchy has no cycle.
+                self.bodies
+                    .get(center)
+                    .map(|_| ())
+                    .ok_or(SpaceError::UnknownCenter)
             }
             _ => Err(SpaceError::BadOrbit),
         }
@@ -233,19 +315,44 @@ impl Space {
         payload: &FactPayload,
         place: Option<EntityKind>,
     ) -> Result<(), SpaceError> {
-        let FactPayload::PlaceBodyDeclared { place: id, body } = payload else {
+        let FactPayload::PlaceBodyDeclared {
+            place: id,
+            body,
+            anchor,
+            distance_m,
+            angle_ndeg,
+        } = payload
+        else {
             return Ok(());
         };
         if place != Some(EntityKind::Place) {
             return Err(SpaceError::UnknownPlace);
         }
-        if self.bodies.get(body).is_none() {
-            return Err(SpaceError::UnknownBody);
-        }
+        let carrier = self.bodies.get(body).ok_or(SpaceError::UnknownBody)?;
         if self.attachments.contains_key(id) {
             return Err(SpaceError::PlaceAttached);
         }
-        Ok(())
+        match (anchor, distance_m, angle_ndeg) {
+            (None, None, None) => Ok(()),
+            (Some(anchor), Some(distance), Some(angle)) => {
+                if *distance < 0 || !(0..FULL_TURN_NDEG).contains(angle) {
+                    return Err(SpaceError::BadAnchor);
+                }
+                match anchor {
+                    PlaceAnchor::Centre if *distance != 0 || *angle != 0 => {
+                        Err(SpaceError::BadAnchor)
+                    }
+                    PlaceAnchor::Rotation if carrier.rotation.is_none() => {
+                        Err(SpaceError::PlaceWithoutRotation)
+                    }
+                    PlaceAnchor::Alignment if carrier.orbit.is_none() => {
+                        Err(SpaceError::PlaceWithoutOrbit)
+                    }
+                    _ => Ok(()),
+                }
+            }
+            _ => Err(SpaceError::BadAnchor),
+        }
     }
 
     /// Takes into account a recorded fact: only the two space facts change anything.
@@ -259,6 +366,8 @@ impl Space {
                 orbit_radius_m,
                 mean_motion_ndeg_per_day,
                 initial_phase_ndeg,
+                rotation_initial_ndeg,
+                rotation_ndeg_per_day,
                 ..
             } => {
                 let orbit = match (
@@ -275,18 +384,48 @@ impl Space {
                     }),
                     _ => None,
                 };
-                let designation = designation.clone();
+                let rotation = match (rotation_initial_ndeg, rotation_ndeg_per_day) {
+                    (Some(initial), Some(rate)) => Some(Rotation {
+                        initial_ndeg: *initial,
+                        ndeg_per_day: *rate,
+                    }),
+                    _ => None,
+                };
+                // A body around a satellite: the root of the satellite gets systems.
+                if let Some(orbit) = &orbit
+                    && let Ok(chain) = self.chain(&orbit.center)
+                    && chain.len() >= 2
+                    && let Some((root, _)) = chain.last()
+                {
+                    let root = String::from(*root);
+                    self.deep_roots.insert(root);
+                }
                 self.bodies.insert(
                     body.clone(),
                     Body {
-                        designation,
+                        designation: designation.clone(),
                         radius_m: *mean_radius_m,
                         orbit,
+                        rotation,
                     },
                 );
             }
-            FactPayload::PlaceBodyDeclared { place, body } => {
-                self.attachments.insert(*place, body.clone());
+            FactPayload::PlaceBodyDeclared {
+                place,
+                body,
+                anchor,
+                distance_m,
+                angle_ndeg,
+            } => {
+                self.attachments.insert(
+                    *place,
+                    Attachment {
+                        body: body.clone(),
+                        anchor: anchor.unwrap_or(PlaceAnchor::Centre),
+                        distance_m: distance_m.unwrap_or(0),
+                        angle_ndeg: angle_ndeg.unwrap_or(0),
+                    },
+                );
             }
             _ => {}
         }
@@ -296,43 +435,109 @@ impl Space {
         self.attachments.contains_key(&place)
     }
 
-    /// The body a place is attached to; `place` is the kind of the entity it names.
-    fn attached(&self, id: EntityId, place: Option<EntityKind>) -> Result<&str, SpaceError> {
+    /// The attachment of a place; `place` is the kind of the entity it names.
+    fn attached(&self, id: EntityId, place: Option<EntityKind>) -> Result<&Attachment, SpaceError> {
         if place != Some(EntityKind::Place) {
             return Err(SpaceError::UnknownPlace);
         }
-        self.attachments
-            .get(&id)
-            .map(String::as_str)
-            .ok_or(SpaceError::UnattachedPlace)
+        self.attachments.get(&id).ok_or(SpaceError::UnattachedPlace)
     }
 
-    /// The central body an attached body belongs to, itself when it is central, and its
-    /// orbit, absent when it is central.
-    fn frame<'a>(&'a self, body: &'a str) -> Result<(&'a str, Option<&'a Orbit>), SpaceError> {
-        let orbit = self
-            .bodies
-            .get(body)
-            .ok_or(SpaceError::UnknownBody)?
-            .orbit
-            .as_ref();
-        Ok((orbit.map_or(body, |orbit| &orbit.center), orbit))
+    /// A body, then its central body, up to the central body without orbit; each read once.
+    fn chain<'a>(&'a self, body: &'a str) -> Result<Vec<(&'a str, &'a Body)>, SpaceError> {
+        let mut chain = Vec::new();
+        let mut at = body;
+        loop {
+            let found = self.bodies.get(at).ok_or(SpaceError::UnknownBody)?;
+            chain.push((at, found));
+            match &found.orbit {
+                Some(orbit) => at = &orbit.center,
+                None => return Ok(chain),
+            }
+        }
+    }
+
+    /// The system of a chain: the body just below its root when the root has systems, the root
+    /// otherwise, as in a world of one level.
+    fn system_of<'a>(&self, chain: &[(&'a str, &'a Body)]) -> &'a str {
+        let root = chain[chain.len() - 1].0;
+        if chain.len() >= 2 && self.deep_roots.contains(root) {
+            chain[chain.len() - 2].0
+        } else {
+            root
+        }
+    }
+
+    /// The circles of a place, from the place up to the body of its system.
+    fn track(&self, place: (EntityId, Option<EntityKind>)) -> Result<Track<'_>, SpaceError> {
+        let attachment = self.attached(place.0, place.1)?;
+        let chain = self.chain(&attachment.body)?;
+        let system = self.system_of(&chain);
+        let mut circles = Vec::new();
+        let turned = |rate: i64, phase: i64| Circle {
+            radius_m: attachment.distance_m,
+            mean_motion_ndeg_per_day: rate,
+            initial_phase_ndeg: (phase + attachment.angle_ndeg).rem_euclid(FULL_TURN_NDEG),
+        };
+        let carrier = chain[0].1;
+        match attachment.anchor {
+            PlaceAnchor::Centre => {}
+            PlaceAnchor::Rotation => {
+                let rotation = carrier.rotation.ok_or(SpaceError::PlaceWithoutRotation)?;
+                circles.push(turned(rotation.ndeg_per_day, rotation.initial_ndeg));
+            }
+            PlaceAnchor::Alignment => {
+                let orbit = carrier
+                    .orbit
+                    .as_ref()
+                    .ok_or(SpaceError::PlaceWithoutOrbit)?;
+                circles.push(turned(
+                    orbit.mean_motion_ndeg_per_day,
+                    orbit.initial_phase_ndeg,
+                ));
+            }
+        }
+        for (_, body) in chain.iter().take_while(|(name, _)| *name != system) {
+            if let Some(orbit) = &body.orbit {
+                circles.push(orbit.circle());
+            }
+        }
+        Ok(Track {
+            root: chain[chain.len() - 1].0,
+            system,
+            body: &attachment.body,
+            attachment,
+            circles,
+        })
+    }
+
+    /// The circles from the body of a system up to its root.
+    fn above(&self, system: &str) -> Result<Vec<Circle>, SpaceError> {
+        let mut circles = Vec::new();
+        let mut at = system;
+        while let Some(orbit) = &self.bodies.get(at).ok_or(SpaceError::UnknownBody)?.orbit {
+            circles.push(orbit.circle());
+            at = &orbit.center;
+        }
+        Ok(circles)
     }
 
     /// Label key of the body a place is attached to.
     pub(crate) fn body_designation(&self, place: (EntityId, Option<EntityKind>)) -> Option<&str> {
-        let body = self.attached(place.0, place.1).ok()?;
-        self.bodies.get(body).map(|b| b.designation.as_str())
+        let attachment = self.attached(place.0, place.1).ok()?;
+        self.bodies
+            .get(&attachment.body)
+            .map(|b| b.designation.as_str())
     }
 
-    /// Label key of the central body of the body a place is attached to.
+    /// Label key of the system of the body a place is attached to: the body at the origin of
+    /// the frame of the place.
     pub(crate) fn central_designation(
         &self,
         place: (EntityId, Option<EntityKind>),
     ) -> Option<&str> {
-        let body = self.attached(place.0, place.1).ok()?;
-        let center = self.frame(body).ok()?.0;
-        self.bodies.get(center).map(|b| b.designation.as_str())
+        let system = self.track(place).ok()?.system;
+        self.bodies.get(system).map(|b| b.designation.as_str())
     }
 
     pub(crate) fn position(
@@ -341,10 +546,11 @@ impl Space {
         time_ms: i64,
     ) -> Result<OrbitalPoint, SpaceError> {
         check_time(time_ms)?;
-        let body = self.attached(place.0, place.1)?;
-        point(self.frame(body)?.1, time_ms)
+        point(&self.track(place)?.circles, time_ms)
     }
 
+    /// Distance between two places, in the frame of their system, or of their root when their
+    /// systems differ (section 3.4).
     pub(crate) fn distance(
         &self,
         from: (EntityId, Option<EntityKind>),
@@ -352,13 +558,38 @@ impl Space {
         time_ms: i64,
     ) -> Result<i64, SpaceError> {
         check_time(time_ms)?;
-        let first = self.attached(from.0, from.1)?;
-        let second = self.attached(to.0, to.1)?;
-        let ((center, start), (other, end)) = (self.frame(first)?, self.frame(second)?);
-        if center != other {
+        let (first, second) = (self.track(from)?, self.track(to)?);
+        if first.system == second.system {
+            return segment(
+                point(&first.circles, time_ms)?,
+                point(&second.circles, time_ms)?,
+            );
+        }
+        if first.root != second.root {
             return Err(SpaceError::DifferentCenter);
         }
-        segment(point(start, time_ms)?, point(end, time_ms)?)
+        let whole_track = |track: &Track| -> Result<Vec<Circle>, SpaceError> {
+            let mut circles = track.circles.clone();
+            circles.extend(self.above(track.system)?);
+            Ok(circles)
+        };
+        segment(
+            point(&whole_track(&first)?, time_ms)?,
+            point(&whole_track(&second)?, time_ms)?,
+        )
+    }
+
+    /// The tracks of two places of the same system.
+    fn same_system(
+        &self,
+        from: (EntityId, Option<EntityKind>),
+        to: (EntityId, Option<EntityKind>),
+    ) -> Result<(Track<'_>, Track<'_>), SpaceError> {
+        let (first, second) = (self.track(from)?, self.track(to)?);
+        if first.system != second.system {
+            return Err(SpaceError::DifferentCenter);
+        }
+        Ok((first, second))
     }
 
     /// The trajectory under continuous thrust to where the destination will be on arrival,
@@ -374,26 +605,30 @@ impl Space {
         if acceleration_mm_s2 <= 0 {
             return Err(SpaceError::BadAcceleration);
         }
-        let first = self.attached(from.0, from.1)?;
-        let second = self.attached(to.0, to.1)?;
-        if first == second {
+        let first = self.track(from)?;
+        let second = self.track(to)?;
+        // Two places at the same spot of the same body.
+        if first.body == second.body && first.attachment == second.attachment {
             return Err(SpaceError::SameBody);
         }
-        let ((center, start), (other, end)) = (self.frame(first)?, self.frame(second)?);
-        if center != other {
+        if first.system != second.system {
             return Err(SpaceError::DifferentCenter);
         }
         let arrival = |duration_ms| {
             let arrival_ms = departure_ms
                 .checked_add(duration_ms)
                 .ok_or(SpaceError::Overflow)?;
-            motion(end, arrival_ms)
+            motion(&second.circles, arrival_ms)
         };
-        trajectory::solve(motion(start, departure_ms)?, arrival, acceleration_mm_s2)
+        trajectory::solve(
+            motion(&first.circles, departure_ms)?,
+            arrival,
+            acceleration_mm_s2,
+        )
     }
 
-    /// The trajectory from a place to where a vessel drifting around the central body of
-    /// `near` will be, at its velocity (specs/noyau/rendez-vous.md, section 3.4).
+    /// The trajectory from a place to where a vessel drifting in the frame of `near` will be,
+    /// at its velocity (specs/noyau/rendez-vous.md, section 3.4).
     pub(crate) fn interception(
         &self,
         from: (EntityId, Option<EntityKind>),
@@ -403,12 +638,7 @@ impl Space {
         acceleration_mm_s2: i64,
     ) -> Result<Trajectory, SpaceError> {
         check_time(departure_ms)?;
-        let first = self.attached(from.0, from.1)?;
-        let second = self.attached(near.0, near.1)?;
-        let ((center, start), (other, _)) = (self.frame(first)?, self.frame(second)?);
-        if center != other {
-            return Err(SpaceError::DifferentCenter);
-        }
+        let (first, _) = self.same_system(from, near)?;
         let arrival = |duration_ms| {
             target(
                 departure_ms
@@ -416,11 +646,15 @@ impl Space {
                     .ok_or(SpaceError::Overflow)?,
             )
         };
-        trajectory::solve(motion(start, departure_ms)?, arrival, acceleration_mm_s2)
+        trajectory::solve(
+            motion(&first.circles, departure_ms)?,
+            arrival,
+            acceleration_mm_s2,
+        )
     }
 
-    /// The trajectory from a vessel drifting around the central body of `near` to where a
-    /// place will be, at its velocity (specs/noyau/reprise-et-remorquage.md, section 3.3).
+    /// The trajectory from a vessel drifting in the frame of `near` to where a place will be,
+    /// at its velocity (specs/noyau/reprise-et-remorquage.md, section 3.3).
     pub(crate) fn departure(
         &self,
         near: (EntityId, Option<EntityKind>),
@@ -430,17 +664,12 @@ impl Space {
         acceleration_mm_s2: i64,
     ) -> Result<Trajectory, SpaceError> {
         check_time(departure_ms)?;
-        let first = self.attached(near.0, near.1)?;
-        let second = self.attached(to.0, to.1)?;
-        let ((center, _), (other, end)) = (self.frame(first)?, self.frame(second)?);
-        if center != other {
-            return Err(SpaceError::DifferentCenter);
-        }
+        let (_, second) = self.same_system(near, to)?;
         let arrival = |duration_ms| {
             let arrival_ms = departure_ms
                 .checked_add(duration_ms)
                 .ok_or(SpaceError::Overflow)?;
-            motion(end, arrival_ms)
+            motion(&second.circles, arrival_ms)
         };
         trajectory::solve(from, arrival, acceleration_mm_s2)
     }
@@ -480,7 +709,7 @@ fn check_time(time_ms: i64) -> Result<(), SpaceError> {
 }
 
 /// Position in nanometres at a time of 0 or more, and the cosine and sine of the angle there.
-fn place(orbit: &Orbit, time_ms: i64) -> Result<([i128; 2], [i128; 2]), SpaceError> {
+fn place(orbit: &Circle, time_ms: i64) -> Result<([i128; 2], [i128; 2]), SpaceError> {
     let travelled = i128::from(orbit.mean_motion_ndeg_per_day) * i128::from(time_ms);
     let fraction = ((travelled % DAY_MS) << ANGLE_FRACTION) / DAY_MS;
     let angle = (i128::from(orbit.initial_phase_ndeg) + travelled / DAY_MS)
@@ -506,28 +735,19 @@ fn place(orbit: &Orbit, time_ms: i64) -> Result<([i128; 2], [i128; 2]), SpaceErr
     Ok((position, turned))
 }
 
-/// Where a body stands at a time of 0 or more: a central one, which has no orbit, stays at
-/// the origin.
-fn point(orbit: Option<&Orbit>, time_ms: i64) -> Result<OrbitalPoint, SpaceError> {
-    let position = match orbit {
-        Some(orbit) => place(orbit, time_ms)?.0,
-        None => [0, 0],
-    };
+/// Where a place stands at a time of 0 or more: the sum of its circles; without any, at the
+/// origin.
+fn point(circles: &[Circle], time_ms: i64) -> Result<OrbitalPoint, SpaceError> {
+    let position = motion(circles, time_ms)?.position_nm;
     Ok(OrbitalPoint {
         x_m: whole(position[0], NM_PER_M)?,
         y_m: whole(position[1], NM_PER_M)?,
     })
 }
 
-/// Position and velocity of a body at a time of 0 or more: tangent to its circle, in the
-/// sense of its motion; a central body is at rest (section 3.1 of the trajectory).
-fn motion(orbit: Option<&Orbit>, time_ms: i64) -> Result<Motion, SpaceError> {
-    let Some(orbit) = orbit else {
-        return Ok(Motion {
-            position_nm: [0, 0],
-            velocity_um_s: [0, 0],
-        });
-    };
+/// Position and velocity on a circle at a time of 0 or more: tangent to it, in the sense of
+/// the motion (section 3.1 of the trajectory).
+fn circle_motion(orbit: &Circle, time_ms: i64) -> Result<Motion, SpaceError> {
     let (position_nm, [cos, sin]) = place(orbit, time_ms)?;
     // Radius times mean motion, in um/s.
     let rate = (u128::from(orbit.mean_motion_ndeg_per_day.unsigned_abs()) * SPEED_Q94) >> 32;
@@ -546,6 +766,27 @@ fn motion(orbit: Option<&Orbit>, time_ms: i64) -> Result<Motion, SpaceError> {
     })
 }
 
+/// Position and velocity of a place: the sums over its circles; at rest at the origin without
+/// any (section 3.4).
+fn motion(circles: &[Circle], time_ms: i64) -> Result<Motion, SpaceError> {
+    let mut sum = Motion {
+        position_nm: [0, 0],
+        velocity_um_s: [0, 0],
+    };
+    for circle in circles {
+        let part = circle_motion(circle, time_ms)?;
+        for axis in 0..2 {
+            sum.position_nm[axis] = sum.position_nm[axis]
+                .checked_add(part.position_nm[axis])
+                .ok_or(SpaceError::Overflow)?;
+            sum.velocity_um_s[axis] = sum.velocity_um_s[axis]
+                .checked_add(part.velocity_um_s[axis])
+                .ok_or(SpaceError::Overflow)?;
+        }
+    }
+    Ok(sum)
+}
+
 /// Test support of the trajectory: the motion on an orbit given by its radius, mean motion
 /// and initial phase, or at rest at the centre.
 #[cfg(test)]
@@ -553,15 +794,17 @@ pub(crate) fn orbit_motion(
     orbit: Option<(i64, i64, i64)>,
     time_ms: i64,
 ) -> Result<Motion, SpaceError> {
-    let orbit = orbit.map(
-        |(radius_m, mean_motion_ndeg_per_day, initial_phase_ndeg)| Orbit {
-            center: String::new(),
-            radius_m,
-            mean_motion_ndeg_per_day,
-            initial_phase_ndeg,
-        },
-    );
-    motion(orbit.as_ref(), time_ms)
+    let circles: Vec<Circle> = orbit
+        .map(
+            |(radius_m, mean_motion_ndeg_per_day, initial_phase_ndeg)| Circle {
+                radius_m,
+                mean_motion_ndeg_per_day,
+                initial_phase_ndeg,
+            },
+        )
+        .into_iter()
+        .collect();
+    motion(&circles, time_ms)
 }
 
 /// Cosine and sine, in units of 2^-62, of an angle from 0 to a full turn excluded.

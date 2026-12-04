@@ -24,6 +24,19 @@ func take_sky(message: Dictionary) -> void:
 	bodies.clear()
 	for body: Dictionary in message.get("bodies", []):
 		bodies[str(body.get("body", ""))] = body
+	# A root with a body turning around one of its satellites has systems, the bodies just below
+	# it (positions-des-etablissements.md, 3.1): each one is the origin of its frame, its orbit
+	# kept apart under `system_centre`.
+	var deep := {}
+	for key: String in bodies:
+		var centre := str(bodies[key].get("centre", ""))
+		if bodies.has(centre) and bodies[centre].has("centre"):
+			deep[str(bodies[centre].centre)] = true
+	for key: String in bodies:
+		var body: Dictionary = bodies[key]
+		if deep.has(str(body.get("centre", ""))):
+			body.system_centre = body.centre
+			body.erase("centre")
 	time_rate = float(message.get("time_rate", 1))
 	docks = message.get("docks", [])
 

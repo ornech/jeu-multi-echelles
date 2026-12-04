@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/place.body.declared.v2.schema.json",
+  "title": "place.body.declared",
+  "description": "The body that carries a place, and where the place stands from it (specs/noyau/positions-des-etablissements.md, section 3.3). An attachment never changes.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "place",
+    "body",
+    "anchor",
+    "distance_m",
+    "angle_ndeg"
+  ],
+  "properties": {
+    "place": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Place carried."
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Body that carries it."
+    },
+    "anchor": {
+      "enum": [
+        "centre",
+        "rotation",
+        "alignment"
+      ],
+      "description": "At the centre of the body, turning with it, or keeping its direction from the central body of the body."
+    },
+    "distance_m": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "From the centre of the body, in metres."
+    },
+    "angle_ndeg": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 359999999999,
+      "description": "The longitude for rotation; for alignment, from the direction that goes from the central body to the body. In nanodegrees."
+    }
+  }
+}

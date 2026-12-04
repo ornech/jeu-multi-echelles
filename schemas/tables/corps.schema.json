@@ -28,6 +28,26 @@
       "type": "integer",
       "minimum": 0
     },
+    "rotation_initiale": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rotation_par_jour": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "rayon_synchrone": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "distance_l1": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "distance_l2": {
+      "type": "integer",
+      "minimum": 0
+    },
     "statut": {
       "type": "string",
       "minLength": 1

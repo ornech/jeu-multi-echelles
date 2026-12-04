@@ -130,6 +130,8 @@ fn body(name: &str, orbit: Option<(i64, i64, i64)>) -> FactPayload {
         mean_motion_ndeg_per_day: orbit.map(|o| o.1),
         initial_phase_ndeg: orbit.map(|o| o.2),
         reason: common::reason(),
+        rotation_initial_ndeg: None,
+        rotation_ndeg_per_day: None,
     }
 }
 
@@ -365,6 +367,9 @@ pub fn bare_world(setup: &Setup) -> Kernel {
         facts.push(FactPayload::PlaceBodyDeclared {
             place: id(station),
             body: name.to_string(),
+            anchor: None,
+            distance_m: None,
+            angle_ndeg: None,
         });
     }
     facts.push(FactPayload::CharacterCreationCompleted {

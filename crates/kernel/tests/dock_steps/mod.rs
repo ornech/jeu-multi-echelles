@@ -137,6 +137,9 @@ fn build(world: &mut KernelWorld, station: &str, docks: u32, aube_dockable: bool
             FactPayload::PlaceBodyDeclared {
                 place,
                 body: body.to_string(),
+                anchor: None,
+                distance_m: None,
+                angle_ndeg: None,
             },
         );
     }

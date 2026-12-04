@@ -183,6 +183,9 @@ fn cn_t02_a_flight_leaves_the_surface_docks_on_the_moon_and_comes_back() {
             FactPayload::PlaceBodyDeclared {
                 place: id(surface),
                 body: "mars".to_string(),
+                anchor: None,
+                distance_m: None,
+                angle_ndeg: None,
             },
         ],
     );
@@ -973,11 +976,16 @@ fn bl_t07_a_programming_without_a_feasible_duration_is_refused() {
                 mean_motion_ndeg_per_day: Some(1),
                 initial_phase_ndeg: Some(0),
                 reason: common::reason(),
+                rotation_initial_ndeg: None,
+                rotation_ndeg_per_day: None,
             },
             place(remote),
             FactPayload::PlaceBodyDeclared {
                 place: id(remote),
                 body: "remote".to_string(),
+                anchor: None,
+                distance_m: None,
+                angle_ndeg: None,
             },
         ],
     );

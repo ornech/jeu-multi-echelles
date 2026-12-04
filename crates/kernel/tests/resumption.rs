@@ -303,6 +303,9 @@ fn rt_t03_each_refusal_changes_nothing() {
             FactPayload::PlaceBodyDeclared {
                 place: id(OTHER_STATION),
                 body: "test_other".to_string(),
+                anchor: None,
+                distance_m: None,
+                angle_ndeg: None,
             },
         ],
     );

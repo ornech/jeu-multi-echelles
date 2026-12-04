@@ -657,6 +657,9 @@ msgstr "Radar reçu"
 msgid "client.feed_ended"
 msgstr "Le lien avec le serveur est coupé."
 
+msgid "body.sun"
+msgstr "Soleil"
+
 msgid "body.mars"
 msgstr "Mars"
 

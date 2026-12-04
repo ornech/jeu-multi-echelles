@@ -6,7 +6,7 @@
 - Origine : demande de JF du 2026-12-04 (« la navigation va direct vers le centre de la planète » ; collisions avec les planètes ; vol interplanétaire ; « je souhaite que le vaisseau possède la position de toutes les stations »)
 - Modifie : `specs/noyau/positions-orbitales.md`, 3.1 (« un seul niveau » : les corps forment une hiérarchie sous le Soleil) et 3.2 (nouvelles colonnes) ; `docs/decisions/2026-12-03-positions-de-la-genese.md` (établissements au centre de leur astre) ; `specs/noyau/vue-pilote.md`, 3.2 à 3.4 (le Soleil et les orbites des planètes dans `sky` ; le repère du pilote est le système)
 - Suppose : `specs/noyau/positions-orbitales.md`, `specs/noyau/genese-du-monde-de-depart.md`, `specs/noyau/etats-marines-et-attitudes-de-depart.md` (positions nominales), `docs/decisions/2026-12-03-lieux-et-classes-du-depart.md` (§5)
-- Source des règles : positions nominales, CHOIX FICTIFS validés par JF le 2026-12-02, le 2026-12-03 et le 2026-12-04 ; orbites, masses, rayons et rotations RÉELS, de l'export astronomique (`naifgenerickernels`, `sbdb-main-belt`)
+- Source des règles : positions nominales, CHOIX FICTIFS validés par JF le 2026-12-02, le 2026-12-03 et le 2026-12-04 ; orbites, masses, rayons et rotations RÉELS, de l'export astronomique (`naifgenerickernels`, `jplsbdbqueryapi`)
 
 ## 1. Objet
 
@@ -31,14 +31,14 @@ Hors périmètre (modules suivants de la décision) : trajectoires, évitement d
 
 Un corps tourne autour d'un autre corps, lui-même central ou en orbite : le Soleil est central ; la Terre, Mars, Cérès, Pallas, Vesta et Hygie tournent autour de lui ; la Lune, Phobos et Déimos autour de leur planète. La définition d'un corps exige que son corps central soit déjà défini ; la hiérarchie est donc sans cycle.
 
-Le **système** d'un corps est le corps qui tourne autour du corps central racine (le Soleil), en remontant ses corps centraux : le système de la Lune est la Terre, celui de la Terre est la Terre. Un corps central sans orbite est son propre système.
+Le **système** d'un corps est le corps qui tourne autour du corps central racine (le Soleil), en remontant ses corps centraux : le système de la Lune est la Terre, celui de la Terre est la Terre. Un corps central sans orbite est son propre système. Dans un monde d'un seul niveau, où aucun corps ne tourne autour d'un satellite (monde de référence, mondes des tests), le système de chaque corps reste la racine, comme avant ce module : la racine y est une planète, non une étoile.
 
 ### 3.2 Données des corps
 
 `data/catalogue/corps.json` reçoit :
 
 - une ligne `sun`, corps central ;
-- pour la Terre, Mars, Cérès, Pallas, Vesta et Hygie : `orbiter` = `sun`, avec rayon, mouvement moyen et phase initiale, calculés comme pour les lunes (`positions-orbitales.md`, 3.2). Le plan commun autour du Soleil est l'écliptique J2000 ; les angles sont comptés depuis l'équinoxe, dans le sens du mouvement ;
+- pour la Terre, Mars, Cérès, Pallas, Vesta et Hygie : `orbiter` = `sun`, avec rayon, mouvement moyen et phase initiale, calculés comme pour les lunes (`positions-orbitales.md`, 3.2) ; les éléments d'un corps publiés à une autre date sont ramenés à la date commune par leur mouvement moyen (anomalie moyenne avancée). Le plan commun autour du Soleil est l'écliptique J2000 ; les angles sont comptés depuis l'équinoxe, dans le sens du mouvement ;
 - pour chaque corps, quand l'export le permet :
 
 | Colonne | Contenu |
@@ -50,9 +50,11 @@ Le **système** d'un corps est le corps qui tourne autour du corps central racin
 
 Calcul de la rotation : à la date commune, angle *W* du méridien d'origine et vitesse de rotation de l'export ; dans le plan commun, angle du méridien = ascension droite du pôle + 90° + *W*. Sans méridien publié (astéroïdes), `rotation_initiale` vaut 0 et `rotation_par_jour` vient de la période de rotation.
 
-Statut : RÉEL, sources de l'export, avec les marques provisoires de la section 4. L'outil `build_orbits.py` écrit ces colonnes et vérifie qu'elles concordent (`--plane ecliptic` pour le Soleil) ; il n'est lancé ni par le noyau ni par le serveur.
+Statut : RÉEL, sources de l'export, avec les marques provisoires de la section 4. L'outil `build_orbits.py` écrit ces colonnes et vérifie qu'elles concordent (`--plane sun` : un corps sans orbite désigne l'écliptique pour ses satellites) ; il n'est lancé ni par le noyau ni par le serveur.
 
-Le fait `space.body.defined` passe en v2 : il porte en plus `rotation_initial_ndeg` et `rotation_ndeg_per_day`, facultatifs et présents ensemble. Les deux distances de Lagrange et le rayon synchrone ne vont pas au noyau : le chargeur du monde de départ les convertit en positions d'établissements (3.3).
+Le rayon synchrone et les distances de Lagrange ne sont écrits que s'ils sont au-dessus de la surface du corps.
+
+Le fait `space.body.defined` passe en v2 : il porte en plus `rotation_initial_ndeg` et `rotation_ndeg_per_day`, présents ensemble ; un fait sans eux reste en v1. Les deux distances de Lagrange et le rayon synchrone ne vont pas au noyau : le chargeur du monde de départ les convertit en positions d'établissements (3.3).
 
 ### 3.3 Positions des établissements
 
@@ -80,7 +82,9 @@ Le chargeur du monde de départ traduit :
 - `synchrone` : `rotation`, distance = `rayon_synchrone`, angle = longitude ;
 - `lagrange` : `alignment`, distance = `distance_l1` ou `distance_l2`, angle = 180° ou 0°.
 
-Refus du noyau (nouveaux codes) : `rotation` pour un corps sans rotation (`place_without_rotation`) ; `alignment` pour un corps central (`place_without_orbit`) ; distance négative, ou angle hors de [0 ; 360°[, ou `centre` avec une distance ou un angle non nuls (`bad_anchor`). Le monde de référence et les mondes des tests gardent la v1 : leurs lieux restent au centre de leur corps, et leurs scénarios sont inchangés.
+Dans les données du monde, l'ancrage occupe les colonnes `se_rattacher_ancrage`, `se_rattacher_distance` et `se_rattacher_angle` de la table `lieu`.
+
+Refus du noyau (nouveaux codes) : `rotation` pour un corps sans rotation (`space_place_without_rotation`) ; `alignment` pour un corps central (`space_place_without_orbit`) ; distance négative, angle hors de [0 ; 360°[, `centre` avec une distance ou un angle non nuls, ou ancrage incomplet (`space_bad_anchor`). Une rotation propre nulle, négative ou incomplète est refusée comme une orbite mal formée (`space_bad_orbit`). Refus du chargeur : position illisible ou hors des bornes (`genesis.bad_position`), colonne absente pour la forme demandée (`genesis.position_unavailable`), corps absent de `corps.json` (`genesis.unknown_body`). Le monde de référence et les mondes des tests gardent la v1 : leurs lieux restent au centre de leur corps, et leurs scénarios sont inchangés.
 
 ### 3.4 Position et vitesse calculées
 
@@ -91,7 +95,7 @@ La position d'un corps dans le repère d'un de ses ancêtres est la somme des po
 
 La vitesse suit les mêmes sommes : vitesse orbitale de chaque niveau, plus la vitesse du décalage qui tourne (vitesse angulaire × distance, perpendiculaire au décalage). Mêmes arrondis et mêmes fonctions trigonométriques entières que `positions-orbitales.md`.
 
-Entre deux lieux, la distance est mesurée dans le repère de leur ancêtre commun le plus bas : de la Terre à la Lune, dans le repère de la Terre ; de la Terre à Mars, dans celui du Soleil. Le refus `travel_different_center` ne s'applique plus à la distance ; il reste, pour l'estimation et la trajectoire, entre deux lieux de **systèmes** différents, jusqu'au module suivant.
+Entre deux lieux, la distance est mesurée dans le repère de leur ancêtre commun le plus bas : de la Terre à la Lune, dans le repère de la Terre ; de la Terre à Mars, dans celui du Soleil. Le refus `travel_different_center` ne s'applique plus à la distance, sauf entre deux racines ; il reste, pour l'estimation et la trajectoire, entre deux lieux de **systèmes** différents, jusqu'au module suivant. Le refus `travel_same_body` ne vise plus que deux lieux du même corps au même ancrage : deux stations superposées au même point de Lagrange (simplification `lagrange_stacked`) ne se rejoignent pas.
 
 ### 3.5 Ce que voient le pilote et le client
 
@@ -135,15 +139,20 @@ Les marques sont déclarées dans les données (`provisoire`, `remplace_par`), s
 
 ## 7. Cas limites
 
-- Rayon synchrone sous la surface (rotation très rapide d'un petit corps) : l'outil le refuse ; aucun cas parmi les corps du monde.
-- Point de Lagrange sous la surface du corps (petite lune) : l'outil le refuse ; les relais de Phobos et Déimos sont vérifiés.
-- Un établissement `sol` d'un corps sans rotation : refusé par l'outil, faute de rotation.
+- Rayon synchrone sous la surface (rotation très rapide d'un petit corps) : l'outil n'écrit pas la colonne ; le chargeur refuse alors une position `synchrone` (`genesis.position_unavailable`). Aucun cas parmi les établissements.
+- Point de Lagrange sous la surface du corps (petite lune) : même traitement ; les relais de Phobos (L1 à 16,6 km du centre, rayon moyen 11 km) et de Déimos sont au-dessus.
+- Un établissement `sol` d'un corps sans rotation : refusé par le chargeur (`genesis.position_unavailable`).
 
 ## 8. Choix techniques (tranchés par Claude, signalés)
 
 - **Préfixe** PE (positions des établissements).
 - **Les rayons et distances de Lagrange restent hors du noyau** : seul le chargeur les lit, pour ne transmettre au noyau qu'un ancrage, une distance et un angle.
-- **Versions** : `space.body.defined` et `place.body.declared` passent en v2 ; la v1 reste lue.
+- **Versions** : `space.body.defined` et `place.body.declared` passent en v2 ; la version d'un fait suit la présence des champs nouveaux, la v1 reste lue et écrite pour les faits sans eux.
+- **Type** `PlaceAnchor` : `Anchor` désigne déjà l'ancrage d'une dissipation.
+- **Système d'un monde d'un seul niveau** (3.1) : la racine, pour que le monde de référence et les mondes de test gardent leurs faits et leurs scénarios.
+- **PO-T05** compte deux corps lus par lieu (le corps et son corps central) au lieu d'un ; la propriété vérifiée, l'indépendance du nombre de corps, est inchangée. **PO-T09** perd le cas « corps central lui-même en orbite », désormais accepté.
+- **Degrés** du chargeur lus par leur écriture décimale, sans calcul flottant.
+- **Client** : un système garde son orbite à part (`system_centre`) et reste l'origine de son repère.
 - **Origine des angles autour du Soleil** : l'équinoxe J2000, pour que le plan commun du Soleil soit l'écliptique.
 
 ## 9. Questions ouvertes
@@ -152,4 +161,4 @@ Aucune.
 
 ## 10. Sources
 
-Export astronomique : `naifgenerickernels` (orbites des lunes, rotations, rayons, *GM* des planètes) et `sbdb-main-belt` (orbites, *GM* et périodes des astéroïdes), clés existantes de `docs/sources.bib`.
+Export astronomique : `naifgenerickernels` (orbites, rotations, rayons, *GM* des planètes et des lunes) et `jplsbdbqueryapi` (orbites, *GM* et périodes des astéroïdes), clés existantes de `docs/sources.bib`.
