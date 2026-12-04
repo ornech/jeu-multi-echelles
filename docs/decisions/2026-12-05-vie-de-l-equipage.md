@@ -17,6 +17,7 @@
 | VE5 | Le commandant donne quatre ordres à un équipier de sa pièce : aller travailler à un poste (2 h), prendre la veille (jusqu'à la fin de la veille en cours), pause (30 min au carré), me suivre (jusqu'à libération). L'ordre fini, l'équipier rend compte et reprend sa routine là où elle en est. Un équipier endormi ne reçoit pas d'ordre. | DÉCISION DE CONCEPTION ; durées CHOIX FICTIF, provisoire |
 | VE6 | **Étiquette civile structurée** : salutation au premier contact du jour, puis signe de tête ; prénom entre pairs ; compte rendu à la relève ; ordre répété avant exécution ; compte rendu à la fin ; on ne parle pas à qui dort ou mange. Un équipier ne dit « rien à signaler » que si rien de signalable n'est arrivé pendant sa veille. | DÉCISION DE CONCEPTION, provisoire |
 | VE7 | Le monde décide de la pièce, de l'activité, des ordres et des paroles (clés de phrases, jamais de texte) ; le client anime le chemin dans la pièce, les gestes et les bulles. | DÉCISION DE CONCEPTION |
+| VE8 | Relève : l'entrant arrive à l'heure ; un entrant en retard (hors routine) est attendu au plus **1 h**, et l'attente est un fait destiné à la règle du moral, qui en tiendra compte une fois codée (réponse de JF du 2026-12-05 : « avec une incidence sur la bonne humeur du PNJ qui a dû attendre »). | DÉCISION DE CONCEPTION ; durée CHOIX FICTIF, provisoire |
 
 ## 2. Pourquoi une routine déduite
 

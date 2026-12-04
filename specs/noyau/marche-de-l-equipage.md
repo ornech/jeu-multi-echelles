@@ -1,6 +1,6 @@
 # Composant : l'équipage dans la vue du bord (marche, places, ordres, bulles)
 
-- Statut : proposée, à valider par JF
+- Statut : validée par JF le 2026-12-05 (question fermée : vitesse d'affichage de 1,8 m/s distincte de celle du monde)
 - Date : 2026-12-05
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE7, proposée) ; `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2)

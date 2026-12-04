@@ -1,6 +1,6 @@
 # Composant : ordres du commandant à un équipier, et retour à la routine
 
-- Statut : proposée, à valider par JF ; ordres et durées choisis par JF le 2026-12-04 et le 2026-12-05 (questions fermées)
+- Statut : validée par JF le 2026-12-05 (questions fermées : quatre ordres et leurs durées ; métiers qui commandent, même pièce, ordre qui remplace le précédent, ordre au veilleur permis)
 - Date : 2026-12-05
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE5, proposée) ; `docs/decisions/2026-11-20-delegation-ordres.md` (A11, acceptée : l'exécutant distinct de l'ordonnateur)

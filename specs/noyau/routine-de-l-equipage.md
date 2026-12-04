@@ -1,6 +1,6 @@
 # Composant : routine de l'équipage (veille tournante, journée type, lieu de travail)
 
-- Statut : proposée, à valider par JF ; valeurs choisies par JF le 2026-12-04 et le 2026-12-05 (questions fermées)
+- Statut : validée par JF le 2026-12-05 (questions fermées du 2026-12-04 et du 2026-12-05 : routine déduite, veille 24 h ÷ veilleurs plafonnée à 7 h, table des métiers, relève attendue au plus 1 h avec un fait pour le moral)
 - Date : 2026-12-05
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE1 à VE4, proposée)
@@ -71,6 +71,7 @@ Trois tables du catalogue, réunies par le chargeur en un fait de définition `c
 | --- | --- | --- |
 | `plafond_de_veille` | 420 min | CHOIX FICTIF, provisoire |
 | `genre_de_repli` | `bridge` | DÉCISION DE CONCEPTION |
+| `attente_maximale_de_releve` | 60 min | CHOIX FICTIF, provisoire (réponse de JF du 2026-12-05) |
 | `heure_de_bord` | temps du monde, 00 h 00 au tick 0 | DÉCISION DE CONCEPTION, `provisoire` ; `remplace_par` : heure de bord propre à chaque vaisseau |
 
 Aucun métier, genre, activité ni durée n'est écrit dans le code ni dans les tests : ils lisent les données ou des données de test (consigne de JF).
@@ -104,7 +105,11 @@ Une pièce absente du plan, un genre absent ou présent plusieurs fois, un méti
 
 Quand la pièce change d'un segment au suivant, l'équipier part au premier tick du nouveau segment. Le chemin et la durée sont ceux de `presence-a-bord.md` (3.3 et 3.4). Il est **en chemin** jusqu'au tick d'arrivée ; son activité est déjà celle du nouveau segment. À l'état zéro, chaque équipier est dans la pièce du segment qui couvre le tick 0, sans marche.
 
-**Relève.** Le veilleur sortant ne quitte la passerelle qu'au tick où le veilleur entrant y arrive ; c'est à ce tick que la veille change de main. Exemple : la veille de la soignante commence à 08 h 00, elle part de sa couchette et arrive au tick suivant ; le navigateur reste à la passerelle jusque-là, puis part vers le carré. Si personne ne prend la veille suivante (passerelle sans veilleur, ou veilleur sous un ordre), le sortant part à la fin de sa veille.
+**Relève.** Le veilleur entrant en routine part assez tôt pour arriver à la passerelle au début de sa veille : son départ précède ce début de la durée de son trajet, pris sur le segment précédent. Le veilleur sortant ne quitte la passerelle qu'au tick où l'entrant y arrive ; c'est à ce tick que la veille change de main.
+
+**Relève en retard** (réponse de JF du 2026-12-05). Si l'entrant n'est pas là au début de sa veille (sous un ordre, ou en retour à sa routine), le sortant l'attend, au plus `attente_maximale_de_releve`. Si l'entrant arrive dans ce délai, la veille change de main à son arrivée ; sinon, le sortant part et la passerelle reste sans veilleur jusqu'à l'arrivée de l'entrant. Dans les deux cas, le noyau écrit `crew.watch.relief_late` v1 (`vessel`, `waiting` : le sortant, `late` : l'entrant, `waited_ticks`) au tick où l'attente prend fin. Ce fait est destiné à la règle du moral (`specs/regles/etat-des-equipiers.md`, proposée), qui le lira quand elle sera codée ; aucun effet n'est inventé ici. Si aucun veilleur ne suit (passerelle sans veilleur par construction, 3.3), le sortant part à la fin de sa veille, sans fait.
+
+Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette une minute plus tôt, elle arrive à l'heure, et le navigateur part aussitôt. Si le commandant l'a envoyée à la soute à 07 h 30 pour 2 h, le navigateur attend jusqu'à 09 h 00, puis part ; `crew.watch.relief_late` porte 60 minutes d'attente.
 
 ### 3.6 Lecture
 
@@ -123,7 +128,7 @@ Quand la pièce change d'un segment au suivant, l'équipier part au premier tick
 
 - **RU-I1.** Un équipier en routine est, à tout tick, soit dans la pièce de son segment, soit en chemin vers elle.
 - **RU-I2.** À tout tick, au plus un veilleur tient la passerelle d'un vaisseau ; si N × W couvre 24 h, exactement un.
-- **RU-I3.** La routine n'écrit aucun fait.
+- **RU-I3.** La routine n'écrit aucun fait, sauf `crew.watch.relief_late` quand un entrant hors routine fait attendre le sortant.
 - **RU-I4.** La routine d'un tick ne dépend que de l'équipage, du plan, des données et du tick : avancer d'un saut ou tick par tick donne la même chose.
 - **RU-I5.** Métiers, genres, activités et durées ne viennent que des données.
 
@@ -136,9 +141,10 @@ Quand la pièce change d'un segment au suivant, l'équipier part au premier tick
 | RU-T03 | 3.4 | Un veilleur de test enchaîne les segments de la journée de test, dans leurs pièces, et le segment « reste » comble le jour. | exemple |
 | RU-T04 | 3.4 | Un métier à deux pièces partage son travail en deux parts égales ; un métier absent ou une pièce absente du plan donne la pièce de repli et un avertissement. | exemple |
 | RU-T05 | 3.5, RU-I1 | Au changement de segment, l'équipier est en chemin jusqu'au tick d'arrivée calculé par la présence à bord, puis dans la nouvelle pièce. | exemple |
-| RU-T11 | 3.5 | À la relève, le veilleur sortant reste à la passerelle jusqu'au tick d'arrivée de l'entrant, et `watchkeeper` change à ce tick ; sans entrant, il part à la fin de sa veille. | exemple |
+| RU-T11 | 3.5 | En routine, l'entrant arrive à la passerelle au premier tick de sa veille, et `watchkeeper` change à ce tick ; sans veilleur suivant, le sortant part à la fin de sa veille. | exemple |
+| RU-T12 | 3.5 | Un entrant sous un ordre fait attendre le sortant au plus l'attente maximale des données, puis `crew.watch.relief_late` porte le temps attendu ; s'il arrive avant, la veille change de main à son arrivée et le fait porte l'attente réelle. | exemple |
 | RU-T06 | 3.2 | Un membre d'équipage contrôlé par un compte ne suit aucune routine et commence dans la pièce de départ de la présence à bord. | négatif |
-| RU-T07 | RU-I3 | Avancer le monde de départ d'un jour n'ajoute au FactLog aucun fait dû à la routine. | propriété |
+| RU-T07 | RU-I3 | Avancer le monde de départ d'un jour, sans ordre, n'ajoute au FactLog aucun fait dû à la routine. | propriété |
 | RU-T08 | RU-I4 | `routine_of` et `watchkeeper` rendent les mêmes valeurs après un saut d'un jour, tick par tick, ou par sauts tirés au hasard à compteur sur 5 racines. | métamorphique |
 | RU-T09 | RU-I5 | Avec une journée type et une table de métiers changées dans les données de test, les pièces et horaires changent en conséquence ; `crates/kernel/src/routine.rs` ne contient aucun métier, genre ni activité littéral. | propriété |
 | RU-T10 | 3.1 | Une journée sans segment `watch`, ou avec deux segments « reste », est refusée au chargement avec `world.routine_invalid`. | négatif |

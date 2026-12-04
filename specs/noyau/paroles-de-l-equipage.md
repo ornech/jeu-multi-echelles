@@ -1,6 +1,6 @@
 # Composant : paroles de l'équipage (étiquette civile structurée)
 
-- Statut : proposée, à valider par JF ; étiquette choisie par JF le 2026-12-04 (questions fermées)
+- Statut : validée par JF le 2026-12-05 (questions fermées : étiquette civile structurée ; paroles déduites, non des faits ; compte rendu entendu sur place seulement)
 - Date : 2026-12-05
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE6, VE7, proposée) ; `docs/decisions/2026-11-20-internationalisation.md` (A12, acceptée : aucune chaîne affichable dans le noyau ni le serveur)
