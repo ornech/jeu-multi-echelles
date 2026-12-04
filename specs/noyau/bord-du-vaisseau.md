@@ -1,0 +1,116 @@
+# Composant : le bord du vaisseau dans le client, vu de dessus comme `tools/deck`
+
+- Statut : brouillon pour JF
+- Date : 2026-12-04
+- Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
+- Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2) ; `docs/decisions/2026-11-29-vue-de-dessus.md` (acceptée : VD2, 2D en couches) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 : radar vu depuis la passerelle)
+- Suppose : `specs/noyau/presence-a-bord.md` (validée : pièce de chaque personnage, marche, `character.room.move`) ; `specs/noyau/connexion-locale.md` ; `specs/noyau/radar-mfd.md`
+- Modifie : `specs/noyau/radar-mfd.md` (3.1 et RF-I5 : l'agent de suivi écrit aussi les lignes `aboard`) ; `specs/noyau/client-connexion.md` (après la connexion, plus de liste de vues)
+- Source des règles : aucune ; affichage, et une règle de perception tranchée par JF (3.2)
+
+## 1. Objet
+
+Après « Se connecter », le joueur voit son personnage dans son vaisseau, de dessus, dessiné comme le prototype `tools/deck`, mais d'après le plan que le serveur envoie et non un plan écrit à la main. Exemple : le personnage est sur la passerelle d'un Polo amarré ; le joueur le fait marcher (ZQSD ou flèches) jusqu'à la coursive ; en passant la porte, le client demande au serveur le déplacement vers la coursive ; les autres membres d'équipage sont dessinés dans leur pièce. Revenu au poste de la passerelle, il appuie sur E : les écrans du poste s'ouvrent sur le radar, la fiche du vaisseau et le journal de bord.
+
+Première de quatre briques, ordre fixé par JF le 2026-12-04 : bord (ce composant), électricité (nouvelle règle du monde), soute, salle des machines. Le décor est statique ici ; il deviendra dynamique avec ces briques.
+
+Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipage, sons d'état (briques suivantes ou plus tard) ; marche des PNJ (affectation provisoire : tous sur la passerelle) ; stations et colonies ; vue 3D du cockpit (RM3).
+
+## 2. Exigences couvertes
+
+| Exigence | Renvoi |
+| --- | --- |
+| vue de dessus du prototype, référence visuelle | PG1, PG2 |
+| une seule direction après la connexion ; autres vues sur les écrans de la passerelle | réponses de JF du 2026-12-04 |
+| tout l'équipage à bord est vu dans sa pièce | réponse de JF du 2026-12-04 |
+| le client n'affiche que ce que le serveur envoie (A15) ; aucune chaîne en dur (A12) | `docs/decisions/2026-11-20-frontiere-client.md` |
+| aucun nom de genre, de classe ni de pièce dans le code ou les tests | consigne de JF (paramètres corrigeables) |
+
+## 3. Comportement
+
+### 3.1 Message `aboard` (serveur)
+
+À chaque tick atteint, à côté de l'image du radar, chaque session authentifiée reçoit :
+
+```json
+{"type": "aboard", "tick": 812, "vessel_class": "vessel_class.polo",
+ "plan": {"hull": [60, 18], "pieces": [...], "doors": [...]},
+ "me": {"room": "bridge"},
+ "crew": [{"name": "Alma", "room": "corridor"}, {"name": "Iris", "walking_to": "mess"}]}
+```
+
+- `plan` : le plan de la classe, au format de la vue `vessel` ;
+- `me` : `room` si le personnage se tient dans une pièce, `walking_to` s'il marche (`room_of`) ;
+- `crew` : chaque autre membre d'équipage à bord du même vaisseau, avec son nom et sa pièce ou sa destination (règle de perception, 3.2) ;
+- hors d'un vaisseau, le message porte `"state": "ashore"` et rien d'autre.
+
+Aucun identifiant d'entité. Schéma : `aboard`, à ajouter dans `schemas/protocol/`.
+
+### 3.2 Règle de perception
+
+Un personnage à bord perçoit tout l'équipage de son vaisseau, dans sa pièce (réponse de JF, 2026-12-04). Statut : DÉCISION DE CONCEPTION, provisoire ; remplacée par : perception par pièce et par capteur quand des personnes pourront se cacher à bord.
+
+### 3.3 Agent
+
+- `client follow` remplace `client radar` : il écrit chaque message `radar` et `aboard`, une ligne chacun.
+- `client move --room <pièce>` soumet `character.room.move` v1 et écrit le résultat de l'intention sur une ligne.
+
+### 3.4 Vue du bord (Godot)
+
+Après la connexion, l'écran est la vue du bord, sans liste. Elle reprend de `tools/deck`, en les adaptant à un plan reçu :
+
+- dessin en couches : coque, sols, mobilier, cloisons, portes, lumières, d'après `plan` ;
+- coque générée autour des pièces (enveloppe à marge fixe) ;
+- mobilier et apparence de chaque genre de pièce lus dans `client/data/bord.json` (réglage d'affichage, non valeur du monde) ; un genre absent du fichier reçoit un sol neutre sans mobilier ;
+- caméra qui suit le personnage, zoom à la molette, cloisons et mobilier qui bloquent ;
+- portes qui s'ouvrent à l'approche.
+
+Le personnage marche librement dans sa pièce ; cette position n'est qu'affichage, le monde ne connaît que la pièce. Quand il passe une porte vers une autre pièce, le client lance `move` vers cette pièce. Refus du serveur : le personnage revient dans la pièce quittée, et le motif traduit s'affiche une ligne. Au premier message, le personnage est placé au centre de sa pièce ; ensuite, un `me.room` différent de la pièce affichée le replace au centre de celle-ci.
+
+Chaque membre de `crew` est dessiné au centre de sa pièce, décalé pour ne pas se superposer ; en marche, à la porte de sa destination.
+
+### 3.5 Écrans de la passerelle
+
+Le mobilier du genre de consultation du radar porte un poste (`console` dans `bord.json`). À moins d'un mètre du poste, E ouvre ses écrans par-dessus la vue : un onglet par écran, Radar (panneau de `radar-mfd.md`), Fiche du vaisseau, Journal de bord, Position (panneaux existants). Échap ou E referme. Le panneau radar reçoit les images du flux de suivi.
+
+## 4. Invariants
+
+- **BV-I1.** Le client ne dessine que des pièces, portes et personnes reçues dans le dernier message `aboard`.
+- **BV-I2.** La seule écriture dans le monde est `character.room.move`, à la traversée d'une porte.
+- **BV-I3.** Aucun genre, aucune classe, aucune pièce littéraux dans les scripts du bord.
+- **BV-I4.** Aucun identifiant d'entité dans `aboard`.
+
+## 5. Critères d'acceptation
+
+| Id | Exigence | Test (une phrase) | Nature |
+| --- | --- | --- | --- |
+| BV-T01 | 3.1, 3.2, BV-I4 | Sur le monde de départ, une session reçoit à chaque tick un `aboard` conforme à son schéma, avec sa pièce et chaque autre membre de l'équipage dans la sienne, sans identifiant. | exemple |
+| BV-T02 | 3.1 | Un personnage hors de tout vaisseau reçoit `state: ashore`. | négatif |
+| BV-T03 | 3.3 | `client move` vers une pièce voisine écrit un résultat accepté ; vers la pièce où il se tient, le refus `presence.same_room`. | exemple |
+| BV-T04 | 3.3 | `client follow` écrit des lignes `radar` et `aboard`, et rien d'autre. | exemple |
+| BV-T05 | 3.4, BV-I1 | Pour le plan d'une classe du catalogue, la vue dessine une salle par pièce, une porte par porte, et l'équipage dans ses pièces. | exemple |
+| BV-T06 | 3.4, BV-I2 | Faire passer le personnage par une porte lance un seul `move` vers la pièce d'arrivée ; un refus le ramène dans la pièce quittée. | exemple |
+| BV-T07 | 3.4 | Le personnage ne traverse ni cloison ni mobilier bloquant. | propriété |
+| BV-T08 | 3.5 | Près du poste, E ouvre les écrans avec les onglets Radar, Fiche, Journal, Position ; loin du poste, E n'ouvre rien. | exemple |
+| BV-T09 | BV-I3, A12 | Les scripts du bord ne contiennent aucun genre ni classe du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
+| BV-T10 | 3.4 | Après la connexion, la vue du bord est affichée, sans liste de vues. | exemple |
+
+## 6. Cas limites
+
+- Plan sans pièce du genre de consultation : aucun poste ; les écrans ne s'ouvrent pas.
+- Deux portes entre les mêmes pièces : chacune est dessinée et franchissable.
+- Message `aboard` d'un autre vaisseau (changement de bord) : la vue est reconstruite.
+
+## 7. Choix techniques (tranchés par Claude, signalés)
+
+- Préfixe BV (bord du vaisseau).
+- Message poussé à chaque tick, comme le radar, plutôt qu'une vue demandée : l'équipage bouge sans que le joueur demande rien.
+- Le code du prototype est repris dans `client/` et adapté ; `tools/deck` reste la maquette de référence, inchangée.
+
+## 8. Questions ouvertes
+
+Aucune.
+
+## 9. Sources
+
+Composant d'affichage ; la règle de perception (3.2) est une décision de conception de JF.
