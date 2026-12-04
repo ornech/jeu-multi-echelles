@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/vessel.departure.order.v1.schema.json",
+  "title": "vessel.departure.order v1 (payload of the intent)",
+  "description": "A character at the pilot console orders its vessel to leave for a station with a dock. The character is the one of the envelope; accepted, it produces vessel.destination.programmed. See specs/noyau/ordre-de-depart.md, section 3.1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["destination", "acceleration_mm_s2"],
+  "properties": {
+    "destination": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the station, as listed in the docks of the sky message."
+    },
+    "acceleration_mm_s2": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Acceleration of the flight, in mm/s^2."
+    }
+  }
+}

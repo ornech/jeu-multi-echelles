@@ -7,7 +7,7 @@
 - Origine : demande de JF du 2026-12-04 (« récupérer les MFD et la vue 3D du prototype ») ; réponses de JF du même jour aux questions fermées : E au poste ouvre la vue pilote, qui remplace les onglets ; pare-brise en vraie scène 3D ; première brique limitée au pare-brise, à la page NAV et au radar ; caméra reculée hors de l'astre et visée vers l'arrivée ; partage « le client calcule l'affichage, le noyau tranche ce qui change le monde » ; barre de chargement montrant l'avancement et le type des données reçues
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : `tools/deck` est la référence visuelle) ; `docs/decisions/2026-12-04-radar-mfd.md` (RM3 : la vue rapprochée 3D vient ensuite ; cette brique en pose la scène)
 - Modifie : `specs/noyau/bord-du-vaisseau.md`, section 3.5 et BV-T08 (E au poste ouvre la vue pilote, non plus des onglets) ; `specs/noyau/radar-mfd.md`, RF-I5 (l'agent de suivi écrit aussi les lignes `sky` et `pilot`)
-- Modifiée par : `specs/noyau/mfd-pilote.md` (2026-12-04 : MFD repris du prototype, image du pilote enrichie, pages FICHE, JOURNAL et POSITION retirées)
+- Modifiée par : `specs/noyau/mfd-pilote.md` (2026-12-04 : MFD repris du prototype, image du pilote enrichie, pages FICHE, JOURNAL et POSITION retirées) ; `specs/noyau/ordre-de-depart.md` (2026-12-04 : `sky` porte la liste des docks ; VP-I3 : la vue pilote envoie l'ordre de départ et aucune autre requête)
 - Suppose : `specs/noyau/radar-de-bord.md`, `specs/noyau/radar-mfd.md`, `specs/noyau/bord-du-vaisseau.md`, `specs/noyau/vol-et-carburant.md`, `specs/noyau/positions-orbitales.md`
 - Source des règles : aucune règle de jeu ; une valeur du monde ajoutée (rayon des astres, 3.1), RÉEL
 
