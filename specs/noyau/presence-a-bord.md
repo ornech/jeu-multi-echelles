@@ -1,6 +1,6 @@
 # Composant : présence d'un personnage à bord de son vaisseau
 
-- Statut : brouillon de Claude, à valider par JF
+- Statut : validée par JF le 2026-12-04 (questions fermées : un personnage en chemin finit son trajet ; Q1 reportée à l’affectation selon le métier)
 - Date : 2026-12-04
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur », reprise du radar de bord)
 - Décisions servies : `docs/decisions/2026-12-04-presence-a-bord.md` (PB1 à PB4, proposée) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1, proposée)
@@ -110,7 +110,7 @@ Le serveur accepte `character.room.move` v1 en plus de `logbook.entry.add` v1, a
 
 ## 7. Questions ouvertes
 
-- **Q1** (règle de jeu, à poser à JF) : où se tient, à l'état zéro, un personnage à bord qui n'est pas de l'équipage ? Ne bloque pas le radar : aucun passager n'existe aujourd'hui dans le monde de départ à vérifier au codage.
+- **Q1** (règle de jeu, reportée par JF le 2026-12-04 à l’affectation selon le métier) : où se tient, à l'état zéro, un personnage à bord qui n'est pas de l'équipage ? Ne bloque pas le radar : aucun passager n'existe aujourd'hui dans le monde de départ à vérifier au codage.
 
 ## 8. Sources
 
