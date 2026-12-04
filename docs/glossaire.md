@@ -966,3 +966,4 @@ Statut : provisoire, introduits avec `specs/noyau/radar-de-bord.md`.
 | refus d'un ordre de départ | `DepartureRefusal` |
 | poste d'attente du vaisseau (station où il est à quai ou en attente, envoyée au pilote) | `berth` |
 | hors de portée (station autour d'un autre corps central : trajet non calculé) | `OutOfReach` |
+| inversion des réacteurs (à la bascule, la poussée change de sens sans que le vaisseau se retourne, `2026-12-04-inversion-des-reacteurs.md`) | `reversal` |

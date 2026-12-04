@@ -621,7 +621,7 @@ msgid "client.pilot.speed"
 msgstr "Vitesse : {km_s} km/s"
 
 msgid "client.pilot.switch_at"
-msgstr "Bascule de la poussée : {clock}"
+msgstr "Inversion des réacteurs : {clock}"
 
 msgid "client.pilot.arrival"
 msgstr "Arrivée : {clock}"
@@ -928,7 +928,7 @@ msgid "client.mfd.nav.over"
 msgstr "terminé"
 
 msgid "client.mfd.nav.switch_in"
-msgstr "basc. {span}"
+msgstr "inv. {span}"
 
 msgid "client.mfd.nav.arrival_in"
 msgstr "arr. {span}"
@@ -940,7 +940,7 @@ msgid "client.mfd.nav.departure"
 msgstr "Départ"
 
 msgid "client.mfd.nav.switch"
-msgstr "Bascule"
+msgstr "Inversion"
 
 msgid "client.mfd.nav.arrival"
 msgstr "Arrivée"
@@ -1000,7 +1000,7 @@ msgid "client.mfd.nav.legend_thrust"
 msgstr "poussée"
 
 msgid "client.mfd.nav.legend_switch"
-msgstr "+ bascule"
+msgstr "+ inversion"
 
 msgid "client.mfd.prop.engine"
 msgstr "--MOTEUR--"
@@ -1086,11 +1086,11 @@ msgstr "moteurs coupés"
 msgid "client.mfd.prop.heading"
 msgstr "cap {v}°"
 
-msgid "client.mfd.prop.pivot_ahead"
-msgstr "pivot {v}° à venir"
+msgid "client.mfd.prop.reversal_ahead"
+msgstr "inversion des réacteurs à venir, cap {v}°"
 
-msgid "client.mfd.prop.pivot_done"
-msgstr "pivot {v}° fait"
+msgid "client.mfd.prop.reversal_done"
+msgstr "réacteurs inversés, cap {v}°"
 
 msgid "client.mfd.prop.spent"
 msgstr "dépensé"

@@ -14,7 +14,7 @@ Un vaisseau part avec la vitesse du lieu qu'il quitte et arrive à la position e
 
 Exemple, de Deimos vers Phobos au temps 0, à 9 810 mm/s² : le vaisseau part à 1,35 km/s avec Deimos, bascule après 28 min 55 s et rejoint Phobos, à 2,14 km/s, après 60 min 1 s.
 
-Hors périmètre : rejoindre un vaisseau à la dérive et le secourir (navigation) ; attendre un créneau ; durée du pivotement ; gravité ; contournement d'un astre ; approche et amarrage.
+Hors périmètre : rejoindre un vaisseau à la dérive et le secourir (navigation) ; attendre un créneau ; durée de l'inversion des réacteurs ; gravité ; contournement d'un astre ; approche et amarrage.
 
 ## 2. Exigences couvertes
 
@@ -104,7 +104,7 @@ Dernier cas : position à la panne (−11 085 316 ; −112 147) m, vitesse (13 0
 | --- | --- |
 | `endpoint_velocity_ignored` | supprimée |
 | `straight_path` | remplacée par `bodies_not_avoided` : la trajectoire ignore les astres et peut les traverser ; remplacée à terme par le contournement |
-| `constant_acceleration` | poussée réglée à tout instant ; pivotement à la bascule sans durée ; remplacée par un profil de manœuvres |
+| `constant_acceleration` | poussée réglée à tout instant ; inversion des réacteurs à la bascule sans durée (`2026-12-04-inversion-des-reacteurs.md`) ; remplacée par un profil de manœuvres |
 
 Les autres restent, dont la gravité du corps central ignorée. Au sol de la colonie, rattachée au centre de Mars, la vitesse est nulle.
 

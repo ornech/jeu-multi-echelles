@@ -84,7 +84,7 @@ Hors d'un vol, la page affiche la carte SYST et la mention « aucun vol ».
 
 Reprise de `prop_page.gd` et `propulsion.gd` :
 
-- **Instruments** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; le cadran de poussée en pourcentage de la poussée maximale et en kN ; le cap de poussée, avec celui de l'autre phase et le pivot de la bascule.
+- **Instruments** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; le cadran de poussée en pourcentage de la poussée maximale et en kN ; le cap de poussée, avec celui de l'autre phase, l'inversion des réacteurs à la bascule et la correction de cap qui l'accompagne (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas.
 - **Budget Δv au départ** : barre en trois parts, dépensé, reste du vol, marge à l'arrivée ; puis la barre des deux phases de poussée.
 - **MOTEUR** : poussée, accélération, accélération maximale, débit, puissance du jet, vitesse d'éjection, Isp.
 - **MASSES** : vaisseau, cargaison, carburant, totale, rapport de masse.

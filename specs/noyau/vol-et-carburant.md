@@ -177,7 +177,7 @@ Calcul entier ou en virgule fixe, sans bibliothèque nouvelle. Écarts maximaux 
 | Identifiant | Simplification (provisoire) | Remplacée par |
 | --- | --- | --- |
 | `free_refuel` | plein sans prix ni réserve | le carburant, bien du marché |
-| `constant_acceleration` | poussée réglée à tout instant, pivotement à la bascule sans durée | profil de manœuvres |
+| `constant_acceleration` | poussée réglée à tout instant, inversion des réacteurs à la bascule sans durée (`2026-12-04-inversion-des-reacteurs.md`) | profil de manœuvres |
 | `drift_straight_line` | vaisseau à sec en ligne droite, gravité ignorée | trajectoire sous gravité |
 | `approach_at_station` | un vaisseau en approche est au point de la station | manœuvres d'approche |
 | `instant_docking` | amarrage immédiat, sans contrôle, joueur présent ou non | machine à états des joueurs, suivie aussi par les PNJ quand un joueur est dans le secteur |

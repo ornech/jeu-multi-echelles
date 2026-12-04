@@ -165,9 +165,11 @@ static func _attitude(screen: Control, now: Dictionary) -> void:
 	var heading := fposmod(rad_to_deg((first if before else second).angle()), 360.0)
 	screen.centred(ATTITUDE_AT.x, 254, screen.t("prop.heading", {"v": "%.1f" % heading}), colour,
 			14)
-	var pivot := rad_to_deg(absf(first.angle_to(second)))
-	screen.centred(ATTITUDE_AT.x, 270, screen.t("prop.pivot_ahead" if before else "prop.pivot_done",
-			{"v": "%.1f" % pivot}), screen.GREEN_DIM, 12)
+	# The vessel does not turn over: the engines reverse their thrust, and the nose only corrects
+	# its heading by what the two thrusts lack of being opposite (2026-12-04-inversion-des-reacteurs).
+	var correction := rad_to_deg(absf(first.angle_to(-second)))
+	screen.centred(ATTITUDE_AT.x, 270, screen.t("prop.reversal_ahead" if before
+			else "prop.reversal_done", {"v": "%.1f" % correction}), screen.GREEN_DIM, 12)
 
 
 static func _needle(screen: Control, vector: Vector2, colour: Color, width: float) -> void:
