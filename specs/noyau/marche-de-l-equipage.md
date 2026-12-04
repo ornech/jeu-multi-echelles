@@ -1,0 +1,122 @@
+# Composant : l'équipage dans la vue du bord (marche, places, ordres, bulles)
+
+- Statut : proposée, à valider par JF
+- Date : 2026-12-05
+- Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
+- Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE7, proposée) ; `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2)
+- Modifie : `specs/noyau/bord-du-vaisseau.md` (3.1 : champs de `crew` et `speech` ; 3.4 : les équipiers marchent et se placent au lieu d'être dessinés au centre ; BV-I2 : `crew.order.give` s'ajoute à `character.room.move`)
+- Suppose : `specs/noyau/routine-de-l-equipage.md`, `specs/noyau/ordres-a-l-equipage.md`, `specs/noyau/paroles-de-l-equipage.md`
+- Source des règles : aucune ; affichage, aucune valeur du monde
+
+## 1. Objet
+
+Dans la vue du bord, les équipiers marchent d'une pièce à l'autre, prennent place au poste, à table ou à leur couchette selon leur activité, s'évitent, parlent dans des bulles et reçoivent les ordres du joueur. Le client anime ; le monde décide de la pièce, de l'activité et des paroles.
+
+Exemple : la routine du mécanicien passe du repas au travail. Le message `aboard` le donne en chemin du carré vers la propulsion. Dans le client, il se lève de table, contourne le joueur dans la coursive et ouvre la porte. Il s'installe ensuite au pupitre de la salle de propulsion.
+
+## 2. Ce que le prototype fait, et ce qui change
+
+| Prototype (`tools/deck/crew.gd`) | Ici |
+| --- | --- |
+| tour fixe écrit dans le script | pièce et activité reçues du monde |
+| places en coordonnées écrites à la main | places tirées du mobilier de `client/data/bord.json` selon l'activité |
+| seul le joueur est évité | tout le monde s'évite, avec une priorité de passage |
+| bloqué 1,5 s, il traverse l'autre | il se décale, cède le passage ou recalcule son chemin ; jamais de traversée |
+| chemin en escalier sur une grille de 10 cm | chemin lissé en lignes droites |
+| destination inaccessible tenue pour atteinte | nouvel essai, puis arrêt au point atteignable le plus proche |
+| portes ouvertes pour le joueur seul | portes ouvertes pour toute personne qui s'en approche |
+| trois phrases en dur | clés reçues du monde, traduites (A12) |
+
+## 3. Comportement
+
+### 3.1 Message `aboard`
+
+Chaque entrée de `crew` porte :
+- `handle` : le numéro d'équipier ;
+- `name` ;
+- `activity` : la clé d'activité de la routine, ou celle de l'ordre ;
+- soit `room`, soit `walking: {from, to}`.
+
+Le message porte aussi `speech` (`paroles-de-l-equipage.md`, 3.4). Le schéma `schemas/protocol/aboard` est mis à jour.
+
+### 3.2 Vitesse affichée
+
+Avec k = 24, un trajet de 30 m dure 21 s de monde, soit moins d'une seconde réelle. Le client ne le montre pas à cette vitesse. Il anime la marche à une vitesse d'affichage lue dans `client/data/bord.json` (1,8 m/s, celle du prototype). La position affichée peut donc être en retard sur la pièce du monde, sans effet : le monde ne connaît que la pièce. Une nouvelle destination reçue en chemin repart de la position affichée.
+
+### 3.3 Places selon l'activité
+
+`client/data/bord.json` reçoit une table `places`, qui associe une activité à un genre de mobilier. Exemple : `watch` au poste, `meal` et `leisure` à un siège de table, `work` au pupitre de la pièce, `sleep` à une couchette, derrière son rideau.
+
+Deux personnes ne prennent pas la même place : la suivante libre est prise ; à défaut, une place libre au sol de la pièce. Une activité absente de la table, ou une pièce sans mobilier de ce genre, donne le centre de la pièce, décalé.
+
+### 3.4 Chemin
+
+Le chemin est calculé sur la grille de marche du prototype, toutes portes ouvertes. Il est ensuite lissé : un point intermédiaire est retiré quand la ligne droite entre ses voisins ne touche aucun obstacle.
+
+Si la destination est inaccessible, le client recalcule une fois par seconde pendant 5 s. Puis il arrête la personne au point atteignable le plus proche, et écrit une ligne dans la sortie de diagnostic.
+
+### 3.5 Évitement
+
+Toute personne debout est un obstacle pour les autres. Personne ne passe à moins de 0,5 m d'une autre.
+
+Quand le pas suivant est bloqué, celui qui n'a pas la priorité se décale perpendiculairement à sa marche, jusqu'à 0,6 m, ou attend. La priorité va, dans l'ordre : au joueur ; à celui qui marche vers une porte ; à celui qui marche ; à celui qui est arrêté. À égalité, le plus petit numéro d'équipier passe.
+
+Bloqué plus de 3 s, il recalcule son chemin en tenant l'autre pour un obstacle. Aucune personne ne traverse une autre.
+
+### 3.6 Portes
+
+Une porte s'ouvre quand une personne, joueur ou équipier, est à moins de la distance d'ouverture du prototype, et se referme quand plus personne n'y est.
+
+### 3.7 Ordres
+
+À moins de 1,6 m d'un équipier éveillé, dans la même pièce, la touche F ouvre le menu des ordres. La distance est un réglage d'affichage ; le monde, lui, ne demande que la même pièce. Les choix se font aux touches 1 à 5 :
+
+1. Travailler à un poste : une seconde liste propose les pièces du plan ;
+2. Prendre la veille ;
+3. Pause ;
+4. Me suivre, remplacé par Libérer quand l'équipier vous suit.
+
+Le client envoie `crew.order.give` v1. Un refus est traduit sur une ligne. L'acceptation n'affiche rien d'autre que la parole `order_ack` reçue du monde.
+
+### 3.8 Bulles
+
+Chaque parole de `speech` s'affiche dans une bulle au-dessus de son locuteur. Durée : max(2,8 s, 0,055 s par caractère), comme dans le prototype. `nod` est un geste sans bulle. Toutes ces valeurs sont dans `client/data/bord.json`.
+
+### 3.9 Agent
+
+`client order --member <n> --kind <work|watch|pause|follow|release> [--room <pièce>]` soumet `crew.order.give` v1 et écrit le résultat sur une ligne.
+
+## 4. Invariants
+
+- **MQ-I1.** La pièce dessinée d'un équipier arrêté est celle du dernier `aboard` ; en chemin, sa destination est celle du dernier `aboard`.
+- **MQ-I2.** Deux personnes affichées ne se superposent jamais à moins de 0,5 m pendant plus d'une image.
+- **MQ-I3.** Le client n'écrit dans le monde que `character.room.move` et `crew.order.give`.
+- **MQ-I4.** Aucune phrase, activité, genre ni pièce littéraux dans les scripts du bord.
+
+## 5. Critères d'acceptation
+
+| Id | Exigence | Test (une phrase) | Nature |
+| --- | --- | --- | --- |
+| MQ-T01 | 3.1 | Sur le monde de départ avancé d'une heure, chaque `aboard` est conforme à son schéma et porte `handle`, `activity` et `room` ou `walking` pour chaque équipier. | exemple |
+| MQ-T02 | 3.3 | Test Godot : deux équipiers à l'activité de repas prennent deux sièges distincts de la table. | exemple |
+| MQ-T03 | 3.4 | Test Godot : le chemin lissé entre deux pièces d'un plan de test a moins de points que celui de la grille, et aucun de ses segments ne touche un obstacle. | propriété |
+| MQ-T04 | 3.5, MQ-I2 | Test Godot : deux équipiers qui se croisent dans une coursive de test arrivent tous deux à destination sans jamais être à moins de 0,5 m. | propriété |
+| MQ-T05 | 3.4 | Test Godot : une destination inaccessible laisse l'équipier arrêté au point atteignable le plus proche après 5 s. | négatif |
+| MQ-T06 | 3.6 | Test Godot : une porte s'ouvre devant un équipier seul. | exemple |
+| MQ-T07 | 3.7, 3.9 | `client order` d'un `work` vers une pièce voisine écrit un résultat accepté ; vers un équipier endormi, le refus `crew.asleep`. | exemple |
+| MQ-T08 | 3.8 | Test Godot : une parole reçue s'affiche, traduite, au-dessus de son locuteur. | exemple |
+| MQ-T09 | MQ-I4 | Les scripts de `client/deck` ne contiennent aucune clé d'activité, de genre, de pièce ni de phrase littérale. | propriété |
+
+## 6. Choix techniques (tranchés par Claude, signalés)
+
+- **Vitesse affichée distincte de celle du monde** : à k = 24, la vitesse du monde est illisible à l'écran. Le retard d'affichage est sans conséquence, car le monde ne connaît que la pièce. Le ralentissement du temps local relèvera des bulles (phase 4).
+- Grille et lissage plutôt qu'un maillage de navigation : c'est la grille du prototype, déjà éprouvée, et le lissage suffit à supprimer l'escalier.
+- Priorité au joueur : il ne doit jamais être bloqué par l'équipage.
+
+## 7. Questions ouvertes
+
+Aucune.
+
+## 8. Sources
+
+Composant d'affichage, sans source.

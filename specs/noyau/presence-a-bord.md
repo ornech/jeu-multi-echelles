@@ -2,6 +2,7 @@
 
 - Statut : validée par JF le 2026-12-04 (questions fermées : un personnage en chemin finit son trajet ; Q1 reportée à l’affectation selon le métier)
 - Code : fait le 2026-12-04 ; précisions tirées du code en 3.1, 3.7 et section 5
+- Modifiée par : `specs/noyau/routine-de-l-equipage.md` (2026-12-05, proposée : un équipier PNJ est, dès l'état zéro, dans la pièce de sa routine ; la pièce de départ de 3.2 et PA-T01 ne valent plus que pour un personnage contrôlé par un compte ; `room_of` d'un équipier en routine est déduit)
 - Date : 2026-12-04
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur », reprise du radar de bord)
 - Décisions servies : `docs/decisions/2026-12-04-presence-a-bord.md` (PB1 à PB4, proposée) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1, proposée)

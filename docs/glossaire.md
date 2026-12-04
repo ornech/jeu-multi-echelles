@@ -967,3 +967,25 @@ Statut : provisoire, introduits avec `specs/noyau/radar-de-bord.md`.
 | poste d'attente du vaisseau (station où il est à quai ou en attente, envoyée au pilote) | `berth` |
 | hors de portée (station autour d'un autre corps central : trajet non calculé) | `OutOfReach` |
 | inversion des réacteurs (à la bascule, la poussée change de sens sans que le vaisseau se retourne, `2026-12-04-inversion-des-reacteurs.md`) | `reversal` |
+
+## Vie de l'équipage
+
+Statut : provisoire, introduits avec `specs/noyau/routine-de-l-equipage.md`, `specs/noyau/ordres-a-l-equipage.md`, `specs/noyau/paroles-de-l-equipage.md` et `specs/noyau/marche-de-l-equipage.md`.
+
+| Français | Anglais |
+| --- | --- |
+| routine (journée type d'un équipier PNJ, ordre permanent déduit sans fait) | `routine` |
+| journée type (suite des segments d'une journée, en données) | `day plan` |
+| segment (part de la journée type : activité, durée, lieu) | `day segment` |
+| activité (veille, repas, travail, temps libre, sommeil) | `activity` |
+| veille (tenue de la passerelle par un veilleur) | `watch` |
+| veilleur (équipier qui tient la passerelle à son tour) | `watchkeeper` |
+| relève (passage de la veille d'un veilleur à l'autre) | `handover` |
+| heure de bord (heure qui cale la routine d'un vaisseau) | `ship time` |
+| lieu de travail (pièces du métier, en données) | `workplace` |
+| ordre à un équipier (travailler à un poste, prendre la veille, pause, me suivre) | `crew order` |
+| retour à la routine (équipier qui rejoint la pièce de sa routine après un ordre) | `rejoining` |
+| numéro d'équipier (rang dans l'équipage trié par identifiant ; sans identifiant d'entité) | `crew handle` |
+| parole (clé de phrase dite par un personnage, traduite par le client) | `utterance` |
+| étiquette (règles de qui parle à qui, quand, et comment il l'adresse) | `etiquette` |
+| place (mobilier où se tient une personne dans la vue du bord, selon son activité) | `spot` |

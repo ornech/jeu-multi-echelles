@@ -1,7 +1,7 @@
 # Composant : le bord du vaisseau dans le client, vu de dessus comme `tools/deck`
 
 - Statut : validée par JF le 2026-12-04
-- Modifiée par : `specs/noyau/vue-pilote.md` (2026-12-04 : E au poste ouvre la vue pilote, pare-brise et trois MFD, à la place des onglets de 3.5 ; BV-T08 remplacé par VP-T07 ; une barre de chargement précède la vue du bord)
+- Modifiée par : `specs/noyau/marche-de-l-equipage.md` (2026-12-05, proposée : champs de `crew` et `speech`, marche et places des équipiers, ordres) ; `specs/noyau/vue-pilote.md` (2026-12-04 : E au poste ouvre la vue pilote, pare-brise et trois MFD, à la place des onglets de 3.5 ; BV-T08 remplacé par VP-T07 ; une barre de chargement précède la vue du bord)
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2) ; `docs/decisions/2026-11-29-vue-de-dessus.md` (acceptée : VD2, 2D en couches) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 : radar vu depuis la passerelle)
