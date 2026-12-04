@@ -41,6 +41,15 @@ func configured() -> bool:
 	return not agent.is_empty() and not key.is_empty() and not trust.is_empty()
 
 
+## The arguments of the agent in following mode (specs/noyau/radar-mfd.md, section 3.1).
+func radar_arguments() -> PackedStringArray:
+	var arguments := PackedStringArray(["--key", key, "radar"])
+	if not server.is_empty():
+		arguments.append_array(["--server", server])
+	arguments.append_array(["--trust", trust])
+	return arguments
+
+
 ## The answer to `view`: a view, or a refusal with its reason and parameters. Never a partial
 ## answer: a launch that gives no line, or several, is a failure.
 func request(view: String) -> Dictionary:

@@ -63,6 +63,9 @@ enum Command {
         #[arg(long)]
         logbook: Option<u64>,
     },
+    /// Writes each radar image the server sends as one JSON line, until the session ends (the
+    /// Godot client's radar agent).
+    Radar(#[command(flatten)] Link),
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
         /// View name: position, logbook or vessel.
@@ -190,28 +193,10 @@ async fn agent(key: &Path, link: &Link, view: &str, logbook: Option<u64>) -> Exi
     if view != "position" && view != "logbook" && view != "vessel" {
         return refusal("client.feed_configure", &[]);
     }
-    let signing = match key::load(key) {
-        Ok(signing) => signing,
-        Err(e) => return refusal(e.message_id(), &[]),
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
     };
-    let cert = match std::fs::read(&link.trust) {
-        Ok(cert) => cert,
-        Err(_) => {
-            return refusal(
-                "client.certificate_unreadable",
-                &[("path", link.trust.display().to_string())],
-            );
-        }
-    };
-    let mut session =
-        match Session::connect(&link.server, CertificateDer::from(cert), signing).await {
-            Ok(session) => session,
-            Err(ClientError::Connection(detail)) => {
-                return refusal("client.connection_failed", &[("detail", detail)]);
-            }
-            Err(ClientError::Refused(reason)) => return server_refusal(&reason),
-            Err(ClientError::Unexpected) => return refusal("client.unexpected_reply", &[]),
-        };
     let answer = match view {
         "position" => session.position().await,
         "vessel" => session.vessel().await,
@@ -224,6 +209,58 @@ async fn agent(key: &Path, link: &Link, view: &str, logbook: Option<u64>) -> Exi
         }
         Err(ClientError::Refused(reason)) => server_refusal(&reason),
         Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+/// The radar agent (`specs/noyau/radar-mfd.md`, section 3.1): one line per image, each flushed
+/// at once, until the server ends the session.
+async fn radar_agent(key: &Path, link: &Link) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    loop {
+        match session.next_radar().await {
+            Ok(Some(image)) => {
+                if line(&image) != ExitCode::SUCCESS {
+                    return ExitCode::FAILURE;
+                }
+                if std::io::Write::flush(&mut std::io::stdout()).is_err() {
+                    return ExitCode::FAILURE;
+                }
+            }
+            Ok(None) => return ExitCode::SUCCESS,
+            Err(ClientError::Connection(detail)) => {
+                return refusal("client.connection_failed", &[("detail", detail)]);
+            }
+            Err(ClientError::Refused(reason)) => return server_refusal(&reason),
+            Err(ClientError::Unexpected) => return refusal("client.unexpected_reply", &[]),
+        }
+    }
+}
+
+/// The session of an agent, or the exit code of the refusal line it printed.
+async fn agent_session(key: &Path, link: &Link) -> Result<Session, ExitCode> {
+    let signing = match key::load(key) {
+        Ok(signing) => signing,
+        Err(e) => return Err(refusal(e.message_id(), &[])),
+    };
+    let cert = match std::fs::read(&link.trust) {
+        Ok(cert) => cert,
+        Err(_) => {
+            return Err(refusal(
+                "client.certificate_unreadable",
+                &[("path", link.trust.display().to_string())],
+            ));
+        }
+    };
+    match Session::connect(&link.server, CertificateDer::from(cert), signing).await {
+        Ok(session) => Ok(session),
+        Err(ClientError::Connection(detail)) => {
+            Err(refusal("client.connection_failed", &[("detail", detail)]))
+        }
+        Err(ClientError::Refused(reason)) => Err(server_refusal(&reason)),
+        Err(ClientError::Unexpected) => Err(refusal("client.unexpected_reply", &[])),
     }
 }
 
@@ -277,5 +314,6 @@ async fn main() -> ExitCode {
             link,
             logbook,
         } => agent(&cli.key, &link, &view, logbook).await,
+        Command::Radar(link) => radar_agent(&cli.key, &link).await,
     }
 }

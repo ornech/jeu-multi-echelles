@@ -1,6 +1,7 @@
 # Composant : radar MFD du client Godot, alimenté par un agent permanent
 
 - Statut : validée par JF le 2026-12-04
+- Code : fait le 2026-12-04 ; mesure en 3.5
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), reprise du `/goal` de JF du 2026-12-03
 - Décisions servies : `docs/decisions/2026-12-04-radar-mfd.md` (RM1 à RM4, proposée) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB6, RB7, proposée)
@@ -67,6 +68,8 @@ Les plots de deux images successives se reconnaissent par leur immatriculation.
 ### 3.5 Coût
 
 Le calcul d'une image affichée (positions interpolées, plots à l'échelle, choix des 20 étiquettes) se fait en moins de 16 ms pour 1 500 plots, mesure rapportée par le test (RF-T08). Le dessin ne refait pas ce calcul.
+
+Mesure du 2026-12-04 (RF-T08, Godot sans affichage) : 4,9 ms pour 1 500 plots à l'échelle.
 
 ## 4. Invariants
 

@@ -13,6 +13,8 @@ const PositionPanel := preload("res://panels/position_panel.gd")
 const VesselPanel := preload("res://panels/vessel_panel.gd")
 const VesselPlan := preload("res://panels/vessel_plan.gd")
 const AddedPanel := preload("res://tests/added_panel.gd")
+const RadarPanel := preload("res://panels/radar_panel.gd")
+const RadarFeed := preload("res://scripts/radar_feed.gd")
 
 const TESTS := [
 	"test_default_launch", "test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
@@ -22,6 +24,8 @@ const TESTS := [
 	"test_plan_from_view", "test_walls", "test_no_writes", "test_same_model",
 	"test_projection", "test_camera", "test_deck_sprites", "test_asset_provenance",
 	"test_first_increment",
+	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
+	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -81,7 +85,7 @@ fi
 	main.connection_fields["trust"].text = "/t"
 	main.connect_button.pressed.emit()
 	await process_frame
-	expect(main.list.item_count == 3, "a successful connection shows the view list")
+	expect(main.list.item_count == Main.VIEWS.size(), "a successful connection shows the view list")
 	expect(main.host.panel != null and main.host.panel.get_script() == PositionPanel,
 		"a successful connection opens the position panel")
 	expect(_shown(main.host) == ["Vous êtes à Base."],
@@ -374,7 +378,7 @@ esac
 	main.arguments = PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	expect(_items(main.list) == ["Position", "Journal de bord", "Fiche du vaisseau"],
+	expect(_items(main.list) == ["Position", "Journal de bord", "Fiche du vaisseau", "Radar"],
 			"the list shows %s" % [_items(main.list)])
 	main.list.item_selected.emit(0)
 	expect(main.host.refusal.is_empty() and main.host.panel != null
@@ -455,7 +459,7 @@ fi
 	main.arguments = PackedStringArray(["--agent", agent, "--key", "/a", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	expect(Array(_items(main.list)) == ["Position", "Journal de bord", "Fiche du vaisseau"],
+	expect(Array(_items(main.list)) == ["Position", "Journal de bord", "Fiche du vaisseau", "Radar"],
 		"one connection offers the normal view list")
 	main.list.item_selected.emit(2)
 	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
@@ -1047,3 +1051,193 @@ func _strings(value: Variant, found: Array) -> void:
 		found.append(value)
 	else:
 		found.append(str(int(value)))
+
+
+# Radar MFD (specs/noyau/radar-mfd.md, section 5). No class is named: the class key is read
+# from the catalogue.
+
+## The first class key of the catalogue.
+func _class_key() -> String:
+	var keys := Array(Texts.new().translation.get_message_list()).filter(
+			func(id: String) -> bool: return id.begins_with("vessel_class.") and id.count(".") == 1)
+	keys.sort()
+	return keys[0]
+
+
+func _radar_message(tick: int, blips: Array) -> Dictionary:
+	return {"type": "radar", "tick": tick, "state": "on", "blips": blips}
+
+
+func _blip(dx: float, dy: float, registration: String) -> Dictionary:
+	return {"dx_m": dx, "dy_m": dy, "vessel_class": _class_key(), "registration": registration}
+
+
+func _radar_panel() -> RadarPanel:
+	var panel: RadarPanel = PanelRegistry.PANELS["radar"].instantiate()
+	panel.texts = Texts.new()
+	return panel
+
+
+## Waits until `done` holds, for at most two seconds.
+func _until(done: Callable) -> void:
+	var start := Time.get_ticks_msec()
+	while not done.call() and Time.get_ticks_msec() - start < 2000:
+		await process_frame
+
+
+# RF-T03
+func test_radar_feed() -> bool:
+	var first := JSON.stringify(_radar_message(1, [_blip(1000, 0, "A")]))
+	var second := JSON.stringify(_radar_message(2, [_blip(2000, 0, "A")]))
+	var agent := _stub("radar", "#!/bin/sh\nprintf '%s\\n'\nprintf 'zz not json\\n'\nprintf '%s\\n'\n"
+			% [first, second])
+	var radar_feed := RadarFeed.new()
+	root.add_child(radar_feed)
+	var ticks := []
+	var ended := [false]
+	radar_feed.image.connect(func(message: Dictionary) -> void: ticks.append(message.tick))
+	radar_feed.ended.connect(func() -> void: ended[0] = true)
+	expect(radar_feed.start(agent, PackedStringArray()), "the agent does not start")
+	await _until(func() -> bool: return ended[0])
+	expect(ended[0], "the end of the agent is not seen")
+	expect(ticks == [1.0, 2.0], "the images received are %s" % [ticks])
+	expect(radar_feed.skipped == 1, "skipped: %d" % radar_feed.skipped)
+	radar_feed.free()
+
+	var main := Main.new()
+	main.arguments = PackedStringArray(["--agent", agent, "--key", "/k", "--trust", "/t"])
+	root.add_child(main)
+	await process_frame
+	expect(_items(main.list).size() == 4
+			and _items(main.list)[3] == main.texts.text("client.view.radar"),
+			"the list shows %s" % [_items(main.list)])
+	main.list.item_selected.emit(3)
+	await _until(func() -> bool: return main.host.radar != null and main.host.radar.state == "ended")
+	expect(main.host.radar != null and main.host.radar.state == "ended", "the radar did not end")
+	expect(main.host.radar != null
+			and main.host.radar.status.text == main.texts.text("client.radar.feed_ended"),
+			"the end is not shown")
+	main.free()
+
+	main = Main.new()
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await process_frame
+	main.list.item_selected.emit(3)
+	expect(main.host.refusal == "client.feed_configure" and main.host.radar == null,
+			"an incomplete launch shows %s" % [main.host.refusal])
+	main.free()
+	return true
+
+
+# RF-T04
+func test_radar_scales() -> bool:
+	var panel := _radar_panel()
+	var blips := []
+	for i in range(1, 31):
+		# 25 within 1 000 km, every 30 km; 5 beyond, every 100 km from 1 100 km.
+		var distance := i * 30_000.0 if i <= 25 else 1_100_000.0 + (i - 26) * 100_000.0
+		blips.append(_blip(distance * 0.6, -distance * 0.8, "R%02d" % (31 - i)))
+	panel.set_scale_index(panel.scales.find(1000.0))
+	expect(panel.receive(_radar_message(1, blips), 0), "the image is refused")
+	var shown := panel.frame(0)
+	expect(shown.size() == 25, "%d blips within 1 000 km" % shown.size())
+	var labels := shown.filter(func(item: Dictionary) -> bool: return not item.label.is_empty())
+	expect(labels.size() == 20, "%d labels" % labels.size())
+	expect(labels == shown.slice(0, 20), "the labels are not on the nearest")
+	var name := panel.texts.text(_class_key())
+	expect(labels[0].label == panel.texts.text("client.radar.label",
+			{"class": name, "registration": "R30"}), "the label is %s" % labels[0].label)
+	panel.set_scale_index(panel.scale_index + 1)
+	expect(panel.frame(0).size() == 30, "the next scale shows %d" % panel.frame(0).size())
+	expect(panel.texts.missing.is_empty(), "missing: %s" % [panel.texts.missing])
+	panel.free()
+	return true
+
+
+# RF-T05
+func test_radar_states() -> bool:
+	for state: String in ["off", "unavailable"]:
+		var panel := _radar_panel()
+		panel.receive(_radar_message(1, [_blip(10, 10, "A")]), 0)
+		var message := _radar_message(2, [])
+		message.state = state
+		expect(panel.receive(message, 1000), "%s is refused" % state)
+		expect(panel.frame(1000).is_empty(), "%s shows blips" % state)
+		expect(panel.status.text == panel.texts.text("client.radar." + state),
+				"%s shows %s" % [state, panel.status.text])
+		var wrong := _radar_message(3, [_blip(10, 10, "A")])
+		wrong.state = state
+		expect(not panel.receive(wrong, 2000), "%s with blips is taken" % state)
+		panel.free()
+	return true
+
+
+# RF-T06
+func test_radar_vectors() -> bool:
+	var panel := _radar_panel()
+	panel.receive(_radar_message(1, [_blip(1000, 2000, "A")]), 0)
+	expect(panel.frame(0)[0].vector.is_empty(), "a first blip has a vector")
+	panel.receive(_radar_message(2, [_blip(1100, 1950, "A"), _blip(5000, 0, "B")]), 1000)
+	var by_name := {}
+	for blip: Dictionary in panel.blips:
+		by_name[blip.registration] = blip.vector
+	expect(by_name["A"] == [100.0, -50.0], "the vector of A is %s" % [by_name["A"]])
+	expect(by_name["B"].is_empty(), "a new blip has a vector")
+	panel.free()
+	return true
+
+
+# RF-T07
+func test_radar_interpolation() -> bool:
+	var panel := _radar_panel()
+	panel.receive(_radar_message(1, [_blip(0, 0, "A")]), 0)
+	expect(panel.at(panel.blips[0], 0) == [0.0, 0.0], "a first image moves")
+	var before := panel.at(panel.blips[0], 1000)
+	panel.receive(_radar_message(2, [_blip(1000, -2000, "A")]), 1000)
+	expect(panel.at(panel.blips[0], 1000) == before, "the arrival moves the blip")
+	expect(panel.at(panel.blips[0], 1500) == [500.0, -1000.0],
+			"halfway: %s" % [panel.at(panel.blips[0], 1500)])
+	# An image before the end of the move starts from where the blip is shown.
+	before = panel.at(panel.blips[0], 1250)
+	panel.receive(_radar_message(3, [_blip(3000, 0, "A")]), 1250)
+	expect(panel.at(panel.blips[0], 1250) == before, "an early image moves the blip")
+	expect(panel.at(panel.blips[0], 1500) == [3000.0, 0.0], "the move lasts the measured period")
+	panel.free()
+	return true
+
+
+# RF-T08
+func test_radar_cost() -> bool:
+	var panel := _radar_panel()
+	var blips := []
+	for i in 1500:
+		blips.append(_blip(i * 5000.0, -i * 3000.0, "C%04d" % i))
+	panel.receive(_radar_message(1, blips), 0)
+	for blip: Dictionary in blips:
+		blip.dx_m += 100.0
+	panel.receive(_radar_message(2, blips), 1000)
+	var start := Time.get_ticks_usec()
+	var shown := panel.frame(1500)
+	var spent := Time.get_ticks_usec() - start
+	print("RF-T08: %d blips shown of 1500 in %.2f ms" % [shown.size(), spent / 1000.0])
+	expect(spent < 16_000, "a frame takes %d µs" % spent)
+	panel.free()
+	return true
+
+
+# RF-T09
+func test_radar_texts() -> bool:
+	var texts := Texts.new()
+	var source := FileAccess.get_file_as_string("res://panels/radar_panel.gd")
+	var ids := RegEx.create_from_string("\"(client\\.[a-z_.]+)\"").search_all(source) \
+			.map(func(found: RegExMatch) -> String: return found.get_string(1))
+	expect(ids.size() >= 8, "the panel uses %s" % [ids])
+	for id: String in ids + ["client.view.radar"]:
+		expect(not String(texts.translation.get_message(id)).is_empty(), "untranslated: " + id)
+	expect(not source.contains("vessel_class."), "the panel names a class key")
+	for id in texts.translation.get_message_list():
+		if String(id).begins_with("vessel_class.") and String(id).count(".") == 1:
+			var label := String(texts.translation.get_message(id))
+			expect(not source.contains('"%s"' % label), "the panel names " + label)
+	return true

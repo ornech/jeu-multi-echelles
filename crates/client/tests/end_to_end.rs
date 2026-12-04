@@ -530,3 +530,92 @@ async fn rd_t06_a_radar_image_reaches_the_session_without_taking_an_answer() {
         Some(protocol::message::ServerMessage::Radar { tick: 1, .. })
     ));
 }
+
+fn radar_command(key: &Path, addr: &str, trust: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_client"));
+    command
+        .arg("--key")
+        .arg(key)
+        .arg("radar")
+        .arg("--server")
+        .arg(addr)
+        .arg("--trust")
+        .arg(trust);
+    command
+}
+
+/// RF-T01 (`specs/noyau/radar-mfd.md`, RF-I5): the radar agent writes one `radar` line per tick
+/// the server reaches, in order, and nothing else. The clock moves one tick at a time until two
+/// lines have come: the first ticks may pass before the agent's session is open.
+#[tokio::test]
+async fn rf_t01_the_radar_agent_writes_one_line_per_image() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let layout = world::Layout::under(&root);
+    let time = WorldTime::from(world::read_time(&layout).unwrap());
+    let kernel = world::load("r1", &layout).unwrap();
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(0)));
+    let run = start_with_clock(Box::new(WithGabrielAccount(kernel)), time, clock.clone()).await;
+    let dir = agent_dir("radar");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let mut child = radar_command(&key, &run.addr, &trust)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (lines, received) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for line in std::io::BufRead::lines(std::io::BufReader::new(stdout)) {
+            let Ok(line) = line else { break };
+            if lines.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let mut read = Vec::new();
+    for tick in 1..=200 {
+        clock.0.store(
+            tick * server::advance::period_ms(time),
+            std::sync::atomic::Ordering::SeqCst,
+        );
+        assert!(run.server.advance_step().unwrap().caught_up);
+        // The server runs on this runtime: wait without blocking it.
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        read.extend(received.try_iter());
+        if read.len() >= 2 {
+            break;
+        }
+    }
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!(read.len(), 2, "{read:?}");
+    let ticks: Vec<u64> = read
+        .iter()
+        .map(|line| {
+            let value: serde_json::Value = serde_json::from_str(line).unwrap();
+            assert_eq!(value["type"], "radar", "{line}");
+            value["tick"].as_u64().unwrap()
+        })
+        .collect();
+    assert_eq!(ticks[1], ticks[0] + 1, "{ticks:?}");
+}
+
+/// RF-T02: with an unreadable key, the radar agent writes the local refusal and exits non zero.
+#[tokio::test]
+async fn rf_t02_an_unreadable_key_stops_the_radar_agent() {
+    let run = start().await;
+    let dir = agent_dir("radar-key");
+    let key = dir.join("absent.key");
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output =
+        tokio::task::spawn_blocking(move || radar_command(&key, &addr, &trust).output().unwrap())
+            .await
+            .unwrap();
+    assert_ne!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(line["type"], "refusal");
+    assert_eq!(line["reason"], "client.key.io");
+}

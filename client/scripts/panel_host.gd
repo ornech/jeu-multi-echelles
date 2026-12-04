@@ -6,6 +6,7 @@ extends Control
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const Texts := preload("res://scripts/texts.gd")
 const ViewPanel := preload("res://scripts/view_panel.gd")
+const RadarPanel := preload("res://panels/radar_panel.gd")
 
 const UNREADABLE := "panel.error.unreadable"
 const UNKNOWN_VIEW := "panel.error.unknown_view"
@@ -16,6 +17,8 @@ var texts: Texts
 var registry: Dictionary = PanelRegistry.PANELS.duplicate()
 ## The panel shown, or null.
 var panel: ViewPanel
+## The radar panel shown, or null: it is fed by the radar agent, not by a view.
+var radar: RadarPanel
 ## The identifier of the refusal shown, or empty.
 var refusal := ""
 
@@ -41,7 +44,12 @@ func show_view(view: Dictionary) -> void:
 			or not registry.has(name):
 		_refuse(UNKNOWN_VIEW)
 		return
-	var candidate: ViewPanel = registry[name].instantiate()
+	var instance: Node = registry[name].instantiate()
+	if not instance is ViewPanel:
+		instance.free()
+		_refuse(UNKNOWN_VIEW)
+		return
+	var candidate: ViewPanel = instance
 	if not candidate.conforms(view):
 		candidate.free()
 		_refuse(INVALID_VIEW)
@@ -50,6 +58,15 @@ func show_view(view: Dictionary) -> void:
 	panel = candidate
 	_fill(panel)
 	panel.display(view, texts)
+
+
+## Replaces what the area shows with the radar panel, waiting for its first image.
+func show_radar() -> RadarPanel:
+	clear()
+	radar = registry["radar"].instantiate()
+	radar.texts = texts
+	_fill(radar)
+	return radar
 
 
 ## Replaces what the area shows with the message of the refusal `id`, its parameters in
@@ -78,6 +95,7 @@ func _fill(child: Control) -> void:
 
 func clear() -> void:
 	panel = null
+	radar = null
 	refusal = ""
 	for child in get_children():
 		remove_child(child)

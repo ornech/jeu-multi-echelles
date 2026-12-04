@@ -171,6 +171,31 @@ impl Session {
         self.exchange(&message, counter).await
     }
 
+    /// The next radar image (`specs/noyau/radar-mfd.md`, section 3.1): one kept aside first, else
+    /// the next one the server sends. `None` once the server has closed the session; any other
+    /// message is unexpected, since no request is pending.
+    pub async fn next_radar(&mut self) -> Result<Option<ServerMessage>, ClientError> {
+        if let Some(image) = self.radar.take() {
+            return Ok(Some(image));
+        }
+        loop {
+            match self.socket.next().await {
+                Some(Ok(Message::Text(t))) => {
+                    let message: ServerMessage =
+                        serde_json::from_str(t.as_str()).map_err(|_| ClientError::Unexpected)?;
+                    return match message {
+                        ServerMessage::Radar { .. } => Ok(Some(message)),
+                        _ => Err(ClientError::Unexpected),
+                    };
+                }
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
+                Some(Ok(Message::Close(_))) | None => return Ok(None),
+                Some(Ok(_)) => return Err(ClientError::Unexpected),
+                Some(Err(e)) => return Err(connection(e)),
+            }
+        }
+    }
+
     /// The last radar image received, if any.
     pub fn last_radar(&self) -> Option<&ServerMessage> {
         self.radar.as_ref()

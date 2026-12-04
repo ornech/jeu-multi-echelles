@@ -5,20 +5,23 @@ const Feed := preload("res://scripts/feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
+const RadarFeed := preload("res://scripts/radar_feed.gd")
 
 const LIST_WIDTH := 240
 ## The views the agent can fetch, and the catalogue key of each entry.
-const VIEWS := ["position", "logbook", "vessel"]
+const VIEWS := ["position", "logbook", "vessel", "radar"]
 const LABELS := {
 	"position": "client.view.position",
 	"logbook": "client.view.logbook",
 	"vessel": "client.view.vessel",
+	"radar": "client.view.radar",
 }
 
 ## Optional folder of example views, set explicitly by tests.
 var examples := ""
 var texts := Texts.new()
 var feed := Feed.new()
+var radar_feed := RadarFeed.new()
 var list := ItemList.new()
 var sidebar := VBoxContainer.new()
 var host := PanelHost.new()
@@ -34,6 +37,9 @@ var arguments := PackedStringArray()
 func _ready() -> void:
 	get_window().title = texts.text("window.title")
 	add_child(layout)
+	add_child(radar_feed)
+	radar_feed.image.connect(_radar_image)
+	radar_feed.ended.connect(_radar_ended)
 	layout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	list.custom_minimum_size.x = LIST_WIDTH
 	layout.add_child(sidebar)
@@ -253,8 +259,33 @@ func _show_example(index: int) -> void:
 
 
 func _show_view(index: int) -> void:
+	if VIEWS[index] == "radar":
+		_show_radar()
+		return
+	radar_feed.stop()
 	var answer := feed.request(VIEWS[index])
 	if answer.get("type") == "view":
 		host.show_view(answer)
 	else:
 		host.refuse(answer.get("reason"), answer.get("params", {}))
+
+
+## Shows the radar panel and starts the agent in following mode if none runs
+## (specs/noyau/radar-mfd.md, section 3.2).
+func _show_radar() -> void:
+	if not feed.configured():
+		host.refuse(Feed.CONFIGURE)
+		return
+	host.show_radar()
+	if not radar_feed.running() and not radar_feed.start(feed.agent, feed.radar_arguments()):
+		host.radar.end()
+
+
+func _radar_image(message: Dictionary) -> void:
+	if host.radar != null:
+		host.radar.receive(message, Time.get_ticks_msec())
+
+
+func _radar_ended() -> void:
+	if host.radar != null:
+		host.radar.end()

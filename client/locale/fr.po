@@ -198,6 +198,33 @@ msgstr "Modules"
 msgid "client.view.vessel"
 msgstr "Fiche du vaisseau"
 
+msgid "client.view.radar"
+msgstr "Radar"
+
+msgid "client.radar.off"
+msgstr "Radar éteint : le vaisseau est amarré."
+
+msgid "client.radar.unavailable"
+msgstr "Radar hors de vue : il se consulte depuis la passerelle."
+
+msgid "client.radar.feed_ended"
+msgstr "Le flux du radar s'est arrêté."
+
+msgid "client.radar.zoom_out"
+msgstr "Voir plus loin"
+
+msgid "client.radar.zoom_in"
+msgstr "Voir plus près"
+
+msgid "client.radar.scale"
+msgstr "Échelle : {km} km"
+
+msgid "client.radar.ring"
+msgstr "{km} km"
+
+msgid "client.radar.label"
+msgstr "{class} · {registration}"
+
 msgid "vessel_class.belt_shuttle"
 msgstr "Navette de ceinture"
 

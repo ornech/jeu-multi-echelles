@@ -1,0 +1,223 @@
+extends Control
+## RadarPanel: the radar screen (specs/noyau/radar-mfd.md, sections 3.3 and 3.4). The vessel of
+## the character at the centre, distance rings, the blips within the scale with their motion
+## vector, and the labels of the nearest. Positions are kept as pairs of floats (64 bits): a
+## two-dimensional vector holds 32 bits only, too coarse at 100 000 km.
+
+const Texts := preload("res://scripts/texts.gd")
+const SETTINGS := "res://data/radar.json"
+## The period assumed before a second image gives one, in ms.
+const FIRST_PERIOD_MS := 1000
+const MARGIN := 24.0
+const BLIP_RADIUS := 3.0
+const COLOR_RING := Color("#2f5d50")
+const COLOR_BLIP := Color("#8ff0c8")
+const COLOR_VECTOR := Color("#4fb08a")
+const COLOR_OWN := Color("#f0e08f")
+const COLOR_TEXT := Color("#b7e0cf")
+
+var texts: Texts
+## Scales offered, in km, and the one shown.
+var scales: Array = []
+var scale_index := 0
+var labelled := 0
+## `on`, `off`, `unavailable`, `ended`, or empty before the first image.
+var state := ""
+## The blips of the last image: registration, class key, start and end of the move, and the
+## vector (an empty array when none).
+var blips: Array[Dictionary] = []
+## Where each registration was in the last image, in metres.
+var last_image := {}
+var arrived_ms := -1
+var duration_ms := FIRST_PERIOD_MS
+var status := Label.new()
+var zoom_out := Button.new()
+var zoom_in := Button.new()
+
+
+func _init() -> void:
+	clip_contents = true
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
+	scales = settings["scales_km"]
+	scale_index = scales.find(settings["start_km"])
+	labelled = int(settings["labelled"])
+	var bar := HBoxContainer.new()
+	add_child(bar)
+	bar.add_child(zoom_out)
+	bar.add_child(zoom_in)
+	bar.add_child(status)
+	zoom_out.pressed.connect(func() -> void: set_scale_index(scale_index + 1))
+	zoom_in.pressed.connect(func() -> void: set_scale_index(scale_index - 1))
+
+
+func _ready() -> void:
+	zoom_out.text = texts.text("client.radar.zoom_out")
+	zoom_in.text = texts.text("client.radar.zoom_in")
+	_show_status()
+
+
+func set_scale_index(index: int) -> void:
+	scale_index = clampi(index, 0, scales.size() - 1)
+	_show_status()
+	queue_redraw()
+
+
+func scale_m() -> float:
+	return float(scales[scale_index]) * 1000.0
+
+
+## Takes a radar message received at `now_ms`; one that does not conform is skipped.
+func receive(message: Dictionary, now_ms: int) -> bool:
+	if not conforms(message):
+		return false
+	state = message["state"]
+	if state != "on":
+		blips.clear()
+		last_image.clear()
+		arrived_ms = -1
+		_show_status()
+		queue_redraw()
+		return true
+	var shown := {}
+	for blip: Dictionary in blips:
+		if not blip.registration.is_empty():
+			shown[blip.registration] = at(blip, now_ms)
+	var image := {}
+	var next: Array[Dictionary] = []
+	for raw: Dictionary in message["blips"]:
+		var to := [float(raw["dx_m"]), float(raw["dy_m"])]
+		var registration: String = raw["registration"]
+		var vector := []
+		if not registration.is_empty() and last_image.has(registration) \
+				and not image.has(registration):
+			vector = [to[0] - last_image[registration][0], to[1] - last_image[registration][1]]
+		var from: Array = shown.get(registration, to) if not registration.is_empty() else to
+		next.append({
+			"registration": registration,
+			"vessel_class": raw["vessel_class"],
+			"from": from,
+			"to": to,
+			"vector": vector,
+		})
+		if not registration.is_empty() and not image.has(registration):
+			image[registration] = to
+	duration_ms = maxi(now_ms - arrived_ms, 1) if arrived_ms >= 0 else FIRST_PERIOD_MS
+	arrived_ms = now_ms
+	blips = next
+	last_image = image
+	_show_status()
+	queue_redraw()
+	return true
+
+
+## The agent has ended: nothing more will come.
+func end() -> void:
+	state = "ended"
+	blips.clear()
+	_show_status()
+	queue_redraw()
+
+
+## Where `blip` is shown at `now_ms`, in metres: on the straight line from its start to its end.
+func at(blip: Dictionary, now_ms: int) -> Array:
+	var t := clampf(float(now_ms - arrived_ms) / float(duration_ms), 0.0, 1.0)
+	return [
+		blip.from[0] + (blip.to[0] - blip.from[0]) * t,
+		blip.from[1] + (blip.to[1] - blip.from[1]) * t,
+	]
+
+
+## What a frame shows at `now_ms`: the blips within the scale, nearest first, with their shown
+## position, vector and, for the nearest, their label.
+func frame(now_ms: int) -> Array[Dictionary]:
+	var limit := scale_m()
+	var seen: Array[Dictionary] = []
+	for blip: Dictionary in blips:
+		var p := at(blip, now_ms)
+		var distance := sqrt(p[0] * p[0] + p[1] * p[1])
+		if distance <= limit:
+			seen.append({"at": p, "distance": distance, "blip": blip})
+	seen.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
+	var named := 0
+	for item: Dictionary in seen:
+		var blip: Dictionary = item.blip
+		item["vector"] = blip.vector
+		item["label"] = ""
+		if named < labelled and not blip.registration.is_empty():
+			item["label"] = texts.text("client.radar.label", {
+				"class": texts.text(blip.vessel_class),
+				"registration": blip.registration,
+			})
+			named += 1
+	return seen
+
+
+func _process(_delta: float) -> void:
+	if state == "on":
+		queue_redraw()
+
+
+func _draw() -> void:
+	var centre := size / 2.0
+	var radius := maxf(minf(size.x, size.y) / 2.0 - MARGIN, 1.0)
+	var font := get_theme_default_font()
+	for fraction: float in [0.25, 0.5, 1.0]:
+		draw_arc(centre, radius * fraction, 0.0, TAU, 96, COLOR_RING, 1.0)
+		draw_string(font, centre + Vector2(4.0, -radius * fraction - 2.0),
+				texts.text("client.radar.ring", {"km": _km(scales[scale_index] * fraction)}),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_RING)
+	draw_colored_polygon(PackedVector2Array([centre + Vector2(0, -7), centre + Vector2(5, 5),
+			centre + Vector2(-5, 5)]), COLOR_OWN)
+	if state != "on":
+		return
+	var per_metre := radius / scale_m()
+	for item: Dictionary in frame(Time.get_ticks_msec()):
+		var point := centre + Vector2(item.at[0], -item.at[1]) * per_metre
+		if not item.vector.is_empty():
+			draw_line(point, point + Vector2(item.vector[0], -item.vector[1]) * per_metre,
+					COLOR_VECTOR, 1.0)
+		draw_circle(point, BLIP_RADIUS, COLOR_BLIP)
+		if not item.label.is_empty():
+			draw_string(font, point + Vector2(6.0, -4.0), item.label,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_TEXT)
+
+
+func _show_status() -> void:
+	if texts == null:
+		return
+	match state:
+		"off":
+			status.text = texts.text("client.radar.off")
+		"unavailable":
+			status.text = texts.text("client.radar.unavailable")
+		"ended":
+			status.text = texts.text("client.radar.feed_ended")
+		_:
+			status.text = texts.text("client.radar.scale", {"km": _km(scales[scale_index])})
+
+
+func _km(value: float) -> String:
+	return String.num_int64(int(round(value)))
+
+
+## Whether `message` is a radar message as `schemas/protocol/radar.schema.json` describes it.
+static func conforms(message: Dictionary) -> bool:
+	if message.size() != 4 or not message.has_all(["type", "tick", "state", "blips"]):
+		return false
+	if message["type"] != "radar" or not message["state"] in ["on", "off", "unavailable"]:
+		return false
+	var tick: Variant = message["tick"]
+	if not (tick is int or tick is float) or tick < 0 or tick != floorf(tick):
+		return false
+	if not message["blips"] is Array or (message["state"] != "on" and not message["blips"].is_empty()):
+		return false
+	for blip: Variant in message["blips"]:
+		if not blip is Dictionary or blip.size() != 4 \
+				or not blip.has_all(["dx_m", "dy_m", "vessel_class", "registration"]):
+			return false
+		for field: String in ["dx_m", "dy_m"]:
+			if not (blip[field] is int or blip[field] is float):
+				return false
+		if not blip["vessel_class"] is String or not blip["registration"] is String:
+			return false
+	return true
