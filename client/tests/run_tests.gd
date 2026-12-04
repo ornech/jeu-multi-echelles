@@ -33,7 +33,7 @@ const TESTS := [
 	"test_aboard_texts", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
-	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page",
+	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_pilot_surfaces",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -1724,5 +1724,29 @@ func test_plan_page() -> bool:
 	expect(screen.t("plan.out_of_reach") in screen.drawn, "out of reach is not shown")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
+	return true
+
+
+# VP (3.5): a body the catalogue of the map names shows its real map when the file is there, a
+# plain colour otherwise; a body it does not name shows a generic surface.
+func test_pilot_surfaces() -> bool:
+	var windshield := Windshield.new(JSON.parse_string(FileAccess.get_file_as_string(
+			"res://data/pilote.json")))
+	expect(not windshield.surfaces.is_empty(), "no catalogue of surfaces")
+	var named := 0
+	for body: Dictionary in _sky_message().bodies:
+		var key: String = body.body
+		var entry: Dictionary = windshield.surfaces.bodies.get(key.trim_prefix("body."), {})
+		var surface := windshield.surface_of(key)
+		if entry.is_empty():
+			expect(surface != null, "%s has no generic surface" % key)
+			continue
+		named += 1
+		var file := ProjectSettings.globalize_path("res://../tools/system_map").path_join(
+				windshield.surfaces.directory).path_join(entry.file).simplify_path()
+		expect((surface != null) == FileAccess.file_exists(file), "%s: surface %s, file %s" % [
+				key, surface != null, FileAccess.file_exists(file)])
+	expect(named > 0, "no body of the sky has a real map")
+	windshield.free()
 	return true
 

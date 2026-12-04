@@ -98,7 +98,7 @@ Schémas : `sky.schema.json` et `pilot.schema.json`, à ajouter dans `schemas/pr
 **Pare-brise.** C'est une scène 3D de Godot, vue par une caméra placée au vaisseau, dans le plan commun ; le haut de l'image est la normale du plan. Elle contient :
 
 - un ciel étoilé, dessin de fond sans valeur du monde ;
-- une sphère pour chaque astre du même astre central que le vaisseau. Sa couleur est réglée par `client/data/pilote.json` ; un astre absent du fichier reçoit une couleur neutre.
+- une sphère pour chaque astre du même astre central que le vaisseau. Sa surface suit `specs/noyau/carte-textures.md` (modification du 2026-12-04, demande de JF : « les planètes n'ont pas de textures ») : la carte réelle quand le catalogue de la carte (`tools/system_map/textures.json`) en nomme une, une surface générique de la famille réglée par `client/data/pilote.json` sinon ; si le fichier nommé manque, une couleur unie, réglée par le même fichier (couleur neutre pour un astre absent). Orientation fixe, pôles vers la normale du plan : simplification provisoire `unknown_orientation`, remplacée par la rotation des astres.
 
 L'échelle de la scène est réduite : chaque astre est placé dans sa direction, à une distance bornée, et son rayon est réduit dans la même proportion. Sa taille apparente est donc exacte.
 

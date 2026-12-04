@@ -10,11 +10,16 @@ var viewport := SubViewport.new()
 var camera := Camera3D.new()
 ## Body label key to its sphere.
 var spheres: Dictionary = {}
+## The surfaces of the map (tools/system_map/textures.json), or empty without the file.
+var surfaces: Dictionary = {}
 var _world := Node3D.new()
 
 
 func _init(display: Dictionary) -> void:
 	settings = display
+	var catalogue := _root().path_join(str(settings.get("textures", "")))
+	if FileAccess.file_exists(catalogue):
+		surfaces = JSON.parse_string(FileAccess.get_file_as_string(catalogue))
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	viewport.own_world_3d = true
@@ -75,7 +80,39 @@ func _sphere(key: String) -> MeshInstance3D:
 	mesh.rings = 48
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(settings.colours.get(key, settings.neutral))
+	var surface := surface_of(key)
+	if surface != null:
+		material.albedo_texture = surface
+		material.albedo_color = Color.WHITE
 	mesh.material = material
 	sphere.mesh = mesh
 	_world.add_child(sphere)
 	return sphere
+
+
+## The surface of a body (specs/noyau/vue-pilote.md, 3.5, after specs/noyau/carte-textures.md):
+## its real map when the catalogue of the map names one and the file is there; a generic surface
+## of the family set in `pilote.json` when the catalogue names none; null, for a plain colour,
+## when the named file is missing. The catalogue names a body by its identifier, the label key
+## without its "body." prefix.
+func surface_of(key: String) -> Texture2D:
+	if surfaces.is_empty():
+		return null
+	var folder := _root().path_join(str(settings.textures).get_base_dir())
+	var entry: Dictionary = surfaces.bodies.get(key.trim_prefix("body."), {})
+	var path := ""
+	if not entry.is_empty():
+		path = folder.path_join(surfaces.directory).path_join(entry.file)
+	else:
+		var generic: Dictionary = surfaces.generic
+		var variant := absi(key.hash()) % int(generic.variants)
+		path = folder.path_join(generic.directory).path_join(
+				"%s_%d.png" % [settings.generic_family, variant])
+	var image := Image.load_from_file(path.simplify_path()) if FileAccess.file_exists(
+			path.simplify_path()) else null
+	return ImageTexture.create_from_image(image) if image != null else null
+
+
+## The folder of the repository, above the client.
+static func _root() -> String:
+	return ProjectSettings.globalize_path("res://..").simplify_path()
