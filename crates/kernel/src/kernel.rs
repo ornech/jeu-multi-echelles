@@ -24,6 +24,7 @@ use crate::population::{Population, PopulationError};
 use crate::presence::RoomOf;
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal, VesselView};
+use crate::radar::{RadarImage, Seen};
 use crate::rescue::{Rescue, RescueError};
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
@@ -744,7 +745,8 @@ impl Kernel {
                     .check_definition(&payload)
                     .map_err(DefinitionError::Rescue)?;
             }
-            FactPayload::PresenceConventionDefined { ref reason, .. } => {
+            FactPayload::PresenceConventionDefined { ref reason, .. }
+            | FactPayload::RadarConventionDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
                 }
@@ -911,6 +913,47 @@ impl Kernel {
         state.presence.room_of(character, &state.catalog, |vessel| {
             state.cargo.class_of(vessel)
         })
+    }
+
+    /// Query: the image of the onboard radar for `character` at `time_ms`
+    /// (specs/noyau/radar-de-bord.md, section 3.2). It writes nothing.
+    pub fn radar(&self, character: EntityId, time_ms: i64) -> RadarImage {
+        let state = self.log.state();
+        let RoomOf::InRoom { vessel, room } = self.room_of(character) else {
+            return RadarImage::Unavailable;
+        };
+        let class = |vessel| {
+            state
+                .cargo
+                .class_of(vessel)
+                .and_then(|class| state.catalog.vessel_class(class))
+        };
+        let viewing =
+            class(vessel).is_some_and(|class| {
+                class.plan.pieces.iter().any(|p| {
+                    p.piece == room && Some(p.kind.as_str()) == state.radar.viewing_genre()
+                })
+            });
+        if !viewing {
+            return RadarImage::Unavailable;
+        }
+        if !state.flight.is_underway(vessel) {
+            return RadarImage::Off;
+        }
+        let around = state.around_flight();
+        let Ok(from) = state.flight.position(vessel, time_ms, &around) else {
+            return RadarImage::Unavailable;
+        };
+        let others = state.flight.underway().filter_map(|other| {
+            Some(Seen {
+                vessel: other,
+                at: state.flight.position(other, time_ms, &around).ok()?,
+                vessel_class: &class(other)?.designation,
+            })
+        });
+        RadarImage::On {
+            blips: state.radar.image(vessel, from, others),
+        }
     }
 
     /// Robot serving the logbook whose original is in `vessel`, deduced from
@@ -1286,6 +1329,7 @@ impl Kernel {
             | FactPayload::CharacterInitialAffiliationAssigned { .. }
             | FactPayload::VesselCrewMemberAssigned { .. }
             | FactPayload::PresenceConventionDefined { .. }
+            | FactPayload::RadarConventionDefined { .. }
             | FactPayload::CharacterWalkStarted { .. }
             | FactPayload::CharacterRoomReached { .. }
             | FactPayload::VesselModuleDefined { .. }

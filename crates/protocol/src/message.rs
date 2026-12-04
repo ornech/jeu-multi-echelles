@@ -390,6 +390,33 @@ pub enum ServerMessage {
         request: Option<u64>,
         reason: String,
     },
+    /// The image of the onboard radar at a tick, sent without request
+    /// (specs/noyau/radar-de-bord.md, section 3.3). No entity identifier.
+    #[serde(rename = "radar")]
+    Radar {
+        tick: u64,
+        state: RadarState,
+        blips: Vec<RadarBlip>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RadarState {
+    On,
+    Off,
+    Unavailable,
+}
+
+/// A vessel seen: its position from the vessel of the character, in metres, the label key of
+/// its class and its registration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RadarBlip {
+    pub dx_m: i64,
+    pub dy_m: i64,
+    pub vessel_class: String,
+    pub registration: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

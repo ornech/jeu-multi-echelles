@@ -270,6 +270,21 @@ create table monde."convention_de_presence" (
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
+create table monde."convention_de_radar" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "genre_de_consultation" text not null check (length("genre_de_consultation") > 0),
+  "portee" bigint not null check ("portee" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("portee" > 0)
+);
+
 create table monde."convention_de_vol" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),

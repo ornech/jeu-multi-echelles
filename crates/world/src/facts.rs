@@ -16,6 +16,7 @@ use crate::flight;
 use crate::market;
 use crate::population;
 use crate::presence;
+use crate::radar;
 use crate::rescue;
 use crate::retention;
 use crate::sources::{Sources, Table};
@@ -791,6 +792,7 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     // must name once.
     let presence = presence::convention(src, &reason, &facts)?;
     facts.extend(presence);
+    facts.extend(radar::convention(src, &reason)?);
     facts.extend(market::ledger_reasons(src, &reason)?);
     facts.extend(market::goods(src, &reason)?);
     // After the ledger reasons, one of which opens the accounts.

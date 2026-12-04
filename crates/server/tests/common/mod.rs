@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod crews;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -293,6 +295,11 @@ impl WorldPort for Probe {
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         self.note("logbook_held_by");
         self.kernel.lock().unwrap().logbook_held_by(character)
+    }
+
+    fn radar(&self, character: EntityId, time_ms: i64) -> kernel::RadarImage {
+        self.note("radar");
+        self.kernel.lock().unwrap().radar(character, time_ms)
     }
 }
 

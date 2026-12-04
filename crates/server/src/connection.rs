@@ -10,8 +10,11 @@ use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use protocol::message::{AuthBody, Frame, Hello, ServerMessage, Signed, reason};
+use protocol::message::{
+    AuthBody, Frame, Hello, RadarBlip, RadarState, ServerMessage, Signed, reason,
+};
 use protocol::signing::{device_key, encode_device_key, verify};
+use tokio::sync::watch;
 
 use crate::clock::Clock;
 use crate::enrollment::Enrollments;
@@ -34,6 +37,9 @@ pub struct Server {
     challenge_ttl_ms: u64,
     // `None`: the S1 server, which hands verified messages to its caller.
     world: Option<World>,
+    /// The last tick the advance task reached once caught up: what the sessions send their
+    /// radar image at (specs/noyau/radar-de-bord.md, section 3.3).
+    ticks: watch::Sender<u64>,
 }
 
 impl Server {
@@ -57,6 +63,7 @@ impl Server {
             entropy: Mutex::new(entropy),
             challenge_ttl_ms,
             world: None,
+            ticks: watch::Sender::new(0),
         })
     }
 
@@ -78,6 +85,7 @@ impl Server {
                 time,
                 reached: AtomicU64::new(0),
             }),
+            ticks: watch::Sender::new(0),
         })
     }
 
@@ -95,6 +103,15 @@ impl Server {
 
     pub(crate) fn clock(&self) -> &Arc<dyn Clock> {
         &self.clock
+    }
+
+    /// The ticks reached once caught up; a session reads only the last one.
+    pub fn subscribe_ticks(&self) -> watch::Receiver<u64> {
+        self.ticks.subscribe()
+    }
+
+    pub(crate) fn reached_tick(&self, tick: u64) {
+        self.ticks.send_replace(tick);
     }
 
     /// The conversion of server time into world time, for a server over a world.
@@ -185,6 +202,36 @@ impl Connection {
                 verified: None,
             },
         }
+    }
+
+    /// The radar image of the character of an open session at `tick`, computed under the world
+    /// lock; nothing for a session not open or a server without a world.
+    pub fn radar(&self, tick: u64) -> Option<ServerMessage> {
+        let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
+            return None;
+        };
+        let port = world.port.lock().expect("world lock");
+        let character = port.controlled_character(&open.account)?;
+        let time_ms = tick
+            .checked_mul(world.time.region_tick_ms)
+            .and_then(|ms| i64::try_from(ms).ok())?;
+        let (state, blips) = match port.radar(character, time_ms) {
+            kernel::RadarImage::Unavailable => (RadarState::Unavailable, Vec::new()),
+            kernel::RadarImage::Off => (RadarState::Off, Vec::new()),
+            kernel::RadarImage::On { blips } => (
+                RadarState::On,
+                blips
+                    .into_iter()
+                    .map(|b| RadarBlip {
+                        dx_m: b.dx_m,
+                        dy_m: b.dy_m,
+                        vessel_class: b.vessel_class,
+                        registration: b.registration,
+                    })
+                    .collect(),
+            ),
+        };
+        Some(ServerMessage::Radar { tick, state, blips })
     }
 
     fn on_hello(&mut self, text: &str) -> Reply {

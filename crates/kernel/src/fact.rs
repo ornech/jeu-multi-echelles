@@ -324,6 +324,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "character.initial_affiliation.assigned",
     "vessel.crew.member.assigned",
     "presence.convention.defined",
+    "radar.convention.defined",
     "character.walk.started",
     "character.room.reached",
     "region.checkpointed",
@@ -832,6 +833,14 @@ pub enum FactPayload {
         crew_only_genres: Vec<String>,
         reason: String,
     },
+    /// `radar.convention.defined` v1: the room genre the onboard radar is seen from and its
+    /// range (specs/noyau/radar-de-bord.md, section 3.1).
+    RadarConventionDefined {
+        viewing_genre: String,
+        /// Metres.
+        range_m: u64,
+        reason: String,
+    },
     /// `character.walk.started` v1: a character leaves a room of its vessel for another, and
     /// reaches it at `arrival_tick`.
     CharacterWalkStarted {
@@ -1260,6 +1269,12 @@ enum FactPayloadByType {
         crew_only_genres: Vec<String>,
         reason: String,
     },
+    #[serde(rename = "radar.convention.defined")]
+    RadarConventionDefined {
+        viewing_genre: String,
+        range_m: u64,
+        reason: String,
+    },
     #[serde(rename = "character.walk.started")]
     CharacterWalkStarted {
         character: EntityId,
@@ -1459,6 +1474,7 @@ impl FactPayload {
             }
             FactPayload::VesselCrewMemberAssigned { .. } => "vessel.crew.member.assigned",
             FactPayload::PresenceConventionDefined { .. } => "presence.convention.defined",
+            FactPayload::RadarConventionDefined { .. } => "radar.convention.defined",
             FactPayload::CharacterWalkStarted { .. } => "character.walk.started",
             FactPayload::CharacterRoomReached { .. } => "character.room.reached",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
@@ -1545,7 +1561,8 @@ impl FactPayload {
             | FactPayload::PopulationConventionDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
             | FactPayload::RescueResponseDefined { reason, .. }
-            | FactPayload::PresenceConventionDefined { reason, .. } => Some(reason),
+            | FactPayload::PresenceConventionDefined { reason, .. }
+            | FactPayload::RadarConventionDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1595,6 +1612,7 @@ impl FactPayload {
                 | FactPayload::DistressNatureDefined { .. }
                 | FactPayload::RescueResponseDefined { .. }
                 | FactPayload::PresenceConventionDefined { .. }
+                | FactPayload::RadarConventionDefined { .. }
         )
     }
 

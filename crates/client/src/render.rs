@@ -89,6 +89,11 @@ fn entry(catalog: &Catalog, e: &Entry) -> Rendered {
 /// `missing` (the caller treats that as an error), never silently displayed.
 pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
     match message {
+        // Drawn by the radar of the client, never written as text: nothing to render.
+        ServerMessage::Radar { .. } => Rendered {
+            text: String::new(),
+            missing: Vec::new(),
+        },
         ServerMessage::Refusal { reason, .. } => with(
             catalog,
             "refusal",

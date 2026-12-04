@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/radar.convention.defined.v1.schema.json",
+  "title": "radar.convention.defined",
+  "description": "The room genre the onboard radar is seen from and its range (specs/noyau/radar-de-bord.md, section 3.1).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "viewing_genre",
+    "range_m",
+    "reason"
+  ],
+  "properties": {
+    "viewing_genre": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Genre of the room the radar is seen from."
+    },
+    "range_m": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Range of the radar, in metres."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

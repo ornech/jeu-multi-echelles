@@ -49,6 +49,8 @@ pub struct Session {
     id: String,
     counter: u64,
     request: u64,
+    /// The last radar image the server sent without request (specs/noyau/radar-de-bord.md).
+    radar: Option<ServerMessage>,
 }
 
 fn connection<E: fmt::Display>(e: E) -> ClientError {
@@ -79,6 +81,7 @@ impl Session {
             id: String::new(),
             counter: 0,
             request: 0,
+            radar: None,
         };
         let versions = vec![1];
         let formats = vec!["json".to_owned()];
@@ -129,6 +132,11 @@ impl Session {
                     let message: ServerMessage =
                         serde_json::from_str(t.as_str()).map_err(|_| ClientError::Unexpected)?;
                     return match message {
+                        // Sent at each tick, never an answer: kept aside.
+                        ServerMessage::Radar { .. } => {
+                            self.radar = Some(message);
+                            continue;
+                        }
                         // Before the session is open, a refusal is the end of the attempt.
                         ServerMessage::Refusal {
                             request: None,
@@ -161,6 +169,11 @@ impl Session {
         self.counter += 1;
         let counter = self.counter;
         self.exchange(&message, counter).await
+    }
+
+    /// The last radar image received, if any.
+    pub fn last_radar(&self) -> Option<&ServerMessage> {
+        self.radar.as_ref()
     }
 
     fn next_request(&mut self) -> u64 {

@@ -95,6 +95,13 @@ CONVENTION_DE_PRÉSENCE	statut			normal_attribute	False
 CONVENTION_DE_PRÉSENCE	source			normal_attribute	False					
 CONVENTION_DE_PRÉSENCE	provisoire			normal_attribute	False					
 CONVENTION_DE_PRÉSENCE	remplacé par			normal_attribute	False					
+CONVENTION_DE_RADAR	id convention de radar	!		primary_key	True					
+CONVENTION_DE_RADAR	genre de consultation			normal_attribute	False					
+CONVENTION_DE_RADAR	portée			normal_attribute	False					
+CONVENTION_DE_RADAR	statut			normal_attribute	False					
+CONVENTION_DE_RADAR	source			normal_attribute	False					
+CONVENTION_DE_RADAR	provisoire			normal_attribute	False					
+CONVENTION_DE_RADAR	remplacé par			normal_attribute	False					
 CONVENTION_DE_VOL	id convention de vol	!		primary_key	True					
 CONVENTION_DE_VOL	unité			normal_attribute	False					
 CONVENTION_DE_VOL	motif initial			normal_attribute	False					

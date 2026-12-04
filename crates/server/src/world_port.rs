@@ -6,7 +6,7 @@
 
 use kernel::{
     EntityId, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PositionView,
-    QueryRefusal, VesselView,
+    QueryRefusal, RadarImage, VesselView,
 };
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
@@ -38,6 +38,11 @@ pub trait WorldPort: Send {
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal>;
     /// The logbook the character holds the rights of: the default of an intent without logbook.
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId>;
+    /// The image of the onboard radar of the character (`specs/noyau/radar-de-bord.md`). A world
+    /// without radar shows none.
+    fn radar(&self, _character: EntityId, _time_ms: i64) -> RadarImage {
+        RadarImage::Unavailable
+    }
 }
 
 /// Server time to world time: one region tick lasts `region_tick_ms` of server clock, and world
@@ -123,5 +128,9 @@ impl WorldPort for Kernel {
 
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         Kernel::logbook_held_by(self, character)
+    }
+
+    fn radar(&self, character: EntityId, time_ms: i64) -> RadarImage {
+        Kernel::radar(self, character, time_ms)
     }
 }

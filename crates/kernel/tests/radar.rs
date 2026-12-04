@@ -1,0 +1,244 @@
+//! The onboard radar (`specs/noyau/radar-de-bord.md`): RD-T01 to RD-T05, on the world of the
+//! flight tests. Genres come from the test plan, never named here; the range is the test's own.
+
+mod common;
+mod flight_support;
+mod market_support;
+
+use flight_support::*;
+use kernel::{
+    Blip, DeckDoor, DeckPlan, EntityId, FactPayload, Intent, IntentBody, Kernel, RadarImage,
+};
+
+/// Vessels of the test: the watcher and a neighbour leave B1 for two stations, a far one leaves
+/// R1, one stays moored at B1.
+const WATCHER: u64 = 11;
+const NEIGHBOUR: u64 = 12;
+const FAR: u64 = 13;
+const MOORED: u64 = 14;
+const CREW: EntityId = EntityId(7_001);
+/// A tenth of an hour of flight, in ms.
+const AT_MS: i64 = 360_000;
+/// 10 000 km: the vessels leaving B1 together are within; R1 is farther than 26 000 km from B1.
+const RANGE_M: u64 = 10_000_000;
+
+/// The test plan with a door between its two rooms.
+fn plan() -> DeckPlan {
+    let mut plan = common::plan();
+    let [a, b] = [&plan.pieces[0].piece, &plan.pieces[1].piece];
+    plan.doors.push(DeckDoor {
+        between: [a.clone(), b.clone()],
+        rect: [4, 1, 1, 2],
+    });
+    plan
+}
+
+/// The genre of the first room of the plan, and of the second.
+fn genres() -> [String; 2] {
+    let plan = plan();
+    [plan.pieces[0].kind.clone(), plan.pieces[1].kind.clone()]
+}
+
+fn rooms() -> [String; 2] {
+    let plan = plan();
+    [plan.pieces[0].piece.clone(), plan.pieces[1].piece.clone()]
+}
+
+/// Registers `vessel` at `station`, with the plan of the test.
+fn register_with_plan(kernel: &mut Kernel, vessel: u64, station: i64) {
+    let mut facts = class_facts(vessel, &[DRIVE, HOLD], None);
+    if let FactPayload::VesselClassDefined { plan: p, .. } = &mut facts[0] {
+        *p = plan();
+    }
+    facts.extend(registration(vessel, station, &[DRIVE, HOLD]));
+    accept(kernel, facts);
+}
+
+/// The world: the crew member of the watcher starts in a room of `starting` genre; the radar is
+/// seen from rooms of `viewing` genre, up to `range` metres. `depart` makes the watcher leave.
+fn world_with(starting: &str, viewing: &str, range: u64, depart: bool) -> Kernel {
+    let mut kernel = world_of(SETUP);
+    for (vessel, station) in [(WATCHER, B1), (NEIGHBOUR, B1), (FAR, R1), (MOORED, B1)] {
+        register_with_plan(&mut kernel, vessel, station);
+    }
+    accept(
+        &mut kernel,
+        vec![
+            FactPayload::CharacterCreationCompleted {
+                character: CREW,
+                name: "crew".to_string(),
+                place: EntityId(100 * WATCHER + 99),
+                reason: common::reason(),
+            },
+            FactPayload::VesselCrewMemberAssigned {
+                vessel: EntityId(WATCHER),
+                character: CREW,
+                role: None,
+                reason: common::reason(),
+            },
+            FactPayload::PresenceConventionDefined {
+                starting_genre: starting.to_string(),
+                walking_speed: 1_000,
+                crew_only_genres: Vec::new(),
+                reason: common::reason(),
+            },
+            FactPayload::RadarConventionDefined {
+                viewing_genre: viewing.to_string(),
+                range_m: range,
+                reason: common::reason(),
+            },
+        ],
+    );
+    let leaving: &[(u64, i64)] = if depart {
+        &[(WATCHER, P1), (NEIGHBOUR, R1), (FAR, P1)]
+    } else {
+        &[(NEIGHBOUR, R1), (FAR, P1)]
+    };
+    for &(vessel, to) in leaving {
+        fill(&mut kernel, 0, vessel, TANK).expect("filled");
+        program(&mut kernel, 0, vessel, to, LIMIT).expect("programmed");
+    }
+    kernel
+}
+
+fn world() -> Kernel {
+    let [viewing, _] = genres();
+    world_with(&viewing, &viewing, RANGE_M, true)
+}
+
+/// The position of `other` from `vessel` at `AT_MS`.
+fn relative(kernel: &Kernel, vessel: u64, other: u64) -> (i64, i64) {
+    let a = kernel
+        .vessel_position(EntityId(vessel), AT_MS)
+        .expect("a position");
+    let b = kernel
+        .vessel_position(EntityId(other), AT_MS)
+        .expect("a position");
+    (b.x_m - a.x_m, b.y_m - a.y_m)
+}
+
+fn blips(image: RadarImage) -> Vec<Blip> {
+    match image {
+        RadarImage::On { blips } => blips,
+        other => panic!("the radar is on: {other:?}"),
+    }
+}
+
+/// The label key `class_facts` gives the class of `vessel`.
+fn designation(vessel: u64) -> String {
+    format!("vessel.{vessel}")
+}
+
+/// RD-T01 (RD-I1): the neighbour is seen with its place, class and registration; the far vessel,
+/// the moored one and the watcher itself are not.
+#[test]
+fn rd_t01_a_vessel_in_range_is_seen() {
+    let kernel = world();
+    let (dx_m, dy_m) = relative(&kernel, WATCHER, NEIGHBOUR);
+    let (fx, fy) = relative(&kernel, WATCHER, FAR);
+    let far = (i128::from(fx).pow(2) + i128::from(fy).pow(2)).isqrt();
+    assert!(far > i128::from(RANGE_M), "the far vessel is out of range");
+    assert_eq!(
+        blips(kernel.radar(CREW, AT_MS)),
+        vec![Blip {
+            dx_m,
+            dy_m,
+            vessel_class: designation(NEIGHBOUR),
+            registration: format!("PI-{NEIGHBOUR}"),
+        }]
+    );
+}
+
+/// RD-T02 (RD-I2): moored, the radar is off; in another room or on the way, unavailable.
+#[test]
+fn rd_t02_moored_off_elsewhere_unavailable() {
+    let [viewing, other] = genres();
+    let moored = world_with(&viewing, &viewing, RANGE_M, false);
+    assert_eq!(moored.radar(CREW, AT_MS), RadarImage::Off);
+    let elsewhere = world_with(&other, &viewing, RANGE_M, true);
+    assert_eq!(elsewhere.radar(CREW, AT_MS), RadarImage::Unavailable);
+    let mut walking = world();
+    let [_, to] = rooms();
+    walking
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "w-1".to_string(),
+                character: CREW,
+                session_character: CREW,
+                body: IntentBody::RoomMove { room: to },
+            },
+        )
+        .expect("a walk");
+    assert_eq!(walking.radar(CREW, AT_MS), RadarImage::Unavailable);
+    assert_eq!(
+        walking.radar(EntityId(9_999), AT_MS),
+        RadarImage::Unavailable
+    );
+}
+
+/// RD-T03: a vessel exactly at the range is seen, one metre farther it is not.
+#[test]
+fn rd_t03_the_range_is_inclusive() {
+    let [viewing, _] = genres();
+    let probe = world();
+    let (dx, dy) = relative(&probe, WATCHER, NEIGHBOUR);
+    let squared = u128::from(dx.unsigned_abs()).pow(2) + u128::from(dy.unsigned_abs()).pow(2);
+    let distance = u64::try_from(squared.isqrt()).expect("a distance");
+    // The smallest range whose square reaches the squared distance.
+    let exact = if u128::from(distance).pow(2) == squared {
+        distance
+    } else {
+        distance + 1
+    };
+    let at = world_with(&viewing, &viewing, exact, true);
+    assert_eq!(blips(at.radar(CREW, AT_MS)).len(), 1);
+    let short = world_with(&viewing, &viewing, exact - 1, true);
+    assert!(blips(short.radar(CREW, AT_MS)).is_empty());
+    let widest = world_with(&viewing, &viewing, u64::MAX, true);
+    let seen = blips(widest.radar(CREW, AT_MS));
+    assert_eq!(seen.len(), 2, "every vessel in flight but its own");
+    assert_eq!(
+        seen[0].registration,
+        format!("PI-{NEIGHBOUR}"),
+        "nearest first"
+    );
+}
+
+/// RD-T04 (RD-I4): the range and the viewing genre come from the data.
+#[test]
+fn rd_t04_range_and_viewing_genre_come_from_the_data() {
+    let [viewing, other] = genres();
+    let tiny = world_with(&viewing, &viewing, 1, true);
+    assert!(blips(tiny.radar(CREW, AT_MS)).is_empty());
+    let from_other = world_with(&other, &other, RANGE_M, true);
+    assert_eq!(blips(from_other.radar(CREW, AT_MS)).len(), 1);
+    let source = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/radar.rs"),
+    )
+    .expect("the component");
+    let code = source.split("#[cfg(test)]").next().expect("the code");
+    for genre in common::plan().pieces.iter().map(|p| &p.kind) {
+        assert!(!code.contains(&format!("\"{genre}\"")), "{genre}");
+    }
+}
+
+/// RD-T05 (RD-I3): images at several times write nothing and leave the live state as rebuilt.
+#[test]
+fn rd_t05_an_image_writes_nothing() {
+    let kernel = world();
+    let head = kernel.fact_log().head().to_hex();
+    let len = kernel.fact_log().len();
+    let first: Vec<RadarImage> = [AT_MS, 2 * AT_MS, 3 * AT_MS]
+        .iter()
+        .map(|&t| kernel.radar(CREW, t))
+        .collect();
+    let again: Vec<RadarImage> = [AT_MS, 2 * AT_MS, 3 * AT_MS]
+        .iter()
+        .map(|&t| kernel.radar(CREW, t))
+        .collect();
+    assert_eq!(first, again);
+    assert_eq!(kernel.fact_log().head().to_hex(), head);
+    assert_eq!(kernel.fact_log().len(), len);
+    kernel.check_live_state().expect("the same live state");
+}

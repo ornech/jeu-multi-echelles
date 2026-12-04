@@ -570,6 +570,9 @@ msgstr "population"
 msgid "fact_category.presence"
 msgstr "présence à bord"
 
+msgid "fact_category.radar"
+msgstr "radar de bord"
+
 msgid "fact_category.retention"
 msgstr "conservation des faits"
 
@@ -662,6 +665,9 @@ msgstr "convention de vol définie"
 
 msgid "fact.presence.convention.defined"
 msgstr "convention de présence définie"
+
+msgid "fact.radar.convention.defined"
+msgstr "convention de radar définie"
 
 msgid "fact.credit.convention.defined"
 msgstr "convention de crédit définie"

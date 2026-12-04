@@ -168,6 +168,10 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ("genre_reserve", &["statut", "source"]),
     ("vitesse_de_marche", &["vitesse", "statut", "source"]),
     (
+        "convention_de_radar",
+        &["genre_de_consultation", "portee", "statut", "source"],
+    ),
+    (
         "convention_de_vol",
         &[
             "unite",

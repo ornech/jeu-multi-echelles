@@ -1,6 +1,7 @@
 # Composant : radar de bord, perçu depuis la passerelle et envoyé au client
 
 - Statut : validée par JF le 2026-12-04
+- Code : fait le 2026-12-04 ; précisions tirées du code en 3.3 et 3.4
 - Date : 2026-12-04
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur », reprise du radar de bord)
 - Décisions servies : `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 à RB8, proposée) ; `docs/decisions/2026-12-03-perception-et-radar.md` (acceptée : PR3 plot identifié ou plot seul, PR4 observations envoyées et non conservées)
@@ -52,16 +53,20 @@ Après chaque pas de la tâche d'avance qui atteint un nouveau tick et rattrape 
 
 ```json
 {"type": "radar", "tick": 812, "state": "on",
- "plots": [{"dx_m": -3200000, "dy_m": 4100000, "vessel_class": "vessel_class.polo", "registration": "CM0012-03"}]}
+ "blips": [{"dx_m": -3200000, "dy_m": 4100000, "vessel_class": "vessel_class.polo", "registration": "CM0012-03"}]}
 ```
 
-`state` vaut `on`, `off` ou `unavailable` ; `plots` est vide hors de `on`. Pendant un rattrapage, seule l'image du dernier tick part : une image par réveil de la tâche, pas une par tick rattrapé. Une session non authentifiée ne reçoit rien. Le message porte des clés et des nombres, aucun texte (A12).
+`state` vaut `on`, `off` ou `unavailable` ; `blips` (les plots, terme du glossaire) est vide hors de `on`. Schéma : `schemas/protocol/radar.schema.json`. Pendant un rattrapage, seule l'image du dernier tick part : une image par réveil de la tâche, pas une par tick rattrapé. Une session non authentifiée ne reçoit rien. Le message porte des clés et des nombres, aucun texte (A12).
 
 L'image n'est ni écrite au FactLog ni gardée par le serveur (PR4).
+
+Le serveur publie le tick atteint sur un canal qui ne garde que la dernière valeur ; chaque session l'écoute à côté de ses trames entrantes. Côté client, une image reçue pendant l'attente d'une réponse est mise de côté (dernière image gardée), jamais prise pour la réponse.
 
 ### 3.4 Coût
 
 Une image coûte une position par vaisseau du monde ; le serveur en calcule une par session authentifiée et par tick. Le monde de départ compte 2 391 vaisseaux : le coût par tick est mesuré par un test (RD-T08). Le voisinage par région viendra quand la mesure le demandera (consigne de JF : proportionner au risque).
+
+Mesure du 2026-12-04 (RD-T08, release) : 1,1 ms par image pour un vaisseau parti de la Terre trois heures après le départ, avec 1 423 plots. Le temps de calcul est loin du seuil ; le volume envoyé (de l'ordre de 140 ko par image et par tick) est à surveiller.
 
 ## 4. Invariants
 

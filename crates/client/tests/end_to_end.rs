@@ -15,7 +15,7 @@ use po_catalog::Catalog;
 use protocol::signing::encode_device_key;
 use rustls::pki_types::CertificateDer;
 use serde_json::json;
-use server::clock::MonotonicClock;
+use server::clock::{Clock, MonotonicClock};
 use server::connection::Server;
 use server::enrollment::Enrollments;
 use server::entropy::SystemEntropy;
@@ -71,6 +71,7 @@ fn key(seed: u8) -> SigningKey {
 struct Running {
     addr: String,
     cert: CertificateDer<'static>,
+    server: Arc<Server>,
 }
 
 async fn start() -> Running {
@@ -82,6 +83,14 @@ async fn start() -> Running {
 }
 
 async fn start_with_world(world: Box<dyn WorldPort>, time: WorldTime) -> Running {
+    start_with_clock(world, time, Arc::new(MonotonicClock::new())).await
+}
+
+async fn start_with_clock(
+    world: Box<dyn WorldPort>,
+    time: WorldTime,
+    clock: Arc<dyn Clock>,
+) -> Running {
     let lines: String = [("compte-test", 1u8), (GABRIEL_ACCOUNT, 2)]
         .iter()
         .map(|(a, s)| {
@@ -93,7 +102,7 @@ async fn start_with_world(world: Box<dyn WorldPort>, time: WorldTime) -> Running
         .collect();
     let server = Server::with_world(
         Enrollments::parse(&lines, |_| true).unwrap(),
-        Arc::new(MonotonicClock::new()),
+        clock,
         Box::new(SystemEntropy),
         world,
         time,
@@ -109,11 +118,12 @@ async fn start_with_world(world: Box<dyn WorldPort>, time: WorldTime) -> Running
     tokio::spawn(server::net::serve(
         listener,
         TlsAcceptor::from(config),
-        server,
+        Arc::clone(&server),
     ));
     Running {
         addr,
         cert: cert.cert.der().clone(),
+        server,
     }
 }
 
@@ -474,4 +484,49 @@ async fn cx_t03_an_unreadable_key_is_a_local_refusal() {
     let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
     assert_eq!(line["type"], "refusal");
     assert_eq!(line["reason"], "client.key.io");
+}
+
+/// A clock the test sets: one region tick, then the server reaches it.
+struct TickClock(std::sync::atomic::AtomicU64);
+
+impl Clock for TickClock {
+    fn now_ms(&self) -> u64 {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+/// RD-T06 over the network (`specs/noyau/radar-de-bord.md`, section 3.3): once the server reaches
+/// a tick, the session receives a radar image without asking, and keeps it aside: the answers
+/// to its requests stay in order.
+#[tokio::test]
+async fn rd_t06_a_radar_image_reaches_the_session_without_taking_an_answer() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let layout = world::Layout::under(&root);
+    let time = WorldTime::from(world::read_time(&layout).unwrap());
+    let kernel = world::load("r1", &layout).unwrap();
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(0)));
+    let run = start_with_clock(Box::new(WithGabrielAccount(kernel)), time, clock.clone()).await;
+    let catalog = Catalog::french();
+    let mut alma = Session::connect(&run.addr, run.cert.clone(), key(1))
+        .await
+        .unwrap();
+    assert!(alma.last_radar().is_none());
+    clock.0.store(
+        server::advance::period_ms(time),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    assert!(run.server.advance_step().unwrap().caught_up);
+    // The image and the answer travel on the same socket: ask until the image has come.
+    for _ in 0..50 {
+        let place = alma.position().await.unwrap();
+        assert_eq!(text(&catalog, &place), "Vous êtes à Aube.");
+        if alma.last_radar().is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(matches!(
+        alma.last_radar(),
+        Some(protocol::message::ServerMessage::Radar { tick: 1, .. })
+    ));
 }

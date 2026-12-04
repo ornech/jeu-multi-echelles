@@ -33,6 +33,7 @@ mod population;
 mod presence;
 mod protocol;
 mod query;
+mod radar;
 mod regimes;
 mod registry;
 mod replay;
@@ -83,6 +84,7 @@ pub use query::{
     PositionView, QueryRefusal, VesselCategoryView, VesselModuleView, VesselPropertyView,
     VesselSystemView, VesselView,
 };
+pub use radar::{Blip, RadarImage};
 pub use regimes::{
     Accumulation, AccumulationError, DECAY_TABLE, DECAY_VALUE_MAX, DecayError, DecayState,
     EvaluationCounter, HalfLife,

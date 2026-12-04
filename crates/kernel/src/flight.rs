@@ -1506,6 +1506,16 @@ impl Flight {
     }
 
     /// Where a vessel stands at `time_ms`, in the common plane.
+    /// The vessels not moored: those with a course.
+    pub(crate) fn underway(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.courses.keys().copied()
+    }
+
+    /// Whether `vessel` has a course: not moored.
+    pub(crate) fn is_underway(&self, vessel: EntityId) -> bool {
+        self.courses.contains_key(&vessel)
+    }
+
     pub(crate) fn position(
         &self,
         vessel: EntityId,

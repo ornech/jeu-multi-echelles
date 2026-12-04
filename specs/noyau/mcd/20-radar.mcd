@@ -1,0 +1,11 @@
+% Vue 20 : radar de bord (genre de consultation, portée).
+% Statut : structure tirée de specs/noyau/radar-de-bord.md (section 3.1), validée par JF le 2026-12-04. Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composant : specs/noyau/radar-de-bord.md.
+% Contraintes et notes :
+%  - une seule convention de radar pour un monde ;
+%  - le genre de consultation nomme un genre de pièce des plans ;
+%  - la portée est en mètres, entier strictement positif, provisoire (portée de l'équipement radar, plus tard) ;
+%  - statut obligatoire, source « aucune » admise.
+
+CONVENTION_DE_RADAR: id convention de radar, genre de consultation, portée, statut, source, provisoire, remplacé par

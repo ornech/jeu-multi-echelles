@@ -70,8 +70,37 @@ pub async fn serve_with_logs(
                 format_args!("{peer} WebSocket ouvert"),
             );
             let mut conn = server.connect();
-            while let Some(Ok(message)) = ws.next().await {
-                let Message::Text(text) = message else { break };
+            // The ticks reached once caught up: the radar image of the session at each one
+            // (specs/noyau/radar-de-bord.md, section 3.3); only the last one is read.
+            let mut ticks = server.subscribe_ticks();
+            ticks.mark_unchanged();
+            loop {
+                let text = tokio::select! {
+                    message = ws.next() => {
+                        let Some(Ok(Message::Text(text))) = message else { break };
+                        text
+                    }
+                    changed = ticks.changed() => {
+                        if changed.is_err() {
+                            break;
+                        }
+                        let tick = *ticks.borrow_and_update();
+                        if let Some(image) = conn.radar(tick) {
+                            let Ok(json) = serde_json::to_string(&image) else {
+                                break;
+                            };
+                            if ws.send(Message::text(json)).await.is_err() {
+                                break;
+                            }
+                            logs.write(
+                                Category::Query,
+                                Level::Debug,
+                                format_args!("{peer} Image du radar envoyée, tick {tick}"),
+                            );
+                        }
+                        continue;
+                    }
+                };
                 logs.write(
                     Category::Network,
                     Level::Debug,
@@ -147,6 +176,8 @@ pub async fn serve_with_logs(
                                 "{peer} Résultat envoyé, requête {request} : intention {label}{reason}",
                             ));
                         }
+                        // Never a reply: sent at the ticks above.
+                        ServerMessage::Radar { .. } => {}
                         ServerMessage::Refusal { request, reason } => {
                             let category = if reason.starts_with("auth.") {
                                 Category::Auth

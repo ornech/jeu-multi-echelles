@@ -15,6 +15,7 @@ CONVENTION_DE_CARGAISON: id convention de cargaison, places de caissons, capacit
 CONVENTION_DE_CRÉDIT: id convention de crédit, unité, motif d ouverture, statut, source
 CONVENTION_DE_POPULATION: id convention de population, motif initial, statut, source
 CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, source, provisoire, remplacé par
+CONVENTION_DE_RADAR: id convention de radar, genre de consultation, portée, statut, source, provisoire, remplacé par
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source
 CORPS: id corps, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par
 ENTRÉE: id entrée, catégorie, contenu, tick

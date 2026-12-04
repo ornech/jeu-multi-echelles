@@ -15,6 +15,7 @@ mod market;
 mod notices;
 mod population;
 mod presence;
+mod radar;
 mod rescue;
 mod retention;
 mod sheets;

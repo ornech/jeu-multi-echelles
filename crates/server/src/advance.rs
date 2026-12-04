@@ -59,6 +59,10 @@ impl Server {
         let target = now.min(reached.saturating_add(CATCH_UP_SLICE));
         let failures = port.advance_to(target)?;
         world.reached.store(target, Ordering::SeqCst);
+        drop(port);
+        if target == now {
+            self.reached_tick(target);
+        }
         Ok(Step {
             reached: target,
             caught_up: target == now,

@@ -17,6 +17,7 @@
 - CONVENTION_DE_CRÉDIT (_id convention de crédit_, unité, motif d ouverture, statut, source)
 - CONVENTION_DE_POPULATION (_id convention de population_, motif initial, statut, source)
 - CONVENTION_DE_PRÉSENCE (_id convention de présence_, genre de départ, statut, source, provisoire, remplacé par)
+- CONVENTION_DE_RADAR (_id convention de radar_, genre de consultation, portée, statut, source, provisoire, remplacé par)
 - CONVENTION_DE_VOL (_id convention de vol_, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source)
 - CORPS (_id corps_, désignation, rayon d orbite, mouvement moyen, phase initiale, statut, source, provisoire, remplacé par, #id corps 2?)
 - DÉCLARER_CLASSE (_#id classe de vaisseau_, _#id propriété_, valeur, statut, source, provisoire, remplacé par)

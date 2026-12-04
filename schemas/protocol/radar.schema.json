@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/radar.schema.json",
+  "title": "radar v1",
+  "description": "Server to client, without request: the image of the onboard radar at a tick (specs/noyau/radar-de-bord.md, section 3.3). Blips only when the state is on; no entity identifier, no text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "tick",
+    "state",
+    "blips"
+  ],
+  "properties": {
+    "type": {
+      "const": "radar"
+    },
+    "tick": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "state": {
+      "enum": [
+        "on",
+        "off",
+        "unavailable"
+      ]
+    },
+    "blips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dx_m",
+          "dy_m",
+          "vessel_class",
+          "registration"
+        ],
+        "properties": {
+          "dx_m": {
+            "type": "integer",
+            "description": "Along the x axis of the plane of the orbits, from the vessel of the character, in metres."
+          },
+          "dy_m": {
+            "type": "integer",
+            "description": "Along the y axis of the plane of the orbits, from the vessel of the character, in metres."
+          },
+          "vessel_class": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label key of the class of the vessel seen."
+          },
+          "registration": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Registration the transponder of the vessel seen sends."
+          }
+        }
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "state": {
+        "not": {
+          "const": "on"
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "blips": {
+        "maxItems": 0
+      }
+    }
+  }
+}
