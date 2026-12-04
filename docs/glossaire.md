@@ -941,3 +941,15 @@ Statut : provisoire, introduits avec `specs/noyau/presence-a-bord.md`.
 | en chemin (personnage dont le trajet n'est pas terminé : il n'est dans aucune pièce) | `walking` |
 | vitesse de marche (donnée du monde, provisoire) | `walking speed` |
 | genre réservé à l'équipage | `crew-only genre` |
+
+## Radar de bord
+
+Statut : provisoire, introduits avec `specs/noyau/radar-de-bord.md`.
+
+| Français | Anglais |
+| --- | --- |
+| radar de bord (radar d'un vaisseau, vu depuis la pièce de consultation) | `onboard radar` |
+| image du radar (plots perçus à un tick, envoyés et non conservés) | `radar image` |
+| plot (vaisseau perçu : position relative, et classe et immatriculation si son transpondeur émet) | `blip` |
+| genre de consultation (genre de la pièce d'où se voit le radar) | `viewing genre` |
+| portée du radar (donnée du monde, provisoire) | `radar range` |
