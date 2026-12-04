@@ -1277,17 +1277,19 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "source": settlement.vessel_status.source,
         }));
     }
-    // Each account controls a crew member of a vessel moored at its establishment; the
-    // members are in id order, their rows being written in that order below.
+    // Each account controls a crew member of a vessel moored at its establishment or holding
+    // near it, as the account says; the members are in id order, their rows being written in
+    // that order below.
     let controllers: BTreeMap<usize, String> = game::assign(
         &game,
         root,
         |name| places.establishments.iter().position(|e| e.name == name),
-        |at| {
+        |at, situation| {
             (0..members.len())
                 .filter(|m| {
                     let v = &vessels[members[*m].vessel];
-                    v.place == at && v.dock.is_some()
+                    let moored = v.dock.is_some();
+                    v.place == at && moored == (situation == game::Situation::Moored)
                 })
                 .collect()
         },

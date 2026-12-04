@@ -337,12 +337,27 @@ impl GenesisWorld {
 
 // ---------------------------------------------------------------- Given
 
-#[given(regex = r#"^un compte "(.+)" à la (.+)$"#)]
-fn account_at(world: &mut GenesisWorld, account: String, place: String) {
+/// Appends an account to the game file, in the situation `situation` of that file.
+fn add_account(world: &mut GenesisWorld, account: &str, place: &str, situation: &str) {
     world.files.game.push_str(&format!(
-        "\n[[compte]]\ncompte = \"{account}\"\netablissement = \"{place}\"\n"
+        "\n[[compte]]\ncompte = \"{account}\"\netablissement = \"{place}\"\nsituation = \"{situation}\"\n"
     ));
     world.changed = true;
+}
+
+#[given(regex = r#"^un compte "(.+)" à quai à la (.+)$"#)]
+fn account_at(world: &mut GenesisWorld, account: String, place: String) {
+    add_account(world, &account, &place, "a_quai");
+}
+
+#[given(regex = r#"^un compte "(.+)" en attente près de la (.+)$"#)]
+fn account_holding_at(world: &mut GenesisWorld, account: String, place: String) {
+    add_account(world, &account, &place, "en_attente");
+}
+
+#[given(regex = r#"^un compte "(.+)" dans une situation inconnue à la (.+)$"#)]
+fn account_in_unknown_situation(world: &mut GenesisWorld, account: String, place: String) {
+    add_account(world, &account, &place, "ailleurs");
 }
 
 #[given(regex = r#"^un compte "(.+)" à un établissement où aucun vaisseau n'est à quai$"#)]
@@ -1573,7 +1588,20 @@ fn controlled_by(world: &GenesisWorld, account: &str) -> i64 {
     regex = r#"^le compte "(.+)" contrôle un membre d'équipage d'un vaisseau à quai à la (.+)$"#
 )]
 fn controls_moored_member(world: &mut GenesisWorld, account: String, place: String) {
-    let character = controlled_by(world, &account);
+    controls_member(world, &account, &place, "amarrer");
+}
+
+#[then(
+    regex = r#"^le compte "(.+)" contrôle un membre d'équipage d'un vaisseau en attente près de la (.+)$"#
+)]
+fn controls_holding_member(world: &mut GenesisWorld, account: String, place: String) {
+    controls_member(world, &account, &place, "attendre");
+}
+
+/// The member controlled by `account` belongs to a vessel whose column `column` (`amarrer` or
+/// `attendre`) names `place`.
+fn controls_member(world: &mut GenesisWorld, account: &str, place: &str, column: &str) {
+    let character = controlled_by(world, account);
     let find = |table: &str, key: &str, value: i64| -> Value {
         world
             .rows(table)
@@ -1585,7 +1613,7 @@ fn controls_moored_member(world: &mut GenesisWorld, account: String, place: Stri
     let member = find("personnage", "id", character);
     let crew = find("equipage", "id", int(&member["appartenir_equipage"]));
     let vessel = find("vaisseau", "id", int(&crew["exploiter"]));
-    let station = find("lieu", "id", int(&vessel["amarrer"]));
+    let station = find("lieu", "id", int(&vessel[column]));
     assert_eq!(station["nom"], place);
 }
 

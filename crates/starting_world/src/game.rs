@@ -1,6 +1,6 @@
 //! The game file `partie.toml` (`specs/noyau/serveur-sur-le-monde-de-depart.md`, sections 3
 //! and 4): the root of the genesis, and for each account the establishment where it receives a
-//! crew member of a moored vessel, drawn by a counter-based draw.
+//! crew member of a vessel moored there or holding near it, drawn by a counter-based draw.
 
 use std::collections::BTreeSet;
 
@@ -11,10 +11,20 @@ use crate::{LoadError, draw, refuse};
 /// The draw type of the accounts.
 const DRAW: &str = "compte";
 
-/// One account and the name of its establishment.
+/// Where the vessel of an account's character stands at its establishment.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Situation {
+    /// Moored at one of its docks (`a_quai`).
+    Moored,
+    /// Holding near it, not moored (`en_attente`).
+    Holding,
+}
+
+/// One account, the name of its establishment and the situation of its vessel there.
 pub(crate) struct Account {
     pub account: String,
     pub establishment: String,
+    pub situation: Situation,
 }
 
 pub(crate) struct Game {
@@ -55,7 +65,7 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
         };
         if let Some(key) = t
             .keys()
-            .find(|k| !["compte", "etablissement"].contains(&k.as_str()))
+            .find(|k| !["compte", "etablissement", "situation"].contains(&k.as_str()))
         {
             return malformed(key.clone());
         }
@@ -65,25 +75,32 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
         };
         let account = field("compte")?;
         let establishment = field("etablissement")?;
+        let situation = match field("situation")?.as_str() {
+            "a_quai" => Situation::Moored,
+            "en_attente" => Situation::Holding,
+            _ => return malformed("situation"),
+        };
         if account.is_empty() || !seen.insert(account.clone()) {
             return refuse("genesis.duplicate_account", account);
         }
         accounts.push(Account {
             account,
             establishment,
+            situation,
         });
     }
     Ok(Game { root, accounts })
 }
 
-/// For each account in the order of the file, the member it controls: one of `candidates(place)`,
-/// the members of the vessels moored at that establishment in id order, not yet taken, drawn
-/// under `root` with the rank of the account. `place` gives the establishment of a name.
+/// For each account in the order of the file, the member it controls: one of
+/// `candidates(place, situation)`, the members of the vessels in that situation at that
+/// establishment in id order, not yet taken, drawn under `root` with the rank of the account.
+/// `place` gives the establishment of a name.
 pub(crate) fn assign(
     game: &Game,
     root: u64,
     place: impl Fn(&str) -> Option<usize>,
-    candidates: impl Fn(usize) -> Vec<usize>,
+    candidates: impl Fn(usize, Situation) -> Vec<usize>,
 ) -> Result<Vec<(usize, String)>, LoadError> {
     let mut taken = BTreeSet::new();
     let mut controlled = Vec::new();
@@ -91,7 +108,7 @@ pub(crate) fn assign(
         let Some(at) = place(&a.establishment) else {
             return refuse("genesis.unknown_place", a.establishment.clone());
         };
-        let free: Vec<usize> = candidates(at)
+        let free: Vec<usize> = candidates(at, a.situation)
             .into_iter()
             .filter(|m| !taken.contains(m))
             .collect();

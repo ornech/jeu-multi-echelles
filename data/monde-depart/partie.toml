@@ -8,3 +8,5 @@ racine = 42
 [[compte]]
 compte = "compte-test"
 etablissement = "Station capitale de Kourou"
+# a_quai ou en_attente : en attente, le radar fonctionne (réponse de JF du 2026-12-04).
+situation = "en_attente"

@@ -70,7 +70,8 @@ data/monde-depart/partie.toml."
 Start-up, in order; any refusal stops the command before it listens:
   1. reads data/monde-depart/ and data/catalogue/ under --data, develops the starting world
      with the root of data/monde-depart/partie.toml, gives each account of that file a crew
-     member of a vessel moored at its establishment, and imports the zero state;
+     member of a vessel moored at its establishment or holding near it (key situation),
+     and imports the zero state;
   2. writes on the error output, as [world] lines, the data that was not loaded;
   3. reads --enrolments: every enrolled account must control a character;
   4. writes the self-signed certificate to --cert-out, then listens on --listen.

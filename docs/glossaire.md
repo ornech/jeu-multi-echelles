@@ -118,6 +118,7 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | personnage | `Character` |
 | compte d'un joueur (identifiant opaque, contrôle un personnage) | `account` |
 | partie (fichier `partie.toml` du monde de départ : racine et comptes) | `game` |
+| situation d'un compte (`a_quai` ou `en_attente` : vaisseau de son personnage amarré à l'établissement ou en attente près de lui) | `Situation` |
 | joueur | `Player` |
 | PNJ | `Npc` |
 | équipage | `Crew` |
