@@ -555,3 +555,37 @@ fn po_t10_replay_and_snapshot_give_the_same_bodies_attachments_and_estimates() {
         [kernel, restored].map(|mut kernel| kernel.snapshot(4).expect("taken").state_hash());
     assert_eq!(a, b);
 }
+
+/// VP-T06 (`specs/noyau/vue-pilote.md`, 3.4), kernel side: `client/tests/orbits.json` holds the
+/// orbits of this world, as the `sky` message gives them, and the positions the kernel computes
+/// for them at the reference times. The client test compares its own computation to them.
+#[test]
+fn vp_t06_the_client_reference_holds_the_kernel_positions() {
+    let kernel = world();
+    let positions: Vec<serde_json::Value> = REFERENCES
+        .iter()
+        .map(|[t, ..]| {
+            let far = kernel.place_position(B, *t).expect("a position");
+            let near = kernel.place_position(P, *t).expect("a position");
+            serde_json::json!([t, far.x_m, far.y_m, near.x_m, near.y_m])
+        })
+        .collect();
+    let orbit = |(radius, motion, phase): (i64, i64, i64)| {
+        serde_json::json!({"radius_m": 1_000_000, "centre": "body.centre",
+            "orbit_radius_m": radius, "mean_motion_ndeg_per_day": motion,
+            "initial_phase_ndeg": phase})
+    };
+    let expected = serde_json::json!({
+        "_comment": "Written from the kernel; checked by crates/kernel/tests/orbital_positions.rs (VP-T06). Positions: time, far x, far y, near x, near y, in metres.",
+        "far": orbit(FAR),
+        "near": orbit(NEAR),
+        "positions": positions,
+    });
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../client/tests/orbits.json");
+    let found: serde_json::Value = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    assert_eq!(found, expected, "expected:\n{expected:#}");
+}

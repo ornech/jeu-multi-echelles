@@ -15,6 +15,10 @@ const AddedPanel := preload("res://tests/added_panel.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
+const PilotView := preload("res://pilot/pilot_view.gd")
+const SkyState := preload("res://pilot/sky_state.gd")
+const Windshield := preload("res://pilot/windshield.gd")
+const NavPage := preload("res://pilot/nav_page.gd")
 
 const TESTS := [
 	"test_default_launch", "test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
@@ -22,7 +26,8 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_console",
-	"test_aboard_texts",
+	"test_aboard_texts", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_pilot_nav", "test_pilot_loading", "test_pilot_texts",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -77,7 +82,7 @@ elif [ "$1" = "follow" ] && [ "$3" = "localhost:8443" ]; then
 else
   printf '{"type":"refusal","reason":"auth.unknown_device"}'
 fi
-""" % _aboard_file(_aboard_message()))
+""" % _feed_file())
 	main.connection_fields["server"].text = "elsewhere:1"
 	main.connection_fields["agent"].text = agent
 	main.connect_button.pressed.emit()
@@ -86,12 +91,15 @@ fi
 		"a refused connection stays on the form: %s" % main.refusal)
 	main.connection_fields["server"].text = "localhost:8443"
 	main.connect_button.pressed.emit()
-	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "aboard")
-	# BV-T10: after the connection, the aboard view and nothing else.
-	expect(main.aboard != null and main.aboard.state == "aboard", "the aboard view is not shown")
-	expect(main.connection_background == null, "the connection form stays")
-	expect(main.find_children("*", "ItemList", true, false).is_empty(), "a list of views is shown")
-	expect(main.screens != null and not main.screens.visible, "the screens are open at once")
+	await _until(func() -> bool: return main.aboard != null and main.aboard.visible)
+	# BV-T10: after the connection and the loading, the aboard view and nothing else.
+	expect(main.aboard != null and main.aboard.state == "aboard" and main.aboard.visible,
+			"the aboard view is not shown")
+	expect(main.connection_background == null and main.loading == null,
+			"the connection form or the gauge stays")
+	expect(main.find_children("*", "ItemList", true, false).is_empty()
+			and main.find_children("*", "TabBar", true, false).is_empty(), "a list of views is shown")
+	expect(main.pilot != null and not main.pilot.visible, "the pilot view is open at once")
 	main.free()
 	var reopened := Main.new()
 	reopened.connection_config_path = config_path
@@ -264,7 +272,8 @@ func test_catalogue_only() -> bool:
 	root.add_child(main)
 	await process_frame
 	expect(main.get_window().title == OPEN_MARK + CLOSE_MARK, "the title is not from the catalogue")
-	var host: PanelHost = main.host
+	var host := PanelHost.new()
+	host.texts = main.texts
 	root.add_child(host)
 	var data := ["a.json", "b.json"]
 	_strings(position, data)
@@ -366,28 +375,29 @@ esac
 	expect(bare.configured() and bare.follow_arguments() == PackedStringArray(["follow"]),
 			"a launch without key gives %s" % [bare.follow_arguments()])
 
-	# The views open on the screens of the console, one tab each (bord-du-vaisseau.md, 3.5).
+	# The views open on the right MFD of the pilot view, one page each (vue-pilote.md, 3.5).
 	var main := Main.new()
 	main.connection_config_path = folder.get_current_dir().path_join("feed.cfg")
 	main.arguments = PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
 	expect(main.aboard != null, "the connection is refused: %s" % main.refusal)
-	main.open_screens()
-	main.show_screen("position")
-	expect(main.host.refusal.is_empty() and main.host.panel != null
-			and main.host.panel.get_script() == PositionPanel, "position: %s" % [main.host.refusal])
-	expect(_shown(main.host) == ["Vous êtes à Aube."], "position shows %s" % [_shown(main.host)])
-	main.show_screen("logbook")
-	expect(main.host.panel != null and main.host.panel.get_script() == LogbookPanel,
-			"logbook: %s" % [main.host.refusal])
-	expect(_shown(main.host) == ["Le journal est vide."], "logbook shows %s" % [_shown(main.host)])
-	main.show_screen("vessel")
-	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
-			"vessel: %s" % [main.host.refusal])
-	expect(_shown(main.host).slice(0, 1) == [main.texts.text("view.vessel", {"name": "Aube",
+	main.pilot.show()
+	var right: int = main.pilot.units.size() - 1
+	main.pilot.show_page("position", right)
+	expect(main.pilot.host.refusal.is_empty() and main.pilot.host.panel != null
+			and main.pilot.host.panel.get_script() == PositionPanel, "position: %s" % [main.pilot.host.refusal])
+	expect(_shown(main.pilot.host) == ["Vous êtes à Aube."], "position shows %s" % [_shown(main.pilot.host)])
+	main.pilot.show_page("logbook", right)
+	expect(main.pilot.host.panel != null and main.pilot.host.panel.get_script() == LogbookPanel,
+			"logbook: %s" % [main.pilot.host.refusal])
+	expect(_shown(main.pilot.host) == ["Le journal est vide."], "logbook shows %s" % [_shown(main.pilot.host)])
+	main.pilot.show_page("vessel", right)
+	expect(main.pilot.host.panel != null and main.pilot.host.panel.get_script() == VesselPanel,
+			"vessel: %s" % [main.pilot.host.refusal])
+	expect(_shown(main.pilot.host).slice(0, 1) == [main.texts.text("view.vessel", {"name": "Aube",
 			"class": main.texts.text("vessel_class.light_freighter")})],
-			"vessel shows %s" % [_shown(main.host)])
+			"vessel shows %s" % [_shown(main.pilot.host)])
 	main.free()
 
 	# Every failure replaces the view shown, and leaves nothing of it.
@@ -445,19 +455,20 @@ fi
 	main.arguments = PackedStringArray(["--agent", agent, "--key", "/a", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	main.open_screens()
-	main.show_screen("vessel")
-	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
-		"the connection does not show its vessel: %s" % main.host.refusal)
-	var sheet: Dictionary = main.host.panel.get("_sheet") if main.host.panel != null else {}
+	main.pilot.show()
+	main.pilot.show_page("vessel", main.pilot.units.size() - 1)
+	var host: PanelHost = main.pilot.host
+	expect(host.panel != null and host.panel.get_script() == VesselPanel,
+		"the connection does not show its vessel: %s" % host.refusal)
+	var sheet: Dictionary = host.panel.get("_sheet") if host.panel != null else {}
 	expect(sheet.get("name") == "Aube" and sheet.get("crew", []).size() == 1
 		and sheet.crew[0].name == "Alma", "the connection shows the current vessel and crew")
 	var keys := FileAccess.get_file_as_string(calls).split("\n", false)
 	expect(keys.size() >= 2 and Array(keys).all(func(key: String) -> bool: return key == "/a"),
 		"each request uses the same active player key: %s" % [keys])
 	main.feed.key = "/unknown"
-	main.show_screen("vessel")
-	_expect_refused(main.host, "auth.unknown_device", "a refused connection clears the vessel")
+	main.pilot.show_page("vessel", main.pilot.units.size() - 1)
+	_expect_refused(host, "auth.unknown_device", "a refused connection clears the vessel")
 	main.free()
 	return true
 
@@ -724,13 +735,13 @@ printf '%%s\\n' '%s'
 	await process_frame
 	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "ended")
 	expect(main.aboard != null and main.aboard.state == "ended", "the feed did not end")
-	main.open_screens()
-	expect(main.tabs.get_tab_title(0) == main.texts.text("client.view.radar")
-			and main.host.radar != null, "the screens do not open on the radar")
-	expect(main.host.radar != null and main.host.radar.state == "ended", "the radar did not end")
-	expect(main.host.radar != null
-			and main.host.radar.status.text == main.texts.text("client.radar.feed_ended"),
-			"the end is not shown")
+	# VP-T12, failure: the gauge stays, the reason under it.
+	expect(main.loading != null
+			and main.loading_notice.text == main.texts.text("client.feed_ended"),
+			"the end of the feed is not shown under the gauge")
+	var radar: RadarPanel = main.pilot.radar
+	expect(radar.state == "ended", "the radar did not end")
+	expect(radar.status.text == main.texts.text("client.radar.feed_ended"), "the end is not shown")
 	main.free()
 	return true
 
@@ -955,8 +966,9 @@ func test_aboard_walls() -> bool:
 	return true
 
 
-# BV-T08 (3.5): near the console, E opens the screens with the tabs Radar, Fiche, Journal,
-# Position; E or Escape closes them; far from the console, E opens nothing.
+# BV-T08, modified by VP-T07 (specs/noyau/vue-pilote.md, 3.5): near the console, E opens the
+# pilot view, three MFDs on the pages NAV, RADAR and FICHE; E or Escape closes it; far from the
+# console, E opens nothing.
 func test_aboard_console() -> bool:
 	var agent := _stub("console", """#!/bin/sh
 if [ "$1" = "view" ]; then
@@ -965,12 +977,12 @@ if [ "$1" = "view" ]; then
 fi
 cat '%s'
 sleep 5
-""" % _aboard_file(_aboard_message()))
+""" % _feed_file())
 	var main := Main.new()
 	main.connection_config_path = folder.get_current_dir().path_join("console.cfg")
 	main.arguments = PackedStringArray(["--agent", agent])
 	root.add_child(main)
-	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "aboard")
+	await _until(func() -> bool: return main.aboard != null and main.aboard.visible)
 	var view: AboardView = main.aboard
 	expect(view != null and view.plan != null and not view.plan.console.is_empty(), "no console")
 	if view == null or view.plan == null or view.plan.console.is_empty():
@@ -982,22 +994,23 @@ sleep 5
 	var far := view.plan.centre_of(_neighbour(_aboard_message().plan, view.shown_room))
 	view.position_m = far
 	view._unhandled_input(press)
-	expect(not main.screens.visible, "E far from the console opens the screens")
+	expect(not main.pilot.visible, "E far from the console opens the pilot view")
 	view.position_m = view.plan.console.point
 	expect(view.near_console(), "the place of the console is not near it")
 	view._unhandled_input(press)
-	expect(main.screens.visible and view.frozen, "E near the console does not open the screens")
-	var titles := range(main.tabs.tab_count).map(func(i: int) -> String: return main.tabs.get_tab_title(i))
-	expect(titles == ["Radar", "Fiche du vaisseau", "Journal de bord", "Position"],
-			"the tabs are %s" % [titles])
+	expect(main.pilot.visible and view.frozen, "E near the console does not open the pilot view")
+	var pages: Array = main.pilot.units.map(func(unit: Control) -> String: return unit.page)
+	expect(pages == ["nav", "radar", "vessel"], "the pages are %s" % [pages])
+	expect(main.pilot.units[1].screen.get_children().has(main.pilot.radar),
+			"the radar is not drawn on its MFD")
 	main._unhandled_input(press)
-	expect(not main.screens.visible and not view.frozen, "E does not close the screens")
+	expect(not main.pilot.visible and not view.frozen, "E does not close the pilot view")
 	view._unhandled_input(press)
 	var escape := InputEventKey.new()
 	escape.pressed = true
 	escape.keycode = KEY_ESCAPE
 	main._unhandled_input(escape)
-	expect(not main.screens.visible, "Escape does not close the screens")
+	expect(not main.pilot.visible, "Escape does not close the pilot view")
 	main.free()
 	return true
 
@@ -1046,3 +1059,228 @@ func _cross(view: AboardView, from: String, to: String) -> void:
 		if view.position_m.distance_to(beyond) < 0.2:
 			break
 		view.advance(1.0 / 30.0, (target - view.position_m).normalized())
+
+
+# Pilot view (specs/noyau/vue-pilote.md, section 5). No body is named: they come from the
+# catalogue of the world.
+
+## The rows of the body catalogue.
+func _corps() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://../data/catalogue/corps.json"))
+
+
+## The `sky` message the server builds from the catalogue.
+func _sky_message() -> Dictionary:
+	var keys := {}
+	for row: Dictionary in _corps():
+		keys[row.id] = row.designation
+	var bodies := []
+	for row: Dictionary in _corps():
+		var body := {"body": row.designation, "radius_m": row.rayon_moyen}
+		if row.has("orbiter"):
+			body.merge({"centre": keys[row.orbiter], "orbit_radius_m": row.rayon_d_orbite,
+				"mean_motion_ndeg_per_day": row.mouvement_moyen,
+				"initial_phase_ndeg": row.phase_initiale})
+		bodies.append(body)
+	return {"type": "sky", "time_rate": 24, "bodies": bodies}
+
+
+## A central body of the catalogue with satellites.
+func _frame() -> String:
+	for body: Dictionary in _sky_message().bodies:
+		if body.has("centre"):
+			return body.centre
+	return ""
+
+
+func _pilot_message(x: float, y: float, flight := {}) -> Dictionary:
+	var message := {"type": "pilot", "tick": 10, "state": "on", "time_ms": 600000,
+		"frame": _frame(), "x_m": x, "y_m": y, "velocity_mm_s": [0, 0]}
+	if not flight.is_empty():
+		message.velocity_mm_s = [3000000, -4000000]
+		message.flight = flight
+	return message
+
+
+func _flight() -> Dictionary:
+	return {"from": "Départ d'essai", "to": "Arrivée d'essai", "departure_ms": 0,
+		"switch_at_ms": 7200000, "arrival_ms": 14400000, "runs_dry": true,
+		"arrival_x_m": 50000000, "arrival_y_m": 0}
+
+
+## A file holding one message of each type the loading awaits, one per line.
+func _feed_file() -> String:
+	written += 1
+	var path := folder.get_current_dir().path_join("feed_%d.json" % written)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	for message: Dictionary in [_sky_message(), _aboard_message(), _pilot_message(0, 0),
+			_radar_message(1, [])]:
+		file.store_string(JSON.stringify(message) + "\n")
+	file.close()
+	return path
+
+
+func _sky(message: Dictionary, now_ms: int) -> SkyState:
+	var sky := SkyState.new()
+	sky.take_sky(_sky_message())
+	sky.take_pilot(message, now_ms)
+	return sky
+
+
+# VP-T06 (3.4): the client places each satellite within 10 m of the kernel.
+func test_pilot_orbits() -> bool:
+	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
+			"res://tests/orbits.json"))
+	expect(reference.positions.size() > 10, "no reference")
+	for row: Array in reference.positions:
+		for at: Array in [["far", 1], ["near", 3]]:
+			var found := SkyState.orbit_point(reference[at[0]], float(row[0]))
+			var kernel := Vector2(float(row[at[1]]), float(row[at[1] + 1]))
+			expect(found.distance_to(kernel) < 10.0,
+					"%s at %d: %s, the kernel %s" % [at[0], row[0], found, kernel])
+	return true
+
+
+# VP-T08 (3.5, VP-I1, VP-I2): one sphere per body around the central body of the vessel, each of
+# the exact apparent size within one per cent.
+func test_pilot_windshield() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var sky := _sky(_pilot_message(30000000, -20000000, _flight()), 0)
+	var windshield := Windshield.new(settings)
+	root.add_child(windshield)
+	windshield.show_sky(sky, 1000)
+	var around := sky.around()
+	expect(around.size() > 1, "no satellite around %s" % _frame())
+	var keys: Array = windshield.spheres.keys()
+	keys.sort()
+	around.sort()
+	expect(keys == around, "the spheres are %s, the bodies around %s" % [keys, around])
+	var time := sky.world_ms(1000)
+	var eye: Vector2 = sky.camera(sky.vessel(1000), time, float(settings.lowest)).position
+	for key: String in windshield.spheres:
+		var sphere: MeshInstance3D = windshield.spheres[key]
+		var distance := (SkyState.orbit_point(sky.bodies[key], time) - eye).length()
+		var real := asin(float(sky.bodies[key].radius_m) / distance)
+		var shown := asin(sphere.scale.x / sphere.position.length())
+		expect(absf(shown / real - 1.0) < 0.01, "%s: %f, real %f" % [key, shown, real])
+		expect(sphere.position.length() < float(settings.bounded_m), "%s is not bounded" % key)
+	windshield.free()
+	return true
+
+
+# VP-T09 (3.5): a vessel at the centre of its central body sees the body ahead, the camera out of
+# the sphere.
+func test_pilot_outside() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PilotView.SETTINGS))
+	var sky := _sky(_pilot_message(0, 0), 0)
+	var eye := sky.camera(Vector2.ZERO, 0.0, float(settings.lowest))
+	var radius := float(sky.bodies[_frame()].radius_m)
+	expect((eye.position as Vector2).length() >= radius * float(settings.lowest) * 0.999,
+			"the camera is inside the body: %s" % eye.position)
+	var towards: Vector2 = (Vector2.ZERO - eye.position).normalized()
+	expect(towards.dot(eye.aim) > 0.999, "the body is not ahead: %s" % eye.aim)
+	return true
+
+
+# VP-T10 (3.5): the NAV page shows the times and the distance of the flight; off a flight, "no
+# flight".
+func test_pilot_nav() -> bool:
+	var texts := Texts.new()
+	var nav := NavPage.new()
+	nav.texts = texts
+	nav.sky = _sky(_pilot_message(0, 0), 0)
+	var settled := nav.lines(0)
+	expect(settled.has(texts.text("client.pilot.no_flight")), "off a flight: %s" % [settled])
+	var flight := _flight()
+	nav.sky = _sky(_pilot_message(20000000, 0, flight), 0)
+	var flying := nav.lines(0)
+	for expected: String in [
+		texts.text("client.pilot.route", {"from": flight.from, "to": flight.to}),
+		texts.text("client.pilot.remaining", {"km": "30 000"}),
+		texts.text("client.pilot.speed", {"km_s": "5.000"}),
+		texts.text("client.pilot.switch_at", {"clock": nav.clock(flight.switch_at_ms)}),
+		texts.text("client.pilot.arrival", {"clock": nav.clock(flight.arrival_ms)}),
+		texts.text("client.pilot.runs_dry"),
+	]:
+		expect(flying.has(expected), "%s not in %s" % [expected, flying])
+	expect(not flying.has(texts.text("client.pilot.no_flight")), "a flight said absent")
+	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
+	nav.free()
+	return true
+
+
+# VP-T12 (3.6): the gauge moves one step per type first received, shows the label of the last
+# one, and gives way to the aboard view after the last awaited type, not before.
+func test_pilot_loading() -> bool:
+	var agent := _stub("loading", """#!/bin/sh
+if [ "$1" = "view" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+  exit 0
+fi
+sleep 5
+""")
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("loading.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await process_frame
+	var total: int = main.awaited.size()
+	expect(main.loading != null and main.gauge.value == 1 and not main.aboard.visible,
+			"after the agent, one step and no aboard view")
+	var messages := {"sky": _sky_message(), "aboard": _aboard_message(),
+		"pilot": _pilot_message(0, 0), "radar": _radar_message(1, [])}
+	var handlers := {"sky": main._sky_message, "aboard": main._aboard_message,
+		"pilot": main._pilot_message, "radar": main._radar_image}
+	var steps: Array = main.awaited.slice(1)
+	for index in steps.size():
+		var kind: String = steps[index]
+		handlers[kind].call(messages[kind])
+		var label := main.texts.text("client.loading.progress", {
+			"label": main.texts.text("client.loading." + kind), "done": index + 2, "total": total})
+		if index + 2 < total:
+			expect(main.gauge.value == index + 2 and main.loading_label.text == label,
+					"after %s: %d, %s" % [kind, main.gauge.value, main.loading_label.text])
+			handlers[kind].call(messages[kind])
+			expect(main.gauge.value == index + 2, "a second %s moves the gauge" % kind)
+			expect(not main.aboard.visible, "the aboard view before %s" % steps[-1])
+	expect(main.loading == null and main.aboard.visible, "the aboard view after every type")
+	main.free()
+	return true
+
+
+# VP-T11 (VP-I4, A12): the scripts of the pilot view name no body, class nor genre of the
+# catalogue; each text shown comes from the catalogue.
+func test_pilot_texts() -> bool:
+	var names: Array = []
+	for row: Dictionary in _corps():
+		names.append_array([row.id, row.designation])
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	names.append_array(settings.genres.keys())
+	for file: String in DirAccess.get_files_at(
+			ProjectSettings.globalize_path("res://../data/catalogue/vaisseaux")):
+		names.append(file.get_basename())
+	var scripts := Array(DirAccess.get_files_at("res://pilot")).filter(
+			func(file: String) -> bool: return file.ends_with(".gd"))
+	expect(scripts.size() >= 5, "the scripts of the pilot view: %s" % [scripts])
+	for file: String in scripts:
+		var source := FileAccess.get_file_as_string("res://pilot/" + file)
+		for name: String in names:
+			expect(not source.contains('"%s"' % name), "%s names %s" % [file, name])
+	var texts := Texts.new()
+	var view := PilotView.new(texts)
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	view.take_pilot(_pilot_message(20000000, 0, _flight()), 0)
+	view.nav.lines(0)
+	for body: String in view.sky.bodies:
+		texts.text(body)
+	for kind: String in view.settings.loading:
+		texts.text("client.loading." + kind)
+	for key: String in ["client.loading.title", "client.loading.progress", "client.feed_ended",
+			"client.pilot.waiting", "client.aboard.close_screens"]:
+		texts.text(key)
+	view.end()
+	view.nav.lines(0)
+	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
+	view.free()
+	return true

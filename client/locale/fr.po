@@ -577,7 +577,7 @@ msgid "client.aboard.feed_ended"
 msgstr "Le lien avec le serveur est coupé."
 
 msgid "client.aboard.use_console"
-msgstr "E : écrans du poste"
+msgstr "E : vue pilote"
 
 msgid "client.aboard.close_screens"
 msgstr "Échap ou E : fermer"
@@ -596,3 +596,102 @@ msgstr "Déplacement refusé : aucune porte ne mène à cette pièce."
 
 msgid "presence.crew_only"
 msgstr "Déplacement refusé : pièce réservée à l'équipage."
+
+msgid "client.pilot.page.nav"
+msgstr "NAV"
+
+msgid "client.pilot.page.radar"
+msgstr "RADAR"
+
+msgid "client.pilot.page.vessel"
+msgstr "FICHE"
+
+msgid "client.pilot.page.logbook"
+msgstr "JOURNAL"
+
+msgid "client.pilot.page.position"
+msgstr "POSITION"
+
+msgid "client.pilot.waiting"
+msgstr "En attente des données de navigation…"
+
+msgid "client.pilot.time"
+msgstr "Heure du monde : {clock}"
+
+msgid "client.pilot.no_flight"
+msgstr "Aucun vol"
+
+msgid "client.pilot.route"
+msgstr "{from} → {to}"
+
+msgid "client.pilot.remaining"
+msgstr "Distance restante : {km} km"
+
+msgid "client.pilot.speed"
+msgstr "Vitesse : {km_s} km/s"
+
+msgid "client.pilot.switch_at"
+msgstr "Bascule de la poussée : {clock}"
+
+msgid "client.pilot.arrival"
+msgstr "Arrivée : {clock}"
+
+msgid "client.pilot.runs_dry"
+msgstr "À sec avant l'arrivée"
+
+msgid "client.pilot.clock"
+msgstr "jour {day}, {time}"
+
+msgid "client.pilot.scale_key"
+msgstr "{km} km"
+
+msgid "client.loading.title"
+msgstr "Chargement du monde"
+
+msgid "client.loading.progress"
+msgstr "{label} — {done} / {total}"
+
+msgid "client.loading.agent"
+msgstr "Agent connecté"
+
+msgid "client.loading.sky"
+msgstr "Ciel reçu"
+
+msgid "client.loading.aboard"
+msgstr "Bord reçu"
+
+msgid "client.loading.pilot"
+msgstr "Pilote reçu"
+
+msgid "client.loading.radar"
+msgstr "Radar reçu"
+
+msgid "client.feed_ended"
+msgstr "Le lien avec le serveur est coupé."
+
+msgid "body.mars"
+msgstr "Mars"
+
+msgid "body.phobos"
+msgstr "Phobos"
+
+msgid "body.deimos"
+msgstr "Deimos"
+
+msgid "body.earth"
+msgstr "Terre"
+
+msgid "body.moon"
+msgstr "Lune"
+
+msgid "body.ceres"
+msgstr "Cérès"
+
+msgid "body.pallas"
+msgstr "Pallas"
+
+msgid "body.vesta"
+msgstr "Vesta"
+
+msgid "body.hygiea"
+msgstr "Hygie"

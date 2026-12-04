@@ -1,11 +1,14 @@
 extends Node
 ## FollowFeed: runs the agent in following mode and hands each message the server sends at each
-## tick to the main thread: radar images (specs/noyau/radar-mfd.md, section 3.2) and `aboard`
-## messages (specs/noyau/bord-du-vaisseau.md, section 3.3). A reading thread takes the lines one by
+## tick to the main thread: radar images (specs/noyau/radar-mfd.md, section 3.2), `aboard`
+## messages (specs/noyau/bord-du-vaisseau.md, section 3.3), and the `sky` and `pilot` messages
+## (specs/noyau/vue-pilote.md, sections 3.2 and 3.3). A reading thread takes the lines one by
 ## one: a line is never cut. A line of another type, or unreadable, is skipped and counted.
 
 signal image(message: Dictionary)
 signal aboard(message: Dictionary)
+signal sky(message: Dictionary)
+signal pilot(message: Dictionary)
 signal ended
 
 ## Lines skipped: unreadable, or of another type.
@@ -68,6 +71,10 @@ func _take(line: String) -> void:
 		image.emit(json.data)
 	elif kind == "aboard":
 		aboard.emit(json.data)
+	elif kind == "sky":
+		sky.emit(json.data)
+	elif kind == "pilot":
+		pilot.emit(json.data)
 	else:
 		skipped += 1
 		printerr("follow feed: line skipped")

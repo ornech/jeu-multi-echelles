@@ -1,11 +1,12 @@
 # Composant : vue pilote du client, pare-brise 3D et MFD (première brique)
 
 - Statut : validée par JF le 2026-12-04 (« je valide », avec l'ajout de la barre de chargement, 3.6)
+- Code : fait le 2026-12-04 (choix de réalisation en 7, « Réalisation »)
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Origine : demande de JF du 2026-12-04 (« récupérer les MFD et la vue 3D du prototype ») ; réponses de JF du même jour aux questions fermées : E au poste ouvre la vue pilote, qui remplace les onglets ; pare-brise en vraie scène 3D ; première brique limitée au pare-brise, à la page NAV et au radar ; caméra reculée hors de l'astre et visée vers l'arrivée ; partage « le client calcule l'affichage, le noyau tranche ce qui change le monde » ; barre de chargement montrant l'avancement et le type des données reçues
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : `tools/deck` est la référence visuelle) ; `docs/decisions/2026-12-04-radar-mfd.md` (RM3 : la vue rapprochée 3D vient ensuite ; cette brique en pose la scène)
-- Modifie : `specs/noyau/bord-du-vaisseau.md`, section 3.5 et BV-T08 (E au poste ouvre la vue pilote, non plus des onglets)
+- Modifie : `specs/noyau/bord-du-vaisseau.md`, section 3.5 et BV-T08 (E au poste ouvre la vue pilote, non plus des onglets) ; `specs/noyau/radar-mfd.md`, RF-I5 (l'agent de suivi écrit aussi les lignes `sky` et `pilot`)
 - Suppose : `specs/noyau/radar-de-bord.md`, `specs/noyau/radar-mfd.md`, `specs/noyau/bord-du-vaisseau.md`, `specs/noyau/vol-et-carburant.md`, `specs/noyau/positions-orbitales.md`
 - Source des règles : aucune règle de jeu ; une valeur du monde ajoutée (rayon des astres, 3.1), RÉEL
 
@@ -167,6 +168,14 @@ Après « Se connecter », tant que le client n'a pas reçu ce qu'il lui faut po
 - **Concordance des orbites.** Le calcul est fait deux fois : en entiers dans le noyau, qui fait foi, et en flottants dans le client, pour l'affichage. VP-T06 vérifie qu'ils concordent.
 - **Pages en attente de DATA.** FICHE, JOURNAL et POSITION reprennent les panneaux existants sur le MFD de droite, pour qu'aucune vue ne disparaisse.
 - **Reprise du code.** Le code du prototype (`mfd_unit.gd`, `mfd_screen.gd`, `nav_page.gd`, disposition de `cockpit.gd`) est repris dans `client/` et adapté. `tools/deck` reste inchangé.
+
+**Réalisation (2026-12-04).**
+
+- Le ciel est lu une fois, au démarrage du serveur, par une méthode `sky` du port du monde ; par défaut, elle lit les faits de définition du FactLog.
+- VP-T06 passe par un fichier de référence, `client/tests/orbits.json`. Un test du noyau vérifie qu'il reprend exactement les positions du noyau ; le test du client compare son propre calcul à ce fichier.
+- Distance bornée : un astre à la distance *d* est placé à *B·d/(B+d)*, où *B* est la borne de `pilote.json`. La distance reste croissante, donc l'ordre des astres est conservé.
+- L'étape « connexion de l'agent » de la barre de chargement est franchie au lancement réussi de l'agent de suivi.
+- À l'ouverture de la vue pilote, la page du MFD de droite est redemandée au serveur.
 
 ## 8. Questions ouvertes
 

@@ -1,0 +1,20 @@
+{
+  "_comment": "Display settings of the pilot view and of the loading gauge (specs/noyau/vue-pilote.md, 3.5 and 3.6). Not values of the world. 'colours': colour of each body by its label key; a body absent gets 'neutral'. 'bounded_m': the distance at most at which a body is placed in the scaled-down scene. 'lowest': the camera stays out of a body, at this many radii from its centre (provisional, until the bases have their latitude and longitude). 'pages': the pages of each MFD, the first shown first. 'loading': the types of data awaited, in order.",
+  "colours": {
+    "body.earth": "#3f74c9",
+    "body.moon": "#a7a49c",
+    "body.mars": "#b5552c",
+    "body.phobos": "#7d6f62",
+    "body.deimos": "#8a7d70",
+    "body.ceres": "#77736d",
+    "body.pallas": "#85827c",
+    "body.vesta": "#938c80",
+    "body.hygiea": "#6c6a66"
+  },
+  "neutral": "#8c8c8c",
+  "bounded_m": 1000,
+  "lowest": 1.12,
+  "field_of_view": 60,
+  "pages": [["nav"], ["radar"], ["vessel", "logbook", "position"]],
+  "loading": ["agent", "sky", "aboard", "pilot", "radar"]
+}

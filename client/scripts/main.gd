@@ -1,7 +1,7 @@
 extends Control
-## The client: the connection form, then the aboard view and nothing else
-## (specs/noyau/bord-du-vaisseau.md, 3.4). The other views open on the screens of the bridge
-## console (3.5), one tab each.
+## The client: the connection form, then the loading gauge (specs/noyau/vue-pilote.md, 3.6), then
+## the aboard view and nothing else (specs/noyau/bord-du-vaisseau.md, 3.4). At the console of the
+## bridge, E opens the pilot view (vue-pilote.md, 3.5): the other views are its MFD pages.
 
 const Feed := preload("res://scripts/feed.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
@@ -9,26 +9,23 @@ const PanelHost := preload("res://scripts/panel_host.gd")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
-
-## The tabs of the console screens, in order, and the catalogue key of each.
-const SCREENS := ["radar", "vessel", "logbook", "position"]
-const LABELS := {
-	"radar": "client.view.radar",
-	"vessel": "client.view.vessel",
-	"logbook": "client.view.logbook",
-	"position": "client.view.position",
-}
+const PilotView := preload("res://pilot/pilot_view.gd")
 
 var texts := Texts.new()
 var feed := Feed.new()
 var follow_feed := FollowFeed.new()
-var host := PanelHost.new()
 var aboard: AboardView
-## The screens of the console, over the aboard view.
-var screens: PanelContainer
-var tabs: TabBar
-## The tab shown on the screens.
-var screen := ""
+## The pilot view, over the aboard view.
+var pilot: PilotView
+## The loading gauge, until every awaited type of data has come (3.6); null once it has.
+var loading: Control
+var gauge: ProgressBar
+var loading_label: Label
+## Why the loading stopped, under the gauge.
+var loading_notice: Label
+## The types of data awaited, in order, and those received.
+var awaited: Array = []
+var received: Array[String] = []
 var connection_fields: Dictionary[String, LineEdit] = {}
 var connection_config_path := "res://connection.local.cfg"
 var connect_button: Button
@@ -43,10 +40,11 @@ var _move_thread: Thread
 
 func _ready() -> void:
 	get_window().title = texts.text("window.title")
-	host.texts = texts
 	add_child(follow_feed)
 	follow_feed.image.connect(_radar_image)
 	follow_feed.aboard.connect(_aboard_message)
+	follow_feed.sky.connect(_sky_message)
+	follow_feed.pilot.connect(_pilot_message)
 	follow_feed.ended.connect(_feed_ended)
 	if arguments.is_empty():
 		arguments = OS.get_cmdline_user_args()
@@ -178,7 +176,8 @@ func _refuse_connection(id: String, params: Dictionary = {}) -> void:
 	connection_notice.text = texts.text(id, params)
 
 
-## After the connection, the only screen: the aboard view, fed by the agent in following mode.
+## After the connection: the loading gauge, then the aboard view, fed by the agent in following
+## mode. The aboard view is built at once, hidden and still until everything has come.
 func _enter_aboard() -> void:
 	refusal = ""
 	if connection_background != null:
@@ -189,75 +188,107 @@ func _enter_aboard() -> void:
 	add_child(aboard)
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
-	aboard.console_used.connect(open_screens)
-	_build_screens()
-	if not follow_feed.start(feed.agent, feed.follow_arguments()):
-		aboard.end()
-
-
-func _build_screens() -> void:
-	screens = PanelContainer.new()
-	var style := _style(Color(0.03, 0.06, 0.08, 0.96), Color("#3f8f74"), 14)
-	screens.add_theme_stylebox_override("panel", style)
-	add_child(screens)
-	screens.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 36)
-	var column := VBoxContainer.new()
-	screens.add_child(column)
-	var row := HBoxContainer.new()
-	column.add_child(row)
-	tabs = TabBar.new()
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for name: String in SCREENS:
-		tabs.add_tab(texts.text(LABELS[name]))
-	tabs.tab_clicked.connect(func(index: int) -> void: show_screen(SCREENS[index]))
-	row.add_child(tabs)
-	var hint := Label.new()
-	hint.text = texts.text("client.aboard.close_screens")
-	hint.add_theme_color_override("font_color", Color("#7f9aab"))
-	row.add_child(hint)
-	host.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(host)
-	screens.hide()
-
-
-## Opens the screens of the console on their first tab (3.5).
-func open_screens() -> void:
-	if screens == null:
-		return
-	screens.show()
+	aboard.console_used.connect(open_pilot)
+	aboard.hide()
 	aboard.frozen = true
-	show_screen(SCREENS[0] if screen.is_empty() else screen)
+	pilot = PilotView.new(texts)
+	add_child(pilot)
+	pilot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pilot.page_asked.connect(_show_page)
+	pilot.closed.connect(close_pilot)
+	pilot.hide()
+	awaited = pilot.settings.loading
+	_build_loading()
+	if follow_feed.start(feed.agent, feed.follow_arguments()):
+		_received("agent")
+	else:
+		_feed_ended()
 
 
-func close_screens() -> void:
-	if screens == null or not screens.visible:
+## The gauge, its label and the line for a failure (3.6).
+func _build_loading() -> void:
+	loading = ColorRect.new()
+	(loading as ColorRect).color = Color("#101924")
+	add_child(loading)
+	loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	loading.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size.x = 472
+	column.add_theme_constant_override("separation", 12)
+	center.add_child(column)
+	var title := Label.new()
+	title.text = texts.text("client.loading.title")
+	title.add_theme_font_size_override("font_size", 24)
+	column.add_child(title)
+	gauge = ProgressBar.new()
+	gauge.max_value = awaited.size()
+	gauge.show_percentage = false
+	gauge.custom_minimum_size.y = 22
+	column.add_child(gauge)
+	loading_label = Label.new()
+	loading_label.add_theme_color_override("font_color", Color("#b7c9da"))
+	column.add_child(loading_label)
+	loading_notice = Label.new()
+	loading_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	loading_notice.add_theme_color_override("font_color", Color("#ffb3a0"))
+	column.add_child(loading_notice)
+
+
+## One more type of data received: the gauge moves on its first reception only; once every
+## awaited type has come, the aboard view replaces it.
+func _received(kind: String) -> void:
+	if loading == null or not kind in awaited or kind in received:
 		return
-	screens.hide()
+	received.append(kind)
+	gauge.value = received.size()
+	loading_label.text = texts.text("client.loading.progress", {
+		"label": texts.text("client.loading." + kind),
+		"done": received.size(),
+		"total": awaited.size(),
+	})
+	if received.size() < awaited.size():
+		return
+	loading.queue_free()
+	loading = null
+	aboard.show()
 	aboard.frozen = false
 
 
-## Shows the view `name` on the screens of the console.
-func show_screen(name: String) -> void:
-	screen = name
-	tabs.current_tab = SCREENS.find(name)
-	if name == "radar":
-		host.show_radar()
-		if not follow_feed.running():
-			host.radar.end()
+## Opens the pilot view over the aboard view (3.5).
+func open_pilot() -> void:
+	if pilot == null or loading != null:
+		return
+	pilot.show()
+	aboard.frozen = true
+	pilot.refresh_views()
+
+
+func close_pilot() -> void:
+	if pilot == null or not pilot.visible:
+		return
+	pilot.hide()
+	aboard.frozen = false
+
+
+## Shows the view `name` on the right MFD of the pilot view.
+func _show_page(name: String) -> void:
+	if pilot == null or not pilot.visible:
 		return
 	var answer := feed.request(name)
 	if answer.get("type") == "view":
-		host.show_view(answer)
+		pilot.host.show_view(answer)
 	else:
-		host.refuse(answer.get("reason"), answer.get("params", {}))
+		pilot.host.refuse(answer.get("reason"), answer.get("params", {}))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if screens == null or not screens.visible:
+	if pilot == null or not pilot.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_E):
-		close_screens()
+		close_pilot()
 		get_viewport().set_input_as_handled()
 
 
@@ -286,18 +317,35 @@ func _exit_tree() -> void:
 func _aboard_message(message: Dictionary) -> void:
 	if aboard != null:
 		aboard.receive(message)
+		_received("aboard")
 
 
 func _radar_image(message: Dictionary) -> void:
-	if host.radar != null:
-		host.radar.receive(message, Time.get_ticks_msec())
+	if pilot != null and pilot.radar.receive(message, Time.get_ticks_msec()):
+		_received("radar")
 
 
+func _sky_message(message: Dictionary) -> void:
+	if pilot != null:
+		pilot.take_sky(message)
+		_received("sky")
+
+
+func _pilot_message(message: Dictionary) -> void:
+	if pilot != null:
+		pilot.take_pilot(message, Time.get_ticks_msec())
+		_received("pilot")
+
+
+## The agent has ended: the aboard view and the pilot view say so; while loading, the gauge
+## stays, the reason under it.
 func _feed_ended() -> void:
 	if aboard != null:
 		aboard.end()
-	if host.radar != null:
-		host.radar.end()
+	if pilot != null:
+		pilot.end()
+	if loading != null:
+		loading_notice.text = texts.text("client.feed_ended")
 
 
 func _load_connection_config() -> void:
