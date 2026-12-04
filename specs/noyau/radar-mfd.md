@@ -1,0 +1,111 @@
+# Composant : radar MFD du client Godot, alimenté par un agent permanent
+
+- Statut : brouillon de Claude, à valider par JF
+- Date : 2026-12-04
+- Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), reprise du `/goal` de JF du 2026-12-03
+- Décisions servies : `docs/decisions/2026-12-04-radar-mfd.md` (RM1 à RM4, proposée) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB6, RB7, proposée)
+- Suppose : `specs/noyau/radar-de-bord.md` (validée, message `radar`), `specs/noyau/client-connexion.md` (agent de vues), `specs/noyau/client-panneaux.md` (registre et zone d'écran)
+- Source des règles : aucune ; affichage seulement, aucune règle ni valeur du monde
+
+## 1. Objet
+
+Montrer au joueur, sur un écran radar 2D, les vaisseaux que perçoit son personnage. Exemple : le personnage est sur la passerelle d'un vaisseau parti de la Terre ; le joueur ouvre la vue radar, choisit l'échelle de 1 000 km ; il voit son vaisseau au centre, une dizaine de plots qui glissent sans à-coup, chacun avec un trait qui montre son déplacement, et les étiquettes « Polo · CM0012-03 » des 20 plus proches.
+
+Hors périmètre : la vue rapprochée par modèle 3D (RM3, brique suivante) ; le radar dans la vue de l'intérieur du vaisseau (RM4) ; toute action depuis l'écran ; la relance automatique de l'agent.
+
+## 2. Exigences couvertes
+
+| Exigence | Renvoi |
+| --- | --- |
+| agent permanent, échelles et 20 étiquettes, panneau à part | `2026-12-04-radar-mfd.md`, RM1, RM2, RM4 |
+| plots, vecteurs vitesse, étiquettes, interpolation sans saut de plus de 10 m, moins de 16 ms par image avec 20 voisins et plus | `/goal` de JF du 2026-12-03 (`docs/feuille-de-route.md`, brique 5) |
+| le client n'affiche que ce que le serveur envoie (A15) ; aucune chaîne en dur (A12) | `docs/decisions/2026-11-20-frontiere-client.md`, `2026-11-20-internationalisation.md` |
+| aucun nom de classe ni de genre dans le code ou les tests | consigne de JF (paramètres corrigeables) |
+
+## 3. Comportement
+
+### 3.1 Agent en mode suivi (RM1)
+
+Une commande s'ajoute à l'agent du crate `client` :
+
+```
+client --key <clé> radar --server <hôte:port> --trust <certificat DER>
+```
+
+L'agent ouvre la session comme `view`, puis attend : à chaque message `radar` du serveur, il écrit **une ligne** sur sa sortie standard, le message tel que le serveur l'a donné, et la vide aussitôt. Il ne lit rien d'autre et n'envoie aucune requête. Fin :
+
+| Cas | Ligne écrite | Code de sortie |
+| --- | --- | --- |
+| le serveur ferme la session | aucune | 0 |
+| échec local (clé, certificat, connexion, message inattendu) | le refus local de `client-connexion.md`, 3.1 | non nul |
+
+La session du crate `client` gagne `next_radar()`, qui attend le prochain message `radar`, en gardant le comportement actuel des réponses (une image reçue pendant l'attente d'une réponse est mise de côté).
+
+### 3.2 Lecture par le client Godot
+
+Choisir l'entrée `client.view.radar` (quatrième de la liste) lance l'agent en mode suivi par un tube (`OS.execute_with_pipe`), si aucun ne tourne. Un fil de lecture lit les lignes une à une et les remet au fil principal ; une ligne illisible ou d'un autre type est ignorée et comptée dans la sortie d'erreur. Quand l'agent se termine, le panneau affiche `client.radar.feed_ended` ; quitter la vue radar arrête l'agent. Sans paramètres de connexion, la zone affiche `client.feed_configure`, comme les autres vues.
+
+### 3.3 Panneau radar (RM2, RM4)
+
+Le panneau `radar` s'ajoute au registre des panneaux. Il dessine :
+
+- au centre, le vaisseau du personnage ;
+- des cercles de distance, au quart, à la moitié et à la totalité de l'échelle, avec leur valeur ;
+- chaque plot dont la distance est au plus l'échelle, à sa position relative (`dx_m` vers la droite, `dy_m` vers le haut) ;
+- pour chacun des 20 plus proches à l'échelle, une étiquette : le libellé traduit de sa classe (clé `vessel_class`) et son immatriculation ;
+- l'état : `client.radar.off` (vaisseau amarré) ou `client.radar.unavailable` (hors de la passerelle), sans plot.
+
+Les échelles et le nombre d'étiquettes viennent d'un fichier du client, `client/data/radar.json` : échelles 100, 1 000, 10 000 et 100 000 km ; 20 étiquettes ; échelle de départ 10 000 km. Ce sont des réglages d'affichage, non des valeurs du monde. Deux boutons changent d'échelle.
+
+### 3.4 Mouvement : vecteurs et interpolation
+
+Les plots de deux images successives se reconnaissent par leur immatriculation.
+
+- **Vecteur** : un trait du plot vers sa position plus le déplacement constaté entre les deux dernières images (déplacement relatif sur un tick). Un plot vu pour la première fois n'en a pas.
+- **Interpolation** : l'affichage a une image de retard. À l'arrivée de l'image *n*, chaque plot part de sa position dans l'image *n − 1* et rejoint celle de l'image *n* en ligne droite, sur la durée mesurée entre les arrivées des images *n − 1* et *n* (à la première, la période d'une seconde). Ainsi, à l'arrivée d'une image, aucun plot ne saute : l'écart affiché est nul, sous les 10 m demandés. Un plot nouveau apparaît à sa position ; un plot disparu s'efface.
+
+### 3.5 Coût
+
+Le calcul d'une image affichée (positions interpolées, plots à l'échelle, choix des 20 étiquettes) se fait en moins de 16 ms pour 1 500 plots, mesure rapportée par le test (RF-T08). Le dessin ne refait pas ce calcul.
+
+## 4. Invariants
+
+- **RF-I1.** Le panneau ne montre que les plots du dernier message `radar` reçu et de celui d'avant ; il n'en invente aucun.
+- **RF-I2.** Aucun plot hors de l'échelle n'est dessiné ; au plus 20 étiquettes.
+- **RF-I3.** À l'arrivée d'une image, aucun plot affiché ne change de position.
+- **RF-I4.** Aucun texte en dur : tout passe par `client/locale/fr.po` ; aucun nom de classe dans le code ni les tests.
+- **RF-I5.** L'agent en mode suivi n'écrit sur sa sortie standard que des lignes `radar`, ou un refus local unique avant de se terminer.
+
+## 5. Critères d'acceptation
+
+| Id | Exigence | Test (une phrase) | Nature |
+| --- | --- | --- | --- |
+| RF-T01 | 3.1, RF-I5 | Sur un serveur de bout en bout dont le test avance l'horloge deux fois, l'agent `radar` écrit exactement deux lignes `radar`, aux ticks 1 et 2, dans l'ordre. | exemple |
+| RF-T02 | 3.1 | Avec une clé illisible, l'agent `radar` écrit le refus local `client.key.io` et sort avec un code non nul. | négatif |
+| RF-T03 | 3.2 | Avec un faux agent qui écrit trois lignes (deux images, une ligne illisible) puis se termine, le panneau reçoit les deux images dans l'ordre, puis affiche `client.radar.feed_ended`. | exemple |
+| RF-T04 | 3.3, RF-I2 | À l'échelle de 1 000 km, sur une image de 30 plots dont 25 à l'échelle, 25 sont dessinés et 20 étiquetés, les plus proches, avec le libellé traduit de la classe ; à l'échelle supérieure, les 30. | exemple |
+| RF-T05 | 3.3 | Les états `off` et `unavailable` affichent leur texte et aucun plot. | négatif |
+| RF-T06 | 3.4 | Le vecteur d'un plot vaut le déplacement entre deux images ; un plot nouveau n'en a pas. | exemple |
+| RF-T07 | 3.4, RF-I3 | À l'arrivée d'une image, la position affichée de chaque plot ne change pas ; à mi-durée, elle est au milieu des deux images. | propriété |
+| RF-T08 | 3.5 | Le calcul d'une image affichée de 1 500 plots prend moins de 16 ms (mesure rapportée). | propriété |
+| RF-T09 | RF-I4 | Chaque identifiant de texte du panneau est traduit dans `client/locale/fr.po` ; le script du panneau ne contient aucun libellé de classe. | propriété |
+
+## 6. Cas limites
+
+- Deux plots de même immatriculation dans une image : le premier sert au vecteur, les deux sont dessinés.
+- Immatriculation vide (plot seul, PR3, pas encore produit) : dessiné, sans étiquette ni vecteur.
+- Image reçue alors que la précédente n'a pas fini son interpolation : le départ est la position affichée à cet instant, ce qui garde RF-I3.
+
+## 7. Choix techniques (tranchés par Claude, signalés)
+
+- Préfixe RF (radar du client), RM étant pris par la décision.
+- Fil de lecture plutôt que lecture non bloquante du tube : une ligne n'est jamais coupée.
+- Une image de retard pour l'interpolation : aucun saut, au prix de 2,5 s de retard réel sur le monde.
+
+## 8. Questions ouvertes
+
+Aucune.
+
+## 9. Sources
+
+Composant d'affichage sans source de règle.
