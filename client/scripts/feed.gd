@@ -73,9 +73,22 @@ func _link() -> PackedStringArray:
 ## Asks the character to walk to `room` (`client move`, specs/noyau/bord-du-vaisseau.md, 3.3):
 ## the result of the intent, or a refusal. Blocks while the agent runs: call it off the main thread.
 func move(room: String) -> Dictionary:
+	return _intent(PackedStringArray(["move", "--room", room]))
+
+
+## Orders the vessel to leave for the station `to` (`client depart`,
+## specs/noyau/ordre-de-depart.md, 3.5): the result of the intent, or a refusal. Blocks while the
+## agent runs: call it off the main thread.
+func depart(to: String, acceleration_mm_s2: int) -> Dictionary:
+	return _intent(PackedStringArray(["depart", "--to", to, "--acceleration",
+			str(acceleration_mm_s2)]))
+
+
+## Runs the agent with `command` and gives its single line, an intent result or a refusal.
+func _intent(command: PackedStringArray) -> Dictionary:
 	if not FileAccess.file_exists(agent):
 		return _refusal(FAILED)
-	var arguments := _identity() + PackedStringArray(["move", "--room", room]) + _link()
+	var arguments := _identity() + command + _link()
 	var output := []
 	var code := OS.execute(agent, arguments, output, true)
 	if code < 0 or output.size() != 1:

@@ -5,6 +5,8 @@ extends Control
 ## writes nothing in the world and sends no request: every value comes from the pushed messages.
 
 signal closed
+## DÉPART was pressed on a PLAN page (specs/noyau/ordre-de-depart.md, 3.4).
+signal depart_asked(to: String, acceleration_mm_s2: int)
 
 const SETTINGS := "res://data/pilote.json"
 const SkyState := preload("res://pilot/sky_state.gd")
@@ -56,6 +58,7 @@ func _init(catalogue: RefCounted) -> void:
 		unit.screen.settings = settings
 		unit.page_chosen.connect(show_page.bind(units.size()))
 		unit.enlarge_asked.connect(_enlarge.bind(units.size()))
+		unit.screen.depart_asked.connect(depart_asked.emit)
 		add_child(unit)
 		units.append(unit)
 		show_page(first, units.size() - 1)
@@ -123,6 +126,7 @@ func show_page(page: String, index: int) -> void:
 		if holder != screen:
 			holder.page = "nav"
 	screen.page = page
+	screen.typing = false
 	if page == MfdScreen.RADAR:
 		screen.radar = radar
 		screen.add_child(radar)
@@ -132,6 +136,23 @@ func show_page(page: String, index: int) -> void:
 
 func _refresh_keys() -> void:
 	for unit in units:
+		unit.refresh()
+
+
+## A key of the keyboard: true when a PLAN search being typed took it (Escape and E included).
+func take_key(event: InputEventKey) -> bool:
+	for unit in units:
+		if unit.screen.typing:
+			unit.screen.type_key(event)
+			unit.refresh()
+			return true
+	return false
+
+
+## The answer to an order, shown on every PLAN page.
+func depart_result(answer: Dictionary) -> void:
+	for unit in units:
+		unit.screen.answer = answer
 		unit.refresh()
 
 

@@ -776,6 +776,12 @@ impl WorldPort for StartingAccount {
     fn room_of(&self, character: EntityId) -> kernel::RoomOf {
         self.kernel.room_of(character)
     }
+    fn pilot_view(&self, character: EntityId, time_ms: i64) -> kernel::PilotView {
+        WorldPort::pilot_view(&self.kernel, character, time_ms)
+    }
+    fn docks(&self) -> Vec<protocol::message::SkyDock> {
+        WorldPort::docks(&self.kernel)
+    }
 }
 
 /// Runs `client move --room <room>` against `run` and gives its single line.
@@ -844,4 +850,101 @@ async fn bv_t03_the_move_agent_writes_the_result_of_the_intent() {
     let moved = run_move(&run, &next).await;
     assert_eq!(moved["type"], "intent.result", "{moved}");
     assert_eq!(moved["outcome"], "accepted", "{moved}");
+}
+
+/// Runs `client depart --to <to> --acceleration <acceleration>` against `run` and gives its line.
+async fn run_depart(run: &Running, to: &str, acceleration: i64) -> serde_json::Value {
+    let dir = agent_dir("depart");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let to = to.to_owned();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args(["depart", "--to", &to, "--acceleration"])
+            .arg(acceleration.to_string())
+            .args(["--server", &addr, "--trust"])
+            .arg(&trust)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    serde_json::from_str(text.trim()).unwrap()
+}
+
+/// OD-T05 (`specs/noyau/ordre-de-depart.md`, section 3.5): on the starting world, `client depart`
+/// to a station of `docks` other than the berth, around the same central body, is accepted, and the next `pilot` message carries
+/// the flight. No station is named: both come from the loaded world.
+#[tokio::test]
+async fn od_t05_the_departure_agent_starts_the_flight() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let starting = server::starting::load(&root).unwrap();
+    let account = starting.accounts[0].clone();
+    let character = starting.kernel.controlled_character(&account).unwrap();
+    let kernel::PilotView::On(image) = starting.kernel.pilot_view(character, 0) else {
+        panic!("the character starts at the console");
+    };
+    let vessel = image.vessel.expect("a vessel");
+    let sky = WorldPort::sky(&starting.kernel);
+    let centre = |body: &str| {
+        sky.iter()
+            .find(|b| b.body == body)
+            .and_then(|b| b.centre.clone())
+            .unwrap_or_else(|| body.to_owned())
+    };
+    let to = starting
+        .kernel
+        .docks()
+        .into_iter()
+        .find(|(_, name, body)| {
+            Some(name) != vessel.berth.as_ref() && Some(centre(body)) == image.frame
+        })
+        .map(|(_, name, _)| name)
+        .expect("another station around the same central body");
+    let acceleration = vessel.max_acceleration.expect("a maximum").min(1_000);
+    let time = starting.time;
+    let world = StartingAccount {
+        kernel: starting.kernel,
+        account,
+    };
+    let mut now_ms = 1;
+    while time.tick_at(now_ms) == 0 {
+        now_ms *= 2;
+    }
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(now_ms)));
+    let run = start_with_clock(Box::new(world), time, clock.clone()).await;
+    let answer = run_depart(&run, &to, acceleration).await;
+    assert_eq!(answer["type"], "intent.result", "{answer}");
+    assert_eq!(answer["outcome"], "accepted", "{answer}");
+    let mut session = Session::connect(&run.addr, run.cert.clone(), key(1))
+        .await
+        .unwrap();
+    let mut later = now_ms;
+    while time.tick_at(later) <= time.tick_at(now_ms) {
+        later *= 2;
+    }
+    clock.0.store(later, std::sync::atomic::Ordering::SeqCst);
+    run.server.advance_step().unwrap();
+    loop {
+        let message =
+            tokio::time::timeout(std::time::Duration::from_secs(10), session.next_pushed())
+                .await
+                .expect("a pushed message")
+                .unwrap()
+                .expect("an open session");
+        if let protocol::message::ServerMessage::Pilot {
+            flight: Some(flight),
+            ..
+        } = message
+        {
+            assert_eq!(flight.to, to);
+            break;
+        }
+    }
 }

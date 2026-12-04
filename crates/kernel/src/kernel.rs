@@ -13,8 +13,8 @@ use crate::distress::{DistressCall, DistressError};
 use crate::entry::{self, EntryError};
 use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
 use crate::fact_log::{FactLog, FactLogError};
-use crate::flight::{Flight, FlightError, FlightProgress, VesselState};
-use crate::intent::{self, Intent, IntentBody, IntentRejection};
+use crate::flight::{self, Flight, FlightError, FlightProgress, VesselState};
+use crate::intent::{self, DepartureRefusal, Intent, IntentBody, IntentRejection};
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
 use crate::ledger::LedgerRegistry;
@@ -429,6 +429,17 @@ impl Kernel {
         emitter: Emitter,
         source: DeclaredFact,
     ) -> Result<String, SubmitError> {
+        self.record_source_by(tick, emitter, source, None)
+    }
+
+    /// `record_source`, for a fact an intention produces: `by` is its author and the intention.
+    fn record_source_by(
+        &mut self,
+        tick: u64,
+        emitter: Emitter,
+        source: DeclaredFact,
+        by: Option<(EntityId, String)>,
+    ) -> Result<String, SubmitError> {
         let position = self.log.len();
         let book = self.log.rules_before(position);
         let definition = book
@@ -489,11 +500,16 @@ impl Kernel {
             .state()
             .check_rescue(&source)
             .map_err(SubmitError::Rescue)?;
-        let fact = self
-            .log
-            .append(tick, None, FactPayload::Declared(source))
-            .map_err(SubmitError::Log)?
-            .clone();
+        let payload = FactPayload::Declared(source);
+        let fact = match by {
+            Some((author, intent)) => {
+                self.log
+                    .append_produced_by(tick, Some(author), intent, payload)
+            }
+            None => self.log.append(tick, None, payload),
+        }
+        .map_err(SubmitError::Log)?
+        .clone();
         let fact_id = fact.id().to_string();
         self.apply_rules(&registry, position, fact)
             .map_err(SubmitError::Log)?;
@@ -828,6 +844,21 @@ impl Kernel {
                 FactPayload::CharacterWalkStarted { character, to, .. }
                     if *character == intent.character && to == room
             ),
+            IntentBody::DepartureOrder {
+                destination,
+                acceleration_mm_s2,
+            } => match fact.payload() {
+                FactPayload::Declared(declared) => {
+                    let field = |name: &str| declared.fields.get(name).copied();
+                    declared.fact.name == flight::DESTINATION_PROGRAMMED
+                        && field("acceleration") == Some(*acceleration_mm_s2)
+                        && field("destination")
+                            .and_then(|id| u64::try_from(id).ok())
+                            .and_then(|id| self.entities().place_name(EntityId(id)))
+                            == Some(destination.as_str())
+                }
+                _ => false,
+            },
         };
         if same {
             IntentStatus::Same(fact)
@@ -850,6 +881,10 @@ impl Kernel {
                 claim,
             } => (logbook, category, claim),
             IntentBody::RoomMove { room } => return self.move_to(tick, intent, room),
+            IntentBody::DepartureOrder {
+                destination,
+                acceleration_mm_s2,
+            } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
         };
         intent::validate(
             self.entities(),
@@ -905,6 +940,99 @@ impl Kernel {
                 payload,
             )
             .map_err(IntentRejection::Log)
+    }
+
+    /// A departure order from the pilot console (specs/noyau/ordre-de-depart.md, section 3.2):
+    /// refused in the order of the specification, accepted it writes the programming of the
+    /// flight, authored by the character.
+    fn order_departure(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        destination: &str,
+        acceleration: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        let refused = |refusal| IntentRejection::Departure(refusal);
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .viewing_vessel(intent.character)
+            .ok_or(refused(DepartureRefusal::NotAtConsole))?;
+        let mut named = self
+            .docks()
+            .into_iter()
+            .filter(|(_, name, _)| name == destination);
+        let station = match (named.next(), named.next()) {
+            (Some((station, _, _)), None) => station,
+            _ => return Err(refused(DepartureRefusal::UnknownDestination)),
+        };
+        let state = self.log.state();
+        let around = state.around_flight();
+        match state.flight.state(vessel, &around) {
+            Ok(VesselState::Moored { station: here } | VesselState::Holding { station: here })
+                if here == station =>
+            {
+                return Err(refused(DepartureRefusal::SamePlace));
+            }
+            Ok(VesselState::Moored { .. } | VesselState::Holding { .. } | VesselState::Adrift) => {}
+            Ok(_) => return Err(refused(DepartureRefusal::InFlight)),
+            Err(_) => return Err(refused(DepartureRefusal::Refused)),
+        }
+        let allowed = state
+            .flight
+            .allowed_acceleration(vessel, &around)
+            .map_err(|_| refused(DepartureRefusal::Refused))?;
+        if !(1..=allowed).contains(&acceleration) {
+            return Err(refused(DepartureRefusal::BadAcceleration));
+        }
+        let entity =
+            |id: EntityId| i64::try_from(id.0).map_err(|_| refused(DepartureRefusal::Refused));
+        let programming = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: String::from(flight::DESTINATION_PROGRAMMED),
+                version: 1,
+            },
+            fields: [
+                (String::from("acceleration"), acceleration),
+                (String::from("destination"), entity(station)?),
+                (String::from("vessel_id"), entity(vessel)?),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        let by = (intent.character, intent.intent_id.clone());
+        self.record_source_by(tick, Emitter::IntentValidator, programming, Some(by))
+            .map_err(|error| match error {
+                SubmitError::Log(error) => IntentRejection::Log(error),
+                SubmitError::Flight(FlightError::Space(SpaceError::DifferentCenter)) => {
+                    refused(DepartureRefusal::OutOfReach)
+                }
+                _ => refused(DepartureRefusal::Refused),
+            })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(refused(DepartureRefusal::Refused))?;
+        Ok(self.log.indexed(key))
+    }
+
+    /// The places with at least one dock attached to a body: identifier, name and label key of
+    /// the body, by name (specs/noyau/ordre-de-depart.md, section 3.3).
+    pub fn docks(&self) -> Vec<(EntityId, String, String)> {
+        let state = self.log.state();
+        let mut found: Vec<(EntityId, String, String)> = self
+            .entities()
+            .docked_places()
+            .filter_map(|place| {
+                let name = self.entities().place_name(place)?;
+                let body = state.space.body_designation((place, self.kind_of(place)))?;
+                Some((place, String::from(name), String::from(body)))
+            })
+            .collect();
+        found.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
+        found
     }
 
     /// Where a character stands aboard (`specs/noyau/presence-a-bord.md`, section 3.6): the
@@ -1068,6 +1196,12 @@ impl Kernel {
                 Some((state.catalog.module(model)?.designation.clone(), count))
             })
             .collect();
+        let berth = match state.flight.state(vessel, &around) {
+            Ok(VesselState::Moored { station } | VesselState::Holding { station }) => {
+                self.entities().place_name(station).map(String::from)
+            }
+            _ => None,
+        };
         Some(PilotVessel {
             name: self.entities().name_of(vessel)?.to_string(),
             class: class.designation.clone(),
@@ -1079,6 +1213,8 @@ impl Kernel {
             exhaust_velocity: engines.exhaust_velocity,
             containers,
             modules,
+            berth,
+            max_acceleration: state.flight.allowed_acceleration(vessel, &around).ok(),
         })
     }
 

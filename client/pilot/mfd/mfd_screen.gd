@@ -9,9 +9,14 @@ const NavPage := preload("res://pilot/mfd/nav_page.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const DataPage := preload("res://pilot/mfd/data_page.gd")
 const CommPage := preload("res://pilot/mfd/comm_page.gd")
+const PlanPage := preload("res://pilot/mfd/plan_page.gd")
+
+## DÉPART was pressed on PLAN (specs/noyau/ordre-de-depart.md, 3.4): the station and the step.
+signal depart_asked(to: String, acceleration_mm_s2: int)
 
 ## The pages drawn here; RADAR is a panel the pilot view puts on the screen.
-const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage}
+const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage,
+		"plan": PlanPage}
 const RADAR := "radar"
 ## Side of the screen in drawing units; the control scales it.
 const SIDE := 600.0
@@ -47,6 +52,13 @@ var thrust_in_kn := false
 var masses_in_kg := false
 var all_equipment := false
 var brightness := 1.0
+## PLAN: the search typed, whether the keyboard goes to it, the station chosen in the list, the
+## step set (-1 until a key sets it) and the last answer to an order.
+var search := ""
+var typing := false
+var choice := 0
+var step := -1
+var answer: Dictionary = {}
 var font: Font
 ## The texts of the last image, in the order drawn.
 var drawn := PackedStringArray()
@@ -127,6 +139,14 @@ func keys() -> Dictionary:
 			found[0] = [t("key.mass", {"unit": t("unit.kg" if masses_in_kg else "unit.t")}),
 					null, _flip.bind("masses_in_kg")]
 			found[1] = [t("key.equipment"), all_equipment, _flip.bind("all_equipment")]
+		"plan":
+			found[0] = [t("key.search"), typing, _type]
+			found[1] = [t("key.previous"), null, _choose.bind(-1)]
+			found[2] = [t("key.next"), null, _choose.bind(1)]
+			found[6] = [t("key.slower"), null, _step.bind(-1)]
+			found[7] = [t("key.faster"), null, _step.bind(1)]
+			if PlanPage.can_depart(self):
+				found[8] = [t("key.depart"), null, _depart]
 		RADAR:
 			if radar != null:
 				found[0] = [t("key.range", {"km": int(radar.scales[radar.scale_index])}), null,
@@ -150,6 +170,45 @@ func _view(which: int) -> void:
 
 func _magnify(by: float) -> void:
 	map_zoom = clampf(map_zoom * by, 1.0 / 1.5 ** 2, 1.5 ** 6)
+
+
+func _type() -> void:
+	typing = not typing
+
+
+## A key typed while the search is open: true when the search took it.
+func type_key(event: InputEventKey) -> bool:
+	if not typing:
+		return false
+	match event.keycode:
+		KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE:
+			typing = false
+		KEY_BACKSPACE:
+			search = search.left(-1)
+			choice = 0
+		_:
+			if event.unicode >= 32:
+				search += char(event.unicode)
+				choice = 0
+	queue_redraw()
+	return true
+
+
+func _choose(by: int) -> void:
+	var found := PlanPage.matches(self)
+	if not found.is_empty():
+		choice = clampi(choice + by, 0, found.size() - 1)
+
+
+func _step(by: int) -> void:
+	var permitted := PlanPage.steps(self)
+	if not permitted.is_empty():
+		step = clampi(PlanPage.step_index(self) + by, 0, permitted.size() - 1)
+
+
+func _depart() -> void:
+	answer = {}
+	depart_asked.emit(str(PlanPage.chosen(self).name), PlanPage.acceleration(self))
 
 
 func _flip(property: String) -> void:

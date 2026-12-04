@@ -47,6 +47,7 @@ var refusal := ""
 ## The arguments after `--`; a test sets them before adding the node.
 var arguments := PackedStringArray()
 var _move_thread: Thread
+var _depart_thread: Thread
 
 
 func _ready() -> void:
@@ -207,6 +208,7 @@ func _enter_aboard() -> void:
 	add_child(pilot)
 	pilot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pilot.closed.connect(close_pilot)
+	pilot.depart_asked.connect(_depart)
 	pilot.hide()
 	awaited = pilot.settings.loading
 	_build_loading()
@@ -347,6 +349,9 @@ func close_pilot() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if pilot == null or not pilot.visible:
 		return
+	if event is InputEventKey and event.pressed and pilot.take_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_E):
 		if not (event.keycode == KEY_ESCAPE and pilot.close_zoom()):
@@ -370,10 +375,30 @@ func _move_done(answer: Dictionary) -> void:
 		aboard.move_result(answer)
 
 
+## Sends the departure order, off the main thread; the answer goes to the PLAN pages.
+func _depart(to: String, acceleration_mm_s2: int) -> void:
+	if _depart_thread != null:
+		return
+	_depart_thread = Thread.new()
+	_depart_thread.start(func() -> void:
+		_depart_done.call_deferred(feed.depart(to, acceleration_mm_s2)))
+
+
+func _depart_done(answer: Dictionary) -> void:
+	if _depart_thread != null:
+		_depart_thread.wait_to_finish()
+		_depart_thread = null
+	if pilot != null:
+		pilot.depart_result(answer)
+
+
 func _exit_tree() -> void:
 	if _move_thread != null:
 		_move_thread.wait_to_finish()
 		_move_thread = null
+	if _depart_thread != null:
+		_depart_thread.wait_to_finish()
+		_depart_thread = null
 
 
 func _aboard_message(message: Dictionary) -> void:

@@ -1178,3 +1178,90 @@ msgstr "+NOM"
 
 msgid "client.mfd.radar.labels.3"
 msgstr "+VECT"
+
+msgid "client.pilot.page.plan"
+msgstr "PLAN"
+
+msgid "client.mfd.key.search"
+msgstr "RECH."
+
+msgid "client.mfd.key.previous"
+msgstr "DEST\n▲"
+
+msgid "client.mfd.key.next"
+msgstr "DEST\n▼"
+
+msgid "client.mfd.key.slower"
+msgstr "ACC\n−"
+
+msgid "client.mfd.key.faster"
+msgstr "ACC\n+"
+
+msgid "client.mfd.key.depart"
+msgstr "DÉPART"
+
+msgid "client.mfd.plan.search"
+msgstr "RECHERCHE : {text}"
+
+msgid "client.mfd.plan.none"
+msgstr "Aucune station"
+
+msgid "client.mfd.plan.station"
+msgstr "{name} ({body})"
+
+msgid "client.mfd.plan.acceleration"
+msgstr "ACCÉLÉRATION {value} m/s²"
+
+msgid "client.mfd.plan.destination"
+msgstr "DESTINATION {name} ({body})"
+
+msgid "client.mfd.plan.out_of_reach"
+msgstr "HORS DE PORTÉE : autre corps central"
+
+msgid "client.mfd.plan.flight"
+msgstr "VOL ESTIMÉ"
+
+msgid "client.mfd.plan.distance"
+msgstr "Distance"
+
+msgid "client.mfd.plan.duration"
+msgstr "Durée"
+
+msgid "client.mfd.plan.burned"
+msgstr "Carburant brûlé"
+
+msgid "client.mfd.plan.left"
+msgstr "Restant"
+
+msgid "client.mfd.plan.about"
+msgstr "≈ {v}"
+
+msgid "client.mfd.plan.kg"
+msgstr "{v} kg"
+
+msgid "client.mfd.plan.dry"
+msgstr "PANNE SÈCHE PRÉVUE"
+
+msgid "client.mfd.plan.accepted"
+msgstr "ORDRE ACCEPTÉ"
+
+msgid "departure.not_at_console"
+msgstr "Ordre refusé : votre personnage n'est pas au poste de la passerelle."
+
+msgid "departure.unknown_destination"
+msgstr "Ordre refusé : aucune station à dock ne porte ce nom."
+
+msgid "departure.same_place"
+msgstr "Ordre refusé : le vaisseau est déjà à cette station."
+
+msgid "departure.in_flight"
+msgstr "Ordre refusé : le vaisseau est déjà en vol."
+
+msgid "departure.bad_acceleration"
+msgstr "Ordre refusé : accélération hors des limites du vaisseau."
+
+msgid "departure.out_of_reach"
+msgstr "Ordre refusé : la station tourne autour d'un autre corps central."
+
+msgid "departure.refused"
+msgstr "Ordre refusé par le noyau."

@@ -293,6 +293,26 @@ impl Session {
         .await
     }
 
+    /// Orders the vessel of the character to leave for the station `to` at `acceleration`
+    /// mm/s² (`vessel.departure.order` v1, specs/noyau/ordre-de-depart.md).
+    pub async fn depart(
+        &mut self,
+        to: &str,
+        acceleration: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "vessel.departure.order".into(),
+                type_version: 1,
+                payload: json!({"destination": to, "acceleration_mm_s2": acceleration}),
+            },
+        }))
+        .await
+    }
+
     /// Asks to add a claim (`logbook.entry.add` v1). Without `id`, a fresh random one.
     pub async fn add_claim(
         &mut self,

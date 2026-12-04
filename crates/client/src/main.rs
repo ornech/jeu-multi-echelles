@@ -115,6 +115,18 @@ enum Command {
         #[arg(long)]
         room: String,
     },
+    /// Orders the vessel of the character to leave for a station with a dock, and writes the
+    /// result as one JSON line (specs/noyau/ordre-de-depart.md, section 3.5).
+    Depart {
+        #[command(flatten)]
+        link: Link,
+        /// The station, as the docks of the sky name it.
+        #[arg(long)]
+        to: String,
+        /// The acceleration of the flight, in mm/s².
+        #[arg(long)]
+        acceleration: i64,
+    },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
         /// View name: position, logbook or vessel.
@@ -281,6 +293,23 @@ async fn move_agent(key: &KeyChoice, link: &Link, room: &str) -> ExitCode {
     }
 }
 
+/// The departure agent (`specs/noyau/ordre-de-depart.md`, section 3.5): the result of the order
+/// as one line.
+async fn depart_agent(key: &KeyChoice, link: &Link, to: &str, acceleration: i64) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.depart(to, acceleration).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 /// The following agent (`specs/noyau/radar-mfd.md`, section 3.1, and
 /// `specs/noyau/bord-du-vaisseau.md`, section 3.3): one line per message sent at each tick, each
 /// flushed at once, until the server ends the session.
@@ -394,5 +423,10 @@ async fn main() -> ExitCode {
         } => agent(&key, &link, &view, logbook).await,
         Command::Follow(link) => follow_agent(&key, &link).await,
         Command::Move { link, room } => move_agent(&key, &link, &room).await,
+        Command::Depart {
+            link,
+            to,
+            acceleration,
+        } => depart_agent(&key, &link, &to, acceleration).await,
     }
 }

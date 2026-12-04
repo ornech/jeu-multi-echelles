@@ -37,6 +37,39 @@ pub enum IntentBody {
     },
     /// `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.3).
     RoomMove { room: String },
+    /// `vessel.departure.order` v1 (`specs/noyau/ordre-de-depart.md`, section 3.1).
+    DepartureOrder {
+        /// Name of a station with a dock.
+        destination: String,
+        acceleration_mm_s2: i64,
+    },
+}
+
+/// Why a departure order was refused (`specs/noyau/ordre-de-depart.md`, section 3.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DepartureRefusal {
+    NotAtConsole,
+    UnknownDestination,
+    SamePlace,
+    InFlight,
+    BadAcceleration,
+    /// The destination stands around another central body: the flight cannot be computed.
+    OutOfReach,
+    Refused,
+}
+
+impl DepartureRefusal {
+    pub fn reason(self) -> &'static str {
+        match self {
+            DepartureRefusal::NotAtConsole => "departure.not_at_console",
+            DepartureRefusal::UnknownDestination => "departure.unknown_destination",
+            DepartureRefusal::SamePlace => "departure.same_place",
+            DepartureRefusal::InFlight => "departure.in_flight",
+            DepartureRefusal::BadAcceleration => "departure.bad_acceleration",
+            DepartureRefusal::OutOfReach => "departure.out_of_reach",
+            DepartureRefusal::Refused => "departure.refused",
+        }
+    }
 }
 
 /// Why an intention produced no fact.
@@ -50,6 +83,8 @@ pub enum IntentRejection {
     ClaimMalformed,
     /// A move aboard was refused (`specs/noyau/presence-a-bord.md`, section 3.3).
     Move(MoveRefusal),
+    /// A departure order was refused (`specs/noyau/ordre-de-depart.md`, section 3.2).
+    Departure(DepartureRefusal),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -65,6 +100,7 @@ impl IntentRejection {
             IntentRejection::ClaimNotClaimable => "logbook.claim_not_claimable",
             IntentRejection::ClaimMalformed => "logbook.claim_malformed",
             IntentRejection::Move(refusal) => refusal.reason(),
+            IntentRejection::Departure(refusal) => refusal.reason(),
             IntentRejection::Log(_) => "log.write_refused",
         }
     }

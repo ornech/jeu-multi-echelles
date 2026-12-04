@@ -8,6 +8,8 @@ const FULL_TURN_NDEG := 360000000000.0
 
 ## Body label key to its entry of the `sky` message.
 var bodies: Dictionary = {}
+## The stations with a dock, by name: {name, body} (specs/noyau/ordre-de-depart.md, 3.3).
+var docks: Array = []
 ## World milliseconds per real millisecond.
 var time_rate := 1.0
 ## The last `pilot` message, or empty.
@@ -23,6 +25,7 @@ func take_sky(message: Dictionary) -> void:
 	for body: Dictionary in message.get("bodies", []):
 		bodies[str(body.get("body", ""))] = body
 	time_rate = float(message.get("time_rate", 1))
+	docks = message.get("docks", [])
 
 
 func take_pilot(message: Dictionary, now_ms: int) -> void:

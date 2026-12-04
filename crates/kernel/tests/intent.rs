@@ -203,7 +203,9 @@ fn well_typed_values_are_accepted() {
 fn claim_values_serialize_by_their_json_type() {
     let claim = match intent(ALMA, ALMA, LOGBOOK, &nav()).body {
         IntentBody::LogbookEntryAdd { claim, .. } => claim,
-        IntentBody::RoomMove { .. } => unreachable!("a logbook intent"),
+        IntentBody::RoomMove { .. } | IntentBody::DepartureOrder { .. } => {
+            unreachable!("a logbook intent")
+        }
     };
     let json = serde_json::to_string(&claim).unwrap();
     assert_eq!(

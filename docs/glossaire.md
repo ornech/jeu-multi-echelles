@@ -957,3 +957,12 @@ Statut : provisoire, introduits avec `specs/noyau/radar-de-bord.md`.
 | plot (vaisseau perçu : position relative, et classe et immatriculation si son transpondeur émet) | `blip` |
 | genre de consultation (genre de la pièce d'où se voit le radar) | `viewing genre` |
 | portée du radar (donnée du monde, provisoire) | `radar range` |
+
+## Ordre de départ
+
+| Terme | Code |
+| --- | --- |
+| ordre de départ (intention du personnage au poste : partir vers une station à dock, `specs/noyau/ordre-de-depart.md`) | `DepartureOrder` |
+| refus d'un ordre de départ | `DepartureRefusal` |
+| poste d'attente du vaisseau (station où il est à quai ou en attente, envoyée au pilote) | `berth` |
+| hors de portée (station autour d'un autre corps central : trajet non calculé) | `OutOfReach` |

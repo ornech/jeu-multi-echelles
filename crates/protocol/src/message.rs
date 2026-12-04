@@ -420,6 +420,8 @@ pub enum ServerMessage {
         /// World milliseconds per real millisecond (k).
         time_rate: u64,
         bodies: Vec<SkyBody>,
+        /// The stations with a dock, by name (specs/noyau/ordre-de-depart.md, section 3.3).
+        docks: Vec<SkyDock>,
     },
     /// The pilot's image at a tick, sent without request (specs/noyau/vue-pilote.md, section
     /// 3.3). No entity identifier.
@@ -459,6 +461,20 @@ pub struct PilotVessel {
     pub exhaust_m_s: i64,
     pub containers: Vec<PilotContainer>,
     pub modules: Vec<PilotModule>,
+    /// Station where the vessel is moored or holding (specs/noyau/ordre-de-depart.md, 3.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub berth: Option<String>,
+    /// The highest acceleration a departure order may ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_acceleration_mm_s2: Option<i64>,
+}
+
+/// A station with a dock: its name and the label key of its body.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkyDock {
+    pub name: String,
+    pub body: String,
 }
 
 /// A container of the hold, by ascending identifier.

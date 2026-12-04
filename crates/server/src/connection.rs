@@ -83,6 +83,7 @@ impl Server {
             challenge_ttl_ms: CHALLENGE_TTL_MS,
             world: Some(World {
                 sky: world.sky(),
+                docks: world.docks(),
                 port: Mutex::new(world),
                 time,
                 reached: AtomicU64::new(0),
@@ -245,6 +246,7 @@ impl Connection {
         Some(ServerMessage::Sky {
             time_rate: world.time.k,
             bodies: world.sky.clone(),
+            docks: world.docks.clone(),
         })
     }
 
@@ -316,6 +318,8 @@ impl Connection {
                 load_kg: v.load,
                 thrust_n: v.thrust,
                 exhaust_m_s: v.exhaust_velocity,
+                berth: v.berth,
+                max_acceleration_mm_s2: v.max_acceleration,
                 containers: v
                     .containers
                     .into_iter()

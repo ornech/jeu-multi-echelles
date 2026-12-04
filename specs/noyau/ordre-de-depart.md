@@ -47,7 +47,8 @@ Dans l'ordre ; le premier refus l'emporte. Un refus n'écrit aucun fait.
 4. Ce lieu n'est pas celui où le vaisseau est à quai ou en attente. Sinon `departure.same_place`.
 5. Le vaisseau est à quai, en attente ou à la dérive (`vol-et-carburant.md`, 3.2). En vol ou en approche : `departure.in_flight`.
 6. L'accélération respecte les bornes de `vol-et-carburant.md`, 3.4 : de 1 mm/s² au plus petit de la limite de vol et de poussée × 1 000 / *m₀*. Sinon `departure.bad_acceleration`.
-7. Tout autre refus de la programmation (propriété absente, estimation du trajet impossible, dépassement) : `departure.refused`.
+7. La station tourne autour d'un autre corps central que le point de départ (par exemple de la Terre vers Mars) : le noyau ne sait pas encore calculer ce trajet (`positions-orbitales.md`, refus `travel_different_center`). Refus `departure.out_of_reach`.
+8. Tout autre refus de la programmation (propriété absente, estimation du trajet impossible, dépassement) : `departure.refused`.
 
 Acceptée, l'intention produit le fait existant `vessel.destination.programmed` v1 (vaisseau, destination, accélération), émis par le validateur d'intentions, d'auteur le personnage, `produced_by` l'intention. Sa conséquence est celle d'aujourd'hui : départ s'il reste du carburant, consommation, arrivée ou panne sèche, amarrage ou attente. Réservoir vide : la destination est enregistrée et rien ne bouge (`vol-et-carburant.md`, 3.4) ; la page PLAN le dit avant l'ordre.
 
@@ -68,6 +69,7 @@ La touche de page PLAN s'ajoute après COMM (`client/data/pilote.json`). La page
 
 - la ligne de recherche et, dessous, au plus 12 stations dont le nom ou le libellé du corps contient le texte tapé, sans tenir compte de la casse ni des accents ; la station choisie est mise en évidence ; la station de `berth` n'apparaît pas ;
 - pour la station choisie : son corps, la distance actuelle, la durée et le carburant brûlé estimés à l'accélération réglée, le carburant restant à l'arrivée, ou « PANNE SÈCHE PRÉVUE » s'il manque ;
+- « HORS DE PORTÉE » au lieu de l'estimation quand le corps central de la station (son corps, ou le centre de celui-ci donné par `sky`) n'est pas le repère `frame` du vaisseau ; DÉPART est alors inactive ;
 - la dernière réponse à un ordre : « ORDRE ACCEPTÉ » ou le texte du refus.
 
 Touches latérales :
@@ -77,7 +79,7 @@ Touches latérales :
 | RECH. | ouvre la saisie : les caractères tapés vont à la recherche, Retour arrière efface, Entrée ou Échap ferment la saisie ; pendant la saisie, E et Échap n'ont pas leur effet habituel |
 | DEST ▲ / DEST ▼ | station précédente ou suivante de la liste filtrée |
 | ACC − / ACC + | cran précédent ou suivant de `accelerations_mm_s2` (`client/data/pilote.json`), parmi ceux qui ne dépassent pas `max_acceleration_mm_s2` |
-| DÉPART | envoie l'ordre pour la station choisie et le cran réglé ; inactive sans station choisie |
+| DÉPART | envoie l'ordre pour la station choisie et le cran réglé ; inactive sans station choisie ou hors de portée |
 
 Les crans de départ : 500, 1 000, 2 000, 3 000, 5 000 et 9 810 mm/s² ; réglage d'affichage, non valeur du monde. Le cran réglé à l'ouverture est le plus grand permis qui ne dépasse pas 1 000 mm/s².
 
@@ -94,6 +96,7 @@ Le client lance l'agent `client depart --to <nom> --acceleration <mm/s²>`, comm
 | toute station à dock est proposée, connue ou non du personnage | connaissance des lieux par le personnage (croyances, A15) |
 | tout personnage au poste peut donner l'ordre | rôles à bord (commandant, pilote) |
 | départ immédiat, sans autorisation de la station | contrôle de station et séquence d'approche (`2026-11-28-approche-et-controle-de-station.md`) |
+| aucun vol entre deux corps centraux (Terre vers Mars ou la ceinture) | trajet interplanétaire, à spécifier |
 
 ## 5. Invariants
 
@@ -106,7 +109,7 @@ Le client lance l'agent `client depart --to <nom> --acceleration <mm/s²>`, comm
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
 | OD-T01 | 3.2, OD-I1 | Sur un monde de test, un personnage au poste d'un vaisseau à quai ordonne le départ vers une autre station à dock : un fait `vessel.destination.programmed` est écrit, d'auteur le personnage ; l'image du pilote montre ensuite le vol vers cette station. | exemple |
-| OD-T02 | 3.2 | Chaque refus (hors du poste, nom inconnu ou sans dock, même station, en vol, accélération nulle ou au-delà du maximum) donne son code et n'écrit aucun fait. | négatif |
+| OD-T02 | 3.2 | Chaque refus (hors du poste, nom inconnu ou sans dock, même station, en vol, accélération nulle ou au-delà du maximum, autre corps central) donne son code et n'écrit aucun fait. | négatif |
 | OD-T03 | 3.2 | Le rejeu du FactLog reproduit le vol ; la même intention soumise deux fois donne le même statut. | propriété |
 | OD-T04 | 3.3, OD-I2 | Sur le monde de départ, `docks` liste exactement les lieux à dock rattachés à un corps, noms uniques ; `berth` et `max_acceleration_mm_s2` sont présents à quai. | exemple |
 | OD-T05 | 3.5 | De bout en bout, `client depart` vers une station de `docks` est accepté, et le message `pilot` suivant porte le vol. | exemple |
@@ -126,6 +129,7 @@ Le client lance l'agent `client depart --to <nom> --acceleration <mm/s²>`, comm
 - **Nom plutôt qu'identifiant** : le client ne reçoit aucun identifiant d'entité ; les noms des stations à dock sont uniques.
 - **Fait existant** : l'ordre réutilise `vessel.destination.programmed` au lieu d'un nouveau type ; seule la liste de ses émetteurs change.
 - **Page à part** : PLAN plutôt que des touches de NAV, dont les côtés sont déjà occupés.
+- **Refus `departure.out_of_reach`** (ajouté le 2026-12-04, à l'écriture d'OD-T05) : le noyau refusait déjà ce trajet ; le code distinct permet au joueur de comprendre, et la page l'annonce avant l'ordre.
 
 ## 9. Questions ouvertes
 

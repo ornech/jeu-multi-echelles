@@ -394,6 +394,14 @@ impl Entities {
         }
     }
 
+    /// The places with at least one dock, by identifier (specs/noyau/ordre-de-depart.md).
+    pub(crate) fn docked_places(&self) -> impl Iterator<Item = EntityId> + '_ {
+        self.docks
+            .iter()
+            .filter(|(_, count)| **count > 0)
+            .map(|(place, _)| *place)
+    }
+
     /// Number of docks of a place, when they are counted.
     pub(crate) fn docks_of(&self, place: EntityId) -> Option<u32> {
         self.docks.get(&place).copied()

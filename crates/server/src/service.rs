@@ -28,6 +28,8 @@ pub(crate) struct World {
     pub(crate) time: WorldTime,
     /// The bodies of the sky, read once from the definitions (specs/noyau/vue-pilote.md, 3.2).
     pub(crate) sky: Vec<protocol::message::SkyBody>,
+    /// The stations with a dock, read once (specs/noyau/ordre-de-depart.md, 3.3).
+    pub(crate) docks: Vec<protocol::message::SkyDock>,
     /// The tick the advance task has advanced the world to (`specs/noyau/avance-du-monde.md`),
     /// written under the world lock.
     pub(crate) reached: AtomicU64,
@@ -39,6 +41,15 @@ pub(crate) struct World {
 #[serde(deny_unknown_fields)]
 struct MovePayload {
     room: String,
+}
+
+/// Payload of `vessel.departure.order` v1 (`specs/noyau/ordre-de-depart.md`, section 3.1). No
+/// `character` field: the one who orders is the session's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeparturePayload {
+    destination: String,
+    acceleration_mm_s2: i64,
 }
 
 /// Payload of `logbook.entry.add` v1. No `character` field: the author is the session's.
@@ -235,6 +246,20 @@ fn submit(
             match serde_json::from_value::<MovePayload>(body.intent.payload.clone()) {
                 Ok(MovePayload { room }) if !room.is_empty() => {
                     kernel::IntentBody::RoomMove { room }
+                }
+                _ => return malformed(),
+            }
+        }
+        "vessel.departure.order" => {
+            match serde_json::from_value::<DeparturePayload>(body.intent.payload.clone()) {
+                Ok(DeparturePayload {
+                    destination,
+                    acceleration_mm_s2,
+                }) if !destination.is_empty() && acceleration_mm_s2 > 0 => {
+                    kernel::IntentBody::DepartureOrder {
+                        destination,
+                        acceleration_mm_s2,
+                    }
                 }
                 _ => return malformed(),
             }

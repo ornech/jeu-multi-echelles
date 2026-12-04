@@ -8,7 +8,7 @@ use kernel::{
     EntityId, FactPayload, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PilotView,
     PositionView, QueryRefusal, RadarImage, RoomOf, VesselView,
 };
-use protocol::message::SkyBody;
+use protocol::message::{SkyBody, SkyDock};
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +58,11 @@ pub trait WorldPort: Send {
     /// server starts: those its FactLog defines.
     fn sky(&self) -> Vec<SkyBody> {
         self.fact_log().map(sky_bodies).unwrap_or_default()
+    }
+    /// The stations with a dock (`specs/noyau/ordre-de-depart.md`, section 3.3), read once when
+    /// the server starts. A world without docks lists none.
+    fn docks(&self) -> Vec<SkyDock> {
+        Vec::new()
     }
 }
 
@@ -197,5 +202,12 @@ impl WorldPort for Kernel {
 
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {
         Kernel::pilot_view(self, character, time_ms)
+    }
+
+    fn docks(&self) -> Vec<SkyDock> {
+        Kernel::docks(self)
+            .into_iter()
+            .map(|(_, name, body)| SkyDock { name, body })
+            .collect()
     }
 }

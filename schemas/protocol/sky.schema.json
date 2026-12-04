@@ -5,9 +5,16 @@
   "description": "Server to client, once after the authentication: the bodies of the world and the pace of world time, with which the client places the bodies (specs/noyau/vue-pilote.md, section 3.2). No entity identifier, no text.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "time_rate", "bodies"],
+  "required": [
+    "type",
+    "time_rate",
+    "bodies",
+    "docks"
+  ],
   "properties": {
-    "type": {"const": "sky"},
+    "type": {
+      "const": "sky"
+    },
     "time_rate": {
       "type": "integer",
       "minimum": 1,
@@ -18,20 +25,79 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["body", "radius_m"],
+        "required": [
+          "body",
+          "radius_m"
+        ],
         "properties": {
-          "body": {"type": "string", "minLength": 1, "description": "Label key of the body."},
-          "radius_m": {"type": "integer", "minimum": 1, "description": "Mean radius, in metres."},
-          "centre": {"type": "string", "minLength": 1, "description": "Label key of the central body of its orbit."},
-          "orbit_radius_m": {"type": "integer", "minimum": 1},
-          "mean_motion_ndeg_per_day": {"type": "integer", "minimum": 1},
-          "initial_phase_ndeg": {"type": "integer", "minimum": 0, "exclusiveMaximum": 360000000000}
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label key of the body."
+          },
+          "radius_m": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Mean radius, in metres."
+          },
+          "centre": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label key of the central body of its orbit."
+          },
+          "orbit_radius_m": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "mean_motion_ndeg_per_day": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "initial_phase_ndeg": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMaximum": 360000000000
+          }
         },
         "dependentRequired": {
-          "centre": ["orbit_radius_m", "mean_motion_ndeg_per_day", "initial_phase_ndeg"],
-          "orbit_radius_m": ["centre"],
-          "mean_motion_ndeg_per_day": ["centre"],
-          "initial_phase_ndeg": ["centre"]
+          "centre": [
+            "orbit_radius_m",
+            "mean_motion_ndeg_per_day",
+            "initial_phase_ndeg"
+          ],
+          "orbit_radius_m": [
+            "centre"
+          ],
+          "mean_motion_ndeg_per_day": [
+            "centre"
+          ],
+          "initial_phase_ndeg": [
+            "centre"
+          ]
+        }
+      }
+    },
+    "docks": {
+      "type": "array",
+      "description": "The stations with at least one dock, attached to a body, by name (specs/noyau/ordre-de-depart.md, section 3.3).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "body"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of the station, as a departure order names it."
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Label key of the body the station is attached to."
+          }
         }
       }
     }

@@ -49,6 +49,10 @@ pub struct PilotVessel {
     pub containers: Vec<PilotContainer>,
     /// Label key of each module model aboard, and how many.
     pub modules: Vec<(String, u32)>,
+    /// Name of the station where the vessel is moored or holding (ordre-de-depart.md, 3.3).
+    pub berth: Option<String>,
+    /// The highest acceleration a departure order may ask, mm/s².
+    pub max_acceleration: Option<i64>,
 }
 
 /// A container of the hold: what it carries, what it can, and for whom.

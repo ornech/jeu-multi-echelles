@@ -68,7 +68,7 @@ pub use fact::{
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};
-pub use intent::{Intent, IntentBody, IntentRejection};
+pub use intent::{DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};
 pub use kernel_snapshot::{

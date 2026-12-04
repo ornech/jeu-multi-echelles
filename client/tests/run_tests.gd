@@ -22,6 +22,7 @@ const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const Glass := preload("res://pilot/glass.gd")
+const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 
 const TESTS := [
 	"test_default_launch", "test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
@@ -32,7 +33,7 @@ const TESTS := [
 	"test_aboard_texts", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
-	"test_pilot_loading_silent", "test_pilot_texts",
+	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -1263,6 +1264,14 @@ func _key(unit: Control, label_key: String) -> int:
 	return -1
 
 
+## The slot whose whole label is that of `label_key`: keys whose first lines are alike.
+func _whole_key(unit: Control, label_key: String) -> int:
+	for slot in 12:
+		if unit.keys[slot].text == unit.screen.t(label_key):
+			return slot
+	return -1
+
+
 func _lit(unit: Control, slot: int) -> bool:
 	return unit.screen.keys()[slot][1]
 
@@ -1574,6 +1583,11 @@ func test_pilot_texts() -> bool:
 			var row: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
 					path.path_join(file)))
 			names.append_array([row.id, row.designation])
+	for row: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(
+			"res://../data/astronomy/monde-depart/lieu.json")):
+		for field: String in ["nom", "etablissement"]:
+			if not str(row.get(field, "")).is_empty():
+				names.append(str(row[field]))
 	var scripts: Array = []
 	for at: String in ["res://pilot/", "res://pilot/mfd/"]:
 		for file: String in DirAccess.get_files_at(at):
@@ -1610,3 +1624,105 @@ func test_pilot_texts() -> bool:
 	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
 	view.free()
 	return true
+
+
+## The docks of the PLAN tests: a berth and a station around the central body of `_frame`, one
+## around another central body, then fourteen around a satellite. Names made for the test.
+func _docks() -> Array:
+	var far := ""
+	for body: Dictionary in _sky_message().bodies:
+		if not body.has("centre") and body.body != _frame():
+			far = body.body
+	var docks := [{"name": "Quai Berceau", "body": _frame()}, {"name": "Quai Élan", "body": _frame()},
+		{"name": "Quai Lointain", "body": far}]
+	for at in 14:
+		docks.append({"name": "Quai %02d" % at, "body": _satellite()})
+	return docks
+
+
+func _typed(view: PilotView, letters: String) -> void:
+	for letter in letters:
+		var event := InputEventKey.new()
+		event.pressed = true
+		event.unicode = letter.unicode_at(0)
+		view.take_key(event)
+
+
+func _pressed(view: PilotView, keycode: Key) -> bool:
+	var event := InputEventKey.new()
+	event.pressed = true
+	event.keycode = keycode
+	return view.take_key(event)
+
+
+# OD-T06 (ordre-de-depart.md, 3.4): the search ignores case and accents and leaves the berth out;
+# DEST goes through the list; ACC offers no step over the maximum; DÉPART asks for the order with
+# the station and step set, and the page shows the answer. Off reach, DÉPART is blank.
+func test_plan_page() -> bool:
+	var message := _pilot_message(0, 0)
+	message.vessel.berth = "Quai Berceau"
+	message.vessel.max_acceleration_mm_s2 = 2500
+	var sky := _sky_message()
+	sky.docks = _docks()
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.take_sky(sky)
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.sky.stopped = true
+	view.show_page("plan", 0)
+	var unit: Control = view.units[0]
+	var screen: MfdScreen = unit.screen
+	await _redrawn(view)
+	var names := PlanPage.matches(screen).map(func(dock: Dictionary) -> String: return dock.name)
+	expect(names.size() == PlanPage.LISTED and not "Quai Berceau" in names,
+			"listed: %s" % [names])
+	expect(PlanPage.acceleration(screen) == 1000, "opening step %d" % PlanPage.acceleration(screen))
+	unit.press(_key(unit, "key.search"))
+	expect(_lit(unit, 0), "RECH. is not lit while typing")
+	_typed(view, "ÉLA")
+	expect(_pressed(view, KEY_ESCAPE) and not screen.typing, "Escape does not close the search")
+	expect(view.units.size() > 0 and view.visible, "Escape closed the view")
+	names = PlanPage.matches(screen).map(func(dock: Dictionary) -> String: return dock.name)
+	expect(names == ["Quai Élan"], "« ÉLA » finds %s" % [names])
+	unit.press(_key(unit, "key.search"))
+	_typed(view, "x")
+	_pressed(view, KEY_BACKSPACE)
+	_pressed(view, KEY_BACKSPACE)
+	_pressed(view, KEY_BACKSPACE)
+	_pressed(view, KEY_BACKSPACE)
+	_pressed(view, KEY_ENTER)
+	expect(screen.search.is_empty() and not screen.typing, "search left: « %s »" % screen.search)
+	for press in 3:
+		unit.press(_whole_key(unit, "key.next"))
+	unit.press(_whole_key(unit, "key.previous"))
+	# The third: the second is the station out of reach.
+	var picked: String = PlanPage.matches(screen)[2].name
+	expect(PlanPage.chosen(screen).name == picked, "DEST chose %s" % PlanPage.chosen(screen).name)
+	for press in 4:
+		unit.press(_whole_key(unit, "key.faster"))
+	expect(PlanPage.acceleration(screen) == 2000, "ACC + reaches %d" % PlanPage.acceleration(screen))
+	unit.press(_whole_key(unit, "key.slower"))
+	expect(PlanPage.acceleration(screen) == 1000, "ACC − gives %d" % PlanPage.acceleration(screen))
+	var asked := []
+	view.depart_asked.connect(func(to: String, acceleration: int) -> void:
+		asked.append([to, acceleration]))
+	unit.press(_key(unit, "key.depart"))
+	expect(asked == [[picked, 1000]], "DÉPART asked %s" % [asked])
+	view.depart_result({"type": "intent.result", "outcome": "rejected",
+		"reason": "departure.in_flight"})
+	await _redrawn(view)
+	expect(view.texts.text("departure.in_flight") in screen.drawn, "the refusal is not shown")
+	view.depart_result({"type": "intent.result", "outcome": "accepted"})
+	await _redrawn(view)
+	expect(screen.t("plan.accepted") in screen.drawn, "the acceptance is not shown")
+	unit.press(_key(unit, "key.search"))
+	_typed(view, "lointain")
+	_pressed(view, KEY_ENTER)
+	await _redrawn(view)
+	expect(_key(unit, "key.depart") < 0, "DÉPART is offered out of reach")
+	expect(screen.t("plan.out_of_reach") in screen.drawn, "out of reach is not shown")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+

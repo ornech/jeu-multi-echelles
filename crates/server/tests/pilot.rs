@@ -43,7 +43,10 @@ fn vp_t02_an_open_session_gets_the_sky() {
     );
     let client = open(&rig.server, 1);
     let message = client.conn.sky().expect("a sky");
-    let ServerMessage::Sky { time_rate, bodies } = &message else {
+    let ServerMessage::Sky {
+        time_rate, bodies, ..
+    } = &message
+    else {
         panic!("a sky message");
     };
     assert_eq!(*time_rate, world().time.k);

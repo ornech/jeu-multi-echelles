@@ -1,5 +1,5 @@
 {
-  "_comment": "Display settings of the pilot view and of the loading gauge (specs/noyau/vue-pilote.md, 3.5 and 3.6). Not values of the world. 'colours': colour of each body by its label key; a body absent gets 'neutral'. 'bounded_m': the distance at most at which a body is placed in the scaled-down scene. 'lowest': the camera stays out of a body, at this many radii from its centre (provisional, until the bases have their latitude and longitude). 'pages': the page each MFD opens on; 'page_keys': the page keys under each MFD, in order (specs/noyau/mfd-pilote.md, 3.2). 'light_reference': the body NAV gives the light delay to. 'loading': the types of data awaited, in order; 'loading_patience_s': how long, in real seconds, the agent may run with a type still missing before the gauge says so.",
+  "_comment": "Display settings of the pilot view and of the loading gauge (specs/noyau/vue-pilote.md, 3.5 and 3.6). Not values of the world. 'colours': colour of each body by its label key; a body absent gets 'neutral'. 'bounded_m': the distance at most at which a body is placed in the scaled-down scene. 'lowest': the camera stays out of a body, at this many radii from its centre (provisional, until the bases have their latitude and longitude). 'pages': the page each MFD opens on; 'page_keys': the page keys under each MFD, in order (specs/noyau/mfd-pilote.md, 3.2). 'light_reference': the body NAV gives the light delay to. 'loading': the types of data awaited, in order; 'loading_patience_s': how long, in real seconds, the agent may run with a type still missing before the gauge says so. 'accelerations_mm_s2': the steps the PLAN page offers for a departure order (specs/noyau/ordre-de-depart.md, 3.4).",
   "colours": {
     "body.earth": "#3f74c9",
     "body.moon": "#a7a49c",
@@ -25,7 +25,8 @@
     "prop",
     "data",
     "radar",
-    "comm"
+    "comm",
+    "plan"
   ],
   "light_reference": "body.earth",
   "loading": [
@@ -35,5 +36,13 @@
     "pilot",
     "radar"
   ],
-  "loading_patience_s": 10
+  "loading_patience_s": 10,
+  "accelerations_mm_s2": [
+    500,
+    1000,
+    2000,
+    3000,
+    5000,
+    9810
+  ]
 }
