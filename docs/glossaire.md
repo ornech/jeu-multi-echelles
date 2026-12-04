@@ -927,3 +927,17 @@ Statut : provisoire, introduits avec `specs/noyau/avance-du-monde.md`.
 | pas de la tâche d'avance (une lecture de l'horloge suivie d'une avance d'au plus une tranche) | `advance step` |
 | tranche de rattrapage (nombre maximal de ticks de région avancés sans rendre le verrou du monde) | `catch-up slice` |
 | dernier tick atteint (tick jusqu'auquel le monde a été avancé) | `reached tick` |
+
+## Présence à bord
+
+Statut : provisoire, introduits avec `specs/noyau/presence-a-bord.md`.
+
+| Français | Anglais |
+| --- | --- |
+| présence à bord (pièce du vaisseau où se tient un personnage, ou trajet en cours) | `presence` |
+| pièce (pièce du plan du pont d'une classe) | `room` |
+| genre de départ (genre de la pièce où se tient l'équipage à l'état zéro ; provisoire) | `starting genre` |
+| trajet à bord (déplacement d'une pièce à une autre, par les portes, qui prend du temps) | `walk` |
+| en chemin (personnage dont le trajet n'est pas terminé : il n'est dans aucune pièce) | `walking` |
+| vitesse de marche (donnée du monde, provisoire) | `walking speed` |
+| genre réservé à l'équipage | `crew-only genre` |
