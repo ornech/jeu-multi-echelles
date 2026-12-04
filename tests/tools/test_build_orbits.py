@@ -37,7 +37,7 @@ class DeliveredOrbits(unittest.TestCase):
         self.assertEqual(code, 0, output)
 
     def test_po_t12_a_changed_value_fails_the_check(self):
-        for column in ("rayon_d_orbite", "mouvement_moyen", "phase_initiale"):
+        for column in ("rayon_moyen", "rayon_d_orbite", "mouvement_moyen", "phase_initiale"):
             rows = json.loads(build_orbits.BODIES.read_text(encoding="utf-8"))
             changed = next(row for row in rows if "orbiter" in row)
             changed[column] += 1
@@ -72,19 +72,25 @@ def fictitious_orbit(**changes):
 
 
 class FictitiousOrbits(unittest.TestCase):
+    """Orbits and mean radii of fictitious bodies (the radius: specs/noyau/vue-pilote.md, VP-T01)."""
+
     def setUp(self):
         self.export = {"corps": [
+            {"id": "zed", "size": {"mean_radius_km": 50.0}},
             {"id": "zedplane", "centre": "zed", "orbit": fictitious_orbit()},
-            {"id": "zedother", "centre": "zed", "orbit": fictitious_orbit(mean_anomaly_deg=-90.0)},
+            {"id": "zedother", "centre": "zed", "orbit": fictitious_orbit(mean_anomaly_deg=-90.0),
+             "size": {"radii_km": [4.0, 2.0, 1.0]}},
         ]}
-        self.text = ('[\n  {"id": "zed"},\n  {"id": "zedother", "orbiter": "zed", "rayon_d_orbite": 1,\n'
-                     '   "mouvement_moyen": 1, "phase_initiale": 1}\n]\n')
+        self.text = ('[\n  {"id": "zed", "rayon_moyen": 1},\n  {"id": "zedother", "orbiter": "zed", "rayon_moyen": 1,\n'
+                     '   "rayon_d_orbite": 1, "mouvement_moyen": 1, "phase_initiale": 1}\n]\n')
 
     def test_the_values_are_whole_and_the_layout_is_kept(self):
         text = build_orbits.rewritten(self.text, self.export, "zedplane")
         self.assertEqual(
             text,
-            self.text.replace('"rayon_d_orbite": 1', '"rayon_d_orbite": 100000')
+            self.text.replace('"orbiter": "zed", "rayon_moyen": 1', '"orbiter": "zed", "rayon_moyen": 2000')
+            .replace('"zed", "rayon_moyen": 1', '"zed", "rayon_moyen": 50000')
+            .replace('"rayon_d_orbite": 1', '"rayon_d_orbite": 100000')
             .replace('"mouvement_moyen": 1', '"mouvement_moyen": 2500000000')
             .replace('"phase_initiale": 1', '"phase_initiale": 270000000000'),
         )
@@ -92,13 +98,18 @@ class FictitiousOrbits(unittest.TestCase):
 
     def test_each_central_body_has_its_own_plane(self):
         self.export["corps"].append({"id": "yonplane", "centre": "yon", "orbit": fictitious_orbit(
-            i_deg=40.0, node_deg=70.0, mean_anomaly_deg=10.0)})
+            i_deg=40.0, node_deg=70.0, mean_anomaly_deg=10.0), "size": {"mean_radius_km": 1.0}})
         rows = [{"id": "zedother", "orbiter": "zed"}, {"id": "yonplane", "orbiter": "yon"}]
         both = build_orbits.computed(rows, self.export, ["zedplane", "yonplane"])
         self.assertEqual(both["zedother"], build_orbits.computed(rows[:1], self.export, "zedplane")["zedother"])
         self.assertEqual(both["yonplane"]["phase_initiale"], 10_000_000_000)
         with self.assertRaises(build_orbits.OrbitError):
             build_orbits.computed(rows, self.export, ["zedplane"])
+
+    def test_a_body_without_size_is_refused(self):
+        del self.export["corps"][0]["size"]
+        with self.assertRaises(build_orbits.OrbitError):
+            build_orbits.computed(json.loads(self.text), self.export, "zedplane")
 
     def test_another_center_or_another_date_is_refused(self):
         rows = json.loads(self.text)

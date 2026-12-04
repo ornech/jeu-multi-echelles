@@ -306,6 +306,15 @@ impl WorldPort for Probe {
         self.note("room_of");
         self.kernel.lock().unwrap().room_of(character)
     }
+    fn pilot_view(&self, character: EntityId, time_ms: i64) -> kernel::PilotView {
+        self.note("pilot_view");
+        self.kernel.lock().unwrap().pilot_view(character, time_ms)
+    }
+
+    // Read once when the server starts, before any message: not a call S8 watches.
+    fn sky(&self) -> Vec<protocol::message::SkyBody> {
+        server::world_port::sky_bodies(self.kernel.lock().unwrap().fact_log())
+    }
 }
 
 pub struct WorldRig {

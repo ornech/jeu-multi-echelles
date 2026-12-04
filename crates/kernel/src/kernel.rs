@@ -20,6 +20,7 @@ use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedS
 use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
+use crate::pilot::{PilotFlight, PilotImage, PilotView};
 use crate::population::{Population, PopulationError};
 use crate::presence::RoomOf;
 use crate::protocol::ParamSource;
@@ -919,24 +920,15 @@ impl Kernel {
     /// (specs/noyau/radar-de-bord.md, section 3.2). It writes nothing.
     pub fn radar(&self, character: EntityId, time_ms: i64) -> RadarImage {
         let state = self.log.state();
-        let RoomOf::InRoom { vessel, room } = self.room_of(character) else {
-            return RadarImage::Unavailable;
-        };
         let class = |vessel| {
             state
                 .cargo
                 .class_of(vessel)
                 .and_then(|class| state.catalog.vessel_class(class))
         };
-        let viewing =
-            class(vessel).is_some_and(|class| {
-                class.plan.pieces.iter().any(|p| {
-                    p.piece == room && Some(p.kind.as_str()) == state.radar.viewing_genre()
-                })
-            });
-        if !viewing {
+        let Some(vessel) = self.viewing_vessel(character) else {
             return RadarImage::Unavailable;
-        }
+        };
         if !state.flight.is_underway(vessel) {
             return RadarImage::Off;
         }
@@ -954,6 +946,80 @@ impl Kernel {
         RadarImage::On {
             blips: state.radar.image(vessel, from, others),
         }
+    }
+
+    /// The vessel of a character standing in a room of the viewing genre of the radar
+    /// convention (`specs/noyau/radar-de-bord.md`, section 3.2); `None` elsewhere.
+    fn viewing_vessel(&self, character: EntityId) -> Option<EntityId> {
+        let state = self.log.state();
+        let RoomOf::InRoom { vessel, room } = self.room_of(character) else {
+            return None;
+        };
+        let class = state
+            .cargo
+            .class_of(vessel)
+            .and_then(|class| state.catalog.vessel_class(class))?;
+        class
+            .plan
+            .pieces
+            .iter()
+            .any(|p| p.piece == room && Some(p.kind.as_str()) == state.radar.viewing_genre())
+            .then_some(vessel)
+    }
+
+    /// Query: the pilot's image of `character` at `time_ms` (specs/noyau/vue-pilote.md, section
+    /// 3.3). It writes no fact.
+    pub fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {
+        let state = self.log.state();
+        let Some(vessel) = self.viewing_vessel(character) else {
+            return PilotView::Unavailable;
+        };
+        let around = state.around_flight();
+        let place = match state.flight.state(vessel, &around) {
+            Ok(
+                VesselState::Moored { station }
+                | VesselState::Approaching { station }
+                | VesselState::Holding { station },
+            ) => Some(station),
+            Ok(VesselState::InFlight { origin, .. }) => Some(origin),
+            _ => None,
+        };
+        let frame = place
+            .and_then(|place| {
+                state
+                    .space
+                    .central_designation((place, self.kind_of(place)))
+            })
+            .map(String::from);
+        let position = state
+            .flight
+            .position(vessel, time_ms, &around)
+            .unwrap_or(OrbitalPoint { x_m: 0, y_m: 0 });
+        let progress = state
+            .flight
+            .progress(vessel, time_ms, &around)
+            .ok()
+            .flatten();
+        let name = |place| {
+            self.entities()
+                .place_name(place)
+                .map(String::from)
+                .unwrap_or_default()
+        };
+        PilotView::On(PilotImage {
+            frame,
+            position,
+            velocity_mm_s: progress.map_or((0, 0), |p| p.velocity_mm_s),
+            flight: progress.map(|p| PilotFlight {
+                from: name(p.origin),
+                to: name(p.destination),
+                departure_ms: p.departure_ms,
+                switch_at_ms: p.switch_at_ms,
+                arrival_ms: p.arrival_ms,
+                runs_dry: p.runs_dry,
+                arrival: p.arrival_point,
+            }),
+        })
     }
 
     /// Robot serving the logbook whose original is in `vessel`, deduced from

@@ -14,6 +14,7 @@
   "required": [
     "body",
     "designation",
+    "mean_radius_m",
     "reason"
   ],
   "properties": {
@@ -26,6 +27,11 @@
       "type": "string",
       "minLength": 1,
       "description": "Label key of the body."
+    },
+    "mean_radius_m": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Mean radius of the body, in metres (specs/noyau/vue-pilote.md, section 3.1)."
     },
     "central_body": {
       "type": "string",

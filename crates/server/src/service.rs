@@ -26,6 +26,8 @@ pub(crate) struct World {
     // under the same guard, so two sessions cannot both find an identifier unknown.
     pub(crate) port: Mutex<Box<dyn WorldPort>>,
     pub(crate) time: WorldTime,
+    /// The bodies of the sky, read once from the definitions (specs/noyau/vue-pilote.md, 3.2).
+    pub(crate) sky: Vec<protocol::message::SkyBody>,
     /// The tick the advance task has advanced the world to (`specs/noyau/avance-du-monde.md`),
     /// written under the world lock.
     pub(crate) reached: AtomicU64,

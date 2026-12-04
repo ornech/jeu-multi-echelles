@@ -9,7 +9,8 @@ ne le lancent. L'export (`data/astronomy/map_export.json`) n'est pas suivi par g
 `--plane` désigne le corps dont l'orbite donne le plan commun et l'origine des angles des corps qui tournent autour du
 même corps central ; il se répète, un par corps central (Déimos pour Mars, la Lune pour la Terre). Les corps traités
 sont ceux de `data/catalogue/corps.json` qui sont en orbite ; seules les trois valeurs de leur orbite sont écrites ou
-comparées.
+comparées. Le rayon moyen de chaque corps (`rayon_moyen`, en mètres, `specs/noyau/vue-pilote.md`, section 3.1) est aussi
+écrit ou comparé : le rayon moyen de l'export, ou à défaut le rayon du volume des trois demi-axes.
 """
 
 import argparse
@@ -85,6 +86,20 @@ def orbit_of(export, body, center=None):
     raise OrbitError(f"{body} : absent de l'export")
 
 
+def mean_radius_m(export, body):
+    """Le rayon moyen d'un corps de l'export, en mètres entiers."""
+    for entry in export["corps"]:
+        if entry["id"] == body:
+            size = entry.get("size", {})
+            if "mean_radius_km" in size:
+                return round(size["mean_radius_km"] * 1000)
+            if len(size.get("radii_km", [])) == 3:
+                a, b, c = size["radii_km"]
+                return round((a * b * c) ** (1 / 3) * 1000)
+            raise OrbitError(f"{body} : sans rayon dans l'export")
+    raise OrbitError(f"{body} : absent de l'export")
+
+
 def centre_of(export, body):
     for entry in export["corps"]:
         if entry["id"] == body:
@@ -108,6 +123,8 @@ def computed(rows, export, plane):
         result[row["id"]] = values(orbit, axes_by_centre[row["orbiter"]])
     if len(epochs) > 1:
         raise OrbitError(f"les orbites ne sont pas à une date commune : {sorted(epochs)}")
+    for row in rows:
+        result.setdefault(row["id"], {})["rayon_moyen"] = mean_radius_m(export, row["id"])
     return result
 
 
@@ -128,6 +145,8 @@ def rewritten(text, export, plane):
         block = text[start:end]
         for column, value in row.items():
             block, found = re.subn(rf'("{column}": )\d+', rf"\g<1>{value}", block)
+            if found == 0 and column == "rayon_moyen":
+                block, found = re.subn(r'("designation": "[^"]*",)', rf'\g<1>\n    "{column}": {value},', block)
             if found != 1:
                 raise OrbitError(f"{body} : colonne {column} introuvable")
         text = text[:start] + block + text[end:]

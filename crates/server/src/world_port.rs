@@ -5,9 +5,10 @@
 //! it borrows nothing, so it can cross the trait object.
 
 use kernel::{
-    EntityId, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PositionView,
-    QueryRefusal, RadarImage, RoomOf, VesselView,
+    EntityId, FactPayload, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PilotView,
+    PositionView, QueryRefusal, RadarImage, RoomOf, VesselView,
 };
+use protocol::message::SkyBody;
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,6 +49,57 @@ pub trait WorldPort: Send {
     fn room_of(&self, _character: EntityId) -> RoomOf {
         RoomOf::NotAboard
     }
+    /// The pilot's image of the character (`specs/noyau/vue-pilote.md`, section 3.3). A world
+    /// without radar convention shows none.
+    fn pilot_view(&self, _character: EntityId, _time_ms: i64) -> PilotView {
+        PilotView::Unavailable
+    }
+    /// The bodies of the sky (`specs/noyau/vue-pilote.md`, section 3.2), read once when the
+    /// server starts: those its FactLog defines.
+    fn sky(&self) -> Vec<SkyBody> {
+        self.fact_log().map(sky_bodies).unwrap_or_default()
+    }
+}
+
+/// The bodies of the sky (`specs/noyau/vue-pilote.md`, section 3.2), read from their
+/// definition facts, in the order of the FactLog: centres by their label key.
+pub fn sky_bodies(log: &kernel::FactLog) -> Vec<SkyBody> {
+    let defined: Vec<(&str, &str, &FactPayload)> = log
+        .iter()
+        .filter_map(|f| match f.payload() {
+            p @ FactPayload::SpaceBodyDefined {
+                body, designation, ..
+            } => Some((body.as_str(), designation.as_str(), p)),
+            _ => None,
+        })
+        .collect();
+    let key = |id: &str| {
+        defined
+            .iter()
+            .find(|(body, _, _)| *body == id)
+            .map(|(_, designation, _)| (*designation).to_owned())
+    };
+    defined
+        .iter()
+        .filter_map(|(_, designation, payload)| match payload {
+            FactPayload::SpaceBodyDefined {
+                mean_radius_m,
+                central_body,
+                orbit_radius_m,
+                mean_motion_ndeg_per_day,
+                initial_phase_ndeg,
+                ..
+            } => Some(SkyBody {
+                body: (*designation).to_owned(),
+                radius_m: *mean_radius_m,
+                centre: central_body.as_deref().and_then(key),
+                orbit_radius_m: *orbit_radius_m,
+                mean_motion_ndeg_per_day: *mean_motion_ndeg_per_day,
+                initial_phase_ndeg: *initial_phase_ndeg,
+            }),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Server time to world time: one region tick lasts `region_tick_ms` of server clock, and world
@@ -141,5 +193,9 @@ impl WorldPort for Kernel {
 
     fn room_of(&self, character: EntityId) -> RoomOf {
         Kernel::room_of(self, character)
+    }
+
+    fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {
+        Kernel::pilot_view(self, character, time_ms)
     }
 }

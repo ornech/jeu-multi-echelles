@@ -51,6 +51,7 @@ pub(crate) fn define_bodies(world: &mut KernelWorld, rows: &[Vec<String>]) {
             FactPayload::SpaceBodyDefined {
                 body: row[0].clone(),
                 designation: row[0].clone(),
+                mean_radius_m: 1_000_000,
                 central_body: text(1),
                 orbit_radius_m: number(2),
                 mean_motion_ndeg_per_day: number(3),

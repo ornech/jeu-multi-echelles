@@ -1,5 +1,6 @@
 //! The onboard radar (`specs/noyau/radar-de-bord.md`): RD-T01 to RD-T05, on the world of the
-//! flight tests. Genres come from the test plan, never named here; the range is the test's own.
+//! flight tests; and the pilot's image seen from the same room (`specs/noyau/vue-pilote.md`):
+//! VP-T03 and VP-T04. Genres come from the test plan, never named here; the range is the test's own.
 
 mod common;
 mod flight_support;
@@ -7,7 +8,8 @@ mod market_support;
 
 use flight_support::*;
 use kernel::{
-    Blip, DeckDoor, DeckPlan, EntityId, FactPayload, Intent, IntentBody, Kernel, RadarImage,
+    Blip, DeckDoor, DeckPlan, EntityId, FactPayload, Intent, IntentBody, Kernel, PilotImage,
+    PilotView, RadarImage,
 };
 
 /// Vessels of the test: the watcher and a neighbour leave B1 for two stations, a far one leaves
@@ -241,4 +243,75 @@ fn rd_t05_an_image_writes_nothing() {
     assert_eq!(kernel.fact_log().head().to_hex(), head);
     assert_eq!(kernel.fact_log().len(), len);
     kernel.check_live_state().expect("the same live state");
+}
+
+fn pilot(view: PilotView) -> PilotImage {
+    match view {
+        PilotView::On(image) => image,
+        PilotView::Unavailable => panic!("the pilot view is on"),
+    }
+}
+
+/// VP-T03 (VP-I5): in flight, the pilot's image gives the central body, the position, the
+/// velocity and the flight of the vessel, by names and keys only.
+#[test]
+fn vp_t03_the_pilot_sees_its_flight() {
+    let kernel = world();
+    let image = pilot(kernel.pilot_view(CREW, AT_MS));
+    let centrals: Vec<String> = kernel
+        .fact_log()
+        .iter()
+        .filter_map(|f| match f.payload() {
+            FactPayload::SpaceBodyDefined {
+                designation,
+                central_body: None,
+                ..
+            } => Some(designation.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(centrals.contains(image.frame.as_ref().expect("a central body")));
+    let progress = kernel
+        .flight_progress(EntityId(WATCHER), AT_MS)
+        .expect("a progress")
+        .expect("a flight");
+    assert_eq!(image.position, progress.position);
+    assert_eq!(image.velocity_mm_s, progress.velocity_mm_s);
+    assert_ne!(image.velocity_mm_s, (0, 0));
+    let flight = image.flight.expect("a flight");
+    assert!(!flight.from.is_empty() && !flight.to.is_empty() && flight.from != flight.to);
+    assert_eq!(
+        (
+            flight.departure_ms,
+            flight.switch_at_ms,
+            flight.arrival_ms,
+            flight.runs_dry
+        ),
+        (
+            progress.departure_ms,
+            progress.switch_at_ms,
+            progress.arrival_ms,
+            progress.runs_dry
+        )
+    );
+    assert_eq!(flight.arrival, progress.arrival_point);
+}
+
+/// VP-T04: in another room, unavailable; moored, on without a flight and at rest.
+#[test]
+fn vp_t04_elsewhere_unavailable_moored_without_flight() {
+    let [viewing, other] = genres();
+    let elsewhere = world_with(&other, &viewing, RANGE_M, true);
+    assert_eq!(elsewhere.pilot_view(CREW, AT_MS), PilotView::Unavailable);
+    let moored = world_with(&viewing, &viewing, RANGE_M, false);
+    let image = pilot(moored.pilot_view(CREW, AT_MS));
+    assert!(image.frame.is_some());
+    assert_eq!(image.flight, None);
+    assert_eq!(image.velocity_mm_s, (0, 0));
+    assert_eq!(
+        image.position,
+        moored
+            .vessel_position(EntityId(WATCHER), AT_MS)
+            .expect("a position")
+    );
 }

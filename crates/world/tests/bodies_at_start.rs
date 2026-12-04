@@ -76,3 +76,36 @@ fn po_t11_a_body_row_without_status_or_source_is_refused() {
         assert_eq!(at.column.as_deref(), Some(column));
     }
 }
+
+/// VP-T01 (`specs/noyau/vue-pilote.md`, section 3.1): every body of the catalogue has a positive
+/// mean radius, with its status and source, and its definition fact carries that radius.
+#[test]
+fn vp_t01_every_body_carries_its_mean_radius() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let text = std::fs::read_to_string(root.join("data/catalogue/corps.json")).expect("the bodies");
+    let rows: Vec<serde_json::Value> = serde_json::from_str(&text).expect("a table");
+    let kernel = world();
+    let defined: Vec<(String, i64)> = kernel
+        .fact_log()
+        .iter()
+        .filter_map(|f| match f.payload() {
+            FactPayload::SpaceBodyDefined {
+                body,
+                mean_radius_m,
+                ..
+            } => Some((body.clone(), *mean_radius_m)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(defined.len(), rows.len());
+    for row in &rows {
+        let id = row["id"].as_str().expect("an id");
+        let radius = row["rayon_moyen"].as_i64().expect("a mean radius");
+        assert!(radius > 0, "{id}");
+        assert!(
+            row["statut"].is_string() && row["source"].is_string(),
+            "{id}"
+        );
+        assert!(defined.contains(&(id.to_string(), radius)), "{id}");
+    }
+}

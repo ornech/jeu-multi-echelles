@@ -116,6 +116,7 @@ CONVENTION_DE_VOL	statut			normal_attribute	False
 CONVENTION_DE_VOL	source			normal_attribute	False					
 CORPS	id corps	!		primary_key	True					
 CORPS	désignation			normal_attribute	False					
+CORPS	rayon moyen			normal_attribute	False					
 CORPS	rayon d orbite			normal_attribute	False					
 CORPS	mouvement moyen			normal_attribute	False					
 CORPS	phase initiale			normal_attribute	False					

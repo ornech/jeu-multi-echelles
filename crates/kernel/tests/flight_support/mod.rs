@@ -91,6 +91,7 @@ pub fn body(name: &str, orbit: Option<(i64, i64, i64)>) -> FactPayload {
     FactPayload::SpaceBodyDefined {
         body: name.to_string(),
         designation: name.to_string(),
+        mean_radius_m: 1_000_000,
         central_body: orbit.map(|_| "mars".to_string()),
         orbit_radius_m: orbit.map(|o| o.0),
         mean_motion_ndeg_per_day: orbit.map(|o| o.1),

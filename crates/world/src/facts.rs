@@ -320,7 +320,7 @@ fn definitions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
     bodies.sort_by_key(|r| (!r.row["orbiter"].is_null(), r.row["id"].as_str()));
     for r in bodies {
         let mut p = json!({"body": r.text("id")?, "designation": r.text("designation")?,
-                           "reason": reason});
+                           "mean_radius_m": r.row["rayon_moyen"], "reason": reason});
         for (field, column) in ORBIT_COLUMNS {
             if !r.row[column].is_null() {
                 p[field] = r.row[column].clone();

@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardState, AuthBody, CrewWhereabouts, Frame, Hello, RadarBlip, RadarState, ServerMessage,
-    Signed, Whereabouts, reason,
+    AboardState, AuthBody, CrewWhereabouts, Frame, Hello, PilotFlight, PilotState, RadarBlip,
+    RadarState, ServerMessage, Signed, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -82,6 +82,7 @@ impl Server {
             entropy: Mutex::new(entropy),
             challenge_ttl_ms: CHALLENGE_TTL_MS,
             world: Some(World {
+                sky: world.sky(),
                 port: Mutex::new(world),
                 time,
                 reached: AtomicU64::new(0),
@@ -233,6 +234,63 @@ impl Connection {
             ),
         };
         Some(ServerMessage::Radar { tick, state, blips })
+    }
+
+    /// The bodies of the sky and the pace of world time (specs/noyau/vue-pilote.md, section
+    /// 3.2), sent once the session is open; nothing before, or without a world.
+    pub fn sky(&self) -> Option<ServerMessage> {
+        let (State::Open(_), Some(world)) = (&self.state, self.server.world.as_ref()) else {
+            return None;
+        };
+        Some(ServerMessage::Sky {
+            time_rate: world.time.k,
+            bodies: world.sky.clone(),
+        })
+    }
+
+    /// The pilot's image of the character of an open session at `tick`
+    /// (specs/noyau/vue-pilote.md, section 3.3); `None` before the session is open.
+    pub fn pilot(&self, tick: u64) -> Option<ServerMessage> {
+        let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
+            return None;
+        };
+        let port = world.port.lock().expect("world lock");
+        let character = port.controlled_character(&open.account)?;
+        let time_ms = tick
+            .checked_mul(world.time.region_tick_ms)
+            .and_then(|ms| i64::try_from(ms).ok())?;
+        let unavailable = ServerMessage::Pilot {
+            tick,
+            state: PilotState::Unavailable,
+            time_ms: None,
+            frame: None,
+            x_m: None,
+            y_m: None,
+            velocity_mm_s: None,
+            flight: None,
+        };
+        let kernel::PilotView::On(image) = port.pilot_view(character, time_ms) else {
+            return Some(unavailable);
+        };
+        Some(ServerMessage::Pilot {
+            tick,
+            state: PilotState::On,
+            time_ms: Some(time_ms),
+            frame: image.frame,
+            x_m: Some(image.position.x_m),
+            y_m: Some(image.position.y_m),
+            velocity_mm_s: Some([image.velocity_mm_s.0, image.velocity_mm_s.1]),
+            flight: image.flight.map(|f| PilotFlight {
+                from: f.from,
+                to: f.to,
+                departure_ms: f.departure_ms,
+                switch_at_ms: f.switch_at_ms,
+                arrival_ms: f.arrival_ms,
+                runs_dry: f.runs_dry,
+                arrival_x_m: f.arrival.x_m,
+                arrival_y_m: f.arrival.y_m,
+            }),
+        })
     }
 
     /// What the character of an open session perceives of its vessel at `tick`

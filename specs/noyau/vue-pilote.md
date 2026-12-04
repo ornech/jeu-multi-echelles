@@ -45,7 +45,7 @@ Les commandes de temps du prototype (vitesses, saut) disparaissent : le temps du
 
 ### 3.1 Donnée ajoutée : rayon des astres
 
-Le catalogue `data/catalogue/corps.json` reçoit, pour chaque astre, la colonne `rayon_moyen` en mètres : rayon moyen, RÉEL, source `naifgenerickernels`, déjà citée par la table. Le fait de définition des astres la porte. Aucune règle ne s'en sert encore ; la future collision avec un astre en aura besoin.
+Le catalogue `data/catalogue/corps.json` reçoit, pour chaque astre, la colonne `rayon_moyen` en mètres : rayon moyen, RÉEL, avec la source de la ligne : `naifgenerickernels` pour les planètes et leurs lunes, `jplsbdbqueryapi` pour les astéroïdes, toutes deux déjà citées par la table. Le fait de définition des astres la porte. Aucune règle ne s'en sert encore ; la future collision avec un astre en aura besoin.
 
 ### 3.2 Ciel, envoyé une fois
 
@@ -174,4 +174,4 @@ Aucune.
 
 ## 9. Sources
 
-Rayon moyen des astres : `naifgenerickernels` (déjà dans `docs/sources.bib`). Le reste est affichage.
+Rayon moyen des astres : `naifgenerickernels` et `jplsbdbqueryapi` (déjà dans `docs/sources.bib`). Le reste est affichage.

@@ -106,6 +106,8 @@ mod bodies {
     #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
     pub(super) struct Body {
         pub designation: String,
+        /// Mean radius, in metres (specs/noyau/vue-pilote.md, section 3.1).
+        pub radius_m: i64,
         /// `None` for a central body.
         #[serde(skip_serializing_if = "Option::is_none")]
         pub orbit: Option<Orbit>,
@@ -252,6 +254,7 @@ impl Space {
             FactPayload::SpaceBodyDefined {
                 body,
                 designation,
+                mean_radius_m,
                 central_body,
                 orbit_radius_m,
                 mean_motion_ndeg_per_day,
@@ -273,8 +276,14 @@ impl Space {
                     _ => None,
                 };
                 let designation = designation.clone();
-                self.bodies
-                    .insert(body.clone(), Body { designation, orbit });
+                self.bodies.insert(
+                    body.clone(),
+                    Body {
+                        designation,
+                        radius_m: *mean_radius_m,
+                        orbit,
+                    },
+                );
             }
             FactPayload::PlaceBodyDeclared { place, body } => {
                 self.attachments.insert(*place, body.clone());
@@ -308,6 +317,16 @@ impl Space {
             .orbit
             .as_ref();
         Ok((orbit.map_or(body, |orbit| &orbit.center), orbit))
+    }
+
+    /// Label key of the central body of the body a place is attached to.
+    pub(crate) fn central_designation(
+        &self,
+        place: (EntityId, Option<EntityKind>),
+    ) -> Option<&str> {
+        let body = self.attached(place.0, place.1).ok()?;
+        let center = self.frame(body).ok()?.0;
+        self.bodies.get(center).map(|b| b.designation.as_str())
     }
 
     pub(crate) fn position(

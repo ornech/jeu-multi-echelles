@@ -707,6 +707,8 @@ pub enum FactPayload {
     SpaceBodyDefined {
         body: String,
         designation: String,
+        /// Mean radius of the body, in metres.
+        mean_radius_m: i64,
         #[serde(skip_serializing_if = "Option::is_none")]
         central_body: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -1120,6 +1122,7 @@ enum FactPayloadByType {
     SpaceBodyDefined {
         body: String,
         designation: String,
+        mean_radius_m: i64,
         central_body: Option<String>,
         orbit_radius_m: Option<i64>,
         mean_motion_ndeg_per_day: Option<i64>,

@@ -2,12 +2,14 @@
   {
     "id": "mars",
     "designation": "body.mars",
+    "rayon_moyen": 3389514,
     "statut": "RÉEL",
     "source": "naifgenerickernels"
   },
   {
     "id": "phobos",
     "designation": "body.phobos",
+    "rayon_moyen": 11048,
     "orbiter": "mars",
     "rayon_d_orbite": 9378562,
     "mouvement_moyen": 1127970594380,
@@ -20,6 +22,7 @@
   {
     "id": "deimos",
     "designation": "body.deimos",
+    "rayon_moyen": 6203,
     "orbiter": "mars",
     "rayon_d_orbite": 23458413,
     "mouvement_moyen": 285137431840,
@@ -32,12 +35,14 @@
   {
     "id": "earth",
     "designation": "body.earth",
+    "rayon_moyen": 6371000,
     "statut": "RÉEL",
     "source": "naifgenerickernels"
   },
   {
     "id": "moon",
     "designation": "body.moon",
+    "rayon_moyen": 1737400,
     "orbiter": "earth",
     "rayon_d_orbite": 385682357,
     "mouvement_moyen": 13128503567,
@@ -50,24 +55,28 @@
   {
     "id": "ceres",
     "designation": "body.ceres",
+    "rayon_moyen": 469700,
     "statut": "RÉEL",
     "source": "jplsbdbqueryapi"
   },
   {
     "id": "pallas",
     "designation": "body.pallas",
+    "rayon_moyen": 256500,
     "statut": "RÉEL",
     "source": "jplsbdbqueryapi"
   },
   {
     "id": "vesta",
     "designation": "body.vesta",
+    "rayon_moyen": 261385,
     "statut": "RÉEL",
     "source": "jplsbdbqueryapi"
   },
   {
     "id": "hygiea",
     "designation": "body.hygiea",
+    "rayon_moyen": 203560,
     "statut": "RÉEL",
     "source": "jplsbdbqueryapi"
   }

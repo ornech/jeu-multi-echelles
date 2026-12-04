@@ -116,6 +116,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "rayon_d_orbite",
             "mouvement_moyen",
             "phase_initiale",
+            "rayon_moyen",
             "statut",
             "source",
         ],

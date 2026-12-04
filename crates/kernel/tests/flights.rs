@@ -967,6 +967,7 @@ fn bl_t07_a_programming_without_a_feasible_duration_is_refused() {
             FactPayload::SpaceBodyDefined {
                 body: "remote".to_string(),
                 designation: "remote".to_string(),
+                mean_radius_m: 1_000_000,
                 central_body: Some("mars".to_string()),
                 orbit_radius_m: Some(1_000_000_000_000_000_000),
                 mean_motion_ndeg_per_day: Some(1),

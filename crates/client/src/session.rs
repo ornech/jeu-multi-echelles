@@ -54,6 +54,10 @@ pub struct Session {
     /// The last `aboard` message the server sent without request
     /// (specs/noyau/bord-du-vaisseau.md, section 3.1).
     aboard: Option<ServerMessage>,
+    /// The sky, sent once after the authentication (specs/noyau/vue-pilote.md, section 3.2).
+    sky: Option<ServerMessage>,
+    /// The last pilot's image (specs/noyau/vue-pilote.md, section 3.3).
+    pilot: Option<ServerMessage>,
 }
 
 fn connection<E: fmt::Display>(e: E) -> ClientError {
@@ -86,6 +90,8 @@ impl Session {
             request: 0,
             radar: None,
             aboard: None,
+            sky: None,
+            pilot: None,
         };
         let versions = vec![1];
         let formats = vec!["json".to_owned()];
@@ -145,6 +151,14 @@ impl Session {
                             self.aboard = Some(message);
                             continue;
                         }
+                        ServerMessage::Sky { .. } => {
+                            self.sky = Some(message);
+                            continue;
+                        }
+                        ServerMessage::Pilot { .. } => {
+                            self.pilot = Some(message);
+                            continue;
+                        }
                         // Before the session is open, a refusal is the end of the attempt.
                         ServerMessage::Refusal {
                             request: None,
@@ -185,21 +199,30 @@ impl Session {
     pub async fn next_radar(&mut self) -> Result<Option<ServerMessage>, ClientError> {
         loop {
             match self.next_pushed().await? {
-                Some(ServerMessage::Aboard { .. }) => continue,
+                Some(
+                    ServerMessage::Aboard { .. }
+                    | ServerMessage::Sky { .. }
+                    | ServerMessage::Pilot { .. },
+                ) => continue,
                 other => return Ok(other),
             }
         }
     }
 
-    /// The next message the server sends without request, `radar` or `aboard`
-    /// (specs/noyau/bord-du-vaisseau.md, section 3.3): those kept aside first, the radar before.
+    /// The next message the server sends without request, `sky`, `radar`, `aboard` or `pilot`
+    /// (specs/noyau/bord-du-vaisseau.md, section 3.3; specs/noyau/vue-pilote.md, section 3.3):
+    /// those kept aside first, in that order.
     /// `None` once the server has closed the session; any other message is unexpected.
     pub async fn next_pushed(&mut self) -> Result<Option<ServerMessage>, ClientError> {
-        if let Some(image) = self.radar.take() {
-            return Ok(Some(image));
-        }
-        if let Some(aboard) = self.aboard.take() {
-            return Ok(Some(aboard));
+        for kept in [
+            &mut self.sky,
+            &mut self.radar,
+            &mut self.aboard,
+            &mut self.pilot,
+        ] {
+            if let Some(message) = kept.take() {
+                return Ok(Some(message));
+            }
         }
         loop {
             match self.socket.next().await {
@@ -207,9 +230,10 @@ impl Session {
                     let message: ServerMessage =
                         serde_json::from_str(t.as_str()).map_err(|_| ClientError::Unexpected)?;
                     return match message {
-                        ServerMessage::Radar { .. } | ServerMessage::Aboard { .. } => {
-                            Ok(Some(message))
-                        }
+                        ServerMessage::Radar { .. }
+                        | ServerMessage::Aboard { .. }
+                        | ServerMessage::Sky { .. }
+                        | ServerMessage::Pilot { .. } => Ok(Some(message)),
                         _ => Err(ClientError::Unexpected),
                     };
                 }

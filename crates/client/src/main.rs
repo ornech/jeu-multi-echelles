@@ -103,8 +103,9 @@ enum Command {
         #[arg(long)]
         logbook: Option<u64>,
     },
-    /// Writes each message the server sends at each tick, `radar` and `aboard`, as one JSON
-    /// line, until the session ends (the Godot client's following agent).
+    /// Writes each message the server sends without request, `sky` once, then `radar`, `aboard`
+    /// and `pilot` at each tick, as one JSON line, until the session ends (the Godot client's
+    /// following agent).
     Follow(#[command(flatten)] Link),
     /// Asks the character to walk to a room of its vessel and writes the result as one JSON line.
     Move {

@@ -12,6 +12,10 @@
       "type": "string",
       "minLength": 1
     },
+    "rayon_moyen": {
+      "type": "integer",
+      "minimum": 0
+    },
     "rayon_d_orbite": {
       "type": "integer",
       "minimum": 0

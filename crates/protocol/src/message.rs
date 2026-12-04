@@ -413,6 +413,71 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         crew: Vec<CrewWhereabouts>,
     },
+    /// The bodies of the world and the pace of its time, sent once after the authentication
+    /// (specs/noyau/vue-pilote.md, section 3.2): what the client places the bodies with.
+    #[serde(rename = "sky")]
+    Sky {
+        /// World milliseconds per real millisecond (k).
+        time_rate: u64,
+        bodies: Vec<SkyBody>,
+    },
+    /// The pilot's image at a tick, sent without request (specs/noyau/vue-pilote.md, section
+    /// 3.3). No entity identifier.
+    #[serde(rename = "pilot")]
+    Pilot {
+        tick: u64,
+        state: PilotState,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time_ms: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        x_m: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        y_m: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        velocity_mm_s: Option<[i64; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flight: Option<PilotFlight>,
+    },
+}
+
+/// A body of the sky: its label key, its mean radius and, for a satellite, its orbit as the
+/// kernel keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkyBody {
+    pub body: String,
+    pub radius_m: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub centre: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub orbit_radius_m: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mean_motion_ndeg_per_day: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_phase_ndeg: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PilotState {
+    On,
+    Unavailable,
+}
+
+/// The flight under way, by the names of its establishments.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotFlight {
+    pub from: String,
+    pub to: String,
+    pub departure_ms: i64,
+    pub switch_at_ms: i64,
+    pub arrival_ms: i64,
+    pub runs_dry: bool,
+    pub arrival_x_m: i64,
+    pub arrival_y_m: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

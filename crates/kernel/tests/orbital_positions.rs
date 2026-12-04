@@ -62,6 +62,7 @@ fn body(id: &str, center: Option<&str>, orbit: Option<(i64, i64, i64)>) -> FactP
     FactPayload::SpaceBodyDefined {
         body: id.to_string(),
         designation: format!("body.{id}"),
+        mean_radius_m: 1_000_000,
         central_body: center.map(str::to_string),
         orbit_radius_m: orbit.map(|o| o.0),
         mean_motion_ndeg_per_day: orbit.map(|o| o.1),
@@ -394,6 +395,7 @@ fn po_t09_each_refused_declaration_has_its_code_and_changes_nothing() {
     let incomplete = FactPayload::SpaceBodyDefined {
         body: "new".into(),
         designation: "body.new".into(),
+        mean_radius_m: 1_000_000,
         central_body: Some("centre".into()),
         orbit_radius_m: Some(5),
         mean_motion_ndeg_per_day: None,

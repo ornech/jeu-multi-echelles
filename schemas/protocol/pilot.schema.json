@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/pilot.schema.json",
+  "title": "pilot v1",
+  "description": "Server to client, without request: the pilot's image at a tick (specs/noyau/vue-pilote.md, section 3.3). Position and velocity only when the state is on; no entity identifier, no text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "tick", "state"],
+  "properties": {
+    "type": {"const": "pilot"},
+    "tick": {"type": "integer", "minimum": 0},
+    "state": {"enum": ["on", "unavailable"]},
+    "time_ms": {"type": "integer", "minimum": 0, "description": "World time of the image."},
+    "frame": {"type": "string", "minLength": 1, "description": "Label key of the central body the vessel stands around."},
+    "x_m": {"type": "integer", "description": "Around the central body, in the common plane, in metres."},
+    "y_m": {"type": "integer"},
+    "velocity_mm_s": {
+      "type": "array",
+      "items": {"type": "integer"},
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "flight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to", "departure_ms", "switch_at_ms", "arrival_ms", "runs_dry", "arrival_x_m", "arrival_y_m"],
+      "properties": {
+        "from": {"type": "string", "description": "Name of the establishment of departure."},
+        "to": {"type": "string", "description": "Name of the establishment of arrival."},
+        "departure_ms": {"type": "integer"},
+        "switch_at_ms": {"type": "integer"},
+        "arrival_ms": {"type": "integer"},
+        "runs_dry": {"type": "boolean"},
+        "arrival_x_m": {"type": "integer"},
+        "arrival_y_m": {"type": "integer"}
+      }
+    }
+  },
+  "if": {"properties": {"state": {"const": "on"}}},
+  "then": {"required": ["time_ms", "x_m", "y_m", "velocity_mm_s"]},
+  "else": {"maxProperties": 3}
+}

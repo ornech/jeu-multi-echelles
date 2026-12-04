@@ -88,7 +88,10 @@ pub async fn serve_with_logs(
                         // Then what the character perceives aboard
                         // (specs/noyau/bord-du-vaisseau.md, section 3.1).
                         let mut sent = true;
-                        for image in [conn.radar(tick), conn.aboard(tick)].into_iter().flatten() {
+                        for image in [conn.radar(tick), conn.aboard(tick), conn.pilot(tick)]
+                            .into_iter()
+                            .flatten()
+                        {
                             let Ok(json) = serde_json::to_string(&image) else {
                                 sent = false;
                                 break;
@@ -130,6 +133,15 @@ pub async fn serve_with_logs(
                                 Level::Info,
                                 format_args!("{peer} Authentification réussie"),
                             );
+                            // The sky, once (specs/noyau/vue-pilote.md, section 3.2).
+                            if let Some(sky) = conn.sky() {
+                                let Ok(json) = serde_json::to_string(&sky) else {
+                                    break;
+                                };
+                                if ws.send(Message::text(json)).await.is_err() {
+                                    break;
+                                }
+                            }
                         }
                         ServerMessage::HelloAccepted { version, .. } => {
                             logs.write(
@@ -185,7 +197,10 @@ pub async fn serve_with_logs(
                             ));
                         }
                         // Never a reply: sent at the ticks above.
-                        ServerMessage::Radar { .. } | ServerMessage::Aboard { .. } => {}
+                        ServerMessage::Radar { .. }
+                        | ServerMessage::Aboard { .. }
+                        | ServerMessage::Sky { .. }
+                        | ServerMessage::Pilot { .. } => {}
                         ServerMessage::Refusal { request, reason } => {
                             let category = if reason.starts_with("auth.") {
                                 Category::Auth

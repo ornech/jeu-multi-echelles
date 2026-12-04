@@ -90,6 +90,7 @@ INTEGER_ATTRIBUTES = {
     ("VALEUR_SOURCÉE", "valeur"),
     ("BIEN", "code"),
     ("RÈGLE_ACTIVE", "version"),
+    ("CORPS", "rayon moyen"),
     ("CORPS", "rayon d orbite"),
     ("CORPS", "mouvement moyen"),
     ("CORPS", "phase initiale"),

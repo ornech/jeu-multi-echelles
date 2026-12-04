@@ -62,6 +62,9 @@ impl WorldPort for WithGabrielAccount {
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         WorldPort::logbook_held_by(&self.0, character)
     }
+    fn fact_log(&self) -> Option<&kernel::FactLog> {
+        WorldPort::fact_log(&self.0)
+    }
 }
 
 fn key(seed: u8) -> SigningKey {
@@ -590,16 +593,22 @@ async fn rf_t01_the_radar_agent_writes_one_line_per_image() {
         // The server runs on this runtime: wait without blocking it.
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         read.extend(received.try_iter());
-        if read.len() >= 4 {
+        if read.len() >= 7 {
             break;
         }
     }
     child.kill().unwrap();
     child.wait().unwrap();
+    // VP-T02 (specs/noyau/vue-pilote.md): the `sky` line first, once, with the bodies of the
+    // world.
+    assert_eq!(read.len(), 7, "{read:?}");
+    let sky: serde_json::Value = serde_json::from_str(&read[0]).unwrap();
+    assert_eq!(sky["type"], "sky", "{sky}");
+    assert_eq!(sky["time_rate"].as_u64(), Some(time.k));
+    assert!(!sky["bodies"].as_array().unwrap().is_empty(), "{sky}");
     // BV-T04 (specs/noyau/bord-du-vaisseau.md): at each tick a `radar` line, then an `aboard`
-    // line, and nothing else.
-    assert_eq!(read.len(), 4, "{read:?}");
-    let lines: Vec<(String, u64)> = read
+    // line, then a `pilot` line (vue-pilote.md, 3.3), and nothing else.
+    let lines: Vec<(String, u64)> = read[1..]
         .iter()
         .map(|line| {
             let value: serde_json::Value = serde_json::from_str(line).unwrap();
@@ -610,10 +619,14 @@ async fn rf_t01_the_radar_agent_writes_one_line_per_image() {
         })
         .collect();
     let kinds: Vec<&str> = lines.iter().map(|(kind, _)| kind.as_str()).collect();
-    assert_eq!(kinds, ["radar", "aboard", "radar", "aboard"], "{read:?}");
-    assert_eq!(lines[1].1, lines[0].1);
-    assert_eq!(lines[2].1, lines[0].1 + 1, "{lines:?}");
-    assert_eq!(lines[3].1, lines[2].1);
+    assert_eq!(
+        kinds,
+        ["radar", "aboard", "pilot", "radar", "aboard", "pilot"],
+        "{read:?}"
+    );
+    assert_eq!((lines[1].1, lines[2].1), (lines[0].1, lines[0].1));
+    assert_eq!(lines[3].1, lines[0].1 + 1, "{lines:?}");
+    assert_eq!((lines[4].1, lines[5].1), (lines[3].1, lines[3].1));
 }
 
 /// RF-T02: with an unreadable key, the radar agent writes the local refusal and exits non zero.

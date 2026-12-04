@@ -16,5 +16,9 @@
  ["radar", {"type":"radar","tick":812,"state":"on","blips":[{"dx_m":-3200000,"dy_m":4100000,"vessel_class":"vessel_class.polo","registration":"CM0012-03"}]}],
  ["radar", {"type":"radar","tick":813,"state":"off","blips":[]}],
  ["aboard", {"type":"aboard","tick":812,"state":"aboard","vessel_class":"vessel_class.polo","plan":{"hull":[60,18],"pieces":[{"piece":"bridge","kind":"bridge","rect":[2,6,6,6]},{"piece":"corridor","kind":"corridor","rect":[8,6,38,6]}],"doors":[{"between":["bridge","corridor"],"rect":[8,8,1,2]}]},"me":{"room":"bridge"},"crew":[{"name":"Alma","room":"corridor"},{"name":"Iris","walking_to":"bridge"}]}],
- ["aboard", {"type":"aboard","tick":813,"state":"ashore"}]
+ ["aboard", {"type":"aboard","tick":813,"state":"ashore"}],
+ ["sky", {"type":"sky","time_rate":24,"bodies":[{"body":"body.earth","radius_m":6371000},{"body":"body.moon","radius_m":1737400,"centre":"body.earth","orbit_radius_m":384400000,"mean_motion_ndeg_per_day":13176358000,"initial_phase_ndeg":0}]}],
+ ["pilot", {"type":"pilot","tick":812,"state":"on","time_ms":48720000,"frame":"body.earth","x_m":0,"y_m":0,"velocity_mm_s":[0,0]}],
+ ["pilot", {"type":"pilot","tick":900,"state":"on","time_ms":54000000,"frame":"body.earth","x_m":12000000,"y_m":-3000000,"velocity_mm_s":[5000000,-1000000],"flight":{"from":"Station A","to":"Colonie B","departure_ms":7200000,"switch_at_ms":13500000,"arrival_ms":19800000,"runs_dry":false,"arrival_x_m":-300000000,"arrival_y_m":200000000}}],
+ ["pilot", {"type":"pilot","tick":813,"state":"unavailable"}]
 ]
