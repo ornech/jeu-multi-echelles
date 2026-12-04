@@ -695,3 +695,54 @@ msgstr "Vesta"
 
 msgid "body.hygiea"
 msgstr "Hygie"
+
+msgid "client.loading.done"
+msgstr "✓ {item}"
+
+msgid "client.loading.file"
+msgstr "Fichier du client : {file}"
+
+msgid "client.loading.position"
+msgstr "Position : {place}"
+
+msgid "client.loading.body"
+msgstr "Astre : {body}, rayon {km} km"
+
+msgid "client.loading.plan"
+msgstr "Plan du vaisseau : {pieces} pièces, {doors} portes"
+
+msgid "client.loading.crew"
+msgstr "Équipage : {count} autres membres à bord"
+
+msgid "client.loading.room"
+msgstr "Votre pièce : {room}"
+
+msgid "client.loading.frame"
+msgstr "Astre central : {body}"
+
+msgid "client.loading.flight"
+msgstr "Vol : {from} → {to}"
+
+msgid "client.loading.blips"
+msgstr "Radar : {count} plots"
+
+msgid "client.loading.waiting"
+msgstr "En attente : {kinds}"
+
+msgid "client.loading.silent"
+msgstr "Le serveur n'a pas envoyé : {kinds}. Il est sans doute plus ancien que le client : relancez-le."
+
+msgid "client.loading.kind.agent"
+msgstr "agent de suivi"
+
+msgid "client.loading.kind.sky"
+msgstr "ciel"
+
+msgid "client.loading.kind.aboard"
+msgstr "bord"
+
+msgid "client.loading.kind.pilot"
+msgstr "pilote"
+
+msgid "client.loading.kind.radar"
+msgstr "radar"

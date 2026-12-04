@@ -10,6 +10,7 @@ const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
+const RadarPanel := preload("res://panels/radar_panel.gd")
 
 var texts := Texts.new()
 var feed := Feed.new()
@@ -23,9 +24,19 @@ var gauge: ProgressBar
 var loading_label: Label
 ## Why the loading stopped, under the gauge.
 var loading_notice: Label
+## One line per element loaded, in the order of arrival (3.6).
+var loading_list: VBoxContainer
+## The texts of those lines, kept once the gauge is gone.
+var loaded: Array[String] = []
+## The types still awaited.
+var loading_waiting: Label
+## Started with the agent: once out, the types still missing are named.
+var patience := Timer.new()
 ## The types of data awaited, in order, and those received.
 var awaited: Array = []
 var received: Array[String] = []
+## The name of the place of the position answer that opened the session.
+var _place_name := ""
 var connection_fields: Dictionary[String, LineEdit] = {}
 var connection_config_path := "res://connection.local.cfg"
 var connect_button: Button
@@ -161,6 +172,7 @@ func _connect_to_server() -> void:
 		var valid := panel.conforms(answer)
 		panel.free()
 		if valid:
+			_place_name = str(answer.get("name", ""))
 			_save_connection_config()
 			_enter_aboard()
 		else:
@@ -199,8 +211,16 @@ func _enter_aboard() -> void:
 	pilot.hide()
 	awaited = pilot.settings.loading
 	_build_loading()
+	for path: String in [Texts.PATH, AboardView.SETTINGS, PilotView.SETTINGS, RadarPanel.SETTINGS]:
+		_detail(texts.text("client.loading.file", {"file": path.get_file()}))
+	_detail(texts.text("client.loading.position", {"place": _place_name}))
+	patience.one_shot = true
+	patience.wait_time = float(pilot.settings.get("loading_patience_s", 10))
+	patience.timeout.connect(_impatient)
+	add_child(patience)
 	if follow_feed.start(feed.agent, feed.follow_arguments()):
-		_received("agent")
+		_received("agent", [])
+		patience.start()
 	else:
 		_feed_ended()
 
@@ -230,18 +250,75 @@ func _build_loading() -> void:
 	loading_label = Label.new()
 	loading_label.add_theme_color_override("font_color", Color("#b7c9da"))
 	column.add_child(loading_label)
+	loading_waiting = Label.new()
+	loading_waiting.add_theme_color_override("font_color", Color("#7f9aab"))
+	column.add_child(loading_waiting)
 	loading_notice = Label.new()
 	loading_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	loading_notice.add_theme_color_override("font_color", Color("#ffb3a0"))
 	column.add_child(loading_notice)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = 320
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	loading_list = VBoxContainer.new()
+	loading_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(loading_list)
+	_show_waiting()
 
 
-## One more type of data received: the gauge moves on its first reception only; once every
-## awaited type has come, the aboard view replaces it.
-func _received(kind: String) -> void:
+## One more line in the list of what was loaded.
+func _detail(text: String) -> void:
+	if loading_list == null:
+		return
+	var line := Label.new()
+	line.text = texts.text("client.loading.done", {"item": text})
+	loaded.append(line.text)
+	line.add_theme_font_size_override("font_size", 13)
+	line.add_theme_color_override("font_color", Color("#9fd8c2"))
+	loading_list.add_child(line)
+
+
+## The texts of the lines of the list, in order.
+func loading_lines() -> Array[String]:
+	return loaded.duplicate()
+
+
+## The types awaited and not yet received.
+func missing() -> Array[String]:
+	var found: Array[String] = []
+	for kind: String in awaited:
+		if not kind in received:
+			found.append(kind)
+	return found
+
+
+func _kinds(kinds: Array[String]) -> String:
+	return ", ".join(kinds.map(func(kind: String) -> String:
+		return texts.text("client.loading.kind." + kind)))
+
+
+func _show_waiting() -> void:
+	var left := missing()
+	loading_waiting.text = "" if left.is_empty() \
+			else texts.text("client.loading.waiting", {"kinds": _kinds(left)})
+
+
+## The agent runs and a type is still missing after the patience: the server is named.
+func _impatient() -> void:
+	if loading != null and follow_feed.running() and not missing().is_empty():
+		loading_notice.text = texts.text("client.loading.silent", {"kinds": _kinds(missing())})
+
+
+## One more type of data received: the gauge moves and the lines of `details` are listed on its
+## first reception only; once every awaited type has come, the aboard view replaces it.
+func _received(kind: String, details: Array) -> void:
 	if loading == null or not kind in awaited or kind in received:
 		return
 	received.append(kind)
+	for line: String in details:
+		_detail(line)
+	_show_waiting()
 	gauge.value = received.size()
 	loading_label.text = texts.text("client.loading.progress", {
 		"label": texts.text("client.loading." + kind),
@@ -250,8 +327,10 @@ func _received(kind: String) -> void:
 	})
 	if received.size() < awaited.size():
 		return
+	patience.stop()
 	loading.queue_free()
 	loading = null
+	loading_list = null
 	aboard.show()
 	aboard.frozen = false
 
@@ -317,24 +396,57 @@ func _exit_tree() -> void:
 func _aboard_message(message: Dictionary) -> void:
 	if aboard != null:
 		aboard.receive(message)
-		_received("aboard")
+		if loading != null and not "aboard" in received:
+			_received("aboard", _aboard_details(message))
 
 
 func _radar_image(message: Dictionary) -> void:
 	if pilot != null and pilot.radar.receive(message, Time.get_ticks_msec()):
-		_received("radar")
+		var line := texts.text("client.loading.blips", {"count": message.blips.size()}) \
+				if message.state == "on" else texts.text("client.radar." + str(message.state))
+		_received("radar", [line])
 
 
 func _sky_message(message: Dictionary) -> void:
 	if pilot != null:
 		pilot.take_sky(message)
-		_received("sky")
+		var lines := []
+		for body: Dictionary in message.get("bodies", []):
+			lines.append(texts.text("client.loading.body", {"body": texts.text(str(body.body)),
+				"km": roundi(float(body.radius_m) / 1000.0)}))
+		_received("sky", lines)
 
 
 func _pilot_message(message: Dictionary) -> void:
 	if pilot != null:
 		pilot.take_pilot(message, Time.get_ticks_msec())
-		_received("pilot")
+		_received("pilot", _pilot_details(message))
+
+
+## The lines of the first `aboard` message: plan, crew, room of the character.
+func _aboard_details(message: Dictionary) -> Array:
+	if message.get("state") != "aboard":
+		return [texts.text("client.aboard.ashore")]
+	var plan: Dictionary = message.get("plan", {})
+	return [
+		texts.text("client.loading.plan", {"pieces": plan.get("pieces", []).size(),
+			"doors": plan.get("doors", []).size()}),
+		texts.text("client.loading.crew", {"count": message.get("crew", []).size()}),
+		texts.text("client.loading.room",
+			{"room": aboard.room_name(str(message.get("me", {}).get("room", "")))}),
+	]
+
+
+## The lines of the first `pilot` message: central body, flight.
+func _pilot_details(message: Dictionary) -> Array:
+	if message.get("state") != "on":
+		return [texts.text("client.radar.unavailable")]
+	var flight: Dictionary = message.get("flight", {})
+	return [
+		texts.text("client.loading.frame", {"body": texts.text(str(message.get("frame", "")))}),
+		texts.text("client.loading.flight", {"from": flight.from, "to": flight.to})
+				if not flight.is_empty() else texts.text("client.pilot.no_flight"),
+	]
 
 
 ## The agent has ended: the aboard view and the pilot view say so; while loading, the gauge

@@ -130,6 +130,19 @@ Après « Se connecter », tant que le client n'a pas reçu ce qu'il lui faut po
 - **Fin.** Quand tous les types sont reçus, la vue du bord remplace la barre.
 - **Échec.** Si l'agent de suivi s'arrête avant, la barre reste et le motif s'affiche en dessous, avec `client.feed_ended`.
 
+Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les informations chargées, chaque fichier ou donnée, mais en limitant les requêtes au serveur ») :
+
+- **Liste du chargé.** Sous la barre, une ligne par élément chargé, dans l'ordre d'arrivée :
+  - chaque fichier local du client (textes, réglages du bord, de la vue pilote, du radar) ;
+  - la position reçue à la connexion, avec le nom du lieu ;
+  - chaque astre du ciel, avec son rayon ;
+  - le plan du vaisseau (nombre de pièces et de portes), l'équipage (nombre de membres) et la pièce du personnage ;
+  - l'astre central et le vol en cours, ou l'absence de vol ;
+  - le nombre de plots du radar, ou son état.
+- **Sans requête de plus.** Ces lignes sont tirées des messages déjà reçus, et seulement de la première réception de chaque type : le chargement n'ajoute aucune requête au serveur.
+- **En attente.** Une ligne nomme les types encore attendus. Exemple : « En attente : ciel, pilote ».
+- **Silence du serveur.** Si l'agent tourne et qu'un type manque encore après le délai de `pilote.json` (10 s), le motif s'affiche sous la barre. Exemple : « Le serveur n'a pas envoyé : ciel, pilote. Il est sans doute plus ancien que le client : relancez-le. »
+
 ## 4. Invariants
 
 - **VP-I1.** Le pare-brise ne montre que les astres du message `sky`, placés au temps affiché. Le client ne connaît aucun astre d'avance.
@@ -153,6 +166,8 @@ Après « Se connecter », tant que le client n'a pas reçu ce qu'il lui faut po
 | VP-T09 | 3.5 | Un vaisseau au centre de son astre central voit l'astre devant lui, la caméra étant hors de la sphère. | exemple |
 | VP-T10 | 3.5 | La page NAV affiche les heures et la distance du vol reçu ; hors d'un vol, la mention « aucun vol ». | exemple |
 | VP-T12 | 3.6 | Une suite de messages donnée fait avancer la barre d'un cran par type reçu pour la première fois, affiche le libellé du dernier type reçu, et montre la vue du bord après le dernier type attendu, pas avant. | exemple |
+| VP-T13 | 3.6 | La liste du chargé porte une ligne par fichier local, une par astre du ciel, et les lignes du bord, du pilote et du radar, chacune une seule fois même si le type revient ; la ligne d'attente nomme les types manquants ; aucun appel à l'agent de vues n'est fait pendant le chargement. | exemple |
+| VP-T14 | 3.6 | Un serveur qui n'envoie que `aboard` et `radar` laisse la barre en place et, passé le délai, affiche le motif nommant le ciel et le pilote. | négatif |
 | VP-T11 | VP-I4, A12 | Les scripts de la vue pilote ne contiennent aucun astre, classe ni genre du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 
 ## 6. Cas limites
@@ -171,11 +186,10 @@ Après « Se connecter », tant que le client n'a pas reçu ce qu'il lui faut po
 
 **Réalisation (2026-12-04).**
 
-- Le ciel est lu une fois, au démarrage du serveur, par une méthode `sky` du port du monde ; par défaut, elle lit les faits de définition du FactLog.
-- VP-T06 passe par un fichier de référence, `client/tests/orbits.json`. Un test du noyau vérifie qu'il reprend exactement les positions du noyau ; le test du client compare son propre calcul à ce fichier.
-- Distance bornée : un astre à la distance *d* est placé à *B·d/(B+d)*, où *B* est la borne de `pilote.json`. La distance reste croissante, donc l'ordre des astres est conservé.
-- L'étape « connexion de l'agent » de la barre de chargement est franchie au lancement réussi de l'agent de suivi.
-- À l'ouverture de la vue pilote, la page du MFD de droite est redemandée au serveur.
+- Ciel lu une fois au démarrage du serveur, par la méthode `sky` du port du monde.
+- VP-T06 : référence `client/tests/orbits.json`, vérifiée contre le noyau par un test Rust.
+- Distance bornée : *B·d/(B+d)*, croissante, *B* dans `pilote.json`.
+- La page du MFD de droite est redemandée à l'ouverture de la vue.
 
 ## 8. Questions ouvertes
 

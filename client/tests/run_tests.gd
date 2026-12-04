@@ -27,7 +27,8 @@ const TESTS := [
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_console",
 	"test_aboard_texts", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
-	"test_pilot_nav", "test_pilot_loading", "test_pilot_texts",
+	"test_pilot_nav", "test_pilot_loading", "test_pilot_loading_details",
+	"test_pilot_loading_silent", "test_pilot_texts",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -1244,6 +1245,108 @@ sleep 5
 			expect(main.gauge.value == index + 2, "a second %s moves the gauge" % kind)
 			expect(not main.aboard.visible, "the aboard view before %s" % steps[-1])
 	expect(main.loading == null and main.aboard.visible, "the aboard view after every type")
+	main.free()
+	return true
+
+
+# VP-T13 (3.6): a line per local file, per body of the sky, and the lines of the aboard, pilot
+# and radar messages, each once even when the type comes again; the waiting line names the types
+# missing; no call to the view agent while loading.
+func test_pilot_loading_details() -> bool:
+	var calls := folder.get_current_dir().path_join("loading_calls.txt")
+	var agent := _stub("loading_details", """#!/bin/sh
+echo "$1" >> '%s'
+if [ "$1" = "view" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+  exit 0
+fi
+sleep 5
+""" % calls)
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("details.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await process_frame
+	var texts: Texts = main.texts
+	var done := func(item: String) -> String: return texts.text("client.loading.done", {"item": item})
+	var lines := main.loading_lines()
+	for file: String in ["fr.po", "bord.json", "pilote.json", "radar.json"]:
+		expect(lines.has(done.call(texts.text("client.loading.file", {"file": file}))),
+				"no line for %s: %s" % [file, lines])
+	expect(lines.has(done.call(texts.text("client.loading.position", {"place": "Aube"}))),
+			"no line for the position")
+	var waiting: Array = main.awaited.slice(1).map(func(kind: String) -> String:
+		return texts.text("client.loading.kind." + kind))
+	expect(main.loading_waiting.text == texts.text("client.loading.waiting",
+			{"kinds": ", ".join(waiting)}), "waiting: %s" % main.loading_waiting.text)
+	var sky := _sky_message()
+	main._sky_message(sky)
+	main._sky_message(sky)
+	var aboard := _aboard_message()
+	main._aboard_message(aboard)
+	main._aboard_message(aboard)
+	lines = main.loading_lines()
+	for body: Dictionary in sky.bodies:
+		var line: String = done.call(texts.text("client.loading.body", {"body": texts.text(body.body),
+				"km": roundi(float(body.radius_m) / 1000.0)}))
+		expect(lines.count(line) == 1, "the body %s: %d lines" % [body.body, lines.count(line)])
+	var plan: String = done.call(texts.text("client.loading.plan", {"pieces": aboard.plan.pieces.size(),
+			"doors": aboard.plan.doors.size()}))
+	expect(lines.count(plan) == 1, "the plan: %s" % [lines])
+	expect(lines.has(done.call(texts.text("client.loading.crew", {"count": aboard.crew.size()}))),
+			"the crew: %s" % [lines])
+	expect(lines.has(done.call(texts.text("client.loading.room",
+			{"room": main.aboard.room_name(aboard.me.room)}))), "the room: %s" % [lines])
+	expect(main.loading_waiting.text == texts.text("client.loading.waiting", {"kinds": ", ".join(
+			[texts.text("client.loading.kind.pilot"), texts.text("client.loading.kind.radar")])}),
+			"waiting: %s" % main.loading_waiting.text)
+	var flight := _flight()
+	main._pilot_message(_pilot_message(0, 0, flight))
+	main._radar_image(_radar_message(1, [_blip(1000, 0, "A"), _blip(2000, 0, "B")]))
+	lines = main.loading_lines()
+	for item: String in [
+		texts.text("client.loading.frame", {"body": texts.text(_frame())}),
+		texts.text("client.loading.flight", {"from": flight.from, "to": flight.to}),
+		texts.text("client.loading.blips", {"count": 2}),
+	]:
+		expect(lines.has(done.call(item)), "%s not in %s" % [item, lines])
+	var asked := FileAccess.get_file_as_string(calls).split("\n", false)
+	expect(Array(asked).count("view") == 1, "the view agent was called %s" % [asked])
+	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
+	main.free()
+	return true
+
+
+# VP-T14 (3.6): a server that sends only `aboard` and `radar` leaves the gauge and, after the
+# patience, names the sky and the pilot.
+func test_pilot_loading_silent() -> bool:
+	var feed := folder.get_current_dir().path_join("old_server.json")
+	var file := FileAccess.open(feed, FileAccess.WRITE)
+	for message: Dictionary in [_aboard_message(), _radar_message(1, [])]:
+		file.store_string(JSON.stringify(message) + "\n")
+	file.close()
+	var agent := _stub("old_server", """#!/bin/sh
+if [ "$1" = "view" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+  exit 0
+fi
+cat '%s'
+sleep 5
+""" % feed)
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("silent.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await _until(func() -> bool: return "radar" in main.received)
+	expect(main.loading_notice.text.is_empty(), "a notice before the patience")
+	main.patience.start(0.2)
+	await _until(func() -> bool: return not main.loading_notice.text.is_empty())
+	var texts: Texts = main.texts
+	var kinds := ", ".join([texts.text("client.loading.kind.sky"),
+			texts.text("client.loading.kind.pilot")])
+	expect(main.loading != null and not main.aboard.visible, "the gauge went away")
+	expect(main.loading_notice.text == texts.text("client.loading.silent", {"kinds": kinds}),
+			"the notice: %s" % main.loading_notice.text)
 	main.free()
 	return true
 
