@@ -1,9 +1,9 @@
 # Composant : vue pilote du client, pare-brise 3D et MFD (première brique)
 
-- Statut : proposée par Claude le 2026-12-04, à valider par JF
+- Statut : validée par JF le 2026-12-04 (« je valide », avec l'ajout de la barre de chargement, 3.6)
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
-- Origine : demande de JF du 2026-12-04 (« récupérer les MFD et la vue 3D du prototype ») ; réponses de JF du même jour aux questions fermées : E au poste ouvre la vue pilote, qui remplace les onglets ; pare-brise en vraie scène 3D ; première brique limitée au pare-brise, à la page NAV et au radar ; caméra reculée hors de l'astre et visée vers l'arrivée ; partage « le client calcule l'affichage, le noyau tranche ce qui change le monde »
+- Origine : demande de JF du 2026-12-04 (« récupérer les MFD et la vue 3D du prototype ») ; réponses de JF du même jour aux questions fermées : E au poste ouvre la vue pilote, qui remplace les onglets ; pare-brise en vraie scène 3D ; première brique limitée au pare-brise, à la page NAV et au radar ; caméra reculée hors de l'astre et visée vers l'arrivée ; partage « le client calcule l'affichage, le noyau tranche ce qui change le monde » ; barre de chargement montrant l'avancement et le type des données reçues
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : `tools/deck` est la référence visuelle) ; `docs/decisions/2026-12-04-radar-mfd.md` (RM3 : la vue rapprochée 3D vient ensuite ; cette brique en pose la scène)
 - Modifie : `specs/noyau/bord-du-vaisseau.md`, section 3.5 et BV-T08 (E au poste ouvre la vue pilote, non plus des onglets)
 - Suppose : `specs/noyau/radar-de-bord.md`, `specs/noyau/radar-mfd.md`, `specs/noyau/bord-du-vaisseau.md`, `specs/noyau/vol-et-carburant.md`, `specs/noyau/positions-orbitales.md`
@@ -119,6 +119,16 @@ Si le vaisseau est à moins de 1,12 rayon du centre d'un astre, la caméra est r
 
 Les réglages d'affichage (couleurs, distance bornée, pages par défaut) sont dans `client/data/pilote.json` : ce sont des réglages du client, pas des valeurs du monde. Chaque texte affiché vient de `client/locale/fr.po`.
 
+### 3.6 Chargement du monde (demande de JF)
+
+Après « Se connecter », tant que le client n'a pas reçu ce qu'il lui faut pour afficher le monde, il montre une barre de progression (gaugebar) au lieu de la vue du bord.
+
+- **Étapes.** Les types de données attendus sont, dans l'ordre : connexion de l'agent, ciel (`sky`), bord (`aboard`), pilote (`pilot`), radar (`radar`). La liste est dans `client/data/pilote.json`, réglage du client.
+- **Avancement.** La barre avance d'un cran à la première réception de chaque type.
+- **Libellé.** Sous la barre s'affiche le libellé traduit du type reçu en dernier, et le nombre de types reçus sur le nombre attendu. Exemple : « Bord reçu — 3 / 5 ».
+- **Fin.** Quand tous les types sont reçus, la vue du bord remplace la barre.
+- **Échec.** Si l'agent de suivi s'arrête avant, la barre reste et le motif s'affiche en dessous, avec `client.feed_ended`.
+
 ## 4. Invariants
 
 - **VP-I1.** Le pare-brise ne montre que les astres du message `sky`, placés au temps affiché. Le client ne connaît aucun astre d'avance.
@@ -141,6 +151,7 @@ Les réglages d'affichage (couleurs, distance bornée, pages par défaut) sont d
 | VP-T08 | 3.5, VP-I1, VP-I2 | Pour des messages donnés, le pare-brise contient une sphère par astre du même astre central, et la taille apparente de chacune est exacte à un pour cent près. | propriété |
 | VP-T09 | 3.5 | Un vaisseau au centre de son astre central voit l'astre devant lui, la caméra étant hors de la sphère. | exemple |
 | VP-T10 | 3.5 | La page NAV affiche les heures et la distance du vol reçu ; hors d'un vol, la mention « aucun vol ». | exemple |
+| VP-T12 | 3.6 | Une suite de messages donnée fait avancer la barre d'un cran par type reçu pour la première fois, affiche le libellé du dernier type reçu, et montre la vue du bord après le dernier type attendu, pas avant. | exemple |
 | VP-T11 | VP-I4, A12 | Les scripts de la vue pilote ne contiennent aucun astre, classe ni genre du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 
 ## 6. Cas limites
