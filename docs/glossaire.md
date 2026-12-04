@@ -916,3 +916,14 @@ Statut : provisoire, introduits avec `specs/noyau/service-de-depannage.md`.
 | mission de dépannage | `rescue mission` |
 | réponse (ce qu'un dépanneur fait pour une nature de détresse) | `response` |
 | vaisseau secouru | `target` |
+
+## Avance du monde
+
+Statut : provisoire, introduits avec `specs/noyau/avance-du-monde.md`.
+
+| Français | Anglais |
+| --- | --- |
+| tâche d'avance (tâche du serveur qui fait avancer le monde au rythme de l'horloge, sans intention) | `advance task` |
+| pas de la tâche d'avance (une lecture de l'horloge suivie d'une avance d'au plus une tranche) | `advance step` |
+| tranche de rattrapage (nombre maximal de ticks de région avancés sans rendre le verrou du monde) | `catch-up slice` |
+| dernier tick atteint (tick jusqu'auquel le monde a été avancé) | `reached tick` |
