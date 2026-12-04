@@ -25,6 +25,9 @@ pub trait WorldPort: Send {
     fn controlled_character(&self, account: &str) -> Option<EntityId>;
     fn intent_status(&self, intent: &Intent) -> PortStatus;
     fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection>;
+    /// Advances the world to `tick` (`specs/noyau/avance-du-monde.md`): the stable codes of the
+    /// failures reported on the deadlines, or the reason the world cannot advance.
+    fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String>;
     fn read_logbook(
         &self,
         reader: EntityId,
@@ -89,6 +92,17 @@ impl WorldPort for Kernel {
 
     fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection> {
         Kernel::submit_intent(self, tick, intent).map(|_| ())
+    }
+
+    fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String> {
+        let reactions =
+            Kernel::advance_to(self, tick).map_err(|e| format!("world.advance_failed {e:?}"))?;
+        Ok(reactions
+            .errors
+            .iter()
+            .map(|e| e.cause.code())
+            .chain(reactions.refusals.iter().map(|r| r.code()))
+            .collect())
     }
 
     fn read_logbook(

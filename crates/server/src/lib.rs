@@ -5,6 +5,7 @@
 //! runs in tests without a network, without the real clock and without a random generator.
 //! The TLS/WebSocket stack is exercised by `tests/tls.rs`; `server run` plugs it onto this machine.
 
+pub mod advance;
 pub mod clock;
 pub mod connection;
 pub mod enrollment;

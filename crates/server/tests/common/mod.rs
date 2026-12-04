@@ -266,6 +266,11 @@ impl WorldPort for Probe {
             .map(|_| ())
     }
 
+    fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String> {
+        self.note("advance_to");
+        WorldPort::advance_to(&mut *self.kernel.lock().unwrap(), tick)
+    }
+
     fn read_logbook(
         &self,
         reader: EntityId,

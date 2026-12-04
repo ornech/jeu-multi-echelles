@@ -1,6 +1,6 @@
 # Composant : avance du monde par le serveur
 
-- Statut : brouillon, à valider par JF
+- Statut : validée par JF le 2026-12-04 (« valider », tranches de 60 ticks, arrêt du serveur sur une erreur de l’avance)
 - Date : 2026-12-04
 - Porte visée : G3
 - Origine : `docs/feuille-de-route.md`, étape « le monde vivant, vu par le joueur », brique 1 ; `docs/decisions/2026-12-03-perception-et-radar.md` (acceptée, PR1 : le temps du monde s'arrête avec le serveur)

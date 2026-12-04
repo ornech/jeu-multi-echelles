@@ -43,6 +43,9 @@ impl WorldPort for WithGabrielAccount {
     fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection> {
         WorldPort::submit_intent(&mut self.0, tick, intent)
     }
+    fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String> {
+        WorldPort::advance_to(&mut self.0, tick)
+    }
     fn read_logbook(
         &self,
         reader: EntityId,

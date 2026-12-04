@@ -4,6 +4,7 @@
 //! file carries it. Answers are views or refusals reduced to their reason. The kernel's log is
 //! the only memory of intents: this layer keeps none.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use kernel::{Claim, EntityId, Intent};
@@ -25,6 +26,9 @@ pub(crate) struct World {
     // under the same guard, so two sessions cannot both find an identifier unknown.
     pub(crate) port: Mutex<Box<dyn WorldPort>>,
     pub(crate) time: WorldTime,
+    /// The tick the advance task has advanced the world to (`specs/noyau/avance-du-monde.md`),
+    /// written under the world lock.
+    pub(crate) reached: AtomicU64,
 }
 
 /// Payload of `logbook.entry.add` v1. No `character` field: the author is the session's.
@@ -101,7 +105,16 @@ pub(crate) fn handle(
             } else {
                 None
             };
-            let answer = submit(&mut **port, world.time, clock, character, body, logs);
+            let reached = world.reached.load(Ordering::SeqCst);
+            let answer = submit(
+                &mut **port,
+                world.time,
+                clock,
+                reached,
+                character,
+                body,
+                logs,
+            );
             if let Some((previous, log)) = previous.zip(port.fact_log()) {
                 for fact in log.iter().skip(previous) {
                     logs.write(
@@ -216,6 +229,7 @@ fn submit(
     port: &mut dyn WorldPort,
     time: WorldTime,
     clock: &Arc<dyn Clock>,
+    reached: u64,
     character: EntityId,
     body: &SubmitBody,
     logs: Logs,
@@ -275,8 +289,9 @@ fn submit(
         }
         PortStatus::Different => refusal(request, reason::INTENT_ID_REUSED),
         PortStatus::Unknown => {
-            // The tick is read inside the guard, at the moment of writing.
-            let tick = time.tick_at(clock.now_ms());
+            // The tick is read inside the guard, at the moment of writing; never before the tick
+            // the advance task reached (specs/noyau/avance-du-monde.md, section 3.3).
+            let tick = time.tick_at(clock.now_ms()).max(reached);
             match port.submit_intent(tick, &intent) {
                 Ok(()) => accepted,
                 Err(e) => ServerMessage::IntentResult {

@@ -5,6 +5,7 @@
 //! calls the kernel, and a message is handed over only after its proof has been verified.
 //! S2: a server built with a world answers the verified message itself (`service`).
 
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
@@ -75,6 +76,7 @@ impl Server {
             world: Some(World {
                 port: Mutex::new(world),
                 time,
+                reached: AtomicU64::new(0),
             }),
         })
     }
@@ -85,6 +87,19 @@ impl Server {
             server: Arc::clone(self),
             state: State::AwaitingHello,
         }
+    }
+
+    pub(crate) fn world(&self) -> Option<&World> {
+        self.world.as_ref()
+    }
+
+    pub(crate) fn clock(&self) -> &Arc<dyn Clock> {
+        &self.clock
+    }
+
+    /// The conversion of server time into world time, for a server over a world.
+    pub fn world_time(&self) -> Option<WorldTime> {
+        self.world.as_ref().map(|w| w.time)
     }
 
     fn random_b64(&self, bytes: usize) -> String {

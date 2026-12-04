@@ -74,7 +74,8 @@ Start-up, in order; any refusal stops the command before it listens:
 
 The time of the world (k and the duration of a region tick) is read from
 data/monde-reference/parametres/temps.json (provisional). The world starts at tick 0 on every
-start: the time of the world stops with the server.
+start: the time of the world stops with the server. While the server runs, the world advances by
+itself at each region tick, without any intent; an error of that advance stops the server.
 
 Exit status: 0 when the server stops normally, 1 on a refusal (reason on the error output).",
         after_help = "Example:
@@ -200,6 +201,12 @@ fn run(
         let listener = TcpListener::bind(&listen)
             .await
             .map_err(|e| e.to_string())?;
-        server::net::serve_with_logs(listener, acceptor, server, logs).await
+        // The world advances by itself; an error of the advance stops the server
+        // (specs/noyau/avance-du-monde.md, section 3.4).
+        let advance = server::advance::run(Arc::clone(&server), logs);
+        tokio::select! {
+            served = server::net::serve_with_logs(listener, acceptor, server, logs) => served,
+            advanced = advance => advanced,
+        }
     })
 }
