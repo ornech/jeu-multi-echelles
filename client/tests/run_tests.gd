@@ -68,12 +68,12 @@ func test_default_launch() -> bool:
 	root.add_child(main)
 	await process_frame
 	expect(main.list.item_count == 0, "the default launch does not list examples")
-	expect(main.connection_fields.size() == 4 and main.connect_button.is_visible_in_tree(),
-		"the default launch shows the connection form")
-	main.connect_button.pressed.emit()
-	_expect_refused(main.host, "client.connection_key_required", "missing device key")
+	# CL-T04: no key nor certificate to choose; the agent gets neither.
+	expect(main.connection_fields.keys() == ["server", "agent"]
+		and main.connect_button.is_visible_in_tree(),
+		"the default launch shows the connection form: %s" % [main.connection_fields.keys()])
 	var agent := _stub("form_position", """#!/bin/sh
-if [ "$2" = "/a" ] && [ "$4" = "position" ] && [ "$6" = "localhost:8443" ] && [ "$8" = "/t" ]; then
+if [ "$#" = "4" ] && [ "$1" = "view" ] && [ "$2" = "position" ] && [ "$4" = "localhost:8443" ]; then
   printf '{"type":"view","request":0,"view":"position","place":1,"name":"Base"}'
 else
   printf '{"type":"refusal","reason":"auth.unknown_device"}'
@@ -81,8 +81,6 @@ fi
 """)
 	main.connection_fields["server"].text = "localhost:8443"
 	main.connection_fields["agent"].text = agent
-	main.connection_fields["key"].text = "/a"
-	main.connection_fields["trust"].text = "/t"
 	main.connect_button.pressed.emit()
 	await process_frame
 	expect(main.list.item_count == Main.VIEWS.size(), "a successful connection shows the view list")
@@ -92,7 +90,7 @@ fi
 		"a successful connection shows the current position")
 	expect(main.connection_background == null and main.layout.is_visible_in_tree(),
 		"a successful connection hides the connection form")
-	main.feed.key = "/unknown"
+	main.feed.server = "elsewhere:1"
 	main.list.item_selected.emit(0)
 	_expect_refused(main.host, "auth.unknown_device", "the connected view displays authentication refusals")
 	main.free()
@@ -101,9 +99,7 @@ fi
 	root.add_child(reopened)
 	await process_frame
 	expect(reopened.connection_fields["server"].text == "localhost:8443"
-		and reopened.connection_fields["agent"].text == agent
-		and reopened.connection_fields["key"].text == "/a"
-		and reopened.connection_fields["trust"].text == "/t",
+		and reopened.connection_fields["agent"].text == agent,
 		"the next launch restores the last successful connection")
 	reopened.free()
 	return true
@@ -366,12 +362,15 @@ esac
 	expect(answer.get("type") == "view" and answer.get("view") == "position"
 			and answer.get("name") == "Aube", "the agent answer is %s" % [answer])
 
-	# Without key or trust, the launch is refused before it starts.
+	# Without an agent, the launch is refused before it starts; without key or trust, the agent
+	# uses the local ones and gets neither (specs/noyau/connexion-locale.md, section 3.4).
 	var bare := Feed.new()
-	bare.configure(PackedStringArray(["--agent", view_stub]))
 	answer = bare.request("position")
 	expect(answer.get("type") == "refusal" and answer.get("reason") == "client.feed_configure",
-			"an incomplete agent answers %s" % [answer])
+			"a launch without agent answers %s" % [answer])
+	bare.configure(PackedStringArray(["--agent", view_stub]))
+	expect(bare.configured() and bare.radar_arguments() == PackedStringArray(["radar"]),
+			"a launch without key gives %s" % [bare.radar_arguments()])
 
 	# The three views, chosen in the list, fill the area.
 	var main := Main.new()
@@ -394,17 +393,6 @@ esac
 	expect(_shown(main.host) == [
 		"Lieu : Passerelle",
 	], "vessel shows %s" % [_shown(main.host)])
-	main.free()
-
-	# An incomplete launch says so, and nothing else.
-	main = Main.new()
-	main.arguments = PackedStringArray(["--agent", view_stub])
-	root.add_child(main)
-	await process_frame
-	expect(main.host.refusal == "client.feed_configure" and main.host.panel == null,
-			"an incomplete launch shows %s" % [main.host.refusal])
-	expect(_shown(main.host) == [main.texts.text("client.feed_configure")],
-			"an incomplete launch shows %s" % [_shown(main.host)])
 	main.free()
 
 	# Every failure replaces the view shown, and leaves nothing of it.
@@ -1117,15 +1105,6 @@ func test_radar_feed() -> bool:
 	expect(main.host.radar != null
 			and main.host.radar.status.text == main.texts.text("client.radar.feed_ended"),
 			"the end is not shown")
-	main.free()
-
-	main = Main.new()
-	main.arguments = PackedStringArray(["--agent", agent])
-	root.add_child(main)
-	await process_frame
-	main.list.item_selected.emit(3)
-	expect(main.host.refusal == "client.feed_configure" and main.host.radar == null,
-			"an incomplete launch shows %s" % [main.host.refusal])
 	main.free()
 	return true
 

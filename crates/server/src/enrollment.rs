@@ -47,6 +47,15 @@ impl std::error::Error for EnrollmentError {}
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Enrollments {
     by_key: HashMap<String, String>,
+    local: Option<LocalDevice>,
+}
+
+/// The device of the local mode (`specs/noyau/connexion-locale.md`, section 3.3): its public key
+/// file, read at each authentication of an unknown key, and the account it opens.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LocalDevice {
+    public_key: std::path::PathBuf,
+    account: String,
 }
 
 impl Enrollments {
@@ -79,7 +88,10 @@ impl Enrollments {
                 return Err(EnrollmentError::DuplicateKey { line });
             }
         }
-        Ok(Enrollments { by_key })
+        Ok(Enrollments {
+            by_key,
+            local: None,
+        })
     }
 
     /// A missing file means no enrollment; any other read error is an error.
@@ -91,8 +103,23 @@ impl Enrollments {
         }
     }
 
+    /// Also recognizes the device whose public key `public_key` holds, for `account`.
+    pub fn with_local_device(mut self, public_key: std::path::PathBuf, account: String) -> Self {
+        self.local = Some(LocalDevice {
+            public_key,
+            account,
+        });
+        self
+    }
+
     pub fn account_of(&self, device: &str) -> Option<&str> {
-        self.by_key.get(device).map(String::as_str)
+        if let Some(account) = self.by_key.get(device) {
+            return Some(account);
+        }
+        let local = self.local.as_ref()?;
+        let text = std::fs::read_to_string(&local.public_key).ok()?;
+        let key = device_key(text.trim()).ok()?;
+        (encode_device_key(&key) == device).then_some(local.account.as_str())
     }
 }
 

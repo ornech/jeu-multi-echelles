@@ -4,8 +4,8 @@
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-use std::path::Path;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
+use std::path::{Path, PathBuf};
 
 use aws_lc_rs::rand;
 use base64::Engine;
@@ -21,6 +21,8 @@ pub enum KeyError {
     },
     Malformed,
     Io(std::io::Error),
+    /// No home folder to hold the local key (`specs/noyau/connexion-locale.md`, section 6).
+    HomeMissing,
 }
 
 impl KeyError {
@@ -30,6 +32,7 @@ impl KeyError {
             KeyError::PermissionsTooOpen { .. } => "client.key.permissions_too_open",
             KeyError::Malformed => "client.key.malformed",
             KeyError::Io(_) => "client.key.io",
+            KeyError::HomeMissing => "client.home_missing",
         }
     }
 }
@@ -48,6 +51,34 @@ pub fn generate(path: &Path) -> Result<SigningKey, KeyError> {
         .map_err(KeyError::Io)?;
     file.write_all(URL_SAFE_NO_PAD.encode(seed).as_bytes())
         .map_err(KeyError::Io)?;
+    Ok(key)
+}
+
+/// The folder of local play, `~/.sillage/` (`specs/noyau/connexion-locale.md`, section 3.1).
+pub fn local_folder() -> Result<PathBuf, KeyError> {
+    let home = std::env::var_os("HOME").ok_or(KeyError::HomeMissing)?;
+    Ok(PathBuf::from(home).join(".sillage"))
+}
+
+/// The local key at `path`: loaded, or created with its public key beside it (`device.pub`) when
+/// absent, its folder made private first (section 3.2).
+pub fn local(path: &Path) -> Result<SigningKey, KeyError> {
+    if path.exists() {
+        return load(path);
+    }
+    if let Some(folder) = path.parent() {
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(folder)
+            .map_err(KeyError::Io)?;
+    }
+    let key = generate(path)?;
+    fs::write(
+        path.with_file_name("device.pub"),
+        protocol::signing::encode_device_key(&key.verifying_key()),
+    )
+    .map_err(KeyError::Io)?;
     Ok(key)
 }
 

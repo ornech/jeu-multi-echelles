@@ -91,6 +91,16 @@ async fn start_with_clock(
     time: WorldTime,
     clock: Arc<dyn Clock>,
 ) -> Running {
+    start_with_local(world, time, clock, None).await
+}
+
+/// The test server; `local` is the public key file of a local device, for `compte-test`.
+async fn start_with_local(
+    world: Box<dyn WorldPort>,
+    time: WorldTime,
+    clock: Arc<dyn Clock>,
+    local: Option<PathBuf>,
+) -> Running {
     let lines: String = [("compte-test", 1u8), (GABRIEL_ACCOUNT, 2)]
         .iter()
         .map(|(a, s)| {
@@ -100,13 +110,11 @@ async fn start_with_clock(
             )
         })
         .collect();
-    let server = Server::with_world(
-        Enrollments::parse(&lines, |_| true).unwrap(),
-        clock,
-        Box::new(SystemEntropy),
-        world,
-        time,
-    );
+    let mut enrolments = Enrollments::parse(&lines, |_| true).unwrap();
+    if let Some(public_key) = local {
+        enrolments = enrolments.with_local_device(public_key, "compte-test".to_owned());
+    }
+    let server = Server::with_world(enrolments, clock, Box::new(SystemEntropy), world, time);
     let cert = rcgen::generate_simple_self_signed(["localhost".to_owned()]).unwrap();
     let config = protocol::server_config(
         vec![cert.cert.der().clone()],
@@ -618,4 +626,88 @@ async fn rf_t02_an_unreadable_key_stops_the_radar_agent() {
     let line: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
     assert_eq!(line["type"], "refusal");
     assert_eq!(line["reason"], "client.key.io");
+}
+
+/// The agent with `HOME` at `home` and no key nor certificate: the local ones.
+fn run_local_agent(home: &Path, addr: &str, extra: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_client"))
+        .env("HOME", home)
+        .args(extra)
+        .args(["view", "position", "--server", addr])
+        .output()
+        .unwrap()
+}
+
+/// CL-T01 and CL-T02 (`specs/noyau/connexion-locale.md`): without a key, the agent creates the
+/// local key and its public key, the local server recognizes it and the view comes; the next
+/// launch keeps the key; a key the server does not know is refused.
+#[tokio::test]
+async fn cl_t01_t02_the_local_key_is_made_once_and_recognized() {
+    use std::os::unix::fs::PermissionsExt;
+    let home = agent_dir("local-home");
+    let folder = home.join(".sillage");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let layout = world::Layout::under(&root);
+    let time = WorldTime::from(world::read_time(&layout).unwrap());
+    let kernel = world::load("r1", &layout).unwrap();
+    let run = start_with_local(
+        Box::new(WithGabrielAccount(kernel)),
+        time,
+        Arc::new(MonotonicClock::new()),
+        Some(folder.join("device.pub")),
+    )
+    .await;
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("cert.der"), run.cert.as_ref()).unwrap();
+    let (h, addr) = (home.clone(), run.addr.clone());
+    let first = tokio::task::spawn_blocking(move || run_local_agent(&h, &addr, &[]))
+        .await
+        .unwrap();
+    assert_eq!(first.status.code(), Some(0), "{first:?}");
+    let line: serde_json::Value =
+        serde_json::from_str(String::from_utf8(first.stdout).unwrap().trim()).unwrap();
+    assert_eq!(line["view"], "position", "{line}");
+    let made = std::fs::read(folder.join("device.key")).unwrap();
+    let mode = std::fs::metadata(folder.join("device.key"))
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+    assert!(folder.join("device.pub").exists());
+    let (h, addr) = (home.clone(), run.addr.clone());
+    let again = tokio::task::spawn_blocking(move || run_local_agent(&h, &addr, &[]))
+        .await
+        .unwrap();
+    assert_eq!(again.status.code(), Some(0), "{again:?}");
+    assert_eq!(std::fs::read(folder.join("device.key")).unwrap(), made);
+    let other = write_key(&home, 9);
+    let (h, addr) = (home.clone(), run.addr.clone());
+    let refused = tokio::task::spawn_blocking(move || {
+        run_local_agent(&h, &addr, &["--key", other.to_str().unwrap()])
+    })
+    .await
+    .unwrap();
+    let line: serde_json::Value =
+        serde_json::from_str(String::from_utf8(refused.stdout).unwrap().trim()).unwrap();
+    assert_eq!(line["reason"], "auth.unknown_device", "{line}");
+}
+
+/// CL-T05: a key given and absent is refused, and nothing is created.
+#[tokio::test]
+async fn cl_t05_a_given_key_is_never_created() {
+    let run = start().await;
+    let home = agent_dir("given-key");
+    let absent = home.join("absent.key");
+    let (h, addr, a) = (home.clone(), run.addr.clone(), absent.clone());
+    let output = tokio::task::spawn_blocking(move || {
+        run_local_agent(&h, &addr, &["--key", a.to_str().unwrap()])
+    })
+    .await
+    .unwrap();
+    assert_ne!(output.status.code(), Some(0), "{output:?}");
+    let line: serde_json::Value =
+        serde_json::from_str(String::from_utf8(output.stdout).unwrap().trim()).unwrap();
+    assert_eq!(line["reason"], "client.key.io");
+    assert!(!absent.exists());
+    assert!(!home.join(".sillage").exists());
 }

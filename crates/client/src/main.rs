@@ -14,9 +14,10 @@ use rustls::pki_types::CertificateDer;
 
 #[derive(Parser)]
 struct Cli {
-    /// Device key file (created by `keygen`).
+    /// Device key file (created by `keygen`). By default the local key, ~/.sillage/device.key,
+    /// created at first use.
     #[arg(long)]
-    key: PathBuf,
+    key: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -26,9 +27,48 @@ struct Link {
     /// Server address, host:port.
     #[arg(long, default_value = "127.0.0.1:8443")]
     server: String,
-    /// Server certificate (DER) to pin, as written by `server run --cert-out`.
+    /// Server certificate (DER) to pin, as written by `server run --cert-out`. By default the
+    /// one the local server writes, ~/.sillage/cert.der.
     #[arg(long)]
-    trust: PathBuf,
+    trust: Option<PathBuf>,
+}
+
+/// The device key: given, or the local one (`specs/noyau/connexion-locale.md`, section 3.2).
+enum KeyChoice {
+    Given(PathBuf),
+    Local(PathBuf),
+}
+
+impl KeyChoice {
+    fn of(given: Option<PathBuf>) -> Result<Self, key::KeyError> {
+        Ok(match given {
+            Some(path) => KeyChoice::Given(path),
+            None => KeyChoice::Local(key::local_folder()?.join("device.key")),
+        })
+    }
+
+    fn path(&self) -> &Path {
+        match self {
+            KeyChoice::Given(path) | KeyChoice::Local(path) => path,
+        }
+    }
+
+    /// A given key is only loaded; the local one is created when absent.
+    fn load(&self) -> Result<ed25519_dalek::SigningKey, key::KeyError> {
+        match self {
+            KeyChoice::Given(path) => key::load(path),
+            KeyChoice::Local(path) => key::local(path),
+        }
+    }
+}
+
+impl Link {
+    fn trust(&self) -> Result<PathBuf, key::KeyError> {
+        match &self.trust {
+            Some(path) => Ok(path.clone()),
+            None => Ok(key::local_folder()?.join("cert.der")),
+        }
+    }
 }
 
 #[derive(Subcommand)]
@@ -95,13 +135,16 @@ fn fail(catalog: &Catalog, id: &str, params: &[(&str, String)]) -> ExitCode {
     ExitCode::FAILURE
 }
 
-async fn open(catalog: &Catalog, key: &Path, link: &Link) -> Result<Session, ExitCode> {
-    let signing = key::load(key).map_err(|e| fail(catalog, e.message_id(), &[]))?;
-    let cert = std::fs::read(&link.trust).map_err(|_| {
+async fn open(catalog: &Catalog, key: &KeyChoice, link: &Link) -> Result<Session, ExitCode> {
+    let signing = key.load().map_err(|e| fail(catalog, e.message_id(), &[]))?;
+    let trust = link
+        .trust()
+        .map_err(|e| fail(catalog, e.message_id(), &[]))?;
+    let cert = std::fs::read(&trust).map_err(|_| {
         fail(
             catalog,
             "client.certificate_unreadable",
-            &[("path", link.trust.display().to_string())],
+            &[("path", trust.display().to_string())],
         )
     })?;
     Session::connect(&link.server, CertificateDer::from(cert), signing)
@@ -189,7 +232,7 @@ fn server_refusal(id: &str) -> ExitCode {
 
 /// The view agent of the Godot client: the same session as the other commands, then the answer
 /// to one view as a single JSON line, or a refusal line.
-async fn agent(key: &Path, link: &Link, view: &str, logbook: Option<u64>) -> ExitCode {
+async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -> ExitCode {
     if view != "position" && view != "logbook" && view != "vessel" {
         return refusal("client.feed_configure", &[]);
     }
@@ -214,7 +257,7 @@ async fn agent(key: &Path, link: &Link, view: &str, logbook: Option<u64>) -> Exi
 
 /// The radar agent (`specs/noyau/radar-mfd.md`, section 3.1): one line per image, each flushed
 /// at once, until the server ends the session.
-async fn radar_agent(key: &Path, link: &Link) -> ExitCode {
+async fn radar_agent(key: &KeyChoice, link: &Link) -> ExitCode {
     let mut session = match agent_session(key, link).await {
         Ok(session) => session,
         Err(code) => return code,
@@ -240,17 +283,21 @@ async fn radar_agent(key: &Path, link: &Link) -> ExitCode {
 }
 
 /// The session of an agent, or the exit code of the refusal line it printed.
-async fn agent_session(key: &Path, link: &Link) -> Result<Session, ExitCode> {
-    let signing = match key::load(key) {
+async fn agent_session(key: &KeyChoice, link: &Link) -> Result<Session, ExitCode> {
+    let signing = match key.load() {
         Ok(signing) => signing,
         Err(e) => return Err(refusal(e.message_id(), &[])),
     };
-    let cert = match std::fs::read(&link.trust) {
+    let trust = match link.trust() {
+        Ok(trust) => trust,
+        Err(e) => return Err(refusal(e.message_id(), &[])),
+    };
+    let cert = match std::fs::read(&trust) {
         Ok(cert) => cert,
         Err(_) => {
             return Err(refusal(
                 "client.certificate_unreadable",
-                &[("path", link.trust.display().to_string())],
+                &[("path", trust.display().to_string())],
             ));
         }
     };
@@ -268,8 +315,12 @@ async fn agent_session(key: &Path, link: &Link) -> Result<Session, ExitCode> {
 async fn main() -> ExitCode {
     let cli = Cli::parse();
     let catalog = Catalog::french();
+    let key = match KeyChoice::of(cli.key) {
+        Ok(key) => key,
+        Err(e) => return refusal(e.message_id(), &[]),
+    };
     match cli.command {
-        Command::Keygen => match key::generate(&cli.key) {
+        Command::Keygen => match key::generate(key.path()) {
             Ok(k) => {
                 let public = encode_device_key(&k.verifying_key());
                 show(catalog.render("client.key.public", &[("public", public)]));
@@ -277,11 +328,11 @@ async fn main() -> ExitCode {
             }
             Err(e) => fail(&catalog, e.message_id(), &[]),
         },
-        Command::Where(link) => match open(&catalog, &cli.key, &link).await {
+        Command::Where(link) => match open(&catalog, &key, &link).await {
             Ok(mut s) => finish(&catalog, s.position().await),
             Err(code) => code,
         },
-        Command::LogbookRead { link, logbook } => match open(&catalog, &cli.key, &link).await {
+        Command::LogbookRead { link, logbook } => match open(&catalog, &key, &link).await {
             Ok(mut s) => finish(&catalog, s.read_logbook(logbook).await),
             Err(code) => code,
         },
@@ -300,7 +351,7 @@ async fn main() -> ExitCode {
                     None => return fail(&catalog, "client.bad_param", &[("param", p.clone())]),
                 }
             }
-            match open(&catalog, &cli.key, &link).await {
+            match open(&catalog, &key, &link).await {
                 Ok(mut s) => finish(
                     &catalog,
                     s.add_claim(logbook, &category, &claim_type, parsed, id)
@@ -313,7 +364,7 @@ async fn main() -> ExitCode {
             view,
             link,
             logbook,
-        } => agent(&cli.key, &link, &view, logbook).await,
-        Command::Radar(link) => radar_agent(&cli.key, &link).await,
+        } => agent(&key, &link, &view, logbook).await,
+        Command::Radar(link) => radar_agent(&key, &link).await,
     }
 }

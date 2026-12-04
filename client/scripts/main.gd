@@ -105,14 +105,12 @@ func _show_connection_form() -> void:
 	guidance.add_theme_color_override("font_color", Color("#b7c9da"))
 	guidance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	form.add_child(guidance)
-	_connection_field(form, "server", "127.0.0.1:8443")
-	_connection_field(form, "key")
-	_connection_field(form, "trust")
 	var options := CheckButton.new()
 	options.text = texts.text("client.connection_advanced")
 	form.add_child(options)
 	var advanced := VBoxContainer.new()
 	form.add_child(advanced)
+	_connection_field(advanced, "server", "127.0.0.1:8443")
 	_connection_field(advanced, "agent",
 		ProjectSettings.globalize_path("res://../target/debug/client").simplify_path())
 	_load_connection_config()
@@ -172,8 +170,6 @@ func _connection_field(parent: VBoxContainer, field: String, value := "") -> voi
 	files.title = label.text
 	files.access = FileDialog.ACCESS_FILESYSTEM
 	files.file_mode = FileDialog.FILE_MODE_OPEN_FILE
-	if field == "trust":
-		files.add_filter("*.der", label.text)
 	group.add_child(files)
 	browse.pressed.connect(func() -> void: files.popup_centered_ratio(0.7))
 	files.file_selected.connect(func(path: String) -> void: input.text = path)
@@ -183,17 +179,10 @@ func _connect_to_server() -> void:
 	host.show()
 	feed.server = connection_fields["server"].text.strip_edges()
 	feed.agent = connection_fields["agent"].text.strip_edges()
-	feed.key = connection_fields["key"].text.strip_edges()
-	feed.trust = connection_fields["trust"].text.strip_edges()
 	if feed.server.is_empty():
 		host.refuse("client.connection_address_required")
 		connection_fields["server"].grab_focus()
 		return
-	for field: String in ["key", "trust"]:
-		if connection_fields[field].text.strip_edges().is_empty():
-			host.refuse("client.connection_" + field + "_required")
-			connection_fields[field].grab_focus()
-			return
 	if not FileAccess.file_exists(feed.agent):
 		host.refuse("client.connection_agent_missing")
 		return

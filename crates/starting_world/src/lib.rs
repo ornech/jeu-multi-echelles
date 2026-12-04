@@ -935,6 +935,15 @@ pub fn game_root(src: &Sources) -> Result<u64, LoadError> {
     Ok(game::read(&src.game)?.root)
 }
 
+/// The accounts of the game file, in its order (`specs/noyau/connexion-locale.md`, section 3.3).
+pub fn game_accounts(src: &Sources) -> Result<Vec<String>, LoadError> {
+    Ok(game::read(&src.game)?
+        .accounts
+        .into_iter()
+        .map(|a| a.account)
+        .collect())
+}
+
 pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     let game = game::read(&src.game)?;
     let supply = supply::read(&src.supply)?;

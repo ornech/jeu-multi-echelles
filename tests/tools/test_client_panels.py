@@ -122,6 +122,7 @@ class ClientFeed(unittest.TestCase):
         "client.connection_failed",
         "client.unexpected_reply",
         "client.key.io",
+        "client.home_missing",
         "client.key.malformed",
         "client.key.permissions_too_open",
         "client.certificate_unreadable",

@@ -17,6 +17,8 @@ pub struct StartingWorld {
     pub kernel: Kernel,
     pub objects: Vec<FactPayload>,
     pub sources: Sources,
+    /// The accounts of the game file, in its order.
+    pub accounts: Vec<String>,
 }
 
 /// Why the starting world was not loaded.
@@ -36,6 +38,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     )
     .map_err(StartingError::Genesis)?;
     let root = starting_world::game_root(&files).map_err(StartingError::Genesis)?;
+    let accounts = starting_world::game_accounts(&files).map_err(StartingError::Genesis)?;
     let rows = starting_world::load(&files, root).map_err(StartingError::Genesis)?;
     let sources = read_sources(&Layout::under(data))
         .map_err(StartingError::World)?
@@ -47,5 +50,6 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
         kernel,
         objects,
         sources,
+        accounts,
     })
 }

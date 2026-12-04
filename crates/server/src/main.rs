@@ -25,7 +25,10 @@ Two steps: `server enroll` records the public key of a device for an account, th
 `server run` loads the world and serves it. Every refusal is written on the error output as a
 stable reason, and the command exits with status 1.
 
-Typical session (the key comes from `client keygen`):
+Local play on this machine, nothing to set up (the client makes its key in ~/.sillage/):
+  server run --local
+
+Typical session for other devices (the key comes from `client keygen`):
   server enroll --enrolments enrol.jsonl --account compte-test --public-key <KEY>
   server run --data . --enrolments enrol.jsonl --cert-out cert.der",
     after_help = "Run `server help <COMMAND>` or `server <COMMAND> --help` for the options of a command."
@@ -83,8 +86,13 @@ Exit status: 0 when the server stops normally, 1 on a refusal (reason on the err
     )]
     Run {
         /// Repository root holding data/catalogue/, data/monde-depart/, schemas/ and regles/.
-        #[arg(long, value_name = "DIR")]
+        #[arg(long, value_name = "DIR", default_value = ".")]
         data: PathBuf,
+        /// Local play on this machine: recognizes the device key the client keeps in
+        /// ~/.sillage/, for the first account of the game file, and writes the certificate there.
+        /// Listens on a loopback address only.
+        #[arg(long)]
+        local: bool,
         /// Not supported: the starting world is read from the files only. Given, the start is
         /// refused with world.database_not_supported.
         #[arg(long, value_name = "FILE")]
@@ -93,13 +101,14 @@ Exit status: 0 when the server stops normally, 1 on a refusal (reason on the err
         #[arg(long, value_name = "ADDRESS:PORT", default_value = "127.0.0.1:8443")]
         listen: String,
         /// Enrollment file written by `server enroll`. Read once at start-up; an absent file
-        /// means no device is enrolled.
-        #[arg(long, value_name = "FILE")]
-        enrolments: PathBuf,
+        /// means no device is enrolled. Required without --local.
+        #[arg(long, value_name = "FILE", required_unless_present = "local")]
+        enrolments: Option<PathBuf>,
         /// Where the self-signed certificate (DER) is written at each start, for the client to
-        /// trust (`client --trust`). A new certificate is made at each start.
-        #[arg(long, value_name = "FILE")]
-        cert_out: PathBuf,
+        /// trust (`client --trust`). A new certificate is made at each start. Required without
+        /// --local, which writes it to ~/.sillage/cert.der.
+        #[arg(long, value_name = "FILE", required_unless_present = "local")]
+        cert_out: Option<PathBuf>,
         /// Terminal logs on the error output, one [type] line per event. Repeatable; later
         /// settings override earlier ones.
         ///
@@ -126,6 +135,7 @@ fn main() -> ExitCode {
             .map_err(|e| e.to_string()),
         Command::Run {
             data,
+            local,
             pg_config,
             listen,
             enrolments,
@@ -135,8 +145,11 @@ fn main() -> ExitCode {
             data,
             pg_config,
             listen,
-            enrolments,
-            cert_out,
+            Access {
+                local,
+                enrolments,
+                cert_out,
+            },
             Logs::from_settings(log),
         ),
     };
@@ -149,14 +162,48 @@ fn main() -> ExitCode {
     }
 }
 
+/// Who may connect, and where the certificate goes.
+struct Access {
+    local: bool,
+    enrolments: Option<PathBuf>,
+    cert_out: Option<PathBuf>,
+}
+
+/// The folder of local play (`specs/noyau/connexion-locale.md`, section 3.1).
+fn local_folder() -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME").ok_or_else(|| "server.home_missing".to_owned())?;
+    let folder = PathBuf::from(home).join(".sillage");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    Ok(folder)
+}
+
+fn is_loopback(listen: &str) -> bool {
+    listen
+        .parse::<std::net::SocketAddr>()
+        .is_ok_and(|a| a.ip().is_loopback())
+        || listen.starts_with("localhost:")
+}
+
 fn run(
     data: PathBuf,
     pg_config: Option<PathBuf>,
     listen: String,
-    enrolments: PathBuf,
-    cert_out: PathBuf,
+    access: Access,
     logs: Logs,
 ) -> Result<(), String> {
+    if access.local && !is_loopback(&listen) {
+        return Err("server.local_not_loopback".to_owned());
+    }
+    let folder = if access.local {
+        Some(local_folder()?)
+    } else {
+        None
+    };
+    let cert_out = match (&access.cert_out, &folder) {
+        (Some(path), _) => path.clone(),
+        (None, Some(folder)) => folder.join("cert.der"),
+        (None, None) => return Err("server.cert_out_missing".to_owned()),
+    };
     logs.write(
         Category::World,
         Level::Debug,
@@ -170,13 +217,25 @@ fn run(
         kernel,
         time,
         notices,
+        accounts,
     } = server::starting::load(&data)?;
     for notice in notices {
         logs.write(Category::World, Level::Info, format_args!("{notice}"));
     }
     // An enrolled account must control a character of the world: otherwise the start is refused.
-    let enrolments =
-        server::enrollment::load_for_world(&enrolments, &kernel).map_err(|e| e.to_string())?;
+    let mut enrolments = match &access.enrolments {
+        Some(path) => {
+            server::enrollment::load_for_world(path, &kernel).map_err(|e| e.to_string())?
+        }
+        None => server::enrollment::Enrollments::empty(),
+    };
+    if let Some(folder) = &folder {
+        let account = accounts
+            .first()
+            .cloned()
+            .ok_or_else(|| "server.local_no_account".to_owned())?;
+        enrolments = enrolments.with_local_device(folder.join("device.pub"), account);
+    }
     let server = Server::with_world(
         enrolments,
         Arc::new(MonotonicClock::new()),

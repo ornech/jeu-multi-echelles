@@ -36,31 +36,47 @@ func configure(args: PackedStringArray) -> void:
 	enabled = not agent.is_empty()
 
 
-## True when the launch was asked and its arguments are complete.
+## True when the launch was asked. Key and certificate are optional: without them, the agent uses
+## the local ones (specs/noyau/connexion-locale.md, section 3.2).
 func configured() -> bool:
-	return not agent.is_empty() and not key.is_empty() and not trust.is_empty()
+	return not agent.is_empty()
+
+
+## The key and certificate arguments, only when they were given.
+func _identity() -> PackedStringArray:
+	var arguments := PackedStringArray()
+	if not key.is_empty():
+		arguments.append_array(["--key", key])
+	return arguments
+
+
+func _trust() -> PackedStringArray:
+	var arguments := PackedStringArray()
+	if not trust.is_empty():
+		arguments.append_array(["--trust", trust])
+	return arguments
 
 
 ## The arguments of the agent in following mode (specs/noyau/radar-mfd.md, section 3.1).
 func radar_arguments() -> PackedStringArray:
-	var arguments := PackedStringArray(["--key", key, "radar"])
+	var arguments := _identity() + PackedStringArray(["radar"])
 	if not server.is_empty():
 		arguments.append_array(["--server", server])
-	arguments.append_array(["--trust", trust])
+	arguments.append_array(_trust())
 	return arguments
 
 
 ## The answer to `view`: a view, or a refusal with its reason and parameters. Never a partial
 ## answer: a launch that gives no line, or several, is a failure.
 func request(view: String) -> Dictionary:
-	if agent.is_empty() or key.is_empty() or trust.is_empty():
+	if agent.is_empty():
 		return _refusal(CONFIGURE)
 	if not FileAccess.file_exists(agent):
 		return _refusal(FAILED)
-	var arguments := PackedStringArray(["--key", key, "view", view])
+	var arguments := _identity() + PackedStringArray(["view", view])
 	if not server.is_empty():
 		arguments.append_array(["--server", server])
-	arguments.append_array(["--trust", trust])
+	arguments.append_array(_trust())
 	if not logbook.is_empty():
 		arguments.append_array(["--logbook", logbook])
 	var output := []

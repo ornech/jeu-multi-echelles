@@ -64,7 +64,7 @@ msgid "client.connection_title"
 msgstr "Connexion à Sillage"
 
 msgid "client.connection_help"
-msgstr "Sélectionne la clé de ton appareil et le certificat fourni pour ce serveur."
+msgstr "Le serveur local doit tourner (server run --local). Le reste est configuré."
 
 msgid "client.connection_advanced"
 msgstr "Réglages avancés"
@@ -81,11 +81,7 @@ msgstr "Adresse du serveur (hôte:port)"
 msgid "client.connection_agent"
 msgstr "Chemin de l’agent client"
 
-msgid "client.connection_key"
-msgstr "Fichier de clé de l’appareil"
 
-msgid "client.connection_trust"
-msgstr "Certificat du serveur (.der)"
 
 msgid "client.connect"
 msgstr "Se connecter"
@@ -96,11 +92,7 @@ msgstr "Connexion réussie."
 msgid "client.connection_address_required"
 msgstr "Renseigne l’adresse du serveur."
 
-msgid "client.connection_key_required"
-msgstr "Sélectionne le fichier de clé de ton appareil."
 
-msgid "client.connection_trust_required"
-msgstr "Sélectionne le certificat du serveur."
 
 msgid "client.connection_agent_missing"
 msgstr "Agent client introuvable. Vérifie son chemin dans les réglages avancés."
@@ -119,6 +111,9 @@ msgstr "Réponse inattendue du serveur."
 
 msgid "client.key.io"
 msgstr "Le fichier de clé d'appareil est inaccessible."
+
+msgid "client.home_missing"
+msgstr "Aucun dossier personnel (HOME) pour ranger la clé locale."
 
 msgid "client.key.malformed"
 msgstr "Le fichier de clé d'appareil est illisible ou mal formé."

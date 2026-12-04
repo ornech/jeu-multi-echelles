@@ -1,6 +1,7 @@
 # Composant : connexion du client Godot au serveur par un agent de vues
 
 - Statut : validée par Claude sur délégation de JF le 2026-11-29 (choix de JF du 2026-11-29 : processus Rust local)
+- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`)
 - Date : 2026-11-29
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3 et C4), hors porte G2
 - Origine : demande de JF du 2026-11-29 ; `docs/decisions/2026-11-29-connexion-du-client-godot.md`

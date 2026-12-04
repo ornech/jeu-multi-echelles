@@ -15,6 +15,8 @@ pub struct StartingWorld {
     pub kernel: Kernel,
     pub time: WorldTime,
     pub notices: Vec<String>,
+    /// The accounts of the game file, in its order.
+    pub accounts: Vec<String>,
 }
 
 /// Loads the starting world under the repository root `data`, as `world::starting::load` does
@@ -37,5 +39,6 @@ pub fn load(data: &Path) -> Result<StartingWorld, String> {
         kernel: loaded.kernel,
         time,
         notices,
+        accounts: loaded.accounts,
     })
 }

@@ -1,6 +1,7 @@
 # Composant : serveur sur le monde de départ
 
 - Statut : validée par JF le 2026-12-03 (« je valide », avec le fichier `partie.toml` et la lecture depuis les fichiers seuls)
+- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`)
 - Date : 2026-12-03
 - Porte visée : G3
 - Origine : `specs/noyau/genese-du-monde-de-depart.md` (validée par JF le 2026-12-03, section 6 et réponse Q4 : « le serveur démarre sur le monde de départ dès le premier palier ») ; `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, point 4) ; réponses de JF du 2026-12-03 (personnage tiré à un lieu, compte de test à Kourou)

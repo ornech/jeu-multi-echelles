@@ -15,6 +15,9 @@ msgstr "Le fichier de clé d'appareil est illisible ou mal formé."
 msgid "client.key.io"
 msgstr "Le fichier de clé d'appareil est inaccessible."
 
+msgid "client.home_missing"
+msgstr "Aucun dossier personnel (HOME) pour ranger la clé locale."
+
 msgid "fact.vessel.departure.occurred"
 msgstr "Le vaisseau {vessel} a quitté la base {base}."
 
