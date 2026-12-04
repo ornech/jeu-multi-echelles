@@ -1,7 +1,7 @@
 # Décision : temps arrêté avec le serveur, perception par écran de trafic, plot de radar, modèles 3D des classes
 
 - **Date** : 2026-12-03
-- **Statut** : acceptée (JF, 2026-12-03)
+- **Statut** : acceptée (JF, 2026-12-03), modifiée par `2026-12-04-perception-par-la-capitainerie.md` (PR2) à son acceptation
 - **Origine** : demande de JF du 2026-12-03 (radar MFD 2D du cockpit et modèles 3D par classe dans le client Godot) et réponses de JF aux questions fermées du même jour : les quatre questions des briques 1 et 2 de l'étape « le monde vivant, vu par le joueur » (`docs/feuille-de-route.md`) et le rendu de la vue rapprochée d'une classe
 - **Concerne** : `docs/feuille-de-route.md` (étape « le monde vivant, vu par le joueur », briques 1, 2 et 5 ; ligne « Technologie du client ») ; `2026-11-29-vue-de-dessus.md` (VD2, limitée à l'intérieur d'un vaisseau, inchangée) ; `2026-11-26-client-godot.md`
 
