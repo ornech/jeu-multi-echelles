@@ -1,5 +1,6 @@
-//! Acceptance tests of the genesis: runs `genese_du_monde.feature` and
-//! `comptes_du_monde_de_depart.feature`, kept with the other
+//! Acceptance tests of the genesis: runs `genese_du_monde.feature`,
+//! `comptes_du_monde_de_depart.feature` and `ravitaillement_du_monde_de_depart.feature`, kept
+//! with the other
 //! scenarios in `crates/kernel/tests/features/`. The kernel alone cannot develop the starting
 //! world, so its scenarios run here, against `starting_world` and `world`; the kernel harness
 //! leaves this file out. Step definitions contain no game logic: they change the starting
@@ -13,15 +14,19 @@ use std::sync::OnceLock;
 
 use cucumber::tag::Ext as _;
 use cucumber::{World as _, given, then, when};
-use kernel::{EntityId, Kernel, KernelSnapshot, Payload, SubmitError, VesselState, ZeroStateError};
+use kernel::{
+    EntityId, FactPayload, Kernel, KernelSnapshot, Payload, SubmitError, TickDuration, VesselState,
+    ZeroStateError,
+};
 use serde_json::Value;
 use world::{Layout, LoadError, Sources, audit_zero_state, build_zero_state, load_zero_state};
 
 /// The directory of the features, relative to this crate, and the ones this harness runs.
 const FEATURES: &str = "../kernel/tests/features";
-const RUN_HERE: [&str; 2] = [
+const RUN_HERE: [&str; 3] = [
     "genese_du_monde.feature",
     "comptes_du_monde_de_depart.feature",
+    "ravitaillement_du_monde_de_depart.feature",
 ];
 
 /// The integer root of the draws of `starting_world` for each root named by the scenarios:
@@ -148,6 +153,53 @@ fn controllers(rows: &starting_world::Rows) -> BTreeMap<String, i64> {
         .collect()
 }
 
+/// The carrier of the one supply service of the rows.
+fn carrier_of(rows: &starting_world::Rows) -> i64 {
+    match rows["service_de_ravitaillement"].as_slice() {
+        [service] => int(&service["vaisseau"]),
+        other => panic!("one supply service expected, {} found", other.len()),
+    }
+}
+
+/// The vessel class sheets of the catalogue.
+fn vessel_classes() -> Vec<Value> {
+    catalogue("vaisseaux")
+}
+
+/// Whether the preset of `class` installs a module that holds containers.
+fn has_hold(class: &Value) -> bool {
+    let property = catalogue_rows("convention_de_cargaison.json")[0]["capacite_de_caisson"]
+        .as_str()
+        .expect("a property")
+        .to_string();
+    let modules: BTreeMap<String, Value> = catalogue("modules")
+        .into_iter()
+        .map(|m| (m["id"].as_str().expect("an id").to_string(), m))
+        .collect();
+    catalogue("prereglages")
+        .iter()
+        .filter(|p| p["classe"] == class["id"])
+        .flat_map(|p| p["modules"].as_array().cloned().unwrap_or_default())
+        .any(|m| {
+            m.as_str()
+                .and_then(|m| modules.get(m))
+                .is_some_and(|m| !m["proprietes"][&property].is_null())
+        })
+}
+
+fn slots(class: &Value) -> i64 {
+    int(&class["soute"]["caissons"])
+}
+
+/// Replaces the value of `key` in the first supply service.
+fn set_supply_text(world: &mut GenesisWorld, key: &str, value: &str) {
+    let supply = &world.files.supply;
+    let start = supply.find(&format!("\n{key} = \"")).expect("the key") + key.len() + 5;
+    let end = start + supply[start..].find('"').expect("a value");
+    world.files.supply = format!("{}{value}{}", &supply[..start], &supply[end..]);
+    world.changed = true;
+}
+
 fn reason(error: &LoadError) -> String {
     error.cause.id().to_string()
 }
@@ -173,6 +225,10 @@ struct GenesisWorld {
     fingerprints: Vec<String>,
     /// For each world created by "deux fois", the character each account controls.
     controlled: Vec<BTreeMap<String, i64>>,
+    /// For each world created by "deux fois", the carrier of the supply service.
+    carriers: Vec<i64>,
+    /// The sum of the balances of the accounts before the world advanced.
+    balances_before: Option<i64>,
     audit: Option<Result<(), String>>,
     vessel: Option<(EntityId, EntityId, i64)>,
     facts_before: usize,
@@ -189,6 +245,8 @@ impl Default for GenesisWorld {
             refusal: None,
             fingerprints: Vec::new(),
             controlled: Vec::new(),
+            carriers: Vec::new(),
+            balances_before: None,
             audit: None,
             vessel: None,
             facts_before: 0,
@@ -232,6 +290,40 @@ impl GenesisWorld {
             .find(|s| text(s, "id") == identifier(short))
             .unwrap_or_else(|| panic!("no state {short}"));
         self.organization_named(text(state, "nom"))
+    }
+
+    /// The id of the establishment named `name`, or whose name ends with it ("Kourou").
+    fn place_named(&self, name: &str) -> i64 {
+        self.rows("lieu")
+            .iter()
+            .filter(|l| !l["etablissement"].is_null())
+            .find(|l| {
+                l["nom"]
+                    .as_str()
+                    .is_some_and(|n| n == name || n.ends_with(name))
+            })
+            .map(|l| int(&l["id"]))
+            .unwrap_or_else(|| panic!("no establishment {name}"))
+    }
+
+    /// The vessel row of the carrier of the one supply service.
+    fn carrier(&self) -> &Value {
+        let id = carrier_of(&self.created().rows);
+        self.rows("vaisseau")
+            .iter()
+            .find(|v| int(&v["id"]) == id)
+            .expect("the carrier row")
+    }
+
+    /// The accounts of the establishments, read from the kernel.
+    fn balances(&self) -> i64 {
+        self.rows("caisse")
+            .iter()
+            .map(|c| {
+                let place = EntityId(c["lieu"].as_u64().expect("an id"));
+                self.kernel.credit_balance(place).expect("an account")
+            })
+            .sum()
     }
 
     fn organization_named(&self, name: &str) -> i64 {
@@ -284,6 +376,67 @@ fn game_without_root(world: &mut GenesisWorld) {
     world.changed = true;
 }
 
+#[given(expr = "un service de ravitaillement dont le premier établissement est {string}")]
+fn supply_first_place(world: &mut GenesisWorld, place: String) {
+    set_supply_text(world, "premier", &place);
+}
+
+#[given(expr = "un service de ravitaillement de classe {string}")]
+fn supply_class(world: &mut GenesisWorld, class: String) {
+    set_supply_text(world, "classe", &class);
+}
+
+#[given(
+    "un service de ravitaillement d'une classe dont aucun vaisseau n'est à quai au premier établissement"
+)]
+fn supply_class_not_moored(world: &mut GenesisWorld) {
+    let created = unchanged(&world.region);
+    let first = data("ravitaillement.toml")["service"][0]["premier"]
+        .as_str()
+        .expect("a first establishment")
+        .to_string();
+    let place = created.rows["lieu"]
+        .iter()
+        .find(|l| l["nom"] == first.as_str())
+        .map(|l| int(&l["id"]))
+        .expect("the first establishment");
+    let moored: BTreeSet<&str> = created.rows["vaisseau"]
+        .iter()
+        .filter(|v| v["amarrer"].as_i64() == Some(place))
+        .filter_map(|v| v["etre_de_classe"].as_str())
+        .collect();
+    let class = vessel_classes()
+        .into_iter()
+        .find(|c| slots(c) > 0 && has_hold(c) && !moored.contains(c["id"].as_str().expect("an id")))
+        .expect("a class with a hold and no vessel moored at the first establishment");
+    set_supply_text(world, "classe", class["id"].as_str().expect("an id"));
+}
+
+#[given("un service de ravitaillement d'une classe sans place de caissons")]
+fn supply_class_without_slots(world: &mut GenesisWorld) {
+    let class = vessel_classes()
+        .into_iter()
+        .find(|c| slots(c) == 0)
+        .expect("a class without container slots");
+    set_supply_text(world, "classe", class["id"].as_str().expect("an id"));
+}
+
+#[given("un fichier de ravitaillement sans accélération")]
+fn supply_without_acceleration(world: &mut GenesisWorld) {
+    let kept: Vec<&str> = world
+        .files
+        .supply
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("acceleration"))
+        .collect();
+    assert!(
+        kept.len() < world.files.supply.lines().count(),
+        "missing fixture: acceleration"
+    );
+    world.files.supply = kept.join("\n");
+    world.changed = true;
+}
+
 #[given(expr = "les fichiers de départ et la racine de hasard {string}")]
 fn files_and_root(world: &mut GenesisWorld, root: String) {
     world.kernel = Kernel::new(&root);
@@ -306,7 +459,8 @@ fn changed_file(world: &mut GenesisWorld) {
         .map(|(i, m)| i + m.len())
         .find(|start| {
             let name = &places[*start..start + places[*start..].find('"').expect("a name")];
-            !world.files.game.contains(&format!("\"{name}\""))
+            let quoted = format!("\"{name}\"");
+            !world.files.game.contains(&quoted) && !world.files.supply.contains(&quoted)
         })
         .expect("an establishment no account names");
     world.files.places = format!("{}Nouvelle {}", &places[..at], &places[at..]);
@@ -596,7 +750,15 @@ fn genesis_twice(world: &mut GenesisWorld) {
         let created = create(&world.files, &world.region).expect("the starting world");
         world.fingerprints.push(checkpoint_hash(&created.kernel));
         world.controlled.push(controllers(&created.rows));
+        world.carriers.push(carrier_of(&created.rows));
     }
+}
+
+#[when(regex = r"^le monde avance de (\d+) heures$")]
+fn world_advances(world: &mut GenesisWorld, hours: u64) {
+    world.balances_before = Some(world.balances());
+    let tick = hours * 3_600_000 / TickDuration::REGION_DEFAULT_MS;
+    world.kernel.advance_to(tick).expect("the world advances");
 }
 
 #[when("l'état zéro est vérifié avec les mêmes fichiers et la même racine")]
@@ -637,6 +799,175 @@ fn destination_programmed(world: &mut GenesisWorld, acceleration: i64) {
 }
 
 // ---------------------------------------------------------------- Then
+
+#[then(regex = r"^un service de ravitaillement relie la (.+) et la (.+)$")]
+fn service_links(world: &mut GenesisWorld, first: String, second: String) {
+    let (first, second) = (world.place_named(&first), world.place_named(&second));
+    let services = world.rows("service_de_ravitaillement");
+    assert!(
+        services
+            .iter()
+            .any(|s| int(&s["premier_lieu"]) == first && int(&s["second_lieu"]) == second),
+        "{services:?}"
+    );
+}
+
+#[then(
+    regex = r#"^son cargo est un vaisseau de classe "(.+)" à quai à la (.+), au réservoir plein$"#
+)]
+fn carrier_moored(world: &mut GenesisWorld, class: String, place: String) {
+    let carrier = world.carrier().clone();
+    assert_eq!(carrier["etre_de_classe"], class.as_str());
+    let id = EntityId(carrier["id"].as_u64().expect("an id"));
+    let place = EntityId(world.place_named(&place).try_into().expect("an id"));
+    assert_eq!(
+        world.kernel.vessel_state(id),
+        Ok(VesselState::Moored { station: place })
+    );
+    let preset = carrier["appliquer_prereglage"].as_str().expect("a preset");
+    assert_eq!(
+        world.kernel.fuel_on_board(id, 0),
+        Ok(full_tanks_by_preset()[preset])
+    );
+}
+
+/// The containers of the carrier, from the rows: those stored in one of its modules.
+fn carrier_containers(world: &GenesisWorld) -> Vec<(EntityId, EntityId)> {
+    let vessel = int(&world.carrier()["id"]);
+    let modules: BTreeSet<i64> = world
+        .rows("module_installe")
+        .iter()
+        .filter(|m| int(&m["equiper_vaisseau"]) == vessel)
+        .map(|m| int(&m["id"]))
+        .collect();
+    world
+        .rows("caisson")
+        .iter()
+        .filter(|c| modules.contains(&int(&c["ranger"])))
+        .map(|c| {
+            let id = |v: &Value| EntityId(v.as_u64().expect("an id"));
+            (id(&c["id"]), id(&c["ranger"]))
+        })
+        .collect()
+}
+
+#[then(regex = r"^ce cargo a (\d+) caissons vides$")]
+fn carrier_containers_empty(world: &mut GenesisWorld, count: usize) {
+    let containers = carrier_containers(world);
+    assert_eq!(containers.len(), count);
+    assert_eq!(world.rows("caisson").len(), count);
+    for (container, hold) in containers {
+        let held = world
+            .kernel
+            .cargo_container(container)
+            .expect("a container");
+        assert_eq!(held.hold, hold);
+        assert_eq!(held.content, None);
+    }
+}
+
+#[then("aucun membre d'équipage de ce cargo n'est contrôlé par un compte")]
+fn carrier_not_controlled(world: &mut GenesisWorld) {
+    let vessel = int(&world.carrier()["id"]);
+    let crew = world
+        .rows("equipage")
+        .iter()
+        .find(|c| int(&c["exploiter"]) == vessel)
+        .map(|c| int(&c["id"]))
+        .expect("the crew of the carrier");
+    let members: Vec<&Value> = world
+        .rows("personnage")
+        .iter()
+        .filter(|p| int(&p["appartenir_equipage"]) == crew)
+        .collect();
+    assert!(!members.is_empty());
+    assert!(members.iter().all(|p| p["controler"].is_null()));
+}
+
+#[then(regex = r"^la (.+) et la (.+) ont chacune (\d+) lignes de marché et une caisse$")]
+fn markets_and_accounts(world: &mut GenesisWorld, first: String, second: String, lines: usize) {
+    for name in [first, second] {
+        let place = world.place_named(&name);
+        let held = world
+            .rows("ligne_de_marche")
+            .iter()
+            .filter(|l| int(&l["tenir_marche"]) == place)
+            .count();
+        assert_eq!(held, lines, "{name}");
+        let accounts = world
+            .rows("caisse")
+            .iter()
+            .filter(|c| int(&c["lieu"]) == place)
+            .count();
+        assert_eq!(accounts, 1, "{name}");
+        let id = EntityId(place.try_into().expect("an id"));
+        assert!(world.kernel.credit_balance(id).is_some(), "{name}");
+    }
+}
+
+#[then(regex = r"^la première échéance de ces lignes est à (\d+) ms$")]
+fn first_deadline(world: &mut GenesisWorld, ms: i64) {
+    let lines = world.rows("ligne_de_marche");
+    assert!(!lines.is_empty());
+    for line in lines {
+        assert_eq!(int(&line["premiere_echeance"]), ms, "{line}");
+    }
+}
+
+#[then("le cargo est le même dans les deux mondes")]
+fn same_carrier(world: &mut GenesisWorld) {
+    assert_eq!(world.carriers.len(), 2);
+    assert_eq!(world.carriers[0], world.carriers[1]);
+}
+
+#[then(regex = r"^le cargo a chargé à (\S+) des caissons de (\S+) payés par la caisse de (\S+)$")]
+fn carrier_loaded(world: &mut GenesisWorld, seller: String, good: String, buyer: String) {
+    let seller = world.place_named(&seller);
+    let buyer = world.place_named(&buyer);
+    let code = catalogue_rows("bien.json")
+        .into_iter()
+        .find(|g| g["id"] == identifier(&good).as_str())
+        .map(|g| int(&g["code"]))
+        .unwrap_or_else(|| panic!("no good {good}"));
+    let containers: BTreeSet<i64> = carrier_containers(world)
+        .into_iter()
+        .map(|(c, _)| i64::try_from(c.0).expect("an id"))
+        .collect();
+    let purchases: Vec<_> = world
+        .kernel
+        .fact_log()
+        .facts()
+        .iter()
+        .filter_map(|f| match f.payload() {
+            FactPayload::Declared(d) if d.fact.name == "cargo.container.purchased" => {
+                Some(d.fields.clone())
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(!purchases.is_empty(), "no purchase");
+    for fields in &purchases {
+        assert!(containers.contains(&fields["container"]), "{fields:?}");
+        assert_eq!(fields["seller"], seller, "{fields:?}");
+        assert_eq!(fields["buyer"], buyer, "{fields:?}");
+        assert_eq!(fields["good"], code, "{fields:?}");
+    }
+}
+
+#[then(regex = r"^le cargo est en vol vers la (.+)$")]
+fn carrier_in_flight(world: &mut GenesisWorld, place: String) {
+    let id = EntityId(world.carrier()["id"].as_u64().expect("an id"));
+    let destination = EntityId(world.place_named(&place).try_into().expect("an id"));
+    match world.kernel.vessel_state(id) {
+        Ok(VesselState::InFlight { destination: d, .. }) => assert_eq!(d, destination),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[then("la somme des soldes des caisses est inchangée")]
+fn balances_unchanged(world: &mut GenesisWorld) {
+    assert_eq!(Some(world.balances()), world.balances_before);
+}
 
 fn checkpoint_hash(kernel: &Kernel) -> String {
     let facts = kernel.fact_log().facts();
@@ -908,8 +1239,8 @@ fn undockable_not_moored(world: &mut GenesisWorld) {
     }
 }
 
-#[then("chaque vaisseau a son réservoir plein")]
-fn full_tanks(world: &mut GenesisWorld) {
+/// The full tank of each preset, from the catalogue.
+fn full_tanks_by_preset() -> BTreeMap<String, i64> {
     let convention = catalogue_rows("convention_de_vol.json");
     let capacity = convention[0]["capacite_du_reservoir"]
         .as_str()
@@ -918,10 +1249,10 @@ fn full_tanks(world: &mut GenesisWorld) {
         .into_iter()
         .map(|e| (e["id"].as_str().expect("an id").to_string(), e))
         .collect();
-    let full: BTreeMap<String, i64> = catalogue("prereglages")
+    catalogue("prereglages")
         .into_iter()
         .map(|p| {
-            let total = p["systemes"]
+            let total: i64 = p["systemes"]
                 .as_array()
                 .expect("systems")
                 .iter()
@@ -934,7 +1265,12 @@ fn full_tanks(world: &mut GenesisWorld) {
                 .sum();
             (p["id"].as_str().expect("an id").to_string(), total)
         })
-        .collect();
+        .collect()
+}
+
+#[then("chaque vaisseau a son réservoir plein")]
+fn full_tanks(world: &mut GenesisWorld) {
+    let full = full_tanks_by_preset();
     for v in world.rows("vaisseau") {
         let preset = v["appliquer_prereglage"].as_str().expect("a preset");
         let id = EntityId(v["id"].as_u64().expect("an id"));

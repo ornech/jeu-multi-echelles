@@ -8,6 +8,7 @@ mod amendment;
 mod catalogue;
 mod fleet;
 mod game;
+mod supply;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -29,6 +30,8 @@ pub struct Sources {
     pub names: String,
     /// The game file: the root and the accounts (`partie.toml`).
     pub game: String,
+    /// The supply services, their markets and accounts (`ravitaillement.toml`).
+    pub supply: String,
     /// The description files of the vessel classes, presets and equipment.
     pub catalogue: Catalogue,
 }
@@ -58,6 +61,7 @@ impl Sources {
             attitudes: read(&data.join("attitudes.toml"))?,
             names: read(&data.join("noms-pnj.toml"))?,
             game: read(&data.join("partie.toml"))?,
+            supply: read(&data.join("ravitaillement.toml"))?,
             catalogue: Catalogue {
                 classes: texts("vaisseaux")?,
                 presets: texts("prereglages")?,
@@ -65,6 +69,8 @@ impl Sources {
                 modules: texts("modules")?,
                 sorts: read(&catalogue.join("sortes.json"))?,
                 flight: read(&catalogue.join("convention_de_vol.json"))?,
+                cargo: read(&catalogue.join("convention_de_cargaison.json"))?,
+                credit: read(&catalogue.join("convention_de_credit.json"))?,
             },
         })
     }
@@ -931,6 +937,7 @@ pub fn game_root(src: &Sources) -> Result<u64, LoadError> {
 
 pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     let game = game::read(&src.game)?;
+    let supply = supply::read(&src.supply)?;
     let (first_names, last_names) = check_names(src)?;
     let places = read_places(src)?;
     let all_states = read_states(src, &places)?;
@@ -1167,7 +1174,8 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         })
         .collect();
     let (tank_unit, tank_capacity) = catalogue::tank(&src.catalogue)?;
-    let classes = catalogue::classes(&src.catalogue, &tank_capacity)?;
+    let container = catalogue::container_capacity(&src.catalogue)?;
+    let classes = catalogue::classes(&src.catalogue, &tank_capacity, &container)?;
     let vessels = fleet::vessels(
         root,
         &fleets,
@@ -1183,6 +1191,9 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     let members = fleet::members(root, &vessels, &fleets, &first_names, &last_names)?;
     let mut crew_ids = Vec::new();
     let mut interior_ids = Vec::new();
+    let mut vessel_ids = Vec::new();
+    // The installed modules of each vessel: module and row id.
+    let mut module_ids: Vec<Vec<(String, usize)>> = Vec::new();
     for v in &vessels {
         let class = &classes[v.class];
         let interior = new_id();
@@ -1190,6 +1201,8 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         let crew = new_id();
         interior_ids.push(interior);
         crew_ids.push(crew);
+        vessel_ids.push(vessel);
+        module_ids.push(Vec::new());
         rows.entry("lieu")
             .or_default()
             .push(json!({ "id": interior }));
@@ -1231,8 +1244,12 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             }
         }
         for (module, state) in &class.fitting.modules {
+            let installed = new_id();
+            if let Some(modules) = module_ids.last_mut() {
+                modules.push((module.clone(), installed));
+            }
             rows.entry("module_installe").or_default().push(json!({
-                "id": new_id(),
+                "id": installed,
                 "etat": state,
                 "installer_module": module,
                 "equiper_vaisseau": vessel,
@@ -1282,6 +1299,77 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             row["controler"] = json!(account);
         }
         rows.entry("personnage").or_default().push(row);
+    }
+
+    // The supply services: a carrier drawn among the vessels of the class moored at the first
+    // establishment, none of whose crew an account controls, with its containers; then the
+    // market lines and the accounts of the establishments.
+    let place_of = |name: &str| match places.establishments.iter().position(|e| e.name == name) {
+        Some(at) => Ok(at),
+        None => refuse("genesis.unknown_place", name.to_string()),
+    };
+    let controlled: BTreeSet<usize> = controllers.keys().map(|m| members[*m].vessel).collect();
+    for (rank, service) in (0_u64..).zip(&supply.services) {
+        let first = place_of(&service.first)?;
+        let second = place_of(&service.second)?;
+        let Some(class_at) = classes.iter().position(|c| c.id == service.class) else {
+            return refuse("genesis.unknown_class", service.class.clone());
+        };
+        let class = &classes[class_at];
+        let Some(hold) = class.hold.as_ref().filter(|_| class.container_slots > 0) else {
+            return refuse("genesis.carrier_without_hold", service.class.clone());
+        };
+        let candidates: Vec<usize> = (0..vessels.len())
+            .filter(|at| {
+                let v = &vessels[*at];
+                v.place == first && v.dock.is_some() && v.class == class_at
+            })
+            .filter(|at| !controlled.contains(at))
+            .collect();
+        let count = u64::try_from(candidates.len()).unwrap_or(u64::MAX);
+        if count == 0 {
+            return refuse("genesis.no_carrier_available", service.first.clone());
+        }
+        let carrier =
+            candidates[usize::try_from(draw(root, "ravitaillement", rank, 0) % count).unwrap_or(0)];
+        let Some((_, module)) = module_ids[carrier].iter().find(|(m, _)| m == hold) else {
+            return refuse("genesis.carrier_without_hold", service.class.clone());
+        };
+        for _ in 0..class.container_slots {
+            rows.entry("caisson")
+                .or_default()
+                .push(json!({ "id": new_id(), "ranger": module }));
+        }
+        rows.entry("service_de_ravitaillement")
+            .or_default()
+            .push(json!({
+                "vaisseau": vessel_ids[carrier],
+                "premier_lieu": place_ids[first],
+                "second_lieu": place_ids[second],
+                "acceleration": service.acceleration,
+                "duree_par_caisson": service.duration,
+                "statut": service.status,
+                "source": service.source,
+            }));
+    }
+    for (place, columns) in &supply.markets {
+        let at = place_of(place)?;
+        let mut row = serde_json::to_value(columns)
+            .or_else(|_| refuse("genesis.supply_file_malformed", place.clone()))?;
+        row["id"] = json!(new_id());
+        row["tenir_marche"] = json!(place_ids[at]);
+        rows.entry("ligne_de_marche").or_default().push(row);
+    }
+    let credit_unit = catalogue::credit_unit(&src.catalogue)?;
+    for account in &supply.accounts {
+        let at = place_of(&account.place)?;
+        rows.entry("caisse").or_default().push(json!({
+            "lieu": place_ids[at],
+            "unite": credit_unit,
+            "solde_initial": account.balance,
+            "statut": account.status,
+            "source": account.source,
+        }));
     }
 
     // One population category by organization in power, then one cohort by establishment:

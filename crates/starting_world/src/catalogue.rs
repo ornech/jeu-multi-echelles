@@ -19,6 +19,31 @@ pub struct Catalogue {
     /// The flight convention (`convention_de_vol.json`): the unit of the tanks and the property
     /// of their capacity.
     pub flight: String,
+    /// The cargo convention (`convention_de_cargaison.json`): the property of the capacity of a
+    /// container, which marks a hold module.
+    pub cargo: String,
+    /// The credit convention (`convention_de_credit.json`): the unit of the accounts.
+    pub credit: String,
+}
+
+/// The one row of a convention file, refused unless there is exactly one.
+fn convention(text: &str, kind: &str) -> Result<Value, LoadError> {
+    match json(text, kind)?.as_array().map(Vec::as_slice) {
+        Some([row]) => Ok(row.clone()),
+        _ => refuse("genesis.missing_field", kind.to_string()),
+    }
+}
+
+/// The property of the capacity of a container, from the cargo convention.
+pub(crate) fn container_capacity(catalogue: &Catalogue) -> Result<String, LoadError> {
+    let row = convention(&catalogue.cargo, "convention_de_cargaison")?;
+    string(&row, &["capacite_de_caisson"], "convention_de_cargaison")
+}
+
+/// The unit of the accounts, from the credit convention.
+pub(crate) fn credit_unit(catalogue: &Catalogue) -> Result<String, LoadError> {
+    let row = convention(&catalogue.credit, "convention_de_credit")?;
+    string(&row, &["unite"], "convention_de_credit")
 }
 
 /// The unit of the tanks and the property that gives their capacity, from the one flight
@@ -49,6 +74,11 @@ pub(crate) struct VesselClass {
     pub full_tank: i64,
     /// What the preset installs.
     pub fitting: Fitting,
+    /// The container slots of the class sheet.
+    pub container_slots: i64,
+    /// The first module of the preset that holds containers: one whose sheet declares the
+    /// capacity of a container.
+    pub hold: Option<String>,
 }
 
 /// What a preset installs on a vessel: its systems, one per category in the order the preset
@@ -107,6 +137,7 @@ fn string(v: &Value, path: &[&str], what: &str) -> Result<String, LoadError> {
 pub(crate) fn classes(
     catalogue: &Catalogue,
     capacity: &str,
+    container: &str,
 ) -> Result<Vec<VesselClass>, LoadError> {
     let equipment = catalogue
         .equipment
@@ -133,6 +164,7 @@ pub(crate) fn classes(
             .iter()
             .filter(|p| p.get("classe").and_then(Value::as_str) == Some(id.as_str()))
             .collect();
+        let mut hold = None;
         let (preset, full_tank, fitting) = match own.as_slice() {
             [preset] => {
                 let preset_id = string(preset, &["id"], "prereglage")?;
@@ -195,6 +227,14 @@ pub(crate) fn classes(
                         return refuse("genesis.unknown_equipment", format!("{preset_id}: {name}"));
                     };
                     let state = string(module, &["etat_initial"], name)?;
+                    if hold.is_none()
+                        && module
+                            .get("proprietes")
+                            .and_then(|p| p.get(container))
+                            .is_some()
+                    {
+                        hold = Some(name.to_string());
+                    }
                     fitting.modules.push((name.to_string(), state));
                 }
                 (Some(preset_id), full, fitting)
@@ -208,10 +248,12 @@ pub(crate) fn classes(
             dockable: field(&class, &["amarrable"], &id)?
                 .as_bool()
                 .unwrap_or(false),
+            container_slots: int(&class, &["soute", "caissons"], &id)?,
             id,
             preset,
             full_tank,
             fitting,
+            hold,
         });
     }
     Ok(classes)

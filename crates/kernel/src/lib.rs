@@ -108,4 +108,4 @@ pub use supply::{Supply, SupplyError};
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,
 };
-pub use zero_state::{ZeroObjectError, ZeroStateError};
+pub use zero_state::{ZeroObjectError, ZeroStateError, is_zero_state_declaration};

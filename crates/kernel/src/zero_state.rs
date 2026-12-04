@@ -7,13 +7,18 @@
 
 use alloc::collections::BTreeSet;
 
+use crate::cargo::{Cargo, CargoError};
 use crate::creation::{self, CreationError, DockError, EntityKind};
+use crate::credit::{Credit, CreditError};
 use crate::fact::{EntityId, FactPayload};
 use crate::flight::{Flight, FlightError};
 use crate::kernel_snapshot::RetentionError;
-use crate::live::LiveState;
+use crate::live::{CreditRefusal, LiveState};
+use crate::market::{Market, MarketError};
 use crate::population::PopulationError;
+use crate::rule::DeclaredFact;
 use crate::space::SpaceError;
+use crate::supply::{Supply, SupplyError};
 
 /// Why the zero state of a world was refused: nothing of it entered the kernel.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,6 +57,53 @@ pub enum ZeroObjectError {
     Dock(DockError),
     /// A holding names no place, or a vessel that is not registered.
     UnknownHolding,
+    Market(MarketError),
+    Cargo(CargoError),
+    Credit(CreditError),
+    Supply(SupplyError),
+}
+
+/// Whether `payload` describes an object a zero state holds in the form of a declared fact:
+/// a tank filling or a holding, a market line, an account, a container or a supply service
+/// (`specs/noyau/ravitaillement-du-monde-de-depart.md`, section 4).
+pub fn is_zero_state_declaration(payload: &FactPayload) -> bool {
+    Flight::is_zero_state_object(payload)
+        || matches!(payload, FactPayload::Declared(fact) if is_declared_object(fact))
+}
+
+fn is_declared_object(fact: &DeclaredFact) -> bool {
+    Market::is_declaration(&fact.fact)
+        || Credit::is_opening(&fact.fact)
+        || Cargo::is_declaration(&fact.fact)
+        || Supply::is_declaration(&fact.fact)
+}
+
+/// The checks of a market line, an account, a container or a supply service, as at the
+/// genesis of the reference world: a line names a created place and a defined good.
+fn check_declared(state: &LiveState, fact: &DeclaredFact) -> Result<(), ZeroObjectError> {
+    if Market::is_declaration(&fact.fact) {
+        let (station, good) = Market::declared_line(fact).map_err(ZeroObjectError::Market)?;
+        let station = u64::try_from(station).ok().map(EntityId);
+        if station.and_then(|id| state.entities.known().get(&id).copied())
+            != Some(EntityKind::Place)
+        {
+            return Err(ZeroObjectError::Market(MarketError::UnknownStation));
+        }
+        if !state.catalog.has_good(good) {
+            return Err(ZeroObjectError::Market(MarketError::UnknownGood));
+        }
+        state
+            .market
+            .excerpt(core::slice::from_ref(fact), None)
+            .check(fact, None, 0, &state.catalog.ledger_registry())
+            .map_err(ZeroObjectError::Market)?;
+    }
+    state.check_cargo(fact).map_err(ZeroObjectError::Cargo)?;
+    state.check_credit(fact).map_err(|refusal| match refusal {
+        CreditRefusal::Credit(error) => ZeroObjectError::Credit(error),
+        CreditRefusal::Cargo(error) => ZeroObjectError::Cargo(error),
+    })?;
+    state.check_supply(fact).map_err(ZeroObjectError::Supply)
 }
 
 /// The vessels `objects` describe as holding: they occupy no dock.
@@ -120,6 +172,7 @@ pub(crate) fn check(
         | FactPayload::PopulationDemographyDefined { .. } => state
             .check_population(object)
             .map_err(ZeroObjectError::Population),
+        FactPayload::Declared(fact) if is_declared_object(fact) => check_declared(state, fact),
         FactPayload::Declared(fact) if Flight::is_tank_filling(&fact.fact) => {
             state.check_flight(fact, 0).map_err(ZeroObjectError::Flight)
         }

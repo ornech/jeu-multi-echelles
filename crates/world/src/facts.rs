@@ -714,7 +714,7 @@ fn is_object(fact: &FactPayload) -> bool {
             | FactPayload::VesselCrewMemberAssigned { .. }
             | FactPayload::CharacterInitialAffiliationAssigned { .. }
             | FactPayload::CharacterControlAssigned { .. }
-    ) || Flight::is_zero_state_object(fact)
+    ) || kernel::is_zero_state_declaration(fact)
 }
 
 /// The facts of the genesis, in the order the kernel expects
