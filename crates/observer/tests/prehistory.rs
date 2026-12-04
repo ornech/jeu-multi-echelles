@@ -174,7 +174,7 @@ fn fictional_world(test: &str) -> (Kernel, u64) {
 
 fn built(kernel: &Kernel, end_ms: u64) -> Value {
     let facts: Vec<&kernel::Fact> = kernel.fact_log().iter().collect();
-    serde_json::from_slice(&history(&facts, end_ms)).expect("JSON")
+    serde_json::from_slice(&history(&[], &facts, end_ms)).expect("JSON")
 }
 
 fn fields_of(fact: &kernel::Fact) -> Value {

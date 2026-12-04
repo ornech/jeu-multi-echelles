@@ -9,11 +9,11 @@ kernel = { path = "../kernel" }
 rule_loader = { path = "../rule_loader" }
 jsonschema = { version = "0.62.0", default-features = false }
 serde_json = "1.0.154"
+# Develops the starting world the server and the history load (`starting::load`).
+starting_world = { path = "../starting_world" }
 
 [dev-dependencies]
 kernel = { path = "../kernel", features = ["test-support"] }
-# Develops the starting world whose zero state the tests import.
-starting_world = { path = "../starting_world" }
 # Runs the scenarios of the genesis (crates/kernel/tests/features/genese_du_monde.feature).
 cucumber = "0.23.0"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread"] }

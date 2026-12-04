@@ -31,6 +31,8 @@ fn horizon(weeks: u64) -> Option<u64> {
 #[derive(Debug)]
 pub enum RunError {
     World(world::LoadError),
+    /// The genesis refused the files of the starting world.
+    Genesis(starting_world::LoadError),
     Database(world_db::DbError),
     List(ListError),
     /// The requested duration has more ticks than an integer can count.
@@ -68,6 +70,13 @@ impl RunError {
                     ],
                 )
             }
+            RunError::Genesis(error) => catalog.render(
+                "observer.error.genesis",
+                &[
+                    ("reason", error.reason.to_owned()),
+                    ("detail", error.detail.clone()),
+                ],
+            ),
             RunError::Database(error) => catalog.render(
                 "observer.error.database",
                 &[
@@ -158,11 +167,44 @@ pub fn prehistory(
     let world_data = world_db::read_world(data, origin).map_err(unreadable_world)?;
     let mut kernel = world::load_sources(REGION, &world_data.sources).map_err(RunError::World)?;
     page::advance(&mut kernel, end)?;
+    write_history(&kernel, &[], end_ms, out)?;
+    Ok(world::notices(&world_data.sources))
+}
+
+/// Loads the starting world of the repository `data` as the server does, advances world time
+/// to `weeks` weeks without any player, and writes its history to `out`, the only file written
+/// (`specs/noyau/histoire-du-monde-de-depart.md`, HDD-I2).
+pub fn starting_history(
+    data: &Path,
+    weeks: u64,
+    out: &Path,
+) -> Result<Vec<world::Notice>, RunError> {
+    let end_ms = weeks
+        .checked_mul(WEEK_MS)
+        .filter(|ms| i64::try_from(*ms).is_ok())
+        .ok_or(RunError::Duration)?;
+    let end = horizon(weeks).ok_or(RunError::Duration)?;
+    let mut loaded = world::starting::load(data).map_err(|error| match error {
+        world::starting::StartingError::Genesis(error) => RunError::Genesis(error),
+        world::starting::StartingError::World(error) => RunError::World(error),
+    })?;
+    page::advance(&mut loaded.kernel, end)?;
+    write_history(&loaded.kernel, &loaded.objects, end_ms, out)?;
+    Ok(world::notices(&loaded.sources))
+}
+
+/// Writes the history of `kernel`, whose zero state holds `zero`, to `out`; the missing
+/// directories of the path are created.
+fn write_history(
+    kernel: &kernel::Kernel,
+    zero: &[kernel::FactPayload],
+    end_ms: u64,
+    out: &Path,
+) -> Result<(), RunError> {
     let facts: Vec<&kernel::Fact> = kernel.fact_log().iter().collect();
     let unwritable = |_| RunError::HistoryUnwritable(out.to_owned());
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent).map_err(unwritable)?;
     }
-    std::fs::write(out, history(&facts, end_ms)).map_err(unwritable)?;
-    Ok(world::notices(&world_data.sources))
+    std::fs::write(out, history(zero, &facts, end_ms)).map_err(unwritable)
 }

@@ -1452,6 +1452,7 @@ dependencies = [
  "po_catalog",
  "serde",
  "serde_json",
+ "starting_world",
  "world",
  "world_db",
 ]

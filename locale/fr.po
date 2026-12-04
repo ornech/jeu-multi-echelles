@@ -336,6 +336,9 @@ msgstr "Intention n° {index} : ce personnage a déjà utilisé cet identifiant 
 msgid "observer.error.history_unwritable"
 msgstr "L'histoire ne peut pas être écrite : {path}"
 
+msgid "observer.error.genesis"
+msgstr "Le monde de départ a été refusé : {reason} {detail}"
+
 msgid "observer.error.page_unwritable"
 msgstr "La page ne peut pas être écrite : {path}"
 

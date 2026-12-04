@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Credit, EntityId, Fact, FactPayload, Market, ModuleSpec, OrbitalPoint, Owner, Population,
-    RegionState, Replay, SystemSpec, TickDuration, VesselState,
+    Credit, EntityId, Fact, FactPayload, Market, ModuleSpec, OrbitalPoint, Owner, Payload,
+    Population, RegionState, Replay, SystemSpec, TickDuration, VesselState,
 };
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -781,9 +781,25 @@ fn named(entries: &BTreeMap<String, String>) -> Vec<Named> {
         .collect()
 }
 
-/// The history file of `facts`, a whole FactLog in its order, up to `fin_ms`. Same facts, same
-/// bytes (PH-I1).
-pub fn history(facts: &[&Fact], fin_ms: u64) -> Vec<u8> {
+/// The history file of `facts`, a whole FactLog in its order, up to `fin_ms`, of a world whose
+/// zero state holds `zero` (empty for a world born by facts). The objects of the zero state are
+/// followed as facts of tick 0 between the definitions and the checkpoint, and are not listed:
+/// only the facts of the FactLog are (`specs/noyau/histoire-du-monde-de-depart.md`, 2.2). Same
+/// facts, same bytes (PH-I1, HDD-I1).
+pub fn history(zero: &[FactPayload], recorded: &[&Fact], fin_ms: u64) -> Vec<u8> {
+    let zero: Vec<Fact> = zero.iter().cloned().map(Fact::of_zero_state).collect();
+    // The objects enter before the checkpoint of tick 0, after the definitions.
+    let at = recorded
+        .iter()
+        .position(|fact| fact.payload().as_checkpoint().is_some())
+        .unwrap_or_else(|| recorded.iter().take_while(|fact| fact.tick() == 0).count());
+    let facts: Vec<&Fact> = recorded[..at]
+        .iter()
+        .copied()
+        .chain(&zero)
+        .chain(recorded[at..].iter().copied())
+        .collect();
+    let facts = facts.as_slice();
     let payloads: Vec<Map<String, Value>> = facts.iter().map(|fact| payload(fact)).collect();
     let declared = Declarations::read(facts, &payloads);
     let time = |fact: &Fact| fact.tick() * TickDuration::REGION_DEFAULT_MS;
@@ -803,6 +819,7 @@ pub fn history(facts: &[&Fact], fin_ms: u64) -> Vec<u8> {
         .iter()
         .zip(&payloads)
         .zip(std::mem::take(&mut values.steps))
+        .filter(|((fact, _), _)| !fact.is_of_zero_state())
         .map(|((fact, champs), etape)| {
             let of_cause = fact
                 .causation()

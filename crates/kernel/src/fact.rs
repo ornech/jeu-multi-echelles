@@ -1762,6 +1762,29 @@ pub struct Fact<P = FactPayload> {
     pub(crate) prev_hash: Hash,
 }
 
+impl Fact {
+    /// An object of the zero state of a world in the form of the fact that would have created
+    /// it, at tick 0 (`docs/decisions/2026-12-03-etat-zero-du-monde.md`). It is never recorded:
+    /// a reader that rebuilds a world from its zero state follows it before the FactLog.
+    pub fn of_zero_state(payload: FactPayload) -> Self {
+        Fact {
+            id: String::new(),
+            tick: 0,
+            sequence: 0,
+            executor: None,
+            causation: None,
+            produced_by: None,
+            payload,
+            prev_hash: Hash([0; 32]),
+        }
+    }
+
+    /// Whether this fact is an object of the zero state: a recorded fact always has an id.
+    pub fn is_of_zero_state(&self) -> bool {
+        self.id.is_empty()
+    }
+}
+
 /// A string or `null`, in canonical form.
 fn write_optional_string(value: Option<&str>, out: &mut String) {
     match value {

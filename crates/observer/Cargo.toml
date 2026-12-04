@@ -7,6 +7,8 @@ edition = "2024"
 kernel = { path = "../kernel" }
 world = { path = "../world" }
 world_db = { path = "../world_db" }
+# Its refusals are those of the genesis of the starting world.
+starting_world = { path = "../starting_world" }
 po_catalog = { path = "../po_catalog" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"

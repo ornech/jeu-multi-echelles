@@ -191,27 +191,19 @@ impl LiveState {
         self.radar.follow(fact);
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));
+        // A vessel of the zero state that holds occupies no dock.
+        if fact.is_of_zero_state()
+            && let Some((vessel, _)) = Flight::holding_of(fact.payload())
+        {
+            self.entities.set_berth(vessel, None);
+        }
     }
 
     /// Takes into account an object of the zero state of a world: what the fact that would
     /// have created it changes, with no fact recorded (`specs/noyau/genese-du-monde-de-depart.md`,
     /// section 2, point 4). A vessel that holds occupies no dock.
     pub(crate) fn absorb(&mut self, payload: FactPayload) {
-        let holding = Flight::holding_of(&payload).map(|(vessel, _)| vessel);
-        let fact = Fact {
-            id: String::new(),
-            tick: 0,
-            sequence: 0,
-            executor: None,
-            causation: None,
-            produced_by: None,
-            payload,
-            prev_hash: Hash([0; 32]),
-        };
-        self.follow(&fact);
-        if let Some(vessel) = holding {
-            self.entities.set_berth(vessel, None);
-        }
+        self.follow(&Fact::of_zero_state(payload));
     }
 
     /// The indexes of the facts a kernel hands back.

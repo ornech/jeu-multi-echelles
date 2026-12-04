@@ -92,7 +92,7 @@ Carte ouverte avec l'histoire, Terre sélectionnée, lecture lancée depuis 0 h.
 
 - Second exécutable de l'outil d'observation, à côté de `prehistory`, dont il reprend l'avance du temps, l'écriture et les messages.
 - Le chargement du monde de départ, aujourd'hui dans le serveur (`server::starting::load`), passe dans le paquet `world`, qui dépend alors de `starting_world` : le serveur et la commande appellent la même fonction. Le serveur ne change pas de comportement.
-- Le constructeur d'histoire reçoit, en plus des faits, la description de l'état zéro ; pour la préhistoire, elle est vide. Le rejeu part de l'état zéro : le noyau offre pour cela un rejeu construit depuis ces objets, avec les contrôles de `import_zero_state`.
+- Le constructeur d'histoire reçoit, en plus des faits, la description de l'état zéro ; pour la préhistoire, elle est vide. Le rejeu part de l'état zéro : le noyau donne à chaque objet la forme du fait qui l'aurait créé (`Fact::of_zero_state`), suivie avant le FactLog comme à l'import. Les objets ne sont pas contrôlés une seconde fois : ce sont ceux que `import_zero_state` vient d'accepter pour le même monde (précisé au codage, le 2026-12-04).
 - Durée par défaut d'une semaine, nom du fichier par défaut : réglages de l'outil, modifiables par les options.
 - Préfixe des repères : `HDD` (histoire du monde de départ).
 
