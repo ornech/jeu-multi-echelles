@@ -1,6 +1,6 @@
 # Composant : radar MFD du client Godot, alimenté par un agent permanent
 
-- Statut : brouillon de Claude, à valider par JF
+- Statut : validée par JF le 2026-12-04
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), reprise du `/goal` de JF du 2026-12-03
 - Décisions servies : `docs/decisions/2026-12-04-radar-mfd.md` (RM1 à RM4, proposée) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB6, RB7, proposée)
