@@ -10,7 +10,8 @@ const SETTINGS := "res://data/radar.json"
 const FIRST_PERIOD_MS := 1000
 const MARGIN := 24.0
 const BLIP_RADIUS := 3.0
-const COLOR_RING := Color("#2f5d50")
+const COLOR_SCREEN := Color("#08130f")
+const COLOR_RING := Color("#3f8f74")
 const COLOR_BLIP := Color("#8ff0c8")
 const COLOR_VECTOR := Color("#4fb08a")
 const COLOR_OWN := Color("#f0e08f")
@@ -161,11 +162,12 @@ func _draw() -> void:
 	var centre := size / 2.0
 	var radius := maxf(minf(size.x, size.y) / 2.0 - MARGIN, 1.0)
 	var font := get_theme_default_font()
+	draw_rect(Rect2(Vector2.ZERO, size), COLOR_SCREEN)
 	for fraction: float in [0.25, 0.5, 1.0]:
 		draw_arc(centre, radius * fraction, 0.0, TAU, 96, COLOR_RING, 1.0)
-		draw_string(font, centre + Vector2(4.0, -radius * fraction - 2.0),
+		draw_string(font, centre + Vector2(4.0, radius * fraction + 14.0),
 				texts.text("client.radar.ring", {"km": _km(scales[scale_index] * fraction)}),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_RING)
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, COLOR_TEXT)
 	draw_colored_polygon(PackedVector2Array([centre + Vector2(0, -7), centre + Vector2(5, 5),
 			centre + Vector2(-5, 5)]), COLOR_OWN)
 	if state != "on":
