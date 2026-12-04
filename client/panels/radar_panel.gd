@@ -22,6 +22,9 @@ var texts: Texts
 var scales: Array = []
 var scale_index := 0
 var labelled := 0
+## What the labels show, each step adding to the one before: 0 nothing, then the registration,
+## the class, the velocity vector (mfd-pilote.md, 3.6).
+var labels := 1
 ## `on`, `off`, `unavailable`, `ended`, or empty before the first image.
 var state := ""
 ## The blips of the last image: registration, class key, start and end of the move, and the
@@ -32,8 +35,6 @@ var last_image := {}
 var arrived_ms := -1
 var duration_ms := FIRST_PERIOD_MS
 var status := Label.new()
-var zoom_out := Button.new()
-var zoom_in := Button.new()
 
 
 func _init() -> void:
@@ -42,24 +43,28 @@ func _init() -> void:
 	scales = settings["scales_km"]
 	scale_index = scales.find(settings["start_km"])
 	labelled = int(settings["labelled"])
-	var bar := HBoxContainer.new()
-	add_child(bar)
-	bar.add_child(zoom_out)
-	bar.add_child(zoom_in)
-	bar.add_child(status)
-	zoom_out.pressed.connect(func() -> void: set_scale_index(scale_index + 1))
-	zoom_in.pressed.connect(func() -> void: set_scale_index(scale_index - 1))
+	labels = int(settings["start_labels"])
+	add_child(status)
 
 
 func _ready() -> void:
-	zoom_out.text = texts.text("client.radar.zoom_out")
-	zoom_in.text = texts.text("client.radar.zoom_in")
 	_show_status()
 
 
 func set_scale_index(index: int) -> void:
 	scale_index = clampi(index, 0, scales.size() - 1)
 	_show_status()
+	queue_redraw()
+
+
+## The scale after the one shown; after the last, the first.
+func next_scale() -> void:
+	set_scale_index((scale_index + 1) % scales.size())
+
+
+## One more thing on the labels; after the vector, nothing.
+func next_labels() -> void:
+	labels = (labels + 1) % 4
 	queue_redraw()
 
 
@@ -142,13 +147,12 @@ func frame(now_ms: int) -> Array[Dictionary]:
 	var named := 0
 	for item: Dictionary in seen:
 		var blip: Dictionary = item.blip
-		item["vector"] = blip.vector
+		item["vector"] = blip.vector if labels >= 3 else []
 		item["label"] = ""
-		if named < labelled and not blip.registration.is_empty():
-			item["label"] = texts.text("client.radar.label", {
-				"class": texts.text(blip.vessel_class),
-				"registration": blip.registration,
-			})
+		if labels >= 1 and named < labelled and not blip.registration.is_empty():
+			item["label"] = blip.registration if labels == 1 else texts.text(
+					"client.radar.label", {"class": texts.text(blip.vessel_class),
+					"registration": blip.registration})
 			named += 1
 	return seen
 

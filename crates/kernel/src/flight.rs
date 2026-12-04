@@ -201,6 +201,27 @@ pub struct FlightProgress {
     pub position: OrbitalPoint,
     /// (x, y) in mm/s, at the same time.
     pub velocity_mm_s: (i64, i64),
+    /// (x, y) in um/s, at the departure and at the planned arrival.
+    pub departure_velocity_um_s: (i64, i64),
+    pub arrival_velocity_um_s: (i64, i64),
+    /// (x, y) in nm/s^2, before and after the switch.
+    pub thrust_nm_s2: [(i64, i64); 2],
+    /// Mass and fuel at the departure, fuel left at the end.
+    pub departure_mass: i64,
+    pub departure_fuel: i64,
+    pub end_fuel: i64,
+}
+
+/// The engines and tank of a vessel at a time, in the units of the convention of the flight
+/// (specs/noyau/mfd-pilote.md, section 3.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Propulsion {
+    pub fuel: i64,
+    pub tank_capacity: i64,
+    pub dry_mass: i64,
+    pub load: i64,
+    pub thrust: i64,
+    pub exhaust_velocity: i64,
 }
 
 /// A flight under way: what its departure fixed.
@@ -1481,6 +1502,9 @@ impl Flight {
         let (position, velocity_mm_s) = trip.at(time_ms.min(trip.end_ms))?;
         let trajectory = &trip.trajectory;
         let arrival_ms = trip.departure_ms + trajectory.duration_ms;
+        let departure_point = trip.at(trip.departure_ms)?.0;
+        let arrival_point = trip.at(arrival_ms)?.0;
+        let [departure_velocity_um_s, arrival_velocity_um_s] = trajectory.end_velocities_um_s();
         Ok(Some(FlightProgress {
             origin: trip.origin,
             destination: trip.destination,
@@ -1489,11 +1513,36 @@ impl Flight {
             arrival_ms,
             end_ms: trip.end_ms,
             runs_dry: trip.runs_dry,
-            departure_point: trip.at(trip.departure_ms)?.0,
-            arrival_point: trip.at(arrival_ms)?.0,
+            departure_point,
+            arrival_point,
             position,
             velocity_mm_s,
+            departure_velocity_um_s,
+            arrival_velocity_um_s,
+            thrust_nm_s2: trajectory.thrusts_nm_s2()?,
+            departure_mass: trip.mass,
+            departure_fuel: trip.fuel,
+            end_fuel: trip.fuel - trip.burned(trip.end_ms)?,
         }))
+    }
+
+    /// The engines and tank of a vessel at `time_ms`.
+    pub(crate) fn propulsion(
+        &self,
+        vessel: EntityId,
+        time_ms: i64,
+        around: &Around,
+    ) -> Result<Propulsion, FlightError> {
+        let names = self.names()?;
+        let cargo = around.cargo;
+        Ok(Propulsion {
+            fuel: self.fuel(vessel, time_ms, around)?,
+            tank_capacity: cargo.vessel_property(vessel, &names.tank_capacity)?,
+            dry_mass: cargo.vessel_property(vessel, &names.mass)?,
+            load: cargo.load_of(vessel)?,
+            thrust: cargo.vessel_property(vessel, &names.thrust)?,
+            exhaust_velocity: cargo.vessel_property(vessel, &names.exhaust_velocity)?,
+        })
     }
 
     /// The flight that moves a vessel: its own, or that of its tug.

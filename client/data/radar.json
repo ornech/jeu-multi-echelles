@@ -1,5 +1,12 @@
 {
-  "scales_km": [100, 1000, 10000, 100000],
+  "_comment": "Display settings of the radar (specs/noyau/radar-mfd.md, 3.3; mfd-pilote.md, 3.6). 'start_labels': what the blips show at opening, 0 nothing, 1 registration, 2 and class, 3 and velocity vector.",
+  "scales_km": [
+    100,
+    1000,
+    10000,
+    100000
+  ],
   "start_km": 10000,
-  "labelled": 20
+  "labelled": 20,
+  "start_labels": 1
 }

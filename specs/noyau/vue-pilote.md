@@ -7,6 +7,7 @@
 - Origine : demande de JF du 2026-12-04 (« récupérer les MFD et la vue 3D du prototype ») ; réponses de JF du même jour aux questions fermées : E au poste ouvre la vue pilote, qui remplace les onglets ; pare-brise en vraie scène 3D ; première brique limitée au pare-brise, à la page NAV et au radar ; caméra reculée hors de l'astre et visée vers l'arrivée ; partage « le client calcule l'affichage, le noyau tranche ce qui change le monde » ; barre de chargement montrant l'avancement et le type des données reçues
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : `tools/deck` est la référence visuelle) ; `docs/decisions/2026-12-04-radar-mfd.md` (RM3 : la vue rapprochée 3D vient ensuite ; cette brique en pose la scène)
 - Modifie : `specs/noyau/bord-du-vaisseau.md`, section 3.5 et BV-T08 (E au poste ouvre la vue pilote, non plus des onglets) ; `specs/noyau/radar-mfd.md`, RF-I5 (l'agent de suivi écrit aussi les lignes `sky` et `pilot`)
+- Modifiée par : `specs/noyau/mfd-pilote.md` (2026-12-04 : MFD repris du prototype, image du pilote enrichie, pages FICHE, JOURNAL et POSITION retirées)
 - Suppose : `specs/noyau/radar-de-bord.md`, `specs/noyau/radar-mfd.md`, `specs/noyau/bord-du-vaisseau.md`, `specs/noyau/vol-et-carburant.md`, `specs/noyau/positions-orbitales.md`
 - Source des règles : aucune règle de jeu ; une valeur du monde ajoutée (rayon des astres, 3.1), RÉEL
 
@@ -23,7 +24,6 @@ Exemple : le personnage du compte de test est sur la passerelle d'un vaisseau en
 
 Hors périmètre, pour les briques suivantes :
 
-- les pages PROP et DATA du prototype, et la lampe d'alarme ;
 - les vaisseaux vus dans le pare-brise. Ils seront d'abord des parallélépipèdes à la taille tirée de leur classe, puis des modèles `.glb` (RM3) ;
 - la position des bases en latitude et longitude, et la collision entre un vaisseau et un astre. Ce sont deux buts de la 3D posés par JF, mais ils relèvent du noyau, chacun dans sa spécification ; le client les montrera ;
 - les textures des astres ;
@@ -109,14 +109,7 @@ Direction de la caméra (réponse de JF) :
 
 Si le vaisseau est à moins de 1,12 rayon du centre d'un astre, la caméra est reculée à 1,12 rayon, du côté opposé à sa visée. Le cas est courant au départ, parce que la genèse place les établissements au centre de leur astre (`2026-12-03-positions-de-la-genese.md`). Ce recul est un réglage d'affichage provisoire, à retirer quand les bases auront leur latitude et leur longitude.
 
-**MFD.**
-
-- **NAV** (MFD de gauche) reprend la page NAV du prototype, pour ce qu'elle peut tirer des messages :
-  - une carte, nord en haut, avec le vaisseau, les astres et, en vol, le trait jusqu'au point d'arrivée ;
-  - en vol : le départ et l'arrivée, la distance qui reste, la vitesse, l'heure de bascule de la poussée et l'heure d'arrivée, avec la mention « à sec » si `runs_dry` ;
-  - hors d'un vol : la mention « aucun vol ».
-- **RADAR** (MFD du centre) : le panneau de `radar-mfd.md`, dessiné dans l'écran du MFD, avec ses échelles sur les touches latérales.
-- **FICHE**, **JOURNAL**, **POSITION** (MFD de droite, une page chacun) : les panneaux existants, dans l'écran du MFD, en attendant la page DATA du prototype. Le journal de bord sera d'abord consulté par le robot personnel du joueur (réponse de JF) ; la page JOURNAL n'en est qu'un accès provisoire.
+**MFD.** Spécifiés par `specs/noyau/mfd-pilote.md` : pages NAV, PROP, DATA, RADAR et COMM du prototype.
 
 Les réglages d'affichage (couleurs, distance bornée, pages par défaut) sont dans `client/data/pilote.json` : ce sont des réglages du client, pas des valeurs du monde. Chaque texte affiché vient de `client/locale/fr.po`.
 
@@ -161,7 +154,7 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 | VP-T04 | 3.3 | Le même personnage dans une autre pièce reçoit `Unavailable` ; à bord d'un vaisseau amarré ou en attente, il reçoit `On` sans `flight`. | négatif |
 | VP-T05 | 3.3 | Sur le monde de départ, une session reçoit à chaque tick un `pilot` conforme à son schéma ; `client follow` écrit des lignes `radar`, `aboard`, `pilot` et `sky`, et rien d'autre. | exemple |
 | VP-T06 | 3.4 | Pour chaque satellite et à plusieurs instants, la position calculée par le client est à moins de 10 m de celle du noyau (`place_position`). | propriété |
-| VP-T07 | 3.5 | Près du poste, E ouvre la vue pilote avec trois MFD aux pages NAV, RADAR et FICHE ; loin du poste, E n'ouvre rien ; Échap la referme. | exemple |
+| VP-T07 | 3.5 | Près du poste, E ouvre la vue pilote avec trois MFD aux pages NAV, PROP et DATA (`mfd-pilote.md`) ; loin du poste, E n'ouvre rien ; Échap la referme. | exemple |
 | VP-T08 | 3.5, VP-I1, VP-I2 | Pour des messages donnés, le pare-brise contient une sphère par astre du même astre central, et la taille apparente de chacune est exacte à un pour cent près. | propriété |
 | VP-T09 | 3.5 | Un vaisseau au centre de son astre central voit l'astre devant lui, la caméra étant hors de la sphère. | exemple |
 | VP-T10 | 3.5 | La page NAV affiche les heures et la distance du vol reçu ; hors d'un vol, la mention « aucun vol ». | exemple |
@@ -181,7 +174,6 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 - **Préfixe et messages.** Préfixe VP (vue pilote). `pilot` est poussé à chaque tick, comme le radar ; `sky` est envoyé une seule fois.
 - **Scène réduite.** Distance bornée et rayon réduit dans la même proportion : les flottants de Godot ne tiennent pas les distances de la Terre à la Lune au mètre près.
 - **Concordance des orbites.** Le calcul est fait deux fois : en entiers dans le noyau, qui fait foi, et en flottants dans le client, pour l'affichage. VP-T06 vérifie qu'ils concordent.
-- **Pages en attente de DATA.** FICHE, JOURNAL et POSITION reprennent les panneaux existants sur le MFD de droite, pour qu'aucune vue ne disparaisse.
 - **Reprise du code.** Le code du prototype (`mfd_unit.gd`, `mfd_screen.gd`, `nav_page.gd`, disposition de `cockpit.gd`) est repris dans `client/` et adapté. `tools/deck` reste inchangé.
 
 **Réalisation (2026-12-04).**
@@ -189,7 +181,6 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 - Ciel lu une fois au démarrage du serveur, par la méthode `sky` du port du monde.
 - VP-T06 : référence `client/tests/orbits.json`, vérifiée contre le noyau par un test Rust.
 - Distance bornée : *B·d/(B+d)*, croissante, *B* dans `pilote.json`.
-- La page du MFD de droite est redemandée à l'ouverture de la vue.
 
 ## 8. Questions ouvertes
 

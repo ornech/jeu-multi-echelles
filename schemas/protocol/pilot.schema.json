@@ -2,41 +2,282 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/protocol/pilot.schema.json",
   "title": "pilot v1",
-  "description": "Server to client, without request: the pilot's image at a tick (specs/noyau/vue-pilote.md, section 3.3). Position and velocity only when the state is on; no entity identifier, no text.",
+  "description": "Server to client, without request: the pilot's image at a tick (specs/noyau/vue-pilote.md, section 3.3; specs/noyau/mfd-pilote.md, section 3.1). Position and velocity only when the state is on; no entity identifier, no text.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "tick", "state"],
+  "required": [
+    "type",
+    "tick",
+    "state"
+  ],
   "properties": {
-    "type": {"const": "pilot"},
-    "tick": {"type": "integer", "minimum": 0},
-    "state": {"enum": ["on", "unavailable"]},
-    "time_ms": {"type": "integer", "minimum": 0, "description": "World time of the image."},
-    "frame": {"type": "string", "minLength": 1, "description": "Label key of the central body the vessel stands around."},
-    "x_m": {"type": "integer", "description": "Around the central body, in the common plane, in metres."},
-    "y_m": {"type": "integer"},
+    "type": {
+      "const": "pilot"
+    },
+    "tick": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "state": {
+      "enum": [
+        "on",
+        "unavailable"
+      ]
+    },
+    "time_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "World time of the image."
+    },
+    "frame": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key of the central body the vessel stands around."
+    },
+    "x_m": {
+      "type": "integer",
+      "description": "Around the central body, in the common plane, in metres."
+    },
+    "y_m": {
+      "type": "integer"
+    },
     "velocity_mm_s": {
       "type": "array",
-      "items": {"type": "integer"},
+      "items": {
+        "type": "integer"
+      },
       "minItems": 2,
       "maxItems": 2
     },
     "flight": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["from", "to", "departure_ms", "switch_at_ms", "arrival_ms", "runs_dry", "arrival_x_m", "arrival_y_m"],
+      "required": [
+        "from",
+        "to",
+        "departure_ms",
+        "switch_at_ms",
+        "arrival_ms",
+        "runs_dry",
+        "arrival_x_m",
+        "arrival_y_m",
+        "end_ms",
+        "departure_x_m",
+        "departure_y_m",
+        "departure_velocity_um_s",
+        "arrival_velocity_um_s",
+        "thrust_nm_s2",
+        "departure_mass_kg",
+        "departure_fuel_kg",
+        "end_fuel_kg"
+      ],
       "properties": {
-        "from": {"type": "string", "description": "Name of the establishment of departure."},
-        "to": {"type": "string", "description": "Name of the establishment of arrival."},
-        "departure_ms": {"type": "integer"},
-        "switch_at_ms": {"type": "integer"},
-        "arrival_ms": {"type": "integer"},
-        "runs_dry": {"type": "boolean"},
-        "arrival_x_m": {"type": "integer"},
-        "arrival_y_m": {"type": "integer"}
+        "from": {
+          "type": "string",
+          "description": "Name of the establishment of departure."
+        },
+        "to": {
+          "type": "string",
+          "description": "Name of the establishment of arrival."
+        },
+        "departure_ms": {
+          "type": "integer"
+        },
+        "switch_at_ms": {
+          "type": "integer"
+        },
+        "arrival_ms": {
+          "type": "integer"
+        },
+        "runs_dry": {
+          "type": "boolean"
+        },
+        "arrival_x_m": {
+          "type": "integer"
+        },
+        "arrival_y_m": {
+          "type": "integer"
+        },
+        "from_body": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Label key of the body of the departure."
+        },
+        "to_body": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Label key of the body of the arrival."
+        },
+        "end_ms": {
+          "type": "integer",
+          "description": "The arrival, or the time the vessel runs dry."
+        },
+        "departure_x_m": {
+          "type": "integer"
+        },
+        "departure_y_m": {
+          "type": "integer"
+        },
+        "departure_velocity_um_s": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "arrival_velocity_um_s": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "thrust_nm_s2": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Accelerations before and after the switch, in nm/s2."
+        },
+        "departure_mass_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "departure_fuel_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_fuel_kg": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Fuel left at end_ms."
+        }
+      }
+    },
+    "vessel": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What PROP and DATA show: masses in kg, thrust in N, exhaust velocity in m/s.",
+      "required": [
+        "name",
+        "class",
+        "fuel_kg",
+        "tank_capacity_kg",
+        "dry_mass_kg",
+        "load_kg",
+        "thrust_n",
+        "exhaust_m_s",
+        "containers",
+        "modules"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Proper noun of the vessel."
+        },
+        "class": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Label key of the class."
+        },
+        "fuel_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tank_capacity_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dry_mass_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "load_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "thrust_n": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "exhaust_m_s": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "containers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "quantity_kg",
+              "capacity_kg"
+            ],
+            "properties": {
+              "quantity_kg": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "capacity_kg": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "recipient": {
+                "type": "string",
+                "description": "Name of the establishment the content goes to."
+              }
+            }
+          }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "designation",
+              "count"
+            ],
+            "properties": {
+              "designation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
       }
     }
   },
-  "if": {"properties": {"state": {"const": "on"}}},
-  "then": {"required": ["time_ms", "x_m", "y_m", "velocity_mm_s"]},
-  "else": {"maxProperties": 3}
+  "if": {
+    "properties": {
+      "state": {
+        "const": "on"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "time_ms",
+      "x_m",
+      "y_m",
+      "velocity_mm_s"
+    ]
+  },
+  "else": {
+    "maxProperties": 3
+  }
 }

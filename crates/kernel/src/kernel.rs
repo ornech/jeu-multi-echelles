@@ -20,7 +20,7 @@ use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedS
 use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
-use crate::pilot::{PilotFlight, PilotImage, PilotView};
+use crate::pilot::{PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView};
 use crate::population::{Population, PopulationError};
 use crate::presence::RoomOf;
 use crate::protocol::ParamSource;
@@ -1006,7 +1006,13 @@ impl Kernel {
                 .map(String::from)
                 .unwrap_or_default()
         };
-        PilotView::On(PilotImage {
+        let body = |place: EntityId| {
+            state
+                .space
+                .body_designation((place, self.kind_of(place)))
+                .map(String::from)
+        };
+        PilotView::On(Box::new(PilotImage {
             frame,
             position,
             velocity_mm_s: progress.map_or((0, 0), |p| p.velocity_mm_s),
@@ -1018,7 +1024,61 @@ impl Kernel {
                 arrival_ms: p.arrival_ms,
                 runs_dry: p.runs_dry,
                 arrival: p.arrival_point,
+                from_body: body(p.origin),
+                to_body: body(p.destination),
+                end_ms: p.end_ms,
+                departure: p.departure_point,
+                departure_velocity_um_s: p.departure_velocity_um_s,
+                arrival_velocity_um_s: p.arrival_velocity_um_s,
+                thrust_nm_s2: p.thrust_nm_s2,
+                departure_mass: p.departure_mass,
+                departure_fuel: p.departure_fuel,
+                end_fuel: p.end_fuel,
             }),
+            vessel: self.pilot_vessel(vessel, time_ms),
+        }))
+    }
+
+    /// What PROP and DATA show of a vessel (specs/noyau/mfd-pilote.md, section 3.1).
+    fn pilot_vessel(&self, vessel: EntityId, time_ms: i64) -> Option<PilotVessel> {
+        let state = self.log.state();
+        let around = state.around_flight();
+        let engines = state.flight.propulsion(vessel, time_ms, &around).ok()?;
+        let cargo = &state.cargo;
+        let class = cargo
+            .class_of(vessel)
+            .and_then(|class| state.catalog.vessel_class(class))?;
+        let containers = cargo
+            .containers_of(vessel)
+            .into_iter()
+            .map(|container| {
+                let content = cargo.container(container).and_then(|c| c.content);
+                PilotContainer {
+                    quantity: content.map_or(0, |c| c.quantity),
+                    capacity: cargo.capacity_of(container).unwrap_or(0),
+                    recipient: content
+                        .and_then(|c| self.entities().place_name(c.owner).map(String::from)),
+                }
+            })
+            .collect();
+        let modules = cargo
+            .module_counts(vessel)
+            .into_iter()
+            .filter_map(|(model, count)| {
+                Some((state.catalog.module(model)?.designation.clone(), count))
+            })
+            .collect();
+        Some(PilotVessel {
+            name: self.entities().name_of(vessel)?.to_string(),
+            class: class.designation.clone(),
+            fuel: engines.fuel,
+            tank_capacity: engines.tank_capacity,
+            dry_mass: engines.dry_mass,
+            load: engines.load,
+            thrust: engines.thrust,
+            exhaust_velocity: engines.exhaust_velocity,
+            containers,
+            modules,
         })
     }
 

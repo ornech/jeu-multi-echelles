@@ -83,8 +83,9 @@ fn vp_t02_an_open_session_gets_the_sky() {
     );
 }
 
-/// VP-T05 (3.3): on the starting world, a crew member on the bridge gets a pilot's image at each
-/// tick, following its schema; the world time is the tick's.
+/// VP-T05 (3.3) and MP-T03 (`specs/noyau/mfd-pilote.md`, 3.1): on the starting world, a crew
+/// member on the bridge gets a pilot's image at each tick, following its schema, with its
+/// vessel; the world time is the tick's.
 #[test]
 fn vp_t05_a_session_gets_the_pilot_image_at_each_tick() {
     let rig = rig_for(crews().members[0].0);
@@ -96,6 +97,7 @@ fn vp_t05_a_session_gets_the_pilot_image_at_each_tick() {
             tick: at,
             state,
             time_ms,
+            vessel,
             ..
         } = &message
         else {
@@ -104,6 +106,8 @@ fn vp_t05_a_session_gets_the_pilot_image_at_each_tick() {
         assert_eq!((*at, *state), (tick, PilotState::On));
         let expected = i64::try_from(tick * world().time.region_tick_ms).expect("a time");
         assert_eq!(*time_ms, Some(expected));
+        let vessel = vessel.as_ref().expect("the vessel");
+        assert!(vessel.tank_capacity_kg > 0 && !vessel.modules.is_empty());
         let value = serde_json::to_value(&message).expect("serialised");
         assert!(schema.is_valid(&value), "{value}");
     }

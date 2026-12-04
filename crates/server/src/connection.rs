@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardState, AuthBody, CrewWhereabouts, Frame, Hello, PilotFlight, PilotState, RadarBlip,
-    RadarState, ServerMessage, Signed, Whereabouts, reason,
+    AboardState, AuthBody, CrewWhereabouts, Frame, Hello, PilotContainer, PilotFlight, PilotModule,
+    PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage, Signed, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -268,6 +268,7 @@ impl Connection {
             y_m: None,
             velocity_mm_s: None,
             flight: None,
+            vessel: None,
         };
         let kernel::PilotView::On(image) = port.pilot_view(character, time_ms) else {
             return Some(unavailable);
@@ -280,15 +281,55 @@ impl Connection {
             x_m: Some(image.position.x_m),
             y_m: Some(image.position.y_m),
             velocity_mm_s: Some([image.velocity_mm_s.0, image.velocity_mm_s.1]),
-            flight: image.flight.map(|f| PilotFlight {
-                from: f.from,
-                to: f.to,
-                departure_ms: f.departure_ms,
-                switch_at_ms: f.switch_at_ms,
-                arrival_ms: f.arrival_ms,
-                runs_dry: f.runs_dry,
-                arrival_x_m: f.arrival.x_m,
-                arrival_y_m: f.arrival.y_m,
+            flight: image.flight.map(|f| {
+                Box::new(PilotFlight {
+                    from: f.from,
+                    to: f.to,
+                    departure_ms: f.departure_ms,
+                    switch_at_ms: f.switch_at_ms,
+                    arrival_ms: f.arrival_ms,
+                    runs_dry: f.runs_dry,
+                    arrival_x_m: f.arrival.x_m,
+                    arrival_y_m: f.arrival.y_m,
+                    from_body: f.from_body,
+                    to_body: f.to_body,
+                    end_ms: f.end_ms,
+                    departure_x_m: f.departure.x_m,
+                    departure_y_m: f.departure.y_m,
+                    departure_velocity_um_s: [
+                        f.departure_velocity_um_s.0,
+                        f.departure_velocity_um_s.1,
+                    ],
+                    arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
+                    thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
+                    departure_mass_kg: f.departure_mass,
+                    departure_fuel_kg: f.departure_fuel,
+                    end_fuel_kg: f.end_fuel,
+                })
+            }),
+            vessel: image.vessel.map(|v| PilotVessel {
+                name: v.name,
+                class: v.class,
+                fuel_kg: v.fuel,
+                tank_capacity_kg: v.tank_capacity,
+                dry_mass_kg: v.dry_mass,
+                load_kg: v.load,
+                thrust_n: v.thrust,
+                exhaust_m_s: v.exhaust_velocity,
+                containers: v
+                    .containers
+                    .into_iter()
+                    .map(|c| PilotContainer {
+                        quantity_kg: c.quantity,
+                        capacity_kg: c.capacity,
+                        recipient: c.recipient,
+                    })
+                    .collect(),
+                modules: v
+                    .modules
+                    .into_iter()
+                    .map(|(designation, count)| PilotModule { designation, count })
+                    .collect(),
             }),
         })
     }

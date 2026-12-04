@@ -1,0 +1,128 @@
+extends RefCounted
+## Where the vessel and the bodies are at a time, for the MFD pages (specs/noyau/mfd-pilote.md,
+## 3.1 and 3.3), after the prototype (tools/deck/mfd/navigation.gd). Display only: every value
+## comes from the `pilot` and `sky` messages; the kernel decides.
+## Lengths in metres, speeds in m/s, accelerations in m/s², times in world ms.
+
+const SkyState := preload("res://pilot/sky_state.gd")
+const DAY_S := 86400.0
+const LIGHT_M_S := 299792458.0
+## Standard gravity, m/s² (exact by definition).
+const STANDARD_G := 9.80665
+
+
+static func _pair(values: Array, unit: float) -> Vector2:
+	return Vector2(float(values[0]), float(values[1])) / unit
+
+
+## The vessel along the free-switch trajectory of `flight` at `time_ms`: before the switch from
+## the departure, after it back from the arrival, as the kernel does
+## (trajectoire-a-bascule-libre.md). Past the end of a flight that runs dry, it drifts.
+static func state(flight: Dictionary, time_ms: float) -> Dictionary:
+	var departure := float(flight.departure_ms)
+	var duration := float(flight.arrival_ms) - departure
+	var end := float(flight.get("end_ms", flight.arrival_ms))
+	var drift := maxf(time_ms - end, 0.0) / 1000.0
+	var elapsed := clampf(minf(time_ms, end) - departure, 0.0, duration)
+	var early := elapsed < duration and elapsed <= float(flight.switch_at_ms) - departure
+	var thrusts: Array = flight.thrust_nm_s2
+	var origin := Vector2(float(flight.departure_x_m), float(flight.departure_y_m))
+	var speed := _pair(flight.departure_velocity_um_s, 1.0e6)
+	var thrust := _pair(thrusts[0], 1.0e9)
+	var span := elapsed / 1000.0
+	if not early:
+		origin = Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m))
+		speed = _pair(flight.arrival_velocity_um_s, 1.0e6)
+		thrust = _pair(thrusts[1], 1.0e9)
+		span = (elapsed - duration) / 1000.0
+	var velocity := speed + thrust * span
+	var position := origin + speed * span + thrust * (0.5 * span * span)
+	if drift > 0.0:
+		return {"position": position + velocity * drift, "velocity": velocity,
+				"thrust": Vector2.ZERO}
+	return {"position": position, "velocity": velocity,
+			"thrust": thrust if time_ms < float(flight.arrival_ms) else Vector2.ZERO}
+
+
+## A body around the central body: position and velocity at `time_ms`; zero for the centre.
+static func body_state(sky: SkyState, key: String, time_ms: float) -> Dictionary:
+	var body: Dictionary = sky.bodies.get(key, {})
+	if not body.has("centre"):
+		return {"position": Vector2.ZERO, "velocity": Vector2.ZERO}
+	var position := SkyState.orbit_point(body, time_ms)
+	var turn := deg_to_rad(float(body.mean_motion_ndeg_per_day) * 1.0e-9) / DAY_S
+	var towards := position.normalized()
+	return {"position": position,
+			"velocity": Vector2(-towards.y, towards.x) * (float(body.orbit_radius_m) * turn)}
+
+
+## Whether a body is placed in the frame of the vessel: the central body or one of its satellites.
+static func in_frame(sky: SkyState, key: String) -> bool:
+	var frame := str(sky.pilot.get("frame", ""))
+	return sky.bodies.has(key) and (key == frame or sky.bodies[key].get("centre") == frame)
+
+
+static func radius(sky: SkyState, key: String) -> float:
+	return float(sky.bodies.get(key, {}).get("radius_m", 0))
+
+
+## The vessel at `time_ms`: along its flight, or still at its last position.
+static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
+	var flight: Dictionary = sky.pilot.get("flight", {})
+	if not flight.is_empty():
+		return state(flight, time_ms)
+	return {"position": Vector2(float(sky.pilot.get("x_m", 0)), float(sky.pilot.get("y_m", 0))),
+			"velocity": Vector2.ZERO, "thrust": Vector2.ZERO}
+
+
+## The destination of the flight at `time_ms`: its body when placed in the frame, the arrival
+## point otherwise.
+static func target(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var key := str(flight.get("to_body", ""))
+	if in_frame(sky, key):
+		return body_state(sky, key, time_ms)
+	return {"position": Vector2(float(flight.arrival_x_m), float(flight.arrival_y_m)),
+			"velocity": Vector2.ZERO}
+
+
+## The vessel as seen from the destination.
+static func approach(sky: SkyState, flight: Dictionary, time_ms: float) -> Dictionary:
+	var own := state(flight, time_ms)
+	var there := target(sky, flight, time_ms)
+	var sight: Vector2 = there.position - own.position
+	var velocity: Vector2 = own.velocity - there.velocity
+	var distance := sight.length()
+	var found := {"own": own, "target": there, "sight": sight, "distance": distance,
+			"velocity": velocity}
+	# Closer than this the line of sight means nothing.
+	if distance > 100.0:
+		var towards := sight / distance
+		found.closing = velocity.dot(towards)
+		found.lateral = absf(velocity.cross(towards))
+		found.sight_rate = found.lateral / distance
+	return found
+
+
+## Seconds light takes from the vessel to a body of the frame; -1 for a body out of it.
+static func delay(sky: SkyState, from: Vector2, key: String, time_ms: float) -> float:
+	if not in_frame(sky, key):
+		return -1.0
+	return from.distance_to(body_state(sky, key, time_ms).position) / LIGHT_M_S
+
+
+## Closest pass of the flight by a body of the frame that is neither end of it:
+## {"body", "distance", "time_ms"}, empty without such a body.
+static func closest_pass(sky: SkyState, flight: Dictionary) -> Dictionary:
+	var ends := [str(flight.get("from_body", "")), str(flight.get("to_body", ""))]
+	var found := {}
+	var steps := 400
+	for key: String in sky.around():
+		if key in ends or not sky.bodies[key].has("centre"):
+			continue
+		for step in steps + 1:
+			var time := lerpf(float(flight.departure_ms), float(flight.end_ms), float(step) / steps)
+			var gap: float = state(flight, time).position.distance_to(
+					body_state(sky, key, time).position)
+			if found.is_empty() or gap < found.distance:
+				found = {"body": key, "distance": gap, "time_ms": time}
+	return found

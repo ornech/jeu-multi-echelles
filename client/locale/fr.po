@@ -201,11 +201,7 @@ msgstr "Radar hors de vue : il se consulte depuis la passerelle."
 msgid "client.radar.feed_ended"
 msgstr "Le flux du radar s'est arrêté."
 
-msgid "client.radar.zoom_out"
-msgstr "Voir plus loin"
 
-msgid "client.radar.zoom_in"
-msgstr "Voir plus près"
 
 msgid "client.radar.scale"
 msgstr "Échelle : {km} km"
@@ -603,14 +599,8 @@ msgstr "NAV"
 msgid "client.pilot.page.radar"
 msgstr "RADAR"
 
-msgid "client.pilot.page.vessel"
-msgstr "FICHE"
 
-msgid "client.pilot.page.logbook"
-msgstr "JOURNAL"
 
-msgid "client.pilot.page.position"
-msgstr "POSITION"
 
 msgid "client.pilot.waiting"
 msgstr "En attente des données de navigation…"
@@ -642,8 +632,6 @@ msgstr "À sec avant l'arrivée"
 msgid "client.pilot.clock"
 msgstr "jour {day}, {time}"
 
-msgid "client.pilot.scale_key"
-msgstr "{km} km"
 
 msgid "client.loading.title"
 msgstr "Chargement du monde"
@@ -746,3 +734,447 @@ msgstr "pilote"
 
 msgid "client.loading.kind.radar"
 msgstr "radar"
+
+msgid "client.pilot.page.prop"
+msgstr "PROP"
+
+msgid "client.pilot.page.data"
+msgstr "DATA"
+
+msgid "client.pilot.page.comm"
+msgstr "COMM"
+
+msgid "client.mfd.header"
+msgstr "{page} : {name}"
+
+msgid "client.mfd.none"
+msgstr "N/A"
+
+msgid "client.mfd.no_vessel"
+msgstr "Données du vaisseau indisponibles"
+
+msgid "client.mfd.key.enlarge"
+msgstr "AGRANDIR"
+
+msgid "client.mfd.key.dim"
+msgstr "LUM\n−"
+
+msgid "client.mfd.key.brighten"
+msgstr "LUM\n+"
+
+msgid "client.mfd.key.system"
+msgstr "SYST"
+
+msgid "client.mfd.key.route"
+msgstr "TRAJ"
+
+msgid "client.mfd.key.approach"
+msgstr "APPR"
+
+msgid "client.mfd.key.zoom_in"
+msgstr "ZOOM\n+"
+
+msgid "client.mfd.key.zoom_out"
+msgstr "ZOOM\n−"
+
+msgid "client.mfd.key.vectors"
+msgstr "VECT"
+
+msgid "client.mfd.key.orbits"
+msgstr "ORB"
+
+msgid "client.mfd.key.acceleration"
+msgstr "ACC\n{unit}"
+
+msgid "client.mfd.key.thrust"
+msgstr "POUS\n{unit}"
+
+msgid "client.mfd.key.mass"
+msgstr "MASSE\n{unit}"
+
+msgid "client.mfd.key.equipment"
+msgstr "ÉQUIP.\nLISTE"
+
+msgid "client.mfd.unit.g"
+msgstr "g"
+
+msgid "client.mfd.unit.m_s2"
+msgstr "m/s²"
+
+msgid "client.mfd.unit.pct"
+msgstr "%"
+
+msgid "client.mfd.unit.kn"
+msgstr "kN"
+
+msgid "client.mfd.unit.t"
+msgstr "t"
+
+msgid "client.mfd.unit.kg"
+msgstr "kg"
+
+msgid "client.mfd.unit.km"
+msgstr "{v} km"
+
+msgid "client.mfd.unit.km_s"
+msgstr "{v} km/s"
+
+msgid "client.mfd.unit.m_s2_value"
+msgstr "{v} m/s²"
+
+msgid "client.mfd.unit.g_value"
+msgstr "{v} g"
+
+msgid "client.mfd.unit.kn_value"
+msgstr "{v} kN"
+
+msgid "client.mfd.unit.pct_value"
+msgstr "{v} %"
+
+msgid "client.mfd.unit.t_value"
+msgstr "{v} t"
+
+msgid "client.mfd.unit.kg_value"
+msgstr "{v} kg"
+
+msgid "client.mfd.unit.kg_s"
+msgstr "{v} kg/s"
+
+msgid "client.mfd.unit.gw"
+msgstr "{v} GW"
+
+msgid "client.mfd.unit.s"
+msgstr "{v} s"
+
+msgid "client.mfd.unit.min_s"
+msgstr "{min} min {s} s"
+
+msgid "client.mfd.unit.deg"
+msgstr "{v}°"
+
+msgid "client.mfd.unit.deg_min"
+msgstr "{v} °/min"
+
+msgid "client.mfd.nav.route"
+msgstr "{from} > {to}"
+
+msgid "client.mfd.nav.view"
+msgstr "VUE {view}"
+
+msgid "client.mfd.nav.view.system"
+msgstr "SYSTÈME"
+
+msgid "client.mfd.nav.view.route"
+msgstr "TRAJET"
+
+msgid "client.mfd.nav.view.approach"
+msgstr "APPROCHE"
+
+msgid "client.mfd.nav.arrived"
+msgstr "ARRIVÉ"
+
+msgid "client.mfd.nav.first_thrust"
+msgstr "POUSSÉE 1"
+
+msgid "client.mfd.nav.second_thrust"
+msgstr "POUSSÉE 2"
+
+msgid "client.mfd.nav.destination"
+msgstr "--DESTINATION--"
+
+msgid "client.mfd.nav.distance"
+msgstr "Distance"
+
+msgid "client.mfd.nav.closing"
+msgstr "Rapproch."
+
+msgid "client.mfd.nav.relative"
+msgstr "Vit. rel."
+
+msgid "client.mfd.nav.lateral"
+msgstr "Vit. latér."
+
+msgid "client.mfd.nav.sight_rate"
+msgstr "Rot. visée"
+
+msgid "client.mfd.nav.bearing"
+msgstr "Gisement"
+
+msgid "client.mfd.nav.vessel"
+msgstr "--VAISSEAU--"
+
+msgid "client.mfd.nav.speed"
+msgstr "Vitesse"
+
+msgid "client.mfd.nav.velocity_heading"
+msgstr "Cap vit."
+
+msgid "client.mfd.nav.thrust_heading"
+msgstr "Cap pous."
+
+msgid "client.mfd.nav.acceleration"
+msgstr "Accélér."
+
+msgid "client.mfd.nav.centre"
+msgstr "{body} centre"
+
+msgid "client.mfd.nav.altitude"
+msgstr "Altitude"
+
+msgid "client.mfd.nav.below_ground"
+msgstr "sous le sol"
+
+msgid "client.mfd.nav.over"
+msgstr "terminé"
+
+msgid "client.mfd.nav.switch_in"
+msgstr "basc. {span}"
+
+msgid "client.mfd.nav.arrival_in"
+msgstr "arr. {span}"
+
+msgid "client.mfd.nav.schedule"
+msgstr "--HORAIRE--"
+
+msgid "client.mfd.nav.departure"
+msgstr "Départ"
+
+msgid "client.mfd.nav.switch"
+msgstr "Bascule"
+
+msgid "client.mfd.nav.arrival"
+msgstr "Arrivée"
+
+msgid "client.mfd.nav.in"
+msgstr "Dans"
+
+msgid "client.mfd.nav.light"
+msgstr "--LUMIÈRE--"
+
+msgid "client.mfd.nav.destination_short"
+msgstr "Destin."
+
+msgid "client.mfd.nav.round_trip"
+msgstr "Aller-ret."
+
+msgid "client.mfd.nav.watch"
+msgstr "--VEILLE {body}--"
+
+msgid "client.mfd.nav.closest"
+msgstr "Au plus près"
+
+msgid "client.mfd.nav.at"
+msgstr "À"
+
+msgid "client.mfd.nav.pass"
+msgstr "Passage"
+
+msgid "client.mfd.nav.pass_in"
+msgstr "dans {span}"
+
+msgid "client.mfd.nav.passed"
+msgstr "passé"
+
+msgid "client.mfd.nav.distance_profile"
+msgstr "DISTANCE DESTIN."
+
+msgid "client.mfd.nav.speed_profile"
+msgstr "VITESSE RELATIVE"
+
+msgid "client.mfd.nav.max"
+msgstr "max {v}"
+
+msgid "client.mfd.nav.arrival_mark"
+msgstr "ARR"
+
+msgid "client.mfd.nav.departure_mark"
+msgstr "DEP"
+
+msgid "client.mfd.nav.legend_speed"
+msgstr "vitesse"
+
+msgid "client.mfd.nav.legend_relative"
+msgstr "vitesse relative"
+
+msgid "client.mfd.nav.legend_thrust"
+msgstr "poussée"
+
+msgid "client.mfd.nav.legend_switch"
+msgstr "+ bascule"
+
+msgid "client.mfd.prop.engine"
+msgstr "--MOTEUR--"
+
+msgid "client.mfd.prop.thrust"
+msgstr "Poussée"
+
+msgid "client.mfd.prop.acceleration"
+msgstr "Accélér."
+
+msgid "client.mfd.prop.acceleration_max"
+msgstr "Accél. max"
+
+msgid "client.mfd.prop.flow"
+msgstr "Débit"
+
+msgid "client.mfd.prop.power"
+msgstr "Jet"
+
+msgid "client.mfd.prop.exhaust"
+msgstr "V. éject."
+
+msgid "client.mfd.prop.isp"
+msgstr "Isp"
+
+msgid "client.mfd.prop.masses"
+msgstr "--MASSES--"
+
+msgid "client.mfd.prop.vessel"
+msgstr "Vaisseau"
+
+msgid "client.mfd.prop.cargo"
+msgstr "Cargaison"
+
+msgid "client.mfd.prop.fuel"
+msgstr "Carburant"
+
+msgid "client.mfd.prop.total"
+msgstr "Totale"
+
+msgid "client.mfd.prop.ratio"
+msgstr "Rapport"
+
+msgid "client.mfd.prop.dv_available"
+msgstr "Δv dispo"
+
+msgid "client.mfd.prop.endurance"
+msgstr "Autonomie"
+
+msgid "client.mfd.prop.dv_left"
+msgstr "Reste vol"
+
+msgid "client.mfd.prop.margin"
+msgstr "Marge"
+
+msgid "client.mfd.prop.arrival_fuel"
+msgstr "Carb. arr."
+
+msgid "client.mfd.prop.trips_left"
+msgstr "Encore"
+
+msgid "client.mfd.prop.trips"
+msgstr "{count} trajets"
+
+msgid "client.mfd.prop.balance"
+msgstr "--BILAN--"
+
+msgid "client.mfd.prop.tank"
+msgstr "CARBURANT"
+
+msgid "client.mfd.prop.thrust_dial"
+msgstr "POUSSÉE"
+
+msgid "client.mfd.prop.out_of"
+msgstr "sur {v} kN"
+
+msgid "client.mfd.prop.attitude"
+msgstr "ORIENTATION"
+
+msgid "client.mfd.prop.engines_off"
+msgstr "moteurs coupés"
+
+msgid "client.mfd.prop.heading"
+msgstr "cap {v}°"
+
+msgid "client.mfd.prop.pivot_ahead"
+msgstr "pivot {v}° à venir"
+
+msgid "client.mfd.prop.pivot_done"
+msgstr "pivot {v}° fait"
+
+msgid "client.mfd.prop.spent"
+msgstr "dépensé"
+
+msgid "client.mfd.prop.to_spend"
+msgstr "reste du vol"
+
+msgid "client.mfd.prop.margin_left"
+msgstr "marge à l'arrivée"
+
+msgid "client.mfd.prop.budget"
+msgstr "BUDGET Δv au départ : {v} km/s"
+
+msgid "client.mfd.prop.first_phase"
+msgstr "poussée 1 : {span}"
+
+msgid "client.mfd.prop.second_phase"
+msgstr "poussée 2 : {span}"
+
+msgid "client.mfd.data.identity"
+msgstr "--IDENTITÉ--"
+
+msgid "client.mfd.data.name"
+msgstr "Nom"
+
+msgid "client.mfd.data.class"
+msgstr "Classe"
+
+msgid "client.mfd.data.masses"
+msgstr "--MASSES--"
+
+msgid "client.mfd.data.tank"
+msgstr "Réservoir"
+
+msgid "client.mfd.data.per_container"
+msgstr "Par caisson"
+
+msgid "client.mfd.data.at_most"
+msgstr "{v} max"
+
+msgid "client.mfd.data.cargo"
+msgstr "--CARGAISON--"
+
+msgid "client.mfd.data.empty"
+msgstr "vide"
+
+msgid "client.mfd.data.equipment"
+msgstr "--ÉQUIPEMENTS--   {count} modules"
+
+msgid "client.mfd.data.module"
+msgstr "{module} × {count}"
+
+msgid "client.mfd.comm.todo"
+msgstr "COMM : à spécifier"
+
+msgid "client.mfd.alarm.off"
+msgstr "ALARME"
+
+msgid "client.mfd.alarm.lit"
+msgstr "ALARME · {text}"
+
+msgid "client.mfd.glass.turn"
+msgstr "{body} {angle}°"
+
+msgid "client.mfd.glass.turn_behind"
+msgstr "{body} derrière · {angle}°"
+
+msgid "client.mfd.dry"
+msgstr "PANNE SÈCHE"
+
+msgid "client.mfd.key.range"
+msgstr "PORTÉE\n{km}"
+
+msgid "client.mfd.key.labels"
+msgstr "ÉTIQ.\n{shown}"
+
+msgid "client.mfd.radar.labels.0"
+msgstr "—"
+
+msgid "client.mfd.radar.labels.1"
+msgstr "IMMAT"
+
+msgid "client.mfd.radar.labels.2"
+msgstr "+NOM"
+
+msgid "client.mfd.radar.labels.3"
+msgstr "+VECT"

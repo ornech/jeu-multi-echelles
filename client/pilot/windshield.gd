@@ -45,8 +45,8 @@ static func in_scene(point: Vector2) -> Vector3:
 	return Vector3(point.x, 0.0, -point.y)
 
 
-## Places the camera and the spheres for the sky at `now_ms`.
-func show_sky(sky: SkyState, now_ms: int) -> void:
+## Places the camera and the spheres for the sky at `now_ms`; returns the scene placed.
+func show_sky(sky: SkyState, now_ms: int) -> Dictionary:
 	var scene := sky.scene(now_ms, float(settings.bounded_m), float(settings.lowest))
 	var seen := {}
 	for placed: Dictionary in scene.bodies:
@@ -63,6 +63,7 @@ func show_sky(sky: SkyState, now_ms: int) -> void:
 			spheres.erase(key)
 	var aim: Vector2 = scene.camera.aim
 	camera.look_at_from_position(Vector3.ZERO, in_scene(aim), Vector3.UP)
+	return scene
 
 
 func _sphere(key: String) -> MeshInstance3D:

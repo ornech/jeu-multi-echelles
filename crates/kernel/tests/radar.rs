@@ -247,7 +247,7 @@ fn rd_t05_an_image_writes_nothing() {
 
 fn pilot(view: PilotView) -> PilotImage {
     match view {
-        PilotView::On(image) => image,
+        PilotView::On(image) => *image,
         PilotView::Unavailable => panic!("the pilot view is on"),
     }
 }
@@ -314,4 +314,117 @@ fn vp_t04_elsewhere_unavailable_moored_without_flight() {
             .vessel_position(EntityId(WATCHER), AT_MS)
             .expect("a position")
     );
+}
+
+/// MP-T01 (`specs/noyau/mfd-pilote.md`, 3.1; MP-I3): the pilot's image carries the vessel, with
+/// the fuel of the kernel at the time asked about, and the flight with its bodies, its two
+/// thrusts, its end and its fuel, by names and keys only.
+#[test]
+fn mp_t01_the_pilot_sees_its_vessel_and_engines() {
+    let kernel = world();
+    let image = pilot(kernel.pilot_view(CREW, AT_MS));
+    let sheet = kernel.vessel_view(CREW).expect("a sheet");
+    let vessel = image.vessel.expect("the vessel");
+    assert_eq!(
+        (vessel.name.as_str(), vessel.class.as_str()),
+        (sheet.name.as_str(), sheet.class_designation.as_str())
+    );
+    assert_eq!(
+        vessel.fuel,
+        kernel
+            .fuel_on_board(EntityId(WATCHER), AT_MS)
+            .expect("a fuel")
+    );
+    assert!(vessel.fuel < TANK && vessel.fuel <= vessel.tank_capacity);
+    assert!(vessel.dry_mass > 0 && vessel.thrust > 0 && vessel.exhaust_velocity > 0);
+    let modules: Vec<(String, u32)> = sheet
+        .modules
+        .iter()
+        .map(|m| (m.designation.clone(), m.count))
+        .collect();
+    assert_eq!(vessel.modules, modules);
+    assert_eq!(
+        vessel.load,
+        vessel.containers.iter().map(|c| c.quantity).sum::<i64>()
+    );
+    let flight = image.flight.expect("a flight");
+    let progress = kernel
+        .flight_progress(EntityId(WATCHER), AT_MS)
+        .expect("a progress")
+        .expect("a flight");
+    assert!(flight.from_body.is_some() && flight.to_body.is_some());
+    assert_eq!(flight.end_ms, progress.end_ms);
+    assert_eq!(flight.departure_fuel, TANK);
+    assert_eq!(
+        flight.departure_mass,
+        vessel.dry_mass + vessel.load + flight.departure_fuel
+    );
+    assert_eq!(
+        flight.end_fuel,
+        kernel
+            .fuel_on_board(EntityId(WATCHER), flight.end_ms)
+            .expect("a fuel")
+    );
+    let [first, second] = flight.thrust_nm_s2;
+    assert_ne!(first, (0, 0));
+    assert!(
+        i128::from(first.0) * i128::from(second.0) + i128::from(first.1) * i128::from(second.1) < 0,
+        "the switch turns the thrust"
+    );
+}
+
+/// MP-T02 (`specs/noyau/mfd-pilote.md`, 3.1), kernel side: `client/tests/trajectory.json` holds
+/// the flights of this world as the pilot's image gives them, and the positions the kernel
+/// computes along them. The client test retraces them from the two thrusts.
+#[test]
+fn mp_t02_the_client_reference_holds_the_kernel_trajectories() {
+    let kernel = world();
+    let flights: Vec<serde_json::Value> = [WATCHER, NEIGHBOUR, FAR]
+        .iter()
+        .map(|&vessel| {
+            let p = kernel
+                .flight_progress(EntityId(vessel), AT_MS)
+                .expect("a progress")
+                .expect("a flight");
+            let span = p.arrival_ms - p.departure_ms;
+            let positions: Vec<serde_json::Value> = (0..=8)
+                .map(|step| p.departure_ms + span * step / 8)
+                .chain([p.switch_at_ms - 1, p.switch_at_ms, p.switch_at_ms + 1])
+                .map(|t| {
+                    let at = kernel
+                        .vessel_position(EntityId(vessel), t)
+                        .expect("a position");
+                    serde_json::json!([t, at.x_m, at.y_m])
+                })
+                .collect();
+            serde_json::json!({
+                "departure_ms": p.departure_ms,
+                "switch_at_ms": p.switch_at_ms,
+                "arrival_ms": p.arrival_ms,
+                "departure_x_m": p.departure_point.x_m,
+                "departure_y_m": p.departure_point.y_m,
+                "arrival_x_m": p.arrival_point.x_m,
+                "arrival_y_m": p.arrival_point.y_m,
+                "departure_velocity_um_s": [p.departure_velocity_um_s.0, p.departure_velocity_um_s.1],
+                "arrival_velocity_um_s": [p.arrival_velocity_um_s.0, p.arrival_velocity_um_s.1],
+                "thrust_nm_s2": p.thrust_nm_s2.map(|(x, y)| [x, y]),
+                "positions": positions,
+            })
+        })
+        .collect();
+    let expected = serde_json::json!({
+        "_comment": "Written from the kernel; checked by crates/kernel/tests/radar.rs (MP-T02). Positions: time, x, y, in metres.",
+        "flights": flights,
+    });
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../client/tests/trajectory.json");
+    let found: serde_json::Value = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    if std::env::var_os("WRITE_REFERENCE").is_some() {
+        std::fs::write(&path, format!("{expected:#}\n")).expect("written");
+        return;
+    }
+    assert_eq!(found, expected, "expected:\n{expected:#}");
 }

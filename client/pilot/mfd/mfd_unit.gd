@@ -1,0 +1,71 @@
+extends Control
+## One MFD (specs/noyau/mfd-pilote.md, 3.2), after the prototype (tools/deck/mfd/mfd_unit.gd): the
+## screen, six keys on each side, the page keys below and the key that enlarges it.
+
+const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
+const PanelButton := preload("res://pilot/mfd/panel_button.gd")
+const KEY := Vector2(52, 44)
+const GAP := 5.0
+const BAR := 26.0
+
+signal page_chosen(page: String)
+signal enlarge_asked
+
+var screen := MfdScreen.new()
+var keys: Array[Button] = []
+var _bar := HBoxContainer.new()
+
+
+## `pages`: the page keys, in order.
+func _init(pages: Array, texts: RefCounted) -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.clip_contents = true
+	screen.texts = texts
+	add_child(screen)
+	for slot in 12:
+		var key := PanelButton.make(self, "", press.bind(slot))
+		key.add_theme_font_size_override("font_size", 11)
+		keys.append(key)
+	_bar.add_theme_constant_override("separation", 6)
+	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(_bar)
+	for name: String in pages:
+		var button := PanelButton.make(_bar, texts.text("client.pilot.page." + name),
+				func() -> void: page_chosen.emit(name))
+		button.custom_minimum_size.x = 58
+		button.set_meta("page", name)
+	PanelButton.make(_bar, texts.text("client.mfd.key.enlarge"),
+			func() -> void: enlarge_asked.emit())
+
+
+## Puts the screen on `area`, its keys around it and its page keys below.
+func place(area: Rect2, bar_gap := 8.0) -> void:
+	screen.position = area.position
+	screen.size = area.size
+	var key := Vector2(KEY.x, minf(KEY.y, area.size.y / 6.0 - 4.0))
+	for slot in 12:
+		var step := area.size.y / 6.0
+		keys[slot].position = Vector2(
+				area.position.x - GAP - key.x if slot < 6 else area.end.x + GAP,
+				area.position.y + step * (slot % 6) + (step - key.y) * 0.5)
+		keys[slot].size = key
+	_bar.position = Vector2(area.position.x - KEY.x, area.end.y + bar_gap)
+	_bar.size = Vector2(area.size.x + 2.0 * KEY.x, BAR)
+
+
+func press(slot: int) -> void:
+	screen.press(slot)
+	refresh()
+
+
+## Labels and lamps of the keys follow the page and what it is set to.
+func refresh() -> void:
+	var found: Dictionary = screen.keys()
+	for slot in 12:
+		keys[slot].disabled = not found.has(slot)
+		keys[slot].text = found[slot][0] if found.has(slot) else ""
+		PanelButton.style(keys[slot], found[slot][1] if found.has(slot) else null)
+	for button: Node in _bar.get_children():
+		if button.has_meta("page"):
+			PanelButton.style(button, button.get_meta("page") == screen.page)
+	screen.queue_redraw()

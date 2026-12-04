@@ -438,8 +438,45 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         velocity_mm_s: Option<[i64; 2]>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        flight: Option<PilotFlight>,
+        flight: Option<Box<PilotFlight>>,
+        /// What PROP and DATA show (specs/noyau/mfd-pilote.md, section 3.1).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vessel: Option<PilotVessel>,
     },
+}
+
+/// The vessel of the character: masses in kg, thrust in N, exhaust velocity in m/s.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotVessel {
+    pub name: String,
+    pub class: String,
+    pub fuel_kg: i64,
+    pub tank_capacity_kg: i64,
+    pub dry_mass_kg: i64,
+    pub load_kg: i64,
+    pub thrust_n: i64,
+    pub exhaust_m_s: i64,
+    pub containers: Vec<PilotContainer>,
+    pub modules: Vec<PilotModule>,
+}
+
+/// A container of the hold, by ascending identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotContainer {
+    pub quantity_kg: i64,
+    pub capacity_kg: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient: Option<String>,
+}
+
+/// A module model aboard: its label key and how many.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotModule {
+    pub designation: String,
+    pub count: u32,
 }
 
 /// A body of the sky: its label key, its mean radius and, for a satellite, its orbit as the
@@ -478,6 +515,21 @@ pub struct PilotFlight {
     pub runs_dry: bool,
     pub arrival_x_m: i64,
     pub arrival_y_m: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_body: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to_body: Option<String>,
+    pub end_ms: i64,
+    pub departure_x_m: i64,
+    pub departure_y_m: i64,
+    pub departure_velocity_um_s: [i64; 2],
+    pub arrival_velocity_um_s: [i64; 2],
+    /// Before and after the switch, (x, y) in nm/s^2.
+    pub thrust_nm_s2: [[i64; 2]; 2],
+    pub departure_mass_kg: i64,
+    pub departure_fuel_kg: i64,
+    /// Fuel left at `end_ms`.
+    pub end_fuel_kg: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

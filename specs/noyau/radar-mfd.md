@@ -1,7 +1,7 @@
 # Composant : radar MFD du client Godot, alimenté par un agent permanent
 
 - Statut : validée par JF le 2026-12-04
-- Modifiée par : `specs/noyau/bord-du-vaisseau.md` (2026-12-04 : `client follow` remplace `client radar` et écrit aussi les lignes `aboard` ; le radar s'ouvre sur l'onglet Radar des écrans de la passerelle, non plus dans une liste ; l'agent de suivi tourne dès la connexion) ; `specs/noyau/vue-pilote.md` (2026-12-04 : l'agent écrit aussi les lignes `sky` et `pilot` ; le radar s'affiche sur le MFD du centre de la vue pilote)
+- Modifiée par : `specs/noyau/bord-du-vaisseau.md` (2026-12-04 : `client follow` remplace `client radar` et écrit aussi les lignes `aboard` ; le radar s'ouvre sur l'onglet Radar des écrans de la passerelle, non plus dans une liste ; l'agent de suivi tourne dès la connexion) ; `specs/noyau/vue-pilote.md` (2026-12-04 : l'agent écrit aussi les lignes `sky` et `pilot` ; le radar s'affiche sur le MFD du centre de la vue pilote) ; `specs/noyau/mfd-pilote.md` (2026-12-04 : le radar s'affiche sur la page RADAR d'un MFD ; une touche PORTÉE fait défiler les échelles, une touche ÉTIQ. cumule immatriculation, classe et vecteur ; les deux boutons d'échelle et le vecteur toujours affiché disparaissent)
 - Code : fait le 2026-12-04 ; mesure en 3.5
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), reprise du `/goal` de JF du 2026-12-03

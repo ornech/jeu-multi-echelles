@@ -319,6 +319,12 @@ impl Space {
         Ok((orbit.map_or(body, |orbit| &orbit.center), orbit))
     }
 
+    /// Label key of the body a place is attached to.
+    pub(crate) fn body_designation(&self, place: (EntityId, Option<EntityKind>)) -> Option<&str> {
+        let body = self.attached(place.0, place.1).ok()?;
+        self.bodies.get(body).map(|b| b.designation.as_str())
+    }
+
     /// Label key of the central body of the body a place is attached to.
     pub(crate) fn central_designation(
         &self,

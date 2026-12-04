@@ -1,18 +1,17 @@
 extends Control
 ## The pilot view (specs/noyau/vue-pilote.md, section 3.5), opened by E at the console of the
-## bridge: the windshield above, three MFDs below, laid out as in the prototype
-## (tools/deck/cockpit/cockpit.gd). It writes nothing in the world and sends no request: the
-## pages of the right MFD are asked to the client by `page_asked`.
+## bridge: the windshield above, with its symbols and alarm lamp, three MFDs below, laid out as in
+## the prototype (tools/deck/cockpit/cockpit.gd). The MFDs follow specs/noyau/mfd-pilote.md. It
+## writes nothing in the world and sends no request: every value comes from the pushed messages.
 
-signal page_asked(page: String)
 signal closed
 
 const SETTINGS := "res://data/pilote.json"
 const SkyState := preload("res://pilot/sky_state.gd")
 const Windshield := preload("res://pilot/windshield.gd")
-const MfdUnit := preload("res://pilot/mfd_unit.gd")
-const NavPage := preload("res://pilot/nav_page.gd")
-const PanelHost := preload("res://scripts/panel_host.gd")
+const Glass := preload("res://pilot/glass.gd")
+const MfdUnit := preload("res://pilot/mfd/mfd_unit.gd")
+const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 
@@ -24,11 +23,13 @@ var texts: RefCounted
 var settings: Dictionary
 var sky := SkyState.new()
 var windshield: Windshield
+var glass := Glass.new()
 var units: Array[MfdUnit] = []
-var nav := NavPage.new()
 var radar: RadarPanel
-var host := PanelHost.new()
 var hint := Label.new()
+## The MFD shown enlarged, or -1.
+var zoomed := -1
+var _shade := ColorRect.new()
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -40,22 +41,27 @@ func _init(catalogue: RefCounted) -> void:
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	windshield = Windshield.new(settings)
 	add_child(windshield)
-	nav.sky = sky
-	nav.texts = texts
-	nav.settings = settings
+	glass.texts = texts
+	glass.sky = sky
+	glass.camera = windshield.camera
+	add_child(glass)
 	radar = PanelRegistry.PANELS["radar"].instantiate()
 	radar.texts = texts
-	host.texts = texts
-	for pages: Array in settings.pages:
-		var unit := MfdUnit.new(pages, texts)
+	_shade.color = Color(0, 0, 0, 0.72)
+	_shade.visible = false
+	add_child(_shade)
+	for first: String in settings.pages:
+		var unit := MfdUnit.new(settings.page_keys, texts)
+		unit.screen.sky = sky
+		unit.screen.settings = settings
 		unit.page_chosen.connect(show_page.bind(units.size()))
+		unit.enlarge_asked.connect(_enlarge.bind(units.size()))
 		add_child(unit)
 		units.append(unit)
+		show_page(first, units.size() - 1)
 	hint.text = texts.text("client.aboard.close_screens")
 	hint.add_theme_color_override("font_color", Color("#7f9aab"))
 	add_child(hint)
-	for index in units.size():
-		show_page(units[index].pages[0], index)
 	resized.connect(_lay_out)
 
 
@@ -63,58 +69,70 @@ func _ready() -> void:
 	_lay_out()
 
 
-## The windshield on the upper part, the three MFDs side by side below, each a square.
+## The windshield on the upper part, the three MFDs side by side below, each a square; an
+## enlarged MFD in the middle, over the rest darkened.
 func _lay_out() -> void:
-	var glass := Rect2(0, 0, size.x, size.y * GLASS)
-	windshield.position = glass.position
-	windshield.size = glass.size
+	var upper := Rect2(0, 0, size.x, size.y * GLASS)
+	for part: Control in [windshield, glass]:
+		part.position = upper.position
+		part.size = upper.size
 	hint.position = Vector2(12, 8)
-	var lower := size.y - glass.end.y
-	var side := minf(lower - MfdUnit.BAR - 40.0, size.x / 3.0 - 2.0 * (MfdUnit.KEY.x + 24.0))
+	_shade.position = Vector2.ZERO
+	_shade.size = size
+	var lower := size.y - upper.end.y
+	var side := minf(lower - MfdUnit.BAR - 32.0, size.x / 3.0 - 2.0 * (MfdUnit.KEY.x + 24.0))
 	side = maxf(side, 40.0)
 	for index in units.size():
-		var middle := size.x * (index + 0.5) / units.size()
-		units[index].size = size
-		units[index].place(Rect2(middle - side / 2.0, glass.end.y + 16.0, side, side))
+		var unit := units[index]
+		unit.size = size
+		unit.visible = zoomed < 0 or zoomed == index
+		if index == zoomed:
+			var large := maxf(minf(size.y - MfdUnit.BAR - 40.0, size.x - 4.0 * MfdUnit.KEY.x), 40.0)
+			unit.place(Rect2((size.x - large) / 2.0, 8.0, large, large), 6.0)
+		else:
+			var middle := size.x * (index + 0.5) / units.size()
+			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side))
+	_shade.visible = zoomed >= 0
+	if zoomed >= 0:
+		move_child(_shade, -1)
+		move_child(units[zoomed], -1)
+	_refresh_keys()
 
 
-## Shows `page` on the MFD `index`. NAV and RADAR are drawn here; the other pages are views,
-## asked by `page_asked` and shown by `host`.
+## Enlarges the MFD `index`, or gives it back its place.
+func _enlarge(index: int) -> void:
+	zoomed = -1 if zoomed == index else index
+	_lay_out()
+
+
+## Gives back its place to an enlarged MFD; false when none was.
+func close_zoom() -> bool:
+	if zoomed < 0:
+		return false
+	_enlarge(zoomed)
+	return true
+
+
+## Shows `page` on the MFD `index`. RADAR moves the radar panel onto that screen.
 func show_page(page: String, index: int) -> void:
-	var unit := units[index]
-	match page:
-		"nav":
-			_move(nav, unit, page)
-		"radar":
-			_move(radar, unit, page)
-			var entries := {}
-			for at in radar.scales.size():
-				entries[at] = [texts.text("client.pilot.scale_key", {"km": int(radar.scales[at])}),
-						radar.set_scale_index.bind(at)]
-			unit.set_keys(entries)
-		_:
-			_move(host, unit, page)
-			page_asked.emit(page)
+	var screen := units[index].screen
+	if radar.get_parent() != null and (page == MfdScreen.RADAR or radar.get_parent() == screen):
+		var holder: MfdScreen = radar.get_parent()
+		holder.remove_child(radar)
+		holder.radar = null
+		if holder != screen:
+			holder.page = "nav"
+	screen.page = page
+	if page == MfdScreen.RADAR:
+		screen.radar = radar
+		screen.add_child(radar)
+		radar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_refresh_keys()
 
 
-## Moves `content` to the screen of `unit` without freeing it.
-func _move(content: Control, unit: MfdUnit, page: String) -> void:
-	for other in units:
-		if other != unit and other.screen.get_children().has(content):
-			other.screen.remove_child(content)
-			other.page = ""
-	if content.get_parent() == unit.screen:
-		unit.screen.remove_child(content)
-	for child in unit.screen.get_children().slice(1):
-		unit.screen.remove_child(child)
-	unit.show_page(page, content)
-
-
-## Asks again the view of each MFD showing one: what it shows may have changed.
-func refresh_views() -> void:
+func _refresh_keys() -> void:
 	for unit in units:
-		if not unit.page in ["nav", "radar"]:
-			page_asked.emit(unit.page)
+		unit.refresh()
 
 
 func take_sky(message: Dictionary) -> void:
@@ -130,11 +148,12 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 
 ## The agent has ended: the time stops at the last message, the MFDs say so.
 func end() -> void:
-	nav.ended = true
 	sky.stopped = true
+	for unit in units:
+		unit.screen.ended = true
 	radar.end()
 
 
 func _process(_delta: float) -> void:
 	if visible and sky.on():
-		windshield.show_sky(sky, Time.get_ticks_msec())
+		glass.scene = windshield.show_sky(sky, Time.get_ticks_msec())

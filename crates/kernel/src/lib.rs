@@ -77,7 +77,7 @@ pub use kernel_snapshot::{
 pub use ledger::{Ledger, LedgerDirection, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use market::{Market, MarketError, MarketLine};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
-pub use pilot::{PilotFlight, PilotImage, PilotView};
+pub use pilot::{PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView};
 pub use population::{Cohort, Population, PopulationError};
 pub use presence::{MoveRefusal, RoomOf};
 pub use protocol::ParamSource;

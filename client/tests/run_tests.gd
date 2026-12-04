@@ -18,7 +18,10 @@ const AboardView := preload("res://deck/aboard_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const Windshield := preload("res://pilot/windshield.gd")
-const NavPage := preload("res://pilot/nav_page.gd")
+const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
+const Flight := preload("res://pilot/mfd/flight.gd")
+const PropPage := preload("res://pilot/mfd/prop_page.gd")
+const Glass := preload("res://pilot/glass.gd")
 
 const TESTS := [
 	"test_default_launch", "test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
@@ -27,7 +30,8 @@ const TESTS := [
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_console",
 	"test_aboard_texts", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
-	"test_pilot_nav", "test_pilot_loading", "test_pilot_loading_details",
+	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
+	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts",
 ]
 const OPEN_MARK := "‹"
@@ -376,31 +380,6 @@ esac
 	expect(bare.configured() and bare.follow_arguments() == PackedStringArray(["follow"]),
 			"a launch without key gives %s" % [bare.follow_arguments()])
 
-	# The views open on the right MFD of the pilot view, one page each (vue-pilote.md, 3.5).
-	var main := Main.new()
-	main.connection_config_path = folder.get_current_dir().path_join("feed.cfg")
-	main.arguments = PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"])
-	root.add_child(main)
-	await process_frame
-	expect(main.aboard != null, "the connection is refused: %s" % main.refusal)
-	main.pilot.show()
-	var right: int = main.pilot.units.size() - 1
-	main.pilot.show_page("position", right)
-	expect(main.pilot.host.refusal.is_empty() and main.pilot.host.panel != null
-			and main.pilot.host.panel.get_script() == PositionPanel, "position: %s" % [main.pilot.host.refusal])
-	expect(_shown(main.pilot.host) == ["Vous êtes à Aube."], "position shows %s" % [_shown(main.pilot.host)])
-	main.pilot.show_page("logbook", right)
-	expect(main.pilot.host.panel != null and main.pilot.host.panel.get_script() == LogbookPanel,
-			"logbook: %s" % [main.pilot.host.refusal])
-	expect(_shown(main.pilot.host) == ["Le journal est vide."], "logbook shows %s" % [_shown(main.pilot.host)])
-	main.pilot.show_page("vessel", right)
-	expect(main.pilot.host.panel != null and main.pilot.host.panel.get_script() == VesselPanel,
-			"vessel: %s" % [main.pilot.host.refusal])
-	expect(_shown(main.pilot.host).slice(0, 1) == [main.texts.text("view.vessel", {"name": "Aube",
-			"class": main.texts.text("vessel_class.light_freighter")})],
-			"vessel shows %s" % [_shown(main.pilot.host)])
-	main.free()
-
 	# Every failure replaces the view shown, and leaves nothing of it.
 	var host := _new_host()
 	var position := feed.request("position")
@@ -456,9 +435,8 @@ fi
 	main.arguments = PackedStringArray(["--agent", agent, "--key", "/a", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	main.pilot.show()
-	main.pilot.show_page("vessel", main.pilot.units.size() - 1)
-	var host: PanelHost = main.pilot.host
+	var host := _new_host()
+	host.show_view(main.feed.request("vessel"))
 	expect(host.panel != null and host.panel.get_script() == VesselPanel,
 		"the connection does not show its vessel: %s" % host.refusal)
 	var sheet: Dictionary = host.panel.get("_sheet") if host.panel != null else {}
@@ -468,8 +446,10 @@ fi
 	expect(keys.size() >= 2 and Array(keys).all(func(key: String) -> bool: return key == "/a"),
 		"each request uses the same active player key: %s" % [keys])
 	main.feed.key = "/unknown"
-	main.pilot.show_page("vessel", main.pilot.units.size() - 1)
+	var refused := main.feed.request("vessel")
+	host.refuse(refused.get("reason"), refused.get("params", {}))
 	_expect_refused(host, "auth.unknown_device", "a refused connection clears the vessel")
+	host.free()
 	main.free()
 	return true
 
@@ -756,6 +736,8 @@ func test_radar_scales() -> bool:
 		var distance := i * 30_000.0 if i <= 25 else 1_100_000.0 + (i - 26) * 100_000.0
 		blips.append(_blip(distance * 0.6, -distance * 0.8, "R%02d" % (31 - i)))
 	panel.set_scale_index(panel.scales.find(1000.0))
+	# Registration and class (mfd-pilote.md, 3.6).
+	panel.labels = 2
 	expect(panel.receive(_radar_message(1, blips), 0), "the image is refused")
 	var shown := panel.frame(0)
 	expect(shown.size() == 25, "%d blips within 1 000 km" % shown.size())
@@ -849,7 +831,7 @@ func test_radar_texts() -> bool:
 	var source := FileAccess.get_file_as_string("res://panels/radar_panel.gd")
 	var ids := RegEx.create_from_string("\"(client\\.[a-z_.]+)\"").search_all(source) \
 			.map(func(found: RegExMatch) -> String: return found.get_string(1))
-	expect(ids.size() >= 8, "the panel uses %s" % [ids])
+	expect(ids.size() >= 6, "the panel uses %s" % [ids])
 	for id: String in ids + ["client.view.radar"]:
 		expect(not String(texts.translation.get_message(id)).is_empty(), "untranslated: " + id)
 	expect(not source.contains("vessel_class."), "the panel names a class key")
@@ -967,9 +949,10 @@ func test_aboard_walls() -> bool:
 	return true
 
 
-# BV-T08, modified by VP-T07 (specs/noyau/vue-pilote.md, 3.5): near the console, E opens the
-# pilot view, three MFDs on the pages NAV, RADAR and FICHE; E or Escape closes it; far from the
-# console, E opens nothing.
+# BV-T08, modified by VP-T07 (specs/noyau/vue-pilote.md, 3.5) and MP-T04 (mfd-pilote.md, 3.2):
+# near the console, E opens the pilot view, three MFDs on the pages NAV, PROP and DATA, each with
+# the page keys and AGRANDIR, which enlarges it and gives it back; E or Escape closes the view;
+# far from the console, E opens nothing.
 func test_aboard_console() -> bool:
 	var agent := _stub("console", """#!/bin/sh
 if [ "$1" = "view" ]; then
@@ -1000,10 +983,38 @@ sleep 5
 	expect(view.near_console(), "the place of the console is not near it")
 	view._unhandled_input(press)
 	expect(main.pilot.visible and view.frozen, "E near the console does not open the pilot view")
-	var pages: Array = main.pilot.units.map(func(unit: Control) -> String: return unit.page)
-	expect(pages == ["nav", "radar", "vessel"], "the pages are %s" % [pages])
-	expect(main.pilot.units[1].screen.get_children().has(main.pilot.radar),
+	var pilot: PilotView = main.pilot
+	var pages: Array = pilot.units.map(func(unit: Control) -> String: return unit.screen.page)
+	expect(pages == pilot.settings.pages and pages.size() == 3, "the pages are %s" % [pages])
+	var bar: Array = pilot.settings.page_keys.map(func(page: String) -> String:
+			return main.texts.text("client.pilot.page." + page))
+	bar.append(main.texts.text("client.mfd.key.enlarge"))
+	for unit: Control in pilot.units:
+		var labels: Array = unit._bar.get_children().map(func(key: Button) -> String:
+				return key.text)
+		expect(labels == bar, "the page keys are %s" % [labels])
+	# RADAR moves the radar onto the screen that shows it.
+	pilot.show_page(MfdScreen.RADAR, 2)
+	expect(pilot.units[2].screen.get_children().has(pilot.radar),
 			"the radar is not drawn on its MFD")
+	pilot.show_page(MfdScreen.RADAR, 0)
+	expect(pilot.units[0].screen.get_children().has(pilot.radar)
+			and pilot.units[2].screen.page != MfdScreen.RADAR, "two screens show the radar")
+	# The window of a headless run is tiny: the view is given a screen size.
+	pilot.size = Vector2(1600, 1000)
+	var small: Vector2 = pilot.units[1].screen.size
+	pilot.units[1].enlarge_asked.emit()
+	expect(pilot.zoomed == 1 and pilot.units[1].screen.size.x > small.x
+			and not pilot.units[0].visible, "AGRANDIR does not enlarge the screen")
+	var escape_zoom := InputEventKey.new()
+	escape_zoom.pressed = true
+	escape_zoom.keycode = KEY_ESCAPE
+	main._unhandled_input(escape_zoom)
+	expect(pilot.zoomed == -1 and pilot.visible and pilot.units[1].screen.size == small,
+			"Escape does not give the enlarged screen back its place")
+	pilot.units[1].enlarge_asked.emit()
+	pilot.units[1].enlarge_asked.emit()
+	expect(pilot.zoomed == -1 and pilot.units[0].visible, "a second AGRANDIR does not give it back")
 	main._unhandled_input(press)
 	expect(not main.pilot.visible and not view.frozen, "E does not close the pilot view")
 	view._unhandled_input(press)
@@ -1100,13 +1111,39 @@ func _pilot_message(x: float, y: float, flight := {}) -> Dictionary:
 	if not flight.is_empty():
 		message.velocity_mm_s = [3000000, -4000000]
 		message.flight = flight
+	message.vessel = {"name": "Navire d'essai", "class": _catalogued("vaisseaux"),
+		"fuel_kg": 20000, "tank_capacity_kg": 40000, "dry_mass_kg": 60000, "load_kg": 8000,
+		"thrust_n": 500000, "exhaust_m_s": 50000,
+		"containers": [{"quantity_kg": 8000, "capacity_kg": 10000, "recipient": "Destinataire"},
+			{"quantity_kg": 0, "capacity_kg": 10000}, {"quantity_kg": 0, "capacity_kg": 10000}],
+		"modules": [{"designation": _catalogued("modules"), "count": 2}]}
 	return message
 
 
+## One thrust of 1 m/s² along x, turned at mid-flight: from rest to rest over 4 h.
 func _flight() -> Dictionary:
-	return {"from": "Départ d'essai", "to": "Arrivée d'essai", "departure_ms": 0,
-		"switch_at_ms": 7200000, "arrival_ms": 14400000, "runs_dry": true,
-		"arrival_x_m": 50000000, "arrival_y_m": 0}
+	return {"from": "Départ d'essai", "to": "Arrivée d'essai", "from_body": _frame(),
+		"to_body": _satellite(), "departure_ms": 0, "switch_at_ms": 7200000,
+		"arrival_ms": 14400000, "end_ms": 14400000, "runs_dry": false,
+		"departure_x_m": 0, "departure_y_m": 0, "arrival_x_m": 51840000, "arrival_y_m": 0,
+		"departure_velocity_um_s": [0, 0], "arrival_velocity_um_s": [0, 0],
+		"thrust_nm_s2": [[1000000000, 0], [-1000000000, 0]],
+		"departure_mass_kg": 88000, "departure_fuel_kg": 20000, "end_fuel_kg": 12000}
+
+
+## A body around the central body of `_frame`.
+func _satellite() -> String:
+	for body: Dictionary in _sky_message().bodies:
+		if body.get("centre") == _frame():
+			return body.body
+	return ""
+
+
+## The designation of the first entry of a folder of the catalogue.
+func _catalogued(folder_name: String) -> String:
+	var path := ProjectSettings.globalize_path("res://../data/catalogue/" + folder_name)
+	var file: String = DirAccess.get_files_at(path)[0]
+	return JSON.parse_string(FileAccess.get_file_as_string(path.path_join(file))).designation
 
 
 ## A file holding one message of each type the loading awaits, one per line.
@@ -1183,30 +1220,198 @@ func test_pilot_outside() -> bool:
 	return true
 
 
-# VP-T10 (3.5): the NAV page shows the times and the distance of the flight; off a flight, "no
-# flight".
-func test_pilot_nav() -> bool:
-	var texts := Texts.new()
-	var nav := NavPage.new()
-	nav.texts = texts
-	nav.sky = _sky(_pilot_message(0, 0), 0)
-	var settled := nav.lines(0)
-	expect(settled.has(texts.text("client.pilot.no_flight")), "off a flight: %s" % [settled])
+# MP-T02 (mfd-pilote.md, 3.1): the trajectory the client retraces from the two thrusts holds the
+# positions of the kernel within 10 m.
+func test_mfd_trajectory() -> bool:
+	var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
+			"res://tests/trajectory.json"))
+	expect(reference.flights.size() > 1, "no reference")
+	for flight: Dictionary in reference.flights:
+		for row: Array in flight.positions:
+			var found: Vector2 = Flight.state(flight, float(row[0])).position
+			var kernel := Vector2(float(row[1]), float(row[2]))
+			expect(found.distance_to(kernel) < 10.0,
+					"at %d: %s, the kernel %s" % [row[0], found, kernel])
+	return true
+
+
+## A pilot view on `message`, its time fixed, drawn.
+func _drawn_pilot(message: Dictionary) -> PilotView:
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	view.take_pilot(message, Time.get_ticks_msec())
+	view.sky.stopped = true
+	await _redrawn(view)
+	return view
+
+
+func _redrawn(view: PilotView) -> void:
+	for unit: Control in view.units:
+		unit.refresh()
+	await process_frame
+	await process_frame
+
+
+func _key(unit: Control, label_key: String) -> int:
+	# The first line of the label: the second may hold a value.
+	var label: String = unit.screen.t(label_key).get_slice("\n", 0)
+	for slot in 12:
+		if unit.keys[slot].text.get_slice("\n", 0) == label:
+			return slot
+	return -1
+
+
+func _lit(unit: Control, slot: int) -> bool:
+	return unit.screen.keys()[slot][1]
+
+
+# MP-T05 (3.3): NAV gives the distance, the schedule and the watch from the message; SYST, TRAJ,
+# APPR, VECT and ORB change their lamp. Off a flight, it says so.
+func test_mfd_nav() -> bool:
 	var flight := _flight()
-	nav.sky = _sky(_pilot_message(20000000, 0, flight), 0)
-	var flying := nav.lines(0)
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, flight))
+	var nav: Control = view.units[0]
+	var screen: MfdScreen = nav.screen
+	var shown: float = screen.time_ms()
+	var state: Dictionary = Flight.state(flight, shown)
+	var near := Flight.approach(view.sky, flight, shown)
 	for expected: String in [
-		texts.text("client.pilot.route", {"from": flight.from, "to": flight.to}),
-		texts.text("client.pilot.remaining", {"km": "30 000"}),
-		texts.text("client.pilot.speed", {"km_s": "5.000"}),
-		texts.text("client.pilot.switch_at", {"clock": nav.clock(flight.switch_at_ms)}),
-		texts.text("client.pilot.arrival", {"clock": nav.clock(flight.arrival_ms)}),
-		texts.text("client.pilot.runs_dry"),
+		screen.t("nav.route", {"from": flight.from, "to": flight.to}),
+		screen.t("unit.km", {"v": "%.1f" % (near.distance / 1000.0)}),
+		screen.t("unit.km_s", {"v": "%.3f" % (state.velocity.length() / 1000.0)}),
+		screen.clock(float(flight.switch_at_ms)), screen.clock(float(flight.arrival_ms)),
+		screen.t("nav.watch", {"body": view.texts.text(
+				Flight.closest_pass(view.sky, flight).body).to_upper()}),
 	]:
-		expect(flying.has(expected), "%s not in %s" % [expected, flying])
-	expect(not flying.has(texts.text("client.pilot.no_flight")), "a flight said absent")
-	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
-	nav.free()
+		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
+	for key: String in ["key.system", "key.route", "key.approach", "key.vectors", "key.orbits"]:
+		var slot := _key(nav, key)
+		expect(slot >= 0, "no key %s" % key)
+		if slot < 0:
+			continue
+		var before := _lit(nav, slot)
+		nav.press(slot)
+		expect(_lit(nav, slot) != before or (before and key.begins_with("key.s")),
+				"%s does not change its lamp" % key)
+	nav.press(_key(nav, "key.route"))
+	expect(_lit(nav, _key(nav, "key.route")) and not _lit(nav, _key(nav, "key.system")),
+			"TRAJ is not the only view lit")
+	view.take_pilot(_pilot_message(0, 0), Time.get_ticks_msec())
+	await _redrawn(view)
+	expect(screen.drawn.has(view.texts.text("client.pilot.no_flight")),
+			"off a flight: %s" % [screen.drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# MP-T06 (3.4): PROP shows the fuel received and a delta-v of v.ln(m/(m-c)); ACC and POUS
+# change unit.
+func test_mfd_prop() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var prop: Control = view.units[1]
+	var screen: MfdScreen = prop.screen
+	var vessel: Dictionary = view.sky.pilot.vessel
+	var mass := float(vessel.dry_mass_kg + vessel.load_kg + vessel.fuel_kg)
+	var dv := float(vessel.exhaust_m_s) * log(mass / (mass - float(vessel.fuel_kg)))
+	var reading := PropPage.reading(screen)
+	expect(absf(reading.dv_available - dv) < 0.001, "delta-v %f, expected %f"
+			% [reading.dv_available, dv])
+	for expected: String in [
+		screen.t("unit.t_value", {"v": "%.3f" % (float(vessel.fuel_kg) / 1000.0)}),
+		screen.t("unit.km_s", {"v": "%.1f" % (dv / 1000.0)}),
+		screen.t("unit.g_value", {"v": "%.3f" % (reading.acceleration / Flight.STANDARD_G)}),
+	]:
+		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
+	for at: Array in [[0, "unit.m_s2_value", {"v": "%.2f" % reading.acceleration}],
+			[1, "unit.kn_value", {"v": "%.1f" % (reading.thrust / 1000.0)}]]:
+		var label: String = prop.keys[at[0]].text
+		prop.press(at[0])
+		await _redrawn(view)
+		expect(prop.keys[at[0]].text != label, "key %d does not change unit" % at[0])
+	expect(screen.drawn.has(screen.t("unit.m_s2_value", {"v": "%.2f" % reading.acceleration})),
+			"ACC does not show m/s²: %s" % [screen.drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# MP-T07 (3.5): DATA draws one frame per container received and the count of modules; ÉQUIP.
+# LISTE shows the models.
+func test_mfd_data() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var data: Control = view.units[2]
+	var screen: MfdScreen = data.screen
+	var vessel: Dictionary = view.sky.pilot.vessel
+	var empty: int = vessel.containers.filter(func(each: Dictionary) -> bool:
+			return int(each.quantity_kg) == 0).size()
+	expect(screen.drawn.count(screen.t("data.empty")) == empty
+			and screen.drawn.has(vessel.containers[0].recipient),
+			"the containers drawn: %s" % [screen.drawn])
+	var model: Dictionary = vessel.modules[0]
+	var listed := screen.t("data.module", {"module": view.texts.text(model.designation),
+			"count": model.count})
+	expect(screen.drawn.has(screen.t("data.equipment", {"count": model.count}))
+			and not screen.drawn.has(listed), "the equipment: %s" % [screen.drawn])
+	data.press(_key(data, "key.equipment"))
+	await _redrawn(view)
+	expect(screen.drawn.has(listed), "ÉQUIP. LISTE does not list %s" % listed)
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# MP-T10 (3.6): PORTÉE goes through every scale and back to the first; ÉTIQ. adds the class,
+# then the vector, then clears them all; each step shows exactly these.
+func test_mfd_radar_keys() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	view.show_page(MfdScreen.RADAR, 0)
+	var unit: Control = view.units[0]
+	var radar: RadarPanel = view.radar
+	var first := radar.scale_index
+	var seen := []
+	for step in radar.scales.size():
+		seen.append(radar.scale_index)
+		unit.press(_key(unit, "key.range"))
+	seen.sort()
+	expect(seen == range(radar.scales.size()) and radar.scale_index == first,
+			"PORTÉE goes through %s" % [seen])
+	expect(unit.keys[0].text == unit.screen.t("key.range",
+			{"km": int(radar.scales[first])}), "PORTÉE shows %s" % unit.keys[0].text)
+	radar.set_scale_index(radar.scales.size() - 1)
+	radar.receive(_radar_message(1, [_blip(1000, 2000, "A")]), 0)
+	radar.receive(_radar_message(2, [_blip(1100, 1950, "A")]), 1000)
+	var name := radar.texts.text(_class_key())
+	var labels := _key(unit, "key.labels")
+	expect(labels >= 0, "no ÉTIQ. key")
+	for expected: Array in [["A", false], [radar.texts.text("client.radar.label",
+			{"class": name, "registration": "A"}), false], [radar.texts.text("client.radar.label",
+			{"class": name, "registration": "A"}), true], ["", false], ["A", false]]:
+		var item: Dictionary = radar.frame(1000)[0]
+		expect(item.label == expected[0] and item.vector.is_empty() != expected[1],
+				"at %d: %s, %s" % [radar.labels, item.label, item.vector])
+		unit.press(labels)
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# MP-T08 (3.7): the lamp is dark on a flight that arrives, lit on a flight dry after its end.
+func test_mfd_lamp() -> bool:
+	var arriving := _flight()
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, arriving))
+	expect(not view.glass.alarm(), "the lamp is lit on a flight that arrives")
+	var dry := _flight()
+	dry.runs_dry = true
+	dry.end_ms = 300000
+	view.take_pilot(_pilot_message(0, 0, dry), Time.get_ticks_msec())
+	expect(view.glass.alarm(), "the lamp is dark after a dry end")
+	dry.end_ms = 900000
+	view.take_pilot(_pilot_message(0, 0, dry), Time.get_ticks_msec())
+	expect(not view.glass.alarm(), "the lamp is lit before the dry end")
+	view.free()
 	return true
 
 
@@ -1352,8 +1557,8 @@ sleep 5
 	return true
 
 
-# VP-T11 (VP-I4, A12): the scripts of the pilot view name no body, class nor genre of the
-# catalogue; each text shown comes from the catalogue.
+# VP-T11 (VP-I4, A12) and MP-T09 (MP-I2): the scripts of the pilot view and of its MFDs name no
+# body, class, module nor genre of the catalogue; each text shown comes from the catalogue.
 func test_pilot_texts() -> bool:
 	var names: Array = []
 	for row: Dictionary in _corps():
@@ -1363,19 +1568,36 @@ func test_pilot_texts() -> bool:
 	for file: String in DirAccess.get_files_at(
 			ProjectSettings.globalize_path("res://../data/catalogue/vaisseaux")):
 		names.append(file.get_basename())
-	var scripts := Array(DirAccess.get_files_at("res://pilot")).filter(
-			func(file: String) -> bool: return file.ends_with(".gd"))
-	expect(scripts.size() >= 5, "the scripts of the pilot view: %s" % [scripts])
+	for folder_name: String in ["modules", "vaisseaux"]:
+		var path := ProjectSettings.globalize_path("res://../data/catalogue/" + folder_name)
+		for file: String in DirAccess.get_files_at(path):
+			var row: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(
+					path.path_join(file)))
+			names.append_array([row.id, row.designation])
+	var scripts: Array = []
+	for at: String in ["res://pilot/", "res://pilot/mfd/"]:
+		for file: String in DirAccess.get_files_at(at):
+			if file.ends_with(".gd"):
+				scripts.append(at + file)
+	expect(scripts.size() >= 11, "the scripts of the pilot view: %s" % [scripts])
 	for file: String in scripts:
-		var source := FileAccess.get_file_as_string("res://pilot/" + file)
+		var source := FileAccess.get_file_as_string(file)
 		for name: String in names:
 			expect(not source.contains('"%s"' % name), "%s names %s" % [file, name])
 	var texts := Texts.new()
 	var view := PilotView.new(texts)
 	root.add_child(view)
 	view.take_sky(_sky_message())
+	view.size = Vector2(1600, 1000)
 	view.take_pilot(_pilot_message(20000000, 0, _flight()), 0)
-	view.nav.lines(0)
+	# Every page and every key on each screen, then the enlarged one.
+	for page: String in view.settings.page_keys:
+		view.show_page(page, 0)
+		for slot in 12:
+			view.units[0].press(slot)
+		await process_frame
+	view.units[0].enlarge_asked.emit()
+	await process_frame
 	for body: String in view.sky.bodies:
 		texts.text(body)
 	for kind: String in view.settings.loading:
@@ -1384,7 +1606,7 @@ func test_pilot_texts() -> bool:
 			"client.pilot.waiting", "client.aboard.close_screens"]:
 		texts.text(key)
 	view.end()
-	view.nav.lines(0)
+	await process_frame
 	expect(texts.missing.is_empty(), "missing: %s" % [texts.missing])
 	view.free()
 	return true

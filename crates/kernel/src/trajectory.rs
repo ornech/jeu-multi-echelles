@@ -181,6 +181,25 @@ pub(crate) fn solve(
 impl Trajectory {
     /// Position in whole metres and velocity as (x, y) in mm/s, `elapsed_ms` after the
     /// departure, within the duration (section 3.3).
+    /// The accelerations before and after the switch, as (x, y) in nm/s^2, rounded.
+    pub(crate) fn thrusts_nm_s2(&self) -> Result<[(i64, i64); 2], SpaceError> {
+        let round = |kick: [i128; 2]| -> Result<(i64, i64), SpaceError> {
+            let nm = |value: i128| {
+                value
+                    .checked_mul(1_000_000)
+                    .ok_or(SpaceError::Overflow)
+                    .and_then(|value| whole(value, 1 << KICK))
+            };
+            Ok((nm(kick[0])?, nm(kick[1])?))
+        };
+        Ok([round(self.split.first)?, round(self.split.second)?])
+    }
+
+    /// The velocities at the departure and at the arrival, as (x, y) in um/s.
+    pub(crate) fn end_velocities_um_s(&self) -> [(i64, i64); 2] {
+        [self.from.velocity_um_s, self.to.velocity_um_s].map(|[x, y]| (x, y))
+    }
+
     pub(crate) fn at(&self, elapsed_ms: i64) -> Result<(OrbitalPoint, (i64, i64)), SpaceError> {
         let elapsed = elapsed_ms.clamp(0, self.duration_ms);
         // Before the switch, from the departure; after it, back from the arrival.

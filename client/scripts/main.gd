@@ -206,7 +206,6 @@ func _enter_aboard() -> void:
 	pilot = PilotView.new(texts)
 	add_child(pilot)
 	pilot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pilot.page_asked.connect(_show_page)
 	pilot.closed.connect(close_pilot)
 	pilot.hide()
 	awaited = pilot.settings.loading
@@ -336,7 +335,6 @@ func open_pilot() -> void:
 		return
 	pilot.show()
 	aboard.frozen = true
-	pilot.refresh_views()
 
 
 func close_pilot() -> void:
@@ -346,23 +344,13 @@ func close_pilot() -> void:
 	aboard.frozen = false
 
 
-## Shows the view `name` on the right MFD of the pilot view.
-func _show_page(name: String) -> void:
-	if pilot == null or not pilot.visible:
-		return
-	var answer := feed.request(name)
-	if answer.get("type") == "view":
-		pilot.host.show_view(answer)
-	else:
-		pilot.host.refuse(answer.get("reason"), answer.get("params", {}))
-
-
 func _unhandled_input(event: InputEvent) -> void:
 	if pilot == null or not pilot.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and (event.keycode == KEY_ESCAPE or event.physical_keycode == KEY_E):
-		close_pilot()
+		if not (event.keycode == KEY_ESCAPE and pilot.close_zoom()):
+			close_pilot()
 		get_viewport().set_input_as_handled()
 
 
