@@ -57,13 +57,34 @@ func _trust() -> PackedStringArray:
 	return arguments
 
 
-## The arguments of the agent in following mode (specs/noyau/radar-mfd.md, section 3.1).
-func radar_arguments() -> PackedStringArray:
-	var arguments := _identity() + PackedStringArray(["radar"])
+## The arguments of the agent in following mode (specs/noyau/bord-du-vaisseau.md, section 3.3).
+func follow_arguments() -> PackedStringArray:
+	return _identity() + PackedStringArray(["follow"]) + _link()
+
+
+func _link() -> PackedStringArray:
+	var arguments := PackedStringArray()
 	if not server.is_empty():
 		arguments.append_array(["--server", server])
 	arguments.append_array(_trust())
 	return arguments
+
+
+## Asks the character to walk to `room` (`client move`, specs/noyau/bord-du-vaisseau.md, 3.3):
+## the result of the intent, or a refusal. Blocks while the agent runs: call it off the main thread.
+func move(room: String) -> Dictionary:
+	if not FileAccess.file_exists(agent):
+		return _refusal(FAILED)
+	var arguments := _identity() + PackedStringArray(["move", "--room", room]) + _link()
+	var output := []
+	var code := OS.execute(agent, arguments, output, true)
+	if code < 0 or output.size() != 1:
+		return _refusal(FAILED)
+	var json := JSON.new()
+	if json.parse(str(output[0]).strip_edges()) != OK or not json.data is Dictionary \
+			or not (json.data.get("type") in ["intent.result", "refusal"]):
+		return _refusal(UNREADABLE)
+	return json.data
 
 
 ## The answer to `view`: a view, or a refusal with its reason and parameters. Never a partial
@@ -73,10 +94,7 @@ func request(view: String) -> Dictionary:
 		return _refusal(CONFIGURE)
 	if not FileAccess.file_exists(agent):
 		return _refusal(FAILED)
-	var arguments := _identity() + PackedStringArray(["view", view])
-	if not server.is_empty():
-		arguments.append_array(["--server", server])
-	arguments.append_array(_trust())
+	var arguments := _identity() + PackedStringArray(["view", view]) + _link()
 	if not logbook.is_empty():
 		arguments.append_array(["--logbook", logbook])
 	var output := []

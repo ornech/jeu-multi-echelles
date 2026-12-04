@@ -544,7 +544,7 @@ fn radar_command(key: &Path, addr: &str, trust: &Path) -> Command {
     command
         .arg("--key")
         .arg(key)
-        .arg("radar")
+        .arg("follow")
         .arg("--server")
         .arg(addr)
         .arg("--trust")
@@ -552,7 +552,7 @@ fn radar_command(key: &Path, addr: &str, trust: &Path) -> Command {
     command
 }
 
-/// RF-T01 (`specs/noyau/radar-mfd.md`, RF-I5): the radar agent writes one `radar` line per tick
+/// RF-T01 (`specs/noyau/radar-mfd.md`, RF-I5): the following agent writes one `radar` line per tick
 /// the server reaches, in order, and nothing else. The clock moves one tick at a time until two
 /// lines have come: the first ticks may pass before the agent's session is open.
 #[tokio::test]
@@ -590,22 +590,30 @@ async fn rf_t01_the_radar_agent_writes_one_line_per_image() {
         // The server runs on this runtime: wait without blocking it.
         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         read.extend(received.try_iter());
-        if read.len() >= 2 {
+        if read.len() >= 4 {
             break;
         }
     }
     child.kill().unwrap();
     child.wait().unwrap();
-    assert_eq!(read.len(), 2, "{read:?}");
-    let ticks: Vec<u64> = read
+    // BV-T04 (specs/noyau/bord-du-vaisseau.md): at each tick a `radar` line, then an `aboard`
+    // line, and nothing else.
+    assert_eq!(read.len(), 4, "{read:?}");
+    let lines: Vec<(String, u64)> = read
         .iter()
         .map(|line| {
             let value: serde_json::Value = serde_json::from_str(line).unwrap();
-            assert_eq!(value["type"], "radar", "{line}");
-            value["tick"].as_u64().unwrap()
+            (
+                value["type"].as_str().unwrap().to_owned(),
+                value["tick"].as_u64().unwrap(),
+            )
         })
         .collect();
-    assert_eq!(ticks[1], ticks[0] + 1, "{ticks:?}");
+    let kinds: Vec<&str> = lines.iter().map(|(kind, _)| kind.as_str()).collect();
+    assert_eq!(kinds, ["radar", "aboard", "radar", "aboard"], "{read:?}");
+    assert_eq!(lines[1].1, lines[0].1);
+    assert_eq!(lines[2].1, lines[0].1 + 1, "{lines:?}");
+    assert_eq!(lines[3].1, lines[2].1);
 }
 
 /// RF-T02: with an unreadable key, the radar agent writes the local refusal and exits non zero.
@@ -710,4 +718,117 @@ async fn cl_t05_a_given_key_is_never_created() {
     assert_eq!(line["reason"], "client.key.io");
     assert!(!absent.exists());
     assert!(!home.join(".sillage").exists());
+}
+
+/// The starting world, its first game account reached from the test device of `compte-test`.
+struct StartingAccount {
+    kernel: Kernel,
+    account: String,
+}
+
+impl WorldPort for StartingAccount {
+    fn controlled_character(&self, account: &str) -> Option<EntityId> {
+        let account = if account == "compte-test" {
+            self.account.as_str()
+        } else {
+            account
+        };
+        self.kernel.controlled_character(account)
+    }
+    fn intent_status(&self, intent: &Intent) -> PortStatus {
+        WorldPort::intent_status(&self.kernel, intent)
+    }
+    fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection> {
+        WorldPort::submit_intent(&mut self.kernel, tick, intent)
+    }
+    fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String> {
+        WorldPort::advance_to(&mut self.kernel, tick)
+    }
+    fn read_logbook(
+        &self,
+        reader: EntityId,
+        logbook: Option<EntityId>,
+    ) -> Result<LogbookView, QueryRefusal> {
+        WorldPort::read_logbook(&self.kernel, reader, logbook)
+    }
+    fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
+        WorldPort::where_am_i(&self.kernel, character)
+    }
+    fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
+        WorldPort::vessel_view(&self.kernel, character)
+    }
+    fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
+        WorldPort::logbook_held_by(&self.kernel, character)
+    }
+    fn room_of(&self, character: EntityId) -> kernel::RoomOf {
+        self.kernel.room_of(character)
+    }
+}
+
+/// Runs `client move --room <room>` against `run` and gives its single line.
+async fn run_move(run: &Running, room: &str) -> serde_json::Value {
+    let dir = agent_dir(&format!("move-{room}"));
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let room = room.to_owned();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args(["move", "--room", &room, "--server", &addr, "--trust"])
+            .arg(&trust)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    serde_json::from_str(text.trim()).unwrap()
+}
+
+/// BV-T03 (`specs/noyau/bord-du-vaisseau.md`, section 3.3): on the starting world, `client move`
+/// to the room the character stands in writes the refusal `presence.same_room`; to a room next to
+/// it, an accepted result. No room is named: both come from the loaded world.
+#[tokio::test]
+async fn bv_t03_the_move_agent_writes_the_result_of_the_intent() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let starting = server::starting::load(&root).unwrap();
+    let account = starting.accounts[0].clone();
+    let character = starting.kernel.controlled_character(&account).unwrap();
+    let kernel::RoomOf::InRoom { room, .. } = starting.kernel.room_of(character) else {
+        panic!("the character stands in a room");
+    };
+    let plan = starting.kernel.vessel_view(character).unwrap().plan;
+    let door = plan
+        .doors
+        .iter()
+        .find(|door| door.between.contains(&room))
+        .expect("a door of the room");
+    let next = if door.between[0] == room {
+        door.between[1].clone()
+    } else {
+        door.between[0].clone()
+    };
+    let world = StartingAccount {
+        kernel: starting.kernel,
+        account,
+    };
+    // The player moves once the first tick is over, as on the real server: the tick of the
+    // loading is closed.
+    let mut now_ms = 1;
+    while starting.time.tick_at(now_ms) == 0 {
+        now_ms *= 2;
+    }
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(now_ms)));
+    let run = start_with_clock(Box::new(world), starting.time, clock).await;
+    let same = run_move(&run, &room).await;
+    assert_eq!(same["type"], "intent.result", "{same}");
+    assert_eq!(same["outcome"], "rejected", "{same}");
+    assert_eq!(same["reason"], "presence.same_room", "{same}");
+    let moved = run_move(&run, &next).await;
+    assert_eq!(moved["type"], "intent.result", "{moved}");
+    assert_eq!(moved["outcome"], "accepted", "{moved}");
 }

@@ -86,27 +86,39 @@ class ClientVessel(unittest.TestCase):
                 self.assertIn(identifier, root)
 
 
-class ClientInterior(unittest.TestCase):
-    """The deck at the vessel screen (specs/noyau/interieur-du-vaisseau.md, section 5): the
-    identifiers of the fixed pieces, of the empty place and of DATA are in both catalogues."""
+class ClientAboard(unittest.TestCase):
+    """The aboard view (specs/noyau/bord-du-vaisseau.md, BV-T09): every label its settings can
+    show, and every refusal of a move, is translated; the room names and the refusals are the same
+    in both catalogues. No genre is named here: they come from the settings and the example."""
 
-    KINDS = ["bridge", "airlock", "corridor", "quarters", "mess"]
-
-    def test_it_t06_every_deck_identifier_is_translated_in_both_catalogues(self):
+    def test_bv_t09_every_aboard_identifier_is_translated(self):
         client = catalogue("client/locale/fr.po")
         root = catalogue("locale/fr.po")
+        settings = json.loads((ROOT / "client/data/bord.json").read_text(encoding="utf-8"))
+        plan = json.loads(
+            (ROOT / "client/examples/vessel.json").read_text(encoding="utf-8"))["plan"]
         categories = json.loads(
             (ROOT / "data/catalogue/systemes.json").read_text(encoding="utf-8"))
-        identifiers = (
-            [f"interior.piece.{kind}" for kind in self.KINDS]
-            + ["interior.place_libre", "screen.data"]
-            + ["system_category." + category["id"] for category in categories]
-        )
-        for identifier in identifiers:
+        shared = []
+        for piece in plan["pieces"]:
+            look = settings["genres"].get(piece["kind"], settings["default"])
+            label = look.get("label", settings["default"]["label"])
+            if "{module}" in label and "module" not in piece:
+                shared.append(look["label_empty"])
+            elif "{category}" in label:
+                shared.extend(
+                    label.format(category=category["id"]) for category in categories)
+            elif "{module}" not in label:
+                shared.append(label.format(kind=piece["kind"]))
+        presence = [key for key in root if key.startswith("presence.")]
+        self.assertTrue(presence, "no refusal of a move in the root catalogue")
+        for identifier in shared + presence:
             with self.subTest(identifier=identifier):
                 self.assertIn(identifier, client)
                 self.assertIn(identifier, root)
                 self.assertEqual(client[identifier], root[identifier])
+        aboard = [key for key in client if key.startswith("client.aboard.")]
+        self.assertTrue(aboard, "no text of the aboard view in the client catalogue")
 
 
 class ClientFeed(unittest.TestCase):

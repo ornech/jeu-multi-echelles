@@ -398,6 +398,47 @@ pub enum ServerMessage {
         state: RadarState,
         blips: Vec<RadarBlip>,
     },
+    /// What the character perceives of its vessel at a tick, sent without request
+    /// (specs/noyau/bord-du-vaisseau.md, section 3.1). No entity identifier.
+    #[serde(rename = "aboard")]
+    Aboard {
+        tick: u64,
+        state: AboardState,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vessel_class: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plan: Option<Box<VesselPlan>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        me: Option<Whereabouts>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        crew: Vec<CrewWhereabouts>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AboardState {
+    Aboard,
+    Ashore,
+}
+
+/// Where a person stands aboard: in a room, or walking to one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Whereabouts {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walking_to: Option<String>,
+}
+
+/// A crew member perceived aboard, by name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrewWhereabouts {
+    pub name: String,
+    #[serde(flatten)]
+    pub at: Whereabouts,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

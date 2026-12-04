@@ -85,19 +85,27 @@ pub async fn serve_with_logs(
                             break;
                         }
                         let tick = *ticks.borrow_and_update();
-                        if let Some(image) = conn.radar(tick) {
+                        // Then what the character perceives aboard
+                        // (specs/noyau/bord-du-vaisseau.md, section 3.1).
+                        let mut sent = true;
+                        for image in [conn.radar(tick), conn.aboard(tick)].into_iter().flatten() {
                             let Ok(json) = serde_json::to_string(&image) else {
+                                sent = false;
                                 break;
                             };
                             if ws.send(Message::text(json)).await.is_err() {
+                                sent = false;
                                 break;
                             }
-                            logs.write(
-                                Category::Query,
-                                Level::Debug,
-                                format_args!("{peer} Image du radar envoyée, tick {tick}"),
-                            );
                         }
+                        if !sent {
+                            break;
+                        }
+                        logs.write(
+                            Category::Query,
+                            Level::Debug,
+                            format_args!("{peer} Images du tick {tick} envoyées"),
+                        );
                         continue;
                     }
                 };
@@ -177,7 +185,7 @@ pub async fn serve_with_logs(
                             ));
                         }
                         // Never a reply: sent at the ticks above.
-                        ServerMessage::Radar { .. } => {}
+                        ServerMessage::Radar { .. } | ServerMessage::Aboard { .. } => {}
                         ServerMessage::Refusal { request, reason } => {
                             let category = if reason.starts_with("auth.") {
                                 Category::Auth

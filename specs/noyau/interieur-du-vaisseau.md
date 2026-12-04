@@ -1,6 +1,6 @@
 # Composant : l'intérieur d'un vaisseau à l'écran
 
-- Statut : révisée par Claude sur délégation de JF le 2026-11-30 (vue en trois quarts, sprites pré-rendus, sol engendré) ; à confirmer par JF
+- Statut : retirée sur ordre de JF du 2026-12-04, code supprimé ; remplacée par `specs/noyau/bord-du-vaisseau.md`
 - Date : 2026-11-30
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), hors porte G2 ; déclencheur fixé par `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md`
 - Décisions servies : `docs/decisions/2026-11-30-vue-trois-quarts-du-vaisseau.md` (TQ1 à TQ8), qui modifie VD1 de `docs/decisions/2026-11-29-vue-de-dessus.md` ; `docs/decisions/2026-11-30-plan-du-vaisseau-a-l-ecran.md` (IJ1 à IJ5) ; `docs/decisions/2026-11-29-mfd-et-installations-de-bord.md` (IB1, IB4, IB5) ; `docs/decisions/2026-11-29-mfd-de-base.md` (MB1, MB4, MB5) ; `docs/decisions/2026-11-20-interface-visualisation.md` (§2, §4)

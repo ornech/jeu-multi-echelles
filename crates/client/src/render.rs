@@ -90,7 +90,7 @@ fn entry(catalog: &Catalog, e: &Entry) -> Rendered {
 pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
     match message {
         // Drawn by the radar of the client, never written as text: nothing to render.
-        ServerMessage::Radar { .. } => Rendered {
+        ServerMessage::Radar { .. } | ServerMessage::Aboard { .. } => Rendered {
             text: String::new(),
             missing: Vec::new(),
         },

@@ -1,6 +1,6 @@
 # Composant : le bord du vaisseau dans le client, vu de dessus comme `tools/deck`
 
-- Statut : brouillon pour JF
+- Statut : validée par JF le 2026-12-04
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2) ; `docs/decisions/2026-11-29-vue-de-dessus.md` (acceptée : VD2, 2D en couches) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 : radar vu depuis la passerelle)
@@ -33,7 +33,7 @@ Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipag
 À chaque tick atteint, à côté de l'image du radar, chaque session authentifiée reçoit :
 
 ```json
-{"type": "aboard", "tick": 812, "vessel_class": "vessel_class.polo",
+{"type": "aboard", "tick": 812, "state": "aboard", "vessel_class": "vessel_class.polo",
  "plan": {"hull": [60, 18], "pieces": [...], "doors": [...]},
  "me": {"room": "bridge"},
  "crew": [{"name": "Alma", "room": "corridor"}, {"name": "Iris", "walking_to": "mess"}]}
@@ -42,7 +42,7 @@ Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipag
 - `plan` : le plan de la classe, au format de la vue `vessel` ;
 - `me` : `room` si le personnage se tient dans une pièce, `walking_to` s'il marche (`room_of`) ;
 - `crew` : chaque autre membre d'équipage à bord du même vaisseau, avec son nom et sa pièce ou sa destination (règle de perception, 3.2) ;
-- hors d'un vaisseau, le message porte `"state": "ashore"` et rien d'autre.
+- `state` : `aboard` ; hors d'un vaisseau, le message porte `"state": "ashore"` et rien d'autre que `type` et `tick`.
 
 Aucun identifiant d'entité. Schéma : `aboard`, à ajouter dans `schemas/protocol/`.
 
@@ -105,7 +105,10 @@ Le mobilier du genre de consultation du radar porte un poste (`console` dans `bo
 
 - Préfixe BV (bord du vaisseau).
 - Message poussé à chaque tick, comme le radar, plutôt qu'une vue demandée : l'équipage bouge sans que le joueur demande rien.
-- Le code du prototype est repris dans `client/` et adapté ; `tools/deck` reste la maquette de référence, inchangée.
+- Le code du prototype est repris dans `client/deck/` et adapté ; `tools/deck` reste la maquette de référence, inchangée.
+- Ordre de JF du 2026-12-04, relayé par la session voisine : la vue 2D à sprites (`client/panels/vessel_plan.gd`, `client/assets/deck/`) est supprimée et `specs/noyau/interieur-du-vaisseau.md` retirée ; la liste des vues et le mode `-- --examples` du client disparaissent ; la fiche du vaisseau ne garde que son texte.
+- Le nom de chaque membre d'équipage est écrit au-dessus de lui, droit quel que soit son cap.
+- BV-T03 tourne sur le monde de départ avec une horloge placée après le premier tick : le tick du chargement est fermé, et une soumission y est refusée (`log.write_refused`). Avec le vrai serveur, ce cas ne se présente que si le joueur bouge pendant le premier tick après le démarrage.
 
 ## 8. Questions ouvertes
 

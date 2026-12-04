@@ -1,0 +1,481 @@
+extends SubViewportContainer
+## The aboard view (specs/noyau/bord-du-vaisseau.md, 3.4): the character in its vessel, seen from
+## above as in `tools/deck`, drawn from the plan of the last `aboard` message. The character walks
+## freely in its room; that position is display only. Crossing a door into another room asks the
+## server to move there (`move_requested`); the world knows only the room. No genre, class nor room
+## is named here: all come from the message and from `client/data/bord.json`.
+
+signal move_requested(room: String)
+signal console_used
+
+const DeckPlan := preload("res://deck/deck_plan.gd")
+const DeckDrawing := preload("res://deck/deck_drawing.gd")
+const Door := preload("res://deck/door.gd")
+const Avatar := preload("res://deck/avatar.gd")
+const Layer := preload("res://deck/layer.gd")
+const Texts := preload("res://scripts/texts.gd")
+
+const SETTINGS := "res://data/bord.json"
+const PX := 96.0
+const SPEED := 2.8
+const DOOR_REACH := 1.5
+const DOOR_LEAVE := 1.9
+## Distance to the console's desk under which E opens its screens, in metres (3.5).
+const CONSOLE_REACH := 1.0
+const ZOOM_MIN := 0.3
+const ZOOM_MAX := 1.8
+const ZOOM_START := 1.0
+const AMBIENT := Color(0.44, 0.49, 0.60)
+## Distance between two crew members drawn in the same room, in metres.
+const CREW_GAP := 1.25
+const CREW_SUITS: Array[Color] = [Color("4a7f9c"), Color("8a6d4a"), Color("5f7d55"),
+		Color("7a5a7f"), Color("9c5a4a")]
+
+var texts: Texts
+## `waiting`, `aboard`, `ashore` or `ended`.
+var state := "waiting"
+var plan: DeckPlan
+## Where the character is drawn, in metres.
+var position_m := Vector2.ZERO
+## The room the character is drawn in.
+var shown_room := ""
+## The room the server last gave, empty while the character walks.
+var server_room := ""
+## The room a move was asked for and not yet reached; the room it left.
+var pending := ""
+var left_room := ""
+## The translated reason of the last refused move, shown on one line.
+var notice := ""
+## No walking while the screens of the console are open.
+var frozen := false
+var avatar: Avatar
+## Avatars of the other crew members, by name.
+var crew_avatars := {}
+var doors: Array = []
+var camera: Camera2D
+
+var _settings: Dictionary
+var _viewport: SubViewport
+var _world: Node2D
+var _plan_key := ""
+## The name drawn over each crew member, upright whatever its heading.
+var _crew_tags := {}
+var _status: Label
+var _place: Label
+var _prompt: Label
+var _light_texture: GradientTexture2D
+
+
+func _ready() -> void:
+	stretch = true
+	_settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
+	_viewport = SubViewport.new()
+	_viewport.handle_input_locally = false
+	add_child(_viewport)
+	_status = _label(Vector2(24, 20), 18)
+	_place = _label(Vector2(24, 20), 18)
+	_prompt = _label(Vector2(24, 52), 15)
+	_prompt.add_theme_color_override("font_color", Color("5fe0f0"))
+	_show_state()
+
+
+func _label(at: Vector2, size_px: int) -> Label:
+	var label := Label.new()
+	label.position = at
+	label.add_theme_font_size_override("font_size", size_px)
+	label.add_theme_color_override("font_color", Color("c8d2dd"))
+	label.add_theme_color_override("font_outline_color", Color("05080c"))
+	label.add_theme_constant_override("outline_size", 5)
+	add_child(label)
+	return label
+
+
+## Takes one `aboard` message of the server.
+func receive(message: Dictionary) -> void:
+	if message.get("state") != "aboard":
+		state = "ashore"
+		_clear_world()
+		_show_state()
+		return
+	var key := JSON.stringify([message.get("vessel_class"), message.get("plan")])
+	var first := key != _plan_key
+	if first:
+		_build(message.plan)
+		_plan_key = key
+	state = "aboard"
+	var me: Dictionary = message.get("me", {})
+	server_room = str(me.get("room", ""))
+	if first:
+		pending = ""
+		_place_in(server_room if not server_room.is_empty() else str(me.get("walking_to", "")))
+	elif not server_room.is_empty():
+		if not pending.is_empty() and server_room == pending:
+			pending = ""
+			if shown_room != server_room:
+				_ask(shown_room, server_room)
+		elif pending.is_empty() and server_room != shown_room:
+			_place_in(server_room)
+	_show_crew(message.get("crew", []))
+	_show_state()
+
+
+## The feed of the server has ended.
+func end() -> void:
+	state = "ended"
+	_show_state()
+
+
+## The result of a move asked by `move_requested`: an `intent.result` or a refusal.
+func move_result(answer: Dictionary) -> void:
+	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
+		notice = ""
+		return
+	var reason := str(answer.get("reason", "client.feed_failed"))
+	notice = texts.text(reason, answer.get("params", {}))
+	pending = ""
+	_place_in(left_room)
+	_show_state()
+
+
+## Whether the character stands close enough to the console to use it (3.5).
+func near_console() -> bool:
+	if plan == null or plan.console.is_empty():
+		return false
+	var rect: Rect2 = plan.console.rect
+	return position_m.clamp(rect.position, rect.end).distance_to(position_m) < CONSOLE_REACH
+
+
+func _process(delta: float) -> void:
+	var heading := Vector2.ZERO
+	if not frozen and has_focus_in_tree():
+		heading = _input_heading()
+	advance(delta, heading)
+
+
+func has_focus_in_tree() -> bool:
+	var focused := get_viewport().gui_get_focus_owner()
+	return focused == null or not focused is LineEdit
+
+
+## One frame: the character walks along `heading`, doors open at its approach, and crossing into
+## another room asks the server to move there.
+func advance(delta: float, heading: Vector2) -> void:
+	if plan == null:
+		return
+	var openness := _openness()
+	if heading != Vector2.ZERO:
+		var before := position_m
+		position_m = plan.step(position_m, heading * SPEED * delta, openness)
+		if position_m.is_equal_approx(before):
+			heading = Vector2.ZERO
+	for door in doors:
+		var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
+		door.advance(delta, position_m.distance_to(door.centre) < reach)
+	var here: String = plan.piece_at(position_m).get("piece", "")
+	if not here.is_empty() and here != shown_room:
+		var from := shown_room
+		shown_room = here
+		if pending.is_empty() and here != server_room:
+			_ask(here, from)
+	avatar.position = position_m * PX
+	avatar.advance(delta, heading)
+	camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
+	_show_state()
+
+
+func _ask(room: String, from: String) -> void:
+	pending = room
+	left_room = from
+	move_requested.emit(room)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if plan == null or frozen:
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_E and near_console():
+		console_used.emit()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed:
+		var factor := 0.0
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			factor = 1.1
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			factor = 1.0 / 1.1
+		if factor > 0.0:
+			camera.zoom = Vector2.ONE * clampf(camera.zoom.x * factor, ZOOM_MIN, ZOOM_MAX)
+
+
+func _input_heading() -> Vector2:
+	var heading := Vector2.ZERO
+	# Physical keys: WASD positions, which are ZQSD on a French keyboard.
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		heading.x += 1.0
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		heading.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		heading.y += 1.0
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		heading.y -= 1.0
+	return heading.normalized()
+
+
+func _openness() -> Array:
+	var found := []
+	for door in doors:
+		found.append(door.openness)
+	return found
+
+
+func _place_in(room: String) -> void:
+	if plan == null or plan.piece_named(room).is_empty():
+		return
+	position_m = plan.centre_of(room)
+	shown_room = room
+	if avatar != null:
+		avatar.position = position_m * PX
+	if camera != null:
+		camera.position = position_m * PX
+
+
+# ---------------------------------------------------------------- the crew
+
+## Each other crew member at the centre of its room, apart from the others; walking, at a door of
+## its destination.
+func _show_crew(crew: Array) -> void:
+	var seen := {}
+	var placed := {}
+	for member: Dictionary in crew:
+		var name := str(member.get("name", ""))
+		var room := str(member.get("room", ""))
+		var at := Vector2.ZERO
+		if not room.is_empty():
+			var index: int = placed.get(room, 0)
+			placed[room] = index + 1
+			at = _slot(room, index)
+		else:
+			at = _arrival(str(member.get("walking_to", "")))
+		if at == Vector2.INF:
+			continue
+		var shown: Avatar = crew_avatars.get(name)
+		if shown == null:
+			shown = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])
+			crew_avatars[name] = shown
+			var tag := Label.new()
+			tag.text = name
+			tag.size = Vector2(160, 22)
+			tag.z_index = 6
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tag.add_theme_font_size_override("font_size", 16)
+			tag.add_theme_color_override("font_outline_color", Color("05080c"))
+			tag.add_theme_constant_override("outline_size", 6)
+			_world.add_child(tag)
+			_crew_tags[name] = tag
+		shown.position = at * PX
+		_crew_tags[name].position = at * PX + Vector2(-80, -58)
+		seen[name] = true
+	for name: String in crew_avatars.keys():
+		if not seen.has(name):
+			crew_avatars[name].queue_free()
+			crew_avatars.erase(name)
+			_crew_tags[name].queue_free()
+			_crew_tags.erase(name)
+
+
+## The place of the `index`-th crew member in a room: on rings around the centre, the centre
+## itself left to the character.
+func _slot(room: String, index: int) -> Vector2:
+	var centre := plan.centre_of(room)
+	var rect: Rect2 = plan.piece_named(room).rect
+	var all_open := []
+	all_open.resize(doors.size())
+	all_open.fill(1.0)
+	var free := 0
+	for ring in range(1, 8):
+		var count := 6 * ring
+		for k in count:
+			var at := centre + Vector2.from_angle(TAU * k / count) * CREW_GAP * ring
+			if rect.has_point(at) and plan.is_free(at, all_open):
+				if free == index:
+					return at
+				free += 1
+	return centre
+
+
+func _arrival(room: String) -> Vector2:
+	for door: Dictionary in plan.doors:
+		if room in door.between:
+			var inside: Vector2 = plan.piece_named(room).rect.get_center()
+			return door.centre + (inside - door.centre).normalized() * 0.6
+	return Vector2.INF
+
+
+func _add_avatar(suit: Color) -> Avatar:
+	var found := Avatar.new()
+	found.z_index = 5
+	found.light_mask = 2
+	found.self_modulate = Color(0.84, 0.84, 0.86)
+	found.rotation = -PI * 0.5
+	found.suit = suit
+	found.accent = suit.lightened(0.25)
+	found.lamp = Color("ffb347")
+	_world.add_child(found)
+	return found
+
+
+# ---------------------------------------------------------------- the scene
+
+func _clear_world() -> void:
+	if _world != null:
+		_world.queue_free()
+		_world = null
+	plan = null
+	_plan_key = ""
+	doors.clear()
+	crew_avatars.clear()
+	_crew_tags.clear()
+	avatar = null
+	camera = null
+
+
+func _build(received: Dictionary) -> void:
+	_clear_world()
+	plan = DeckPlan.new(received, _settings)
+	_world = Node2D.new()
+	_viewport.add_child(_world)
+	_background()
+	var ambient := CanvasModulate.new()
+	ambient.color = AMBIENT
+	_world.add_child(ambient)
+	var drawing := DeckDrawing.new()
+	_world.add_child(drawing)
+	drawing.build(plan)
+	for data: Dictionary in plan.doors:
+		var door := Door.new()
+		_world.add_child(door)
+		door.setup(data)
+		doors.append(door)
+	if not plan.console.is_empty():
+		var halo := Layer.new()
+		halo.z_index = 3
+		var point: Vector2 = plan.console.point * PX
+		halo.painter = func(c: CanvasItem) -> void:
+			c.draw_arc(point, PX * 0.38, 0.0, TAU, 40, Color(0.37, 0.88, 0.94, 0.4), 2.0, true)
+			c.draw_circle(point, PX * 0.3, Color(0.37, 0.88, 0.94, 0.06))
+		_world.add_child(halo)
+	_lights()
+	avatar = _add_avatar(Color("a7b1bb"))
+	avatar.accent = Color("c8893b")
+	avatar.lamp = Color("5fe0f0")
+	var carried := _light(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
+	carried.range_item_cull_mask = 1
+	_world.remove_child(carried)
+	avatar.add_child(carried)
+	camera = Camera2D.new()
+	camera.zoom = Vector2.ONE * ZOOM_START
+	_world.add_child(camera)
+	camera.make_current()
+
+
+func _background() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = -5
+	_world.add_child(layer)
+	var stars := Layer.new()
+	stars.painter = func(c: CanvasItem) -> void:
+		var area := Vector2(3000, 2000)
+		c.draw_rect(Rect2(Vector2.ZERO, area), Color("03050a"))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for i in 600:
+			var at := Vector2(rng.randf() * area.x, rng.randf() * area.y)
+			var bright := rng.randf()
+			c.draw_circle(at, 0.5 + bright * bright * 1.5,
+					Color(0.75, 0.83, 1.0, 0.15 + bright * 0.6))
+	layer.add_child(stars)
+
+
+## One ceiling lamp per room, of the colour of its genre; a long room gets one every few metres.
+func _lights() -> void:
+	var neutral: String = _settings.get("default", {}).get("light", "#ffffff")
+	for piece: Dictionary in plan.pieces:
+		var rect: Rect2 = piece.rect
+		var colour := Color(str(piece.look.get("light", neutral)))
+		var long := maxf(rect.size.x, rect.size.y)
+		var short := minf(rect.size.x, rect.size.y)
+		var count := maxi(int(round(long / maxf(short, 4.0))), 1)
+		for i in count:
+			var share := (i + 0.5) / count
+			var at := Vector2(rect.position.x + rect.size.x * share, rect.get_center().y) \
+					if rect.size.x >= rect.size.y \
+					else Vector2(rect.get_center().x, rect.position.y + rect.size.y * share)
+			_light(at, maxf(short, long / count) * 0.85, colour, 0.95)
+
+
+func _light(at: Vector2, radius: float, colour: Color, energy: float, shadows := true) -> PointLight2D:
+	if _light_texture == null:
+		var gradient := Gradient.new()
+		gradient.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+		gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.65),
+				Color(1, 1, 1, 0.18), Color(1, 1, 1, 0)])
+		_light_texture = GradientTexture2D.new()
+		_light_texture.gradient = gradient
+		_light_texture.width = 256
+		_light_texture.height = 256
+		_light_texture.fill = GradientTexture2D.FILL_RADIAL
+		_light_texture.fill_from = Vector2(0.5, 0.5)
+		_light_texture.fill_to = Vector2(1.0, 0.5)
+	var light := PointLight2D.new()
+	light.texture = _light_texture
+	light.position = at * PX
+	light.texture_scale = radius * PX / 128.0
+	light.color = colour
+	light.energy = energy
+	light.height = 55.0
+	light.range_item_cull_mask = 3
+	light.shadow_enabled = shadows
+	light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF13
+	light.shadow_filter_smooth = 3.0
+	light.shadow_color = Color(0, 0, 0, 0.82)
+	_world.add_child(light)
+	return light
+
+
+# ---------------------------------------------------------------- texts
+
+func _show_state() -> void:
+	_status.visible = state != "aboard"
+	_place.visible = state == "aboard"
+	_prompt.visible = state == "aboard"
+	match state:
+		"waiting":
+			_status.text = texts.text("client.aboard.waiting")
+		"ashore":
+			_status.text = texts.text("client.aboard.ashore")
+		"ended":
+			_status.visible = true
+			_status.position.y = 84
+			_status.text = texts.text("client.aboard.feed_ended")
+	if state != "aboard" and state != "ended":
+		return
+	var lines := PackedStringArray([texts.text("interior.where", {"piece": room_name(shown_room)})])
+	if not notice.is_empty():
+		lines.append(notice)
+	_place.text = "\n".join(lines)
+	_prompt.position.y = 20 + _place.get_line_count() * 26
+	_prompt.text = texts.text("client.aboard.use_console") if near_console() else ""
+
+
+## The translated name of a room, from the label template of its genre in the settings.
+func room_name(room: String) -> String:
+	if plan == null:
+		return ""
+	var piece := plan.piece_named(room)
+	if piece.is_empty():
+		return ""
+	var look: Dictionary = piece.look
+	var template := str(look.get("label", _settings.get("default", {}).get("label", "")))
+	var field := template.get_slice("{", 1).get_slice("}", 0) if template.contains("{") else ""
+	if not field.is_empty() and str(piece.get(field, "")).is_empty():
+		return texts.text(str(look.get("label_empty", "")))
+	return texts.text(template.replace("{" + field + "}", str(piece.get(field, ""))))

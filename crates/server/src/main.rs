@@ -245,7 +245,6 @@ fn run(
     );
     let cert =
         rcgen::generate_simple_self_signed(["localhost".to_owned()]).map_err(|e| e.to_string())?;
-    std::fs::write(&cert_out, cert.cert.der()).map_err(|e| e.to_string())?;
     let config = protocol::server_config(
         vec![cert.cert.der().clone()],
         cert.signing_key
@@ -260,6 +259,9 @@ fn run(
         let listener = TcpListener::bind(&listen)
             .await
             .map_err(|e| e.to_string())?;
+        // Written once the address is ours: a server that cannot listen leaves the certificate
+        // of the one already running in place.
+        std::fs::write(&cert_out, cert.cert.der()).map_err(|e| e.to_string())?;
         // The world advances by itself; an error of the advance stops the server
         // (specs/noyau/avance-du-monde.md, section 3.4).
         let advance = server::advance::run(Arc::clone(&server), logs);

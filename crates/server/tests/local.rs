@@ -1,4 +1,4 @@
-//! Local play (`specs/noyau/connexion-locale.md`): CL-T03 on the server command, and the local
+//! Local play (`specs/noyau/connexion-locale.md`): CL-T03 and CL-T06 on the server command, and the local
 //! device recognized by the enrollment.
 
 use protocol::signing::encode_device_key;
@@ -17,6 +17,27 @@ fn cl_t03_the_local_mode_listens_on_the_loopback_only() {
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let text = String::from_utf8(output.stderr).unwrap();
     assert!(text.contains("server.local_not_loopback"), "{text}");
+}
+
+/// CL-T06 (CL-I4): a local server that cannot listen, its address taken by one already running,
+/// leaves the certificate of the running one in place.
+#[test]
+fn cl_t06_a_server_that_cannot_listen_keeps_the_running_certificate() {
+    let home = std::env::temp_dir().join(format!("server-local-busy-{}", std::process::id()));
+    let folder = home.join(".sillage");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("cert.der"), b"running").unwrap();
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = taken.local_addr().unwrap().to_string();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_server"))
+        .env("HOME", &home)
+        .args(["run", "--local", "--listen", &address, "--data"])
+        .arg(&root)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1), "{output:?}");
+    assert_eq!(std::fs::read(folder.join("cert.der")).unwrap(), b"running");
 }
 
 /// CL-T02, at the enrollment: the key of the public key file opens the account; another key, or

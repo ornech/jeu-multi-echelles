@@ -69,11 +69,7 @@ msgstr "Le serveur local doit tourner (server run --local). Le reste est configu
 msgid "client.connection_advanced"
 msgstr "Réglages avancés"
 
-msgid "client.connection_file"
-msgstr "Sélectionner un fichier…"
 
-msgid "client.connection_browse"
-msgstr "Parcourir"
 
 msgid "client.connection_server"
 msgstr "Adresse du serveur (hôte:port)"
@@ -570,3 +566,33 @@ msgstr "Croiseur"
 
 msgid "vessel_preset.copernic.standard"
 msgstr "Copernic standard"
+
+msgid "client.aboard.waiting"
+msgstr "Connexion au vaisseau…"
+
+msgid "client.aboard.ashore"
+msgstr "Votre personnage n'est à bord d'aucun vaisseau."
+
+msgid "client.aboard.feed_ended"
+msgstr "Le lien avec le serveur est coupé."
+
+msgid "client.aboard.use_console"
+msgstr "E : écrans du poste"
+
+msgid "client.aboard.close_screens"
+msgstr "Échap ou E : fermer"
+
+msgid "presence.not_in_room"
+msgstr "Déplacement refusé : votre personnage est déjà en chemin."
+
+msgid "presence.room_unknown"
+msgstr "Déplacement refusé : cette pièce n'existe pas à bord."
+
+msgid "presence.same_room"
+msgstr "Déplacement refusé : votre personnage est déjà dans cette pièce."
+
+msgid "presence.room_unreachable"
+msgstr "Déplacement refusé : aucune porte ne mène à cette pièce."
+
+msgid "presence.crew_only"
+msgstr "Déplacement refusé : pièce réservée à l'équipage."

@@ -1,24 +1,13 @@
 extends "res://scripts/view_panel.gd"
-## Panel of the view `vessel`: the deck of the character's vessel in three-quarter view
-## (specs/noyau/interieur-du-vaisseau.md). The bridge post opens DATA, which shows the sheet of the
-## vessel line by line. Every declared screen opens full screen: DATA shows the sheet, the others
-## show their name and a waiting mention, never an invented value (TQ6, IT-I8).
-
-const VesselPlan := preload("res://panels/vessel_plan.gd")
+## Panel of the view `vessel`: the sheet of the character's vessel, line by line, shown on the
+## screens of the bridge console (specs/noyau/bord-du-vaisseau.md, 3.5). The deck itself is drawn
+## by the aboard view.
 
 ## The genres a piece of the deck may have (schemas/views/vessel.schema.json).
 const KINDS := [
 	"bridge", "airlock", "corridor", "quarters", "mess", "module_bay", "system_room",
 ]
 
-var plan: VesselPlan
-## Whether a screen is open, and which one.
-var screen_open := false
-var screen_id := ""
-
-var _stage: Control
-var _where: Label
-var _screen: ScrollContainer
 var _sheet: Dictionary
 var _texts: Texts
 
@@ -52,75 +41,7 @@ func _is_crew_member(member: Variant) -> bool:
 func display(view: Dictionary, texts: Texts) -> void:
 	_sheet = view
 	_texts = texts
-	_build()
-	plan.setup(view.plan, view.screens, view.modules, texts)
-	_update_where()
-
-
-## Opens the screen of the post the character stands at, or closes the open one.
-func interact() -> void:
-	if screen_open:
-		_close_screen()
-		return
-	var post := plan.post_here()
-	if not post.is_empty():
-		_open_screen(post)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo \
-			and event.is_action("ui_accept"):
-		interact()
-
-
-func _build() -> void:
-	lines.visible = false
-	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_stage = Control.new()
-	_stage.clip_contents = true
-	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(_stage)
-	plan = VesselPlan.new()
-	plan.name = "Plan"
-	_stage.add_child(plan)
-	plan.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	plan.moved.connect(_on_moved)
-	_where = Label.new()
-	_where.position = Vector2(12, 10)
-	_where.z_index = 100
-	_where.add_theme_color_override("font_color", Color("c8d2dd"))
-	_where.add_theme_font_size_override("font_size", 14)
-	_stage.add_child(_where)
-
-
-func _on_moved(_piece: String) -> void:
-	_update_where()
-
-
-func _update_where() -> void:
-	_where.text = _texts.text("interior.where", {
-		"piece": plan.piece_name(plan.player_piece),
-	})
-
-
-func _open_screen(post: Dictionary) -> void:
-	screen_open = true
-	screen_id = post.screen
-	plan.visible = false
-	_where.visible = false
-	_screen = ScrollContainer.new()
-	_screen.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_stage.add_child(_screen)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_screen.add_child(box)
-	_line(box, _texts.text(post.designation))
-	if post.screen == "data":
-		_data_lines(box)
-	else:
-		_line(box, _texts.text("interior.screen_waiting"))
+	_data_lines(lines)
 
 
 func _data_lines(box: Node) -> void:
@@ -140,17 +61,6 @@ func _data_lines(box: Node) -> void:
 	_line(box, _texts.text("view.vessel.modules"))
 	for module: Dictionary in _sheet.modules:
 		_line(box, _counted(module.designation, module.count))
-
-
-func _close_screen() -> void:
-	screen_open = false
-	screen_id = ""
-	if _screen != null:
-		_stage.remove_child(_screen)
-		_screen.queue_free()
-		_screen = null
-	plan.visible = true
-	_where.visible = true
 
 
 func _line(parent: Node, text: String) -> void:

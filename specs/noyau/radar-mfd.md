@@ -1,6 +1,7 @@
 # Composant : radar MFD du client Godot, alimenté par un agent permanent
 
 - Statut : validée par JF le 2026-12-04
+- Modifiée par : `specs/noyau/bord-du-vaisseau.md` (2026-12-04 : `client follow` remplace `client radar` et écrit aussi les lignes `aboard` ; le radar s'ouvre sur l'onglet Radar des écrans de la passerelle, non plus dans une liste ; l'agent de suivi tourne dès la connexion)
 - Code : fait le 2026-12-04 ; mesure en 3.5
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3), reprise du `/goal` de JF du 2026-12-03
@@ -77,7 +78,7 @@ Mesure du 2026-12-04 (RF-T08, Godot sans affichage) : 4,9 ms pour 1 500 plots à
 - **RF-I2.** Aucun plot hors de l'échelle n'est dessiné ; au plus 20 étiquettes.
 - **RF-I3.** À l'arrivée d'une image, aucun plot affiché ne change de position.
 - **RF-I4.** Aucun texte en dur : tout passe par `client/locale/fr.po` ; aucun nom de classe dans le code ni les tests.
-- **RF-I5.** L'agent en mode suivi n'écrit sur sa sortie standard que des lignes `radar`, ou un refus local unique avant de se terminer.
+- **RF-I5.** L'agent en mode suivi n'écrit sur sa sortie standard que des lignes `radar` et `aboard` (modifié par `bord-du-vaisseau.md`), ou un refus local unique avant de se terminer.
 
 ## 5. Critères d'acceptation
 

@@ -710,3 +710,18 @@ msgstr "Croiseur"
 
 msgid "vessel_preset.copernic.standard"
 msgstr "Copernic standard"
+
+msgid "presence.not_in_room"
+msgstr "Déplacement refusé : votre personnage est déjà en chemin."
+
+msgid "presence.room_unknown"
+msgstr "Déplacement refusé : cette pièce n'existe pas à bord."
+
+msgid "presence.same_room"
+msgstr "Déplacement refusé : votre personnage est déjà dans cette pièce."
+
+msgid "presence.room_unreachable"
+msgstr "Déplacement refusé : aucune porte ne mène à cette pièce."
+
+msgid "presence.crew_only"
+msgstr "Déplacement refusé : pièce réservée à l'équipage."

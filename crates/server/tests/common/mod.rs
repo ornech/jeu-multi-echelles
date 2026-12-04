@@ -301,6 +301,11 @@ impl WorldPort for Probe {
         self.note("radar");
         self.kernel.lock().unwrap().radar(character, time_ms)
     }
+
+    fn room_of(&self, character: EntityId) -> kernel::RoomOf {
+        self.note("room_of");
+        self.kernel.lock().unwrap().room_of(character)
+    }
 }
 
 pub struct WorldRig {

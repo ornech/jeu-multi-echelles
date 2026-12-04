@@ -57,6 +57,7 @@ La fenêtre montre le titre et le bouton « Se connecter ». Les champs clé et 
 - **CL-I1.** Aucune clé privée n'est écrite par le serveur ni envoyée par le réseau.
 - **CL-I2.** Le mode local n'écoute que sur une adresse de bouclage.
 - **CL-I3.** Une clé donnée explicitement n'est jamais créée à la place de l'utilisateur.
+- **CL-I4.** Le serveur n'écrit le certificat qu'une fois son adresse d'écoute obtenue : un second serveur qui ne peut pas écouter laisse en place celui du serveur déjà lancé (défaut constaté le 2026-12-04, corrigé le même jour).
 
 ## 5. Critères d'acceptation
 
@@ -67,6 +68,7 @@ La fenêtre montre le titre et le bouton « Se connecter ». Les champs clé et 
 | CL-T03 | CL-I2 | `server run --local --listen 0.0.0.0:8443` refuse de démarrer avec `server.local_not_loopback`. | négatif |
 | CL-T04 | 3.4 | La fenêtre de connexion n'a ni champ clé ni champ certificat ; un clic sur « Se connecter » lance l'agent sans `--key` ni `--trust` et affiche la vue reçue. | exemple |
 | CL-T05 | CL-I3 | Avec `--key` explicite absent, l'agent refuse (`client.key.io`) sans rien créer. | négatif |
+| CL-T06 | CL-I4 | Un serveur local lancé sur une adresse déjà prise sort en erreur et laisse `cert.der` inchangé. | négatif |
 
 ## 6. Cas limites
 

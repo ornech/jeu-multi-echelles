@@ -11,7 +11,8 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AuthBody, Frame, Hello, RadarBlip, RadarState, ServerMessage, Signed, reason,
+    AboardState, AuthBody, CrewWhereabouts, Frame, Hello, RadarBlip, RadarState, ServerMessage,
+    Signed, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -234,6 +235,51 @@ impl Connection {
         Some(ServerMessage::Radar { tick, state, blips })
     }
 
+    /// What the character of an open session perceives of its vessel at `tick`
+    /// (specs/noyau/bord-du-vaisseau.md, sections 3.1 and 3.2): its plan, where the character
+    /// stands and where each other crew member stands, by name. `None` before the session is
+    /// open.
+    pub fn aboard(&self, tick: u64) -> Option<ServerMessage> {
+        let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
+            return None;
+        };
+        let port = world.port.lock().expect("world lock");
+        let character = port.controlled_character(&open.account)?;
+        let ashore = ServerMessage::Aboard {
+            tick,
+            state: AboardState::Ashore,
+            vessel_class: None,
+            plan: None,
+            me: None,
+            crew: Vec::new(),
+        };
+        let Some(me) = whereabouts(port.room_of(character)) else {
+            return Some(ashore);
+        };
+        let Ok(view) = port.vessel_view(character) else {
+            return Some(ashore);
+        };
+        let crew = view
+            .crew
+            .into_iter()
+            .filter(|member| member.id != character)
+            .filter_map(|member| {
+                Some(CrewWhereabouts {
+                    name: member.name,
+                    at: whereabouts(port.room_of(member.id))?,
+                })
+            })
+            .collect();
+        Some(ServerMessage::Aboard {
+            tick,
+            state: AboardState::Aboard,
+            vessel_class: Some(view.class_designation),
+            plan: Some(Box::new(crate::service::vessel_plan(view.plan))),
+            me: Some(me),
+            crew,
+        })
+    }
+
     fn on_hello(&mut self, text: &str) -> Reply {
         let fail = |reason: &str| Reply::refuse(reason, true);
         let Ok(hello) = serde_json::from_str::<Hello>(text) else {
@@ -424,4 +470,19 @@ fn parse_frame(text: &str) -> Option<Frame> {
 
 fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
     body.versions == hello.versions && body.formats == hello.formats
+}
+
+/// A room or a destination; `None` off any vessel.
+fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
+    match at {
+        kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts {
+            room: Some(room),
+            walking_to: None,
+        }),
+        kernel::RoomOf::Walking { to, .. } => Some(Whereabouts {
+            room: None,
+            walking_to: Some(to),
+        }),
+        kernel::RoomOf::NotAboard => None,
+    }
 }

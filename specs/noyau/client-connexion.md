@@ -1,7 +1,7 @@
 # Composant : connexion du client Godot au serveur par un agent de vues
 
 - Statut : validée par Claude sur délégation de JF le 2026-11-29 (choix de JF du 2026-11-29 : processus Rust local)
-- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`)
+- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`) ; `specs/noyau/bord-du-vaisseau.md` (2026-12-04 : après la connexion, la vue du bord, sans liste de vues ; les vues `position`, `logbook` et `vessel` s'ouvrent sur les écrans de la passerelle ; plus de mode `--examples` ; CX-T08 remplacé par BV-T10)
 - Date : 2026-11-29
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3 et C4), hors porte G2
 - Origine : demande de JF du 2026-11-29 ; `docs/decisions/2026-11-29-connexion-du-client-godot.md`

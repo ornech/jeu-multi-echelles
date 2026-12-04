@@ -11,21 +11,18 @@ const Texts := preload("res://scripts/texts.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const VesselPanel := preload("res://panels/vessel_panel.gd")
-const VesselPlan := preload("res://panels/vessel_plan.gd")
 const AddedPanel := preload("res://tests/added_panel.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
-const RadarFeed := preload("res://scripts/radar_feed.gd")
+const FollowFeed := preload("res://scripts/follow_feed.gd")
+const AboardView := preload("res://deck/aboard_view.gd")
 
 const TESTS := [
 	"test_default_launch", "test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
-	"test_interior_pieces",
-	"test_interior_posts", "test_generated_deck", "test_plan_variants", "test_plan_refusals",
-	"test_plan_from_view", "test_walls", "test_no_writes", "test_same_model",
-	"test_projection", "test_camera", "test_deck_sprites", "test_asset_provenance",
-	"test_first_increment",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
+	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_console",
+	"test_aboard_texts",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -67,32 +64,34 @@ func test_default_launch() -> bool:
 	main.connection_config_path = config_path
 	root.add_child(main)
 	await process_frame
-	expect(main.list.item_count == 0, "the default launch does not list examples")
 	# CL-T04: no key nor certificate to choose; the agent gets neither.
 	expect(main.connection_fields.keys() == ["server", "agent"]
-		and main.connect_button.is_visible_in_tree(),
+		and main.connect_button.is_visible_in_tree() and main.aboard == null,
 		"the default launch shows the connection form: %s" % [main.connection_fields.keys()])
 	var agent := _stub("form_position", """#!/bin/sh
-if [ "$#" = "4" ] && [ "$1" = "view" ] && [ "$2" = "position" ] && [ "$4" = "localhost:8443" ]; then
+if [ "$1" = "view" ] && [ "$2" = "position" ] && [ "$4" = "localhost:8443" ]; then
   printf '{"type":"view","request":0,"view":"position","place":1,"name":"Base"}'
+elif [ "$1" = "follow" ] && [ "$3" = "localhost:8443" ]; then
+  cat '%s'
+  sleep 5
 else
   printf '{"type":"refusal","reason":"auth.unknown_device"}'
 fi
-""")
-	main.connection_fields["server"].text = "localhost:8443"
+""" % _aboard_file(_aboard_message()))
+	main.connection_fields["server"].text = "elsewhere:1"
 	main.connection_fields["agent"].text = agent
 	main.connect_button.pressed.emit()
-	await process_frame
-	expect(main.list.item_count == Main.VIEWS.size(), "a successful connection shows the view list")
-	expect(main.host.panel != null and main.host.panel.get_script() == PositionPanel,
-		"a successful connection opens the position panel")
-	expect(_shown(main.host) == ["Vous êtes à Base."],
-		"a successful connection shows the current position")
-	expect(main.connection_background == null and main.layout.is_visible_in_tree(),
-		"a successful connection hides the connection form")
-	main.feed.server = "elsewhere:1"
-	main.list.item_selected.emit(0)
-	_expect_refused(main.host, "auth.unknown_device", "the connected view displays authentication refusals")
+	expect(main.refusal == "auth.unknown_device" and main.aboard == null
+		and main.connection_notice.text == main.texts.text("auth.unknown_device"),
+		"a refused connection stays on the form: %s" % main.refusal)
+	main.connection_fields["server"].text = "localhost:8443"
+	main.connect_button.pressed.emit()
+	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "aboard")
+	# BV-T10: after the connection, the aboard view and nothing else.
+	expect(main.aboard != null and main.aboard.state == "aboard", "the aboard view is not shown")
+	expect(main.connection_background == null, "the connection form stays")
+	expect(main.find_children("*", "ItemList", true, false).is_empty(), "a list of views is shown")
+	expect(main.screens != null and not main.screens.visible, "the screens are open at once")
 	main.free()
 	var reopened := Main.new()
 	reopened.connection_config_path = config_path
@@ -108,7 +107,7 @@ fi
 # PN-T02, and section 6: an empty logbook, no example, the same view twice. VV-T08
 # (`specs/noyau/vue-du-vaisseau.md`): the vessel sheet is shown as expected.
 func test_examples() -> bool:
-	var main := await _open_main("res://examples")
+	var host := _new_host()
 	var expected := {
 		"logbook.json": [LogbookPanel, [
 			"0. [Navigation, tick 120] Personnage d'exemple : Le vaisseau Vaisseau d'exemple a quitté la base Base d'exemple.",
@@ -116,31 +115,24 @@ func test_examples() -> bool:
 		]],
 		"logbook_empty.json": [LogbookPanel, ["Le journal est vide."]],
 		"position.json": [PositionPanel, ["Vous êtes à Halte d'exemple."]],
-		"vessel.json": [VesselPanel, ["Lieu : Passerelle"]],
-		"vessel_belt_shuttle.json": [VesselPanel, ["Lieu : Passerelle"]],
 	}
-	var names := expected.keys()
-	names.sort()
-	expect(_items(main.list) == names, "the list shows %s" % [_items(main.list)])
-	expect(main.host.panel == null and main.host.get_child_count() == 0, "the area is not empty")
-	for index in main.list.item_count:
-		var file := main.list.get_item_text(index)
+	for file: String in ["vessel.json", "vessel_belt_shuttle.json"]:
+		var sheet := _example(file)
+		expected[file] = [VesselPanel, [host.texts.text("view.vessel", {"name": sheet.name,
+				"class": host.texts.text(sheet.class_designation)})]]
+	for file: String in expected:
 		for pass_number in 2:
-			main.list.item_selected.emit(index)
-			var host: PanelHost = main.host
+			host.show_file("res://examples".path_join(file))
 			expect(host.refusal.is_empty(), "%s is refused: %s" % [file, host.refusal])
 			expect(host.get_child_count() == 1, "%s: not exactly one panel" % file)
 			expect(host.panel != null and host.panel.get_script() == expected[file][0],
 					"%s: wrong panel" % file)
-			expect(_shown(host) == expected[file][1], "%s shows %s" % [file, _shown(host)])
-	expect(main.texts.missing.is_empty(), "missing: %s" % [main.texts.missing])
-	main.free()
-	var empty := folder.get_current_dir().path_join("none")
-	DirAccess.make_dir_absolute(empty)
-	main = await _open_main(empty)
-	expect(main.list.item_count == 0 and main.host.get_child_count() == 0,
-			"without examples, something is shown")
-	main.free()
+			var shown := _shown(host)
+			if expected[file][0] == VesselPanel:
+				shown = shown.slice(0, 1)
+			expect(shown == expected[file][1], "%s shows %s" % [file, shown])
+	expect(host.texts.missing.is_empty(), "missing: %s" % [host.texts.missing])
+	host.free()
 	return true
 
 
@@ -253,9 +245,8 @@ func test_added_panel() -> bool:
 
 # PN-T05
 func test_catalogue_only() -> bool:
-	var main := Main.new()
-	main.examples = folder.get_current_dir().path_join("marked")
-	DirAccess.make_dir_absolute(main.examples)
+	var marked := folder.get_current_dir().path_join("marked")
+	DirAccess.make_dir_absolute(marked)
 	var hostile := "<b>{name}</b> [color=red]{author}{text}"
 	var position := _example("position.json")
 	position.name = hostile
@@ -263,34 +254,37 @@ func test_catalogue_only() -> bool:
 	logbook.entries[0].author.name = hostile
 	logbook.entries[0].content.claim.params.base = "{vessel}"
 	for pair: Array in [["a.json", position], ["b.json", logbook]]:
-		var file := FileAccess.open(main.examples.path_join(pair[0]), FileAccess.WRITE)
+		var file := FileAccess.open(marked.path_join(pair[0]), FileAccess.WRITE)
 		file.store_string(JSON.stringify(pair[1]))
 		file.close()
-
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("marked.cfg")
 	main.texts = Texts.new()
-	main.host.texts = main.texts
 	main.texts.translation = _marked(main.texts.translation)
 	root.add_child(main)
 	await process_frame
 	expect(main.get_window().title == OPEN_MARK + CLOSE_MARK, "the title is not from the catalogue")
+	var host: PanelHost = main.host
+	root.add_child(host)
 	var data := ["a.json", "b.json"]
 	_strings(position, data)
 	_strings(logbook, data)
 	var markers := 0
 	var seen := ""
-	for index in main.list.item_count:
-		main.list.item_selected.emit(index)
-		expect(main.host.refusal.is_empty(), "refused: %s" % main.host.refusal)
-		for line: String in _shown(main.host) + _items(main.list):
+	for file: String in ["a.json", "b.json"]:
+		host.show_file(marked.path_join(file))
+		expect(host.refusal.is_empty(), "refused: %s" % host.refusal)
+		for line: String in _shown(host):
 			seen += line + "\n"
 			markers += line.count(OPEN_MARK)
 			for piece in _pieces(line):
 				expect(data.has(piece), "text outside the catalogue: '%s'" % piece)
-	main.host.show_file(main.examples.path_join("absent.json"))
-	for line: String in _shown(main.host):
+	host.show_file(marked.path_join("absent.json"))
+	for line: String in _shown(host):
 		expect(_pieces(line).is_empty(), "a refusal outside the catalogue: " + line)
 	expect(markers > 0, "no sentence of the catalogue")
 	expect(seen.contains(hostile) and seen.contains("{vessel}"), "data is not shown as it is")
+	host.free()
 	main.free()
 	return true
 
@@ -369,30 +363,31 @@ esac
 	expect(answer.get("type") == "refusal" and answer.get("reason") == "client.feed_configure",
 			"a launch without agent answers %s" % [answer])
 	bare.configure(PackedStringArray(["--agent", view_stub]))
-	expect(bare.configured() and bare.radar_arguments() == PackedStringArray(["radar"]),
-			"a launch without key gives %s" % [bare.radar_arguments()])
+	expect(bare.configured() and bare.follow_arguments() == PackedStringArray(["follow"]),
+			"a launch without key gives %s" % [bare.follow_arguments()])
 
-	# The three views, chosen in the list, fill the area.
+	# The views open on the screens of the console, one tab each (bord-du-vaisseau.md, 3.5).
 	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("feed.cfg")
 	main.arguments = PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	expect(_items(main.list) == ["Position", "Journal de bord", "Fiche du vaisseau", "Radar"],
-			"the list shows %s" % [_items(main.list)])
-	main.list.item_selected.emit(0)
+	expect(main.aboard != null, "the connection is refused: %s" % main.refusal)
+	main.open_screens()
+	main.show_screen("position")
 	expect(main.host.refusal.is_empty() and main.host.panel != null
 			and main.host.panel.get_script() == PositionPanel, "position: %s" % [main.host.refusal])
 	expect(_shown(main.host) == ["Vous êtes à Aube."], "position shows %s" % [_shown(main.host)])
-	main.list.item_selected.emit(1)
+	main.show_screen("logbook")
 	expect(main.host.panel != null and main.host.panel.get_script() == LogbookPanel,
 			"logbook: %s" % [main.host.refusal])
 	expect(_shown(main.host) == ["Le journal est vide."], "logbook shows %s" % [_shown(main.host)])
-	main.list.item_selected.emit(2)
+	main.show_screen("vessel")
 	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
 			"vessel: %s" % [main.host.refusal])
-	expect(_shown(main.host) == [
-		"Lieu : Passerelle",
-	], "vessel shows %s" % [_shown(main.host)])
+	expect(_shown(main.host).slice(0, 1) == [main.texts.text("view.vessel", {"name": "Aube",
+			"class": main.texts.text("vessel_class.light_freighter")})],
+			"vessel shows %s" % [_shown(main.host)])
 	main.free()
 
 	# Every failure replaces the view shown, and leaves nothing of it.
@@ -437,445 +432,33 @@ func test_single_connection_crew() -> bool:
 	var view := _vessel_stub().replace('"crew":[]', '"crew":[{"id":3,"name":"Alma"}]')
 	var agent := _stub("single_crew_connection", """#!/bin/sh
 echo "$2" >> '%s'
-if [ "$2" = "/a" ]; then
+if [ "$2" = "/a" ] && [ "$4" = "position" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+elif [ "$2" = "/a" ] && [ "$4" = "vessel" ]; then
   printf '%%s\\n' '%s'
 else
   printf '{"type":"refusal","reason":"auth.unknown_device"}'
 fi
 """ % [calls, view])
 	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("crew.cfg")
 	main.arguments = PackedStringArray(["--agent", agent, "--key", "/a", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	expect(Array(_items(main.list)) == ["Position", "Journal de bord", "Fiche du vaisseau", "Radar"],
-		"one connection offers the normal view list")
-	main.list.item_selected.emit(2)
+	main.open_screens()
+	main.show_screen("vessel")
 	expect(main.host.panel != null and main.host.panel.get_script() == VesselPanel,
-		"the connection does not show its vessel")
-	var sheet: Dictionary = main.host.panel.get("_sheet")
+		"the connection does not show its vessel: %s" % main.host.refusal)
+	var sheet: Dictionary = main.host.panel.get("_sheet") if main.host.panel != null else {}
 	expect(sheet.get("name") == "Aube" and sheet.get("crew", []).size() == 1
 		and sheet.crew[0].name == "Alma", "the connection shows the current vessel and crew")
-	expect(FileAccess.get_file_as_string(calls).split("\n", false) == PackedStringArray(["/a", "/a"]),
-		"each view request uses the same active player key")
+	var keys := FileAccess.get_file_as_string(calls).split("\n", false)
+	expect(keys.size() >= 2 and Array(keys).all(func(key: String) -> bool: return key == "/a"),
+		"each request uses the same active player key: %s" % [keys])
 	main.feed.key = "/unknown"
-	main.list.item_selected.emit(2)
+	main.show_screen("vessel")
 	_expect_refused(main.host, "auth.unknown_device", "a refused connection clears the vessel")
 	main.free()
-	return true
-
-
-# IT-T01 (specs/noyau/interieur-du-vaisseau.md, section 5): on the example, the pieces of the view
-# are drawn, a system room the view does not give does not appear, and every name is translated.
-func test_interior_pieces() -> bool:
-	var host := _new_host()
-	var view := _example("vessel.json")
-	host.show_view(view)
-	expect(host.refusal.is_empty(), "the vessel view is refused: %s" % host.refusal)
-	var plan := _vessel_plan(host)
-	var drawn: Array = plan.call("pieces_geometry")
-	expect(drawn.size() == view.plan.pieces.size(), "drawn %d pieces" % drawn.size())
-	for index in mini(drawn.size(), view.plan.pieces.size()):
-		var piece: Dictionary = drawn[index]
-		var expected: Dictionary = view.plan.pieces[index]
-		expect(piece.piece == expected.piece and piece.kind == expected.kind
-				and piece.rect == expected.rect, "piece %d: %s" % [index, piece])
-	var names := []
-	for piece: Dictionary in view.plan.pieces:
-		names.append(plan.call("piece_name", piece.piece))
-	expect(names == [
-		"Soute", "Infirmerie", "Place libre", "Place libre", "Passerelle", "Coursive",
-		"Carré", "Énergie", "Propulsion", "Quartiers",
-	], "names: %s" % [names])
-	expect(not names.has("Sécurité"), "a system room the view does not give appears")
-	expect(_plan_labels(plan).is_empty(), "a name is painted on the floor: %s"
-			% [_plan_labels(plan)])
-	host.free()
-	return true
-
-
-# IT-T02 (specs/noyau/interieur-du-vaisseau.md, section 5) and IT-T16: the bridge post opens
-# DATA; a module place whose screen the view declares opens that screen, with no invented value;
-# an empty place has no post.
-func test_interior_posts() -> bool:
-	var host := _new_host()
-	var view := _example("vessel.json")
-	host.show_view(view)
-	var plan := _vessel_plan(host)
-	var posts: Array = plan.get("posts")
-	expect(_post_pieces(posts) == ["bridge", "bay_1"], "post pieces: %s" % [_post_pieces(posts)])
-	var panel: Node = host.panel
-	panel.call("interact")
-	expect(panel.get("screen_open") == true and panel.get("screen_id") == "data",
-			"the bridge post does not open DATA")
-	expect(_shown(host).front() == "Données", "DATA shows %s" % [_shown(host)])
-	panel.call("interact")
-	expect(panel.get("screen_open") == false, "DATA does not close")
-	expect(_walk_to(plan, [
-		Vector2(8.5, 9), Vector2(45, 9), Vector2(45, 7.5), Vector2(46.5, 7.5),
-		Vector2(49, 4.5),
-	]), "the character cannot reach the hold: %s" % plan.get("player"))
-	expect(plan.get("player_piece") == "bay_1", "the character is in %s" % plan.get("player_piece"))
-	panel.call("interact")
-	expect(panel.get("screen_open") == true and panel.get("screen_id") == "cargo",
-			"the hold post does not open the cargo screen")
-	expect(_shown(host) == ["Soute", "Écran en attente de contenu."],
-			"the cargo screen shows %s" % [_shown(host)])
-	host.free()
-	return true
-
-
-# IT-T10 (specs/noyau/interieur-du-vaisseau.md, section 5): on a second generated deck, the belt
-# shuttle, every room is drawn, named, reachable by its door, and the bridge post opens DATA.
-func test_generated_deck() -> bool:
-	var host := _new_host()
-	var view := _example("vessel_belt_shuttle.json")
-	host.show_view(view)
-	expect(host.refusal.is_empty(), "the belt shuttle view is refused: %s" % host.refusal)
-	var plan := _vessel_plan(host)
-	expect(plan.call("pieces_geometry").size() == 10, "drawn %d pieces"
-			% plan.call("pieces_geometry").size())
-	var names := []
-	for piece: Dictionary in view.plan.pieces:
-		names.append(plan.call("piece_name", piece.piece))
-	expect(names == [
-		"Place libre", "Passerelle", "Coursive", "Évacuation de chaleur", "Support de vie",
-		"Carré", "Navigation", "Énergie", "Propulsion", "Quartiers",
-	], "names: %s" % [names])
-	var panel: Node = host.panel
-	panel.call("interact")
-	expect(panel.get("screen_open") == true and panel.get("screen_id") == "data",
-			"the bridge post does not open DATA")
-	expect(_shown(host).any(func(line: String) -> bool:
-			return line.contains("Navette de ceinture")),
-			"DATA does not name the class: %s" % [_shown(host)])
-	panel.call("interact")
-	expect(panel.get("screen_open") == false, "DATA does not close")
-	# The visit: each room and the empty bay, through the corridor and its door.
-	expect(_walk_to(plan, [
-		Vector2(11, 9), Vector2(11, 14),
-		Vector2(11, 9), Vector2(11, 4),
-		Vector2(11, 9), Vector2(19, 9), Vector2(19, 14),
-		Vector2(19, 9), Vector2(25, 9), Vector2(25, 14),
-		Vector2(25, 9), Vector2(31, 9), Vector2(31, 14),
-		Vector2(31, 9), Vector2(19, 9), Vector2(19, 4),
-		Vector2(19, 9), Vector2(25, 9), Vector2(25, 4),
-		Vector2(25, 9), Vector2(34.5, 7.5), Vector2(37, 5),
-	]), "the character cannot visit every room: %s" % plan.get("player"))
-	expect(plan.get("player_piece") == "bay_1",
-			"the character ends in %s" % plan.get("player_piece"))
-	host.free()
-	return true
-
-
-# IT-T03: two views of the same class whose plans differ give two different drawings, each of the
-# pieces of its view (IT-I5).
-func test_plan_variants() -> bool:
-	var host := _new_host()
-	var first := _example("vessel.json")
-	var second := first.duplicate(true)
-	second.plan.pieces[6].rect = [8, 2, 6, 4]
-	host.show_view(first)
-	var drawn_first: Array = _vessel_plan(host).call("pieces_geometry")
-	host.show_view(second)
-	var drawn_second: Array = _vessel_plan(host).call("pieces_geometry")
-	expect(drawn_first.size() == drawn_second.size(), "the two drawings differ in size")
-	expect(drawn_first[6].rect != drawn_second[6].rect, "the changed piece is drawn the same")
-	expect(drawn_second[6].rect == second.plan.pieces[6].rect, "the drawn rect is not the view's")
-	host.free()
-	return true
-
-
-# IT-T04: a view without `plan`, a piece without `rect` and an unknown category are refused,
-# without anything of the previous view (section 3.3).
-func test_plan_refusals() -> bool:
-	var host := _new_host()
-	var view := _example("vessel.json")
-	var missing_plan := view.duplicate(true)
-	missing_plan.erase("plan")
-	var no_rect := view.duplicate(true)
-	no_rect.plan.pieces[0].erase("rect")
-	var unknown_category := view.duplicate(true)
-	unknown_category.plan.pieces[7].category = "zz_unknown"
-	for faulty: Dictionary in [missing_plan, no_rect, unknown_category]:
-		host.show_view(view)
-		host.show_view(faulty)
-		_expect_refused(host, "panel.error.invalid_view", str(faulty))
-	host.free()
-	return true
-
-
-# IT-T05: the panel draws from the view alone; it reads no file of data/ and holds no layout
-# of its own (IT-I4, A15).
-func test_plan_from_view() -> bool:
-	var host := _new_host()
-	host.show_view(_example("vessel.json"))
-	expect(host.refusal.is_empty() and _vessel_plan(host) != null, "the plan is not drawn")
-	for path: String in ["res://panels/vessel_panel.gd", "res://panels/vessel_plan.gd"]:
-		var source := FileAccess.get_file_as_string(path)
-		expect(not source.contains("data/"), "%s reads data/" % path)
-		expect(not source.contains("FileAccess") and not source.contains("DirAccess"),
-				"%s reads a file" % path)
-	host.free()
-	return true
-
-
-# IT-T07: the walls stop the character and it never leaves the deck.
-func test_walls() -> bool:
-	var host := _new_host()
-	var view := _example("vessel.json")
-	host.show_view(view)
-	var plan := _vessel_plan(host)
-	plan.call("walk", Vector2(-50, 0))
-	expect(plan.get("player").x >= 2.0 - 0.001,
-			"the character crosses the wall at %s" % plan.get("player"))
-	plan.call("walk", Vector2(0, -50))
-	expect(plan.get("player").y >= 6.0 - 0.001,
-			"the character crosses the wall above the bridge")
-	plan.call("walk", Vector2(0, 50))
-	expect(plan.get("player").y <= 12.0 + 0.001,
-			"the character crosses the wall below the bridge")
-	host.show_view(view)
-	plan = _vessel_plan(host)
-	plan.call("walk", Vector2(10, 0))
-	expect(plan.get("player").x > 9.0 and plan.get("player_piece") == "corridor",
-			"the bridge door is closed: %s" % plan.get("player"))
-	for direction: Vector2 in [
-		Vector2(50, 0), Vector2(-50, 0), Vector2(0, 50), Vector2(0, -50),
-		Vector2(30, 30), Vector2(-30, -30),
-	]:
-		plan.call("walk", direction)
-		var player: Vector2 = plan.get("player")
-		expect(plan.call("is_walkable", player), "the character leaves the deck at %s" % player)
-		expect(player.x >= 0.0 and player.x <= 60.0 and player.y >= 0.0 and player.y <= 18.0,
-				"the character leaves the hull at %s" % player)
-	host.free()
-	return true
-
-
-# IT-T08: walking, opening and closing a screen send no request and write no fact (IT-I2).
-func test_no_writes() -> bool:
-	var calls := folder.get_current_dir().path_join("member_calls.txt")
-	var body := "#!/bin/sh\necho \"$4\" >> '%s'\nprintf '%%s\\n' '%s'\n" % [calls, _vessel_stub()]
-	var stub := _stub("member", body)
-	var main := Main.new()
-	main.arguments = PackedStringArray(["--agent", stub, "--key", "/k", "--trust", "/t"])
-	root.add_child(main)
-	await process_frame
-	main.list.item_selected.emit(2)
-	expect(main.host.refusal.is_empty(), "vessel: %s" % main.host.refusal)
-	var before := _count_lines(calls)
-	var panel: Node = main.host.panel
-	var plan := _vessel_plan(main.host)
-	plan.call("walk", Vector2(2, 0))
-	panel.call("interact")
-	panel.call("interact")
-	await process_frame
-	expect(_count_lines(calls) == before,
-			"%d request(s) sent by walking or opening" % (_count_lines(calls) - before))
-	main.free()
-	return true
-
-
-# IT-T09: two modules of the same model occupy two places, each with its post; no quantity shows.
-func test_same_model() -> bool:
-	var host := _new_host()
-	var view := _example("vessel.json")
-	view.modules[0].count = 2
-	view.plan.pieces[2].module = "hold"
-	host.show_view(view)
-	expect(host.refusal.is_empty(), "the view is refused: %s" % host.refusal)
-	var posts: Array = _vessel_plan(host).get("posts")
-	var holds := posts.filter(func(post: Dictionary) -> bool: return post.where == "hold")
-	expect(holds.size() == 2, "%d hold post(s)" % holds.size())
-	if holds.size() == 2:
-		expect(holds[0].piece == "bay_1" and holds[1].piece == "bay_3",
-				"hold posts: %s" % [holds])
-	var plan := _vessel_plan(host)
-	expect(plan.call("piece_name", "bay_1") == "Soute"
-			and plan.call("piece_name", "bay_3") == "Soute", "the two holds are not named")
-	for label: String in _shown(host):
-		expect(not label.contains("×"), "a quantity is shown: %s" % label)
-	host.free()
-	return true
-
-
-# IT-T12 (specs/noyau/interieur-du-vaisseau.md, section 5): the projection is the one of the
-# section, and the character sprite is anchored on the projected character.
-func test_projection() -> bool:
-	var host := _new_host()
-	host.show_view(_example("vessel.json"))
-	var plan := _vessel_plan(host)
-	var p00: Vector2 = plan.call("project", Vector2(0, 0))
-	var p20: Vector2 = plan.call("project", Vector2(2, 0))
-	var p22: Vector2 = plan.call("project", Vector2(2, 2))
-	var p02: Vector2 = plan.call("project", Vector2(0, 2))
-	var width: float = p20.x - p02.x
-	var height: float = p22.y - p00.y
-	expect(width > 0.0 and is_equal_approx(width / height, 2.0),
-			"a 2 m tile is not a 2:1 diamond: %s x %s" % [width, height])
-	var character: Sprite2D = plan.get("_character")
-	var projected: Vector2 = plan.call("project", plan.get("player"))
-	var anchor: Vector2 = character.position + VesselPlan.ANCHOR_PX
-	expect(anchor.is_equal_approx(projected * VesselPlan.PX_PER_UNIT),
-			"the character anchor is %s, the projection %s"
-			% [anchor, projected * VesselPlan.PX_PER_UNIT])
-	host.free()
-	return true
-
-
-# IT-T13 (section 5): after a walk, the camera follows the character, keeps it in the visible
-# area, and the zoom stays inside its bounds.
-func test_camera() -> bool:
-	var host := _new_host()
-	host.size = Vector2(800, 600)
-	host.show_view(_example("vessel.json"))
-	await process_frame
-	var plan := _vessel_plan(host)
-	var start: Vector2 = plan.get("camera_center")
-	plan.call("walk", Vector2(3, 0))
-	var target: Vector2 = plan.call("project", plan.get("player"))
-	for i in 5:
-		plan.call("_follow", 0.5)
-	var center: Vector2 = plan.get("camera_center")
-	expect(center.distance_to(start) > 0.5, "the camera does not follow: %s" % center)
-	expect(center.distance_to(target) < 0.2, "the camera lags at %s, target %s"
-			% [center, target])
-	var screen: Vector2 = plan.size * 0.5 + (target - center) * float(plan.get("zoom"))
-	expect(Rect2(Vector2.ZERO, plan.size).has_point(screen),
-			"the character leaves the view at %s" % screen)
-	plan.call("set_zoom", 1000.0)
-	expect(plan.get("zoom") == VesselPlan.ZOOM_MAX, "zoom above its bound: %s" % plan.get("zoom"))
-	plan.call("set_zoom", 1.0)
-	expect(plan.get("zoom") == VesselPlan.ZOOM_MIN, "zoom below its bound: %s" % plan.get("zoom"))
-	host.free()
-	return true
-
-
-# IT-T11, IT-T14 (section 5): the deck is tiled to the piece edges, far walls and the hull are
-# there, door panels and posts are drawn, and no 3D model is loaded at run time (IT-I7).
-func test_deck_sprites() -> bool:
-	var host := _new_host()
-	var view := _example("vessel.json")
-	host.show_view(view)
-	var plan := _vessel_plan(host)
-	expect(plan.call("assets_ready"), "a sprite of the deck is missing")
-	expect(plan.call("floor_tiles", "bridge") == 9, "bridge tiles: %s"
-			% plan.call("floor_tiles", "bridge"))
-	expect(plan.call("floor_tiles", "corridor") == 57, "corridor tiles: %s"
-			% plan.call("floor_tiles", "corridor"))
-	expect(plan.call("sprite_count", "wall_x_2m") > 0, "no north wall")
-	expect(plan.call("sprite_count", "wall_z_2m") > 0, "no west wall")
-	expect(plan.call("sprite_count", "trim_x_2m") + plan.call("sprite_count", "trim_x_1m") > 0,
-			"no low south edge")
-	expect(plan.call("sprite_count", "hull_floor_2m") > 0, "no hull floor")
-	expect(plan.call("sprite_count", "hull_wall_z_2m") > 0, "no hull wall")
-	expect(plan.call("hull_visible"), "the hull is not drawn")
-	var doors := 0
-	for name: String in ["door_x_1m", "door_x_2m", "door_z_1m", "door_z_2m"]:
-		doors += plan.call("sprite_count", name)
-	expect(doors == view.plan.doors.size(), "%d door panels for %d doors"
-			% [doors, view.plan.doors.size()])
-	expect(plan.call("sprite_count", "console") == plan.get("posts").size(),
-			"the posts do not all carry a console")
-	var models := []
-	_scan("res://", [".glb", ".gltf"], models)
-	expect(models.is_empty(), "a 3D model is in the client: %s" % [models])
-	for path: String in ["res://panels/vessel_panel.gd", "res://panels/vessel_plan.gd"]:
-		var source := FileAccess.get_file_as_string(path)
-		expect(not source.contains("GLTF") and not source.contains("Camera3D")
-				and not source.contains("MeshInstance3D"), "%s loads a 3D scene" % path)
-	host.free()
-	return true
-
-
-# IT-T15 (section 5, IT-I10): the provenance names the author, the licence, the source and the
-# verification status, and lists every sprite.
-func test_asset_provenance() -> bool:
-	var text := FileAccess.get_file_as_string("res://assets/deck/PROVENANCE.md")
-	expect(text.contains("Quaternius"), "the provenance does not name the author")
-	expect(text.contains("CC0 1.0"), "the provenance does not name the licence")
-	expect(text.contains("https://quaternius.com/packs/ultimatemodularscifi.html"),
-			"the provenance does not name the source")
-	expect(text.contains("a-verifier"), "the provenance does not give the status")
-	var pngs := []
-	_scan("res://assets/deck", [".png"], pngs)
-	expect(pngs.size() >= 33, "%d sprite(s)" % pngs.size())
-	for path: String in pngs:
-		var base := path.get_file()
-		expect(text.contains(base), "%s is not listed in PROVENANCE.md" % base)
-	return true
-
-
-# IT-T14 (section 5): the first increment dresses the bridge and the corridor; the other rooms
-# are tiled and closed, with their post when a screen is declared.
-func test_first_increment() -> bool:
-	var host := _new_host()
-	var view := _example("vessel.json")
-	host.show_view(view)
-	var plan := _vessel_plan(host)
-	expect(plan.call("furnished") == ["bridge", "corridor"], "furnished: %s"
-			% [plan.call("furnished")])
-	var posts: Array = plan.get("posts")
-	expect(_post_pieces(posts) == ["bridge", "bay_1"], "post pieces: %s" % [_post_pieces(posts)])
-	for piece: Dictionary in view.plan.pieces:
-		expect(plan.call("floor_tiles", piece.piece) > 0,
-				"piece %s has no floor" % piece.piece)
-	expect(plan.call("sprite_count", "console") == 2, "consoles: %d"
-			% plan.call("sprite_count", "console"))
-	host.free()
-	return true
-
-
-## Every file under `path` ending with one of `suffixes`, hidden folders left out.
-func _scan(path: String, suffixes: Array, found: Array) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var name := dir.get_next()
-	while name != "":
-		if not name.begins_with("."):
-			var full := path.path_join(name)
-			if dir.current_is_dir():
-				_scan(full, suffixes, found)
-			else:
-				for suffix: String in suffixes:
-					if name.ends_with(suffix):
-						found.append(full)
-						break
-		name = dir.get_next()
-	dir.list_dir_end()
-
-
-## The plan the vessel panel holds.
-func _vessel_plan(host: PanelHost) -> Node:
-	return host.panel.get("plan")
-
-
-## The texts of the plan, in order; a hidden one does not show.
-func _plan_labels(plan: Node) -> Array:
-	var labels := plan.find_children("*", "Label", true, false)
-	return labels.filter(func(label: Label) -> bool: return label.is_visible_in_tree()) \
-			.map(func(label: Label) -> String: return label.text)
-
-
-## The pieces of the posts, in order.
-func _post_pieces(posts: Array) -> Array:
-	return posts.map(func(post: Dictionary) -> String: return post.piece)
-
-
-## Walks the character through waypoints, in metres, and says whether it arrived.
-func _walk_to(plan: Node, waypoints: Array) -> bool:
-	for target: Vector2 in waypoints:
-		var guard := 0
-		var player: Vector2 = plan.get("player")
-		while player.distance_to(target) > 0.01 and guard < 400:
-			var step: Vector2 = target - player
-			plan.call("walk", step.normalized() * minf(0.15, step.length()))
-			player = plan.get("player")
-			guard += 1
-		if player.distance_to(target) > 0.01:
-			return false
 	return true
 
 
@@ -887,13 +470,6 @@ func _vessel_stub() -> String:
 			+ '"module_places":4,"properties":[],"categories":[],"modules":[],' \
 			+ '"screens":[],"plan":{"hull":[10,4],"pieces":[{"piece":"bridge","kind":"bridge",' \
 			+ '"rect":[0,0,4,4]},{"piece":"corridor","kind":"corridor","rect":[4,1,6,2]}],"doors":[]}}'
-
-
-## The lines of a file, zero when it does not exist.
-func _count_lines(path: String) -> int:
-	if not FileAccess.file_exists(path):
-		return 0
-	return FileAccess.get_file_as_string(path).count("\n")
 
 
 ## An executable shell script, the view agent of a test.
@@ -913,19 +489,61 @@ func _script(line: String) -> String:
 	return "#!/bin/sh\ncat <<'STUB_END'\n" + line + "STUB_END\n"
 
 
+## An `aboard` message on the plan of the example vessel: the character in the room of the genre
+## that carries the console in `client/data/bord.json`, two crew members there and one in the
+## next room. No genre nor room is named: all come from the data.
+func _aboard_message() -> Dictionary:
+	var plan: Dictionary = _example("vessel.json").plan
+	var start := _console_room(plan)
+	var next := _neighbour(plan, start)
+	return {"type": "aboard", "tick": 1, "state": "aboard", "vessel_class": _class_key(),
+		"plan": plan, "me": {"room": start},
+		"crew": [{"name": "Alma", "room": start}, {"name": "Iris", "room": start},
+			{"name": "Noor", "room": next}]}
+
+
+## The room of the plan whose genre carries the console.
+func _console_room(plan: Dictionary) -> String:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	for piece: Dictionary in plan.pieces:
+		var look: Dictionary = settings.genres.get(piece.kind, {})
+		for item: Dictionary in look.get("furniture", []):
+			if item.get("console", false):
+				return piece.piece
+	return ""
+
+
+## A room joined to `room` by a door.
+func _neighbour(plan: Dictionary, room: String) -> String:
+	for door: Dictionary in plan.doors:
+		if room in door.between:
+			return door.between[1] if door.between[0] == room else door.between[0]
+	return ""
+
+
+## A file holding `message` on one line, for a stub to write.
+func _aboard_file(message: Dictionary) -> String:
+	written += 1
+	var path := folder.get_current_dir().path_join("aboard_%d.json" % written)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(message) + "\n")
+	file.close()
+	return path
+
+
+func _new_aboard() -> AboardView:
+	var view := AboardView.new()
+	view.texts = Texts.new()
+	root.add_child(view)
+	view.size = Vector2(1200, 800)
+	return view
+
+
 func _new_host() -> PanelHost:
 	var host := PanelHost.new()
 	host.texts = Texts.new()
 	root.add_child(host)
 	return host
-
-
-func _open_main(examples: String) -> Main:
-	var main := Main.new()
-	main.examples = examples
-	root.add_child(main)
-	await process_frame
-	return main
 
 
 func _example(file: String) -> Dictionary:
@@ -946,10 +564,6 @@ func _shown(host: PanelHost) -> Array:
 	var labels := host.find_children("*", "Label", true, false)
 	return labels.filter(func(label: Label) -> bool: return label.is_visible_in_tree()) \
 			.map(func(label: Label) -> String: return label.text)
-
-
-func _items(list: ItemList) -> Array:
-	return range(list.item_count).map(func(i: int) -> String: return list.get_item_text(i))
 
 
 func _expect_refused(host: PanelHost, id: String, case: String) -> void:
@@ -1077,30 +691,42 @@ func _until(done: Callable) -> void:
 func test_radar_feed() -> bool:
 	var first := JSON.stringify(_radar_message(1, [_blip(1000, 0, "A")]))
 	var second := JSON.stringify(_radar_message(2, [_blip(2000, 0, "A")]))
-	var agent := _stub("radar", "#!/bin/sh\nprintf '%s\\n'\nprintf 'zz not json\\n'\nprintf '%s\\n'\n"
-			% [first, second])
-	var radar_feed := RadarFeed.new()
-	root.add_child(radar_feed)
+	var agent := _stub("radar", """#!/bin/sh
+if [ "$3" = "view" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+  exit 0
+fi
+printf '%%s\\n' '%s'
+printf 'zz not json\\n'
+cat '%s'
+printf '%%s\\n' '%s'
+""" % [first, _aboard_file({"type": "aboard", "tick": 1, "state": "ashore"}), second])
+	var follow_feed := FollowFeed.new()
+	root.add_child(follow_feed)
 	var ticks := []
+	var aboard := []
 	var ended := [false]
-	radar_feed.image.connect(func(message: Dictionary) -> void: ticks.append(message.tick))
-	radar_feed.ended.connect(func() -> void: ended[0] = true)
-	expect(radar_feed.start(agent, PackedStringArray()), "the agent does not start")
+	follow_feed.image.connect(func(message: Dictionary) -> void: ticks.append(message.tick))
+	follow_feed.aboard.connect(func(message: Dictionary) -> void: aboard.append(message.state))
+	follow_feed.ended.connect(func() -> void: ended[0] = true)
+	expect(follow_feed.start(agent, PackedStringArray()), "the agent does not start")
 	await _until(func() -> bool: return ended[0])
 	expect(ended[0], "the end of the agent is not seen")
 	expect(ticks == [1.0, 2.0], "the images received are %s" % [ticks])
-	expect(radar_feed.skipped == 1, "skipped: %d" % radar_feed.skipped)
-	radar_feed.free()
+	expect(aboard == ["ashore"], "the aboard messages received are %s" % [aboard])
+	expect(follow_feed.skipped == 1, "skipped: %d" % follow_feed.skipped)
+	follow_feed.free()
 
 	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("radar.cfg")
 	main.arguments = PackedStringArray(["--agent", agent, "--key", "/k", "--trust", "/t"])
 	root.add_child(main)
 	await process_frame
-	expect(_items(main.list).size() == 4
-			and _items(main.list)[3] == main.texts.text("client.view.radar"),
-			"the list shows %s" % [_items(main.list)])
-	main.list.item_selected.emit(3)
-	await _until(func() -> bool: return main.host.radar != null and main.host.radar.state == "ended")
+	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "ended")
+	expect(main.aboard != null and main.aboard.state == "ended", "the feed did not end")
+	main.open_screens()
+	expect(main.tabs.get_tab_title(0) == main.texts.text("client.view.radar")
+			and main.host.radar != null, "the screens do not open on the radar")
 	expect(main.host.radar != null and main.host.radar.state == "ended", "the radar did not end")
 	expect(main.host.radar != null
 			and main.host.radar.status.text == main.texts.text("client.radar.feed_ended"),
@@ -1220,3 +846,203 @@ func test_radar_texts() -> bool:
 			var label := String(texts.translation.get_message(id))
 			expect(not source.contains('"%s"' % label), "the panel names " + label)
 	return true
+
+
+# BV-T05 (specs/noyau/bord-du-vaisseau.md, 3.4, BV-I1): on the plan of a class of the catalogue,
+# one room per piece, one door per door, a hull, and each crew member in its room.
+func test_aboard_drawing() -> bool:
+	var view := _new_aboard()
+	expect(view.state == "waiting" and view.plan == null, "something is drawn before any message")
+	var message := _aboard_message()
+	view.receive(message)
+	expect(view.state == "aboard" and view.plan != null, "the message is not taken")
+	if view.plan == null:
+		view.free()
+		return true
+	expect(view.plan.pieces.size() == message.plan.pieces.size(),
+			"%d rooms for %d pieces" % [view.plan.pieces.size(), message.plan.pieces.size()])
+	expect(view.doors.size() == message.plan.doors.size(),
+			"%d doors for %d" % [view.doors.size(), message.plan.doors.size()])
+	expect(not view.plan.hull.is_empty() and not view.plan.walls.is_empty(), "no hull or wall")
+	expect(view.shown_room == message.me.room, "the character is in %s" % view.shown_room)
+	expect(view.crew_avatars.size() == message.crew.size(), "crew drawn: %s" % [view.crew_avatars.keys()])
+	var spots := []
+	for member: Dictionary in message.crew:
+		var shown: Node2D = view.crew_avatars.get(member.name)
+		var at: Vector2 = shown.position / AboardView.PX if shown != null else Vector2.INF
+		expect(shown != null and view.plan.piece_at(at).get("piece") == member.room,
+				"%s is not drawn in its room" % member.name)
+		expect(not spots.has(at) and at.distance_to(view.position_m) > 0.5,
+				"%s is drawn over someone" % member.name)
+		spots.append(at)
+	# A crew member gone is no longer drawn; ashore, nothing is.
+	var fewer := message.duplicate(true)
+	fewer.crew.pop_back()
+	view.receive(fewer)
+	expect(view.crew_avatars.size() == fewer.crew.size(), "a crew member gone stays drawn")
+	view.receive({"type": "aboard", "tick": 2, "state": "ashore"})
+	expect(view.state == "ashore" and view.plan == null, "ashore, the deck stays drawn")
+	view.free()
+	return true
+
+
+# BV-T06 (3.4, BV-I2): crossing a door asks one move to the room reached; a refusal brings the
+# character back to the room it left, with the translated reason.
+func test_aboard_move() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var moves := []
+	view.move_requested.connect(func(room: String) -> void: moves.append(room))
+	var start: String = message.me.room
+	var next := _neighbour(message.plan, start)
+	_cross(view, start, next)
+	expect(moves == [next], "moves asked: %s" % [moves])
+	expect(view.shown_room == next and view.pending == next, "the character is in %s" % view.shown_room)
+	view.move_result({"type": "intent.result", "request": 1, "outcome": "rejected",
+			"reason": "presence.crew_only"})
+	expect(view.shown_room == start and view.pending.is_empty(), "a refusal leaves it in %s" % view.shown_room)
+	expect(view.notice == view.texts.text("presence.crew_only"), "the reason shown: %s" % view.notice)
+	# Accepted: the character stays where it walked, until the server says it arrived.
+	moves.clear()
+	_cross(view, start, next)
+	view.move_result({"type": "intent.result", "request": 2, "outcome": "accepted"})
+	var walking := message.duplicate(true)
+	walking.tick = 2
+	walking.me = {"walking_to": next}
+	view.receive(walking)
+	var arrived := message.duplicate(true)
+	arrived.tick = 3
+	arrived.me = {"room": next}
+	view.receive(arrived)
+	expect(moves == [next] and view.shown_room == next and view.pending.is_empty(),
+			"after the arrival: moves %s, room %s" % [moves, view.shown_room])
+	# The server puts the character elsewhere: it is drawn there.
+	view.receive(message)
+	expect(view.shown_room == start and moves == [next], "the server's room is not followed")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# BV-T07 (3.4): the character never crosses a wall nor a blocking piece of furniture.
+func test_aboard_walls() -> bool:
+	var view := _new_aboard()
+	view.receive(_aboard_message())
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var heading := Vector2.RIGHT
+	var checked := 0
+	for frame in 3000:
+		if frame % 20 == 0:
+			heading = Vector2.from_angle(rng.randf() * TAU)
+		view.advance(1.0 / 30.0, heading)
+		var openness := []
+		for door in view.doors:
+			openness.append(door.openness)
+		if not view.plan.is_free(view.position_m, openness):
+			expect(false, "the character stands in a wall or furniture at %s" % view.position_m)
+			break
+		checked += 1
+	expect(checked == 3000, "only %d steps checked" % checked)
+	# Straight at a wall: it stops before it.
+	var room: Dictionary = view.plan.piece_named(view.shown_room)
+	view.position_m = view.plan.centre_of(view.shown_room)
+	for frame in 300:
+		view.advance(1.0 / 30.0, Vector2.UP)
+	expect((room.rect as Rect2).has_point(view.position_m), "the character went through a wall")
+	view.free()
+	return true
+
+
+# BV-T08 (3.5): near the console, E opens the screens with the tabs Radar, Fiche, Journal,
+# Position; E or Escape closes them; far from the console, E opens nothing.
+func test_aboard_console() -> bool:
+	var agent := _stub("console", """#!/bin/sh
+if [ "$1" = "view" ]; then
+  printf '{"type":"view","request":0,"view":"position","place":2,"name":"Aube"}'
+  exit 0
+fi
+cat '%s'
+sleep 5
+""" % _aboard_file(_aboard_message()))
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("console.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await _until(func() -> bool: return main.aboard != null and main.aboard.state == "aboard")
+	var view: AboardView = main.aboard
+	expect(view != null and view.plan != null and not view.plan.console.is_empty(), "no console")
+	if view == null or view.plan == null or view.plan.console.is_empty():
+		main.free()
+		return true
+	var press := InputEventKey.new()
+	press.pressed = true
+	press.physical_keycode = KEY_E
+	var far := view.plan.centre_of(_neighbour(_aboard_message().plan, view.shown_room))
+	view.position_m = far
+	view._unhandled_input(press)
+	expect(not main.screens.visible, "E far from the console opens the screens")
+	view.position_m = view.plan.console.point
+	expect(view.near_console(), "the place of the console is not near it")
+	view._unhandled_input(press)
+	expect(main.screens.visible and view.frozen, "E near the console does not open the screens")
+	var titles := range(main.tabs.tab_count).map(func(i: int) -> String: return main.tabs.get_tab_title(i))
+	expect(titles == ["Radar", "Fiche du vaisseau", "Journal de bord", "Position"],
+			"the tabs are %s" % [titles])
+	main._unhandled_input(press)
+	expect(not main.screens.visible and not view.frozen, "E does not close the screens")
+	view._unhandled_input(press)
+	var escape := InputEventKey.new()
+	escape.pressed = true
+	escape.keycode = KEY_ESCAPE
+	main._unhandled_input(escape)
+	expect(not main.screens.visible, "Escape does not close the screens")
+	main.free()
+	return true
+
+
+# BV-T09 (BV-I3, A12): the scripts of the aboard view name no genre of the settings nor class of
+# the catalogue; every text they show is in the catalogue.
+func test_aboard_texts() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	var names: Array = settings.genres.keys()
+	var classes := DirAccess.get_files_at(ProjectSettings.globalize_path("res://../data/catalogue/vaisseaux"))
+	for file: String in classes:
+		names.append(file.get_basename())
+	expect(names.size() > settings.genres.size(), "no class read from the catalogue")
+	var scripts := Array(DirAccess.get_files_at("res://deck")).filter(
+			func(file: String) -> bool: return file.ends_with(".gd")).map(
+			func(file: String) -> String: return "res://deck/" + file)
+	scripts.append("res://scripts/main.gd")
+	for path: String in scripts:
+		var source := FileAccess.get_file_as_string(path)
+		for name: String in names:
+			expect(not source.contains('"%s"' % name), "%s names %s" % [path, name])
+	var view := _new_aboard()
+	for key: String in ["client.aboard.waiting", "client.aboard.ashore", "client.aboard.feed_ended",
+			"client.aboard.use_console", "client.aboard.close_screens", "presence.not_in_room",
+			"presence.room_unknown", "presence.same_room", "presence.room_unreachable",
+			"presence.crew_only"]:
+		view.texts.text(key)
+	view.receive(_aboard_message())
+	for piece: Dictionary in view.plan.pieces:
+		view.room_name(piece.piece)
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+## Walks the character of `view` from the centre of `from` through the door into `to`.
+func _cross(view: AboardView, from: String, to: String) -> void:
+	view.position_m = view.plan.centre_of(from)
+	var door: Dictionary = view.plan.door_between(from, to)
+	var beyond: Vector2 = door.centre + ((view.plan.piece_named(to).rect as Rect2).get_center()
+			- door.centre).normalized() * 1.0
+	var target: Vector2 = door.centre
+	for frame in 600:
+		if view.position_m.distance_to(door.centre) < 0.3:
+			target = beyond
+		if view.position_m.distance_to(beyond) < 0.2:
+			break
+		view.advance(1.0 / 30.0, (target - view.position_m).normalized())

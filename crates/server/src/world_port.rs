@@ -6,7 +6,7 @@
 
 use kernel::{
     EntityId, Intent, IntentRejection, IntentStatus, Kernel, LogbookView, PositionView,
-    QueryRefusal, RadarImage, VesselView,
+    QueryRefusal, RadarImage, RoomOf, VesselView,
 };
 
 /// What the log says about an intent identifier (specs/noyau/intention-statut.md).
@@ -42,6 +42,11 @@ pub trait WorldPort: Send {
     /// without radar shows none.
     fn radar(&self, _character: EntityId, _time_ms: i64) -> RadarImage {
         RadarImage::Unavailable
+    }
+    /// Where a character stands aboard (`specs/noyau/presence-a-bord.md`). A world without
+    /// presence has nobody aboard.
+    fn room_of(&self, _character: EntityId) -> RoomOf {
+        RoomOf::NotAboard
     }
 }
 
@@ -132,5 +137,9 @@ impl WorldPort for Kernel {
 
     fn radar(&self, character: EntityId, time_ms: i64) -> RadarImage {
         Kernel::radar(self, character, time_ms)
+    }
+
+    fn room_of(&self, character: EntityId) -> RoomOf {
+        Kernel::room_of(self, character)
     }
 }

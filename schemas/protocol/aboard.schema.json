@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/aboard.schema.json",
+  "title": "aboard v1",
+  "description": "Server to client, without request: what the character perceives of its vessel at a tick (specs/noyau/bord-du-vaisseau.md, section 3.1). Ashore, nothing but the state. No entity identifier, no text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "tick", "state"],
+  "properties": {
+    "type": {"const": "aboard"},
+    "tick": {"type": "integer", "minimum": 0},
+    "state": {"enum": ["aboard", "ashore"]},
+    "vessel_class": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Label key of the class of the vessel."
+    },
+    "plan": {
+      "type": "object",
+      "description": "The deck plan of the class, in the form of $defs/plan of schemas/views/vessel.schema.json (checked against it by BV-T01)."
+    },
+    "me": {"$ref": "#/$defs/whereabouts"},
+    "crew": {
+      "type": "array",
+      "items": {
+        "allOf": [{"$ref": "#/$defs/whereabouts"}],
+        "required": ["name"],
+        "properties": {"name": {"type": "string", "minLength": 1}},
+        "unevaluatedProperties": false
+      }
+    }
+  },
+  "if": {"properties": {"state": {"const": "ashore"}}},
+  "then": {"maxProperties": 3},
+  "else": {"required": ["vessel_class", "plan", "me"]},
+  "$defs": {
+    "whereabouts": {
+      "type": "object",
+      "description": "In a room, or walking to one: exactly one of the two.",
+      "properties": {
+        "room": {"type": "string", "minLength": 1},
+        "walking_to": {"type": "string", "minLength": 1}
+      },
+      "oneOf": [{"required": ["room"]}, {"required": ["walking_to"]}]
+    }
+  }
+}

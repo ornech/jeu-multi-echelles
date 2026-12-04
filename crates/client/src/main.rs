@@ -103,9 +103,17 @@ enum Command {
         #[arg(long)]
         logbook: Option<u64>,
     },
-    /// Writes each radar image the server sends as one JSON line, until the session ends (the
-    /// Godot client's radar agent).
-    Radar(#[command(flatten)] Link),
+    /// Writes each message the server sends at each tick, `radar` and `aboard`, as one JSON
+    /// line, until the session ends (the Godot client's following agent).
+    Follow(#[command(flatten)] Link),
+    /// Asks the character to walk to a room of its vessel and writes the result as one JSON line.
+    Move {
+        #[command(flatten)]
+        link: Link,
+        /// The room to walk to, as the plan names it.
+        #[arg(long)]
+        room: String,
+    },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
         /// View name: position, logbook or vessel.
@@ -255,15 +263,33 @@ async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -
     }
 }
 
-/// The radar agent (`specs/noyau/radar-mfd.md`, section 3.1): one line per image, each flushed
-/// at once, until the server ends the session.
-async fn radar_agent(key: &KeyChoice, link: &Link) -> ExitCode {
+/// The move agent (`specs/noyau/bord-du-vaisseau.md`, section 3.3): the result of the intent as
+/// one line.
+async fn move_agent(key: &KeyChoice, link: &Link, room: &str) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.move_to(room).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+/// The following agent (`specs/noyau/radar-mfd.md`, section 3.1, and
+/// `specs/noyau/bord-du-vaisseau.md`, section 3.3): one line per message sent at each tick, each
+/// flushed at once, until the server ends the session.
+async fn follow_agent(key: &KeyChoice, link: &Link) -> ExitCode {
     let mut session = match agent_session(key, link).await {
         Ok(session) => session,
         Err(code) => return code,
     };
     loop {
-        match session.next_radar().await {
+        match session.next_pushed().await {
             Ok(Some(image)) => {
                 if line(&image) != ExitCode::SUCCESS {
                     return ExitCode::FAILURE;
@@ -365,6 +391,7 @@ async fn main() -> ExitCode {
             link,
             logbook,
         } => agent(&key, &link, &view, logbook).await,
-        Command::Radar(link) => radar_agent(&key, &link).await,
+        Command::Follow(link) => follow_agent(&key, &link).await,
+        Command::Move { link, room } => move_agent(&key, &link, &room).await,
     }
 }

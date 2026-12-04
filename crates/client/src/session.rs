@@ -51,6 +51,9 @@ pub struct Session {
     request: u64,
     /// The last radar image the server sent without request (specs/noyau/radar-de-bord.md).
     radar: Option<ServerMessage>,
+    /// The last `aboard` message the server sent without request
+    /// (specs/noyau/bord-du-vaisseau.md, section 3.1).
+    aboard: Option<ServerMessage>,
 }
 
 fn connection<E: fmt::Display>(e: E) -> ClientError {
@@ -82,6 +85,7 @@ impl Session {
             counter: 0,
             request: 0,
             radar: None,
+            aboard: None,
         };
         let versions = vec![1];
         let formats = vec!["json".to_owned()];
@@ -137,6 +141,10 @@ impl Session {
                             self.radar = Some(message);
                             continue;
                         }
+                        ServerMessage::Aboard { .. } => {
+                            self.aboard = Some(message);
+                            continue;
+                        }
                         // Before the session is open, a refusal is the end of the attempt.
                         ServerMessage::Refusal {
                             request: None,
@@ -175,8 +183,23 @@ impl Session {
     /// the next one the server sends. `None` once the server has closed the session; any other
     /// message is unexpected, since no request is pending.
     pub async fn next_radar(&mut self) -> Result<Option<ServerMessage>, ClientError> {
+        loop {
+            match self.next_pushed().await? {
+                Some(ServerMessage::Aboard { .. }) => continue,
+                other => return Ok(other),
+            }
+        }
+    }
+
+    /// The next message the server sends without request, `radar` or `aboard`
+    /// (specs/noyau/bord-du-vaisseau.md, section 3.3): those kept aside first, the radar before.
+    /// `None` once the server has closed the session; any other message is unexpected.
+    pub async fn next_pushed(&mut self) -> Result<Option<ServerMessage>, ClientError> {
         if let Some(image) = self.radar.take() {
             return Ok(Some(image));
+        }
+        if let Some(aboard) = self.aboard.take() {
+            return Ok(Some(aboard));
         }
         loop {
             match self.socket.next().await {
@@ -184,7 +207,9 @@ impl Session {
                     let message: ServerMessage =
                         serde_json::from_str(t.as_str()).map_err(|_| ClientError::Unexpected)?;
                     return match message {
-                        ServerMessage::Radar { .. } => Ok(Some(message)),
+                        ServerMessage::Radar { .. } | ServerMessage::Aboard { .. } => {
+                            Ok(Some(message))
+                        }
                         _ => Err(ClientError::Unexpected),
                     };
                 }
@@ -226,6 +251,22 @@ impl Session {
         let request = self.next_request();
         self.call(Signed::Query(QueryBody::Vessel { request }))
             .await
+    }
+
+    /// Asks the character to walk to `room` of its vessel (`character.room.move` v1,
+    /// specs/noyau/presence-a-bord.md).
+    pub async fn move_to(&mut self, room: &str) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "character.room.move".into(),
+                type_version: 1,
+                payload: json!({"room": room}),
+            },
+        }))
+        .await
     }
 
     /// Asks to add a claim (`logbook.entry.add` v1). Without `id`, a fresh random one.

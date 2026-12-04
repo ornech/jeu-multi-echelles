@@ -1,0 +1,263 @@
+extends RefCounted
+## The deck of the vessel, built from the plan of an `aboard` message and the display settings of
+## `client/data/bord.json` (specs/noyau/bord-du-vaisseau.md, 3.4): rooms, doors, walls, hull,
+## furniture and the console. Taken from `ship.gd` of the `tools/deck` mock-up, whose plan was
+## written by hand. No genre, class nor room is named here: all come from the plan and settings.
+
+const WALL := 0.24
+const RADIUS := 0.26
+const DOOR_PASSABLE := 0.6
+## Margin of the hull around the rooms, in metres.
+const HULL_MARGIN := 0.55
+## Distance from the console's edge to the place where the character uses it, in metres.
+const CONSOLE_STEP := 0.55
+
+## `{piece, kind, rect, look}`, `look` being the settings of its genre.
+var pieces: Array = []
+## `{between, axis, line, lo, hi, centre}`: `axis` v, the door stands in the vertical wall
+## x = line and spans y from lo to hi; h, the other way round.
+var doors: Array = []
+var walls: Array[Rect2] = []
+## Outlines of the hull, in metres.
+var hull: Array[PackedVector2Array] = []
+## `{kind, rect, solid, variant, piece}`.
+var props: Array = []
+## The console, if a genre of the plan carries one: `{rect, point, piece}`.
+var console := {}
+var settings: Dictionary
+
+
+func _init(plan: Dictionary, display: Dictionary) -> void:
+	settings = display
+	for piece: Dictionary in plan.get("pieces", []):
+		var kind := str(piece.get("kind", ""))
+		var genres: Dictionary = display.get("genres", {})
+		var look: Dictionary = genres.get(kind, display.get("default", {}))
+		pieces.append({"piece": str(piece.piece), "kind": kind, "rect": _rect(piece.rect),
+				"look": look, "category": piece.get("category", ""), "module": piece.get("module", "")})
+	for door: Dictionary in plan.get("doors", []):
+		var found := _door(door)
+		if not found.is_empty():
+			doors.append(found)
+	_build_walls()
+	_build_hull()
+	for piece: Dictionary in pieces:
+		_furnish(piece)
+
+
+## The room under `point`, or an empty dictionary.
+func piece_at(point: Vector2) -> Dictionary:
+	for piece: Dictionary in pieces:
+		if (piece.rect as Rect2).has_point(point):
+			return piece
+	return {}
+
+
+func piece_named(name: String) -> Dictionary:
+	for piece: Dictionary in pieces:
+		if piece.piece == name:
+			return piece
+	return {}
+
+
+func door_rect(index: int) -> Rect2:
+	var door: Dictionary = doors[index]
+	var length: float = door.hi - door.lo
+	if door.axis == "v":
+		return Rect2(door.line - WALL * 0.5, door.lo, WALL, length)
+	return Rect2(door.lo, door.line - WALL * 0.5, length, WALL)
+
+
+## The first door between the two rooms, or an empty dictionary.
+func door_between(a: String, b: String) -> Dictionary:
+	for door: Dictionary in doors:
+		if a in door.between and b in door.between:
+			return door
+	return {}
+
+
+## Whether the character may stand at `point`; `openness` gives each door from 0 to 1.
+func is_free(point: Vector2, openness: Array) -> bool:
+	if piece_at(point).is_empty():
+		return false
+	for wall in walls:
+		if _touches(wall, point):
+			return false
+	for prop: Dictionary in props:
+		if prop.solid and _touches(prop.rect, point):
+			return false
+	for i in doors.size():
+		if openness[i] < DOOR_PASSABLE and _touches(door_rect(i), point):
+			return false
+	return true
+
+
+## One step, axis by axis, so the character slides along what it hits.
+func step(from: Vector2, delta: Vector2, openness: Array) -> Vector2:
+	var at := from
+	if is_free(at + Vector2(delta.x, 0.0), openness):
+		at.x += delta.x
+	if is_free(at + Vector2(0.0, delta.y), openness):
+		at.y += delta.y
+	return at
+
+
+## A free point near the centre of a room, for a character placed there.
+func centre_of(name: String) -> Vector2:
+	var piece := piece_named(name)
+	if piece.is_empty():
+		return Vector2.ZERO
+	var rect: Rect2 = piece.rect
+	var all_open := []
+	all_open.resize(doors.size())
+	all_open.fill(1.0)
+	var centre := rect.get_center()
+	for ring in 12:
+		for k in 8:
+			var at := centre + Vector2.from_angle(TAU * k / 8.0) * 0.4 * ring
+			if rect.has_point(at) and is_free(at, all_open):
+				return at
+	return centre
+
+
+func _rect(values: Array) -> Rect2:
+	return Rect2(float(values[0]), float(values[1]), float(values[2]), float(values[3]))
+
+
+## A door of the plan as a wall opening, from the two rooms it joins: the shared edge gives its
+## axis, so a square door rectangle is read without doubt.
+func _door(door: Dictionary) -> Dictionary:
+	var between: Array = door.get("between", [])
+	if between.size() != 2:
+		return {}
+	var a := piece_named(str(between[0]))
+	var b := piece_named(str(between[1]))
+	if a.is_empty() or b.is_empty():
+		return {}
+	var ra: Rect2 = a.rect
+	var rb: Rect2 = b.rect
+	var r := _rect(door.rect)
+	var found := {"between": [str(between[0]), str(between[1])]}
+	if is_equal_approx(ra.end.x, rb.position.x) or is_equal_approx(rb.end.x, ra.position.x):
+		var line := ra.end.x if is_equal_approx(ra.end.x, rb.position.x) else rb.end.x
+		found.merge({"axis": "v", "line": line, "lo": r.position.y, "hi": r.end.y})
+	else:
+		var line := ra.end.y if is_equal_approx(ra.end.y, rb.position.y) else rb.end.y
+		found.merge({"axis": "h", "line": line, "lo": r.position.x, "hi": r.end.x})
+	var mid: float = (found.lo + found.hi) * 0.5
+	found["centre"] = Vector2(found.line, mid) if found.axis == "v" else Vector2(mid, found.line)
+	return found
+
+
+## Walls are the union of the room edges, minus the doorways.
+func _build_walls() -> void:
+	var lines := {}
+	for piece: Dictionary in pieces:
+		var r: Rect2 = piece.rect
+		_add_edge(lines, "v", r.position.x, r.position.y, r.end.y)
+		_add_edge(lines, "v", r.end.x, r.position.y, r.end.y)
+		_add_edge(lines, "h", r.position.y, r.position.x, r.end.x)
+		_add_edge(lines, "h", r.end.y, r.position.x, r.end.x)
+	for key: String in lines:
+		var entry: Dictionary = lines[key]
+		var spans: Array = entry.spans
+		spans.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.x < b.x)
+		var merged: Array = []
+		for span: Vector2 in spans:
+			if not merged.is_empty() and span.x <= merged[-1].y + 0.001:
+				merged[-1] = Vector2(merged[-1].x, maxf(merged[-1].y, span.y))
+			else:
+				merged.append(span)
+		for door: Dictionary in doors:
+			if door.axis != entry.axis or not is_equal_approx(door.line, entry.line):
+				continue
+			var cut: Array = []
+			for span: Vector2 in merged:
+				if door.hi <= span.x or door.lo >= span.y:
+					cut.append(span)
+					continue
+				if door.lo > span.x:
+					cut.append(Vector2(span.x, door.lo))
+				if door.hi < span.y:
+					cut.append(Vector2(door.hi, span.y))
+			merged = cut
+		for span: Vector2 in merged:
+			var from := span.x - WALL * 0.5
+			var length := span.y - span.x + WALL
+			if entry.axis == "v":
+				walls.append(Rect2(entry.line - WALL * 0.5, from, WALL, length))
+			else:
+				walls.append(Rect2(from, entry.line - WALL * 0.5, length, WALL))
+
+
+func _add_edge(lines: Dictionary, axis: String, line: float, lo: float, hi: float) -> void:
+	var key := "%s%.3f" % [axis, line]
+	if not lines.has(key):
+		lines[key] = {"axis": axis, "line": line, "spans": []}
+	lines[key].spans.append(Vector2(lo, hi))
+
+
+## The hull: the union of the rooms, each grown by a fixed margin; holes are dropped.
+func _build_hull() -> void:
+	for piece: Dictionary in pieces:
+		var r: Rect2 = (piece.rect as Rect2).grow(HULL_MARGIN)
+		var shape := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
+				Vector2(r.position.x, r.end.y)])
+		var kept: Array[PackedVector2Array] = []
+		for other in hull:
+			if Geometry2D.intersect_polygons(shape, other).is_empty():
+				kept.append(other)
+				continue
+			var largest := PackedVector2Array()
+			for part: PackedVector2Array in Geometry2D.merge_polygons(shape, other):
+				if _area(part) > _area(largest):
+					largest = part
+			shape = largest
+		kept.append(shape)
+		hull = kept
+
+
+func _area(polygon: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i in polygon.size():
+		sum += polygon[i].cross(polygon[(i + 1) % polygon.size()])
+	return absf(sum) * 0.5
+
+
+## Places the furniture of the room's genre; the console is the item marked `console`.
+func _furnish(piece: Dictionary) -> void:
+	var room: Rect2 = piece.rect
+	var inner := room.grow(-WALL * 0.5)
+	for item: Dictionary in piece.look.get("furniture", []):
+		var size := Vector2(float(item.size[0]), float(item.size[1]))
+		if size.x <= 0.0:
+			size.x += inner.size.x
+		if size.y <= 0.0:
+			size.y += inner.size.y
+		size = size.clamp(Vector2(0.1, 0.1), inner.size)
+		var at := Vector2(float(item.at[0]), float(item.at[1]))
+		var rect := Rect2(inner.position + (inner.size - size) * at, size)
+		if _blocks_a_door(rect):
+			continue
+		props.append({"kind": str(item.prop), "rect": rect, "solid": bool(item.get("solid", true)),
+				"variant": int(item.get("variant", 0)), "piece": piece.piece})
+		if item.get("console", false) and console.is_empty():
+			var towards := (room.get_center() - rect.get_center()).normalized()
+			var half := rect.size * 0.5
+			var reach := minf(half.x / maxf(absf(towards.x), 0.001),
+					half.y / maxf(absf(towards.y), 0.001))
+			console = {"rect": rect, "piece": piece.piece,
+					"point": rect.get_center() + towards * (reach + CONSOLE_STEP)}
+
+
+## Furniture never stands in front of a door.
+func _blocks_a_door(rect: Rect2) -> bool:
+	for i in doors.size():
+		if rect.intersects(door_rect(i).grow(0.7)):
+			return true
+	return false
+
+
+func _touches(rect: Rect2, point: Vector2) -> bool:
+	var nearest := point.clamp(rect.position, rect.end)
+	return nearest.distance_to(point) < RADIUS

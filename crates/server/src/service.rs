@@ -201,30 +201,7 @@ pub(crate) fn handle(
                             r#where: screen.place,
                         })
                         .collect(),
-                    plan: Box::new(VesselPlan {
-                        hull: view.plan.hull,
-                        pieces: view
-                            .plan
-                            .pieces
-                            .into_iter()
-                            .map(|piece| VesselPiece {
-                                piece: piece.piece,
-                                kind: piece.kind,
-                                rect: piece.rect,
-                                module: piece.module,
-                                category: piece.category,
-                            })
-                            .collect(),
-                        doors: view
-                            .plan
-                            .doors
-                            .into_iter()
-                            .map(|door| VesselDoor {
-                                between: door.between,
-                                rect: door.rect,
-                            })
-                            .collect(),
-                    }),
+                    plan: Box::new(vessel_plan(view.plan)),
                 },
             },
             Err(e) => refusal(*request, e.reason()),
@@ -405,5 +382,31 @@ fn vessel_module(m: kernel::VesselModuleView) -> VesselModule {
         module: m.module,
         designation: m.designation,
         count: m.count,
+    }
+}
+
+/// The deck plan of a vessel view, as the protocol carries it.
+pub(crate) fn vessel_plan(plan: kernel::VesselPlanView) -> VesselPlan {
+    VesselPlan {
+        hull: plan.hull,
+        pieces: plan
+            .pieces
+            .into_iter()
+            .map(|piece| VesselPiece {
+                piece: piece.piece,
+                kind: piece.kind,
+                rect: piece.rect,
+                module: piece.module,
+                category: piece.category,
+            })
+            .collect(),
+        doors: plan
+            .doors
+            .into_iter()
+            .map(|door| VesselDoor {
+                between: door.between,
+                rect: door.rect,
+            })
+            .collect(),
     }
 }
