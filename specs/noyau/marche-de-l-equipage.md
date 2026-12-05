@@ -82,7 +82,7 @@ Le client envoie `crew.order.give` v1. Un refus est traduit sur une ligne. L'acc
 
 ### 3.8 Bulles
 
-Chaque parole de `speech` s'affiche dans une bulle de bande dessinée au-dessus de son locuteur : cadre clair aux coins arrondis, texte sombre, pointe dirigée vers le locuteur, largeur bornée (le texte passe à la ligne). La bulle suit le locuteur qui marche ; une nouvelle parole du même locuteur remplace la précédente. Durée : max(2,8 s, 0,055 s par caractère), comme dans le prototype. `nod` est un geste sans bulle. Toutes ces valeurs (durée, largeur, couleurs) sont dans `client/data/bord.json`, section `bubble`.
+Chaque parole de `speech` s'affiche dans une bulle de bande dessinée au-dessus de son locuteur : cadre clair aux coins arrondis, texte sombre, pointe dirigée vers le locuteur, largeur bornée (le texte passe à la ligne). La bulle suit le locuteur qui marche ; une nouvelle parole du même locuteur remplace la précédente. Durée : max(2,8 s, 0,055 s par caractère), comme dans le prototype. Toutes ces valeurs (durée, largeur, couleurs) sont dans `client/data/bord.json`, section `bubble`.
 
 ### 3.9 Agent
 

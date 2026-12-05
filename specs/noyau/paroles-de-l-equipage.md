@@ -38,7 +38,6 @@ Hors périmètre :
 | --- | --- | --- |
 | `greet_commander` | premier contact du jour avec le commandant | aucun |
 | `greet_peer` | premier contact du jour entre pairs | `name` |
-| `nod` | contact suivant, ou interlocuteur qui mange (geste, sans texte) | aucun |
 | `handover_quiet` | relève sans événement à signaler | `name` |
 | `handover_events` | relève avec événements | `name`, `count` |
 | `order_ack` | ordre accepté (répété avant exécution) | `kind`, `room` |
@@ -57,7 +56,7 @@ Hors périmètre :
 
 1. **Rencontre.** Au tick où deux personnes du même vaisseau se retrouvent dans la même pièce (l'une y arrive, ou l'autre y était déjà), chacune salue l'autre une fois.
    - Le premier contact depuis la fin de son dernier sommeil, l'équipier dit `greet_commander` au commandant, `greet_peer` à un pair.
-   - Ensuite, ou si l'interlocuteur a une activité de `activites_sans_salutation`, il fait `nod`.
+   - Ensuite, ou si l'interlocuteur a une activité de `activites_sans_salutation`, rien n'est dit (le signe de tête est retiré à la demande de JF le 2026-12-05).
    - Rien n'est dit si l'un des deux a une activité de `activites_muettes`.
 2. **Relève.** Le veilleur sortant parle au tick où le veilleur entrant arrive à la passerelle (`routine-de-l-equipage.md`, 3.5). Il dit `handover_events` s'il est arrivé au vaisseau, pendant sa veille, au moins un fait de `evenements_a_signaler`, sinon `handover_quiet`.
 3. **Ordre.** `crew.order.accepted` fait dire `order_ack` à l'équipier, adressé à l'ordonnateur. `crew.order.ended` avec `done` fait dire `order_report` dans la pièce où l'ordre s'achève, adressé à l'ordonnateur ; avec `released`, `order_released`.
@@ -85,7 +84,7 @@ La mémoire des rencontres (qui a déjà salué qui depuis son réveil) est tenu
 
 ### 3.5 Client
 
-Le client affiche chaque parole reçue dans une bulle au-dessus du locuteur. Il traduit la clé et la variante par `client/locale/`, et `nod` par un geste. Il n'invente aucune phrase : les phrases en dur du prototype (`tools/deck/crew.gd`) ne sont pas reprises.
+Le client affiche chaque parole reçue dans une bulle au-dessus du locuteur. Il traduit la clé et la variante par `client/locale/`. Il n'invente aucune phrase : les phrases en dur du prototype (`tools/deck/crew.gd`) ne sont pas reprises.
 
 ## 4. Invariants
 
@@ -98,8 +97,8 @@ Le client affiche chaque parole reçue dans une bulle au-dessus du locuteur. Il 
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| PL-T01 | 3.2 (1) | Un commandant de test entre dans la pièce d'un équipier éveillé : la session reçoit `greet_commander` ; il ressort et revient : `nod`. | exemple |
-| PL-T02 | 3.2 (1), PL-I3 | Dans la pièce d'un équipier qui dort, rien n'est dit ; d'un équipier qui mange, `nod`. | négatif |
+| PL-T01 | 3.2 (1) | Un commandant de test entre dans la pièce d'un équipier éveillé : la session reçoit `greet_commander` ; il ressort et revient : rien n'est dit. | exemple |
+| PL-T02 | 3.2 (1), PL-I3 | Dans la pièce d'un équipier qui dort, rien n'est dit ; d'un équipier qui mange non plus. | négatif |
 | PL-T03 | 3.2 (2), PL-I2 | À la relève, sans fait signalable : `handover_quiet` ; avec un départ du vaisseau pendant la veille : `handover_events` avec `count` égal à 1. | exemple |
 | PL-T04 | 3.2 (3) | Un ordre accepté fait dire `order_ack` ; sa fin `done`, `order_report` dans la pièce où il s'achève. | exemple |
 | PL-T05 | 3.4 | Une session ne reçoit que les paroles de la pièce où se tient son personnage. | négatif |

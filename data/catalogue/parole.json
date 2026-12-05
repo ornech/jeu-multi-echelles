@@ -18,15 +18,6 @@
     "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
   },
   {
-    "id": "nod",
-    "occasion": "contact suivant, ou interlocuteur qui mange",
-    "variantes": 1,
-    "statut": "DÉCISION DE CONCEPTION",
-    "source": "aucune",
-    "provisoire": "speech_by_key",
-    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
-  },
-  {
     "id": "handover_quiet",
     "occasion": "relève sans événement à signaler",
     "variantes": 2,

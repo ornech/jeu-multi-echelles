@@ -33,18 +33,24 @@ type Said = (String, String, u32);
 /// A minute is a tick: a day of world.
 const DAY: u64 = 1_440;
 
-/// The speech of each message `aboard` of a day, and what the whole vessel said each tick, as
-/// (room, key, variant).
-fn a_day(character: EntityId, vessel: EntityId) -> Vec<(Vec<Utterance>, Vec<Said>)> {
+/// The speech of each message `aboard` of a day, what the whole vessel said each tick, as
+/// (room, key, variant), and the room where `character` stood.
+fn a_day(character: EntityId, vessel: EntityId) -> Vec<(Vec<Utterance>, Vec<Said>, String)> {
     let (rig, probe) = rig_for(character);
     let client = open(&rig.server, 1);
     let mut memory = SpeechMemory::default();
     let mut day = Vec::new();
     for tick in 1..=DAY {
-        let all = {
+        let (all, room) = {
             let mut k = probe.kernel.lock().unwrap();
             k.advance_to(tick).expect("the world advances");
-            k.speech(vessel, tick, k.fact_log().facts(), &mut memory)
+            let RoomOf::InRoom { room, .. } = k.room_of(character) else {
+                panic!("the character stands in a room");
+            };
+            (
+                k.speech(vessel, tick, k.fact_log().facts(), &mut memory),
+                room,
+            )
         };
         let ServerMessage::Aboard { speech, .. } = client.conn.aboard(tick).expect("a message")
         else {
@@ -54,36 +60,34 @@ fn a_day(character: EntityId, vessel: EntityId) -> Vec<(Vec<Utterance>, Vec<Said
             .into_iter()
             .map(|u| (u.room, u.occasion.key().to_string(), u.variant))
             .collect();
-        day.push((speech, all));
+        day.push((speech, all, room));
     }
     day
 }
 
-fn my_room(character: EntityId) -> String {
-    let k = world().kernel.clone();
-    let RoomOf::InRoom { room, .. } = k.room_of(character) else {
-        panic!("the character stands in a room");
-    };
-    room
-}
-
-/// PL-T05: a session gets only the speech of the room where its character stands.
+/// PL-T05: a session gets only the speech of the room where its character stands. The character
+/// is a crew member following its routine, so that it stands in several rooms during the day and
+/// something is said away from it.
 #[test]
 fn pl_t05_a_session_hears_only_its_room() {
-    let (character, vessel) = crews().players[0];
-    let room = my_room(character);
+    let players: Vec<EntityId> = crews().players.iter().map(|p| p.0).collect();
+    let (character, vessel) = *crews()
+        .members
+        .iter()
+        .find(|(m, _)| !players.contains(m))
+        .expect("a crew member following its routine");
     let day = a_day(character, vessel);
     let (mut heard, mut elsewhere) = (0, 0);
-    for (tick, (speech, all)) in day.iter().enumerate() {
+    for (tick, (speech, all, room)) in day.iter().enumerate() {
         let here: Vec<(&str, u32)> = all
             .iter()
-            .filter(|(r, _, _)| *r == room)
+            .filter(|(r, _, _)| r == room)
             .map(|(_, key, variant)| (key.as_str(), *variant))
             .collect();
         let got: Vec<(&str, u32)> = speech.iter().map(|u| (u.key.as_str(), u.variant)).collect();
         assert_eq!(got, here, "tick {}", tick + 1);
         heard += speech.len();
-        elsewhere += all.iter().filter(|(r, _, _)| *r != room).count();
+        elsewhere += all.iter().filter(|(r, _, _)| r != room).count();
     }
     assert!(heard > 0, "something is said in the character's room");
     assert!(elsewhere > 0, "something is said elsewhere");
@@ -141,7 +145,7 @@ fn pl_t06_only_keys_numbers_and_rooms() {
         .filter_map(|m| m.name.split_whitespace().next().map(str::to_string))
         .collect();
     let mut count = 0;
-    for (speech, _) in a_day(character, vessel) {
+    for (speech, _, _) in a_day(character, vessel) {
         for u in speech {
             count += 1;
             assert!(keys.contains(&u.key), "{u:?}");

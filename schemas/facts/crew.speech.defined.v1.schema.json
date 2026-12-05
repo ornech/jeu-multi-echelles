@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/crew.speech.defined.v1.schema.json",
   "title": "crew.speech.defined",
-  "description": "The speech of the crew: each key with its number of variants, the fact types a watchkeeper reports at the relief, the mute activities and those that get a nod instead of a greeting (specs/noyau/paroles-de-l-equipage.md, section 3.1).",
+  "description": "The speech of the crew: each key with its number of variants, the fact types a watchkeeper reports at the relief, the mute activities and those that get no greeting (specs/noyau/paroles-de-l-equipage.md, section 3.1).",
   "x-kinds": [
     "world"
   ],
@@ -61,7 +61,7 @@
     },
     "no_greeting_activities": {
       "type": "array",
-      "description": "Activities of a listener that get a nod instead of a greeting.",
+      "description": "Activities of a listener that get no greeting.",
       "items": {
         "type": "string",
         "minLength": 1

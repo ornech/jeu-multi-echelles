@@ -1357,17 +1357,18 @@ impl Kernel {
                 if definition.is_mute(activity(speaker)) || definition.is_mute(activity(listener)) {
                     continue;
                 }
-                let occasion = if definition.skips_greeting(activity(speaker))
+                if definition.skips_greeting(activity(speaker))
                     || definition.skips_greeting(activity(listener))
                     || memory.greeted.contains(&(*speaker, *listener))
                 {
-                    Occasion::Nod
-                } else if routine.commands(*listener) {
+                    continue;
+                }
+                let occasion = if routine.commands(*listener) {
                     Occasion::GreetCommander
                 } else {
                     Occasion::GreetPeer
                 };
-                if occasion != Occasion::Nod && !routine.is_controlled(*speaker) {
+                if !routine.is_controlled(*speaker) {
                     memory.greeted.insert((*speaker, *listener));
                 }
                 lines.push(Line::new(*speaker, *listener, room.clone(), occasion));

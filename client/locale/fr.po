@@ -1329,9 +1329,6 @@ msgstr "Bonjour, {name}."
 msgid "speech.greet_peer.2"
 msgstr "Salut, {name}."
 
-msgid "speech.nod.1"
-msgstr "(signe de tête)"
-
 msgid "speech.handover_quiet.1"
 msgstr "Rien à signaler, {name}. À toi la veille."
 

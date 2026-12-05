@@ -26,7 +26,6 @@ fn speech_definition() -> FactPayload {
         keys: vec![
             key(Occasion::GreetCommander, 2),
             key(Occasion::GreetPeer, 2),
-            key(Occasion::Nod, 1),
             key(Occasion::HandoverQuiet, 3),
             key(Occasion::HandoverEvents, 1),
             key(Occasion::OrderAck, 2),
@@ -90,9 +89,9 @@ fn listening(k: &mut Kernel, tick: u64) -> SpeechMemory {
 }
 
 /// PL-T01: the commander enters the room of an awake member: `greet_commander`; it leaves and
-/// comes back: `nod`.
+/// comes back: nothing is said.
 #[test]
-fn pl_t01_a_first_greeting_then_a_nod() {
+fn pl_t01_a_first_greeting_then_silence() {
     let mut k = ship();
     let commander = member(COMMANDER_N);
     let t = DAY + 100;
@@ -108,15 +107,12 @@ fn pl_t01_a_first_greeting_then_a_nod() {
     let back = go(&mut k, there + 1, "c");
     assert!(hear(&k, back, &mut memory).is_empty());
     let again = go(&mut k, back + 1, "h");
-    assert_eq!(
-        lines(&hear(&k, again, &mut memory)),
-        [(member(1), commander, Occasion::Nod)]
-    );
+    assert!(hear(&k, again, &mut memory).is_empty());
 }
 
-/// PL-T02: in the room of a sleeping member nothing is said; of a member who eats, `nod`.
+/// PL-T02: in the room of a sleeping member nothing is said; nor of a member who eats.
 #[test]
-fn pl_t02_a_sleeper_is_silent_and_an_eater_nods() {
+fn pl_t02_a_sleeper_and_an_eater_are_silent() {
     let mut k = ship();
     let t = DAY + 1_000;
     let mut memory = listening(&mut k, t);
@@ -128,10 +124,7 @@ fn pl_t02_a_sleeper_is_silent_and_an_eater_nods() {
     let mut memory = listening(&mut k, t);
     let there = go(&mut k, t, "m");
     assert_eq!(k.room_of(member(1)), in_room("m"));
-    assert_eq!(
-        lines(&hear(&k, there, &mut memory)),
-        [(member(1), member(COMMANDER_N), Occasion::Nod)]
-    );
+    assert!(hear(&k, there, &mut memory).is_empty());
 }
 
 fn in_room(room: &str) -> RoomOf {

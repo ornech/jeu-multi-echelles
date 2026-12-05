@@ -67,7 +67,6 @@ impl Definition {
 pub enum Occasion {
     GreetCommander,
     GreetPeer,
-    Nod,
     HandoverQuiet,
     HandoverEvents,
     OrderAck,
@@ -80,7 +79,6 @@ impl Occasion {
         match self {
             Occasion::GreetCommander => "greet_commander",
             Occasion::GreetPeer => "greet_peer",
-            Occasion::Nod => "nod",
             Occasion::HandoverQuiet => "handover_quiet",
             Occasion::HandoverEvents => "handover_events",
             Occasion::OrderAck => "order_ack",

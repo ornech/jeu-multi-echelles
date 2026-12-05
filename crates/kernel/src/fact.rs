@@ -961,7 +961,7 @@ pub enum FactPayload {
         reason: String,
     },
     /// `crew.speech.defined` v1: the speech keys and their variants, the fact types a
-    /// watchkeeper reports, the mute activities and those that get a nod instead of a greeting
+    /// watchkeeper reports, the mute activities and those that get no greeting
     /// (specs/noyau/paroles-de-l-equipage.md, section 3.1).
     CrewSpeechDefined {
         keys: Vec<SpeechKey>,
