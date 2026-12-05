@@ -14,6 +14,8 @@ const Door := preload("res://deck/door.gd")
 const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
+const WalkGrid := preload("res://deck/walk_grid.gd")
+const Crowd := preload("res://deck/crowd.gd")
 
 const SETTINGS := "res://data/bord.json"
 const PX := 96.0
@@ -53,6 +55,8 @@ var frozen := false
 var avatar: Avatar
 ## Avatars of the other crew members, by name.
 var crew_avatars := {}
+## The crew members walking (specs/noyau/marche-de-l-equipage.md), by name.
+var crowd: Crowd
 var doors: Array = []
 var camera: Camera2D
 
@@ -172,12 +176,20 @@ func advance(delta: float, heading: Vector2) -> void:
 	var openness := _openness()
 	if heading != Vector2.ZERO:
 		var before := position_m
-		position_m = plan.step(position_m, heading * SPEED * delta, openness)
+		var next := plan.step(position_m, heading * SPEED * delta, openness)
+		if crowd.lets_character_pass(before, next):
+			position_m = next
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
+	crowd.advance(delta, openness, position_m, true)
+	_move_crew(delta)
+	# A door opens for anyone near it, the character or a crew member (3.6).
 	for door in doors:
 		var reach := DOOR_LEAVE if door.wanted_open else DOOR_REACH
-		door.advance(delta, position_m.distance_to(door.centre) < reach)
+		var near := position_m.distance_to(door.centre) < reach
+		for walker in crowd.walkers.values():
+			near = near or walker.position_m.distance_to(door.centre) < reach
+		door.advance(delta, near)
 	var here: String = plan.piece_at(position_m).get("piece", "")
 	if not here.is_empty() and here != shown_room:
 		var from := shown_room
@@ -247,24 +259,26 @@ func _place_in(room: String) -> void:
 
 # ---------------------------------------------------------------- the crew
 
-## Each other crew member at the centre of its room, apart from the others; walking, at a door of
-## its destination.
+## Each other crew member walks to a place in its room, apart from the others; on its way, to a
+## place in its destination (3.1, 3.2). Seen for the first time, it stands there already; on its
+## way, in the room it leaves.
 func _show_crew(crew: Array) -> void:
 	var seen := {}
 	var placed := {}
 	for member: Dictionary in crew:
 		var name := str(member.get("name", ""))
-		var room := str(member.get("room", ""))
-		var at := Vector2.ZERO
-		if not room.is_empty():
-			var index: int = placed.get(room, 0)
-			placed[room] = index + 1
-			at = _slot(room, index)
-		else:
-			var walking: Dictionary = member.get("walking", {})
-			at = _arrival(str(walking.get("to", "")))
-		if at == Vector2.INF:
+		var walking: Dictionary = member.get("walking", {})
+		var room := str(member.get("room", walking.get("to", "")))
+		if plan.piece_named(room).is_empty():
 			continue
+		var index: int = placed.get(room, 0)
+		placed[room] = index + 1
+		var at := _slot(room, index)
+		var start := at
+		var from := str(walking.get("from", ""))
+		if not walking.is_empty() and not plan.piece_named(from).is_empty():
+			start = plan.centre_of(from)
+		crowd.send(name, int(member.get("handle", 0)), start, at)
 		var shown: Avatar = crew_avatars.get(name)
 		if shown == null:
 			shown = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])
@@ -279,8 +293,6 @@ func _show_crew(crew: Array) -> void:
 			tag.add_theme_constant_override("outline_size", 6)
 			_world.add_child(tag)
 			_crew_tags[name] = tag
-		shown.position = at * PX
-		_crew_tags[name].position = at * PX + Vector2(-80, -58)
 		seen[name] = true
 	for name: String in crew_avatars.keys():
 		if not seen.has(name):
@@ -288,6 +300,22 @@ func _show_crew(crew: Array) -> void:
 			crew_avatars.erase(name)
 			_crew_tags[name].queue_free()
 			_crew_tags.erase(name)
+			crowd.forget(name)
+	_move_crew(0.0)
+
+
+## Each crew member's avatar, name and bubble where it walks.
+func _move_crew(delta: float) -> void:
+	for name: String in crew_avatars:
+		var walker = crowd.walkers.get(name)
+		if walker == null:
+			continue
+		var at: Vector2 = walker.position_m * PX
+		crew_avatars[name].position = at
+		crew_avatars[name].advance(delta, walker.heading)
+		_crew_tags[name].position = at + Vector2(-80, -58)
+		if bubbles.has(name):
+			bubbles[name].position = _crew_tags[name].position + Vector2(-60, -30)
 
 
 ## What is said in the character's room (specs/noyau/paroles-de-l-equipage.md, 3.5): each
@@ -355,14 +383,6 @@ func _slot(room: String, index: int) -> Vector2:
 	return centre
 
 
-func _arrival(room: String) -> Vector2:
-	for door: Dictionary in plan.doors:
-		if room in door.between:
-			var inside: Vector2 = plan.piece_named(room).rect.get_center()
-			return door.centre + (inside - door.centre).normalized() * 0.6
-	return Vector2.INF
-
-
 func _add_avatar(suit: Color) -> Avatar:
 	var found := Avatar.new()
 	found.z_index = 5
@@ -383,6 +403,7 @@ func _clear_world() -> void:
 		_world.queue_free()
 		_world = null
 	plan = null
+	crowd = null
 	_plan_key = ""
 	doors.clear()
 	crew_avatars.clear()
@@ -396,6 +417,11 @@ func _clear_world() -> void:
 func _build(received: Dictionary) -> void:
 	_clear_world()
 	plan = DeckPlan.new(received, _settings)
+	var walk: Dictionary = _settings.walk
+	var centres: Array = []
+	for door: Dictionary in plan.doors:
+		centres.append(door.centre)
+	crowd = Crowd.new(WalkGrid.new(plan, float(walk.cell)), walk, centres)
 	_world = Node2D.new()
 	_viewport.add_child(_world)
 	_background()

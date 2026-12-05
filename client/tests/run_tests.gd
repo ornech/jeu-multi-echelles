@@ -15,6 +15,9 @@ const AddedPanel := preload("res://tests/added_panel.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
+const DeckPlan := preload("res://deck/deck_plan.gd")
+const WalkGrid := preload("res://deck/walk_grid.gd")
+const Crowd := preload("res://deck/crowd.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const Windshield := preload("res://pilot/windshield.gd")
@@ -30,7 +33,8 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
-	"test_aboard_texts", "test_aboard_speech", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_aboard_texts", "test_aboard_speech", "test_walk_smoothed_path", "test_walk_crossing",
+	"test_walk_out_of_reach", "test_walk_door", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_pilot_surfaces",
@@ -872,7 +876,7 @@ func test_aboard_drawing() -> bool:
 		expect(not spots.has(at) and at.distance_to(view.position_m) > 0.5,
 				"%s is drawn over someone" % member.name)
 		spots.append(at)
-	# A crew member walking is drawn at a door of its destination.
+	# A crew member walking is drawn on its way to its destination.
 	var walking := message.duplicate(true)
 	var last: Dictionary = walking.crew.back()
 	walking.crew[-1] = {"handle": last.handle, "name": last.name,
@@ -1844,3 +1848,140 @@ func test_systems_are_frames() -> bool:
 	expect(absf(distance / float(satellite.orbit_radius_m) - 1.0) < 1e-6, "satellite at %f" % distance)
 	return true
 
+
+# Crew walk (specs/noyau/marche-de-l-equipage.md, section 5). Test plans are written here; the
+# rooms and genres come from the settings, never from a literal of the deck scripts.
+
+## A deck plan of `pieces` and `doors`, read with the settings of the aboard view.
+func _walk_plan(pieces: Array, doors: Array) -> DeckPlan:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	return DeckPlan.new({"hull": [40, 20], "pieces": pieces, "doors": doors}, settings)
+
+
+func _walk_settings() -> Dictionary:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	return settings.walk
+
+
+## A crowd on `plan`, every door open.
+func _crowd(plan: DeckPlan) -> Crowd:
+	var walk := _walk_settings()
+	var centres: Array = []
+	for door: Dictionary in plan.doors:
+		centres.append(door.centre)
+	return Crowd.new(WalkGrid.new(plan, float(walk.cell)), walk, centres)
+
+
+func _all_open(plan: DeckPlan) -> Array:
+	var open := []
+	open.resize(plan.doors.size())
+	open.fill(1.0)
+	return open
+
+
+# MQ-T03 (3.4): the smoothed path between two rooms has fewer points than the grid path, and
+# none of its segments touches an obstacle.
+func test_walk_smoothed_path() -> bool:
+	var plan := _walk_plan([
+			{"piece": "a", "kind": "", "rect": [0, 0, 6, 6]},
+			{"piece": "b", "kind": "", "rect": [6, 0, 10, 3]},
+			{"piece": "c", "kind": "", "rect": [12, 3, 4, 6]}],
+			[{"between": ["a", "b"], "rect": [6, 1, 0, 1.2]},
+			{"between": ["b", "c"], "rect": [13, 3, 1.4, 0]}])
+	var grid := WalkGrid.new(plan, float(_walk_settings().cell))
+	var from := plan.centre_of("a")
+	var to := plan.centre_of("c")
+	var cells := grid.grid_path(from, to)
+	var path := grid.path(from, to)
+	expect(not path.is_empty() and path[path.size() - 1].distance_to(to) < 0.01,
+			"no path from a to c: %s" % [path])
+	expect(path.size() < cells.size(), "%d smoothed points for %d cells" % [path.size(), cells.size()])
+	for i in path.size() - 1:
+		expect(grid.is_clear(path[i], path[i + 1]), "segment %s-%s touches an obstacle" % [path[i], path[i + 1]])
+	return true
+
+
+# MQ-T04 (3.5, MQ-I2): two crew members crossing in a corridor both arrive, never nearer than
+# 0.5 m.
+func test_walk_crossing() -> bool:
+	var plan := _walk_plan([{"piece": "corridor", "kind": "", "rect": [0, 0, 14, 2.4]}], [])
+	var crowd := _crowd(plan)
+	var west := Vector2(1.0, 1.2)
+	var east := Vector2(13.0, 1.2)
+	crowd.send("A", 1, west, west).go_to(east)
+	crowd.send("B", 2, east, east).go_to(west)
+	var gap := float(_walk_settings().gap)
+	var nearest := INF
+	for frame in 30 * 60:
+		crowd.advance(1.0 / 30.0, [], Vector2.ZERO, false)
+		nearest = minf(nearest, crowd.walkers.A.position_m.distance_to(crowd.walkers.B.position_m))
+	expect(crowd.walkers.A.position_m.distance_to(east) < 0.05, "A stops at %s" % crowd.walkers.A.position_m)
+	expect(crowd.walkers.B.position_m.distance_to(west) < 0.05, "B stops at %s" % crowd.walkers.B.position_m)
+	expect(nearest >= gap - 0.001, "they came %.2f m apart" % nearest)
+	return true
+
+
+# MQ-T05 (3.4): a destination out of reach leaves the crew member stopped at the nearest
+# reachable point after 5 s.
+func test_walk_out_of_reach() -> bool:
+	var plan := _walk_plan([
+			{"piece": "a", "kind": "", "rect": [0, 0, 6, 4]},
+			{"piece": "b", "kind": "", "rect": [6, 0, 6, 4]}], [])
+	var crowd := _crowd(plan)
+	var start := Vector2(1.0, 2.0)
+	var walker = crowd.send("A", 1, start, start)
+	walker.go_to(plan.centre_of("b"))
+	var give_up := float(_walk_settings().give_up_seconds)
+	var frames := 0
+	while frames < int(30 * (give_up - 0.5)):
+		crowd.advance(1.0 / 30.0, [], Vector2.ZERO, false)
+		frames += 1
+	expect(walker.position_m == start, "it walks before %.1f s: %s" % [give_up, walker.position_m])
+	for frame in 30 * 10:
+		crowd.advance(1.0 / 30.0, [], Vector2.ZERO, false)
+	expect(walker.stopped_short and not walker.walking(), "still walking at %s" % walker.position_m)
+	var room: Rect2 = plan.piece_named("a").rect
+	expect(room.has_point(walker.position_m) and walker.position_m.x > room.end.x - 0.6,
+			"stopped at %s, not by the wall nearest b" % walker.position_m)
+	return true
+
+
+# MQ-T06 (3.6): a door opens before a crew member alone, who walks through it.
+func test_walk_door() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	var plan: Dictionary = message.plan
+	var me: String = message.me.room
+	view.receive(message)
+	# A door between two rooms where the character is not, out of its reach.
+	var chosen := {}
+	for door: Dictionary in view.plan.doors:
+		if not me in door.between and view.position_m.distance_to(door.centre) > AboardView.DOOR_LEAVE + 1.0:
+			chosen = door
+			break
+	expect(not chosen.is_empty(), "no door away from the character in %s" % [plan.doors])
+	if chosen.is_empty():
+		view.free()
+		return true
+	var from: String = chosen.between[0]
+	var to: String = chosen.between[1]
+	view.free()
+	view = _new_aboard()
+	message.crew = [{"handle": 1, "name": "Alma", "room": from}]
+	view.receive(message)
+	chosen = view.plan.door_between(from, to)
+	var moving := message.duplicate(true)
+	moving.tick = 2
+	moving.crew = [{"handle": 1, "name": "Alma", "walking": {"from": from, "to": to}}]
+	view.receive(moving)
+	var index := view.plan.doors.find(chosen)
+	var opened := 0.0
+	for frame in 30 * 30:
+		view.advance(1.0 / 30.0, Vector2.ZERO)
+		opened = maxf(opened, view.doors[index].openness)
+	var walker = view.crowd.walkers.Alma
+	expect(opened > 0.9, "the door opened to %.2f" % opened)
+	expect(view.plan.piece_at(walker.position_m).get("piece") == to,
+			"Alma stands at %s, not in %s" % [walker.position_m, to])
+	view.free()
+	return true
