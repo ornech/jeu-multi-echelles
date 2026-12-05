@@ -148,23 +148,10 @@ fn oq_t10_the_server_hands_an_order_to_the_kernel() {
     let crews = crews();
     let (character, _) = crews.players[0];
     let kernel = &world().kernel;
-    let profession = kernel.fact_log().iter().find_map(|f| match f.payload() {
-        FactPayload::CharacterInitialAffiliationAssigned {
-            character: c,
-            profession,
-            ..
-        } if *c == character => Some(profession.clone()),
-        _ => None,
-    });
-    let commands = kernel.fact_log().iter().any(|f| match f.payload() {
-        FactPayload::CrewRoutineDefined {
-            commanding_professions,
-            ..
-        } => profession
-            .as_ref()
-            .is_some_and(|p| commanding_professions.contains(p)),
-        _ => false,
-    });
+    let commands = crews
+        .professions
+        .get(&character)
+        .is_some_and(|p| crews.commanding_professions.contains(p));
     let expected = if commands {
         "crew.unknown_member"
     } else {

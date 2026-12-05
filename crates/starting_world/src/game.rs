@@ -20,11 +20,13 @@ pub(crate) enum Situation {
     Holding,
 }
 
-/// One account, the name of its establishment and the situation of its vessel there.
+/// One account, the name of its establishment, the situation of its vessel there and, when
+/// given, the profession of the member it controls.
 pub(crate) struct Account {
     pub account: String,
     pub establishment: String,
     pub situation: Situation,
+    pub profession: Option<String>,
 }
 
 pub(crate) struct Game {
@@ -65,7 +67,7 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
         };
         if let Some(key) = t
             .keys()
-            .find(|k| !["compte", "etablissement", "situation"].contains(&k.as_str()))
+            .find(|k| !["compte", "etablissement", "situation", "metier"].contains(&k.as_str()))
         {
             return malformed(key.clone());
         }
@@ -80,6 +82,11 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
             "en_attente" => Situation::Holding,
             _ => return malformed("situation"),
         };
+        let profession = match t.get("metier") {
+            None => None,
+            Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+            Some(_) => return malformed("metier"),
+        };
         if account.is_empty() || !seen.insert(account.clone()) {
             return refuse("genesis.duplicate_account", account);
         }
@@ -87,6 +94,7 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
             account,
             establishment,
             situation,
+            profession,
         });
     }
     Ok(Game { root, accounts })
@@ -94,13 +102,15 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
 
 /// For each account in the order of the file, the member it controls: one of
 /// `candidates(place, situation)`, the members of the vessels in that situation at that
-/// establishment in id order, not yet taken, drawn under `root` with the rank of the account.
+/// establishment in id order, of the profession of the account when it names one (`profession`
+/// gives that of a member), not yet taken, drawn under `root` with the rank of the account.
 /// `place` gives the establishment of a name.
 pub(crate) fn assign(
     game: &Game,
     root: u64,
     place: impl Fn(&str) -> Option<usize>,
     candidates: impl Fn(usize, Situation) -> Vec<usize>,
+    profession: impl Fn(usize) -> String,
 ) -> Result<Vec<(usize, String)>, LoadError> {
     let mut taken = BTreeSet::new();
     let mut controlled = Vec::new();
@@ -111,6 +121,7 @@ pub(crate) fn assign(
         let free: Vec<usize> = candidates(at, a.situation)
             .into_iter()
             .filter(|m| !taken.contains(m))
+            .filter(|m| a.profession.as_ref().is_none_or(|p| *p == profession(*m)))
             .collect();
         let count = u64::try_from(free.len()).unwrap_or(u64::MAX);
         if count == 0 {
@@ -121,4 +132,55 @@ pub(crate) fn assign(
         controlled.push((free[index], a.account.clone()));
     }
     Ok(controlled)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FILE: &str = r#"
+racine = 7
+[[compte]]
+compte = "a"
+etablissement = "E"
+situation = "en_attente"
+metier = "commandant"
+"#;
+
+    /// An account naming a profession controls a member of that profession, whatever the draw.
+    #[test]
+    fn an_account_with_a_profession_controls_a_member_of_it() {
+        let game = read(FILE).expect("game file");
+        let jobs = ["matelot", "mecanicien", "commandant", "matelot"];
+        for root in 1..50 {
+            let controlled = assign(
+                &game,
+                root,
+                |_| Some(0),
+                |_, _| (0..jobs.len()).collect(),
+                |m| jobs[m].to_string(),
+            )
+            .expect("assigned");
+            assert_eq!(controlled, vec![(2, "a".to_string())], "root {root}");
+        }
+    }
+
+    /// No member of the profession at the establishment: the genesis is refused.
+    #[test]
+    fn no_member_of_the_profession_is_refused() {
+        let game = read(FILE).expect("game file");
+        let refused = assign(
+            &game,
+            1,
+            |_| Some(0),
+            |_, _| vec![0, 1],
+            |_| "matelot".into(),
+        );
+        assert!(refused.is_err());
+    }
+
+    #[test]
+    fn an_empty_profession_is_malformed() {
+        assert!(read(&FILE.replace("\"commandant\"", "\"\"")).is_err());
+    }
 }

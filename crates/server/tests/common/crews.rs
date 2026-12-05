@@ -26,6 +26,10 @@ pub struct Crews {
     pub players: Vec<(EntityId, EntityId)>,
     pub plans: BTreeMap<EntityId, DeckPlan>,
     pub starting_genre: String,
+    /// Each character's starting profession.
+    pub professions: BTreeMap<EntityId, String>,
+    /// The professions that command a crew.
+    pub commanding_professions: Vec<String>,
 }
 
 pub fn crews() -> &'static Crews {
@@ -44,6 +48,7 @@ pub fn crews() -> &'static Crews {
         let (definitions, objects) = world::build_zero_state(&sources).expect("the zero state");
         let mut class_plans = HashMap::new();
         let mut starting_genre = None;
+        let mut commanding_professions = Vec::new();
         for fact in &definitions {
             match fact {
                 FactPayload::VesselClassDefined {
@@ -55,12 +60,17 @@ pub fn crews() -> &'static Crews {
                     starting_genre: genre,
                     ..
                 } => starting_genre = Some(genre.clone()),
+                FactPayload::CrewRoutineDefined {
+                    commanding_professions: commanding,
+                    ..
+                } => commanding_professions.extend(commanding.iter().cloned()),
                 _ => {}
             }
         }
         let mut plans = BTreeMap::new();
         let mut members = Vec::new();
         let mut controlled = Vec::new();
+        let mut professions = BTreeMap::new();
         for fact in &objects {
             match fact {
                 FactPayload::VesselRegistrationCompleted {
@@ -76,6 +86,13 @@ pub fn crews() -> &'static Crews {
                 FactPayload::CharacterControlAssigned { character, .. } => {
                     controlled.push(*character);
                 }
+                FactPayload::CharacterInitialAffiliationAssigned {
+                    character,
+                    profession,
+                    ..
+                } => {
+                    professions.insert(*character, profession.clone());
+                }
                 _ => {}
             }
         }
@@ -89,6 +106,8 @@ pub fn crews() -> &'static Crews {
             players,
             plans,
             starting_genre: starting_genre.expect("a presence convention"),
+            professions,
+            commanding_professions,
         }
     })
 }

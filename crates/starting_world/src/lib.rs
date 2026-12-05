@@ -1392,6 +1392,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 })
                 .collect()
         },
+        |m| members[m].profession.clone(),
     )?
     .into_iter()
     .collect();

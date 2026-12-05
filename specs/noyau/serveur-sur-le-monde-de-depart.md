@@ -1,7 +1,7 @@
 # Composant : serveur sur le monde de départ
 
 - Statut : validée par JF le 2026-12-03 (« je valide », avec le fichier `partie.toml` et la lecture depuis les fichiers seuls)
-- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`) ; réponse de JF du 2026-12-04 (« en attente près de Kourou » : situation du vaisseau choisie par compte, pour que le radar du compte de test soit allumé dès la connexion)
+- Modifiée par : `specs/noyau/connexion-locale.md` (2026-12-04 : clé et certificat locaux par défaut, `server run --local`) ; réponse de JF du 2026-12-04 (« en attente près de Kourou » : situation du vaisseau choisie par compte, pour que le radar du compte de test soit allumé dès la connexion) ; réponse de JF du 2026-12-05 (« Personnage commandant » : métier facultatif par compte)
 - Date : 2026-12-03
 - Porte visée : G3
 - Origine : `specs/noyau/genese-du-monde-de-depart.md` (validée par JF le 2026-12-03, section 6 et réponse Q4 : « le serveur démarre sur le monde de départ dès le premier palier ») ; `docs/decisions/2026-12-03-etat-zero-du-monde.md` (acceptée, point 4) ; réponses de JF du 2026-12-03 (personnage tiré à un lieu, compte de test à Kourou)
@@ -38,19 +38,21 @@ racine = 1                       # racine de hasard de la genèse
 compte = "compte-test"           # identifiant opaque du compte
 etablissement = "Station capitale de Kourou"
 situation = "en_attente"         # "a_quai" ou "en_attente"
+metier = "commandant"            # facultatif
 ```
 
 - `racine` : entier positif. La même racine et les mêmes fichiers redonnent le même monde et les mêmes personnages contrôlés (GE-T01).
 - `compte` : identifiant de compte, non vide, unique dans le fichier. Il n'est jamais envoyé à un client.
 - `etablissement` : nom d'un établissement de `lieux.toml`.
 - `situation` : `a_quai` (vaisseau amarré à l'établissement) ou `en_attente` (vaisseau en attente près de lui, non amarré). Le compte de test est `en_attente` : à quai, le radar est éteint (`radar-de-bord.md`, RB5) ; en attente, il fonctionne (réponse de JF du 2026-12-04).
+- `metier` (facultatif) : métier du personnage contrôlé, non vide. Le compte de test a le métier qui commande (`data/catalogue/metier_qui_commande.json`), pour que ses ordres à l'équipage soient reçus (`marche-de-l-equipage.md` ; réponse de JF du 2026-12-05 : « Personnage commandant »).
 - Statut des valeurs : DÉCISION DE CONCEPTION (réponses de JF du 2026-12-03) ; `compte-test` est une donnée d'essai.
 
 ## 4. Attribution d'un personnage à un compte
 
 Pour chaque compte, dans l'ordre du fichier :
 
-1. Les candidats sont les membres d'équipage des vaisseaux à l'établissement nommé, dans la situation du compte (**à quai** ou **en attente**), sans compte déjà attribué, rangés par identifiant de personnage.
+1. Les candidats sont les membres d'équipage des vaisseaux à l'établissement nommé, dans la situation du compte (**à quai** ou **en attente**), du métier du compte s'il en nomme un, sans compte déjà attribué, rangés par identifiant de personnage.
 2. Un candidat est tiré par le hasard à compteur : racine de `partie.toml`, type de tirage `compte`, rang du compte dans le fichier.
 3. La ligne `personnage` du candidat reçoit le compte dans sa colonne `controler`, celle que le monde de référence emploie déjà.
 

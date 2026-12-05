@@ -1009,7 +1009,12 @@ fn order_intent(character: EntityId, id: String, body: kernel::IntentBody) -> In
 /// The world where the member of `members` the kernel lets order, its commander, is controlled
 /// by an account of the test (a control fact, with the first creation reason of the data the kernel
 /// admits), and that commander.
-fn commanded(root: &Path, kernel: &Kernel, members: &[EntityId]) -> Option<(Kernel, EntityId)> {
+fn commanded(
+    root: &Path,
+    kernel: &Kernel,
+    members: &[EntityId],
+    player: EntityId,
+) -> Option<(Kernel, EntityId)> {
     use kernel::{CrewCommand, CrewRefusal, IntentBody};
     let commander = *members.iter().find(|c| {
         let order = IntentBody::CrewOrder {
@@ -1023,6 +1028,10 @@ fn commanded(root: &Path, kernel: &Kernel, members: &[EntityId]) -> Option<(Kern
             Err(IntentRejection::Crew(CrewRefusal::NotInCommand))
         )
     })?;
+    // The character of the starting world's account commands already: its orders are the test's.
+    if commander == player {
+        return Some((kernel.clone(), commander));
+    }
     ids(root, "motif_de_creation")
         .into_iter()
         .find_map(|reason| {
@@ -1053,7 +1062,7 @@ fn order_scene(
     let view = starting.kernel.vessel_view(player).ok()?;
     let mut members: Vec<EntityId> = view.crew.iter().map(|m| m.id).collect();
     members.sort();
-    let (base, commander) = commanded(root, &starting.kernel, &members)?;
+    let (base, commander) = commanded(root, &starting.kernel, &members, player)?;
     for t in (60..1_440).step_by(120) {
         let mut world = base.clone();
         world.advance_to(t).unwrap();
