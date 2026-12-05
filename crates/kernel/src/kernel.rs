@@ -25,11 +25,12 @@ use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
 use crate::pilot::{PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView};
 use crate::population::{Population, PopulationError};
-use crate::presence::RoomOf;
+use crate::presence::{Presence, RoomOf};
 use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal, VesselView};
 use crate::radar::{RadarImage, Seen};
 use crate::rescue::{Rescue, RescueError};
+use crate::rng::{Context, ContextKind, DrawKey, DrawType, bounded};
 use crate::routine::RoutineAt;
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
@@ -38,6 +39,7 @@ use crate::rule::{
     FactTypeDefinition, RuleDefinition, admit,
 };
 use crate::space::{OrbitalPoint, SpaceError, TravelEstimate};
+use crate::speech::{self, Line, Occasion, SpeechMemory, Utterance};
 use crate::supply::{Supply, SupplyError};
 use crate::zero_state::{self, ZeroStateError};
 #[cfg(feature = "test-support")]
@@ -772,7 +774,8 @@ impl Kernel {
             }
             FactPayload::PresenceConventionDefined { ref reason, .. }
             | FactPayload::RadarConventionDefined { ref reason, .. }
-            | FactPayload::CrewRoutineDefined { ref reason, .. } => {
+            | FactPayload::CrewRoutineDefined { ref reason, .. }
+            | FactPayload::CrewSpeechDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
                 }
@@ -1172,6 +1175,231 @@ impl Kernel {
             .crew_state(character, self.now(), &state.catalog, |vessel| {
                 state.cargo.class_of(vessel)
             })
+    }
+
+    /// The activity of the day plan a crew member follows at `tick`; none under an order, whose
+    /// kind no speech list names, and for a character an account controls.
+    fn day_activity(&self, character: EntityId, tick: u64) -> Option<String> {
+        if let CrewState::Order { .. } = self.crew_state(character) {
+            return None;
+        }
+        self.routine_of(character, tick).map(|at| at.activity)
+    }
+
+    /// What is said aboard `vessel` at `tick` (`specs/noyau/paroles-de-l-equipage.md`,
+    /// section 3.2), deduced since `memory` last heard, from the presence and from `facts`, the
+    /// facts of the world the caller reads (the kernel never reads its log back); it writes
+    /// nothing. A fresh memory hears nothing: it learns who is where and how many facts it saw.
+    pub fn speech(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+        facts: &[Fact],
+        memory: &mut SpeechMemory,
+    ) -> Vec<Utterance> {
+        let state = self.log.state();
+        let Some(definition) = state.presence.speech.as_ref() else {
+            return Vec::new();
+        };
+        let routine = &state.presence.routine;
+        let keeper = self.watchkeeper(vessel, tick);
+        let Some(last) = memory.tick.filter(|last| *last <= tick) else {
+            // A fresh memory, or a tick gone back: learn who is where, say nothing.
+            let start = keeper.map(|k| {
+                routine
+                    .watch_at(vessel, tick)
+                    .filter(|(r, _, _)| *r == k)
+                    .map_or((k, tick), |(_, start, _)| (k, start))
+            });
+            *memory = SpeechMemory {
+                tick: Some(tick),
+                rooms: self.rooms_aboard(vessel, tick),
+                watch: start,
+                seen: facts.len(),
+                ..SpeechMemory::default()
+            };
+            return Vec::new();
+        };
+        let seed = self.log.seed();
+        let said = |heard: &mut Vec<Utterance>, line: Line| {
+            if routine.is_controlled(line.from) {
+                return;
+            }
+            let Some(count) = definition.variants(line.occasion) else {
+                return;
+            };
+            let index = heard.iter().filter(|u| u.from == line.from).count() as u64;
+            let key = Context::new(ContextKind::Bubble, vessel.0).map(|context| DrawKey {
+                seed,
+                entity: line.from,
+                context,
+                local_tick: tick,
+                draw_type: DrawType::Utterance,
+            });
+            let Ok(drawn) = key.and_then(|key| bounded(&key, index, u64::from(count))) else {
+                return;
+            };
+            heard.push(Utterance {
+                from: line.from,
+                to: line.to,
+                room: line.room,
+                occasion: line.occasion,
+                variant: drawn as u32 + 1,
+                count: line.count,
+                order: line.order,
+            });
+        };
+        if last < tick {
+            let mut heard = Vec::new();
+            for line in self.encounters(vessel, tick, definition, memory) {
+                said(&mut heard, line);
+            }
+            if let Some(line) = self.relief(vessel, tick, facts, definition, keeper, memory) {
+                said(&mut heard, line);
+            }
+            memory.tick = Some(tick);
+            memory.heard = heard;
+        }
+        // The orders: their acceptance and their end (section 3.2, 3), each fact once.
+        let seen = memory.seen.min(facts.len());
+        for (at, fact) in facts.iter().enumerate().skip(seen) {
+            let ordered_by = |member: EntityId| {
+                facts[..at].iter().rev().find_map(|f| match f.payload() {
+                    FactPayload::CrewOrderAccepted {
+                        member: m,
+                        ordered_by,
+                        room,
+                        ..
+                    } if *m == member => Some((*ordered_by, room.clone())),
+                    _ => None,
+                })
+            };
+            let Some((occasion, member, by, kind, order_room)) =
+                speech::order_occasion(fact, vessel, ordered_by)
+            else {
+                continue;
+            };
+            let room = match self.room_at(member, tick) {
+                RoomOf::InRoom { room, .. } => room,
+                RoomOf::Walking { from, .. } => from,
+                RoomOf::NotAboard => continue,
+            };
+            let order = (occasion != Occasion::OrderReleased).then_some((kind, order_room));
+            let line = Line::new(member, by, room, occasion);
+            said(&mut memory.heard, Line { order, ..line });
+        }
+        memory.seen = facts.len();
+        memory.heard.clone()
+    }
+
+    /// The room of each member of the crew of `vessel` standing in one at `tick`.
+    fn rooms_aboard(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+    ) -> alloc::collections::BTreeMap<EntityId, String> {
+        self.log
+            .state()
+            .presence
+            .routine
+            .crew(vessel)
+            .into_iter()
+            .filter_map(|c| match self.room_at(c, tick) {
+                RoomOf::InRoom { room, .. } => Some((c, room)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The greetings of two persons in one room who were not together at the last tick
+    /// (section 3.2, 1); a sleeper first forgets whom it greeted.
+    fn encounters(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+        definition: &speech::Definition,
+        memory: &mut SpeechMemory,
+    ) -> Vec<Line> {
+        let routine = &self.log.state().presence.routine;
+        let rooms = self.rooms_aboard(vessel, tick);
+        let activities: alloc::collections::BTreeMap<EntityId, Option<String>> = rooms
+            .keys()
+            .map(|c| (*c, self.day_activity(*c, tick)))
+            .collect();
+        let activity = |c: &EntityId| activities.get(c).and_then(|a| a.as_deref());
+        memory
+            .greeted
+            .retain(|(speaker, _)| !definition.is_mute(activity(speaker)));
+        let mut lines = Vec::new();
+        for (speaker, room) in &rooms {
+            for (listener, other) in &rooms {
+                let together_before = memory.rooms.get(speaker) == Some(room)
+                    && memory.rooms.get(listener) == Some(room);
+                if speaker == listener || other != room || together_before {
+                    continue;
+                }
+                if definition.is_mute(activity(speaker)) || definition.is_mute(activity(listener)) {
+                    continue;
+                }
+                let occasion = if definition.skips_greeting(activity(speaker))
+                    || definition.skips_greeting(activity(listener))
+                    || memory.greeted.contains(&(*speaker, *listener))
+                {
+                    Occasion::Nod
+                } else if routine.commands(*listener) {
+                    Occasion::GreetCommander
+                } else {
+                    Occasion::GreetPeer
+                };
+                if occasion != Occasion::Nod && !routine.is_controlled(*speaker) {
+                    memory.greeted.insert((*speaker, *listener));
+                }
+                lines.push(Line::new(*speaker, *listener, room.clone(), occasion));
+            }
+        }
+        memory.rooms = rooms;
+        lines
+    }
+
+    /// The report of the outgoing watchkeeper when the incoming one reaches the watch room
+    /// (section 3.2, 2): the reportable facts of the vessel since its watch began.
+    fn relief(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+        facts: &[Fact],
+        definition: &speech::Definition,
+        keeper: Option<EntityId>,
+        memory: &mut SpeechMemory,
+    ) -> Option<Line> {
+        let state = self.log.state();
+        let (outgoing, since) = match (memory.watch, keeper) {
+            (Some((outgoing, _)), Some(incoming)) if outgoing == incoming => return None,
+            (Some(watch), Some(incoming)) => {
+                memory.watch = Some((incoming, tick));
+                watch
+            }
+            (_, keeper) => {
+                memory.watch = keeper.map(|k| (k, tick));
+                return None;
+            }
+        };
+        let incoming = keeper?;
+        let room = Presence::plan_of(&state.catalog, state.cargo.class_of(vessel))
+            .and_then(|plan| state.presence.routine.watch_room(plan, incoming))
+            .filter(|room| memory.rooms.get(&incoming) == Some(room))?;
+        let reported = facts
+            .iter()
+            .filter(|f| (since..=tick).contains(&f.tick()))
+            .filter(|f| definition.is_reportable(f.fact_type()))
+            .filter(|f| speech::vessel_of(f) == Some(vessel))
+            .count() as u64;
+        let mut line = Line::new(outgoing, incoming, room, Occasion::HandoverQuiet);
+        if reported > 0 {
+            line.occasion = Occasion::HandoverEvents;
+            line.count = Some(reported);
+        }
+        Some(line)
     }
 
     /// The tick of the world now: the last one it was advanced to, or of its last fact.
@@ -1737,6 +1965,7 @@ impl Kernel {
             | FactPayload::PresenceConventionDefined { .. }
             | FactPayload::RadarConventionDefined { .. }
             | FactPayload::CrewRoutineDefined { .. }
+            | FactPayload::CrewSpeechDefined { .. }
             | FactPayload::CharacterWalkStarted { .. }
             | FactPayload::CharacterRoomReached { .. }
             | FactPayload::CrewOrderAccepted { .. }

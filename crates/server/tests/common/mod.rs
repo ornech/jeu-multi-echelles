@@ -310,6 +310,15 @@ impl WorldPort for Probe {
         self.note("activity");
         WorldPort::activity(&*self.kernel.lock().unwrap(), character, tick)
     }
+    fn speech(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+        memory: &mut kernel::SpeechMemory,
+    ) -> Vec<kernel::Utterance> {
+        self.note("speech");
+        WorldPort::speech(&*self.kernel.lock().unwrap(), vessel, tick, memory)
+    }
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> kernel::PilotView {
         self.note("pilot_view");
         self.kernel.lock().unwrap().pilot_view(character, time_ms)

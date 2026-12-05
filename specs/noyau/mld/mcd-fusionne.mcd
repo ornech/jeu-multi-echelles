@@ -1,6 +1,8 @@
 % Généré par tools/build_mld.py à partir de specs/noyau/mcd/*.mcd. Ne pas modifier à la main.
 
+ACTIVITÉ_MUETTE: id activité muette, statut, source, provisoire, remplacé par
 ACTIVITÉ_SANS_ORDRE: id activité sans ordre, statut, source, provisoire, remplacé par
+ACTIVITÉ_SANS_SALUTATION: id activité sans salutation, statut, source, provisoire, remplacé par
 ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
@@ -44,6 +46,7 @@ NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpo
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
+PAROLE: id parole, occasion, variantes, statut, source, provisoire, remplacé par
 PERSONNAGE: id personnage, nom, statut, état, métier
 PIÈCE: id pièce, type, contenu
 PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
@@ -68,6 +71,7 @@ VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
 VERSION_DE_MODÈLE_DE_ROBOT: id version de modèle de robot, numéro de version
 VITESSE_DE_MARCHE: id vitesse de marche, vitesse, statut, source, provisoire, remplacé par
 ÉQUIPAGE: id équipage
+ÉVÉNEMENT_À_SIGNALER: id événement à signaler, statut, source, provisoire, remplacé par
 
 AMARRER, 01 VAISSEAU, 0N LIEU: numéro de dock
 ANNOTER, 11 ANNOTATION, 0N ENTRÉE

@@ -1,9 +1,19 @@
 this relation name	attribute	optionality	unicities	nature	is primary	adjacent source	outer source	association name	datatype	leg note
+ACTIVITÉ_MUETTE	id activité muette	!		primary_key	True					
+ACTIVITÉ_MUETTE	statut			normal_attribute	False					
+ACTIVITÉ_MUETTE	source			normal_attribute	False					
+ACTIVITÉ_MUETTE	provisoire			normal_attribute	False					
+ACTIVITÉ_MUETTE	remplacé par			normal_attribute	False					
 ACTIVITÉ_SANS_ORDRE	id activité sans ordre	!		primary_key	True					
 ACTIVITÉ_SANS_ORDRE	statut			normal_attribute	False					
 ACTIVITÉ_SANS_ORDRE	source			normal_attribute	False					
 ACTIVITÉ_SANS_ORDRE	provisoire			normal_attribute	False					
 ACTIVITÉ_SANS_ORDRE	remplacé par			normal_attribute	False					
+ACTIVITÉ_SANS_SALUTATION	id activité sans salutation	!		primary_key	True					
+ACTIVITÉ_SANS_SALUTATION	statut			normal_attribute	False					
+ACTIVITÉ_SANS_SALUTATION	source			normal_attribute	False					
+ACTIVITÉ_SANS_SALUTATION	provisoire			normal_attribute	False					
+ACTIVITÉ_SANS_SALUTATION	remplacé par			normal_attribute	False					
 ALARME	id alarme	!		primary_key	True					
 ALARME	niveau			normal_attribute	False					
 ALARME	tick			normal_attribute	False					
@@ -211,6 +221,11 @@ ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT
 ÊTRE_ENVERS	niveau			association_attribute	False			ÊTRE_ENVERS		
 ÊTRE_ENVERS	statut			association_attribute	False			ÊTRE_ENVERS		
 ÊTRE_ENVERS	source			association_attribute	False			ÊTRE_ENVERS		
+ÉVÉNEMENT_À_SIGNALER	id événement à signaler	!		primary_key	True					
+ÉVÉNEMENT_À_SIGNALER	statut			normal_attribute	False					
+ÉVÉNEMENT_À_SIGNALER	source			normal_attribute	False					
+ÉVÉNEMENT_À_SIGNALER	provisoire			normal_attribute	False					
+ÉVÉNEMENT_À_SIGNALER	remplacé par			normal_attribute	False					
 GENRE_RÉSERVÉ	id genre réservé	!		primary_key	True					
 GENRE_RÉSERVÉ	statut			normal_attribute	False					
 GENRE_RÉSERVÉ	source			normal_attribute	False					
@@ -345,6 +360,13 @@ PARAMÈTRE_DE_MESSAGE	id paramètre de message	!		primary_key	True
 PARAMÈTRE_DE_MESSAGE	nom			normal_attribute	False					
 PARAMÈTRE_DE_MESSAGE	source			normal_attribute	False					
 PARAMÈTRE_DE_MESSAGE	id règle de consignation	!		foreign_key	False	RÈGLE_DE_CONSIGNATION	RÈGLE_DE_CONSIGNATION	DÉFINIR_MESSAGE		
+PAROLE	id parole	!		primary_key	True					
+PAROLE	occasion			normal_attribute	False					
+PAROLE	variantes			normal_attribute	False					
+PAROLE	statut			normal_attribute	False					
+PAROLE	source			normal_attribute	False					
+PAROLE	provisoire			normal_attribute	False					
+PAROLE	remplacé par			normal_attribute	False					
 PERCER	id pièce de pont	!		primary_foreign_key	True	PIÈCE_DE_PONT	PIÈCE_DE_PONT	PERCER		première pièce
 PERCER	id pièce de pont	!		primary_foreign_key	True	PIÈCE_DE_PONT	PIÈCE_DE_PONT	PERCER		seconde pièce
 PERCER	x			association_attribute	False			PERCER		

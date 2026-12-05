@@ -85,6 +85,7 @@ impl Server {
                 sky: world.sky(),
                 docks: world.docks(),
                 port: Mutex::new(world),
+                speech: crate::speech::Memories::default(),
                 time,
                 reached: AtomicU64::new(0),
             }),
@@ -355,6 +356,7 @@ impl Connection {
             plan: None,
             me: None,
             crew: Vec::new(),
+            speech: Vec::new(),
         };
         let Some(me) = whereabouts(port.room_of(character)) else {
             return Some(ashore);
@@ -366,6 +368,7 @@ impl Connection {
         // (specs/noyau/ordres-a-l-equipage.md, section 3.2).
         let mut members = view.crew;
         members.sort_by_key(|member| member.id);
+        let speech = crate::speech::heard(&world.speech, &**port, character, tick, &members);
         let crew = members
             .into_iter()
             .zip(1..)
@@ -394,6 +397,7 @@ impl Connection {
             plan: Some(Box::new(crate::service::vessel_plan(view.plan))),
             me: Some(me),
             crew,
+            speech,
         })
     }
 

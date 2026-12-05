@@ -1,0 +1,44 @@
+[
+  {
+    "id": "vessel.departure.occurred",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "reportable_fact_types",
+    "remplace_par": "ce que l'équipier a perçu et croit (modèle des croyances)"
+  },
+  {
+    "id": "vessel.flight.arrived",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "reportable_fact_types",
+    "remplace_par": "ce que l'équipier a perçu et croit (modèle des croyances)"
+  },
+  {
+    "id": "vessel.docking.completed",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "reportable_fact_types",
+    "remplace_par": "ce que l'équipier a perçu et croit (modèle des croyances)"
+  },
+  {
+    "id": "vessel.distress.declared",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "reportable_fact_types",
+    "remplace_par": "ce que l'équipier a perçu et croit (modèle des croyances)"
+  },
+  {
+    "id": "vessel.engine.cut",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "reportable_fact_types",
+    "remplace_par": "ce que l'équipier a perçu et croit (modèle des croyances)"
+  },
+  {
+    "id": "vessel.flight.exhausted",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "reportable_fact_types",
+    "remplace_par": "ce que l'équipier a perçu et croit (modèle des croyances)"
+  }
+]

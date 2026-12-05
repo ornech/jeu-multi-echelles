@@ -174,3 +174,17 @@ class ClientFeed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClientSpeech(unittest.TestCase):
+    """The speech of the crew (specs/noyau/paroles-de-l-equipage.md)."""
+
+    def test_pl_t08_every_key_and_variant_is_translated(self):
+        client = catalogue("client/locale/fr.po")
+        rows = json.loads((ROOT / "data/catalogue/parole.json").read_text(encoding="utf-8"))
+        self.assertTrue(rows)
+        for row in rows:
+            for variant in range(1, row["variantes"] + 1):
+                identifier = f"speech.{row['id']}.{variant}"
+                with self.subTest(identifier=identifier):
+                    self.assertTrue(client.get(identifier))

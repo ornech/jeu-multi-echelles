@@ -30,6 +30,9 @@ pub(crate) struct World {
     pub(crate) sky: Vec<protocol::message::SkyBody>,
     /// The stations with a dock, read once (specs/noyau/ordre-de-depart.md, 3.3).
     pub(crate) docks: Vec<protocol::message::SkyDock>,
+    /// The encounters each vessel where a player stands remembers
+    /// (specs/noyau/paroles-de-l-equipage.md, section 3.4): lost when the server stops.
+    pub(crate) speech: crate::speech::Memories,
     /// The tick the advance task has advanced the world to (`specs/noyau/avance-du-monde.md`),
     /// written under the world lock.
     pub(crate) reached: AtomicU64,

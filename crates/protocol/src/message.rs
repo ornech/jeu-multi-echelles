@@ -423,6 +423,10 @@ pub enum ServerMessage {
         me: Option<Whereabouts>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         crew: Vec<CrewWhereabouts>,
+        /// What is said in the character's room at this tick
+        /// (specs/noyau/paroles-de-l-equipage.md, section 3.4).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        speech: Vec<Utterance>,
     },
     /// The bodies of the world and the pace of its time, sent once after the authentication
     /// (specs/noyau/vue-pilote.md, section 3.2): what the client places the bodies with.
@@ -592,6 +596,49 @@ pub struct CrewWhereabouts {
     pub room: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walking: Option<Walking>,
+}
+
+/// An utterance heard aboard (specs/noyau/paroles-de-l-equipage.md, section 3.4): a speech key
+/// and its variant, translated by the client; crew numbers, never entity identifiers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Utterance {
+    pub from: u64,
+    pub to: Listener,
+    pub key: String,
+    /// From 1.
+    pub variant: u32,
+    pub params: SpeechParams,
+}
+
+/// Whom an utterance is addressed to: a crew number, or the character of the session.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Listener {
+    Crew(u64),
+    Me(Me),
+}
+
+/// The character of the session, written `"me"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Me {
+    Me,
+}
+
+/// The parameters of an utterance: the listener's first name, a count of reported facts, the
+/// key of an order kind and a room identifier, each when the key takes it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpeechParams {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<String>,
 }
 
 /// A walk under way: the room left and the room of destination.

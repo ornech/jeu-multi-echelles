@@ -26,6 +26,8 @@ const ZOOM_MIN := 0.3
 const ZOOM_MAX := 1.8
 const ZOOM_START := 1.0
 const AMBIENT := Color(0.44, 0.49, 0.60)
+## How long a speech bubble stays over its speaker, in seconds.
+const BUBBLE_SECONDS := 4.0
 ## Distance between two crew members drawn in the same room, in metres.
 const CREW_GAP := 1.25
 const CREW_SUITS: Array[Color] = [Color("4a7f9c"), Color("8a6d4a"), Color("5f7d55"),
@@ -60,6 +62,9 @@ var _world: Node2D
 var _plan_key := ""
 ## The name drawn over each crew member, upright whatever its heading.
 var _crew_tags := {}
+## The speech bubble over each crew member who spoke, by name, and its remaining seconds.
+var bubbles := {}
+var _bubble_left := {}
 var _status: Label
 var _place: Label
 var _prompt: Label
@@ -116,6 +121,7 @@ func receive(message: Dictionary) -> void:
 		elif pending.is_empty() and server_room != shown_room:
 			_place_in(server_room)
 	_show_crew(message.get("crew", []))
+	_show_speech(message.get("speech", []), message.get("crew", []))
 	_show_state()
 
 
@@ -150,6 +156,7 @@ func _process(delta: float) -> void:
 	if not frozen and has_focus_in_tree():
 		heading = _input_heading()
 	advance(delta, heading)
+	_age_bubbles(delta)
 
 
 func has_focus_in_tree() -> bool:
@@ -283,6 +290,51 @@ func _show_crew(crew: Array) -> void:
 			_crew_tags.erase(name)
 
 
+## What is said in the character's room (specs/noyau/paroles-de-l-equipage.md, 3.5): each
+## utterance in a bubble over its speaker, translated from its key and variant; no sentence is
+## made up here.
+func _show_speech(speech: Array, crew: Array) -> void:
+	var names := {}
+	for member: Dictionary in crew:
+		names[int(member.get("handle", 0))] = str(member.get("name", ""))
+	for line: Dictionary in speech:
+		var name: String = names.get(int(line.get("from", 0)), "")
+		if name.is_empty() or not _crew_tags.has(name):
+			continue
+		var params: Dictionary = line.get("params", {}).duplicate()
+		if params.has("room"):
+			params.room = room_name(str(params.room))
+		if params.has("kind"):
+			params.kind = texts.text("speech.kind." + str(params.kind))
+		var id := "speech.%s.%d" % [str(line.get("key", "")), int(line.get("variant", 1))]
+		var bubble: Label = bubbles.get(name)
+		if bubble == null:
+			bubble = Label.new()
+			bubble.size = Vector2(280, 22)
+			bubble.z_index = 7
+			bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			bubble.add_theme_font_size_override("font_size", 15)
+			bubble.add_theme_color_override("font_color", Color("f2efe6"))
+			bubble.add_theme_color_override("font_outline_color", Color("05080c"))
+			bubble.add_theme_constant_override("outline_size", 6)
+			_world.add_child(bubble)
+			bubbles[name] = bubble
+		bubble.text = texts.text(id, params)
+		bubble.position = _crew_tags[name].position + Vector2(-60, -30)
+		_bubble_left[name] = BUBBLE_SECONDS
+
+
+## Bubbles fade out once their time is spent.
+func _age_bubbles(delta: float) -> void:
+	for name: String in _bubble_left.keys():
+		_bubble_left[name] -= delta
+		if _bubble_left[name] <= 0.0:
+			bubbles[name].queue_free()
+			bubbles.erase(name)
+			_bubble_left.erase(name)
+
+
 ## The place of the `index`-th crew member in a room: on rings around the centre, the centre
 ## itself left to the character.
 func _slot(room: String, index: int) -> Vector2:
@@ -335,6 +387,8 @@ func _clear_world() -> void:
 	doors.clear()
 	crew_avatars.clear()
 	_crew_tags.clear()
+	bubbles.clear()
+	_bubble_left.clear()
 	avatar = null
 	camera = null
 

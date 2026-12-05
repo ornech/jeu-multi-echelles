@@ -1,0 +1,74 @@
+[
+  {
+    "id": "greet_commander",
+    "occasion": "premier contact du jour avec le commandant",
+    "variantes": 2,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "greet_peer",
+    "occasion": "premier contact du jour entre pairs",
+    "variantes": 2,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "nod",
+    "occasion": "contact suivant, ou interlocuteur qui mange",
+    "variantes": 1,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "handover_quiet",
+    "occasion": "relève sans événement à signaler",
+    "variantes": 2,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "handover_events",
+    "occasion": "relève avec événements",
+    "variantes": 1,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "order_ack",
+    "occasion": "ordre accepté",
+    "variantes": 2,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "order_report",
+    "occasion": "ordre terminé",
+    "variantes": 1,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "order_released",
+    "occasion": "libéré d'un ordre de suivre",
+    "variantes": 1,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  }
+]

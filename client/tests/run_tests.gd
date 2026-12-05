@@ -30,7 +30,7 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
-	"test_aboard_texts", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_aboard_texts", "test_aboard_speech", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_pilot_surfaces",
@@ -888,6 +888,25 @@ func test_aboard_drawing() -> bool:
 	expect(view.crew_avatars.size() == fewer.crew.size(), "a crew member gone stays drawn")
 	view.receive({"type": "aboard", "tick": 2, "state": "ashore"})
 	expect(view.state == "ashore" and view.plan == null, "ashore, the deck stays drawn")
+	view.free()
+	return true
+
+
+# PL (3.5): an utterance is shown in a bubble over its speaker, translated from its key and
+# variant; it fades out.
+func test_aboard_speech() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message["speech"] = [{"from": 2, "to": "me", "key": "greet_commander", "variant": 1,
+			"params": {}}]
+	view.receive(message)
+	var bubble: Label = view.bubbles.get("Iris")
+	var expected := view.texts.text("speech.greet_commander.1")
+	expect(bubble != null and bubble.text == expected and not expected.begins_with("speech."),
+			"the bubble shows %s" % [bubble.text if bubble != null else "nothing"])
+	expect(view.bubbles.size() == 1, "only the speaker has a bubble")
+	view._age_bubbles(AboardView.BUBBLE_SECONDS + 0.1)
+	expect(view.bubbles.is_empty(), "the bubble stays")
 	view.free()
 	return true
 

@@ -90,6 +90,9 @@ pub(crate) struct Presence {
     /// The orders under way (`specs/noyau/ordres-a-l-equipage.md`).
     #[serde(skip_serializing_if = "Orders::is_empty")]
     pub(crate) orders: Orders,
+    /// The speech definition (`specs/noyau/paroles-de-l-equipage.md`, section 3.1).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) speech: Option<crate::speech::Definition>,
     /// Index of the crews: the vessel of each crew member, given by the entities.
     #[serde(skip)]
     crew_vessel: BTreeMap<EntityId, EntityId>,
@@ -158,6 +161,7 @@ impl Presence {
         self.convention.is_none()
             && self.rooms.is_empty()
             && self.walks.is_empty()
+            && self.speech.is_none()
             && self.routine.is_unused()
             && self.orders.is_empty()
     }
@@ -174,6 +178,9 @@ impl Presence {
 
     fn follow_rooms(&mut self, fact: &Fact) {
         self.routine.follow(fact);
+        if let Some(speech) = crate::speech::Definition::from_fact(fact) {
+            self.speech = Some(speech);
+        }
         match fact.payload() {
             FactPayload::PresenceConventionDefined {
                 starting_genre,

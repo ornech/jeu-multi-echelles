@@ -850,6 +850,7 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     let presence = presence::convention(src, &reason, &facts)?;
     facts.extend(presence);
     facts.extend(routine::definition(src, &reason)?);
+    facts.extend(routine::speech(src, &reason)?);
     facts.extend(radar::convention(src, &reason)?);
     facts.extend(market::ledger_reasons(src, &reason)?);
     facts.extend(market::goods(src, &reason)?);

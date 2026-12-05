@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.speech.defined.v1.schema.json",
+  "title": "crew.speech.defined",
+  "description": "The speech of the crew: each key with its number of variants, the fact types a watchkeeper reports at the relief, the mute activities and those that get a nod instead of a greeting (specs/noyau/paroles-de-l-equipage.md, section 3.1).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "keys",
+    "reportable_facts",
+    "mute_activities",
+    "no_greeting_activities",
+    "reason"
+  ],
+  "properties": {
+    "keys": {
+      "type": "array",
+      "description": "The speech keys, each with the number of its variants.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "variants"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Speech key, translated by the client."
+          },
+          "variants": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Number of variants."
+          }
+        }
+      }
+    },
+    "reportable_facts": {
+      "type": "array",
+      "description": "Fact types a watchkeeper reports.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "mute_activities": {
+      "type": "array",
+      "description": "Activities during which nobody speaks to the member nor makes it speak.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "no_greeting_activities": {
+      "type": "array",
+      "description": "Activities of a listener that get a nod instead of a greeting.",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

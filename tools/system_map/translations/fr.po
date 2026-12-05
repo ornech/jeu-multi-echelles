@@ -669,6 +669,9 @@ msgstr "convention de vol définie"
 msgid "fact.crew.routine.defined"
 msgstr "routine de l'équipage définie"
 
+msgid "fact.crew.speech.defined"
+msgstr "paroles de l'équipage définies"
+
 msgid "fact.crew.order.accepted"
 msgstr "ordre accepté par un équipier"
 

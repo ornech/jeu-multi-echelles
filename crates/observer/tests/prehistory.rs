@@ -593,6 +593,13 @@ fn identifiers() -> BTreeSet<String> {
             if path.extension().is_none_or(|e| e != "json") {
                 continue;
             }
+            // Its identifiers are fact types of the engine, not names of the world.
+            if path
+                .file_stem()
+                .is_some_and(|stem| stem == "evenement_a_signaler")
+            {
+                continue;
+            }
             let text = std::fs::read_to_string(&path).expect("a data file");
             // A table is an array of rows, a sheet a single object.
             let rows = match serde_json::from_str(&text).expect("JSON") {

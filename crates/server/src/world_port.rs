@@ -55,6 +55,16 @@ pub trait WorldPort: Send {
     fn activity(&self, _character: EntityId, _tick: u64) -> Option<String> {
         None
     }
+    /// What is said aboard `vessel` at `tick` (`specs/noyau/paroles-de-l-equipage.md`,
+    /// section 3.4), deduced since `memory` last heard. A world without speech says nothing.
+    fn speech(
+        &self,
+        _vessel: EntityId,
+        _tick: u64,
+        _memory: &mut kernel::SpeechMemory,
+    ) -> Vec<kernel::Utterance> {
+        Vec::new()
+    }
     /// The pilot's image of the character (`specs/noyau/vue-pilote.md`, section 3.3). A world
     /// without radar convention shows none.
     fn pilot_view(&self, _character: EntityId, _time_ms: i64) -> PilotView {
@@ -213,6 +223,15 @@ impl WorldPort for Kernel {
                 .and_then(|key| key.as_str().map(str::to_owned));
         }
         Kernel::routine_of(self, character, tick).map(|at| at.activity)
+    }
+
+    fn speech(
+        &self,
+        vessel: EntityId,
+        tick: u64,
+        memory: &mut kernel::SpeechMemory,
+    ) -> Vec<kernel::Utterance> {
+        Kernel::speech(self, vessel, tick, Kernel::fact_log(self).facts(), memory)
     }
 
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {

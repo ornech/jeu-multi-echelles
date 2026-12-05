@@ -46,6 +46,7 @@ mod routine;
 mod rule;
 mod snapshot;
 mod space;
+mod speech;
 mod supply;
 mod time;
 mod trajectory;
@@ -68,7 +69,7 @@ pub use fact::{
     CrewOrderEnd, CrewOrderKind, DaySegment, DeckDoor, DeckPiece, DeckPlan, EntityId, EntryContent,
     ExteriorDoor, Fact, FactKind, FactPayload, MessageParams, ModuleSpec, Owner, Payload,
     PlaceAnchor, PresetCategory, PresetSystem, PropertyValue, ProtocolLine, ProtocolParam, Screen,
-    SegmentPart, SystemSlot, SystemSpec, Workplace,
+    SegmentPart, SpeechKey, SystemSlot, SystemSpec, Workplace,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};
@@ -86,8 +87,8 @@ pub use population::{Cohort, Population, PopulationError};
 pub use presence::{MoveRefusal, RoomOf};
 pub use protocol::ParamSource;
 pub use query::{
-    AuthorView, ClaimView, ContentView, EntryView, LogbookView, NamedEntity, ParamView,
-    PositionView, QueryRefusal, VesselCategoryView, VesselModuleView, VesselPlanView,
+    AuthorView, ClaimView, ContentView, CrewMemberView, EntryView, LogbookView, NamedEntity,
+    ParamView, PositionView, QueryRefusal, VesselCategoryView, VesselModuleView, VesselPlanView,
     VesselPropertyView, VesselSystemView, VesselView,
 };
 pub use radar::{Blip, RadarImage};
@@ -115,6 +116,7 @@ pub use snapshot::{
     replay, replay_from_snapshot, state_hash, verify_prefix,
 };
 pub use space::{OrbitalPoint, SpaceError, TravelEstimate};
+pub use speech::{Occasion, SpeechMemory, Utterance};
 pub use supply::{Supply, SupplyError};
 pub use time::{
     BubbleClock, RegionClock, TickDuration, TimeError, WorldTime, real_to_world_ms, region_tick,

@@ -43,6 +43,8 @@ pub enum DrawType {
     OrderTick,
     /// Breakdown of a machine (first consumer: the mine drill).
     Breakdown,
+    /// Variant of a crew member's utterance (`specs/noyau/paroles-de-l-equipage.md`, 3.3).
+    Utterance,
 }
 
 impl DrawType {
@@ -51,6 +53,7 @@ impl DrawType {
         match self {
             DrawType::OrderTick => 1,
             DrawType::Breakdown => 2,
+            DrawType::Utterance => 3,
         }
     }
 
@@ -59,6 +62,7 @@ impl DrawType {
         match id {
             1 => Ok(DrawType::OrderTick),
             2 => Ok(DrawType::Breakdown),
+            3 => Ok(DrawType::Utterance),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }

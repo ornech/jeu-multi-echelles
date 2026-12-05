@@ -345,6 +345,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("declarer_module", "remplace_par", 3),
             column_notice("declarer_systeme", "provisoire", 50),
             column_notice("declarer_systeme", "remplace_par", 50),
+            column_notice("evenement_a_signaler", "provisoire", 6),
+            column_notice("evenement_a_signaler", "remplace_par", 6),
             column_notice("journee_type", "provisoire", 6),
             column_notice("journee_type", "remplace_par", 6),
             column_notice("lieu", "archetype", 1),
@@ -355,6 +357,8 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("metier_qui_commande", "provisoire", 1),
             column_notice("metier_qui_commande", "remplace_par", 1),
             column_notice("organisation", "regir_organisation", 2),
+            column_notice("parole", "provisoire", 8),
+            column_notice("parole", "remplace_par", 8),
             column_notice("personnage", "etat", 2),
             column_notice("personnage", "statut", 2),
             column_notice("robot", "installer_version_tick_d_installation", 1),
@@ -444,7 +448,7 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 35);
+    assert_eq!(all.len(), 39);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.

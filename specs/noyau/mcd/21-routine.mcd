@@ -1,10 +1,12 @@
-% Vue 21 : routine de l'équipage et ordres (journée type, lieu de travail selon le métier, convention de routine, convention d'ordre, métiers qui commandent, activités sans ordre).
+% Vue 21 : routine de l'équipage, ordres et paroles (journée type, lieu de travail selon le métier, convention de routine, convention d'ordre, métiers qui commandent, activités sans ordre, paroles, événements à signaler, activités muettes, activités sans salutation).
 % Statut : structure tirée de specs/noyau/routine-de-l-equipage.md (section 3.1), validée par JF le 2026-12-05. Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
-% Composants : specs/noyau/routine-de-l-equipage.md ; specs/noyau/ordres-a-l-equipage.md (section 3.1).
+% Composants : specs/noyau/routine-de-l-equipage.md ; specs/noyau/ordres-a-l-equipage.md (section 3.1) ; specs/noyau/paroles-de-l-equipage.md (section 3.1).
 % Contraintes et notes :
 %  - une seule convention de routine et une seule convention d'ordre pour un monde ;
 %  - un métier qui commande et une activité sans ordre sont désignés par leur identifiant ;
+%  - une parole est désignée par sa clé, traduite dans le client ; son nombre de variantes est un entier strictement positif ;
+%  - un événement à signaler est un type de fait ; une activité muette et une activité sans salutation sont des activités de la journée type ;
 %  - durées de l'ordre en minutes, entiers strictement positifs ;
 %  - la journée type a exactement un segment de veille (part « veille ») et un segment « reste » ; un autre segment porte sa durée en minutes ;
 %  - un segment sans genre se tient au lieu de travail du métier ;
@@ -18,3 +20,7 @@ CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de rep
 CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
 MÉTIER_QUI_COMMANDE: id métier qui commande, statut, source, provisoire, remplacé par
 ACTIVITÉ_SANS_ORDRE: id activité sans ordre, statut, source, provisoire, remplacé par
+PAROLE: id parole, occasion, variantes, statut, source, provisoire, remplacé par
+ÉVÉNEMENT_À_SIGNALER: id événement à signaler, statut, source, provisoire, remplacé par
+ACTIVITÉ_MUETTE: id activité muette, statut, source, provisoire, remplacé par
+ACTIVITÉ_SANS_SALUTATION: id activité sans salutation, statut, source, provisoire, remplacé par

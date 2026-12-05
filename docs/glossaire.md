@@ -988,6 +988,12 @@ Statut : provisoire, introduits avec `specs/noyau/routine-de-l-equipage.md`, `sp
 | retour à la routine (équipier qui rejoint la pièce de sa routine après un ordre) | `rejoining` |
 | numéro d'équipier (rang dans l'équipage trié par identifiant ; sans identifiant d'entité) | `crew handle` |
 | parole (clé de phrase dite par un personnage, traduite par le client) | `utterance` |
+| paroles (ce que disent les équipiers, déduit sans fait) | `speech` |
+| occasion de parole (rencontre, relève, ordre : elle désigne la clé) | `occasion` |
+| variante (une des formulations d'une clé de parole, tirée au hasard à compteur) | `variant` |
+| mémoire des rencontres (qui a salué qui, tenue par le serveur, ni fait ni état du monde) | `speech memory` |
+| événement à signaler (type de fait que le veilleur rapporte à la relève) | `reportable fact` |
+| activité muette (pendant laquelle on ne parle pas à l'équipier, ex. sommeil) | `mute activity` |
 | étiquette (règles de qui parle à qui, quand, et comment il l'adresse) | `etiquette` |
 | place (mobilier où se tient une personne dans la vue du bord, selon son activité) | `spot` |
 

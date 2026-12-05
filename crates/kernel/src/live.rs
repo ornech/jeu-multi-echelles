@@ -412,6 +412,11 @@ impl LiveLog {
         &self.facts
     }
 
+    /// The seed of the counter-based draws, from the journal header.
+    pub(crate) fn seed(&self) -> u64 {
+        self.facts.header().seed
+    }
+
     pub(crate) fn state(&self) -> &LiveState {
         &self.state
     }

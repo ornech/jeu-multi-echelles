@@ -206,6 +206,10 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
     ),
     ("metier_qui_commande", &["statut", "source"]),
     ("activite_sans_ordre", &["statut", "source"]),
+    ("parole", &["occasion", "variantes", "statut", "source"]),
+    ("evenement_a_signaler", &["statut", "source"]),
+    ("activite_muette", &["statut", "source"]),
+    ("activite_sans_salutation", &["statut", "source"]),
     (
         "convention_de_routine",
         &[

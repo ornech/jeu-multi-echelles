@@ -44,7 +44,8 @@ CATALOGUE_TABLES = {
     "PORTE_EXTÉRIEURE",
     "CONVENTION_DE_PRÉSENCE", "VITESSE_DE_MARCHE", "GENRE_RÉSERVÉ", "CONVENTION_DE_RADAR",
     "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE", "CONVENTION_D_ORDRE",
-    "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE",
+    "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
+    "ACTIVITÉ_SANS_SALUTATION",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -88,6 +89,7 @@ INTEGER_ATTRIBUTES = {
     ("JOURNÉE_TYPE", "ordre"),
     ("JOURNÉE_TYPE", "durée"),
     ("LIEU_DE_TRAVAIL", "rang"),
+    ("PAROLE", "variantes"),
     ("CONVENTION_DE_ROUTINE", "plafond de veille"),
     ("CONVENTION_DE_ROUTINE", "attente maximale de relève"),
     ("CONVENTION_DE_ROUTINE", "décalage d'heure de bord"),
@@ -350,6 +352,10 @@ CONSTRAINTS = {
     ],
     "metier_qui_commande": [SOURCED],
     "activite_sans_ordre": [SOURCED],
+    "parole": [*required("occasion", "variantes"), SOURCED, bound("greater_than", "variantes", 0)],
+    "evenement_a_signaler": [SOURCED],
+    "activite_muette": [SOURCED],
+    "activite_sans_salutation": [SOURCED],
     "convention_de_radar": [
         *required("genre_de_consultation", "portee"), SOURCED, bound("greater_than", "portee", 0),
     ],

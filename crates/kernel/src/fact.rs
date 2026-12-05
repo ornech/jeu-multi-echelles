@@ -128,6 +128,13 @@ pub struct Workplace {
     pub rooms: Vec<String>,
 }
 
+/// A speech key and the number of its variants, as carried by `crew.speech.defined`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SpeechKey {
+    pub key: String,
+    pub variants: u32,
+}
+
 /// The kind of an order of the commander to a crew member
 /// (specs/noyau/ordres-a-l-equipage.md, section 3.2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -390,6 +397,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "presence.convention.defined",
     "radar.convention.defined",
     "crew.routine.defined",
+    "crew.speech.defined",
     "crew.order.accepted",
     "crew.watch.handed_over",
     "crew.order.ended",
@@ -955,6 +963,16 @@ pub enum FactPayload {
         no_order_activities: Vec<String>,
         reason: String,
     },
+    /// `crew.speech.defined` v1: the speech keys and their variants, the fact types a
+    /// watchkeeper reports, the mute activities and those that get a nod instead of a greeting
+    /// (specs/noyau/paroles-de-l-equipage.md, section 3.1).
+    CrewSpeechDefined {
+        keys: Vec<SpeechKey>,
+        reportable_facts: Vec<String>,
+        mute_activities: Vec<String>,
+        no_greeting_activities: Vec<String>,
+        reason: String,
+    },
     /// `radar.convention.defined` v1: the room genre the onboard radar is seen from and its
     /// range (specs/noyau/radar-de-bord.md, section 3.1).
     RadarConventionDefined {
@@ -1449,6 +1467,14 @@ enum FactPayloadByType {
         no_order_activities: Vec<String>,
         reason: String,
     },
+    #[serde(rename = "crew.speech.defined")]
+    CrewSpeechDefined {
+        keys: Vec<SpeechKey>,
+        reportable_facts: Vec<String>,
+        mute_activities: Vec<String>,
+        no_greeting_activities: Vec<String>,
+        reason: String,
+    },
     #[serde(rename = "radar.convention.defined")]
     RadarConventionDefined {
         viewing_genre: String,
@@ -1693,6 +1719,7 @@ impl FactPayload {
             FactPayload::VesselCrewMemberAssigned { .. } => "vessel.crew.member.assigned",
             FactPayload::PresenceConventionDefined { .. } => "presence.convention.defined",
             FactPayload::RadarConventionDefined { .. } => "radar.convention.defined",
+            FactPayload::CrewSpeechDefined { .. } => "crew.speech.defined",
             FactPayload::CrewRoutineDefined { .. } => "crew.routine.defined",
             FactPayload::CrewOrderAccepted { .. } => "crew.order.accepted",
             FactPayload::CrewWatchHandedOver { .. } => "crew.watch.handed_over",
@@ -1797,7 +1824,8 @@ impl FactPayload {
             | FactPayload::RescueResponseDefined { reason, .. }
             | FactPayload::PresenceConventionDefined { reason, .. }
             | FactPayload::RadarConventionDefined { reason, .. }
-            | FactPayload::CrewRoutineDefined { reason, .. } => Some(reason),
+            | FactPayload::CrewRoutineDefined { reason, .. }
+            | FactPayload::CrewSpeechDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1849,6 +1877,7 @@ impl FactPayload {
                 | FactPayload::PresenceConventionDefined { .. }
                 | FactPayload::RadarConventionDefined { .. }
                 | FactPayload::CrewRoutineDefined { .. }
+                | FactPayload::CrewSpeechDefined { .. }
         )
     }
 

@@ -96,6 +96,71 @@
           }
         ]
       }
+    },
+    "speech": {
+      "type": "array",
+      "description": "What is said in the character's room at this tick (specs/noyau/paroles-de-l-equipage.md, section 3.4): keys and crew numbers only.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "key",
+          "variant",
+          "params"
+        ],
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Crew number of the speaker."
+          },
+          "to": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "const": "me"
+              }
+            ],
+            "description": "Crew number of the listener, or the character of the session."
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z_]+$",
+            "description": "Speech key, translated by the client."
+          },
+          "variant": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "room": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
     }
   },
   "if": {

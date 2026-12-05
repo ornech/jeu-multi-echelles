@@ -1268,3 +1268,51 @@ msgstr "Ordre refusé : la station tourne autour d'un autre corps central."
 
 msgid "departure.refused"
 msgstr "Ordre refusé par le noyau."
+
+msgid "speech.greet_commander.1"
+msgstr "Bonjour, Commandant."
+
+msgid "speech.greet_commander.2"
+msgstr "Commandant."
+
+msgid "speech.greet_peer.1"
+msgstr "Bonjour, {name}."
+
+msgid "speech.greet_peer.2"
+msgstr "Salut, {name}."
+
+msgid "speech.nod.1"
+msgstr "(signe de tête)"
+
+msgid "speech.handover_quiet.1"
+msgstr "Rien à signaler, {name}. À toi la veille."
+
+msgid "speech.handover_quiet.2"
+msgstr "Veille calme, {name}. Je te la passe."
+
+msgid "speech.handover_events.1"
+msgstr "{name}, {count} événement(s) à signaler pendant ma veille. À toi la veille."
+
+msgid "speech.order_ack.1"
+msgstr "À vos ordres, Commandant."
+
+msgid "speech.order_ack.2"
+msgstr "Bien reçu, j'y vais."
+
+msgid "speech.order_report.1"
+msgstr "C'est fait, Commandant."
+
+msgid "speech.order_released.1"
+msgstr "Bien, je reprends mon service."
+
+msgid "speech.kind.work"
+msgstr "travail"
+
+msgid "speech.kind.watch"
+msgstr "veille"
+
+msgid "speech.kind.pause"
+msgstr "pause"
+
+msgid "speech.kind.follow"
+msgstr "suivre"

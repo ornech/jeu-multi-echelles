@@ -125,6 +125,8 @@ Le client affiche chaque parole reçue dans une bulle au-dessus du locuteur. Il 
 
 - Paroles déduites plutôt que faits : aucune n'a de conséquence sur le monde en v1 ; un fait par salutation ferait grossir le FactLog sans rien apporter.
 - Mémoire des rencontres dans le serveur : c'est une donnée de perception, non une vérité du monde.
+- Données (2026-12-05) : `parole.json` (colonnes `occasion`, `variantes`) et trois listes en tables séparées, comme `activite_sans_ordre` : `evenement_a_signaler.json`, `activite_muette.json`, `activite_sans_salutation.json` ; elles n'ont pas de fichier `convention_de_parole.json`. Le monde les transmet au noyau par `crew.speech.defined` v1.
+- Calcul (2026-12-05) : `Kernel::speech(vessel, tick, facts, memory)`. Le noyau ne relit jamais son FactLog (EM-T05) : le serveur lui passe les faits. Les faits d'ordre sont suivis par position, pour qu'un ordre accepté au tick déjà entendu ne soit pas perdu. Les listes de paroles nomment des activités de la journée type ; un équipier sous un ordre n'en a aucune pour elles.
 
 ## 9. Questions ouvertes
 

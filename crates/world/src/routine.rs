@@ -105,6 +105,33 @@ pub(crate) fn definition(src: &Sources, reason: &str) -> Result<Vec<FactPayload>
     )?])
 }
 
+/// The speech of the crew (specs/noyau/paroles-de-l-equipage.md, section 3.1), when the data
+/// gives speech keys: each key with its number of variants, and the lists of its conventions.
+pub(crate) fn speech(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
+    let c = &src.catalogue;
+    if each(c, "parole").next().is_none() {
+        return Ok(Vec::new());
+    }
+    let keys = each(c, "parole")
+        .map(|row| Ok(json!({ "key": row.text("id")?, "variants": row.number("variantes")? })))
+        .collect::<Result<Vec<Value>, LoadError>>()?;
+    let ids = |table| {
+        each(c, table)
+            .map(|row| row.text("id"))
+            .collect::<Result<Vec<_>, _>>()
+    };
+    Ok(vec![typed(
+        "crew.speech.defined",
+        json!({
+            "keys": keys,
+            "reportable_facts": ids("evenement_a_signaler")?,
+            "mute_activities": ids("activite_muette")?,
+            "no_greeting_activities": ids("activite_sans_salutation")?,
+            "reason": reason,
+        }),
+    )?])
+}
+
 /// The places of the routine some class lacks, as (class, genre or profession), each once: the
 /// routine puts them in the room of the fallback genre (section 3.4). Signalled, never refused.
 pub(crate) fn fallbacks(src: &Sources) -> Vec<(String, String)> {
