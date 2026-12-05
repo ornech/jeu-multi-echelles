@@ -1,6 +1,6 @@
 # Composant : le plan et l'aménagement de chaque classe, édités dans Godot
 
-- Statut : proposée (2026-12-05) ; choix de JF du même jour : aménagement par classe, édité dans l'éditeur Godot, affichage seulement ; meubles, sols et cloisons, lumières et images réglables ; plan (pièces, portes) modifiable dans le même éditeur et jugé par le chargeur ; rotation par quarts de tour ; dessins actuels du client d'abord, images de JF ensuite
+- Statut : validée par JF (2026-12-05) ; choix de JF du même jour : aménagement par classe, édité dans l'éditeur Godot, affichage seulement ; meubles, sols et cloisons, lumières et images réglables ; plan (pièces, portes) modifiable dans le même éditeur et jugé par le chargeur ; rotation par quarts de tour ; dessins actuels du client d'abord, images de JF ensuite
 - Date : 2026-12-05
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (PG1, PG2) ; `docs/decisions/2026-11-29-vue-de-dessus.md` (VD2, 2D en couches)
