@@ -128,6 +128,15 @@ pub struct Workplace {
     pub rooms: Vec<String>,
 }
 
+/// A kind of break out of the room: its activity, the genre of its room and its length in
+/// minutes, as carried by `crew.routine.defined` (specs/noyau/routine-de-l-equipage.md, 3.7).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BreakKind {
+    pub activity: String,
+    pub genre: String,
+    pub minutes: u64,
+}
+
 /// A speech key and the number of its variants, as carried by `crew.speech.defined`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpeechKey {
@@ -944,8 +953,9 @@ pub enum FactPayload {
         reason: String,
     },
     /// `crew.routine.defined` v1: the day plan of the crew, the workplace of each profession,
-    /// the ceiling of a watch, the fallback genre, the longest wait for a relief and the ship
-    /// time (specs/noyau/routine-de-l-equipage.md, section 3.1). Minutes of the world.
+    /// the ceiling of a watch, the fallback genre, the longest wait for a relief, the ship
+    /// time and the breaks out of the room (specs/noyau/routine-de-l-equipage.md, sections 3.1
+    /// and 3.7). Minutes of the world.
     CrewRoutineDefined {
         segments: Vec<DaySegment>,
         workplaces: Vec<Workplace>,
@@ -958,6 +968,9 @@ pub enum FactPayload {
         pause_genre: String,
         commanding_professions: Vec<String>,
         no_order_activities: Vec<String>,
+        breaks: Vec<BreakKind>,
+        break_every_minutes: u64,
+        break_activities: Vec<String>,
         reason: String,
     },
     /// `crew.speech.defined` v1: the speech keys and their variants, the fact types a
@@ -1454,6 +1467,9 @@ enum FactPayloadByType {
         pause_genre: String,
         commanding_professions: Vec<String>,
         no_order_activities: Vec<String>,
+        breaks: Vec<BreakKind>,
+        break_every_minutes: u64,
+        break_activities: Vec<String>,
         reason: String,
     },
     #[serde(rename = "crew.speech.defined")]

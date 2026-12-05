@@ -1,0 +1,16 @@
+[
+  {
+    "id": "leisure",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "random_breaks",
+    "remplace_par": "pauses selon la faim, la soif, la fatigue et les besoins (specs/regles/etat-des-equipiers.md)"
+  },
+  {
+    "id": "work",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "random_breaks",
+    "remplace_par": "pauses selon la faim, la soif, la fatigue et les besoins (specs/regles/etat-des-equipiers.md)"
+  }
+]

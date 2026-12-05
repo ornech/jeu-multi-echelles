@@ -130,6 +130,11 @@ pub(crate) struct LiveState {
 }
 
 impl LiveState {
+    /// Gives the routine the seed of its draws, from the header of the FactLog.
+    pub(crate) fn set_seed(&mut self, seed: u64) {
+        self.presence.routine.set_seed(seed);
+    }
+
     /// Takes into account the next recorded fact.
     pub(crate) fn follow(&mut self, fact: &Fact) {
         // A checkpoint changes nothing, so that a snapshot need not count its own.
@@ -383,9 +388,16 @@ pub(crate) struct LiveLog {
 
 impl LiveLog {
     pub(crate) fn new(region: &str) -> Self {
+        Self::with_header(region, crate::journal::JournalHeader::UNSEEDED)
+    }
+
+    pub(crate) fn with_header(region: &str, header: crate::journal::JournalHeader) -> Self {
+        let facts = FactLog::with_header(region, header);
+        let mut state = LiveState::default();
+        state.set_seed(facts.header().seed);
         LiveLog {
-            facts: FactLog::new(region),
-            state: LiveState::default(),
+            facts,
+            state,
             followed: 0,
             rules: Rulebook::default(),
             booked: 0,
@@ -404,7 +416,8 @@ impl LiveLog {
     }
 
     /// Replaces the state by the one the zero state of the world gives, before its checkpoint.
-    pub(crate) fn set_zero_state(&mut self, state: LiveState) {
+    pub(crate) fn set_zero_state(&mut self, mut state: LiveState) {
+        state.set_seed(self.seed());
         self.state = state;
     }
 
@@ -635,6 +648,7 @@ impl LiveLog {
         let KernelState { mut state, rules } = authenticate(snapshot, &facts, expected_head)?;
         state.intents.clear();
         state.logbooks.clear();
+        state.set_seed(facts.header().seed);
         for fact in facts.facts() {
             state.index(fact);
         }
@@ -766,6 +780,7 @@ mod probe {
 
         fn replayed(&self) -> LiveState {
             let mut state = LiveState::default();
+            state.set_seed(self.seed());
             for fact in self.facts.iter() {
                 state.follow(fact);
             }

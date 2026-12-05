@@ -9,7 +9,10 @@ use alloc::vec::Vec;
 
 use serde::Serialize;
 
-use crate::fact::{DaySegment, DeckPlan, EntityId, Fact, FactPayload, SegmentPart, Workplace};
+use crate::fact::{
+    BreakKind, DaySegment, DeckPlan, EntityId, Fact, FactPayload, SegmentPart, Workplace,
+};
+use crate::rng::{Context, ContextKind, DrawKey, DrawType, bounded};
 use crate::time::TickDuration;
 
 const TICK_MS: u64 = TickDuration::REGION_DEFAULT_MS;
@@ -41,6 +44,9 @@ struct Definition {
     pause_genre: String,
     commanding_professions: Vec<String>,
     no_order_activities: Vec<String>,
+    breaks: Vec<BreakKind>,
+    break_every: u64,
+    break_activities: Vec<String>,
 }
 
 /// A stretch of a member's day: an activity in one room, from `start` ticks after the start of
@@ -65,6 +71,9 @@ pub(crate) struct Routine {
     /// The crew of each vessel.
     #[serde(skip)]
     crews: BTreeMap<EntityId, BTreeSet<EntityId>>,
+    /// The seed of the counter-based draws, from the header of the FactLog (section 3.7).
+    #[serde(skip)]
+    seed: u64,
 }
 
 /// The room of `genre` in `plan` for the member of crew rank `seat`: with several rooms of
@@ -99,6 +108,9 @@ impl Routine {
                 pause_genre,
                 commanding_professions,
                 no_order_activities,
+                breaks,
+                break_every_minutes,
+                break_activities,
                 ..
             } => {
                 self.definition = Some(Definition {
@@ -113,6 +125,9 @@ impl Routine {
                     pause_genre: pause_genre.clone(),
                     commanding_professions: commanding_professions.clone(),
                     no_order_activities: no_order_activities.clone(),
+                    breaks: breaks.clone(),
+                    break_every: ticks(*break_every_minutes),
+                    break_activities: break_activities.clone(),
                 });
             }
             FactPayload::CharacterInitialAffiliationAssigned {
@@ -266,10 +281,87 @@ impl Routine {
             .rposition(|leg| leg.start <= local)
             .unwrap_or(legs.len() - 1);
         let leg = &legs[index];
+        let end = legs.get(index + 1).map_or(day, |next| next.start);
+        if let Some(pause) = self.break_at(
+            definition,
+            character,
+            vessel,
+            plan,
+            tick + day - offset,
+            leg,
+            end,
+        ) {
+            return Some(pause);
+        }
         Some(RoutineAt {
             activity: leg.activity.into(),
             room: leg.room.clone(),
         })
+    }
+
+    /// The break `character` of `vessel` takes at `abs` ticks of its own time, if any: in each
+    /// window of `break_every`, one kind of break drawn among those with a room in `plan`, at a
+    /// drawn start, kept only if it fits wholly in `leg`, which ends at `end` (section 3.7).
+    #[allow(clippy::too_many_arguments)]
+    fn break_at(
+        &self,
+        definition: &Definition,
+        character: EntityId,
+        vessel: EntityId,
+        plan: &DeckPlan,
+        abs: u64,
+        leg: &Leg<'_>,
+        end: u64,
+    ) -> Option<RoutineAt> {
+        let every = definition.break_every;
+        if every == 0
+            || !definition
+                .break_activities
+                .iter()
+                .any(|a| a == leg.activity)
+        {
+            return None;
+        }
+        let seat = self.seat(character);
+        let kinds: Vec<(&BreakKind, String)> = definition
+            .breaks
+            .iter()
+            .filter_map(|kind| room_of_genre(plan, &kind.genre, seat).map(|room| (kind, room)))
+            .collect();
+        if kinds.is_empty() {
+            return None;
+        }
+        let window = abs / every;
+        let key = DrawKey {
+            seed: self.seed,
+            entity: character,
+            context: Context::new(ContextKind::Bubble, vessel.0).ok()?,
+            local_tick: window,
+            draw_type: DrawType::Pause,
+        };
+        let (kind, room) = &kinds[bounded(&key, 0, kinds.len() as u64).ok()? as usize];
+        let length = ticks(kind.minutes);
+        if length > every {
+            return None;
+        }
+        let start = window * every + bounded(&key, 1, every - length + 1).ok()?;
+        if abs < start || abs >= start + length {
+            return None;
+        }
+        let day = ticks(DAY_MINUTES);
+        let local_start = start % day;
+        if local_start < leg.start || local_start + length > end {
+            return None;
+        }
+        Some(RoutineAt {
+            activity: kind.activity.clone(),
+            room: room.clone(),
+        })
+    }
+
+    /// Sets the seed of the draws of the breaks.
+    pub(crate) fn set_seed(&mut self, seed: u64) {
+        self.seed = seed;
     }
 
     /// The watchkeeper of `vessel` at `tick` by the routine: the member whose watch covers it,

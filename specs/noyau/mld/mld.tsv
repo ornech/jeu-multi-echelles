@@ -1,4 +1,9 @@
 this relation name	attribute	optionality	unicities	nature	is primary	adjacent source	outer source	association name	datatype	leg note
+ACTIVITÉ_AVEC_PAUSE	id activité avec pause	!		primary_key	True					
+ACTIVITÉ_AVEC_PAUSE	statut			normal_attribute	False					
+ACTIVITÉ_AVEC_PAUSE	source			normal_attribute	False					
+ACTIVITÉ_AVEC_PAUSE	provisoire			normal_attribute	False					
+ACTIVITÉ_AVEC_PAUSE	remplacé par			normal_attribute	False					
 ACTIVITÉ_MUETTE	id activité muette	!		primary_key	True					
 ACTIVITÉ_MUETTE	statut			normal_attribute	False					
 ACTIVITÉ_MUETTE	source			normal_attribute	False					
@@ -122,6 +127,7 @@ CONVENTION_DE_ROUTINE	plafond de veille			normal_attribute	False
 CONVENTION_DE_ROUTINE	genre de repli			normal_attribute	False					
 CONVENTION_DE_ROUTINE	attente maximale de relève			normal_attribute	False					
 CONVENTION_DE_ROUTINE	décalage d'heure de bord			normal_attribute	False					
+CONVENTION_DE_ROUTINE	pause toutes les			normal_attribute	False					
 CONVENTION_DE_ROUTINE	statut			normal_attribute	False					
 CONVENTION_DE_ROUTINE	source			normal_attribute	False					
 CONVENTION_DE_ROUTINE	provisoire			normal_attribute	False					
@@ -367,6 +373,14 @@ PAROLE	statut			normal_attribute	False
 PAROLE	source			normal_attribute	False					
 PAROLE	provisoire			normal_attribute	False					
 PAROLE	remplacé par			normal_attribute	False					
+PAUSE	id pause	!		primary_key	True					
+PAUSE	activité			normal_attribute	False					
+PAUSE	genre			normal_attribute	False					
+PAUSE	durée			normal_attribute	False					
+PAUSE	statut			normal_attribute	False					
+PAUSE	source			normal_attribute	False					
+PAUSE	provisoire			normal_attribute	False					
+PAUSE	remplacé par			normal_attribute	False					
 PERCER	id pièce de pont	!		primary_foreign_key	True	PIÈCE_DE_PONT	PIÈCE_DE_PONT	PERCER		première pièce
 PERCER	id pièce de pont	!		primary_foreign_key	True	PIÈCE_DE_PONT	PIÈCE_DE_PONT	PERCER		seconde pièce
 PERCER	x			association_attribute	False			PERCER		

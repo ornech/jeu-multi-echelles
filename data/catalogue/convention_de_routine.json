@@ -5,6 +5,7 @@
     "genre_de_repli": "bridge",
     "attente_maximale_de_releve": 60,
     "decalage_d_heure_de_bord": 0,
+    "pause_toutes_les": 120,
     "statut": "CHOIX FICTIF",
     "source": "aucune",
     "provisoire": "ship_time_is_world_time",

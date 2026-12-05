@@ -86,6 +86,15 @@ pub(crate) fn definition(src: &Sources, reason: &str) -> Result<Vec<FactPayload>
             .map(|row| row.text("id"))
             .collect::<Result<Vec<_>, _>>()
     };
+    let breaks = each(&src.catalogue, "pause")
+        .map(|row| {
+            Ok(json!({
+                "activity": row.text("activite")?,
+                "genre": row.text("genre")?,
+                "minutes": row.number("duree")?,
+            }))
+        })
+        .collect::<Result<Vec<Value>, LoadError>>()?;
     Ok(vec![typed(
         "crew.routine.defined",
         json!({
@@ -100,6 +109,9 @@ pub(crate) fn definition(src: &Sources, reason: &str) -> Result<Vec<FactPayload>
             "pause_genre": orders.text("genre_de_pause")?,
             "commanding_professions": ids("metier_qui_commande")?,
             "no_order_activities": ids("activite_sans_ordre")?,
+            "breaks": breaks,
+            "break_every_minutes": convention.number("pause_toutes_les")?,
+            "break_activities": ids("activite_avec_pause")?,
             "reason": reason,
         }),
     )?])

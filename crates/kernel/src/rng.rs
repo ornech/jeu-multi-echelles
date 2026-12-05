@@ -45,6 +45,9 @@ pub enum DrawType {
     Breakdown,
     /// Variant of a crew member's utterance (`specs/noyau/paroles-de-l-equipage.md`, 3.3).
     Utterance,
+    /// Kind and start of a crew member's break out of the room
+    /// (`specs/noyau/routine-de-l-equipage.md`, 3.7).
+    Pause,
 }
 
 impl DrawType {
@@ -54,6 +57,7 @@ impl DrawType {
             DrawType::OrderTick => 1,
             DrawType::Breakdown => 2,
             DrawType::Utterance => 3,
+            DrawType::Pause => 4,
         }
     }
 
@@ -63,6 +67,7 @@ impl DrawType {
             1 => Ok(DrawType::OrderTick),
             2 => Ok(DrawType::Breakdown),
             3 => Ok(DrawType::Utterance),
+            4 => Ok(DrawType::Pause),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }

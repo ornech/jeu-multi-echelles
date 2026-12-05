@@ -355,6 +355,9 @@ fn oq_t09_lengths_and_rooms_come_from_the_data() {
         ship_time_offset_minutes,
         commanding_professions,
         no_order_activities,
+        breaks,
+        break_every_minutes,
+        break_activities,
         reason,
         ..
     } = definition(day_plan(480), 420)
@@ -373,6 +376,9 @@ fn oq_t09_lengths_and_rooms_come_from_the_data() {
         pause_genre: BUNK.into(),
         commanding_professions,
         no_order_activities,
+        breaks,
+        break_every_minutes,
+        break_activities,
         reason,
     };
     let mut k = world(

@@ -2,7 +2,7 @@
 
 - Statut : validée par JF le 2026-12-05 (questions fermées du 2026-12-04 et du 2026-12-05 : routine déduite, veille 24 h ÷ veilleurs plafonnée à 7 h, table des métiers, relève attendue au plus 1 h avec un fait pour le moral) ; modifiée le 2026-12-05 sur réponse de JF : une cabine par membre (3.4, RU-T13)
 - Date : 2026-12-05
-- Code : fait le 2026-12-05 (RU-T01 à RU-T11 et RU-T13 : `crates/kernel/src/routine.rs`, `crates/kernel/tests/routine.rs`, chargeur `crates/world/src/routine.rs` ; RU-T12, relève en retard : `crates/kernel/tests/crew_order.rs`)
+- Code : fait le 2026-12-05 (RU-T01 à RU-T11 et RU-T13 à RU-T16 : `crates/kernel/src/routine.rs`, `crates/kernel/tests/routine.rs`, chargeur `crates/world/src/routine.rs` ; RU-T12, relève en retard : `crates/kernel/tests/crew_order.rs`)
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE1 à VE4, proposée)
 - Modifie : `specs/noyau/presence-a-bord.md` (3.2 et PA-T01 : la pièce de départ ne vaut plus que pour un personnage contrôlé ; 3.6 : `room_of` d'un équipier en routine est déduit)
@@ -75,6 +75,14 @@ Trois tables du catalogue, réunies par le chargeur en un fait de définition `c
 | `attente_maximale_de_releve` | 60 min | CHOIX FICTIF, provisoire (réponse de JF du 2026-12-05) |
 | `heure_de_bord` | temps du monde, 00 h 00 au tick 0 | DÉCISION DE CONCEPTION, `provisoire` ; `remplace_par` : heure de bord propre à chaque vaisseau |
 
+**`pause.json`** (sortes de pause hors de la pièce, 3.7) : une ligne par sorte, `activite`, `genre`, `duree`.
+
+| Sorte | Activité | Genre | Durée | Statut |
+| --- | --- | --- | --- | --- |
+| `boire` | `drink` | `mess` | 10 min | CHOIX FICTIF, provisoire |
+
+`remplace_par` : pauses selon la faim, la soif, la fatigue et les besoins (`specs/regles/etat-des-equipiers.md`). **`activite_avec_pause.json`** : les activités interrompues par une pause (`work`, `leisure`) ; **`convention_de_routine.json`** porte `pause_toutes_les` (120 min, CHOIX FICTIF, provisoire).
+
 Aucun métier, genre, activité ni durée n'est écrit dans le code ni dans les tests : ils lisent les données ou des données de test (consigne de JF).
 
 ### 3.2 Qui suit une routine
@@ -118,6 +126,12 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 
 `Kernel::routine_of(character, tick)` rend `{ activity, room }` pour un équipier en routine, et rien sinon. `room_of` (`presence-a-bord.md`, 3.6) rend pour lui `InRoom` d'après cette routine. `Kernel::watchkeeper(vessel, tick)` rend le veilleur de la passerelle, ou aucun. Ces lectures ne coûtent ni fait ni mémoire par équipier : elles se calculent depuis l'équipage, le plan et les données.
 
+### 3.7 Pauses hors de la pièce
+
+Réponse de JF du 2026-12-05. Le temps d'un équipier en routine est découpé en fenêtres de `pause_toutes_les`, comptées depuis le début de son jour. Si son segment est d'une activité de `activite_avec_pause.json`, un tirage à compteur (racine du monde, équipier, bulle du vaisseau, numéro de fenêtre, type `Pause`) choisit dans chaque fenêtre une sorte de pause, parmi celles dont le genre a une pièce dans le plan, puis son début dans la fenêtre. Pendant `duree`, `routine_of` rend l'activité de la pause et la pièce de son genre (choisie comme en 3.4) ; ensuite, la pièce du segment. Une pause qui déborderait de son segment n'a pas lieu. La pause n'écrit aucun fait : le client anime l'aller et le retour (TS1).
+
+Exemple : la mécanicienne travaille à la propulsion de 09 h 00 à 17 h 00 ; dans la fenêtre 10 h 00 – 12 h 00, le tirage donne `boire` à 10 h 47 : elle est au carré de 10 h 47 à 10 h 57, puis de retour à la propulsion.
+
 ## 4. Simplifications
 
 | Simplification | Phénomène qui la remplacera |
@@ -126,13 +140,14 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 | Horaires fixes, sans fatigue | horaires adaptés par le second selon la fatigue (`specs/regles/fatigue.md`) |
 | Lieu de travail par métier seul | poste attribué par l'organisation, grade, lieu de vie (`2026-12-04-presence-a-bord.md`, section 2) |
 | Cabine attribuée par rang dans l'équipage, partagée au-delà du nombre de cabines | cabine attribuée par l'organisation ou le commandant, selon le grade |
+| Une pause tirée au hasard par fenêtre fixe | pauses selon la faim, la soif, la fatigue et les besoins (`specs/regles/etat-des-equipiers.md`) |
 
 ## 5. Invariants
 
-- **RU-I1.** Un équipier en routine est, à tout tick, dans la pièce de son segment.
+- **RU-I1.** Un équipier en routine est, à tout tick, dans la pièce de son segment ou de sa pause (3.7).
 - **RU-I2.** À tout tick, au plus un veilleur tient la passerelle d'un vaisseau ; si N × W couvre 24 h, exactement un.
 - **RU-I3.** La routine n'écrit aucun fait, sauf `crew.watch.relief_late` quand un entrant hors routine fait attendre le sortant.
-- **RU-I4.** La routine d'un tick ne dépend que de l'équipage, du plan, des données et du tick : avancer d'un saut ou tick par tick donne la même chose.
+- **RU-I4.** La routine d'un tick ne dépend que de l'équipage, du plan, des données, de la racine de hasard et du tick : avancer d'un saut ou tick par tick donne la même chose.
 - **RU-I5.** Métiers, genres, activités et durées ne viennent que des données.
 
 ## 6. Critères d'acceptation
@@ -151,6 +166,9 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 | RU-T08 | RU-I4 | `routine_of` et `watchkeeper` rendent les mêmes valeurs après un saut d'un jour, tick par tick, ou par sauts tirés au hasard à compteur sur 5 racines. | métamorphique |
 | RU-T09 | RU-I5 | Avec une journée type et une table de métiers changées dans les données de test, les pièces et horaires changent en conséquence ; `crates/kernel/src/routine.rs` ne contient aucun métier, genre ni activité littéral. | propriété |
 | RU-T13 | 3.4 | Avec deux pièces d'un même genre et trois membres, le premier et le troisième vont dans la première pièce, le deuxième dans la seconde ; un membre seul prend la première. | exemple |
+| RU-T14 | 3.7, RU-I1 | Avec une sorte de pause de test, un équipier au travail est dans la pièce de son genre pendant sa durée, au tick tiré, puis revient dans la pièce de son segment ; jamais pendant un segment sans pause. | exemple |
+| RU-T15 | 3.7 | Une sorte dont le genre n'a aucune pièce dans le plan n'est jamais tirée ; sans sorte possible, aucune pause. | négatif |
+| RU-T16 | 3.7, RU-I4 | Deux racines différentes donnent des pauses différentes ; la même racine, les mêmes, tick par tick ou par sauts. | métamorphique |
 | RU-T10 | 3.1 | Une journée sans segment `watch`, ou avec deux segments « reste », est refusée au chargement avec `world.routine_invalid`. | négatif |
 
 ## 7. Cas limites
@@ -161,6 +179,7 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 ## 8. Choix techniques (tranchés par Claude, signalés)
 
 - Rang des veilleurs selon l'identifiant d'entité : stable, déterministe, sans donnée de plus.
+- Racine du hasard des pauses portée par la routine et fixée par le FactLog à sa création, à l'état zéro, au rejeu et à la reprise : les lectures `room_of` n'ont pas à la transmettre.
 - Avertissement, et non refus, pour une pièce absente : les 14 classes du catalogue n'ont pas toutes les mêmes pièces.
 
 ## 9. Questions ouvertes

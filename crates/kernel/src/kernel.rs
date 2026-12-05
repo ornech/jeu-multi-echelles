@@ -293,6 +293,16 @@ impl Kernel {
         }
     }
 
+    /// Test support: a new kernel whose log starts with `header`, its seed among others.
+    #[cfg(feature = "test-support")]
+    pub fn with_header(region: &str, header: crate::journal::JournalHeader) -> Self {
+        Kernel {
+            log: LiveLog::with_header(region, header),
+            unreported: Reactions::default(),
+            reached: 0,
+        }
+    }
+
     /// Production entry point for the first facts of a world: a new kernel
     /// whose log starts with `facts`, all at tick 0. Only definition facts,
     /// creation facts, fact types, rules, market line declarations, population declarations,

@@ -1,4 +1,4 @@
-//! Routine of the crew (`specs/noyau/routine-de-l-equipage.md`): RU-T01 to RU-T09, RU-T11 and RU-T13 on
+//! Routine of the crew (`specs/noyau/routine-de-l-equipage.md`): RU-T01 to RU-T09, RU-T11, RU-T13 to RU-T16 on
 //! a vessel whose plan the test gives. Activities, genres, professions and lengths are the
 //! test's own data.
 
@@ -220,4 +220,76 @@ fn ru_t11_the_relief_arrives_on_time() {
     assert!(keeps_watch(&k, 1, DAY + 839));
     assert!(!keeps_watch(&k, 1, DAY + 840));
     assert_eq!(k.watchkeeper(VESSEL, DAY + 840), None);
+}
+
+/// The ticks of the day after `DAY` at which member `n` takes a break of activity `kind`.
+fn break_ticks(k: &Kernel, n: u64, kind: &str) -> Vec<u64> {
+    (DAY..2 * DAY)
+        .filter(|tick| at(k, n, *tick).0 == kind)
+        .collect()
+}
+
+fn breaking(seed: u64, kinds: &[(&str, &str)]) -> Kernel {
+    let routine = with_breaks(definition(day_plan(480), 420), kinds, &[LABOUR]);
+    seeded_world(seed, routine, &crew(1), &[])
+}
+
+/// RU-T14 (RU-I1): with a kind of break of the test, a member at work is in the room of its
+/// genre for its length, at the drawn tick, then back in the room of its segment; never during
+/// a segment without breaks.
+#[test]
+fn ru_t14_a_break_takes_the_member_aside_then_back() {
+    let k = breaking(1, &[(DRINK, GALLEY)]);
+    let ticks = break_ticks(&k, 0, DRINK);
+    // Work runs from 450 to 930: at least the three windows of 120 minutes inside it.
+    assert!(ticks.len() as u64 >= 3 * BREAK_LENGTH, "{ticks:?}");
+    let runs: Vec<&[u64]> = ticks.chunk_by(|a, b| b == &(a + 1)).collect();
+    for run in runs {
+        assert_eq!(run.len() as u64, BREAK_LENGTH, "{run:?}");
+        let (first, last) = (run[0], run[run.len() - 1]);
+        let before = at(&k, 0, first - 1);
+        assert_eq!(before.0, LABOUR);
+        assert_eq!(at(&k, 0, first).1, Some("m".into()));
+        assert_eq!(at(&k, 0, last + 1), before);
+    }
+    let unbroken = world(definition(day_plan(480), 420), &crew(1), &[]);
+    for tick in DAY..2 * DAY {
+        let routine = at(&unbroken, 0, tick);
+        if routine.0 != LABOUR {
+            assert_eq!(at(&k, 0, tick), routine, "tick {tick}");
+        }
+    }
+}
+
+/// RU-T15: a kind whose genre has no room in the plan is never drawn; with no possible kind,
+/// no break.
+#[test]
+fn ru_t15_a_kind_without_room_is_never_drawn() {
+    let none = breaking(1, &[(STRETCH, ABSENT)]);
+    let plain = standard(1);
+    for tick in DAY..2 * DAY {
+        assert_eq!(at(&none, 0, tick), at(&plain, 0, tick), "tick {tick}");
+    }
+    let both = breaking(1, &[(STRETCH, ABSENT), (DRINK, GALLEY)]);
+    assert!(break_ticks(&both, 0, STRETCH).is_empty());
+    assert!(!break_ticks(&both, 0, DRINK).is_empty());
+}
+
+/// RU-T16 (RU-I4): two different seeds give different breaks; the same seed, the same ones,
+/// tick by tick or in one jump.
+#[test]
+fn ru_t16_breaks_follow_the_seed() {
+    let one = break_ticks(&breaking(1, &[(DRINK, GALLEY)]), 0, DRINK);
+    let two = break_ticks(&breaking(2, &[(DRINK, GALLEY)]), 0, DRINK);
+    assert_ne!(one, two);
+    let target = one[0] + BREAK_LENGTH / 2;
+    let mut once = breaking(1, &[(DRINK, GALLEY)]);
+    once.advance_to(target).expect("one jump");
+    let mut each = breaking(1, &[(DRINK, GALLEY)]);
+    for tick in 3..=target {
+        each.advance_to(tick).expect("one tick");
+    }
+    assert_eq!(once.room_of(member(0)), each.room_of(member(0)));
+    assert!(once.fact_log().facts() == each.fact_log().facts());
+    assert_eq!(at(&once, 0, target).0, DRINK);
 }

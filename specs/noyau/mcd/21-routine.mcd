@@ -1,4 +1,4 @@
-% Vue 21 : routine de l'équipage, ordres et paroles (journée type, lieu de travail selon le métier, convention de routine, convention d'ordre, métiers qui commandent, activités sans ordre, paroles, événements à signaler, activités muettes, activités sans salutation).
+% Vue 21 : routine de l'équipage, ordres et paroles (journée type, lieu de travail selon le métier, convention de routine, convention d'ordre, métiers qui commandent, activités sans ordre, paroles, événements à signaler, activités muettes, activités sans salutation, sortes de pause, activités avec pause).
 % Statut : structure tirée de specs/noyau/routine-de-l-equipage.md (section 3.1), validée par JF le 2026-12-05. Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
 % Composants : specs/noyau/routine-de-l-equipage.md ; specs/noyau/ordres-a-l-equipage.md (section 3.1) ; specs/noyau/paroles-de-l-equipage.md (section 3.1).
@@ -12,11 +12,12 @@
 %  - un segment sans genre se tient au lieu de travail du métier ;
 %  - un métier peut avoir plusieurs pièces, partagées dans l'ordre du rang ; une pièce est un identifiant du plan des classes ;
 %  - durées, plafond de veille, attente maximale de relève et décalage de l'heure de bord en minutes, entiers positifs ou nuls ;
+%  - une sorte de pause porte une activité, un genre de pièce et une durée en minutes, entier strictement positif ; la période des pauses de la convention de routine est un entier strictement positif ; une activité avec pause est une activité de la journée type ;
 %  - statut obligatoire, source « aucune » admise.
 
 JOURNÉE_TYPE: id journée type, ordre, activité, durée, part, genre, statut, source, provisoire, remplacé par
 LIEU_DE_TRAVAIL: id lieu de travail, métier, pièce, rang, statut, source, provisoire, remplacé par
-CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, statut, source, provisoire, remplacé par
+CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, pause toutes les, statut, source, provisoire, remplacé par
 CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
 MÉTIER_QUI_COMMANDE: id métier qui commande, statut, source, provisoire, remplacé par
 ACTIVITÉ_SANS_ORDRE: id activité sans ordre, statut, source, provisoire, remplacé par
@@ -24,3 +25,5 @@ PAROLE: id parole, occasion, variantes, statut, source, provisoire, remplacé pa
 ÉVÉNEMENT_À_SIGNALER: id événement à signaler, statut, source, provisoire, remplacé par
 ACTIVITÉ_MUETTE: id activité muette, statut, source, provisoire, remplacé par
 ACTIVITÉ_SANS_SALUTATION: id activité sans salutation, statut, source, provisoire, remplacé par
+PAUSE: id pause, activité, genre, durée, statut, source, provisoire, remplacé par
+ACTIVITÉ_AVEC_PAUSE: id activité avec pause, statut, source, provisoire, remplacé par

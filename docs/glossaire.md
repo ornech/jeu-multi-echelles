@@ -982,6 +982,7 @@ Statut : provisoire, introduits avec `specs/noyau/routine-de-l-equipage.md`, `sp
 | relève (passage de la veille d'un veilleur à l'autre) | `handover` |
 | heure de bord (heure qui cale la routine d'un vaisseau) | `ship time` |
 | lieu de travail (pièces du métier, en données) | `workplace` |
+| pause hors de la pièce (courte absence tirée pendant un segment de routine, 3.7) | `crew break` |
 | ordre à un équipier (travailler à un poste, prendre la veille, pause, me suivre) | `crew order` |
 | retour à la routine (équipier qui rejoint la pièce de sa routine après un ordre) | `rejoining` |
 | numéro d'équipier (rang dans l'équipage trié par identifiant ; sans identifiant d'entité) | `crew handle` |

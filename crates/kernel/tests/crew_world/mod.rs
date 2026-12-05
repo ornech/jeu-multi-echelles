@@ -5,8 +5,8 @@
 
 use super::common;
 use kernel::{
-    DaySegment, DeckDoor, DeckPiece, DeckPlan, EntityId, FactPayload, Kernel, Owner, SegmentPart,
-    Workplace,
+    BreakKind, DaySegment, DeckDoor, DeckPiece, DeckPlan, EntityId, FactPayload, JournalHeader,
+    Kernel, Owner, SegmentPart, Workplace,
 };
 
 pub const BASE: EntityId = EntityId(1);
@@ -38,6 +38,13 @@ pub const COMMANDER: &str = "in_command";
 
 /// A minute is a tick: the kernel's region tick is 60 s of the world.
 pub const DAY: u64 = 1_440;
+/// The window of the breaks, in minutes, and the kinds of break of the tests.
+pub const BREAK_EVERY: u64 = 120;
+pub const DRINK: &str = "drink";
+pub const STRETCH: &str = "stretch";
+pub const BREAK_LENGTH: u64 = 10;
+/// A genre no room of the plan has.
+pub const ABSENT: &str = "absent";
 
 pub fn room(id: &str, kind: &str, rect: [u64; 4]) -> DeckPiece {
     DeckPiece {
@@ -126,6 +133,9 @@ pub fn definition(segments: Vec<DaySegment>, cap: u64) -> FactPayload {
         pause_genre: GALLEY.into(),
         commanding_professions: vec![COMMANDER.into()],
         no_order_activities: vec![REST.into()],
+        breaks: vec![],
+        break_every_minutes: BREAK_EVERY,
+        break_activities: vec![],
         reason: common::reason(),
     }
 }
@@ -136,8 +146,55 @@ pub fn member(n: u64) -> EntityId {
 
 /// A world with one vessel of the test class and its crew, the professions given in order;
 /// `controlled` members are controlled by an account.
+/// `routine` with the kinds of break `kinds`, as (activity, genre), taken during `activities`.
+pub fn with_breaks(
+    mut routine: FactPayload,
+    kinds: &[(&str, &str)],
+    activities: &[&str],
+) -> FactPayload {
+    if let FactPayload::CrewRoutineDefined {
+        breaks,
+        break_activities,
+        ..
+    } = &mut routine
+    {
+        *breaks = kinds
+            .iter()
+            .map(|(activity, genre)| BreakKind {
+                activity: (*activity).into(),
+                genre: (*genre).into(),
+                minutes: BREAK_LENGTH,
+            })
+            .collect();
+        *break_activities = activities.iter().map(|a| (*a).into()).collect();
+    }
+    routine
+}
+
 pub fn world(routine: FactPayload, professions: &[&str], controlled: &[u64]) -> Kernel {
-    let mut k = common::kernel_with_catalog();
+    seeded_world(
+        JournalHeader::UNSEEDED.seed,
+        routine,
+        professions,
+        controlled,
+    )
+}
+
+/// The world of the tests on a log whose header carries `seed`.
+pub fn seeded_world(
+    seed: u64,
+    routine: FactPayload,
+    professions: &[&str],
+    controlled: &[u64],
+) -> Kernel {
+    let mut k = Kernel::with_header(
+        "r1",
+        JournalHeader {
+            seed,
+            ..JournalHeader::UNSEEDED
+        },
+    );
+    common::record_catalog(&mut k, 1);
     let reason = common::reason;
     let class = common::definitions()
         .into_iter()

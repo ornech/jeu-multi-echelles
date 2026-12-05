@@ -45,7 +45,7 @@ CATALOGUE_TABLES = {
     "CONVENTION_DE_PRÉSENCE", "GENRE_RÉSERVÉ", "CONVENTION_DE_RADAR",
     "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE", "CONVENTION_D_ORDRE",
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
-    "ACTIVITÉ_SANS_SALUTATION",
+    "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -92,6 +92,8 @@ INTEGER_ATTRIBUTES = {
     ("CONVENTION_DE_ROUTINE", "plafond de veille"),
     ("CONVENTION_DE_ROUTINE", "attente maximale de relève"),
     ("CONVENTION_DE_ROUTINE", "décalage d'heure de bord"),
+    ("CONVENTION_DE_ROUTINE", "pause toutes les"),
+    ("PAUSE", "durée"),
     ("CONVENTION_D_ORDRE", "durée travail ordonné"),
     ("CONVENTION_D_ORDRE", "durée pause"),
     ("NATURE_DE_DÉTRESSE", "code"),
@@ -341,9 +343,12 @@ CONSTRAINTS = {
     ],
     "lieu_de_travail": [*required("metier", "piece", "rang"), SOURCED],
     "convention_de_routine": [
-        *required("plafond_de_veille", "genre_de_repli", "attente_maximale_de_releve", "decalage_d_heure_de_bord"),
-        SOURCED, bound("greater_than", "plafond_de_veille", 0),
+        *required("plafond_de_veille", "genre_de_repli", "attente_maximale_de_releve", "decalage_d_heure_de_bord",
+                   "pause_toutes_les"),
+        SOURCED, bound("greater_than", "plafond_de_veille", 0), bound("greater_than", "pause_toutes_les", 0),
     ],
+    "pause": [*required("activite", "genre", "duree"), SOURCED, bound("greater_than", "duree", 0)],
+    "activite_avec_pause": [SOURCED],
     "convention_d_ordre": [
         *required("duree_travail_ordonne", "duree_pause", "genre_de_pause"), SOURCED,
         bound("greater_than", "duree_travail_ordonne", 0), bound("greater_than", "duree_pause", 0),

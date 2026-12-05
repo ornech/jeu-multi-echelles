@@ -24,6 +24,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "pause_toutes_les": {
+      "type": "integer",
+      "minimum": 0
+    },
     "statut": {
       "type": "string",
       "minLength": 1
@@ -69,6 +73,10 @@
       "column": "decalage_d_heure_de_bord"
     },
     {
+      "kind": "required",
+      "column": "pause_toutes_les"
+    },
+    {
       "kind": "sourced",
       "values": [
         "RÉEL",
@@ -82,6 +90,11 @@
     {
       "kind": "greater_than",
       "column": "plafond_de_veille",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "pause_toutes_les",
       "value": 0
     }
   ]

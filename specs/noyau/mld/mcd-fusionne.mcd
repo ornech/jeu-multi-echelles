@@ -1,5 +1,6 @@
 % Généré par tools/build_mld.py à partir de specs/noyau/mcd/*.mcd. Ne pas modifier à la main.
 
+ACTIVITÉ_AVEC_PAUSE: id activité avec pause, statut, source, provisoire, remplacé par
 ACTIVITÉ_MUETTE: id activité muette, statut, source, provisoire, remplacé par
 ACTIVITÉ_SANS_ORDRE: id activité sans ordre, statut, source, provisoire, remplacé par
 ACTIVITÉ_SANS_SALUTATION: id activité sans salutation, statut, source, provisoire, remplacé par
@@ -19,7 +20,7 @@ CONVENTION_DE_CRÉDIT: id convention de crédit, unité, motif d ouverture, stat
 CONVENTION_DE_POPULATION: id convention de population, motif initial, statut, source
 CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, source, provisoire, remplacé par
 CONVENTION_DE_RADAR: id convention de radar, genre de consultation, portée, statut, source, provisoire, remplacé par
-CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, statut, source, provisoire, remplacé par
+CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, pause toutes les, statut, source, provisoire, remplacé par
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source
 CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
 CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
@@ -47,6 +48,7 @@ ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature
 PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
 PAROLE: id parole, occasion, variantes, statut, source, provisoire, remplacé par
+PAUSE: id pause, activité, genre, durée, statut, source, provisoire, remplacé par
 PERSONNAGE: id personnage, nom, statut, état, métier
 PIÈCE: id pièce, type, contenu
 PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
