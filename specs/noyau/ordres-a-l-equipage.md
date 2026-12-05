@@ -5,7 +5,7 @@
 - Code : fait le 2026-12-05 (OQ-T01 à OQ-T10 ; `crates/kernel/src/crew_order.rs`, `crates/kernel/tests/crew_order.rs`, `crates/server/tests/presence.rs`)
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE5, proposée) ; `docs/decisions/2026-11-20-delegation-ordres.md` (A11, acceptée : l'exécutant distinct de l'ordonnateur)
-- Suppose : `specs/noyau/routine-de-l-equipage.md`, `specs/noyau/presence-a-bord.md` (trajets et faits de présence)
+- Suppose : `specs/noyau/routine-de-l-equipage.md`, `specs/noyau/presence-a-bord.md` (faits de présence ; changement de pièce immédiat selon `docs/decisions/2026-12-05-tache-au-serveur.md`)
 - Source des règles : aucune ; DÉCISION DE CONCEPTION ; durées CHOIX FICTIF provisoire, dans les données
 
 ## 1. Objet
@@ -55,7 +55,7 @@ Le noyau accepte l'ordre si toutes ces conditions sont remplies, sinon il le ref
 
 1. L'ordonnateur est membre de l'équipage du vaisseau, et son métier figure dans `metiers_qui_commandent` (`crew.not_in_command`).
 2. Le numéro désigne un autre membre, et ce membre est un PNJ (`crew.unknown_member`).
-3. Les deux se tiennent dans la même pièce ; ni l'un ni l'autre n'est en chemin (`crew.out_of_earshot`).
+3. Les deux se tiennent dans la même pièce (`crew.out_of_earshot`).
 4. L'activité courante du membre n'est pas dans `activites_sans_ordre` (`crew.asleep`).
 5. Pour `work` : la pièce existe et un chemin y mène (`presence.room_unknown`, `presence.room_unreachable`). Pour `watch` : une veille est en cours selon la routine, et le membre n'en est pas le veilleur (`crew.no_watch`, `crew.already_on_watch`). Pour `release` : le membre suit l'ordonnateur (`crew.not_following`).
 
@@ -70,9 +70,9 @@ Un nouvel ordre accepté remplace celui en cours : `crew.order.ended` est écrit
 | `watch` | la passerelle | à la fin de la veille en cours selon la routine |
 | `follow` | celle de l'ordonnateur | sur `release` |
 
-L'équipier part au tick de l'ordre, par un trajet de la présence à bord (`character.walk.started`, puis `character.room.reached`).
+L'équipier est dans la pièce de l'ordre au tick de l'ordre (`character.room.changed`) ; le client anime sa marche.
 
-Pour `follow`, chaque fois que l'ordonnateur atteint une pièce, le suiveur part vers elle au même tick. Quand l'ordonnateur quitte le vaisseau, l'ordre prend fin avec le motif `left`.
+Pour `follow`, chaque fois que l'ordonnateur change de pièce, le suiveur y est au même tick. Quand l'ordonnateur quitte le vaisseau, l'ordre prend fin avec le motif `left`.
 
 Pour `watch`, le veilleur relevé est lui aussi hors routine jusqu'à la fin de la veille. Il va au carré, la pièce du segment « reste » de la journée type.
 
@@ -88,7 +88,7 @@ Pour `watch`, le veilleur relevé est lui aussi hors routine jusqu'à la fin de 
 
 ### 3.6 Retour à la routine
 
-Après `crew.order.ended` (et à la fin d'une relève pour le veilleur relevé), l'équipier part vers la pièce que lui donne sa routine à ce tick. Il émet un trajet ordinaire. À l'arrivée, si cette pièce est encore celle de sa routine, il est de nouveau **en routine** : sa présence redevient déduite, sans autre fait. Sinon, il repart aussitôt vers la nouvelle pièce.
+Après `crew.order.ended` (et à la fin d'une relève pour le veilleur relevé), l'équipier est, au même tick, dans la pièce que lui donne sa routine (`character.room.changed` s'il change de pièce) et de nouveau **en routine** : sa présence redevient déduite, sans autre fait.
 
 L'état d'un équipier (en routine, sous un ordre, en retour) se reconstruit au rejeu depuis ces faits ; il n'est pas stocké ailleurs.
 
@@ -110,11 +110,11 @@ L'état d'un équipier (en routine, sous un ordre, en retour) se reconstruit au 
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| OQ-T01 | 3.3, 3.4 | Le commandant de test ordonne `work` vers une pièce à un équipier de sa pièce : l'équipier y marche, y reste la durée des données, puis `crew.order.ended` (`done`) est écrit. | exemple |
-| OQ-T02 | 3.6 | Après la fin d'un ordre, l'équipier marche vers la pièce de sa routine et y redevient en routine ; si la routine a changé de pièce pendant le trajet, il repart. | exemple |
+| OQ-T01 | 3.3, 3.4 | Le commandant de test ordonne `work` vers une pièce à un équipier de sa pièce : l'équipier y est au tick de l'ordre, y reste la durée des données, puis `crew.order.ended` (`done`) est écrit. | exemple |
+| OQ-T02 | 3.6 | Après la fin d'un ordre, l'équipier est au même tick dans la pièce de sa routine et y redevient en routine. | exemple |
 | OQ-T03 | 3.4 | `watch` donné à un équipier hors de veille : il tient la passerelle, `watchkeeper` le rend, le veilleur relevé va au carré, et les deux reprennent leur routine à la fin de la veille. | exemple |
-| OQ-T04 | 3.4 | `follow` : le suiveur rejoint chaque pièce atteinte par le commandant ; `release` termine l'ordre avec `released`. | exemple |
-| OQ-T05 | 3.3, OQ-I3 | Un ordre à un équipier endormi, dans une autre pièce, ou en chemin est refusé avec son code. | négatif |
+| OQ-T04 | 3.4 | `follow` : le suiveur est dans chaque pièce où passe le commandant, au même tick ; `release` termine l'ordre avec `released`. | exemple |
+| OQ-T05 | 3.3, OQ-I3 | Un ordre à un équipier endormi, ou dans une autre pièce est refusé avec son code. | négatif |
 | OQ-T06 | 3.3 | Un ordonnateur dont le métier n'est pas dans les données reçoit `crew.not_in_command` ; un numéro hors équipage, `crew.unknown_member`. | négatif |
 | OQ-T07 | 3.3, OQ-I2 | Un second ordre remplace le premier : `crew.order.ended` (`superseded`) précède le nouvel `crew.order.accepted`. | exemple |
 | OQ-T08 | OQ-I4 | Un noyau reconstruit depuis l'état zéro et le FactLog rend les mêmes `crew_state` et `room_of` que celui qui a vécu les ordres, après des sauts quelconques. | métamorphique |

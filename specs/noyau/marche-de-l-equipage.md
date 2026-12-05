@@ -1,6 +1,7 @@
 # Composant : l'équipage dans la vue du bord (marche, places, ordres, bulles)
 
 - Statut : validée par JF le 2026-12-05 (question fermée : vitesse d'affichage de 1,8 m/s distincte de celle du monde)
+- Modifiée par : `docs/decisions/2026-12-05-tache-au-serveur.md` (2026-12-05, acceptée : plus de champ `walking`, le client anime le changement de pièce ; TS3 à la connexion)
 - Date : 2026-12-05
 - Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; le reste ensuite
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
@@ -13,7 +14,7 @@
 
 Dans la vue du bord, les équipiers marchent d'une pièce à l'autre, prennent place au poste, à table ou à leur couchette selon leur activité, s'évitent, parlent dans des bulles et reçoivent les ordres du joueur. Le client anime ; le monde décide de la pièce, de l'activité et des paroles.
 
-Exemple : la routine du mécanicien passe du repas au travail. Le message `aboard` le donne en chemin du carré vers la propulsion. Dans le client, il se lève de table, contourne le joueur dans la coursive et ouvre la porte. Il s'installe ensuite au pupitre de la salle de propulsion.
+Exemple : la routine du mécanicien passe du repas au travail. Le message `aboard` le donne désormais dans la propulsion. Dans le client, il se lève de table, contourne le joueur dans la coursive et ouvre la porte. Il s'installe ensuite au pupitre de la salle de propulsion.
 
 ## 2. Ce que le prototype fait, et ce qui change
 
@@ -36,13 +37,13 @@ Chaque entrée de `crew` porte :
 - `handle` : le numéro d'équipier ;
 - `name` ;
 - `activity` : la clé d'activité de la routine, ou celle de l'ordre ;
-- soit `room`, soit `walking: {from, to}`.
+- `room` : la pièce de sa tâche (TS1).
 
 Le message porte aussi `speech` (`paroles-de-l-equipage.md`, 3.4). Le schéma `schemas/protocol/aboard` est mis à jour.
 
 ### 3.2 Vitesse affichée
 
-Avec k = 24, un trajet de 30 m dure 21 s de monde, soit moins d'une seconde réelle. Le client ne le montre pas à cette vitesse. Il anime la marche à une vitesse d'affichage lue dans `client/data/bord.json` (1,8 m/s, celle du prototype). La position affichée peut donc être en retard sur la pièce du monde, sans effet : le monde ne connaît que la pièce. Une nouvelle destination reçue en chemin repart de la position affichée.
+Le monde change la pièce d'un équipier au tick de la décision (TS1). Quand deux `aboard` successifs donnent deux pièces différentes, le client anime la marche à une vitesse d'affichage lue dans `client/data/bord.json` (1,8 m/s, celle du prototype). La position affichée peut donc être en retard sur la pièce du monde, sans effet : le monde ne connaît que la pièce. Une nouvelle destination reçue pendant la marche repart de la position affichée. Au premier `aboard` d'une connexion ou d'une reconnexion, chaque équipier est posé directement à la place de sa tâche, sans marche (TS3).
 
 ### 3.3 Places selon l'activité
 
@@ -89,7 +90,7 @@ Chaque parole de `speech` s'affiche dans une bulle au-dessus de son locuteur. Du
 
 ## 4. Invariants
 
-- **MQ-I1.** La pièce dessinée d'un équipier arrêté est celle du dernier `aboard` ; en chemin, sa destination est celle du dernier `aboard`.
+- **MQ-I1.** La pièce dessinée d'un équipier arrêté est celle du dernier `aboard` ; s'il marche, sa destination est celle du dernier `aboard`.
 - **MQ-I2.** Deux personnes affichées ne se superposent jamais à moins de 0,5 m pendant plus d'une image.
 - **MQ-I3.** Le client n'écrit dans le monde que `character.room.move` et `crew.order.give`.
 - **MQ-I4.** Aucune phrase, activité, genre ni pièce littéraux dans les scripts du bord.
@@ -98,7 +99,7 @@ Chaque parole de `speech` s'affiche dans une bulle au-dessus de son locuteur. Du
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| MQ-T01 | 3.1 | Sur le monde de départ avancé d'une heure, chaque `aboard` est conforme à son schéma et porte `handle`, `activity` et `room` ou `walking` pour chaque équipier. | exemple |
+| MQ-T01 | 3.1 | Sur le monde de départ avancé d'une heure, chaque `aboard` est conforme à son schéma et porte `handle`, `activity` et `room` pour chaque équipier. | exemple |
 | MQ-T02 | 3.3 | Test Godot : deux équipiers à l'activité de repas prennent deux sièges distincts de la table. | exemple |
 | MQ-T03 | 3.4 | Test Godot : le chemin lissé entre deux pièces d'un plan de test a moins de points que celui de la grille, et aucun de ses segments ne touche un obstacle. | propriété |
 | MQ-T04 | 3.5, MQ-I2 | Test Godot : deux équipiers qui se croisent dans une coursive de test arrivent tous deux à destination sans jamais être à moins de 0,5 m. | propriété |

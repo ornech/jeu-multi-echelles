@@ -37,11 +37,11 @@ Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipag
 {"type": "aboard", "tick": 812, "state": "aboard", "vessel_class": "vessel_class.polo",
  "plan": {"hull": [60, 18], "pieces": [...], "doors": [...]},
  "me": {"room": "bridge"},
- "crew": [{"name": "Alma", "room": "corridor"}, {"name": "Iris", "walking_to": "mess"}]}
+ "crew": [{"name": "Alma", "room": "corridor"}, {"name": "Iris", "room": "mess"}]}
 ```
 
 - `plan` : le plan de la classe, au format de la vue `vessel` ;
-- `me` : `room` si le personnage se tient dans une pièce, `walking_to` s'il marche (`room_of`) ;
+- `me` : `room`, la pièce où se tient le personnage (`room_of` ; `docs/decisions/2026-12-05-tache-au-serveur.md`) ;
 - `crew` : chaque autre membre d'équipage à bord du même vaisseau, avec son nom et sa pièce ou sa destination (règle de perception, 3.2) ;
 - `state` : `aboard` ; hors d'un vaisseau, le message porte `"state": "ashore"` et rien d'autre que `type` et `tick`.
 

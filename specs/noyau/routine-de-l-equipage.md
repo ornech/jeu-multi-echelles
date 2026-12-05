@@ -6,7 +6,7 @@
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE1 à VE4, proposée)
 - Modifie : `specs/noyau/presence-a-bord.md` (3.2 et PA-T01 : la pièce de départ ne vaut plus que pour un personnage contrôlé ; 3.6 : `room_of` d'un équipier en routine est déduit)
-- Suppose : `specs/noyau/presence-a-bord.md` (chemin et durée d'un trajet, 3.3 et 3.4), `specs/noyau/avance-du-monde.md` (validée), `specs/noyau/classes-et-prereglages.md` (plan du pont)
+- Suppose : `specs/noyau/presence-a-bord.md` (chemin et accès, 3.3 ; effet immédiat, 3.4, selon `docs/decisions/2026-12-05-tache-au-serveur.md`), `specs/noyau/avance-du-monde.md` (validée), `specs/noyau/classes-et-prereglages.md` (plan du pont)
 - Source des règles : aucune ; CHOIX FICTIF provisoire (réponse de JF du 2026-12-04) ; valeurs marquées dans les données
 
 ## 1. Objet
@@ -106,9 +106,9 @@ Exemple de cabines : un Polo a six cabines `cabin_1` à `cabin_6` ; le premier m
 
 ### 3.5 Marche
 
-Quand la pièce change d'un segment au suivant, l'équipier part au premier tick du nouveau segment. Le chemin et la durée sont ceux de `presence-a-bord.md` (3.3 et 3.4). Il est **en chemin** jusqu'au tick d'arrivée ; son activité est déjà celle du nouveau segment. À l'état zéro, chaque équipier est dans la pièce du segment qui couvre le tick 0, sans marche.
+Quand la pièce change d'un segment au suivant, l'équipier est dans la nouvelle pièce dès le premier tick du nouveau segment (TS1, sans fait) ; le client anime sa marche. À l'état zéro, chaque équipier est dans la pièce du segment qui couvre le tick 0, sans marche.
 
-**Relève.** Le veilleur entrant en routine part assez tôt pour arriver à la passerelle au début de sa veille : son départ précède ce début de la durée de son trajet, pris sur le segment précédent. Le veilleur sortant ne quitte la passerelle qu'au tick où l'entrant y arrive ; c'est à ce tick que la veille change de main.
+**Relève.** Le veilleur entrant en routine est sur la passerelle au premier tick de sa veille. Le veilleur sortant ne quitte la passerelle qu'au tick où l'entrant y est ; c'est à ce tick que la veille change de main.
 
 **Relève en retard** (réponse de JF du 2026-12-05). Si l'entrant n'est pas là au début de sa veille (sous un ordre, ou en retour à sa routine), le sortant l'attend, au plus `attente_maximale_de_releve`. Si l'entrant arrive dans ce délai, la veille change de main à son arrivée ; sinon, le sortant part et la passerelle reste sans veilleur jusqu'à l'arrivée de l'entrant. Dans les deux cas, le noyau écrit `crew.watch.relief_late` v1 (`vessel`, `waiting` : le sortant, `late` : l'entrant, `waited_ticks`) au tick où l'attente prend fin. Ce fait est destiné à la règle du moral (`specs/regles/etat-des-equipiers.md`, proposée), qui le lira quand elle sera codée ; aucun effet n'est inventé ici. Si aucun veilleur ne suit (passerelle sans veilleur par construction, 3.3), le sortant part à la fin de sa veille, sans fait.
 
@@ -116,7 +116,7 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 
 ### 3.6 Lecture
 
-`Kernel::routine_of(character, tick)` rend `{ activity, room, walking: Option<{ from, to, arrival_tick }> }` pour un équipier en routine, et rien sinon. `room_of` (`presence-a-bord.md`, 3.6) rend pour lui `InRoom` ou `Walking` d'après cette routine. `Kernel::watchkeeper(vessel, tick)` rend le veilleur de la passerelle, ou aucun. Ces lectures ne coûtent ni fait ni mémoire par équipier : elles se calculent depuis l'équipage, le plan et les données.
+`Kernel::routine_of(character, tick)` rend `{ activity, room }` pour un équipier en routine, et rien sinon. `room_of` (`presence-a-bord.md`, 3.6) rend pour lui `InRoom` d'après cette routine. `Kernel::watchkeeper(vessel, tick)` rend le veilleur de la passerelle, ou aucun. Ces lectures ne coûtent ni fait ni mémoire par équipier : elles se calculent depuis l'équipage, le plan et les données.
 
 ## 4. Simplifications
 
@@ -129,7 +129,7 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 
 ## 5. Invariants
 
-- **RU-I1.** Un équipier en routine est, à tout tick, soit dans la pièce de son segment, soit en chemin vers elle.
+- **RU-I1.** Un équipier en routine est, à tout tick, dans la pièce de son segment.
 - **RU-I2.** À tout tick, au plus un veilleur tient la passerelle d'un vaisseau ; si N × W couvre 24 h, exactement un.
 - **RU-I3.** La routine n'écrit aucun fait, sauf `crew.watch.relief_late` quand un entrant hors routine fait attendre le sortant.
 - **RU-I4.** La routine d'un tick ne dépend que de l'équipage, du plan, des données et du tick : avancer d'un saut ou tick par tick donne la même chose.
@@ -143,8 +143,8 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 | RU-T02 | 3.3 | Avec deux veilleurs et un plafond lu dans les données, la passerelle est sans veilleur pendant 24 h moins 2 × plafond. | exemple |
 | RU-T03 | 3.4 | Un veilleur de test enchaîne les segments de la journée de test, dans leurs pièces, et le segment « reste » comble le jour. | exemple |
 | RU-T04 | 3.4 | Un métier à deux pièces partage son travail en deux parts égales ; un métier absent ou une pièce absente du plan donne la pièce de repli et un avertissement. | exemple |
-| RU-T05 | 3.5, RU-I1 | Au changement de segment, l'équipier est en chemin jusqu'au tick d'arrivée calculé par la présence à bord, puis dans la nouvelle pièce. | exemple |
-| RU-T11 | 3.5 | En routine, l'entrant arrive à la passerelle au premier tick de sa veille, et `watchkeeper` change à ce tick ; sans veilleur suivant, le sortant part à la fin de sa veille. | exemple |
+| RU-T05 | 3.5, RU-I1 | Au changement de segment, l'équipier est dans la nouvelle pièce dès le premier tick du segment, sans fait. | exemple |
+| RU-T11 | 3.5 | En routine, l'entrant est sur la passerelle au premier tick de sa veille, et `watchkeeper` change à ce tick ; sans veilleur suivant, le sortant part à la fin de sa veille. | exemple |
 | RU-T12 | 3.5 | Un entrant sous un ordre fait attendre le sortant au plus l'attente maximale des données, puis `crew.watch.relief_late` porte le temps attendu ; s'il arrive avant, la veille change de main à son arrivée et le fait porte l'attente réelle. | exemple |
 | RU-T06 | 3.2 | Un membre d'équipage contrôlé par un compte ne suit aucune routine et commence dans la pièce de départ de la présence à bord. | négatif |
 | RU-T07 | RU-I3 | Avancer le monde de départ d'un jour, sans ordre, n'ajoute au FactLog aucun fait dû à la routine. | propriété |
@@ -157,7 +157,6 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 
 - Un équipage sans PNJ (joueur seul) : aucun veilleur, la passerelle est vide.
 - Des segments dont la somme dépasse 24 h : le « reste » vaut 0. Si la somme sans lui dépasse 24 h, refus au chargement (`world.routine_invalid`).
-- Un trajet plus long qu'un segment : l'équipier arrive après la fin du segment. Il repart aussitôt vers la pièce du segment courant ; RU-I1 tient, car il est en chemin.
 
 ## 8. Choix techniques (tranchés par Claude, signalés)
 

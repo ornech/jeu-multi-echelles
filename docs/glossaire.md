@@ -215,7 +215,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | vue en trois quarts (ancien point de vue de l'intérieur d'un vaisseau : on voit le dessus et la face avant des cloisons et du mobilier ; remplacé par la vue de dessus, `docs/decisions/2026-11-30-vue-trois-quarts-du-vaisseau.md`, modifiée) | `ThreeQuarterView` |
 | sprite pré-rendu (image d'un modèle 3D rendue hors du jeu, retouchée, posée en 2D ; aucun moteur 3D à l'exécution ; même décision) | `PreRenderedSprite` |
 | plan du pont (donnée de la fiche de classe : cadre, pièces, portes ; la vue le transmet, le client le dessine ; `specs/noyau/classes-et-prereglages.md`, section 3.4) | `DeckLayout` |
-| porte extérieure (ouverture d'une pièce du plan du pont dans la coque, vers l'extérieur du vaisseau, par exemple la porte cargo d'une soute ; aucun trajet à bord n'y passe ; `specs/noyau/porte-exterieure.md`) | `ExteriorDoor` |
+| porte extérieure (ouverture d'une pièce du plan du pont dans la coque, vers l'extérieur du vaisseau, par exemple la porte cargo d'une soute ; aucune marche à bord n'y passe ; `specs/noyau/porte-exterieure.md`) | `ExteriorDoor` |
 | tuile de pont (pièce réutilisable d'un plan du pont : genre, empreinte et portes ; `specs/noyau/tuiles-du-pont.md`) | `DeckTile` |
 | assembleur de pont (outil hors noyau qui compose le plan d'un pont avec des tuiles et l'écrit dans la fiche de classe ; `specs/noyau/tuiles-du-pont.md`) | `DeckAssembler` |
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
@@ -939,12 +939,10 @@ Statut : provisoire, introduits avec `specs/noyau/presence-a-bord.md`.
 
 | Français | Anglais |
 | --- | --- |
-| présence à bord (pièce du vaisseau où se tient un personnage, ou trajet en cours) | `presence` |
+| présence à bord (pièce du vaisseau où se tient un personnage) | `presence` |
 | pièce (pièce du plan du pont d'une classe) | `room` |
 | genre de départ (genre de la pièce où se tient l'équipage à l'état zéro ; provisoire) | `starting genre` |
-| trajet à bord (déplacement d'une pièce à une autre, par les portes, qui prend du temps) | `walk` |
-| en chemin (personnage dont le trajet n'est pas terminé : il n'est dans aucune pièce) | `walking` |
-| vitesse de marche (donnée du monde, provisoire) | `walking speed` |
+| marche à bord (déplacement d'une pièce à une autre, par les portes, animé par le client seul ; le monde change la pièce au tick de la décision) | `walk` |
 | genre réservé à l'équipage | `crew-only genre` |
 
 ## Radar de bord
