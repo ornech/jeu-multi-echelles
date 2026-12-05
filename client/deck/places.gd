@@ -70,3 +70,20 @@ func floor_near(room: String, around: Vector2, radius: float) -> Array:
 func _keep(found: Array, room: String, point: Vector2) -> void:
 	if plan.piece_at(point).get("piece") == room and plan.is_free(point, _all_open):
 		found.append(point)
+
+
+## The way from `point` to the nearest solid furniture of `room` within the reach of the settings
+## (3.10), or zero when there is none.
+func face(room: String, point: Vector2) -> Vector2:
+	var best := float(settings.face_reach)
+	var way := Vector2.ZERO
+	for prop: Dictionary in plan.props:
+		if prop.piece != room or not prop.solid:
+			continue
+		var rect: Rect2 = prop.rect
+		var nearest := point.clamp(rect.position, rect.end)
+		var apart := point.distance_to(nearest)
+		if apart > 0.0 and apart < best:
+			best = apart
+			way = (nearest - point) / apart
+	return way

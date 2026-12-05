@@ -81,6 +81,8 @@ var bubbles := {}
 ## The place of each crew member's task, and its moves around it, by name (3.3, 3.10).
 var homes := {}
 var strolls := {}
+## The room of each crew member, by name.
+var rooms := {}
 var _places: Places
 var _status: Label
 var _place: Label
@@ -303,7 +305,8 @@ func advance(delta: float, heading: Vector2) -> void:
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
 	for name: String in strolls:
-		strolls[name].advance(delta, crowd.walkers[name])
+		strolls[name].advance(delta, crowd.walkers[name], _standing_near(name))
+	_start_talks()
 	crowd.advance(delta, openness, position_m, true)
 	_move_crew(delta)
 	# A door opens for anyone near it, the character or a crew member (3.6).
@@ -406,7 +409,11 @@ func _show_crew(crew: Array) -> void:
 		if not crowd.walkers.has(name) or not homes.get(name, at + Vector2.ONE).is_equal_approx(at):
 			crowd.send(name, handle, at, at)
 			homes[name] = at
-			strolls[name] = Stroll.new(handle, at, _spots(room, activity, at), _settings.stroll)
+			var near: Array = [] if activity in _settings.stroll.still \
+					else _places.floor_near(room, at, float(_settings.stroll.wander))
+			strolls[name] = Stroll.new(handle, at, _spots(room, activity, at), near, _settings.stroll,
+					func(point: Vector2) -> Vector2: return _places.face(room, point))
+		rooms[name] = room
 		var shown: Avatar = crew_avatars.get(name)
 		if shown == null:
 			shown = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])
@@ -431,6 +438,7 @@ func _show_crew(crew: Array) -> void:
 			crowd.forget(name)
 			homes.erase(name)
 			strolls.erase(name)
+			rooms.erase(name)
 	_move_crew(0.0)
 
 
@@ -442,10 +450,38 @@ func _move_crew(delta: float) -> void:
 			continue
 		var at: Vector2 = walker.position_m * PX
 		crew_avatars[name].position = at
+		var stroll = strolls.get(name)
+		if stroll != null:
+			crew_avatars[name].pose = stroll.shown_pose()
+			crew_avatars[name].facing = stroll.shown_facing()
 		crew_avatars[name].advance(delta, walker.heading)
 		_crew_tags[name].position = at + Vector2(-80, -58)
 		if bubbles.has(name):
 			bubbles[name].position = at - Vector2(0, float(_settings.bubble.lift))
+
+
+## The positions, by name, of the crew members standing still in the room of `name`.
+func _standing_near(name: String) -> Dictionary:
+	var found := {}
+	for other: String in rooms:
+		var walker = crowd.walkers.get(other)
+		if other != name and rooms[other] == rooms[name] and walker != null and not walker.walking():
+			found[other] = walker.position_m
+	return found
+
+
+## A crew member arrived by its partner to talk: the partner turns to it and talks back (3.11).
+func _start_talks() -> void:
+	var reach := float(_settings.stroll.talk_distance) + float(_settings.walk.gap)
+	for name: String in strolls:
+		var stroll = strolls[name]
+		var partner: String = stroll.partner
+		if partner.is_empty() or not strolls.has(partner) or crowd.walkers[name].walking():
+			continue
+		var talker: Vector2 = crowd.walkers[name].position_m
+		var listener: Vector2 = crowd.walkers[partner].position_m
+		if not crowd.walkers[partner].walking() and talker.distance_to(listener) <= reach:
+			strolls[partner].listen(talker, listener, stroll.time_left())
 
 
 ## What is said in the character's room (specs/noyau/paroles-de-l-equipage.md, 3.5): each
@@ -544,6 +580,7 @@ func _clear_world() -> void:
 	bubbles.clear()
 	homes.clear()
 	strolls.clear()
+	rooms.clear()
 	avatar = null
 	camera = null
 

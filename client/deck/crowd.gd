@@ -52,6 +52,7 @@ func advance(delta: float, openness: Array, character: Vector2, with_character: 
 			if other != name:
 				others.append((walkers[other] as Walker).position_m)
 				whose.append(other)
+		_clear_way(name, walker, character, with_character)
 		var blocker := walker.advance(delta, grid, openness, others)
 		if blocker < 0:
 			continue
@@ -74,6 +75,32 @@ func lets_character_pass(from: Vector2, to: Vector2) -> bool:
 			walker.give_way(to - from, from, grid, _positions_but(name, from, true))
 			return false
 	return true
+
+
+## Asks the crew members standing on the way of `walker`, within `yield_ahead` of it and without
+## the right of way, to step aside before it reaches them (3.5).
+func _clear_way(name: String, walker: Walker, character: Vector2, with_character: bool) -> void:
+	if walker.path.is_empty():
+		return
+	var way: Vector2 = walker.path[0] - walker.position_m
+	if way == Vector2.ZERO:
+		return
+	var end: Vector2 = walker.position_m + way.limit_length(float(settings.yield_ahead))
+	for other: String in walkers:
+		var standing: Walker = walkers[other]
+		if other == name:
+			continue
+		var on_way := Geometry2D.get_closest_point_to_segment(standing.position_m, walker.position_m, end)
+		var off := on_way.distance_to(standing.position_m)
+		if standing.waiting_aside():
+			# Stays aside until the other has passed.
+			if off < float(settings.gap) + float(settings.side_steps.max()):
+				standing.keep_aside()
+			continue
+		if standing.walking():
+			continue
+		if off < float(settings.gap) and _ahead(walker, standing):
+			standing.give_way(way, on_way, grid, _positions_but(other, character, with_character))
 
 
 ## Every position held by a person other than the crew member `name`.

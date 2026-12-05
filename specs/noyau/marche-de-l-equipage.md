@@ -3,7 +3,7 @@
 - Statut : validée par JF le 2026-12-05 (question fermée : vitesse d'affichage de 1,8 m/s distincte de celle du monde)
 - Modifiée par : `docs/decisions/2026-12-05-tache-au-serveur.md` (2026-12-05, acceptée : plus de champ `walking`, le client anime le changement de pièce ; TS3 à la connexion)
 - Date : 2026-12-05
-- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; MQ-T02, MQ-T08 et MQ-T10 faits le 2026-12-05 (places, bulles, mouvements au poste : `client/deck/places.gd`, `stroll.gd`, `bubble.gd`, réglages `places`, `stroll`, `bubble`)
+- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; MQ-T02, MQ-T08 et MQ-T10 faits le 2026-12-05 (places, bulles, mouvements au poste : `client/deck/places.gd`, `stroll.gd`, `bubble.gd`, réglages `places`, `stroll`, `bubble`) ; MQ-T11 à MQ-T13 faits le 2026-12-05 (gestes, pauses, cession anticipée : `avatar.gd`, `stroll.gd`, `crowd.gd`)
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE7, proposée) ; `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2)
 - Modifie : `specs/noyau/bord-du-vaisseau.md` (3.1 : champs de `crew` et `speech` ; 3.4 : les équipiers marchent et se placent au lieu d'être dessinés au centre ; BV-I2 : `crew.order.give` s'ajoute à `character.room.move`)
@@ -65,6 +65,8 @@ Quand le pas suivant est bloqué, celui qui n'a pas la priorité se décale perp
 
 Bloqué plus de 3 s, il recalcule son chemin en tenant l'autre pour un obstacle. Aucune personne ne traverse une autre.
 
+Cession anticipée : un équipier arrêté qui se trouve sur le chemin d'un marcheur prioritaire, à moins de quelques mètres devant lui, s'écarte avant d'être atteint. Il fait un pas de côté, attend à l’écart tant que le marcheur n’est pas passé, puis revient à sa place. Cette distance est fixée dans `walk.yield_ahead`.
+
 ### 3.6 Portes
 
 Une porte s'ouvre quand une personne, joueur ou équipier, est à moins de la distance d'ouverture du prototype, et se referme quand plus personne n'y est.
@@ -88,11 +90,21 @@ Chaque parole de `speech` s'affiche dans une bulle de bande dessinée au-dessus 
 
 `client order --member <n> --kind <work|watch|pause|follow|release> [--room <pièce>]` soumet `crew.order.give` v1 et écrit le résultat sur une ligne.
 
-### 3.10 Mouvements au poste
+### 3.10 Gestes au poste
 
-Un équipier éveillé ne reste pas figé à sa place. À intervalle tiré entre deux bornes, il marche vers une autre place de sa pièce : une place d'un autre genre de la liste de son activité, ou une autre place du même genre ; à défaut, un point libre du sol à moins de quelques mètres. Il y reste une pause tirée entre deux bornes, puis revient à sa place. Une activité de la liste `still` (le sommeil) ne bouge pas. Un ordre ou un changement de pièce interrompt ce mouvement.
+Un équipier éveillé ne reste pas figé à sa place. Il se tient face à l'équipement le plus proche, qu'il s'agisse d'une console, d'un plan de travail ou d'une caisse, et ses mains travaillent. À intervalle tiré entre deux bornes, il passe à une autre place de sa pièce, en choisissant une place libre de toute autre personne. Ce peut être une place d'un autre genre de la liste de son activité, ou une autre place du même genre. À défaut, il prend un point libre du sol à moins de quelques mètres. Il fait de nouveau face à l'équipement, y reste une pause tirée entre deux bornes, puis revient à sa place. Une activité de la liste `still` (le sommeil) ne bouge pas. Un ordre ou un changement de pièce interrompt ce mouvement.
 
-C'est un affichage : le tirage est local au client, avec un générateur propre à chaque équipier, initialisé par son `handle`, pour que les tests soient reproductibles. Bornes et listes sont dans `client/data/bord.json`, section `stroll`.
+C'est un affichage. Le tirage se fait localement, dans le client. Chaque équipier a son propre générateur, initialisé par son `handle`, ce qui rend les tests reproductibles. Bornes, listes et portée de l'équipement sont dans `client/data/bord.json`, sections `stroll` et `places`.
+
+### 3.11 Pauses dans la pièce
+
+Au lieu de changer de place, un équipier fait parfois une pause, selon la probabilité `stroll.break_chance`. Il en existe trois sortes, chacune avec sa propre durée tirée entre deux bornes :
+
+- **s'étirer** : sur un point libre du sol, les bras levés ;
+- **tablette** : sur un point libre du sol, une tablette en main ;
+- **discuter** : il rejoint l'équipier arrêté le plus proche dans la pièce et s'arrête à une distance de conversation, face à lui. Le voisin se tourne vers lui et gesticule aussi. S'il n'a aucun voisin arrêté, il change de place comme en 3.10.
+
+Ces pauses restent un affichage. Les pauses qui font sortir de la pièce (boire, toilettes) relèvent du monde : voir `specs/noyau/routine-de-l-equipage.md`.
 
 ## 4. Invariants
 
@@ -115,12 +127,16 @@ C'est un affichage : le tirage est local au client, avec un générateur propre 
 | MQ-T08 | 3.8 | Test Godot : une parole reçue s'affiche, traduite, dans une bulle à pointe au-dessus de son locuteur, la suit quand il marche et disparaît après la durée calculée. | exemple |
 | MQ-T09 | MQ-I4 | Les scripts de `client/deck` ne contiennent aucune clé d'activité, de genre, de pièce ni de phrase littérale. | propriété |
 | MQ-T10 | 3.10 | Test Godot : un équipier au travail quitte sa place dans la borne haute de l'intervalle, puis y revient ; un équipier endormi ne bouge pas. | exemple |
+| MQ-T11 | 3.10 | Test Godot : un équipier au travail arrêté à sa place a la pose de travail et fait face au meuble le plus proche. | exemple |
+| MQ-T12 | 3.11 | Test Godot : avec une probabilité de pause de 1 et la seule sorte « discuter », deux équipiers de la même pièce finissent face à face à la distance de conversation, tous deux en pose de discussion. | exemple |
+| MQ-T13 | 3.5 | Test Godot : un équipier arrêté au milieu d'une coursive de test s'écarte avant que le marcheur ne l'atteigne, jamais à moins de 0,5 m de lui, puis revient à sa place. | propriété |
 
 ## 6. Choix techniques (tranchés par Claude, signalés)
 
 - **Vitesse affichée distincte de celle du monde** : à k = 24, la vitesse du monde est illisible à l'écran. Le retard d'affichage est sans conséquence, car le monde ne connaît que la pièce. Le ralentissement du temps local relèvera des bulles (phase 4).
 - Grille et lissage plutôt qu'un maillage de navigation : c'est la grille du prototype, déjà éprouvée, et le lissage suffit à supprimer l'escalier.
 - Priorité au joueur : il ne doit jamais être bloqué par l'équipage.
+- Gestes et pauses dessinés par la pose des mains de l'avatar, sans animation image par image : c'est la forme du prototype, lisible à l'échelle de la vue.
 
 ## 7. Questions ouvertes
 

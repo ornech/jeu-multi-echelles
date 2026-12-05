@@ -131,6 +131,16 @@ func give_way(direction: Vector2, from: Vector2, grid: WalkGrid, others: Array) 
 	_hold = float(settings.give_way_seconds)
 
 
+## Whether it stepped aside and waits for the other to pass before going back (3.5).
+func waiting_aside() -> bool:
+	return _hold > 0.0 and path.is_empty() and position_m.distance_to(target) > REACHED
+
+
+## Waits aside a while longer: the other has not passed yet.
+func keep_aside() -> void:
+	_hold = float(settings.give_way_seconds)
+
+
 func _find_path(delta: float, grid: WalkGrid) -> bool:
 	if _out_of_reach >= 0.0:
 		_out_of_reach += delta

@@ -34,7 +34,7 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
-	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_walk_smoothed_path", "test_walk_crossing",
+	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
@@ -1031,6 +1031,109 @@ func test_crew_stroll() -> bool:
 	expect(back, "A does not come back to %s" % home)
 	expect(view.crowd.walkers.B.position_m == still, "B moved from %s" % still)
 	view.free()
+	return true
+
+
+# MQ-T11 (3.10): a crew member at its place works in the work pose, facing the nearest solid
+# furniture of its room.
+func test_crew_gestures() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var found := _room_with_places(view, 1)
+	expect(not found.is_empty(), "no activity to test")
+	if found.is_empty():
+		view.free()
+		return true
+	var placed := message.duplicate(true)
+	placed.tick = 2
+	placed.crew = [{"handle": 7, "name": "A", "activity": found.activity, "room": found.room}]
+	view.receive(placed)
+	var home: Vector2 = view.homes.A
+	var nearest := INF
+	var way := Vector2.ZERO
+	for prop: Dictionary in view.plan.props:
+		if prop.piece == found.room and prop.solid:
+			var rect: Rect2 = prop.rect
+			var point := home.clamp(rect.position, rect.end)
+			if point.distance_to(home) < nearest:
+				nearest = point.distance_to(home)
+				way = (point - home).normalized()
+	expect(nearest <= float(view._settings.places.face_reach), "no furniture within reach of %s" % home)
+	for frame in 60:
+		view.advance(1.0 / 30.0, Vector2.ZERO)
+	var avatar = view.crew_avatars.A
+	expect(avatar.pose == AboardView.Stroll.BUSY, "A shows the pose '%s'" % avatar.pose)
+	expect(avatar.facing.dot(way) > 0.99, "A faces %s, not %s" % [avatar.facing, way])
+	expect(absf(angle_difference(avatar.rotation, way.angle() + PI * 0.5)) < 0.1,
+			"A is turned to %.2f, not %.2f" % [avatar.rotation, way.angle() + PI * 0.5])
+	view.free()
+	return true
+
+
+# MQ-T12 (3.11): with breaks always drawn and talk the only kind, a crew member walks to its
+# neighbour; both stand at the talk distance, face to face, in the talk pose.
+func test_crew_talk() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var found := _room_with_places(view, 2)
+	expect(not found.is_empty(), "no room with two places for an activity")
+	if found.is_empty():
+		view.free()
+		return true
+	var stroll: Dictionary = view._settings.stroll
+	var talk := [stroll.breaks[AboardView.Stroll.TALK][0], stroll.breaks[AboardView.Stroll.TALK][1]]
+	stroll.break_chance = 1.0
+	stroll.breaks = {AboardView.Stroll.TALK: talk}
+	var placed := message.duplicate(true)
+	placed.tick = 2
+	placed.crew = [{"handle": 7, "name": "A", "activity": found.activity, "room": found.room},
+			{"handle": 8, "name": "B", "activity": found.activity, "room": found.room}]
+	view.receive(placed)
+	var distance := float(stroll.talk_distance)
+	var talking := false
+	var spent := 0.0
+	while spent < float(stroll.every[1]) + 20.0 and not talking:
+		view.advance(1.0 / 30.0, Vector2.ZERO)
+		spent += 1.0 / 30.0
+		var a = view.crew_avatars.A
+		var b = view.crew_avatars.B
+		var at_a: Vector2 = view.crowd.walkers.A.position_m
+		var at_b: Vector2 = view.crowd.walkers.B.position_m
+		talking = a.pose == AboardView.Stroll.TALK and b.pose == AboardView.Stroll.TALK \
+				and not view.crowd.walkers.A.walking() and not view.crowd.walkers.B.walking() \
+				and absf(at_a.distance_to(at_b) - distance) < float(view._settings.walk.gap) \
+				and a.facing.dot((at_b - at_a).normalized()) > 0.95 \
+				and b.facing.dot((at_a - at_b).normalized()) > 0.95
+	expect(talking, "A and B do not talk after %.0f s" % spent)
+	view.free()
+	return true
+
+
+# MQ-T13 (3.5): a crew member standing on the way of one with the right of way steps aside
+# before it is reached, never nearer than the gap, then goes back to its place.
+func test_walk_yield_ahead() -> bool:
+	var plan := _walk_plan([{"piece": "corridor", "kind": "", "rect": [0, 0, 14, 2.4]}], [])
+	var crowd := _crowd(plan)
+	var west := Vector2(1.0, 1.2)
+	var east := Vector2(13.0, 1.2)
+	var middle := Vector2(7.0, 1.2)
+	crowd.send("A", 1, west, west).go_to(east)
+	var standing = crowd.send("B", 2, middle, middle)
+	var gap := float(_walk_settings().gap)
+	var nearest := INF
+	var apart_when_moved := -1.0
+	for frame in 30 * 30:
+		crowd.advance(1.0 / 30.0, [], Vector2.ZERO, false)
+		var apart: float = crowd.walkers.A.position_m.distance_to(standing.position_m)
+		nearest = minf(nearest, apart)
+		if apart_when_moved < 0.0 and standing.position_m.distance_to(middle) > 0.05:
+			apart_when_moved = apart
+	expect(crowd.walkers.A.position_m.distance_to(east) < 0.05, "A stops at %s" % crowd.walkers.A.position_m)
+	expect(apart_when_moved > gap + 0.5, "B steps aside %.2f m from A" % apart_when_moved)
+	expect(nearest >= gap - 0.001, "they came %.2f m apart" % nearest)
+	expect(standing.position_m.distance_to(middle) < 0.05, "B stays at %s" % standing.position_m)
 	return true
 
 

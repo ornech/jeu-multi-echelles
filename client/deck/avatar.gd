@@ -9,6 +9,10 @@ var carrying := false
 var suit := Color("a7b1bb")
 var accent := Color("c8893b")
 var lamp := Color("5fe0f0")
+## The pose of its hands when it stands (specs/noyau/marche-de-l-equipage.md, 3.10, 3.11), one of
+## the poses of `stroll.gd`, and the way it then faces; zero keeps its heading.
+var pose := ""
+var facing := Vector2.ZERO
 var _phase := 0.0
 var _time := 0.0
 
@@ -19,6 +23,8 @@ func advance(delta: float, heading: Vector2) -> void:
 	if moving:
 		_phase += delta * 9.0
 		rotation = lerp_angle(rotation, heading.angle() + PI * 0.5, 1.0 - exp(-14.0 * delta))
+	elif facing != Vector2.ZERO:
+		rotation = lerp_angle(rotation, facing.angle() + PI * 0.5, 1.0 - exp(-6.0 * delta))
 	queue_redraw()
 
 
@@ -40,6 +46,7 @@ func _draw() -> void:
 		var shoulder := Vector2(side * 17.0, 0)
 		var hand := Vector2(side * 11.0, -27.0) if seated \
 				else Vector2(side * 19.0, -24.0) if carrying \
+				else _posed_hand(side) if not moving and not pose.is_empty() \
 				else Vector2(side * 23.0, stride * side * 0.9 - 2.0)
 		_limb(shoulder, hand, 6.5, outline, suit.darkened(0.12))
 		draw_circle(hand, 6.0, outline)
@@ -51,6 +58,11 @@ func _draw() -> void:
 		draw_circle(Vector2(-5, -31), 7.5, Color("e8ecef"))
 		draw_circle(Vector2(-5, -31), 5.5, Color("c9702f"))
 		draw_circle(Vector2(10, -31), 4.5, Color("d6dde2"))
+	if not moving and pose == "tablet":
+		var pad := Rect2(-10, -40, 20, 13)
+		draw_rect(pad, Color("1c2630"))
+		draw_rect(pad, outline, false, 2.0)
+		draw_rect(pad.grow(-3), Color("4fb8c8").darkened(0.2 - 0.1 * sin(_time * 2.0)))
 	# Backpack, shoulders, helmet.
 	_pill(Vector2(0, 12), Vector2(26, 18 + breath), outline, Color("495560"))
 	draw_circle(Vector2(-7, 17), 3.0, Color("232a31"))
@@ -65,6 +77,23 @@ func _draw() -> void:
 	draw_arc(Vector2(0, -3), 9.6, -PI * 0.85, -PI * 0.15, 20, Color("16313c"), 7.0, true)
 	draw_arc(Vector2(0, -3), 11.0, -PI * 0.78, -PI * 0.52, 8, Color(0.75, 0.95, 1.0, 0.8), 2.0, true)
 	draw_circle(Vector2(0, 16), 2.2, lamp)
+
+
+## The hand on `side` in the pose: working hands reach forward in turn, stretched arms rise, the
+## tablet is held before the chest, one hand moves while talking.
+func _posed_hand(side: float) -> Vector2:
+	match pose:
+		"busy":
+			return Vector2(side * 12.0, -30.0 + sin(_time * 4.0 + side * 1.6) * 4.0)
+		"stretch":
+			var reach := 0.5 + 0.5 * sin(_time * 1.2)
+			return Vector2(side * (24.0 + 6.0 * reach), -6.0 - 20.0 * reach)
+		"tablet":
+			return Vector2(side * 10.0, -32.0)
+		"talk":
+			if side > 0.0:
+				return Vector2(20.0 + sin(_time * 3.1) * 4.0, -20.0 + sin(_time * 4.3) * 6.0)
+	return Vector2(side * 22.0, -2.0)
 
 
 func _limb(a: Vector2, b: Vector2, width: float, outline: Color, colour: Color) -> void:
