@@ -49,6 +49,12 @@ pub trait WorldPort: Send {
     fn room_of(&self, _character: EntityId) -> RoomOf {
         RoomOf::NotAboard
     }
+    /// The key of what a crew member does at `tick`: the kind of its order, else the activity
+    /// of its routine (specs/noyau/marche-de-l-equipage.md, section 3.1). A world without
+    /// routine gives none.
+    fn activity(&self, _character: EntityId, _tick: u64) -> Option<String> {
+        None
+    }
     /// The pilot's image of the character (`specs/noyau/vue-pilote.md`, section 3.3). A world
     /// without radar convention shows none.
     fn pilot_view(&self, _character: EntityId, _time_ms: i64) -> PilotView {
@@ -198,6 +204,15 @@ impl WorldPort for Kernel {
 
     fn room_of(&self, character: EntityId) -> RoomOf {
         Kernel::room_of(self, character)
+    }
+
+    fn activity(&self, character: EntityId, tick: u64) -> Option<String> {
+        if let kernel::CrewState::Order { kind, .. } = Kernel::crew_state(self, character) {
+            return serde_json::to_value(kind)
+                .ok()
+                .and_then(|key| key.as_str().map(str::to_owned));
+        }
+        Kernel::routine_of(self, character, tick).map(|at| at.activity)
     }
 
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {

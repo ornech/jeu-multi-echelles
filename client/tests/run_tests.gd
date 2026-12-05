@@ -492,8 +492,9 @@ func _aboard_message() -> Dictionary:
 	var next := _neighbour(plan, start)
 	return {"type": "aboard", "tick": 1, "state": "aboard", "vessel_class": _class_key(),
 		"plan": plan, "me": {"room": start},
-		"crew": [{"name": "Alma", "room": start}, {"name": "Iris", "room": start},
-			{"name": "Noor", "room": next}]}
+		"crew": [{"handle": 1, "name": "Alma", "room": start},
+			{"handle": 2, "name": "Iris", "room": start},
+			{"handle": 4, "name": "Noor", "room": next}]}
 
 
 ## The room of the plan whose genre carries the console.
@@ -871,6 +872,15 @@ func test_aboard_drawing() -> bool:
 		expect(not spots.has(at) and at.distance_to(view.position_m) > 0.5,
 				"%s is drawn over someone" % member.name)
 		spots.append(at)
+	# A crew member walking is drawn at a door of its destination.
+	var walking := message.duplicate(true)
+	var last: Dictionary = walking.crew.back()
+	walking.crew[-1] = {"handle": last.handle, "name": last.name,
+		"walking": {"from": message.me.room, "to": last.room}}
+	view.receive(walking)
+	var walker: Node2D = view.crew_avatars.get(last.name)
+	expect(walker != null and walker.position / AboardView.PX != Vector2.ZERO,
+			"%s walking is not drawn" % last.name)
 	# A crew member gone is no longer drawn; ashore, nothing is.
 	var fewer := message.duplicate(true)
 	fewer.crew.pop_back()

@@ -565,13 +565,30 @@ pub struct Whereabouts {
     pub walking_to: Option<String>,
 }
 
-/// A crew member perceived aboard, by name.
+/// A crew member perceived aboard (specs/noyau/marche-de-l-equipage.md, section 3.1): its crew
+/// number, its name, the key of its activity, and its room or its walk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CrewWhereabouts {
+    /// Crew number: rank from 1 in the crew by entity identifier, not an identifier.
+    pub handle: u64,
     pub name: String,
-    #[serde(flatten)]
-    pub at: Whereabouts,
+    /// Key of the activity of its routine, or of its order; none for a character an account
+    /// controls.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub room: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walking: Option<Walking>,
+}
+
+/// A walk under way: the room left and the room of destination.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Walking {
+    pub from: String,
+    pub to: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

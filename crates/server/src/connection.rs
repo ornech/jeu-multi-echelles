@@ -362,14 +362,28 @@ impl Connection {
         let Ok(view) = port.vessel_view(character) else {
             return Some(ashore);
         };
-        let crew = view
-            .crew
+        // The crew number: the rank by entity identifier, from 1
+        // (specs/noyau/ordres-a-l-equipage.md, section 3.2).
+        let mut members = view.crew;
+        members.sort_by_key(|member| member.id);
+        let crew = members
             .into_iter()
-            .filter(|member| member.id != character)
-            .filter_map(|member| {
+            .zip(1..)
+            .filter(|(member, _)| member.id != character)
+            .filter_map(|(member, handle)| {
+                let (room, walking) = match port.room_of(member.id) {
+                    kernel::RoomOf::InRoom { room, .. } => (Some(room), None),
+                    kernel::RoomOf::Walking { from, to, .. } => {
+                        (None, Some(protocol::message::Walking { from, to }))
+                    }
+                    kernel::RoomOf::NotAboard => return None,
+                };
                 Some(CrewWhereabouts {
+                    handle,
+                    activity: port.activity(member.id, tick),
                     name: member.name,
-                    at: whereabouts(port.room_of(member.id))?,
+                    room,
+                    walking,
                 })
             })
             .collect();

@@ -95,6 +95,7 @@ fn ru_t05_the_member_walks_between_segments() {
         k.room_at(member(0), arrival - 1),
         RoomOf::Walking {
             vessel: VESSEL,
+            from: "w1".into(),
             to: "w2".into(),
             arrival_tick: arrival
         }

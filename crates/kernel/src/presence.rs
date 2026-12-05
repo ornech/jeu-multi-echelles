@@ -28,6 +28,7 @@ pub enum RoomOf {
     },
     Walking {
         vessel: EntityId,
+        from: String,
         to: String,
         arrival_tick: u64,
     },
@@ -66,6 +67,7 @@ struct Convention {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct Walk {
     vessel: EntityId,
+    from: String,
     pub(crate) to: String,
     arrival_tick: u64,
     /// The fact that started it, cause of the arrival.
@@ -193,6 +195,7 @@ impl Presence {
             FactPayload::CharacterWalkStarted {
                 character,
                 vessel,
+                from,
                 to,
                 arrival_tick,
                 ..
@@ -203,6 +206,7 @@ impl Presence {
                     *character,
                     Walk {
                         vessel: *vessel,
+                        from: from.clone(),
                         to: to.clone(),
                         arrival_tick: *arrival_tick,
                         cause: fact.id().to_string(),
@@ -247,6 +251,7 @@ impl Presence {
         if let Some(walk) = self.walks.get(&character) {
             return RoomOf::Walking {
                 vessel: walk.vessel,
+                from: walk.from.clone(),
                 to: walk.to.clone(),
                 arrival_tick: walk.arrival_tick,
             };
@@ -273,8 +278,9 @@ impl Presence {
                 };
             }
             return match at.walking {
-                Some((_, arrival_tick)) => RoomOf::Walking {
+                Some((from, arrival_tick)) => RoomOf::Walking {
                     vessel,
+                    from,
                     to: at.room,
                     arrival_tick,
                 },

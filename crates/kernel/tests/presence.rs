@@ -222,6 +222,7 @@ fn pa_t03_a_walking_character_cannot_move_again() {
         k.room_of(CREW),
         RoomOf::Walking {
             vessel: VESSEL,
+            from: "a".into(),
             to: "c".into(),
             arrival_tick: arrival(10, A_TO_C_MM, SPEED),
         }

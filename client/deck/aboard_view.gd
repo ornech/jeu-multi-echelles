@@ -254,7 +254,8 @@ func _show_crew(crew: Array) -> void:
 			placed[room] = index + 1
 			at = _slot(room, index)
 		else:
-			at = _arrival(str(member.get("walking_to", "")))
+			var walking: Dictionary = member.get("walking", {})
+			at = _arrival(str(walking.get("to", "")))
 		if at == Vector2.INF:
 			continue
 		var shown: Avatar = crew_avatars.get(name)

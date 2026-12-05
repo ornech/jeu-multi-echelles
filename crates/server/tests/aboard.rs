@@ -1,6 +1,6 @@
 //! What a character perceives of its vessel, sent at each tick (`specs/noyau/bord-du-vaisseau.md`):
-//! BV-T01 and BV-T02, on the starting world. No room, genre nor class is named: all come from the
-//! loaded data.
+//! BV-T01 and BV-T02, and the crew entries of `specs/noyau/marche-de-l-equipage.md` (MQ-T01), on
+//! the starting world. No room, genre nor class is named: all come from the loaded data.
 
 mod common;
 
@@ -73,7 +73,7 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
             _ => None,
         })
         .collect();
-    let mut received: Vec<Option<String>> = crew.iter().map(|m| m.at.room.clone()).collect();
+    let mut received: Vec<Option<String>> = crew.iter().map(|m| m.room.clone()).collect();
     expected.sort();
     received.sort();
     assert_eq!(received, expected);
@@ -107,4 +107,57 @@ fn bv_t02_a_character_ashore_gets_nothing_else() {
         value,
         serde_json::json!({"type": "aboard", "tick": 3, "state": "ashore"})
     );
+}
+
+/// MQ-T01 (`specs/noyau/marche-de-l-equipage.md`, 3.1): on the starting world advanced an hour,
+/// each `aboard` follows its schema, and each crew member carries its crew number, its activity,
+/// and its room or its walk.
+#[test]
+fn mq_t01_each_crew_entry_carries_handle_activity_and_place() {
+    let crews = crews();
+    let (character, vessel) = crews.players[0];
+    let probe = Probe {
+        kernel: Arc::new(Mutex::new(world().kernel.clone())),
+        calls: Arc::default(),
+        control: Arc::new(Mutex::new(Some(HashMap::from([(
+            ACCOUNT.to_string(),
+            character.0,
+        )])))),
+        pause: Duration::ZERO,
+    };
+    let rig = world_rig_timed(probe.clone(), world().time);
+    let client = open(&rig.server, 1);
+    let aboard = jsonschema::draft202012::new(&schema("schemas/protocol/aboard.schema.json"))
+        .expect("a valid schema");
+    let others = crews
+        .members
+        .iter()
+        .filter(|(c, v)| *v == vessel && *c != character)
+        .count();
+    let mut walks = 0;
+    // An hour of world: a minute is a tick.
+    for tick in 1..=60 {
+        probe
+            .kernel
+            .lock()
+            .unwrap()
+            .advance_to(tick)
+            .expect("the world advances");
+        let message = client.conn.aboard(tick).expect("a message");
+        let value = serde_json::to_value(&message).expect("serialised");
+        assert!(aboard.is_valid(&value), "{value}");
+        let ServerMessage::Aboard { crew, .. } = message else {
+            panic!("an aboard message");
+        };
+        assert_eq!(crew.len(), others, "{tick}");
+        let mut handles: Vec<u64> = crew.iter().map(|m| m.handle).collect();
+        handles.dedup();
+        assert_eq!(handles.len(), others, "distinct crew numbers");
+        for member in &crew {
+            assert!(member.activity.is_some(), "{tick} {member:?}");
+            assert!(member.room.is_some() != member.walking.is_some());
+            walks += usize::from(member.walking.is_some());
+        }
+    }
+    assert!(walks > 0, "someone walks within the hour");
 }

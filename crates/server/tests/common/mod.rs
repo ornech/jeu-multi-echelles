@@ -306,6 +306,10 @@ impl WorldPort for Probe {
         self.note("room_of");
         self.kernel.lock().unwrap().room_of(character)
     }
+    fn activity(&self, character: EntityId, tick: u64) -> Option<String> {
+        self.note("activity");
+        WorldPort::activity(&*self.kernel.lock().unwrap(), character, tick)
+    }
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> kernel::PilotView {
         self.note("pilot_view");
         self.kernel.lock().unwrap().pilot_view(character, time_ms)
