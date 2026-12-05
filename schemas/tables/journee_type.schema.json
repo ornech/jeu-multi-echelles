@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "journee_type",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ordre": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "activite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "duree": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "part": {
+      "type": "string",
+      "minLength": 1
+    },
+    "genre": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "ordre"
+    },
+    {
+      "kind": "required",
+      "column": "activite"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "unique",
+      "columns": [
+        "ordre"
+      ]
+    },
+    {
+      "kind": "one_of",
+      "column": "part",
+      "values": [
+        "veille",
+        "reste"
+      ]
+    },
+    {
+      "kind": "at_most_one",
+      "columns": [
+        "duree",
+        "part"
+      ]
+    }
+  ]
+}

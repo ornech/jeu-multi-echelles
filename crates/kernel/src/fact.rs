@@ -85,6 +85,35 @@ pub struct DeckPlan {
     pub doors: Vec<DeckDoor>,
 }
 
+/// What sets the length of a segment of the day plan (specs/noyau/routine-de-l-equipage.md,
+/// section 3.1): the watch, or what is left of the day.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SegmentPart {
+    Watch,
+    Rest,
+}
+
+/// A segment of the day plan, as carried by `crew.routine.defined`: its activity, its length
+/// (minutes, or the part it takes) and its place (a room genre, or the workplace when absent).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DaySegment {
+    pub activity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minutes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<SegmentPart>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub genre: Option<String>,
+}
+
+/// The rooms where a profession works, in order, as carried by `crew.routine.defined`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Workplace {
+    pub profession: String,
+    pub rooms: Vec<String>,
+}
+
 /// A component of a system, as carried by `vessel.registration.completed`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentSpec {
@@ -325,6 +354,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "vessel.crew.member.assigned",
     "presence.convention.defined",
     "radar.convention.defined",
+    "crew.routine.defined",
     "character.walk.started",
     "character.room.reached",
     "region.checkpointed",
@@ -869,6 +899,18 @@ pub enum FactPayload {
         crew_only_genres: Vec<String>,
         reason: String,
     },
+    /// `crew.routine.defined` v1: the day plan of the crew, the workplace of each profession,
+    /// the ceiling of a watch, the fallback genre, the longest wait for a relief and the ship
+    /// time (specs/noyau/routine-de-l-equipage.md, section 3.1). Minutes of the world.
+    CrewRoutineDefined {
+        segments: Vec<DaySegment>,
+        workplaces: Vec<Workplace>,
+        watch_cap_minutes: u64,
+        fallback_genre: String,
+        relief_wait_minutes: u64,
+        ship_time_offset_minutes: u64,
+        reason: String,
+    },
     /// `radar.convention.defined` v1: the room genre the onboard radar is seen from and its
     /// range (specs/noyau/radar-de-bord.md, section 3.1).
     RadarConventionDefined {
@@ -1314,6 +1356,16 @@ enum FactPayloadByType {
         crew_only_genres: Vec<String>,
         reason: String,
     },
+    #[serde(rename = "crew.routine.defined")]
+    CrewRoutineDefined {
+        segments: Vec<DaySegment>,
+        workplaces: Vec<Workplace>,
+        watch_cap_minutes: u64,
+        fallback_genre: String,
+        relief_wait_minutes: u64,
+        ship_time_offset_minutes: u64,
+        reason: String,
+    },
     #[serde(rename = "radar.convention.defined")]
     RadarConventionDefined {
         viewing_genre: String,
@@ -1526,6 +1578,7 @@ impl FactPayload {
             FactPayload::VesselCrewMemberAssigned { .. } => "vessel.crew.member.assigned",
             FactPayload::PresenceConventionDefined { .. } => "presence.convention.defined",
             FactPayload::RadarConventionDefined { .. } => "radar.convention.defined",
+            FactPayload::CrewRoutineDefined { .. } => "crew.routine.defined",
             FactPayload::CharacterWalkStarted { .. } => "character.walk.started",
             FactPayload::CharacterRoomReached { .. } => "character.room.reached",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
@@ -1624,7 +1677,8 @@ impl FactPayload {
             | FactPayload::DistressNatureDefined { reason, .. }
             | FactPayload::RescueResponseDefined { reason, .. }
             | FactPayload::PresenceConventionDefined { reason, .. }
-            | FactPayload::RadarConventionDefined { reason, .. } => Some(reason),
+            | FactPayload::RadarConventionDefined { reason, .. }
+            | FactPayload::CrewRoutineDefined { reason, .. } => Some(reason),
             _ => None,
         }
     }
@@ -1675,6 +1729,7 @@ impl FactPayload {
                 | FactPayload::RescueResponseDefined { .. }
                 | FactPayload::PresenceConventionDefined { .. }
                 | FactPayload::RadarConventionDefined { .. }
+                | FactPayload::CrewRoutineDefined { .. }
         )
     }
 

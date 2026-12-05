@@ -285,6 +285,23 @@ create table monde."convention_de_radar" (
   check ("portee" > 0)
 );
 
+create table monde."convention_de_routine" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "plafond_de_veille" bigint not null check ("plafond_de_veille" >= 0),
+  "genre_de_repli" text not null check (length("genre_de_repli") > 0),
+  "attente_maximale_de_releve" bigint not null check ("attente_maximale_de_releve" >= 0),
+  "decalage_d_heure_de_bord" bigint not null check ("decalage_d_heure_de_bord" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("plafond_de_veille" > 0)
+);
+
 create table monde."convention_de_vol" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -465,6 +482,26 @@ create table monde."journal" (
   unique ("rang")
 );
 
+create table monde."journee_type" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "ordre" bigint not null check ("ordre" >= 0),
+  "activite" text not null check (length("activite") > 0),
+  "duree" bigint check ("duree" >= 0),
+  "part" text check (length("part") > 0),
+  "genre" text check (length("genre") > 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  unique ("ordre"),
+  check ("part" in ('veille', 'reste')),
+  check (num_nonnulls("duree", "part") <= 1)
+);
+
 create table monde."lieu" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -486,6 +523,21 @@ create table monde."lieu" (
   check (num_nonnulls("posseder_lieu_par_organisation", "posseder_lieu_par_personnage") <= 1),
   check ("contenir_lieu" <> "id"),
   check ("se_rattacher_ancrage" in ('centre', 'rotation', 'alignment'))
+);
+
+create table monde."lieu_de_travail" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "metier" text not null check (length("metier") > 0),
+  "piece" text not null check (length("piece") > 0),
+  "rang" bigint not null check ("rang" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
 create table monde."ligne_de_marche" (

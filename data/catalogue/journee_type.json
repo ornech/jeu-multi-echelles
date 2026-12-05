@@ -1,0 +1,67 @@
+[
+  {
+    "id": "veille",
+    "ordre": 1,
+    "activite": "watch",
+    "part": "veille",
+    "genre": "bridge",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_day_plan",
+    "remplace_par": "horaires adaptés par le second selon la fatigue, l'organisation et les ordres permanents"
+  },
+  {
+    "id": "repas_1",
+    "ordre": 2,
+    "activite": "meal",
+    "duree": 30,
+    "genre": "mess",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_day_plan",
+    "remplace_par": "horaires adaptés par le second selon la fatigue, l'organisation et les ordres permanents"
+  },
+  {
+    "id": "travail",
+    "ordre": 3,
+    "activite": "work",
+    "duree": 480,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_day_plan",
+    "remplace_par": "horaires adaptés par le second selon la fatigue, l'organisation et les ordres permanents"
+  },
+  {
+    "id": "repas_2",
+    "ordre": 4,
+    "activite": "meal",
+    "duree": 30,
+    "genre": "mess",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_day_plan",
+    "remplace_par": "horaires adaptés par le second selon la fatigue, l'organisation et les ordres permanents"
+  },
+  {
+    "id": "temps_libre",
+    "ordre": 5,
+    "activite": "leisure",
+    "part": "reste",
+    "genre": "mess",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_day_plan",
+    "remplace_par": "horaires adaptés par le second selon la fatigue, l'organisation et les ordres permanents"
+  },
+  {
+    "id": "sommeil",
+    "ordre": 6,
+    "activite": "sleep",
+    "duree": 480,
+    "genre": "quarters",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_day_plan",
+    "remplace_par": "horaires adaptés par le second selon la fatigue, l'organisation et les ordres permanents"
+  }
+]

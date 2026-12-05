@@ -36,7 +36,7 @@ fn validator(path: &str) -> jsonschema::Validator {
 /// the catalogue and its orbit, and the pace of world time; nothing before the session is open.
 #[test]
 fn vp_t02_an_open_session_gets_the_sky() {
-    let rig = rig_for(crews().members[0].0);
+    let rig = rig_for(crews().players[0].0);
     assert!(
         rig.server.connect().sky().is_none(),
         "no sky before the session is open"
@@ -91,7 +91,7 @@ fn vp_t02_an_open_session_gets_the_sky() {
 /// vessel; the world time is the tick's.
 #[test]
 fn vp_t05_a_session_gets_the_pilot_image_at_each_tick() {
-    let rig = rig_for(crews().members[0].0);
+    let rig = rig_for(crews().players[0].0);
     let client = open(&rig.server, 1);
     let schema = validator("schemas/protocol/pilot.schema.json");
     for tick in [1, 2] {

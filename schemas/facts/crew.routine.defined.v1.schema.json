@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.routine.defined.v1.schema.json",
+  "title": "crew.routine.defined",
+  "description": "The routine of the crew: day plan, workplace of each profession, ceiling of a watch, fallback genre, longest wait for a relief and ship time, in minutes of the world (specs/noyau/routine-de-l-equipage.md, section 3.1).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "segments",
+    "workplaces",
+    "watch_cap_minutes",
+    "fallback_genre",
+    "relief_wait_minutes",
+    "ship_time_offset_minutes",
+    "reason"
+  ],
+  "properties": {
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Segments of the day, in order from the start of the watch.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "activity"
+        ],
+        "properties": {
+          "activity": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Key of the activity."
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Length of the segment, when it is neither the watch nor the rest."
+          },
+          "part": {
+            "enum": [
+              "watch",
+              "rest"
+            ],
+            "description": "The watch, whose length the crew sets, or what is left of the day."
+          },
+          "genre": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Genre of the room of the segment; absent: the workplace of the profession."
+          }
+        }
+      }
+    },
+    "workplaces": {
+      "type": "array",
+      "description": "Rooms where each profession works, in order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "profession",
+          "rooms"
+        ],
+        "properties": {
+          "profession": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rooms": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "watch_cap_minutes": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Longest watch, in minutes."
+    },
+    "fallback_genre": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Genre of the room used when the room of a segment is absent from a plan."
+    },
+    "relief_wait_minutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Longest wait of an outgoing watchkeeper for a late relief, in minutes."
+    },
+    "ship_time_offset_minutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Ship time at tick 0, in minutes after midnight."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

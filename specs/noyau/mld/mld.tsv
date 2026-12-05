@@ -102,6 +102,15 @@ CONVENTION_DE_RADAR	statut			normal_attribute	False
 CONVENTION_DE_RADAR	source			normal_attribute	False					
 CONVENTION_DE_RADAR	provisoire			normal_attribute	False					
 CONVENTION_DE_RADAR	remplacé par			normal_attribute	False					
+CONVENTION_DE_ROUTINE	id convention de routine	!		primary_key	True					
+CONVENTION_DE_ROUTINE	plafond de veille			normal_attribute	False					
+CONVENTION_DE_ROUTINE	genre de repli			normal_attribute	False					
+CONVENTION_DE_ROUTINE	attente maximale de relève			normal_attribute	False					
+CONVENTION_DE_ROUTINE	décalage d'heure de bord			normal_attribute	False					
+CONVENTION_DE_ROUTINE	statut			normal_attribute	False					
+CONVENTION_DE_ROUTINE	source			normal_attribute	False					
+CONVENTION_DE_ROUTINE	provisoire			normal_attribute	False					
+CONVENTION_DE_ROUTINE	remplacé par			normal_attribute	False					
 CONVENTION_DE_VOL	id convention de vol	!		primary_key	True					
 CONVENTION_DE_VOL	unité			normal_attribute	False					
 CONVENTION_DE_VOL	motif initial			normal_attribute	False					
@@ -198,6 +207,16 @@ INTERFACE	id type d interface	!		foreign_key	False	TYPE_D_INTERFACE	TYPE_D_INTER
 JOURNAL	id journal	!		primary_key	True					
 JOURNAL	id personnage	!	1	foreign_key	False	PERSONNAGE	PERSONNAGE	DÉTENIR_DROITS		
 JOURNAL	id vaisseau	!	2	foreign_key	False	VAISSEAU	VAISSEAU	PLACER_ORIGINAL		
+JOURNÉE_TYPE	id journée type	!		primary_key	True					
+JOURNÉE_TYPE	ordre			normal_attribute	False					
+JOURNÉE_TYPE	activité			normal_attribute	False					
+JOURNÉE_TYPE	durée			normal_attribute	False					
+JOURNÉE_TYPE	part			normal_attribute	False					
+JOURNÉE_TYPE	genre			normal_attribute	False					
+JOURNÉE_TYPE	statut			normal_attribute	False					
+JOURNÉE_TYPE	source			normal_attribute	False					
+JOURNÉE_TYPE	provisoire			normal_attribute	False					
+JOURNÉE_TYPE	remplacé par			normal_attribute	False					
 LIEU	id lieu	!		primary_key	True					
 LIEU	nom			normal_attribute	False					
 LIEU	établissement			normal_attribute	False					
@@ -212,6 +231,14 @@ LIEU	id corps	?		foreign_key	False	CORPS	CORPS	SE_RATTACHER
 LIEU	ancrage			outer_attribute	False			SE_RATTACHER		
 LIEU	distance			outer_attribute	False			SE_RATTACHER		
 LIEU	angle			outer_attribute	False			SE_RATTACHER		
+LIEU_DE_TRAVAIL	id lieu de travail	!		primary_key	True					
+LIEU_DE_TRAVAIL	métier			normal_attribute	False					
+LIEU_DE_TRAVAIL	pièce			normal_attribute	False					
+LIEU_DE_TRAVAIL	rang			normal_attribute	False					
+LIEU_DE_TRAVAIL	statut			normal_attribute	False					
+LIEU_DE_TRAVAIL	source			normal_attribute	False					
+LIEU_DE_TRAVAIL	provisoire			normal_attribute	False					
+LIEU_DE_TRAVAIL	remplacé par			normal_attribute	False					
 LIGNE_DE_MARCHÉ	id ligne de marché	!		primary_key	True					
 LIGNE_DE_MARCHÉ	stock initial			normal_attribute	False					
 LIGNE_DE_MARCHÉ	prix initial			normal_attribute	False					

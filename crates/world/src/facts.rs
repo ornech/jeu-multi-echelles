@@ -19,6 +19,7 @@ use crate::presence;
 use crate::radar;
 use crate::rescue;
 use crate::retention;
+use crate::routine;
 use crate::sources::{Sources, Table};
 use crate::supply;
 
@@ -395,7 +396,7 @@ fn categories_in_order(c: &BTreeMap<String, Table>) -> Result<Vec<String>, LoadE
 
 /// The deck plan a class declares: its hull, its pieces by identifier, its doors.
 /// The identifier a sheet declares: the rows key a piece by its class (`<class>/<piece>`).
-fn piece_name(key: &str) -> String {
+pub(crate) fn piece_name(key: &str) -> String {
     key.split_once('/')
         .map_or(key, |(_, name)| name)
         .to_string()
@@ -825,6 +826,7 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     // must name once.
     let presence = presence::convention(src, &reason, &facts)?;
     facts.extend(presence);
+    facts.extend(routine::definition(src, &reason)?);
     facts.extend(radar::convention(src, &reason)?);
     facts.extend(market::ledger_reasons(src, &reason)?);
     facts.extend(market::goods(src, &reason)?);

@@ -41,6 +41,7 @@ mod replay;
 mod rescue;
 mod retention;
 mod rng;
+mod routine;
 mod rule;
 mod snapshot;
 mod space;
@@ -62,9 +63,10 @@ pub use entity::{
 pub use entry::EntryError;
 pub use fact::{
     CheckpointData, Claim, ClaimParams, ClaimValue, ClaimableParam, ClaimableType, ComponentSpec,
-    DeckDoor, DeckPiece, DeckPlan, EntityId, EntryContent, Fact, FactKind, FactPayload,
+    DaySegment, DeckDoor, DeckPiece, DeckPlan, EntityId, EntryContent, Fact, FactKind, FactPayload,
     MessageParams, ModuleSpec, Owner, Payload, PlaceAnchor, PresetCategory, PresetSystem,
-    PropertyValue, ProtocolLine, ProtocolParam, Screen, SystemSlot, SystemSpec,
+    PropertyValue, ProtocolLine, ProtocolParam, Screen, SegmentPart, SystemSlot, SystemSpec,
+    Workplace,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};
@@ -98,6 +100,7 @@ pub use rng::{
     Context, ContextKind, DrawKey, DrawType, RngError, bounded, chance_ppm, draw, draw_block,
     philox4x64_10, tick_order,
 };
+pub use routine::RoutineAt;
 pub use rule::{
     AdmissionCause, AdmissionError, AdmissionNotice, Condition, DeclaredFact, Emission, Emitter,
     EvalCause, EvalError, EvalSite, Evaluation, Expr, ExprError, FactTypeDefinition, FieldKind,

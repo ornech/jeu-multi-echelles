@@ -22,6 +22,8 @@ pub fn world() -> &'static StartingWorld {
 /// vessel, the plan of each vessel, and the starting genre.
 pub struct Crews {
     pub members: Vec<(EntityId, EntityId)>,
+    /// The members an account controls: they follow no routine and start in the starting room.
+    pub players: Vec<(EntityId, EntityId)>,
     pub plans: BTreeMap<EntityId, DeckPlan>,
     pub starting_genre: String,
 }
@@ -58,6 +60,7 @@ pub fn crews() -> &'static Crews {
         }
         let mut plans = BTreeMap::new();
         let mut members = Vec::new();
+        let mut controlled = Vec::new();
         for fact in &objects {
             match fact {
                 FactPayload::VesselRegistrationCompleted {
@@ -70,11 +73,20 @@ pub fn crews() -> &'static Crews {
                 FactPayload::VesselCrewMemberAssigned {
                     vessel, character, ..
                 } => members.push((*character, *vessel)),
+                FactPayload::CharacterControlAssigned { character, .. } => {
+                    controlled.push(*character);
+                }
                 _ => {}
             }
         }
+        let players = members
+            .iter()
+            .filter(|(character, _)| controlled.contains(character))
+            .copied()
+            .collect();
         Crews {
             members,
+            players,
             plans,
             starting_genre: starting_genre.expect("a presence convention"),
         }

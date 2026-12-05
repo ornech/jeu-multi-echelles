@@ -13,20 +13,31 @@ use kernel::{FactPayload, RoomOf};
 use protocol::message::{IntentBody, Outcome, ServerMessage, Signed, SubmitBody, reason};
 use server::advance::period_ms;
 
-/// PA-T01: every crew member stands in the room of the starting genre, and no fact says so.
+/// PA-T01, as the routine modifies it (`specs/noyau/routine-de-l-equipage.md`, 3.5): a crew
+/// member in routine stands in the room of its routine at tick 0, without walking; a member an
+/// account controls, in the room of the starting genre; no fact says so.
 #[test]
-fn pa_t01_the_crews_start_in_the_room_of_the_starting_genre() {
+fn pa_t01_the_crews_start_in_their_routine_or_starting_room() {
     let crews = crews();
     assert!(!crews.members.is_empty(), "the starting world has crews");
     let kernel = &world().kernel;
+    let mut in_routine = 0;
     for &(character, vessel) in &crews.members {
-        let room = starting_room(&crews.plans[&vessel], &crews.starting_genre);
+        let room = match kernel.routine_of(character, 0) {
+            Some(at) => {
+                assert_eq!(at.walking, None, "{character:?}");
+                in_routine += 1;
+                at.room
+            }
+            None => starting_room(&crews.plans[&vessel], &crews.starting_genre),
+        };
         assert_eq!(
-            kernel.room_of(character),
+            kernel.room_at(character, 0),
             RoomOf::InRoom { vessel, room },
             "{character:?}"
         );
     }
+    assert!(in_routine > 0, "the crews follow their routine");
     assert!(kernel.fact_log().iter().all(|f| !matches!(
         f.payload(),
         FactPayload::CharacterWalkStarted { .. } | FactPayload::CharacterRoomReached { .. }
@@ -58,7 +69,7 @@ fn result(outcome: Outcome, request: u64, why: Option<&str>) -> Option<ServerMes
 #[test]
 fn pa_t09_the_server_hands_a_move_to_the_kernel() {
     let crews = crews();
-    let (character, vessel) = crews.members[0];
+    let (character, vessel) = crews.players[0];
     let plan = &crews.plans[&vessel];
     let start = starting_room(plan, &crews.starting_genre);
     // A room one door away from the starting room.

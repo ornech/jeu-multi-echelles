@@ -21,6 +21,10 @@ pub enum Notice {
         column: String,
         rows: usize,
     },
+    /// A genre or a profession of the routine without its room in the plan of a class: its
+    /// members go to the room of the fallback genre (specs/noyau/routine-de-l-equipage.md,
+    /// section 3.4).
+    RoutineFallback { class: String, missing: String },
 }
 
 impl fmt::Display for Notice {
@@ -34,6 +38,9 @@ impl fmt::Display for Notice {
                 column,
                 rows,
             } => write!(f, "world.column_not_loaded {table} {column} {rows}"),
+            Notice::RoutineFallback { class, missing } => {
+                write!(f, "world.routine_fallback {class} {missing}")
+            }
         }
     }
 }
@@ -177,6 +184,27 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["genre_de_depart", "statut", "source"],
     ),
     ("genre_reserve", &["statut", "source"]),
+    (
+        "journee_type",
+        &[
+            "ordre", "activite", "duree", "part", "genre", "statut", "source",
+        ],
+    ),
+    (
+        "lieu_de_travail",
+        &["metier", "piece", "rang", "statut", "source"],
+    ),
+    (
+        "convention_de_routine",
+        &[
+            "plafond_de_veille",
+            "genre_de_repli",
+            "attente_maximale_de_releve",
+            "decalage_d_heure_de_bord",
+            "statut",
+            "source",
+        ],
+    ),
     ("vitesse_de_marche", &["vitesse", "statut", "source"]),
     (
         "convention_de_radar",
@@ -459,5 +487,10 @@ pub fn notices(src: &Sources) -> Vec<Notice> {
             rows,
         }));
     }
+    notices.extend(
+        crate::routine::fallbacks(src)
+            .into_iter()
+            .map(|(class, missing)| Notice::RoutineFallback { class, missing }),
+    );
     notices
 }

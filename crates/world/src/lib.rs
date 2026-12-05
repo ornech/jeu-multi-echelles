@@ -18,6 +18,7 @@ mod presence;
 mod radar;
 mod rescue;
 mod retention;
+mod routine;
 mod sheets;
 mod sources;
 pub mod starting;

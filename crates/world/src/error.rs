@@ -73,6 +73,9 @@ pub enum Cause {
     PlanInvalid,
     /// The starting genre of the presence is absent from the plan of a class, or there twice.
     PresenceStartAmbiguous,
+    /// The day plan of the routine has not exactly one watch and one rest segment, or its fixed
+    /// segments exceed a day.
+    RoutineInvalid,
     /// A value cannot become the field of its fact.
     FactMalformed,
     /// A starting market line lacks an attribute.
@@ -122,6 +125,7 @@ impl Cause {
             Cause::ConstraintViolation => "world.constraint_violation",
             Cause::PlanInvalid => "world.vessel_class_plan_invalid",
             Cause::PresenceStartAmbiguous => "world.presence_start_ambiguous",
+            Cause::RoutineInvalid => "world.routine_invalid",
             Cause::FactMalformed => "world.fact_malformed",
             Cause::MarketIncompleteLine => "market_incomplete_line",
             Cause::RuleUnavailable => "world_rule_unavailable",

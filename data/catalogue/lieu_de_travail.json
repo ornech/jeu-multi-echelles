@@ -1,0 +1,162 @@
+[
+  {
+    "id": "commandant_1",
+    "metier": "commandant",
+    "piece": "bridge",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "navigateur_1",
+    "metier": "navigateur",
+    "piece": "bridge",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "navigateur_communicant_1",
+    "metier": "navigateur_communicant",
+    "piece": "bridge",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "equipier_polyvalent_1",
+    "metier": "equipier_polyvalent",
+    "piece": "bridge",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "membre_equipage_1",
+    "metier": "membre_equipage",
+    "piece": "bridge",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "responsable_1",
+    "metier": "responsable",
+    "piece": "bridge",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "mecanicien_1",
+    "metier": "mecanicien",
+    "piece": "propulsion",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "mecanicien_propulsion_1",
+    "metier": "mecanicien_propulsion",
+    "piece": "propulsion",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "technicien_1",
+    "metier": "technicien",
+    "piece": "power",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "technicien_maintenance_1",
+    "metier": "technicien_maintenance",
+    "piece": "power",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "technicien_energie_support_vie_1",
+    "metier": "technicien_energie_support_vie",
+    "piece": "power",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "technicien_energie_support_vie_2",
+    "metier": "technicien_energie_support_vie",
+    "piece": "life_support",
+    "rang": 2,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "responsable_cargaison_1",
+    "metier": "responsable_cargaison",
+    "piece": "cargo",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "logisticien_1",
+    "metier": "logisticien",
+    "piece": "cargo",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "soignant_1",
+    "metier": "soignant",
+    "piece": "medical",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  },
+  {
+    "id": "agent_securite_1",
+    "metier": "agent_securite",
+    "piece": "security",
+    "rang": 1,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "workplace_by_profession",
+    "remplace_par": "poste attribué par l'organisation, grade et lieu de vie"
+  }
+]

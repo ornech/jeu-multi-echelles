@@ -13,6 +13,7 @@ use serde::Serialize;
 use crate::catalog::Catalog;
 use crate::fact::{DeckPiece, DeckPlan, EntityId, Fact, FactPayload};
 use crate::market::as_pairs;
+use crate::routine::{Routine, RoutineAt};
 use crate::time::TickDuration;
 
 const TICK_MS: u64 = TickDuration::REGION_DEFAULT_MS;
@@ -79,6 +80,10 @@ pub(crate) struct Presence {
     rooms: BTreeMap<EntityId, (EntityId, String)>,
     #[serde(serialize_with = "as_pairs")]
     walks: BTreeMap<EntityId, Walk>,
+    /// The routine of the crew members no account controls
+    /// (`specs/noyau/routine-de-l-equipage.md`).
+    #[serde(skip_serializing_if = "Routine::is_unused")]
+    routine: Routine,
     /// Index of the crews: the vessel of each crew member, given by the entities.
     #[serde(skip)]
     crew_vessel: BTreeMap<EntityId, EntityId>,
@@ -144,10 +149,14 @@ pub(crate) fn route(plan: &DeckPlan, from: &str, to: &str, closed: &[String]) ->
 
 impl Presence {
     pub(crate) fn is_unused(&self) -> bool {
-        self.convention.is_none() && self.rooms.is_empty() && self.walks.is_empty()
+        self.convention.is_none()
+            && self.rooms.is_empty()
+            && self.walks.is_empty()
+            && self.routine.is_unused()
     }
 
     pub(crate) fn follow(&mut self, fact: &Fact) {
+        self.routine.follow(fact);
         match fact.payload() {
             FactPayload::PresenceConventionDefined {
                 starting_genre,
@@ -211,10 +220,12 @@ impl Presence {
         rooms.next().is_none().then(|| room.piece.clone())
     }
 
-    /// Where `character` stands; `class_of` gives the class of a vessel.
+    /// Where `character` stands at `tick`; `class_of` gives the class of a vessel. A crew
+    /// member that follows its routine stands where the routine puts it.
     pub(crate) fn room_of<'a>(
         &self,
         character: EntityId,
+        tick: u64,
         catalog: &Catalog,
         class_of: impl Fn(EntityId) -> Option<&'a str>,
     ) -> RoomOf {
@@ -223,6 +234,20 @@ impl Presence {
                 vessel: walk.vessel,
                 to: walk.to.clone(),
                 arrival_tick: walk.arrival_tick,
+            };
+        }
+        if let Some(at) = self.routine_of(character, tick, catalog, &class_of) {
+            let vessel = self.crew_vessel[&character];
+            return match at.walking {
+                Some((_, arrival_tick)) => RoomOf::Walking {
+                    vessel,
+                    to: at.room,
+                    arrival_tick,
+                },
+                None => RoomOf::InRoom {
+                    vessel,
+                    room: at.room,
+                },
             };
         }
         if let Some((vessel, room)) = self.rooms.get(&character) {
@@ -240,6 +265,27 @@ impl Presence {
         }
     }
 
+    /// Where the routine puts `character` at `tick`, if it follows one
+    /// (`specs/noyau/routine-de-l-equipage.md`, section 3.6).
+    pub(crate) fn routine_of<'a>(
+        &self,
+        character: EntityId,
+        tick: u64,
+        catalog: &Catalog,
+        class_of: impl Fn(EntityId) -> Option<&'a str>,
+    ) -> Option<RoutineAt> {
+        let vessel = *self.crew_vessel.get(&character)?;
+        let speed = self.convention.as_ref()?.walking_speed;
+        let plan = Self::plan_of(catalog, class_of(vessel))?;
+        self.routine.at(character, vessel, plan, speed, tick)
+    }
+
+    /// The watchkeeper of `vessel` at `tick` by the routine
+    /// (`specs/noyau/routine-de-l-equipage.md`, section 3.3).
+    pub(crate) fn watchkeeper(&self, vessel: EntityId, tick: u64) -> Option<EntityId> {
+        self.routine.watchkeeper(vessel, tick)
+    }
+
     /// The fact a move of `character` to `room` at `tick` produces, or its refusal
     /// (section 3.3).
     pub(crate) fn walk<'a>(
@@ -250,7 +296,8 @@ impl Presence {
         catalog: &Catalog,
         class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> Result<FactPayload, MoveRefusal> {
-        let RoomOf::InRoom { vessel, room: from } = self.room_of(character, catalog, class_of)
+        let RoomOf::InRoom { vessel, room: from } =
+            self.room_of(character, tick, catalog, class_of)
         else {
             return Err(MoveRefusal::NotInRoom);
         };

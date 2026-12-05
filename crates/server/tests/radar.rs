@@ -29,7 +29,7 @@ fn probe_of(kernel: Kernel, character: EntityId) -> Probe {
 /// tick, one only after a catch-up of several slices; a session not open gets none.
 #[test]
 fn rd_t06_one_image_per_tick_reached_once_caught_up() {
-    let (character, _) = crews().members[0];
+    let (character, _) = crews().players[0];
     let rig = world_rig_timed(probe_of(world().kernel.clone(), character), world().time);
     let mut ticks = rig.server.subscribe_ticks();
     let client = open(&rig.server, 1);

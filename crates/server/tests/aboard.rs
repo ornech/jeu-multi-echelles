@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use common::crews::{crews, root, starting_room, world};
 use common::{ACCOUNT, Probe, open, world_rig_timed};
-use kernel::EntityId;
+use kernel::{EntityId, RoomOf};
 use protocol::message::{AboardState, ServerMessage};
 
 fn rig_for(character: EntityId) -> common::WorldRig {
@@ -36,7 +36,7 @@ fn schema(path: &str) -> serde_json::Value {
 #[test]
 fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     let crews = crews();
-    let (character, vessel) = crews.members[0];
+    let (character, vessel) = crews.players[0];
     let rig = rig_for(character);
     let client = open(&rig.server, 1);
     let message = client.conn.aboard(5).expect("a message");
@@ -63,16 +63,20 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     let sheet = world().kernel.vessel_view(character).expect("a sheet");
     assert_eq!(plan.pieces.len(), sheet.plan.pieces.len());
     assert_eq!(plan.doors.len(), sheet.plan.doors.len());
-    let others = crews
+    // The others stand where the kernel puts them at that tick: their routine rooms.
+    let mut expected: Vec<Option<String>> = crews
         .members
         .iter()
         .filter(|(c, v)| *v == vessel && *c != character)
-        .count();
-    assert_eq!(crew.len(), others);
-    assert!(
-        crew.iter()
-            .all(|m| m.at.room.as_deref() == Some(start.as_str()))
-    );
+        .map(|(c, _)| match world().kernel.room_of(*c) {
+            RoomOf::InRoom { room, .. } => Some(room),
+            _ => None,
+        })
+        .collect();
+    let mut received: Vec<Option<String>> = crew.iter().map(|m| m.at.room.clone()).collect();
+    expected.sort();
+    received.sort();
+    assert_eq!(received, expected);
     let value = serde_json::to_value(&message).expect("serialised");
     let aboard = jsonschema::draft202012::new(&schema("schemas/protocol/aboard.schema.json"))
         .expect("a valid schema");

@@ -567,6 +567,9 @@ msgstr "lieu"
 msgid "fact_category.population"
 msgstr "population"
 
+msgid "fact_category.crew"
+msgstr "vie de l'équipage"
+
 msgid "fact_category.presence"
 msgstr "présence à bord"
 
@@ -662,6 +665,9 @@ msgstr "type de fait défini"
 
 msgid "fact.flight.convention.defined"
 msgstr "convention de vol définie"
+
+msgid "fact.crew.routine.defined"
+msgstr "routine de l'équipage définie"
 
 msgid "fact.presence.convention.defined"
 msgstr "convention de présence définie"

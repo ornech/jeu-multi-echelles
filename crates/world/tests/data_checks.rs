@@ -3,6 +3,7 @@
 //! in memory. QD-T01 is carried by the Python tests of the generators, QD-T03 and QD-T09 by the
 //! database tests.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
@@ -258,16 +259,82 @@ fn column_notice(table: &str, column: &str, rows: usize) -> Notice {
     }
 }
 
+/// The rooms of each vessel class, by identifier and genre, as the reference data gives them.
+fn class_rooms(s: &Sources) -> BTreeMap<String, Vec<(String, String)>> {
+    let mut rooms: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+    for row in &s.catalogue["piece_de_pont"].rows {
+        let text = |c: &str| row[c].as_str().expect("a text").to_string();
+        let id = text("id");
+        let id = id
+            .split_once('/')
+            .map_or(id.clone(), |(_, name)| name.to_string());
+        rooms
+            .entry(text("composer_pont"))
+            .or_default()
+            .push((id, text("genre")));
+    }
+    rooms
+}
+
+/// RU-T10 (warning): each fallback of the routine the reference data signals names a class whose
+/// plan lacks the room of a genre of the day plan or of a workplace, and each such lack is
+/// signalled, with its stable code.
+#[test]
+fn the_routine_fallbacks_name_the_missing_rooms() {
+    let s = sources();
+    let signalled: Vec<(String, String)> = notices(&s)
+        .into_iter()
+        .filter_map(|n| match n {
+            Notice::RoutineFallback { class, missing } => Some((class, missing)),
+            _ => None,
+        })
+        .collect();
+    let mut expected = std::collections::BTreeSet::new();
+    let day = &s.catalogue["journee_type"].rows;
+    let workplaces = &s.catalogue["lieu_de_travail"].rows;
+    for (class, rooms) in class_rooms(&s) {
+        for genre in day.iter().filter_map(|r| r["genre"].as_str()) {
+            if rooms.iter().filter(|(_, g)| g == genre).count() != 1 {
+                expected.insert((class.clone(), genre.to_string()));
+            }
+        }
+        for row in workplaces {
+            let room = row["piece"].as_str().expect("a room");
+            if !rooms.iter().any(|(id, _)| id == room) {
+                let profession = row["metier"].as_str().expect("a profession");
+                expected.insert((class.clone(), profession.to_string()));
+            }
+        }
+    }
+    assert_eq!(signalled, expected.into_iter().collect::<Vec<_>>());
+    if let Some((class, missing)) = signalled.first() {
+        let notice = Notice::RoutineFallback {
+            class: class.clone(),
+            missing: missing.clone(),
+        };
+        assert_eq!(
+            notice.to_string(),
+            format!("world.routine_fallback {class} {missing}")
+        );
+    }
+}
+
 /// QD-T08 (QD-I5): the unloaded columns of the reference data, each once with its row count.
 #[test]
 fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
+    let columns: Vec<Notice> = notices(&sources())
+        .into_iter()
+        .filter(|n| matches!(n, Notice::Column { .. }))
+        .collect();
     assert_eq!(
-        notices(&sources()),
+        columns,
         [
             column_notice("convention_de_presence", "provisoire", 1),
             column_notice("convention_de_presence", "remplace_par", 1),
             column_notice("convention_de_radar", "provisoire", 1),
             column_notice("convention_de_radar", "remplace_par", 1),
+            column_notice("convention_de_routine", "provisoire", 1),
+            column_notice("convention_de_routine", "remplace_par", 1),
             column_notice("corps", "provisoire", 9),
             column_notice("corps", "remplace_par", 9),
             column_notice("declarer_classe", "provisoire", 28),
@@ -276,9 +343,13 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("declarer_module", "remplace_par", 3),
             column_notice("declarer_systeme", "provisoire", 50),
             column_notice("declarer_systeme", "remplace_par", 50),
+            column_notice("journee_type", "provisoire", 6),
+            column_notice("journee_type", "remplace_par", 6),
             column_notice("lieu", "archetype", 1),
             column_notice("lieu", "etablissement", 1),
             column_notice("lieu", "quartier", 1),
+            column_notice("lieu_de_travail", "provisoire", 16),
+            column_notice("lieu_de_travail", "remplace_par", 16),
             column_notice("organisation", "regir_organisation", 2),
             column_notice("personnage", "etat", 2),
             column_notice("personnage", "statut", 2),
@@ -289,7 +360,7 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         ]
     );
     assert_eq!(
-        notices(&sources())[4].to_string(),
+        notices(&sources())[6].to_string(),
         "world.column_not_loaded corps provisoire 9"
     );
 }
@@ -369,7 +440,7 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 21);
+    assert_eq!(all.len(), 31);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.
@@ -484,4 +555,26 @@ fn qd_t15_the_time_parameters_declare_their_status_and_source() {
     }
     let unknown = world::check_time(&layout, &data("INVENTÉ", "aucune"), "temps.json");
     assert_eq!(unknown.unwrap_err().cause, Cause::SchemaViolation);
+}
+
+/// RU-T10: a day plan without its watch, or whose fixed segments exceed a day, is refused with
+/// `world.routine_invalid`.
+#[test]
+fn ru_t10_an_invalid_day_plan_is_refused() {
+    let mut s = sources();
+    for row in rows(&mut s, "journee_type") {
+        row.as_object_mut().expect("a row").remove("part");
+        if row.get("duree").is_none() {
+            row["duree"] = json!(1);
+        }
+    }
+    assert_eq!(refused(&s).cause, Cause::RoutineInvalid);
+    assert_eq!(Cause::RoutineInvalid.id(), "world.routine_invalid");
+    let mut s = sources();
+    for row in rows(&mut s, "journee_type") {
+        if row.get("duree").is_some() {
+            row["duree"] = json!(1_440);
+        }
+    }
+    assert_eq!(refused(&s).cause, Cause::RoutineInvalid);
 }

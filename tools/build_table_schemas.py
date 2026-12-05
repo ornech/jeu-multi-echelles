@@ -42,6 +42,7 @@ CATALOGUE_TABLES = {
     "LIMITE_DE_VOL", "CONVENTION_DE_VOL", "CONVENTION_DE_CRÉDIT", "CONVENTION_DE_CARGAISON",
     "CONVENTION_DE_POPULATION", "NATURE_DE_DÉTRESSE", "PIÈCE_DE_PONT", "PERCER",
     "CONVENTION_DE_PRÉSENCE", "VITESSE_DE_MARCHE", "GENRE_RÉSERVÉ", "CONVENTION_DE_RADAR",
+    "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -78,6 +79,12 @@ INTEGER_ATTRIBUTES = {
     ("LIMITE_DE_VOL", "accélération maximale"),
     ("VITESSE_DE_MARCHE", "vitesse"),
     ("CONVENTION_DE_RADAR", "portée"),
+    ("JOURNÉE_TYPE", "ordre"),
+    ("JOURNÉE_TYPE", "durée"),
+    ("LIEU_DE_TRAVAIL", "rang"),
+    ("CONVENTION_DE_ROUTINE", "plafond de veille"),
+    ("CONVENTION_DE_ROUTINE", "attente maximale de relève"),
+    ("CONVENTION_DE_ROUTINE", "décalage d'heure de bord"),
     ("NATURE_DE_DÉTRESSE", "code"),
     ("NATURE_DE_DÉTRESSE", "code de transpondeur"),
     ("REMPLIR_AU_DÉPART", "quantité"),
@@ -319,6 +326,15 @@ CONSTRAINTS = {
     "convention_de_presence": [*required("genre_de_depart"), SOURCED],
     "vitesse_de_marche": [*required("vitesse"), SOURCED, bound("greater_than", "vitesse", 0)],
     "genre_reserve": [SOURCED],
+    "journee_type": [
+        *required("ordre", "activite"), SOURCED, columns_rule("unique", "ordre"),
+        one_of("part", "veille", "reste"), columns_rule("at_most_one", "duree", "part"),
+    ],
+    "lieu_de_travail": [*required("metier", "piece", "rang"), SOURCED],
+    "convention_de_routine": [
+        *required("plafond_de_veille", "genre_de_repli", "attente_maximale_de_releve", "decalage_d_heure_de_bord"),
+        SOURCED, bound("greater_than", "plafond_de_veille", 0),
+    ],
     "convention_de_radar": [
         *required("genre_de_consultation", "portee"), SOURCED, bound("greater_than", "portee", 0),
     ],

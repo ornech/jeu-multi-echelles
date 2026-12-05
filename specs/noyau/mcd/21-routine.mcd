@@ -1,0 +1,15 @@
+% Vue 21 : routine de l'équipage (journée type, lieu de travail selon le métier, convention de routine).
+% Statut : structure tirée de specs/noyau/routine-de-l-equipage.md (section 3.1), validée par JF le 2026-12-05. Syntaxe Mocodo 4.3.3.
+% Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
+% Composant : specs/noyau/routine-de-l-equipage.md.
+% Contraintes et notes :
+%  - une seule convention de routine pour un monde ;
+%  - la journée type a exactement un segment de veille (part « veille ») et un segment « reste » ; un autre segment porte sa durée en minutes ;
+%  - un segment sans genre se tient au lieu de travail du métier ;
+%  - un métier peut avoir plusieurs pièces, partagées dans l'ordre du rang ; une pièce est un identifiant du plan des classes ;
+%  - durées, plafond de veille, attente maximale de relève et décalage de l'heure de bord en minutes, entiers positifs ou nuls ;
+%  - statut obligatoire, source « aucune » admise.
+
+JOURNÉE_TYPE: id journée type, ordre, activité, durée, part, genre, statut, source, provisoire, remplacé par
+LIEU_DE_TRAVAIL: id lieu de travail, métier, pièce, rang, statut, source, provisoire, remplacé par
+CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, statut, source, provisoire, remplacé par

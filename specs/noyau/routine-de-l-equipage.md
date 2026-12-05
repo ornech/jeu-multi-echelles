@@ -2,6 +2,7 @@
 
 - Statut : validée par JF le 2026-12-05 (questions fermées du 2026-12-04 et du 2026-12-05 : routine déduite, veille 24 h ÷ veilleurs plafonnée à 7 h, table des métiers, relève attendue au plus 1 h avec un fait pour le moral)
 - Date : 2026-12-05
+- Code : fait le 2026-12-05 (RU-T01 à RU-T11 : `crates/kernel/src/routine.rs`, `crates/kernel/tests/routine.rs`, chargeur `crates/world/src/routine.rs`) ; RU-T12 (relève en retard) avec le module des ordres
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE1 à VE4, proposée)
 - Modifie : `specs/noyau/presence-a-bord.md` (3.2 et PA-T01 : la pièce de départ ne vaut plus que pour un personnage contrôlé ; 3.6 : `room_of` d'un équipier en routine est déduit)

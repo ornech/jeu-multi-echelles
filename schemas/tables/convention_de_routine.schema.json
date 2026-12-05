@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "convention_de_routine",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "plafond_de_veille": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "genre_de_repli": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attente_maximale_de_releve": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "decalage_d_heure_de_bord": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "plafond_de_veille"
+    },
+    {
+      "kind": "required",
+      "column": "genre_de_repli"
+    },
+    {
+      "kind": "required",
+      "column": "attente_maximale_de_releve"
+    },
+    {
+      "kind": "required",
+      "column": "decalage_d_heure_de_bord"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "plafond_de_veille",
+      "value": 0
+    }
+  ]
+}

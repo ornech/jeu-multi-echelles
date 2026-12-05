@@ -27,6 +27,7 @@ use crate::protocol::ParamSource;
 use crate::query::{self, LogbookView, PositionView, QueryRefusal, VesselView};
 use crate::radar::{RadarImage, Seen};
 use crate::rescue::{Rescue, RescueError};
+use crate::routine::RoutineAt;
 #[cfg(feature = "test-support")]
 use crate::rule::TypeRef;
 use crate::rule::{
@@ -274,6 +275,8 @@ pub struct Kernel {
     log: LiveLog,
     /// Failures not yet reported to a caller.
     unreported: Reactions,
+    /// The last tick the world was advanced to: the tick of the derived readings.
+    reached: u64,
 }
 
 impl Kernel {
@@ -281,6 +284,7 @@ impl Kernel {
         Kernel {
             log: LiveLog::new(region),
             unreported: Reactions::default(),
+            reached: 0,
         }
     }
 
@@ -623,6 +627,7 @@ impl Kernel {
         Ok(Kernel {
             log: LiveLog::restore(snapshot, log, expected_head)?,
             unreported: Reactions::default(),
+            reached: 0,
         })
     }
 
@@ -763,7 +768,8 @@ impl Kernel {
                     .map_err(DefinitionError::Rescue)?;
             }
             FactPayload::PresenceConventionDefined { ref reason, .. }
-            | FactPayload::RadarConventionDefined { ref reason, .. } => {
+            | FactPayload::RadarConventionDefined { ref reason, .. }
+            | FactPayload::CrewRoutineDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
                 }
@@ -1038,10 +1044,40 @@ impl Kernel {
     /// Where a character stands aboard (`specs/noyau/presence-a-bord.md`, section 3.6): the
     /// truth of the engine, never sent as such to a client.
     pub fn room_of(&self, character: EntityId) -> RoomOf {
+        self.room_at(character, self.now())
+    }
+
+    /// Where a character stands aboard at `tick`: a crew member that follows its routine moves
+    /// with the time (`specs/noyau/routine-de-l-equipage.md`, section 3.6).
+    pub fn room_at(&self, character: EntityId, tick: u64) -> RoomOf {
         let state = self.log.state();
-        state.presence.room_of(character, &state.catalog, |vessel| {
-            state.cargo.class_of(vessel)
-        })
+        state
+            .presence
+            .room_of(character, tick, &state.catalog, |vessel| {
+                state.cargo.class_of(vessel)
+            })
+    }
+
+    /// Where the routine puts a crew member at `tick`, if it follows one
+    /// (`specs/noyau/routine-de-l-equipage.md`, section 3.6). It writes nothing.
+    pub fn routine_of(&self, character: EntityId, tick: u64) -> Option<RoutineAt> {
+        let state = self.log.state();
+        state
+            .presence
+            .routine_of(character, tick, &state.catalog, |vessel| {
+                state.cargo.class_of(vessel)
+            })
+    }
+
+    /// The watchkeeper of a vessel at `tick` (`specs/noyau/routine-de-l-equipage.md`,
+    /// section 3.3), if any.
+    pub fn watchkeeper(&self, vessel: EntityId, tick: u64) -> Option<EntityId> {
+        self.log.state().presence.watchkeeper(vessel, tick)
+    }
+
+    /// The tick of the world now: the last one it was advanced to, or of its last fact.
+    fn now(&self) -> u64 {
+        self.reached.max(self.log.last_tick().unwrap_or(0))
     }
 
     /// Query: the image of the onboard radar for `character` at `time_ms`
@@ -1352,6 +1388,7 @@ impl Kernel {
             return Err(SubmitError::Log(error));
         }
         self.reach(tick).map_err(SubmitError::Log)?;
+        self.reached = self.reached.max(tick);
         Ok(core::mem::take(&mut self.unreported))
     }
 
@@ -1592,6 +1629,7 @@ impl Kernel {
             | FactPayload::VesselCrewMemberAssigned { .. }
             | FactPayload::PresenceConventionDefined { .. }
             | FactPayload::RadarConventionDefined { .. }
+            | FactPayload::CrewRoutineDefined { .. }
             | FactPayload::CharacterWalkStarted { .. }
             | FactPayload::CharacterRoomReached { .. }
             | FactPayload::VesselModuleDefined { .. }
