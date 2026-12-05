@@ -7,6 +7,9 @@ extends SubViewportContainer
 
 signal move_requested(room: String)
 signal console_used
+## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
+## `room` only for an order that names one, empty otherwise.
+signal order_requested(member: int, kind: String, room: String)
 
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
@@ -57,6 +60,14 @@ var avatar: Avatar
 var crew_avatars := {}
 ## The crew members walking (specs/noyau/marche-de-l-equipage.md), by name.
 var crowd: Crowd
+## The menu of the orders (3.7): closed (empty), the kinds, or the rooms of an order that names one.
+var order_menu := ""
+## The name of the crew member the menu of the orders speaks to.
+var order_to := ""
+## The first room shown by the list of rooms.
+var _rooms_from := 0
+## The last entry of each crew member in the message `aboard`, by name.
+var _crew_entries := {}
 var doors: Array = []
 var camera: Camera2D
 
@@ -124,6 +135,9 @@ func receive(message: Dictionary) -> void:
 				_ask(shown_room, server_room)
 		elif pending.is_empty() and server_room != shown_room:
 			_place_in(server_room)
+	_crew_entries.clear()
+	for member: Dictionary in message.get("crew", []):
+		_crew_entries[str(member.get("name", ""))] = member
 	_show_crew(message.get("crew", []))
 	_show_speech(message.get("speech", []), message.get("crew", []))
 	_show_state()
@@ -133,6 +147,111 @@ func receive(message: Dictionary) -> void:
 func end() -> void:
 	state = "ended"
 	_show_state()
+
+
+## The result of an order asked by `order_requested`: an accepted result shows nothing, the
+## acknowledgement comes as speech; a refusal is shown, translated, on one line.
+func order_result(answer: Dictionary) -> void:
+	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
+		notice = ""
+	else:
+		notice = texts.text(str(answer.get("reason", "client.feed_failed")), answer.get("params", {}))
+	_show_state()
+
+
+## The crew member within reach of an order (3.7): in the character's room, the nearest within the
+## reach of the settings; empty when none is.
+func listener() -> String:
+	if plan == null or crowd == null:
+		return ""
+	var reach := float(_settings.orders.reach)
+	var found := ""
+	for name: String in crowd.walkers:
+		var at: Vector2 = crowd.walkers[name].position_m
+		var apart := at.distance_to(position_m)
+		if apart < reach and plan.piece_at(at).get("piece", "") == shown_room:
+			reach = apart
+			found = name
+	return found
+
+
+## The key `code` in the menu of the orders, whether it was used: F opens or closes it, Escape
+## closes it, digits choose.
+func _order_key(code: Key) -> bool:
+	if code == KEY_F:
+		if not order_menu.is_empty():
+			order_menu = ""
+		elif not listener().is_empty():
+			order_to = listener()
+			order_menu = "kinds"
+		else:
+			return false
+		_show_state()
+		return true
+	if order_menu.is_empty():
+		return false
+	if code == KEY_ESCAPE:
+		order_menu = ""
+		_show_state()
+		return true
+	if code < KEY_0 or code > KEY_9:
+		return false
+	_choose(int(code - KEY_0))
+	_show_state()
+	return true
+
+
+func _choose(digit: int) -> void:
+	var orders: Dictionary = _settings.orders
+	if order_menu == "kinds":
+		var kinds := _kinds()
+		if digit < 1 or digit > kinds.size():
+			return
+		var kind: String = kinds[digit - 1]
+		if kind == str(orders.with_room):
+			order_menu = "rooms"
+			_rooms_from = 0
+			return
+		_send(kind, "")
+	elif order_menu == "rooms":
+		if digit == 0:
+			_rooms_from = _rooms_from + 9 if _rooms_from + 9 < plan.pieces.size() else 0
+			return
+		var index := _rooms_from + digit - 1
+		if index < plan.pieces.size():
+			_send(str(orders.with_room), str(plan.pieces[index].piece))
+
+
+func _send(kind: String, room: String) -> void:
+	var entry: Dictionary = _crew_entries.get(order_to, {})
+	order_menu = ""
+	if not entry.is_empty():
+		order_requested.emit(int(entry.get("handle", 0)), kind, room)
+
+
+## The kinds of the menu: the follow order becomes the release of a member who follows.
+func _kinds() -> Array:
+	var orders: Dictionary = _settings.orders
+	var entry: Dictionary = _crew_entries.get(order_to, {})
+	var kinds: Array = orders.kinds.duplicate()
+	if str(entry.get("activity", "")) == str(orders.following):
+		kinds[kinds.find(orders.following)] = orders.release
+	return kinds
+
+
+func _order_lines() -> PackedStringArray:
+	var lines := PackedStringArray([texts.text("client.aboard.order_title", {"name": order_to})])
+	if order_menu == "kinds":
+		var kinds := _kinds()
+		for i in kinds.size():
+			lines.append("%d : %s" % [i + 1, texts.text("client.aboard.order." + str(kinds[i]))])
+	else:
+		for i in range(_rooms_from, mini(_rooms_from + 9, plan.pieces.size())):
+			lines.append("%d : %s" % [i - _rooms_from + 1, room_name(str(plan.pieces[i].piece))])
+		if plan.pieces.size() > 9:
+			lines.append(texts.text("client.aboard.order_more"))
+	lines.append(texts.text("client.aboard.order_cancel"))
+	return lines
 
 
 ## The result of a move asked by `move_requested`: an `intent.result` or a refusal.
@@ -212,6 +331,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if plan == null or frozen:
 		return
 	if event is InputEventKey and event.pressed and not event.echo \
+			and _order_key(event.physical_keycode):
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and near_console():
 		console_used.emit()
 		get_viewport().set_input_as_handled()
@@ -545,6 +667,10 @@ func _show_state() -> void:
 	_place.text = "\n".join(lines)
 	_prompt.position.y = 20 + _place.get_line_count() * 26
 	_prompt.text = texts.text("client.aboard.use_console") if near_console() else ""
+	if order_menu.is_empty() and not listener().is_empty():
+		_prompt.text = texts.text("client.aboard.order_prompt", {"name": listener()})
+	elif not order_menu.is_empty():
+		_prompt.text = "\n".join(_order_lines())
 
 
 ## The translated name of a room, from the label template of its genre in the settings.

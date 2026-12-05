@@ -76,6 +76,16 @@ func move(room: String) -> Dictionary:
 	return _intent(PackedStringArray(["move", "--room", room]))
 
 
+## Gives an order to the crew member numbered `member` (`client order`,
+## specs/noyau/marche-de-l-equipage.md, 3.9); `room` only when the order names one. The result of
+## the intent, or a refusal. Blocks while the agent runs: call it off the main thread.
+func order(member: int, kind: String, room: String) -> Dictionary:
+	var command := PackedStringArray(["order", "--member", str(member), "--kind", kind])
+	if not room.is_empty():
+		command.append_array(["--room", room])
+	return _intent(command)
+
+
 ## Orders the vessel to leave for the station `to` (`client depart`,
 ## specs/noyau/ordre-de-depart.md, 3.5): the result of the intent, or a refusal. Blocks while the
 ## agent runs: call it off the main thread.

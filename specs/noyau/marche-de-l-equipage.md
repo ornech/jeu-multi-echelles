@@ -2,7 +2,7 @@
 
 - Statut : validée par JF le 2026-12-05 (question fermée : vitesse d'affichage de 1,8 m/s distincte de celle du monde)
 - Date : 2026-12-05
-- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; le reste ensuite
+- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; le reste ensuite
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE7, proposée) ; `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2)
 - Modifie : `specs/noyau/bord-du-vaisseau.md` (3.1 : champs de `crew` et `speech` ; 3.4 : les équipiers marchent et se placent au lieu d'être dessinés au centre ; BV-I2 : `crew.order.give` s'ajoute à `character.room.move`)

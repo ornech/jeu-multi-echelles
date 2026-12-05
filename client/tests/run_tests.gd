@@ -34,7 +34,7 @@ const TESTS := [
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
 	"test_aboard_texts", "test_aboard_speech", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_walk_out_of_reach", "test_walk_door", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_pilot_surfaces",
@@ -1983,5 +1983,59 @@ func test_walk_door() -> bool:
 	expect(opened > 0.9, "the door opened to %.2f" % opened)
 	expect(view.plan.piece_at(walker.position_m).get("piece") == to,
 			"Alma stands at %s, not in %s" % [walker.position_m, to])
+	view.free()
+	return true
+
+
+## A key pressed in the aboard view, by its physical code.
+func _press(view: AboardView, code: Key) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = code
+	key.pressed = true
+	view._unhandled_input(key)
+
+
+# MQ (3.7): near a crew member, F opens the menu of the orders; a digit sends the order of the
+# settings, work asking a room of the plan first; a refusal is shown translated.
+func test_aboard_orders() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var asked := []
+	view.order_requested.connect(func(member: int, kind: String, room: String) -> void:
+		asked.append([member, kind, room]))
+	var iris = view.crowd.walkers.Iris
+	view.position_m = iris.position_m + Vector2(0.8, 0.0)
+	view._show_state()
+	expect(view.listener() == "Iris", "the listener is %s" % view.listener())
+	var orders: Dictionary = view._settings.orders
+	_press(view, KEY_F)
+	expect(view.order_menu == "kinds", "the menu is %s" % view.order_menu)
+	var second: String = orders.kinds[1]
+	_press(view, KEY_2)
+	expect(asked == [[2, second, ""]], "orders asked: %s" % [asked])
+	expect(view.order_menu.is_empty(), "the menu stays open")
+	_press(view, KEY_F)
+	_press(view, KEY_1 + orders.kinds.find(orders.with_room))
+	expect(view.order_menu == "rooms", "no list of rooms")
+	_press(view, KEY_1)
+	expect(asked.back() == [2, orders.with_room, view.plan.pieces[0].piece], "orders asked: %s" % [asked])
+	_press(view, KEY_F)
+	_press(view, KEY_ESCAPE)
+	expect(view.order_menu.is_empty() and asked.size() == 2, "Escape sends an order")
+	view.order_result({"type": "intent.result", "request": 1, "outcome": "rejected",
+			"reason": "crew.asleep"})
+	expect(view.notice == view.texts.text("crew.asleep") and not view.notice.begins_with("crew."),
+			"the refusal shown: %s" % view.notice)
+	view.order_result({"type": "intent.result", "request": 2, "outcome": "accepted"})
+	expect(view.notice.is_empty(), "an accepted order shows %s" % view.notice)
+	# Following: the menu offers release instead.
+	var following := message.duplicate(true)
+	following.crew[1]["activity"] = orders.following
+	view.receive(following)
+	_press(view, KEY_F)
+	_press(view, KEY_1 + orders.kinds.find(orders.following))
+	expect(asked.back() == [2, orders.release, ""], "orders asked: %s" % [asked])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true

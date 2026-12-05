@@ -293,6 +293,31 @@ impl Session {
         .await
     }
 
+    /// Gives an order to the crew member numbered `member` (`crew.order.give` v1,
+    /// specs/noyau/ordres-a-l-equipage.md, section 3.2); `room` only for a work order.
+    pub async fn order(
+        &mut self,
+        member: u64,
+        kind: &str,
+        room: Option<&str>,
+    ) -> Result<ServerMessage, ClientError> {
+        let mut payload = json!({"member": member, "kind": kind});
+        if let Some(room) = room {
+            payload["room"] = json!(room);
+        }
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "crew.order.give".into(),
+                type_version: 1,
+                payload,
+            },
+        }))
+        .await
+    }
+
     /// Orders the vessel of the character to leave for the station `to` at `acceleration`
     /// mm/s² (`vessel.departure.order` v1, specs/noyau/ordre-de-depart.md).
     pub async fn depart(

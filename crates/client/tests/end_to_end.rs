@@ -948,3 +948,252 @@ async fn od_t05_the_departure_agent_starts_the_flight() {
         }
     }
 }
+
+/// Runs `client order --member <member> --kind work --room <room>` against `run` and gives its line.
+async fn run_order(run: &Running, member: u64, room: &str) -> serde_json::Value {
+    let dir = agent_dir(&format!("order-{member}-{room}"));
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let room = room.to_owned();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args(["order", "--member"])
+            .arg(member.to_string())
+            .args(["--kind", "work", "--room", &room])
+            .args(["--server", &addr, "--trust"])
+            .arg(&trust)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    serde_json::from_str(text.trim()).unwrap()
+}
+
+/// A moment of the starting world where the commander of its first account's vessel, controlled
+/// by the test account, stands with a crew member: the world then, the commander, the tick of the
+/// order, the member's crew number and the room next to theirs where it is sent to work.
+struct OrderScene {
+    kernel: Kernel,
+    commander: EntityId,
+    tick: u64,
+    member: u64,
+    room: String,
+}
+
+/// The identifiers of a catalogue table of the data.
+fn ids(root: &Path, table: &str) -> Vec<String> {
+    let path = root.join(format!("data/catalogue/{table}.json"));
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    rows.iter()
+        .map(|row| row["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn order_intent(character: EntityId, id: String, body: kernel::IntentBody) -> Intent {
+    Intent {
+        intent_id: id,
+        character,
+        session_character: character,
+        body,
+    }
+}
+
+/// The world where the member of `members` the kernel lets order, its commander, is controlled
+/// by an account of the test (a control fact, with the first creation reason of the data the kernel
+/// admits), and that commander.
+fn commanded(root: &Path, kernel: &Kernel, members: &[EntityId]) -> Option<(Kernel, EntityId)> {
+    use kernel::{CrewCommand, CrewRefusal, IntentBody};
+    let commander = *members.iter().find(|c| {
+        let order = IntentBody::CrewOrder {
+            member: 1,
+            command: CrewCommand::Pause,
+        };
+        !matches!(
+            kernel
+                .clone()
+                .submit_intent(1, &order_intent(**c, "c".into(), order)),
+            Err(IntentRejection::Crew(CrewRefusal::NotInCommand))
+        )
+    })?;
+    ids(root, "motif_de_creation")
+        .into_iter()
+        .find_map(|reason| {
+            let mut world = kernel.clone();
+            let control = FactPayload::CharacterControlAssigned {
+                character: commander,
+                account: "compte-mq-t07".into(),
+                reason,
+            };
+            world.record_world_fact(1, control).ok()?;
+            Some((world, commander))
+        })
+}
+
+/// The first scene, searched over the first day of the starting world, whose work order the
+/// kernel accepts (`asleep` false) or refuses as given to a sleeper (`asleep` true). The
+/// commander walks to the member's room first when needed. Nothing is named: accounts, rooms,
+/// professions and activities come from the loaded world and its data.
+fn order_scene(
+    root: &Path,
+    starting: &server::starting::StartingWorld,
+    asleep: bool,
+) -> Option<OrderScene> {
+    use kernel::{CrewCommand, CrewRefusal, IntentBody, RoomOf};
+    let player = starting
+        .kernel
+        .controlled_character(&starting.accounts[0])?;
+    let view = starting.kernel.vessel_view(player).ok()?;
+    let mut members: Vec<EntityId> = view.crew.iter().map(|m| m.id).collect();
+    members.sort();
+    let (base, commander) = commanded(root, &starting.kernel, &members)?;
+    for t in (60..1_440).step_by(120) {
+        let mut world = base.clone();
+        world.advance_to(t).unwrap();
+        for (member, handle) in members.iter().zip(1..) {
+            if *member == commander {
+                continue;
+            }
+            let RoomOf::InRoom { room, .. } = world.room_of(*member) else {
+                continue;
+            };
+            let mut there = world.clone();
+            let mut at = t;
+            if there.room_of(commander) != world.room_of(*member) {
+                let walk = IntentBody::RoomMove { room: room.clone() };
+                let id = format!("w-{t}-{handle}");
+                if there
+                    .submit_intent(t + 1, &order_intent(commander, id, walk))
+                    .is_err()
+                {
+                    continue;
+                }
+                let RoomOf::Walking { arrival_tick, .. } = there.room_of(commander) else {
+                    continue;
+                };
+                there.advance_to(arrival_tick).unwrap();
+                at = arrival_tick;
+            }
+            let Some(next) = view.plan.doors.iter().find_map(|door| {
+                let i = door.between.iter().position(|r| *r == room)?;
+                Some(door.between[1 - i].clone())
+            }) else {
+                continue;
+            };
+            let order = IntentBody::CrewOrder {
+                member: handle,
+                command: CrewCommand::Work { room: next.clone() },
+            };
+            let id = format!("o-{t}-{handle}");
+            let fits = match there
+                .clone()
+                .submit_intent(at + 1, &order_intent(commander, id, order))
+            {
+                Ok(_) => !asleep,
+                Err(IntentRejection::Crew(CrewRefusal::Asleep)) => asleep,
+                Err(_) => false,
+            };
+            if fits {
+                return Some(OrderScene {
+                    kernel: there,
+                    commander,
+                    tick: at + 1,
+                    member: handle,
+                    room: next,
+                });
+            }
+        }
+    }
+    None
+}
+
+/// The world of an order scene, its commander reached from the test device of `compte-test`
+/// (the starting world names its accounts otherwise).
+struct Commanding {
+    kernel: Kernel,
+    commander: EntityId,
+}
+
+impl WorldPort for Commanding {
+    fn controlled_character(&self, account: &str) -> Option<EntityId> {
+        (account == "compte-test").then_some(self.commander)
+    }
+    fn intent_status(&self, intent: &Intent) -> PortStatus {
+        WorldPort::intent_status(&self.kernel, intent)
+    }
+    fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<(), IntentRejection> {
+        WorldPort::submit_intent(&mut self.kernel, tick, intent)
+    }
+    fn advance_to(&mut self, tick: u64) -> Result<Vec<&'static str>, String> {
+        WorldPort::advance_to(&mut self.kernel, tick)
+    }
+    fn read_logbook(
+        &self,
+        reader: EntityId,
+        logbook: Option<EntityId>,
+    ) -> Result<LogbookView, QueryRefusal> {
+        WorldPort::read_logbook(&self.kernel, reader, logbook)
+    }
+    fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal> {
+        WorldPort::where_am_i(&self.kernel, character)
+    }
+    fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
+        WorldPort::vessel_view(&self.kernel, character)
+    }
+    fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
+        WorldPort::logbook_held_by(&self.kernel, character)
+    }
+    fn room_of(&self, character: EntityId) -> kernel::RoomOf {
+        self.kernel.room_of(character)
+    }
+}
+
+/// A server on `scene`, its clock at the tick of the order.
+async fn order_server(scene: OrderScene, time: WorldTime) -> Running {
+    let (mut lo, mut hi) = (0u64, 1u64);
+    while time.tick_at(hi) < scene.tick {
+        hi *= 2;
+    }
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        if time.tick_at(mid) < scene.tick {
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(lo)));
+    let world = Commanding {
+        kernel: scene.kernel,
+        commander: scene.commander,
+    };
+    start_with_clock(Box::new(world), time, clock).await
+}
+
+/// MQ-T07 (`specs/noyau/marche-de-l-equipage.md`, 3.7, 3.9): `client order` of a `work` to a
+/// room next to the member's writes an accepted result; to a sleeping member, the refusal
+/// `crew.asleep`.
+#[tokio::test]
+async fn mq_t07_the_order_agent_writes_the_result_of_the_order() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let starting = server::starting::load(&root).unwrap();
+    let awake = order_scene(&root, &starting, false).expect("a member to order");
+    let (member, room) = (awake.member, awake.room.clone());
+    let run = order_server(awake, starting.time).await;
+    let accepted = run_order(&run, member, &room).await;
+    assert_eq!(accepted["type"], "intent.result", "{accepted}");
+    assert_eq!(accepted["outcome"], "accepted", "{accepted}");
+    let sleeping = order_scene(&root, &starting, true).expect("a sleeping member");
+    let (member, room) = (sleeping.member, sleeping.room.clone());
+    let run = order_server(sleeping, starting.time).await;
+    let refused = run_order(&run, member, &room).await;
+    assert_eq!(refused["outcome"], "rejected", "{refused}");
+    assert_eq!(refused["reason"], "crew.asleep", "{refused}");
+}

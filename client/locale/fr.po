@@ -575,6 +575,54 @@ msgstr "Le lien avec le serveur est coupé."
 msgid "client.aboard.use_console"
 msgstr "E : vue pilote"
 
+msgid "client.aboard.order_prompt"
+msgstr "F : donner un ordre à {name}"
+
+msgid "client.aboard.order_title"
+msgstr "Ordre à {name} :"
+
+msgid "client.aboard.order.work"
+msgstr "Travailler à un poste"
+
+msgid "client.aboard.order.watch"
+msgstr "Prendre la veille"
+
+msgid "client.aboard.order.pause"
+msgstr "Pause"
+
+msgid "client.aboard.order.follow"
+msgstr "Me suivre"
+
+msgid "client.aboard.order.release"
+msgstr "Libérer"
+
+msgid "client.aboard.order_more"
+msgstr "0 : autres pièces"
+
+msgid "client.aboard.order_cancel"
+msgstr "F ou Échap : annuler"
+
+msgid "crew.not_in_command"
+msgstr "Ordre refusé : votre personnage ne commande pas cet équipage."
+
+msgid "crew.unknown_member"
+msgstr "Ordre refusé : cet équipier ne peut pas recevoir d'ordre."
+
+msgid "crew.out_of_earshot"
+msgstr "Ordre refusé : l'équipier n'est pas dans votre pièce."
+
+msgid "crew.asleep"
+msgstr "Ordre refusé : l'équipier dort."
+
+msgid "crew.no_watch"
+msgstr "Ordre refusé : aucune veille n'est en cours."
+
+msgid "crew.already_on_watch"
+msgstr "Ordre refusé : l'équipier est déjà de veille."
+
+msgid "crew.not_following"
+msgstr "Ordre refusé : l'équipier ne vous suit pas."
+
 msgid "client.aboard.close_screens"
 msgstr "Échap ou E : fermer"
 

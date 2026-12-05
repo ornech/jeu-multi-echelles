@@ -127,6 +127,21 @@ enum Command {
         #[arg(long)]
         acceleration: i64,
     },
+    /// Gives an order to a crew member in the room of the character, and writes the result as
+    /// one JSON line (`crew.order.give` v1, specs/noyau/marche-de-l-equipage.md, section 3.9).
+    Order {
+        #[command(flatten)]
+        link: Link,
+        /// The crew number of the member, as the message `aboard` gives it.
+        #[arg(long)]
+        member: u64,
+        /// The kind of order: work, watch, pause, follow or release.
+        #[arg(long)]
+        kind: String,
+        /// The room of a work order, as the plan names it.
+        #[arg(long)]
+        room: Option<String>,
+    },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
         /// View name: position, logbook or vessel.
@@ -310,6 +325,29 @@ async fn depart_agent(key: &KeyChoice, link: &Link, to: &str, acceleration: i64)
     }
 }
 
+/// The order agent (`specs/noyau/marche-de-l-equipage.md`, section 3.9): the result of the order
+/// as one line.
+async fn order_agent(
+    key: &KeyChoice,
+    link: &Link,
+    member: u64,
+    kind: &str,
+    room: Option<&str>,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.order(member, kind, room).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 /// The following agent (`specs/noyau/radar-mfd.md`, section 3.1, and
 /// `specs/noyau/bord-du-vaisseau.md`, section 3.3): one line per message sent at each tick, each
 /// flushed at once, until the server ends the session.
@@ -428,5 +466,11 @@ async fn main() -> ExitCode {
             to,
             acceleration,
         } => depart_agent(&key, &link, &to, acceleration).await,
+        Command::Order {
+            link,
+            member,
+            kind,
+            room,
+        } => order_agent(&key, &link, member, &kind, room.as_deref()).await,
     }
 }

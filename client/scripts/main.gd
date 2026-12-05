@@ -48,6 +48,7 @@ var refusal := ""
 var arguments := PackedStringArray()
 var _move_thread: Thread
 var _depart_thread: Thread
+var _order_thread: Thread
 
 
 func _ready() -> void:
@@ -201,6 +202,7 @@ func _enter_aboard() -> void:
 	add_child(aboard)
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
+	aboard.order_requested.connect(_order)
 	aboard.console_used.connect(open_pilot)
 	aboard.hide()
 	aboard.frozen = true
@@ -375,6 +377,22 @@ func _move_done(answer: Dictionary) -> void:
 		aboard.move_result(answer)
 
 
+## Sends an order to a crew member, off the main thread; the answer goes to the aboard view.
+func _order(member: int, kind: String, room: String) -> void:
+	if _order_thread != null:
+		return
+	_order_thread = Thread.new()
+	_order_thread.start(func() -> void: _order_done.call_deferred(feed.order(member, kind, room)))
+
+
+func _order_done(answer: Dictionary) -> void:
+	if _order_thread != null:
+		_order_thread.wait_to_finish()
+		_order_thread = null
+	if aboard != null:
+		aboard.order_result(answer)
+
+
 ## Sends the departure order, off the main thread; the answer goes to the PLAN pages.
 func _depart(to: String, acceleration_mm_s2: int) -> void:
 	if _depart_thread != null:
@@ -399,6 +417,9 @@ func _exit_tree() -> void:
 	if _depart_thread != null:
 		_depart_thread.wait_to_finish()
 		_depart_thread = null
+	if _order_thread != null:
+		_order_thread.wait_to_finish()
+		_order_thread = null
 
 
 func _aboard_message(message: Dictionary) -> void:

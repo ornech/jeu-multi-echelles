@@ -18,7 +18,7 @@ rustls = { version = "=0.23.46", default-features = false, features = ["std", "a
 futures-util = "=0.3.34"
 
 [dev-dependencies]
-kernel = { path = "../kernel" }
+kernel = { path = "../kernel", features = ["test-support"] }
 server = { path = "../server" }
 world = { path = "../world" }
 rcgen = "=0.14.10"
