@@ -217,6 +217,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | plan du pont (donnée de la fiche de classe : cadre, pièces, portes ; la vue le transmet, le client le dessine ; `specs/noyau/classes-et-prereglages.md`, section 3.4) | `DeckLayout` |
 | porte extérieure (ouverture d'une pièce du plan du pont dans la coque, vers l'extérieur du vaisseau, par exemple la porte cargo d'une soute ; aucune marche à bord n'y passe ; `specs/noyau/porte-exterieure.md`) | `ExteriorDoor` |
 | tuile de pont (pièce réutilisable d'un plan du pont : genre, empreinte et portes ; `specs/noyau/tuiles-du-pont.md`) | `DeckTile` |
+| aménagement de classe (meubles, matériaux, lumières et images de l'intérieur d'une classe de vaisseau, édité dans Godot ; affichage seulement ; `specs/noyau/amenagement-des-classes.md`) ; meuble d'aménagement | `ClassInterior` ; `InteriorProp` |
 | assembleur de pont (outil hors noyau qui compose le plan d'un pont avec des tuiles et l'écrit dans la fiche de classe ; `specs/noyau/tuiles-du-pont.md`) | `DeckAssembler` |
 | nom propre d'un lieu (donnée du monde, non traduite) | `name` (fait `place.creation.completed`) |
 | entité nommée dans une vue (identifiant et nom propre, donnée du monde non traduite) | `NamedEntity` |
