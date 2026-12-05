@@ -55,15 +55,11 @@ fn order(k: &mut Kernel, tick: u64, n: u64, command: CrewCommand) -> Result<Fact
         .map_err(|e| e.reason())
 }
 
-/// The commander walks to `room` at `tick` and the world advances to its arrival.
+/// The commander goes to `room` at `tick`; the change of room takes effect at once (TS1).
 fn go(k: &mut Kernel, tick: u64, room: &str) {
     let body = IntentBody::RoomMove { room: room.into() };
     k.submit_intent(tick, &intent(&format!("m-{tick}-{room}"), body))
-        .expect("the commander walks");
-    let RoomOf::Walking { arrival_tick, .. } = k.room_at(member(COMMANDER_N), tick) else {
-        panic!("walking");
-    };
-    k.advance_to(arrival_tick).expect("arrival");
+        .expect("the commander goes");
 }
 
 fn in_room(room: &str) -> RoomOf {
@@ -87,9 +83,11 @@ fn since(k: &Kernel, from: usize) -> Vec<(u64, FactPayload)> {
 
 fn reached(facts: &[(u64, FactPayload)], who: EntityId, room: &str) -> Option<u64> {
     facts.iter().find_map(|(tick, p)| match p {
-        FactPayload::CharacterRoomReached {
-            character, room: r, ..
-        } if *character == who && r == room => Some(*tick),
+        FactPayload::CharacterRoomChanged { character, to, .. }
+            if *character == who && to == room =>
+        {
+            Some(*tick)
+        }
         _ => None,
     })
 }
@@ -103,8 +101,9 @@ fn ended(facts: &[(u64, FactPayload)], who: EntityId) -> Option<(u64, CrewOrderE
     })
 }
 
-/// OQ-T01 and OQ-T02: ordered to work in `w2` while it eats, member 1 walks there, works the
-/// length of the data, reports, then walks back to the room of its routine and keeps to it.
+/// OQ-T01 and OQ-T02: ordered to work in `w2` while it eats, member 1 is there at the tick of
+/// the order, works the length of the data, reports, then is back at once in the room of its
+/// routine and keeps to it.
 #[test]
 fn oq_t01_t02_an_ordered_work_ends_and_the_routine_resumes() {
     let mut k = ship();
@@ -126,21 +125,23 @@ fn oq_t01_t02_an_ordered_work_ends_and_the_routine_resumes() {
     k.advance_to(t + 400).expect("advance");
     let facts = since(&k, from);
     let arrived = reached(&facts, member(1), "w2").expect("reaches w2");
+    assert_eq!(arrived, t);
     let (end, reason) = ended(&facts, member(1)).expect("ends");
     assert_eq!((end, reason), (arrived + 120, CrewOrderEnd::Done));
     // Back to `w1`, where its routine has it work, and in its routine again.
     let back = reached(&facts, member(1), "w1").expect("back to w1");
-    assert!(back > end);
+    assert_eq!(back, end);
     assert_eq!(k.crew_state(member(1)), CrewState::Routine);
     assert_eq!(k.room_of(member(1)), in_room("w1"));
 }
 
-/// OQ-T02: when the routine changes room during the way back, the member leaves again.
+/// OQ-T02: back in the room of its routine at the end of the order, the member follows the
+/// routine when it changes room.
 #[test]
 fn oq_t02_the_member_follows_its_routine_when_it_moved_on() {
     let mut k = ship();
-    // Ordered at 807 from `w1`, it reaches `w2` two ticks later and ends at 929; back in `w1`
-    // after 930, its routine has it walk to `m` for its meal.
+    // Ordered at 807 from `w1`, it is in `w2` at once and ends at 927; back in `w1` at once,
+    // its routine has it go to `m` for its meal at 930.
     let t = DAY + 807;
     go(&mut k, t - 5, "w1");
     let from = k.fact_log().facts().len();
@@ -149,19 +150,11 @@ fn oq_t02_the_member_follows_its_routine_when_it_moved_on() {
     let facts = since(&k, from);
     let (end, _) = ended(&facts, member(1)).expect("ends");
     let back = reached(&facts, member(1), "w1").expect("back to w1");
-    assert!(end < DAY + 930 && back >= DAY + 930, "{end} {back}");
-    let walks: Vec<(u64, String)> = facts
-        .iter()
-        .filter_map(|(tick, p)| match p {
-            FactPayload::CharacterWalkStarted { character, to, .. }
-                if *character == member(1) && *tick >= back =>
-            {
-                Some((*tick, to.clone()))
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(walks, [(back, "m".to_string())]);
+    assert_eq!(back, end);
+    assert!(end < DAY + 930, "{end}");
+    // The routine changes room without a fact (RU-T05).
+    assert_eq!(k.room_at(member(1), DAY + 929), in_room("w1"));
+    assert_eq!(k.room_at(member(1), DAY + 930), in_room("m"));
     assert_eq!(k.crew_state(member(1)), CrewState::Routine);
     assert_eq!(k.room_of(member(1)), in_room("m"));
 }
@@ -243,16 +236,11 @@ fn oq_t04_follow_and_release() {
     );
 }
 
-/// OQ-T05: an order to a sleeping member, to one in another room or to one walking is refused.
+/// OQ-T05: an order to a sleeping member or to one in another room is refused.
 #[test]
-fn oq_t05_asleep_elsewhere_or_walking_is_refused() {
+fn oq_t05_asleep_or_elsewhere_is_refused() {
     let mut k = ship();
-    // Member 1 walks from `h` to `m` at 420.
     go(&mut k, DAY + 410, "m");
-    assert_eq!(
-        order(&mut k, DAY + 420, 1, CrewCommand::Pause),
-        Err("crew.out_of_earshot")
-    );
     // Member 1 works in `w1` while the commander stays in `m`.
     assert_eq!(
         order(&mut k, DAY + 600, 1, CrewCommand::Pause),

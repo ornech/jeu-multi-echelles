@@ -26,7 +26,6 @@ fn pa_t01_the_crews_start_in_their_routine_or_starting_room() {
     for &(character, vessel) in &crews.members {
         let room = match kernel.routine_of(character, 0) {
             Some(at) => {
-                assert_eq!(at.walking, None, "{character:?}");
                 in_routine += 1;
                 at.room
             }
@@ -39,10 +38,12 @@ fn pa_t01_the_crews_start_in_their_routine_or_starting_room() {
         );
     }
     assert!(in_routine > 0, "the crews follow their routine");
-    assert!(kernel.fact_log().iter().all(|f| !matches!(
-        f.payload(),
-        FactPayload::CharacterWalkStarted { .. } | FactPayload::CharacterRoomReached { .. }
-    )));
+    assert!(
+        kernel
+            .fact_log()
+            .iter()
+            .all(|f| !matches!(f.payload(), FactPayload::CharacterRoomChanged { .. }))
+    );
 }
 
 fn move_to(request: u64, id: &str, payload: serde_json::Value) -> Signed {
@@ -123,7 +124,7 @@ fn pa_t09_the_server_hands_a_move_to_the_kernel() {
     let kernel = probe.kernel.lock().unwrap();
     assert!(matches!(
         kernel.room_of(character),
-        RoomOf::Walking { to, .. } if to == next
+        RoomOf::InRoom { room, .. } if room == next
     ));
 }
 

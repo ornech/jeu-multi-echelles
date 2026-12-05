@@ -570,18 +570,16 @@ pub enum AboardState {
     Ashore,
 }
 
-/// Where a person stands aboard: in a room, or walking to one.
+/// Where a person stands aboard: its room.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Whereabouts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub walking_to: Option<String>,
 }
 
 /// A crew member perceived aboard (specs/noyau/marche-de-l-equipage.md, section 3.1): its crew
-/// number, its name, the key of its activity, and its room or its walk.
+/// number, its name, the key of its activity, and the room of its task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CrewWhereabouts {
@@ -594,8 +592,6 @@ pub struct CrewWhereabouts {
     pub activity: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub walking: Option<Walking>,
 }
 
 /// An utterance heard aboard (specs/noyau/paroles-de-l-equipage.md, section 3.4): a speech key
@@ -639,14 +635,6 @@ pub struct SpeechParams {
     pub kind: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub room: Option<String>,
-}
-
-/// A walk under way: the room left and the room of destination.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Walking {
-    pub from: String,
-    pub to: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

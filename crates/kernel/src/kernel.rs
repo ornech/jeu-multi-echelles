@@ -850,10 +850,10 @@ impl Kernel {
                         },
                     }
             }
-            // The tick of arrival depends on the tick of the move: the room says it all.
+            // The room says it all.
             IntentBody::RoomMove { room } => matches!(
                 fact.payload(),
-                FactPayload::CharacterWalkStarted { character, to, .. }
+                FactPayload::CharacterRoomChanged { character, to, .. }
                     if *character == intent.character && to == room
             ),
             // The member is named by its number: the order and its giver say it all.
@@ -1279,10 +1279,26 @@ impl Kernel {
             else {
                 continue;
             };
-            let room = match self.room_at(member, tick) {
-                RoomOf::InRoom { room, .. } => room,
-                RoomOf::Walking { from, .. } => from,
-                RoomOf::NotAboard => continue,
+            // The acknowledgement is said where the order is heard, before the member leaves
+            // (TS1: the order changes its room at the tick it is accepted).
+            let said_in = (occasion == Occasion::OrderAck)
+                .then(|| {
+                    facts[at..].iter().find_map(|f| match f.payload() {
+                        FactPayload::CharacterRoomChanged {
+                            character, from, ..
+                        } if *character == member && f.tick() == fact.tick() => Some(from.clone()),
+                        _ => None,
+                    })
+                })
+                .flatten();
+            // The report is said in the room of the order, which the routine leaves at once.
+            let said_in = match occasion {
+                Occasion::OrderReport => order_room.clone().or(said_in),
+                _ => said_in,
+            };
+            let room = match (said_in, self.room_at(member, tick)) {
+                (Some(room), _) | (None, RoomOf::InRoom { room, .. }) => room,
+                (None, RoomOf::NotAboard) => continue,
             };
             let order = (occasion != Occasion::OrderReleased).then_some((kind, order_room));
             let line = Line::new(member, by, room, occasion);
@@ -1735,7 +1751,7 @@ impl Kernel {
         }
         let registry = self.catalog().ledger_registry();
         loop {
-            // An arrival aboard is written once nothing is owed before it.
+            // What is owed aboard is written once nothing is owed before it.
             if let Some((at, cause, arrived)) = self.aboard_due(tick)
                 && self.first_other_due(tick).is_none_or(|other| at <= other)
             {
@@ -1819,7 +1835,7 @@ impl Kernel {
     }
 
     /// The earliest tick at which a component other than the presence owes a fact.
-    /// What is owed aboard at or before `tick`: arrivals, and what the orders owe.
+    /// What the orders owe aboard at or before `tick`.
     fn aboard_due(&self, tick: u64) -> Option<(u64, String, FactPayload)> {
         let state = self.log.state();
         state
@@ -1966,8 +1982,7 @@ impl Kernel {
             | FactPayload::RadarConventionDefined { .. }
             | FactPayload::CrewRoutineDefined { .. }
             | FactPayload::CrewSpeechDefined { .. }
-            | FactPayload::CharacterWalkStarted { .. }
-            | FactPayload::CharacterRoomReached { .. }
+            | FactPayload::CharacterRoomChanged { .. }
             | FactPayload::CrewOrderAccepted { .. }
             | FactPayload::CrewWatchHandedOver { .. }
             | FactPayload::CrewOrderEnded { .. }

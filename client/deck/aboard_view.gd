@@ -127,7 +127,7 @@ func receive(message: Dictionary) -> void:
 	server_room = str(me.get("room", ""))
 	if first:
 		pending = ""
-		_place_in(server_room if not server_room.is_empty() else str(me.get("walking_to", "")))
+		_place_in(server_room)
 	elif not server_room.is_empty():
 		if not pending.is_empty() and server_room == pending:
 			pending = ""
@@ -381,26 +381,20 @@ func _place_in(room: String) -> void:
 
 # ---------------------------------------------------------------- the crew
 
-## Each other crew member walks to a place in its room, apart from the others; on its way, to a
-## place in its destination (3.1, 3.2). Seen for the first time, it stands there already; on its
-## way, in the room it leaves.
+## Each other crew member walks to a place in its room, apart from the others (3.1, 3.2). Seen
+## for the first time, it stands there already (TS3); when its room changes, it walks there.
 func _show_crew(crew: Array) -> void:
 	var seen := {}
 	var placed := {}
 	for member: Dictionary in crew:
 		var name := str(member.get("name", ""))
-		var walking: Dictionary = member.get("walking", {})
-		var room := str(member.get("room", walking.get("to", "")))
+		var room := str(member.get("room", ""))
 		if plan.piece_named(room).is_empty():
 			continue
 		var index: int = placed.get(room, 0)
 		placed[room] = index + 1
 		var at := _slot(room, index)
-		var start := at
-		var from := str(walking.get("from", ""))
-		if not walking.is_empty() and not plan.piece_named(from).is_empty():
-			start = plan.centre_of(from)
-		crowd.send(name, int(member.get("handle", 0)), start, at)
+		crowd.send(name, int(member.get("handle", 0)), at, at)
 		var shown: Avatar = crew_avatars.get(name)
 		if shown == null:
 			shown = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])

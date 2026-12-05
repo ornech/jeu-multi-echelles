@@ -24,9 +24,7 @@ pub enum CrewState {
         room: Option<String>,
         until_tick: Option<u64>,
     },
-    Rejoining {
-        to: Option<String>,
-    },
+    Rejoining,
 }
 
 /// Why a member is out of its routine.
@@ -41,7 +39,7 @@ pub(crate) enum Hold {
     },
     /// Relieved of its watch by a `watch` order, until `until`.
     Relieved { until: u64 },
-    /// On its way back to its routine.
+    /// Back to its routine at its next change of room.
     Rejoining,
 }
 
@@ -52,11 +50,10 @@ pub(crate) struct Held {
     pub(crate) hold: Hold,
     /// The tick the hold began.
     pub(crate) since: u64,
-    /// The last tick something happened to it (its start, an arrival, its leader's arrival or
-    /// departure) and the fact that did: what it owes at that tick has that cause.
+    /// The last tick something happened to it (its start, a change of room, its leader's) and the fact that did: what it owes at that tick has that cause.
     pub(crate) last: u64,
     pub(crate) cause: String,
-    /// The room where it stands when it does not walk.
+    /// The room where it stands.
     pub(crate) room: String,
 }
 
@@ -125,7 +122,6 @@ impl Presence {
         let held = self.orders.held.get(&character)?;
         if let Hold::Relieved { until } = held.hold
             && until <= tick
-            && !self.walks.contains_key(&character)
             && self.routine_room(character, until, catalog, class_of) == Some(held.room.clone())
         {
             return None;
@@ -133,7 +129,7 @@ impl Presence {
         Some(held)
     }
 
-    /// The room the routine gives `character` at `tick`: where it stands or walks to.
+    /// The room the routine gives `character` at `tick`: where it stands.
     fn routine_room<'a>(
         &self,
         character: EntityId,
@@ -145,7 +141,7 @@ impl Presence {
             .map(|at| at.room)
     }
 
-    /// The room where `character` stands, or the one it walks to.
+    /// The room where `character` stands.
     fn standing<'a>(
         &self,
         character: EntityId,
@@ -155,7 +151,6 @@ impl Presence {
     ) -> String {
         match self.room_of(character, tick, catalog, class_of) {
             RoomOf::InRoom { room, .. } => room,
-            RoomOf::Walking { to, .. } => to,
             RoomOf::NotAboard => String::new(),
         }
     }
@@ -224,7 +219,6 @@ impl Presence {
         catalog: &Catalog,
         class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> CrewState {
-        let walking_to = self.walks.get(&character).map(|walk| walk.to.clone());
         match self.held_at(character, tick, catalog, class_of) {
             None => CrewState::Routine,
             Some(Held {
@@ -238,7 +232,7 @@ impl Presence {
                 room: room.clone().or_else(|| Some(here.clone())),
                 until_tick: *until,
             },
-            Some(_) => CrewState::Rejoining { to: walking_to },
+            Some(_) => CrewState::Rejoining,
         }
     }
 
@@ -363,12 +357,11 @@ impl Presence {
                     self.settle(*waiting, tick, catalog, class_of);
                 }
             }
-            FactPayload::CharacterWalkStarted {
+            FactPayload::CharacterRoomChanged {
                 character,
                 vessel,
                 from,
                 to,
-                ..
             } => {
                 if let Some(held) = self.orders.held.get_mut(character) {
                     match &mut held.hold {
@@ -388,18 +381,14 @@ impl Presence {
                             hold: Hold::Rejoining,
                             since: tick,
                             last: tick,
-                            cause: id,
+                            cause: id.clone(),
                             room: from.clone(),
                         },
                     );
                 }
-            }
-            FactPayload::CharacterRoomReached {
-                character, room, ..
-            } => {
                 let lengths = self.routine.order_lengths();
                 if let Some(held) = self.orders.held.get_mut(character) {
-                    held.room = room.clone();
+                    held.room = to.clone();
                     held.last = tick;
                     held.cause = id.clone();
                     if let Hold::Order {
@@ -408,7 +397,7 @@ impl Presence {
                         until: until @ None,
                         ..
                     } = &mut held.hold
-                        && target == room
+                        && target == to
                         && let Some((work, pause)) = lengths
                     {
                         match kind {
@@ -467,7 +456,6 @@ impl Presence {
             return;
         };
         if held.hold == Hold::Rejoining
-            && !self.walks.contains_key(&character)
             && self.routine_room(character, tick, catalog, class_of) == Some(held.room.clone())
         {
             self.orders.held.remove(&character);
@@ -547,7 +535,7 @@ impl Presence {
             .min_by_key(|(at, _, _)| *at)
     }
 
-    /// What a held member owes: the end of its order, or a walk.
+    /// What a held member owes: the end of its order, or a change of room.
     fn held_due<'a>(
         &self,
         member: EntityId,
@@ -556,7 +544,6 @@ impl Presence {
         catalog: &Catalog,
         class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> Option<Due> {
-        let walking = self.walks.contains_key(&member);
         let walk_to = |room: &str, at: u64| {
             let payload = self.walk(member, room, at, catalog, class_of).ok()?;
             Some((at, held.cause.clone(), payload))
@@ -589,13 +576,13 @@ impl Presence {
                 else {
                     return None;
                 };
-                (!walking && room != held.room)
+                (room != held.room)
                     .then(|| walk_to(&room, held.last))
                     .flatten()
             }
             Hold::Order { .. } => None,
             Hold::Relieved { until } => {
-                if walking || *until > tick {
+                if *until > tick {
                     return None;
                 }
                 let room = self.routine_room(member, *until, catalog, class_of)?;
@@ -604,9 +591,6 @@ impl Presence {
                     .flatten()
             }
             Hold::Rejoining => {
-                if walking {
-                    return None;
-                }
                 let room = self.routine_room(member, held.last, catalog, class_of)?;
                 (room != held.room)
                     .then(|| walk_to(&room, held.last))
@@ -682,7 +666,7 @@ impl Presence {
         let Some(member) = member else {
             return refused(CrewRefusal::UnknownMember);
         };
-        // 3. In the same room, neither of them walking.
+        // 3. In the same room.
         let room = |character| match self.room_of(character, tick, catalog, class_of) {
             RoomOf::InRoom { vessel: v, room } if v == vessel => Some(room),
             _ => None,

@@ -55,20 +55,13 @@ fn plan() -> DeckPlan {
     }
 }
 
-/// From the centre of `a` to the centre of `c` through the two doors, in millimetres:
-/// 5.5 + 5.5 m to `b`, then 6.5 + 6.5 m to `c`.
-const A_TO_C_MM: u64 = 24_000;
-
-/// The kernel's region tick, in milliseconds of the world.
-const TICK_MS: u64 = kernel::TickDuration::REGION_DEFAULT_MS;
-
 /// A world with one vessel of the test class, its crew member and an aboard passenger.
-fn world(starting_genre: &str, walking_speed: u64) -> Kernel {
-    world_on(plan(), starting_genre, walking_speed)
+fn world(starting_genre: &str) -> Kernel {
+    world_on(plan(), starting_genre)
 }
 
 /// The same world on the plan `deck`.
-fn world_on(deck: DeckPlan, starting_genre: &str, walking_speed: u64) -> Kernel {
+fn world_on(deck: DeckPlan, starting_genre: &str) -> Kernel {
     let mut k = common::kernel_with_catalog();
     let reason = common::reason;
     let class = common::definitions()
@@ -99,7 +92,6 @@ fn world_on(deck: DeckPlan, starting_genre: &str, walking_speed: u64) -> Kernel 
         1,
         FactPayload::PresenceConventionDefined {
             starting_genre: starting_genre.to_string(),
-            walking_speed,
             crew_only_genres: vec![HELM.to_string()],
             reason: reason(),
         },
@@ -173,77 +165,50 @@ fn in_room(room: &str) -> RoomOf {
     }
 }
 
-/// The arrival a walk of `length` mm at `speed` mm/s started at `tick` gives.
-fn arrival(tick: u64, length: u64, speed: u64) -> u64 {
-    tick + (length * 1000).div_ceil(speed).div_ceil(TICK_MS).max(1)
+fn changed(from: &str, to: &str) -> FactPayload {
+    FactPayload::CharacterRoomChanged {
+        character: CREW,
+        vessel: VESSEL,
+        from: from.into(),
+        to: to.into(),
+    }
 }
 
-const SPEED: u64 = 100;
-
-/// PA-T02: a crew member walks two doors away; the arrival is at the computed tick.
+/// PA-T02: a crew member goes two doors away; the change is written at the tick of the intent.
 #[test]
-fn pa_t02_a_walk_reaches_its_room_at_the_computed_tick() {
-    let mut k = world(HELM, SPEED);
+fn pa_t02_a_move_takes_effect_at_the_tick_of_the_intent() {
+    let mut k = world(HELM);
     assert_eq!(k.room_of(CREW), in_room("a"));
-    let started = k
+    let fact = k
         .submit_intent(10, &walk(CREW, "c", "w-1"))
         .expect("accepted")
         .clone();
-    let due = arrival(10, A_TO_C_MM, SPEED);
-    assert_eq!(
-        started.payload(),
-        &FactPayload::CharacterWalkStarted {
-            character: CREW,
-            vessel: VESSEL,
-            from: "a".into(),
-            to: "c".into(),
-            arrival_tick: due,
-        }
-    );
-    assert_eq!(started.produced_by(), Some("w-1"));
-    k.advance_to(due - 1).expect("advance");
-    assert!(matches!(k.room_of(CREW), RoomOf::Walking { .. }));
-    k.advance_to(due).expect("advance");
-    let reached = k.fact_log().facts().last().expect("a fact").clone();
-    assert_eq!(reached.tick(), due);
-    assert_eq!(reached.causation(), Some(started.id()));
-    assert_eq!(
-        reached.payload(),
-        &FactPayload::CharacterRoomReached {
-            character: CREW,
-            vessel: VESSEL,
-            room: "c".into(),
-        }
-    );
+    assert_eq!(fact.tick(), 10);
+    assert_eq!(fact.payload(), &changed("a", "c"));
+    assert_eq!(fact.produced_by(), Some("w-1"));
     assert_eq!(k.room_of(CREW), in_room("c"));
 }
 
-/// PA-T03: on the way, the character is in no room and a new move is refused.
+/// PA-T03: two intents at the same tick are accepted one after the other; the second starts
+/// from the room the first reached.
 #[test]
-fn pa_t03_a_walking_character_cannot_move_again() {
-    let mut k = world(HELM, SPEED);
+fn pa_t03_two_moves_at_the_same_tick_follow_each_other() {
+    let mut k = world(HELM);
     k.submit_intent(10, &walk(CREW, "c", "w-1"))
         .expect("accepted");
-    assert_eq!(
-        k.room_of(CREW),
-        RoomOf::Walking {
-            vessel: VESSEL,
-            from: "a".into(),
-            to: "c".into(),
-            arrival_tick: arrival(10, A_TO_C_MM, SPEED),
-        }
-    );
-    let refused = k
+    let second = k
         .submit_intent(10, &walk(CREW, "b", "w-2"))
-        .expect_err("refused");
-    assert_eq!(refused.reason(), "presence.not_in_room");
+        .expect("accepted")
+        .clone();
+    assert_eq!(second.payload(), &changed("c", "b"));
+    assert_eq!(k.room_of(CREW), in_room("b"));
 }
 
 /// PA-T05: an unknown room, the current room and a room without way are refused; a passenger,
 /// who has no room yet (Q1), cannot move.
 #[test]
 fn pa_t05_impossible_moves_are_refused_with_their_code() {
-    let mut k = world(HELM, SPEED);
+    let mut k = world(HELM);
     let len = k.fact_log().len();
     let reason = |k: &mut Kernel, character, to: &str| {
         k.submit_intent(10, &walk(character, to, "w-x"))
@@ -259,9 +224,9 @@ fn pa_t05_impossible_moves_are_refused_with_their_code() {
 }
 
 /// PE-T03 (`specs/noyau/porte-exterieure.md`, PE1): exterior doors on every piece change no
-/// walk: the same arrival from `a` to `c`, and `e` stays out of reach.
+/// move: `c` is reached from `a`, and `e` stays out of reach.
 #[test]
-fn pe_t03_no_walk_goes_through_an_exterior_door() {
+fn pe_t03_no_move_goes_through_an_exterior_door() {
     let mut deck = plan();
     deck.exterior_doors = vec![
         ExteriorDoor {
@@ -277,17 +242,13 @@ fn pe_t03_no_walk_goes_through_an_exterior_door() {
             rect: [30, 34, 1, 2],
         },
     ];
-    let mut k = world_on(deck.clone(), HELM, SPEED);
-    let started = k
+    let mut k = world_on(deck.clone(), HELM);
+    let fact = k
         .submit_intent(10, &walk(CREW, "c", "w-1"))
         .expect("accepted")
         .clone();
-    assert!(matches!(
-        started.payload(),
-        FactPayload::CharacterWalkStarted { arrival_tick, .. }
-            if *arrival_tick == arrival(10, A_TO_C_MM, SPEED)
-    ));
-    let mut k = world_on(deck, HELM, SPEED);
+    assert_eq!(fact.payload(), &changed("a", "c"));
+    let mut k = world_on(deck, HELM);
     assert_eq!(
         k.submit_intent(10, &walk(CREW, "e", "w-2"))
             .expect_err("refused")
@@ -306,17 +267,20 @@ fn draw(root: u64, index: u64) -> u64 {
     z ^ (z >> 31)
 }
 
+/// A world where the crew member went to `c`, then to `b`.
 fn walked() -> Kernel {
-    let mut k = world(HELM, SPEED);
+    let mut k = world(HELM);
     k.submit_intent(10, &walk(CREW, "c", "w-1"))
+        .expect("accepted");
+    k.submit_intent(10, &walk(CREW, "b", "w-2"))
         .expect("accepted");
     k
 }
 
 /// PA-T06: one jump, tick by tick or jumps drawn on 5 roots give the same FactLog.
 #[test]
-fn pa_t06_any_jumps_give_the_same_arrival() {
-    let target = arrival(10, A_TO_C_MM, SPEED) + 3;
+fn pa_t06_any_jumps_give_the_same_fact_log() {
+    let target = 10 + 20;
     let mut once = walked();
     once.advance_to(target).expect("one jump");
     let mut each = walked();
@@ -339,21 +303,11 @@ fn pa_t06_any_jumps_give_the_same_arrival() {
     }
 }
 
-/// PA-T07: speed and starting genre come from the data.
+/// PA-T07: the starting genre comes from the data.
 #[test]
-fn pa_t07_speed_and_starting_genre_come_from_the_data() {
-    let mut slow = world(HELM, SPEED / 2);
-    let started = slow
-        .submit_intent(10, &walk(CREW, "c", "w-1"))
-        .expect("accepted")
-        .clone();
-    let FactPayload::CharacterWalkStarted { arrival_tick, .. } = started.payload() else {
-        panic!("a walk");
-    };
-    assert_eq!(*arrival_tick, arrival(10, A_TO_C_MM, SPEED / 2));
-    assert_ne!(*arrival_tick, arrival(10, A_TO_C_MM, SPEED));
+fn pa_t07_the_starting_genre_comes_from_the_data() {
     // A genre present twice in the plan gives no starting room.
-    assert_eq!(world(HALL, SPEED).room_of(CREW), RoomOf::NotAboard);
+    assert_eq!(world(HALL).room_of(CREW), RoomOf::NotAboard);
     let source = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/presence.rs"),
     )
@@ -376,9 +330,8 @@ fn pa_t07_speed_and_starting_genre_come_from_the_data() {
 #[test]
 fn pa_t08_the_rooms_are_rebuilt_from_the_fact_log() {
     let mut k = walked();
-    k.advance_to(arrival(10, A_TO_C_MM, SPEED))
-        .expect("advance");
-    k.submit_intent(30, &walk(CREW, "b", "w-2"))
+    k.advance_to(30).expect("advance");
+    k.submit_intent(30, &walk(CREW, "a", "w-3"))
         .expect("accepted");
     let rooms = |k: &Kernel| [k.room_of(CREW), k.room_of(PASSENGER)];
     let before = rooms(&k);

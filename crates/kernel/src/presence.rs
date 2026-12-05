@@ -1,8 +1,8 @@
 //! Presence aboard (`specs/noyau/presence-a-bord.md`): the room of its vessel where a character
-//! stands, and the walks from one room to another. No room genre, speed nor duration is written
-//! here: the presence convention gives them.
+//! stands, and its changes of room, which take effect at the tick they are decided. No room genre
+//! is written here: the presence convention gives them.
 
-use alloc::collections::{BTreeMap, BTreeSet, BinaryHeap};
+use alloc::collections::{BTreeMap, BinaryHeap};
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
@@ -15,23 +15,11 @@ use crate::crew_order::{Due, Orders};
 use crate::fact::{DeckPiece, DeckPlan, EntityId, Fact, FactPayload};
 use crate::market::as_pairs;
 use crate::routine::{Routine, RoutineAt};
-use crate::time::TickDuration;
-
-const TICK_MS: u64 = TickDuration::REGION_DEFAULT_MS;
 
 /// Where a character is aboard (section 3.6): the truth of the engine.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RoomOf {
-    InRoom {
-        vessel: EntityId,
-        room: String,
-    },
-    Walking {
-        vessel: EntityId,
-        from: String,
-        to: String,
-        arrival_tick: u64,
-    },
+    InRoom { vessel: EntityId, room: String },
     NotAboard,
 }
 
@@ -60,29 +48,16 @@ impl MoveRefusal {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Convention {
     starting_genre: String,
-    walking_speed: u64,
     crew_only_genres: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct Walk {
-    vessel: EntityId,
-    from: String,
-    pub(crate) to: String,
-    arrival_tick: u64,
-    /// The fact that started it, cause of the arrival.
-    cause: String,
-}
-
-/// The rooms and walks of a region.
+/// The rooms of a region.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub(crate) struct Presence {
     convention: Option<Convention>,
-    /// The room a walk led to; a crew member absent from it stands in the starting room.
+    /// The room a change of room led to; a crew member absent from it stands in the starting room.
     #[serde(serialize_with = "as_pairs")]
     rooms: BTreeMap<EntityId, (EntityId, String)>,
-    #[serde(serialize_with = "as_pairs")]
-    pub(crate) walks: BTreeMap<EntityId, Walk>,
     /// The routine of the crew members no account controls
     /// (`specs/noyau/routine-de-l-equipage.md`).
     #[serde(skip_serializing_if = "Routine::is_unused")]
@@ -96,9 +71,6 @@ pub(crate) struct Presence {
     /// Index of the crews: the vessel of each crew member, given by the entities.
     #[serde(skip)]
     crew_vessel: BTreeMap<EntityId, EntityId>,
-    /// Index: the arrivals by tick.
-    #[serde(skip)]
-    due: BTreeSet<(u64, EntityId)>,
 }
 
 /// The centre of a rectangle of the plan, in millimetres.
@@ -160,7 +132,6 @@ impl Presence {
     pub(crate) fn is_unused(&self) -> bool {
         self.convention.is_none()
             && self.rooms.is_empty()
-            && self.walks.is_empty()
             && self.speech.is_none()
             && self.routine.is_unused()
             && self.orders.is_empty()
@@ -184,13 +155,11 @@ impl Presence {
         match fact.payload() {
             FactPayload::PresenceConventionDefined {
                 starting_genre,
-                walking_speed,
                 crew_only_genres,
                 ..
             } => {
                 self.convention = Some(Convention {
                     starting_genre: starting_genre.clone(),
-                    walking_speed: *walking_speed,
                     crew_only_genres: crew_only_genres.clone(),
                 });
             }
@@ -199,36 +168,13 @@ impl Presence {
             } => {
                 self.crew_vessel.insert(*character, *vessel);
             }
-            FactPayload::CharacterWalkStarted {
+            FactPayload::CharacterRoomChanged {
                 character,
                 vessel,
-                from,
                 to,
-                arrival_tick,
                 ..
             } => {
-                self.rooms.remove(character);
-                self.due.insert((*arrival_tick, *character));
-                self.walks.insert(
-                    *character,
-                    Walk {
-                        vessel: *vessel,
-                        from: from.clone(),
-                        to: to.clone(),
-                        arrival_tick: *arrival_tick,
-                        cause: fact.id().to_string(),
-                    },
-                );
-            }
-            FactPayload::CharacterRoomReached {
-                character,
-                vessel,
-                room,
-            } => {
-                if let Some(walk) = self.walks.remove(character) {
-                    self.due.remove(&(walk.arrival_tick, *character));
-                }
-                self.rooms.insert(*character, (*vessel, room.clone()));
+                self.rooms.insert(*character, (*vessel, to.clone()));
             }
             _ => {}
         }
@@ -255,14 +201,6 @@ impl Presence {
         catalog: &Catalog,
         class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> RoomOf {
-        if let Some(walk) = self.walks.get(&character) {
-            return RoomOf::Walking {
-                vessel: walk.vessel,
-                from: walk.from.clone(),
-                to: walk.to.clone(),
-                arrival_tick: walk.arrival_tick,
-            };
-        }
         // Out of its routine: where its order or its return brought it.
         if let Some(held) = self.held_at(character, tick, catalog, class_of) {
             return RoomOf::InRoom {
@@ -284,17 +222,9 @@ impl Presence {
                     room: bridge,
                 };
             }
-            return match at.walking {
-                Some((from, arrival_tick)) => RoomOf::Walking {
-                    vessel,
-                    from,
-                    to: at.room,
-                    arrival_tick,
-                },
-                None => RoomOf::InRoom {
-                    vessel,
-                    room: at.room,
-                },
+            return RoomOf::InRoom {
+                vessel,
+                room: at.room,
             };
         }
         if let Some((vessel, room)) = self.rooms.get(&character) {
@@ -322,9 +252,8 @@ impl Presence {
         class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> Option<RoutineAt> {
         let vessel = *self.crew_vessel.get(&character)?;
-        let speed = self.convention.as_ref()?.walking_speed;
         let plan = Self::plan_of(catalog, class_of(vessel))?;
-        self.routine.at(character, vessel, plan, speed, tick)
+        self.routine.at(character, vessel, plan, tick)
     }
 
     /// The fact a move of `character` to `room` at `tick` produces, or its refusal
@@ -361,58 +290,30 @@ impl Presence {
         if closed.contains(&target.kind) {
             return Err(MoveRefusal::CrewOnly);
         }
-        let Some(length) = route(plan, &from, room, closed) else {
+        if route(plan, &from, room, closed).is_none() {
             return Err(if route(plan, &from, room, &[]).is_some() {
                 MoveRefusal::CrewOnly
             } else {
                 MoveRefusal::RoomUnreachable
             });
-        };
-        Ok(FactPayload::CharacterWalkStarted {
+        }
+        Ok(FactPayload::CharacterRoomChanged {
             character,
             vessel,
             from,
             to: room.to_string(),
-            arrival_tick: tick + arrival_ticks(length, convention.walking_speed),
         })
     }
 
-    /// What is owed aboard at or before `tick`: an arrival, then what the orders owe, by tick.
+    /// What the orders owe at or before `tick`.
     pub(crate) fn next_due<'a>(
         &self,
         tick: u64,
         catalog: &Catalog,
         class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> Option<Due> {
-        let arrival = self.next_arrival(tick);
-        let order = self.order_due(tick, catalog, class_of);
-        match (arrival, order) {
-            (Some(a), Some(o)) => Some(if a.0 <= o.0 { a } else { o }),
-            (a, o) => a.or(o),
-        }
+        self.order_due(tick, catalog, class_of)
     }
-
-    /// The next arrival due at or before `tick`: its tick, its cause and its fact.
-    fn next_arrival(&self, tick: u64) -> Option<Due> {
-        let &(at, character) = self.due.first().filter(|(at, _)| *at <= tick)?;
-        let walk = self.walks.get(&character)?;
-        Some((
-            at,
-            walk.cause.clone(),
-            FactPayload::CharacterRoomReached {
-                character,
-                vessel: walk.vessel,
-                room: walk.to.clone(),
-            },
-        ))
-    }
-}
-
-/// The ticks a walk of `length` millimetres takes at `speed` millimetres per second: at least
-/// one, rounded up (section 3.4).
-pub(crate) fn arrival_ticks(length: u64, speed: u64) -> u64 {
-    let duration_ms = (length * 1000).div_ceil(speed.max(1));
-    duration_ms.div_ceil(TICK_MS).max(1)
 }
 
 #[cfg(test)]
@@ -473,13 +374,5 @@ mod tests {
     #[test]
     fn pa_t05_a_room_without_door_is_unreachable() {
         assert_eq!(route(&ring(), "a", "e", &[]), None);
-    }
-
-    /// Section 3.4: the examples of the specification, with the speed of the data.
-    #[test]
-    fn the_arrival_is_rounded_up_and_at_least_one_tick() {
-        assert_eq!(arrival_ticks(30_000, 1_400), 1);
-        assert_eq!(arrival_ticks(300_000, 1_400), 4);
-        assert_eq!(arrival_ticks(0, 1_400), 1);
     }
 }

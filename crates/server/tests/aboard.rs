@@ -147,7 +147,8 @@ fn mq_t01_each_crew_entry_carries_handle_activity_and_place() {
         .iter()
         .filter(|(c, v)| *v == vessel && *c != character)
         .count();
-    let mut walks = 0;
+    let mut rooms = std::collections::HashMap::new();
+    let mut moves = 0;
     // An hour of world: a minute is a tick.
     for tick in 1..=60 {
         probe
@@ -168,9 +169,11 @@ fn mq_t01_each_crew_entry_carries_handle_activity_and_place() {
         assert_eq!(handles.len(), others, "distinct crew numbers");
         for member in &crew {
             assert!(member.activity.is_some(), "{tick} {member:?}");
-            assert!(member.room.is_some() != member.walking.is_some());
-            walks += usize::from(member.walking.is_some());
+            assert!(member.room.is_some(), "{tick} {member:?}");
+            if let Some(before) = rooms.insert(member.handle, member.room.clone()) {
+                moves += usize::from(before != member.room);
+            }
         }
     }
-    assert!(walks > 0, "someone walks within the hour");
+    assert!(moves > 0, "someone changes room within the hour");
 }

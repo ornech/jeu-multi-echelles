@@ -1,6 +1,6 @@
 //! The fact of the presence convention (specs/noyau/presence-a-bord.md, section 3.1): starting
-//! genre, walking speed and crew-only genres, each from its own table with its own status. No
-//! genre nor speed is named here: the data says which ones.
+//! genre and crew-only genres, each from its own table with its own status. No genre is named
+//! here: the data says which ones.
 
 use kernel::FactPayload;
 use serde_json::json;
@@ -32,9 +32,6 @@ pub(crate) fn convention(
             return Err(LoadError::new(Cause::PresenceStartAmbiguous));
         }
     }
-    let speed = each(&src.catalogue, "vitesse_de_marche")
-        .next()
-        .ok_or_else(|| row.bad("genre_de_depart"))?;
     let crew_only = each(&src.catalogue, "genre_reserve")
         .map(|r| r.text("id"))
         .collect::<Result<Vec<_>, _>>()?;
@@ -42,7 +39,6 @@ pub(crate) fn convention(
         "presence.convention.defined",
         json!({
             "starting_genre": starting_genre,
-            "walking_speed": speed.number("vitesse")?,
             "crew_only_genres": crew_only,
             "reason": reason,
         }),

@@ -80,7 +80,7 @@ fn world_with(starting: &str, viewing: &str, range: u64, depart: bool) -> Kernel
             },
             FactPayload::PresenceConventionDefined {
                 starting_genre: starting.to_string(),
-                walking_speed: 1_000,
+
                 crew_only_genres: Vec::new(),
                 reason: common::reason(),
             },

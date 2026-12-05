@@ -1084,11 +1084,7 @@ fn order_scene(
                 {
                     continue;
                 }
-                let RoomOf::Walking { arrival_tick, .. } = there.room_of(commander) else {
-                    continue;
-                };
-                there.advance_to(arrival_tick).unwrap();
-                at = arrival_tick;
+                at = t + 1;
             }
             let Some(next) = view.plan.doors.iter().find_map(|door| {
                 let i = door.between.iter().position(|r| *r == room)?;

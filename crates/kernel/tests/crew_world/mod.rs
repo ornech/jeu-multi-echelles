@@ -36,7 +36,6 @@ pub const TWO_ROOMS: &str = "two_rooms";
 pub const NOWHERE: &str = "nowhere";
 pub const COMMANDER: &str = "in_command";
 
-pub const SPEED: u64 = 1_400;
 /// A minute is a tick: the kernel's region tick is 60 s of the world.
 pub const DAY: u64 = 1_440;
 
@@ -168,7 +167,6 @@ pub fn world(routine: FactPayload, professions: &[&str], controlled: &[u64]) -> 
         1,
         FactPayload::PresenceConventionDefined {
             starting_genre: HALL.to_string(),
-            walking_speed: SPEED,
             crew_only_genres: vec![HELM.to_string()],
             reason: reason(),
         },

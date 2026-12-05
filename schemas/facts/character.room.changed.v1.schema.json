@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/facts/character.walk.started.v1.schema.json",
-  "title": "character.walk.started",
-  "description": "A character leaves a room of its vessel for another, which it reaches at arrival_tick (specs/noyau/presence-a-bord.md, section 3.5). Produced by the intention character.room.move, or by the world engine for a crew member under an order or on its way back to its routine (specs/noyau/ordres-a-l-equipage.md, section 3.4 and 3.6).",
+  "$id": "schemas/facts/character.room.changed.v1.schema.json",
+  "title": "character.room.changed",
+  "description": "A character changes room aboard its vessel, at the tick it is decided (specs/noyau/presence-a-bord.md, section 3.5; docs/decisions/2026-12-05-tache-au-serveur.md, TS1). Produced by the intention character.room.move, or by the world engine for a crew member under an order or back to its routine (specs/noyau/ordres-a-l-equipage.md, sections 3.4 and 3.6).",
   "x-kinds": [
     "world"
   ],
@@ -16,8 +16,7 @@
     "character",
     "vessel",
     "from",
-    "to",
-    "arrival_tick"
+    "to"
   ],
   "properties": {
     "character": {
@@ -37,10 +36,6 @@
       "type": "string",
       "minLength": 1,
       "description": "Identifier of a room of the deck plan of the vessel's class."
-    },
-    "arrival_tick": {
-      "type": "integer",
-      "minimum": 0
     }
   }
 }

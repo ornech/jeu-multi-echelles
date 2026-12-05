@@ -876,15 +876,15 @@ func test_aboard_drawing() -> bool:
 		expect(not spots.has(at) and at.distance_to(view.position_m) > 0.5,
 				"%s is drawn over someone" % member.name)
 		spots.append(at)
-	# A crew member walking is drawn on its way to its destination.
-	var walking := message.duplicate(true)
-	var last: Dictionary = walking.crew.back()
-	walking.crew[-1] = {"handle": last.handle, "name": last.name,
-		"walking": {"from": message.me.room, "to": last.room}}
-	view.receive(walking)
-	var walker: Node2D = view.crew_avatars.get(last.name)
-	expect(walker != null and walker.position / AboardView.PX != Vector2.ZERO,
-			"%s walking is not drawn" % last.name)
+	# A crew member whose room changes walks there from where it stood (TS2).
+	var moved := message.duplicate(true)
+	var last: Dictionary = moved.crew.back()
+	var stood: Vector2 = view.crowd.walkers[last.name].position_m
+	moved.crew[-1] = {"handle": last.handle, "name": last.name, "room": message.me.room}
+	view.receive(moved)
+	var walker = view.crowd.walkers[last.name]
+	expect(walker.position_m == stood and walker.walking(),
+			"%s does not walk from %s" % [last.name, stood])
 	# A crew member gone is no longer drawn; ashore, nothing is.
 	var fewer := message.duplicate(true)
 	fewer.crew.pop_back()
@@ -932,14 +932,10 @@ func test_aboard_move() -> bool:
 			"reason": "presence.crew_only"})
 	expect(view.shown_room == start and view.pending.is_empty(), "a refusal leaves it in %s" % view.shown_room)
 	expect(view.notice == view.texts.text("presence.crew_only"), "the reason shown: %s" % view.notice)
-	# Accepted: the character stays where it walked, until the server says it arrived.
+	# Accepted: the character stays where it walked, and the server puts it there (TS1).
 	moves.clear()
 	_cross(view, start, next)
 	view.move_result({"type": "intent.result", "request": 2, "outcome": "accepted"})
-	var walking := message.duplicate(true)
-	walking.tick = 2
-	walking.me = {"walking_to": next}
-	view.receive(walking)
 	var arrived := message.duplicate(true)
 	arrived.tick = 3
 	arrived.me = {"room": next}
@@ -1972,7 +1968,7 @@ func test_walk_door() -> bool:
 	chosen = view.plan.door_between(from, to)
 	var moving := message.duplicate(true)
 	moving.tick = 2
-	moving.crew = [{"handle": 1, "name": "Alma", "walking": {"from": from, "to": to}}]
+	moving.crew = [{"handle": 1, "name": "Alma", "room": to}]
 	view.receive(moving)
 	var index := view.plan.doors.find(chosen)
 	var opened := 0.0

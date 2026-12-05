@@ -10,7 +10,6 @@ use alloc::vec::Vec;
 use serde::Serialize;
 
 use crate::fact::{DaySegment, DeckPlan, EntityId, Fact, FactPayload, SegmentPart, Workplace};
-use crate::presence::{arrival_ticks, route};
 use crate::time::TickDuration;
 
 const TICK_MS: u64 = TickDuration::REGION_DEFAULT_MS;
@@ -27,8 +26,6 @@ fn ticks(minutes: u64) -> u64 {
 pub struct RoutineAt {
     pub activity: String,
     pub room: String,
-    /// The walk under way to `room`: the room left and the tick of arrival.
-    pub walking: Option<(String, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -53,7 +50,6 @@ struct Leg<'a> {
     activity: &'a str,
     room: String,
     start: u64,
-    watch: bool,
 }
 
 /// The routine of the crews of a region.
@@ -193,14 +189,12 @@ impl Routine {
                 Some(SegmentPart::Rest) => day.saturating_sub(fixed),
                 _ => length_of(segment),
             };
-            let watch = segment.part == Some(SegmentPart::Watch);
             let mut push = |room: String, length: u64, start: u64| {
                 if length > 0 {
                     legs.push(Leg {
                         activity: &segment.activity,
                         room,
                         start,
-                        watch,
                     });
                 }
             };
@@ -239,14 +233,14 @@ impl Routine {
         (!legs.is_empty()).then_some(legs)
     }
 
-    /// Where the routine puts `character` of `vessel` at `tick` in `plan`, walking at `speed`
-    /// millimetres per second; `None` if it follows no routine (section 3.4 and 3.5).
+    /// Where the routine puts `character` of `vessel` at `tick` in `plan`: the room of its
+    /// segment from the segment's first tick; `None` if it follows no routine (section 3.4 and
+    /// 3.5).
     pub(crate) fn at(
         &self,
         character: EntityId,
         vessel: EntityId,
         plan: &DeckPlan,
-        speed: u64,
         tick: u64,
     ) -> Option<RoutineAt> {
         if !self.follows(character, vessel) {
@@ -265,54 +259,17 @@ impl Routine {
         )?;
         let day = ticks(DAY_MINUTES);
         let offset = (definition.ship_time_offset + rank * watch) % day;
-        // Ticks since the start of the member's current day, and that start.
+        // Ticks since the start of the member's current day.
         let local = (tick + day - offset) % day;
-        let day_start = i128::from(tick) - i128::from(local);
         let index = legs
             .iter()
             .rposition(|leg| leg.start <= local)
             .unwrap_or(legs.len() - 1);
         let leg = &legs[index];
-        let walk = |from: &str, to: &str| {
-            let length = route(plan, from, to, &[]).unwrap_or(0);
-            arrival_ticks(length, speed)
-        };
-        let here = || RoutineAt {
+        Some(RoutineAt {
             activity: leg.activity.into(),
             room: leg.room.clone(),
-            walking: None,
-        };
-        // On the way to a watch that starts the next leg: leaves early, arrives on time. A walk
-        // that would leave at or before the zero state is not walked (section 3.5).
-        let next = &legs[(index + 1) % legs.len()];
-        if next.watch && next.room != leg.room {
-            let next_start = if index + 1 == legs.len() {
-                day_start + i128::from(day)
-            } else {
-                day_start + i128::from(next.start)
-            };
-            let departure = next_start - i128::from(walk(&leg.room, &next.room));
-            if departure > 0 && i128::from(tick) >= departure {
-                return Some(RoutineAt {
-                    activity: next.activity.into(),
-                    room: next.room.clone(),
-                    walking: Some((leg.room.clone(), next_start as u64)),
-                });
-            }
-        }
-        let previous = &legs[(index + legs.len() - 1) % legs.len()];
-        if leg.watch || previous.room == leg.room {
-            return Some(here());
-        }
-        let departure = day_start + i128::from(leg.start);
-        let arrival = departure + i128::from(walk(&previous.room, &leg.room));
-        if departure > 0 && i128::from(tick) < arrival {
-            return Some(RoutineAt {
-                walking: Some((previous.room.clone(), arrival as u64)),
-                ..here()
-            });
-        }
-        Some(here())
+        })
     }
 
     /// The watchkeeper of `vessel` at `tick` by the routine: the member whose watch covers it,

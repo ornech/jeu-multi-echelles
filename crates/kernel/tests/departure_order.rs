@@ -90,7 +90,7 @@ fn world_starting_in(starting: usize) -> Kernel {
             },
             FactPayload::PresenceConventionDefined {
                 starting_genre: plan.pieces[starting].kind.clone(),
-                walking_speed: 1_000,
+
                 crew_only_genres: Vec::new(),
                 reason: common::reason(),
             },

@@ -505,10 +505,4 @@ VALEUR_SOURCÉE	statut			normal_attribute	False
 VALEUR_SOURCÉE	source			normal_attribute	False					
 VERSION_DE_MODÈLE_DE_ROBOT	id version de modèle de robot	!		primary_key	True					
 VERSION_DE_MODÈLE_DE_ROBOT	numéro de version			normal_attribute	False					
-VERSION_DE_MODÈLE_DE_ROBOT	id modèle de robot	!		foreign_key	False	MODÈLE_DE_ROBOT	MODÈLE_DE_ROBOT	VERSIONNER		
-VITESSE_DE_MARCHE	id vitesse de marche	!		primary_key	True					
-VITESSE_DE_MARCHE	vitesse			normal_attribute	False					
-VITESSE_DE_MARCHE	statut			normal_attribute	False					
-VITESSE_DE_MARCHE	source			normal_attribute	False					
-VITESSE_DE_MARCHE	provisoire			normal_attribute	False					
-VITESSE_DE_MARCHE	remplacé par			normal_attribute	False
+VERSION_DE_MODÈLE_DE_ROBOT	id modèle de robot	!		foreign_key	False	MODÈLE_DE_ROBOT	MODÈLE_DE_ROBOT	VERSIONNER

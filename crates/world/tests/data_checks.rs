@@ -363,8 +363,6 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("personnage", "statut", 2),
             column_notice("robot", "installer_version_tick_d_installation", 1),
             column_notice("type_affirmable", "designation", 2),
-            column_notice("vitesse_de_marche", "provisoire", 1),
-            column_notice("vitesse_de_marche", "remplace_par", 1),
         ]
     );
     assert_eq!(
@@ -448,7 +446,7 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 39);
+    assert_eq!(all.len(), 37);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.

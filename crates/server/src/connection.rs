@@ -374,19 +374,14 @@ impl Connection {
             .zip(1..)
             .filter(|(member, _)| member.id != character)
             .filter_map(|(member, handle)| {
-                let (room, walking) = match port.room_of(member.id) {
-                    kernel::RoomOf::InRoom { room, .. } => (Some(room), None),
-                    kernel::RoomOf::Walking { from, to, .. } => {
-                        (None, Some(protocol::message::Walking { from, to }))
-                    }
-                    kernel::RoomOf::NotAboard => return None,
+                let kernel::RoomOf::InRoom { room, .. } = port.room_of(member.id) else {
+                    return None;
                 };
                 Some(CrewWhereabouts {
                     handle,
                     activity: port.activity(member.id, tick),
                     name: member.name,
-                    room,
-                    walking,
+                    room: Some(room),
                 })
             })
             .collect();
@@ -593,17 +588,10 @@ fn same_offer(body: &AuthBody, hello: &Hello) -> bool {
     body.versions == hello.versions && body.formats == hello.formats
 }
 
-/// A room or a destination; `None` off any vessel.
+/// A room; `None` off any vessel.
 fn whereabouts(at: kernel::RoomOf) -> Option<Whereabouts> {
     match at {
-        kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts {
-            room: Some(room),
-            walking_to: None,
-        }),
-        kernel::RoomOf::Walking { to, .. } => Some(Whereabouts {
-            room: None,
-            walking_to: Some(to),
-        }),
+        kernel::RoomOf::InRoom { room, .. } => Some(Whereabouts { room: Some(room) }),
         kernel::RoomOf::NotAboard => None,
     }
 }

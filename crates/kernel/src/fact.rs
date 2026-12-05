@@ -402,8 +402,7 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "crew.watch.handed_over",
     "crew.order.ended",
     "crew.watch.relief_late",
-    "character.walk.started",
-    "character.room.reached",
+    "character.room.changed",
     "region.checkpointed",
     "rule.defined",
     "fact_type.defined",
@@ -936,13 +935,11 @@ pub enum FactPayload {
         role: Option<String>,
         reason: String,
     },
-    /// `presence.convention.defined` v1: where the crew stands at the zero state, how fast a
-    /// character walks aboard and which room genres only the crew enters
+    /// `presence.convention.defined` v1: where the crew stands at the zero state and which room
+    /// genres only the crew enters
     /// (specs/noyau/presence-a-bord.md, section 3.1).
     PresenceConventionDefined {
         starting_genre: String,
-        /// Millimetres per second.
-        walking_speed: u64,
         crew_only_genres: Vec<String>,
         reason: String,
     },
@@ -1015,20 +1012,13 @@ pub enum FactPayload {
         late: EntityId,
         waited_ticks: u64,
     },
-    /// `character.walk.started` v1: a character leaves a room of its vessel for another, and
-    /// reaches it at `arrival_tick`.
-    CharacterWalkStarted {
+    /// `character.room.changed` v1: a character goes from a room of its vessel to another, at
+    /// the tick it is decided.
+    CharacterRoomChanged {
         character: EntityId,
         vessel: EntityId,
         from: String,
         to: String,
-        arrival_tick: u64,
-    },
-    /// `character.room.reached` v1: the end of a walk.
-    CharacterRoomReached {
-        character: EntityId,
-        vessel: EntityId,
-        room: String,
     },
     /// `rule.defined` v1: one version of a rule (specs/noyau/chargeur-de-regles.md, section 6).
     RuleDefined(Box<RuleDefinition>),
@@ -1448,7 +1438,6 @@ enum FactPayloadByType {
     #[serde(rename = "presence.convention.defined")]
     PresenceConventionDefined {
         starting_genre: String,
-        walking_speed: u64,
         crew_only_genres: Vec<String>,
         reason: String,
     },
@@ -1513,19 +1502,12 @@ enum FactPayloadByType {
         late: EntityId,
         waited_ticks: u64,
     },
-    #[serde(rename = "character.walk.started")]
-    CharacterWalkStarted {
+    #[serde(rename = "character.room.changed")]
+    CharacterRoomChanged {
         character: EntityId,
         vessel: EntityId,
         from: String,
         to: String,
-        arrival_tick: u64,
-    },
-    #[serde(rename = "character.room.reached")]
-    CharacterRoomReached {
-        character: EntityId,
-        vessel: EntityId,
-        room: String,
     },
     #[serde(rename = "entity.created")]
     EntityCreated {
@@ -1725,8 +1707,7 @@ impl FactPayload {
             FactPayload::CrewWatchHandedOver { .. } => "crew.watch.handed_over",
             FactPayload::CrewOrderEnded { .. } => "crew.order.ended",
             FactPayload::CrewWatchReliefLate { .. } => "crew.watch.relief_late",
-            FactPayload::CharacterWalkStarted { .. } => "character.walk.started",
-            FactPayload::CharacterRoomReached { .. } => "character.room.reached",
+            FactPayload::CharacterRoomChanged { .. } => "character.room.changed",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
             FactPayload::RuleDefined(_) => "rule.defined",
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
@@ -1921,7 +1902,7 @@ impl FactPayload {
         matches!(
             self,
             FactPayload::LogbookEntryRecorded { .. }
-                | FactPayload::CharacterWalkStarted { .. }
+                | FactPayload::CharacterRoomChanged { .. }
                 | FactPayload::CrewOrderAccepted { .. }
                 | FactPayload::CrewOrderEnded { .. }
         )
@@ -1940,8 +1921,7 @@ impl FactPayload {
                     | FactPayload::EntityCreated { .. }
                     | FactPayload::EntityDestroyed { .. }
                     | FactPayload::RegionIdBlockAssigned { .. }
-                    | FactPayload::CharacterRoomReached { .. }
-                    | FactPayload::CharacterWalkStarted { .. }
+                    | FactPayload::CharacterRoomChanged { .. }
                     | FactPayload::CrewWatchHandedOver { .. }
                     | FactPayload::CrewOrderEnded { .. }
                     | FactPayload::CrewWatchReliefLate { .. }

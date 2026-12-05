@@ -61,16 +61,12 @@ fn intent(id: &str, body: IntentBody) -> Intent {
     }
 }
 
-/// The commander walks to `room` at `tick` and the world advances to its arrival, returned.
+/// The commander goes to `room` at `tick`; the change of room takes effect at once (TS1).
 fn go(k: &mut Kernel, tick: u64, room: &str) -> u64 {
     let body = IntentBody::RoomMove { room: room.into() };
     k.submit_intent(tick, &intent(&format!("m-{tick}-{room}"), body))
-        .expect("the commander walks");
-    let RoomOf::Walking { arrival_tick, .. } = k.room_at(member(COMMANDER_N), tick) else {
-        panic!("walking");
-    };
-    k.advance_to(arrival_tick).expect("arrival");
-    arrival_tick
+        .expect("the commander goes");
+    tick
 }
 
 fn hear(k: &Kernel, tick: u64, memory: &mut SpeechMemory) -> Vec<Utterance> {
@@ -82,12 +78,12 @@ fn lines(heard: &[Utterance]) -> Vec<(EntityId, EntityId, Occasion)> {
     heard.iter().map(|u| (u.from, u.to, u.occasion)).collect()
 }
 
-/// A memory that has learnt who is where at `tick`.
+/// A memory that has learnt who is where just before `tick`.
 fn listening(k: &mut Kernel, tick: u64) -> SpeechMemory {
-    k.advance_to(tick).expect("advance");
+    k.advance_to(tick - 1).expect("advance");
     let mut memory = SpeechMemory::default();
     assert!(
-        hear(k, tick, &mut memory).is_empty(),
+        hear(k, tick - 1, &mut memory).is_empty(),
         "a fresh memory hears nothing"
     );
     memory

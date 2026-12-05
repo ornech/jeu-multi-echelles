@@ -43,7 +43,8 @@
         "additionalProperties": false,
         "required": [
           "handle",
-          "name"
+          "name",
+          "room"
         ],
         "properties": {
           "handle": {
@@ -63,38 +64,8 @@
           "room": {
             "type": "string",
             "minLength": 1
-          },
-          "walking": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "from",
-              "to"
-            ],
-            "properties": {
-              "from": {
-                "type": "string",
-                "minLength": 1
-              },
-              "to": {
-                "type": "string",
-                "minLength": 1
-              }
-            }
           }
-        },
-        "oneOf": [
-          {
-            "required": [
-              "room"
-            ]
-          },
-          {
-            "required": [
-              "walking"
-            ]
-          }
-        ]
+        }
       }
     },
     "speech": {
@@ -183,29 +154,17 @@
   "$defs": {
     "whereabouts": {
       "type": "object",
-      "description": "In a room, or walking to one: exactly one of the two.",
+      "description": "The room where the person stands.",
       "properties": {
         "room": {
           "type": "string",
           "minLength": 1
-        },
-        "walking_to": {
-          "type": "string",
-          "minLength": 1
         }
       },
-      "oneOf": [
-        {
-          "required": [
-            "room"
-          ]
-        },
-        {
-          "required": [
-            "walking_to"
-          ]
-        }
-      ]
+      "required": [
+        "room"
+      ],
+      "additionalProperties": false
     }
   }
 }

@@ -8,12 +8,10 @@ mod crew_world;
 use crew_world::*;
 use kernel::{Kernel, RoomOf};
 
-/// Where the routine puts member `n` at `tick`: its activity and its room, or `None` while it
-/// walks.
+/// Where the routine puts member `n` at `tick`: its activity and its room.
 fn at(k: &Kernel, n: u64, tick: u64) -> (String, Option<String>) {
     let at = k.routine_of(member(n), tick).expect("a routine");
-    let room = at.walking.is_none().then_some(at.room);
-    (at.activity, room)
+    (at.activity, Some(at.room))
 }
 
 fn keeps_watch(k: &Kernel, n: u64, tick: u64) -> bool {
@@ -79,37 +77,29 @@ fn ru_t04_workplaces_and_fallback() {
     assert_eq!(at(&k, 1, DAY + 1_000), (LABOUR.into(), Some("h".into())));
 }
 
-/// RU-T05 (RU-I1): at a change of segment, the member walks until the arrival the presence
-/// computes, then stands in the new room.
+/// RU-T05 (RU-I1): at a change of segment, the member is in the new room from the first tick
+/// of the segment, without a fact.
 #[test]
-fn ru_t05_the_member_walks_between_segments() {
+fn ru_t05_the_member_changes_room_with_the_segment() {
     let k = world(definition(day_plan(480), 420), &[TWO_ROOMS], &[]);
-    // From w1 to w2 at 690, through c and m: 10 + 10 + 10 + 10 + 10 + 95 m … long enough to
-    // take several ticks at 1.4 m/s.
-    let leave = DAY + 690;
-    let at_leave = k.routine_of(member(0), leave).expect("a routine");
-    let (from, arrival) = at_leave.walking.clone().expect("walking");
-    assert_eq!((from.as_str(), at_leave.room.as_str()), ("w1", "w2"));
-    assert!(arrival > leave + 1, "a walk of several ticks");
+    let change = DAY + 690;
+    let len = k.fact_log().len();
     assert_eq!(
-        k.room_at(member(0), arrival - 1),
-        RoomOf::Walking {
-            vessel: VESSEL,
-            from: "w1".into(),
-            to: "w2".into(),
-            arrival_tick: arrival
-        }
+        k.routine_of(member(0), change - 1).expect("a routine").room,
+        "w1"
     );
     assert_eq!(
-        k.room_at(member(0), arrival),
+        k.routine_of(member(0), change).expect("a routine").room,
+        "w2"
+    );
+    assert_eq!(
+        k.room_at(member(0), change),
         RoomOf::InRoom {
             vessel: VESSEL,
             room: "w2".into()
         }
     );
-    // At the zero state, nobody walks.
-    let k = standard(6);
-    assert!((0..6).all(|n| k.routine_of(member(n), 0).unwrap().walking.is_none()));
+    assert_eq!(k.fact_log().len(), len, "no fact");
 }
 
 /// RU-T06: a member an account controls follows no routine and starts in the room of the
@@ -213,16 +203,14 @@ fn ru_t13_each_member_has_its_own_room_of_a_genre() {
     assert_eq!(rooms, expected);
 }
 
-/// RU-T11: in routine, the incoming watchkeeper reaches the bridge at the first tick of its
-/// watch, having left early; the watchkeeper changes at that tick.
+/// RU-T11: in routine, the incoming watchkeeper is on the bridge at the first tick of its
+/// watch; the watchkeeper changes at that tick.
 #[test]
 fn ru_t11_the_relief_arrives_on_time() {
     let k = standard(6);
-    // Member 1 sleeps in `q` before its watch at 240; it leaves early and arrives at 240.
+    // Member 1 sleeps in `q` before its watch at 240 and stands on the bridge at 240.
     let start = DAY + 240;
-    let before = k.routine_of(member(1), start - 1).expect("a routine");
-    assert_eq!(before.activity, KEEP);
-    assert_eq!(before.walking, Some(("q".into(), start)));
+    assert!(!keeps_watch(&k, 1, start - 1));
     assert!(keeps_watch(&k, 1, start));
     assert!(keeps_watch(&k, 0, start - 1));
     assert_eq!(k.watchkeeper(VESSEL, start - 1), Some(member(0)));

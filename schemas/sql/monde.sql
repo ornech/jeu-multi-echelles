@@ -1162,20 +1162,6 @@ create table monde."version_de_modele_de_robot" (
   unique ("versionner", "numero_de_version")
 );
 
-create table monde."vitesse_de_marche" (
-  "rang" bigint not null check ("rang" >= 0),
-  "id" text not null check (length("id") > 0),
-  "vitesse" bigint not null check ("vitesse" >= 0),
-  "statut" text not null check (length("statut") > 0),
-  "source" text not null check (length("source") > 0),
-  "provisoire" text check (length("provisoire") > 0),
-  "remplace_par" text check (length("remplace_par") > 0),
-  primary key ("id"),
-  unique ("rang"),
-  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
-  check ("vitesse" > 0)
-);
-
 create table monde."parametre" (
   "nom" text primary key check (length("nom") > 0),
   "contenu" json not null

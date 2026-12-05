@@ -69,7 +69,6 @@ UNITÉ: id unité, désignation, décimales, statut, source
 VAISSEAU: id vaisseau, identité permanente, nom, pavillon
 VALEUR_SOURCÉE: id valeur sourcée, valeur, unité, statut, source
 VERSION_DE_MODÈLE_DE_ROBOT: id version de modèle de robot, numéro de version
-VITESSE_DE_MARCHE: id vitesse de marche, vitesse, statut, source, provisoire, remplacé par
 ÉQUIPAGE: id équipage
 ÉVÉNEMENT_À_SIGNALER: id événement à signaler, statut, source, provisoire, remplacé par
 
