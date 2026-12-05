@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.watch.relief_late.v1.schema.json",
+  "title": "crew.watch.relief_late",
+  "description": "An outgoing watchkeeper waited for a relief out of its routine, until it arrived or the longest wait of the data ran out; read by the morale rule once coded (specs/noyau/routine-de-l-equipage.md, section 3.5).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "waiting",
+    "late",
+    "waited_ticks"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The vessel."
+    },
+    "waiting": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The outgoing watchkeeper who waited."
+    },
+    "late": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The incoming watchkeeper who was late."
+    },
+    "waited_ticks": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Ticks waited."
+    }
+  }
+}

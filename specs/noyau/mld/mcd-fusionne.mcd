@@ -1,5 +1,6 @@
 % Généré par tools/build_mld.py à partir de specs/noyau/mcd/*.mcd. Ne pas modifier à la main.
 
+ACTIVITÉ_SANS_ORDRE: id activité sans ordre, statut, source, provisoire, remplacé par
 ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
@@ -18,6 +19,7 @@ CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, s
 CONVENTION_DE_RADAR: id convention de radar, genre de consultation, portée, statut, source, provisoire, remplacé par
 CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, statut, source, provisoire, remplacé par
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source
+CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
 CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
 ENTRÉE: id entrée, catégorie, contenu, tick
 GENRE_RÉSERVÉ: id genre réservé, statut, source
@@ -37,6 +39,7 @@ MODÈLE_DE_ROBOT: id modèle de robot, désignation
 MOTIF_COMPTABLE: id motif comptable, désignation, sens
 MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
+MÉTIER_QUI_COMMANDE: id métier qui commande, statut, source, provisoire, remplacé par
 NATURE_DE_DÉTRESSE: id nature de détresse, code, désignation, code de transpondeur, réponse, statut, source
 ORGANISATION: id organisation, 1_nom, type
 PARAMÈTRE_AFFIRMABLE: id paramètre affirmable, nom, nature

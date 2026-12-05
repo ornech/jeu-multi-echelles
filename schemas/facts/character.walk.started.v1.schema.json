@@ -2,12 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/character.walk.started.v1.schema.json",
   "title": "character.walk.started",
-  "description": "A character leaves a room of its vessel for another, which it reaches at arrival_tick (specs/noyau/presence-a-bord.md, section 3.5). Produced by the intention character.room.move.",
+  "description": "A character leaves a room of its vessel for another, which it reaches at arrival_tick (specs/noyau/presence-a-bord.md, section 3.5). Produced by the intention character.room.move, or by the world engine for a crew member under an order or on its way back to its routine (specs/noyau/ordres-a-l-equipage.md, section 3.4 and 3.6).",
   "x-kinds": [
     "world"
   ],
   "x-emitters": [
-    "intent-validator"
+    "intent-validator",
+    "world-engine"
   ],
   "type": "object",
   "additionalProperties": false,

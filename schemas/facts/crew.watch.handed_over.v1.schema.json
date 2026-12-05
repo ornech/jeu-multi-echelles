@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.watch.handed_over.v1.schema.json",
+  "title": "crew.watch.handed_over",
+  "description": "The watch passes to the member ordered to keep it until the end of the watch under way; the one relieved goes to the room of the rest (specs/noyau/ordres-a-l-equipage.md, section 3.4).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "from",
+    "to",
+    "until_tick"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The vessel."
+    },
+    "from": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The watchkeeper relieved."
+    },
+    "to": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The member ordered to keep the watch."
+    },
+    "until_tick": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Tick the watch ends."
+    }
+  }
+}

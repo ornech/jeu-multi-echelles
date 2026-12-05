@@ -25,8 +25,9 @@ fn optional_text(row: &Row, column: &str) -> Result<Option<String>, LoadError> {
     }
 }
 
-/// The routine of the crew, when the data gives its convention; refused if the day plan has
-/// not exactly one watch and one rest, or if its fixed segments exceed a day.
+/// The routine of the crew and the conventions of the orders, when the data gives the routine
+/// convention; refused if the day plan has not exactly one watch and one rest, if its fixed
+/// segments exceed a day, or if the order convention is missing.
 pub(crate) fn definition(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     let Some(convention) = each(&src.catalogue, "convention_de_routine").next() else {
         return Ok(Vec::new());
@@ -76,6 +77,15 @@ pub(crate) fn definition(src: &Sources, reason: &str) -> Result<Vec<FactPayload>
             json!({ "profession": profession, "rooms": rooms })
         })
         .collect();
+    // The orders share the fact of the routine (specs/noyau/ordres-a-l-equipage.md, 3.1).
+    let Some(orders) = each(&src.catalogue, "convention_d_ordre").next() else {
+        return Err(LoadError::new(Cause::RoutineInvalid));
+    };
+    let ids = |table| {
+        each(&src.catalogue, table)
+            .map(|row| row.text("id"))
+            .collect::<Result<Vec<_>, _>>()
+    };
     Ok(vec![typed(
         "crew.routine.defined",
         json!({
@@ -85,6 +95,11 @@ pub(crate) fn definition(src: &Sources, reason: &str) -> Result<Vec<FactPayload>
             "fallback_genre": convention.text("genre_de_repli")?,
             "relief_wait_minutes": convention.number("attente_maximale_de_releve")?,
             "ship_time_offset_minutes": convention.number("decalage_d_heure_de_bord")?,
+            "ordered_work_minutes": orders.number("duree_travail_ordonne")?,
+            "pause_minutes": orders.number("duree_pause")?,
+            "pause_genre": orders.text("genre_de_pause")?,
+            "commanding_professions": ids("metier_qui_commande")?,
+            "no_order_activities": ids("activite_sans_ordre")?,
             "reason": reason,
         }),
     )?])

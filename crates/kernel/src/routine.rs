@@ -39,6 +39,11 @@ struct Definition {
     fallback_genre: String,
     relief_wait: u64,
     ship_time_offset: u64,
+    ordered_work: u64,
+    pause: u64,
+    pause_genre: String,
+    commanding_professions: Vec<String>,
+    no_order_activities: Vec<String>,
 }
 
 /// A stretch of a member's day: an activity in one room, from `start` ticks after the start of
@@ -87,6 +92,11 @@ impl Routine {
                 fallback_genre,
                 relief_wait_minutes,
                 ship_time_offset_minutes,
+                ordered_work_minutes,
+                pause_minutes,
+                pause_genre,
+                commanding_professions,
+                no_order_activities,
                 ..
             } => {
                 self.definition = Some(Definition {
@@ -96,6 +106,11 @@ impl Routine {
                     fallback_genre: fallback_genre.clone(),
                     relief_wait: ticks(*relief_wait_minutes),
                     ship_time_offset: ticks(*ship_time_offset_minutes),
+                    ordered_work: ticks(*ordered_work_minutes),
+                    pause: ticks(*pause_minutes),
+                    pause_genre: pause_genre.clone(),
+                    commanding_professions: commanding_professions.clone(),
+                    no_order_activities: no_order_activities.clone(),
                 });
             }
             FactPayload::CharacterInitialAffiliationAssigned {
@@ -300,5 +315,106 @@ impl Routine {
         let day = ticks(DAY_MINUTES);
         let local = (tick + day - definition.ship_time_offset % day) % day;
         keepers.get((local / watch) as usize).copied()
+    }
+
+    /// The crew of `vessel`, by entity identifier: the crew number is the rank from 1
+    /// (`specs/noyau/ordres-a-l-equipage.md`, section 3.2).
+    pub(crate) fn crew(&self, vessel: EntityId) -> Vec<EntityId> {
+        self.crews
+            .get(&vessel)
+            .map_or_else(Vec::new, |crew| crew.iter().copied().collect())
+    }
+
+    /// The vessel whose crew `character` belongs to.
+    pub(crate) fn vessel_of(&self, character: EntityId) -> Option<EntityId> {
+        self.crews
+            .iter()
+            .find_map(|(vessel, crew)| crew.contains(&character).then_some(*vessel))
+    }
+
+    pub(crate) fn is_controlled(&self, character: EntityId) -> bool {
+        self.controlled.contains(&character)
+    }
+
+    /// Whether `character` may give an order: its profession is one of the data's.
+    pub(crate) fn commands(&self, character: EntityId) -> bool {
+        let (Some(definition), Some(profession)) =
+            (self.definition.as_ref(), self.professions.get(&character))
+        else {
+            return false;
+        };
+        definition.commanding_professions.contains(profession)
+    }
+
+    /// Whether `activity` bars any order.
+    pub(crate) fn bars_orders(&self, activity: &str) -> bool {
+        self.definition
+            .as_ref()
+            .is_some_and(|d| d.no_order_activities.iter().any(|a| a == activity))
+    }
+
+    /// The ticks an ordered work and a pause last.
+    pub(crate) fn order_lengths(&self) -> Option<(u64, u64)> {
+        let d = self.definition.as_ref()?;
+        Some((d.ordered_work, d.pause))
+    }
+
+    /// The longest wait for a late relief, in ticks.
+    pub(crate) fn relief_wait(&self) -> Option<u64> {
+        Some(self.definition.as_ref()?.relief_wait)
+    }
+
+    /// The room of `genre` in `plan`, or of the fallback genre.
+    fn room_or_fallback(&self, plan: &DeckPlan, genre: Option<&str>) -> Option<String> {
+        let definition = self.definition.as_ref()?;
+        genre
+            .and_then(|genre| room_of_genre(plan, genre))
+            .or_else(|| room_of_genre(plan, &definition.fallback_genre))
+    }
+
+    fn segment_genre(&self, part: SegmentPart) -> Option<&str> {
+        let definition = self.definition.as_ref()?;
+        let segment = definition.segments.iter().find(|s| s.part == Some(part))?;
+        segment.genre.as_deref()
+    }
+
+    /// The room of the watch in `plan`.
+    pub(crate) fn watch_room(&self, plan: &DeckPlan) -> Option<String> {
+        self.room_or_fallback(plan, self.segment_genre(SegmentPart::Watch))
+    }
+
+    /// The room of the rest of the day in `plan`, where a relieved watchkeeper goes.
+    pub(crate) fn rest_room(&self, plan: &DeckPlan) -> Option<String> {
+        self.room_or_fallback(plan, self.segment_genre(SegmentPart::Rest))
+    }
+
+    /// The room of a pause in `plan`.
+    pub(crate) fn pause_room(&self, plan: &DeckPlan) -> Option<String> {
+        let genre = self.definition.as_ref()?.pause_genre.as_str();
+        self.room_or_fallback(plan, Some(genre))
+    }
+
+    /// The watch of `vessel` under way at `tick` by the routine: its watchkeeper, its first
+    /// tick and its end.
+    pub(crate) fn watch_at(&self, vessel: EntityId, tick: u64) -> Option<(EntityId, u64, u64)> {
+        let keeper = self.watchkeeper(vessel, tick)?;
+        let definition = self.definition.as_ref()?;
+        let watch = Self::watch_length(definition, self.watchkeepers(vessel).len());
+        let day = ticks(DAY_MINUTES);
+        let local = (tick + day - definition.ship_time_offset % day) % day;
+        let start = tick - local % watch;
+        Some((keeper, start, start + watch))
+    }
+
+    /// The first tick, at or after `from`, of a watch of `member` aboard `vessel`.
+    pub(crate) fn next_watch(&self, vessel: EntityId, member: EntityId, from: u64) -> Option<u64> {
+        let definition = self.definition.as_ref()?;
+        let keepers = self.watchkeepers(vessel);
+        let rank = keepers.iter().position(|c| *c == member)? as u64;
+        let watch = Self::watch_length(definition, keepers.len());
+        let day = ticks(DAY_MINUTES);
+        let offset = (definition.ship_time_offset + rank * watch) % day;
+        let local = (from + day - offset) % day;
+        Some(if local == 0 { from } else { from + day - local })
     }
 }

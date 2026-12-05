@@ -74,7 +74,7 @@ pub enum Cause {
     /// The starting genre of the presence is absent from the plan of a class, or there twice.
     PresenceStartAmbiguous,
     /// The day plan of the routine has not exactly one watch and one rest segment, or its fixed
-    /// segments exceed a day.
+    /// segments exceed a day, or the order convention is missing.
     RoutineInvalid,
     /// A value cannot become the field of its fact.
     FactMalformed,

@@ -2,6 +2,7 @@
 
 - Statut : validée par JF le 2026-12-05 (questions fermées : quatre ordres et leurs durées ; métiers qui commandent, même pièce, ordre qui remplace le précédent, ordre au veilleur permis)
 - Date : 2026-12-05
+- Code : fait le 2026-12-05 (OQ-T01 à OQ-T10 ; `crates/kernel/src/crew_order.rs`, `crates/kernel/tests/crew_order.rs`, `crates/server/tests/presence.rs`)
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE5, proposée) ; `docs/decisions/2026-11-20-delegation-ordres.md` (A11, acceptée : l'exécutant distinct de l'ordonnateur)
 - Suppose : `specs/noyau/routine-de-l-equipage.md`, `specs/noyau/presence-a-bord.md` (trajets et faits de présence)

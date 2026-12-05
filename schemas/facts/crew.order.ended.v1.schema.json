@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.order.ended.v1.schema.json",
+  "title": "crew.order.ended",
+  "description": "The end of an order, which is also its report: done at its term, released by the commander, superseded by another order, or left when the commander leaves the vessel (specs/noyau/ordres-a-l-equipage.md, section 3.5).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator",
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "member",
+    "kind",
+    "reason"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The vessel."
+    },
+    "member": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The crew member."
+    },
+    "kind": {
+      "enum": [
+        "work",
+        "watch",
+        "pause",
+        "follow"
+      ],
+      "description": "Kind of the order."
+    },
+    "reason": {
+      "enum": [
+        "done",
+        "released",
+        "superseded",
+        "left"
+      ],
+      "description": "Why the order ended."
+    }
+  }
+}

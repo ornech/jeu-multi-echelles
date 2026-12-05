@@ -669,6 +669,18 @@ msgstr "convention de vol définie"
 msgid "fact.crew.routine.defined"
 msgstr "routine de l'équipage définie"
 
+msgid "fact.crew.order.accepted"
+msgstr "ordre accepté par un équipier"
+
+msgid "fact.crew.order.ended"
+msgstr "fin d'un ordre"
+
+msgid "fact.crew.watch.handed_over"
+msgstr "veille transmise"
+
+msgid "fact.crew.watch.relief_late"
+msgstr "relève de veille en retard"
+
 msgid "fact.presence.convention.defined"
 msgstr "convention de présence définie"
 

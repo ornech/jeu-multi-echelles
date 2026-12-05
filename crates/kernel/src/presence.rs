@@ -11,6 +11,7 @@ use core::cmp::Reverse;
 use serde::Serialize;
 
 use crate::catalog::Catalog;
+use crate::crew_order::{Due, Orders};
 use crate::fact::{DeckPiece, DeckPlan, EntityId, Fact, FactPayload};
 use crate::market::as_pairs;
 use crate::routine::{Routine, RoutineAt};
@@ -63,9 +64,9 @@ struct Convention {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct Walk {
+pub(crate) struct Walk {
     vessel: EntityId,
-    to: String,
+    pub(crate) to: String,
     arrival_tick: u64,
     /// The fact that started it, cause of the arrival.
     cause: String,
@@ -79,11 +80,14 @@ pub(crate) struct Presence {
     #[serde(serialize_with = "as_pairs")]
     rooms: BTreeMap<EntityId, (EntityId, String)>,
     #[serde(serialize_with = "as_pairs")]
-    walks: BTreeMap<EntityId, Walk>,
+    pub(crate) walks: BTreeMap<EntityId, Walk>,
     /// The routine of the crew members no account controls
     /// (`specs/noyau/routine-de-l-equipage.md`).
     #[serde(skip_serializing_if = "Routine::is_unused")]
-    routine: Routine,
+    pub(crate) routine: Routine,
+    /// The orders under way (`specs/noyau/ordres-a-l-equipage.md`).
+    #[serde(skip_serializing_if = "Orders::is_empty")]
+    pub(crate) orders: Orders,
     /// Index of the crews: the vessel of each crew member, given by the entities.
     #[serde(skip)]
     crew_vessel: BTreeMap<EntityId, EntityId>,
@@ -153,9 +157,20 @@ impl Presence {
             && self.rooms.is_empty()
             && self.walks.is_empty()
             && self.routine.is_unused()
+            && self.orders.is_empty()
     }
 
-    pub(crate) fn follow(&mut self, fact: &Fact) {
+    pub(crate) fn follow<'a>(
+        &mut self,
+        fact: &Fact,
+        catalog: &Catalog,
+        class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
+    ) {
+        self.follow_rooms(fact);
+        self.follow_orders(fact, catalog, class_of);
+    }
+
+    fn follow_rooms(&mut self, fact: &Fact) {
         self.routine.follow(fact);
         match fact.payload() {
             FactPayload::PresenceConventionDefined {
@@ -208,7 +223,7 @@ impl Presence {
         }
     }
 
-    fn plan_of<'a>(catalog: &'a Catalog, class: Option<&str>) -> Option<&'a DeckPlan> {
+    pub(crate) fn plan_of<'a>(catalog: &'a Catalog, class: Option<&str>) -> Option<&'a DeckPlan> {
         catalog.vessel_class(class?).map(|c| &c.plan)
     }
 
@@ -227,7 +242,7 @@ impl Presence {
         character: EntityId,
         tick: u64,
         catalog: &Catalog,
-        class_of: impl Fn(EntityId) -> Option<&'a str>,
+        class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> RoomOf {
         if let Some(walk) = self.walks.get(&character) {
             return RoomOf::Walking {
@@ -236,8 +251,27 @@ impl Presence {
                 arrival_tick: walk.arrival_tick,
             };
         }
-        if let Some(at) = self.routine_of(character, tick, catalog, &class_of) {
+        // Out of its routine: where its order or its return brought it.
+        if let Some(held) = self.held_at(character, tick, catalog, class_of) {
+            return RoomOf::InRoom {
+                vessel: held.vessel,
+                room: held.room.clone(),
+            };
+        }
+        if let Some(at) = self.routine_of(character, tick, catalog, class_of) {
             let vessel = self.crew_vessel[&character];
+            // An outgoing watchkeeper waiting for a late relief stays on the bridge.
+            if self
+                .waiting(vessel, tick, catalog, class_of)
+                .is_some_and(|(waiting, _)| waiting == character)
+                && let Some(bridge) = Self::plan_of(catalog, class_of(vessel))
+                    .and_then(|plan| self.routine.watch_room(plan))
+            {
+                return RoomOf::InRoom {
+                    vessel,
+                    room: bridge,
+                };
+            }
             return match at.walking {
                 Some((_, arrival_tick)) => RoomOf::Walking {
                     vessel,
@@ -272,18 +306,12 @@ impl Presence {
         character: EntityId,
         tick: u64,
         catalog: &Catalog,
-        class_of: impl Fn(EntityId) -> Option<&'a str>,
+        class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
     ) -> Option<RoutineAt> {
         let vessel = *self.crew_vessel.get(&character)?;
         let speed = self.convention.as_ref()?.walking_speed;
         let plan = Self::plan_of(catalog, class_of(vessel))?;
         self.routine.at(character, vessel, plan, speed, tick)
-    }
-
-    /// The watchkeeper of `vessel` at `tick` by the routine
-    /// (`specs/noyau/routine-de-l-equipage.md`, section 3.3).
-    pub(crate) fn watchkeeper(&self, vessel: EntityId, tick: u64) -> Option<EntityId> {
-        self.routine.watchkeeper(vessel, tick)
     }
 
     /// The fact a move of `character` to `room` at `tick` produces, or its refusal
@@ -336,8 +364,23 @@ impl Presence {
         })
     }
 
+    /// What is owed aboard at or before `tick`: an arrival, then what the orders owe, by tick.
+    pub(crate) fn next_due<'a>(
+        &self,
+        tick: u64,
+        catalog: &Catalog,
+        class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
+    ) -> Option<Due> {
+        let arrival = self.next_arrival(tick);
+        let order = self.order_due(tick, catalog, class_of);
+        match (arrival, order) {
+            (Some(a), Some(o)) => Some(if a.0 <= o.0 { a } else { o }),
+            (a, o) => a.or(o),
+        }
+    }
+
     /// The next arrival due at or before `tick`: its tick, its cause and its fact.
-    pub(crate) fn next_due(&self, tick: u64) -> Option<(u64, String, FactPayload)> {
+    fn next_arrival(&self, tick: u64) -> Option<Due> {
         let &(at, character) = self.due.first().filter(|(at, _)| *at <= tick)?;
         let walk = self.walks.get(&character)?;
         Some((

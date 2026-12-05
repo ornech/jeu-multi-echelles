@@ -1,9 +1,11 @@
-% Vue 21 : routine de l'équipage (journée type, lieu de travail selon le métier, convention de routine).
+% Vue 21 : routine de l'équipage et ordres (journée type, lieu de travail selon le métier, convention de routine, convention d'ordre, métiers qui commandent, activités sans ordre).
 % Statut : structure tirée de specs/noyau/routine-de-l-equipage.md (section 3.1), validée par JF le 2026-12-05. Syntaxe Mocodo 4.3.3.
 % Chaque association figure dans une seule vue ; une entité reprise d'une autre vue n'y porte que son identifiant.
-% Composant : specs/noyau/routine-de-l-equipage.md.
+% Composants : specs/noyau/routine-de-l-equipage.md ; specs/noyau/ordres-a-l-equipage.md (section 3.1).
 % Contraintes et notes :
-%  - une seule convention de routine pour un monde ;
+%  - une seule convention de routine et une seule convention d'ordre pour un monde ;
+%  - un métier qui commande et une activité sans ordre sont désignés par leur identifiant ;
+%  - durées de l'ordre en minutes, entiers strictement positifs ;
 %  - la journée type a exactement un segment de veille (part « veille ») et un segment « reste » ; un autre segment porte sa durée en minutes ;
 %  - un segment sans genre se tient au lieu de travail du métier ;
 %  - un métier peut avoir plusieurs pièces, partagées dans l'ordre du rang ; une pièce est un identifiant du plan des classes ;
@@ -13,3 +15,6 @@
 JOURNÉE_TYPE: id journée type, ordre, activité, durée, part, genre, statut, source, provisoire, remplacé par
 LIEU_DE_TRAVAIL: id lieu de travail, métier, pièce, rang, statut, source, provisoire, remplacé par
 CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, statut, source, provisoire, remplacé par
+CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
+MÉTIER_QUI_COMMANDE: id métier qui commande, statut, source, provisoire, remplacé par
+ACTIVITÉ_SANS_ORDRE: id activité sans ordre, statut, source, provisoire, remplacé par

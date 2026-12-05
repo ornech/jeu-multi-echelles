@@ -187,7 +187,9 @@ impl LiveState {
             },
         };
         self.rescue.follow(fact, &around);
-        self.presence.follow(fact);
+        let cargo = &self.cargo;
+        self.presence
+            .follow(fact, &self.catalog, |vessel| cargo.class_of(vessel));
         self.radar.follow(fact);
         self.unsettled
             .extend(self.population.stations_changed_by(fact.payload()));

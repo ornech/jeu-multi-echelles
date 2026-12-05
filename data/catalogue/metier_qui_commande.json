@@ -1,0 +1,9 @@
+[
+  {
+    "id": "commandant",
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "command_by_profession",
+    "remplace_par": "autorité selon les statuts de l'organisation"
+  }
+]

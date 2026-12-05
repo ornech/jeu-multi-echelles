@@ -9,12 +9,15 @@ use crate::cargo::{Cargo, CargoContainer, CargoError};
 use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::credit::{Credit, CreditError, Debt};
+use crate::crew_order::CrewState;
 use crate::distress::{DistressCall, DistressError};
 use crate::entry::{self, EntryError};
-use crate::fact::{EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer};
+use crate::fact::{
+    CrewOrderEnd, CrewOrderKind, EntityId, EntryContent, Fact, FactPayload, MessageParams, Producer,
+};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::flight::{self, Flight, FlightError, FlightProgress, VesselState};
-use crate::intent::{self, DepartureRefusal, Intent, IntentBody, IntentRejection};
+use crate::intent::{self, CrewCommand, DepartureRefusal, Intent, IntentBody, IntentRejection};
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
 use crate::ledger::LedgerRegistry;
@@ -850,6 +853,33 @@ impl Kernel {
                 FactPayload::CharacterWalkStarted { character, to, .. }
                     if *character == intent.character && to == room
             ),
+            // The member is named by its number: the order and its giver say it all.
+            IntentBody::CrewOrder { command, .. } => match (command, fact.payload()) {
+                (
+                    CrewCommand::Release,
+                    FactPayload::CrewOrderEnded {
+                        reason: CrewOrderEnd::Released,
+                        ..
+                    },
+                ) => true,
+                (
+                    _,
+                    FactPayload::CrewOrderAccepted {
+                        kind, ordered_by, ..
+                    },
+                ) => {
+                    *ordered_by == intent.character
+                        && Some(*kind)
+                            == match command {
+                                CrewCommand::Work { .. } => Some(CrewOrderKind::Work),
+                                CrewCommand::Watch => Some(CrewOrderKind::Watch),
+                                CrewCommand::Pause => Some(CrewOrderKind::Pause),
+                                CrewCommand::Follow => Some(CrewOrderKind::Follow),
+                                CrewCommand::Release => None,
+                            }
+                }
+                _ => false,
+            },
             IntentBody::DepartureOrder {
                 destination,
                 acceleration_mm_s2,
@@ -887,6 +917,9 @@ impl Kernel {
                 claim,
             } => (logbook, category, claim),
             IntentBody::RoomMove { room } => return self.move_to(tick, intent, room),
+            IntentBody::CrewOrder { member, command } => {
+                return self.order_crew(tick, intent, *member, command);
+            }
             IntentBody::DepartureOrder {
                 destination,
                 acceleration_mm_s2,
@@ -946,6 +979,54 @@ impl Kernel {
                 payload,
             )
             .map_err(IntentRejection::Log)
+    }
+
+    /// An order of the commander to a crew member (`specs/noyau/ordres-a-l-equipage.md`,
+    /// section 3.3): what it supersedes, its own fact, produced by the intention, then what
+    /// follows from it, caused by that fact.
+    fn order_crew(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        member: u64,
+        command: &CrewCommand,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let state = self.log.state();
+        let facts = state.presence.order(
+            intent.character,
+            member,
+            command,
+            tick,
+            &state.catalog,
+            |vessel| state.cargo.class_of(vessel),
+        )?;
+        let log = |e| IntentRejection::Log(e);
+        for payload in facts.before {
+            self.log
+                .append_caused_by(tick, Some(intent.character), None, payload)
+                .map_err(log)?;
+        }
+        debug_assert!(facts.main.is_emitted_by_intent_validator());
+        let main = self
+            .log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                facts.main,
+            )
+            .map_err(log)?;
+        let key = (main.tick(), main.sequence());
+        let main = main.id().to_string();
+        for payload in facts.after {
+            self.log
+                .append_caused_by(tick, None, Some(main.clone()), payload)
+                .map_err(log)?;
+        }
+        Ok(self.log.indexed(key))
     }
 
     /// A departure order from the pilot console (specs/noyau/ordre-de-depart.md, section 3.2):
@@ -1070,9 +1151,27 @@ impl Kernel {
     }
 
     /// The watchkeeper of a vessel at `tick` (`specs/noyau/routine-de-l-equipage.md`,
-    /// section 3.3), if any.
+    /// section 3.3), if any: the routine's, unless an order handed the watch over or an
+    /// outgoing watchkeeper waits for a late relief (`specs/noyau/ordres-a-l-equipage.md`,
+    /// section 3.7).
     pub fn watchkeeper(&self, vessel: EntityId, tick: u64) -> Option<EntityId> {
-        self.log.state().presence.watchkeeper(vessel, tick)
+        let state = self.log.state();
+        state
+            .presence
+            .effective_watchkeeper(vessel, tick, &state.catalog, |vessel| {
+                state.cargo.class_of(vessel)
+            })
+    }
+
+    /// What a crew member follows now: its routine, an order, or its way back
+    /// (`specs/noyau/ordres-a-l-equipage.md`, section 3.7).
+    pub fn crew_state(&self, character: EntityId) -> CrewState {
+        let state = self.log.state();
+        state
+            .presence
+            .crew_state(character, self.now(), &state.catalog, |vessel| {
+                state.cargo.class_of(vessel)
+            })
     }
 
     /// The tick of the world now: the last one it was advanced to, or of its last fact.
@@ -1398,7 +1497,7 @@ impl Kernel {
     /// what the supply services owe follows both. The call of a vessel that runs dry comes
     /// right after its exhaustion.
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
-        if self.log.state().presence.next_due(tick).is_none()
+        if self.aboard_due(tick).is_none()
             && self.market().next_due(tick, self.population()).is_none()
             && self.log.state().flight_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
@@ -1409,7 +1508,7 @@ impl Kernel {
         let registry = self.catalog().ledger_registry();
         loop {
             // An arrival aboard is written once nothing is owed before it.
-            if let Some((at, cause, arrived)) = self.log.state().presence.next_due(tick)
+            if let Some((at, cause, arrived)) = self.aboard_due(tick)
                 && self.first_other_due(tick).is_none_or(|other| at <= other)
             {
                 self.log.append_caused_by(at, None, Some(cause), arrived)?;
@@ -1492,6 +1591,14 @@ impl Kernel {
     }
 
     /// The earliest tick at which a component other than the presence owes a fact.
+    /// What is owed aboard at or before `tick`: arrivals, and what the orders owe.
+    fn aboard_due(&self, tick: u64) -> Option<(u64, String, FactPayload)> {
+        let state = self.log.state();
+        state
+            .presence
+            .next_due(tick, &state.catalog, |vessel| state.cargo.class_of(vessel))
+    }
+
     fn first_other_due(&self, tick: u64) -> Option<u64> {
         let state = self.log.state();
         [
@@ -1632,6 +1739,10 @@ impl Kernel {
             | FactPayload::CrewRoutineDefined { .. }
             | FactPayload::CharacterWalkStarted { .. }
             | FactPayload::CharacterRoomReached { .. }
+            | FactPayload::CrewOrderAccepted { .. }
+            | FactPayload::CrewWatchHandedOver { .. }
+            | FactPayload::CrewOrderEnded { .. }
+            | FactPayload::CrewWatchReliefLate { .. }
             | FactPayload::VesselModuleDefined { .. }
             | FactPayload::VesselSystemDefined { .. }
             | FactPayload::VesselClassDefined { .. }

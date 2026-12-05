@@ -1,4 +1,5 @@
-//! Presence aboard on the starting world (`specs/noyau/presence-a-bord.md`): PA-T01 and PA-T09.
+//! Presence aboard on the starting world (`specs/noyau/presence-a-bord.md`): PA-T01 and PA-T09;
+//! the orders of `specs/noyau/ordres-a-l-equipage.md`: OQ-T10.
 //! No room, genre nor class is named: all are read from the loaded data.
 
 mod common;
@@ -124,4 +125,93 @@ fn pa_t09_the_server_hands_a_move_to_the_kernel() {
         kernel.room_of(character),
         RoomOf::Walking { to, .. } if to == next
     ));
+}
+
+fn order(request: u64, id: &str, payload: serde_json::Value) -> Signed {
+    Signed::IntentSubmit(SubmitBody {
+        request,
+        intent_id: id.to_owned(),
+        intent: IntentBody {
+            kind: "crew.order.give".into(),
+            type_version: 1,
+            payload,
+        },
+    })
+}
+
+/// OQ-T10 (`specs/noyau/ordres-a-l-equipage.md`, 3.7): the server hands `crew.order.give` v1 to
+/// the kernel for the character of the session, refuses a malformed payload and gives the code
+/// of a refusal of the kernel. The code expected is read from the data: whether the profession
+/// of the session's character commands.
+#[test]
+fn oq_t10_the_server_hands_an_order_to_the_kernel() {
+    let crews = crews();
+    let (character, _) = crews.players[0];
+    let kernel = &world().kernel;
+    let profession = kernel.fact_log().iter().find_map(|f| match f.payload() {
+        FactPayload::CharacterInitialAffiliationAssigned {
+            character: c,
+            profession,
+            ..
+        } if *c == character => Some(profession.clone()),
+        _ => None,
+    });
+    let commands = kernel.fact_log().iter().any(|f| match f.payload() {
+        FactPayload::CrewRoutineDefined {
+            commanding_professions,
+            ..
+        } => profession
+            .as_ref()
+            .is_some_and(|p| commanding_professions.contains(p)),
+        _ => false,
+    });
+    let expected = if commands {
+        "crew.unknown_member"
+    } else {
+        "crew.not_in_command"
+    };
+    let probe = Probe {
+        kernel: Arc::new(Mutex::new(kernel.clone())),
+        calls: Arc::default(),
+        control: Arc::new(Mutex::new(Some(HashMap::from([(
+            ACCOUNT.to_string(),
+            character.0,
+        )])))),
+        pause: Duration::ZERO,
+    };
+    let rig = world_rig_timed(probe.clone(), world().time);
+    rig.clock.advance(period_ms(world().time));
+    let mut client = open(&rig.server, 1);
+    for (request, payload) in [
+        (1, serde_json::json!({"member": 1, "kind": "work"})),
+        (
+            2,
+            serde_json::json!({"member": 1, "kind": "pause", "room": "x"}),
+        ),
+        (3, serde_json::json!({"member": 0, "kind": "pause"})),
+        (4, serde_json::json!({"member": 1, "kind": "rest"})),
+    ] {
+        let malformed = send(
+            &mut client,
+            &order(request, &format!("o-{request}"), payload),
+        );
+        assert_eq!(
+            malformed.send,
+            Some(ServerMessage::Refusal {
+                request: Some(request),
+                reason: reason::MALFORMED.to_owned(),
+            }),
+            "{request}"
+        );
+    }
+    // No crew has a thousand members.
+    let refused = send(
+        &mut client,
+        &order(
+            5,
+            "o-5",
+            serde_json::json!({"member": 1000, "kind": "pause"}),
+        ),
+    );
+    assert_eq!(refused.send, result(Outcome::Rejected, 5, Some(expected)));
 }

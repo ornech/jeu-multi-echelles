@@ -1,4 +1,9 @@
 this relation name	attribute	optionality	unicities	nature	is primary	adjacent source	outer source	association name	datatype	leg note
+ACTIVITÉ_SANS_ORDRE	id activité sans ordre	!		primary_key	True					
+ACTIVITÉ_SANS_ORDRE	statut			normal_attribute	False					
+ACTIVITÉ_SANS_ORDRE	source			normal_attribute	False					
+ACTIVITÉ_SANS_ORDRE	provisoire			normal_attribute	False					
+ACTIVITÉ_SANS_ORDRE	remplacé par			normal_attribute	False					
 ALARME	id alarme	!		primary_key	True					
 ALARME	niveau			normal_attribute	False					
 ALARME	tick			normal_attribute	False					
@@ -123,6 +128,14 @@ CONVENTION_DE_VOL	capacité du réservoir			normal_attribute	False
 CONVENTION_DE_VOL	capacité de caisson			normal_attribute	False					
 CONVENTION_DE_VOL	statut			normal_attribute	False					
 CONVENTION_DE_VOL	source			normal_attribute	False					
+CONVENTION_D_ORDRE	id convention d'ordre	!		primary_key	True					
+CONVENTION_D_ORDRE	durée travail ordonné			normal_attribute	False					
+CONVENTION_D_ORDRE	durée pause			normal_attribute	False					
+CONVENTION_D_ORDRE	genre de pause			normal_attribute	False					
+CONVENTION_D_ORDRE	statut			normal_attribute	False					
+CONVENTION_D_ORDRE	source			normal_attribute	False					
+CONVENTION_D_ORDRE	provisoire			normal_attribute	False					
+CONVENTION_D_ORDRE	remplacé par			normal_attribute	False					
 CORPS	id corps	!		primary_key	True					
 CORPS	désignation			normal_attribute	False					
 CORPS	rayon moyen			normal_attribute	False					
@@ -260,6 +273,11 @@ LIMITE_DE_VOL	statut			normal_attribute	False
 LIMITE_DE_VOL	source			normal_attribute	False					
 MÉMOIRE	id mémoire	!		primary_key	True					
 MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
+MÉTIER_QUI_COMMANDE	id métier qui commande	!		primary_key	True					
+MÉTIER_QUI_COMMANDE	statut			normal_attribute	False					
+MÉTIER_QUI_COMMANDE	source			normal_attribute	False					
+MÉTIER_QUI_COMMANDE	provisoire			normal_attribute	False					
+MÉTIER_QUI_COMMANDE	remplacé par			normal_attribute	False					
 MODÈLE_DE_FOREUSE	id modèle de foreuse	!		primary_key	True					
 MODÈLE_DE_FOREUSE	désignation			normal_attribute	False					
 MODÈLE_DE_FOREUSE	id valeur sourcée	!		foreign_key	False	VALEUR_SOURCÉE	VALEUR_SOURCÉE	CONSOMMER_PIÈCES		

@@ -43,6 +43,33 @@ struct MovePayload {
     room: String,
 }
 
+/// Payload of `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2). No
+/// `character` field: the commander is the session's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CrewOrderPayload {
+    member: u64,
+    kind: String,
+    room: Option<String>,
+}
+
+impl CrewOrderPayload {
+    fn command(self) -> Option<kernel::CrewCommand> {
+        use kernel::CrewCommand;
+        if self.member == 0 {
+            return None;
+        }
+        match (self.kind.as_str(), self.room) {
+            ("work", Some(room)) if !room.is_empty() => Some(CrewCommand::Work { room }),
+            ("watch", None) => Some(CrewCommand::Watch),
+            ("pause", None) => Some(CrewCommand::Pause),
+            ("follow", None) => Some(CrewCommand::Follow),
+            ("release", None) => Some(CrewCommand::Release),
+            _ => None,
+        }
+    }
+}
+
 /// Payload of `vessel.departure.order` v1 (`specs/noyau/ordre-de-depart.md`, section 3.1). No
 /// `character` field: the one who orders is the session's.
 #[derive(Deserialize)]
@@ -246,6 +273,18 @@ fn submit(
             match serde_json::from_value::<MovePayload>(body.intent.payload.clone()) {
                 Ok(MovePayload { room }) if !room.is_empty() => {
                     kernel::IntentBody::RoomMove { room }
+                }
+                _ => return malformed(),
+            }
+        }
+        "crew.order.give" => {
+            match serde_json::from_value::<CrewOrderPayload>(body.intent.payload.clone()) {
+                Ok(payload) => {
+                    let member = payload.member;
+                    match payload.command() {
+                        Some(command) => kernel::IntentBody::CrewOrder { member, command },
+                        None => return malformed(),
+                    }
                 }
                 _ => return malformed(),
             }

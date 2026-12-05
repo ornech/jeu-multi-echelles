@@ -37,12 +37,51 @@ pub enum IntentBody {
     },
     /// `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.3).
     RoomMove { room: String },
+    /// `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2): `member` is
+    /// the crew number, rank from 1 in the crew by entity identifier.
+    CrewOrder { member: u64, command: CrewCommand },
     /// `vessel.departure.order` v1 (`specs/noyau/ordre-de-depart.md`, section 3.1).
     DepartureOrder {
         /// Name of a station with a dock.
         destination: String,
         acceleration_mm_s2: i64,
     },
+}
+
+/// What the commander orders a crew member (`specs/noyau/ordres-a-l-equipage.md`, 3.2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CrewCommand {
+    Work { room: String },
+    Watch,
+    Pause,
+    Follow,
+    Release,
+}
+
+/// Why an order to a crew member was refused (`specs/noyau/ordres-a-l-equipage.md`, 3.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CrewRefusal {
+    NotInCommand,
+    UnknownMember,
+    OutOfEarshot,
+    Asleep,
+    NoWatch,
+    AlreadyOnWatch,
+    NotFollowing,
+}
+
+impl CrewRefusal {
+    pub fn reason(self) -> &'static str {
+        match self {
+            CrewRefusal::NotInCommand => "crew.not_in_command",
+            CrewRefusal::UnknownMember => "crew.unknown_member",
+            CrewRefusal::OutOfEarshot => "crew.out_of_earshot",
+            CrewRefusal::Asleep => "crew.asleep",
+            CrewRefusal::NoWatch => "crew.no_watch",
+            CrewRefusal::AlreadyOnWatch => "crew.already_on_watch",
+            CrewRefusal::NotFollowing => "crew.not_following",
+        }
+    }
 }
 
 /// Why a departure order was refused (`specs/noyau/ordre-de-depart.md`, section 3.2).
@@ -85,6 +124,8 @@ pub enum IntentRejection {
     Move(MoveRefusal),
     /// A departure order was refused (`specs/noyau/ordre-de-depart.md`, section 3.2).
     Departure(DepartureRefusal),
+    /// An order to a crew member was refused (`specs/noyau/ordres-a-l-equipage.md`, 3.3).
+    Crew(CrewRefusal),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -101,6 +142,7 @@ impl IntentRejection {
             IntentRejection::ClaimMalformed => "logbook.claim_malformed",
             IntentRejection::Move(refusal) => refusal.reason(),
             IntentRejection::Departure(refusal) => refusal.reason(),
+            IntentRejection::Crew(refusal) => refusal.reason(),
             IntentRejection::Log(_) => "log.write_refused",
         }
     }

@@ -42,7 +42,8 @@ CATALOGUE_TABLES = {
     "LIMITE_DE_VOL", "CONVENTION_DE_VOL", "CONVENTION_DE_CRÉDIT", "CONVENTION_DE_CARGAISON",
     "CONVENTION_DE_POPULATION", "NATURE_DE_DÉTRESSE", "PIÈCE_DE_PONT", "PERCER",
     "CONVENTION_DE_PRÉSENCE", "VITESSE_DE_MARCHE", "GENRE_RÉSERVÉ", "CONVENTION_DE_RADAR",
-    "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE",
+    "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE", "CONVENTION_D_ORDRE",
+    "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
@@ -85,6 +86,8 @@ INTEGER_ATTRIBUTES = {
     ("CONVENTION_DE_ROUTINE", "plafond de veille"),
     ("CONVENTION_DE_ROUTINE", "attente maximale de relève"),
     ("CONVENTION_DE_ROUTINE", "décalage d'heure de bord"),
+    ("CONVENTION_D_ORDRE", "durée travail ordonné"),
+    ("CONVENTION_D_ORDRE", "durée pause"),
     ("NATURE_DE_DÉTRESSE", "code"),
     ("NATURE_DE_DÉTRESSE", "code de transpondeur"),
     ("REMPLIR_AU_DÉPART", "quantité"),
@@ -335,6 +338,12 @@ CONSTRAINTS = {
         *required("plafond_de_veille", "genre_de_repli", "attente_maximale_de_releve", "decalage_d_heure_de_bord"),
         SOURCED, bound("greater_than", "plafond_de_veille", 0),
     ],
+    "convention_d_ordre": [
+        *required("duree_travail_ordonne", "duree_pause", "genre_de_pause"), SOURCED,
+        bound("greater_than", "duree_travail_ordonne", 0), bound("greater_than", "duree_pause", 0),
+    ],
+    "metier_qui_commande": [SOURCED],
+    "activite_sans_ordre": [SOURCED],
     "convention_de_radar": [
         *required("genre_de_consultation", "portee"), SOURCED, bound("greater_than", "portee", 0),
     ],

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "convention_d_ordre",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "duree_travail_ordonne": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duree_pause": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "genre_de_pause": {
+      "type": "string",
+      "minLength": 1
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "duree_travail_ordonne"
+    },
+    {
+      "kind": "required",
+      "column": "duree_pause"
+    },
+    {
+      "kind": "required",
+      "column": "genre_de_pause"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_travail_ordonne",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_pause",
+      "value": 0
+    }
+  ]
+}

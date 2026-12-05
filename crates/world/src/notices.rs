@@ -195,6 +195,18 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["metier", "piece", "rang", "statut", "source"],
     ),
     (
+        "convention_d_ordre",
+        &[
+            "duree_travail_ordonne",
+            "duree_pause",
+            "genre_de_pause",
+            "statut",
+            "source",
+        ],
+    ),
+    ("metier_qui_commande", &["statut", "source"]),
+    ("activite_sans_ordre", &["statut", "source"]),
+    (
         "convention_de_routine",
         &[
             "plafond_de_veille",

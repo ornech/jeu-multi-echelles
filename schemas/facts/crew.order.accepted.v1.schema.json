@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.order.accepted.v1.schema.json",
+  "title": "crew.order.accepted",
+  "description": "A crew member takes an order of the commander of its vessel; its end is known at once for a watch, at the arrival for a work or a pause (specs/noyau/ordres-a-l-equipage.md, section 3.5). Produced by the intention crew.order.give.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "member",
+    "ordered_by",
+    "kind"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The vessel."
+    },
+    "member": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The crew member ordered."
+    },
+    "ordered_by": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The commander."
+    },
+    "kind": {
+      "enum": [
+        "work",
+        "watch",
+        "pause",
+        "follow"
+      ],
+      "description": "Kind of the order."
+    },
+    "room": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Room of the order, for a work, a pause or a watch."
+    },
+    "until_tick": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Tick the order ends, when known at once."
+    }
+  }
+}

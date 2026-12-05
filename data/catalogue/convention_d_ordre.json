@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ordres",
+    "duree_travail_ordonne": 120,
+    "duree_pause": 30,
+    "genre_de_pause": "mess",
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_order_lengths",
+    "remplace_par": "durée fixée par l'ordonnateur et fatigue de l'équipier"
+  }
+]

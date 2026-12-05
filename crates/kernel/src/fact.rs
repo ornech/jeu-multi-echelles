@@ -114,6 +114,27 @@ pub struct Workplace {
     pub rooms: Vec<String>,
 }
 
+/// The kind of an order of the commander to a crew member
+/// (specs/noyau/ordres-a-l-equipage.md, section 3.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CrewOrderKind {
+    Work,
+    Watch,
+    Pause,
+    Follow,
+}
+
+/// Why an order ended (specs/noyau/ordres-a-l-equipage.md, section 3.5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CrewOrderEnd {
+    Done,
+    Released,
+    Superseded,
+    Left,
+}
+
 /// A component of a system, as carried by `vessel.registration.completed`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ComponentSpec {
@@ -355,6 +376,10 @@ pub(crate) const OWN_SHAPE_TYPES: &[&str] = &[
     "presence.convention.defined",
     "radar.convention.defined",
     "crew.routine.defined",
+    "crew.order.accepted",
+    "crew.watch.handed_over",
+    "crew.order.ended",
+    "crew.watch.relief_late",
     "character.walk.started",
     "character.room.reached",
     "region.checkpointed",
@@ -909,6 +934,11 @@ pub enum FactPayload {
         fallback_genre: String,
         relief_wait_minutes: u64,
         ship_time_offset_minutes: u64,
+        ordered_work_minutes: u64,
+        pause_minutes: u64,
+        pause_genre: String,
+        commanding_professions: Vec<String>,
+        no_order_activities: Vec<String>,
         reason: String,
     },
     /// `radar.convention.defined` v1: the room genre the onboard radar is seen from and its
@@ -918,6 +948,40 @@ pub enum FactPayload {
         /// Metres.
         range_m: u64,
         reason: String,
+    },
+    /// `crew.order.accepted` v1: a crew member takes an order of the commander
+    /// (specs/noyau/ordres-a-l-equipage.md, section 3.5).
+    CrewOrderAccepted {
+        vessel: EntityId,
+        member: EntityId,
+        ordered_by: EntityId,
+        kind: CrewOrderKind,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until_tick: Option<u64>,
+    },
+    /// `crew.watch.handed_over` v1: the watch passes to the member ordered to keep it.
+    CrewWatchHandedOver {
+        vessel: EntityId,
+        from: EntityId,
+        to: EntityId,
+        until_tick: u64,
+    },
+    /// `crew.order.ended` v1: the end of an order, which is also its report.
+    CrewOrderEnded {
+        vessel: EntityId,
+        member: EntityId,
+        kind: CrewOrderKind,
+        reason: CrewOrderEnd,
+    },
+    /// `crew.watch.relief_late` v1: an outgoing watchkeeper waited for a late relief
+    /// (specs/noyau/routine-de-l-equipage.md, section 3.5).
+    CrewWatchReliefLate {
+        vessel: EntityId,
+        waiting: EntityId,
+        late: EntityId,
+        waited_ticks: u64,
     },
     /// `character.walk.started` v1: a character leaves a room of its vessel for another, and
     /// reaches it at `arrival_tick`.
@@ -1364,6 +1428,11 @@ enum FactPayloadByType {
         fallback_genre: String,
         relief_wait_minutes: u64,
         ship_time_offset_minutes: u64,
+        ordered_work_minutes: u64,
+        pause_minutes: u64,
+        pause_genre: String,
+        commanding_professions: Vec<String>,
+        no_order_activities: Vec<String>,
         reason: String,
     },
     #[serde(rename = "radar.convention.defined")]
@@ -1371,6 +1440,38 @@ enum FactPayloadByType {
         viewing_genre: String,
         range_m: u64,
         reason: String,
+    },
+    #[serde(rename = "crew.order.accepted")]
+    CrewOrderAccepted {
+        vessel: EntityId,
+        member: EntityId,
+        ordered_by: EntityId,
+        kind: CrewOrderKind,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        room: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until_tick: Option<u64>,
+    },
+    #[serde(rename = "crew.watch.handed_over")]
+    CrewWatchHandedOver {
+        vessel: EntityId,
+        from: EntityId,
+        to: EntityId,
+        until_tick: u64,
+    },
+    #[serde(rename = "crew.order.ended")]
+    CrewOrderEnded {
+        vessel: EntityId,
+        member: EntityId,
+        kind: CrewOrderKind,
+        reason: CrewOrderEnd,
+    },
+    #[serde(rename = "crew.watch.relief_late")]
+    CrewWatchReliefLate {
+        vessel: EntityId,
+        waiting: EntityId,
+        late: EntityId,
+        waited_ticks: u64,
     },
     #[serde(rename = "character.walk.started")]
     CharacterWalkStarted {
@@ -1579,6 +1680,10 @@ impl FactPayload {
             FactPayload::PresenceConventionDefined { .. } => "presence.convention.defined",
             FactPayload::RadarConventionDefined { .. } => "radar.convention.defined",
             FactPayload::CrewRoutineDefined { .. } => "crew.routine.defined",
+            FactPayload::CrewOrderAccepted { .. } => "crew.order.accepted",
+            FactPayload::CrewWatchHandedOver { .. } => "crew.watch.handed_over",
+            FactPayload::CrewOrderEnded { .. } => "crew.order.ended",
+            FactPayload::CrewWatchReliefLate { .. } => "crew.watch.relief_late",
             FactPayload::CharacterWalkStarted { .. } => "character.walk.started",
             FactPayload::CharacterRoomReached { .. } => "character.room.reached",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
@@ -1772,7 +1877,10 @@ impl FactPayload {
     pub fn is_emitted_by_intent_validator(&self) -> bool {
         matches!(
             self,
-            FactPayload::LogbookEntryRecorded { .. } | FactPayload::CharacterWalkStarted { .. }
+            FactPayload::LogbookEntryRecorded { .. }
+                | FactPayload::CharacterWalkStarted { .. }
+                | FactPayload::CrewOrderAccepted { .. }
+                | FactPayload::CrewOrderEnded { .. }
         )
     }
 
@@ -1790,6 +1898,10 @@ impl FactPayload {
                     | FactPayload::EntityDestroyed { .. }
                     | FactPayload::RegionIdBlockAssigned { .. }
                     | FactPayload::CharacterRoomReached { .. }
+                    | FactPayload::CharacterWalkStarted { .. }
+                    | FactPayload::CrewWatchHandedOver { .. }
+                    | FactPayload::CrewOrderEnded { .. }
+                    | FactPayload::CrewWatchReliefLate { .. }
             )
     }
 }

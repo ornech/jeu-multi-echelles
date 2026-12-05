@@ -14,6 +14,7 @@ mod cargo;
 mod catalog;
 mod creation;
 mod credit;
+mod crew_order;
 mod demography;
 mod distress;
 mod entity;
@@ -55,6 +56,7 @@ pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, DockError, EntityKind};
 pub use credit::{Credit, CreditError, Debt};
+pub use crew_order::CrewState;
 pub use distress::{Distress, DistressCall, DistressError};
 pub use entity::{
     AllocError, BlockAllocator, ComponentTable, EntityError, EntityState, IdBlock, LifecycleError,
@@ -63,14 +65,14 @@ pub use entity::{
 pub use entry::EntryError;
 pub use fact::{
     CheckpointData, Claim, ClaimParams, ClaimValue, ClaimableParam, ClaimableType, ComponentSpec,
-    DaySegment, DeckDoor, DeckPiece, DeckPlan, EntityId, EntryContent, Fact, FactKind, FactPayload,
-    MessageParams, ModuleSpec, Owner, Payload, PlaceAnchor, PresetCategory, PresetSystem,
-    PropertyValue, ProtocolLine, ProtocolParam, Screen, SegmentPart, SystemSlot, SystemSpec,
-    Workplace,
+    CrewOrderEnd, CrewOrderKind, DaySegment, DeckDoor, DeckPiece, DeckPlan, EntityId, EntryContent,
+    Fact, FactKind, FactPayload, MessageParams, ModuleSpec, Owner, Payload, PlaceAnchor,
+    PresetCategory, PresetSystem, PropertyValue, ProtocolLine, ProtocolParam, Screen, SegmentPart,
+    SystemSlot, SystemSpec, Workplace,
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};
-pub use intent::{DepartureRefusal, Intent, IntentBody, IntentRejection};
+pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};
 pub use kernel_snapshot::{

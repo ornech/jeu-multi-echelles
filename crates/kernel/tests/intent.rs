@@ -203,7 +203,9 @@ fn well_typed_values_are_accepted() {
 fn claim_values_serialize_by_their_json_type() {
     let claim = match intent(ALMA, ALMA, LOGBOOK, &nav()).body {
         IntentBody::LogbookEntryAdd { claim, .. } => claim,
-        IntentBody::RoomMove { .. } | IntentBody::DepartureOrder { .. } => {
+        IntentBody::RoomMove { .. }
+        | IntentBody::DepartureOrder { .. }
+        | IntentBody::CrewOrder { .. } => {
             unreachable!("a logbook intent")
         }
     };

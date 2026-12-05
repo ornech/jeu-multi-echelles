@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/crew.order.give.v1.schema.json",
+  "title": "crew.order.give v1 (payload of the intent)",
+  "description": "The commander gives an order to a crew member of its room. The commander is the character of the envelope; the member is named by its crew number, never by an entity identifier. See specs/noyau/ordres-a-l-equipage.md, section 3.2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "member",
+    "kind"
+  ],
+  "properties": {
+    "member": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Crew number: rank from 1 in the crew by entity identifier."
+    },
+    "kind": {
+      "enum": [
+        "work",
+        "watch",
+        "pause",
+        "follow",
+        "release"
+      ]
+    },
+    "room": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of a room of the deck plan, for work only."
+    }
+  },
+  "if": {
+    "properties": {
+      "kind": {
+        "const": "work"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "room"
+    ]
+  },
+  "else": {
+    "not": {
+      "required": [
+        "room"
+      ]
+    }
+  }
+}
