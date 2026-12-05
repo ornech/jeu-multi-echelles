@@ -25,6 +25,8 @@
   "genres": {
     "bridge": {
       "floor": "bridge", "light": "#b9d4ff",
+      "nose": {"span": 0.67, "wall": 0.2, "glazed": [1, 2, 3],
+        "points": [[0, 0], [0.225, 0.125], [0.375, 0.3], [0.375, 0.7], [0.225, 0.875], [0, 1]]},
       "furniture": [
         {"prop": "console", "at": [0, 0.5], "size": [0.7, 2.6], "console": true},
         {"prop": "seat", "at": [0.2, 0.5], "size": [0.8, 0.8], "solid": false},

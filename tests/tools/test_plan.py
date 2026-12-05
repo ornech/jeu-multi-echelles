@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -119,7 +120,7 @@ class WithTheEngine(unittest.TestCase):
             sheet = plan.sheet_path(root, "polo")
             before = sheet.read_text(encoding="utf-8")
             drawing = plan.draw(self.plans["polo"][1])
-            moved = drawing.replace("BBB***BB", "BB***BBB", 1)
+            moved = re.sub(r"B(\*+)", r"\1B", drawing, count=1)
             self.assertNotEqual(moved, drawing)
             path = root / "polo.txt"
             path.write_text(moved, encoding="utf-8")
@@ -129,7 +130,9 @@ class WithTheEngine(unittest.TestCase):
             code, _, _ = quietly(["essayer", "polo", str(path), "--ecrire"], root)
             self.assertEqual(code, 0)
             written = json.loads(sheet.read_text(encoding="utf-8"))
-            self.assertEqual(written["plan"]["portes_exterieures"], [{"piece": "bay_1", "rect": [12, 17, 3, 1]}])
+            door = json.loads(before)["plan"]["portes_exterieures"][0]
+            x, y, w, h = door["rect"]
+            self.assertEqual(written["plan"]["portes_exterieures"], [{"piece": door["piece"], "rect": [x - 1, y, w, h]}])
             self.assertEqual({k: v for k, v in written.items() if k != "plan"},
                              {k: v for k, v in json.loads(before).items() if k != "plan"})
 

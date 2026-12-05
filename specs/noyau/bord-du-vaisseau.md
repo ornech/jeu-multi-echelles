@@ -62,6 +62,7 @@ Après la connexion, l'écran est la vue du bord, sans liste. Elle reprend de `t
 
 - dessin en couches : coque, sols, mobilier, cloisons, portes, lumières, d'après `plan` ;
 - coque générée autour des pièces (enveloppe à marge fixe) ;
+- nez vitré devant la pièce dont le genre en a un dans `client/data/bord.json` : posé sur sa cloison tournée à l'opposé du milieu du vaisseau, cloison ouverte sur toute la largeur du nez, segments vitrés et seuil repris du prototype, compris dans la coque (modifiée par `docs/decisions/2026-12-05-immersion-a-bord.md`, IM2) ;
 - mobilier et apparence de chaque genre de pièce lus dans `client/data/bord.json` (réglage d'affichage, non valeur du monde) ; un genre absent du fichier reçoit un sol neutre sans mobilier ;
 - caméra qui suit le personnage, zoom à la molette, cloisons et mobilier qui bloquent ;
 - portes qui s'ouvrent à l'approche.
@@ -95,6 +96,7 @@ Le mobilier du genre de consultation du radar porte un poste (`console` dans `bo
 | BV-T08 | 3.5 | Près du poste, E ouvre les écrans avec les onglets Radar, Fiche, Journal, Position ; loin du poste, E n'ouvre rien. | exemple |
 | BV-T09 | BV-I3, A12 | Les scripts du bord ne contiennent aucun genre ni classe du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 | BV-T10 | 3.4 | Après la connexion, la vue du bord est affichée, sans liste de vues. | exemple |
+| BV-T11 | 3.4 | La pièce dont le genre a un nez le reçoit du côté opposé au milieu du vaisseau, hors de toute pièce et dans la coque ; sa cloison est ouverte devant le nez. | exemple |
 
 ## 6. Cas limites
 

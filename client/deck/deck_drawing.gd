@@ -63,6 +63,62 @@ func _add_occluders() -> void:
 				Vector2(r.position.x, r.end.y)])
 		occluder.occluder = shape
 		add_child(occluder)
+	for i in maxi(plan.nose.size() - 1, 0):
+		var occluder := LightOccluder2D.new()
+		var shape := OccluderPolygon2D.new()
+		shape.closed = false
+		shape.polygon = PackedVector2Array([plan.nose[i] * PX, plan.nose[i + 1] * PX])
+		occluder.occluder = shape
+		add_child(occluder)
+
+
+## The floor of the nose, shaded along its walls, and the sill of the opening.
+func _paint_nose_floor(c: CanvasItem, neutral: String) -> void:
+	if plan.nose.is_empty():
+		return
+	var points := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var middle := Vector2.ZERO
+	for p: Vector2 in plan.nose:
+		points.append(p * PX)
+		uvs.append(p * PX / float(Materials.TILE))
+		middle += p * PX / float(plan.nose.size())
+	var floor := str(plan.nose_piece.look.get("floor", neutral))
+	c.draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, materials.texture(floor))
+	for i in points.size() - 1:
+		var inward := (points[i + 1] - points[i]).orthogonal().normalized() * PX * 0.35
+		if inward.dot(middle - points[i]) < 0.0:
+			inward = -inward
+		_gradient_quad(c, points[i], points[i + 1], inward, 0.45)
+	var a := points[0].lerp(points[-1], 0.03)
+	var b := points[-1].lerp(points[0], 0.03)
+	c.draw_line(a, b, Color("171c21"), 12.0)
+	c.draw_line(a, b, Color(0.85, 0.68, 0.2, 0.6), 4.0)
+
+
+## The walls of the nose; its glazed segments show the dark of space through a pane.
+func _paint_nose_walls(c: CanvasItem) -> void:
+	if plan.nose.is_empty():
+		return
+	var width := float(plan.nose_piece.look.nose.get("wall", 0.2)) * PX
+	var line := PackedVector2Array()
+	var shadow := PackedVector2Array()
+	for p: Vector2 in plan.nose:
+		line.append(p * PX)
+		shadow.append(p * PX + Vector2(5, 8))
+	c.draw_polyline(shadow, Color(0, 0, 0, 0.4), width + 6.0, true)
+	for i in line.size() - 1:
+		var a := line[i]
+		var b := line[i + 1]
+		c.draw_line(a, b, OUTLINE, width + 4.0, true)
+		if i in plan.glazed:
+			c.draw_line(a, b, Color("33586b"), width - 2.0, true)
+			c.draw_line(a.lerp(b, 0.12), a.lerp(b, 0.55), Color(0.75, 0.92, 1.0, 0.55), 4.0, true)
+		else:
+			c.draw_line(a, b, Color("8f9cab"), width - 2.0, true)
+	for p in line:
+		c.draw_circle(p, width * 0.62, OUTLINE)
+		c.draw_circle(p, width * 0.46, Color("a5b1be"))
 
 
 # ---------------------------------------------------------------- helpers
@@ -122,6 +178,7 @@ func _paint_hull(c: CanvasItem) -> void:
 
 func _paint_floors(c: CanvasItem) -> void:
 	var neutral: String = plan.settings.get("default", {}).get("floor", "")
+	_paint_nose_floor(c, neutral)
 	for piece: Dictionary in plan.pieces:
 		var r := _px(piece.rect)
 		c.draw_texture_rect(materials.texture(str(piece.look.get("floor", neutral))), r, true)
@@ -138,6 +195,7 @@ func _paint_floors(c: CanvasItem) -> void:
 # ---------------------------------------------------------------- walls
 
 func _paint_walls(c: CanvasItem) -> void:
+	_paint_nose_walls(c)
 	var texture := materials.texture("wall")
 	for wall in plan.walls:
 		_shadow(c, _px(wall), 4.0, 12.0)

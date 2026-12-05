@@ -23,6 +23,12 @@ var walls: Array[Rect2] = []
 var hatches: Array = []
 ## Outlines of the hull, in metres.
 var hull: Array[PackedVector2Array] = []
+## The glazed nose before the room whose genre has one (3.4): its outline from one end of the opening
+## to the other, the indices of its glazed segments, the room and the opening cut in its wall.
+var nose := PackedVector2Array()
+var glazed: Array = []
+var nose_piece := {}
+var openings: Array = []
 ## `{kind, rect, solid, variant, piece}`.
 var props: Array = []
 ## The console, if a genre of the plan carries one: `{rect, point, piece}`.
@@ -46,6 +52,10 @@ func _init(plan: Dictionary, display: Dictionary) -> void:
 		var found := _hatch(door)
 		if not found.is_empty():
 			hatches.append(found)
+	for piece: Dictionary in pieces:
+		if piece.look.has("nose"):
+			_build_nose(piece)
+			break
 	_build_walls()
 	_build_hull()
 	for piece: Dictionary in pieces:
@@ -207,7 +217,7 @@ func _build_walls() -> void:
 				merged[-1] = Vector2(merged[-1].x, maxf(merged[-1].y, span.y))
 			else:
 				merged.append(span)
-		for door: Dictionary in doors:
+		for door: Dictionary in doors + openings:
 			if door.axis != entry.axis or not is_equal_approx(door.line, entry.line):
 				continue
 			var cut: Array = []
@@ -237,11 +247,45 @@ func _add_edge(lines: Dictionary, axis: String, line: float, lo: float, hi: floa
 
 
 ## The hull: the union of the rooms, each grown by a fixed margin; holes are dropped.
+## The nose stands on the wall of the room that looks away from the middle of the ship; its points
+## are given across the opening (along it, outwards), in lengths of the opening.
+func _build_nose(piece: Dictionary) -> void:
+	var r: Rect2 = piece.rect
+	var ship := r
+	for other: Dictionary in pieces:
+		ship = ship.merge(other.rect)
+	var away := r.get_center() - ship.get_center()
+	var normal := Vector2.LEFT
+	for side: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		if side.dot(away) > normal.dot(away):
+			normal = side
+	var shape: Dictionary = piece.look.nose
+	var vertical := normal.y == 0.0
+	var line := (r.position.x if normal.x < 0.0 else r.end.x) if vertical \
+			else (r.position.y if normal.y < 0.0 else r.end.y)
+	var lo := r.position.y if vertical else r.position.x
+	var length := r.size.y if vertical else r.size.x
+	var span := length * float(shape.span)
+	lo += (length - span) * 0.5
+	var along := Vector2.DOWN if vertical else Vector2.RIGHT
+	var start := Vector2(line, lo) if vertical else Vector2(lo, line)
+	for point: Array in shape.points:
+		nose.append(start + along * span * float(point[1]) + normal * span * float(point[0]))
+	glazed = shape.get("glazed", [])
+	nose_piece = piece
+	openings.append({"axis": "v" if vertical else "h", "line": line, "lo": lo, "hi": lo + span})
+
+
 func _build_hull() -> void:
+	var shapes: Array[PackedVector2Array] = []
 	for piece: Dictionary in pieces:
 		var r: Rect2 = (piece.rect as Rect2).grow(HULL_MARGIN)
-		var shape := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
-				Vector2(r.position.x, r.end.y)])
+		shapes.append(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
+				Vector2(r.position.x, r.end.y)]))
+	if not nose.is_empty():
+		shapes.append_array(Geometry2D.offset_polygon(nose, HULL_MARGIN))
+	for each in shapes:
+		var shape := each
 		var kept: Array[PackedVector2Array] = []
 		for other in hull:
 			if Geometry2D.intersect_polygons(shape, other).is_empty():

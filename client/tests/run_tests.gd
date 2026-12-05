@@ -33,7 +33,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
+	"test_aboard_drawing", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
@@ -2064,6 +2064,33 @@ func test_systems_are_frames() -> bool:
 	expect(not around.has(root), "the root is in the frame")
 	var distance := SkyState.orbit_point(sky.bodies[satellite.body], 0.0).length()
 	expect(absf(distance / float(satellite.orbit_radius_m) - 1.0) < 1e-6, "satellite at %f" % distance)
+	return true
+
+
+# BV-T11 (3.4): the room whose genre has a nose gets it on its side away from the middle of the
+# ship: outside every room, inside the hull, and its wall is open over the nose.
+func test_aboard_nose() -> bool:
+	var settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(AboardView.SETTINGS))
+	var genre := ""
+	for name: String in settings.genres:
+		if settings.genres[name].has("nose"):
+			genre = name
+	expect(not genre.is_empty(), "no genre has a nose")
+	var other: String = settings.genres.keys().filter(func(g: String) -> bool: return g != genre)[0]
+	var plan := _walk_plan([{"piece": "a", "kind": other, "rect": [6, 2, 10, 6]},
+			{"piece": "b", "kind": genre, "rect": [2, 2, 4, 6]}],
+			[{"between": ["a", "b"], "rect": [6, 4, 1, 2]}])
+	expect(plan.nose.size() >= 3, "no nose: %s" % [plan.nose])
+	for p: Vector2 in plan.nose:
+		expect(p.x <= 2.0 + 0.001, "the nose stands at %s, not before the room" % p)
+		var hulled := false
+		for outline in plan.hull:
+			for grown: PackedVector2Array in Geometry2D.offset_polygon(outline, 0.01):
+				hulled = hulled or Geometry2D.is_point_in_polygon(p, grown)
+		expect(hulled, "%s is out of the hull" % p)
+	var middle := (plan.nose[0] + plan.nose[-1]) * 0.5
+	for wall in plan.walls:
+		expect(not wall.has_point(middle), "the wall is closed before the nose")
 	return true
 
 
