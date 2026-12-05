@@ -11,8 +11,8 @@ use kernel::{Claim, EntityId, Intent};
 use protocol::message::{
     Author, CharacterAuthor, ClaimContent, Content, CrewMember, Entry, MessageContent, Outcome,
     QueryBody, RobotMarker, ServerMessage, Signed, SubmitBody, VesselCategory, VesselDoor,
-    VesselModule, VesselPiece, VesselPlan, VesselProperty, VesselScreen, VesselSystem, ViewContent,
-    reason,
+    VesselExteriorDoor, VesselModule, VesselPiece, VesselPlan, VesselProperty, VesselScreen,
+    VesselSystem, ViewContent, reason,
 };
 use serde::Deserialize;
 
@@ -471,6 +471,14 @@ pub(crate) fn vessel_plan(plan: kernel::VesselPlanView) -> VesselPlan {
             .into_iter()
             .map(|door| VesselDoor {
                 between: door.between,
+                rect: door.rect,
+            })
+            .collect(),
+        exterior_doors: plan
+            .exterior_doors
+            .into_iter()
+            .map(|door| VesselExteriorDoor {
+                piece: door.piece,
                 rect: door.rect,
             })
             .collect(),

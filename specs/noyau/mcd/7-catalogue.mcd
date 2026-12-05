@@ -40,6 +40,8 @@ PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
 COMPOSER_PONT, 11 PIÈCE_DE_PONT, 0N CLASSE_DE_VAISSEAU
 LOGER_SYSTÈME, 01 PIÈCE_DE_PONT, 0N CATÉGORIE_DE_SYSTÈME
 PERCER, 0N [première pièce] PIÈCE_DE_PONT, 0N [seconde pièce] PIÈCE_DE_PONT: x, y, largeur, hauteur
+PORTE_EXTÉRIEURE: id porte extérieure, x, y, largeur, hauteur
+DONNER_SUR, 11 PORTE_EXTÉRIEURE, 0N PIÈCE_DE_PONT
 
 DÉCLARER_MODULE, 0N MODULE, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
 DÉCLARER_SYSTÈME, 0N SYSTÈME_EMBARQUÉ, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par

@@ -1,5 +1,5 @@
 {
-  "_comment": "Display settings of the aboard view (specs/noyau/bord-du-vaisseau.md, 3.4): look and furniture of each genre of room. Not a value of the world. Furniture: 'at' places the item inside the room, from [0, 0] (top left) to [1, 1] (bottom right); a size of zero or less is the room's inner size plus it, in metres. A genre absent from 'genres' gets the default floor and no furniture. 'label' is the text key of a room's name, '{field}' replaced by that field of the room; 'label_empty' when the field is empty.",
+  "_comment": "Display settings of the aboard view (specs/noyau/bord-du-vaisseau.md, 3.4): look and furniture of each genre of room. Not a value of the world. Furniture: 'at' places the item inside the room, from [0, 0] (top left) to [1, 1] (bottom right); a size of zero or less is the room's inner size plus it, in metres. A genre absent from 'genres' gets the default floor and no furniture. An item before a door is not placed: a cabin or a system room lists its berth or post both against the far wall and against the near one, and only the one away from its door stays. 'label' is the text key of a room's name, '{field}' replaced by that field of the room; 'label_empty' when the field is empty.",
   "default": {"floor": "neutral", "light": "#c4dcf2", "label": "interior.piece.{kind}"},
   "materials": {
     "neutral": {"base": "#3b4148", "pattern": "plates", "size": 96, "grime": 0.06, "seed": 5},
@@ -25,12 +25,8 @@
     "quarters": {
       "floor": "cabin", "light": "#ffd9ae",
       "furniture": [
-        {"prop": "berth", "at": [0, 0], "size": [1.9, 0.74]},
-        {"prop": "berth", "at": [0.34, 0], "size": [1.9, 0.74], "variant": 1},
-        {"prop": "berth", "at": [0.67, 0], "size": [1.9, 0.74]},
-        {"prop": "berth", "at": [1, 0], "size": [1.9, 0.74], "variant": 1},
-        {"prop": "lockers", "at": [0, 1], "size": [1.05, 0.48]},
-        {"prop": "wetcell", "at": [1, 1], "size": [0.96, 0.68]}
+        {"prop": "berth", "at": [0.5, 0], "size": [1.9, 0.74]},
+        {"prop": "berth", "at": [0.5, 1], "size": [1.9, 0.74], "variant": 1}
       ]
     },
     "mess": {
@@ -44,7 +40,8 @@
     "system_room": {
       "floor": "engine", "light": "#ffe3bd", "label": "system_category.{category}",
       "furniture": [
-        {"prop": "post", "at": [0.5, 0], "size": [1.9, 0.66]}
+        {"prop": "post", "at": [0.5, 0], "size": [1.9, 0.66]},
+        {"prop": "post", "at": [0.5, 1], "size": [1.9, 0.66]}
       ]
     },
     "module_bay": {

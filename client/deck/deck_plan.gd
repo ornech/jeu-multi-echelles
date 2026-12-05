@@ -18,6 +18,9 @@ var pieces: Array = []
 ## x = line and spans y from lo to hi; h, the other way round.
 var doors: Array = []
 var walls: Array[Rect2] = []
+## Exterior doors, closed in the hull wall of their room, as rectangles over that wall
+## (specs/noyau/porte-exterieure.md, PE2): `{piece, rect, axis}`. The wall stays: nobody passes.
+var hatches: Array = []
 ## Outlines of the hull, in metres.
 var hull: Array[PackedVector2Array] = []
 ## `{kind, rect, solid, variant, piece}`.
@@ -39,6 +42,10 @@ func _init(plan: Dictionary, display: Dictionary) -> void:
 		var found := _door(door)
 		if not found.is_empty():
 			doors.append(found)
+	for door: Dictionary in plan.get("exterior_doors", []):
+		var found := _hatch(door)
+		if not found.is_empty():
+			hatches.append(found)
 	_build_walls()
 	_build_hull()
 	for piece: Dictionary in pieces:
@@ -149,6 +156,38 @@ func _door(door: Dictionary) -> Dictionary:
 	return found
 
 
+## An exterior door of the plan on the edge of its room: the edge its rectangle lies on gives its
+## axis, as for a door between two rooms. A door off the edges of a drawn room is not drawn.
+func _hatch(door: Dictionary) -> Dictionary:
+	var piece := piece_named(str(door.get("piece", "")))
+	if piece.is_empty():
+		return {}
+	var room: Rect2 = piece.rect
+	var r := _rect(door.rect)
+	var lo: float
+	var hi: float
+	var line: float
+	var axis: String
+	if is_equal_approx(r.size.y, 1.0) and (is_equal_approx(r.position.y, room.position.y)
+			or is_equal_approx(r.position.y, room.end.y)):
+		axis = "h"
+		line = r.position.y
+		lo = r.position.x
+		hi = r.end.x
+	elif is_equal_approx(r.size.x, 1.0) and (is_equal_approx(r.position.x, room.position.x)
+			or is_equal_approx(r.position.x, room.end.x)):
+		axis = "v"
+		line = r.position.x
+		lo = r.position.y
+		hi = r.end.y
+	else:
+		return {}
+	var depth := WALL * 1.6
+	var rect := Rect2(line - depth * 0.5, lo, depth, hi - lo) if axis == "v" \
+			else Rect2(lo, line - depth * 0.5, hi - lo, depth)
+	return {"piece": piece.piece, "rect": rect, "axis": axis}
+
+
 ## Walls are the union of the room edges, minus the doorways.
 func _build_walls() -> void:
 	var lines := {}
@@ -250,10 +289,13 @@ func _furnish(piece: Dictionary) -> void:
 					"point": rect.get_center() + towards * (reach + CONSOLE_STEP)}
 
 
-## Furniture never stands in front of a door.
+## Furniture never stands in front of a door, inner or exterior.
 func _blocks_a_door(rect: Rect2) -> bool:
 	for i in doors.size():
 		if rect.intersects(door_rect(i).grow(0.7)):
+			return true
+	for hatch: Dictionary in hatches:
+		if rect.intersects((hatch.rect as Rect2).grow(0.7)):
 			return true
 	return false
 

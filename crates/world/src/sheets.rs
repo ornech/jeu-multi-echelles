@@ -11,7 +11,7 @@ use crate::error::{Cause, LoadError};
 use crate::sources::{Layout, Table, json_files, read_json};
 
 /// The tables the sheets give. No file of the catalogue may carry their name.
-pub(crate) const SHEET_TABLES: [&str; 13] = [
+pub(crate) const SHEET_TABLES: [&str; 14] = [
     "module",
     "systeme_embarque",
     "declarer_module",
@@ -22,6 +22,7 @@ pub(crate) const SHEET_TABLES: [&str; 13] = [
     "declarer_classe",
     "piece_de_pont",
     "percer",
+    "porte_exterieure",
     "prereglage",
     "emporter_systeme",
     "emporter_module",
@@ -529,6 +530,26 @@ fn plan(
     if pieces.keys().any(|id| !served.contains(id)) {
         return Err(invalid("plan/portes"));
     }
+    let mut exits = Vec::new();
+    let written = sheet.content["plan"]["portes_exterieures"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    for (index, door) in written.iter().enumerate() {
+        let path = format!("plan/portes_exterieures/{index}");
+        let id = door["piece"].as_str().unwrap_or_default().to_string();
+        if !pieces.contains_key(&id) {
+            return Err(invalid(&format!("{path}/piece")));
+        }
+        let rect = rectangle(&door["rect"]).ok_or_else(|| invalid(&format!("{path}/rect")))?;
+        if rect[0] + rect[2] > length
+            || rect[1] + rect[3] > width
+            || !opens_on_the_hull(&rect, &id, &pieces)
+        {
+            return Err(invalid(&format!("{path}/rect")));
+        }
+        exits.push((path, id, rect));
+    }
     for (id, piece) in &pieces {
         let path = format!("plan/pieces/{id}");
         let mut row = Map::from_iter([
@@ -575,7 +596,65 @@ fn plan(
         ]);
         sheets.push(layout, "percer", Value::Object(row), origin);
     }
+    for (index, (path, piece, rect)) in exits.into_iter().enumerate() {
+        let row = Map::from_iter([
+            ("id".to_string(), json!(format!("{}/{index}", key(&piece)))),
+            ("x".to_string(), json!(rect[0])),
+            ("y".to_string(), json!(rect[1])),
+            ("largeur".to_string(), json!(rect[2])),
+            ("hauteur".to_string(), json!(rect[3])),
+            ("donner_sur".to_string(), json!(key(&piece))),
+        ]);
+        let origin = sheet.origin([
+            ("id", path.clone()),
+            ("x", format!("{path}/rect")),
+            ("y", format!("{path}/rect")),
+            ("largeur", format!("{path}/rect")),
+            ("hauteur", format!("{path}/rect")),
+            ("donner_sur", format!("{path}/piece")),
+        ]);
+        sheets.push(layout, "porte_exterieure", Value::Object(row), origin);
+    }
     Ok(())
+}
+
+/// Whether the opening `rect` of an exterior door lies on an edge of the piece `id` that no other
+/// piece touches along the opening: the door gives onto the hull.
+fn opens_on_the_hull(rect: &[u64; 4], id: &str, pieces: &BTreeMap<String, Piece>) -> bool {
+    let [x, y, w, h] = *rect;
+    // An opening along a horizontal wall at `line`, from `lo` to `hi`, or along a vertical one.
+    let on_edge = |r: &[u64; 4], horizontal: bool| {
+        let (line, lo, hi) = if horizontal {
+            (y, x, x + w)
+        } else {
+            (x, y, y + h)
+        };
+        let (start, size, from, span) = if horizontal {
+            (r[1], r[3], r[0], r[2])
+        } else {
+            (r[0], r[2], r[1], r[3])
+        };
+        (line == start || line == start + size) && lo < from + span && from < hi
+    };
+    let inside = |r: &[u64; 4], horizontal: bool| {
+        if horizontal {
+            r[0] <= x && x + w <= r[0] + r[2]
+        } else {
+            r[1] <= y && y + h <= r[1] + r[3]
+        }
+    };
+    let piece = &pieces[id].rect;
+    [(h == 1, true), (w == 1, false)]
+        .into_iter()
+        .filter(|(possible, _)| *possible)
+        .any(|(_, horizontal)| {
+            on_edge(piece, horizontal)
+                && inside(piece, horizontal)
+                && pieces
+                    .iter()
+                    .filter(|(other, _)| other.as_str() != id)
+                    .all(|(_, other)| !on_edge(&other.rect, horizontal))
+        })
 }
 
 /// The rows of a preset sheet: the preset, the systems it carries, its modules.

@@ -1,8 +1,8 @@
 # Composant : routine de l'équipage (veille tournante, journée type, lieu de travail)
 
-- Statut : validée par JF le 2026-12-05 (questions fermées du 2026-12-04 et du 2026-12-05 : routine déduite, veille 24 h ÷ veilleurs plafonnée à 7 h, table des métiers, relève attendue au plus 1 h avec un fait pour le moral)
+- Statut : validée par JF le 2026-12-05 (questions fermées du 2026-12-04 et du 2026-12-05 : routine déduite, veille 24 h ÷ veilleurs plafonnée à 7 h, table des métiers, relève attendue au plus 1 h avec un fait pour le moral) ; modifiée le 2026-12-05 sur réponse de JF : une cabine par membre (3.4, RU-T13)
 - Date : 2026-12-05
-- Code : fait le 2026-12-05 (RU-T01 à RU-T11 : `crates/kernel/src/routine.rs`, `crates/kernel/tests/routine.rs`, chargeur `crates/world/src/routine.rs` ; RU-T12, relève en retard : `crates/kernel/tests/crew_order.rs`)
+- Code : fait le 2026-12-05 (RU-T01 à RU-T11 et RU-T13 : `crates/kernel/src/routine.rs`, `crates/kernel/tests/routine.rs`, chargeur `crates/world/src/routine.rs` ; RU-T12, relève en retard : `crates/kernel/tests/crew_order.rs`)
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE1 à VE4, proposée)
 - Modifie : `specs/noyau/presence-a-bord.md` (3.2 et PA-T01 : la pièce de départ ne vaut plus que pour un personnage contrôlé ; 3.6 : `room_of` d'un équipier en routine est déduit)
@@ -97,10 +97,12 @@ Exemples : N = 6, W = 240 min ; N = 5, W = 288 min ; N = 2, W = 420 min, passere
 À partir du début de sa veille, chaque veilleur enchaîne les segments de `journee_type`. Le segment « reste » dure 1 440 min moins la somme des autres, et au moins 0 min.
 
 Lieu d'un segment :
-- genre : la pièce de ce genre dans le plan de la classe ;
+- genre : la pièce de ce genre dans le plan de la classe. Si le plan en a plusieurs, chaque membre a la sienne (réponse de JF du 2026-12-05) : le membre de rang k de l'équipage (trié par identifiant d'entité, à partir de 0, membres contrôlés par un compte compris) prend la pièce de rang k modulo leur nombre, pièces triées par identifiant. Au-delà du nombre de pièces, des membres partagent la même pièce, à des heures que leurs veilles décalent (couchette chaude) ;
 - travail : les pièces du métier. S'il y en a plusieurs, le segment est partagé en parts égales, dans l'ordre de la table (arrondies au tick, le reste revient à la dernière part).
 
-Une pièce absente du plan, un genre absent ou présent plusieurs fois, un métier absent de la table : le lieu est la pièce du `genre_de_repli`. Un avertissement est écrit au chargement pour chaque classe et métier concernés ; il n'y a pas de refus, pour que le monde de départ charge toujours.
+Une pièce absente du plan, un genre absent, un métier absent de la table : le lieu est la pièce du `genre_de_repli`. Un avertissement est écrit au chargement pour chaque classe et métier concernés ; il n'y a pas de refus, pour que le monde de départ charge toujours.
+
+Exemple de cabines : un Polo a six cabines `cabin_1` à `cabin_6` ; le premier membre de l'équipage dort dans `cabin_1`, le sixième dans `cabin_6`. Un septième membre partagerait `cabin_1` avec le premier.
 
 ### 3.5 Marche
 
@@ -123,7 +125,7 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 | Heure de bord égale au temps du monde | heure de bord propre à chaque vaisseau, et son respect par le rythme circadien (`facteurs-humains.md`, section 1) |
 | Horaires fixes, sans fatigue | horaires adaptés par le second selon la fatigue (`specs/regles/fatigue.md`) |
 | Lieu de travail par métier seul | poste attribué par l'organisation, grade, lieu de vie (`2026-12-04-presence-a-bord.md`, section 2) |
-| Couchette commune : genre `quarters` | couchette propre à chacun |
+| Cabine attribuée par rang dans l'équipage, partagée au-delà du nombre de cabines | cabine attribuée par l'organisation ou le commandant, selon le grade |
 
 ## 5. Invariants
 
@@ -148,6 +150,7 @@ Exemple : la veille de la soignante commence à 08 h 00 ; partie de sa couchette
 | RU-T07 | RU-I3 | Avancer le monde de départ d'un jour, sans ordre, n'ajoute au FactLog aucun fait dû à la routine. | propriété |
 | RU-T08 | RU-I4 | `routine_of` et `watchkeeper` rendent les mêmes valeurs après un saut d'un jour, tick par tick, ou par sauts tirés au hasard à compteur sur 5 racines. | métamorphique |
 | RU-T09 | RU-I5 | Avec une journée type et une table de métiers changées dans les données de test, les pièces et horaires changent en conséquence ; `crates/kernel/src/routine.rs` ne contient aucun métier, genre ni activité littéral. | propriété |
+| RU-T13 | 3.4 | Avec deux pièces d'un même genre et trois membres, le premier et le troisième vont dans la première pièce, le deuxième dans la seconde ; un membre seul prend la première. | exemple |
 | RU-T10 | 3.1 | Une journée sans segment `watch`, ou avec deux segments « reste », est refusée au chargement avec `world.routine_invalid`. | négatif |
 
 ## 7. Cas limites

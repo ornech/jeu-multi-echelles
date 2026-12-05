@@ -381,6 +381,12 @@ PIÈCE_DE_PONT	largeur			normal_attribute	False
 PIÈCE_DE_PONT	hauteur			normal_attribute	False					
 PIÈCE_DE_PONT	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	COMPOSER_PONT		
 PIÈCE_DE_PONT	id catégorie de système	?		foreign_key	False	CATÉGORIE_DE_SYSTÈME	CATÉGORIE_DE_SYSTÈME	LOGER_SYSTÈME		
+PORTE_EXTÉRIEURE	id porte extérieure	!		primary_key	True					
+PORTE_EXTÉRIEURE	x			normal_attribute	False					
+PORTE_EXTÉRIEURE	y			normal_attribute	False					
+PORTE_EXTÉRIEURE	largeur			normal_attribute	False					
+PORTE_EXTÉRIEURE	hauteur			normal_attribute	False					
+PORTE_EXTÉRIEURE	id pièce de pont	!		foreign_key	False	PIÈCE_DE_PONT	PIÈCE_DE_PONT	DONNER_SUR		
 PRÉRÉGLAGE	id préréglage	!		primary_key	True					
 PRÉRÉGLAGE	désignation			normal_attribute	False					
 PRÉRÉGLAGE	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	CONFIGURER		

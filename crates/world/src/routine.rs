@@ -125,7 +125,7 @@ pub(crate) fn fallbacks(src: &Sources) -> Vec<(String, String)> {
             .filter_map(|p| Some((piece_name(&p.text("id").ok()?), p.text("genre").ok()?)))
             .collect();
         for genre in &genres {
-            if pieces.iter().filter(|(_, g)| g == genre).count() != 1 {
+            if pieces.iter().filter(|(_, g)| g == genre).count() == 0 {
                 missing.insert((class.clone(), genre.clone()));
             }
         }

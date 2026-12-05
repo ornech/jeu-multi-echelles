@@ -1,11 +1,11 @@
 //! Presence aboard (`specs/noyau/presence-a-bord.md`): PA-T02, PA-T03, PA-T05 to PA-T08 on a
-//! vessel whose plan the test gives. Genres, speed and rooms are the test's own data.
+//! vessel whose plan the test gives, and PE-T03 (`specs/noyau/porte-exterieure.md`). Genres, speed and rooms are the test's own data.
 
 mod common;
 
 use kernel::{
-    DeckDoor, DeckPiece, DeckPlan, EntityId, Fact, FactPayload, Intent, IntentBody, Kernel, Owner,
-    RoomOf,
+    DeckDoor, DeckPiece, DeckPlan, EntityId, ExteriorDoor, Fact, FactPayload, Intent, IntentBody,
+    Kernel, Owner, RoomOf,
 };
 
 const BASE: EntityId = EntityId(1);
@@ -51,6 +51,7 @@ fn plan() -> DeckPlan {
             door("a", "b", [10, 4, 1, 2]),
             door("b", "c", [16, 10, 2, 1]),
         ],
+        exterior_doors: Vec::new(),
     }
 }
 
@@ -63,6 +64,11 @@ const TICK_MS: u64 = kernel::TickDuration::REGION_DEFAULT_MS;
 
 /// A world with one vessel of the test class, its crew member and an aboard passenger.
 fn world(starting_genre: &str, walking_speed: u64) -> Kernel {
+    world_on(plan(), starting_genre, walking_speed)
+}
+
+/// The same world on the plan `deck`.
+fn world_on(deck: DeckPlan, starting_genre: &str, walking_speed: u64) -> Kernel {
     let mut k = common::kernel_with_catalog();
     let reason = common::reason;
     let class = common::definitions()
@@ -81,7 +87,7 @@ fn world(starting_genre: &str, walking_speed: u64) -> Kernel {
                 categories,
                 slots,
                 module_places,
-                plan: plan(),
+                plan: deck.clone(),
                 dockable,
                 reason: reason(),
             }),
@@ -250,6 +256,44 @@ fn pa_t05_impossible_moves_are_refused_with_their_code() {
     assert_eq!(k.room_of(PASSENGER), RoomOf::NotAboard);
     assert_eq!(reason(&mut k, PASSENGER, "b"), "presence.not_in_room");
     assert_eq!(k.fact_log().len(), len, "a refusal writes no fact");
+}
+
+/// PE-T03 (`specs/noyau/porte-exterieure.md`, PE1): exterior doors on every piece change no
+/// walk: the same arrival from `a` to `c`, and `e` stays out of reach.
+#[test]
+fn pe_t03_no_walk_goes_through_an_exterior_door() {
+    let mut deck = plan();
+    deck.exterior_doors = vec![
+        ExteriorDoor {
+            piece: "a".into(),
+            rect: [0, 4, 1, 2],
+        },
+        ExteriorDoor {
+            piece: "c".into(),
+            rect: [21, 14, 1, 2],
+        },
+        ExteriorDoor {
+            piece: "e".into(),
+            rect: [30, 34, 1, 2],
+        },
+    ];
+    let mut k = world_on(deck.clone(), HELM, SPEED);
+    let started = k
+        .submit_intent(10, &walk(CREW, "c", "w-1"))
+        .expect("accepted")
+        .clone();
+    assert!(matches!(
+        started.payload(),
+        FactPayload::CharacterWalkStarted { arrival_tick, .. }
+            if *arrival_tick == arrival(10, A_TO_C_MM, SPEED)
+    ));
+    let mut k = world_on(deck, HELM, SPEED);
+    assert_eq!(
+        k.submit_intent(10, &walk(CREW, "e", "w-2"))
+            .expect_err("refused")
+            .reason(),
+        "presence.room_unreachable"
+    );
 }
 
 /// A counter-based draw: the same root and index always give the same value.

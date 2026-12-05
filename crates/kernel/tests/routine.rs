@@ -1,4 +1,4 @@
-//! Routine of the crew (`specs/noyau/routine-de-l-equipage.md`): RU-T01 to RU-T09 and RU-T11 on
+//! Routine of the crew (`specs/noyau/routine-de-l-equipage.md`): RU-T01 to RU-T09, RU-T11 and RU-T13 on
 //! a vessel whose plan the test gives. Activities, genres, professions and lengths are the
 //! test's own data.
 
@@ -186,9 +186,9 @@ fn ru_t09_rooms_and_hours_come_from_the_data() {
     assert_eq!(at(&short, 0, DAY + 305).0, EAT);
     let mut moved = day_plan(480);
     moved[1].genre = Some(WORKSHOP.into());
-    // Two rooms of that genre: the fallback genre.
+    // Two rooms of that genre: the lone member takes the first one.
     let k = world(definition(moved, 420), &crew(1), &[]);
-    assert_eq!(at(&k, 0, DAY + 425), (EAT.into(), Some("h".into())));
+    assert_eq!(at(&k, 0, DAY + 425), (EAT.into(), Some("w1".into())));
     let source = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/routine.rs"),
     )
@@ -198,6 +198,19 @@ fn ru_t09_rooms_and_hours_come_from_the_data() {
         .filter(|line| !line.trim_start().starts_with("//"))
         .collect();
     assert!(!code.contains('"'), "no string literal in the routine");
+}
+
+/// RU-T13: with several rooms of a genre, each member has its own, by crew rank and room
+/// identifier; beyond the number of rooms, members share them in turn.
+#[test]
+fn ru_t13_each_member_has_its_own_room_of_a_genre() {
+    let mut moved = day_plan(480);
+    moved[1].genre = Some(WORKSHOP.into());
+    let k = world(definition(moved, 420), &crew(3), &[]);
+    // Three watches of 420 minutes; member n eats from n × 420 + 420.
+    let rooms: Vec<Option<String>> = (0..3).map(|n| at(&k, n, DAY + n * 420 + 425).1).collect();
+    let expected = ["w1", "w2", "w1"].map(|r| Some(r.to_string()));
+    assert_eq!(rooms, expected);
 }
 
 /// RU-T11: in routine, the incoming watchkeeper reaches the bridge at the first tick of its

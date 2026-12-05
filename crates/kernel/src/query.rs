@@ -273,6 +273,8 @@ pub struct VesselPlanView {
     pub hull: [u64; 2],
     pub pieces: Vec<VesselPieceView>,
     pub doors: Vec<VesselDoorView>,
+    /// The exterior doors of the pieces the view gives (`specs/noyau/porte-exterieure.md`).
+    pub exterior_doors: Vec<crate::ExteriorDoor>,
 }
 
 /// The sheet of a vessel: its class, its declared and computed properties, its onboard
@@ -460,10 +462,18 @@ pub(crate) fn vessel_view(
             rect: door.rect,
         })
         .collect();
+    let exterior_doors = class
+        .plan
+        .exterior_doors
+        .iter()
+        .filter(|door| drawn.contains(door.piece.as_str()))
+        .cloned()
+        .collect();
     let plan = VesselPlanView {
         hull: class.plan.hull,
         pieces,
         doors,
+        exterior_doors,
     };
 
     let crew = entities

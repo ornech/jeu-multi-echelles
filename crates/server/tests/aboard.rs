@@ -63,6 +63,19 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     let sheet = world().kernel.vessel_view(character).expect("a sheet");
     assert_eq!(plan.pieces.len(), sheet.plan.pieces.len());
     assert_eq!(plan.doors.len(), sheet.plan.doors.len());
+    // PE-T04 (`specs/noyau/porte-exterieure.md`, 2.2): the exterior doors of the view.
+    let exits: Vec<(String, [u64; 4])> = sheet
+        .plan
+        .exterior_doors
+        .iter()
+        .map(|door| (door.piece.clone(), door.rect))
+        .collect();
+    let sent: Vec<(String, [u64; 4])> = plan
+        .exterior_doors
+        .iter()
+        .map(|door| (door.piece.clone(), door.rect))
+        .collect();
+    assert_eq!(sent, exits);
     // The others stand where the kernel puts them at that tick: their routine rooms.
     let mut expected: Vec<Option<String>> = crews
         .members

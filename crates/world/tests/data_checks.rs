@@ -294,7 +294,7 @@ fn the_routine_fallbacks_name_the_missing_rooms() {
     let workplaces = &s.catalogue["lieu_de_travail"].rows;
     for (class, rooms) in class_rooms(&s) {
         for genre in day.iter().filter_map(|r| r["genre"].as_str()) {
-            if rooms.iter().filter(|(_, g)| g == genre).count() != 1 {
+            if rooms.iter().filter(|(_, g)| g == genre).count() == 0 {
                 expected.insert((class.clone(), genre.to_string()));
             }
         }

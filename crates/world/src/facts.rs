@@ -446,7 +446,30 @@ fn plan_of(
         };
         key(a).cmp(&key(b))
     });
-    Ok(json!({"hull": hull, "pieces": pieces, "doors": doors}))
+    let mut exits = Vec::new();
+    for d in each(c, "porte_exterieure") {
+        let piece = d.text("donner_sur")?;
+        if !ids.contains(&piece) {
+            continue;
+        }
+        exits.push(json!({
+            "piece": piece_name(&piece),
+            "rect": [d.number("x")?, d.number("y")?, d.number("largeur")?,
+                     d.number("hauteur")?],
+        }));
+    }
+    exits.sort_by_key(|door| {
+        let rect: Vec<u64> = door["rect"]
+            .as_array()
+            .map(|r| r.iter().filter_map(Value::as_u64).collect())
+            .unwrap_or_default();
+        (door["piece"].as_str().map(str::to_string), rect)
+    });
+    let mut plan = json!({"hull": hull, "pieces": pieces, "doors": doors});
+    if !exits.is_empty() {
+        plan["exterior_doors"] = json!(exits);
+    }
+    Ok(plan)
 }
 
 /// The categories a class has, in the order of the categories file.

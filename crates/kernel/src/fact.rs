@@ -76,13 +76,27 @@ pub struct DeckDoor {
     pub rect: [u64; 4],
 }
 
-/// The deck plan a vessel class declares: the hull of the class, its pieces and its doors.
+/// A door from a piece of a deck plan to the outside of the vessel, through the hull
+/// (`specs/noyau/porte-exterieure.md`). No walk goes through it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExteriorDoor {
+    /// The piece the door opens from.
+    pub piece: String,
+    /// `[x, y, width, height]` in whole metres, within `DeckPlan::hull`.
+    pub rect: [u64; 4],
+}
+
+/// The deck plan a vessel class declares: the hull of the class, its pieces, its doors and its
+/// exterior doors.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeckPlan {
     /// `[length, width]` of the hull, in whole metres, from the class dimensions.
     pub hull: [u64; 2],
     pub pieces: Vec<DeckPiece>,
     pub doors: Vec<DeckDoor>,
+    /// Omitted when empty, so a plan without one keeps its bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exterior_doors: Vec<ExteriorDoor>,
 }
 
 /// What sets the length of a segment of the day plan (specs/noyau/routine-de-l-equipage.md,

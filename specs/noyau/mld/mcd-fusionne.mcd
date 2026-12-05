@@ -47,6 +47,7 @@ PARAMÈTRE_DE_MESSAGE: id paramètre de message, nom, source
 PERSONNAGE: id personnage, nom, statut, état, métier
 PIÈCE: id pièce, type, contenu
 PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
+PORTE_EXTÉRIEURE: id porte extérieure, x, y, largeur, hauteur
 PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
 PRÉRÉGLAGE: id préréglage, désignation
 ROBOT: id robot, modules
@@ -96,6 +97,7 @@ CONTENIR_LIEU, 01 LIEU, 0N LIEU
 CONTENIR_RÉSERVE, 11 ASTÉROÏDE, 0N VALEUR_SOURCÉE
 CONTRÔLER, 01 JOUEUR, 01 PERSONNAGE
 DESSERVIR, 0N VAISSEAU, 0N [premier lieu] LIEU, 0N [second lieu] LIEU: accélération, durée par caisson, statut, source
+DONNER_SUR, 11 PORTE_EXTÉRIEURE, 0N PIÈCE_DE_PONT
 DURER_ENTRE_PANNES, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DURER_RÉPARATION, 11 MODÈLE_DE_FOREUSE, 0N VALEUR_SOURCÉE
 DÉCLARER_CLASSE, 0N CLASSE_DE_VAISSEAU, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par

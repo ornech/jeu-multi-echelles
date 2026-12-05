@@ -270,7 +270,7 @@ impl Presence {
                 .waiting(vessel, tick, catalog, class_of)
                 .is_some_and(|(waiting, _)| waiting == character)
                 && let Some(bridge) = Self::plan_of(catalog, class_of(vessel))
-                    .and_then(|plan| self.routine.watch_room(plan))
+                    .and_then(|plan| self.routine.watch_room(plan, character))
             {
                 return RoomOf::InRoom {
                     vessel,
@@ -446,6 +446,7 @@ mod tests {
                 door("a", "d", [4, 10, 2, 1]),
                 door("d", "c", [10, 14, 1, 2]),
             ],
+            exterior_doors: Vec::new(),
         }
     }
 

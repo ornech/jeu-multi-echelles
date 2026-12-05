@@ -29,7 +29,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_console",
+	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
 	"test_aboard_texts", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
@@ -927,6 +927,38 @@ func test_aboard_move() -> bool:
 	view.receive(message)
 	expect(view.shown_room == start and moves == [next], "the server's room is not followed")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# PE-T05 (specs/noyau/porte-exterieure.md, PE2, PE3): an exterior door of the plan is drawn on
+# the wall of its room, and the character walking at it stays in the room.
+func test_aboard_hatch() -> bool:
+	var message := _aboard_message()
+	var view := _new_aboard()
+	view.receive(message)
+	expect(view.plan.hatches.is_empty(), "an exterior door the view does not give")
+	view.free()
+	# On the top edge of the topmost room, which no other room touches.
+	var top: Dictionary = message.plan.pieces[0]
+	for piece: Dictionary in message.plan.pieces:
+		if piece.rect[1] < top.rect[1]:
+			top = piece
+	var rect: Array = top.rect
+	message.plan["exterior_doors"] = [{"piece": top.piece,
+			"rect": [rect[0] + 1, rect[1], 2, 1]}]
+	view = _new_aboard()
+	view.receive(message)
+	expect(view.plan.hatches.size() == 1, "%d exterior doors drawn" % view.plan.hatches.size())
+	if view.plan.hatches.size() == 1:
+		var hatch: Rect2 = view.plan.hatches[0].rect
+		expect(is_equal_approx(hatch.get_center().y, float(rect[1])),
+				"the exterior door is off its wall: %s" % hatch)
+	var room := Rect2(rect[0], rect[1], rect[2], rect[3])
+	view.position_m = Vector2(rect[0] + 2.0, rect[1] + rect[3] * 0.5)
+	for frame in 300:
+		view.advance(1.0 / 30.0, Vector2.UP)
+	expect(room.has_point(view.position_m), "the character went out by the exterior door")
 	view.free()
 	return true
 

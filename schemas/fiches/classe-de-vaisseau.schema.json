@@ -242,6 +242,30 @@
             ],
             "additionalProperties": false
           }
+        },
+        "portes_exterieures": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "piece": {
+                "$ref": "#/$defs/texte"
+              },
+              "rect": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/entier"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              }
+            },
+            "required": [
+              "piece",
+              "rect"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [

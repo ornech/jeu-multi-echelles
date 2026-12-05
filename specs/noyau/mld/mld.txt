@@ -63,6 +63,7 @@
 - PERSONNAGE (_id personnage_, nom, statut, état, métier, #id équipage 1?, #id organisation 1?, #id équipage 2?, #id vaisseau?¹, id compte?², #id organisation 2?, fonction 1, durée 1, #id équipage 3?, fonction 2, durée 2, #id organisation 3?, #id lieu!)
 - PIÈCE (_id pièce_, type, contenu, #id journal!)
 - PIÈCE_DE_PONT (_id pièce de pont_, genre, x, y, largeur, hauteur, #id classe de vaisseau!, #id catégorie de système?)
+- PORTE_EXTÉRIEURE (_id porte extérieure_, x, y, largeur, hauteur, #id pièce de pont!)
 - PRÉRÉGLAGE (_id préréglage_, désignation, #id classe de vaisseau!)
 - PROPRIÉTÉ (_id propriété_, désignation, unité, agrégation, exigée)
 - RÈGLE_ACTIVE (_id règle active_, version)

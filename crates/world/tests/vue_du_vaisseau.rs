@@ -1,5 +1,6 @@
 //! VV-T01 and VV-T02 (`specs/noyau/vue-du-vaisseau.md`, section 5): the reference world gives
-//! the sheet of the vessel Alma is aboard, and refuses a character ashore.
+//! the sheet of the vessel Alma is aboard, and refuses a character ashore; PE-T04
+//! (`specs/noyau/porte-exterieure.md`): the view carries the exterior doors.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -308,5 +309,44 @@ fn vv_t13_the_bays_take_the_modules_by_identifier() {
             ("bay_3".to_string(), Some("infirmary".to_string())),
             ("bay_4".to_string(), None),
         ]
+    );
+}
+
+/// PE-T04 (`specs/noyau/porte-exterieure.md`, 2.2 and PE3): the view carries the exterior doors
+/// of the pieces it gives, and none of a piece it leaves out (the medical room of the Aube, whose
+/// category is not aboard).
+#[test]
+fn pe_t04_the_view_carries_the_exterior_doors_of_its_pieces() {
+    let mut s = sources();
+    let exits = &mut s
+        .catalogue
+        .get_mut("porte_exterieure")
+        .expect("the table")
+        .rows;
+    for (piece, rect) in [("bay_3", [55, 1, 2, 1]), ("medical", [36, 2, 2, 1])] {
+        exits.push(json!({
+            "id": format!("light_freighter/{piece}/0"),
+            "x": rect[0], "y": rect[1], "largeur": rect[2], "hauteur": rect[3],
+            "donner_sur": format!("light_freighter/{piece}"),
+        }));
+    }
+    let view = load_sources("r1", &s)
+        .expect("the reference world loads")
+        .vessel_view(ALMA)
+        .expect("Alma is aboard the Aube");
+    let found: Vec<(&str, [u64; 4])> = view
+        .plan
+        .exterior_doors
+        .iter()
+        .map(|door| (door.piece.as_str(), door.rect))
+        .collect();
+    assert_eq!(found, [("bay_3", [55, 1, 2, 1])]);
+    assert!(
+        kernel()
+            .vessel_view(ALMA)
+            .expect("a view")
+            .plan
+            .exterior_doors
+            .is_empty()
     );
 }

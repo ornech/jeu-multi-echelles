@@ -318,6 +318,17 @@ pub struct VesselPlan {
     pub hull: [u64; 2],
     pub pieces: Vec<VesselPiece>,
     pub doors: Vec<VesselDoor>,
+    /// Doors to the outside of the vessel (`specs/noyau/porte-exterieure.md`); omitted when
+    /// there is none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exterior_doors: Vec<VesselExteriorDoor>,
+}
+
+/// A door from a piece to the outside of the vessel, through the hull.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VesselExteriorDoor {
+    pub piece: String,
+    pub rect: [u64; 4],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

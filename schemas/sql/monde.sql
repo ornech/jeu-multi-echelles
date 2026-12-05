@@ -846,6 +846,18 @@ create table monde."plein_initial" (
   unique ("vaisseau")
 );
 
+create table monde."porte_exterieure" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "x" bigint not null check ("x" >= 0),
+  "y" bigint not null check ("y" >= 0),
+  "largeur" bigint not null check ("largeur" >= 0),
+  "hauteur" bigint not null check ("hauteur" >= 0),
+  "donner_sur" text not null check (length("donner_sur") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
 create table monde."prereglage" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1377,6 +1389,9 @@ alter table monde."plein_initial" add foreign key ("vaisseau")
 
 alter table monde."plein_initial" add foreign key ("unite")
   references monde."unite" ("id") deferrable initially deferred;
+
+alter table monde."porte_exterieure" add foreign key ("donner_sur")
+  references monde."piece_de_pont" ("id") deferrable initially deferred;
 
 alter table monde."prereglage" add foreign key ("configurer")
   references monde."classe_de_vaisseau" ("id") deferrable initially deferred;

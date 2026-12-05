@@ -338,6 +338,10 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         ],
     ),
     ("plein_initial", &["quantite", "statut", "source"]),
+    (
+        "porte_exterieure",
+        &["x", "y", "largeur", "hauteur", "donner_sur"],
+    ),
     ("prereglage", &["designation", "configurer"]),
     (
         "propriete",

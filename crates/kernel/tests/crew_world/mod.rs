@@ -75,6 +75,7 @@ pub fn plan() -> DeckPlan {
             door("c", "w1", [14, 19, 2, 1]),
             door("m", "w2", [29, 14, 1, 2]),
         ],
+        exterior_doors: Vec::new(),
     }
 }
 

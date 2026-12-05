@@ -285,6 +285,24 @@
               }
             }
           }
+        },
+        "exterior_doors": {
+          "type": "array",
+          "description": "Doors from a piece the view gives to the outside of the vessel (specs/noyau/porte-exterieure.md); absent when there is none.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["piece", "rect"],
+            "properties": {
+              "piece": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rect": {
+                "$ref": "#/$defs/rect"
+              }
+            }
+          }
         }
       }
     }

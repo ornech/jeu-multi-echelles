@@ -154,6 +154,27 @@ func _paint_walls(c: CanvasItem) -> void:
 			c.draw_rect(Rect2(r.position, Vector2(4, r.size.y)), Color(1, 1, 1, 0.12))
 			c.draw_rect(Rect2(Vector2(r.end.x - 5, r.position.y), Vector2(5, r.size.y)),
 					Color(0, 0, 0, 0.30))
+	for hatch: Dictionary in plan.hatches:
+		_hatch(c, _px(hatch.rect), hatch.axis)
+
+
+## An exterior door, closed: a heavy shutter with amber and dark bands across it, unlike the
+## sliding doors between rooms (specs/noyau/porte-exterieure.md, PE2).
+func _hatch(c: CanvasItem, r: Rect2, axis: String) -> void:
+	_shadow(c, r, 4.0, 10.0)
+	c.draw_rect(r.grow(3.0), OUTLINE)
+	c.draw_rect(r, Color("3a3f45"))
+	var along := r.size.x if axis == "h" else r.size.y
+	var band := 18.0
+	var count := int(along / band)
+	for i in count:
+		if i % 2 == 1:
+			continue
+		var at := i * band
+		var piece := Rect2(r.position + Vector2(at, 0), Vector2(band, r.size.y)) if axis == "h" \
+				else Rect2(r.position + Vector2(0, at), Vector2(r.size.x, band))
+		c.draw_rect(piece.intersection(r), Color(AMBER, 0.85))
+	c.draw_rect(r, Color(1, 1, 1, 0.18), false, 2.0)
 
 
 # ---------------------------------------------------------------- furniture

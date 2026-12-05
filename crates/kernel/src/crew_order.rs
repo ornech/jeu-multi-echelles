@@ -347,7 +347,7 @@ impl Presence {
                 self.orders.late.remove(vessel);
                 // The outgoing watchkeeper leaves the bridge for the room of its routine.
                 let bridge = Self::plan_of(catalog, class_of(*vessel))
-                    .and_then(|plan| self.routine.watch_room(plan));
+                    .and_then(|plan| self.routine.watch_room(plan, *waiting));
                 if let Some(bridge) = bridge {
                     self.orders.held.insert(
                         *waiting,
@@ -759,7 +759,9 @@ impl Presence {
                 facts.after.extend(walk(member, room));
             }
             CrewCommand::Pause => {
-                let room = routine.pause_room(plan).unwrap_or_else(|| here.clone());
+                let room = routine
+                    .pause_room(plan, member)
+                    .unwrap_or_else(|| here.clone());
                 let until = (here == room).then_some(tick + pause);
                 facts.main = accepted(CrewOrderKind::Pause, Some(room.clone()), until);
                 facts.after.extend(walk(member, &room));
@@ -775,7 +777,9 @@ impl Presence {
                 if effective == Some(member) {
                     return refused(CrewRefusal::AlreadyOnWatch);
                 }
-                let bridge = routine.watch_room(plan).unwrap_or_else(|| here.clone());
+                let bridge = routine
+                    .watch_room(plan, member)
+                    .unwrap_or_else(|| here.clone());
                 facts.main = accepted(CrewOrderKind::Watch, Some(bridge.clone()), Some(end));
                 let from = effective.unwrap_or(keeper);
                 if from != member {
@@ -800,7 +804,7 @@ impl Presence {
                     && self.held_at(from, tick, catalog, class_of).is_none()
                     && routine.follows(from, vessel);
                 if relieved
-                    && let Some(rest) = routine.rest_room(plan)
+                    && let Some(rest) = routine.rest_room(plan, from)
                     && let RoomOf::InRoom { room: at, .. } =
                         self.room_of(from, tick, catalog, class_of)
                     && at != rest

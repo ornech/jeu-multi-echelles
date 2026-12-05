@@ -8,7 +8,7 @@ use kernel::{DefinitionError, FactPayload};
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, load, load_sources, read_sources};
 
-const SHEET_TABLES: [&str; 13] = [
+const SHEET_TABLES: [&str; 14] = [
     "module",
     "systeme_embarque",
     "declarer_module",
@@ -19,6 +19,7 @@ const SHEET_TABLES: [&str; 13] = [
     "declarer_classe",
     "piece_de_pont",
     "percer",
+    "porte_exterieure",
     "prereglage",
     "emporter_systeme",
     "emporter_module",
@@ -818,4 +819,85 @@ fn cp_t14_the_class_fact_carries_the_plan_of_the_sheet() {
         .map(|door| (door.between.clone(), door.rect))
         .collect();
     assert_eq!(found, doors);
+}
+
+/// PE-T01 (`specs/noyau/porte-exterieure.md`, 2.3): an exterior door naming an absent piece, out
+/// of the frame, off the edges of its piece, or giving onto another piece is refused.
+#[test]
+fn pe_t01_an_exterior_door_outside_its_rules_is_refused() {
+    let cases = [
+        (
+            "exit_absent_piece",
+            json!({"piece": "nowhere", "rect": [55, 1, 2, 1]}),
+            "piece",
+        ),
+        (
+            "exit_out_of_frame",
+            json!({"piece": "bay_4", "rect": [55, 18, 2, 1]}),
+            "rect",
+        ),
+        (
+            "exit_off_the_edges",
+            json!({"piece": "bay_3", "rect": [55, 4, 2, 1]}),
+            "rect",
+        ),
+        (
+            "exit_onto_a_piece",
+            json!({"piece": "bay_3", "rect": [53, 2, 1, 2]}),
+            "rect",
+        ),
+    ];
+    for (name, door, field) in cases {
+        refused_change(
+            name,
+            FREIGHTER,
+            |class| class["plan"]["portes_exterieures"] = json!([door]),
+            Cause::PlanInvalid,
+            &format!("plan/portes_exterieures/0/{field}"),
+        );
+    }
+}
+
+/// PE-T02 (`specs/noyau/porte-exterieure.md`, 2.1 and 2.2): the class fact of the Polo carries
+/// the cargo door of its sheet; the fact of a class without one has no such field.
+#[test]
+fn pe_t02_the_class_fact_carries_the_exterior_doors() {
+    let kernel = load("r1", &repository()).expect("the reference world loads");
+    let plan_of = |class: &str| {
+        kernel
+            .fact_log()
+            .facts()
+            .iter()
+            .find_map(|fact| match fact.payload() {
+                FactPayload::VesselClassDefined {
+                    vessel_class, plan, ..
+                } if vessel_class == class => Some(plan.clone()),
+                _ => None,
+            })
+            .expect("the class fact")
+    };
+    let fiche = sheet(&repository(), "vaisseaux/polo.json");
+    let written: Vec<(String, Vec<u64>)> = fiche["plan"]["portes_exterieures"]
+        .as_array()
+        .expect("exterior doors")
+        .iter()
+        .map(|door| {
+            let rect = door["rect"].as_array().expect("rect");
+            (
+                door["piece"].as_str().expect("piece").to_string(),
+                rect.iter()
+                    .map(|v| v.as_u64().expect("coordinate"))
+                    .collect(),
+            )
+        })
+        .collect();
+    let found: Vec<(String, Vec<u64>)> = plan_of("polo")
+        .exterior_doors
+        .iter()
+        .map(|door| (door.piece.clone(), door.rect.to_vec()))
+        .collect();
+    assert!(!found.is_empty());
+    assert_eq!(found, written);
+    let freighter = serde_json::to_value(plan_of("light_freighter")).expect("JSON");
+    assert!(freighter.get("exterior_doors").is_none());
 }

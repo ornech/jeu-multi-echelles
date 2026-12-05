@@ -71,11 +71,17 @@ pub(crate) struct Routine {
     crews: BTreeMap<EntityId, BTreeSet<EntityId>>,
 }
 
-/// The single room of `genre` in `plan`.
-fn room_of_genre(plan: &DeckPlan, genre: &str) -> Option<String> {
-    let mut rooms = plan.pieces.iter().filter(|p| p.kind == genre);
-    let room = rooms.next()?;
-    rooms.next().is_none().then(|| room.piece.clone())
+/// The room of `genre` in `plan` for the member of crew rank `seat`: with several rooms of
+/// that genre, the room of rank `seat` modulo their number, by room identifier (section 3.4).
+fn room_of_genre(plan: &DeckPlan, genre: &str, seat: usize) -> Option<String> {
+    let mut rooms: Vec<&String> = plan
+        .pieces
+        .iter()
+        .filter(|p| p.kind == genre)
+        .map(|p| &p.piece)
+        .collect();
+    rooms.sort();
+    (!rooms.is_empty()).then(|| rooms[seat % rooms.len()].clone())
 }
 
 impl Routine {
@@ -167,6 +173,7 @@ impl Routine {
         definition: &'a Definition,
         profession: Option<&str>,
         plan: &DeckPlan,
+        seat: usize,
         watch: u64,
     ) -> Option<Vec<Leg<'a>>> {
         let day = ticks(DAY_MINUTES);
@@ -176,7 +183,7 @@ impl Routine {
             None => ticks(segment.minutes.unwrap_or(0)),
         };
         let fixed: u64 = definition.segments.iter().map(length_of).sum();
-        let fallback = room_of_genre(plan, &definition.fallback_genre)?;
+        let fallback = room_of_genre(plan, &definition.fallback_genre, seat)?;
         let room_or_fallback = |room: Option<String>| room.unwrap_or_else(|| fallback.clone());
         let has_room = |id: &str| plan.pieces.iter().any(|p| p.piece == id);
         let mut legs = Vec::new();
@@ -198,7 +205,11 @@ impl Routine {
                 }
             };
             if let Some(genre) = &segment.genre {
-                push(room_or_fallback(room_of_genre(plan, genre)), length, start);
+                push(
+                    room_or_fallback(room_of_genre(plan, genre, seat)),
+                    length,
+                    start,
+                );
             } else {
                 let rooms: Vec<&String> = definition
                     .workplaces
@@ -249,6 +260,7 @@ impl Routine {
             definition,
             self.professions.get(&character).map(String::as_str),
             plan,
+            self.seat(character),
             watch,
         )?;
         let day = ticks(DAY_MINUTES);
@@ -364,12 +376,26 @@ impl Routine {
         Some(self.definition.as_ref()?.relief_wait)
     }
 
-    /// The room of `genre` in `plan`, or of the fallback genre.
-    fn room_or_fallback(&self, plan: &DeckPlan, genre: Option<&str>) -> Option<String> {
+    /// The rank of `character` in the crew of its vessel, by entity identifier, members an
+    /// account controls included; 0 outside any crew (section 3.4).
+    fn seat(&self, character: EntityId) -> usize {
+        self.vessel_of(character)
+            .and_then(|vessel| self.crew(vessel).iter().position(|c| *c == character))
+            .unwrap_or(0)
+    }
+
+    /// The room of `genre` in `plan` for `member`, or of the fallback genre.
+    fn room_or_fallback(
+        &self,
+        plan: &DeckPlan,
+        member: EntityId,
+        genre: Option<&str>,
+    ) -> Option<String> {
         let definition = self.definition.as_ref()?;
+        let seat = self.seat(member);
         genre
-            .and_then(|genre| room_of_genre(plan, genre))
-            .or_else(|| room_of_genre(plan, &definition.fallback_genre))
+            .and_then(|genre| room_of_genre(plan, genre, seat))
+            .or_else(|| room_of_genre(plan, &definition.fallback_genre, seat))
     }
 
     fn segment_genre(&self, part: SegmentPart) -> Option<&str> {
@@ -378,20 +404,21 @@ impl Routine {
         segment.genre.as_deref()
     }
 
-    /// The room of the watch in `plan`.
-    pub(crate) fn watch_room(&self, plan: &DeckPlan) -> Option<String> {
-        self.room_or_fallback(plan, self.segment_genre(SegmentPart::Watch))
+    /// The room of the watch in `plan` for `member`.
+    pub(crate) fn watch_room(&self, plan: &DeckPlan, member: EntityId) -> Option<String> {
+        self.room_or_fallback(plan, member, self.segment_genre(SegmentPart::Watch))
     }
 
-    /// The room of the rest of the day in `plan`, where a relieved watchkeeper goes.
-    pub(crate) fn rest_room(&self, plan: &DeckPlan) -> Option<String> {
-        self.room_or_fallback(plan, self.segment_genre(SegmentPart::Rest))
+    /// The room of the rest of the day in `plan` for `member`, where a relieved watchkeeper
+    /// goes.
+    pub(crate) fn rest_room(&self, plan: &DeckPlan, member: EntityId) -> Option<String> {
+        self.room_or_fallback(plan, member, self.segment_genre(SegmentPart::Rest))
     }
 
-    /// The room of a pause in `plan`.
-    pub(crate) fn pause_room(&self, plan: &DeckPlan) -> Option<String> {
+    /// The room of a pause in `plan` for `member`.
+    pub(crate) fn pause_room(&self, plan: &DeckPlan, member: EntityId) -> Option<String> {
         let genre = self.definition.as_ref()?.pause_genre.as_str();
-        self.room_or_fallback(plan, Some(genre))
+        self.room_or_fallback(plan, member, Some(genre))
     }
 
     /// The watch of `vessel` under way at `tick` by the routine: its watchkeeper, its first

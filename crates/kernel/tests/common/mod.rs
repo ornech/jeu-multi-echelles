@@ -30,6 +30,7 @@ pub fn plan() -> DeckPlan {
             },
         ],
         doors: Vec::new(),
+        exterior_doors: Vec::new(),
     }
 }
 
