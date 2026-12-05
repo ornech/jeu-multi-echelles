@@ -52,99 +52,82 @@ else
   echo "Dépendances : le noyau ne dépend pas de g1_bench (BG-T02) OK"
 fi
 
-# 1. Rust: per crate, format, lints, then every test category, each counted and displayed:
+# 1. Rust: one pass over the whole workspace for each step, so that every crate shares one build
+#    (one set of features, the kernel compiled once); then every test category, counted and
+#    displayed per crate:
+#    - format and lints: blocking, before any test;
 #    - unit tests (--lib): must pass;
 #    - integration tests (every tests/*.rs except the Cucumber harness): must pass;
+#    - duration guarantees (tests/duration.rs): in release, ten-year tests included (GD-T01 to GD-T07);
 #    - acceptance suite without @wip (the harness default when no --tags is given): must pass
 #      (undefined steps fail, see the harness);
 #    - acceptance suite @wip: measures progress, never blocks.
+#    --no-fail-fast: one failing crate never hides the others.
 #    A crate with no unit test, no integration test and no scenario outside @wip fails
 #    (0 crate is accepted for now). @wip scenarios, even failing, never satisfy this rule.
 #    Doc-tests are not run by this script.
-# Sum of the "N passed" (or "N ignored") figures of a cargo test output.
-sum_results() { # $1 = output, $2 = passed|ignored
-  local n
-  n=$(printf '%s\n' "$1" | sed -n "s/^test result: ok\. .*[ ;] *\([0-9]*\) $2.*/\1/p; s/^test result: ok\. \([0-9]*\) $2.*/\1/p" | paste -sd+ - | bc)
-  echo "${n:-0}"
+# Per crate of a cargo test output: "crate unit integration ignored scenarios", the crate read from
+# the path of each "Running" line. Only the suites that passed count.
+count_by_crate() {
+  awk '
+    /^ *Running / {
+      if (match($0, /target\/[a-z]+\/build\/[^\/]+/)) { n = split(substr($0, RSTART, RLENGTH), a, "/"); c = a[n] }
+      unit = ($2 == "unittests"); seen[c] = 1
+    }
+    /^test result: ok\./ {
+      p = 0; i = 0
+      if (match($0, /[0-9]+ passed/)) p = substr($0, RSTART, RLENGTH) + 0
+      if (match($0, /[0-9]+ ignored/)) i = substr($0, RSTART, RLENGTH) + 0
+      if (unit) U[c] += p; else T[c] += p
+      I[c] += i
+    }
+    /^[0-9]+ scenarios? \(/ { if (!(c in S)) { S[c] = $1 + 0; L[c] = $0 } }
+    END { for (c in seen) printf "%s %d %d %d %d %s\n", c, U[c], T[c], I[c], S[c], L[c] }'
 }
-crates=$(find . -name Cargo.toml -not -path './target/*' -not -path './.git/*' | sort)
-if [ -z "$crates" ]; then
+packages=""
+for manifest in $(find crates -maxdepth 2 -name Cargo.toml | sort); do
+  grep -q '^\[package\]' "$manifest" && packages="$packages $(basename "$(dirname "$manifest")")"
+done
+if [ -z "$packages" ]; then
   echo "Rust : 0 crate, 0 test"
 else
-  for manifest in $crates; do
-    # A workspace root has no [package]; its members are listed on their own.
-    grep -q '^\[package\]' "$manifest" || continue
-    dir=$(dirname "$manifest")
-    # Format and lints: blocking, before any test.
-    if out=$(cargo fmt --manifest-path "$manifest" --check 2>&1); then
-      echo "Rust : $manifest, cargo fmt --check OK"
-    else
-      echo "$out"; fail "ECHEC Rust (cargo fmt --check) : $manifest"
-    fi
-    if out=$(cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings 2>&1); then
-      echo "Rust : $manifest, cargo clippy --all-targets -D warnings OK"
-    else
-      echo "$out"; fail "ECHEC Rust (cargo clippy -D warnings) : $manifest"
-    fi
-    # Unit tests. A failed suite counts no test.
-    units=0
-    if out=$(cargo test --manifest-path "$manifest" --lib 2>&1); then
-      units=$(sum_results "$out" passed)
-      echo "Rust : $manifest, $units test(s) unitaire(s)"
-    else
-      echo "$out"; fail "ECHEC Rust (tests unitaires) : $manifest"
-    fi
-    # Integration tests: every tests/*.rs except the Cucumber harness (acceptance).
-    integ=0
-    targets=""
-    for f in "$dir"/tests/*.rs; do
-      [ -e "$f" ] || continue
-      name=$(basename "$f" .rs)
-      [ "$name" = "acceptance" ] && continue
-      # Duration guarantees: run in release below, ten-year tests included (GD-T02, GD-T04).
-      [ "$name" = "duration" ] && continue
-      targets="$targets --test $name"
-    done
-    if [ -n "$targets" ]; then
-      # shellcheck disable=SC2086
-      if out=$(cargo test --manifest-path "$manifest" $targets 2>&1); then
-        integ=$(sum_results "$out" passed)
-        ignored=$(sum_results "$out" ignored)
-        echo "Rust : $manifest, $integ test(s) d'intégration ($ignored ignoré(s))"
-      else
-        echo "$out"; fail "ECHEC Rust (tests d'intégration) : $manifest"
-      fi
-    else
-      echo "Rust : $manifest, 0 test d'intégration"
-    fi
-    if [ -e "$dir/tests/duration.rs" ]; then
-      start=$SECONDS
-      if out=$(cargo test --release --manifest-path "$manifest" --test duration -- --include-ignored 2>&1); then
-        long=$(sum_results "$out" passed)
-        integ=$(( integ + long ))
-        echo "Rust : $manifest, $long test(s) de durée en release, 10 ans inclus, $(( SECONDS - start )) s (GD-T01 à GD-T07)"
-      else
-        echo "$out"; fail "ECHEC Rust (garanties de durée, release) : $manifest"
-      fi
-    fi
-    scenarios=0
-    if grep -q 'name = "acceptance"' "$manifest"; then
-      gate=0
-      if out=$(cargo test --manifest-path "$manifest" --test acceptance 2>&1); then
-        gate=$(echo "$out" | sed -n 's/^\([0-9]*\) scenarios\?.*/\1/p' | head -1)
-        echo "Acceptation hors @wip : ${gate:-0} scénario(s), tous réussis"
-      else
-        echo "$out"; fail "ECHEC Rust (acceptation hors @wip) : $manifest"
-      fi
-      out=$(cargo test --manifest-path "$manifest" --test acceptance -- --tags '@wip' 2>&1)
-      echo "Acceptation @wip (avancement, ne bloque pas) : $(echo "$out" | grep -E '^[0-9]+ scenarios?' | head -1)"
-      # The M12 scenarios need PostgreSQL: their exclusion is displayed, never silent (reply Q-P3 of 2026-11-24).
-      if [ "$(basename "$dir")" = "g1_storage" ]; then
-        echo "$out" | bash tools/ligne_m12.sh || fail "ECHEC ligne M12 : $manifest"
-      fi
-      scenarios=${gate:-0}
-    fi
-    [ $(( units + integ + scenarios )) -gt 0 ] || fail "ECHEC Rust : $manifest n'a ni test unitaire, ni test d'intégration, ni scénario hors @wip"
+  if out=$(cargo fmt --all --check 2>&1); then
+    echo "Rust : cargo fmt --all --check OK"
+  else
+    echo "$out"; fail "ECHEC Rust (cargo fmt --check)"
+  fi
+  if out=$(cargo clippy --workspace --all-targets -- -D warnings 2>&1); then
+    echo "Rust : cargo clippy --workspace --all-targets -D warnings OK"
+  else
+    echo "$out"; fail "ECHEC Rust (cargo clippy -D warnings)"
+  fi
+  # Integration targets: every tests/*.rs of every crate except the Cucumber harness (acceptance)
+  # and the duration guarantees (run in release below).
+  targets=$(for f in crates/*/tests/*.rs; do basename "$f" .rs; done | grep -vxE 'acceptance|duration' | sort -u | sed 's/^/--test /' | tr '\n' ' ')
+  # shellcheck disable=SC2086
+  if ! tests_out=$(cargo test --workspace --no-fail-fast --lib $targets 2>&1); then
+    echo "$tests_out"; fail "ECHEC Rust (tests unitaires ou d'intégration)"
+  fi
+  start=$SECONDS
+  if ! long_out=$(cargo test --release --workspace --no-fail-fast --test duration -- --include-ignored 2>&1); then
+    echo "$long_out"; fail "ECHEC Rust (garanties de durée, release)"
+  fi
+  echo "Rust : tests de durée en release, 10 ans inclus, $(( SECONDS - start )) s (GD-T01 à GD-T07)"
+  if ! gate_out=$(cargo test --workspace --no-fail-fast --test acceptance 2>&1); then
+    echo "$gate_out"; fail "ECHEC Rust (acceptation hors @wip)"
+  fi
+  wip_out=$(cargo test --workspace --no-fail-fast --test acceptance -- --tags '@wip' 2>&1)
+  # The M12 scenarios need PostgreSQL: their exclusion is displayed, never silent (reply Q-P3 of 2026-11-24).
+  echo "$wip_out" | bash tools/ligne_m12.sh || fail "ECHEC ligne M12 : crates/g1_storage"
+  counts=$(printf '%s\n%s\n' "$tests_out" "$long_out" | count_by_crate)
+  gates=$(printf '%s\n' "$gate_out" | count_by_crate)
+  wips=$(printf '%s\n' "$wip_out" | count_by_crate)
+  for crate in $packages; do
+    read -r _ units integ ignored _ _ <<<"$(grep "^$crate " <<<"$counts" || echo "$crate 0 0 0 0")"
+    read -r _ _ _ _ scenarios _ <<<"$(grep "^$crate " <<<"$gates" || echo "$crate 0 0 0 0")"
+    wip=$(grep "^$crate " <<<"$wips" | cut -d' ' -f6-)
+    echo "Rust : crates/$crate, $units test(s) unitaire(s), $integ test(s) d'intégration ($ignored ignoré(s)), $scenarios scénario(s) hors @wip${wip:+ ; @wip (avancement, ne bloque pas) : $wip}"
+    [ $(( units + integ + scenarios )) -gt 0 ] || fail "ECHEC Rust : crates/$crate n'a ni test unitaire, ni test d'intégration, ni scénario hors @wip"
   done
 fi
 
