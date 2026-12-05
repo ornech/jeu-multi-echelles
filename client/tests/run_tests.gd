@@ -18,6 +18,7 @@ const AboardView := preload("res://deck/aboard_view.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const Crowd := preload("res://deck/crowd.gd")
+const Bubble := preload("res://deck/bubble.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
 const Windshield := preload("res://pilot/windshield.gd")
@@ -33,7 +34,7 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
-	"test_aboard_texts", "test_aboard_speech", "test_walk_smoothed_path", "test_walk_crossing",
+	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
@@ -896,21 +897,139 @@ func test_aboard_drawing() -> bool:
 	return true
 
 
-# PL (3.5): an utterance is shown in a bubble over its speaker, translated from its key and
-# variant; it fades out.
+# PL (3.5), MQ-T08 (3.8): an utterance is shown, translated, in a comic bubble over its speaker;
+# the bubble follows the speaker as it walks and goes away after the time computed from its length.
 func test_aboard_speech() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()
 	message["speech"] = [{"from": 2, "to": "me", "key": "greet_commander", "variant": 1,
 			"params": {}}]
 	view.receive(message)
-	var bubble: Label = view.bubbles.get("Iris")
+	var bubble = view.bubbles.get("Iris")
 	var expected := view.texts.text("speech.greet_commander.1")
 	expect(bubble != null and bubble.text == expected and not expected.begins_with("speech."),
 			"the bubble shows %s" % [bubble.text if bubble != null else "nothing"])
 	expect(view.bubbles.size() == 1, "only the speaker has a bubble")
-	view._age_bubbles(AboardView.BUBBLE_SECONDS + 0.1)
-	expect(view.bubbles.is_empty(), "the bubble stays")
+	if bubble == null:
+		view.free()
+		return true
+	var look: Dictionary = view._settings.bubble
+	var frame: Vector2 = bubble.frame_size()
+	expect(frame.x <= float(look.width) + 2.0 * float(look.padding) + 1.0, "the bubble is %s wide" % frame)
+	# Iris is sent to another room: the bubble stays over her as she walks.
+	var iris: Dictionary = {}
+	for member: Dictionary in message.crew:
+		if member.name == "Iris":
+			iris = member
+	var other := ""
+	for piece: Dictionary in view.plan.pieces:
+		if piece.piece != iris.room:
+			other = piece.piece
+	var moved := message.duplicate(true)
+	moved.erase("speech")
+	moved.tick = 2
+	for member: Dictionary in moved.crew:
+		if member.name == "Iris":
+			member.room = other
+	view.receive(moved)
+	var walker = view.crowd.walkers.Iris
+	var start: Vector2 = walker.position_m
+	var seconds := Bubble.seconds_for(expected, look)
+	var step := 1.0 / 30.0
+	var spent := 0.0
+	while spent < seconds - 0.2:
+		view.advance(step, Vector2.ZERO)
+		view._age_bubbles(step)
+		spent += step
+	var over: Vector2 = walker.position_m * AboardView.PX - Vector2(0, float(look.lift))
+	expect(walker.position_m.distance_to(start) > 0.3, "Iris did not walk from %s" % start)
+	expect(view.bubbles.has("Iris") and bubble.position.distance_to(over) < 0.01,
+			"the bubble is at %s, not over Iris at %s" % [bubble.position, over])
+	view._age_bubbles(0.4)
+	expect(view.bubbles.is_empty(), "the bubble stays after %.1f s" % seconds)
+	view.free()
+	return true
+
+
+## The aboard view showing `message`, with every crew member in a room that has at least
+## `needed` places for one activity of the settings; empty when there is none.
+func _room_with_places(view, needed: int) -> Dictionary:
+	for activity: String in view._settings.places.by_activity:
+		if activity in view._settings.stroll.still:
+			continue
+		for piece: Dictionary in view.plan.pieces:
+			if view._places.of(piece.piece, activity).size() >= needed:
+				return {"room": piece.piece, "activity": activity}
+	return {}
+
+
+# MQ-T02 (3.3): two crew members doing the same activity in a room take two distinct, free
+# places along the furniture of the activity.
+func test_crew_places() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var found := _room_with_places(view, 2)
+	expect(not found.is_empty(), "no room with two places for an activity")
+	if found.is_empty():
+		view.free()
+		return true
+	var placed := message.duplicate(true)
+	placed.tick = 2
+	placed.crew = [{"handle": 7, "name": "A", "activity": found.activity, "room": found.room},
+			{"handle": 8, "name": "B", "activity": found.activity, "room": found.room}]
+	view.receive(placed)
+	var a: Vector2 = view.homes.A
+	var b: Vector2 = view.homes.B
+	var spacing := float(view._settings.places.spacing)
+	expect(a.distance_to(b) >= spacing, "A at %s and B at %s are too close" % [a, b])
+	var edge := DeckPlan.RADIUS + float(view._settings.places.step) + 0.01
+	for at: Vector2 in [a, b]:
+		expect(view.plan.is_free(at, view._openness()), "%s is not free" % at)
+		var by := false
+		for prop: Dictionary in view.plan.props:
+			if prop.piece == found.room and prop.kind in view._settings.places.by_activity[found.activity]:
+				var rect: Rect2 = prop.rect
+				by = by or rect.grow(edge).has_point(at)
+		expect(by, "%s is by no furniture of %s" % [at, found.activity])
+	view.free()
+	return true
+
+
+# MQ-T10 (3.10): a crew member at work leaves its place within the upper bound of the interval,
+# then comes back to it; a crew member whose activity keeps it still does not move.
+func test_crew_stroll() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var found := _room_with_places(view, 1)
+	var stroll: Dictionary = view._settings.stroll
+	expect(not found.is_empty() and not stroll.still.is_empty(), "no activity to test")
+	if found.is_empty() or stroll.still.is_empty():
+		view.free()
+		return true
+	var placed := message.duplicate(true)
+	placed.tick = 2
+	placed.crew = [{"handle": 7, "name": "A", "activity": found.activity, "room": found.room},
+			{"handle": 8, "name": "B", "activity": stroll.still[0], "room": found.room}]
+	view.receive(placed)
+	var home: Vector2 = view.homes.A
+	var still: Vector2 = view.crowd.walkers.B.position_m
+	var step := 1.0 / 30.0
+	var left := false
+	var spent := 0.0
+	while spent < float(stroll.every[1]) + 1.0:
+		view.advance(step, Vector2.ZERO)
+		spent += step
+		left = left or view.crowd.walkers.A.position_m.distance_to(home) > 0.3
+	expect(left, "A stays at %s for %.0f s" % [home, spent])
+	var back := false
+	while spent < float(stroll.every[1]) + float(stroll.pause[1]) + 30.0 and not back:
+		view.advance(step, Vector2.ZERO)
+		spent += step
+		back = view.crowd.walkers.A.position_m.distance_to(home) < 0.05
+	expect(back, "A does not come back to %s" % home)
+	expect(view.crowd.walkers.B.position_m == still, "B moved from %s" % still)
 	view.free()
 	return true
 
@@ -2001,8 +2120,12 @@ func test_aboard_orders() -> bool:
 	view.order_requested.connect(func(member: int, kind: String, room: String) -> void:
 		asked.append([member, kind, room]))
 	var iris = view.crowd.walkers.Iris
-	view.position_m = iris.position_m + Vector2(0.8, 0.0)
-	view._show_state()
+	# Beside Iris, on the side away from the others.
+	for k in 8:
+		view.position_m = iris.position_m + Vector2.from_angle(TAU * k / 8) * 0.8
+		view._show_state()
+		if view.listener() == "Iris":
+			break
 	expect(view.listener() == "Iris", "the listener is %s" % view.listener())
 	var orders: Dictionary = view._settings.orders
 	_press(view, KEY_F)

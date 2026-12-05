@@ -3,7 +3,7 @@
 - Statut : validée par JF le 2026-12-05 (question fermée : vitesse d'affichage de 1,8 m/s distincte de celle du monde)
 - Modifiée par : `docs/decisions/2026-12-05-tache-au-serveur.md` (2026-12-05, acceptée : plus de champ `walking`, le client anime le changement de pièce ; TS3 à la connexion)
 - Date : 2026-12-05
-- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; le reste ensuite
+- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; MQ-T02, MQ-T08 et MQ-T10 faits le 2026-12-05 (places, bulles, mouvements au poste : `client/deck/places.gd`, `stroll.gd`, `bubble.gd`, réglages `places`, `stroll`, `bubble`)
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE7, proposée) ; `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2)
 - Modifie : `specs/noyau/bord-du-vaisseau.md` (3.1 : champs de `crew` et `speech` ; 3.4 : les équipiers marchent et se placent au lieu d'être dessinés au centre ; BV-I2 : `crew.order.give` s'ajoute à `character.room.move`)
@@ -47,9 +47,9 @@ Le monde change la pièce d'un équipier au tick de la décision (TS1). Quand de
 
 ### 3.3 Places selon l'activité
 
-`client/data/bord.json` reçoit une table `places`, qui associe une activité à un genre de mobilier. Exemple : `watch` au poste, `meal` et `leisure` à un siège de table, `work` au pupitre de la pièce, `sleep` à une couchette, derrière son rideau.
+`client/data/bord.json` reçoit une table `places`, qui associe une activité à une liste de genres de mobilier. Exemple : `watch` au pupitre ou au poste, `meal` et `leisure` à la table, `work` au poste, au pupitre, à la cuisine ou aux caisses, `sleep` à la couchette. Le premier genre de la liste présent dans la pièce donne les places de l'activité.
 
-Deux personnes ne prennent pas la même place : la suivante libre est prise ; à défaut, une place libre au sol de la pièce. Une activité absente de la table, ou une pièce sans mobilier de ce genre, donne le centre de la pièce, décalé.
+Une place est un point libre au bord d'un meuble, du côté du sol libre ; un meuble long en offre plusieurs, espacées d'au moins `places.spacing` (les sièges d'une table). Deux personnes ne prennent pas la même place : la suivante libre est prise, par ordre de `handle` ; à défaut, une place libre au sol de la pièce. Une activité absente de la table, ou une pièce sans mobilier de ses genres, donne une place libre au sol, près du centre de la pièce.
 
 ### 3.4 Chemin
 
@@ -82,11 +82,17 @@ Le client envoie `crew.order.give` v1. Un refus est traduit sur une ligne. L'acc
 
 ### 3.8 Bulles
 
-Chaque parole de `speech` s'affiche dans une bulle au-dessus de son locuteur. Durée : max(2,8 s, 0,055 s par caractère), comme dans le prototype. `nod` est un geste sans bulle. Toutes ces valeurs sont dans `client/data/bord.json`.
+Chaque parole de `speech` s'affiche dans une bulle de bande dessinée au-dessus de son locuteur : cadre clair aux coins arrondis, texte sombre, pointe dirigée vers le locuteur, largeur bornée (le texte passe à la ligne). La bulle suit le locuteur qui marche ; une nouvelle parole du même locuteur remplace la précédente. Durée : max(2,8 s, 0,055 s par caractère), comme dans le prototype. `nod` est un geste sans bulle. Toutes ces valeurs (durée, largeur, couleurs) sont dans `client/data/bord.json`, section `bubble`.
 
 ### 3.9 Agent
 
 `client order --member <n> --kind <work|watch|pause|follow|release> [--room <pièce>]` soumet `crew.order.give` v1 et écrit le résultat sur une ligne.
+
+### 3.10 Mouvements au poste
+
+Un équipier éveillé ne reste pas figé à sa place. À intervalle tiré entre deux bornes, il marche vers une autre place de sa pièce : une place d'un autre genre de la liste de son activité, ou une autre place du même genre ; à défaut, un point libre du sol à moins de quelques mètres. Il y reste une pause tirée entre deux bornes, puis revient à sa place. Une activité de la liste `still` (le sommeil) ne bouge pas. Un ordre ou un changement de pièce interrompt ce mouvement.
+
+C'est un affichage : le tirage est local au client, avec un générateur propre à chaque équipier, initialisé par son `handle`, pour que les tests soient reproductibles. Bornes et listes sont dans `client/data/bord.json`, section `stroll`.
 
 ## 4. Invariants
 
@@ -100,14 +106,15 @@ Chaque parole de `speech` s'affiche dans une bulle au-dessus de son locuteur. Du
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
 | MQ-T01 | 3.1 | Sur le monde de départ avancé d'une heure, chaque `aboard` est conforme à son schéma et porte `handle`, `activity` et `room` pour chaque équipier. | exemple |
-| MQ-T02 | 3.3 | Test Godot : deux équipiers à l'activité de repas prennent deux sièges distincts de la table. | exemple |
+| MQ-T02 | 3.3 | Test Godot : deux équipiers à l'activité de repas prennent deux places distinctes au bord de la table, toutes deux libres. | exemple |
 | MQ-T03 | 3.4 | Test Godot : le chemin lissé entre deux pièces d'un plan de test a moins de points que celui de la grille, et aucun de ses segments ne touche un obstacle. | propriété |
 | MQ-T04 | 3.5, MQ-I2 | Test Godot : deux équipiers qui se croisent dans une coursive de test arrivent tous deux à destination sans jamais être à moins de 0,5 m. | propriété |
 | MQ-T05 | 3.4 | Test Godot : une destination inaccessible laisse l'équipier arrêté au point atteignable le plus proche après 5 s. | négatif |
 | MQ-T06 | 3.6 | Test Godot : une porte s'ouvre devant un équipier seul. | exemple |
 | MQ-T07 | 3.7, 3.9 | `client order` d'un `work` vers une pièce voisine écrit un résultat accepté ; vers un équipier endormi, le refus `crew.asleep`. | exemple |
-| MQ-T08 | 3.8 | Test Godot : une parole reçue s'affiche, traduite, au-dessus de son locuteur. | exemple |
+| MQ-T08 | 3.8 | Test Godot : une parole reçue s'affiche, traduite, dans une bulle à pointe au-dessus de son locuteur, la suit quand il marche et disparaît après la durée calculée. | exemple |
 | MQ-T09 | MQ-I4 | Les scripts de `client/deck` ne contiennent aucune clé d'activité, de genre, de pièce ni de phrase littérale. | propriété |
+| MQ-T10 | 3.10 | Test Godot : un équipier au travail quitte sa place dans la borne haute de l'intervalle, puis y revient ; un équipier endormi ne bouge pas. | exemple |
 
 ## 6. Choix techniques (tranchés par Claude, signalés)
 

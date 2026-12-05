@@ -19,6 +19,9 @@ const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const Crowd := preload("res://deck/crowd.gd")
+const Places := preload("res://deck/places.gd")
+const Stroll := preload("res://deck/stroll.gd")
+const Bubble := preload("res://deck/bubble.gd")
 
 const SETTINGS := "res://data/bord.json"
 const PX := 96.0
@@ -31,10 +34,6 @@ const ZOOM_MIN := 0.3
 const ZOOM_MAX := 1.8
 const ZOOM_START := 1.0
 const AMBIENT := Color(0.44, 0.49, 0.60)
-## How long a speech bubble stays over its speaker, in seconds.
-const BUBBLE_SECONDS := 4.0
-## Distance between two crew members drawn in the same room, in metres.
-const CREW_GAP := 1.25
 const CREW_SUITS: Array[Color] = [Color("4a7f9c"), Color("8a6d4a"), Color("5f7d55"),
 		Color("7a5a7f"), Color("9c5a4a")]
 
@@ -77,9 +76,12 @@ var _world: Node2D
 var _plan_key := ""
 ## The name drawn over each crew member, upright whatever its heading.
 var _crew_tags := {}
-## The speech bubble over each crew member who spoke, by name, and its remaining seconds.
+## The speech bubble over each crew member who spoke, by name.
 var bubbles := {}
-var _bubble_left := {}
+## The place of each crew member's task, and its moves around it, by name (3.3, 3.10).
+var homes := {}
+var strolls := {}
+var _places: Places
 var _status: Label
 var _place: Label
 var _prompt: Label
@@ -300,6 +302,8 @@ func advance(delta: float, heading: Vector2) -> void:
 			position_m = next
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
+	for name: String in strolls:
+		strolls[name].advance(delta, crowd.walkers[name])
 	crowd.advance(delta, openness, position_m, true)
 	_move_crew(delta)
 	# A door opens for anyone near it, the character or a crew member (3.6).
@@ -385,16 +389,24 @@ func _place_in(room: String) -> void:
 ## for the first time, it stands there already (TS3); when its room changes, it walks there.
 func _show_crew(crew: Array) -> void:
 	var seen := {}
-	var placed := {}
-	for member: Dictionary in crew:
+	var taken := {}
+	var ordered := crew.duplicate()
+	ordered.sort_custom(func(x, y): return int(x.get("handle", 0)) < int(y.get("handle", 0)))
+	for member: Dictionary in ordered:
 		var name := str(member.get("name", ""))
 		var room := str(member.get("room", ""))
 		if plan.piece_named(room).is_empty():
 			continue
-		var index: int = placed.get(room, 0)
-		placed[room] = index + 1
-		var at := _slot(room, index)
-		crowd.send(name, int(member.get("handle", 0)), at, at)
+		var activity := str(member.get("activity", ""))
+		if not taken.has(room):
+			taken[room] = []
+		var at := _place_for(room, activity, taken[room])
+		taken[room].append(at)
+		var handle := int(member.get("handle", 0))
+		if not crowd.walkers.has(name) or not homes.get(name, at + Vector2.ONE).is_equal_approx(at):
+			crowd.send(name, handle, at, at)
+			homes[name] = at
+			strolls[name] = Stroll.new(handle, at, _spots(room, activity, at), _settings.stroll)
 		var shown: Avatar = crew_avatars.get(name)
 		if shown == null:
 			shown = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])
@@ -417,6 +429,8 @@ func _show_crew(crew: Array) -> void:
 			_crew_tags[name].queue_free()
 			_crew_tags.erase(name)
 			crowd.forget(name)
+			homes.erase(name)
+			strolls.erase(name)
 	_move_crew(0.0)
 
 
@@ -431,7 +445,7 @@ func _move_crew(delta: float) -> void:
 		crew_avatars[name].advance(delta, walker.heading)
 		_crew_tags[name].position = at + Vector2(-80, -58)
 		if bubbles.has(name):
-			bubbles[name].position = _crew_tags[name].position + Vector2(-60, -30)
+			bubbles[name].position = at - Vector2(0, float(_settings.bubble.lift))
 
 
 ## What is said in the character's room (specs/noyau/paroles-de-l-equipage.md, 3.5): each
@@ -451,52 +465,55 @@ func _show_speech(speech: Array, crew: Array) -> void:
 		if params.has("kind"):
 			params.kind = texts.text("speech.kind." + str(params.kind))
 		var id := "speech.%s.%d" % [str(line.get("key", "")), int(line.get("variant", 1))]
-		var bubble: Label = bubbles.get(name)
+		var bubble = bubbles.get(name)
 		if bubble == null:
-			bubble = Label.new()
-			bubble.size = Vector2(280, 22)
-			bubble.z_index = 7
-			bubble.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			bubble.add_theme_font_size_override("font_size", 15)
-			bubble.add_theme_color_override("font_color", Color("f2efe6"))
-			bubble.add_theme_color_override("font_outline_color", Color("05080c"))
-			bubble.add_theme_constant_override("outline_size", 6)
+			bubble = Bubble.new(_settings.bubble)
 			_world.add_child(bubble)
 			bubbles[name] = bubble
 		bubble.text = texts.text(id, params)
-		bubble.position = _crew_tags[name].position + Vector2(-60, -30)
-		_bubble_left[name] = BUBBLE_SECONDS
+		bubble.left = Bubble.seconds_for(bubble.text, _settings.bubble)
+	_move_crew(0.0)
 
 
 ## Bubbles fade out once their time is spent.
 func _age_bubbles(delta: float) -> void:
-	for name: String in _bubble_left.keys():
-		_bubble_left[name] -= delta
-		if _bubble_left[name] <= 0.0:
+	for name: String in bubbles.keys():
+		bubbles[name].left -= delta
+		if bubbles[name].left <= 0.0:
 			bubbles[name].queue_free()
 			bubbles.erase(name)
-			_bubble_left.erase(name)
 
 
-## The place of the `index`-th crew member in a room: on rings around the centre, the centre
-## itself left to the character.
-func _slot(room: String, index: int) -> Vector2:
+## The place of a crew member doing `activity` in `room` (3.3): the first place of its activity
+## not `taken`, otherwise a free point of the floor near the centre of the room.
+func _place_for(room: String, activity: String, taken: Array) -> Vector2:
+	var spacing := float(_settings.places.spacing)
+	var candidates := _places.of(room, activity)
 	var centre := plan.centre_of(room)
-	var rect: Rect2 = plan.piece_named(room).rect
-	var all_open := []
-	all_open.resize(doors.size())
-	all_open.fill(1.0)
-	var free := 0
 	for ring in range(1, 8):
-		var count := 6 * ring
-		for k in count:
-			var at := centre + Vector2.from_angle(TAU * k / count) * CREW_GAP * ring
-			if rect.has_point(at) and plan.is_free(at, all_open):
-				if free == index:
-					return at
-				free += 1
+		candidates.append_array(_places.floor_near(room, centre, spacing * ring))
+	for at: Vector2 in candidates:
+		var free := true
+		for other: Vector2 in taken:
+			free = free and at.distance_to(other) >= spacing
+		if free:
+			return at
 	return centre
+
+
+## Where a crew member at `home` may walk for a while (3.10): the other places of its activity in
+## the room, otherwise free floor within reach; nowhere when its activity keeps it still.
+func _spots(room: String, activity: String, home: Vector2) -> Array:
+	var stroll: Dictionary = _settings.stroll
+	if activity in stroll.still:
+		return []
+	var spots := []
+	for at: Vector2 in _places.all_of(room, activity):
+		if at.distance_to(home) >= float(_settings.places.spacing):
+			spots.append(at)
+	if spots.is_empty():
+		spots = _places.floor_near(room, home, float(stroll.wander))
+	return spots
 
 
 func _add_avatar(suit: Color) -> Avatar:
@@ -525,7 +542,8 @@ func _clear_world() -> void:
 	crew_avatars.clear()
 	_crew_tags.clear()
 	bubbles.clear()
-	_bubble_left.clear()
+	homes.clear()
+	strolls.clear()
 	avatar = null
 	camera = null
 
@@ -538,6 +556,7 @@ func _build(received: Dictionary) -> void:
 	for door: Dictionary in plan.doors:
 		centres.append(door.centre)
 	crowd = Crowd.new(WalkGrid.new(plan, float(walk.cell)), walk, centres)
+	_places = Places.new(plan, _settings.places)
 	_world = Node2D.new()
 	_viewport.add_child(_world)
 	_background()
