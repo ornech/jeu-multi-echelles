@@ -91,8 +91,6 @@ var _background_fill: ColorRect
 var docked := true
 var dock_name := ""
 var _star_offset := Vector2.ZERO
-var _gangway_light_tick := 0
-var _gangway_light_elapsed := 0.0
 var doors: Array = []
 var camera: Camera2D
 
@@ -434,12 +432,6 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
-	if docked and _dock_layer != null:
-		_gangway_light_elapsed += delta
-		if _gangway_light_elapsed >= 0.25:
-			_gangway_light_elapsed = 0.0
-			_gangway_light_tick += 1
-			_dock_layer.queue_redraw()
 	if not docked and _star_layer != null:
 		_star_offset += Vector2(18.0, 7.0) * delta
 		_star_layer.position = _star_offset
@@ -991,16 +983,11 @@ func _paint_dock(c: CanvasItem) -> void:
 		var gangway: Rect2 = piece.rect
 		var r := _px_rect(gangway)
 		c.draw_rect(r, Color("#6f9ca0", 0.18))
-		var light_number := 0
 		for y in range(int(r.position.y) + 12, int(r.end.y), 28):
-			for x in [r.position.x + 7.0, r.end.x - 7.0]:
-				var rng := RandomNumberGenerator.new()
-				rng.seed = 9341 + _gangway_light_tick * 97 + light_number * 17
-				var flickering := rng.randf() < 0.08
-				if not flickering:
-					c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.18))
-					c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d"))
-				light_number += 1
+			c.draw_circle(Vector2(r.position.x + 5.0, y), 6.0, Color("#4fe58b", 0.18))
+			c.draw_circle(Vector2(r.position.x + 5.0, y), 3.0, Color("#57e88d"))
+			c.draw_circle(Vector2(r.end.x - 5.0, y), 6.0, Color("#4fe58b", 0.18))
+			c.draw_circle(Vector2(r.end.x - 5.0, y), 3.0, Color("#57e88d"))
 
 
 func _px_rect(rect: Rect2) -> Rect2:
