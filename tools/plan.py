@@ -5,7 +5,7 @@ Specification: specs/noyau/outil-plans.md. The tool never judges a plan: the loa
 `world` crate does, through its `plans` executable (OP-I1).
 
     python3 tools/plan.py montrer <class>
-    python3 tools/plan.py essayer <class> <file> [--ecrire]
+    python3 tools/plan.py essayer <class> <file> [--ecrire]   (an ASCII grid, or a .json plan)
     python3 tools/plan.py html [<output>]
 """
 
@@ -248,6 +248,15 @@ def normalised(plan: dict) -> tuple:
     return (pieces, doors, exits)
 
 
+def _unordered(plan: dict) -> tuple:
+    """A plan whatever the order of its pieces, of its doors and of the two ends of a door."""
+    pieces = sorted((p["id"], p["genre"], tuple(p["rect"]), p.get("categorie") or None)
+                    for p in plan.get("pieces", []))
+    doors = sorted((tuple(sorted(d["entre"])), tuple(d["rect"])) for d in plan.get("portes", []))
+    exits = sorted((d["piece"], tuple(d["rect"])) for d in plan.get("portes_exterieures", []))
+    return (pieces, doors, exits)
+
+
 def _across(rect_of: dict, between: list[str]) -> bool:
     """True if the two pieces of a door stand side by side along x: the wall is vertical."""
     a, b = rect_of[between[0]], rect_of[between[1]]
@@ -315,10 +324,13 @@ def try_plan(root: Path, vessel_class: str, plan: dict) -> dict:
 
 
 def with_plan(text: str, plan: dict) -> str:
-    """The sheet `text` with its `plan` field replaced, the rest of the file untouched."""
+    """The sheet `text` with its `plan` field replaced, the rest of the file untouched; the text
+    itself if `plan` is the plan of the sheet in another order (AC-I6)."""
     key = text.index('"plan"')
     start = text.index("{", key)
-    _, end = json.JSONDecoder().raw_decode(text, start)
+    current, end = json.JSONDecoder().raw_decode(text, start)
+    if _unordered(current) == _unordered(plan):
+        return text
 
     def rows(items: list) -> str:
         return ",\n".join(f"      {json.dumps(item, ensure_ascii=False, separators=(', ', ': '))}"
@@ -339,7 +351,7 @@ COLOURS = {
 
 
 def page(plans: dict) -> str:
-    """A self-contained HTML page: each class at scale, pieces by genre, doors, exterior doors."""
+    """Render each class at scale and include its editable ASCII representation."""
     sections = []
     for name, (hull, plan) in sorted(plans.items()):
         scale = max(4, min(28, 1100 // max(hull[0], 1)))
@@ -362,6 +374,10 @@ def page(plans: dict) -> str:
             svg.append(_door_line(door["rect"], _outward(rect_of[door["piece"]], door["rect"]), "exit"))
         svg.append("</svg>")
         genres = sorted({piece["genre"] for piece in plan["pieces"]})
+        try:
+            ascii_block = f'<pre><code>{html.escape(draw(plan))}</code></pre>'
+        except Refusal as error:
+            ascii_block = f'<p>Représentation ASCII indisponible. {html.escape(str(error))}</p>'
         sections.append(
             f'<section><h2>{html.escape(name)}</h2><p>{hull[0]} × {hull[1]} m · '
             f'{len(plan["pieces"])} pièces · {len(plan["portes"])} portes · '
@@ -369,7 +385,8 @@ def page(plans: dict) -> str:
             + "".join(svg)
             + '<ul class="legend">' + "".join(
                 f'<li><span style="background:{COLOURS.get(g, "#999999")}"></span>{html.escape(g)}</li>'
-                for g in genres) + "</ul></section>")
+                for g in genres) + '</ul><details><summary>Code ASCII du plan</summary>'
+            + ascii_block + '</details></section>')
     style = """
 body{font:14px/1.4 system-ui,sans-serif;margin:24px;background:#f4f5f7;color:#1d2228}
 @media (prefers-color-scheme:dark){body{background:#15181c;color:#e4e7ea}.frame{stroke:#55606b}}
@@ -381,6 +398,8 @@ text{fill:#10141a;text-anchor:middle;dominant-baseline:central;pointer-events:no
 .door{stroke:#f4f5f7;stroke-width:.35}.exit{stroke:#f0b429;stroke-width:.5}
 .legend{list-style:none;padding:0;display:flex;gap:14px;flex-wrap:wrap}
 .legend span{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px;border:1px solid #1d2228}
+summary{cursor:pointer}
+pre{overflow-x:auto;padding:12px;border:1px solid #9aa4ae}
 """
     return ("<!doctype html>\n<html lang=\"fr\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
@@ -406,12 +425,12 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     show = commands.add_parser("montrer", help="le plan d'une classe, en ASCII")
     show.add_argument("classe")
-    attempt = commands.add_parser("essayer", help="ce que le moteur construit d'un dessin ASCII")
+    attempt = commands.add_parser("essayer", help="ce que le moteur construit d'un dessin ASCII ou d'un plan .json")
     attempt.add_argument("classe")
     attempt.add_argument("fichier", type=Path)
     attempt.add_argument("--ecrire", action="store_true", help="remplacer le plan de la fiche si accepté")
     out = commands.add_parser("html", help="la page HTML des plans de toutes les classes")
-    out.add_argument("sortie", nargs="?", type=Path, default=Path("plans.html"))
+    out.add_argument("sortie", nargs="?", type=Path, help="destination (défaut : tools/plans/plans.html)")
     args = parser.parse_args(argv)
     try:
         if args.command == "montrer":
@@ -420,7 +439,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
                 raise Refusal(f"classe inconnue : {args.classe}")
             print(draw(plans[args.classe][1]), end="")
         elif args.command == "essayer":
-            plan = parse(args.fichier.read_text(encoding="utf-8"))
+            text = args.fichier.read_text(encoding="utf-8")
+            plan = json.loads(text) if args.fichier.suffix == ".json" else parse(text)
             built = try_plan(root, args.classe, plan)
             print(draw(built), end="")
             exits = len(built.get("portes_exterieures", []))
@@ -431,8 +451,12 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
                 path.write_text(with_plan(path.read_text(encoding="utf-8"), plan), encoding="utf-8")
                 print(f"écrit : {path}")
         else:
-            args.sortie.write_text(page(engine(root)), encoding="utf-8")
-            print(f"écrit : {args.sortie}")
+            output = args.sortie
+            if output is None:
+                output = root / "tools" / "plans" / "plans.html"
+                output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(page(engine(root)), encoding="utf-8")
+            print(f"écrit : {output}")
     except (FormatError, Refusal) as error:
         print(f"refus : {error}" if isinstance(error, FormatError) else str(error), file=sys.stderr)
         return 1

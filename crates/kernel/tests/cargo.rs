@@ -313,13 +313,14 @@ fn cg_t06_each_refused_fact_leaves_the_log_and_the_state_unchanged() {
     for (code, m) in loadings {
         assert_refused(&mut kernel, code, |k| load(k, 1, m));
     }
-    let unloadings: [(&str, Movement); 6] = [
+    let unloadings: [(&str, Movement); 7] = [
         ("cargo_unknown_container", (9, PORT_A, GOODS[0], 100)),
         ("cargo_not_docked", (2, PORT_B, GOODS[0], 100)),
         ("market_unknown_line", (2, PORT_A, GOODS[1], 100)),
         ("cargo_content_mismatch", (1, PORT_A, GOODS[0], 100)),
         ("cargo_content_mismatch", (2, PORT_A, OTHER_UNIT_GOOD, 100)),
-        ("cargo_content_mismatch", (2, PORT_A, GOODS[0], 99)),
+        ("cargo_content_mismatch", (2, PORT_A, GOODS[0], 101)),
+        ("cargo_content_mismatch", (2, PORT_A, GOODS[0], 0)),
     ];
     for (code, m) in unloadings {
         assert_refused(&mut kernel, code, |k| unload(k, 1, m));
@@ -350,6 +351,25 @@ fn cg_t06_each_refused_fact_leaves_the_log_and_the_state_unchanged() {
     assert_refused(&mut rich, "depassement", |k| {
         unload(k, 4, (1, PORT_A, GOODS[0], 100))
     });
+}
+
+#[test]
+fn cg_t11_unloading_part_of_a_container_keeps_the_remainder() {
+    let mut kernel = world();
+    let hold = register(&mut kernel, 10, PORTS[0], &[(HOLD, 1)])[0];
+    declare(&mut kernel, 1, &line(PORT_A, GOODS[0], 1_000)).unwrap();
+    container(&mut kernel, 1, 1, hold).unwrap();
+    load(&mut kernel, 1, (1, PORT_A, GOODS[0], 100)).unwrap();
+    unload(&mut kernel, 2, (1, PORT_A, GOODS[0], 40)).unwrap();
+    assert_eq!(
+        kernel.cargo_container(EntityId(1)).and_then(|c| c.content),
+        Some(CargoContent {
+            good: GOODS[0],
+            quantity: 60,
+            owner: EntityId(PORT_A as u64),
+        })
+    );
+    assert_eq!(market(&kernel).line(PORT_A, GOODS[0]).unwrap().stock, 940);
 }
 
 /// CG-T07 (CG-I5).

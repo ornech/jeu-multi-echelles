@@ -1,3 +1,4 @@
+@tool
 extends Node2D
 ## Draws the deck of `deck_plan.gd` with code alone, in layers: hull, floors, furniture, walls, and
 ## a glow layer (screens, lamps) that stays bright in the dark. Lit layers receive the 2D lights.
@@ -13,10 +14,17 @@ const CYAN := Color("5fe0f0")
 const AMBER := Color("ffb347")
 const GREEN := Color("63e6a0")
 const OUTLINE := Color("0b0f13")
+## The kinds of furniture this script knows how to draw (specs/noyau/amenagement-des-classes.md,
+## 3.2: an unknown kind without an image is a warning of the editor).
+const KINDS := ["console", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
+		"container", "crate", "galley", "tank", "reactor", "thruster", "post"]
 
 var plan: DeckPlan
 var materials: Materials
 var _glow: Node2D
+## The images of the furniture already loaded, by path: each a CanvasTexture with its normal map if
+## a `_n.png` stands beside it (3.4).
+var images := {}
 var _time := 0.0
 
 
@@ -212,8 +220,22 @@ func _paint_walls(c: CanvasItem) -> void:
 			c.draw_rect(Rect2(r.position, Vector2(4, r.size.y)), Color(1, 1, 1, 0.12))
 			c.draw_rect(Rect2(Vector2(r.end.x - 5, r.position.y), Vector2(5, r.size.y)),
 					Color(0, 0, 0, 0.30))
+	_paint_own_walls(c)
 	for hatch: Dictionary in plan.hatches:
 		_hatch(c, _px(hatch.rect), hatch.axis)
+
+
+## The walls of a room whose interior names its own wall material, over their half on its side.
+func _paint_own_walls(c: CanvasItem) -> void:
+	for piece: Dictionary in plan.pieces:
+		if not piece.look.has("wall"):
+			continue
+		var texture := materials.texture(str(piece.look.wall))
+		var room: Rect2 = (piece.rect as Rect2).grow(DeckPlan.WALL * 0.5)
+		for wall in plan.walls:
+			var part := wall.intersection(room)
+			if part.has_area():
+				c.draw_texture_rect(texture, _px(part), true)
 
 
 ## An exterior door, closed: a heavy shutter with amber and dark bands across it, unlike the
@@ -237,9 +259,44 @@ func _hatch(c: CanvasItem, r: Rect2, axis: String) -> void:
 
 # ---------------------------------------------------------------- furniture
 
+## Draws an item turned by its quarter turns about its centre: `r` is then its unturned rectangle,
+## centred on the origin of the turned drawing.
+func _turned(c: CanvasItem, prop: Dictionary) -> Rect2:
+	var r := _px(prop.rect)
+	var turns := int(prop.get("turns", 0))
+	if turns == 0:
+		return r
+	var size := Vector2(r.size.y, r.size.x) if turns % 2 == 1 else r.size
+	c.draw_set_transform(r.get_center(), turns * PI / 2.0)
+	return Rect2(-size * 0.5, size)
+
+
+## The image of an item, with its normal map if one stands beside it.
+func image(path: String) -> CanvasTexture:
+	if not images.has(path):
+		var texture := CanvasTexture.new()
+		texture.diffuse_texture = _load_image(path)
+		var normal := path.get_basename() + "_n.png"
+		if ResourceLoader.exists(normal) or FileAccess.file_exists(normal):
+			texture.normal_texture = _load_image(normal)
+		images[path] = texture
+	return images[path]
+
+
+func _load_image(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		return load(path)
+	var loaded := Image.load_from_file(path)
+	return ImageTexture.create_from_image(loaded) if loaded != null else null
+
+
 func _paint_props(c: CanvasItem) -> void:
 	for prop: Dictionary in plan.props:
-		var r := _px(prop.rect)
+		var r := _turned(c, prop)
+		if str(prop.get("image", "")) != "":
+			c.draw_texture_rect(image(prop.image), r, false)
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			continue
 		match prop.kind:
 			"console":
 				_console(c, r)
@@ -271,6 +328,7 @@ func _paint_props(c: CanvasItem) -> void:
 				_thruster(c, r, prop.variant)
 			"post":
 				_post(c, r)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## The console of the bridge: a desk along the wall, its screens on the glow layer.
@@ -595,7 +653,9 @@ func _led(c: CanvasItem, at: Vector2, colour: Color, phase: float) -> void:
 
 func _paint_glow(c: CanvasItem) -> void:
 	for prop: Dictionary in plan.props:
-		var r := _px(prop.rect)
+		if str(prop.get("image", "")) != "":
+			continue
+		var r := _turned(c, prop)
 		match prop.kind:
 			"console":
 				var count := maxi(int(r.size.y / 70.0), 1)
@@ -633,6 +693,7 @@ func _paint_glow(c: CanvasItem) -> void:
 					_led(c, r.position + Vector2(18 + i * 22, 11), GREEN if i != 3 else AMBER, i)
 			"container":
 				_led(c, r.position + Vector2(r.size.x - 38, r.size.y - 16), AMBER, r.position.x)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Floor guide lights along the rooms whose genre asks for them.
 	for piece: Dictionary in plan.pieces:
 		if not piece.look.get("guide", false):

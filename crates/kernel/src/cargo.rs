@@ -443,7 +443,7 @@ impl Cargo {
         let (good, quantity) = (field(fact, "good")?, field(fact, "quantity")?);
         let content = container
             .content
-            .filter(|content| (content.good, content.quantity) == (good, quantity))
+            .filter(|content| content.good == good && quantity > 0 && quantity <= content.quantity)
             .ok_or(CargoError::ContentMismatch)?;
         if entity(field(fact, "station")?) != Some(content.owner) {
             return Err(CargoError::NotOwner);
@@ -583,11 +583,21 @@ impl Cargo {
             let (Ok(good), Ok(quantity)) = (field(fact, "good"), field(fact, "quantity")) else {
                 return;
             };
-            container.content = owner.map(|owner| CargoContent {
-                good,
-                quantity,
-                owner,
-            });
+            container.content = match name {
+                CONTAINER_UNLOADED => container.content.and_then(|content| {
+                    let remaining = content.quantity.checked_sub(quantity)?;
+                    (remaining > 0).then_some(CargoContent {
+                        good: content.good,
+                        quantity: remaining,
+                        owner: content.owner,
+                    })
+                }),
+                _ => owner.map(|owner| CargoContent {
+                    good,
+                    quantity,
+                    owner,
+                }),
+            };
         }
     }
 

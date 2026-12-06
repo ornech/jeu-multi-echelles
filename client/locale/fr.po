@@ -1317,6 +1317,30 @@ msgstr "Ordre refusé : la station tourne autour d'un autre corps central."
 msgid "departure.refused"
 msgstr "Ordre refusé par le noyau."
 
+msgid "cargo_unknown_container"
+msgstr "Opération refusée : caisson inconnu ou absent de votre vaisseau."
+
+msgid "cargo_not_docked"
+msgstr "Opération refusée : le vaisseau n'est pas à quai dans cette station."
+
+msgid "market_unknown_line"
+msgstr "Opération refusée : ce bien n'est pas proposé par la station."
+
+msgid "cargo_container_not_empty"
+msgstr "Opération refusée : le caisson n'est pas vide."
+
+msgid "cargo_bad_quantity"
+msgstr "Opération refusée : quantité invalide."
+
+msgid "cargo_stock_insufficient"
+msgstr "Opération refusée : stock insuffisant à la station."
+
+msgid "cargo_content_mismatch"
+msgstr "Opération refusée : le contenu ou la quantité ne correspondent pas."
+
+msgid "cargo_not_owner"
+msgstr "Opération refusée : ce contenu appartient à une autre station."
+
 msgid "speech.greet_commander.1"
 msgstr "Bonjour, Commandant."
 

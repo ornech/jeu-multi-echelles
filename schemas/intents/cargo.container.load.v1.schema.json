@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/cargo.container.load.v1.schema.json",
+  "title": "cargo.container.load",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["container", "good", "quantity"],
+  "properties": {
+    "container": {"type": "integer", "minimum": 1},
+    "good": {"type": "integer", "minimum": 0},
+    "quantity": {"type": "integer", "minimum": 1},
+    "executor": {"type": "integer", "minimum": 1}
+  }
+}

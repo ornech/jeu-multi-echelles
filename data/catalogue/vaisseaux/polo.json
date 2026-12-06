@@ -14,8 +14,8 @@
     }
   },
   "dimensions_m": {
-    "longueur": 60,
-    "largeur": 18,
+    "longueur": 18,
+    "largeur": 9,
     "hauteur": 14
   },
   "masse_a_vide_kg": 15000,
@@ -32,7 +32,7 @@
     "security": true
   },
   "soute": {
-    "caissons": 4
+    "caissons": 2
   },
   "places_de_module": 2,
   "amarrable": true,
@@ -49,52 +49,27 @@
   },
   "plan": {
     "pieces": [
-      { "id": "bridge", "genre": "bridge", "rect": [2, 5, 6, 8] },
-      { "id": "corridor", "genre": "corridor", "rect": [8, 8, 22, 2] },
-      { "id": "sensors_comms", "genre": "system_room", "categorie": "sensors_comms", "rect": [8, 5, 3, 3] },
-      { "id": "navigation", "genre": "system_room", "categorie": "navigation", "rect": [11, 5, 3, 3] },
-      { "id": "cabin_1", "genre": "quarters", "rect": [14, 5, 2, 3] },
-      { "id": "cabin_2", "genre": "quarters", "rect": [16, 5, 2, 3] },
-      { "id": "cabin_3", "genre": "quarters", "rect": [18, 5, 2, 3] },
-      { "id": "cabin_4", "genre": "quarters", "rect": [20, 5, 2, 3] },
-      { "id": "cabin_5", "genre": "quarters", "rect": [22, 5, 2, 3] },
-      { "id": "cabin_6", "genre": "quarters", "rect": [24, 5, 2, 3] },
-      { "id": "security", "genre": "system_room", "categorie": "security", "rect": [26, 5, 4, 3] },
-      { "id": "mess", "genre": "mess", "rect": [8, 10, 6, 3] },
-      { "id": "medical", "genre": "system_room", "categorie": "medical", "rect": [14, 10, 3, 3] },
-      { "id": "life_support", "genre": "system_room", "categorie": "life_support", "rect": [17, 10, 3, 3] },
-      { "id": "power", "genre": "system_room", "categorie": "power", "rect": [20, 10, 3, 3] },
-      { "id": "heat_rejection", "genre": "system_room", "categorie": "heat_rejection", "rect": [23, 10, 3, 3] },
-      { "id": "structure_armor", "genre": "system_room", "categorie": "structure_armor", "rect": [26, 10, 4, 3] },
-      { "id": "cargo", "genre": "system_room", "categorie": "cargo", "rect": [30, 3, 10, 12] },
-      { "id": "bay_2", "genre": "module_bay", "rect": [31, 1, 8, 2] },
-      { "id": "bay_1", "genre": "module_bay", "rect": [31, 15, 8, 2] },
-      { "id": "propulsion", "genre": "system_room", "categorie": "propulsion", "rect": [40, 4, 7, 10] }
+      { "id": "bridge", "genre": "bridge", "rect": [0, 2, 3, 5] },
+      { "id": "airlock", "genre": "airlock", "rect": [3, 3, 1, 3] },
+      { "id": "cabin_1", "genre": "quarters", "rect": [5, 1, 2, 2] },
+      { "id": "common", "genre": "common", "rect": [4, 3, 4, 3] },
+      { "id": "cabin_2", "genre": "quarters", "rect": [5, 6, 2, 2] },
+      { "id": "cargo_hold", "genre": "cargo_hold", "rect": [8, 0, 5, 9] },
+      { "id": "engine_room", "genre": "engine_room", "rect": [13, 3, 5, 3] }
     ],
     "portes": [
-      { "entre": ["bridge", "corridor"], "rect": [8, 8, 1, 2] },
-      { "entre": ["sensors_comms", "corridor"], "rect": [9, 8, 1, 1] },
-      { "entre": ["navigation", "corridor"], "rect": [12, 8, 1, 1] },
-      { "entre": ["cabin_1", "corridor"], "rect": [15, 8, 1, 1] },
-      { "entre": ["cabin_2", "corridor"], "rect": [17, 8, 1, 1] },
-      { "entre": ["cabin_3", "corridor"], "rect": [19, 8, 1, 1] },
-      { "entre": ["cabin_4", "corridor"], "rect": [21, 8, 1, 1] },
-      { "entre": ["cabin_5", "corridor"], "rect": [23, 8, 1, 1] },
-      { "entre": ["cabin_6", "corridor"], "rect": [25, 8, 1, 1] },
-      { "entre": ["security", "corridor"], "rect": [27, 8, 2, 1] },
-      { "entre": ["mess", "corridor"], "rect": [10, 10, 2, 1] },
-      { "entre": ["medical", "corridor"], "rect": [15, 10, 1, 1] },
-      { "entre": ["life_support", "corridor"], "rect": [18, 10, 1, 1] },
-      { "entre": ["power", "corridor"], "rect": [21, 10, 1, 1] },
-      { "entre": ["heat_rejection", "corridor"], "rect": [24, 10, 1, 1] },
-      { "entre": ["structure_armor", "corridor"], "rect": [27, 10, 2, 1] },
-      { "entre": ["cargo", "corridor"], "rect": [30, 8, 1, 2] },
-      { "entre": ["cargo", "propulsion"], "rect": [40, 8, 1, 2] },
-      { "entre": ["cargo", "bay_2"], "rect": [34, 3, 2, 1] },
-      { "entre": ["cargo", "bay_1"], "rect": [34, 15, 2, 1] }
+      { "entre": ["bridge", "airlock"], "rect": [3, 4, 1, 1] },
+      { "entre": ["airlock", "common"], "rect": [4, 4, 1, 1] },
+      { "entre": ["cabin_1", "common"], "rect": [5, 3, 1, 1] },
+      { "entre": ["common", "cabin_2"], "rect": [5, 6, 1, 1] },
+      { "entre": ["common", "cargo_hold"], "rect": [8, 4, 1, 1] },
+      { "entre": ["cargo_hold", "engine_room"], "rect": [13, 4, 1, 1] }
     ],
     "portes_exterieures": [
-      { "piece": "bay_1", "rect": [34, 17, 2, 1] }
+      { "piece": "airlock", "rect": [3, 3, 1, 1] },
+      { "piece": "airlock", "rect": [3, 6, 1, 1] },
+      { "piece": "cargo_hold", "rect": [10, 0, 2, 1] },
+      { "piece": "cargo_hold", "rect": [10, 8, 2, 1] }
     ]
   }
 }

@@ -49,7 +49,7 @@ Une erreur de format donne sa ligne et sa colonne dans le fichier ; rien n'est �
 | `python3 tools/plan.py montrer <classe>` | Le plan de la classe tel que le moteur le construit, au format ASCII (grille et légende), prêt à être recopié et modifié. |
 | `python3 tools/plan.py essayer <classe> <fichier>` | Traduit le fichier en plan, le place dans une copie du catalogue (la fiche de la classe seule change), charge le monde de référence avec le chargeur du moteur, puis montre le plan construit, ou le refus (code et champ). Le dépôt n'est pas modifié. |
 | `… essayer <classe> <fichier> --ecrire` | Si le moteur accepte, remplace le champ `plan` de la fiche de la classe ; sinon, rien n'est écrit. |
-| `python3 tools/plan.py html [<sortie>]` | Écrit une page HTML autonome (par défaut `plans.html` du dossier courant) : chaque classe à l'échelle, pièces colorées par genre, nom des pièces, portes, portes extérieures, cadre de la classe. |
+| `python3 tools/plan.py html [<sortie>]` | Écrit une page HTML autonome (par défaut `tools/plans/plans.html`) avec le schéma à l'échelle et le code ASCII de chaque classe. |
 
 Le moteur est le chargeur `world`, appelé par un exécutable `plans` : `cargo run -q -p world --bin plans -- <racine> [--catalogue <dossier>]` écrit sur la sortie standard, en JSON, le plan de chaque classe porté par son fait `vessel.class.defined`, ou le refus du chargement sur la sortie d'erreur, avec un code de sortie non nul.
 

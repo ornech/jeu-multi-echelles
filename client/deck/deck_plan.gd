@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## The deck of the vessel, built from the plan of an `aboard` message and the display settings of
 ## `client/data/bord.json` (specs/noyau/bord-du-vaisseau.md, 3.4): rooms, doors, walls, hull,
@@ -7,6 +8,8 @@ extends RefCounted
 const WALL := 0.24
 const RADIUS := 0.26
 const DOOR_PASSABLE := 0.6
+## The plan is snapped to whole metres; the client gives human doors 25% more useful width.
+const DOOR_PASSAGE_SCALE := 1.25
 ## Margin of the hull around the rooms, in metres.
 const HULL_MARGIN := 0.55
 ## Distance from the console's edge to the place where the character uses it, in metres.
@@ -29,19 +32,26 @@ var nose := PackedVector2Array()
 var glazed: Array = []
 var nose_piece := {}
 var openings: Array = []
-## `{kind, rect, solid, variant, piece}`.
+## `{kind, rect, solid, variant, piece, turns, image}`; `turns` in quarter turns, `image` a path or "".
 var props: Array = []
+## The pieces of furniture and the nodes of an interior that could not be placed, each a sentence
+## (specs/noyau/amenagement-des-classes.md, 3.3).
+var reports: Array = []
 ## The console, if a genre of the plan carries one: `{rect, point, piece}`.
 var console := {}
 var settings: Dictionary
 
 
-func _init(plan: Dictionary, display: Dictionary) -> void:
+## `interior` is the layout of the class's interior scene, if any: piece id ->
+## `{floor, wall, light, furnished, props, lights}` (specs/noyau/amenagement-des-classes.md, 3.1).
+func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 	settings = display
 	for piece: Dictionary in plan.get("pieces", []):
 		var kind := str(piece.get("kind", ""))
 		var genres: Dictionary = display.get("genres", {})
 		var look: Dictionary = genres.get(kind, display.get("default", {}))
+		if interior.has(str(piece.piece)):
+			look = _own_look(look, interior[str(piece.piece)])
 		pieces.append({"piece": str(piece.piece), "kind": kind, "rect": _rect(piece.rect),
 				"look": look, "category": piece.get("category", ""), "module": piece.get("module", "")})
 	for door: Dictionary in plan.get("doors", []):
@@ -58,15 +68,56 @@ func _init(plan: Dictionary, display: Dictionary) -> void:
 			break
 	_build_walls()
 	_build_hull()
+	for id: String in interior:
+		if piece_named(id).is_empty():
+			reports.append("piece %s is not in the plan" % id)
 	for piece: Dictionary in pieces:
-		_furnish(piece)
+		var own: Dictionary = interior.get(piece.piece, {})
+		_place_own(piece, own.get("props", []))
+		if not own.get("furnished", false):
+			_furnish(piece)
 
+
+## The look of a genre with the settings of a piece of the interior that are not empty.
+func _own_look(genre: Dictionary, own: Dictionary) -> Dictionary:
+	var look := genre.duplicate()
+	for key: String in ["floor", "wall", "light"]:
+		if str(own.get(key, "")) != "":
+			look[key] = str(own[key])
+	return look
+
+
+## Places the furniture of the interior scene in its piece; an item marked `console` is the console.
+func _place_own(piece: Dictionary, own: Array) -> void:
+	var room: Rect2 = piece.rect
+	for item: Dictionary in own:
+		var size: Vector2 = item.size
+		var turns := int(item.get("quarter_turns", 0)) % 4
+		var footprint := Vector2(size.y, size.x) if turns % 2 == 1 else size
+		var rect := Rect2(room.position + (item.centre as Vector2) - footprint * 0.5, footprint)
+		var in_bridge_nose: bool = not nose.is_empty() and item.get("console", false) \
+				and fits_in_bridge_nose(rect)
+		if not room.encloses(rect) and not in_bridge_nose:
+			reports.append("%s of %s overflows its piece" % [item.kind, piece.piece])
+			continue
+		if blocks_a_door(rect):
+			reports.append("%s of %s blocks a door" % [item.kind, piece.piece])
+			continue
+		props.append({"kind": str(item.kind), "rect": rect, "solid": bool(item.get("solid", true)),
+				"variant": int(item.get("variant", 0)), "piece": piece.piece, "turns": turns,
+				"image": str(item.get("image", "")),
+				"interaction_id": str(item.get("interaction_id", "")),
+				"screen": str(item.get("screen", ""))})
+		if item.get("console", false) and console.is_empty():
+			_set_console(rect, piece)
 
 ## The room under `point`, or an empty dictionary.
 func piece_at(point: Vector2) -> Dictionary:
 	for piece: Dictionary in pieces:
 		if (piece.rect as Rect2).has_point(point):
 			return piece
+	if not nose_piece.is_empty() and Geometry2D.is_point_in_polygon(point, nose):
+		return nose_piece
 	return {}
 
 
@@ -75,6 +126,22 @@ func piece_named(name: String) -> Dictionary:
 		if piece.piece == name:
 			return piece
 	return {}
+
+
+## A bridge console may stand in the glazed half-hexagonal nose, outside its rectangular room.
+func fits_in_bridge_nose(rect: Rect2) -> bool:
+	if nose.is_empty():
+		return false
+	for corner in [rect.position, Vector2(rect.end.x, rect.position.y),
+			Vector2(rect.position.x, rect.end.y), rect.end]:
+		if not Geometry2D.is_point_in_polygon(corner, nose):
+			return false
+	return true
+
+
+## Whether a point is in the walkable nose, outside the rectangular bridge room.
+func in_bridge_nose(point: Vector2) -> bool:
+	return not nose_piece.is_empty() and Geometry2D.is_point_in_polygon(point, nose)
 
 
 func door_rect(index: int) -> Rect2:
@@ -155,11 +222,18 @@ func _door(door: Dictionary) -> Dictionary:
 	var rb: Rect2 = b.rect
 	var r := _rect(door.rect)
 	var found := {"between": [str(between[0]), str(between[1])]}
+	var extra := 0.0
 	if is_equal_approx(ra.end.x, rb.position.x) or is_equal_approx(rb.end.x, ra.position.x):
 		var line := ra.end.x if is_equal_approx(ra.end.x, rb.position.x) else rb.end.x
+		extra = r.size.y * (DOOR_PASSAGE_SCALE - 1.0) * 0.5
+		r.position.y -= extra
+		r.size.y += extra * 2.0
 		found.merge({"axis": "v", "line": line, "lo": r.position.y, "hi": r.end.y})
 	else:
 		var line := ra.end.y if is_equal_approx(ra.end.y, rb.position.y) else rb.end.y
+		extra = r.size.x * (DOOR_PASSAGE_SCALE - 1.0) * 0.5
+		r.position.x -= extra
+		r.size.x += extra * 2.0
 		found.merge({"axis": "h", "line": line, "lo": r.position.x, "hi": r.end.x})
 	var mid: float = (found.lo + found.hi) * 0.5
 	found["centre"] = Vector2(found.line, mid) if found.axis == "v" else Vector2(mid, found.line)
@@ -320,21 +394,29 @@ func _furnish(piece: Dictionary) -> void:
 		size = size.clamp(Vector2(0.1, 0.1), inner.size)
 		var at := Vector2(float(item.at[0]), float(item.at[1]))
 		var rect := Rect2(inner.position + (inner.size - size) * at, size)
-		if _blocks_a_door(rect):
+		if blocks_a_door(rect):
+			continue
+		if item.get("console", false) and console.get("piece", "") == piece.piece:
 			continue
 		props.append({"kind": str(item.prop), "rect": rect, "solid": bool(item.get("solid", true)),
-				"variant": int(item.get("variant", 0)), "piece": piece.piece})
+				"variant": int(item.get("variant", 0)), "piece": piece.piece, "turns": 0, "image": "",
+				"interaction_id": str(item.get("interaction_id", "")),
+				"screen": str(item.get("screen", ""))})
 		if item.get("console", false) and console.is_empty():
-			var towards := (room.get_center() - rect.get_center()).normalized()
-			var half := rect.size * 0.5
-			var reach := minf(half.x / maxf(absf(towards.x), 0.001),
-					half.y / maxf(absf(towards.y), 0.001))
-			console = {"rect": rect, "piece": piece.piece,
-					"point": rect.get_center() + towards * (reach + CONSOLE_STEP)}
+			_set_console(rect, piece)
+
+
+## The console stands at `rect`; the point to use it is on the side facing the room's centre.
+func _set_console(rect: Rect2, piece: Dictionary) -> void:
+	var towards := ((piece.rect as Rect2).get_center() - rect.get_center()).normalized()
+	var half := rect.size * 0.5
+	var reach := minf(half.x / maxf(absf(towards.x), 0.001), half.y / maxf(absf(towards.y), 0.001))
+	console = {"rect": rect, "piece": piece.piece,
+			"point": rect.get_center() + towards * (reach + CONSOLE_STEP)}
 
 
 ## Furniture never stands in front of a door, inner or exterior.
-func _blocks_a_door(rect: Rect2) -> bool:
+func blocks_a_door(rect: Rect2) -> bool:
 	for i in doors.size():
 		if rect.intersects(door_rect(i).grow(0.7)):
 			return true

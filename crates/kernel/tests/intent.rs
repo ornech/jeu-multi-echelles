@@ -205,7 +205,9 @@ fn claim_values_serialize_by_their_json_type() {
         IntentBody::LogbookEntryAdd { claim, .. } => claim,
         IntentBody::RoomMove { .. }
         | IntentBody::DepartureOrder { .. }
-        | IntentBody::CrewOrder { .. } => {
+        | IntentBody::CrewOrder { .. }
+        | IntentBody::CargoLoad { .. }
+        | IntentBody::CargoUnload { .. } => {
             unreachable!("a logbook intent")
         }
     };

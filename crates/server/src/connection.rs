@@ -325,8 +325,10 @@ impl Connection {
                     .containers
                     .into_iter()
                     .map(|c| PilotContainer {
+                        id: c.id,
                         quantity_kg: c.quantity,
                         capacity_kg: c.capacity,
+                        good: c.good,
                         recipient: c.recipient,
                     })
                     .collect(),

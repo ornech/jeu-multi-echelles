@@ -5,6 +5,7 @@
 
 use alloc::string::String;
 
+use crate::cargo::CargoError;
 use crate::catalog::Catalog;
 use crate::creation::Entities;
 use crate::fact::{Claim, ClaimValue, EntityId};
@@ -45,6 +46,19 @@ pub enum IntentBody {
         /// Name of a station with a dock.
         destination: String,
         acceleration_mm_s2: i64,
+    },
+    /// `cargo.container.load` v1.
+    CargoLoad {
+        container: EntityId,
+        good: i64,
+        quantity: i64,
+        executor: Option<EntityId>,
+    },
+    /// `cargo.container.unload` v1.
+    CargoUnload {
+        container: EntityId,
+        quantity: i64,
+        executor: Option<EntityId>,
     },
 }
 
@@ -126,6 +140,8 @@ pub enum IntentRejection {
     Departure(DepartureRefusal),
     /// An order to a crew member was refused (`specs/noyau/ordres-a-l-equipage.md`, 3.3).
     Crew(CrewRefusal),
+    /// A cargo movement was refused (`specs/noyau/interaction-cargo-a-bord.md`).
+    Cargo(CargoError),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -143,6 +159,7 @@ impl IntentRejection {
             IntentRejection::Move(refusal) => refusal.reason(),
             IntentRejection::Departure(refusal) => refusal.reason(),
             IntentRejection::Crew(refusal) => refusal.reason(),
+            IntentRejection::Cargo(error) => error.code(),
             IntentRejection::Log(_) => "log.write_refused",
         }
     }

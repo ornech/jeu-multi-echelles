@@ -908,6 +908,34 @@ impl Kernel {
                 }
                 _ => false,
             },
+            IntentBody::CargoLoad {
+                container,
+                good,
+                quantity,
+                executor,
+            } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::cargo::CONTAINER_LOADED
+                        && declared.fields.get("container") == Some(&i64::try_from(container.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("good") == Some(good)
+                        && declared.fields.get("quantity") == Some(quantity)
+                        && declared.fields.contains_key("station")
+                        && fact.executor() == Some(executor.unwrap_or(intent.character))
+            ),
+            IntentBody::CargoUnload {
+                container,
+                quantity,
+                executor,
+            } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::cargo::CONTAINER_UNLOADED
+                        && declared.fields.get("container") == Some(&i64::try_from(container.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("quantity") == Some(quantity)
+                        && declared.fields.contains_key("station")
+                        && fact.executor() == Some(executor.unwrap_or(intent.character))
+            ),
         };
         if same {
             IntentStatus::Same(fact)
@@ -917,7 +945,7 @@ impl Kernel {
     }
 
     /// Submits an authenticated intention at `tick`. Accepted, it produces a
-    /// fact emitted by the intent validator, whose author is the character
+    /// fact emitted by the intent validator, whose executor is the acting character
     /// and whose `produced_by` is the intention; refused, it produces no
     /// fact and returns the reason.
     pub fn submit_intent(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
@@ -937,6 +965,17 @@ impl Kernel {
                 destination,
                 acceleration_mm_s2,
             } => return self.order_departure(tick, intent, destination, *acceleration_mm_s2),
+            IntentBody::CargoLoad {
+                container,
+                good,
+                quantity,
+                executor,
+            } => return self.cargo_load(tick, intent, *container, *good, *quantity, *executor),
+            IntentBody::CargoUnload {
+                container,
+                quantity,
+                executor,
+            } => return self.cargo_unload(tick, intent, *container, *quantity, *executor),
         };
         intent::validate(
             self.entities(),
@@ -1115,6 +1154,149 @@ impl Kernel {
             .state()
             .intent(&intent.intent_id)
             .ok_or(refused(DepartureRefusal::Refused))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn cargo_actor(
+        &self,
+        intent: &Intent,
+        container: EntityId,
+        executor: Option<EntityId>,
+    ) -> Result<(EntityId, EntityId), IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let place = self
+            .entities()
+            .location_of(intent.character)
+            .ok_or(IntentRejection::Cargo(CargoError::UnknownContainer))?;
+        let vessel = self
+            .entities()
+            .vessel_at(place)
+            .ok_or(IntentRejection::Cargo(CargoError::UnknownContainer))?;
+        let state = self.log.state();
+        if state.cargo.carrier_of(container) != Some(vessel) {
+            return Err(IntentRejection::Cargo(CargoError::UnknownContainer));
+        }
+        let actor = executor.unwrap_or(intent.character);
+        if actor != intent.character {
+            let is_crew = self
+                .entities()
+                .crew_of(vessel)
+                .any(|(member, _)| *member == actor);
+            if !is_crew || self.entities().location_of(actor) != Some(place) {
+                return Err(IntentRejection::Cargo(CargoError::NotDocked));
+            }
+        }
+        let station = self
+            .entities()
+            .moored_at(vessel)
+            .ok_or(IntentRejection::Cargo(CargoError::NotDocked))?;
+        Ok((actor, station))
+    }
+
+    fn cargo_load(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        container: EntityId,
+        good: i64,
+        quantity: i64,
+        executor: Option<EntityId>,
+    ) -> Result<&Fact, IntentRejection> {
+        let (actor, station) = self.cargo_actor(intent, container, executor)?;
+        let source = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::cargo::CONTAINER_LOADED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "container".into(),
+                    i64::try_from(container.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "station".into(),
+                    i64::try_from(station.0).unwrap_or(i64::MAX),
+                ),
+                ("good".into(), good),
+                ("quantity".into(), quantity),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            source,
+            Some((actor, intent.intent_id.clone())),
+        )
+        .map_err(|error| match error {
+            SubmitError::Cargo(error) => IntentRejection::Cargo(error),
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Cargo(CargoError::BadQuantity),
+        })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Cargo(CargoError::BadQuantity))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn cargo_unload(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        container: EntityId,
+        quantity: i64,
+        executor: Option<EntityId>,
+    ) -> Result<&Fact, IntentRejection> {
+        let (actor, station) = self.cargo_actor(intent, container, executor)?;
+        let good = self
+            .log
+            .state()
+            .cargo
+            .container(container)
+            .and_then(|container| container.content)
+            .ok_or(IntentRejection::Cargo(CargoError::ContentMismatch))?
+            .good;
+        let source = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::cargo::CONTAINER_UNLOADED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "container".into(),
+                    i64::try_from(container.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "station".into(),
+                    i64::try_from(station.0).unwrap_or(i64::MAX),
+                ),
+                ("good".into(), good),
+                ("quantity".into(), quantity),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            source,
+            Some((actor, intent.intent_id.clone())),
+        )
+        .map_err(|error| match error {
+            SubmitError::Cargo(error) => IntentRejection::Cargo(error),
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Cargo(CargoError::ContentMismatch),
+        })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Cargo(CargoError::ContentMismatch))?;
         Ok(self.log.indexed(key))
     }
 
@@ -1572,8 +1754,10 @@ impl Kernel {
             .map(|container| {
                 let content = cargo.container(container).and_then(|c| c.content);
                 PilotContainer {
+                    id: container.0,
                     quantity: content.map_or(0, |c| c.quantity),
                     capacity: cargo.capacity_of(container).unwrap_or(0),
+                    good: content.map(|c| c.good),
                     recipient: content
                         .and_then(|c| self.entities().place_name(c.owner).map(String::from)),
                 }

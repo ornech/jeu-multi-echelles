@@ -1,7 +1,7 @@
 # Décision : « module » désigne un espace installé à bord, « système embarqué » l'équipement fonctionnel
 
 - **Date** : 2026-11-29
-- **Statut** : acceptée (JF, 2026-11-29, question fermée)
+- **Statut** : acceptée (JF, 2026-11-29, question fermée), modifiée par `2026-12-06-fonctions-et-objets-installes.md`
 - **Modifie** : `2026-11-29-fiches-de-modules.md` (FM1, FM3), `2026-11-29-prereglages-et-emplacements.md` (PR5, PR7), `2026-11-29-mfd-et-installations-de-bord.md` (IB2 à IB6), `2026-11-29-classe-de-vaisseau.md` (CV2, CV3), `2026-11-29-mfd-de-base.md` (MB2, MB3, proposée)
 - **Concerne** : `specs/noyau/fiches-de-catalogue.md`, `specs/noyau/classes-et-prereglages.md`, `specs/noyau/cargaison.md`, `docs/glossaire.md`, `data/catalogue/`, `crates/kernel`, `crates/world`, `crates/world_db`, `schemas/`
 - **Origine** : réponse de JF du 2026-11-29 à une question fermée ; rédaction de Claude

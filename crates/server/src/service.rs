@@ -82,6 +82,25 @@ struct DeparturePayload {
     acceleration_mm_s2: i64,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CargoLoadPayload {
+    container: u64,
+    good: i64,
+    quantity: i64,
+    #[serde(default)]
+    executor: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CargoUnloadPayload {
+    container: u64,
+    quantity: i64,
+    #[serde(default)]
+    executor: Option<u64>,
+}
+
 /// Payload of `logbook.entry.add` v1. No `character` field: the author is the session's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -301,6 +320,33 @@ fn submit(
                     kernel::IntentBody::DepartureOrder {
                         destination,
                         acceleration_mm_s2,
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "cargo.container.load" => {
+            match serde_json::from_value::<CargoLoadPayload>(body.intent.payload.clone()) {
+                Ok(payload)
+                    if payload.container > 0 && payload.good >= 0 && payload.quantity > 0 =>
+                {
+                    kernel::IntentBody::CargoLoad {
+                        container: EntityId(payload.container),
+                        good: payload.good,
+                        quantity: payload.quantity,
+                        executor: payload.executor.filter(|id| *id > 0).map(EntityId),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "cargo.container.unload" => {
+            match serde_json::from_value::<CargoUnloadPayload>(body.intent.payload.clone()) {
+                Ok(payload) if payload.container > 0 && payload.quantity > 0 => {
+                    kernel::IntentBody::CargoUnload {
+                        container: EntityId(payload.container),
+                        quantity: payload.quantity,
+                        executor: payload.executor.filter(|id| *id > 0).map(EntityId),
                     }
                 }
                 _ => return malformed(),

@@ -496,10 +496,18 @@ pub struct SkyDock {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PilotContainer {
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub id: u64,
     pub quantity_kg: i64,
     pub capacity_kg: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub good: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<String>,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 /// A module model aboard: its label key and how many.

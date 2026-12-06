@@ -142,6 +142,30 @@ enum Command {
         #[arg(long)]
         room: Option<String>,
     },
+    /// Loads a good into a container, optionally delegating execution.
+    CargoLoad {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        container: u64,
+        #[arg(long)]
+        good: i64,
+        #[arg(long)]
+        quantity: i64,
+        #[arg(long)]
+        executor: Option<u64>,
+    },
+    /// Unloads part or all of a container, optionally delegating execution.
+    CargoUnload {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        container: u64,
+        #[arg(long)]
+        quantity: i64,
+        #[arg(long)]
+        executor: Option<u64>,
+    },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
         /// View name: position, logbook or vessel.
@@ -348,6 +372,52 @@ async fn order_agent(
     }
 }
 
+async fn cargo_load_agent(
+    key: &KeyChoice,
+    link: &Link,
+    container: u64,
+    good: i64,
+    quantity: i64,
+    executor: Option<u64>,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session
+        .load_cargo(container, good, quantity, executor)
+        .await
+    {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+async fn cargo_unload_agent(
+    key: &KeyChoice,
+    link: &Link,
+    container: u64,
+    quantity: i64,
+    executor: Option<u64>,
+) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.unload_cargo(container, quantity, executor).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 /// The following agent (`specs/noyau/radar-mfd.md`, section 3.1, and
 /// `specs/noyau/bord-du-vaisseau.md`, section 3.3): one line per message sent at each tick, each
 /// flushed at once, until the server ends the session.
@@ -472,5 +542,18 @@ async fn main() -> ExitCode {
             kind,
             room,
         } => order_agent(&key, &link, member, &kind, room.as_deref()).await,
+        Command::CargoLoad {
+            link,
+            container,
+            good,
+            quantity,
+            executor,
+        } => cargo_load_agent(&key, &link, container, good, quantity, executor).await,
+        Command::CargoUnload {
+            link,
+            container,
+            quantity,
+            executor,
+        } => cargo_unload_agent(&key, &link, container, quantity, executor).await,
     }
 }

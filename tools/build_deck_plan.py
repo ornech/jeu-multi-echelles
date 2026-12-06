@@ -1,8 +1,19 @@
 #!/usr/bin/env python3
-"""Assemble a class deck plan from deck tiles (specs/noyau/tuiles-du-pont.md).
+"""Construire le plan de pont d'une classe à partir d'un catalogue de tuiles.
 
-Out of the core: the kernel never reads this tool nor its tile catalogue.
-The plan it writes is class-sheet data, as decision IJ4 requires.
+L'outil lit les dimensions, les catégories de systèmes et le nombre de places
+de module d'une fiche de classe JSON. Il compose ensuite un plan déterministe
+de la forme ``{"pieces": [...], "portes": [...]}``. Par défaut, ce plan est
+écrit sur la sortie standard ; l'option ``--write`` remplace le champ ``plan``
+de la fiche.
+
+Une pièce et une porte sont décrites par un rectangle ``[x, y, largeur,
+hauteur]`` exprimé en mètres entiers. L'origine se trouve au coin
+avant-bâbord, ``x`` croît vers l'arrière et ``y`` vers tribord.
+
+Cet assembleur et son catalogue restent hors du noyau : seul le plan produit
+devient une donnée de la fiche de classe, conformément à la décision IJ4.
+Voir ``specs/noyau/tuiles-du-pont.md`` pour les règles d'assemblage complètes.
 """
 
 from __future__ import annotations
@@ -29,17 +40,39 @@ ALLOWED_GENRES = {
 
 
 class Refusal(Exception):
-    """Input that cannot give a valid plan; nothing is written."""
+    """Signaler qu'une entrée ne permet pas de produire un plan valide.
+
+    ``main`` transforme cette exception en message sur la sortie d'erreur et
+    en code de retour 1. Elle doit être levée avant toute écriture de la fiche.
+    """
 
 
 def _positive_int(value, what):
+    """Valider et renvoyer un entier strictement positif.
+
+    ``bool`` est explicitement refusé bien qu'il soit une sous-classe de
+    ``int`` en Python. ``what`` nomme le champ dans un éventuel :class:`Refusal`.
+    """
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise Refusal(f"{what} : entier strictement positif attendu, reçu {value!r}")
     return value
 
 
 def load_tiles(path):
-    """Read and check the tile catalogue (spec section 3.1)."""
+    """Lire et valider le catalogue de tuiles.
+
+    Args:
+        path: Chemin du catalogue JSON.
+
+    Returns:
+        Un dictionnaire indexé par genre. Chaque valeur contient ``largeur``,
+        ``hauteur`` et ``porte`` ; cette dernière vaut ``None`` pour une place
+        de module sans porte déclarée.
+
+    Raises:
+        Refusal: Si le fichier est illisible ou ne respecte pas la section 3.1
+            de la spécification.
+    """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -79,7 +112,20 @@ def load_tiles(path):
 
 
 def read_sheet(path):
-    """Read the class sheet fields the assembler needs (spec section 3.2)."""
+    """Lire les champs d'une fiche de classe nécessaires à l'assemblage.
+
+    Args:
+        path: Chemin de la fiche JSON.
+
+    Returns:
+        Un quintuplet ``(fiche, longueur, largeur, catégories, places)``. Les
+        catégories ne contiennent que les clés dont la valeur est vraie, dans
+        leur ordre d'apparition dans le document JSON.
+
+    Raises:
+        Refusal: Si la fiche est illisible ou si un champ requis est absent ou
+            mal formé (voir la section 3.2 de la spécification).
+    """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:
@@ -107,11 +153,32 @@ def read_sheet(path):
 
 
 def _half(count):
+    """Renvoyer la moitié supérieure de ``count`` (``ceil(count / 2)``)."""
     return (count + 1) // 2
 
 
 def compose(longueur, largeur, present, places, tiles):
-    """Compose the plan (spec section 3.3), then check it (section 4)."""
+    """Composer puis contrôler un plan de pont déterministe.
+
+    Les catégories sont réparties, dans l'ordre de ``present``, entre les deux
+    rangées de salles. Les places de module sont disposées deux par colonne à
+    l'arrière. Les dimensions et portes propres aux genres viennent de
+    ``tiles`` ; les constantes du module fixent uniquement l'agencement.
+
+    Args:
+        longueur: Longueur disponible dans le cadre, en mètres.
+        largeur: Largeur disponible dans le cadre, en mètres.
+        present: Catégories de systèmes à matérialiser, dans l'ordre voulu.
+        places: Nombre de places de module à créer.
+        tiles: Catalogue normalisé renvoyé par :func:`load_tiles`.
+
+    Returns:
+        Un dictionnaire comportant les listes ``pieces`` et ``portes``.
+
+    Raises:
+        Refusal: Si le cadre est trop petit ou si le plan composé échoue à son
+            contrôle final.
+    """
     bridge = tiles["bridge"]
     quarters = tiles["quarters"]
     mess = tiles["mess"]
@@ -227,12 +294,14 @@ def compose(longueur, largeur, present, places, tiles):
 
 
 def _overlap(first, second):
+    """Indiquer si deux rectangles de surface strictement positive se croisent."""
     ax, ay, aw, ah = first
     bx, by, bw, bh = second
     return ax < bx + bw and bx < ax + aw and ay < by + bh and by < ay + ah
 
 
 def _on_shared_wall(door, first, second):
+    """Indiquer si ``door`` est entièrement sur le mur commun de deux pièces."""
     x, y, width, height = door
 
     def on_wall(rect):
@@ -247,6 +316,7 @@ def _on_shared_wall(door, first, second):
 
 
 def _rect_ok(rect, longueur, largeur):
+    """Vérifier qu'un rectangle entier, positif, tient dans le cadre donné."""
     if not (isinstance(rect, list) and len(rect) == 4):
         return False
     if not all(isinstance(value, int) and not isinstance(value, bool) for value in rect):
@@ -256,7 +326,15 @@ def _rect_ok(rect, longueur, largeur):
 
 
 def check_plan(plan, longueur, largeur, present, places):
-    """Check the plan against spec section 3.4; return the errors found."""
+    """Contrôler un plan selon la section 3.4 de la spécification.
+
+    Le contrôle cumule autant d'anomalies que possible : forme des pièces,
+    cadre, chevauchements, cardinalités, catégories, portes et desserte. Il ne
+    modifie jamais ``plan``.
+
+    Returns:
+        La liste des erreurs en français, vide lorsque le plan est valide.
+    """
     errors = []
     pieces = plan.get("pieces")
     doors = plan.get("portes")
@@ -335,7 +413,11 @@ def check_plan(plan, longueur, largeur, present, places):
 
 
 def render(plan):
-    """One line per piece and per door, for reading and for the diff."""
+    """Sérialiser un plan en JSON stable, avec une pièce ou porte par ligne.
+
+    Cette présentation reste du JSON valide tout en rendant les relectures et
+    les différences textuelles plus faciles que la représentation compacte.
+    """
     lines = ['{"pieces": [']
     lines += [f"  {json.dumps(piece, ensure_ascii=False)}," for piece in plan["pieces"]]
     lines[-1] = lines[-1].rstrip(",")
@@ -347,11 +429,20 @@ def render(plan):
 
 
 def main(argv=None):
+    """Exécuter l'interface en ligne de commande.
+
+    Args:
+        argv: Arguments sans le nom du programme. Avec ``None``,
+            :mod:`argparse` lit ``sys.argv``.
+
+    Returns:
+        ``0`` après production ou écriture du plan, ``1`` en cas de refus.
+    """
     parser = argparse.ArgumentParser(
-        description="Compose the deck plan of a vessel class from deck tiles.")
-    parser.add_argument("--sheet", required=True, help="class sheet (JSON)")
-    parser.add_argument("--tiles", default=str(DEFAULT_TILES), help="tile catalogue (JSON)")
-    parser.add_argument("--write", action="store_true", help="replace the sheet's plan field")
+        description="Compose le plan de pont d'une classe de vaisseau à partir de tuiles.")
+    parser.add_argument("--sheet", required=True, help="fiche de classe (JSON)")
+    parser.add_argument("--tiles", default=str(DEFAULT_TILES), help="catalogue de tuiles (JSON)")
+    parser.add_argument("--write", action="store_true", help="remplace le champ plan de la fiche")
     args = parser.parse_args(argv)
     try:
         tiles = load_tiles(args.tiles)

@@ -13,6 +13,7 @@ signal order_requested(member: int, kind: String, room: String)
 
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
+const DeckLights := preload("res://deck/deck_lights.gd")
 const Door := preload("res://deck/door.gd")
 const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
@@ -24,6 +25,8 @@ const Stroll := preload("res://deck/stroll.gd")
 const Bubble := preload("res://deck/bubble.gd")
 
 const SETTINGS := "res://data/bord.json"
+## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
+const INTERIORS := "res://interieurs"
 const PX := 96.0
 const SPEED := 2.8
 const DOOR_REACH := 1.5
@@ -87,12 +90,16 @@ var _places: Places
 var _status: Label
 var _place: Label
 var _prompt: Label
-var _light_texture: GradientTexture2D
+## The interior scene of each class, by designation.
+var interiors := {}
+## The problems of the interiors already reported, each once.
+var _reported := {}
 
 
 func _ready() -> void:
 	stretch = true
 	_settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
+	_find_interiors(INTERIORS)
 	_viewport = SubViewport.new()
 	_viewport.handle_input_locally = false
 	add_child(_viewport)
@@ -101,6 +108,12 @@ func _ready() -> void:
 	_prompt = _label(Vector2(24, 52), 15)
 	_prompt.add_theme_color_override("font_color", Color("5fe0f0"))
 	_show_state()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for interior: Node in interiors.values():
+			interior.free()
 
 
 func _label(at: Vector2, size_px: int) -> Label:
@@ -124,7 +137,7 @@ func receive(message: Dictionary) -> void:
 	var key := JSON.stringify([message.get("vessel_class"), message.get("plan")])
 	var first := key != _plan_key
 	if first:
-		_build(message.plan)
+		_build(message.plan, str(message.get("vessel_class", "")))
 		_plan_key = key
 	state = "aboard"
 	var me: Dictionary = message.get("me", {})
@@ -585,9 +598,41 @@ func _clear_world() -> void:
 	camera = null
 
 
-func _build(received: Dictionary) -> void:
+## Indexes the interior scenes of `folder` by their designation, in the order of the file names;
+## of two scenes with one designation, the first is kept and the other reported.
+func _find_interiors(folder: String) -> void:
+	interiors.clear()
+	var names := Array(DirAccess.get_files_at(folder))
+	names.sort()
+	for file: String in names:
+		if not (file.ends_with(".tscn") or file.ends_with(".tscn.remap")):
+			continue
+		var scene := load(folder.path_join(file.trim_suffix(".remap"))) as PackedScene
+		if scene == null:
+			continue
+		var interior := scene.instantiate()
+		var designation := str(interior.get("designation"))
+		if interiors.has(designation):
+			_report("interior: %s repeats the designation %s" % [file, designation])
+			interior.free()
+			continue
+		interiors[designation] = interior
+
+
+func _report(problem: String) -> void:
+	if not _reported.has(problem):
+		_reported[problem] = true
+		printerr(problem)
+
+
+func _build(received: Dictionary, vessel_class := "") -> void:
 	_clear_world()
-	plan = DeckPlan.new(received, _settings)
+	var layout := {}
+	if interiors.has(vessel_class):
+		layout = interiors[vessel_class].layout()
+	plan = DeckPlan.new(received, _settings, layout)
+	for problem: String in plan.reports:
+		_report("interior %s: %s" % [vessel_class, problem])
 	var walk: Dictionary = _settings.walk
 	var centres: Array = []
 	for door: Dictionary in plan.doors:
@@ -616,13 +661,12 @@ func _build(received: Dictionary) -> void:
 			c.draw_arc(point, PX * 0.38, 0.0, TAU, 40, Color(0.37, 0.88, 0.94, 0.4), 2.0, true)
 			c.draw_circle(point, PX * 0.3, Color(0.37, 0.88, 0.94, 0.06))
 		_world.add_child(halo)
-	_lights()
+	DeckLights.light_rooms(_world, plan, _settings.get("default", {}).get("light", "#ffffff"), layout)
 	avatar = _add_avatar(Color("a7b1bb"))
 	avatar.accent = Color("c8893b")
 	avatar.lamp = Color("5fe0f0")
-	var carried := _light(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
+	var carried := DeckLights.lamp(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
 	carried.range_item_cull_mask = 1
-	_world.remove_child(carried)
 	avatar.add_child(carried)
 	camera = Camera2D.new()
 	camera.zoom = Vector2.ONE * ZOOM_START
@@ -646,52 +690,6 @@ func _background() -> void:
 			c.draw_circle(at, 0.5 + bright * bright * 1.5,
 					Color(0.75, 0.83, 1.0, 0.15 + bright * 0.6))
 	layer.add_child(stars)
-
-
-## One ceiling lamp per room, of the colour of its genre; a long room gets one every few metres.
-func _lights() -> void:
-	var neutral: String = _settings.get("default", {}).get("light", "#ffffff")
-	for piece: Dictionary in plan.pieces:
-		var rect: Rect2 = piece.rect
-		var colour := Color(str(piece.look.get("light", neutral)))
-		var long := maxf(rect.size.x, rect.size.y)
-		var short := minf(rect.size.x, rect.size.y)
-		var count := maxi(int(round(long / maxf(short, 4.0))), 1)
-		for i in count:
-			var share := (i + 0.5) / count
-			var at := Vector2(rect.position.x + rect.size.x * share, rect.get_center().y) \
-					if rect.size.x >= rect.size.y \
-					else Vector2(rect.get_center().x, rect.position.y + rect.size.y * share)
-			_light(at, maxf(short, long / count) * 0.85, colour, 0.95)
-
-
-func _light(at: Vector2, radius: float, colour: Color, energy: float, shadows := true) -> PointLight2D:
-	if _light_texture == null:
-		var gradient := Gradient.new()
-		gradient.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
-		gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.65),
-				Color(1, 1, 1, 0.18), Color(1, 1, 1, 0)])
-		_light_texture = GradientTexture2D.new()
-		_light_texture.gradient = gradient
-		_light_texture.width = 256
-		_light_texture.height = 256
-		_light_texture.fill = GradientTexture2D.FILL_RADIAL
-		_light_texture.fill_from = Vector2(0.5, 0.5)
-		_light_texture.fill_to = Vector2(1.0, 0.5)
-	var light := PointLight2D.new()
-	light.texture = _light_texture
-	light.position = at * PX
-	light.texture_scale = radius * PX / 128.0
-	light.color = colour
-	light.energy = energy
-	light.height = 55.0
-	light.range_item_cull_mask = 3
-	light.shadow_enabled = shadows
-	light.shadow_filter = PointLight2D.SHADOW_FILTER_PCF13
-	light.shadow_filter_smooth = 3.0
-	light.shadow_color = Color(0, 0, 0, 0.82)
-	_world.add_child(light)
-	return light
 
 
 # ---------------------------------------------------------------- texts

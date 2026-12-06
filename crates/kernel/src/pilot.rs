@@ -58,8 +58,12 @@ pub struct PilotVessel {
 /// A container of the hold: what it carries, what it can, and for whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PilotContainer {
+    /// Entity identifier used by cargo intents.
+    pub id: u64,
     pub quantity: i64,
     pub capacity: i64,
+    /// Class code of the content, absent while empty.
+    pub good: Option<i64>,
     /// Name of the establishment the content goes to; `None` while empty.
     pub recipient: Option<String>,
 }

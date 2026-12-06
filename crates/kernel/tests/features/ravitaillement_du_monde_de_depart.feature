@@ -16,7 +16,7 @@ Fonctionnalité: Ravitaillement du monde de départ
       Quand le monde de départ est créé
       Alors un service de ravitaillement relie la Station capitale de Kourou et la Colonie de Tycho
       Et son cargo est un vaisseau de classe "polo" à quai à la Station capitale de Kourou, au réservoir plein
-      Et ce cargo a 4 caissons vides
+      Et ce cargo a 2 caissons vides
       Et aucun membre d'équipage de ce cargo n'est contrôlé par un compte
       Et la Station capitale de Kourou et la Colonie de Tycho ont chacune 3 lignes de marché et une caisse
       Et la première échéance de ces lignes est à 3600000 ms

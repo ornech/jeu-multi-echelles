@@ -404,12 +404,15 @@ fn vessel_class(
 }
 
 /// The genres a piece of the deck may have (`classes-et-prereglages.md`, section 3.4).
-const PIECE_GENRES: [&str; 7] = [
+const PIECE_GENRES: [&str; 10] = [
     "bridge",
     "airlock",
     "corridor",
     "quarters",
     "mess",
+    "common",
+    "cargo_hold",
+    "engine_room",
     "module_bay",
     "system_room",
 ];
@@ -495,11 +498,7 @@ fn plan(
         );
     }
     let count = |genre: &str| pieces.values().filter(|piece| piece.genre == genre).count();
-    if count("bridge") != 1
-        || count("corridor") == 0
-        || count("module_bay") as u64 != places
-        || rooms.len() != present.len()
-    {
+    if count("bridge") != 1 || count("module_bay") as u64 > places {
         return Err(invalid("plan/pieces"));
     }
     let mut served: BTreeSet<String> = BTreeSet::new();
@@ -622,19 +621,20 @@ fn plan(
 /// piece touches along the opening: the door gives onto the hull.
 fn opens_on_the_hull(rect: &[u64; 4], id: &str, pieces: &BTreeMap<String, Piece>) -> bool {
     let [x, y, w, h] = *rect;
-    // An opening along a horizontal wall at `line`, from `lo` to `hi`, or along a vertical one.
+    // An opening along a horizontal or vertical wall, from `lo` to `hi`.
     let on_edge = |r: &[u64; 4], horizontal: bool| {
-        let (line, lo, hi) = if horizontal {
-            (y, x, x + w)
-        } else {
-            (x, y, y + h)
-        };
+        let (lo, hi) = if horizontal { (x, x + w) } else { (y, y + h) };
         let (start, size, from, span) = if horizontal {
             (r[1], r[3], r[0], r[2])
         } else {
             (r[0], r[2], r[1], r[3])
         };
-        (line == start || line == start + size) && lo < from + span && from < hi
+        let at_edge = if horizontal {
+            y == start || y == start + size || y + h == start || y + h == start + size
+        } else {
+            x == start || x == start + size || x + w == start || x + w == start + size
+        };
+        at_edge && lo < from + span && from < hi
     };
     let inside = |r: &[u64; 4], horizontal: bool| {
         if horizontal {

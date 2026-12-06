@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/cargo.container.unload.v1.schema.json",
+  "title": "cargo.container.unload",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["container", "quantity"],
+  "properties": {
+    "container": {"type": "integer", "minimum": 1},
+    "quantity": {"type": "integer", "minimum": 1},
+    "executor": {"type": "integer", "minimum": 1}
+  }
+}

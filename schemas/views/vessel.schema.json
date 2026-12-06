@@ -243,6 +243,9 @@
                   "corridor",
                   "quarters",
                   "mess",
+                  "common",
+                  "cargo_hold",
+                  "engine_room",
                   "module_bay",
                   "system_room"
                 ]

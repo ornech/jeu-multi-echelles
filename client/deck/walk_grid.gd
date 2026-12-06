@@ -37,6 +37,11 @@ func _init(deck: DeckPlan, cell_m: float) -> void:
 	_grid.fill_solid_region(_region, true)
 	for piece: Dictionary in plan.pieces:
 		_fill(piece.rect, false, 0.0)
+	for x in range(_region.position.x, _region.end.x):
+		for y in range(_region.position.y, _region.end.y):
+			var at := Vector2i(x, y)
+			if plan.in_bridge_nose(_centre(at)):
+				_grid.set_point_solid(at, false)
 	for wall in plan.walls:
 		_fill(wall, true, DeckPlan.RADIUS)
 	for prop: Dictionary in plan.props:

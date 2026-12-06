@@ -338,6 +338,62 @@ impl Session {
         .await
     }
 
+    /// Loads a good into an empty container (`cargo.container.load` v1).
+    pub async fn load_cargo(
+        &mut self,
+        container: u64,
+        good: i64,
+        quantity: i64,
+        executor: Option<u64>,
+    ) -> Result<ServerMessage, ClientError> {
+        let mut payload = json!({
+            "container": container,
+            "good": good,
+            "quantity": quantity
+        });
+        if let Some(executor) = executor {
+            payload["executor"] = json!(executor);
+        }
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "cargo.container.load".into(),
+                type_version: 1,
+                payload,
+            },
+        }))
+        .await
+    }
+
+    /// Unloads part or all of a container (`cargo.container.unload` v1).
+    pub async fn unload_cargo(
+        &mut self,
+        container: u64,
+        quantity: i64,
+        executor: Option<u64>,
+    ) -> Result<ServerMessage, ClientError> {
+        let mut payload = json!({
+            "container": container,
+            "quantity": quantity
+        });
+        if let Some(executor) = executor {
+            payload["executor"] = json!(executor);
+        }
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "cargo.container.unload".into(),
+                type_version: 1,
+                payload,
+            },
+        }))
+        .await
+    }
+
     /// Asks to add a claim (`logbook.entry.add` v1). Without `id`, a fresh random one.
     pub async fn add_claim(
         &mut self,

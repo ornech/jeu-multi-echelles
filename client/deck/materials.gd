@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Floor, hull and wall materials of the aboard view, generated at start-up from the settings of
 ## `client/data/bord.json`, each with a normal map so the 2D lights catch the seams, rivets and
