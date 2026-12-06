@@ -84,6 +84,13 @@ var delivery_area := Rect2(10.0, 9.5, 5.0, 2.0)
 var _dock_layer: Layer
 var _cargo_layer: Layer
 var _drawing: DeckDrawing
+var _station_drawing: DeckDrawing
+var _station_plan: DeckPlan
+var _star_layer: Layer
+var _background_fill: ColorRect
+var docked := false
+var dock_name := ""
+var _star_offset := Vector2.ZERO
 var doors: Array = []
 var camera: Camera2D
 
@@ -425,6 +432,9 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	if not docked and _star_layer != null:
+		_star_offset += Vector2(18.0, 7.0) * delta
+		_star_layer.position = _star_offset
 	var heading := Vector2.ZERO
 	if not frozen and has_focus_in_tree():
 		heading = _input_heading()
@@ -780,8 +790,12 @@ func _clear_world() -> void:
 	avatar = null
 	camera = null
 	_drawing = null
+	_station_drawing = null
+	_station_plan = null
 	_dock_layer = null
 	_cargo_layer = null
+	_star_layer = null
+	_background_fill = null
 	outside = false
 	carrying_container = -1
 	cargo_positions.clear()
@@ -821,6 +835,9 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	if interiors.has(vessel_class):
 		layout = interiors[vessel_class].layout()
 	plan = DeckPlan.new(received, _settings, layout)
+	var station_source: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string(STATION_PLAN))
+	_station_plan = DeckPlan.new(station_source, _settings)
 	for problem: String in plan.reports:
 		_report("interior %s: %s" % [vessel_class, problem])
 	var walk: Dictionary = _settings.walk
@@ -838,7 +855,11 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	var drawing := DeckDrawing.new()
 	_drawing = drawing
 	_world.add_child(drawing)
-	drawing.build(plan)
+	var vessel_plan := received.duplicate(true)
+	drawing.build(DeckPlan.new(vessel_plan, _settings, layout))
+	_station_drawing = DeckDrawing.new()
+	_world.add_child(_station_drawing)
+	_station_drawing.build(_station_plan)
 	for data: Dictionary in plan.doors:
 		var door := Door.new()
 		_world.add_child(door)
@@ -871,6 +892,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_cargo_layer.z_index = 4
 	_cargo_layer.painter = _paint_external_cargo
 	_world.add_child(_cargo_layer)
+	_set_docked(docked)
 	_update_hatch_state()
 
 
@@ -890,11 +912,55 @@ func _background() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = -5
 	_world.add_child(layer)
-	var dock := ColorRect.new()
-	dock.color = Color("#192931")
-	dock.position = Vector2(-500, -500)
-	dock.size = Vector2(4000, 4000)
-	layer.add_child(dock)
+	_background_fill = ColorRect.new()
+	_background_fill.color = Color("#192931")
+	_background_fill.position = Vector2(-500, -500)
+	_background_fill.size = Vector2(4000, 4000)
+	layer.add_child(_background_fill)
+	_star_layer = Layer.new()
+	_star_layer.painter = _paint_stars
+	_star_layer.visible = false
+	layer.add_child(_star_layer)
+
+
+func _paint_stars(c: CanvasItem) -> void:
+	var area := Vector2(4000, 3000)
+	c.draw_rect(Rect2(Vector2(-1000, -1000), area), Color("#03050a"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 700:
+		var at := Vector2(rng.randf() * 4000.0 - 1000.0, rng.randf() * 3000.0 - 1000.0)
+		var bright := rng.randf()
+		c.draw_circle(at, 0.5 + bright * bright * 1.5,
+				Color(0.75, 0.83, 1.0, 0.15 + bright * 0.6))
+
+
+func _set_docked(value: bool) -> void:
+	docked = value
+	if _station_drawing != null:
+		_station_drawing.visible = docked
+	if _dock_layer != null:
+		_dock_layer.visible = docked
+	if _cargo_layer != null:
+		_cargo_layer.visible = docked
+	if _background_fill != null:
+		_background_fill.visible = docked
+	if _star_layer != null:
+		_star_layer.visible = not docked
+
+
+func take_pilot(message: Dictionary) -> void:
+	var vessel: Dictionary = message.get("vessel", {})
+	var flight: Dictionary = message.get("flight", {})
+	dock_name = str(vessel.get("berth", ""))
+	var at_dock: bool = message.get("state") == "on" and not dock_name.is_empty() \
+			and flight.is_empty()
+	if docked and not at_dock:
+		outside = false
+		carrying_container = -1
+		if plan != null and not server_room.is_empty():
+			_place_in(server_room)
+	_set_docked(at_dock)
 
 
 func _paint_dock(c: CanvasItem) -> void:
@@ -902,6 +968,9 @@ func _paint_dock(c: CanvasItem) -> void:
 	c.draw_rect(_px_rect(Rect2(-1, 9, 20, 3)), Color("#89969a"), false, 3.0)
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
+	if not dock_name.is_empty():
+		c.draw_string(ThemeDB.fallback_font, Vector2(6.0, 11.0) * PX, dock_name,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("#d8e0de", 0.8))
 	for piece: Dictionary in plan.pieces:
 		if not bool(piece.get("open_deck", false)):
 			continue
@@ -922,6 +991,13 @@ func _px_rect(rect: Rect2) -> Rect2:
 
 
 func _paint_external_cargo(c: CanvasItem) -> void:
+	for hatch: Dictionary in plan.hatches:
+		if hatch.piece != cargo_piece:
+			continue
+		var door_rect := _px_rect(hatch.rect).grow(5.0)
+		c.draw_rect(door_rect, Color("#d0a45b", 0.8), false, 4.0)
+		c.draw_rect(_px_rect(hatch.rect), Color("#11181c", 0.7))
+		break
 	if carrying_container < 0:
 		return
 	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))

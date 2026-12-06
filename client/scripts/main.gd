@@ -502,6 +502,8 @@ func _sky_message(message: Dictionary) -> void:
 
 
 func _pilot_message(message: Dictionary) -> void:
+	if aboard != null:
+		aboard.take_pilot(message)
 	if pilot != null:
 		pilot.take_pilot(message, Time.get_ticks_msec())
 		_received("pilot", _pilot_details(message))
