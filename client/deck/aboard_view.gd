@@ -971,8 +971,18 @@ func take_pilot(message: Dictionary) -> void:
 
 
 func _paint_dock(c: CanvasItem) -> void:
-	c.draw_rect(_px_rect(Rect2(-1, 9, 20, 3)), Color("#303a40"))
-	c.draw_rect(_px_rect(Rect2(-1, 9, 20, 3)), Color("#89969a"), false, 3.0)
+	var tarmac := _px_rect(Rect2(-1, 9, 20, 3))
+	c.draw_rect(tarmac, Color("#8e9896"))
+	c.draw_rect(tarmac.grow(-6.0), Color("#aeb6b0"))
+	for x in range(int(tarmac.position.x) + 32, int(tarmac.end.x), 96):
+		c.draw_line(Vector2(x, tarmac.position.y + 4.0),
+				Vector2(x, tarmac.end.y - 4.0), Color("#737d7c", 0.65), 2.0)
+	for y in range(int(tarmac.position.y) + 48, int(tarmac.end.y), 96):
+		c.draw_line(Vector2(tarmac.position.x + 4.0, y),
+				Vector2(tarmac.end.x - 4.0, y), Color("#737d7c", 0.65), 2.0)
+	c.draw_rect(tarmac, Color("#d5ddd6"), false, 3.0)
+	c.draw_line(Vector2(tarmac.position.x, tarmac.get_center().y),
+			Vector2(tarmac.end.x, tarmac.get_center().y), Color("#c4a94e", 3.0))
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
 	if not dock_name.is_empty():
