@@ -22,6 +22,8 @@ const KINDS := ["console", "seat", "bank", "berth", "table", "lockers", "wetcell
 var plan: DeckPlan
 var materials: Materials
 var _glow: Node2D
+var _wall_layer: Layer
+var open_hatches := {}
 ## The images of the furniture already loaded, by path: each a CanvasTexture with its normal map if
 ## a `_n.png` stands beside it (3.4).
 var images := {}
@@ -34,12 +36,18 @@ func build(model: DeckPlan) -> void:
 	_layer(_paint_hull, -10)
 	_layer(_paint_floors, -8)
 	_layer(_paint_props, 0)
-	_layer(_paint_walls, 8)
+	_wall_layer = _layer(_paint_walls, 8)
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_glow = _layer(_paint_glow, 2)
 	_glow.material = unshaded
 	_add_occluders()
+
+
+func set_hatches_open(open: Dictionary) -> void:
+	open_hatches = open
+	if _wall_layer != null:
+		_wall_layer.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -221,8 +229,10 @@ func _paint_walls(c: CanvasItem) -> void:
 			c.draw_rect(Rect2(Vector2(r.end.x - 5, r.position.y), Vector2(5, r.size.y)),
 					Color(0, 0, 0, 0.30))
 	_paint_own_walls(c)
-	for hatch: Dictionary in plan.hatches:
-		_hatch(c, _px(hatch.rect), hatch.axis)
+	for index in plan.hatches.size():
+		var hatch: Dictionary = plan.hatches[index]
+		if not bool(open_hatches.get(index, false)):
+			_hatch(c, _px(hatch.rect), hatch.axis)
 
 
 ## The walls of a room whose interior names its own wall material, over their half on its side.

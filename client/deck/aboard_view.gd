@@ -82,6 +82,7 @@ var dock_area := Rect2(0.0, 9.5, 18.0, 8.0)
 var delivery_area := Rect2(13.5, 10.5, 3.5, 2.5)
 var _dock_layer: Layer
 var _cargo_layer: Layer
+var _drawing: DeckDrawing
 var doors: Array = []
 var camera: Camera2D
 
@@ -413,7 +414,9 @@ func advance(delta: float, heading: Vector2) -> void:
 			position_m.x = clampf(position_m.x, dock_area.position.x, dock_area.end.x)
 			position_m.y = clampf(position_m.y, dock_area.position.y, dock_area.end.y)
 		avatar.position = position_m * PX
+		avatar.advance(delta, heading)
 		camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
+		_update_hatch_state()
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
 		_show_state()
@@ -447,6 +450,7 @@ func advance(delta: float, heading: Vector2) -> void:
 	avatar.position = position_m * PX
 	avatar.advance(delta, heading)
 	camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
+	_update_hatch_state()
 	if _cargo_layer != null:
 		_cargo_layer.queue_redraw()
 	_show_state()
@@ -738,6 +742,7 @@ func _clear_world() -> void:
 	rooms.clear()
 	avatar = null
 	camera = null
+	_drawing = null
 	_dock_layer = null
 	_cargo_layer = null
 	outside = false
@@ -794,6 +799,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	ambient.color = AMBIENT
 	_world.add_child(ambient)
 	var drawing := DeckDrawing.new()
+	_drawing = drawing
 	_world.add_child(drawing)
 	drawing.build(plan)
 	for data: Dictionary in plan.doors:
@@ -828,6 +834,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_cargo_layer.z_index = 4
 	_cargo_layer.painter = _paint_external_cargo
 	_world.add_child(_cargo_layer)
+	_update_hatch_state()
 
 
 func _background() -> void:
@@ -847,6 +854,8 @@ func _paint_dock(c: CanvasItem) -> void:
 	c.draw_rect(_px_rect(Rect2(Vector2(2, 9.5), Vector2(14, 0.35))), Color("#d0a45b"))
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
+	c.draw_rect(_px_rect(Rect2(3.0, 9.0, 1.0, 3.0)), Color("#b5c6ca"))
+	c.draw_rect(_px_rect(Rect2(3.0, 9.0, 1.0, 3.0)), Color("#f0c77c"), false, 2.0)
 	for x in range(0, 19, 2):
 		c.draw_line(Vector2(x, 10) * PX, Vector2(x, 18) * PX, Color("#385762"), 2.0)
 	for y in range(11, 19, 2):
@@ -866,6 +875,18 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 	c.draw_line(rect.position + Vector2(10, 0), rect.end - Vector2(10, 0), Color("#5b3e28"), 3.0)
 	c.draw_line(Vector2(rect.get_center().x, rect.position.y),
 			Vector2(rect.get_center().x, rect.end.y), Color("#5b3e28"), 3.0)
+
+
+func _update_hatch_state() -> void:
+	if _drawing == null or plan == null:
+		return
+	var open := {}
+	for index in plan.hatches.size():
+		var hatch: Dictionary = plan.hatches[index]
+		var near: bool = hatch.rect.get_center().distance_to(position_m) < DOOR_REACH
+		var allowed: bool = hatch.piece != cargo_piece or carrying_container >= 0
+		open[index] = allowed and (near or (outside and hatch.piece != cargo_piece))
+	_drawing.set_hatches_open(open)
 
 
 # ---------------------------------------------------------------- texts
