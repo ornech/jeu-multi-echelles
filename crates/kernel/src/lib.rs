@@ -88,8 +88,9 @@ pub use presence::{MoveRefusal, RoomOf};
 pub use protocol::ParamSource;
 pub use query::{
     AuthorView, ClaimView, ContentView, CrewMemberView, EntryView, LogbookView, NamedEntity,
-    ParamView, PositionView, QueryRefusal, VesselCategoryView, VesselModuleView, VesselPlanView,
-    VesselPropertyView, VesselSystemView, VesselView,
+    ParamView, PositionView, QueryRefusal, VesselCargoView, VesselCategoryView,
+    VesselMarketLineView, VesselModuleView, VesselPlanView, VesselPropertyView, VesselSystemView,
+    VesselView,
 };
 pub use radar::{Blip, RadarImage};
 pub use regimes::{

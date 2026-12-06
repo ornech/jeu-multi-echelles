@@ -7,6 +7,7 @@ extends SubViewportContainer
 
 signal move_requested(room: String)
 signal console_used
+signal cargo_used(index: int)
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
 ## `room` only for an order that names one, empty otherwise.
 signal order_requested(member: int, kind: String, room: String)
@@ -70,6 +71,8 @@ var order_to := ""
 var _rooms_from := 0
 ## The last entry of each crew member in the message `aboard`, by name.
 var _crew_entries := {}
+var cargo := []
+var market := []
 var doors: Array = []
 var camera: Camera2D
 
@@ -131,6 +134,8 @@ func _label(at: Vector2, size_px: int) -> Label:
 func receive(message: Dictionary) -> void:
 	if message.get("state") != "aboard":
 		state = "ashore"
+		cargo.clear()
+		market.clear()
 		_clear_world()
 		_show_state()
 		return
@@ -153,6 +158,8 @@ func receive(message: Dictionary) -> void:
 		elif pending.is_empty() and server_room != shown_room:
 			_place_in(server_room)
 	_crew_entries.clear()
+	cargo = message.get("cargo", [])
+	market = message.get("market", [])
 	for member: Dictionary in message.get("crew", []):
 		_crew_entries[str(member.get("name", ""))] = member
 	_show_crew(message.get("crew", []))
@@ -291,6 +298,22 @@ func near_console() -> bool:
 	return position_m.clamp(rect.position, rect.end).distance_to(position_m) < CONSOLE_REACH
 
 
+func cargo_index_near() -> int:
+	if plan == null:
+		return -1
+	var props: Array = plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
+	var nearest := -1
+	var distance := 1.0
+	for index in props.size():
+		var rect: Rect2 = props[index].rect
+		var apart := rect.get_center().distance_to(position_m)
+		if apart < distance:
+			distance = apart
+			nearest = index
+	return nearest
+
+
 func _process(delta: float) -> void:
 	var heading := Vector2.ZERO
 	if not frozen and has_focus_in_tree():
@@ -356,6 +379,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and near_console():
 		console_used.emit()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_E and cargo_index_near() >= 0:
+		cargo_used.emit(cargo_index_near())
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		var factor := 0.0
@@ -714,7 +741,9 @@ func _show_state() -> void:
 		lines.append(notice)
 	_place.text = "\n".join(lines)
 	_prompt.position.y = 20 + _place.get_line_count() * 26
-	_prompt.text = texts.text("client.aboard.use_console") if near_console() else ""
+	var cargo_index := cargo_index_near()
+	_prompt.text = texts.text("client.aboard.use_console") if near_console() else (
+			texts.text("client.aboard.use_cargo") if cargo_index >= 0 else "")
 	if order_menu.is_empty() and not listener().is_empty():
 		_prompt.text = texts.text("client.aboard.order_prompt", {"name": listener()})
 	elif not order_menu.is_empty():

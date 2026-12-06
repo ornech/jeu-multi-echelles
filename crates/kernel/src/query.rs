@@ -1,6 +1,7 @@
 //! Queries: pure reads of what the facts give; they write no fact and return views, never raw facts
 //! (`specs/noyau/squelette-protocole.md`; A15). They take `&Kernel`, so they cannot write.
 
+use alloc::borrow::ToOwned;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -10,6 +11,7 @@ use crate::catalog::Catalog;
 use crate::creation::{Entities, EntityKind};
 use crate::fact::{ClaimValue, EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::live::FactKey;
+use crate::market::Market;
 
 /// Why a query returned no view. An identifier (`domain.cause`), never a text (A12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -294,6 +296,25 @@ pub struct VesselView {
     pub screens: Vec<VesselScreenView>,
     pub plan: VesselPlanView,
     pub crew: Vec<CrewMemberView>,
+    /// The installed containers and the lines of the market at the vessel's berth.
+    pub containers: Vec<VesselCargoView>,
+    pub market: Vec<VesselMarketLineView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselCargoView {
+    pub id: EntityId,
+    pub quantity: i64,
+    pub capacity: i64,
+    pub good: Option<i64>,
+    pub recipient: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselMarketLineView {
+    pub good: i64,
+    pub stock: i64,
+    pub price: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -309,6 +330,7 @@ pub(crate) fn vessel_view(
     entities: &Entities,
     catalog: &Catalog,
     cargo: &Cargo,
+    market: &Market,
     character: EntityId,
 ) -> Result<VesselView, QueryRefusal> {
     if entities.known().get(&character) != Some(&EntityKind::Character) {
@@ -487,6 +509,36 @@ pub(crate) fn vessel_view(
             })
         })
         .collect();
+    let containers = cargo
+        .containers_of(vessel)
+        .into_iter()
+        .filter_map(|id| {
+            let container = cargo.container(id)?;
+            let content = container.content;
+            Some(VesselCargoView {
+                id,
+                quantity: content.map_or(0, |content| content.quantity),
+                capacity: cargo.capacity_of(id)?,
+                good: content.map(|content| content.good),
+                recipient: content
+                    .and_then(|content| entities.name_of(content.owner).map(str::to_owned)),
+            })
+        })
+        .collect();
+    let market = entities
+        .moored_at(vessel)
+        .and_then(|place| i64::try_from(place.0).ok())
+        .into_iter()
+        .flat_map(|place| {
+            market
+                .lines_of(place)
+                .map(|(good, line)| VesselMarketLineView {
+                    good,
+                    stock: line.stock,
+                    price: line.price,
+                })
+        })
+        .collect();
     Ok(VesselView {
         vessel,
         name,
@@ -499,5 +551,7 @@ pub(crate) fn vessel_view(
         screens,
         plan,
         crew,
+        containers,
+        market,
     })
 }

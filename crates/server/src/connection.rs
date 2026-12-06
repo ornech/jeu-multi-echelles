@@ -11,8 +11,9 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardState, AuthBody, CrewWhereabouts, Frame, Hello, PilotContainer, PilotFlight, PilotModule,
-    PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage, Signed, Whereabouts, reason,
+    AboardMarketLine, AboardState, AuthBody, CrewWhereabouts, Frame, Hello, PilotContainer,
+    PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage,
+    Signed, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -358,6 +359,8 @@ impl Connection {
             plan: None,
             me: None,
             crew: Vec::new(),
+            cargo: Vec::new(),
+            market: Vec::new(),
             speech: Vec::new(),
         };
         let Some(me) = whereabouts(port.room_of(character)) else {
@@ -394,6 +397,26 @@ impl Connection {
             plan: Some(Box::new(crate::service::vessel_plan(view.plan))),
             me: Some(me),
             crew,
+            cargo: view
+                .containers
+                .into_iter()
+                .map(|container| PilotContainer {
+                    id: container.id.0,
+                    quantity_kg: container.quantity,
+                    capacity_kg: container.capacity,
+                    good: container.good,
+                    recipient: container.recipient,
+                })
+                .collect(),
+            market: view
+                .market
+                .into_iter()
+                .map(|line| AboardMarketLine {
+                    good: line.good,
+                    stock_kg: line.stock,
+                    price: line.price,
+                })
+                .collect(),
             speech,
         })
     }

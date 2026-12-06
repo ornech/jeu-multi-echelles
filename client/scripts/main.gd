@@ -9,6 +9,7 @@ const PanelHost := preload("res://scripts/panel_host.gd")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
+const CargoView := preload("res://deck/cargo_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 
@@ -16,6 +17,7 @@ var texts := Texts.new()
 var feed := Feed.new()
 var follow_feed := FollowFeed.new()
 var aboard: AboardView
+var cargo_view: Control
 ## The pilot view, over the aboard view.
 var pilot: PilotView
 ## The loading gauge, until every awaited type of data has come (3.6); null once it has.
@@ -49,6 +51,7 @@ var arguments := PackedStringArray()
 var _move_thread: Thread
 var _depart_thread: Thread
 var _order_thread: Thread
+var _cargo_thread: Thread
 
 
 func _ready() -> void:
@@ -203,7 +206,13 @@ func _enter_aboard() -> void:
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
 	aboard.order_requested.connect(_order)
+	aboard.cargo_used.connect(_open_cargo)
 	aboard.console_used.connect(open_pilot)
+	cargo_view = CargoView.new(texts)
+	add_child(cargo_view)
+	cargo_view.action_requested.connect(_cargo_action)
+	cargo_view.closed.connect(_close_cargo)
+	cargo_view.hide()
 	aboard.hide()
 	aboard.frozen = true
 	pilot = PilotView.new(texts)
@@ -348,6 +357,38 @@ func close_pilot() -> void:
 	aboard.frozen = false
 
 
+func _open_cargo(index: int) -> void:
+	if cargo_view == null or pilot.visible or aboard == null:
+		return
+	cargo_view.open(aboard.cargo, aboard.market, aboard._crew_entries.values(), index)
+	aboard.frozen = true
+
+
+func _close_cargo() -> void:
+	if cargo_view == null:
+		return
+	cargo_view.hide()
+	aboard.frozen = false
+
+
+func _cargo_action(kind: String, container: int, good: int, quantity: int, executor: int) -> void:
+	if _cargo_thread != null:
+		return
+	_cargo_thread = Thread.new()
+	_cargo_thread.start(func() -> void:
+		var answer := feed.load_cargo(container, good, quantity, executor) if kind == "load" \
+				else feed.unload_cargo(container, quantity, executor)
+		_cargo_done.call_deferred(answer))
+
+
+func _cargo_done(answer: Dictionary) -> void:
+	if _cargo_thread != null:
+		_cargo_thread.wait_to_finish()
+		_cargo_thread = null
+	if cargo_view != null:
+		cargo_view.result(answer)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if pilot == null or not pilot.visible:
 		return
@@ -389,6 +430,9 @@ func _order_done(answer: Dictionary) -> void:
 	if _order_thread != null:
 		_order_thread.wait_to_finish()
 		_order_thread = null
+	if _cargo_thread != null:
+		_cargo_thread.wait_to_finish()
+		_cargo_thread = null
 	if aboard != null:
 		aboard.order_result(answer)
 

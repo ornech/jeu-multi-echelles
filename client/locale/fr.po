@@ -1338,6 +1338,42 @@ msgstr "Opération refusée : stock insuffisant à la station."
 msgid "cargo_content_mismatch"
 msgstr "Opération refusée : le contenu ou la quantité ne correspondent pas."
 
+msgid "client.aboard.use_cargo"
+msgstr "E : ouvrir le caisson cargo"
+
+msgid "client.cargo.title"
+msgstr "CAISSON {number}"
+
+msgid "client.cargo.state"
+msgstr "Contenu : {good} · {quantity} / {capacity} kg"
+
+msgid "client.cargo.good"
+msgstr "Bien"
+
+msgid "client.cargo.executor"
+msgstr "Exécutant"
+
+msgid "client.cargo.direct"
+msgstr "Action directe"
+
+msgid "client.cargo.load"
+msgstr "CHARGER"
+
+msgid "client.cargo.unload"
+msgstr "DÉCHARGER"
+
+msgid "client.cargo.close"
+msgstr "FERMER"
+
+msgid "client.cargo.accepted"
+msgstr "Ordre accepté."
+
+msgid "client.cargo.no_market"
+msgstr "Aucune ligne de marché disponible."
+
+msgid "client.cargo.empty"
+msgstr "Caisson vide."
+
 msgid "cargo_not_owner"
 msgstr "Opération refusée : ce contenu appartient à une autre station."
 

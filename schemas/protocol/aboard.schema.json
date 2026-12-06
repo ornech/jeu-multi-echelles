@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/protocol/aboard.schema.json",
   "title": "aboard v1",
-  "description": "Server to client, without request: what the character perceives of its vessel at a tick (specs/noyau/bord-du-vaisseau.md, section 3.1; crew entries: specs/noyau/marche-de-l-equipage.md, section 3.1). Ashore, nothing but the state. No entity identifier, no text.",
+  "description": "Server to client, without request: what the character perceives of its vessel at a tick (specs/noyau/bord-du-vaisseau.md, section 3.1; cargo interaction: specs/noyau/interaction-cargo-a-bord.md, section 6). Ashore, nothing but the state. No character or vessel identifier, no text.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -66,6 +66,18 @@
             "minLength": 1
           }
         }
+      }
+    },
+    "cargo": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/container"
+      }
+    },
+    "market": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/market_line"
       }
     },
     "speech": {
@@ -165,6 +177,60 @@
         "room"
       ],
       "additionalProperties": false
+    },
+    "container": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "quantity_kg",
+        "capacity_kg"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quantity_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "capacity_kg": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "good": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "recipient": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "market_line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "good",
+        "stock_kg",
+        "price"
+      ],
+      "properties": {
+        "good": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "stock_kg": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "price": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 }

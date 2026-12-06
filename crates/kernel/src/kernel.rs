@@ -2336,7 +2336,13 @@ impl Kernel {
     /// (specs/noyau/vue-du-vaisseau.md). It writes no fact.
     pub fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
         let state = self.log.state();
-        query::vessel_view(self.entities(), &state.catalog, &state.cargo, character)
+        query::vessel_view(
+            self.entities(),
+            &state.catalog,
+            &state.cargo,
+            &state.market,
+            character,
+        )
     }
 
     /// Query: where an attached place stands at `time_ms`, around its central body. Like the

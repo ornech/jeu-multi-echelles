@@ -423,6 +423,11 @@ pub enum ServerMessage {
         me: Option<Whereabouts>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         crew: Vec<CrewWhereabouts>,
+        /// Containers and market lines available at the vessel's berth.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        cargo: Vec<PilotContainer>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        market: Vec<AboardMarketLine>,
         /// What is said in the character's room at this tick
         /// (specs/noyau/paroles-de-l-equipage.md, section 3.4).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -504,6 +509,15 @@ pub struct PilotContainer {
     pub good: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<String>,
+}
+
+/// One market line available to an onboard cargo interaction.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AboardMarketLine {
+    pub good: i64,
+    pub stock_kg: i64,
+    pub price: i64,
 }
 
 fn is_zero(value: &u64) -> bool {
