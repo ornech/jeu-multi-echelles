@@ -899,7 +899,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_dock_layer.painter = _paint_dock
 	_world.add_child(_dock_layer)
 	_dock_detail_layer = Layer.new()
-	_dock_detail_layer.z_index = 5
+	_dock_detail_layer.z_index = -7
 	_dock_detail_layer.painter = _paint_dock_details
 	var detail_material := CanvasItemMaterial.new()
 	detail_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
@@ -1007,19 +1007,18 @@ func _paint_dock(c: CanvasItem) -> void:
 	var dock_strip := _px_rect(Rect2(-1, 9.0, 20, 3.0))
 	c.draw_line(Vector2(dock_strip.position.x, dock_strip.get_center().y),
 			Vector2(dock_strip.end.x, dock_strip.get_center().y), Color("#c4a94e", 3.0))
+	var mark_rect := _px_rect(Rect2(5.5, 9.25, 4.5, 2.5))
+	var mark := _dock_mark()
+	var baseline := mark_rect.position.y + mark_rect.size.y * 0.78
+	c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x + 5.0, baseline + 6.0),
+			mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x - 10.0, 78, Color("#3d4032", 0.85))
+	c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x, baseline),
+			mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x, 78, Color("#d2b64f", 0.82))
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
 
 
 func _paint_dock_details(c: CanvasItem) -> void:
-	if not dock_name.is_empty():
-		var mark_rect := _px_rect(Rect2(0.0, 9.0, 9.0, 3.0))
-		var mark := _dock_mark()
-		var baseline := mark_rect.position.y + mark_rect.size.y * 0.78
-		c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x + 5.0, baseline + 6.0),
-				mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x - 10.0, 108, Color("#263238", 0.95))
-		c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x, baseline),
-				mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x, 108, Color("#f4f4e8"))
 	for piece: Dictionary in _station_plan.pieces:
 		if not bool(piece.get("open_deck", false)):
 			continue
@@ -1031,8 +1030,8 @@ func _paint_dock_details(c: CanvasItem) -> void:
 		var count := positions.size()
 		if count == 0:
 			continue
-		var step := 0.10
-		var pause := 0.30
+		var step := 0.055
+		var pause := 0.20
 		var travel := step * float(count - 1)
 		var cycle := travel * 2.0 + pause * 2.0
 		var phase := fmod(_gangway_light_time, cycle)
@@ -1046,7 +1045,7 @@ func _paint_dock_details(c: CanvasItem) -> void:
 		else:
 			wave_position = 0.0
 		for index in count:
-			var glow := clampf(1.0 - absf(float(index) - wave_position) * 0.60, 0.12, 1.0)
+			var glow := clampf(1.0 - absf(float(index) - wave_position) * 0.35, 0.16, 1.0)
 			var y := positions[index]
 			for x in [r.position.x + 5.0, r.end.x - 5.0]:
 				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
