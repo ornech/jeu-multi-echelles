@@ -976,12 +976,13 @@ func _paint_dock(c: CanvasItem) -> void:
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
 	if not dock_name.is_empty():
-		var mark := "DOCK  " + dock_name.to_upper()
-		var at := Vector2(0.5, 11.0) * PX
-		c.draw_string(ThemeDB.fallback_font, at + Vector2(4, 4), mark,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color("#11181c", 0.9))
-		c.draw_string(ThemeDB.fallback_font, at, mark,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color("#e4d59c", 0.95))
+		var mark_rect := _px_rect(Rect2(0.0, 9.0, 9.0, 3.0))
+		var mark := _dock_mark()
+		var baseline := mark_rect.position.y + mark_rect.size.y * 0.78
+		c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x + 5.0, baseline + 6.0),
+				mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x - 10.0, 108, Color("#263238", 0.95))
+		c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x, baseline),
+				mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x, 108, Color("#f4f4e8"))
 	for piece: Dictionary in plan.pieces:
 		if not bool(piece.get("open_deck", false)):
 			continue
@@ -1013,6 +1014,16 @@ func _paint_dock(c: CanvasItem) -> void:
 			for x in [r.position.x + 5.0, r.end.x - 5.0]:
 				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
 				c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d", glow))
+
+
+func _dock_mark() -> String:
+	var digits := ""
+	for character in dock_name:
+		if character >= "0" and character <= "9":
+			digits += character
+	if digits.is_empty():
+		digits = "1"
+	return "D" + digits
 
 
 func _px_rect(rect: Rect2) -> Rect2:
