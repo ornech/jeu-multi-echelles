@@ -31,6 +31,7 @@ const SETTINGS := "res://data/bord.json"
 ## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
 const INTERIORS := "res://interieurs"
 const PX := 96.0
+enum AccessState { DOCKED, FLIGHT }
 const SPEED := 2.8
 const DOOR_REACH := 1.5
 const DOOR_LEAVE := 1.9
@@ -91,6 +92,7 @@ var _station_plan: DeckPlan
 var _star_layer: Layer
 var _background_fill: ColorRect
 var docked := true
+var access_state: AccessState = AccessState.DOCKED
 var dock_name := ""
 var _star_offset := Vector2.ZERO
 var _gangway_light_time := 0.0
@@ -967,7 +969,9 @@ func _combined_plan(vessel: Dictionary) -> Dictionary:
 			FileAccess.get_file_as_string(STATION_PLAN))
 	_vessel_pieces.clear()
 	for piece: Dictionary in vessel.get("pieces", []):
-		_vessel_pieces[str(piece.get("id", ""))] = true
+		var piece_name := str(piece.get("piece", piece.get("id", "")))
+		if not piece_name.is_empty():
+			_vessel_pieces[piece_name] = true
 	combined.get("pieces", []).append_array(station.get("pieces", []))
 	combined.get("doors", []).append_array(station.get("doors", []))
 	return combined
@@ -1013,6 +1017,7 @@ func _paint_stars(c: CanvasItem) -> void:
 
 func _set_docked(value: bool) -> void:
 	docked = value
+	access_state = AccessState.DOCKED if value else AccessState.FLIGHT
 	if _station_drawing != null:
 		_station_drawing.visible = docked
 	if _dock_layer != null:
@@ -1038,6 +1043,19 @@ func _set_docked(value: bool) -> void:
 		_crew_tags[name].visible = visible
 
 
+func _lock_station_access() -> void:
+	outside = false
+	carrying_container = -1
+	if plan != null:
+		server_room = _vessel_room()
+		_place_in(server_room)
+	for door: Door in doors:
+		door.wanted_open = false
+		door.advance(1.0, false)
+	_set_docked(false)
+	_update_hatch_state()
+
+
 func take_pilot(message: Dictionary) -> void:
 	if message.get("state") != "on" or not message.has("vessel"):
 		return
@@ -1046,17 +1064,11 @@ func take_pilot(message: Dictionary) -> void:
 	dock_name = str(vessel.get("berth", ""))
 	var at_dock: bool = message.get("state") == "on" and not dock_name.is_empty() \
 			and flight.is_empty()
-	if docked and not at_dock:
-		outside = false
-		carrying_container = -1
-		if plan != null:
-			server_room = _vessel_room()
-			_place_in(server_room)
-		for door: Door in doors:
-			door.wanted_open = false
-			door.advance(1.0, false)
-	_set_docked(at_dock)
-	_update_hatch_state()
+	if at_dock:
+		_set_docked(true)
+		_update_hatch_state()
+	else:
+		_lock_station_access()
 
 
 func _paint_dock(c: CanvasItem) -> void:
