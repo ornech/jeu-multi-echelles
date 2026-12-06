@@ -78,8 +78,8 @@ var outside := false
 var carrying_container := -1
 var cargo_positions := {}
 var cargo_piece := ""
-var dock_area := Rect2(0.0, 9.5, 18.0, 8.0)
-var delivery_area := Rect2(13.5, 10.5, 3.5, 2.5)
+var dock_area := Rect2(-10.0, 0.0, 28.0, 13.0)
+var delivery_area := Rect2(-8.5, 4.5, 4.0, 3.0)
 var _dock_layer: Layer
 var _cargo_layer: Layer
 var _drawing: DeckDrawing
@@ -377,6 +377,20 @@ func _cargo_door_near() -> bool:
 	return false
 
 
+func _station_hatch() -> Dictionary:
+	if plan == null:
+		return {}
+	for hatch: Dictionary in plan.hatches:
+		if hatch.piece != cargo_piece:
+			return hatch
+	return {}
+
+
+func _station_hatch_centre() -> Vector2:
+	var hatch := _station_hatch()
+	return hatch.get("rect", Rect2(3.0, 6.0, 0.2, 1.0)).get_center()
+
+
 func _delivery_near() -> bool:
 	return outside and delivery_area.grow(0.35).has_point(position_m)
 
@@ -490,12 +504,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and outside and exterior_near():
 		outside = false
-		position_m = Vector2(3.5, 8.0)
+		position_m = _station_hatch_centre() + Vector2(0.7, 0.0)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and exterior_near():
 		outside = true
-		position_m = Vector2(3.5, 9.9)
+		position_m = _station_hatch_centre() + Vector2(-0.7, 0.0)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and _delivery_near() \
@@ -849,17 +863,24 @@ func _background() -> void:
 
 
 func _paint_dock(c: CanvasItem) -> void:
-	c.draw_rect(_px_rect(Rect2(Vector2(0, 9), Vector2(18, 9))), Color("#243942"))
-	c.draw_rect(_px_rect(Rect2(Vector2(0, 9), Vector2(18, 9))), Color("#63808a"), false, 4.0)
-	c.draw_rect(_px_rect(Rect2(Vector2(2, 9.5), Vector2(14, 0.35))), Color("#d0a45b"))
+	var hatch := _station_hatch_centre()
+	var gangway := Rect2(-4.5, hatch.y - 0.5, 7.5, 1.0)
+	c.draw_rect(_px_rect(Rect2(-10, 0, 10, 13)), Color("#243942"))
+	c.draw_rect(_px_rect(Rect2(-10, 0, 10, 13)), Color("#63808a"), false, 4.0)
+	c.draw_rect(_px_rect(gangway), Color("#b5c6ca"))
+	c.draw_rect(_px_rect(gangway), Color("#f0c77c"), false, 3.0)
+	c.draw_rect(_px_rect(Rect2(-9.0, hatch.y - 3.0, 4.0, 6.0)), Color("#385762"))
+	c.draw_rect(_px_rect(Rect2(-9.0, hatch.y - 3.0, 4.0, 6.0)), Color("#9ab8bd"), false, 3.0)
+	c.draw_line(Vector2(-8.5, hatch.y - 2.4) * PX, Vector2(-8.5, hatch.y + 2.4) * PX,
+			Color("#d0a45b"), 3.0)
+	c.draw_line(Vector2(-5.5, hatch.y - 2.4) * PX, Vector2(-5.5, hatch.y + 2.4) * PX,
+			Color("#d0a45b"), 3.0)
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
-	c.draw_rect(_px_rect(Rect2(3.0, 9.0, 1.0, 3.0)), Color("#b5c6ca"))
-	c.draw_rect(_px_rect(Rect2(3.0, 9.0, 1.0, 3.0)), Color("#f0c77c"), false, 2.0)
-	for x in range(0, 19, 2):
-		c.draw_line(Vector2(x, 10) * PX, Vector2(x, 18) * PX, Color("#385762"), 2.0)
-	for y in range(11, 19, 2):
-		c.draw_line(Vector2(0, y) * PX, Vector2(18, y) * PX, Color("#385762"), 2.0)
+	for x in range(-10, 1, 2):
+		c.draw_line(Vector2(x, 0) * PX, Vector2(x, 13) * PX, Color("#385762"), 2.0)
+	for y in range(0, 14, 2):
+		c.draw_line(Vector2(-10, y) * PX, Vector2(0, y) * PX, Color("#385762"), 2.0)
 
 
 func _px_rect(rect: Rect2) -> Rect2:
