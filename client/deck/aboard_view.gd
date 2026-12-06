@@ -88,7 +88,7 @@ var _station_drawing: DeckDrawing
 var _station_plan: DeckPlan
 var _star_layer: Layer
 var _background_fill: ColorRect
-var docked := false
+var docked := true
 var dock_name := ""
 var _star_offset := Vector2.ZERO
 var doors: Array = []
@@ -950,6 +950,8 @@ func _set_docked(value: bool) -> void:
 
 
 func take_pilot(message: Dictionary) -> void:
+	if message.get("state") != "on" or not message.has("vessel"):
+		return
 	var vessel: Dictionary = message.get("vessel", {})
 	var flight: Dictionary = message.get("flight", {})
 	dock_name = str(vessel.get("berth", ""))
@@ -969,8 +971,12 @@ func _paint_dock(c: CanvasItem) -> void:
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
 	if not dock_name.is_empty():
-		c.draw_string(ThemeDB.fallback_font, Vector2(6.0, 11.0) * PX, dock_name,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color("#d8e0de", 0.8))
+		var mark := "DOCK  " + dock_name.to_upper()
+		var at := Vector2(0.5, 11.0) * PX
+		c.draw_string(ThemeDB.fallback_font, at + Vector2(4, 4), mark,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color("#11181c", 0.9))
+		c.draw_string(ThemeDB.fallback_font, at, mark,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color("#e4d59c", 0.95))
 	for piece: Dictionary in plan.pieces:
 		if not bool(piece.get("open_deck", false)):
 			continue
@@ -990,14 +996,21 @@ func _px_rect(rect: Rect2) -> Rect2:
 	return Rect2(rect.position * PX, rect.size * PX)
 
 
-func _paint_external_cargo(c: CanvasItem) -> void:
+func _cargo_hatch() -> Dictionary:
+	var found := {}
 	for hatch: Dictionary in plan.hatches:
-		if hatch.piece != cargo_piece:
-			continue
+		if hatch.piece == cargo_piece and (found.is_empty()
+				or hatch.rect.get_center().y > found.rect.get_center().y):
+			found = hatch
+	return found
+
+
+func _paint_external_cargo(c: CanvasItem) -> void:
+	var hatch := _cargo_hatch()
+	if not hatch.is_empty():
 		var door_rect := _px_rect(hatch.rect).grow(5.0)
 		c.draw_rect(door_rect, Color("#d0a45b", 0.8), false, 4.0)
 		c.draw_rect(_px_rect(hatch.rect), Color("#11181c", 0.7))
-		break
 	if carrying_container < 0:
 		return
 	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))
@@ -1016,7 +1029,7 @@ func _update_hatch_state() -> void:
 	for index in plan.hatches.size():
 		var hatch: Dictionary = plan.hatches[index]
 		var near: bool = hatch.rect.get_center().distance_to(position_m) < DOOR_REACH
-		var allowed: bool = hatch.piece != cargo_piece or carrying_container >= 0
+		var allowed: bool = hatch.piece != cargo_piece or carrying_container >= 0 or near
 		open[index] = allowed and (near or station_connected or (outside and hatch.piece != cargo_piece))
 	_drawing.set_hatches_open(open)
 
@@ -1052,7 +1065,8 @@ func _show_state() -> void:
 	else:
 		_prompt.text = texts.text("client.aboard.use_console") if near_console() else (
 				texts.text("client.aboard.use_cargo") if cargo_index >= 0 else (
-				texts.text("client.aboard.leave_ship") if exterior_near() else ""))
+				texts.text("client.cargo.open_door") if _cargo_door_near() else (
+				texts.text("client.aboard.leave_ship") if exterior_near() else "")))
 	if order_menu.is_empty() and not listener().is_empty():
 		_prompt.text = texts.text("client.aboard.order_prompt", {"name": listener()})
 	elif not order_menu.is_empty():

@@ -1410,6 +1410,9 @@ msgstr "E : sas · revenir au vaisseau"
 msgid "client.cargo.deliver"
 msgstr "E : livrer le caisson"
 
+msgid "client.cargo.open_door"
+msgstr "Porte cargo : chargement / déchargement"
+
 msgid "cargo_not_owner"
 msgstr "Opération refusée : ce contenu appartient à une autre station."
 

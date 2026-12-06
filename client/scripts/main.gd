@@ -46,6 +46,7 @@ var connection_background: Control
 ## The line under the button: why the connection failed; `refusal` keeps its identifier.
 var connection_notice: Label
 var refusal := ""
+var _last_pilot := {}
 ## The arguments after `--`; a test sets them before adding the node.
 var arguments := PackedStringArray()
 var _move_thread: Thread
@@ -202,6 +203,8 @@ func _enter_aboard() -> void:
 		connection_background = null
 	aboard = AboardView.new()
 	aboard.texts = texts
+	if not _last_pilot.is_empty():
+		aboard.take_pilot(_last_pilot)
 	add_child(aboard)
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
@@ -502,6 +505,7 @@ func _sky_message(message: Dictionary) -> void:
 
 
 func _pilot_message(message: Dictionary) -> void:
+	_last_pilot = message
 	if aboard != null:
 		aboard.take_pilot(message)
 	if pilot != null:
