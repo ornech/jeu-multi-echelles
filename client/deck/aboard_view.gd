@@ -864,7 +864,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_world.add_child(camera)
 	camera.make_current()
 	_dock_layer = Layer.new()
-	_dock_layer.z_index = -9
+	_dock_layer.z_index = -7
 	_dock_layer.painter = _paint_dock
 	_world.add_child(_dock_layer)
 	_cargo_layer = Layer.new()
@@ -902,6 +902,19 @@ func _paint_dock(c: CanvasItem) -> void:
 	c.draw_rect(_px_rect(Rect2(-1, 9, 20, 3)), Color("#89969a"), false, 3.0)
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
+	for piece: Dictionary in plan.pieces:
+		if not bool(piece.get("open_deck", false)):
+			continue
+		var gangway: Rect2 = piece.rect
+		var r := _px_rect(gangway)
+		c.draw_rect(r, Color("#6f9ca0", 0.18))
+		c.draw_line(Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y),
+				Color("#d9e7df"), 4.0)
+		c.draw_line(Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y),
+				Color("#d9e7df"), 4.0)
+		for y in range(int(r.position.y) + 18, int(r.end.y), 24):
+			c.draw_line(Vector2(r.position.x + 5, y), Vector2(r.end.x - 5, y),
+					Color("#bdd4d0"), 2.0)
 
 
 func _px_rect(rect: Rect2) -> Rect2:

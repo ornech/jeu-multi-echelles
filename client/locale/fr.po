@@ -1386,6 +1386,9 @@ msgstr "STATION · ZONE DES QUAIS"
 msgid "interior.piece.station_room"
 msgstr "Pièce de la base"
 
+msgid "interior.piece.station_gangway"
+msgstr "Passerelle"
+
 msgid "client.station.terminal"
 msgstr "TERMINAL CARGO"
 

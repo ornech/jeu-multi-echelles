@@ -13,6 +13,8 @@
     "door_near": 1.0, "yield_ahead": 2.5
   },
   "materials": {
+    "gangway": {"base": "#52747a", "pattern": "grate", "size": 96, "grime": 0.04, "seed": 101},
+    "station": {"base": "#315d5a", "pattern": "plates", "size": 96, "grime": 0.05, "seed": 103},
     "neutral": {"base": "#3b4148", "pattern": "plates", "size": 96, "grime": 0.06, "seed": 5},
     "bridge": {"base": "#39424e", "pattern": "plates", "size": 96, "grime": 0.05, "seed": 11},
     "cabin": {"base": "#4a403a", "pattern": "weave", "grime": 0.10, "seed": 23},
@@ -20,7 +22,8 @@
     "hold": {"base": "#45464a", "pattern": "tread", "grime": 0.14, "seed": 41},
     "engine": {"base": "#47403a", "pattern": "grate", "grime": 0.10, "seed": 79},
     "hull": {"base": "#525b66", "pattern": "plates", "size": 192, "offset": true, "grime": 0.10, "seed": 53},
-    "wall": {"base": "#8f9cab", "pattern": "plates", "size": 48, "grime": 0.05, "seed": 67}
+    "wall": {"base": "#8f9cab", "pattern": "plates", "size": 48, "grime": 0.05, "seed": 67},
+    "station_wall": {"base": "#3e7770", "pattern": "plates", "size": 48, "grime": 0.03, "seed": 107}
   },
   "genres": {
     "bridge": {
@@ -35,7 +38,15 @@
       ]
     },
     "corridor": {"floor": "passage", "light": "#c4dcf2", "guide": true, "furniture": []},
-    "station_room": {"floor": "bridge", "light": "#b7e0d2", "furniture": []},
+    "station_gangway": {"floor": "gangway", "light": "#d8edf0", "guide": true, "furniture": []},
+    "station_room": {
+      "floor": "station", "wall": "station_wall", "light": "#b9e8d5",
+      "furniture": [
+        {"prop": "post", "at": [0.12, 0.18], "size": [0.7, 0.7]},
+        {"prop": "lockers", "at": [0.82, 0.2], "size": [0.7, 1.8]},
+        {"prop": "table", "at": [0.5, 0.7], "size": [1.4, 0.8], "solid": false}
+      ]
+    },
     "quarters": {
       "floor": "cabin", "light": "#ffd9ae",
       "furniture": [

@@ -1,7 +1,7 @@
 {
   "_comment": "Plan visuel provisoire de la base raccordée au sas du Polo. Les pièces utilisent le même moteur de plan que le vaisseau.",
   "pieces": [
-    { "piece": "station_corridor", "kind": "corridor", "rect": [3, 6, 1, 6], "local_only": true },
+    { "piece": "station_corridor", "kind": "station_gangway", "rect": [3, 6, 1, 6], "open_deck": true, "local_only": true },
     { "piece": "station_vestibule", "kind": "station_room", "rect": [0, 12, 8, 4], "local_only": true },
     { "piece": "station_workshop", "kind": "station_room", "rect": [8, 12, 5, 4], "local_only": true },
     { "piece": "station_operations", "kind": "station_room", "rect": [-5, 12, 5, 4], "local_only": true }

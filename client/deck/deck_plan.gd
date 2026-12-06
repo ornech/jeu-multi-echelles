@@ -54,7 +54,8 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 			look = _own_look(look, interior[str(piece.piece)])
 		pieces.append({"piece": str(piece.piece), "kind": kind, "rect": _rect(piece.rect),
 				"look": look, "category": piece.get("category", ""), "module": piece.get("module", ""),
-				"local_only": bool(piece.get("local_only", false))})
+				"local_only": bool(piece.get("local_only", false)),
+				"open_deck": bool(piece.get("open_deck", false))})
 	for door: Dictionary in plan.get("doors", []):
 		var found := _door(door)
 		if not found.is_empty():
@@ -277,6 +278,8 @@ func _hatch(door: Dictionary) -> Dictionary:
 func _build_walls() -> void:
 	var lines := {}
 	for piece: Dictionary in pieces:
+		if bool(piece.get("open_deck", false)):
+			continue
 		var r: Rect2 = piece.rect
 		_add_edge(lines, "v", r.position.x, r.position.y, r.end.y)
 		_add_edge(lines, "v", r.end.x, r.position.y, r.end.y)
@@ -354,6 +357,8 @@ func _build_nose(piece: Dictionary) -> void:
 func _build_hull() -> void:
 	var shapes: Array[PackedVector2Array] = []
 	for piece: Dictionary in pieces:
+		if bool(piece.get("open_deck", false)):
+			continue
 		var r: Rect2 = (piece.rect as Rect2).grow(HULL_MARGIN)
 		shapes.append(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
 				Vector2(r.position.x, r.end.y)]))
