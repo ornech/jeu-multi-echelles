@@ -8,7 +8,7 @@ extends SubViewportContainer
 signal move_requested(room: String)
 signal console_used
 signal cargo_used(index: int)
-signal station_requested
+signal cargo_delivery_requested(container: int, quantity: int)
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
 ## `room` only for an order that names one, empty otherwise.
 signal order_requested(member: int, kind: String, room: String)
@@ -74,6 +74,14 @@ var _rooms_from := 0
 var _crew_entries := {}
 var cargo := []
 var market := []
+var outside := false
+var carrying_container := -1
+var cargo_positions := {}
+var cargo_piece := ""
+var dock_area := Rect2(0.0, 9.5, 18.0, 8.0)
+var delivery_area := Rect2(13.5, 10.5, 3.5, 2.5)
+var _dock_layer: Layer
+var _cargo_layer: Layer
 var doors: Array = []
 var camera: Camera2D
 
@@ -161,6 +169,7 @@ func receive(message: Dictionary) -> void:
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
 	market = message.get("market", [])
+	_sync_cargo_positions()
 	for member: Dictionary in message.get("crew", []):
 		_crew_entries[str(member.get("name", ""))] = member
 	_show_crew(message.get("crew", []))
@@ -291,6 +300,19 @@ func move_result(answer: Dictionary) -> void:
 	_show_state()
 
 
+## The server answer to the automatic delivery of one caisson.
+func delivery_result(answer: Dictionary) -> void:
+	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
+		carrying_container = -1
+		outside = false
+		_place_in(cargo_piece)
+		notice = ""
+	else:
+		notice = texts.text(str(answer.get("reason", "client.feed_failed")),
+				answer.get("params", {}))
+	_show_state()
+
+
 ## Whether the character stands close enough to the console to use it (3.5).
 func near_console() -> bool:
 	if plan == null or plan.console.is_empty():
@@ -300,10 +322,12 @@ func near_console() -> bool:
 
 
 func cargo_index_near() -> int:
-	if plan == null:
+	if plan == null or outside or carrying_container >= 0:
 		return -1
 	var props: Array = plan.props.filter(
 			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
+	if not props.is_empty():
+		cargo_piece = str(props[0].get("piece", ""))
 	var nearest := -1
 	var distance := 1.0
 	for index in props.size():
@@ -315,11 +339,52 @@ func cargo_index_near() -> int:
 	return nearest
 
 
+func _sync_cargo_positions() -> void:
+	if plan == null:
+		return
+	var props: Array = plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
+	for index in cargo.size():
+		var id := int(cargo[index].get("id", 0))
+		if not cargo_positions.has(id) and index < props.size():
+			cargo_positions[id] = props[index].rect.get_center()
+
+
+func _cargo_id_near() -> int:
+	if outside or carrying_container >= 0:
+		return -1
+	var nearest := cargo_index_near()
+	if nearest < 0 or nearest >= cargo.size():
+		return -1
+	return int(cargo[nearest].get("id", 0))
+
+
+func _cargo_by_id(id: int) -> Dictionary:
+	for item: Dictionary in cargo:
+		if int(item.get("id", 0)) == id:
+			return item
+	return {}
+
+
+func _cargo_door_near() -> bool:
+	if plan == null:
+		return false
+	for hatch: Dictionary in plan.hatches:
+		if hatch.piece == cargo_piece and hatch.axis == "h" \
+				and hatch.rect.get_center().y > 8.0:
+			return hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH
+	return false
+
+
+func _delivery_near() -> bool:
+	return outside and delivery_area.grow(0.35).has_point(position_m)
+
+
 func exterior_near() -> bool:
 	if plan == null:
 		return false
 	for hatch: Dictionary in plan.hatches:
-		if hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
+		if hatch.piece != cargo_piece and hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
 			return true
 	return false
 
@@ -341,6 +406,17 @@ func has_focus_in_tree() -> bool:
 ## another room asks the server to move there.
 func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
+		return
+	if outside:
+		if heading != Vector2.ZERO:
+			position_m += heading * SPEED * delta
+			position_m.x = clampf(position_m.x, dock_area.position.x, dock_area.end.x)
+			position_m.y = clampf(position_m.y, dock_area.position.y, dock_area.end.y)
+		avatar.position = position_m * PX
+		camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
+		if _cargo_layer != null:
+			_cargo_layer.queue_redraw()
+		_show_state()
 		return
 	var openness := _openness()
 	if heading != Vector2.ZERO:
@@ -371,6 +447,8 @@ func advance(delta: float, heading: Vector2) -> void:
 	avatar.position = position_m * PX
 	avatar.advance(delta, heading)
 	camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
+	if _cargo_layer != null:
+		_cargo_layer.queue_redraw()
 	_show_state()
 
 
@@ -392,11 +470,34 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and cargo_index_near() >= 0:
-		cargo_used.emit(cargo_index_near())
+		var id := _cargo_id_near()
+		var item := _cargo_by_id(id)
+		if int(item.get("quantity_kg", 0)) > 0:
+			carrying_container = id
+		else:
+			cargo_used.emit(cargo_index_near())
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_E and _cargo_door_near() \
+			and carrying_container >= 0:
+		outside = true
+		position_m = Vector2(11.0, 9.9)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_E and outside and exterior_near():
+		outside = false
+		position_m = Vector2(3.5, 8.0)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and exterior_near():
-		station_requested.emit()
+		outside = true
+		position_m = Vector2(3.5, 9.9)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_E and _delivery_near() \
+			and carrying_container >= 0:
+		var item := _cargo_by_id(carrying_container)
+		cargo_delivery_requested.emit(carrying_container, int(item.get("quantity_kg", 0)))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		var factor := 0.0
@@ -637,6 +738,12 @@ func _clear_world() -> void:
 	rooms.clear()
 	avatar = null
 	camera = null
+	_dock_layer = null
+	_cargo_layer = null
+	outside = false
+	carrying_container = -1
+	cargo_positions.clear()
+	cargo_piece = ""
 
 
 ## Indexes the interior scenes of `folder` by their designation, in the order of the file names;
@@ -713,24 +820,52 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	camera.zoom = Vector2.ONE * ZOOM_START
 	_world.add_child(camera)
 	camera.make_current()
+	_dock_layer = Layer.new()
+	_dock_layer.z_index = -9
+	_dock_layer.painter = _paint_dock
+	_world.add_child(_dock_layer)
+	_cargo_layer = Layer.new()
+	_cargo_layer.z_index = 4
+	_cargo_layer.painter = _paint_external_cargo
+	_world.add_child(_cargo_layer)
 
 
 func _background() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = -5
 	_world.add_child(layer)
-	var stars := Layer.new()
-	stars.painter = func(c: CanvasItem) -> void:
-		var area := Vector2(3000, 2000)
-		c.draw_rect(Rect2(Vector2.ZERO, area), Color("03050a"))
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 7
-		for i in 600:
-			var at := Vector2(rng.randf() * area.x, rng.randf() * area.y)
-			var bright := rng.randf()
-			c.draw_circle(at, 0.5 + bright * bright * 1.5,
-					Color(0.75, 0.83, 1.0, 0.15 + bright * 0.6))
-	layer.add_child(stars)
+	var dock := ColorRect.new()
+	dock.color = Color("#192931")
+	dock.position = Vector2(-500, -500)
+	dock.size = Vector2(4000, 4000)
+	layer.add_child(dock)
+
+
+func _paint_dock(c: CanvasItem) -> void:
+	c.draw_rect(_px_rect(Rect2(Vector2(0, 9), Vector2(18, 9))), Color("#243942"))
+	c.draw_rect(_px_rect(Rect2(Vector2(0, 9), Vector2(18, 9))), Color("#63808a"), false, 4.0)
+	c.draw_rect(_px_rect(Rect2(Vector2(2, 9.5), Vector2(14, 0.35))), Color("#d0a45b"))
+	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
+	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
+	for x in range(0, 19, 2):
+		c.draw_line(Vector2(x, 10) * PX, Vector2(x, 18) * PX, Color("#385762"), 2.0)
+	for y in range(11, 19, 2):
+		c.draw_line(Vector2(0, y) * PX, Vector2(18, y) * PX, Color("#385762"), 2.0)
+
+
+func _px_rect(rect: Rect2) -> Rect2:
+	return Rect2(rect.position * PX, rect.size * PX)
+
+
+func _paint_external_cargo(c: CanvasItem) -> void:
+	if carrying_container < 0:
+		return
+	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))
+	c.draw_rect(rect, Color("#a97842"))
+	c.draw_rect(rect, Color("#f0c77c"), false, 3.0)
+	c.draw_line(rect.position + Vector2(10, 0), rect.end - Vector2(10, 0), Color("#5b3e28"), 3.0)
+	c.draw_line(Vector2(rect.get_center().x, rect.position.y),
+			Vector2(rect.get_center().x, rect.end.y), Color("#5b3e28"), 3.0)
 
 
 # ---------------------------------------------------------------- texts
@@ -756,9 +891,15 @@ func _show_state() -> void:
 	_place.text = "\n".join(lines)
 	_prompt.position.y = 20 + _place.get_line_count() * 26
 	var cargo_index := cargo_index_near()
-	_prompt.text = texts.text("client.aboard.use_console") if near_console() else (
-			texts.text("client.aboard.use_cargo") if cargo_index >= 0 else (
-			texts.text("client.aboard.leave_ship") if exterior_near() else ""))
+	if outside:
+		_prompt.text = texts.text("client.cargo.deliver") if _delivery_near() and carrying_container >= 0 \
+				else texts.text("client.cargo.return_to_ship")
+	elif carrying_container >= 0:
+		_prompt.text = texts.text("client.cargo.take_to_dock")
+	else:
+		_prompt.text = texts.text("client.aboard.use_console") if near_console() else (
+				texts.text("client.aboard.use_cargo") if cargo_index >= 0 else (
+				texts.text("client.aboard.leave_ship") if exterior_near() else ""))
 	if order_menu.is_empty() and not listener().is_empty():
 		_prompt.text = texts.text("client.aboard.order_prompt", {"name": listener()})
 	elif not order_menu.is_empty():
