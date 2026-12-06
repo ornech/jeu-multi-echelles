@@ -617,6 +617,18 @@ func _place_in(room: String) -> void:
 		camera.position = position_m * PX
 
 
+func _vessel_room() -> String:
+	if plan == null:
+		return ""
+	var hatch := _airlock_hatch()
+	if not hatch.is_empty():
+		return str(hatch.get("piece", ""))
+	for piece: Dictionary in plan.pieces:
+		if not bool(piece.get("local_only", false)):
+			return str(piece.get("piece", ""))
+	return ""
+
+
 # ---------------------------------------------------------------- the crew
 
 ## Each other crew member walks to a place in its room, apart from the others (3.1, 3.2). Seen
@@ -806,6 +818,7 @@ func _clear_world() -> void:
 	plan = null
 	crowd = null
 	_plan_key = ""
+	_vessel_pieces.clear()
 	doors.clear()
 	crew_avatars.clear()
 	_crew_tags.clear()
@@ -884,6 +897,13 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_drawing = drawing
 	_world.add_child(drawing)
 	var vessel_plan := received.duplicate(true)
+	if not _vessel_pieces.is_empty():
+		vessel_plan["pieces"] = received.get("pieces", []).filter(
+				func(piece: Dictionary) -> bool: return _vessel_pieces.has(str(piece.get("piece", ""))))
+		vessel_plan["doors"] = received.get("doors", []).filter(
+				func(door: Dictionary) -> bool:
+					return _vessel_pieces.has(str(door.between[0])) \
+							and _vessel_pieces.has(str(door.between[1])))
 	drawing.build(DeckPlan.new(vessel_plan, _settings, layout))
 	_station_drawing = DeckDrawing.new()
 	_world.add_child(_station_drawing)
@@ -892,6 +912,8 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 		var door := Door.new()
 		_world.add_child(door)
 		door.setup(data)
+		door.set_meta("between_first", str(data.between[0]))
+		door.set_meta("between_second", str(data.between[1]))
 		doors.append(door)
 	if not plan.console.is_empty():
 		var halo := Layer.new()
@@ -1003,6 +1025,17 @@ func _set_docked(value: bool) -> void:
 		_background_fill.visible = docked
 	if _star_layer != null:
 		_star_layer.visible = not docked
+	for door: Door in doors:
+		var first := plan.piece_named(str(door.get_meta("between_first", "")))
+		var second := plan.piece_named(str(door.get_meta("between_second", "")))
+		if not first.is_empty() and not second.is_empty():
+			door.visible = docked or (not bool(first.get("local_only", false))
+					and not bool(second.get("local_only", false)))
+	for name: String in crew_avatars:
+		var room := plan.piece_named(rooms.get(name, ""))
+		var visible := docked or not bool(room.get("local_only", false))
+		crew_avatars[name].visible = visible
+		_crew_tags[name].visible = visible
 
 
 func take_pilot(message: Dictionary) -> void:
@@ -1016,9 +1049,14 @@ func take_pilot(message: Dictionary) -> void:
 	if docked and not at_dock:
 		outside = false
 		carrying_container = -1
-		if plan != null and not server_room.is_empty():
+		if plan != null:
+			server_room = _vessel_room()
 			_place_in(server_room)
+		for door: Door in doors:
+			door.wanted_open = false
+			door.advance(1.0, false)
 	_set_docked(at_dock)
+	_update_hatch_state()
 
 
 func _paint_dock(c: CanvasItem) -> void:
