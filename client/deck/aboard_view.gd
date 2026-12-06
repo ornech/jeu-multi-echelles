@@ -901,6 +901,9 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_dock_detail_layer = Layer.new()
 	_dock_detail_layer.z_index = 5
 	_dock_detail_layer.painter = _paint_dock_details
+	var detail_material := CanvasItemMaterial.new()
+	detail_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_dock_detail_layer.material = detail_material
 	_world.add_child(_dock_detail_layer)
 	_cargo_layer = Layer.new()
 	_cargo_layer.z_index = 10
@@ -942,7 +945,7 @@ func _remove_open_deck_lights() -> void:
 		if not child is PointLight2D:
 			continue
 		var at: Vector2 = child.position / PX
-		for piece: Dictionary in plan.pieces:
+		for piece: Dictionary in _station_plan.pieces:
 			if bool(piece.get("open_deck", false)) and piece.rect.has_point(at):
 				child.queue_free()
 				break
@@ -1017,7 +1020,7 @@ func _paint_dock_details(c: CanvasItem) -> void:
 				mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x - 10.0, 108, Color("#263238", 0.95))
 		c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x, baseline),
 				mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x, 108, Color("#f4f4e8"))
-	for piece: Dictionary in plan.pieces:
+	for piece: Dictionary in _station_plan.pieces:
 		if not bool(piece.get("open_deck", false)):
 			continue
 		var gangway: Rect2 = piece.rect
