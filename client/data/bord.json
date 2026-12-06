@@ -38,9 +38,9 @@
       ]
     },
     "corridor": {"floor": "passage", "light": "#c4dcf2", "guide": true, "furniture": []},
-    "station_gangway": {"floor": "gangway", "light": "#d8edf0", "guide": true, "furniture": []},
+    "station_gangway": {"floor": "gangway", "light": "#f0ffff", "guide": true, "furniture": []},
     "station_room": {
-      "floor": "station", "wall": "station_wall", "light": "#b9e8d5",
+      "floor": "station", "wall": "station_wall", "light": "#e6fff2",
       "furniture": [
         {"prop": "post", "at": [0.12, 0.18], "size": [0.7, 0.7]},
         {"prop": "lockers", "at": [0.82, 0.2], "size": [0.7, 1.8]},

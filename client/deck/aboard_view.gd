@@ -990,6 +990,10 @@ func _paint_dock(c: CanvasItem) -> void:
 		for y in range(int(r.position.y) + 18, int(r.end.y), 24):
 			c.draw_line(Vector2(r.position.x + 5, y), Vector2(r.end.x - 5, y),
 					Color("#bdd4d0"), 2.0)
+		for y in range(int(r.position.y) + 12, int(r.end.y), 28):
+			for x in [r.position.x + 7.0, r.end.x - 7.0]:
+				c.draw_circle(Vector2(x, y), 5.0, Color("#f5ffff", 0.18))
+				c.draw_circle(Vector2(x, y), 2.8, Color("#d9ffff"))
 
 
 func _px_rect(rect: Rect2) -> Rect2:
