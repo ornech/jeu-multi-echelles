@@ -20,6 +20,7 @@ const Door := preload("res://deck/door.gd")
 const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
+const STATION_PLAN := "res://data/station_kourou.json"
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const Crowd := preload("res://deck/crowd.gd")
 const Places := preload("res://deck/places.gd")
@@ -107,6 +108,7 @@ var _prompt: Label
 var interiors := {}
 ## The problems of the interiors already reported, each once.
 var _reported := {}
+var _vessel_pieces := {}
 
 
 func _ready() -> void:
@@ -152,7 +154,11 @@ func receive(message: Dictionary) -> void:
 	var key := JSON.stringify([message.get("vessel_class"), message.get("plan")])
 	var first := key != _plan_key
 	if first:
-		_build(message.plan, str(message.get("vessel_class", "")))
+		var class_key := str(message.get("vessel_class", ""))
+		var received_plan: Dictionary = message.plan
+		if message.plan.get("exterior_doors", []).size() >= 4:
+			received_plan = _combined_plan(received_plan)
+		_build(received_plan, class_key)
 		_plan_key = key
 	state = "aboard"
 	var me: Dictionary = message.get("me", {})
@@ -160,7 +166,7 @@ func receive(message: Dictionary) -> void:
 	if first:
 		pending = ""
 		_place_in(server_room)
-	elif not server_room.is_empty():
+	elif not server_room.is_empty() and not plan.piece_named(shown_room).get("local_only", false):
 		if not pending.is_empty() and server_room == pending:
 			pending = ""
 			if shown_room != server_room:
@@ -391,6 +397,18 @@ func _station_hatch_centre() -> Vector2:
 	return hatch.get("rect", Rect2(3.0, 6.0, 0.2, 1.0)).get_center()
 
 
+func _station_entry_point() -> Vector2:
+	var hatch := _station_hatch()
+	for door: Dictionary in plan.doors:
+		if hatch.piece not in door.between:
+			continue
+		var other := str(door.between[0] if door.between[1] == hatch.piece else door.between[1])
+		var piece := plan.piece_named(other)
+		if piece.get("local_only", false):
+			return door.centre + (piece.rect.get_center() - door.centre).normalized() * 0.8
+	return _station_hatch_centre() + Vector2(-0.7, 0.0)
+
+
 func _delivery_near() -> bool:
 	return outside and delivery_area.grow(0.35).has_point(position_m)
 
@@ -471,6 +489,9 @@ func advance(delta: float, heading: Vector2) -> void:
 
 
 func _ask(room: String, from: String) -> void:
+	if plan.piece_named(room).get("local_only", false):
+		pending = ""
+		return
 	pending = room
 	left_room = from
 	move_requested.emit(room)
@@ -504,12 +525,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and outside and exterior_near():
 		outside = false
-		position_m = _station_hatch_centre() + Vector2(0.7, 0.0)
+		position_m = _station_entry_point()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and exterior_near():
-		outside = true
-		position_m = _station_hatch_centre() + Vector2(-0.7, 0.0)
+		outside = false
+		position_m = _station_entry_point()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and _delivery_near() \
@@ -851,6 +872,18 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_update_hatch_state()
 
 
+func _combined_plan(vessel: Dictionary) -> Dictionary:
+	var combined := vessel.duplicate(true)
+	var station: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string(STATION_PLAN))
+	_vessel_pieces.clear()
+	for piece: Dictionary in vessel.get("pieces", []):
+		_vessel_pieces[str(piece.get("id", ""))] = true
+	combined.get("pieces", []).append_array(station.get("pieces", []))
+	combined.get("doors", []).append_array(station.get("doors", []))
+	return combined
+
+
 func _background() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = -5
@@ -902,11 +935,12 @@ func _update_hatch_state() -> void:
 	if _drawing == null or plan == null:
 		return
 	var open := {}
+	var station_connected: bool = bool(plan.piece_at(position_m).get("local_only", false))
 	for index in plan.hatches.size():
 		var hatch: Dictionary = plan.hatches[index]
 		var near: bool = hatch.rect.get_center().distance_to(position_m) < DOOR_REACH
 		var allowed: bool = hatch.piece != cargo_piece or carrying_container >= 0
-		open[index] = allowed and (near or (outside and hatch.piece != cargo_piece))
+		open[index] = allowed and (near or station_connected or (outside and hatch.piece != cargo_piece))
 	_drawing.set_hatches_open(open)
 
 

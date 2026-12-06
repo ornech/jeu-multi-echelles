@@ -35,6 +35,7 @@
       ]
     },
     "corridor": {"floor": "passage", "light": "#c4dcf2", "guide": true, "furniture": []},
+    "station_room": {"floor": "bridge", "light": "#b7e0d2", "furniture": []},
     "quarters": {
       "floor": "cabin", "light": "#ffd9ae",
       "furniture": [

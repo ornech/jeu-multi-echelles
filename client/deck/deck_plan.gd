@@ -53,7 +53,8 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 		if interior.has(str(piece.piece)):
 			look = _own_look(look, interior[str(piece.piece)])
 		pieces.append({"piece": str(piece.piece), "kind": kind, "rect": _rect(piece.rect),
-				"look": look, "category": piece.get("category", ""), "module": piece.get("module", "")})
+				"look": look, "category": piece.get("category", ""), "module": piece.get("module", ""),
+				"local_only": bool(piece.get("local_only", false))})
 	for door: Dictionary in plan.get("doors", []):
 		var found := _door(door)
 		if not found.is_empty():

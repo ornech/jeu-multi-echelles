@@ -1383,6 +1383,9 @@ msgstr "Caisson vide."
 msgid "client.station.title"
 msgstr "STATION · ZONE DES QUAIS"
 
+msgid "interior.piece.station_room"
+msgstr "Pièce de la base"
+
 msgid "client.station.terminal"
 msgstr "TERMINAL CARGO"
 
