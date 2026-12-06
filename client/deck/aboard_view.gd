@@ -83,6 +83,7 @@ var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
 var delivery_area := Rect2(10.0, 9.5, 5.0, 2.0)
 var _dock_layer: Layer
 var _dock_detail_layer: Layer
+var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
 var _drawing: DeckDrawing
 var _station_drawing: DeckDrawing
@@ -93,6 +94,7 @@ var docked := true
 var dock_name := ""
 var _star_offset := Vector2.ZERO
 var _gangway_light_time := 0.0
+var _airlock_indicator_time := 0.0
 var doors: Array = []
 var camera: Camera2D
 
@@ -225,6 +227,18 @@ func listener() -> String:
 			reach = apart
 			found = name
 	return found
+
+
+## The visual room used for crew placement when the source room is too cramped.
+func crew_display_room(room: String) -> String:
+	var fallback: Dictionary = _settings.places.get("display_fallback", {})
+	var source := plan.piece_named(room)
+	if source.is_empty() or str(source.get("kind", "")) != str(fallback.get("from", "")):
+		return room
+	for piece: Dictionary in plan.pieces:
+		if str(piece.get("kind", "")) == str(fallback.get("to", "")):
+			return str(piece.get("piece", room))
+	return room
 
 
 ## The key `code` in the menu of the orders, whether it was used: F opens or closes it, Escape
@@ -435,6 +449,9 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	_airlock_indicator_time += delta
+	if _airlock_indicator_layer != null:
+		_airlock_indicator_layer.queue_redraw()
 	if docked and _dock_layer != null:
 		_gangway_light_time += delta
 		_dock_layer.queue_redraw()
@@ -611,8 +628,9 @@ func _show_crew(crew: Array) -> void:
 	ordered.sort_custom(func(x, y): return int(x.get("handle", 0)) < int(y.get("handle", 0)))
 	for member: Dictionary in ordered:
 		var name := str(member.get("name", ""))
-		var room := str(member.get("room", ""))
-		if plan.piece_named(room).is_empty():
+		var source_room := str(member.get("room", ""))
+		var room := crew_display_room(source_room)
+		if plan.piece_named(source_room).is_empty():
 			continue
 		var activity := str(member.get("activity", ""))
 		if not taken.has(room):
@@ -802,6 +820,7 @@ func _clear_world() -> void:
 	_station_plan = null
 	_dock_layer = null
 	_dock_detail_layer = null
+	_airlock_indicator_layer = null
 	_cargo_layer = null
 	_star_layer = null
 	_background_fill = null
@@ -905,6 +924,13 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	detail_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
 	_dock_detail_layer.material = detail_material
 	_world.add_child(_dock_detail_layer)
+	_airlock_indicator_layer = Layer.new()
+	_airlock_indicator_layer.z_index = 9
+	_airlock_indicator_layer.painter = _paint_airlock_indicator
+	var indicator_material := CanvasItemMaterial.new()
+	indicator_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_airlock_indicator_layer.material = indicator_material
+	_world.add_child(_airlock_indicator_layer)
 	_cargo_layer = Layer.new()
 	_cargo_layer.z_index = 10
 	_cargo_layer.painter = _paint_external_cargo
@@ -1050,6 +1076,49 @@ func _paint_dock_details(c: CanvasItem) -> void:
 			for x in [r.position.x + 5.0, r.end.x - 5.0]:
 				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
 				c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d", glow))
+
+
+func _airlock_hatch() -> Dictionary:
+	if plan == null:
+		return {}
+	var airlock_piece := ""
+	for door: Dictionary in plan.doors:
+		var first := plan.piece_named(str(door.between[0]))
+		var second := plan.piece_named(str(door.between[1]))
+		if bool(first.get("local_only", false)) and not bool(second.get("local_only", false)):
+			airlock_piece = str(second.get("piece", ""))
+		elif bool(second.get("local_only", false)) and not bool(first.get("local_only", false)):
+			airlock_piece = str(first.get("piece", ""))
+		if not airlock_piece.is_empty():
+			break
+	if airlock_piece.is_empty():
+		return {}
+	var found := {}
+	for hatch: Dictionary in plan.hatches:
+		if hatch.piece == airlock_piece and (found.is_empty()
+				or hatch.rect.get_center().y > found.rect.get_center().y):
+			found = hatch
+	return found
+
+
+func _paint_airlock_indicator(c: CanvasItem) -> void:
+	var hatch := _airlock_hatch()
+	if hatch.is_empty():
+		return
+	var at: Vector2 = hatch.rect.get_center() + Vector2(0.0, -0.34)
+	var point := at * PX
+	c.draw_rect(Rect2(point - Vector2(13.0, 9.0), Vector2(26.0, 18.0)),
+			Color("#172026", 0.95))
+	var colour := Color("#4fe58b")
+	var intensity := 1.0
+	if not docked:
+		colour = Color("#b54a4a")
+		intensity = 0.38
+	else:
+		var blink := fposmod(_airlock_indicator_time, 0.9)
+		intensity = 1.0 if blink < 0.58 else 0.22
+	c.draw_circle(point, 11.0, Color(colour, 0.18 * intensity))
+	c.draw_circle(point, 5.5, Color(colour, intensity))
 
 
 func _dock_mark() -> String:

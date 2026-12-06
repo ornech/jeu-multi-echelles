@@ -708,7 +708,7 @@ func _paint_glow(c: CanvasItem) -> void:
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Floor guide lights along the rooms whose genre asks for them.
 	for piece: Dictionary in plan.pieces:
-		if not piece.look.get("guide", false):
+		if bool(piece.get("open_deck", false)) or not piece.look.get("guide", false):
 			continue
 		var r: Rect2 = piece.rect
 		var along := r.size.x >= r.size.y
