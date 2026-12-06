@@ -1344,6 +1344,12 @@ msgstr "E : ouvrir le caisson cargo"
 msgid "client.cargo.title"
 msgstr "CAISSON {number}"
 
+msgid "client.cargo.container"
+msgstr "Caisson"
+
+msgid "client.cargo.container_number"
+msgstr "Caisson {number}"
+
 msgid "client.cargo.state"
 msgstr "Contenu : {good} · {quantity} / {capacity} kg"
 

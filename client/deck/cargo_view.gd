@@ -12,6 +12,7 @@ var selected := 0
 var quantity := 1
 var _title := Label.new()
 var _state := Label.new()
+var _container := OptionButton.new()
 var _good := OptionButton.new()
 var _quantity := SpinBox.new()
 var _executor := OptionButton.new()
@@ -33,6 +34,11 @@ func _init(catalogue: RefCounted) -> void:
 	add_child(panel)
 	_title.add_theme_font_size_override("font_size", 24)
 	panel.add_child(_title)
+	_container.tooltip_text = texts.text("client.cargo.container")
+	_container.item_selected.connect(func(index: int) -> void:
+			selected = index
+			_refresh())
+	panel.add_child(_container)
 	_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(_state)
 	_good.tooltip_text = texts.text("client.cargo.good")
@@ -69,6 +75,10 @@ func open(state: Array, lines: Array, members: Array, index: int) -> void:
 	crew = members
 	selected = clampi(index, 0, maxi(state.size() - 1, 0))
 	_notice.text = ""
+	_container.clear()
+	for number in state.size():
+		_container.add_item(texts.text("client.cargo.container_number", {"number": number + 1}), number)
+	_container.select(selected)
 	_good.clear()
 	for line: Dictionary in market:
 		_good.add_item(str(line.get("good", 0)), int(line.get("good", 0)))
