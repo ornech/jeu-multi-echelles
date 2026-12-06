@@ -82,6 +82,7 @@ var cargo_piece := ""
 var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
 var delivery_area := Rect2(10.0, 9.5, 5.0, 2.0)
 var _dock_layer: Layer
+var _dock_detail_layer: Layer
 var _cargo_layer: Layer
 var _drawing: DeckDrawing
 var _station_drawing: DeckDrawing
@@ -437,6 +438,8 @@ func _process(delta: float) -> void:
 	if docked and _dock_layer != null:
 		_gangway_light_time += delta
 		_dock_layer.queue_redraw()
+		if _dock_detail_layer != null:
+			_dock_detail_layer.queue_redraw()
 	if not docked and _star_layer != null:
 		_star_offset += Vector2(18.0, 7.0) * delta
 		_star_layer.position = _star_offset
@@ -798,6 +801,7 @@ func _clear_world() -> void:
 	_station_drawing = null
 	_station_plan = null
 	_dock_layer = null
+	_dock_detail_layer = null
 	_cargo_layer = null
 	_star_layer = null
 	_background_fill = null
@@ -879,6 +883,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 			c.draw_circle(point, PX * 0.3, Color(0.37, 0.88, 0.94, 0.06))
 		_world.add_child(halo)
 	DeckLights.light_rooms(_world, plan, _settings.get("default", {}).get("light", "#ffffff"), layout)
+	_remove_open_deck_lights()
 	avatar = _add_avatar(Color("a7b1bb"))
 	avatar.accent = Color("c8893b")
 	avatar.lamp = Color("5fe0f0")
@@ -890,11 +895,15 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_world.add_child(camera)
 	camera.make_current()
 	_dock_layer = Layer.new()
-	_dock_layer.z_index = -9
+	_dock_layer.z_index = -12
 	_dock_layer.painter = _paint_dock
 	_world.add_child(_dock_layer)
+	_dock_detail_layer = Layer.new()
+	_dock_detail_layer.z_index = 5
+	_dock_detail_layer.painter = _paint_dock_details
+	_world.add_child(_dock_detail_layer)
 	_cargo_layer = Layer.new()
-	_cargo_layer.z_index = 4
+	_cargo_layer.z_index = 10
 	_cargo_layer.painter = _paint_external_cargo
 	_world.add_child(_cargo_layer)
 	_set_docked(docked)
@@ -928,6 +937,17 @@ func _background() -> void:
 	layer.add_child(_star_layer)
 
 
+func _remove_open_deck_lights() -> void:
+	for child: Node in _world.get_children():
+		if not child is PointLight2D:
+			continue
+		var at: Vector2 = child.position / PX
+		for piece: Dictionary in plan.pieces:
+			if bool(piece.get("open_deck", false)) and piece.rect.has_point(at):
+				child.queue_free()
+				break
+
+
 func _paint_stars(c: CanvasItem) -> void:
 	var area := Vector2(4000, 3000)
 	c.draw_rect(Rect2(Vector2(-1000, -1000), area), Color("#03050a"))
@@ -946,6 +966,8 @@ func _set_docked(value: bool) -> void:
 		_station_drawing.visible = docked
 	if _dock_layer != null:
 		_dock_layer.visible = docked
+	if _dock_detail_layer != null:
+		_dock_detail_layer.visible = docked
 	if _cargo_layer != null:
 		_cargo_layer.visible = docked
 	if _background_fill != null:
@@ -971,20 +993,22 @@ func take_pilot(message: Dictionary) -> void:
 
 
 func _paint_dock(c: CanvasItem) -> void:
-	var tarmac := _px_rect(Rect2(-1, 9, 20, 3))
-	c.draw_rect(tarmac, Color("#8e9896"))
-	c.draw_rect(tarmac.grow(-6.0), Color("#aeb6b0"))
-	for x in range(int(tarmac.position.x) + 32, int(tarmac.end.x), 96):
-		c.draw_line(Vector2(x, tarmac.position.y + 4.0),
-				Vector2(x, tarmac.end.y - 4.0), Color("#737d7c", 0.65), 2.0)
-	for y in range(int(tarmac.position.y) + 48, int(tarmac.end.y), 96):
-		c.draw_line(Vector2(tarmac.position.x + 4.0, y),
-				Vector2(tarmac.end.x - 4.0, y), Color("#737d7c", 0.65), 2.0)
-	c.draw_rect(tarmac, Color("#d5ddd6"), false, 3.0)
-	c.draw_line(Vector2(tarmac.position.x, tarmac.get_center().y),
-			Vector2(tarmac.end.x, tarmac.get_center().y), Color("#c4a94e", 3.0))
+	var tarmac := _px_rect(Rect2(-40, -40, 80, 80))
+	c.draw_rect(tarmac, Color("#aeb6b0"))
+	for x in range(int(tarmac.position.x) + 192, int(tarmac.end.x), 384):
+		c.draw_line(Vector2(x, tarmac.position.y),
+				Vector2(x, tarmac.end.y), Color("#858f8d", 0.55), 2.0)
+	for y in range(int(tarmac.position.y) + 192, int(tarmac.end.y), 384):
+		c.draw_line(Vector2(tarmac.position.x, y),
+				Vector2(tarmac.end.x, y), Color("#858f8d", 0.55), 2.0)
+	var dock_strip := _px_rect(Rect2(-1, 9.0, 20, 3.0))
+	c.draw_line(Vector2(dock_strip.position.x, dock_strip.get_center().y),
+			Vector2(dock_strip.end.x, dock_strip.get_center().y), Color("#c4a94e", 3.0))
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
+
+
+func _paint_dock_details(c: CanvasItem) -> void:
 	if not dock_name.is_empty():
 		var mark_rect := _px_rect(Rect2(0.0, 9.0, 9.0, 3.0))
 		var mark := _dock_mark()
@@ -1059,9 +1083,13 @@ func _cargo_hatches() -> Array[Dictionary]:
 
 func _paint_external_cargo(c: CanvasItem) -> void:
 	for hatch: Dictionary in _cargo_hatches():
-		var door_rect := _px_rect(hatch.rect).grow(5.0)
-		c.draw_rect(door_rect, Color("#d0a45b", 0.8), false, 4.0)
-		c.draw_rect(_px_rect(hatch.rect), Color("#11181c", 0.7))
+		var hatch_rect := _px_rect(hatch.rect)
+		var door_rect := hatch_rect.grow(8.0)
+		c.draw_rect(door_rect, Color("#f0c77c"), false, 6.0)
+		c.draw_rect(hatch_rect, Color("#11181c", 0.95))
+		for y in range(int(hatch_rect.position.y) + 10, int(hatch_rect.end.y), 14):
+			c.draw_line(Vector2(hatch_rect.position.x + 5.0, y),
+					Vector2(hatch_rect.end.x - 5.0, y), Color("#66737a"), 3.0)
 	if carrying_container < 0:
 		return
 	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))
