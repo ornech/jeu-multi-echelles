@@ -8,8 +8,9 @@ racine = 42
 [[compte]]
 compte = "compte-test"
 etablissement = "Station capitale de Kourou"
-# a_quai ou en_attente : en attente, le radar fonctionne (réponse de JF du 2026-12-04).
-situation = "en_attente"
+# a_quai ou en_attente : le compte de la partie commence à quai.
+situation = "a_quai"
+vaisseau = "EI0850-01"
 # Le personnage contrôlé commande son vaisseau, pour que ses ordres soient reçus (réponse de JF
 # du 2026-12-05) ; métier de data/catalogue/metier_qui_commande.json.
 metier = "commandant"

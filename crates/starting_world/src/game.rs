@@ -1,6 +1,7 @@
 //! The game file `partie.toml` (`specs/noyau/serveur-sur-le-monde-de-depart.md`, sections 3
-//! and 4): the root of the genesis, and for each account the establishment where it receives a
-//! crew member of a vessel moored there or holding near it, drawn by a counter-based draw.
+//! and 4): the root of the genesis, and for each account the establishment where it controls a
+//! crew member. A game account may name the vessel explicitly when the starting position of an
+//! existing player vessel must be changed without changing its crew.
 
 use std::collections::BTreeSet;
 
@@ -20,12 +21,13 @@ pub(crate) enum Situation {
     Holding,
 }
 
-/// One account, the name of its establishment, the situation of its vessel there and, when
-/// given, the profession of the member it controls.
+/// One account, the name of its establishment, the desired situation of its vessel there, and,
+/// when given, the exact vessel and profession of the member it controls.
 pub(crate) struct Account {
     pub account: String,
     pub establishment: String,
     pub situation: Situation,
+    pub vessel: Option<String>,
     pub profession: Option<String>,
 }
 
@@ -65,10 +67,9 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
         let Some(t) = item.as_table() else {
             return malformed("compte");
         };
-        if let Some(key) = t
-            .keys()
-            .find(|k| !["compte", "etablissement", "situation", "metier"].contains(&k.as_str()))
-        {
+        if let Some(key) = t.keys().find(|k| {
+            !["compte", "etablissement", "situation", "vaisseau", "metier"].contains(&k.as_str())
+        }) {
             return malformed(key.clone());
         }
         let field = |key: &str| match t.get(key) {
@@ -82,6 +83,11 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
             "en_attente" => Situation::Holding,
             _ => return malformed("situation"),
         };
+        let vessel = match t.get("vaisseau") {
+            None => None,
+            Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
+            Some(_) => return malformed("vaisseau"),
+        };
         let profession = match t.get("metier") {
             None => None,
             Some(Value::String(s)) if !s.is_empty() => Some(s.clone()),
@@ -94,6 +100,7 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
             account,
             establishment,
             situation,
+            vessel,
             profession,
         });
     }
@@ -101,15 +108,16 @@ pub(crate) fn read(text: &str) -> Result<Game, LoadError> {
 }
 
 /// For each account in the order of the file, the member it controls: one of
-/// `candidates(place, situation)`, the members of the vessels in that situation at that
-/// establishment in id order, of the profession of the account when it names one (`profession`
-/// gives that of a member), not yet taken, drawn under `root` with the rank of the account.
+/// `candidates(place, situation, vessel)`, the members of the vessels in that situation at that
+/// establishment in id order, optionally restricted to the named vessel, of the profession of
+/// the account when it names one (`profession` gives that of a member), not yet taken, drawn
+/// under `root` with the rank of the account.
 /// `place` gives the establishment of a name.
 pub(crate) fn assign(
     game: &Game,
     root: u64,
     place: impl Fn(&str) -> Option<usize>,
-    candidates: impl Fn(usize, Situation) -> Vec<usize>,
+    candidates: impl Fn(usize, Situation, Option<&str>) -> Vec<usize>,
     profession: impl Fn(usize) -> String,
 ) -> Result<Vec<(usize, String)>, LoadError> {
     let mut taken = BTreeSet::new();
@@ -118,7 +126,7 @@ pub(crate) fn assign(
         let Some(at) = place(&a.establishment) else {
             return refuse("genesis.unknown_place", a.establishment.clone());
         };
-        let free: Vec<usize> = candidates(at, a.situation)
+        let free: Vec<usize> = candidates(at, a.situation, a.vessel.as_deref())
             .into_iter()
             .filter(|m| !taken.contains(m))
             .filter(|m| a.profession.as_ref().is_none_or(|p| *p == profession(*m)))
@@ -157,7 +165,7 @@ metier = "commandant"
                 &game,
                 root,
                 |_| Some(0),
-                |_, _| (0..jobs.len()).collect(),
+                |_, _, _| (0..jobs.len()).collect(),
                 |m| jobs[m].to_string(),
             )
             .expect("assigned");
@@ -173,7 +181,7 @@ metier = "commandant"
             &game,
             1,
             |_| Some(0),
-            |_, _| vec![0, 1],
+            |_, _, _| vec![0, 1],
             |_| "matelot".into(),
         );
         assert!(refused.is_err());

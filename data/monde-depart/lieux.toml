@@ -14,7 +14,7 @@
 total = 300000
 a_bord = { zone = "vaisseaux", habitants = 25000 }
 # Docks occupés au départ (point 15 de la décision) ; le reste des vaisseaux attend près de son port.
-docks_occupes = 117
+docks_occupes = 118
 
 # Simplifications provisoires de la décision du 2026-12-03 (section 1).
 [[simplification]]

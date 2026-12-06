@@ -258,6 +258,28 @@ fn the_vessels_crews_and_docks_are_those_of_the_files() {
 }
 
 #[test]
+fn the_game_account_keeps_its_vessel_and_moves_it_to_a_dock() {
+    let rows = rows();
+    let character = rows["personnage"]
+        .iter()
+        .find(|row| row.get("controler").and_then(Value::as_str) == Some("compte-test"))
+        .expect("the game account character");
+    let crew = rows["equipage"]
+        .iter()
+        .find(|row| row["id"] == character["appartenir_equipage"])
+        .expect("the character crew");
+    let vessel = rows["vaisseau"]
+        .iter()
+        .find(|row| row["id"] == crew["exploiter"])
+        .expect("the crew vessel");
+    assert_eq!(vessel["identite_permanente"], "EI0850-01");
+    assert_eq!(vessel["etre_de_classe"], "polo");
+    assert_eq!(vessel["amarrer"], 1);
+    assert!(vessel.get("amarrer_numero_de_dock").is_some());
+    assert!(vessel.get("attendre").is_none());
+}
+
+#[test]
 fn every_vessel_has_a_class_its_organization_may_own() {
     let rows = rows();
     let organizations = by_id(&rows["organisation"]);

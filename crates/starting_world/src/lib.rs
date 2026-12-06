@@ -1039,6 +1039,62 @@ pub fn game_accounts(src: &Sources) -> Result<Vec<String>, LoadError> {
         .collect())
 }
 
+/// Applies the requested position of an explicitly named player vessel without changing its
+/// registration, crew or members. The game file uses this only for a deterministic playable
+/// starting position.
+fn move_named_vessels(
+    game: &game::Game,
+    vessels: &mut [fleet::Vessel],
+    classes: &[catalogue::VesselClass],
+    places: &Places,
+) -> Result<(), LoadError> {
+    for account in &game.accounts {
+        let Some(registration) = account.vessel.as_deref() else {
+            continue;
+        };
+        let Some(vessel_index) = vessels.iter().position(|v| v.registration == registration) else {
+            return refuse("genesis.unknown_vessel", registration);
+        };
+        let Some(place) = places
+            .establishments
+            .iter()
+            .position(|establishment| establishment.name == account.establishment)
+        else {
+            return refuse("genesis.unknown_place", account.establishment.clone());
+        };
+        if vessels[vessel_index].place != place {
+            return refuse("genesis.vessel_wrong_place", registration);
+        }
+        match account.situation {
+            game::Situation::Holding => {
+                if vessels[vessel_index].dock.is_some() {
+                    return refuse("genesis.vessel_wrong_situation", registration);
+                }
+            }
+            game::Situation::Moored => {
+                if !classes[vessels[vessel_index].class].dockable {
+                    return refuse("genesis.vessel_not_dockable", registration);
+                }
+                if vessels[vessel_index].dock.is_none() {
+                    let Some(docks) = places.establishments[place].docks else {
+                        return refuse("genesis.no_free_dock", registration);
+                    };
+                    let occupied: BTreeSet<i64> = vessels
+                        .iter()
+                        .filter(|other| other.place == place)
+                        .filter_map(|other| other.dock)
+                        .collect();
+                    let Some(dock) = (1..=docks).find(|dock| !occupied.contains(dock)) else {
+                        return refuse("genesis.no_free_dock", registration);
+                    };
+                    vessels[vessel_index].dock = Some(dock);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     let game = game::read(&src.game)?;
     let supply = supply::read(&src.supply)?;
@@ -1284,6 +1340,23 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     let (tank_unit, tank_capacity) = catalogue::tank(&src.catalogue)?;
     let container = catalogue::container_capacity(&src.catalogue)?;
     let classes = catalogue::classes(&src.catalogue, &tank_capacity, &container)?;
+    // Explicitly positioned player vessels are added to the generated docked fleet below; do
+    // not count them once more in the ordinary counter-based dock allocation.
+    let explicitly_moored = game
+        .accounts
+        .iter()
+        .filter(|account| account.vessel.is_some() && account.situation == game::Situation::Moored)
+        .count() as i64;
+    let dock_capacity: i64 = ports.iter().filter_map(|port| port.docks).sum();
+    if places.occupied > dock_capacity {
+        return refuse(
+            "genesis.dock_capacity_exceeded",
+            places.occupied.to_string(),
+        );
+    }
+    let Some(generated_occupied) = places.occupied.checked_sub(explicitly_moored) else {
+        return refuse("genesis.docked_count_mismatch", "explicit vessels");
+    };
     let vessels = fleet::vessels(
         root,
         &fleets,
@@ -1292,10 +1365,12 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             draw: &settlement.class_draw,
             cap: &all_states.cap,
             crew_total: places.aboard,
-            occupied: places.occupied,
+            occupied: generated_occupied,
         },
         &ports,
     )?;
+    let mut vessels = vessels;
+    move_named_vessels(&game, &mut vessels, &classes, &places)?;
     let members = fleet::members(root, &vessels, &fleets, &first_names, &last_names)?;
     let mut crew_ids = Vec::new();
     let mut interior_ids = Vec::new();
@@ -1383,12 +1458,14 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         &game,
         root,
         |name| places.establishments.iter().position(|e| e.name == name),
-        |at, situation| {
+        |at, situation, registration| {
             (0..members.len())
                 .filter(|m| {
                     let v = &vessels[members[*m].vessel];
                     let moored = v.dock.is_some();
-                    v.place == at && moored == (situation == game::Situation::Moored)
+                    v.place == at
+                        && moored == (situation == game::Situation::Moored)
+                        && registration.is_none_or(|name| v.registration == name)
                 })
                 .collect()
         },
