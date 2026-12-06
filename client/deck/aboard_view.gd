@@ -873,7 +873,9 @@ func _report(problem: String) -> void:
 
 
 func _build(received: Dictionary, vessel_class := "") -> void:
+	var vessel_pieces := _vessel_pieces.duplicate()
 	_clear_world()
+	_vessel_pieces = vessel_pieces
 	var layout := {}
 	if interiors.has(vessel_class):
 		layout = interiors[vessel_class].layout()
@@ -1067,8 +1069,11 @@ func take_pilot(message: Dictionary) -> void:
 	if at_dock:
 		_set_docked(true)
 		_update_hatch_state()
-	else:
+	elif access_state != AccessState.FLIGHT:
 		_lock_station_access()
+	else:
+		_set_docked(false)
+		_update_hatch_state()
 
 
 func _paint_dock(c: CanvasItem) -> void:

@@ -33,7 +33,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
@@ -893,6 +893,32 @@ func test_aboard_drawing() -> bool:
 	expect(view.crew_avatars.size() == fewer.crew.size(), "a crew member gone stays drawn")
 	view.receive({"type": "aboard", "tick": 2, "state": "ashore"})
 	expect(view.state == "ashore" and view.plan == null, "ashore, the deck stays drawn")
+	view.free()
+	return true
+
+
+## The station is not part of the vessel drawing in flight, and repeated pilot updates do not
+## teleport the character back to the airlock.
+func test_aboard_flight_locks_station() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	var exterior := []
+	for i in 4:
+		exterior.append({"piece": str(message.plan.pieces[0].piece),
+				"rect": [message.plan.pieces[0].rect[0], message.plan.pieces[0].rect[1], 1, 1]})
+	message.plan["exterior_doors"] = exterior
+	view.receive(message)
+	expect(not view.plan.piece_named("station_corridor").is_empty(), "the composite plan has no station")
+	expect(view._drawing.plan.piece_named("station_corridor").is_empty(),
+			"the station is in the vessel drawing")
+	var flight := _flight()
+	view.take_pilot(_pilot_message(0, 0, flight))
+	expect(view.access_state == AboardView.AccessState.FLIGHT, "the aboard state stayed docked")
+	expect(not view._station_drawing.visible, "the station stays visible in flight")
+	var before := view.position_m
+	for i in 10:
+		view.take_pilot(_pilot_message(i * 1000, 0, flight))
+	expect(view.position_m.is_equal_approx(before), "pilot updates teleport the character")
 	view.free()
 	return true
 
