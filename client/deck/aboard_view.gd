@@ -91,6 +91,7 @@ var _background_fill: ColorRect
 var docked := true
 var dock_name := ""
 var _star_offset := Vector2.ZERO
+var _gangway_light_time := 0.0
 var doors: Array = []
 var camera: Camera2D
 
@@ -184,6 +185,8 @@ func receive(message: Dictionary) -> void:
 	cargo = message.get("cargo", [])
 	market = message.get("market", [])
 	_sync_cargo_positions()
+	if _cargo_layer != null:
+		_cargo_layer.queue_redraw()
 	for member: Dictionary in message.get("crew", []):
 		_crew_entries[str(member.get("name", ""))] = member
 	_show_crew(message.get("crew", []))
@@ -383,9 +386,8 @@ func _cargo_by_id(id: int) -> Dictionary:
 func _cargo_door_near() -> bool:
 	if plan == null:
 		return false
-	for hatch: Dictionary in plan.hatches:
-		if hatch.piece == cargo_piece and hatch.axis == "h" \
-				and hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
+	for hatch: Dictionary in _cargo_hatches():
+		if hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
 			return true
 	return false
 
@@ -432,6 +434,9 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	if docked and _dock_layer != null:
+		_gangway_light_time += delta
+		_dock_layer.queue_redraw()
 	if not docked and _star_layer != null:
 		_star_offset += Vector2(18.0, 7.0) * delta
 		_star_layer.position = _star_offset
@@ -982,12 +987,32 @@ func _paint_dock(c: CanvasItem) -> void:
 			continue
 		var gangway: Rect2 = piece.rect
 		var r := _px_rect(gangway)
-		c.draw_rect(r, Color("#6f9ca0", 0.18))
+		var positions: Array[float] = []
 		for y in range(int(r.position.y) + 12, int(r.end.y), 28):
-			c.draw_circle(Vector2(r.position.x + 5.0, y), 6.0, Color("#4fe58b", 0.18))
-			c.draw_circle(Vector2(r.position.x + 5.0, y), 3.0, Color("#57e88d"))
-			c.draw_circle(Vector2(r.end.x - 5.0, y), 6.0, Color("#4fe58b", 0.18))
-			c.draw_circle(Vector2(r.end.x - 5.0, y), 3.0, Color("#57e88d"))
+			positions.append(float(y))
+		var count := positions.size()
+		if count == 0:
+			continue
+		var step := 0.18
+		var pause := 0.42
+		var travel := step * float(count - 1)
+		var cycle := travel * 2.0 + pause * 2.0
+		var phase := fmod(_gangway_light_time, cycle)
+		var wave_position: float
+		if phase < travel:
+			wave_position = phase / step
+		elif phase < travel + pause:
+			wave_position = float(count - 1)
+		elif phase < travel * 2.0 + pause:
+			wave_position = float(count - 1) - (phase - travel - pause) / step
+		else:
+			wave_position = 0.0
+		for index in count:
+			var glow := clampf(1.0 - absf(float(index) - wave_position) * 1.6, 0.12, 1.0)
+			var y := positions[index]
+			for x in [r.position.x + 5.0, r.end.x - 5.0]:
+				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
+				c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d", glow))
 
 
 func _px_rect(rect: Rect2) -> Rect2:
@@ -996,8 +1021,17 @@ func _px_rect(rect: Rect2) -> Rect2:
 
 func _cargo_hatches() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
+	var piece_name := cargo_piece
+	if piece_name.is_empty() and plan != null:
+		for prop: Dictionary in plan.props:
+			if prop.get("interaction_id", "") == "cargo_container":
+				piece_name = str(prop.get("piece", ""))
+				break
 	for hatch: Dictionary in plan.hatches:
-		if hatch.piece == cargo_piece and hatch.axis == "h":
+		var is_cargo: bool = hatch.piece == piece_name and not piece_name.is_empty()
+		if piece_name.is_empty():
+			is_cargo = hatch.axis == "h" and hatch.rect.size.x > 1.2
+		if is_cargo:
 			found.append(hatch)
 	return found
 

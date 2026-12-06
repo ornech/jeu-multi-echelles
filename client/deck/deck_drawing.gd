@@ -198,6 +198,8 @@ func _paint_floors(c: CanvasItem) -> void:
 	for piece: Dictionary in plan.pieces:
 		var r := _px(piece.rect)
 		c.draw_texture_rect(materials.texture(str(piece.look.get("floor", neutral))), r, true)
+		if bool(piece.get("open_deck", false)):
+			continue
 		var reach := PX * 0.55
 		var a := r.position
 		var b := Vector2(r.end.x, r.position.y)

@@ -32,6 +32,8 @@ static func texture() -> GradientTexture2D:
 static func light_rooms(parent: Node, plan: RefCounted, neutral: String, interior := {},
 		copy_scene_lights := true) -> void:
 	for piece: Dictionary in plan.pieces:
+		if bool(piece.get("open_deck", false)):
+			continue
 		var rect: Rect2 = piece.rect
 		var own: Array = interior.get(piece.piece, {}).get("lights", [])
 		if not own.is_empty():
