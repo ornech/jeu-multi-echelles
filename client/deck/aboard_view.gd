@@ -8,6 +8,7 @@ extends SubViewportContainer
 signal move_requested(room: String)
 signal console_used
 signal cargo_used(index: int)
+signal station_requested
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
 ## `room` only for an order that names one, empty otherwise.
 signal order_requested(member: int, kind: String, room: String)
@@ -314,6 +315,15 @@ func cargo_index_near() -> int:
 	return nearest
 
 
+func exterior_near() -> bool:
+	if plan == null:
+		return false
+	for hatch: Dictionary in plan.hatches:
+		if hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	var heading := Vector2.ZERO
 	if not frozen and has_focus_in_tree():
@@ -383,6 +393,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and event.physical_keycode == KEY_E and cargo_index_near() >= 0:
 		cargo_used.emit(cargo_index_near())
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode == KEY_E and exterior_near():
+		station_requested.emit()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		var factor := 0.0
@@ -743,7 +757,8 @@ func _show_state() -> void:
 	_prompt.position.y = 20 + _place.get_line_count() * 26
 	var cargo_index := cargo_index_near()
 	_prompt.text = texts.text("client.aboard.use_console") if near_console() else (
-			texts.text("client.aboard.use_cargo") if cargo_index >= 0 else "")
+			texts.text("client.aboard.use_cargo") if cargo_index >= 0 else (
+			texts.text("client.aboard.leave_ship") if exterior_near() else ""))
 	if order_menu.is_empty() and not listener().is_empty():
 		_prompt.text = texts.text("client.aboard.order_prompt", {"name": listener()})
 	elif not order_menu.is_empty():

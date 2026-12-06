@@ -20,6 +20,7 @@ var _notice := Label.new()
 
 func _init(catalogue: RefCounted) -> void:
 	texts = catalogue
+	z_index = 20
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color(0.02, 0.04, 0.07, 0.94)

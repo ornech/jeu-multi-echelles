@@ -1374,6 +1374,21 @@ msgstr "Aucune ligne de marché disponible."
 msgid "client.cargo.empty"
 msgstr "Caisson vide."
 
+msgid "client.station.title"
+msgstr "STATION · ZONE DES QUAIS"
+
+msgid "client.station.terminal"
+msgstr "TERMINAL CARGO"
+
+msgid "client.station.use_terminal"
+msgstr "E : ouvrir le terminal cargo"
+
+msgid "client.station.close"
+msgstr "Échap : revenir au vaisseau"
+
+msgid "client.aboard.leave_ship"
+msgstr "E : rejoindre la station"
+
 msgid "cargo_not_owner"
 msgstr "Opération refusée : ce contenu appartient à une autre station."
 

@@ -10,6 +10,7 @@ const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
 const CargoView := preload("res://deck/cargo_view.gd")
+const StationView := preload("res://station/station_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 
@@ -18,6 +19,7 @@ var feed := Feed.new()
 var follow_feed := FollowFeed.new()
 var aboard: AboardView
 var cargo_view: Control
+var station_view: Control
 ## The pilot view, over the aboard view.
 var pilot: PilotView
 ## The loading gauge, until every awaited type of data has come (3.6); null once it has.
@@ -207,12 +209,18 @@ func _enter_aboard() -> void:
 	aboard.move_requested.connect(_move)
 	aboard.order_requested.connect(_order)
 	aboard.cargo_used.connect(_open_cargo)
+	aboard.station_requested.connect(_open_station)
 	aboard.console_used.connect(open_pilot)
 	cargo_view = CargoView.new(texts)
 	add_child(cargo_view)
 	cargo_view.action_requested.connect(_cargo_action)
 	cargo_view.closed.connect(_close_cargo)
 	cargo_view.hide()
+	station_view = StationView.new(texts)
+	add_child(station_view)
+	station_view.cargo_requested.connect(_open_station_cargo)
+	station_view.closed.connect(_close_station)
+	station_view.hide()
 	aboard.hide()
 	aboard.frozen = true
 	pilot = PilotView.new(texts)
@@ -358,17 +366,40 @@ func close_pilot() -> void:
 
 
 func _open_cargo(index: int) -> void:
-	if cargo_view == null or pilot.visible or aboard == null:
+	if cargo_view == null or pilot.visible or aboard == null or station_view.visible:
 		return
 	cargo_view.open(aboard.cargo, aboard.market, aboard._crew_entries.values(), index)
 	aboard.frozen = true
+
+
+func _open_station() -> void:
+	if station_view == null or pilot.visible or cargo_view.visible:
+		return
+	station_view.show()
+	station_view.position_m = Vector2(220, 420)
+	aboard.frozen = true
+
+
+func _close_station() -> void:
+	station_view.hide()
+	aboard.frozen = false
+
+
+func _open_station_cargo() -> void:
+	if cargo_view == null or aboard == null:
+		return
+	cargo_view.open(aboard.cargo, aboard.market, aboard._crew_entries.values(), 0)
+	station_view.set_process(false)
 
 
 func _close_cargo() -> void:
 	if cargo_view == null:
 		return
 	cargo_view.hide()
-	aboard.frozen = false
+	if station_view.visible:
+		station_view.set_process(true)
+	else:
+		aboard.frozen = false
 
 
 func _cargo_action(kind: String, container: int, good: int, quantity: int, executor: int) -> void:
