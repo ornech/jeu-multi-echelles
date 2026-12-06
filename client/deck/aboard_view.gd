@@ -91,6 +91,8 @@ var _background_fill: ColorRect
 var docked := true
 var dock_name := ""
 var _star_offset := Vector2.ZERO
+var _gangway_light_tick := 0
+var _gangway_light_elapsed := 0.0
 var doors: Array = []
 var camera: Camera2D
 
@@ -385,8 +387,8 @@ func _cargo_door_near() -> bool:
 		return false
 	for hatch: Dictionary in plan.hatches:
 		if hatch.piece == cargo_piece and hatch.axis == "h" \
-				and hatch.rect.get_center().y > 8.0:
-			return hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH
+				and hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
+			return true
 	return false
 
 
@@ -432,6 +434,12 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	if docked and _dock_layer != null:
+		_gangway_light_elapsed += delta
+		if _gangway_light_elapsed >= 0.25:
+			_gangway_light_elapsed = 0.0
+			_gangway_light_tick += 1
+			_dock_layer.queue_redraw()
 	if not docked and _star_layer != null:
 		_star_offset += Vector2(18.0, 7.0) * delta
 		_star_layer.position = _star_offset
@@ -983,35 +991,32 @@ func _paint_dock(c: CanvasItem) -> void:
 		var gangway: Rect2 = piece.rect
 		var r := _px_rect(gangway)
 		c.draw_rect(r, Color("#6f9ca0", 0.18))
-		c.draw_line(Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y),
-				Color("#d9e7df"), 4.0)
-		c.draw_line(Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y),
-				Color("#d9e7df"), 4.0)
-		for y in range(int(r.position.y) + 18, int(r.end.y), 24):
-			c.draw_line(Vector2(r.position.x + 5, y), Vector2(r.end.x - 5, y),
-					Color("#bdd4d0"), 2.0)
+		var light_number := 0
 		for y in range(int(r.position.y) + 12, int(r.end.y), 28):
 			for x in [r.position.x + 7.0, r.end.x - 7.0]:
-				c.draw_circle(Vector2(x, y), 5.0, Color("#f5ffff", 0.18))
-				c.draw_circle(Vector2(x, y), 2.8, Color("#d9ffff"))
+				var rng := RandomNumberGenerator.new()
+				rng.seed = 9341 + _gangway_light_tick * 97 + light_number * 17
+				var flickering := rng.randf() < 0.08
+				if not flickering:
+					c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.18))
+					c.draw_circle(Vector2(x, y), 3.0, Color("#57e88d"))
+				light_number += 1
 
 
 func _px_rect(rect: Rect2) -> Rect2:
 	return Rect2(rect.position * PX, rect.size * PX)
 
 
-func _cargo_hatch() -> Dictionary:
-	var found := {}
+func _cargo_hatches() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
 	for hatch: Dictionary in plan.hatches:
-		if hatch.piece == cargo_piece and (found.is_empty()
-				or hatch.rect.get_center().y > found.rect.get_center().y):
-			found = hatch
+		if hatch.piece == cargo_piece and hatch.axis == "h":
+			found.append(hatch)
 	return found
 
 
 func _paint_external_cargo(c: CanvasItem) -> void:
-	var hatch := _cargo_hatch()
-	if not hatch.is_empty():
+	for hatch: Dictionary in _cargo_hatches():
 		var door_rect := _px_rect(hatch.rect).grow(5.0)
 		c.draw_rect(door_rect, Color("#d0a45b", 0.8), false, 4.0)
 		c.draw_rect(_px_rect(hatch.rect), Color("#11181c", 0.7))
