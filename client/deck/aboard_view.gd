@@ -890,7 +890,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_world.add_child(camera)
 	camera.make_current()
 	_dock_layer = Layer.new()
-	_dock_layer.z_index = -7
+	_dock_layer.z_index = -9
 	_dock_layer.painter = _paint_dock
 	_world.add_child(_dock_layer)
 	_cargo_layer = Layer.new()
@@ -994,8 +994,8 @@ func _paint_dock(c: CanvasItem) -> void:
 		var count := positions.size()
 		if count == 0:
 			continue
-		var step := 0.18
-		var pause := 0.42
+		var step := 0.10
+		var pause := 0.30
 		var travel := step * float(count - 1)
 		var cycle := travel * 2.0 + pause * 2.0
 		var phase := fmod(_gangway_light_time, cycle)
@@ -1009,7 +1009,7 @@ func _paint_dock(c: CanvasItem) -> void:
 		else:
 			wave_position = 0.0
 		for index in count:
-			var glow := clampf(1.0 - absf(float(index) - wave_position) * 1.6, 0.12, 1.0)
+			var glow := clampf(1.0 - absf(float(index) - wave_position) * 0.60, 0.12, 1.0)
 			var y := positions[index]
 			for x in [r.position.x + 5.0, r.end.x - 5.0]:
 				c.draw_circle(Vector2(x, y), 6.0, Color("#4fe58b", 0.16 * glow))
