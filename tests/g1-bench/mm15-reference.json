@@ -1,0 +1,14 @@
+{
+  "base_entities": 10000,
+  "params": {
+    "ticks": 1
+  },
+  "activity_ppm": [
+    0,
+    10000,
+    100000,
+    500000,
+    1000000
+  ],
+  "repetitions": 5
+}
