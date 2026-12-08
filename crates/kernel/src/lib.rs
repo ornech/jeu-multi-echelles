@@ -40,6 +40,7 @@ mod query;
 mod radar;
 mod regimes;
 mod registry;
+mod relation;
 mod replay;
 mod rescue;
 mod retention;
@@ -108,6 +109,7 @@ pub use regimes::{
     EvaluationCounter, HalfLife,
 };
 pub use registry::ParamKind;
+pub use relation::{RelationError, RelationManifestationView, RelationView, Relations};
 pub use replay::Replay;
 pub use rescue::{Rescue, RescueError};
 pub use rng::{

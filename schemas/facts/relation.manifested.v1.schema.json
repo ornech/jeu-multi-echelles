@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/relation.manifested.v1.schema.json",
+  "title": "relation.manifested",
+  "description": "Dated manifestation and deterministic consequence of an organization relation.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["source", "target", "kind", "place", "intensity"],
+  "properties": {
+    "source": {"type": "integer"},
+    "target": {"type": "integer"},
+    "kind": {"type": "integer", "minimum": 0, "maximum": 5},
+    "place": {"type": "integer"},
+    "intensity": {"type": "integer", "minimum": 1, "maximum": 1000}
+  }
+}

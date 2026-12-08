@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, Distress, FactPayload, Flight, Market, Population, Rescue, RuleDefinition,
+    Cargo, Credit, Distress, FactPayload, Flight, Market, Population, Relations, Rescue, RuleDefinition,
     Supply,
 };
 use serde_json::json;
@@ -100,6 +100,7 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
         .chain(Market::fact_types())
         .chain(departures)
         .chain(demography)
+        .chain(Relations::fact_types())
         .chain(
             cargo::has_containers(src)
                 .then(Cargo::fact_types)

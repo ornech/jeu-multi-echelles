@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use kernel::{BOOTSTRAP_REASON, FactPayload, Flight};
+use kernel::{BOOTSTRAP_REASON, DeclaredFact, FactPayload, Flight, TypeRef};
 use serde_json::{Value, json};
 
 use crate::cargo;
@@ -834,6 +834,37 @@ fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
     Ok(out)
 }
 
+fn relations(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    each(&src.world, "etre_envers")
+        .map(|row| {
+            let level = match row.text("niveau")?.as_str() {
+                "alliance" => 0,
+                "amitie" => 1,
+                "neutralite" => 2,
+                "mefiance" => 3,
+                "rivalite" => 4,
+                "hostilite" => 5,
+                "conflit_ouvert" => 6,
+                _ => return Err(row.bad("niveau")),
+            };
+            Ok(FactPayload::Declared(DeclaredFact {
+                fact: TypeRef {
+                    name: "relation.attitude.declared".to_string(),
+                    version: 1,
+                },
+                fields: [
+                    ("source".to_string(), row.id("de")? as i64),
+                    ("target".to_string(), row.id("envers")? as i64),
+                    ("level".to_string(), level),
+                ]
+                .into_iter()
+                .collect(),
+            }))
+        })
+        .collect()
+}
+
+
 fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     // The reason of the genesis facts is the first one the catalogue marks as
     // admitted at genesis (never chosen by its name).
@@ -867,6 +898,7 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(market::rules(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.
     facts.extend(retention::definitions(src, &reason)?);
+    facts.extend(relations(src)?);
     facts.extend(creations(src, &reason, zero)?);
     facts.extend(market::lines(src)?);
     facts.extend(population::residents(src)?);

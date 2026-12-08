@@ -838,6 +838,7 @@ Statut : provisoire, introduits avec `specs/noyau/etats-marines-et-attitudes-de-
 | affiliation initiale (lien initial d'un personnage à une organisation et à son métier) | `InitialAffiliation` |
 | attitude (position d'une organisation envers une autre, asymétrique, échelle de l'alliance au conflit ouvert) | `Attitude` |
 | conflit ouvert (dernier échelon de l'attitude, déclaré par un fait d'état) | `open conflict` |
+| manifestation relationnelle (fait daté décrivant une coopération, concurrence, négociation, restriction, escalade ou désescalade entre organisations) | `RelationManifestation` |
 | fait de modification (fait daté qui corrige une valeur du monde, avec auteur et motif) | `amendment fact` |
 | règle d'engagement (ligne d'une organisation : cible, condition, posture, seuil de gravité) | `EngagementRule` |
 | posture (réaction prévue par une règle d'engagement : ignorer, surveiller, intercepter, contrôler, sommer, riposter, ouvrir le feu) | `posture` |

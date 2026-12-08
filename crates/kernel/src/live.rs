@@ -28,6 +28,7 @@ use crate::market::{ComponentFact, Market};
 use crate::population::{Population, PopulationError, Surroundings};
 use crate::presence::Presence;
 use crate::radar::Radar;
+use crate::relation::Relations;
 use crate::rescue::{self, Rescue, RescueError};
 use crate::retention::Retention;
 use crate::rule::{DeclaredFact, RuleDefinition, Rulebook};
@@ -108,6 +109,7 @@ pub(crate) struct LiveState {
     #[serde(skip_serializing_if = "Distress::is_unused")]
     pub(crate) distress: Distress,
     #[serde(skip_serializing_if = "Rescue::is_unused")]
+    pub(crate) relations: Relations,
     pub(crate) rescue: Rescue,
     #[serde(skip_serializing_if = "Presence::is_unused")]
     pub(crate) presence: Presence,
@@ -190,6 +192,7 @@ impl LiveState {
                 cargo: &self.cargo,
                 space: &self.space,
             },
+        self.relations.follow(fact);
         };
         self.rescue.follow(fact, &around);
         let cargo = &self.cargo;

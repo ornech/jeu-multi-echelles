@@ -37,6 +37,7 @@ use crate::query::{
 };
 use crate::radar::{RadarImage, Seen};
 use crate::rescue::{Rescue, RescueError};
+use crate::relation::{RelationError, Relations};
 use crate::rng::{Context, ContextKind, DrawKey, DrawType, bounded};
 use crate::routine::RoutineAt;
 #[cfg(feature = "test-support")]
@@ -89,6 +90,8 @@ pub enum SubmitError {
     Distress(DistressError),
     /// The rescue component refused the fact.
     Rescue(RescueError),
+    /// The organization relation component refused the fact.
+    Relation(RelationError),
 }
 
 /// A recorded source fact, and what failed on it, on the facts it led to, and on the
@@ -419,6 +422,7 @@ impl Kernel {
                         || Credit::is_opening(&fact.fact)
                         || Flight::is_tank_filling(&fact.fact)
                         || Supply::is_declaration(&fact.fact)
+                        || fact.fact.name == "relation.attitude.declared"
                         || Rescue::is_declaration(&fact.fact) =>
                 {
                     self.record_source(0, Emitter::WorldEngine, fact)
@@ -524,6 +528,9 @@ impl Kernel {
         self.log
             .state()
             .check_rescue(&source)
+        if let Err(error) = self.log.state().relations.check(&source) {
+            return Err(SubmitError::Relation(error));
+        }
             .map_err(SubmitError::Rescue)?;
         let payload = FactPayload::Declared(source);
         let fact = match by {
@@ -812,6 +819,10 @@ impl Kernel {
     /// Place where a character or a robot is, from the creation facts.
     pub fn location_of(&self, entity: EntityId) -> Option<EntityId> {
         self.entities().location_of(entity)
+    /// Current directed organization relations, read without writing a fact.
+    pub fn relations(&self) -> &Relations {
+        &self.log.state().relations
+    }
     }
 
     /// Read-only macroscopic projection bounded by the character's current place.
