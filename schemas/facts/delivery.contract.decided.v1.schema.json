@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.decided.v1.schema.json",
+  "title": "delivery.contract.decided",
+  "description": "An organisation decides to publish a transport contract.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "offer_station", "destination", "good", "quantity", "payment"],
+  "properties": {
+    "contract": {"type": "integer"},
+    "offer_station": {"type": "integer"},
+    "destination": {"type": "integer"},
+    "good": {"type": "integer"},
+    "quantity": {"type": "integer", "minimum": 1},
+    "payment": {"type": "integer", "minimum": 0}
+  }
+}

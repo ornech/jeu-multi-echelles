@@ -4,12 +4,15 @@
   "title": "delivery.contract.completed",
   "description": "A conforming delivery is accepted and paid.",
   "x-kinds": ["world"],
-  "x-emitters": ["world-engine"],
+  "x-emitters": ["world-engine", "intent-validator"],
   "type": "object",
   "additionalProperties": false,
-  "required": ["contract", "destination"],
+  "required": ["contract", "destination", "container", "good", "quantity"],
   "properties": {
     "contract": {"type": "integer"},
-    "destination": {"type": "integer"}
+    "destination": {"type": "integer"},
+    "container": {"type": "integer"},
+    "good": {"type": "integer"},
+    "quantity": {"type": "integer", "minimum": 0}
   }
 }

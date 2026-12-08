@@ -16,6 +16,7 @@ use crate::cargo::{self, Cargo, CargoError};
 use crate::catalog::{Catalog, DefinitionError};
 use crate::creation::Entities;
 use crate::credit::{Credit, CreditError};
+use crate::delivery::DeliveryContracts;
 use crate::distress::{Distress, DistressError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
@@ -100,6 +101,8 @@ pub(crate) struct LiveState {
     pub(crate) space: Space,
     #[serde(skip_serializing_if = "Cargo::is_unused")]
     pub(crate) cargo: Cargo,
+    #[serde(skip_serializing_if = "DeliveryContracts::is_unused")]
+    pub(crate) delivery: DeliveryContracts,
     #[serde(skip_serializing_if = "Credit::is_unused")]
     pub(crate) credit: Credit,
     #[serde(skip_serializing_if = "Flight::is_unused")]
@@ -109,8 +112,8 @@ pub(crate) struct LiveState {
     #[serde(skip_serializing_if = "Distress::is_unused")]
     pub(crate) distress: Distress,
     #[serde(skip_serializing_if = "Rescue::is_unused")]
-    pub(crate) relations: Relations,
     pub(crate) rescue: Rescue,
+    pub(crate) relations: Relations,
     #[serde(skip_serializing_if = "Presence::is_unused")]
     pub(crate) presence: Presence,
     #[serde(skip_serializing_if = "Radar::is_unused")]
@@ -152,6 +155,7 @@ impl LiveState {
         self.population.follow(fact);
         self.space.follow(fact.payload());
         self.cargo.follow(fact.payload());
+        self.delivery.follow(fact.payload());
         self.credit.follow(fact);
         let around = flight::Around {
             entities: &self.entities,
@@ -192,9 +196,9 @@ impl LiveState {
                 cargo: &self.cargo,
                 space: &self.space,
             },
-        self.relations.follow(fact);
         };
         self.rescue.follow(fact, &around);
+        self.relations.follow(fact);
         let cargo = &self.cargo;
         self.presence
             .follow(fact, &self.catalog, |vessel| cargo.class_of(vessel));
@@ -296,6 +300,11 @@ impl LiveState {
     pub(crate) fn rescue_due(&self, tick: u64) -> Option<ComponentFact> {
         let accepts = |fact: &DeclaredFact, at| self.accepts(fact, at);
         self.rescue.next_due(tick, &self.around_rescue(), accepts)
+    }
+
+    /// The next autonomous delivery contract expiration at `tick` or before.
+    pub(crate) fn delivery_due(&self, tick: u64) -> Option<ComponentFact> {
+        self.delivery.next_due(tick)
     }
 
     fn around_rescue(&self) -> rescue::Around<'_> {

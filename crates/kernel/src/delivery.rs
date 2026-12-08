@@ -1,14 +1,22 @@
 //! Delivery contracts, manifests and station fallback plans.
 //! See `specs/noyau/contrats-de-livraison-et-stations-provisoires.md`.
 
-use alloc::{collections::BTreeMap, vec::Vec};
+use alloc::collections::BTreeSet;
+use alloc::{collections::BTreeMap, format, vec::Vec};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 
 use crate::fact::{EntityId, FactPayload};
-use crate::rule::TypeRef;
+use crate::market::{ComponentFact, MarketLine};
+use crate::rule::{DeclaredFact, TypeRef};
 
 pub const PROVISIONAL_STATION_PLAN: &str = "provisional_station_base";
 pub(crate) const CONTRACT_DECLARED: &str = "delivery.contract.declared";
+pub(crate) const CONTRACT_SCHEDULED: &str = "delivery.contract.scheduled";
+pub(crate) const CONTRACT_ACCEPTANCE_DUE: &str = "delivery.contract.acceptance.due";
+pub(crate) const CONTRACT_NEED_ANTICIPATED: &str = "delivery.contract.need.anticipated";
+pub(crate) const CONTRACT_DECIDED: &str = "delivery.contract.decided";
+pub(crate) const CONTRACT_PUBLISHED: &str = "delivery.contract.published";
+pub(crate) const CONTRACT_CANDIDATE_AVAILABLE: &str = "delivery.contract.candidate.available";
 pub(crate) const CONTRACT_ACCEPTED: &str = "delivery.contract.accepted";
 pub(crate) const DOCUMENTS_PRESENTED: &str = "delivery.documents.presented";
 pub(crate) const INSPECTION_REQUESTED: &str = "delivery.inspection.requested";
@@ -16,6 +24,7 @@ const INSPECTION_COMPLETED: &str = "delivery.inspection.completed";
 pub(crate) const CARGO_SEIZED: &str = "delivery.cargo.seized";
 pub(crate) const CONTRACT_COMPLETED: &str = "delivery.contract.completed";
 const CONTRACT_FAILED: &str = "delivery.contract.failed";
+pub(crate) const CONTRACT_EXPIRED: &str = "delivery.contract.expired";
 const VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +101,7 @@ pub enum ContractStatus {
     Completed,
     Failed,
     Seized,
+    Expired,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -139,16 +149,58 @@ impl StationPlan {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DeliveryContracts {
     contracts: BTreeMap<EntityId, DeliveryContract>,
+    schedules: BTreeMap<EntityId, ContractSchedule>,
     manifests: BTreeMap<EntityId, Manifest>,
     tolerances: BTreeMap<i64, i64>,
     inspections: BTreeMap<EntityId, InspectionState>,
     personal_balances: BTreeMap<EntityId, i64>,
+    acceptance_attempted: BTreeSet<EntityId>,
+    autonomous_candidates: BTreeMap<EntityId, Vec<AutonomousCandidate>>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ContractSchedule {
+    pub published_at: u64,
+    pub acceptance_deadline: u64,
+    pub expires_at: u64,
+}
+
+/// Existing world entities that may be selected for an autonomous delivery.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Ord, PartialOrd, Serialize)]
+pub struct AutonomousCandidate {
+    pub character: EntityId,
+    pub vessel: EntityId,
+    pub container: EntityId,
+}
+
+/// Fact-ready result of anticipating a shortage on one market line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct AutonomousContractDraft {
+    pub contract: EntityId,
+    pub offer_station: EntityId,
+    pub destination: EntityId,
+    pub good: i64,
+    pub quantity: i64,
+    pub payment: i64,
+    pub schedule: ContractSchedule,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct AutonomousDraftInput<'a> {
+    pub contract: EntityId,
+    pub offer_station: EntityId,
+    pub destination: EntityId,
+    pub good: i64,
+    pub line: &'a MarketLine,
+    pub unit_price: i64,
+    pub schedule: ContractSchedule,
 }
 
 impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("DeliveryContracts", 5)?;
+        let mut state = serializer.serialize_struct("DeliveryContracts", 8)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
+        state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
         state.serialize_field("manifests", &self.manifests.iter().collect::<Vec<_>>())?;
         state.serialize_field("tolerances", &self.tolerances.iter().collect::<Vec<_>>())?;
         state.serialize_field("inspections", &self.inspections.iter().collect::<Vec<_>>())?;
@@ -156,13 +208,18 @@ impl Serialize for DeliveryContracts {
             "personal_balances",
             &self.personal_balances.iter().collect::<Vec<_>>(),
         )?;
+        state.serialize_field("acceptance_attempted", &self.acceptance_attempted)?;
+        state.serialize_field(
+            "autonomous_candidates",
+            &self.autonomous_candidates.iter().collect::<Vec<_>>(),
+        )?;
         state.end()
     }
 }
 
 impl DeliveryContracts {
     pub(crate) fn is_declaration(fact: &crate::rule::TypeRef) -> bool {
-        fact.name == CONTRACT_DECLARED && fact.version == 1
+        (fact.name == CONTRACT_DECLARED || fact.name == CONTRACT_SCHEDULED) && fact.version == 1
     }
 
     pub(crate) fn is_unused(&self) -> bool {
@@ -170,11 +227,20 @@ impl DeliveryContracts {
             && self.manifests.is_empty()
             && self.tolerances.is_empty()
             && self.personal_balances.is_empty()
+            && self.schedules.is_empty()
+            && self.acceptance_attempted.is_empty()
+            && self.autonomous_candidates.is_empty()
     }
 
-    pub fn fact_types() -> [TypeRef; 8] {
+    pub fn fact_types() -> [TypeRef; 15] {
         [
             CONTRACT_DECLARED,
+            CONTRACT_SCHEDULED,
+            CONTRACT_ACCEPTANCE_DUE,
+            CONTRACT_NEED_ANTICIPATED,
+            CONTRACT_DECIDED,
+            CONTRACT_PUBLISHED,
+            CONTRACT_CANDIDATE_AVAILABLE,
             CONTRACT_ACCEPTED,
             DOCUMENTS_PRESENTED,
             INSPECTION_REQUESTED,
@@ -182,11 +248,64 @@ impl DeliveryContracts {
             CARGO_SEIZED,
             CONTRACT_COMPLETED,
             CONTRACT_FAILED,
+            CONTRACT_EXPIRED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
             version: VERSION,
         })
+    }
+
+    /// Builds one offer from an existing market line, without creating any
+    /// entity or mutating the contract state. A caller publishes the returned
+    /// declaration and schedule as facts.
+    pub fn draft_from_market_line(
+        &self,
+        input: AutonomousDraftInput<'_>,
+    ) -> Result<Option<AutonomousContractDraft>, DeliveryError> {
+        let quantity = input.line.reference_demand.saturating_sub(input.line.stock);
+        if quantity == 0 {
+            return Ok(None);
+        }
+        if self.contracts.values().any(|item| {
+            item.offer_station == input.offer_station
+                && item.destination == input.destination
+                && item.good == input.good
+                && matches!(
+                    item.status,
+                    ContractStatus::Available | ContractStatus::Accepted
+                )
+        }) {
+            return Err(DeliveryError::ContractUnavailable);
+        }
+        let payment = input
+            .unit_price
+            .checked_mul(quantity)
+            .ok_or(DeliveryError::Overflow)?;
+        if input.schedule.acceptance_deadline < input.schedule.published_at
+            || input.schedule.expires_at < input.schedule.acceptance_deadline
+        {
+            return Err(DeliveryError::ContractUnavailable);
+        }
+        Ok(Some(AutonomousContractDraft {
+            contract: input.contract,
+            offer_station: input.offer_station,
+            destination: input.destination,
+            good: input.good,
+            quantity,
+            payment,
+            schedule: input.schedule,
+        }))
+    }
+
+    /// Deterministic identifier for the next generated offer.
+    pub(crate) fn next_generated_id(&self) -> Option<EntityId> {
+        self.contracts
+            .keys()
+            .next_back()
+            .and_then(|id| id.0.checked_add(1))
+            .map(EntityId)
+            .or(Some(EntityId(1)))
     }
 
     pub(crate) fn follow(&mut self, payload: &FactPayload) {
@@ -223,6 +342,57 @@ impl DeliveryContracts {
                         container: None,
                         status: ContractStatus::Available,
                     });
+                }
+            }
+            CONTRACT_SCHEDULED => {
+                if let (
+                    Some(contract),
+                    Some(published_at),
+                    Some(acceptance_deadline),
+                    Some(expires_at),
+                ) = (
+                    field("contract"),
+                    field("published_at"),
+                    field("acceptance_deadline"),
+                    field("expires_at"),
+                ) {
+                    let _ = self.schedule(
+                        EntityId(contract as u64),
+                        ContractSchedule {
+                            published_at: published_at as u64,
+                            acceptance_deadline: acceptance_deadline as u64,
+                            expires_at: expires_at as u64,
+                        },
+                    );
+                }
+            }
+            CONTRACT_CANDIDATE_AVAILABLE => {
+                if let (Some(contract), Some(character), Some(ship), Some(container)) = (
+                    field("contract"),
+                    field("character"),
+                    field("ship"),
+                    field("container"),
+                ) {
+                    self.autonomous_candidates
+                        .entry(EntityId(contract as u64))
+                        .or_default()
+                        .push(AutonomousCandidate {
+                            character: EntityId(character as u64),
+                            vessel: EntityId(ship as u64),
+                            container: EntityId(container as u64),
+                        });
+                    if let Some(candidates) = self
+                        .autonomous_candidates
+                        .get_mut(&EntityId(contract as u64))
+                    {
+                        candidates.sort_unstable();
+                        candidates.dedup();
+                    }
+                }
+            }
+            CONTRACT_ACCEPTANCE_DUE => {
+                if let Some(contract) = field("contract") {
+                    self.acceptance_attempted.insert(EntityId(contract as u64));
                 }
             }
             CONTRACT_ACCEPTED => {
@@ -295,8 +465,134 @@ impl DeliveryContracts {
                     let _ = self.fail(EntityId(contract as u64));
                 }
             }
+            CONTRACT_EXPIRED => {
+                if let Some(contract) = field("contract") {
+                    let _ = self.expire(EntityId(contract as u64));
+                }
+            }
             _ => {}
         }
+    }
+
+    pub(crate) fn is_component_type(fact: &crate::rule::TypeRef) -> bool {
+        (fact.name == CONTRACT_ACCEPTANCE_DUE || fact.name == CONTRACT_EXPIRED)
+            && fact.version == VERSION
+    }
+
+    /// Registers existing transport references for a scheduled contract.
+    ///
+    /// The references are supplied by the world loader from the existing
+    /// Cargo/Flight/Supply state; this method creates no world object.
+    pub fn set_autonomous_candidates(
+        &mut self,
+        contract: EntityId,
+        mut candidates: Vec<AutonomousCandidate>,
+    ) -> Result<(), DeliveryError> {
+        if !self.contracts.contains_key(&contract) {
+            return Err(DeliveryError::UnknownContract);
+        }
+        candidates.sort_unstable();
+        candidates.dedup();
+        self.autonomous_candidates.insert(contract, candidates);
+        Ok(())
+    }
+
+    /// Builds the deterministic acceptance fact for a due contract.
+    pub(crate) fn autonomous_acceptance(&self, contract: EntityId) -> Option<DeclaredFact> {
+        let item = self.contracts.get(&contract)?;
+        if item.status != ContractStatus::Available {
+            return None;
+        }
+        let candidate = self
+            .autonomous_candidates
+            .get(&contract)?
+            .iter()
+            .copied()
+            .find(|candidate| {
+                !self.contracts.values().any(|other| {
+                    other.status == ContractStatus::Accepted
+                        && (other.vessel == Some(candidate.vessel)
+                            || other.container == Some(candidate.container))
+                })
+            })?;
+        Some(DeclaredFact {
+            fact: TypeRef {
+                name: CONTRACT_ACCEPTED.into(),
+                version: VERSION,
+            },
+            fields: [
+                ("contract".into(), contract.0 as i64),
+                ("character".into(), candidate.character.0 as i64),
+                ("ship".into(), candidate.vessel.0 as i64),
+                ("container".into(), candidate.container.0 as i64),
+            ]
+            .into_iter()
+            .collect(),
+        })
+    }
+
+    /// Associates an autonomous publication schedule with an existing contract.
+    pub fn schedule(
+        &mut self,
+        contract: EntityId,
+        schedule: ContractSchedule,
+    ) -> Result<(), DeliveryError> {
+        if schedule.acceptance_deadline < schedule.published_at
+            || schedule.expires_at < schedule.acceptance_deadline
+            || !self.contracts.contains_key(&contract)
+        {
+            return Err(DeliveryError::ContractUnavailable);
+        }
+        self.schedules.insert(contract, schedule);
+        Ok(())
+    }
+
+    /// The next expiration fact due at or before `tick`.
+    pub(crate) fn next_due(&self, tick: u64) -> Option<ComponentFact> {
+        let acceptance = self
+            .schedules
+            .iter()
+            .filter(|(contract, schedule)| {
+                schedule.acceptance_deadline <= tick
+                    && !self.acceptance_attempted.contains(contract)
+                    && self
+                        .contracts
+                        .get(contract)
+                        .is_some_and(|item| item.status == ContractStatus::Available)
+            })
+            .map(|(contract, schedule)| (schedule.acceptance_deadline, *contract, true));
+        let expiration = self
+            .schedules
+            .iter()
+            .filter(|(contract, schedule)| {
+                schedule.expires_at <= tick
+                    && self
+                        .contracts
+                        .get(contract)
+                        .is_some_and(|item| item.status == ContractStatus::Available)
+            })
+            .map(|(contract, schedule)| (schedule.expires_at, *contract, false));
+        acceptance
+            .chain(expiration)
+            .min_by_key(|(at, contract, acceptance)| (*at, !*acceptance, *contract))
+            .map(|(at, contract, acceptance)| ComponentFact {
+                tick: at,
+                cause: format!("contract:{}", contract.0),
+                fact: DeclaredFact {
+                    fact: TypeRef {
+                        name: if acceptance {
+                            CONTRACT_ACCEPTANCE_DUE
+                        } else {
+                            CONTRACT_EXPIRED
+                        }
+                        .into(),
+                        version: VERSION,
+                    },
+                    fields: [("contract".into(), contract.0 as i64)]
+                        .into_iter()
+                        .collect(),
+                },
+            })
     }
 
     pub fn declare_good(&mut self, good: i64, tolerance: i64) -> Result<(), DeliveryError> {
@@ -346,6 +642,15 @@ impl DeliveryContracts {
         })
     }
 
+    pub(crate) fn accepted_for_vessel(
+        &self,
+        vessel: EntityId,
+    ) -> impl Iterator<Item = &DeliveryContract> {
+        self.contracts.values().filter(move |contract| {
+            contract.status == ContractStatus::Accepted && contract.vessel == Some(vessel)
+        })
+    }
+
     pub fn accept(
         &mut self,
         contract: EntityId,
@@ -360,7 +665,7 @@ impl DeliveryContracts {
         }
         let item = self
             .contracts
-            .get_mut(&contract)
+            .get(&contract)
             .ok_or(DeliveryError::UnknownContract)?;
         if item.offer_station != at_station {
             return Err(DeliveryError::NotAtOfferStation);
@@ -368,6 +673,17 @@ impl DeliveryContracts {
         if item.status != ContractStatus::Available {
             return Err(DeliveryError::ContractUnavailable);
         }
+        if self.contracts.values().any(|other| {
+            other.contract != contract
+                && other.status == ContractStatus::Accepted
+                && (other.vessel == Some(vessel) || other.container == Some(container))
+        }) {
+            return Err(DeliveryError::ContractUnavailable);
+        }
+        let item = self
+            .contracts
+            .get_mut(&contract)
+            .ok_or(DeliveryError::UnknownContract)?;
         item.accepted_by = Some(character);
         item.vessel = Some(vessel);
         item.container = Some(container);
@@ -503,7 +819,10 @@ impl DeliveryContracts {
         let item = self.contract_mut(contract)?;
         if matches!(
             item.status,
-            ContractStatus::Completed | ContractStatus::Failed | ContractStatus::Seized
+            ContractStatus::Completed
+                | ContractStatus::Failed
+                | ContractStatus::Seized
+                | ContractStatus::Expired
         ) {
             return Err(DeliveryError::AlreadyFailed);
         }
@@ -511,8 +830,20 @@ impl DeliveryContracts {
         Ok(())
     }
 
+    pub fn expire(&mut self, contract: EntityId) -> Result<(), DeliveryError> {
+        let item = self.contract_mut(contract)?;
+        if item.status != ContractStatus::Available {
+            return Err(DeliveryError::ContractUnavailable);
+        }
+        item.status = ContractStatus::Expired;
+        Ok(())
+    }
+
     pub fn contract(&self, contract: EntityId) -> Option<&DeliveryContract> {
         self.contracts.get(&contract)
+    }
+    pub fn schedule_of(&self, contract: EntityId) -> Option<ContractSchedule> {
+        self.schedules.get(&contract).copied()
     }
     pub fn manifest(&self, contract: EntityId) -> Option<&Manifest> {
         self.manifests.get(&contract)
@@ -534,8 +865,10 @@ impl DeliveryContracts {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Market;
     use crate::rule::{DeclaredFact, TypeRef};
     use alloc::collections::BTreeMap;
+    use alloc::vec;
     const CHARACTER: EntityId = EntityId(1);
     const VESSEL: EntityId = EntityId(2);
     const CONTAINER: EntityId = EntityId(3);
@@ -611,6 +944,34 @@ mod tests {
     }
 
     #[test]
+    fn an_accepted_vessel_or_container_cannot_be_reserved_again() {
+        let mut world = world();
+        let second = EntityId(10);
+        world
+            .declare(DeliveryContract {
+                contract: second,
+                offer_station: OFFER,
+                destination: DESTINATION,
+                good: 10,
+                quantity: 50,
+                payment: 200,
+                accepted_by: None,
+                vessel: None,
+                container: None,
+                status: ContractStatus::Available,
+            })
+            .unwrap();
+        assert_eq!(
+            world.accept(second, EntityId(7), VESSEL, EntityId(11), OFFER, true),
+            Err(DeliveryError::ContractUnavailable)
+        );
+        assert_eq!(
+            world.accept(second, EntityId(7), EntityId(12), CONTAINER, OFFER, true),
+            Err(DeliveryError::ContractUnavailable)
+        );
+    }
+
+    #[test]
     fn regular_documents_pay_without_automatic_inspection() {
         let mut world = world();
         assert!(world.record_manifest(manifest(100, 10)).unwrap());
@@ -669,6 +1030,119 @@ mod tests {
             Some(ContractStatus::Failed)
         );
         assert_eq!(world.personal_balance(CHARACTER), Some(0));
+    }
+
+    #[test]
+    fn an_unattributed_scheduled_contract_expires_once() {
+        let mut world = DeliveryContracts::default();
+        world
+            .declare(DeliveryContract {
+                contract: CONTRACT,
+                offer_station: OFFER,
+                destination: DESTINATION,
+                good: 10,
+                quantity: 100,
+                payment: 500,
+                accepted_by: None,
+                vessel: None,
+                container: None,
+                status: ContractStatus::Available,
+            })
+            .unwrap();
+        world
+            .schedule(
+                CONTRACT,
+                ContractSchedule {
+                    published_at: 4,
+                    acceptance_deadline: 8,
+                    expires_at: 12,
+                },
+            )
+            .unwrap();
+        let due = world.next_due(12).unwrap();
+        assert_eq!(due.tick, 8);
+        assert_eq!(due.fact.fact.name, CONTRACT_ACCEPTANCE_DUE);
+        world.acceptance_attempted.insert(CONTRACT);
+        let due = world.next_due(12).unwrap();
+        assert_eq!(due.tick, 12);
+        assert_eq!(due.fact.fact.name, CONTRACT_EXPIRED);
+        world.expire(CONTRACT).unwrap();
+        assert!(world.next_due(12).is_none());
+        assert_eq!(
+            world.contract(CONTRACT).map(|contract| contract.status),
+            Some(ContractStatus::Expired)
+        );
+    }
+
+    #[test]
+    fn autonomous_attribution_is_sorted_and_skips_active_resources() {
+        let mut world = world();
+        let second = EntityId(10);
+        world
+            .declare(DeliveryContract {
+                contract: second,
+                offer_station: OFFER,
+                destination: DESTINATION,
+                good: 10,
+                quantity: 50,
+                payment: 200,
+                accepted_by: None,
+                vessel: None,
+                container: None,
+                status: ContractStatus::Available,
+            })
+            .unwrap();
+        world
+            .set_autonomous_candidates(
+                second,
+                vec![
+                    AutonomousCandidate {
+                        character: EntityId(9),
+                        vessel: EntityId(12),
+                        container: EntityId(13),
+                    },
+                    AutonomousCandidate {
+                        character: EntityId(8),
+                        vessel: VESSEL,
+                        container: EntityId(14),
+                    },
+                    AutonomousCandidate {
+                        character: EntityId(7),
+                        vessel: EntityId(11),
+                        container: EntityId(15),
+                    },
+                ],
+            )
+            .unwrap();
+        let fact = world.autonomous_acceptance(second).unwrap();
+        assert_eq!(fact.fields.get("character"), Some(&7));
+        assert_eq!(fact.fields.get("ship"), Some(&11));
+        assert_eq!(fact.fields.get("container"), Some(&15));
+    }
+
+    #[test]
+    fn autonomous_draft_uses_market_shortage_and_source_price() {
+        let world = DeliveryContracts::default();
+        let line = Market::test_line(20, 7, 50);
+        let draft = world
+            .draft_from_market_line(AutonomousDraftInput {
+                contract: EntityId(20),
+                offer_station: OFFER,
+                destination: DESTINATION,
+                good: 10,
+                line: &line,
+                unit_price: 9,
+                schedule: ContractSchedule {
+                    published_at: 1,
+                    acceptance_deadline: 2,
+                    expires_at: 3,
+                },
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(draft.quantity, 30);
+        assert_eq!(draft.payment, 270);
+        assert!(world.contract(EntityId(20)).is_none());
     }
 
     fn declared(name: &str, fields: &[(&str, i64)]) -> FactPayload {

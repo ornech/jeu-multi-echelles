@@ -12,7 +12,7 @@ use serde::Serialize;
 use crate::cargo::{Cargo, CargoError};
 use crate::catalog::Catalog;
 use crate::creation::{Entities, EntityKind};
-use crate::delivery::{ContractStatus, DeliveryContract, DeliveryContracts};
+use crate::delivery::{ContractSchedule, ContractStatus, DeliveryContract, DeliveryContracts};
 use crate::fact::{ClaimValue, EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::live::FactKey;
 use crate::market::Market;
@@ -172,10 +172,11 @@ pub struct MacroscopicDelivery {
     pub payment: i64,
     pub status: ContractStatus,
     pub vessel: Option<EntityId>,
+    pub schedule: Option<ContractSchedule>,
 }
 
-impl From<&DeliveryContract> for MacroscopicDelivery {
-    fn from(contract: &DeliveryContract) -> Self {
+impl MacroscopicDelivery {
+    fn from(contract: &DeliveryContract, schedule: Option<ContractSchedule>) -> Self {
         Self {
             contract: contract.contract,
             destination: contract.destination,
@@ -184,6 +185,7 @@ impl From<&DeliveryContract> for MacroscopicDelivery {
             payment: contract.payment,
             status: contract.status,
             vessel: contract.vessel,
+            schedule,
         }
     }
 }
@@ -254,7 +256,9 @@ pub(crate) fn macroscopic_projection_at_place(
     let local_contracts = delivery.local_contracts(place).collect::<Vec<_>>();
     let delivery = local_contracts
         .iter()
-        .map(|contract| MacroscopicDelivery::from(*contract))
+        .map(|contract| {
+            MacroscopicDelivery::from(contract, delivery.schedule_of(contract.contract))
+        })
         .collect();
     let situations = local_contracts
         .iter()

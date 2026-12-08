@@ -3,6 +3,7 @@
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
+use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec;
 use alloc::vec::Vec;
@@ -12,7 +13,10 @@ use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::credit::{Credit, CreditError, Debt};
 use crate::crew_order::CrewState;
-use crate::delivery::{ContractStatus, DeliveryError, InspectionResult, InspectionState, Manifest};
+use crate::delivery::{
+    AutonomousDraftInput, ContractStatus, DeliveryContracts, DeliveryError, InspectionResult,
+    InspectionState, Manifest,
+};
 use crate::distress::{DistressCall, DistressError};
 use crate::entry::{self, EntryError};
 use crate::fact::{
@@ -51,8 +55,10 @@ use crate::rule::{
 use crate::space::{OrbitalPoint, SpaceError, TravelEstimate};
 use crate::speech::{self, Line, Occasion, SpeechMemory, Utterance};
 use crate::supply::{Supply, SupplyError};
+use crate::time::TickDuration;
 use crate::zero_state::{self, ZeroStateError};
 use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
 
 /// Why a write produced no fact.
@@ -487,6 +493,7 @@ impl Kernel {
                 && !Flight::is_current_docking(&source.fact))
             || Supply::is_component_type(&source.fact)
             || Rescue::is_component_type(&source.fact)
+            || DeliveryContracts::is_component_type(&source.fact)
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
@@ -2748,6 +2755,7 @@ impl Kernel {
             && self.log.state().flight_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
             && self.log.state().rescue_due(tick).is_none()
+            && self.log.state().delivery_due(tick).is_none()
         {
             return Ok(());
         }
@@ -2758,11 +2766,36 @@ impl Kernel {
                 && self.first_other_due(tick).is_none_or(|other| at <= other)
             {
                 self.log.append_caused_by(at, None, Some(cause), arrived)?;
+                self.complete_autonomous_arrival(&registry, at)?;
                 continue;
             }
             // A vessel that has just run dry calls before anything else happens.
             if let Some(call) = self.log.state().distress.next_due(tick) {
                 self.record_component_and_apply(&registry, call)?;
+                continue;
+            }
+            if let Some(expired) = self.log.state().delivery_due(tick) {
+                let acceptance = (expired.fact.fact.name
+                    == crate::delivery::CONTRACT_ACCEPTANCE_DUE)
+                    .then(|| expired.fact.fields.get("contract").copied())
+                    .flatten()
+                    .and_then(|id| u64::try_from(id).ok())
+                    .map(EntityId);
+                let at = expired.tick;
+                self.record_component_and_apply(&registry, expired)?;
+                if let Some(contract) = acceptance
+                    && let Some(fact) = self.log.state().delivery.autonomous_acceptance(contract)
+                {
+                    self.record_component_and_apply(
+                        &registry,
+                        ComponentFact {
+                            tick: at,
+                            cause: format!("contract:{}", contract.0),
+                            fact,
+                        },
+                    )?;
+                    self.start_autonomous_delivery(&registry, at, contract)?;
+                }
                 continue;
             }
             let station_due = self.market().next_due(tick, self.population());
@@ -2809,6 +2842,7 @@ impl Kernel {
             let Some(station) = station.filter(|_| !more) else {
                 continue;
             };
+            self.generate_autonomous_contracts(at, EntityId(station as u64), &registry)?;
             // All are measured before anyone leaves.
             for evaluation in self.population().evaluations_due(station, at) {
                 let cohort = evaluation.fact.fields.get("cohort").copied();
@@ -2855,10 +2889,451 @@ impl Kernel {
             state.flight_due(tick).map(|due| due.tick),
             state.rescue_due(tick).map(|due| due.tick),
             state.supply_due(tick).map(|due| due.tick),
+            state.delivery_due(tick).map(|due| due.tick),
         ]
         .into_iter()
         .flatten()
         .min()
+    }
+
+    /// Starts an autonomous delivery with the existing cargo and flight facts.
+    /// Cargo and Flight remain the owners of the physical state.
+    fn start_autonomous_delivery(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        contract: EntityId,
+    ) -> Result<(), FactLogError> {
+        let Some(item) = self.log.state().delivery.contract(contract).copied() else {
+            return Ok(());
+        };
+        let (Some(vessel), Some(container)) = (item.vessel, item.container) else {
+            return Ok(());
+        };
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:load", contract.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::cargo::CONTAINER_LOADED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("container".into(), container.0 as i64),
+                        ("station".into(), item.offer_station.0 as i64),
+                        ("good".into(), item.good),
+                        ("quantity".into(), item.quantity),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )?;
+        let state = self.log.state();
+        let acceleration = state
+            .flight
+            .allowed_acceleration(vessel, &state.around_flight())
+            .ok()
+            .filter(|value| *value > 0);
+        let Some(acceleration) = acceleration else {
+            return Ok(());
+        };
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:departure", contract.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::flight::DESTINATION_PROGRAMMED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("vessel_id".into(), vessel.0 as i64),
+                        ("destination".into(), item.destination.0 as i64),
+                        ("acceleration".into(), acceleration),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )
+    }
+
+    fn complete_autonomous_arrival(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+    ) -> Result<(), FactLogError> {
+        let Some(fact) = self.fact_log().iter().last() else {
+            return Ok(());
+        };
+        let FactPayload::Declared(arrival) = fact.payload() else {
+            return Ok(());
+        };
+        if arrival.fact.name != "vessel.flight.arrived" {
+            return Ok(());
+        }
+        let Some(vessel) = arrival
+            .fields
+            .get("vessel_id")
+            .and_then(|id| u64::try_from(*id).ok())
+            .map(EntityId)
+        else {
+            return Ok(());
+        };
+        let Some(destination) = arrival
+            .fields
+            .get("station")
+            .and_then(|id| u64::try_from(*id).ok())
+            .map(EntityId)
+        else {
+            return Ok(());
+        };
+        let Some(contract) = self
+            .log
+            .state()
+            .delivery
+            .accepted_for_vessel(vessel)
+            .find(|contract| {
+                contract.status == ContractStatus::Accepted
+                    && contract.vessel == Some(vessel)
+                    && contract.destination == destination
+            })
+            .copied()
+        else {
+            return Ok(());
+        };
+        let Some(container) = contract.container else {
+            return Ok(());
+        };
+        let id = |value: EntityId| value.0 as i64;
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:unload", contract.contract.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::cargo::CONTAINER_UNLOADED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("container".into(), id(container)),
+                        ("station".into(), id(destination)),
+                        ("good".into(), contract.good),
+                        ("quantity".into(), contract.quantity),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )?;
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:documents", contract.contract.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::delivery::DOCUMENTS_PRESENTED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("contract".into(), id(contract.contract)),
+                        ("destination".into(), id(destination)),
+                        ("good".into(), contract.good),
+                        ("quantity".into(), contract.quantity),
+                        ("container".into(), id(container)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )?;
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:complete", contract.contract.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::delivery::CONTRACT_COMPLETED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("contract".into(), id(contract.contract)),
+                        ("destination".into(), id(destination)),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )
+    }
+
+    /// Publishes at most one deterministic transport offer for each shortage
+    /// observed after a station market deadline. All entities are selected
+    /// from the loaded state; no vessel, crew member or container is created.
+    fn generate_autonomous_contracts(
+        &mut self,
+        tick: u64,
+        destination: EntityId,
+        registry: &LedgerRegistry,
+    ) -> Result<(), FactLogError> {
+        let state = self.log.state();
+        let stations = state
+            .entities
+            .stations()
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>();
+        let destinations = state
+            .market
+            .lines_of(i64::try_from(destination.0).unwrap_or(i64::MAX))
+            .map(|(good, line)| (good, line.clone()))
+            .collect::<Vec<_>>();
+        let around = state.around_flight();
+        let mut next_contract = state.delivery.next_generated_id().unwrap_or(EntityId(1));
+        let mut generated = BTreeSet::new();
+        let mut plans = Vec::new();
+        for (good, destination_line) in destinations {
+            if destination_line.stock >= destination_line.reference_demand {
+                continue;
+            }
+            let Some((offer_station, offer_line)) = stations
+                .iter()
+                .copied()
+                .filter(|station| *station != destination)
+                .filter_map(|station| {
+                    state
+                        .market
+                        .line(i64::try_from(station.0).unwrap_or(i64::MAX), good)
+                        .filter(|line| line.stock > line.reference_demand)
+                        .map(|line| (station, line.clone()))
+                })
+                .min_by_key(|(station, _)| *station)
+            else {
+                continue;
+            };
+            let period_ticks =
+                u64::try_from(destination_line.period_ms / TickDuration::REGION_DEFAULT_MS as i64)
+                    .ok()
+                    .filter(|period| *period > 0);
+            let Some(period_ticks) = period_ticks else {
+                continue;
+            };
+            let Some(acceptance_deadline) = tick.checked_add(period_ticks) else {
+                continue;
+            };
+            let Some(expires_at) = tick.checked_add(period_ticks.saturating_mul(2)) else {
+                continue;
+            };
+            while state.entities.known().contains_key(&next_contract)
+                || state.delivery.contract(next_contract).is_some()
+                || generated.contains(&next_contract)
+            {
+                let Some(next) = next_contract.0.checked_add(1) else {
+                    break;
+                };
+                next_contract = EntityId(next);
+            }
+            if state.entities.known().contains_key(&next_contract)
+                || state.delivery.contract(next_contract).is_some()
+                || generated.contains(&next_contract)
+            {
+                continue;
+            }
+            let contract = next_contract;
+            generated.insert(contract);
+            let Some(next) = contract.0.checked_add(1) else {
+                continue;
+            };
+            next_contract = EntityId(next);
+            let draft = match state.delivery.draft_from_market_line(AutonomousDraftInput {
+                contract,
+                offer_station,
+                destination,
+                good,
+                line: &destination_line,
+                unit_price: offer_line.price,
+                schedule: crate::delivery::ContractSchedule {
+                    published_at: tick,
+                    acceptance_deadline,
+                    expires_at,
+                },
+            }) {
+                Ok(Some(draft)) => draft,
+                Ok(None) | Err(DeliveryError::ContractUnavailable) => continue,
+                Err(DeliveryError::Overflow) => continue,
+                Err(_) => continue,
+            };
+            let already_reserved = state
+                .delivery
+                .local_contracts(offer_station)
+                .filter(|contract| {
+                    contract.good == good
+                        && matches!(
+                            contract.status,
+                            ContractStatus::Available | ContractStatus::Accepted
+                        )
+                })
+                .map(|contract| contract.quantity)
+                .try_fold(0_i64, i64::checked_add);
+            let Some(already_reserved) = already_reserved else {
+                continue;
+            };
+            let source_surplus = offer_line.stock.saturating_sub(offer_line.reference_demand);
+            if already_reserved.saturating_add(draft.quantity) > source_surplus {
+                continue;
+            }
+            if state
+                .credit
+                .balance(destination)
+                .is_none_or(|balance| balance < draft.payment)
+            {
+                continue;
+            }
+            let candidates = state
+                .entities
+                .known()
+                .iter()
+                .filter_map(|(vessel, kind)| (*kind == EntityKind::Vessel).then_some(*vessel))
+                .filter(|vessel| {
+                    matches!(
+                        state.flight.state(*vessel, &around),
+                        Ok(VesselState::Moored { station } | VesselState::Holding { station })
+                            if station == offer_station
+                    )
+                })
+                .flat_map(|vessel| {
+                    let character = state
+                        .entities
+                        .crew_of(vessel)
+                        .next()
+                        .map(|(character, _)| *character);
+                    state
+                        .cargo
+                        .containers_of(vessel)
+                        .into_iter()
+                        .filter_map(move |container| {
+                            state
+                                .cargo
+                                .container(container)
+                                .filter(|container| container.content.is_none())
+                                .and_then(|_| {
+                                    character.map(|character| {
+                                        crate::delivery::AutonomousCandidate {
+                                            character,
+                                            vessel,
+                                            container,
+                                        }
+                                    })
+                                })
+                        })
+                })
+                .collect::<Vec<_>>();
+            if candidates.is_empty() {
+                continue;
+            }
+            plans.push((draft, candidates));
+        }
+        for (draft, candidates) in plans {
+            let fields = |pairs: &[(&str, i64)]| DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: String::new(),
+                    version: 1,
+                },
+                fields: pairs
+                    .iter()
+                    .map(|(name, value)| ((*name).into(), *value))
+                    .collect(),
+            };
+            let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+            let need = [
+                ("offer_station", id(draft.offer_station)),
+                ("destination", id(draft.destination)),
+                ("good", draft.good),
+                ("quantity", draft.quantity),
+                ("unit_price", draft.payment / draft.quantity),
+            ];
+            let decision = [
+                ("contract", id(draft.contract)),
+                ("offer_station", id(draft.offer_station)),
+                ("destination", id(draft.destination)),
+                ("good", draft.good),
+                ("quantity", draft.quantity),
+                ("payment", draft.payment),
+            ];
+            let publication = [
+                ("contract", id(draft.contract)),
+                ("offer_station", id(draft.offer_station)),
+                ("destination", id(draft.destination)),
+                ("good", draft.good),
+                ("quantity", draft.quantity),
+                ("payment", draft.payment),
+                ("published_at", draft.schedule.published_at as i64),
+                (
+                    "acceptance_deadline",
+                    draft.schedule.acceptance_deadline as i64,
+                ),
+                ("expires_at", draft.schedule.expires_at as i64),
+            ];
+            let declared = [
+                ("contract", id(draft.contract)),
+                ("offer_station", id(draft.offer_station)),
+                ("destination", id(draft.destination)),
+                ("good", draft.good),
+                ("quantity", draft.quantity),
+                ("payment", draft.payment),
+            ];
+            let scheduled = [
+                ("contract", id(draft.contract)),
+                ("published_at", draft.schedule.published_at as i64),
+                (
+                    "acceptance_deadline",
+                    draft.schedule.acceptance_deadline as i64,
+                ),
+                ("expires_at", draft.schedule.expires_at as i64),
+            ];
+            for (name, pairs) in [
+                (crate::delivery::CONTRACT_NEED_ANTICIPATED, &need[..]),
+                (crate::delivery::CONTRACT_DECIDED, &decision[..]),
+                (crate::delivery::CONTRACT_PUBLISHED, &publication[..]),
+                (crate::delivery::CONTRACT_DECLARED, &declared[..]),
+                (crate::delivery::CONTRACT_SCHEDULED, &scheduled[..]),
+            ] {
+                let mut fact = fields(pairs);
+                fact.fact.name = name.into();
+                self.record_component_and_apply(
+                    registry,
+                    ComponentFact {
+                        tick,
+                        cause: format!("market:{}", destination.0),
+                        fact,
+                    },
+                )?;
+            }
+            for candidate in candidates {
+                let mut fact = fields(&[
+                    ("contract", id(draft.contract)),
+                    ("character", id(candidate.character)),
+                    ("ship", id(candidate.vessel)),
+                    ("container", id(candidate.container)),
+                ]);
+                fact.fact.name = crate::delivery::CONTRACT_CANDIDATE_AVAILABLE.into();
+                self.record_component_and_apply(
+                    registry,
+                    ComponentFact {
+                        tick,
+                        cause: format!("contract:{}", draft.contract.0),
+                        fact,
+                    },
+                )?;
+            }
+        }
+        Ok(())
     }
 
     /// Records a fact a component writes, then applies the rules to it.

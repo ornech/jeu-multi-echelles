@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use kernel::{
-    Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, Distress, EntityId, Fact, FactLog,
-    FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market, Population, Rescue,
-    Snapshot, SubmitError, Supply, TickDuration, TypeRef, WorldTime, replay, replay_from_snapshot,
+    Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, DeliveryContracts, Distress,
+    EntityId, Fact, FactLog, FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market,
+    Population, Relations, Rescue, Snapshot, SubmitError, Supply, TickDuration, TypeRef, WorldTime,
+    replay, replay_from_snapshot,
 };
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, build_facts, load_sources, read_sources};
@@ -240,7 +241,7 @@ fn with_line_field(name: &str, value: i64) -> Vec<FactPayload> {
     let line = facts
         .iter_mut()
         .find_map(|f| match f {
-            FactPayload::Declared(line) => Some(line),
+            FactPayload::Declared(line) if line.fact.name == "market.line.declared" => Some(line),
             _ => None,
         })
         .expect("a line");
@@ -397,6 +398,8 @@ fn only_the_active_rules_enter_the_world() {
             + Distress::fact_types().len()
             + Supply::fact_types().len()
             + Rescue::fact_types().len()
+            + DeliveryContracts::fact_types().len()
+            + Relations::fact_types().len()
     );
 }
 

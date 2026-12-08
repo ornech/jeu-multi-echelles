@@ -209,6 +209,29 @@ impl Server {
                     })
                 })
                 .collect::<Vec<_>>(),
+            "economic_events": port
+                .fact_log()
+                .into_iter()
+                .flat_map(|log| log.iter().rev())
+                .filter(|fact| {
+                    let kind = fact.fact_type();
+                    kind.starts_with("market.")
+                        || kind.starts_with("supply.")
+                        || kind.starts_with("delivery.")
+                        || kind.starts_with("cargo.")
+                        || kind.starts_with("vessel.")
+                })
+                .take(200)
+                .map(|fact| {
+                    serde_json::json!({
+                        "id": fact.id(),
+                        "tick": fact.tick(),
+                        "type": fact.fact_type(),
+                        "executor": fact.executor().map(|id| id.0),
+                        "payload": format!("{:?}", fact.payload()),
+                    })
+                })
+                .collect::<Vec<_>>(),
         }))
     }
 
@@ -231,6 +254,29 @@ impl Server {
             "population": projection.population,
             "delivery": projection.delivery,
             "situations": projection.situations,
+            "economic_events": port
+                .fact_log()
+                .into_iter()
+                .flat_map(|log| log.iter().rev())
+                .filter(|fact| {
+                    let kind = fact.fact_type();
+                    kind.starts_with("market.")
+                        || kind.starts_with("supply.")
+                        || kind.starts_with("delivery.")
+                        || kind.starts_with("cargo.")
+                        || kind.starts_with("vessel.")
+                })
+                .take(100)
+                .map(|fact| {
+                    serde_json::json!({
+                        "id": fact.id(),
+                        "tick": fact.tick(),
+                        "type": fact.fact_type(),
+                        "executor": fact.executor().map(|id| id.0),
+                        "payload": format!("{:?}", fact.payload()),
+                    })
+                })
+                .collect::<Vec<_>>(),
         }))
     }
 

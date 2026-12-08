@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 
 use kernel::{Claim, EntityId, Intent};
 use protocol::message::{
-    Author, CharacterAuthor, ClaimContent, Content, CrewMember, Entry, MessageContent, Outcome,
-    QueryBody, RobotMarker, ServerMessage, Signed, SubmitBody, VesselCategory, VesselDoor,
-    VesselExteriorDoor, VesselModule, VesselPiece, VesselPlan, VesselProperty, VesselScreen,
-    VesselSystem, ViewContent, reason,
+    Author, CharacterAuthor, ClaimContent, Content, CrewMember, DeliveryContract, Entry,
+    MessageContent, Outcome, QueryBody, RobotMarker, ServerMessage, Signed, SubmitBody,
+    VesselCategory, VesselDoor, VesselExteriorDoor, VesselModule, VesselPiece, VesselPlan,
+    VesselProperty, VesselScreen, VesselSystem, ViewContent, reason,
 };
 use serde::Deserialize;
 
@@ -104,6 +104,46 @@ struct CargoUnloadPayload {
     executor: Option<u64>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeliveryContractAcceptPayload {
+    contract: u64,
+    vessel: u64,
+    container: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeliveryDocumentsPayload {
+    contract: u64,
+    destination: u64,
+    good: i64,
+    quantity: i64,
+    container: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeliveryInspectionPayload {
+    contract: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SystemSetPayload {
+    subject: String,
+    operation: String,
+    target: Option<String>,
+    value: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SystemActivatePayload {
+    subject: String,
+    operation: String,
+}
+
 /// Payload of `logbook.entry.add` v1. No `character` field: the author is the session's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -145,6 +185,7 @@ pub(crate) fn handle(
                 QueryBody::Position { request } => (*request, "position"),
                 QueryBody::Logbook { request, .. } => (*request, "logbook"),
                 QueryBody::Vessel { request } => (*request, "vessel"),
+                QueryBody::DeliveryContracts { request } => (*request, "delivery_contracts"),
             };
             logs.write(
                 Category::Query,
@@ -271,7 +312,55 @@ pub(crate) fn handle(
             },
             Err(e) => refusal(*request, e.reason()),
         },
+        Signed::Query(QueryBody::DeliveryContracts { request }) => {
+            match port.delivery_contracts_for_character(character) {
+                Ok(contracts) => {
+                    let station = port
+                        .delivery_station_for_character(character)
+                        .map_or(0, |station| station.0);
+                    logs.write(
+                        Category::Query,
+                        Level::Debug,
+                        format_args!(
+                            "Contrats livraison : personnage {}, station {}, nombre {}",
+                            character.0,
+                            station,
+                            contracts.len()
+                        ),
+                    );
+                    ServerMessage::View {
+                        request: *request,
+                        content: ViewContent::DeliveryContracts {
+                            station,
+                            contracts: contracts.into_iter().map(delivery_contract).collect(),
+                        },
+                    }
+                }
+                Err(e) => refusal(*request, e.reason()),
+            }
+        }
         Signed::AuthResponse(_) => unreachable!("handled above"),
+    }
+}
+
+fn delivery_contract(contract: kernel::DeliveryContract) -> DeliveryContract {
+    DeliveryContract {
+        contract: contract.contract.0,
+        destination: contract.destination.0,
+        good: contract.good,
+        quantity: contract.quantity,
+        payment: contract.payment,
+        vessel: contract.vessel.map(|id| id.0),
+        container: contract.container.map(|id| id.0),
+        status: match contract.status {
+            kernel::ContractStatus::Available => "available",
+            kernel::ContractStatus::Accepted => "accepted",
+            kernel::ContractStatus::Completed => "completed",
+            kernel::ContractStatus::Failed => "failed",
+            kernel::ContractStatus::Seized => "seized",
+            kernel::ContractStatus::Expired => "expired",
+        }
+        .to_owned(),
     }
 }
 
@@ -355,6 +444,102 @@ fn submit(
                         container: EntityId(payload.container),
                         quantity: payload.quantity,
                         executor: payload.executor.filter(|id| *id > 0).map(EntityId),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "delivery.contract.accept" => {
+            match serde_json::from_value::<DeliveryContractAcceptPayload>(
+                body.intent.payload.clone(),
+            ) {
+                Ok(payload)
+                    if payload.contract > 0 && payload.vessel > 0 && payload.container > 0 =>
+                {
+                    kernel::IntentBody::DeliveryContractAccept {
+                        contract: EntityId(payload.contract),
+                        vessel: EntityId(payload.vessel),
+                        container: EntityId(payload.container),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "delivery.documents.present" => {
+            match serde_json::from_value::<DeliveryDocumentsPayload>(body.intent.payload.clone()) {
+                Ok(payload)
+                    if payload.contract > 0
+                        && payload.destination > 0
+                        && payload.good >= 0
+                        && payload.quantity >= 0
+                        && payload.container > 0 =>
+                {
+                    kernel::IntentBody::DeliveryDocumentsPresent {
+                        contract: EntityId(payload.contract),
+                        destination: EntityId(payload.destination),
+                        good: payload.good,
+                        quantity: payload.quantity,
+                        container: EntityId(payload.container),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "delivery.inspection.request" => {
+            match serde_json::from_value::<DeliveryInspectionPayload>(body.intent.payload.clone()) {
+                Ok(payload) if payload.contract > 0 => {
+                    kernel::IntentBody::DeliveryInspectionRequest {
+                        contract: EntityId(payload.contract),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "delivery.cargo.seize" => {
+            match serde_json::from_value::<DeliveryInspectionPayload>(body.intent.payload.clone()) {
+                Ok(payload) if payload.contract > 0 => kernel::IntentBody::DeliveryCargoSeize {
+                    contract: EntityId(payload.contract),
+                },
+                _ => return malformed(),
+            }
+        }
+        "delivery.contract.complete" => {
+            match serde_json::from_value::<DeliveryInspectionPayload>(body.intent.payload.clone()) {
+                Ok(payload) if payload.contract > 0 => {
+                    kernel::IntentBody::DeliveryContractComplete {
+                        contract: EntityId(payload.contract),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "system.control.set" => {
+            match serde_json::from_value::<SystemSetPayload>(body.intent.payload.clone()) {
+                Ok(payload)
+                    if !payload.subject.is_empty()
+                        && !payload.operation.is_empty()
+                        && !payload.value.is_empty()
+                        && payload
+                            .target
+                            .as_ref()
+                            .is_none_or(|target| !target.is_empty()) =>
+                {
+                    kernel::IntentBody::SystemControlSet {
+                        subject: payload.subject,
+                        operation: payload.operation,
+                        target: payload.target,
+                        value: payload.value,
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "system.control.activate" => {
+            match serde_json::from_value::<SystemActivatePayload>(body.intent.payload.clone()) {
+                Ok(payload) if !payload.subject.is_empty() && !payload.operation.is_empty() => {
+                    kernel::IntentBody::SystemControlActivate {
+                        subject: payload.subject,
+                        operation: payload.operation,
                     }
                 }
                 _ => return malformed(),

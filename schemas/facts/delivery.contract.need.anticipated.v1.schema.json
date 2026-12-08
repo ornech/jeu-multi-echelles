@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.need.anticipated.v1.schema.json",
+  "title": "delivery.contract.need.anticipated",
+  "description": "A market line anticipates a transport need.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["offer_station", "destination", "good", "quantity", "unit_price"],
+  "properties": {
+    "offer_station": {"type": "integer"},
+    "destination": {"type": "integer"},
+    "good": {"type": "integer"},
+    "quantity": {"type": "integer", "minimum": 1},
+    "unit_price": {"type": "integer", "minimum": 0}
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.candidate.available.v1.schema.json",
+  "title": "delivery.contract.candidate.available",
+  "description": "An existing character, vessel and container are available for attribution.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "character", "ship", "container"],
+  "properties": {
+    "contract": {"type": "integer"},
+    "character": {"type": "integer"},
+    "ship": {"type": "integer"},
+    "container": {"type": "integer"}
+  }
+}

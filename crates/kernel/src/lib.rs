@@ -62,6 +62,7 @@ pub use creation::{CreationError, DockError, EntityKind};
 pub use credit::{Credit, CreditError, Debt};
 pub use crew_order::CrewState;
 pub use delivery::{
+    AutonomousCandidate, AutonomousContractDraft, AutonomousDraftInput, ContractSchedule,
     ContractStatus, DeliveryContract, DeliveryContracts, DeliveryError, GoodTolerance,
     InspectionResult, InspectionState, Manifest, PROVISIONAL_STATION_PLAN, StationPlan,
 };

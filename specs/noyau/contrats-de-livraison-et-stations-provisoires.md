@@ -4,7 +4,8 @@
 - **Date** : 2026-12-07
 - **Porte visée** : phase 3, avec réutilisation des composants de cargaison et de crédits
 - **Suppose** : `specs/noyau/cargaison.md`, `specs/noyau/credits-et-achats.md`, `specs/noyau/vol-et-carburant.md`
-- **Complète** : `docs/decisions/2026-12-02-dechargement-caissons-cargo.md`
+- **Complète** : `docs/decisions/2026-12-02-dechargement-caissons-cargo.md` et
+  `docs/decisions/2026-12-08-contrats-autonomes-et-transports.md`
 - **Source des règles** : aucune ; DÉCISION DE CONCEPTION
 
 ## 1. Objet
@@ -55,6 +56,16 @@ Chaque contrat déclaré porte :
 | paiement | montant entier en millièmes de crédit |
 | échéance | instant du monde, si le contrat en déclare une |
 | statut | disponible, accepté, livré, échoué, saisi |
+
+Un contrat publié déclare aussi, lorsqu'il est soumis au cycle autonome :
+
+- son instant de publication ;
+- sa limite d'acceptation ;
+- son instant d'expiration ;
+- les paramètres de sélection de son prestataire PNJ.
+
+Un contrat T0 sans ces champs est un engagement déjà existant et n'attend pas
+une attribution autonome.
 
 Un contrat est une donnée de contenu et ne crée pas de crédit à sa déclaration.
 
@@ -160,6 +171,9 @@ Nature `world`, version 1, sans texte affichable :
 | Type | Effet |
 | --- | --- |
 | `delivery.contract.declared` | rend un contrat disponible dans une station |
+| `delivery.contract.scheduled` | associe les échéances autonomes de publication, d'attribution et d'expiration |
+| `delivery.contract.acceptance.due` | rend traitable l'échéance d'attribution PNJ |
+| `delivery.contract.expired` | clôt un contrat disponible non attribué |
 | `delivery.contract.accepted` | associe un contrat, un personnage, un vaisseau et un caisson |
 | `delivery.documents.presented` | présente le manifeste à la station destinataire |
 | `delivery.inspection.requested` | demande l'inspection physique décidée par la police |
@@ -181,6 +195,9 @@ Les faits de paiement et de transfert de biens réutilisent les faits définis p
 - **DL-I7** Une station avec un plan déclaré n'utilise pas le plan provisoire.
 - **DL-I8** Le rejeu complet et le rejeu depuis instantané donnent les mêmes contrats, affectations, inspections et paiements.
 - **DL-I9** Une saisie ne transfère la propriété qu'après une inspection ayant établi une non-conformité.
+- **DL-I10** Un contrat autonome non attribué expire à son échéance et refuse ensuite toute acceptation.
+- **DL-I11** Un caisson ou un vaisseau attribué à un contrat ne peut pas être attribué à un second contrat.
+- **DL-I12** Une cargaison absente du vaisseau au moment de la livraison ne peut pas produire `delivery.contract.completed`.
 
 ## 9. Critères d'acceptation proposés
 
@@ -199,6 +216,10 @@ Les faits de paiement et de transfert de biens réutilisent les faits définis p
 | DL-T11 | Une livraison conforme crédite le compte personnel du montant exact du contrat et transfère le contenu au destinataire. |
 | DL-T12 | Une livraison refusée ou un contrat échoué ne crédite aucun compte. |
 | DL-T13 | Le rejeu complet et le rejeu depuis instantané produisent le même état et le même fait suivant. |
+| DL-T14 | Un contrat autonome non attribué expire à son échéance et refuse ensuite toute acceptation. |
+| DL-T15 | Deux contrats concurrents ne peuvent pas réserver le même caisson ou le même vaisseau. |
+| DL-T16 | Le tirage d'attribution PNJ est identique au rejeu et ne dépend pas d'une observation. |
+| DL-T17 | Un transport attribué conserve son vaisseau, son caisson, son origine, sa destination et ses échéances de vol. |
 
 ## 10. Simplifications provisoires
 

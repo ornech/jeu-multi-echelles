@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.expired.v1.schema.json",
+  "title": "delivery.contract.expired",
+  "description": "An unpublished delivery contract expires without attribution.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract"],
+  "properties": {
+    "contract": {"type": "integer"}
+  }
+}

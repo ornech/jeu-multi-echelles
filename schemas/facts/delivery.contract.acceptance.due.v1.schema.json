@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.acceptance.due.v1.schema.json",
+  "title": "delivery.contract.acceptance.due",
+  "description": "The autonomous acceptance deadline of a delivery contract is reached.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract"],
+  "properties": {
+    "contract": {"type": "integer"}
+  }
+}
