@@ -37,3 +37,58 @@ fn starting_attitudes_reach_the_kernel_relation_state() {
 
     assert_eq!(kernel.relations().attitude(source, target), Some(expected));
 }
+
+#[test]
+// SI-T01, SI-T02, SI-T03, SI-T06, SI-T07
+fn a_local_delivery_contract_becomes_an_actionable_situation() {
+    let repository = repository();
+    let starting = starting_world::Sources::read(
+        &repository.join("data/monde-depart"),
+        &repository.join("data/catalogue"),
+    )
+    .expect("starting-world data");
+    let mut rows = starting_world::load(&starting, 42).expect("starting-world rows");
+    let character_id = rows["personnage"][0]["id"].as_u64().expect("character id");
+    let offer_station = rows["personnage"][0]["se_trouver_personnage"]
+        .as_u64()
+        .expect("character place");
+    let destination = rows["lieu"]
+        .iter()
+        .map(|place| place["id"].as_u64().expect("place id"))
+        .find(|place| *place != offer_station)
+        .expect("another place");
+    rows.entry("contrat_de_livraison")
+        .or_default()
+        .push(serde_json::json!({
+            "id": 900000000001u64,
+            "station_offre": offer_station,
+            "station_destination": destination,
+            "bien": 2,
+            "quantite": 10000,
+            "paiement": 150000,
+            "statut": "CHOIX FICTIF",
+            "source": "aucune"
+        }));
+    let sources = world::read_sources(&world::Layout::under(&repository))
+        .expect("world sources")
+        .with_world_rows(rows.clone());
+    let (kernel, _) = world::load_zero_state("r1", &sources).expect("zero state");
+    let contract_id = EntityId(900000000001);
+    let before = kernel.fact_log().len();
+    let projection = kernel
+        .macroscopic_projection(EntityId(character_id))
+        .expect("local projection");
+    let situation = projection
+        .situations
+        .iter()
+        .find(|situation| situation.situation == contract_id)
+        .expect("the local contract situation");
+
+    assert_eq!(situation.place, EntityId(offer_station));
+    assert_eq!(situation.parties.len(), 2);
+    assert_eq!(situation.actions.len(), 1);
+    assert_eq!(situation.constraints.len(), 1);
+    assert_eq!(situation.consequences.len(), 2);
+
+    assert_eq!(kernel.fact_log().len(), before);
+}

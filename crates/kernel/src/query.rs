@@ -4,6 +4,7 @@
 use alloc::borrow::ToOwned;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
+use alloc::vec;
 use alloc::vec::Vec;
 
 use serde::Serialize;
@@ -102,6 +103,40 @@ pub struct MacroscopicProjection {
     pub residents: i64,
     pub authority: Option<String>,
     pub delivery: Vec<MacroscopicDelivery>,
+    pub situations: Vec<ActionableSituation>,
+}
+
+/// A deterministic, local opportunity derived from a real available contract.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ActionableSituation {
+    pub situation: EntityId,
+    pub place: EntityId,
+    pub parties: Vec<EntityId>,
+    pub objective: SituationObjective,
+    pub actions: Vec<SituationAction>,
+    pub constraints: Vec<SituationConstraint>,
+    pub consequences: Vec<SituationConsequence>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum SituationObjective {
+    DeliverCargo,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum SituationAction {
+    AcceptDeliveryContract,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum SituationConstraint {
+    VesselAndContainerRequired,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum SituationConsequence {
+    ContractAccepted,
+    DeliveryFlowPossible,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -198,9 +233,26 @@ pub(crate) fn macroscopic_projection(
         .map(|cohort| cohort.headcount.saturating_add(cohort.children))
         .sum();
     let authority = population_state.authority(place).map(ToString::to_string);
-    let delivery = delivery
-        .local_contracts(place)
-        .map(MacroscopicDelivery::from)
+    let local_contracts = delivery.local_contracts(place).collect::<Vec<_>>();
+    let delivery = local_contracts
+        .iter()
+        .map(|contract| MacroscopicDelivery::from(*contract))
+        .collect();
+    let situations = local_contracts
+        .iter()
+        .filter(|contract| contract.status == ContractStatus::Available)
+        .map(|contract| ActionableSituation {
+            situation: contract.contract,
+            place: contract.offer_station,
+            parties: vec![contract.offer_station, contract.destination],
+            objective: SituationObjective::DeliverCargo,
+            actions: vec![SituationAction::AcceptDeliveryContract],
+            constraints: vec![SituationConstraint::VesselAndContainerRequired],
+            consequences: vec![
+                SituationConsequence::ContractAccepted,
+                SituationConsequence::DeliveryFlowPossible,
+            ],
+        })
         .collect();
 
     Ok(MacroscopicProjection {
@@ -211,6 +263,7 @@ pub(crate) fn macroscopic_projection(
         residents,
         authority,
         delivery,
+        situations,
     })
 }
 

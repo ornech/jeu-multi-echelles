@@ -98,10 +98,12 @@ pub use presence::{MoveRefusal, RoomOf};
 pub use propulsion::{EngineState, Propulsion, PropulsionError, SETPOINT_MAX};
 pub use protocol::ParamSource;
 pub use query::{
-    AuthorView, ClaimView, ContentView, CrewMemberView, EntryView, LogbookView, MacroscopicCohort,
-    MacroscopicDelivery, MacroscopicMarketLine, MacroscopicProjection, NamedEntity, ParamView,
-    PositionView, QueryRefusal, VesselCargoView, VesselCategoryView, VesselMarketLineView,
-    VesselModuleView, VesselPlanView, VesselPropertyView, VesselSystemView, VesselView,
+    ActionableSituation, AuthorView, ClaimView, ContentView, CrewMemberView, EntryView,
+    LogbookView, MacroscopicCohort, MacroscopicDelivery, MacroscopicMarketLine,
+    MacroscopicProjection, NamedEntity, ParamView, PositionView, QueryRefusal, SituationAction,
+    SituationConsequence, SituationConstraint, SituationObjective, VesselCargoView,
+    VesselCategoryView, VesselMarketLineView, VesselModuleView, VesselPlanView, VesselPropertyView,
+    VesselSystemView, VesselView,
 };
 pub use radar::{Blip, RadarImage};
 pub use regimes::{
