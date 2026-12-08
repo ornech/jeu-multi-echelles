@@ -261,6 +261,15 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | sas | `Airlock` |
 | réabsorption (dans une cohorte) | `Reabsorption` |
 
+## Économie
+
+| Français | Anglais |
+| --- | --- |
+| entreprise agricole | `AgriculturalEnterprise` |
+| réserve minimale | `MinimumReserve` |
+| cycle de production | `ProductionCycle` |
+| rémunération fixe d'un contrat de transport | `FixedTransportPayment` |
+
 ## Génération des lieux et client
 
 | Français | Anglais |
