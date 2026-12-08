@@ -1,0 +1,240 @@
+{
+  "statut": "CHOIX FICTIF",
+  "source": "cartographie-economique-t0.json",
+  "provisoire": true,
+  "remplace_par": "calibrage industriel et économique sourcé",
+  "unite_marchandise": "unit.kilogram",
+  "unite_prix": "millieme_de_credit_par_kilogramme",
+  "capacite_par_niveau_et_par_periode": {
+    "0": 0,
+    "1": 1000,
+    "2": 5000,
+    "3": 20000,
+    "4": 100000
+  },
+  "demandes_par_habitant_et_par_periode": {
+    "W": 2,
+    "IC": 0,
+    "O": 2,
+    "N": 1,
+    "F": 2,
+    "FP": 2,
+    "M": 1,
+    "AL": 1,
+    "CU": 1,
+    "SI": 1,
+    "CA": 1,
+    "S": 1,
+    "H2": 1,
+    "NH": 1,
+    "PP": 1,
+    "TX": 1,
+    "SU": 1,
+    "PI": 1,
+    "EL": 1,
+    "MD": 1,
+    "ST": 1,
+    "CC": 1
+  },
+  "prix_de_reference_par_code": {
+    "W": 15000,
+    "IC": 15000,
+    "O": 15000,
+    "N": 15000,
+    "F": 15000,
+    "FP": 15000,
+    "M": 15000,
+    "AL": 15000,
+    "CU": 15000,
+    "SI": 15000,
+    "CA": 15000,
+    "S": 15000,
+    "H2": 15000,
+    "NH": 15000,
+    "PP": 15000,
+    "TX": 15000,
+    "SU": 15000,
+    "PI": 15000,
+    "EL": 15000,
+    "MD": 15000,
+    "ST": 15000,
+    "CC": 15000
+  },
+  "couverture": 4,
+  "duree_de_periode": 604800000,
+  "premiere_echeance": 3600000,
+  "sensibilite_de_la_consommation": 500,
+  "sensibilite_du_prix": 100,
+  "activite_productrice_par_marchandise": {
+    "W": "EX",
+    "IC": "EX",
+    "O": "EN",
+    "N": "EX",
+    "F": "AG",
+    "FP": "AL",
+    "M": "ME",
+    "AL": "RF",
+    "CU": "ME",
+    "SI": "RF",
+    "CA": "EX",
+    "S": "RF",
+    "H2": "CH",
+    "NH": "CH",
+    "PP": "CH",
+    "TX": "AG",
+    "SU": "AL",
+    "PI": "FM",
+    "EL": "EL",
+    "MD": "PH",
+    "ST": "CS",
+    "CC": "LG"
+  },
+  "recettes_provisoires": {
+    "RF": {
+      "intrants": [
+        "M"
+      ],
+      "produits": [
+        "AL",
+        "SI",
+        "S"
+      ]
+    },
+    "ME": {
+      "intrants": [
+        "M"
+      ],
+      "produits": [
+        "ST"
+      ]
+    },
+    "AG": {
+      "intrants": [
+        "W",
+        "N"
+      ],
+      "produits": [
+        "F",
+        "TX"
+      ]
+    },
+    "AL": {
+      "intrants": [
+        "F"
+      ],
+      "produits": [
+        "FP",
+        "SU"
+      ]
+    },
+    "CH": {
+      "intrants": [
+        "CA",
+        "H2"
+      ],
+      "produits": [
+        "NH",
+        "PP"
+      ]
+    },
+    "EN": {
+      "intrants": [
+        "IC"
+      ],
+      "produits": [
+        "O"
+      ]
+    },
+    "FM": {
+      "intrants": [
+        "M",
+        "AL"
+      ],
+      "produits": [
+        "PI"
+      ]
+    },
+    "PH": {
+      "intrants": [
+        "N",
+        "NH"
+      ],
+      "produits": [
+        "MD"
+      ]
+    },
+    "EL": {
+      "intrants": [
+        "SI",
+        "CU"
+      ],
+      "produits": [
+        "EL"
+      ]
+    },
+    "CS": {
+      "intrants": [
+        "M",
+        "PI"
+      ],
+      "produits": [
+        "ST"
+      ]
+    },
+    "RE": {
+      "intrants": [
+        "CC"
+      ],
+      "produits": [
+        "M",
+        "AL"
+      ]
+    },
+    "LG": {
+      "intrants": [],
+      "produits": [
+        "CC"
+      ]
+    },
+    "EX": {
+      "intrants": [],
+      "produits": [
+        "W",
+        "IC",
+        "M",
+        "CA",
+        "N"
+      ]
+    },
+    "MA": {
+      "intrants": [
+        "PI"
+      ],
+      "produits": []
+    }
+  },
+  "identifiant_catalogue_par_code": {
+    "W": "water",
+    "IC": "ice",
+    "O": "oxygen",
+    "N": "nitrogen",
+    "F": "fresh_food",
+    "FP": "preserved_food",
+    "M": "metal",
+    "AL": "aluminum",
+    "CU": "copper",
+    "SI": "silicon",
+    "CA": "carbon",
+    "S": "sulfur_phosphorus",
+    "H2": "hydrogen",
+    "NH": "ammonia",
+    "PP": "propellant",
+    "TX": "textile",
+    "SU": "sugar",
+    "PI": "mechanical_parts",
+    "EL": "electronics",
+    "MD": "medicine",
+    "ST": "structures",
+    "CC": "cargo_containers"
+  }
+}

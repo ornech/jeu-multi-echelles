@@ -1,0 +1,2617 @@
+{
+  "statut": "proposition de conception qualitative, transcription sans quantification",
+  "source": {
+    "fichier": "Texte collé(8).txt",
+    "sha256": "44f7406d2cb626d284c1c81ddd9025ce23879fb5dad89de195c65e27b9d48df9"
+  },
+  "echelle_capacites": {
+    "0": "absente",
+    "1": "unité locale",
+    "2": "petite industrie",
+    "3": "industrie régionale",
+    "4": "complexe exportateur"
+  },
+  "activites": {
+    "EX": "extraction",
+    "RF": "raffinage",
+    "ME": "métallurgie",
+    "AG": "agriculture",
+    "AL": "transformation alimentaire",
+    "CH": "chimie",
+    "EN": "énergie",
+    "FM": "fabrication mécanique",
+    "PH": "pharmacie",
+    "EL": "électronique",
+    "CS": "construction spatiale",
+    "MA": "maintenance",
+    "RE": "recyclage",
+    "LG": "stockage et redistribution"
+  },
+  "marchandises": {
+    "W": "eau potable",
+    "IC": "glace",
+    "O": "oxygène",
+    "N": "azote",
+    "F": "produits frais",
+    "FP": "aliments conservés",
+    "M": "métaux",
+    "AL": "aluminium",
+    "CU": "cuivre",
+    "SI": "silicium",
+    "CA": "carbone",
+    "S": "soufre/phosphore",
+    "H2": "hydrogène",
+    "NH": "ammoniaque/engrais",
+    "PP": "propergol",
+    "TX": "textile",
+    "SU": "sucre",
+    "PI": "pièces mécaniques",
+    "EL": "composants électroniques",
+    "MD": "médicaments",
+    "ST": "structures et modules",
+    "CC": "caissons et conteneurs"
+  },
+  "implantations": [
+    {
+      "id": "kourou",
+      "region": "Orbite terrestre",
+      "population": 24000,
+      "raison_existence_ressources_infrastructures": "Capitale orbitale, interface avec la Terre ; énergie solaire, approvisionnements terrestres ; docks, entrepôts, ateliers, habitats, hôpital",
+      "activites_principales_source": "LG, MA, AL, PH",
+      "activites_secondaires_source": "EN, FM, RE, CS",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 2,
+        "AL": 3,
+        "CH": 1,
+        "EN": 2,
+        "FM": 2,
+        "PH": 2,
+        "EL": 1,
+        "CS": 1,
+        "MA": 3,
+        "RE": 2,
+        "LG": 4
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "O",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "PI",
+          "EL",
+          "MD",
+          "ST",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "M",
+          "AL",
+          "CU",
+          "SI",
+          "CA",
+          "H2",
+          "NH"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "MD",
+          "PI",
+          "CC"
+        ]
+      }
+    },
+    {
+      "id": "kourou-54o",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Station de desserte de Kourou ; aucune ressource locale ; docks et stockage",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "RE",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 1,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "kourou-52o",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Station de desserte et de transit",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EN",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "lagrange",
+      "region": "Orbite terrestre",
+      "population": 14000,
+      "raison_existence_ressources_infrastructures": "Seconde capitale orbitale ; hub industriel et scientifique ; énergie solaire, importations terrestres ; docks, laboratoires, ateliers",
+      "activites_principales_source": "EL, PH, CS",
+      "activites_secondaires_source": "FM, CH, MA, LG",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 2,
+        "AL": 2,
+        "CH": 2,
+        "EN": 2,
+        "FM": 2,
+        "PH": 3,
+        "EL": 3,
+        "CS": 2,
+        "MA": 3,
+        "RE": 2,
+        "LG": 4
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP",
+          "MD",
+          "EL",
+          "PI",
+          "ST",
+          "CC"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "M",
+          "AL",
+          "CU",
+          "SI",
+          "CA",
+          "H2",
+          "MD",
+          "PI",
+          "ST"
+        ],
+        "importations_structurelles": [
+          "M",
+          "AL",
+          "CU",
+          "CA",
+          "H2",
+          "NH"
+        ],
+        "exportations_possibles": [
+          "MD",
+          "EL",
+          "PI",
+          "ST",
+          "CC",
+          "FP"
+        ]
+      }
+    },
+    {
+      "id": "lagrange-9e",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Station de desserte et de relais",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "RE",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 1,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "lagrange-11e",
+      "region": "Orbite terrestre",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Station de desserte et de relais",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EN",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "tycho",
+      "region": "Lune",
+      "population": 29400,
+      "raison_existence_ressources_infrastructures": "Capitale lunaire méridionale ; régolithe, glace accessible mais limitée ; docks, mines, serres, fonderie, ateliers",
+      "activites_principales_source": "RF, ME, CS",
+      "activites_secondaires_source": "AG, EN, MA, LG",
+      "capacites": {
+        "EX": 2,
+        "RF": 3,
+        "ME": 2,
+        "AG": 1,
+        "AL": 1,
+        "CH": 1,
+        "EN": 3,
+        "FM": 2,
+        "PH": 0,
+        "EL": 1,
+        "CS": 3,
+        "MA": 3,
+        "RE": 2,
+        "LG": 3
+      },
+      "marchandises": {
+        "production_locale": [
+          "M",
+          "AL",
+          "O",
+          "ST",
+          "PI"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "M",
+          "CU",
+          "SI",
+          "CA",
+          "NH",
+          "PI",
+          "EL",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "N",
+          "CA",
+          "NH",
+          "MD",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "M",
+          "AL",
+          "O",
+          "ST",
+          "PI"
+        ]
+      }
+    },
+    {
+      "id": "clavius",
+      "region": "Lune",
+      "population": 9800,
+      "raison_existence_ressources_infrastructures": "Colonie minière et de construction ; régolithe, métaux, accès moyen à l’eau",
+      "activites_principales_source": "EX, RF",
+      "activites_secondaires_source": "ME, CS, MA",
+      "capacites": {
+        "EX": 2,
+        "RF": 2,
+        "ME": 1,
+        "AG": 0,
+        "AL": 0,
+        "CH": 1,
+        "EN": 2,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 1,
+        "MA": 2,
+        "RE": 1,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "M",
+          "AL"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "N",
+          "CA",
+          "MD",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "M",
+          "AL"
+        ]
+      }
+    },
+    {
+      "id": "pitatus",
+      "region": "Lune",
+      "population": 9800,
+      "raison_existence_ressources_infrastructures": "Colonie de production agricole sous serre",
+      "activites_principales_source": "AG, AL",
+      "activites_secondaires_source": "RE, MA",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 3,
+        "AL": 2,
+        "CH": 1,
+        "EN": 2,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP",
+          "SU"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "M",
+          "AL",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "M",
+          "AL",
+          "CA",
+          "N",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP",
+          "SU"
+        ]
+      }
+    },
+    {
+      "id": "station-lunaire-1",
+      "region": "Lune",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais orbital lunaire",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EN",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 2,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "station-lunaire-2",
+      "region": "Lune",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais orbital lunaire",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "RE",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 1,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "serenitatis",
+      "region": "Lune",
+      "population": 20550,
+      "raison_existence_ressources_infrastructures": "Capitale lunaire orientale ; régolithe et accès solaire ; docks, serres, ateliers, centre médical",
+      "activites_principales_source": "AG, AL, RE",
+      "activites_secondaires_source": "CH, MA, LG",
+      "capacites": {
+        "EX": 1,
+        "RF": 1,
+        "ME": 1,
+        "AG": 3,
+        "AL": 3,
+        "CH": 2,
+        "EN": 2,
+        "FM": 1,
+        "PH": 1,
+        "EL": 1,
+        "CS": 1,
+        "MA": 2,
+        "RE": 3,
+        "LG": 3
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP",
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "M",
+          "AL",
+          "CU",
+          "SI",
+          "CA",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "M",
+          "AL",
+          "CU",
+          "SI",
+          "CA",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP",
+          "O"
+        ]
+      }
+    },
+    {
+      "id": "posidonius",
+      "region": "Lune",
+      "population": 6850,
+      "raison_existence_ressources_infrastructures": "Colonie agricole complémentaire",
+      "activites_principales_source": "AG, AL",
+      "activites_secondaires_source": "RE",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 2,
+        "AL": 2,
+        "CH": 1,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "M",
+          "AL",
+          "CA",
+          "N",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP"
+        ]
+      }
+    },
+    {
+      "id": "plinius",
+      "region": "Lune",
+      "population": 6850,
+      "raison_existence_ressources_infrastructures": "Colonie de traitement des matériaux lunaires",
+      "activites_principales_source": "EX, RF",
+      "activites_secondaires_source": "ME, MA",
+      "capacites": {
+        "EX": 2,
+        "RF": 2,
+        "ME": 1,
+        "AG": 0,
+        "AL": 0,
+        "CH": 1,
+        "EN": 2,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 1,
+        "MA": 2,
+        "RE": 1,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "M",
+          "AL",
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "N",
+          "CA",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "M",
+          "AL",
+          "O"
+        ]
+      }
+    },
+    {
+      "id": "station-lunaire-3",
+      "region": "Lune",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais de Serenitatis",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EN",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "station-lunaire-4",
+      "region": "Lune",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Petit relais de redistribution",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "shackleton",
+      "region": "Lune",
+      "population": 11700,
+      "raison_existence_ressources_infrastructures": "Colonie polaire ; accès privilégié aux volatils et à l’énergie solaire ; extraction, réservoirs, docks",
+      "activites_principales_source": "EX, CH, EN",
+      "activites_secondaires_source": "RF, LG, MA",
+      "capacites": {
+        "EX": 3,
+        "RF": 1,
+        "ME": 1,
+        "AG": 0,
+        "AL": 0,
+        "CH": 3,
+        "EN": 3,
+        "FM": 1,
+        "PH": 0,
+        "EL": 1,
+        "CS": 1,
+        "MA": 2,
+        "RE": 2,
+        "LG": 3
+      },
+      "marchandises": {
+        "production_locale": [
+          "IC",
+          "W",
+          "O",
+          "H2",
+          "NH",
+          "PP"
+        ],
+        "consommation_locale": [
+          "F",
+          "FP",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "M",
+          "CA",
+          "PI",
+          "MD",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "IC",
+          "W",
+          "O",
+          "H2",
+          "NH",
+          "PP"
+        ]
+      }
+    },
+    {
+      "id": "shoemaker",
+      "region": "Lune",
+      "population": 3900,
+      "raison_existence_ressources_infrastructures": "Avant-poste d’extraction polaire",
+      "activites_principales_source": "EX",
+      "activites_secondaires_source": "RF, EN",
+      "capacites": {
+        "EX": 2,
+        "RF": 1,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "IC",
+          "W",
+          "O"
+        ],
+        "consommation_locale": [
+          "F",
+          "FP",
+          "N",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "IC",
+          "W"
+        ]
+      }
+    },
+    {
+      "id": "malapert",
+      "region": "Lune",
+      "population": 3900,
+      "raison_existence_ressources_infrastructures": "Avant-poste énergétique et de relais polaire",
+      "activites_principales_source": "EN, LG",
+      "activites_secondaires_source": "EX, MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 2,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 1,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O",
+          "PP"
+        ],
+        "consommation_locale": [
+          "W",
+          "F",
+          "FP",
+          "N",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "O",
+          "PP"
+        ]
+      }
+    },
+    {
+      "id": "station-lunaire-5",
+      "region": "Lune",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais polaire",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EN",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 2,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "tharsis",
+      "region": "Mars",
+      "population": 31950,
+      "raison_existence_ressources_infrastructures": "Capitale agricole et industrielle ; glace, atmosphère, régolithe ; serres, usines, hôpital, docks",
+      "activites_principales_source": "AG, AL, CH, PH",
+      "activites_secondaires_source": "FM, CS, MA, LG",
+      "capacites": {
+        "EX": 2,
+        "RF": 1,
+        "ME": 1,
+        "AG": 4,
+        "AL": 3,
+        "CH": 3,
+        "EN": 2,
+        "FM": 2,
+        "PH": 2,
+        "EL": 1,
+        "CS": 2,
+        "MA": 3,
+        "RE": 3,
+        "LG": 3
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "NH",
+          "MD",
+          "PI"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "M",
+          "AL",
+          "CU",
+          "SI",
+          "CA",
+          "H2",
+          "PI",
+          "EL",
+          "MD",
+          "ST"
+        ],
+        "importations_structurelles": [
+          "M",
+          "CU",
+          "SI",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP",
+          "TX",
+          "SU",
+          "NH",
+          "MD",
+          "PI"
+        ]
+      }
+    },
+    {
+      "id": "arsia",
+      "region": "Mars",
+      "population": 10650,
+      "raison_existence_ressources_infrastructures": "Colonie agricole et biologique",
+      "activites_principales_source": "AG, AL",
+      "activites_secondaires_source": "PH, RE",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 3,
+        "AL": 3,
+        "CH": 1,
+        "EN": 1,
+        "FM": 1,
+        "PH": 1,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP",
+          "TX",
+          "SU"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "M",
+          "AL",
+          "CU",
+          "SI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP",
+          "TX",
+          "SU"
+        ]
+      }
+    },
+    {
+      "id": "noctis",
+      "region": "Mars",
+      "population": 10650,
+      "raison_existence_ressources_infrastructures": "Colonie minière et chimique",
+      "activites_principales_source": "EX, RF, CH",
+      "activites_secondaires_source": "ME, EN",
+      "capacites": {
+        "EX": 3,
+        "RF": 2,
+        "ME": 1,
+        "AG": 1,
+        "AL": 0,
+        "CH": 2,
+        "EN": 2,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 1,
+        "MA": 2,
+        "RE": 1,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "M",
+          "AL",
+          "NH"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "MD",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "M",
+          "AL",
+          "NH"
+        ]
+      }
+    },
+    {
+      "id": "areo-120o",
+      "region": "Mars",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais orbital de Tharsis",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EN",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "areo-110o",
+      "region": "Mars",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais orbital et transfert de cargaisons",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "RE",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 1,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "areo-100o",
+      "region": "Mars",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Petit relais régional",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "phobos-l1",
+      "region": "Mars",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais martien et avant-poste minier",
+      "activites_principales_source": "LG, EX",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "M"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "M"
+        ]
+      }
+    },
+    {
+      "id": "phobos-l2",
+      "region": "Mars",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais de réserve et de maintenance",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EX",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "M"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "M"
+        ]
+      }
+    },
+    {
+      "id": "hellas",
+      "region": "Mars",
+      "population": 20100,
+      "raison_existence_ressources_infrastructures": "Capitale industrielle et logistique orientale ; glace, régolithe, métaux ; docks, ateliers, usines",
+      "activites_principales_source": "FM, CS, MA",
+      "activites_secondaires_source": "RF, ME, CH, LG",
+      "capacites": {
+        "EX": 2,
+        "RF": 2,
+        "ME": 2,
+        "AG": 1,
+        "AL": 1,
+        "CH": 2,
+        "EN": 2,
+        "FM": 3,
+        "PH": 1,
+        "EL": 1,
+        "CS": 3,
+        "MA": 4,
+        "RE": 2,
+        "LG": 3
+      },
+      "marchandises": {
+        "production_locale": [
+          "PI",
+          "ST",
+          "M",
+          "AL"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "CU",
+          "SI",
+          "CA",
+          "H2",
+          "EL",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "CU",
+          "SI",
+          "CA",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "PI",
+          "ST",
+          "M",
+          "AL"
+        ]
+      }
+    },
+    {
+      "id": "hadriacus",
+      "region": "Mars",
+      "population": 6700,
+      "raison_existence_ressources_infrastructures": "Colonie agricole complémentaire",
+      "activites_principales_source": "AG, AL",
+      "activites_secondaires_source": "RE",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 3,
+        "AL": 2,
+        "CH": 1,
+        "EN": 1,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "M",
+          "AL",
+          "CA",
+          "N",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP"
+        ]
+      }
+    },
+    {
+      "id": "peneus",
+      "region": "Mars",
+      "population": 6700,
+      "raison_existence_ressources_infrastructures": "Colonie d’extraction et de raffinage",
+      "activites_principales_source": "EX, RF",
+      "activites_secondaires_source": "ME, CH",
+      "capacites": {
+        "EX": 3,
+        "RF": 2,
+        "ME": 1,
+        "AG": 0,
+        "AL": 0,
+        "CH": 1,
+        "EN": 2,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 1,
+        "MA": 2,
+        "RE": 1,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "M",
+          "AL"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "MD",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "M",
+          "AL"
+        ]
+      }
+    },
+    {
+      "id": "areo-60e",
+      "region": "Mars",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais orbital de Hellas",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EN",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "areo-70e",
+      "region": "Mars",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais orbital de Hellas",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "RE",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 1,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "O"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "deimos-l1",
+      "region": "Mars",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais d’accès à Déimos et plateforme minière potentielle",
+      "activites_principales_source": "LG, EX",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "M"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "M"
+        ]
+      }
+    },
+    {
+      "id": "deimos-l2",
+      "region": "Mars",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais de réserve et de maintenance",
+      "activites_principales_source": "LG, MA",
+      "activites_secondaires_source": "EX",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "M"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "M"
+        ]
+      }
+    },
+    {
+      "id": "ceres",
+      "region": "Ceinture",
+      "population": 7200,
+      "raison_existence_ressources_infrastructures": "Colonie de traitement des volatils ; eau, glace, carbone, sels ; réservoirs, chimie, docks",
+      "activites_principales_source": "EX, CH, LG",
+      "activites_secondaires_source": "RF, EN, RE",
+      "capacites": {
+        "EX": 3,
+        "RF": 1,
+        "ME": 0,
+        "AG": 1,
+        "AL": 1,
+        "CH": 3,
+        "EN": 2,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 1,
+        "MA": 2,
+        "RE": 2,
+        "LG": 3
+      },
+      "marchandises": {
+        "production_locale": [
+          "IC",
+          "W",
+          "NH",
+          "H2",
+          "PP",
+          "CA"
+        ],
+        "consommation_locale": [
+          "F",
+          "FP",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD",
+          "EL"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "M",
+          "PI",
+          "MD",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "IC",
+          "W",
+          "NH",
+          "H2",
+          "PP",
+          "CA"
+        ]
+      }
+    },
+    {
+      "id": "occator",
+      "region": "Ceinture",
+      "population": 2400,
+      "raison_existence_ressources_infrastructures": "Site d’extraction de sels et de volatils",
+      "activites_principales_source": "EX",
+      "activites_secondaires_source": "CH, LG",
+      "capacites": {
+        "EX": 2,
+        "RF": 1,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 1,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "IC",
+          "W",
+          "NH"
+        ],
+        "consommation_locale": [
+          "F",
+          "FP",
+          "O",
+          "N",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "IC",
+          "W",
+          "NH"
+        ]
+      }
+    },
+    {
+      "id": "ahuna",
+      "region": "Ceinture",
+      "population": 2400,
+      "raison_existence_ressources_infrastructures": "Colonie de maintenance et de traitement secondaire",
+      "activites_principales_source": "MA, LG",
+      "activites_secondaires_source": "EX, CH",
+      "capacites": {
+        "EX": 1,
+        "RF": 1,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 1,
+        "EN": 1,
+        "FM": 1,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 2,
+        "RE": 1,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "PI",
+          "NH"
+        ],
+        "consommation_locale": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "MD",
+          "EL"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "M",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "PI",
+          "NH"
+        ]
+      }
+    },
+    {
+      "id": "ceres-l1",
+      "region": "Ceinture",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais de distribution des produits de Cérès",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "MA, RE",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 1,
+        "LG": 3
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "ceres-l2",
+      "region": "Ceinture",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais secondaire",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "habitat-ceres",
+      "region": "Ceinture",
+      "population": 6250,
+      "raison_existence_ressources_infrastructures": "Habitat associé aux opérations de Cérès ; forte demande de biens vitaux",
+      "activites_principales_source": "RE, MA",
+      "activites_secondaires_source": "AG, AL",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 1,
+        "AL": 1,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "F",
+          "FP"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "N",
+          "F",
+          "FP",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "M",
+          "PI",
+          "MD",
+          "EL"
+        ],
+        "exportations_possibles": [
+          "F",
+          "FP"
+        ]
+      }
+    },
+    {
+      "id": "vesta-l1",
+      "region": "Ceinture",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais du complexe métallique de Vesta",
+      "activites_principales_source": "LG, EX",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 2,
+        "RF": 1,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "M"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "M"
+        ]
+      }
+    },
+    {
+      "id": "vesta-l2",
+      "region": "Ceinture",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais secondaire minier",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "EX, MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "M"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "M"
+        ]
+      }
+    },
+    {
+      "id": "habitat-vesta",
+      "region": "Ceinture",
+      "population": 6250,
+      "raison_existence_ressources_infrastructures": "Habitat de travailleurs miniers ; aucune industrie lourde initiale",
+      "activites_principales_source": "RE, MA",
+      "activites_secondaires_source": "LG",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "pallas-l1",
+      "region": "Ceinture",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais de ressources carbonées et volatiles",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "EX, MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "CA",
+          "IC"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "CA",
+          "IC"
+        ]
+      }
+    },
+    {
+      "id": "pallas-l2",
+      "region": "Ceinture",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais secondaire",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "habitat-pallas",
+      "region": "Ceinture",
+      "population": 6250,
+      "raison_existence_ressources_infrastructures": "Habitat d’exploitation carbonée",
+      "activites_principales_source": "EX1, RE2",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "CA"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "CA"
+        ]
+      }
+    },
+    {
+      "id": "hygie-l1",
+      "region": "Ceinture",
+      "population": 500,
+      "raison_existence_ressources_infrastructures": "Relais de ressources carbonées",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "EX, MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 2
+      },
+      "marchandises": {
+        "production_locale": [
+          "CA",
+          "IC"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "CA",
+          "IC"
+        ]
+      }
+    },
+    {
+      "id": "hygie-l2",
+      "region": "Ceinture",
+      "population": 250,
+      "raison_existence_ressources_infrastructures": "Relais secondaire",
+      "activites_principales_source": "LG",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 0,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 0,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "PI",
+          "MD",
+          "CC"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": []
+      }
+    },
+    {
+      "id": "habitat-hygie",
+      "region": "Ceinture",
+      "population": 6250,
+      "raison_existence_ressources_infrastructures": "Habitat d’exploitation et de transit",
+      "activites_principales_source": "EX1, RE2",
+      "activites_secondaires_source": "MA",
+      "capacites": {
+        "EX": 1,
+        "RF": 0,
+        "ME": 0,
+        "AG": 0,
+        "AL": 0,
+        "CH": 0,
+        "EN": 1,
+        "FM": 0,
+        "PH": 0,
+        "EL": 0,
+        "CS": 0,
+        "MA": 1,
+        "RE": 2,
+        "LG": 1
+      },
+      "marchandises": {
+        "production_locale": [
+          "CA"
+        ],
+        "consommation_locale": [
+          "W",
+          "O",
+          "F",
+          "FP",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "importations_structurelles": [
+          "F",
+          "FP",
+          "W",
+          "O",
+          "N",
+          "M",
+          "PI",
+          "MD"
+        ],
+        "exportations_possibles": [
+          "CA"
+        ]
+      }
+    }
+  ],
+  "chaines_commerciales_source": "## 3.1 Terre–Lune\n\n```text\nKourou / Lagrange\n    ├── produits frais\n    ├── aliments conservés\n    ├── médicaments\n    ├── électronique\n    └── pièces\n              ↓\n       capitales lunaires\n```\n\n```text\nTycho / Clavius / Plinius\n    ├── métaux\n    ├── aluminium\n    ├── oxygène\n    └── structures\n              ↓\n        Kourou / Lagrange\n```\n\n## 3.2 Lune interne\n\n```text\nPitatus / Posidonius\n    → produits frais et aliments\n    → Tycho, Serenitatis, stations orbitales\n```\n\n```text\nShackleton / Shoemaker\n    → eau, glace, oxygène, hydrogène, propergol\n    → autres colonies lunaires\n```\n\n```text\nTycho / Clavius / Plinius\n    → métaux, aluminium, matériaux\n    → stations et capitales\n```\n\n## 3.3 Mars\n\n```text\nArsia / Hadriacus\n    → produits frais, textile, sucre\n    → Tharsis, Hellas, stations martiennes\n```\n\n```text\nNoctis / Peneus\n    → métaux, aluminium, ammoniaque\n    → Tharsis, Hellas, colonies agricoles\n```\n\n```text\nTharsis / Hellas\n    → pièces, modules, médicaments, services\n    → colonies et relais\n```\n\n## 3.4 Ceinture\n\n```text\nCérès / Occator\n    → eau, glace, ammoniaque, hydrogène, carbone\n    → habitats et stations de la ceinture\n```\n\n```text\nVesta\n    → métaux et matériaux structuraux\n    → habitats et relais\n```\n\n```text\nPallas / Hygie\n    → carbone et volatils\n    → chimie de Cérès, Mars et stations régionales\n```\n\n## 3.5 Flux de maintenance\n\nLes relais ne produisent presque rien, mais consomment régulièrement :\n\n```text\neau + nourriture + médicaments + pièces + oxygène\n```\n\nIls exportent surtout :\n\n```text\ndisponibilité de quai\nréparation\nstockage\nredistribution\n```\n\nCela crée une économie de service sans transformer chaque relais en usine.",
+  "fournisseurs_debouches_source": "## Marchandises vitales\n\n| Marchandise | Fournisseurs initiaux | Débouchés |\n|---|---|---|\n| Eau | Shackleton, Cérès, Terre orbitale, production locale martienne | toutes les implantations |\n| Produits frais | Kourou, Lagrange, Pitatus, Posidonius, Tharsis, Arsia, Hadriacus, Cérès | toutes les implantations |\n| Aliments conservés | Kourou, Lagrange, Tharsis, Cérès | relais et habitats |\n| Oxygène | Tycho, Serenitatis, Shackleton, Mars, Cérès | vaisseaux, stations, colonies |\n| Médicaments | Kourou, Lagrange, Tharsis, Hellas | toutes les implantations habitées |\n| Pièces | Kourou, Lagrange, Tycho, Tharsis, Hellas, Ahuna | toutes les implantations industrielles et relais |\n\nAucun bien vital retenu ne reste sans fournisseur accessible. La continuité dépend toutefois des routes et des stocks.\n\n## Matières industrielles\n\n| Marchandise | Fournisseurs initiaux | Débouchés |\n|---|---|---|\n| Métaux | Tycho, Clavius, Plinius, Noctis, Peneus, Phobos, Déimos, Vesta | construction, mécanique, électronique |\n| Aluminium | Tycho, Clavius, Plinius, Noctis, Peneus | stations, vaisseaux, structures |\n| Carbone | Cérès, Pallas, Hygie | chimie, agriculture, électronique |\n| Ammoniaque/engrais | Tharsis, Noctis, Cérès, Occator, Ahuna | colonies agricoles |\n| Électronique | Kourou, Lagrange, Hellas, Tharsis à faible niveau | toutes les industries avancées |\n| Structures | Tycho, Lagrange, Hellas | stations, colonies, relais |\n\nLes productions importantes ont toutes au moins un débouché initial identifiable.",
+  "desequilibres_source": "Les flux ne sont pas créés par des pénuries artificielles :\n\n- les relais ont une demande mais presque aucune production ;\n- les habitats de Vesta, Pallas et Hygie importent leur alimentation et leurs biens vitaux ;\n- les colonies agricoles exportent vers les stations industrielles ;\n- les complexes miniers exportent vers les centres de transformation ;\n- les capitales importent des matières premières qu’elles transforment ;\n- Cérès exporte des volatils mais importe des machines ;\n- la Lune produit des matériaux mais dépend des produits biologiques et médicaux ;\n- Mars produit de la nourriture et de la chimie mais dépend de l’électronique avancée.\n\nLes complémentarités entre implantations d’un même corps sont donc explicites :\n\n- Lune : agriculture, matériaux, énergie et volatils ;\n- Mars : agriculture, extraction, industrie et construction ;\n- Cérès : volatils, chimie et redistribution ;\n- Vesta : métaux ;\n- Pallas/Hygie : carbone et ressources chimiques."
+}

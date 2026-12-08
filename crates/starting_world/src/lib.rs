@@ -32,6 +32,10 @@ pub struct Sources {
     pub game: String,
     /// The supply services, their markets and accounts (`ravitaillement.toml`).
     pub supply: String,
+    /// The economic cartography of the starting world.
+    pub economic_map: String,
+    /// Provisional, data-driven economic units and calibration parameters.
+    pub economic_quantification: String,
     /// The description files of the vessel classes, presets and equipment.
     pub catalogue: Catalogue,
 }
@@ -62,6 +66,8 @@ impl Sources {
             names: read(&data.join("noms-pnj.toml"))?,
             game: read(&data.join("partie.toml"))?,
             supply: read(&data.join("ravitaillement.toml"))?,
+            economic_map: read(&data.join("cartographie-economique-t0.json"))?,
+            economic_quantification: read(&data.join("economie-quantification-t0.json"))?,
             catalogue: Catalogue {
                 classes: texts("vaisseaux")?,
                 presets: texts("prereglages")?,
@@ -72,6 +78,7 @@ impl Sources {
                 cargo: read(&catalogue.join("convention_de_cargaison.json"))?,
                 credit: read(&catalogue.join("convention_de_credit.json"))?,
                 bodies: read(&catalogue.join("corps.json"))?,
+                goods: read(&catalogue.join("bien.json"))?,
             },
         })
     }
@@ -211,6 +218,192 @@ fn check_names(src: &Sources) -> Result<(Vec<String>, Vec<String>), LoadError> {
         }
     }
     Ok((strings(&file, "prenoms")?, strings(&file, "noms")?))
+}
+
+/// Adds one quantified market line for every economic good that a mapped
+/// establishment produces or consumes. The existing hand-tuned lines remain
+/// authoritative and are not overwritten.
+fn append_economic_markets(
+    src: &Sources,
+    places: &Places,
+    place_ids: &[usize],
+    supply: &supply::Supply,
+    rows: &mut Rows,
+    new_id: &mut impl FnMut() -> usize,
+) -> Result<(), LoadError> {
+    let map: JsonValue = serde_json::from_str(&src.economic_map).map_err(|_| LoadError {
+        reason: "genesis.economic_map_malformed",
+        detail: "cartographie".into(),
+    })?;
+    let calibration: JsonValue =
+        serde_json::from_str(&src.economic_quantification).map_err(|_| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "quantification".into(),
+        })?;
+    let goods: JsonValue = serde_json::from_str(&src.catalogue.goods).map_err(|_| LoadError {
+        reason: "genesis.economic_goods_malformed",
+        detail: "bien".into(),
+    })?;
+
+    let codes: BTreeMap<&str, i64> = goods
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| Some((row["id"].as_str()?, row["code"].as_i64()?)))
+        .collect();
+    let activity_by_good = calibration["activite_productrice_par_marchandise"]
+        .as_object()
+        .ok_or_else(|| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "activite_productrice_par_marchandise".into(),
+        })?;
+    let capacity_by_level = calibration["capacite_par_niveau_et_par_periode"]
+        .as_object()
+        .ok_or_else(|| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "capacite_par_niveau_et_par_periode".into(),
+        })?;
+    let demand_by_good = calibration["demandes_par_habitant_et_par_periode"]
+        .as_object()
+        .ok_or_else(|| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "demandes_par_habitant_et_par_periode".into(),
+        })?;
+    let price_by_good = calibration["prix_de_reference_par_code"]
+        .as_object()
+        .ok_or_else(|| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "prix_de_reference_par_code".into(),
+        })?;
+    let catalogue_id_by_short = calibration["identifiant_catalogue_par_code"]
+        .as_object()
+        .ok_or_else(|| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "identifiant_catalogue_par_code".into(),
+        })?;
+    let coverage = calibration["couverture"].as_i64().unwrap_or(4);
+    let period = calibration["duree_de_periode"]
+        .as_i64()
+        .unwrap_or(604_800_000);
+    let first_deadline = calibration["premiere_echeance"]
+        .as_i64()
+        .unwrap_or(3_600_000);
+    let demand_sensitivity = calibration["sensibilite_de_la_consommation"]
+        .as_i64()
+        .unwrap_or(500);
+    let price_sensitivity = calibration["sensibilite_du_prix"].as_i64().unwrap_or(100);
+
+    let existing: BTreeSet<(String, String)> = supply
+        .markets
+        .iter()
+        .filter_map(|(place, columns)| {
+            columns
+                .get("porter_sur_bien")
+                .and_then(Value::as_str)
+                .map(|good| (place.clone(), good.to_string()))
+        })
+        .collect();
+    let Some(implantations) = map["implantations"].as_array() else {
+        return Err(LoadError {
+            reason: "genesis.economic_map_malformed",
+            detail: "implantations".into(),
+        });
+    };
+
+    for implantation in implantations {
+        let Some(id) = implantation["id"].as_str() else {
+            continue;
+        };
+        let Some(place_index) = places
+            .establishments
+            .iter()
+            .position(|place| place.id == id)
+        else {
+            return Err(LoadError {
+                reason: "genesis.economic_unknown_place",
+                detail: id.into(),
+            });
+        };
+        let place_name = &places.establishments[place_index].name;
+        let population = implantation["population"]
+            .as_i64()
+            .unwrap_or(places.establishments[place_index].population);
+        let mut goods_here = BTreeSet::new();
+        for field in ["production_locale", "consommation_locale"] {
+            if let Some(list) = implantation["marchandises"][field].as_array() {
+                goods_here.extend(list.iter().filter_map(JsonValue::as_str));
+            }
+        }
+        for short in goods_here {
+            let Some(catalogue_id) = catalogue_id_by_short.get(short).and_then(JsonValue::as_str)
+            else {
+                return Err(LoadError {
+                    reason: "genesis.economic_unknown_good",
+                    detail: short.into(),
+                });
+            };
+            if existing.contains(&(place_name.clone(), catalogue_id.to_string())) {
+                continue;
+            }
+            let Some(&_good_code) = codes.get(catalogue_id) else {
+                return Err(LoadError {
+                    reason: "genesis.economic_unknown_good",
+                    detail: short.into(),
+                });
+            };
+            let demand = demand_by_good
+                .get(short)
+                .and_then(JsonValue::as_i64)
+                .unwrap_or(1)
+                .saturating_mul(population.max(0));
+            let demand = if implantation["marchandises"]["consommation_locale"]
+                .as_array()
+                .is_some_and(|list| list.iter().any(|value| value.as_str() == Some(short)))
+            {
+                demand.max(1)
+            } else {
+                0
+            };
+            let production = if implantation["marchandises"]["production_locale"]
+                .as_array()
+                .is_some_and(|list| list.iter().any(|value| value.as_str() == Some(short)))
+            {
+                let activity = activity_by_good
+                    .get(short)
+                    .and_then(JsonValue::as_str)
+                    .unwrap_or("LG");
+                let level = implantation["capacites"][activity].as_i64().unwrap_or(0);
+                capacity_by_level
+                    .get(&level.to_string())
+                    .and_then(JsonValue::as_i64)
+                    .unwrap_or(0)
+            } else {
+                0
+            };
+            let price = price_by_good
+                .get(short)
+                .and_then(JsonValue::as_i64)
+                .unwrap_or(15_000);
+            rows.entry("ligne_de_marche").or_default().push(json!({
+                "id": new_id(),
+                "stock_initial": demand.saturating_mul(coverage.max(1)),
+                "prix_initial": price,
+                "production_par_periode": production,
+                "duree_de_periode": period,
+                "premiere_echeance": first_deadline,
+                "consommation_de_reference": demand,
+                "prix_de_reference": price,
+                "sensibilite_de_la_consommation": demand_sensitivity,
+                "couverture": coverage,
+                "sensibilite_du_prix": price_sensitivity,
+                "statut": "CHOIX FICTIF",
+                "source": "cartographie-economique-t0.json",
+                "porter_sur_bien": catalogue_id,
+                "tenir_marche": place_ids[place_index],
+            }));
+        }
+    }
+    Ok(())
 }
 
 fn mix(z: u64) -> u64 {
@@ -1568,6 +1761,7 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         row["tenir_marche"] = json!(place_ids[at]);
         rows.entry("ligne_de_marche").or_default().push(row);
     }
+    append_economic_markets(src, &places, &place_ids, &supply, &mut rows, &mut new_id)?;
     let credit_unit = catalogue::credit_unit(&src.catalogue)?;
     for account in &supply.accounts {
         let at = place_of(&account.place)?;

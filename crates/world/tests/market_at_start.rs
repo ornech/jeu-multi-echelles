@@ -129,7 +129,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         ]
     );
     assert_eq!(payloads(&kernel, "ledger.reason.defined").len(), 11);
-    assert_eq!(payloads(&kernel, "market.good.defined").len(), 3);
+    assert_eq!(payloads(&kernel, "market.good.defined").len(), 22);
     let rules: Vec<(String, u64)> = payloads(&kernel, "rule.defined")
         .into_iter()
         .map(|p| match p {
@@ -542,7 +542,7 @@ fn ml_i5_the_code_names_no_rule_and_no_good() {
         .flat_map(|table| &s.catalogue[*table].rows)
         .map(|row| format!("\"{}\"", row["id"].as_str().expect("an identifier")))
         .collect();
-    assert_eq!(ids.len(), 9);
+    assert_eq!(ids.len(), 28);
     let mut read = 0;
     for directory in ["src", "../kernel/src"] {
         let mut pending = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join(directory)];

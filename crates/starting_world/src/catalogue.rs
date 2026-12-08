@@ -27,6 +27,8 @@ pub struct Catalogue {
     /// The bodies (`corps.json`): their rotation, synchronous radius and Lagrange distances
     /// place the establishments (specs/noyau/positions-des-etablissements.md, section 3.3).
     pub bodies: String,
+    /// The goods catalogue (`bien.json`), used to assign stable market codes.
+    pub goods: String,
 }
 
 /// The row of `body` in `corps.json`.
