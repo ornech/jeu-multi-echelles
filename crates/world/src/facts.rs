@@ -729,6 +729,82 @@ fn crews(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     Ok(out)
 }
 
+fn delivery_contracts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    by_id(&src.world, "contrat_de_livraison")
+        .into_iter()
+        .map(|r| {
+            let fields = [
+                ("contract", r.id("id")? as i64),
+                ("offer_station", r.id("station_offre")? as i64),
+                ("destination", r.id("station_destination")? as i64),
+                ("good", r.number("bien")? as i64),
+                ("quantity", r.number("quantite")? as i64),
+                ("payment", r.number("paiement")? as i64),
+            ]
+            .into_iter()
+            .map(|(name, value)| (name.to_string(), value))
+            .collect();
+            Ok(FactPayload::Declared(DeclaredFact {
+                fact: TypeRef {
+                    name: "delivery.contract.declared".into(),
+                    version: 1,
+                },
+                fields,
+            }))
+        })
+        .collect()
+}
+
+fn industrial_processes(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    let processes = by_id(&src.world, "processus_industriel")
+        .into_iter()
+        .map(|row| {
+            Ok(FactPayload::Declared(DeclaredFact {
+                fact: TypeRef {
+                    name: "industry.process.declared".into(),
+                    version: 1,
+                },
+                fields: [
+                    ("process".into(), row.id("id")? as i64),
+                    ("station".into(), row.id("lieu")? as i64),
+                    ("activity".into(), row.number("activite")? as i64),
+                    ("product".into(), row.number("bien")? as i64),
+                    (
+                        "nominal_capacity".into(),
+                        row.number("capacite_nominale")? as i64,
+                    ),
+                    ("period_ms".into(), row.number("duree_de_periode")? as i64),
+                    (
+                        "first_deadline_ms".into(),
+                        row.number("premiere_echeance")? as i64,
+                    ),
+                ]
+                .into_iter()
+                .collect(),
+            }))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let inputs = by_id(&src.world, "intrant_industriel")
+        .into_iter()
+        .map(|row| {
+            Ok(FactPayload::Declared(DeclaredFact {
+                fact: TypeRef {
+                    name: "industry.input.declared".into(),
+                    version: 1,
+                },
+                fields: [
+                    ("process".into(), row.id("processus")? as i64),
+                    ("good".into(), row.number("bien")? as i64),
+                    ("quantity".into(), row.number("quantite_par_cycle")? as i64),
+                ]
+                .into_iter()
+                .collect(),
+            }))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(processes.into_iter().chain(inputs).collect())
+}
+
 /// The definitions and the objects of the zero state of a starting world
 /// (`specs/noyau/genese-du-monde-de-depart.md`, section 2): the facts of the catalogue, to record,
 /// then the objects, each in the form of the fact that would have created it, to import without
@@ -864,7 +940,6 @@ fn relations(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
         .collect()
 }
 
-
 fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     // The reason of the genesis facts is the first one the catalogue marks as
     // admitted at genesis (never chosen by its name).
@@ -898,9 +973,11 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(market::rules(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.
     facts.extend(retention::definitions(src, &reason)?);
-    facts.extend(relations(src)?);
     facts.extend(creations(src, &reason, zero)?);
+    facts.extend(relations(src)?);
+    facts.extend(delivery_contracts(src)?);
     facts.extend(market::lines(src)?);
+    facts.extend(industrial_processes(src)?);
     facts.extend(population::residents(src)?);
     // After the market, which gives the goods and their units, and after every entity, so that
     // an identifier already taken is refused here.

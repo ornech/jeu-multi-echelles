@@ -23,6 +23,7 @@ mod entry;
 mod fact;
 mod fact_log;
 mod flight;
+mod industry;
 mod intent;
 mod journal;
 mod kernel;
@@ -81,6 +82,7 @@ pub use fact::{
 };
 pub use fact_log::{FactLog, FactLogError};
 pub use flight::{Flight, FlightError, FlightProgress, VesselState};
+pub use industry::{IndustrialProcess, Industry, IndustryError};
 pub use intent::{CrewCommand, CrewRefusal, DepartureRefusal, Intent, IntentBody, IntentRejection};
 pub use journal::{ChainBreak, Hash, JournalHeader, verify_chain, verify_chain_from};
 pub use kernel::{GenesisError, Injection, IntentStatus, Kernel, Reactions, SubmitError};

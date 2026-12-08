@@ -8,9 +8,9 @@ use std::path::Path;
 
 use kernel::{
     Cargo, Claim, ClaimParams, ClaimValue, Credit, DeclaredFact, DeliveryContracts, Distress,
-    EntityId, Fact, FactLog, FactPayload, Flight, GenesisError, Intent, IntentBody, Kernel, Market,
-    Population, Relations, Rescue, Snapshot, SubmitError, Supply, TickDuration, TypeRef, WorldTime,
-    replay, replay_from_snapshot,
+    EntityId, Fact, FactLog, FactPayload, Flight, GenesisError, Industry, Intent, IntentBody,
+    Kernel, Market, Population, Relations, Rescue, Snapshot, SubmitError, Supply, TickDuration,
+    TypeRef, WorldTime, replay, replay_from_snapshot,
 };
 use serde_json::{Value, json};
 use world::{Cause, Layout, LoadError, Sources, build_facts, load_sources, read_sources};
@@ -394,11 +394,12 @@ fn only_the_active_rules_enter_the_world() {
     s.catalogue.remove("regle_active");
     let kernel = loaded(&s);
     assert!(payloads(&kernel, "rule.defined").is_empty());
-    // The types of the market, population, cargo, credit, flight, distress, supply and rescue
-    // components enter all the same.
+    // The types of the market, industry, population, cargo, credit, flight, distress, supply and
+    // rescue components enter all the same.
     assert_eq!(
         payloads(&kernel, "fact_type.defined").len(),
         Market::fact_types().len()
+            + Industry::fact_types().len()
             + Population::fact_types().len()
             + Population::demography_fact_types().len()
             + Cargo::fact_types().len()

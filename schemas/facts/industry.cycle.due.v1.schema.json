@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/industry.cycle.due.v1.schema.json",
+  "title": "industry.cycle.due",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["process", "station", "product", "nominal_capacity", "effective_capacity", "limiting_input"],
+  "properties": {
+    "process": {"type": "integer"},
+    "station": {"type": "integer"},
+    "product": {"type": "integer"},
+    "nominal_capacity": {"type": "integer"},
+    "effective_capacity": {"type": "integer", "minimum": 0},
+    "limiting_input": {"type": "integer", "minimum": 0}
+  }
+}

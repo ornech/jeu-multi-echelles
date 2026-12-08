@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "processus_industriel",
+  "description": "Processus industriel agrégé installé dans un lieu.",
+  "type": "object",
+  "properties": {
+    "id": {"type": "integer", "minimum": 0},
+    "lieu": {"type": "integer", "minimum": 0},
+    "activite": {"type": "integer", "minimum": 0},
+    "bien": {"type": "integer", "minimum": 0},
+    "capacite_nominale": {"type": "integer", "minimum": 1},
+    "duree_de_periode": {"type": "integer", "minimum": 1},
+    "premiere_echeance": {"type": "integer", "minimum": 1},
+    "statut": {"type": "string", "minLength": 1},
+    "source": {"type": "string", "minLength": 1}
+  },
+  "required": ["id", "lieu", "activite", "bien", "capacite_nominale", "duree_de_periode", "premiere_echeance", "statut", "source"],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": ["id"],
+  "x-references": {"lieu": "lieu"},
+  "x-unique": []
+}

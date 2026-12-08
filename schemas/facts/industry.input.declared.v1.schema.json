@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/industry.input.declared.v1.schema.json",
+  "title": "industry.input.declared",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["process", "good", "quantity"],
+  "properties": {
+    "process": {"type": "integer", "minimum": 0},
+    "good": {"type": "integer", "minimum": 0},
+    "quantity": {"type": "integer", "minimum": 1}
+  }
+}

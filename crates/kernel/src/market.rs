@@ -178,6 +178,26 @@ fn line_key(fact: &DeclaredFact) -> Result<(i64, i64), MarketError> {
 }
 
 impl Market {
+    #[cfg(test)]
+    pub(crate) fn test_line(stock: i64, price: i64, reference_demand: i64) -> MarketLine {
+        MarketLine {
+            stock,
+            price,
+            production: 0,
+            reference_demand,
+            reference_price: price,
+            demand_sensitivity: 0,
+            coverage: 0,
+            price_sensitivity: 0,
+            last_produced: 0,
+            last_consumed: 0,
+            period_ms: TICK_MS,
+            next_deadline_ms: None,
+            declaration: String::new(),
+            awaiting: Awaiting::Nothing,
+        }
+    }
+
     /// The fact types of the component, which a world with a market must define.
     pub fn fact_types() -> [TypeRef; 6] {
         [
@@ -241,7 +261,10 @@ impl Market {
 
     /// Whether only the component records facts of this type.
     pub(crate) fn is_component_type(fact: &TypeRef) -> bool {
-        fact.name == PERIOD_DUE || fact.name == FLOWS_APPLIED
+        fact.name == PERIOD_DUE
+            || fact.name == FLOWS_APPLIED
+            || fact.name == INPUT_CONSUMED
+            || fact.name == PRODUCTION_APPLIED
     }
 
     /// Whether the market accepts a fact not yet recorded, written at `tick` with `cause`.
@@ -278,6 +301,24 @@ impl Market {
                 self.awaiting_price(cause)
                     .ok_or(MarketError::UnexpectedPrice)?;
                 not_negative(fact, &["price"])
+            }
+            INPUT_CONSUMED => {
+                let station = field(fact, "station")?;
+                let good = field(fact, "good")?;
+                let quantity = field(fact, "quantity")?;
+                let line = self.line(station, good).ok_or(MarketError::UnknownLine)?;
+                if quantity < 0 || quantity > line.stock {
+                    return Err(MarketError::NegativeQuantity);
+                }
+                Ok(())
+            }
+            PRODUCTION_APPLIED => {
+                let station = field(fact, "station")?;
+                let product = field(fact, "product")?;
+                if field(fact, "effective_capacity")? < 0 || self.line(station, product).is_none() {
+                    return Err(MarketError::UnknownLine);
+                }
+                Ok(())
             }
             _ => Ok(()),
         }
@@ -424,6 +465,25 @@ impl Market {
                 self.change(key, |line| {
                     line.price = price;
                     line.awaiting = Awaiting::Nothing;
+                    Ok(())
+                })?;
+            }
+            INPUT_CONSUMED => {
+                let key = (field(fact, "station")?, field(fact, "good")?);
+                let quantity = field(fact, "quantity")?;
+                self.change(key, |line| {
+                    line.stock = line
+                        .stock
+                        .checked_sub(quantity)
+                        .ok_or(MarketError::Overflow)?;
+                    Ok(())
+                })?;
+            }
+            PRODUCTION_APPLIED => {
+                let key = (field(fact, "station")?, field(fact, "product")?);
+                let effective = field(fact, "effective_capacity")?;
+                self.change(key, |line| {
+                    line.production = effective;
                     Ok(())
                 })?;
             }

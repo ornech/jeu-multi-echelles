@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/industry.input.consumed.v1.schema.json",
+  "title": "industry.input.consumed",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["process", "station", "good", "quantity"],
+  "properties": {
+    "process": {"type": "integer"},
+    "station": {"type": "integer"},
+    "good": {"type": "integer"},
+    "quantity": {"type": "integer", "minimum": 0}
+  }
+}

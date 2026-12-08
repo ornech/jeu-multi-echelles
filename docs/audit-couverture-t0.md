@@ -134,12 +134,14 @@ provisoires, séparés du moteur :
   ultérieure ;
 - la production générée pour une marchandise est la capacité de l'activité
   productrice provisoirement associée à cette marchandise ;
-- les recettes sont documentées pour le prochain raccordement des intrants ;
-  elles ne sont pas encore appliquées comme consommations automatiques.
+- le coefficient d'intrant par cycle est porté par chaque recette ; il vaut
+  provisoirement `1` dans la cartographie quantifiée ;
+- les recettes sont consommées par le composant industriel agrégé, qui réduit
+  la capacité effective lorsque le stock est insuffisant.
 
 Ces hypothèses sont révisables dans les données sans modifier le noyau. La
-production actuellement importée est donc une production initiale effective,
-pas encore une projection complète de capacité nominale et de disponibilité.
+production actuellement importée est donc une production initiale effective ;
+les cycles suivants distinguent la capacité nominale de la capacité effective.
 
 ## 7. Méthode de réalisation acceptée
 

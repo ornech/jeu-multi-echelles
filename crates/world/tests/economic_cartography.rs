@@ -11,7 +11,7 @@ fn repository() -> PathBuf {
 
 #[test]
 fn starting_world_imports_the_quantified_economic_cartography() {
-    let loaded = starting::load(&repository()).expect("starting world");
+    let mut loaded = starting::load(&repository()).expect("starting world");
     let places = loaded.sources.world["lieu"]
         .rows
         .iter()
@@ -27,5 +27,40 @@ fn starting_world_imports_the_quantified_economic_cartography() {
             .rows
             .iter()
             .any(|row| row["source"] == "cartographie-economique-t0.json")
+    );
+    loaded.kernel.advance_to(10_080).expect("industrial cycle");
+    let events: Vec<_> = loaded
+        .kernel
+        .fact_log()
+        .iter()
+        .filter_map(|fact| match fact.payload() {
+            kernel::FactPayload::Declared(declared)
+                if declared.fact.name.starts_with("industry.") =>
+            {
+                Some(declared.fact.name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(events.contains(&"industry.cycle.due"));
+    assert!(events.contains(&"industry.input.consumed"));
+    assert!(events.contains(&"industry.production.applied"));
+    let production = loaded
+        .kernel
+        .fact_log()
+        .iter()
+        .filter_map(|fact| match fact.payload() {
+            kernel::FactPayload::Declared(declared)
+                if declared.fact.name == "industry.production.applied" =>
+            {
+                Some(declared)
+            }
+            _ => None,
+        })
+        .next()
+        .expect("production projection");
+    assert!(
+        production.fields["effective_capacity"] <= production.fields["nominal_capacity"],
+        "effective capacity cannot exceed nominal capacity"
     );
 }

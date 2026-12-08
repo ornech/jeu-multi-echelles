@@ -24,6 +24,7 @@ use crate::fact::{
 };
 use crate::fact_log::{FactLog, FactLogError};
 use crate::flight::{self, Flight, FlightError, FlightProgress, VesselState};
+use crate::industry::{Industry, IndustryError};
 use crate::intent::{self, CrewCommand, DepartureRefusal, Intent, IntentBody, IntentRejection};
 use crate::journal::Hash;
 use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedSnapshot};
@@ -82,6 +83,8 @@ pub enum SubmitError {
     FieldsMismatch,
     /// The station market refused the fact.
     Market(MarketError),
+    /// The industrial component refused the fact.
+    Industry(IndustryError),
     /// The population refused the fact.
     Population(PopulationError),
     /// The attachment of a place to a body was refused.
@@ -435,6 +438,7 @@ impl Kernel {
                         || Credit::is_opening(&fact.fact)
                         || Flight::is_tank_filling(&fact.fact)
                         || Supply::is_declaration(&fact.fact)
+                        || Industry::is_declaration(&fact.fact)
                         || Rescue::is_declaration(&fact.fact) =>
                 {
                     self.record_source(0, Emitter::WorldEngine, fact)
@@ -492,6 +496,7 @@ impl Kernel {
             || (Flight::is_component_type(&source.fact)
                 && !Flight::is_current_docking(&source.fact))
             || Supply::is_component_type(&source.fact)
+            || Industry::is_component_type(&source.fact)
             || Rescue::is_component_type(&source.fact)
             || DeliveryContracts::is_component_type(&source.fact)
         {
@@ -534,6 +539,10 @@ impl Kernel {
             .state()
             .check_supply(&source)
             .map_err(SubmitError::Supply)?;
+        self.log
+            .state()
+            .check_industry(&source)
+            .map_err(SubmitError::Industry)?;
         self.log
             .state()
             .check_distress(&source)
@@ -2752,6 +2761,7 @@ impl Kernel {
     fn reach(&mut self, tick: u64) -> Result<(), FactLogError> {
         if self.aboard_due(tick).is_none()
             && self.market().next_due(tick, self.population()).is_none()
+            && self.log.state().industry_due(tick).is_none()
             && self.log.state().flight_due(tick).is_none()
             && self.log.state().supply_due(tick).is_none()
             && self.log.state().rescue_due(tick).is_none()
@@ -2823,6 +2833,21 @@ impl Kernel {
                         },
                     )?;
                 }
+                continue;
+            }
+            if let Some(industry_due) = self.log.state().industry_due(tick)
+                && self
+                    .first_other_due(tick)
+                    .is_none_or(|other| industry_due.tick <= other)
+            {
+                self.record_component_and_apply(
+                    &registry,
+                    ComponentFact {
+                        tick: industry_due.tick,
+                        cause: industry_due.cause,
+                        fact: industry_due.fact,
+                    },
+                )?;
                 continue;
             }
             let station_due = self.market().next_due(tick, self.population());
@@ -2913,6 +2938,7 @@ impl Kernel {
             self.market()
                 .next_due(tick, self.population())
                 .map(|due| due.tick),
+            state.industry_due(tick).map(|due| due.tick),
             state.flight_due(tick).map(|due| due.tick),
             state.rescue_due(tick).map(|due| due.tick),
             state.supply_due(tick).map(|due| due.tick),

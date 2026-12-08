@@ -21,6 +21,7 @@ use crate::distress::{Distress, DistressError};
 use crate::fact::{EntityId, Fact, FactPayload, Payload, Producer};
 use crate::fact_log::{FactLog, FactLogError};
 use crate::flight::{self, Flight, FlightError};
+use crate::industry::{self, Industry, IndustryError};
 use crate::journal::{Hash, verify_chain_from};
 use crate::kernel_snapshot::{
     Deletion, KernelSnapshot, KernelState, RetentionError, UnstoredFacts, VerifiedSnapshot,
@@ -95,6 +96,7 @@ pub(crate) struct LiveState {
     pub(crate) catalog: Catalog,
     pub(crate) entities: Entities,
     pub(crate) market: Market,
+    pub(crate) industry: Industry,
     pub(crate) population: Population,
     pub(crate) retention: Retention,
     #[serde(skip_serializing_if = "Space::is_empty")]
@@ -152,6 +154,7 @@ impl LiveState {
         self.entities.apply(self.recorded, fact.payload());
         self.recorded += 1;
         self.market.follow(fact);
+        self.industry.follow(fact);
         self.population.follow(fact);
         self.space.follow(fact.payload());
         self.cargo.follow(fact.payload());
@@ -281,6 +284,10 @@ impl LiveState {
         self.supply.check(fact, &self.around_supply())
     }
 
+    pub(crate) fn check_industry(&self, fact: &DeclaredFact) -> Result<(), IndustryError> {
+        self.industry.check(fact)
+    }
+
     /// Whether the distress component accepts a source fact not yet recorded.
     pub(crate) fn check_distress(&self, fact: &DeclaredFact) -> Result<(), DistressError> {
         self.distress.check(fact, &self.entities)
@@ -323,6 +330,10 @@ impl LiveState {
     pub(crate) fn supply_due(&self, tick: u64) -> Option<ComponentFact> {
         let accepts = |fact: &DeclaredFact, at| self.accepts(fact, at);
         self.supply.next_due(tick, &self.around_supply(), accepts)
+    }
+
+    pub(crate) fn industry_due(&self, tick: u64) -> Option<industry::ComponentFact> {
+        self.industry.next_due(tick, &self.market)
     }
 
     /// Whether the component a fact belongs to accepts it, as for a source fact.

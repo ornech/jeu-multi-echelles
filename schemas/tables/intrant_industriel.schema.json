@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "intrant_industriel",
+  "description": "Intrant agrégé consommé par un processus industriel.",
+  "type": "object",
+  "properties": {
+    "id": {"type": "integer", "minimum": 0},
+    "processus": {"type": "integer", "minimum": 0},
+    "bien": {"type": "integer", "minimum": 0},
+    "quantite_par_cycle": {"type": "integer", "minimum": 1},
+    "statut": {"type": "string", "minLength": 1},
+    "source": {"type": "string", "minLength": 1}
+  },
+  "required": ["id", "processus", "bien", "quantite_par_cycle", "statut", "source"],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": ["id"],
+  "x-references": {},
+  "x-unique": []
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/industry.process.declared.v1.schema.json",
+  "title": "industry.process.declared",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["process", "station", "activity", "product", "nominal_capacity", "period_ms", "first_deadline_ms"],
+  "properties": {
+    "process": {"type": "integer", "minimum": 0},
+    "station": {"type": "integer", "minimum": 0},
+    "activity": {"type": "integer", "minimum": 0},
+    "product": {"type": "integer", "minimum": 0},
+    "nominal_capacity": {"type": "integer", "minimum": 1},
+    "period_ms": {"type": "integer", "minimum": 1},
+    "first_deadline_ms": {"type": "integer", "minimum": 1}
+  }
+}

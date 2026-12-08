@@ -220,6 +220,7 @@ impl Server {
                         || kind.starts_with("delivery.")
                         || kind.starts_with("cargo.")
                         || kind.starts_with("vessel.")
+                        || kind.starts_with("industry.")
                 })
                 .take(200)
                 .map(|fact| {
@@ -228,7 +229,13 @@ impl Server {
                         "tick": fact.tick(),
                         "type": fact.fact_type(),
                         "executor": fact.executor().map(|id| id.0),
-                        "payload": format!("{:?}", fact.payload()),
+                        "payload": match fact.payload() {
+                            kernel::FactPayload::Declared(declared) => serde_json::json!({
+                                "fact": declared.fact.name,
+                                "fields": declared.fields,
+                            }),
+                            payload => serde_json::json!(format!("{payload:?}")),
+                        },
                     })
                 })
                 .collect::<Vec<_>>(),
@@ -265,6 +272,7 @@ impl Server {
                         || kind.starts_with("delivery.")
                         || kind.starts_with("cargo.")
                         || kind.starts_with("vessel.")
+                        || kind.starts_with("industry.")
                 })
                 .take(100)
                 .map(|fact| {
@@ -273,7 +281,13 @@ impl Server {
                         "tick": fact.tick(),
                         "type": fact.fact_type(),
                         "executor": fact.executor().map(|id| id.0),
-                        "payload": format!("{:?}", fact.payload()),
+                        "payload": match fact.payload() {
+                            kernel::FactPayload::Declared(declared) => serde_json::json!({
+                                "fact": declared.fact.name,
+                                "fields": declared.fields,
+                            }),
+                            payload => serde_json::json!(format!("{payload:?}")),
+                        },
                     })
                 })
                 .collect::<Vec<_>>(),

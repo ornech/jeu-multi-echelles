@@ -403,6 +403,133 @@ fn append_economic_markets(
             }));
         }
     }
+    let activity_codes = calibration["code_activite"]
+        .as_object()
+        .ok_or_else(|| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "code_activite".into(),
+        })?;
+    let recipes = calibration["recettes_provisoires"]
+        .as_object()
+        .ok_or_else(|| LoadError {
+            reason: "genesis.economic_quantification_malformed",
+            detail: "recettes_provisoires".into(),
+        })?;
+    let historical_production: BTreeMap<(String, String), i64> = supply
+        .markets
+        .iter()
+        .filter_map(|(place, columns)| {
+            let good = columns.get("porter_sur_bien")?.as_str()?.to_string();
+            let production = columns
+                .get("production_par_periode")
+                .and_then(Value::as_integer)?;
+            Some(((place.clone(), good), production))
+        })
+        .collect();
+    for implantation in implantations {
+        let Some(id) = implantation["id"].as_str() else {
+            continue;
+        };
+        let Some(place_index) = places
+            .establishments
+            .iter()
+            .position(|place| place.id == id)
+        else {
+            return Err(LoadError {
+                reason: "genesis.economic_unknown_place",
+                detail: id.into(),
+            });
+        };
+        let place_name = &places.establishments[place_index].name;
+        let Some(products) = implantation["marchandises"]["production_locale"].as_array() else {
+            continue;
+        };
+        for short in products.iter().filter_map(JsonValue::as_str) {
+            let Some(catalogue_id) = catalogue_id_by_short.get(short).and_then(JsonValue::as_str)
+            else {
+                return Err(LoadError {
+                    reason: "genesis.economic_unknown_good",
+                    detail: short.into(),
+                });
+            };
+            let Some(&good_code) = codes.get(catalogue_id) else {
+                return Err(LoadError {
+                    reason: "genesis.economic_unknown_good",
+                    detail: short.into(),
+                });
+            };
+            let activity = activity_by_good
+                .get(short)
+                .and_then(JsonValue::as_str)
+                .unwrap_or("LG");
+            let Some(activity_code) = activity_codes.get(activity).and_then(JsonValue::as_i64)
+            else {
+                return Err(LoadError {
+                    reason: "genesis.economic_unknown_activity",
+                    detail: activity.into(),
+                });
+            };
+            let level = implantation["capacites"][activity].as_i64().unwrap_or(0);
+            let calculated_nominal = capacity_by_level
+                .get(&level.to_string())
+                .and_then(JsonValue::as_i64)
+                .unwrap_or(0);
+            let nominal = historical_production
+                .get(&(place_name.clone(), catalogue_id.to_string()))
+                .copied()
+                .filter(|value| *value > 0)
+                .unwrap_or(calculated_nominal);
+            if nominal <= 0 {
+                continue;
+            }
+            let process = new_id();
+            rows.entry("processus_industriel").or_default().push(json!({
+                "id": process,
+                "lieu": place_ids[place_index],
+                "activite": activity_code,
+                "bien": good_code,
+                "capacite_nominale": nominal,
+                "duree_de_periode": period,
+                "premiere_echeance": first_deadline,
+                "statut": "CHOIX FICTIF",
+                "source": "economie-quantification-t0.json"
+            }));
+            if let Some(inputs) = recipes
+                .get(activity)
+                .and_then(|recipe| recipe["intrants"].as_array())
+            {
+                let coefficient = recipes
+                    .get(activity)
+                    .and_then(|recipe| recipe["coefficient_intrant"].as_i64())
+                    .unwrap_or(1)
+                    .max(0);
+                for input in inputs.iter().filter_map(JsonValue::as_str) {
+                    let Some(input_id) =
+                        catalogue_id_by_short.get(input).and_then(JsonValue::as_str)
+                    else {
+                        return Err(LoadError {
+                            reason: "genesis.economic_unknown_good",
+                            detail: input.into(),
+                        });
+                    };
+                    let Some(&input_code) = codes.get(input_id) else {
+                        return Err(LoadError {
+                            reason: "genesis.economic_unknown_good",
+                            detail: input.into(),
+                        });
+                    };
+                    rows.entry("intrant_industriel").or_default().push(json!({
+                        "id": new_id(),
+                        "processus": process,
+                        "bien": input_code,
+                        "quantite_par_cycle": nominal.saturating_mul(coefficient),
+                        "statut": "CHOIX FICTIF",
+                        "source": "economie-quantification-t0.json"
+                    }));
+                }
+            }
+        }
+    }
     Ok(())
 }
 
