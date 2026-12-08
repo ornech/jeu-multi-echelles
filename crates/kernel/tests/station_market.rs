@@ -103,6 +103,28 @@ fn count(kernel: &Kernel, name: &str) -> usize {
     facts_of(kernel, name).count()
 }
 
+/// PM-T04 / increment 2: the projection's flow values come from the last
+/// applied market fact, not from a second aggregate ledger.
+#[test]
+fn pm_t04_last_applied_flow_is_the_market_component_value() {
+    let (kernel, _) = random_run(7, 20);
+    let mut last = BTreeMap::new();
+    for fact in facts_of(&kernel, "market.flows.applied") {
+        last.insert(
+            (fact["station"], fact["good"]),
+            (fact["produced"], fact["consumed"]),
+        );
+    }
+    let state = market(&kernel);
+    for ((station, good), (produced, consumed)) in last {
+        let line = state.line(station, good).expect("line");
+        assert_eq!(
+            (line.last_produced, line.last_consumed),
+            (produced, consumed)
+        );
+    }
+}
+
 /// MS-T02
 #[test]
 fn ms_t02_the_books_of_each_good_balance_after_every_fact() {
