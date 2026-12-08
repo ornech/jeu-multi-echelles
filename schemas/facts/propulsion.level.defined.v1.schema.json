@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/propulsion.level.defined.v1.schema.json",
+  "title": "propulsion.level.defined",
+  "description": "Named normalized propulsion setpoint for an engine.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["engine", "level", "order", "setpoint", "reason"],
+  "properties": {
+    "engine": {"type": "string", "minLength": 1},
+    "level": {"type": "string", "minLength": 1},
+    "order": {"type": "integer", "minimum": 0},
+    "setpoint": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "reason": {"type": "string", "minLength": 1}
+  }
+}

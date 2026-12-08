@@ -39,8 +39,13 @@ pub enum IntentBody {
     /// `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.3).
     RoomMove { room: String },
     /// `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2): `member` is
-    /// the crew number, rank from 1 in the crew by entity identifier.
-    CrewOrder { member: u64, command: CrewCommand },
+    /// the crew number, rank from 1 in the crew by entity identifier; `by_intercom` lifts the
+    /// condition of the same room (section 3.10).
+    CrewOrder {
+        member: u64,
+        command: CrewCommand,
+        by_intercom: bool,
+    },
     /// `vessel.departure.order` v1 (`specs/noyau/ordre-de-depart.md`, section 3.1).
     DepartureOrder {
         /// Name of a station with a dock.

@@ -1,7 +1,7 @@
 # Composant : MFD de la vue pilote, repris du prototype
 
 - Statut : validée par Claude sur délégation de JF du 2026-11-24, sur les réponses de JF du 2026-12-04 aux questions fermées (« envoyer les valeurs » ; « page RADAR en plus »)
-- Modifiée par : `specs/noyau/ordre-de-depart.md` (2026-12-04 : bloc `vessel` enrichi de `berth` et `max_acceleration_mm_s2` ; page PLAN ajoutée après COMM)
+- Modifiée par : `specs/noyau/ordre-de-depart.md` (2026-12-04 : bloc `vessel` enrichi de `berth` et `max_acceleration_mm_s2` ; page PLAN ajoutée après COMM) ; `specs/noyau/plan-visuel-du-vol.md` (2026-12-07 : timeline, trajectoire et état visuel du vol)
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Origine : demande de JF du 2026-12-04 : « les MFD ne respectent pas ce que j'ai mis en place dans le prototype. Ces MFD se sont inspirés du dépôt Orbiter, certains ont été totalement réécrits. C'est ce que je veux, mais ce travail a déjà été fait. »

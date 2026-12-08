@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.failed.v1.schema.json",
+  "title": "delivery.contract.failed",
+  "description": "A delivery contract fails without payment.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine", "intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract"],
+  "properties": {"contract": {"type": "integer"}}
+}

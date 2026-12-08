@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "cran_de_groupe_propulsion",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "groupe_de_propulsion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cle_de_cran": {
+      "type": "string",
+      "minLength": 1
+    },
+    "ordre": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "consigne_normalisee": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "groupe_de_propulsion",
+    "cle_de_cran"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "groupe_de_propulsion",
+    "cle_de_cran"
+  ],
+  "x-references": {
+    "groupe_de_propulsion": "groupe_de_propulsion"
+  },
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "ordre"
+    },
+    {
+      "kind": "required",
+      "column": "consigne_normalisee"
+    },
+    {
+      "kind": "at_most",
+      "column": "consigne_normalisee",
+      "value": 10000
+    }
+  ]
+}

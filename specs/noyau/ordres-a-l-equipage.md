@@ -1,8 +1,8 @@
 # Composant : ordres du commandant à un équipier, et retour à la routine
 
-- Statut : validée par JF le 2026-12-05 (questions fermées : quatre ordres et leurs durées ; métiers qui commandent, même pièce, ordre qui remplace le précédent, ordre au veilleur permis)
+- Statut : validée par JF le 2026-12-05 (questions fermées : quatre ordres et leurs durées ; métiers qui commandent, même pièce, ordre qui remplace le précédent, ordre au veilleur permis) ; extension par intercom décidée par JF le 2026-12-06 (questions fermées : condition de même pièce levée pour tout le vaisseau ; tout type d'ordre, à un équipier ou à tous ; usage près d'un intercom ; annonce locale seulement)
 - Date : 2026-12-05
-- Code : fait le 2026-12-05 (OQ-T01 à OQ-T10 ; `crates/kernel/src/crew_order.rs`, `crates/kernel/tests/crew_order.rs`, `crates/server/tests/presence.rs`)
+- Code : fait le 2026-12-05 (OQ-T01 à OQ-T10 ; `crates/kernel/src/crew_order.rs`, `crates/kernel/tests/crew_order.rs`, `crates/server/tests/presence.rs`) ; intercom fait le 2026-12-06 (OQ-T11 ; champ `intercom` de `crew.order.give` v1, `client order --intercom`)
 - Porte visée : G3 (étape « le monde vivant, vu par le joueur »)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE5, proposée) ; `docs/decisions/2026-11-20-delegation-ordres.md` (A11, acceptée : l'exécutant distinct de l'ordonnateur)
 - Suppose : `specs/noyau/routine-de-l-equipage.md`, `specs/noyau/presence-a-bord.md` (faits de présence ; changement de pièce immédiat selon `docs/decisions/2026-12-05-tache-au-serveur.md`)
@@ -16,7 +16,7 @@ Exemple : à 10 h 00, le commandant d'un Polo est au carré avec la soignante, q
 
 Hors périmètre :
 - un ordre structuré à étapes conditionnelles (A11 complet) ;
-- un ordre donné à distance ;
+- un ordre donné à distance autrement que par l'intercom du bord (3.10) ;
 - le refus d'obéir, le gradient d'autorité, la fatigue ;
 - l'effet du travail sur les systèmes, qui attend la brique électricité.
 
@@ -45,7 +45,7 @@ Hors périmètre :
 
 ### 3.2 Intention `crew.order.give` v1
 
-Émise par le personnage que contrôle la session : `{ "member": <numéro d'équipier>, "kind": "work" | "watch" | "pause" | "follow" | "release", "room": "<id de pièce>" }`. `room` n'est donné que pour `work`.
+Émise par le personnage que contrôle la session : `{ "member": <numéro d'équipier>, "kind": "work" | "watch" | "pause" | "follow" | "release", "room": "<id de pièce>", "intercom": <booléen, facultatif> }`. `room` n'est donné que pour `work`. `intercom` absent vaut `false` ; `true` désigne un ordre donné par l'intercom du bord (3.10).
 
 Le **numéro d'équipier** est le rang du membre dans l'équipage du vaisseau trié par identifiant d'entité, à partir de 1. Le message `aboard` le donne pour chaque équipier ; ce n'est pas un identifiant d'entité (BV-I4).
 
@@ -55,7 +55,7 @@ Le noyau accepte l'ordre si toutes ces conditions sont remplies, sinon il le ref
 
 1. L'ordonnateur est membre de l'équipage du vaisseau, et son métier figure dans `metiers_qui_commandent` (`crew.not_in_command`).
 2. Le numéro désigne un autre membre, et ce membre est un PNJ (`crew.unknown_member`).
-3. Les deux se tiennent dans la même pièce (`crew.out_of_earshot`).
+3. Les deux se tiennent dans la même pièce (`crew.out_of_earshot`), sauf ordre par intercom (3.10) : les deux doivent alors se trouver à bord du même vaisseau.
 4. L'activité courante du membre n'est pas dans `activites_sans_ordre` (`crew.asleep`).
 5. Pour `work` : la pièce existe et un chemin y mène (`presence.room_unknown`, `presence.room_unreachable`). Pour `watch` : une veille est en cours selon la routine, et le membre n'en est pas le veilleur (`crew.no_watch`, `crew.already_on_watch`). Pour `release` : le membre suit l'ordonnateur (`crew.not_following`).
 
@@ -98,6 +98,16 @@ L'état d'un équipier (en routine, sous un ordre, en retour) se reconstruit au 
 - `Kernel::watchkeeper` (routine, 3.6) tient compte des relèves.
 - Le serveur accepte `crew.order.give` v1 (schéma à créer dans `schemas/intents/`), avec le même contrôle de session que `character.room.move`. Un refus est rendu par son code stable, sans texte (A12).
 
+### 3.10 Ordre par intercom
+
+Décidé par JF le 2026-12-06 (questions fermées : condition de même pièce levée pour tout le vaisseau ; tout type d'ordre, à un équipier ou à tous ; usage près d'un intercom ; annonce locale seulement).
+
+Un intercom du bord (meuble du plan, `bord-du-vaisseau.md`, 3.5) permet au commandant de donner un ordre à un équipier où qu'il soit dans le vaisseau : la condition de même pièce de 3.3, point 3, est levée quand l'intention porte `intercom: true`. L'ordonnateur doit toutefois se trouver à bord du même vaisseau ; les autres conditions et refus de 3.3 restent entiers, notamment `crew.asleep` pour un équipier endormi.
+
+Un ordre à tout l'équipage n'est pas un ordre distinct : le client émet un `crew.order.give` v1 par équipier, avec le même ordre. Chaque acceptation, chaque refus et chaque remplacement est un fait ordinaire de cet équipier.
+
+L'annonce « tout le vaisseau entend » est un affichage du client : aucun fait, aucune parole supplémentaire n'est écrite pour elle.
+
 ## 4. Invariants
 
 - **OQ-I1.** À tout tick, un équipier est soit en routine, soit sous un seul ordre, soit en retour.
@@ -120,6 +130,7 @@ L'état d'un équipier (en routine, sous un ordre, en retour) se reconstruit au 
 | OQ-T08 | OQ-I4 | Un noyau reconstruit depuis l'état zéro et le FactLog rend les mêmes `crew_state` et `room_of` que celui qui a vécu les ordres, après des sauts quelconques. | métamorphique |
 | OQ-T09 | OQ-I5 | Avec des durées et un genre de pause changés dans les données de test, les fins et les pièces changent ; `crates/kernel/src/crew_order.rs` ne contient aucun métier, genre ni durée littéral. | propriété |
 | OQ-T10 | 3.7 | Le serveur transmet `crew.order.give` v1 pour le personnage de la session, refuse une charge mal formée avec `protocol.malformed`, et rend le code d'un refus du noyau. | exemple |
+| OQ-T11 | 3.10 | Le commandant, dans une pièce, ordonne `work` par intercom à un équipier d'une autre pièce : accepté ; sans `intercom`, le même ordre est refusé avec `crew.out_of_earshot`. | exemple |
 
 ## 6. Cas limites
 

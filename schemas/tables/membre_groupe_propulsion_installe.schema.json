@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "membre_groupe_propulsion_installe",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "groupe_installe": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "composant": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "groupe_installe",
+    "composant"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": [
+    "groupe_installe",
+    "composant"
+  ],
+  "x-references": {
+    "groupe_installe": "groupe_propulsion_installe",
+    "composant": "composant"
+  },
+  "x-unique": [],
+  "x-constraints": []
+}

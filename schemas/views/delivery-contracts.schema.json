@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/views/delivery-contracts.schema.json",
+  "title": "view delivery contracts v1",
+  "description": "Local delivery contracts offered by the character's current station.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "request", "view", "station", "contracts"],
+  "properties": {
+    "type": {"const": "view"},
+    "request": {"type": "integer", "minimum": 0},
+    "view": {"const": "delivery_contracts"},
+    "station": {"type": "integer", "minimum": 0},
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contract", "destination", "good", "quantity", "payment", "status"],
+        "properties": {
+          "contract": {"type": "integer", "minimum": 0},
+          "destination": {"type": "integer", "minimum": 0},
+          "good": {"type": "integer"},
+          "quantity": {"type": "integer", "minimum": 0},
+          "payment": {"type": "integer", "minimum": 0},
+          "status": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/propulsion.engine.defined.v1.schema.json",
+  "title": "propulsion.engine.defined",
+  "description": "Definition of a propulsion engine.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["engine", "designation", "reason"],
+  "properties": {
+    "engine": {"type": "string", "minLength": 1},
+    "designation": {"type": "string", "minLength": 1},
+    "reason": {"type": "string", "minLength": 1}
+  }
+}

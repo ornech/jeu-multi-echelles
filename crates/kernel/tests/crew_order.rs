@@ -49,6 +49,7 @@ fn order(k: &mut Kernel, tick: u64, n: u64, command: CrewCommand) -> Result<Fact
     let body = IntentBody::CrewOrder {
         member: number(n),
         command,
+        by_intercom: false,
     };
     k.submit_intent(tick, &intent(&id, body))
         .cloned()
@@ -253,6 +254,33 @@ fn oq_t05_asleep_or_elsewhere_is_refused() {
         Err("crew.asleep")
     );
 }
+
+/// OQ-T11 (3.10): by the intercom, the commander reaches a member of its vessel in another room;
+/// by voice the same order is refused.
+#[test]
+fn oq_t11_intercom_reaches_another_room() {
+    let mut k = ship();
+    go(&mut k, DAY + 410, "m");
+    // Member 1 works in `w1` while the commander stays in `m`.
+    let t = DAY + 600;
+    assert_eq!(order(&mut k, t, 1, work("w2")), Err("crew.out_of_earshot"));
+    let body = IntentBody::CrewOrder {
+        member: number(1),
+        command: work("w2"),
+        by_intercom: true,
+    };
+    let fact = k
+        .submit_intent(t + 1, &intent("o-intercom", body))
+        .expect("accepted by the intercom");
+    assert!(matches!(
+        fact.payload(),
+        FactPayload::CrewOrderAccepted {
+            kind: CrewOrderKind::Work,
+            ..
+        }
+    ));
+}
+
 
 /// OQ-T06: a commander whose profession does not command, and numbers outside the crew.
 #[test]

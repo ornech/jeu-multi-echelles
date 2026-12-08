@@ -189,6 +189,7 @@ fn pl_t04_an_order_is_acknowledged_then_reported() {
     let body = IntentBody::CrewOrder {
         member: 2,
         command: CrewCommand::Work { room: "w2".into() },
+        by_intercom: false,
     };
     k.submit_intent(t, &intent("o-1", body)).expect("accepted");
     let ack: Vec<_> = hear(&k, t, &mut memory)

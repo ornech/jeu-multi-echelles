@@ -416,6 +416,8 @@ pub enum ServerMessage {
         tick: u64,
         state: AboardState,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        access: Option<AboardAccess>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         vessel_class: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plan: Option<Box<VesselPlan>>,
@@ -590,6 +592,15 @@ pub struct PilotFlight {
 pub enum AboardState {
     Aboard,
     Ashore,
+}
+
+/// Access to the station-side part of the composite aboard view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AboardAccess {
+    Docked,
+    Holding,
+    InFlight,
 }
 
 /// Where a person stands aboard: its room.

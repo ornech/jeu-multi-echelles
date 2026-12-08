@@ -43,6 +43,7 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     let ServerMessage::Aboard {
         tick,
         state,
+        access,
         plan,
         me,
         crew,
@@ -52,6 +53,7 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
         panic!("an aboard message");
     };
     assert_eq!((*tick, *state), (5, AboardState::Aboard));
+    assert!(access.is_some());
     let plan_of_class = &crews.plans[&vessel];
     let start = starting_room(plan_of_class, &crews.starting_genre);
     assert_eq!(

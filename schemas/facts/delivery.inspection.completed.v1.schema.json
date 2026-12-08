@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.inspection.completed.v1.schema.json",
+  "title": "delivery.inspection.completed",
+  "description": "A physical cargo inspection records the actual good and quantity.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "good", "quantity"],
+  "properties": {
+    "contract": {"type": "integer"},
+    "good": {"type": "integer"},
+    "quantity": {"type": "integer", "minimum": 0}
+  }
+}

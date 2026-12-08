@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/intents/crew.order.give.v1.schema.json",
   "title": "crew.order.give v1 (payload of the intent)",
-  "description": "The commander gives an order to a crew member of its room. The commander is the character of the envelope; the member is named by its crew number, never by an entity identifier. See specs/noyau/ordres-a-l-equipage.md, section 3.2.",
+  "description": "The commander gives an order to a crew member of its room, or by the intercom to a crew member of its vessel wherever it is (specs/noyau/ordres-a-l-equipage.md, sections 3.2 and 3.10). The commander is the character of the envelope; the member is named by its crew number, never by an entity identifier.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -28,6 +28,11 @@
       "type": "string",
       "minLength": 1,
       "description": "Identifier of a room of the deck plan, for work only."
+    },
+    "intercom": {
+      "type": "boolean",
+      "default": false,
+      "description": "The order comes by the intercom of the vessel: the member may be in any room of it (section 3.10)."
     }
   },
   "if": {

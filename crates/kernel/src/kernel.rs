@@ -10,6 +10,7 @@ use crate::catalog::{self, BOOTSTRAP_REASON, Catalog, DefinitionError};
 use crate::creation::{self, CreationError, Entities, EntityKind};
 use crate::credit::{Credit, CreditError, Debt};
 use crate::crew_order::CrewState;
+use crate::delivery::{ContractStatus, DeliveryError, InspectionResult, InspectionState, Manifest};
 use crate::distress::{DistressCall, DistressError};
 use crate::entry::{self, EntryError};
 use crate::fact::{
@@ -23,11 +24,17 @@ use crate::kernel_snapshot::{Deletion, KernelSnapshot, RetentionError, VerifiedS
 use crate::ledger::LedgerRegistry;
 use crate::live::{CreditRefusal, LiveLog};
 use crate::market::{ComponentFact, Market, MarketError};
-use crate::pilot::{PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView};
+use crate::pilot::{
+    PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView, PropulsionEngineView,
+    PropulsionLevelView,
+};
 use crate::population::{Population, PopulationError};
 use crate::presence::{Presence, RoomOf};
+use crate::propulsion::{Propulsion, SETPOINT_MAX};
 use crate::protocol::ParamSource;
-use crate::query::{self, LogbookView, PositionView, QueryRefusal, VesselView};
+use crate::query::{
+    self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
+};
 use crate::radar::{RadarImage, Seen};
 use crate::rescue::{Rescue, RescueError};
 use crate::rng::{Context, ContextKind, DrawKey, DrawType, bounded};
@@ -42,7 +49,6 @@ use crate::space::{OrbitalPoint, SpaceError, TravelEstimate};
 use crate::speech::{self, Line, Occasion, SpeechMemory, Utterance};
 use crate::supply::{Supply, SupplyError};
 use crate::zero_state::{self, ZeroStateError};
-#[cfg(feature = "test-support")]
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
 
@@ -641,6 +647,7 @@ impl Kernel {
     ) -> Result<Kernel, RetentionError> {
         Ok(Kernel {
             log: LiveLog::restore(snapshot, log, expected_head)?,
+            propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
         })
@@ -693,6 +700,11 @@ impl Kernel {
                     .map_err(DefinitionError::Cargo)?;
             }
             FactPayload::VesselSystemDefined { .. }
+            | FactPayload::PropulsionEngineDefined { .. }
+            | FactPayload::PropulsionLevelDefined { .. }
+            | FactPayload::PropulsionGroupDefined { .. }
+            | FactPayload::PropulsionGroupLevelDefined { .. }
+            | FactPayload::PropulsionGroupMemberDefined { .. }
             | FactPayload::VesselModuleDefined { .. }
             | FactPayload::VesselClassPropertyDeclared { .. } => {
                 catalog::validate(self.catalog(), self.entities(), &payload)?;
@@ -802,6 +814,21 @@ impl Kernel {
         self.entities().location_of(entity)
     }
 
+    /// Read-only macroscopic projection bounded by the character's current place.
+    pub fn macroscopic_projection(
+        &self,
+        character: EntityId,
+    ) -> Result<MacroscopicProjection, QueryRefusal> {
+        query::macroscopic_projection(
+            &self.log.state().entities,
+            &self.log.state().market,
+            &self.log.state().population,
+            &self.log.state().delivery,
+            character,
+            self.now(),
+        )
+    }
+
     /// Initial organization and profession of a character, when recorded.
     pub fn initial_affiliation_of(&self, character: EntityId) -> Option<(EntityId, &str)> {
         self.entities().initial_affiliation_of(character)
@@ -833,6 +860,49 @@ impl Kernel {
     /// The character an account controls, from the assignment facts. Pure: writes nothing.
     pub fn controlled_character(&self, account: &str) -> Option<EntityId> {
         self.entities().controlled_by(account)
+    }
+
+    /// Contracts offered by a station, without exposing contracts from elsewhere.
+    pub fn local_delivery_contracts(
+        &self,
+        station: EntityId,
+    ) -> Vec<crate::delivery::DeliveryContract> {
+        self.log
+            .state()
+            .delivery
+            .local_contracts(station)
+            .copied()
+            .collect()
+    }
+
+    /// Contracts are readable from the station shop, never while the character is aboard.
+    pub fn delivery_contracts_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<crate::delivery::DeliveryContract>, QueryRefusal> {
+        let station = self.where_am_i(character)?.place;
+        Ok(self.local_delivery_contracts(station))
+    }
+
+    pub fn visible_delivery_contracts(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<crate::delivery::DeliveryContract>, QueryRefusal> {
+        let location = self
+            .entities()
+            .location_of(character)
+            .ok_or(QueryRefusal::UnknownCharacter)?;
+        let station = match self.vessel_state(location) {
+            Ok(VesselState::Moored { station } | VesselState::Holding { station }) => station,
+            _ => location,
+        };
+        Ok(self
+            .log
+            .state()
+            .delivery
+            .visible_to(character, station)
+            .copied()
+            .collect())
     }
 
     /// Status of an intention identifier in the fact log
@@ -958,8 +1028,12 @@ impl Kernel {
                 claim,
             } => (logbook, category, claim),
             IntentBody::RoomMove { room } => return self.move_to(tick, intent, room),
-            IntentBody::CrewOrder { member, command } => {
-                return self.order_crew(tick, intent, *member, command);
+            IntentBody::CrewOrder {
+                member,
+                command,
+                by_intercom,
+            } => {
+                return self.order_crew(tick, intent, *member, command, *by_intercom);
             }
             IntentBody::DepartureOrder {
                 destination,
@@ -1042,6 +1116,7 @@ impl Kernel {
         intent: &Intent,
         member: u64,
         command: &CrewCommand,
+        by_intercom: bool,
     ) -> Result<&Fact, IntentRejection> {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
@@ -1051,6 +1126,7 @@ impl Kernel {
             intent.character,
             member,
             command,
+            by_intercom,
             tick,
             &state.catalog,
             |vessel| state.cargo.class_of(vessel),

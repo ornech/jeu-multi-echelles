@@ -1020,6 +1020,7 @@ fn commanded(
         let order = IntentBody::CrewOrder {
             member: 1,
             command: CrewCommand::Pause,
+            by_intercom: false,
         };
         !matches!(
             kernel
@@ -1095,6 +1096,7 @@ fn order_scene(
             let order = IntentBody::CrewOrder {
                 member: handle,
                 command: CrewCommand::Work { room: next.clone() },
+                by_intercom: false,
             };
             let id = format!("o-{t}-{handle}");
             let fits = match there

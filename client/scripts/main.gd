@@ -10,6 +10,7 @@ const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
 const CargoView := preload("res://deck/cargo_view.gd")
+const MfdView := preload("res://deck/mfd_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 
@@ -20,6 +21,8 @@ var aboard: AboardView
 var cargo_view: Control
 ## The pilot view, over the aboard view.
 var pilot: PilotView
+## A single MFD page on a specialized post, over the aboard view.
+var mfd_view: Control
 ## The loading gauge, until every awaited type of data has come (3.6); null once it has.
 var loading: Control
 var gauge: ProgressBar
@@ -53,6 +56,11 @@ var _move_thread: Thread
 var _depart_thread: Thread
 var _order_thread: Thread
 var _cargo_thread: Thread
+
+
+func _trace_connection(text: String) -> void:
+	if OS.get_environment("POLO_TRACE") == "1":
+		print("[polo.trace] " + text)
 
 
 func _ready() -> void:
@@ -197,6 +205,7 @@ func _refuse_connection(id: String, params: Dictionary = {}) -> void:
 ## After the connection: the loading gauge, then the aboard view, fed by the agent in following
 ## mode. The aboard view is built at once, hidden and still until everything has come.
 func _enter_aboard() -> void:
+	_trace_connection("_enter_aboard")
 	refusal = ""
 	if connection_background != null:
 		connection_background.queue_free()
@@ -209,9 +218,8 @@ func _enter_aboard() -> void:
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
 	aboard.order_requested.connect(_order)
-	aboard.cargo_used.connect(_open_cargo)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
-	aboard.console_used.connect(open_pilot)
+	aboard.interaction_used.connect(_use_interaction)
 	cargo_view = CargoView.new(texts)
 	add_child(cargo_view)
 	cargo_view.action_requested.connect(_cargo_action)
@@ -225,6 +233,11 @@ func _enter_aboard() -> void:
 	pilot.closed.connect(close_pilot)
 	pilot.depart_asked.connect(_depart)
 	pilot.hide()
+	mfd_view = MfdView.new(texts)
+	add_child(mfd_view)
+	mfd_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mfd_view.closed.connect(_close_mfd)
+	mfd_view.hide()
 	awaited = pilot.settings.loading
 	_build_loading()
 	for path: String in [Texts.PATH, AboardView.SETTINGS, PilotView.SETTINGS, RadarPanel.SETTINGS]:
@@ -326,6 +339,7 @@ func _impatient() -> void:
 func _received(kind: String, details: Array) -> void:
 	if loading == null or not kind in awaited or kind in received:
 		return
+	_trace_connection("_received kind=%s before=%s/%s" % [kind, received.size(), awaited.size()])
 	received.append(kind)
 	for line: String in details:
 		_detail(line)
@@ -344,11 +358,12 @@ func _received(kind: String, details: Array) -> void:
 	loading_item = null
 	aboard.show()
 	aboard.frozen = false
+	_trace_connection("loading_complete")
 
 
 ## Opens the pilot view over the aboard view (3.5).
 func open_pilot() -> void:
-	if pilot == null or loading != null:
+	if pilot == null or loading != null or (mfd_view != null and mfd_view.visible):
 		return
 	pilot.show()
 	aboard.frozen = true
@@ -361,8 +376,37 @@ func close_pilot() -> void:
 	aboard.frozen = false
 
 
+## An interaction declared by the plan opens its screen, when the client has one: the mapping is
+## the client's, the identifier, the screen and the page come from the data.
+func _use_interaction(_interaction_id: String, screen: String, index: int, page: String) -> void:
+	match screen:
+		"pilot":
+			open_pilot()
+		"cargo":
+			_open_cargo(index)
+		"mfd":
+			_open_mfd(page)
+		_:
+			pass
+
+
+func _open_mfd(page: String) -> void:
+	if mfd_view == null or pilot == null or aboard == null or page.is_empty():
+		return
+	if not mfd_view.show_page(page, pilot.sky, pilot.settings):
+		return
+	aboard.frozen = true
+
+
+func _close_mfd() -> void:
+	if aboard != null and (pilot == null or not pilot.visible) \
+			and (cargo_view == null or not cargo_view.visible):
+		aboard.frozen = false
+
+
 func _open_cargo(index: int) -> void:
-	if cargo_view == null or pilot.visible or aboard == null:
+	if cargo_view == null or pilot.visible or (mfd_view != null and mfd_view.visible) \
+			or aboard == null:
 		return
 	cargo_view.open(aboard.cargo, aboard.market, aboard._crew_entries.values(), index)
 	aboard.frozen = true
@@ -481,6 +525,9 @@ func _exit_tree() -> void:
 
 
 func _aboard_message(message: Dictionary) -> void:
+	_trace_connection("aboard tick=%s state=%s room=%s" % [
+		message.get("tick", "?"), message.get("state", "?"),
+		message.get("me", {}).get("room", "?")])
 	if aboard != null:
 		aboard.receive(message)
 		if loading != null and not "aboard" in received:
@@ -505,6 +552,10 @@ func _sky_message(message: Dictionary) -> void:
 
 
 func _pilot_message(message: Dictionary) -> void:
+	_trace_connection("pilot tick=%s state=%s flight=%s berth=%s" % [
+		message.get("tick", "?"), message.get("state", "?"),
+		not message.get("flight", {}).is_empty(),
+		message.get("vessel", {}).get("berth", "?")])
 	_last_pilot = message
 	if aboard != null:
 		aboard.take_pilot(message)

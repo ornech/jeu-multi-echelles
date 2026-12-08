@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "membre_groupe_propulsion",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "groupe_de_propulsion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "moteur_de_propulsion": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "groupe_de_propulsion",
+    "moteur_de_propulsion"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "groupe_de_propulsion",
+    "moteur_de_propulsion"
+  ],
+  "x-references": {
+    "groupe_de_propulsion": "groupe_de_propulsion",
+    "moteur_de_propulsion": "moteur_de_propulsion"
+  },
+  "x-unique": [],
+  "x-constraints": []
+}

@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardMarketLine, AboardState, AuthBody, CrewWhereabouts, Frame, Hello, PilotContainer,
-    PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip, RadarState, ServerMessage,
-    Signed, Whereabouts, reason,
+    AboardAccess, AboardMarketLine, AboardState, AuthBody, CrewWhereabouts, Frame, Hello,
+    PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip, RadarState,
+    ServerMessage, Signed, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -322,6 +322,16 @@ impl Connection {
                 exhaust_m_s: v.exhaust_velocity,
                 berth: v.berth,
                 max_acceleration_mm_s2: v.max_acceleration,
+                propulsion: v
+                    .propulsion
+                    .into_iter()
+                    .map(|engine| protocol::message::PropulsionEngine {
+                        engine: engine.engine,
+                        designation: engine.designation,
+                        requested: engine.requested,
+                        effective: engine.effective,
+                    })
+                    .collect(),
                 containers: v
                     .containers
                     .into_iter()
@@ -342,6 +352,128 @@ impl Connection {
         })
     }
 
+    /// The vessel systems image at a tick. Unlike `pilot`, it remains available while the
+    /// character is in any room aboard the vessel (specs/noyau/acces-aux-systemes-et-panneaux.md).
+    pub fn systems(&self, tick: u64) -> Option<ServerMessage> {
+        let (State::Open(open), Some(world)) = (&self.state, self.server.world.as_ref()) else {
+            return None;
+        };
+        let port = world.port.lock().expect("world lock");
+        let character = port.controlled_character(&open.account)?;
+        if matches!(port.room_of(character), kernel::RoomOf::NotAboard) {
+            return None;
+        }
+        let time_ms = tick
+            .checked_mul(world.time.region_tick_ms)
+            .and_then(|ms| i64::try_from(ms).ok())?;
+        let (radar, blips) = match port.radar(character, time_ms) {
+            kernel::RadarImage::On { blips } => (
+                RadarState::On,
+                blips
+                    .into_iter()
+                    .map(|b| RadarBlip {
+                        dx_m: b.dx_m,
+                        dy_m: b.dy_m,
+                        vessel_class: b.vessel_class,
+                        registration: b.registration,
+                    })
+                    .collect(),
+            ),
+            kernel::RadarImage::Off => (RadarState::Off, Vec::new()),
+            kernel::RadarImage::Unavailable => (RadarState::Unavailable, Vec::new()),
+        };
+        let kernel::PilotView::On(image) = port.systems_view(character, time_ms) else {
+            return Some(ServerMessage::Systems {
+                tick,
+                state: PilotState::Unavailable,
+                time_ms: None,
+                frame: None,
+                x_m: None,
+                y_m: None,
+                velocity_mm_s: None,
+                flight: None,
+                vessel: None,
+                radar,
+                blips,
+            });
+        };
+        Some(ServerMessage::Systems {
+            tick,
+            state: PilotState::On,
+            time_ms: Some(time_ms),
+            frame: image.frame,
+            x_m: Some(image.position.x_m),
+            y_m: Some(image.position.y_m),
+            velocity_mm_s: Some([image.velocity_mm_s.0, image.velocity_mm_s.1]),
+            flight: image.flight.map(|f| {
+                Box::new(PilotFlight {
+                    from: f.from,
+                    to: f.to,
+                    departure_ms: f.departure_ms,
+                    switch_at_ms: f.switch_at_ms,
+                    arrival_ms: f.arrival_ms,
+                    runs_dry: f.runs_dry,
+                    arrival_x_m: f.arrival.x_m,
+                    arrival_y_m: f.arrival.y_m,
+                    from_body: f.from_body,
+                    to_body: f.to_body,
+                    end_ms: f.end_ms,
+                    departure_x_m: f.departure.x_m,
+                    departure_y_m: f.departure.y_m,
+                    departure_velocity_um_s: [
+                        f.departure_velocity_um_s.0,
+                        f.departure_velocity_um_s.1,
+                    ],
+                    arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
+                    thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
+                    departure_mass_kg: f.departure_mass,
+                    departure_fuel_kg: f.departure_fuel,
+                    end_fuel_kg: f.end_fuel,
+                })
+            }),
+            vessel: image.vessel.map(|v| PilotVessel {
+                name: v.name,
+                class: v.class,
+                fuel_kg: v.fuel,
+                tank_capacity_kg: v.tank_capacity,
+                dry_mass_kg: v.dry_mass,
+                load_kg: v.load,
+                thrust_n: v.thrust,
+                exhaust_m_s: v.exhaust_velocity,
+                berth: v.berth,
+                max_acceleration_mm_s2: v.max_acceleration,
+                propulsion: v
+                    .propulsion
+                    .into_iter()
+                    .map(|engine| protocol::message::PropulsionEngine {
+                        engine: engine.engine,
+                        designation: engine.designation,
+                        requested: engine.requested,
+                        effective: engine.effective,
+                    })
+                    .collect(),
+                containers: v
+                    .containers
+                    .into_iter()
+                    .map(|c| PilotContainer {
+                        id: c.id,
+                        quantity_kg: c.quantity,
+                        capacity_kg: c.capacity,
+                        good: c.good,
+                        recipient: c.recipient,
+                    })
+                    .collect(),
+                modules: v
+                    .modules
+                    .into_iter()
+                    .map(|(designation, count)| PilotModule { designation, count })
+                    .collect(),
+            }),
+            radar,
+            blips,
+        })
+    }
+
     /// What the character of an open session perceives of its vessel at `tick`
     /// (specs/noyau/bord-du-vaisseau.md, sections 3.1 and 3.2): its plan, where the character
     /// stands and where each other crew member stands, by name. `None` before the session is
@@ -355,6 +487,7 @@ impl Connection {
         let ashore = ServerMessage::Aboard {
             tick,
             state: AboardState::Ashore,
+            access: None,
             vessel_class: None,
             plan: None,
             me: None,
@@ -393,6 +526,13 @@ impl Connection {
         Some(ServerMessage::Aboard {
             tick,
             state: AboardState::Aboard,
+            access: Some(match port.vessel_state(character) {
+                Some(kernel::VesselState::Moored { .. }) => AboardAccess::Docked,
+                Some(
+                    kernel::VesselState::Holding { .. } | kernel::VesselState::Approaching { .. },
+                ) => AboardAccess::Holding,
+                _ => AboardAccess::InFlight,
+            }),
             vessel_class: Some(view.class_designation),
             plan: Some(Box::new(crate::service::vessel_plan(view.plan))),
             me: Some(me),

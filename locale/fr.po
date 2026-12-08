@@ -147,6 +147,18 @@ msgstr "Réponse inattendue du serveur."
 msgid "client.bad_param"
 msgstr "Paramètre invalide (attendu nom=valeur) : {param}"
 
+msgid "system.not_aboard"
+msgstr "Le système n'est pas disponible à bord."
+
+msgid "system.unknown_target"
+msgstr "La cible du système est inconnue ou indisponible."
+
+msgid "system.unknown_value"
+msgstr "La valeur demandée n'est pas déclarée pour ce système."
+
+msgid "system.malformed"
+msgstr "La commande du système est mal formée."
+
 msgid "client.key.public"
 msgstr "Clé publique à enrôler côté serveur : {public}"
 

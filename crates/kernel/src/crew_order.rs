@@ -643,6 +643,7 @@ impl Presence {
         commander: EntityId,
         number: u64,
         command: &CrewCommand,
+        by_intercom: bool,
         tick: u64,
         catalog: &Catalog,
         class_of: impl Fn(EntityId) -> Option<&'a str> + Copy,
@@ -666,13 +667,15 @@ impl Presence {
         let Some(member) = member else {
             return refused(CrewRefusal::UnknownMember);
         };
-        // 3. In the same room.
+        // 3. In the same room, unless the order comes by the intercom (section 3.10): the
+        // commander then reaches a member of its vessel wherever it is, but must still stand
+        // aboard.
         let room = |character| match self.room_of(character, tick, catalog, class_of) {
             RoomOf::InRoom { vessel: v, room } if v == vessel => Some(room),
             _ => None,
         };
         let here = match (room(commander), room(member)) {
-            (Some(a), Some(b)) if a == b => b,
+            (Some(a), Some(b)) if by_intercom || a == b => b,
             _ => return refused(CrewRefusal::OutOfEarshot),
         };
         // 4. Not in an activity that bars orders.

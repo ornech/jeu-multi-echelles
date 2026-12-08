@@ -20,6 +20,10 @@ const OUTLINE := Color(0.39, 0.9, 0.63, 0.7)
 @export var console := false
 @export var interaction_id := ""
 @export var screen := ""
+## A specialized post names the MFD page it shows alone (`screen = "mfd"`).
+@export var page := ""
+## What E does with the object: "screen" when empty, or "sit".
+@export var action := ""
 @export var variant := 0
 @export_file("*.png") var image := ""
 
@@ -31,7 +35,7 @@ var problems := PackedStringArray()
 func entry() -> Dictionary:
 	return {"kind": kind, "centre": position / PX, "size": size, "quarter_turns": quarter_turns,
 			"solid": solid, "console": console, "interaction_id": interaction_id,
-			"screen": screen, "variant": variant, "image": image}
+			"screen": screen, "page": page, "action": action, "variant": variant, "image": image}
 
 
 ## Its place on the floor of its piece, in metres from the piece's corner.

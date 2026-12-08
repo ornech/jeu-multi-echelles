@@ -8,6 +8,7 @@ use serde::{Serialize, Serializer};
 
 use crate::cargo::{CONTAINER_LOADED, CONTAINER_UNLOADED};
 use crate::credit::CONTAINER_PURCHASED;
+use crate::delivery::CONTRACT_COMPLETED;
 use crate::fact::{Fact, FactPayload};
 use crate::ledger::LedgerRegistry;
 use crate::population::Population;
@@ -112,6 +113,9 @@ pub struct MarketLine {
     pub demand_sensitivity: i64,
     pub coverage: i64,
     pub price_sensitivity: i64,
+    /// Quantities of the last flow assessment, if one has occurred.
+    pub last_produced: i64,
+    pub last_consumed: i64,
     pub period_ms: i64,
     /// `None` once the next deadline no longer fits world time.
     pub next_deadline_ms: Option<i64>,
@@ -216,7 +220,7 @@ impl Market {
     }
 
     /// The lines of a station, by ascending good.
-    pub(crate) fn lines_of(&self, station: i64) -> impl Iterator<Item = (i64, &MarketLine)> {
+    pub fn lines_of(&self, station: i64) -> impl Iterator<Item = (i64, &MarketLine)> {
         self.lines
             .range((station, i64::MIN)..=(station, i64::MAX))
             .map(|((_, good), line)| (*good, line))
@@ -337,6 +341,8 @@ impl Market {
                     demand_sensitivity: field(fact, "demand_sensitivity")?,
                     coverage: field(fact, "coverage")?,
                     price_sensitivity: field(fact, "price_sensitivity")?,
+                    last_produced: 0,
+                    last_consumed: 0,
                     period_ms: field(fact, "period_ms")?,
                     next_deadline_ms: Some(field(fact, "first_deadline_ms")?),
                     declaration: id.to_string(),
@@ -382,21 +388,26 @@ impl Market {
                         .checked_add(produced)
                         .and_then(|available| available.checked_sub(consumed))
                         .ok_or(MarketError::Overflow)?;
+                    line.last_produced = produced;
+                    line.last_consumed = consumed;
                     line.awaiting = Awaiting::Price(id.to_string());
                     Ok(())
                 })?;
             }
             // A transfer between the line and a container: it creates and destroys nothing.
-            moved @ (CONTAINER_LOADED | CONTAINER_UNLOADED | CONTAINER_PURCHASED) => {
+            moved @ (CONTAINER_LOADED | CONTAINER_UNLOADED | CONTAINER_PURCHASED
+            | CONTRACT_COMPLETED) => {
                 let quantity = field(fact, "quantity")?;
                 // The goods of a purchase leave the line of the seller.
                 let key = if moved == CONTAINER_PURCHASED {
                     (field(fact, "seller")?, field(fact, "good")?)
+                } else if moved == CONTRACT_COMPLETED {
+                    (field(fact, "destination")?, field(fact, "good")?)
                 } else {
                     line_key(fact)?
                 };
                 self.change(key, |line| {
-                    let stock = if moved == CONTAINER_UNLOADED {
+                    let stock = if moved == CONTAINER_UNLOADED || moved == CONTRACT_COMPLETED {
                         line.stock.checked_add(quantity)
                     } else {
                         line.stock.checked_sub(quantity)

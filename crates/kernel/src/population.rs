@@ -347,6 +347,18 @@ impl Population {
         self.evaluations.get(&cohort)?.unrest
     }
 
+    /// The privation measured at the last evaluation of a cohort.
+    pub fn privation(&self, cohort: EntityId) -> Option<i64> {
+        self.evaluations
+            .get(&cohort)
+            .map(|evaluation| evaluation.privation)
+    }
+
+    /// The organization in power at a station, when one was declared.
+    pub fn authority(&self, station: EntityId) -> Option<&str> {
+        self.authorities.get(&station).map(String::as_str)
+    }
+
     /// The reference demand the consuming cohorts of a station give for a good; `None` when
     /// the station has none (section 3.2).
     pub fn reference_demand(&self, station: i64, good: i64) -> Option<i64> {

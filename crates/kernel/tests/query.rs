@@ -322,6 +322,93 @@ fn queries_write_no_fact_and_are_reproducible() {
     assert_eq!(k.fact_log().len(), before);
 }
 
+#[test]
+fn pm_t01_projection_contains_tick_and_place() {
+    let k = world();
+    let projection = k.macroscopic_projection(ALMA).expect("projection");
+    assert_eq!(projection.tick, 2);
+    assert_eq!(projection.place, VESSEL_PLACE);
+}
+
+#[test]
+fn pm_t02_projection_does_not_change_the_log_or_state() {
+    let k = world();
+    let facts = k.fact_log().len();
+    let before = k.clone().snapshot(2).expect("taken").state_hash();
+    let _ = k.macroscopic_projection(ALMA);
+    assert_eq!(k.fact_log().len(), facts);
+    let after = k.clone().snapshot(2).expect("taken").state_hash();
+    assert_eq!(before, after);
+}
+
+#[test]
+fn pm_t03_projection_is_reproducible() {
+    let k = world();
+    assert_eq!(
+        k.macroscopic_projection(ALMA),
+        k.macroscopic_projection(ALMA)
+    );
+}
+
+#[test]
+fn pm_t04_market_projection_is_empty_when_no_market_line_exists() {
+    let k = world();
+    assert!(k.macroscopic_projection(ALMA).unwrap().market.is_empty());
+}
+
+#[test]
+fn pm_t05_population_projection_is_empty_when_no_cohort_exists() {
+    let k = world();
+    let projection = k.macroscopic_projection(ALMA).unwrap();
+    assert!(projection.population.is_empty());
+    assert_eq!(projection.residents, 0);
+}
+
+#[test]
+fn pm_t06_projection_is_bounded_by_the_character_place() {
+    let k = world();
+    let projection = k.macroscopic_projection(ALMA).unwrap();
+    assert_eq!(projection.place, k.location_of(ALMA).unwrap());
+    assert!(projection.delivery.is_empty());
+}
+
+#[test]
+fn pm_t07_projection_has_no_display_string_or_derived_crisis() {
+    let k = world();
+    let projection = k.macroscopic_projection(ALMA).unwrap();
+    assert!(projection.authority.is_none());
+    assert!(projection.delivery.is_empty());
+}
+
+#[test]
+fn pm_t08_projection_does_not_consume_a_deterministic_draw() {
+    let k = world();
+    let before = k.clone().snapshot(2).expect("taken").state_hash();
+    for _ in 0..100 {
+        let _ = k.macroscopic_projection(ALMA);
+    }
+    let after = k.clone().snapshot(2).expect("taken").state_hash();
+    assert_eq!(before, after);
+}
+
+#[test]
+fn projection_is_identical_after_snapshot_restore() {
+    let k = world();
+    let expected = k.macroscopic_projection(ALMA).expect("projection");
+    let mut checkpointed = k.clone();
+    let snapshot = checkpointed.snapshot(2).expect("taken");
+    let restored = Kernel::restore(
+        &snapshot,
+        checkpointed.fact_log().clone(),
+        checkpointed.fact_log().head(),
+    )
+    .expect("restored");
+    assert_eq!(
+        expected,
+        restored.macroscopic_projection(ALMA).expect("projection")
+    );
+}
+
 /// VV-T03 (`specs/noyau/vue-du-vaisseau.md`): the vessel query writes no fact, leaves the
 /// state hash unchanged, and gives the same view twice.
 #[test]

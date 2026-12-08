@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/propulsion.group.defined.v1.schema.json",
+  "title": "propulsion.group.defined",
+  "description": "Definition of a propulsion engine group.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["group", "designation", "reason"],
+  "properties": {
+    "group": {"type": "string", "minLength": 1},
+    "designation": {"type": "string", "minLength": 1},
+    "reason": {"type": "string", "minLength": 1}
+  }
+}

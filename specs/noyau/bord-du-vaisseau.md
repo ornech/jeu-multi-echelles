@@ -1,7 +1,7 @@
 # Composant : le bord du vaisseau dans le client, vu de dessus comme `tools/deck`
 
 - Statut : validée par JF le 2026-12-04
-- Modifiée par : `specs/noyau/porte-exterieure.md` (2026-12-05 : `plan.exterior_doors`, porte extérieure dessinée fermée sur la cloison de sa pièce) ; `specs/noyau/marche-de-l-equipage.md` (2026-12-05, proposée : champs de `crew` et `speech`, marche et places des équipiers, ordres) ; `specs/noyau/vue-pilote.md` (2026-12-04 : E au poste ouvre la vue pilote, pare-brise et trois MFD, à la place des onglets de 3.5 ; BV-T08 remplacé par VP-T07 ; une barre de chargement précède la vue du bord)
+- Modifiée par : `specs/noyau/porte-exterieure.md` (2026-12-05 : `plan.exterior_doors`, porte extérieure dessinée fermée sur la cloison de sa pièce) ; `specs/noyau/marche-de-l-equipage.md` (2026-12-05, proposée : champs de `crew` et `speech`, marche et places des équipiers, ordres) ; `specs/noyau/vue-pilote.md` (2026-12-04 : E au poste ouvre la vue pilote, pare-brise et trois MFD, à la place des onglets de 3.5 ; BV-T08 remplacé par VP-T07 ; une barre de chargement précède la vue du bord) ; validation JF du 2026-12-06 : régime d'accès explicite ; précisions de Claude du 2026-12-06, affichage seul et non validées : interaction contextuelle, postes spécialisés (`mfd` + `page`), places (`sit`) et vie à bord, 3.4 et 3.5, BV-T12
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2) ; `docs/decisions/2026-11-29-vue-de-dessus.md` (acceptée : VD2, 2D en couches) ; `docs/decisions/2026-12-04-radar-de-bord.md` (RB1 : radar vu depuis la passerelle)
@@ -34,7 +34,7 @@ Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipag
 À chaque tick atteint, à côté de l'image du radar, chaque session authentifiée reçoit :
 
 ```json
-{"type": "aboard", "tick": 812, "state": "aboard", "vessel_class": "vessel_class.polo",
+{"type": "aboard", "tick": 812, "state": "aboard", "access": "docked", "vessel_class": "vessel_class.polo",
  "plan": {"hull": [60, 18], "pieces": [...], "doors": [...]},
  "me": {"room": "bridge"},
  "crew": [{"name": "Alma", "room": "corridor"}, {"name": "Iris", "room": "mess"}]}
@@ -44,6 +44,7 @@ Hors périmètre : électricité, incendie, repas, sommeil, ordres à l'équipag
 - `me` : `room`, la pièce où se tient le personnage (`room_of` ; `docs/decisions/2026-12-05-tache-au-serveur.md`) ;
 - `crew` : chaque autre membre d'équipage à bord du même vaisseau, avec son nom et sa pièce ou sa destination (règle de perception, 3.2) ;
 - `state` : `aboard` ; hors d'un vaisseau, le message porte `"state": "ashore"` et rien d'autre que `type` et `tick`.
+- `access` : pour un personnage à bord, `docked` si le vaisseau est amarré, `holding` s'il attend près d'une station sans quai, et `in_flight` dans les autres situations non amarrées. Ce champ est absent à terre. Seul `docked` autorise le décor, les collisions et les interactions de station.
 
 Aucun identifiant d'entité. Schéma : `aboard`, à ajouter dans `schemas/protocol/`.
 
@@ -71,9 +72,21 @@ Le personnage marche librement dans sa pièce ; cette position n'est qu'affichag
 
 Chaque membre de `crew` est dessiné au centre de sa pièce, décalé pour ne pas se superposer ; en marche, à la porte de sa destination.
 
+**Interaction contextuelle (précision de Claude, 2026-12-06, affichage seul).** Une seule fonction choisit l'objet interactif le plus proche parmi ceux que l'état d'accès autorise (poste, caisson, écoutille de soute, sortie de vaisseau, quai). Sa décision alimente à la fois la ligne d'invite et la touche E : l'objet annoncé est celui qui réagit, jamais un autre. Aucun objet de station n'est proposé hors de l'état `docked`. La touche F reste réservée aux ordres à un équipier proche (3.7 de `marche-de-l-equipage.md`) et ne peut donc pas être prise par un objet.
+
+Tout meuble du plan qui porte un `interaction_id` est proposé : le client émet cet identifiant et le `screen` qu'il ouvre, et associe lui-même l'écran (`pilot`, `cargo`, `mfd`). Un `mfd` nomme en outre sa `page` (NAV, PROP, DATA, COMM) et s'ouvre seul, en lecture seule, sans pare-brise ni vue pilote : c'est l'écran d'un poste spécialisé (3.5). Un meuble peut aussi porter `action: "sit"` au lieu d'un écran : E y assoit le personnage, E de nouveau le relève, et marcher le relève. Un `interaction_id` connu du catalogue a son libellé propre (`client.interaction.<id>`) ; un autre reçoit un libellé générique. Le poste qu'un genre porte reste offert quand le plan ne le déclare pas. Le caisson suit la même voie pour ouvrir son écran ; il n'en diffère que par le geste de portage, qui ne change que l'affichage.
+
+**Vie à bord (précision de Claude, 2026-12-06, affichage seul).** Un équipier dont l'activité est dessinée assise (`places.seated` de `client/data/bord.json` : repas, détente) est assis à sa place tant qu'il ne marche pas, et se lève pour aller ailleurs. Le personnage peut s'asseoir comme lui. Ces poses ne changent rien à ce que le monde sait : la pièce seule compte.
+
+L'invite porte une ligne par touche : celle de E, puis celle de F quand un équipier est à portée (3.7 de `marche-de-l-equipage.md`). Un objet ne masque donc plus l'ordre, ni l'ordre l'objet. Le menu d'ordres ouvert remplace les deux.
+
+Le repli d'affichage d'une pièce étroite (`display_fallback` de `client/data/bord.json`) ne touche jamais la pièce où se tient le personnage, ni comme source, ni comme destination. Ce qui est dessiné autour de lui est donc exactement l'équipage que le monde y met, et un ordre proposé par F correspond à une pièce que le monde acceptera.
+
 ### 3.5 Écrans de la passerelle
 
-Le mobilier du genre de consultation du radar porte un poste (`console` dans `bord.json`). À moins d'un mètre du poste, E ouvre ses écrans par-dessus la vue : un onglet par écran, Radar (panneau de `radar-mfd.md`), Fiche du vaisseau, Journal de bord, Position (panneaux existants). Échap ou E referme. Le panneau radar reçoit les images du flux de suivi.
+Le mobilier du genre de consultation du radar porte un poste (`console` dans `bord.json`). À moins d'un mètre du poste, E ouvre la vue pilote par-dessus la vue du bord (`vue-pilote.md`, 3.5) : pare-brise et trois MFD, radar compris. Échap ou E la referme. Le panneau radar reçoit les images du flux de suivi.
+
+**Postes spécialisés (précision de Claude, 2026-12-06, affichage seul).** Un meuble du plan peut déclarer `screen: "mfd"` et une `page` (`nav`, `prop`, `data`, `comm`) : E y ouvre cette seule page MFD, en lecture seule, sans pare-brise ni vue pilote, par-dessus la vue du bord. Échap ou E la referme. Une page inconnue du client n'ouvre rien. Ces postes sont des réglages de `client/interieurs/` (voir les champs des meubles dans `amenagement-des-classes.md`, 3.1) : ni le noyau ni le serveur ne les connaissent.
 
 ## 4. Invariants
 
@@ -93,10 +106,11 @@ Le mobilier du genre de consultation du radar porte un poste (`console` dans `bo
 | BV-T05 | 3.4, BV-I1 | Pour le plan d'une classe du catalogue, la vue dessine une salle par pièce, une porte par porte, et l'équipage dans ses pièces. | exemple |
 | BV-T06 | 3.4, BV-I2 | Faire passer le personnage par une porte lance un seul `move` vers la pièce d'arrivée ; un refus le ramène dans la pièce quittée. | exemple |
 | BV-T07 | 3.4 | Le personnage ne traverse ni cloison ni mobilier bloquant. | propriété |
-| BV-T08 | 3.5 | Près du poste, E ouvre les écrans avec les onglets Radar, Fiche, Journal, Position ; loin du poste, E n'ouvre rien. | exemple |
+| BV-T08 | 3.5 | Près du poste, E ouvre la vue pilote (`vue-pilote.md`, VP-T07) ; loin du poste, E n'ouvre rien ; Échap la referme. | exemple |
 | BV-T09 | BV-I3, A12 | Les scripts du bord ne contiennent aucun genre ni classe du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
 | BV-T10 | 3.4 | Après la connexion, la vue du bord est affichée, sans liste de vues. | exemple |
 | BV-T11 | 3.4 | La pièce dont le genre a un nez le reçoit du côté opposé au milieu du vaisseau, hors de toute pièce et dans la coque ; sa cloison est ouverte devant le nez. | exemple |
+| BV-T12 | 3.4, 3.5 | Un poste `mfd` du plan ouvre sa seule page, en lecture seule ; une page inconnue n'ouvre rien ; une place `sit` assoit puis relève le personnage, sans requête au monde. | exemple |
 
 ## 6. Cas limites
 

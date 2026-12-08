@@ -6,12 +6,16 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use serde::Serialize;
+
 use crate::cargo::{Cargo, CargoError};
 use crate::catalog::Catalog;
 use crate::creation::{Entities, EntityKind};
+use crate::delivery::{ContractStatus, DeliveryContract, DeliveryContracts};
 use crate::fact::{ClaimValue, EntityId, EntryContent, Fact, FactPayload, MessageParams};
 use crate::live::FactKey;
 use crate::market::Market;
+use crate::population::Population;
 
 /// Why a query returned no view. An identifier (`domain.cause`), never a text (A12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +90,128 @@ pub struct PositionView {
     pub place: EntityId,
     /// Proper noun of the place (world data, not translated); every place has one.
     pub name: String,
+}
+
+/// Read-only macroscopic state visible at the character's current place.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MacroscopicProjection {
+    pub tick: u64,
+    pub place: EntityId,
+    pub market: Vec<MacroscopicMarketLine>,
+    pub population: Vec<MacroscopicCohort>,
+    pub residents: i64,
+    pub authority: Option<String>,
+    pub delivery: Vec<MacroscopicDelivery>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MacroscopicMarketLine {
+    pub good: i64,
+    pub stock: i64,
+    pub price: i64,
+    pub production: i64,
+    pub reference_demand: i64,
+    pub applied_produced: i64,
+    pub applied_consumed: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MacroscopicCohort {
+    pub cohort: EntityId,
+    pub category: i64,
+    pub headcount: i64,
+    pub children: i64,
+    pub privation: Option<i64>,
+    pub unrest: Option<i64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct MacroscopicDelivery {
+    pub contract: EntityId,
+    pub destination: EntityId,
+    pub good: i64,
+    pub quantity: i64,
+    pub payment: i64,
+    pub status: ContractStatus,
+    pub vessel: Option<EntityId>,
+}
+
+impl From<&DeliveryContract> for MacroscopicDelivery {
+    fn from(contract: &DeliveryContract) -> Self {
+        Self {
+            contract: contract.contract,
+            destination: contract.destination,
+            good: contract.good,
+            quantity: contract.quantity,
+            payment: contract.payment,
+            status: contract.status,
+            vessel: contract.vessel,
+        }
+    }
+}
+
+/// Builds the projection from existing component state only. The character's
+/// current place is the perception boundary; no other place is queried.
+pub(crate) fn macroscopic_projection(
+    entities: &Entities,
+    market: &Market,
+    population_state: &Population,
+    delivery: &DeliveryContracts,
+    character: EntityId,
+    tick: u64,
+) -> Result<MacroscopicProjection, QueryRefusal> {
+    if entities.known().get(&character) != Some(&EntityKind::Character) {
+        return Err(QueryRefusal::UnknownCharacter);
+    }
+    let place = entities
+        .location_of(character)
+        .ok_or(QueryRefusal::UnknownCharacter)?;
+    let station = i64::try_from(place.0).map_err(|_| QueryRefusal::UnknownCharacter)?;
+
+    let market = market
+        .lines_of(station)
+        .map(|(good, line)| MacroscopicMarketLine {
+            good,
+            stock: line.stock,
+            price: line.price,
+            production: line.production,
+            reference_demand: line.reference_demand,
+            applied_produced: line.last_produced,
+            applied_consumed: line.last_consumed,
+        })
+        .collect();
+
+    let population = population_state
+        .cohorts()
+        .filter(|(_, cohort)| cohort.station == place)
+        .map(|(cohort_id, cohort)| MacroscopicCohort {
+            cohort: cohort_id,
+            category: cohort.category,
+            headcount: cohort.headcount,
+            children: cohort.children,
+            privation: population_state.privation(cohort_id),
+            unrest: population_state.unrest(cohort_id),
+        })
+        .collect::<Vec<_>>();
+    let residents = population
+        .iter()
+        .map(|cohort| cohort.headcount.saturating_add(cohort.children))
+        .sum();
+    let authority = population_state.authority(place).map(ToString::to_string);
+    let delivery = delivery
+        .local_contracts(place)
+        .map(MacroscopicDelivery::from)
+        .collect();
+
+    Ok(MacroscopicProjection {
+        tick,
+        place,
+        market,
+        population,
+        residents,
+        authority,
+        delivery,
+    })
 }
 
 /// Content of an entry as the reader sees it.

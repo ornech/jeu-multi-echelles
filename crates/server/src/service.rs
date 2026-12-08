@@ -47,13 +47,16 @@ struct MovePayload {
 }
 
 /// Payload of `crew.order.give` v1 (`specs/noyau/ordres-a-l-equipage.md`, section 3.2). No
-/// `character` field: the commander is the session's.
+/// `character` field: the commander is the session's. `intercom` lifts the condition of the
+/// same room (section 3.10).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CrewOrderPayload {
     member: u64,
     kind: String,
     room: Option<String>,
+    #[serde(default)]
+    intercom: bool,
 }
 
 impl CrewOrderPayload {
@@ -303,8 +306,13 @@ fn submit(
             match serde_json::from_value::<CrewOrderPayload>(body.intent.payload.clone()) {
                 Ok(payload) => {
                     let member = payload.member;
+                    let by_intercom = payload.intercom;
                     match payload.command() {
-                        Some(command) => kernel::IntentBody::CrewOrder { member, command },
+                        Some(command) => kernel::IntentBody::CrewOrder {
+                            member,
+                            command,
+                            by_intercom,
+                        },
                         None => return malformed(),
                     }
                 }

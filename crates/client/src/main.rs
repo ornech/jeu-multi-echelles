@@ -127,8 +127,8 @@ enum Command {
         #[arg(long)]
         acceleration: i64,
     },
-    /// Gives an order to a crew member in the room of the character, and writes the result as
-    /// one JSON line (`crew.order.give` v1, specs/noyau/marche-de-l-equipage.md, section 3.9).
+    /// Gives an order to a crew member, and writes the result as one JSON line
+    /// (`crew.order.give` v1, specs/noyau/ordres-a-l-equipage.md, sections 3.2 and 3.10).
     Order {
         #[command(flatten)]
         link: Link,
@@ -141,6 +141,9 @@ enum Command {
         /// The room of a work order, as the plan names it.
         #[arg(long)]
         room: Option<String>,
+        /// The order comes by the intercom: the member may be in any room of the vessel.
+        #[arg(long)]
+        intercom: bool,
     },
     /// Loads a good into a container, optionally delegating execution.
     CargoLoad {
@@ -349,20 +352,21 @@ async fn depart_agent(key: &KeyChoice, link: &Link, to: &str, acceleration: i64)
     }
 }
 
-/// The order agent (`specs/noyau/marche-de-l-equipage.md`, section 3.9): the result of the order
-/// as one line.
+/// The order agent (`specs/noyau/ordres-a-l-equipage.md`, sections 3.2 and 3.10): the result of
+/// the order as one line.
 async fn order_agent(
     key: &KeyChoice,
     link: &Link,
     member: u64,
     kind: &str,
     room: Option<&str>,
+    intercom: bool,
 ) -> ExitCode {
     let mut session = match agent_session(key, link).await {
         Ok(session) => session,
         Err(code) => return code,
     };
-    match session.order(member, kind, room).await {
+    match session.order(member, kind, room, intercom).await {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -541,7 +545,8 @@ async fn main() -> ExitCode {
             member,
             kind,
             room,
-        } => order_agent(&key, &link, member, &kind, room.as_deref()).await,
+            intercom,
+        } => order_agent(&key, &link, member, &kind, room.as_deref(), intercom).await,
         Command::CargoLoad {
             link,
             container,

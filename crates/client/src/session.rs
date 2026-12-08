@@ -294,16 +294,21 @@ impl Session {
     }
 
     /// Gives an order to the crew member numbered `member` (`crew.order.give` v1,
-    /// specs/noyau/ordres-a-l-equipage.md, section 3.2); `room` only for a work order.
+    /// specs/noyau/ordres-a-l-equipage.md, sections 3.2 and 3.10); `room` only for a work order,
+    /// `intercom` for an order by the intercom, which reaches any room of the vessel.
     pub async fn order(
         &mut self,
         member: u64,
         kind: &str,
         room: Option<&str>,
+        intercom: bool,
     ) -> Result<ServerMessage, ClientError> {
         let mut payload = json!({"member": member, "kind": kind});
         if let Some(room) = room {
             payload["room"] = json!(room);
+        }
+        if intercom {
+            payload["intercom"] = json!(true);
         }
         let request = self.next_request();
         self.call(Signed::IntentSubmit(SubmitBody {

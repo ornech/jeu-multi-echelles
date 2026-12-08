@@ -24,6 +24,14 @@
         "ashore"
       ]
     },
+    "access": {
+      "enum": [
+        "docked",
+        "holding",
+        "in_flight"
+      ],
+      "description": "Access regime of the vessel: station access is available only when docked."
+    },
     "vessel_class": {
       "type": "string",
       "minLength": 1,

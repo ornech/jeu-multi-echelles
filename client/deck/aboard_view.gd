@@ -6,8 +6,10 @@ extends SubViewportContainer
 ## is named here: all come from the message and from `client/data/bord.json`.
 
 signal move_requested(room: String)
-signal console_used
-signal cargo_used(index: int)
+## An interactive piece of the plan was used: its interaction identifier, the screen it opens
+## (empty when it opens none), its rank among the objects of that interaction, and the page of
+## that screen when it names one.
+signal interaction_used(interaction_id: String, screen: String, index: int, page: String)
 signal cargo_delivery_requested(container: int, quantity: int)
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
 ## `room` only for an order that names one, empty otherwise.
@@ -17,11 +19,11 @@ const DeckPlan := preload("res://deck/deck_plan.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
 const Door := preload("res://deck/door.gd")
+const WalkGrid := preload("res://deck/walk_grid.gd")
 const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
-const STATION_PLAN := "res://data/station_kourou.json"
-const WalkGrid := preload("res://deck/walk_grid.gd")
+const STATION_CATALOG := "res://data/stations.json"
 const Crowd := preload("res://deck/crowd.gd")
 const Places := preload("res://deck/places.gd")
 const Stroll := preload("res://deck/stroll.gd")
@@ -31,7 +33,7 @@ const SETTINGS := "res://data/bord.json"
 ## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
 const INTERIORS := "res://interieurs"
 const PX := 96.0
-enum AccessState { DOCKED, FLIGHT }
+enum AccessState { DOCKED, HOLDING, FLIGHT }
 const SPEED := 2.8
 const DOOR_REACH := 1.5
 const DOOR_LEAVE := 1.9
@@ -87,6 +89,9 @@ var _dock_detail_layer: Layer
 var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
 var _drawing: DeckDrawing
+var _vessel_plan: DeckPlan
+var _composite_grid: WalkGrid
+var _vessel_grid: WalkGrid
 var _station_drawing: DeckDrawing
 var _station_plan: DeckPlan
 var _star_layer: Layer
@@ -110,9 +115,18 @@ var _crew_tags := {}
 var bubbles := {}
 ## The place of each crew member's task, and its moves around it, by name (3.3, 3.10).
 var homes := {}
+## The place of each crew member's task by name, kept across a rebuild of the plan: a crew member
+## does not change place because the station was joined or the same plan came again (3.3).
+var _place_of := {}
 var strolls := {}
-## The room of each crew member, by name.
+## The room of each crew member, by name, as it is drawn (`display_fallback` applied).
 var rooms := {}
+## The room the world gives each crew member, by name: the only one that counts for an order.
+var server_rooms := {}
+## The activity the world gives each crew member, by name (display only).
+var activities := {}
+## The character sits on a piece of furniture; only display, the world knows nothing of it.
+var sitting := false
 var _places: Places
 var _status: Label
 var _place: Label
@@ -122,6 +136,13 @@ var interiors := {}
 ## The problems of the interiors already reported, each once.
 var _reported := {}
 var _vessel_pieces := {}
+var _aboard_source := {}
+var _vessel_source := {}
+
+
+func _trace_connection(text: String) -> void:
+	if OS.get_environment("POLO_TRACE") == "1":
+		print("[polo.trace] " + text)
 
 
 func _ready() -> void:
@@ -157,16 +178,26 @@ func _label(at: Vector2, size_px: int) -> Label:
 
 ## Takes one `aboard` message of the server.
 func receive(message: Dictionary) -> void:
+	_trace_connection("view.receive tick=%s state=%s room=%s shown=%s pending=%s" % [
+		message.get("tick", "?"), message.get("state", "?"),
+		message.get("me", {}).get("room", "?"), shown_room, pending])
 	if message.get("state") != "aboard":
 		state = "ashore"
 		cargo.clear()
 		market.clear()
+		_aboard_source = {}
 		_clear_world()
 		_show_state()
 		return
+	_set_access(str(message.get("access", "docked")))
 	var key := JSON.stringify([message.get("vessel_class"), message.get("plan")])
 	var first := key != _plan_key
 	if first:
+		_trace_connection("view.receive rebuild_plan")
+		_vessel_source = {
+			"vessel_class": str(message.get("vessel_class", "")),
+			"plan": message.plan.duplicate(true),
+		}
 		var class_key := str(message.get("vessel_class", ""))
 		var received_plan: Dictionary = message.plan
 		if message.plan.get("exterior_doors", []).size() >= 4:
@@ -178,13 +209,16 @@ func receive(message: Dictionary) -> void:
 	server_room = str(me.get("room", ""))
 	if first:
 		pending = ""
+		_trace_connection("view.receive initial_place room=%s" % server_room)
 		_place_in(server_room)
-	elif not server_room.is_empty() and not plan.piece_named(shown_room).get("local_only", false):
+	elif not server_room.is_empty() \
+			and not plan.piece_named(shown_room).get("local_only", false):
 		if not pending.is_empty() and server_room == pending:
 			pending = ""
 			if shown_room != server_room:
 				_ask(shown_room, server_room)
 		elif pending.is_empty() and server_room != shown_room:
+			_trace_connection("view.receive sync_place from=%s to=%s" % [shown_room, server_room])
 			_place_in(server_room)
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
@@ -215,31 +249,40 @@ func order_result(answer: Dictionary) -> void:
 	_show_state()
 
 
-## The crew member within reach of an order (3.7): in the character's room, the nearest within the
-## reach of the settings; empty when none is.
+## The crew member within reach of an order (3.7): in the character's room as the world gives it,
+## the nearest within the reach of the settings; empty when none is. The drawn room never counts:
+## a crew member moved to another room for the display (`display_fallback`) stays in its own room,
+## which is the one the world checks, so it takes no order from here.
 func listener() -> String:
 	if plan == null or crowd == null:
 		return ""
 	var reach := float(_settings.orders.reach)
 	var found := ""
 	for name: String in crowd.walkers:
-		var at: Vector2 = crowd.walkers[name].position_m
-		var apart := at.distance_to(position_m)
-		if apart < reach and plan.piece_at(at).get("piece", "") == shown_room:
+		if str(server_rooms.get(name, "")) != server_room:
+			continue
+		var apart: float = crowd.walkers[name].position_m.distance_to(position_m)
+		if apart < reach:
 			reach = apart
 			found = name
 	return found
 
 
-## The visual room used for crew placement when the source room is too cramped.
+## The drawn room of a crew member: its own, except that a cramped room's crew is moved elsewhere
+## for the display (bord.json, `display_fallback`). The character's room is never involved: neither
+## its crew nor another room's crew moved into it. What is drawn around the character is exactly
+## the crew the world puts there, so an order offered always has a chance to be accepted.
 func crew_display_room(room: String) -> String:
 	var fallback: Dictionary = _settings.places.get("display_fallback", {})
 	var source := plan.piece_named(room)
-	if source.is_empty() or str(source.get("kind", "")) != str(fallback.get("from", "")):
+	if source.is_empty() or str(source.get("kind", "")) != str(fallback.get("from", "")) \
+			or room == server_room:
 		return room
 	for piece: Dictionary in plan.pieces:
-		if str(piece.get("kind", "")) == str(fallback.get("to", "")):
-			return str(piece.get("piece", room))
+		if str(piece.get("kind", "")) != str(fallback.get("to", "")):
+			continue
+		var target := str(piece.get("piece", room))
+		return room if target == server_room else target
 	return room
 
 
@@ -267,6 +310,10 @@ func _order_key(code: Key) -> bool:
 	_choose(int(code - KEY_0))
 	_show_state()
 	return true
+
+
+func _event_key(event: InputEventKey) -> Key:
+	return event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 
 
 func _choose(digit: int) -> void:
@@ -409,6 +456,96 @@ func _cargo_door_near() -> bool:
 	return false
 
 
+## The one contextual interaction exposed to the player. The caller uses the returned action for
+## both the prompt and the key dispatch, so an object cannot advertise one action and trigger
+## another.
+func interaction_near() -> Dictionary:
+	if plan == null or state != "aboard" or frozen:
+		return {}
+	if sitting:
+		return {"action": "stand", "distance": 0.0, "priority": 100,
+				"interaction_id": "stand", "screen": "", "index": -1, "page": ""}
+	var candidates: Array = []
+	if station_accessible():
+		if outside:
+			if carrying_container >= 0 and _delivery_near():
+				candidates.append({"action": "delivery", "distance":
+						position_m.distance_to(delivery_area.get_center()), "priority": 80})
+			elif exterior_near():
+				candidates.append({"action": "return", "distance":
+						position_m.distance_to(_station_hatch_centre()), "priority": 70})
+		else:
+			# Every piece of furniture the plan declares interactive is offered under its own
+			# identifier and screen; the client never names a piece of the world.
+			var console_declared := false
+			for prop: Dictionary in plan.props:
+				if str(prop.get("piece", "")) != shown_room:
+					continue
+				var declared := str(prop.get("interaction_id", ""))
+				if declared.is_empty() or declared == "cargo_container":
+					continue
+				var apart := position_m.distance_to(prop.rect.get_center())
+				if apart >= CONSOLE_REACH:
+					continue
+				var screen := str(prop.get("screen", ""))
+				var action := str(prop.get("action", ""))
+				if action.is_empty():
+					action = "screen" if not screen.is_empty() else ""
+				if action.is_empty():
+					continue
+				console_declared = console_declared or screen == "pilot"
+				candidates.append({"action": action, "distance": apart, "priority": 55,
+						"interaction_id": declared, "screen": screen, "index": -1,
+						"page": str(prop.get("page", "")), "point": prop.rect.get_center()})
+			# Plans without a declared console still offer the one their genre carries.
+			if not console_declared and near_console():
+				candidates.append({"action": "screen", "distance":
+						position_m.distance_to(plan.console.point), "priority": 50,
+						"interaction_id": "", "screen": "pilot", "index": -1, "page": ""})
+			var cargo_index := cargo_index_near()
+			if cargo_index >= 0:
+				var holds: Array = plan.props.filter(
+						func(prop: Dictionary) -> bool:
+							return prop.get("interaction_id", "") == "cargo_container")
+				candidates.append({"action": "cargo", "distance":
+						position_m.distance_to(holds[cargo_index].rect.get_center()),
+						"priority": 60, "index": cargo_index})
+			if carrying_container >= 0 and _cargo_door_near():
+				candidates.append({"action": "cargo_door", "distance":
+						_cargo_hatch_distance(), "priority": 75})
+			elif exterior_near():
+				candidates.append({"action": "exterior", "distance":
+						position_m.distance_to(_station_hatch_centre()), "priority": 70})
+	var best: Dictionary = {}
+	for candidate: Dictionary in candidates:
+		if best.is_empty() \
+				or float(candidate.distance) < float(best.distance) - 0.0001 \
+				or (is_equal_approx(float(candidate.distance), float(best.distance))
+					and int(candidate.priority) > int(best.priority)):
+			best = candidate
+	return best
+
+
+## The prompt of an interaction declared by the plan: its own translated label when the catalogue
+## has one, a generic one otherwise. The console a genre carries keeps its own label.
+func _interaction_text(interaction: Dictionary) -> String:
+	var identifier := str(interaction.get("interaction_id", ""))
+	if identifier.is_empty():
+		return texts.text("client.aboard.use_console")
+	var key := "client.interaction." + identifier
+	if String(texts.translation.get_message(key)).is_empty():
+		return texts.text("client.aboard.use_object")
+	return texts.text(key)
+
+
+## Distance from the character to the nearest hatch of the cargo hold.
+func _cargo_hatch_distance() -> float:
+	var nearest := INF
+	for hatch: Dictionary in _cargo_hatches():
+		nearest = minf(nearest, hatch.rect.get_center().distance_to(position_m))
+	return nearest
+
+
 func _station_hatch() -> Dictionary:
 	if plan == null:
 		return {}
@@ -492,16 +629,29 @@ func advance(delta: float, heading: Vector2) -> void:
 			_cargo_layer.queue_redraw()
 		_show_state()
 		return
+	var navigation: DeckPlan = _vessel_plan if access_state == AccessState.FLIGHT else plan
 	var openness := _openness()
+	if access_state == AccessState.FLIGHT:
+		openness = []
+		openness.resize(navigation.doors.size())
+		openness.fill(1.0)
+	if sitting:
+		if heading != Vector2.ZERO:
+			_stand()
+		heading = Vector2.ZERO
 	if heading != Vector2.ZERO:
 		var before := position_m
-		var next := plan.step(position_m, heading * SPEED * delta, openness)
-		if crowd.lets_character_pass(before, next):
-			position_m = next
+		var next := navigation.step(position_m, heading * SPEED * delta, openness)
+		# The character has the right of way (3.5): the crew steps aside, it is never stopped by
+		# them. A narrow passage may leave no room for the step aside; the character still goes.
+		crowd.lets_character_pass(before, next)
+		position_m = next
 		if position_m.is_equal_approx(before):
 			heading = Vector2.ZERO
 	for name: String in strolls:
-		strolls[name].advance(delta, crowd.walkers[name], _standing_near(name))
+		var stroller = crowd.walkers.get(name)
+		if stroller != null:
+			strolls[name].advance(delta, stroller, _standing_near(name))
 	_start_talks()
 	crowd.advance(delta, openness, position_m, true)
 	_move_crew(delta)
@@ -512,7 +662,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		for walker in crowd.walkers.values():
 			near = near or walker.position_m.distance_to(door.centre) < reach
 		door.advance(delta, near)
-	var here: String = plan.piece_at(position_m).get("piece", "")
+	var here: String = navigation.piece_at(position_m).get("piece", "")
 	if not here.is_empty() and here != shown_room:
 		var from := shown_room
 		shown_room = here
@@ -539,41 +689,50 @@ func _ask(room: String, from: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if plan == null or frozen:
 		return
+	var interaction := interaction_near()
 	if event is InputEventKey and event.pressed and not event.echo \
-			and _order_key(event.physical_keycode):
+			and _order_key(_event_key(event)):
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode == KEY_E and near_console():
-		console_used.emit()
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "screen":
+		interaction_used.emit(str(interaction.get("interaction_id", "")),
+				str(interaction.get("screen", "")), int(interaction.get("index", -1)),
+				str(interaction.get("page", "")))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode == KEY_E and cargo_index_near() >= 0:
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "sit":
+		_sit(interaction)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "stand":
+		_stand()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "cargo":
 		var id := _cargo_id_near()
 		var item := _cargo_by_id(id)
 		if int(item.get("quantity_kg", 0)) > 0:
 			carrying_container = id
 		else:
-			cargo_used.emit(cargo_index_near())
+			interaction_used.emit("cargo_container", "cargo", cargo_index_near(), "")
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode == KEY_E and _cargo_door_near() \
-			and carrying_container >= 0:
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "cargo_door":
 		outside = true
 		position_m = Vector2(11.0, 9.9)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode == KEY_E and outside and exterior_near():
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "return":
 		outside = false
 		position_m = _station_entry_point()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode == KEY_E and exterior_near():
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "exterior":
 		outside = false
 		position_m = _station_entry_point()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and event.physical_keycode == KEY_E and _delivery_near() \
-			and carrying_container >= 0:
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "delivery":
 		var item := _cargo_by_id(carrying_container)
 		cargo_delivery_requested.emit(carrying_container, int(item.get("quantity_kg", 0)))
 		get_viewport().set_input_as_handled()
@@ -585,6 +744,36 @@ func _unhandled_input(event: InputEvent) -> void:
 			factor = 1.0 / 1.1
 		if factor > 0.0:
 			camera.zoom = Vector2.ONE * clampf(camera.zoom.x * factor, ZOOM_MIN, ZOOM_MAX)
+
+
+## Sits the character on the furniture of `interaction`, at its centre or at a free point beside a
+## solid one: display only, the world knows only the room. Pressing E again, or walking, stands it
+## up (`_stand`).
+func _sit(interaction: Dictionary) -> void:
+	if avatar == null:
+		return
+	var centre: Vector2 = interaction.get("point", position_m)
+	var target := centre
+	var openness := _openness()
+	if not plan.is_free(centre, openness):
+		for k in 8:
+			var beside := centre + Vector2.from_angle(TAU * k / 8.0) * (DeckPlan.RADIUS + 0.18)
+			if plan.is_free(beside, openness):
+				target = beside
+				break
+	sitting = true
+	position_m = target
+	avatar.position = position_m * PX
+	avatar.seated = true
+	_show_state()
+
+
+## Stands the character up, wherever it was sitting.
+func _stand() -> void:
+	sitting = false
+	if avatar != null:
+		avatar.seated = false
+	_show_state()
 
 
 func _input_heading() -> Vector2:
@@ -611,8 +800,10 @@ func _openness() -> Array:
 func _place_in(room: String) -> void:
 	if plan == null or plan.piece_named(room).is_empty():
 		return
+	_trace_connection("place_in room=%s from=%s position=%s" % [room, shown_room, position_m])
 	position_m = plan.centre_of(room)
 	shown_room = room
+	_trace_connection("place_in done room=%s position=%s" % [shown_room, position_m])
 	if avatar != null:
 		avatar.position = position_m * PX
 	if camera != null:
@@ -644,12 +835,24 @@ func _show_crew(crew: Array) -> void:
 		var name := str(member.get("name", ""))
 		var source_room := str(member.get("room", ""))
 		var room := crew_display_room(source_room)
-		if plan.piece_named(source_room).is_empty():
-			continue
 		var activity := str(member.get("activity", ""))
+		# A crew member whose room the plan does not draw waits where it stands, hidden, and comes
+		# back when its room does: no teleport, no walker lost and rebuilt in place (3.3).
+		if plan.piece_named(source_room).is_empty():
+			seen[name] = true
+			rooms[name] = room
+			server_rooms[name] = source_room
+			activities[name] = activity
+			if crowd.walkers.has(name):
+				crowd.walkers[name].stop()
+			if crew_avatars.has(name):
+				crew_avatars[name].visible = false
+			if _crew_tags.has(name):
+				_crew_tags[name].visible = false
+			continue
 		if not taken.has(room):
 			taken[room] = []
-		var at := _place_for(room, activity, taken[room])
+		var at := _place_for(name, room, activity, taken[room])
 		taken[room].append(at)
 		var handle := int(member.get("handle", 0))
 		if not crowd.walkers.has(name) or not homes.get(name, at + Vector2.ONE).is_equal_approx(at):
@@ -659,7 +862,11 @@ func _show_crew(crew: Array) -> void:
 					else _places.floor_near(room, at, float(_settings.stroll.wander))
 			strolls[name] = Stroll.new(handle, at, _spots(room, activity, at), near, _settings.stroll,
 					func(point: Vector2) -> Vector2: return _places.face(room, point))
+		else:
+			crowd.walkers[name].handle = handle
 		rooms[name] = room
+		server_rooms[name] = source_room
+		activities[name] = activity
 		var shown: Avatar = crew_avatars.get(name)
 		if shown == null:
 			shown = _add_avatar(CREW_SUITS[crew_avatars.size() % CREW_SUITS.size()])
@@ -674,6 +881,10 @@ func _show_crew(crew: Array) -> void:
 			tag.add_theme_constant_override("outline_size", 6)
 			_world.add_child(tag)
 			_crew_tags[name] = tag
+		else:
+			shown.visible = true
+		if _crew_tags.has(name):
+			_crew_tags[name].visible = true
 		seen[name] = true
 	for name: String in crew_avatars.keys():
 		if not seen.has(name):
@@ -685,6 +896,9 @@ func _show_crew(crew: Array) -> void:
 			homes.erase(name)
 			strolls.erase(name)
 			rooms.erase(name)
+			server_rooms.erase(name)
+			activities.erase(name)
+			_place_of.erase(name)
 	_move_crew(0.0)
 
 
@@ -700,6 +914,8 @@ func _move_crew(delta: float) -> void:
 		if stroll != null:
 			crew_avatars[name].pose = stroll.shown_pose()
 			crew_avatars[name].facing = stroll.shown_facing()
+		crew_avatars[name].seated = str(activities.get(name, "")) \
+				in _settings.places.get("seated", []) and not walker.walking()
 		crew_avatars[name].advance(delta, walker.heading)
 		_crew_tags[name].position = at + Vector2(-80, -58)
 		if bubbles.has(name):
@@ -711,7 +927,9 @@ func _standing_near(name: String) -> Dictionary:
 	var found := {}
 	for other: String in rooms:
 		var walker = crowd.walkers.get(other)
-		if other != name and rooms[other] == rooms[name] and walker != null and not walker.walking():
+		var shown: Avatar = crew_avatars.get(other)
+		if other != name and rooms[other] == rooms[name] and walker != null and not walker.walking() \
+				and shown != null and shown.visible:
 			found[other] = walker.position_m
 	return found
 
@@ -768,19 +986,45 @@ func _age_bubbles(delta: float) -> void:
 
 ## The place of a crew member doing `activity` in `room` (3.3): the first place of its activity
 ## not `taken`, otherwise a free point of the floor near the centre of the room.
-func _place_for(room: String, activity: String, taken: Array) -> Vector2:
+## The place of the crew member `name` in `room` for `activity`, apart from `taken`: the place it
+## already had if the plan still gives it, otherwise the first free place along the furniture, or
+## the nearest free floor. Never in the embrasure of a door, where it would block the passage.
+func _place_for(name: String, room: String, activity: String, taken: Array) -> Vector2:
 	var spacing := float(_settings.places.spacing)
 	var candidates := _places.of(room, activity)
 	var centre := plan.centre_of(room)
 	for ring in range(1, 8):
 		candidates.append_array(_places.floor_near(room, centre, spacing * ring))
+	var kept: Dictionary = _place_of.get(name, {})
+	var remembered := Vector2.INF
+	if str(kept.get("room", "")) == room and str(kept.get("activity", "")) == activity:
+		var point: Vector2 = kept.get("point", Vector2.INF)
+		for at: Vector2 in candidates:
+			if at.distance_to(point) < 0.01:
+				remembered = at
+				break
+		if remembered.is_finite() and _room_for_place(remembered, taken):
+			return remembered
 	for at: Vector2 in candidates:
-		var free := true
-		for other: Vector2 in taken:
-			free = free and at.distance_to(other) >= spacing
-		if free:
+		if _room_for_place(at, taken):
+			_place_of[name] = {"room": room, "activity": activity, "point": at}
 			return at
+	_place_of[name] = {"room": room, "activity": activity, "point": centre}
 	return centre
+
+
+## Whether a crew member may take its place at `at`: apart from `taken`, and out of the embrasure
+## of a door, where standing would block the passage.
+func _room_for_place(at: Vector2, taken: Array) -> bool:
+	var spacing := float(_settings.places.spacing)
+	for other: Vector2 in taken:
+		if at.distance_to(other) < spacing:
+			return false
+	var door_gap := float(_settings.walk.gap)
+	for door: Dictionary in plan.doors:
+		if at.distance_to(door.centre) < door_gap:
+			return false
+	return true
 
 
 ## Where a crew member at `home` may walk for a while (3.10): the other places of its activity in
@@ -818,6 +1062,10 @@ func _clear_world() -> void:
 		_world.queue_free()
 		_world = null
 	plan = null
+	sitting = false
+	_vessel_plan = null
+	_composite_grid = null
+	_vessel_grid = null
 	crowd = null
 	_plan_key = ""
 	_vessel_pieces.clear()
@@ -828,6 +1076,8 @@ func _clear_world() -> void:
 	homes.clear()
 	strolls.clear()
 	rooms.clear()
+	server_rooms.clear()
+	activities.clear()
 	avatar = null
 	camera = null
 	_drawing = null
@@ -874,14 +1124,24 @@ func _report(problem: String) -> void:
 
 func _build(received: Dictionary, vessel_class := "") -> void:
 	var vessel_pieces := _vessel_pieces.duplicate()
+	# The crew goes on walking where it is: a plan joined to its station, or the same plan received
+	# again, must not reset it, hide it or send it back to a first place (3.3).
+	var kept := {}
+	if crowd != null:
+		for name: String in crowd.walkers:
+			kept[name] = crowd.walkers[name]
+	var kept_strolls := strolls.duplicate()
+	var kept_homes := homes.duplicate()
+	var kept_rooms := rooms.duplicate()
+	var kept_server_rooms := server_rooms.duplicate()
+	var kept_activities := activities.duplicate()
 	_clear_world()
 	_vessel_pieces = vessel_pieces
 	var layout := {}
 	if interiors.has(vessel_class):
 		layout = interiors[vessel_class].layout()
 	plan = DeckPlan.new(received, _settings, layout)
-	var station_source: Dictionary = JSON.parse_string(
-			FileAccess.get_file_as_string(STATION_PLAN))
+	var station_source := _station_source_for(dock_name)
 	_station_plan = DeckPlan.new(station_source, _settings)
 	for problem: String in plan.reports:
 		_report("interior %s: %s" % [vessel_class, problem])
@@ -889,7 +1149,15 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	var centres: Array = []
 	for door: Dictionary in plan.doors:
 		centres.append(door.centre)
-	crowd = Crowd.new(WalkGrid.new(plan, float(walk.cell)), walk, centres)
+	_composite_grid = WalkGrid.new(plan, float(walk.cell))
+	crowd = Crowd.new(_composite_grid, walk, centres)
+	for name: String in kept:
+		crowd.adopt(name, kept[name])
+	strolls = kept_strolls
+	homes = kept_homes
+	rooms = kept_rooms
+	server_rooms = kept_server_rooms
+	activities = kept_activities
 	_places = Places.new(plan, _settings.places)
 	_world = Node2D.new()
 	_viewport.add_child(_world)
@@ -908,7 +1176,9 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 				func(door: Dictionary) -> bool:
 					return _vessel_pieces.has(str(door.between[0])) \
 							and _vessel_pieces.has(str(door.between[1])))
-	drawing.build(DeckPlan.new(vessel_plan, _settings, layout))
+	_vessel_plan = DeckPlan.new(vessel_plan, _settings, layout)
+	_vessel_grid = WalkGrid.new(_vessel_plan, float(walk.cell))
+	drawing.build(_vessel_plan)
 	_station_drawing = DeckDrawing.new()
 	_world.add_child(_station_drawing)
 	_station_drawing.build(_station_plan)
@@ -961,14 +1231,13 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_cargo_layer.z_index = 10
 	_cargo_layer.painter = _paint_external_cargo
 	_world.add_child(_cargo_layer)
-	_set_docked(docked)
+	_set_docked(station_accessible())
 	_update_hatch_state()
 
 
 func _combined_plan(vessel: Dictionary) -> Dictionary:
 	var combined := vessel.duplicate(true)
-	var station: Dictionary = JSON.parse_string(
-			FileAccess.get_file_as_string(STATION_PLAN))
+	var station := _station_source_for(dock_name)
 	_vessel_pieces.clear()
 	for piece: Dictionary in vessel.get("pieces", []):
 		var piece_name := str(piece.get("piece", piece.get("id", "")))
@@ -977,6 +1246,16 @@ func _combined_plan(vessel: Dictionary) -> Dictionary:
 	combined.get("pieces", []).append_array(station.get("pieces", []))
 	combined.get("doors", []).append_array(station.get("doors", []))
 	return combined
+
+
+func _station_source_for(berth: String) -> Dictionary:
+	var catalog: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string(STATION_CATALOG))
+	var path := str(catalog.get(berth, ""))
+	if path.is_empty():
+		return {"pieces": [], "doors": []}
+	var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return source if source is Dictionary else {"pieces": [], "doors": []}
 
 
 func _background() -> void:
@@ -1017,9 +1296,33 @@ func _paint_stars(c: CanvasItem) -> void:
 				Color(0.75, 0.83, 1.0, 0.15 + bright * 0.6))
 
 
+func station_accessible() -> bool:
+	return access_state == AccessState.DOCKED
+
+
+func _set_access(value: String) -> void:
+	var was_docked := station_accessible()
+	match value:
+		"docked":
+			access_state = AccessState.DOCKED
+		"holding":
+			access_state = AccessState.HOLDING
+		_:
+			access_state = AccessState.FLIGHT
+	if was_docked and not station_accessible():
+		_lock_station_access()
+	else:
+		_set_docked(station_accessible())
+
+
 func _set_docked(value: bool) -> void:
 	docked = value
-	access_state = AccessState.DOCKED if value else AccessState.FLIGHT
+	if value:
+		access_state = AccessState.DOCKED
+	elif access_state == AccessState.DOCKED:
+		access_state = AccessState.FLIGHT
+	if crowd != null:
+		crowd.grid = _composite_grid if value else _vessel_grid
 	if _station_drawing != null:
 		_station_drawing.visible = docked
 	if _dock_layer != null:
@@ -1048,9 +1351,10 @@ func _set_docked(value: bool) -> void:
 func _lock_station_access() -> void:
 	outside = false
 	carrying_container = -1
-	if plan != null:
-		server_room = _vessel_room()
-		_place_in(server_room)
+	if plan != null and not shown_room.is_empty():
+		var current := plan.piece_named(shown_room)
+		if bool(current.get("local_only", false)):
+			_place_in(_vessel_room())
 	for door: Door in doors:
 		door.wanted_open = false
 		door.advance(1.0, false)
@@ -1059,21 +1363,47 @@ func _lock_station_access() -> void:
 
 
 func take_pilot(message: Dictionary) -> void:
+	_trace_connection("view.take_pilot tick=%s state=%s flight=%s berth=%s access=%s" % [
+		message.get("tick", "?"), message.get("state", "?"),
+		not message.get("flight", {}).is_empty(),
+		message.get("vessel", {}).get("berth", "?"), access_state])
 	if message.get("state") != "on" or not message.has("vessel"):
 		return
 	var vessel: Dictionary = message.get("vessel", {})
 	var flight: Dictionary = message.get("flight", {})
+	var previous_dock := dock_name
 	dock_name = str(vessel.get("berth", ""))
-	var at_dock: bool = message.get("state") == "on" and not dock_name.is_empty() \
-			and flight.is_empty()
-	if at_dock:
+	# The access regime comes from `aboard.access`; a flight is the one case the pilot message
+	# settles by itself. The berth alone never proves a docking: it is also sent while holding.
+	if not flight.is_empty():
+		_set_access("in_flight")
+	var at_dock: bool = access_state == AccessState.DOCKED and not dock_name.is_empty()
+	if at_dock and dock_name != previous_dock and not _vessel_source.is_empty():
+		var saved_room := shown_room
+		var saved_position := position_m
+		var saved_server_room := server_room
+		var saved_pending := pending
+		var saved_cargo := cargo.duplicate(true)
+		var saved_market := market.duplicate(true)
+		var saved_zoom := camera.zoom if camera != null else Vector2.ONE * ZOOM_START
+		_plan_key = ""
+		_build(_combined_plan(_vessel_source.get("plan", {})),
+				str(_vessel_source.get("vessel_class", "")))
+		server_room = saved_server_room
+		pending = saved_pending
+		cargo = saved_cargo
+		market = saved_market
+		if not saved_room.is_empty() and not plan.piece_named(saved_room).is_empty():
+			shown_room = saved_room
+			position_m = saved_position
+			avatar.position = position_m * PX
+		camera.zoom = saved_zoom
 		_set_docked(true)
 		_update_hatch_state()
-	elif access_state != AccessState.FLIGHT:
-		_lock_station_access()
-	else:
-		_set_docked(false)
-		_update_hatch_state()
+		return
+	if at_dock:
+		_set_docked(true)
+	_update_hatch_state()
 
 
 func _paint_dock(c: CanvasItem) -> void:
@@ -1261,21 +1591,41 @@ func _show_state() -> void:
 		lines.append(notice)
 	_place.text = "\n".join(lines)
 	_prompt.position.y = 20 + _place.get_line_count() * 26
-	var cargo_index := cargo_index_near()
-	if outside:
-		_prompt.text = texts.text("client.cargo.deliver") if _delivery_near() and carrying_container >= 0 \
-				else texts.text("client.cargo.return_to_ship")
-	elif carrying_container >= 0:
-		_prompt.text = texts.text("client.cargo.take_to_dock")
+	# One line per key: what E does here on the first, what F does on the second. An open order
+	# menu replaces both.
+	var shown := PackedStringArray()
+	if not order_menu.is_empty():
+		shown = _order_lines()
 	else:
-		_prompt.text = texts.text("client.aboard.use_console") if near_console() else (
-				texts.text("client.aboard.use_cargo") if cargo_index >= 0 else (
-				texts.text("client.cargo.open_door") if _cargo_door_near() else (
-				texts.text("client.aboard.leave_ship") if exterior_near() else "")))
-	if order_menu.is_empty() and not listener().is_empty():
-		_prompt.text = texts.text("client.aboard.order_prompt", {"name": listener()})
-	elif not order_menu.is_empty():
-		_prompt.text = "\n".join(_order_lines())
+		var interaction := interaction_near()
+		if not interaction.is_empty():
+			shown.append(_interaction_line(interaction))
+		var near_member := listener()
+		if not near_member.is_empty():
+			shown.append(texts.text("client.aboard.order_prompt", {"name": near_member}))
+	_prompt.text = "\n".join(shown)
+
+
+## The line that names what E does with `interaction`, empty when it takes no key.
+func _interaction_line(interaction: Dictionary) -> String:
+	match str(interaction.get("action", "")):
+		"screen":
+			return _interaction_text(interaction)
+		"cargo":
+			return texts.text("client.aboard.use_cargo")
+		"cargo_door":
+			return texts.text("client.cargo.open_door")
+		"delivery":
+			return texts.text("client.cargo.deliver")
+		"exterior":
+			return texts.text("client.aboard.leave_ship")
+		"return":
+			return texts.text("client.cargo.return_to_ship")
+		"sit":
+			return texts.text("client.interaction.seat")
+		"stand":
+			return texts.text("client.aboard.stand")
+	return ""
 
 
 ## The translated name of a room, from the label template of its genre in the settings.

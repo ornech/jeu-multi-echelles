@@ -109,7 +109,9 @@ func _place_own(piece: Dictionary, own: Array) -> void:
 				"variant": int(item.get("variant", 0)), "piece": piece.piece, "turns": turns,
 				"image": str(item.get("image", "")),
 				"interaction_id": str(item.get("interaction_id", "")),
-				"screen": str(item.get("screen", ""))})
+				"screen": str(item.get("screen", "")),
+				"page": str(item.get("page", "")),
+				"action": str(item.get("action", ""))})
 		if item.get("console", false) and console.is_empty():
 			_set_console(rect, piece)
 
@@ -407,7 +409,9 @@ func _furnish(piece: Dictionary) -> void:
 		props.append({"kind": str(item.prop), "rect": rect, "solid": bool(item.get("solid", true)),
 				"variant": int(item.get("variant", 0)), "piece": piece.piece, "turns": 0, "image": "",
 				"interaction_id": str(item.get("interaction_id", "")),
-				"screen": str(item.get("screen", ""))})
+				"screen": str(item.get("screen", "")),
+				"page": str(item.get("page", "")),
+				"action": str(item.get("action", ""))})
 		if item.get("console", false) and console.is_empty():
 			_set_console(rect, piece)
 

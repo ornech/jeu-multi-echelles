@@ -15,6 +15,7 @@ mod catalog;
 mod creation;
 mod credit;
 mod crew_order;
+mod delivery;
 mod demography;
 mod distress;
 mod entity;
@@ -33,6 +34,7 @@ mod mine;
 mod pilot;
 mod population;
 mod presence;
+mod propulsion;
 mod protocol;
 mod query;
 mod radar;
@@ -58,6 +60,10 @@ pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use creation::{CreationError, DockError, EntityKind};
 pub use credit::{Credit, CreditError, Debt};
 pub use crew_order::CrewState;
+pub use delivery::{
+    ContractStatus, DeliveryContract, DeliveryContracts, DeliveryError, GoodTolerance,
+    InspectionResult, InspectionState, Manifest, PROVISIONAL_STATION_PLAN, StationPlan,
+};
 pub use distress::{Distress, DistressCall, DistressError};
 pub use entity::{
     AllocError, BlockAllocator, ComponentTable, EntityError, EntityState, IdBlock, LifecycleError,
@@ -82,15 +88,19 @@ pub use kernel_snapshot::{
 pub use ledger::{Ledger, LedgerDirection, LedgerError, LedgerRegistry, Quantity, add_quantities};
 pub use market::{Market, MarketError, MarketLine};
 pub use mine::{DrillStatus, MineError, MineSpec, MineState};
-pub use pilot::{PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView};
+pub use pilot::{
+    PilotContainer, PilotFlight, PilotImage, PilotVessel, PilotView, PropulsionEngineView,
+    PropulsionLevelView,
+};
 pub use population::{Cohort, Population, PopulationError};
 pub use presence::{MoveRefusal, RoomOf};
+pub use propulsion::{EngineState, Propulsion, PropulsionError, SETPOINT_MAX};
 pub use protocol::ParamSource;
 pub use query::{
-    AuthorView, ClaimView, ContentView, CrewMemberView, EntryView, LogbookView, NamedEntity,
-    ParamView, PositionView, QueryRefusal, VesselCargoView, VesselCategoryView,
-    VesselMarketLineView, VesselModuleView, VesselPlanView, VesselPropertyView, VesselSystemView,
-    VesselView,
+    AuthorView, ClaimView, ContentView, CrewMemberView, EntryView, LogbookView, MacroscopicCohort,
+    MacroscopicDelivery, MacroscopicMarketLine, MacroscopicProjection, NamedEntity, ParamView,
+    PositionView, QueryRefusal, VesselCargoView, VesselCategoryView, VesselMarketLineView,
+    VesselModuleView, VesselPlanView, VesselPropertyView, VesselSystemView, VesselView,
 };
 pub use radar::{Blip, RadarImage};
 pub use regimes::{

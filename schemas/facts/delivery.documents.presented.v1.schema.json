@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.documents.presented.v1.schema.json",
+  "title": "delivery.documents.presented",
+  "description": "A cargo manifest is presented at the destination station.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "destination", "good", "quantity", "container"],
+  "properties": {
+    "contract": {"type": "integer"},
+    "destination": {"type": "integer"},
+    "good": {"type": "integer"},
+    "quantity": {"type": "integer", "minimum": 0},
+    "container": {"type": "integer"}
+  }
+}

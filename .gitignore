@@ -11,6 +11,7 @@ obj/
 __pycache__/
 *.pyc
 /target
+/logs/
 
 # Mocodo outputs (generated)
 specs/noyau/mcd/*.svg

@@ -142,9 +142,15 @@ if [ "$code" -ne 0 ] && [ "${n:-}" != "0" ]; then echo "$out"; fail "ECHEC Pytho
 # The exit status alone is not trusted: the success marker is required and no script error is accepted.
 godot_suite() { # $1 = project path, $2 = success marker, $3 = label
   local out
-  if out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 godot --headless --path "$1" --script res://tests/run_tests.gd 2>&1) \
+  local component
+  component="test-client"
+  [ "$1" = "tools/system_map" ] && component="test-map"
+  if out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 python3 tools/local_logs.py "$component" 2>&1) \
     && grep -q "^$2\$" <<<"$out" && ! grep -qE 'SCRIPT ERROR|Parse Error' <<<"$out"; then
     echo "$3 : Godot $godot_version, tests réussis"
+    if grep -qE 'were leaked|resources still in use' <<<"$out"; then
+      echo "$3 : avertissement de ressources Godot à la fermeture (voir logs/$component-*.log)"
+    fi
   else
     echo "$out"; fail "ECHEC $3 : tests Godot"
   fi

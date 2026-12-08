@@ -350,6 +350,15 @@ msgstr "Passerelle"
 msgid "interior.piece.corridor"
 msgstr "Coursive"
 
+msgid "interior.piece.common"
+msgstr "Espace commun"
+
+msgid "interior.piece.cargo_hold"
+msgstr "Soute"
+
+msgid "interior.piece.engine_room"
+msgstr "Salle des machines"
+
 msgid "interior.piece.mess"
 msgstr "Carré"
 
@@ -575,6 +584,21 @@ msgstr "Le lien avec le serveur est coupé."
 msgid "client.aboard.use_console"
 msgstr "E : vue pilote"
 
+msgid "client.aboard.use_object"
+msgstr "E : utiliser"
+
+msgid "client.interaction.pilot_console"
+msgstr "E : vue pilote"
+
+msgid "client.interaction.engineering_station"
+msgstr "E : poste machine"
+
+msgid "client.interaction.data_station"
+msgstr "E : poste de données"
+
+msgid "client.interaction.seat"
+msgstr "E : s'asseoir"
+
 msgid "client.aboard.order_prompt"
 msgstr "F : donner un ordre à {name}"
 
@@ -625,6 +649,9 @@ msgstr "Ordre refusé : l'équipier ne vous suit pas."
 
 msgid "client.aboard.close_screens"
 msgstr "Échap ou E : fermer"
+
+msgid "client.aboard.stand"
+msgstr "E : se lever"
 
 msgid "presence.not_in_room"
 msgstr "Déplacement refusé : votre personnage est déjà en chemin."

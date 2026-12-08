@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/propulsion.group_level.defined.v1.schema.json",
+  "title": "propulsion.group_level.defined",
+  "description": "Named normalized propulsion setpoint for a group.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["group", "level", "order", "setpoint", "reason"],
+  "properties": {
+    "group": {"type": "string", "minLength": 1},
+    "level": {"type": "string", "minLength": 1},
+    "order": {"type": "integer", "minimum": 0},
+    "setpoint": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "reason": {"type": "string", "minLength": 1}
+  }
+}

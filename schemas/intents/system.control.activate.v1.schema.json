@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/system.control.activate.v1.schema.json",
+  "title": "system.control.activate v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["subject", "operation"],
+  "properties": {
+    "subject": {"type": "string", "minLength": 1},
+    "operation": {"type": "string", "minLength": 1}
+  }
+}

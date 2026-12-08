@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.accepted.v1.schema.json",
+  "title": "delivery.contract.accepted",
+  "description": "A character accepts a local delivery contract.",
+  "x-kinds": ["world"],
+  "x-emitters": ["intent-validator"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "character", "ship", "container"],
+  "properties": {
+    "contract": {"type": "integer"},
+    "character": {"type": "integer"},
+    "ship": {"type": "integer"},
+    "container": {"type": "integer"}
+  }
+}

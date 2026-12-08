@@ -15,6 +15,7 @@ const AddedPanel := preload("res://tests/added_panel.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
+const MfdView := preload("res://deck/mfd_view.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const Crowd := preload("res://deck/crowd.gd")
@@ -33,13 +34,16 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_interaction_resolver",
+	"test_mfd_view", "test_crew_seated",
+	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
+	"test_walk_narrow_passage",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_pilot_surfaces",
-	"test_systems_are_frames",
+	"test_systems_are_frames", "test_flight_room_sync",
 ]
 const OPEN_MARK := "‹"
 const CLOSE_MARK := "›"
@@ -901,6 +905,7 @@ func test_aboard_drawing() -> bool:
 ## teleport the character back to the airlock.
 func test_aboard_flight_locks_station() -> bool:
 	var view := _new_aboard()
+	view.dock_name = "Station capitale de Kourou"
 	var message := _aboard_message()
 	var exterior := []
 	for i in 4:
@@ -915,10 +920,85 @@ func test_aboard_flight_locks_station() -> bool:
 	view.take_pilot(_pilot_message(0, 0, flight))
 	expect(view.access_state == AboardView.AccessState.FLIGHT, "the aboard state stayed docked")
 	expect(not view._station_drawing.visible, "the station stays visible in flight")
+	expect(view.crowd.grid.plan == view._vessel_plan,
+			"the crowd still collides against the composite plan")
+	var station_centre := view.plan.centre_of("station_operations")
+	expect(not view._vessel_grid.is_free(station_centre),
+			"the invisible station remains walkable in flight")
+	var placed := message.duplicate(true)
+	placed.me.room = "bridge"
+	view.receive(placed)
+	view.position_m = view.plan.centre_of("bridge") + Vector2(0.35, 0.0)
+	view.avatar.position = view.position_m * AboardView.PX
 	var before := view.position_m
+	view.take_pilot(_pilot_message(0, 0, flight))
+	expect(view.position_m.is_equal_approx(before),
+			"departure teleports the character to the airlock")
+	var flight_update := placed.duplicate(true)
+	view.receive(flight_update)
+	expect(view.position_m.is_equal_approx(before),
+			"an aboard update teleports the character during flight")
 	for i in 10:
 		view.take_pilot(_pilot_message(i * 1000, 0, flight))
 	expect(view.position_m.is_equal_approx(before), "pilot updates teleport the character")
+	view.free()
+	return true
+
+
+## Learning the berth after the first aboard message rebuilds the station plan without respawning
+## the character in the room from the cached message.
+func test_aboard_station_rebuild_keeps_position() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var placed := message.duplicate(true)
+	placed.me.room = "bridge"
+	view.receive(placed)
+	view.position_m = view.plan.centre_of("bridge") + Vector2(0.35, 0.0)
+	view.avatar.position = view.position_m * AboardView.PX
+	var before := view.position_m
+	var pilot := _pilot_message(0, 0)
+	pilot.vessel["berth"] = "Station capitale de Kourou"
+	view.take_pilot(pilot)
+	expect(view.position_m.is_equal_approx(before),
+			"learning the berth respawns the character")
+	expect(view.shown_room == "bridge", "learning the berth changes the room")
+	view.free()
+	return true
+
+
+# MQ-T15 (3.3): a rebuild of the plan keeps the crew walking where it is; a crew member whose room
+# the plan does not draw waits hidden instead of being forgotten and rebuilt in place.
+func test_aboard_rebuild_keeps_crew() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var step := 1.0 / 30.0
+	var spent := 0.0
+	while spent < 6.0:
+		view.advance(step, Vector2.ZERO)
+		spent += step
+	var before := {}
+	for name: String in view.crowd.walkers:
+		before[name] = view.crowd.walkers[name].position_m
+	view._plan_key = ""
+	view.receive(message)
+	var kept := true
+	for name: String in before:
+		kept = kept and view.crowd.walkers.has(name) \
+				and view.crowd.walkers[name].position_m.is_equal_approx(before[name])
+	expect(kept, "the rebuild moved the crew")
+	var moved := message.duplicate(true)
+	moved.tick = 2
+	moved.crew = [{"handle": 1, "name": "Alma", "room": "nowhere"}]
+	view.receive(moved)
+	var alma = view.crowd.walkers.get("Alma")
+	expect(alma != null and view.crew_avatars.has("Alma") and not view.crew_avatars["Alma"].visible,
+			"the crew member whose room is missing is not hidden")
+	moved.crew = [{"handle": 1, "name": "Alma", "room": message.me.room, "activity": "work"}]
+	view.receive(moved)
+	expect(view.crowd.walkers.get("Alma") == alma, "the crew member was rebuilt in place")
+	expect(view.crew_avatars["Alma"].visible, "the crew member stays hidden")
 	view.free()
 	return true
 
@@ -1198,6 +1278,44 @@ func test_aboard_move() -> bool:
 	return true
 
 
+## BV-T06 in flight: movement requests and acknowledgements use the same path as at berth.
+func test_flight_room_sync() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.crew = []
+	view.receive(message)
+	var before_departure := view.position_m
+	view.take_pilot(_pilot_message(0, 0, _flight()))
+	expect(view.position_m == before_departure, "departure changes the character position")
+	var moves := []
+	view.move_requested.connect(func(room: String) -> void: moves.append(room))
+	var start: String = message.me.room
+	var next := _neighbour(message.plan, start)
+	_cross(view, start, next)
+	var walked := view.position_m
+	expect(view.shown_room == next and moves == [next] and view.pending == next,
+			"crossing in flight must request the new room: %s" % [moves])
+	# The old room can still arrive while the move is being processed.
+	view.receive(message)
+	expect(view.position_m == walked, "a pending move is undone by the old room")
+	view.move_result({"type": "intent.result", "outcome": "accepted"})
+	var arrived := message.duplicate(true)
+	arrived.me.room = next
+	for tick in range(2, 7):
+		arrived.tick = tick
+		view.receive(arrived)
+		view.take_pilot(_pilot_message(0, 0, _flight()))
+	expect(view.server_room == next and view.shown_room == next and view.pending.is_empty(),
+			"the accepted flight move is not synchronized")
+	expect(view.position_m == walked and moves == [next],
+			"successive aboard/pilot updates move the character or duplicate the request")
+	# Authoritative changes must still be honored in flight.
+	view.receive(message)
+	expect(view.shown_room == start, "flight ignores the authoritative room")
+	view.free()
+	return true
+
+
 # PE-T05 (specs/noyau/porte-exterieure.md, PE2, PE3): an exterior door of the plan is drawn on
 # the wall of its room, and the character walking at it stays in the room.
 func test_aboard_hatch() -> bool:
@@ -1335,6 +1453,196 @@ sleep 5
 	main._unhandled_input(escape)
 	expect(not main.pilot.visible, "Escape does not close the pilot view")
 	main.free()
+	return true
+
+
+## The contextual interaction resolver: one decision drives both the prompt and the keys. A crew
+## member beside an object keeps F for its orders and does not steal E from the object.
+func test_interaction_resolver() -> bool:
+	var view := _new_aboard()
+	view.dock_name = "Station capitale de Kourou"
+	view.receive(_aboard_message())
+	expect(view.plan != null and not view.plan.console.is_empty(), "no console")
+	if view.plan == null or view.plan.console.is_empty():
+		view.free()
+		return true
+	# A free spot offers nothing and says nothing.
+	view.position_m = view.plan.centre_of(view.shown_room) + Vector2(6.0, 6.0)
+	view._show_state()
+	expect(view.interaction_near().is_empty(),
+			"an empty spot offers %s" % [view.interaction_near()])
+	expect(view._prompt.text.is_empty(), "an empty spot prompts %s" % view._prompt.text)
+	# The console is offered, and the prompt names the same action.
+	view.position_m = view.plan.console.point
+	view._show_state()
+	expect(view.interaction_near().get("action", "") == "screen",
+			"the console is not offered: %s" % [view.interaction_near()])
+	expect(view.interaction_near().get("screen", "") == "pilot",
+			"the console opens %s" % [view.interaction_near()])
+	expect(view._prompt.text == view.texts.text("client.aboard.use_console"),
+			"the prompt reads %s" % view._prompt.text)
+	# A crew member standing beside the console keeps F for its orders.
+	view.crowd.walkers["Iris"].position_m = view.plan.console.point + Vector2(0.4, 0.0)
+	expect(view.listener() == "Iris", "the listener is %s" % view.listener())
+	expect(view.interaction_near().get("action", "") == "screen",
+			"the crew member steals E from the console")
+	# And the prompt carries both keys at once, one line each.
+	view._show_state()
+	var both := "\n".join([view.texts.text("client.aboard.use_console"),
+			view.texts.text("client.aboard.order_prompt", {"name": "Iris"})])
+	expect(view._prompt.text == both, "the prompt reads %s" % view._prompt.text)
+	# A piece of furniture the plan declares interactive offers its own screen and label.
+	var panel_at: Vector2 = view.plan.console.point + Vector2(5.0, 5.0)
+	view.plan.props.append({"kind": "panel", "rect": Rect2(panel_at - Vector2(0.3, 0.3),
+			Vector2(0.6, 0.6)), "solid": true, "piece": view.shown_room,
+			"interaction_id": "pilot_console", "screen": "pilot"})
+	var used := []
+	view.interaction_used.connect(func(identifier: String, screen: String, index: int,
+			page: String) -> void:
+		used.append([identifier, screen, index, page]))
+	view.position_m = panel_at
+	view._show_state()
+	var panel := view.interaction_near()
+	expect(panel.get("action", "") == "screen"
+			and panel.get("interaction_id", "") == "pilot_console"
+			and panel.get("screen", "") == "pilot", "the panel is not offered: %s" % [panel])
+	expect(view._prompt.text == view.texts.text("client.interaction.pilot_console"),
+			"the prompt reads %s" % view._prompt.text)
+	_press(view, KEY_E)
+	expect(used == [["pilot_console", "pilot", -1, ""]], "E used %s" % [used])
+	# The nearest object of another kind is offered under its own action.
+	var crate_at: Vector2 = view.plan.console.point + Vector2(-5.0, -5.0)
+	view.plan.props.append({"kind": "crate", "rect": Rect2(crate_at - Vector2(0.3, 0.3),
+			Vector2(0.6, 0.6)), "solid": true, "piece": view.shown_room,
+			"interaction_id": "cargo_container"})
+	view.position_m = crate_at
+	view._show_state()
+	expect(view.interaction_near().get("action", "") == "cargo",
+			"the container is not offered: %s" % [view.interaction_near()])
+	expect(view._prompt.text == view.texts.text("client.aboard.use_cargo"),
+			"the prompt reads %s" % view._prompt.text)
+	# An empty container opens its own screen through the same signal as any other object.
+	var container_index := view.cargo_index_near()
+	view.cargo = []
+	_press(view, KEY_E)
+	expect(used.back() == ["cargo_container", "cargo", container_index, ""],
+			"E used %s" % [used])
+	# A specialized post declares its screen and the page it shows alone.
+	var post_at: Vector2 = view.plan.centre_of(view.shown_room) + Vector2(1.2, 0.0)
+	view.plan.props.append({"kind": "post", "rect": Rect2(post_at - Vector2(0.3, 0.3),
+			Vector2(0.6, 0.6)), "solid": true, "piece": view.shown_room,
+			"interaction_id": "engineering_station", "screen": "mfd", "page": "prop"})
+	view.position_m = post_at
+	view._show_state()
+	var post := view.interaction_near()
+	expect(post.get("screen", "") == "mfd" and post.get("page", "") == "prop",
+			"the post is not offered: %s" % [post])
+	expect(view._prompt.text.split("\n")[0]
+			== view.texts.text("client.interaction.engineering_station"),
+			"the prompt reads %s" % view._prompt.text)
+	_press(view, KEY_E)
+	expect(used.back() == ["engineering_station", "mfd", -1, "prop"],
+			"E used %s" % [used])
+	# A seat takes E for a local seat, never for a screen; E again stands the character up.
+	var seat_at: Vector2 = view.plan.centre_of(view.shown_room) - Vector2(1.2, 0.0)
+	view.plan.props.append({"kind": "seat", "rect": Rect2(seat_at - Vector2(0.3, 0.3),
+			Vector2(0.6, 0.6)), "solid": false, "piece": view.shown_room,
+			"interaction_id": "seat", "action": "sit"})
+	view.position_m = seat_at
+	view._show_state()
+	expect(view.interaction_near().get("action", "") == "sit",
+			"the seat is not offered: %s" % [view.interaction_near()])
+	expect(view._prompt.text.split("\n")[0] == view.texts.text("client.interaction.seat"),
+			"the prompt reads %s" % view._prompt.text)
+	_press(view, KEY_E)
+	expect(view.sitting and view.avatar.seated, "the character did not sit")
+	expect(view.interaction_near().get("action", "") == "stand",
+			"the seated character is not offered a way up")
+	_press(view, KEY_E)
+	expect(not view.sitting and not view.avatar.seated, "the character did not stand up")
+	view.free()
+	return true
+
+
+# A specialized post shows one MFD page alone, read-only; an unknown page is refused, E closes it.
+func test_mfd_view() -> bool:
+	var view := MfdView.new(Texts.new())
+	root.add_child(view)
+	view.size = Vector2(900, 700)
+	var sky := SkyState.new()
+	expect(not view.show_page("", sky, {}), "an empty page is shown")
+	expect(not view.show_page("unknown", sky, {}), "an unknown page is shown")
+	expect(not view.visible, "a refused page still shows the screen")
+	expect(view.show_page("prop", sky, {}), "the PROP page is refused")
+	expect(view.visible and view.screen.page == "prop",
+			"the screen shows %s" % view.screen.page)
+	view.close()
+	expect(not view.visible, "the screen did not close")
+	view.free()
+	return true
+
+
+# Life aboard: a crew member whose activity is drawn seated sits once it has reached its place,
+# and stands again when the world gives it another activity.
+func test_crew_seated() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message.me.room = "mess"
+	message.crew = [{"handle": 1, "name": "Alma", "room": "mess", "activity": "meal"}]
+	view.receive(message)
+	expect(view.crew_avatars.has("Alma"), "no crew avatar")
+	if not view.crew_avatars.has("Alma"):
+		view.free()
+		return true
+	view._move_crew(0.0)
+	expect(view.crew_avatars["Alma"].seated, "Alma does not sit at her meal")
+	message.crew = [{"handle": 1, "name": "Alma", "room": "mess", "activity": "watch"}]
+	view.receive(message)
+	view._move_crew(0.0)
+	expect(not view.crew_avatars["Alma"].seated, "Alma still sits on watch")
+	view.free()
+	return true
+
+
+# MQ-T07 (3.7): the world asks for the same room, and the display obeys it. A cramped room's crew
+# is drawn elsewhere (display_fallback), but never in the character's room; and a crew member of
+# the character's room is never moved away from it.
+func test_order_listener_room() -> bool:
+	var view := _new_aboard()
+	view.dock_name = "Station capitale de Kourou"
+	view._settings.places.display_fallback = {"from": "bridge", "to": "mess"}
+	var message := _aboard_message()
+	message.me.room = "mess"
+	message.crew = [{"handle": 1, "name": "Alma", "room": "bridge"}]
+	view.receive(message)
+	expect(view.plan != null, "no plan")
+	if view.plan == null:
+		view.free()
+		return true
+	view.position_m = view.plan.centre_of("mess")
+	# Another room's crew is not drawn in the character's room, and takes no order.
+	expect(view.rooms.get("Alma", "") == "bridge",
+			"Alma is drawn in %s" % view.rooms.get("Alma", ""))
+	view.crowd.walkers["Alma"].position_m = view.position_m + Vector2(0.3, 0.0)
+	expect(view.listener().is_empty(), "an order is offered to %s" % view.listener())
+	view._show_state()
+	expect(view._prompt.text.is_empty(), "the prompt reads %s" % view._prompt.text)
+	# Once the world puts it in the character's room, the order is offered.
+	message.crew = [{"handle": 1, "name": "Alma", "room": "mess"}]
+	view.receive(message)
+	view.crowd.walkers["Alma"].position_m = view.position_m + Vector2(0.3, 0.0)
+	expect(view.listener() == "Alma", "no order offered: %s" % view.listener())
+	# The character in the cramped room itself: the fallback does not apply, the crew stays there
+	# and keeps its orders.
+	message.me.room = "bridge"
+	message.crew = [{"handle": 1, "name": "Alma", "room": "bridge"}]
+	view.receive(message)
+	view.position_m = view.plan.centre_of("bridge")
+	view.crowd.walkers["Alma"].position_m = view.position_m + Vector2(0.3, 0.0)
+	expect(view.rooms.get("Alma", "") == "bridge",
+			"Alma is drawn in %s" % view.rooms.get("Alma", ""))
+	expect(view.listener() == "Alma", "no order offered: %s" % view.listener())
+	view.free()
 	return true
 
 
@@ -1772,6 +2080,11 @@ sleep 5
 			expect(main.gauge.value == index + 2, "a second %s moves the gauge" % kind)
 			expect(not main.aboard.visible, "the aboard view before %s" % steps[-1])
 	expect(main.loading == null and main.aboard.visible, "the aboard view after every type")
+	var aboard := main.aboard
+	for kind: String in messages:
+		handlers[kind].call(messages[kind])
+	expect(main.loading == null and main.aboard == aboard,
+			"repeated feed messages restart the connection sequence")
 	main.free()
 	return true
 
@@ -2189,6 +2502,35 @@ func test_walk_crossing() -> bool:
 	expect(crowd.walkers.A.position_m.distance_to(east) < 0.05, "A stops at %s" % crowd.walkers.A.position_m)
 	expect(crowd.walkers.B.position_m.distance_to(west) < 0.05, "B stops at %s" % crowd.walkers.B.position_m)
 	expect(nearest >= gap - 0.001, "they came %.2f m apart" % nearest)
+	return true
+
+
+# MQ-T14 (3.5): in a passage too narrow for two people to pass, one enters at a time; the other
+# waits outside, then both arrive.
+func test_walk_narrow_passage() -> bool:
+	var plan := _walk_plan([
+			{"piece": "a", "kind": "", "rect": [0, 0, 4, 3]},
+			{"piece": "narrow", "kind": "", "rect": [4, 0, 1, 3]},
+			{"piece": "b", "kind": "", "rect": [5, 0, 4, 3]}],
+			[{"between": ["a", "narrow"], "rect": [4, 1, 0, 1.2]},
+			{"between": ["narrow", "b"], "rect": [5, 1, 0, 1.2]}])
+	var crowd := _crowd(plan)
+	var a := plan.centre_of("a")
+	var b := plan.centre_of("b")
+	crowd.send("A", 1, a, a).go_to(b)
+	crowd.send("B", 2, b, b).go_to(a)
+	var together := 0
+	var open := _all_open(plan)
+	for frame in 30 * 60:
+		crowd.advance(1.0 / 30.0, open, Vector2.ZERO, false)
+		var inside := 0
+		for name in ["A", "B"]:
+			if plan.piece_at(crowd.walkers[name].position_m).get("piece", "") == "narrow":
+				inside += 1
+		together = maxi(together, inside)
+	expect(crowd.walkers.A.position_m.distance_to(b) < 0.05, "A stops at %s" % crowd.walkers.A.position_m)
+	expect(crowd.walkers.B.position_m.distance_to(a) < 0.05, "B stops at %s" % crowd.walkers.B.position_m)
+	expect(together <= 1, "two crew members in the 1 m passage")
 	return true
 
 

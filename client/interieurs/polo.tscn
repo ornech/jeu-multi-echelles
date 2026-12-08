@@ -35,6 +35,8 @@ script = ExtResource("3")
 kind = "seat"
 size = Vector2(0.5, 0.5)
 solid = false
+interaction_id = "seat"
+action = "sit"
 
 [node name="seat_2" type="Node2D" parent="bridge"]
 position = Vector2(192, 288)
@@ -42,6 +44,8 @@ script = ExtResource("3")
 kind = "seat"
 size = Vector2(0.5, 0.5)
 solid = false
+interaction_id = "seat"
+action = "sit"
 
 [node name="airlock" type="Control" parent="."]
 offset_left = 288.0
@@ -94,6 +98,8 @@ position = Vector2(48, 48)
 script = ExtResource("3")
 kind = "bank"
 size = Vector2(1.4, 0.4)
+interaction_id = "seat"
+action = "sit"
 
 [node name="bank_2" type="Node2D" parent="common"]
 position = Vector2(336, 240)
@@ -101,6 +107,17 @@ script = ExtResource("3")
 kind = "bank"
 size = Vector2(1.4, 0.4)
 variant = 1
+interaction_id = "seat"
+action = "sit"
+
+[node name="data_station" type="Node2D" parent="common"]
+position = Vector2(106, 144)
+script = ExtResource("3")
+kind = "post"
+size = Vector2(0.5, 0.5)
+interaction_id = "data_station"
+screen = "mfd"
+page = "data"
 
 [node name="cabin_2" type="Control" parent="."]
 offset_left = 480.0
@@ -171,6 +188,15 @@ script = ExtResource("3")
 kind = "thruster"
 size = Vector2(0.6, 0.6)
 variant = 1
+
+[node name="engineering_station" type="Node2D" parent="engine_room"]
+position = Vector2(144, 192)
+script = ExtResource("3")
+kind = "post"
+size = Vector2(0.6, 0.6)
+interaction_id = "engineering_station"
+screen = "mfd"
+page = "prop"
 
 [node name="bridge_airlock" type="Control" parent="."]
 offset_left = 288.0

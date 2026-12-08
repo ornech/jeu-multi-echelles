@@ -49,6 +49,10 @@ pub trait WorldPort: Send {
     fn room_of(&self, _character: EntityId) -> RoomOf {
         RoomOf::NotAboard
     }
+    /// The access regime of the vessel carrying `character`.
+    fn vessel_state(&self, _character: EntityId) -> Option<kernel::VesselState> {
+        None
+    }
     /// The key of what a crew member does at `tick`: the kind of its order, else the activity
     /// of its routine (specs/noyau/marche-de-l-equipage.md, section 3.1). A world without
     /// routine gives none.
@@ -214,6 +218,13 @@ impl WorldPort for Kernel {
 
     fn room_of(&self, character: EntityId) -> RoomOf {
         Kernel::room_of(self, character)
+    }
+
+    fn vessel_state(&self, character: EntityId) -> Option<kernel::VesselState> {
+        let RoomOf::InRoom { vessel, .. } = Kernel::room_of(self, character) else {
+            return None;
+        };
+        Kernel::vessel_state(self, vessel).ok()
     }
 
     fn activity(&self, character: EntityId, tick: u64) -> Option<String> {

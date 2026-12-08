@@ -16,6 +16,7 @@ mod orbit_steps;
 mod population_steps;
 mod population_support;
 mod preset_steps;
+mod propulsion_steps;
 mod rendezvous_steps;
 mod rescue_steps;
 mod resumption_steps;
@@ -74,6 +75,9 @@ struct KernelWorld {
     cargo: cargo_steps::Cargo,
     /// Vessel class and preset steps.
     presets: preset_steps::Presets,
+    /// Propulsion command steps.
+    propulsion: kernel::Propulsion,
+    propulsion_result: Option<Result<(), kernel::PropulsionError>>,
     /// Distress call steps.
     distress: distress_steps::Distress,
     /// Dock and holding steps.
@@ -123,6 +127,8 @@ impl Default for KernelWorld {
             populations: population_steps::Populations::default(),
             cargo: cargo_steps::Cargo::default(),
             presets: preset_steps::Presets::default(),
+            propulsion: kernel::Propulsion::new(),
+            propulsion_result: None,
             distress: distress_steps::Distress::default(),
             docks: dock_steps::Docks::default(),
         }

@@ -47,6 +47,32 @@ func go_to(point: Vector2) -> void:
 	stopped_short = false
 	_out_of_reach = -1.0
 	_blocked = 0.0
+	_hold = 0.0
+	_detour = false
+
+
+## Goes on from where it stands under the settings of a rebuilt plan: the path is searched again
+## on the new grid, the destination kept. Nothing teleports (3.3).
+func replan(walk: Dictionary) -> void:
+	settings = walk
+	path = PackedVector2Array()
+	_out_of_reach = -1.0
+	_blocked = 0.0
+	_hold = 0.0
+	_detour = false
+
+
+## Stops where it stands, forgetting its destination: a crew member hidden by the display waits
+## there instead of walking on alone until it comes back.
+func stop() -> void:
+	path = PackedVector2Array()
+	target = position_m
+	_asked = position_m
+	stopped_short = false
+	_out_of_reach = -1.0
+	_blocked = 0.0
+	_hold = 0.0
+	_detour = false
 
 
 ## Whether it is on its way somewhere.
@@ -106,18 +132,33 @@ func advance(delta: float, grid: WalkGrid, openness: Array, others: Array) -> in
 	return -1
 
 
-## Steps aside, perpendicular to `direction`, away from the person at `from` (3.5): up to the
-## side step of the settings, never nearer than the gap to `others`. Waits when there is no room.
+## Steps aside, out of the way of the person at `from` (3.5): a side step of the settings, or a
+## shorter one when the passage is narrow, and if none fits, a step back. It never comes nearer
+## than the gap to `others`; it waits when no free point at all is in reach.
 func give_way(direction: Vector2, from: Vector2, grid: WalkGrid, others: Array) -> void:
 	if _detour or _hold > 0.0 or direction == Vector2.ZERO:
 		return
-	var side := direction.orthogonal().normalized()
+	var gap := float(settings.gap)
+	var way := direction.normalized()
+	var side := way.orthogonal()
 	if side.dot(position_m - from) < 0.0:
 		side = -side
-	var gap := float(settings.gap)
-	for sign in [1.0, -1.0]:
-		for length: float in settings.side_steps:
-			var aside: Vector2 = position_m + side * sign * length
+	# First the side of the settings, then shorter side steps, then the diagonals back and
+	# straight back: a narrow passage may only leave room behind.
+	var ways: Array = [side, -side, way.rotated(PI * 0.75), way.rotated(-PI * 0.75), -way]
+	var lengths: Array = (settings.side_steps as Array).duplicate()
+	var shorter := float(settings.side_steps.max())
+	while shorter > 0.15:
+		shorter = snappedf(shorter - 0.1, 0.01)
+		lengths.append(shorter)
+	var apart_now := position_m.distance_to(from)
+	for length: float in lengths:
+		for one: Vector2 in ways:
+			var aside: Vector2 = position_m + one * length
+			# A step aside must not walk into the person it avoids, and must leave it when it
+			# stands where it is (the call that clears a path gives its own position as `from`).
+			if apart_now > 0.05 and aside.distance_to(from) <= apart_now:
+				continue
 			if not grid.is_clear(position_m, aside):
 				continue
 			var room := true

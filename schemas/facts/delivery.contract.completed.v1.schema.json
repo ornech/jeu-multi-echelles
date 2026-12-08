@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.completed.v1.schema.json",
+  "title": "delivery.contract.completed",
+  "description": "A conforming delivery is accepted and paid.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "destination"],
+  "properties": {
+    "contract": {"type": "integer"},
+    "destination": {"type": "integer"}
+  }
+}
