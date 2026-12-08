@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.attribution.deferred.v1.schema.json",
+  "title": "delivery.contract.attribution.deferred",
+  "description": "A published contract has no attributable transport at its attempt.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract", "reason"],
+  "properties": {
+    "contract": {"type": "integer"},
+    "reason": {"type": "integer", "minimum": 1}
+  }
+}

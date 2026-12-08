@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.publication.deferred.v1.schema.json",
+  "title": "delivery.contract.publication.deferred",
+  "description": "A potential contract publication is deferred with a reason code.",
+  "x-kinds": ["world"],
+  "x-emitters": ["world-engine"],
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["destination", "good", "reason"],
+  "properties": {
+    "destination": {"type": "integer"},
+    "good": {"type": "integer"},
+    "reason": {"type": "integer", "minimum": 1}
+  }
+}

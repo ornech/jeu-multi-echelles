@@ -101,6 +101,12 @@ contrat externe sont des données de l'organisation ; les invariants de
 disponibilité, d'exclusivité, de conservation et de rejeu restent ceux du
 noyau.
 
+La publication d'un contrat ne dépend pas de la disponibilité immédiate d'un
+vaisseau, d'un équipage ou d'un caisson. Ces moyens sont recherchés et
+réservés lors de l'attribution, éventuellement depuis une autre implantation ;
+leur absence produit une observation d'attribution différée, pas une
+suppression de la publication.
+
 Les interfaces concrètes du chargeur T0 sont celles recensées par
 `docs/audit-couverture-t0.md`, section 5. À ce stade :
 

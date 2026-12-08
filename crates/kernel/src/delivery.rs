@@ -17,6 +17,8 @@ pub(crate) const CONTRACT_NEED_ANTICIPATED: &str = "delivery.contract.need.antic
 pub(crate) const CONTRACT_DECIDED: &str = "delivery.contract.decided";
 pub(crate) const CONTRACT_PUBLISHED: &str = "delivery.contract.published";
 pub(crate) const CONTRACT_CANDIDATE_AVAILABLE: &str = "delivery.contract.candidate.available";
+pub(crate) const CONTRACT_PUBLICATION_DEFERRED: &str = "delivery.contract.publication.deferred";
+pub(crate) const CONTRACT_ATTRIBUTION_DEFERRED: &str = "delivery.contract.attribution.deferred";
 pub(crate) const CONTRACT_ACCEPTED: &str = "delivery.contract.accepted";
 pub(crate) const DOCUMENTS_PRESENTED: &str = "delivery.documents.presented";
 pub(crate) const INSPECTION_REQUESTED: &str = "delivery.inspection.requested";
@@ -232,7 +234,7 @@ impl DeliveryContracts {
             && self.autonomous_candidates.is_empty()
     }
 
-    pub fn fact_types() -> [TypeRef; 15] {
+    pub fn fact_types() -> [TypeRef; 17] {
         [
             CONTRACT_DECLARED,
             CONTRACT_SCHEDULED,
@@ -241,6 +243,8 @@ impl DeliveryContracts {
             CONTRACT_DECIDED,
             CONTRACT_PUBLISHED,
             CONTRACT_CANDIDATE_AVAILABLE,
+            CONTRACT_PUBLICATION_DEFERRED,
+            CONTRACT_ATTRIBUTION_DEFERRED,
             CONTRACT_ACCEPTED,
             DOCUMENTS_PRESENTED,
             INSPECTION_REQUESTED,
@@ -263,7 +267,12 @@ impl DeliveryContracts {
         &self,
         input: AutonomousDraftInput<'_>,
     ) -> Result<Option<AutonomousContractDraft>, DeliveryError> {
-        let quantity = input.line.reference_demand.saturating_sub(input.line.stock);
+        let projected_stock = input.line.stock.saturating_add(input.line.production);
+        let target_stock = input
+            .line
+            .reference_demand
+            .saturating_mul(input.line.coverage.max(1));
+        let quantity = target_stock.saturating_sub(projected_stock);
         if quantity == 0 {
             return Ok(None);
         }
@@ -588,7 +597,7 @@ impl DeliveryContracts {
                         .into(),
                         version: VERSION,
                     },
-                    fields: [("contract".into(), contract.0 as i64)]
+                    fields: [("contract".into(), contract.0 as i64), ("reason".into(), 1)]
                         .into_iter()
                         .collect(),
                 },

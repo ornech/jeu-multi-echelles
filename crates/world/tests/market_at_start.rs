@@ -181,6 +181,15 @@ fn ml_t02_after_a_year_textile_and_sugar_have_barely_moved_at_b1() {
     assert_eq!(market.line(STATION, SUGAR).unwrap().price, 15_012);
 }
 
+#[test]
+fn autonomous_publication_does_not_wait_for_a_transport_candidate() {
+    let kernel = advanced(1);
+    assert!(
+        payloads(&kernel, "delivery.contract.declared").len() > 1,
+        "the T0 contract must be joined by autonomous publications"
+    );
+}
+
 /// ML-T03 (ML-I1)
 #[test]
 fn ml_t03_the_log_alone_gives_the_market_again() {
@@ -467,7 +476,12 @@ fn ml_t07_an_intention_after_a_deadline_records_the_deadline_first() {
         .skip(start)
         .map(|f| (f.fact_type(), f.tick()))
         .collect();
-    let (entry, deadlines) = recorded.split_last().expect("facts");
+    let (entry, recorded_deadlines) = recorded.split_last().expect("facts");
+    let deadlines: Vec<_> = recorded_deadlines
+        .iter()
+        .copied()
+        .filter(|(fact_type, _)| !fact_type.starts_with("delivery."))
+        .collect();
     assert_eq!(*entry, ("logbook.entry.recorded", tick));
     // Station after station, four facts per line, then two per cohort for its departure and
     // three for its demography; then the call of the carrier, all at the tick of the deadline.

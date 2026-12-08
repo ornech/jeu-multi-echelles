@@ -173,6 +173,8 @@ Nature `world`, version 1, sans texte affichable :
 | `delivery.contract.declared` | rend un contrat disponible dans une station |
 | `delivery.contract.scheduled` | associe les échéances autonomes de publication, d'attribution et d'expiration |
 | `delivery.contract.acceptance.due` | rend traitable l'échéance d'attribution PNJ |
+| `delivery.contract.publication.deferred` | signale pourquoi une publication est différée |
+| `delivery.contract.attribution.deferred` | signale pourquoi une attribution n'a pas abouti |
 | `delivery.contract.expired` | clôt un contrat disponible non attribué |
 | `delivery.contract.accepted` | associe un contrat, un personnage, un vaisseau et un caisson |
 | `delivery.documents.presented` | présente le manifeste à la station destinataire |

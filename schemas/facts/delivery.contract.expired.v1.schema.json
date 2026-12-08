@@ -2,13 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/facts/delivery.contract.expired.v1.schema.json",
   "title": "delivery.contract.expired",
-  "description": "An unpublished delivery contract expires without attribution.",
+  "description": "A delivery contract expires without attribution, with a reason code.",
   "x-kinds": ["world"],
   "x-emitters": ["world-engine"],
   "type": "object",
   "additionalProperties": false,
-  "required": ["contract"],
+  "required": ["contract", "reason"],
   "properties": {
-    "contract": {"type": "integer"}
+    "contract": {"type": "integer"},
+    "reason": {"type": "integer", "minimum": 1}
   }
 }
