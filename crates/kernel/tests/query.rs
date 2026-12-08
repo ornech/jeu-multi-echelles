@@ -3,6 +3,7 @@
 //! and are reproducible. Scenarios: `tests/features/lecture_et_position.feature`.
 
 mod common;
+mod market_support;
 
 use kernel::{
     AuthorView, Claim, ClaimParams, ClaimValue, ContentView, EntityId, FactPayload, Intent,
@@ -323,6 +324,7 @@ fn queries_write_no_fact_and_are_reproducible() {
 }
 
 #[test]
+// PM-T01
 fn pm_t01_projection_contains_tick_and_place() {
     let k = world();
     let projection = k.macroscopic_projection(ALMA).expect("projection");
@@ -331,6 +333,7 @@ fn pm_t01_projection_contains_tick_and_place() {
 }
 
 #[test]
+// PM-T02
 fn pm_t02_projection_does_not_change_the_log_or_state() {
     let k = world();
     let facts = k.fact_log().len();
@@ -342,6 +345,7 @@ fn pm_t02_projection_does_not_change_the_log_or_state() {
 }
 
 #[test]
+// PM-T03
 fn pm_t03_projection_is_reproducible() {
     let k = world();
     assert_eq!(
@@ -351,12 +355,14 @@ fn pm_t03_projection_is_reproducible() {
 }
 
 #[test]
+// PM-T04
 fn pm_t04_market_projection_is_empty_when_no_market_line_exists() {
     let k = world();
     assert!(k.macroscopic_projection(ALMA).unwrap().market.is_empty());
 }
 
 #[test]
+// PM-T05
 fn pm_t05_population_projection_is_empty_when_no_cohort_exists() {
     let k = world();
     let projection = k.macroscopic_projection(ALMA).unwrap();
@@ -365,6 +371,7 @@ fn pm_t05_population_projection_is_empty_when_no_cohort_exists() {
 }
 
 #[test]
+// PM-T06
 fn pm_t06_projection_is_bounded_by_the_character_place() {
     let k = world();
     let projection = k.macroscopic_projection(ALMA).unwrap();
@@ -373,6 +380,7 @@ fn pm_t06_projection_is_bounded_by_the_character_place() {
 }
 
 #[test]
+// PM-T07
 fn pm_t07_projection_has_no_display_string_or_derived_crisis() {
     let k = world();
     let projection = k.macroscopic_projection(ALMA).unwrap();
@@ -381,6 +389,7 @@ fn pm_t07_projection_has_no_display_string_or_derived_crisis() {
 }
 
 #[test]
+// PM-T08
 fn pm_t08_projection_does_not_consume_a_deterministic_draw() {
     let k = world();
     let before = k.clone().snapshot(2).expect("taken").state_hash();
@@ -392,6 +401,7 @@ fn pm_t08_projection_does_not_consume_a_deterministic_draw() {
 }
 
 #[test]
+// PM-T03
 fn projection_is_identical_after_snapshot_restore() {
     let k = world();
     let expected = k.macroscopic_projection(ALMA).expect("projection");
