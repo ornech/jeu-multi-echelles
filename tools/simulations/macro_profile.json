@@ -1,0 +1,76 @@
+{
+  "status": "PARAMÈTRES EXPÉRIMENTAUX",
+  "weeks": 156,
+  "seed": 20261208,
+  "period_days": 7,
+  "information_delay_periods": 2,
+  "initial": {
+    "stock_weeks": 8,
+    "nominal_capacity_ppm": 1000000,
+    "availability_ppm": 950000,
+    "carrying_capacity_factor_ppm": 1200000,
+    "technology_ppm": 1000000,
+    "intervention_capacity_ppm": 500000,
+    "cohesion_ppm": 700000,
+    "legitimacy_ppm": 700000
+  },
+  "nominal_capacity_by_state_ppm": {
+    "tycho": 1000000,
+    "serenitatis": 1000000,
+    "shackleton": 1000000,
+    "tharsis": 1500000,
+    "hellas": 700000,
+    "kourou": 1000000,
+    "lagrange": 1000000,
+    "ceres": 1000000
+  },
+  "laws": {
+    "per_capita_demand": 1.0,
+    "price_floor_ppm": 500000,
+    "price_ceiling_ppm": 2500000,
+    "loss_ppm": 10000,
+    "discontent_recovery_ppm": 80000,
+    "cohesion_recovery_ppm": 50000,
+    "legitimacy_recovery_ppm": 40000,
+    "crime_recovery_ppm": 60000,
+    "intervention_recovery_ppm": 40000,
+    "population_adjustment_ppm": 10000,
+    "capacity_recovery_ppm": 100000,
+    "trade_fraction_ppm": 300000,
+    "event_threshold_ppm": 650000
+  },
+  "scenarios": {
+    "baseline": [],
+    "food_shortage": [
+      {"week": 12, "type": "supply_cut", "target": "tharsis", "value_ppm": 850000}
+    ],
+    "industrial_failure": [
+      {"week": 10, "type": "availability_cut", "target": "hellas", "value_ppm": 250000}
+    ],
+    "trade_embargo": [
+      {"week": 16, "type": "embargo", "source": "tharsis", "target": "hellas", "value_ppm": 1000000}
+    ],
+    "crime_wave": [
+      {"week": 12, "type": "crime_pressure", "target": "ceres", "value_ppm": 450000}
+    ],
+    "legitimacy_crisis": [
+      {"week": 12, "type": "legitimacy_shock", "target": "tycho", "value_ppm": 450000}
+    ],
+    "crisis_spread": [
+      {"week": 8, "type": "supply_cut", "target": "tharsis", "value_ppm": 850000},
+      {"week": 20, "type": "embargo", "source": "tharsis", "target": "hellas", "value_ppm": 1000000}
+    ],
+    "player_economic_intervention": [
+      {"week": 12, "type": "supply_cut", "target": "tharsis", "value_ppm": 850000},
+      {"week": 30, "type": "player_supply", "target": "tharsis", "value_ppm": 900000}
+    ],
+    "player_security_intervention": [
+      {"week": 12, "type": "crime_pressure", "target": "ceres", "value_ppm": 450000},
+      {"week": 24, "type": "player_intervention", "target": "ceres", "value_ppm": 750000}
+    ],
+    "recovery": [
+      {"week": 12, "type": "supply_cut", "target": "tharsis", "value_ppm": 850000},
+      {"week": 35, "type": "player_supply", "target": "tharsis", "value_ppm": 900000}
+    ]
+  }
+}
