@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">Monde réel · lecture seule</p>
+    <h1>Observatoire de Sillage</h1>
+    <p class="muted">Les valeurs viennent du serveur Rust. Une donnée absente reste absente.</p>
+  </div>
+  <div id="world-status" class="status-card">Actualisation…</div>
+</section>
+
+<section class="panel controls">
+  <div class="panel-head"><h2>Temps de simulation</h2><span id="time-state">—</span></div>
+  <div class="actions">
+    <button data-time-action="pause">Pause</button>
+    <button data-time-action="resume">Reprendre</button>
+    <button data-time-action="advance" data-ticks="1">+1 tick</button>
+    <button data-time-action="advance" data-ticks="60">+60 ticks</button>
+  </div>
+</section>
+
+<section class="grid metrics" id="world-metrics"></section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Flux et événements récents</h2><span>FactLog Rust</span></div>
+  <div id="event-list" class="list"></div>
+</section>
+
+<section class="grid" id="sections">
+  <a class="card primary" href="/stations">
+    <h2>Stations et bases</h2><p>Stations, bases, stocks, prix, population et flux.</p>
+  </a>
+  {% for title, key in [
+    ("Stocks, production et prix", "economy"),
+    ("Contrats", "contracts"),
+    ("Flottes et cargaisons", "fleets"),
+    ("Organisations", "organisations"),
+    ("Relations diplomatiques", "diplomacy"),
+    ("Événements du FactLog", "factlog"),
+    ("Personnage et intentions", "character")
+  ] %}
+  <article class="card" data-section="{{ key }}">
+    <h2>{{ title }}</h2><p class="section-state">Chargement…</p>
+  </article>
+  {% endfor %}
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Stations et bases</h2><span id="station-count"></span></div>
+  <input id="station-filter" class="filter" type="search" placeholder="Rechercher par nom ou identifiant…">
+  <div id="station-list" class="list"></div>
+</section>
+{% endblock %}

@@ -36,6 +36,14 @@ impl Server {
     /// tick, at most one catch-up slice past the reached tick. A clock that has not changed
     /// tick writes nothing. A server without a world has nothing to advance.
     pub fn advance_step(&self) -> Result<Step, String> {
+        if self.observatory_paused() {
+            let reached = self.current_tick().unwrap_or(0);
+            return Ok(Step {
+                reached,
+                caught_up: true,
+                failures: Vec::new(),
+            });
+        }
         let Some(world) = self.world() else {
             return Ok(Step {
                 reached: 0,

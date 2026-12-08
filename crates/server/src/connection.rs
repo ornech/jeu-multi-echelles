@@ -5,7 +5,7 @@
 //! calls the kernel, and a message is handed over only after its proof has been verified.
 //! S2: a server built with a world answers the verified message itself (`service`).
 
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
@@ -42,6 +42,7 @@ pub struct Server {
     /// The last tick the advance task reached once caught up: what the sessions send their
     /// radar image at (specs/noyau/radar-de-bord.md, section 3.3).
     ticks: watch::Sender<u64>,
+    paused: AtomicBool,
 }
 
 impl Server {
@@ -66,11 +67,23 @@ impl Server {
             challenge_ttl_ms,
             world: None,
             ticks: watch::Sender::new(0),
+            paused: AtomicBool::new(false),
         })
     }
 
     /// A server over a world: verified messages are answered with views and refusals.
     pub fn with_world(
+        enrolments: Enrollments,
+        clock: Arc<dyn Clock>,
+        entropy: Box<dyn Entropy>,
+        world: Box<dyn WorldPort>,
+        time: WorldTime,
+    ) -> Arc<Server> {
+        Self::with_world_and_observer(enrolments, clock, entropy, world, time)
+    }
+
+    /// A server over a world with an optional loopback-only privileged observer.
+    pub fn with_world_and_observer(
         enrolments: Enrollments,
         clock: Arc<dyn Clock>,
         entropy: Box<dyn Entropy>,
@@ -91,6 +104,7 @@ impl Server {
                 reached: AtomicU64::new(0),
             }),
             ticks: watch::Sender::new(0),
+            paused: AtomicBool::new(false),
         })
     }
 
@@ -122,6 +136,102 @@ impl Server {
     /// The conversion of server time into world time, for a server over a world.
     pub fn world_time(&self) -> Option<WorldTime> {
         self.world.as_ref().map(|w| w.time)
+    }
+
+    pub fn current_tick(&self) -> Option<u64> {
+        self.world
+            .as_ref()
+            .map(|world| world.reached.load(Ordering::SeqCst))
+    }
+
+    pub fn observatory_paused(&self) -> bool {
+        self.paused.load(Ordering::SeqCst)
+    }
+
+    pub fn observatory_set_paused(&self, paused: bool) {
+        self.paused.store(paused, Ordering::SeqCst);
+    }
+
+    pub fn observatory_advance(&self, ticks: u64) -> Result<u64, String> {
+        let world = self.world.as_ref().ok_or("world.unavailable".to_owned())?;
+        let current = world.reached.load(Ordering::SeqCst);
+        let target = current.saturating_add(ticks);
+        let mut port = world.port.lock().map_err(|_| "world.locked".to_owned())?;
+        port.advance_to(target)?;
+        world.reached.store(target, Ordering::SeqCst);
+        self.reached_tick(target);
+        Ok(target)
+    }
+
+    /// JSON-ready read-only projection for the local web observatory.
+    pub fn observatory_snapshot(&self) -> Option<serde_json::Value> {
+        let world = self.world.as_ref()?;
+        let port = world.port.lock().ok()?;
+        let stations = port
+            .stations()
+            .into_iter()
+            .map(|(id, name)| serde_json::json!({"id": id.0, "name": name}))
+            .collect::<Vec<_>>();
+        Some(serde_json::json!({
+            "tick": self.current_tick(),
+            "region": "r1",
+            "paused": self.observatory_paused(),
+            "stations": stations,
+            "projections": stations
+                .iter()
+                .filter_map(|station| {
+                    let id = station.get("id")?.as_u64()?;
+                    let projection = port
+                        .macroscopic_projection_at_place(kernel::EntityId(id))
+                        .ok()?;
+                    Some(serde_json::json!({
+                        "place": projection.place.0,
+                        "market": projection.market,
+                        "population": projection.population,
+                        "residents": projection.residents,
+                        "authority": projection.authority,
+                        "delivery": projection.delivery,
+                        "situations": projection.situations,
+                    }))
+                })
+                .collect::<Vec<_>>(),
+            "events": port
+                .fact_log()
+                .into_iter()
+                .flat_map(|log| log.iter().rev().take(100))
+                .map(|fact| {
+                    serde_json::json!({
+                        "id": fact.id(),
+                        "tick": fact.tick(),
+                        "type": fact.fact_type(),
+                        "executor": fact.executor().map(|id| id.0),
+                        "payload": format!("{:?}", fact.payload()),
+                    })
+                })
+                .collect::<Vec<_>>(),
+        }))
+    }
+
+    pub fn observatory_station(&self, place: kernel::EntityId) -> Option<serde_json::Value> {
+        let world = self.world.as_ref()?;
+        let port = world.port.lock().ok()?;
+        let name = port
+            .stations()
+            .into_iter()
+            .find(|(id, _)| *id == place)
+            .map(|(_, name)| name)?;
+        let projection = port.macroscopic_projection_at_place(place).ok()?;
+        Some(serde_json::json!({
+            "tick": projection.tick,
+            "place": projection.place.0,
+            "name": name,
+            "residents": projection.residents,
+            "authority": projection.authority,
+            "market": projection.market,
+            "population": projection.population,
+            "delivery": projection.delivery,
+            "situations": projection.situations,
+        }))
     }
 
     fn random_b64(&self, bytes: usize) -> String {
@@ -328,6 +438,15 @@ impl Connection {
                     .map(|engine| protocol::message::PropulsionEngine {
                         engine: engine.engine,
                         designation: engine.designation,
+                        levels: engine
+                            .levels
+                            .into_iter()
+                            .map(|level| protocol::message::PropulsionLevel {
+                                key: level.key,
+                                order: level.order,
+                                setpoint: level.setpoint,
+                            })
+                            .collect(),
                         requested: engine.requested,
                         effective: engine.effective,
                     })
@@ -448,6 +567,15 @@ impl Connection {
                     .map(|engine| protocol::message::PropulsionEngine {
                         engine: engine.engine,
                         designation: engine.designation,
+                        levels: engine
+                            .levels
+                            .into_iter()
+                            .map(|level| protocol::message::PropulsionLevel {
+                                key: level.key,
+                                order: level.order,
+                                setpoint: level.setpoint,
+                            })
+                            .collect(),
                         requested: engine.requested,
                         effective: engine.effective,
                     })

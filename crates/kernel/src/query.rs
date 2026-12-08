@@ -28,6 +28,8 @@ pub enum QueryRefusal {
     OriginalUnreachable,
     /// The character does not exist.
     UnknownCharacter,
+    /// The requested place does not exist.
+    UnknownPlace,
     /// The place has no name (neither its own nor a vessel's): the data loader forbids it, so
     /// this only answers a log written by other means.
     PlaceUnnamed,
@@ -48,6 +50,7 @@ impl QueryRefusal {
             QueryRefusal::ReaderNotRightsHolder => "logbook.reader_not_rights_holder",
             QueryRefusal::OriginalUnreachable => "logbook.original_unreachable",
             QueryRefusal::UnknownCharacter => "character.unknown",
+            QueryRefusal::UnknownPlace => "place.unknown",
             QueryRefusal::PlaceUnnamed => "place.unnamed",
             QueryRefusal::EntityUnnamed => "entity.unnamed",
             QueryRefusal::NotAboard => "vessel.not_aboard",
@@ -201,6 +204,21 @@ pub(crate) fn macroscopic_projection(
     let place = entities
         .location_of(character)
         .ok_or(QueryRefusal::UnknownCharacter)?;
+    macroscopic_projection_at_place(entities, market, population_state, delivery, place, tick)
+}
+
+/// Builds the privileged read-only projection for a named place.
+pub(crate) fn macroscopic_projection_at_place(
+    entities: &Entities,
+    market: &Market,
+    population_state: &Population,
+    delivery: &DeliveryContracts,
+    place: EntityId,
+    tick: u64,
+) -> Result<MacroscopicProjection, QueryRefusal> {
+    if entities.known().get(&place) != Some(&EntityKind::Place) {
+        return Err(QueryRefusal::UnknownPlace);
+    }
     let station = i64::try_from(place.0).map_err(|_| QueryRefusal::UnknownCharacter)?;
 
     let market = market

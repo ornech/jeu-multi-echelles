@@ -35,8 +35,40 @@ pub trait WorldPort: Send {
         logbook: Option<EntityId>,
     ) -> Result<LogbookView, QueryRefusal>;
     fn where_am_i(&self, character: EntityId) -> Result<PositionView, QueryRefusal>;
+    /// Read-only macroscopic projection for the local privileged observatory.
+    fn macroscopic_projection(
+        &self,
+        character: EntityId,
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal>;
+    fn stations(&self) -> Vec<(EntityId, String)> {
+        Vec::new()
+    }
+    fn macroscopic_projection_at_place(
+        &self,
+        _place: EntityId,
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal> {
+        Err(QueryRefusal::UnknownPlace)
+    }
     /// The sheet of the vessel whose place is the character's place.
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal>;
+    fn local_delivery_contracts(&self, station: EntityId) -> Vec<kernel::DeliveryContract> {
+        let _ = station;
+        Vec::new()
+    }
+    fn delivery_contracts_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<kernel::DeliveryContract>, QueryRefusal> {
+        let position = self.where_am_i(character)?;
+        let _ = position;
+        Ok(Vec::new())
+    }
+    fn delivery_station_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<EntityId, QueryRefusal> {
+        self.where_am_i(character).map(|position| position.place)
+    }
     /// The logbook the character holds the rights of: the default of an intent without logbook.
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId>;
     /// The image of the onboard radar of the character (`specs/noyau/radar-de-bord.md`). A world
@@ -72,6 +104,10 @@ pub trait WorldPort: Send {
     /// The pilot's image of the character (`specs/noyau/vue-pilote.md`, section 3.3). A world
     /// without radar convention shows none.
     fn pilot_view(&self, _character: EntityId, _time_ms: i64) -> PilotView {
+        PilotView::Unavailable
+    }
+    /// The systems projection of the vessel carrying the character, independent of room.
+    fn systems_view(&self, _character: EntityId, _time_ms: i64) -> PilotView {
         PilotView::Unavailable
     }
     /// The bodies of the sky (`specs/noyau/vue-pilote.md`, section 3.2), read once when the
@@ -204,8 +240,43 @@ impl WorldPort for Kernel {
         Kernel::where_am_i(self, character)
     }
 
+    fn macroscopic_projection(
+        &self,
+        character: EntityId,
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal> {
+        Kernel::macroscopic_projection(self, character)
+    }
+
+    fn stations(&self) -> Vec<(EntityId, String)> {
+        Kernel::stations(self)
+    }
+
+    fn macroscopic_projection_at_place(
+        &self,
+        place: EntityId,
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal> {
+        Kernel::macroscopic_projection_at_place(self, place)
+    }
+
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
         Kernel::vessel_view(self, character)
+    }
+
+    fn local_delivery_contracts(&self, station: EntityId) -> Vec<kernel::DeliveryContract> {
+        Kernel::local_delivery_contracts(self, station)
+    }
+
+    fn delivery_contracts_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<kernel::DeliveryContract>, QueryRefusal> {
+        Kernel::visible_delivery_contracts(self, character)
+    }
+    fn delivery_station_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<EntityId, QueryRefusal> {
+        Kernel::delivery_station_for_character(self, character)
     }
 
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
@@ -247,6 +318,10 @@ impl WorldPort for Kernel {
 
     fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {
         Kernel::pilot_view(self, character, time_ms)
+    }
+
+    fn systems_view(&self, character: EntityId, time_ms: i64) -> PilotView {
+        Kernel::systems_view(self, character, time_ms)
     }
 
     fn docks(&self) -> Vec<SkyDock> {

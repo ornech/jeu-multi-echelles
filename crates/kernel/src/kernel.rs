@@ -1,8 +1,10 @@
 //! Entry point of the kernel: records facts of the world; a robot reacts to
 //! them by its protocol (`docs/decisions/2026-11-22-consignation-reactive-du-robot.md`).
 
+use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
+use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::cargo::{Cargo, CargoContainer, CargoError};
@@ -36,8 +38,8 @@ use crate::query::{
     self, LogbookView, MacroscopicProjection, PositionView, QueryRefusal, VesselView,
 };
 use crate::radar::{RadarImage, Seen};
-use crate::rescue::{Rescue, RescueError};
 use crate::relation::{RelationError, Relations};
+use crate::rescue::{Rescue, RescueError};
 use crate::rng::{Context, ContextKind, DrawKey, DrawType, bounded};
 use crate::routine::RoutineAt;
 #[cfg(feature = "test-support")]
@@ -287,6 +289,7 @@ struct Batch {
 #[derive(Clone, Debug)]
 pub struct Kernel {
     log: LiveLog,
+    propulsion: BTreeMap<EntityId, Propulsion>,
     /// Failures not yet reported to a caller.
     unreported: Reactions,
     /// The last tick the world was advanced to: the tick of the derived readings.
@@ -297,6 +300,7 @@ impl Kernel {
     pub fn new(region: &str) -> Self {
         Kernel {
             log: LiveLog::new(region),
+            propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
         }
@@ -307,6 +311,7 @@ impl Kernel {
     pub fn with_header(region: &str, header: crate::journal::JournalHeader) -> Self {
         Kernel {
             log: LiveLog::with_header(region, header),
+            propulsion: BTreeMap::new(),
             unreported: Reactions::default(),
             reached: 0,
         }
@@ -419,10 +424,11 @@ impl Kernel {
                     .map_err(|cause| GenesisError::Submission { index, cause })?,
                 FactPayload::Declared(fact)
                     if Cargo::is_declaration(&fact.fact)
+                        || crate::delivery::DeliveryContracts::is_declaration(&fact.fact)
+                        || fact.fact.name == "relation.attitude.declared"
                         || Credit::is_opening(&fact.fact)
                         || Flight::is_tank_filling(&fact.fact)
                         || Supply::is_declaration(&fact.fact)
-                        || fact.fact.name == "relation.attitude.declared"
                         || Rescue::is_declaration(&fact.fact) =>
                 {
                     self.record_source(0, Emitter::WorldEngine, fact)
@@ -528,10 +534,10 @@ impl Kernel {
         self.log
             .state()
             .check_rescue(&source)
+            .map_err(SubmitError::Rescue)?;
         if let Err(error) = self.log.state().relations.check(&source) {
             return Err(SubmitError::Relation(error));
         }
-            .map_err(SubmitError::Rescue)?;
         let payload = FactPayload::Declared(source);
         let fact = match by {
             Some((author, intent)) => {
@@ -819,10 +825,11 @@ impl Kernel {
     /// Place where a character or a robot is, from the creation facts.
     pub fn location_of(&self, entity: EntityId) -> Option<EntityId> {
         self.entities().location_of(entity)
+    }
+
     /// Current directed organization relations, read without writing a fact.
     pub fn relations(&self) -> &Relations {
         &self.log.state().relations
-    }
     }
 
     /// Read-only macroscopic projection bounded by the character's current place.
@@ -836,6 +843,30 @@ impl Kernel {
             &self.log.state().population,
             &self.log.state().delivery,
             character,
+            self.now(),
+        )
+    }
+
+    /// All named stations and bases available to the privileged local observatory.
+    pub fn stations(&self) -> Vec<(EntityId, String)> {
+        self.entities()
+            .stations()
+            .map(|(id, name)| (id, name.to_owned()))
+            .collect()
+    }
+
+    /// Read-only macroscopic projection for a place, without a character
+    /// perception boundary.
+    pub fn macroscopic_projection_at_place(
+        &self,
+        place: EntityId,
+    ) -> Result<MacroscopicProjection, QueryRefusal> {
+        query::macroscopic_projection_at_place(
+            &self.log.state().entities,
+            &self.log.state().market,
+            &self.log.state().population,
+            &self.log.state().delivery,
+            place,
             self.now(),
         )
     }
@@ -899,14 +930,7 @@ impl Kernel {
         &self,
         character: EntityId,
     ) -> Result<Vec<crate::delivery::DeliveryContract>, QueryRefusal> {
-        let location = self
-            .entities()
-            .location_of(character)
-            .ok_or(QueryRefusal::UnknownCharacter)?;
-        let station = match self.vessel_state(location) {
-            Ok(VesselState::Moored { station } | VesselState::Holding { station }) => station,
-            _ => location,
-        };
+        let station = self.delivery_station_for_character(character)?;
         Ok(self
             .log
             .state()
@@ -914,6 +938,34 @@ impl Kernel {
             .visible_to(character, station)
             .copied()
             .collect())
+    }
+
+    pub fn delivery_contract(
+        &self,
+        contract: EntityId,
+    ) -> Option<crate::delivery::DeliveryContract> {
+        self.log.state().delivery.contract(contract).copied()
+    }
+
+    pub fn delivery_personal_balance(&self, character: EntityId) -> Option<i64> {
+        self.log.state().delivery.personal_balance(character)
+    }
+
+    /// Station whose shop the character can perceive, resolving a moored or
+    /// holding vessel to its berth rather than exposing the vessel entity.
+    pub fn delivery_station_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<EntityId, QueryRefusal> {
+        let location = self
+            .entities()
+            .location_of(character)
+            .ok_or(QueryRefusal::UnknownCharacter)?;
+        let vessel = self.entities().vessel_at(location).unwrap_or(location);
+        Ok(match self.vessel_state(vessel) {
+            Ok(VesselState::Moored { station } | VesselState::Holding { station }) => station,
+            _ => location,
+        })
     }
 
     /// Status of an intention identifier in the fact log
@@ -1017,6 +1069,89 @@ impl Kernel {
                         && declared.fields.contains_key("station")
                         && fact.executor() == Some(executor.unwrap_or(intent.character))
             ),
+            IntentBody::DeliveryContractAccept {
+                contract,
+                vessel,
+                container,
+            } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::delivery::CONTRACT_ACCEPTED
+                        && declared.fields.get("contract")
+                            == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("character")
+                            == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("ship")
+                            == Some(&i64::try_from(vessel.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("container")
+                            == Some(&i64::try_from(container.0).unwrap_or(i64::MAX))
+                        && fact.executor() == Some(intent.character)
+            ),
+            IntentBody::DeliveryDocumentsPresent {
+                contract,
+                destination,
+                good,
+                quantity,
+                container,
+            } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::delivery::DOCUMENTS_PRESENTED
+                        && declared.fields.get("contract")
+                            == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("destination")
+                            == Some(&i64::try_from(destination.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("good") == Some(good)
+                        && declared.fields.get("quantity") == Some(quantity)
+                        && declared.fields.get("container")
+                            == Some(&i64::try_from(container.0).unwrap_or(i64::MAX))
+                        && fact.executor() == Some(intent.character)
+            ),
+            IntentBody::DeliveryInspectionRequest { contract } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::delivery::INSPECTION_REQUESTED
+                        && declared.fields.get("contract")
+                            == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
+                        && fact.executor() == Some(intent.character)
+            ),
+            IntentBody::DeliveryCargoSeize { contract } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::delivery::CARGO_SEIZED
+                        && declared.fields.get("contract")
+                            == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
+                        && fact.executor() == Some(intent.character)
+            ),
+            IntentBody::DeliveryContractComplete { contract } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::delivery::CONTRACT_COMPLETED
+                        && declared.fields.get("contract")
+                            == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
+                        && fact.executor() == Some(intent.character)
+            ),
+            IntentBody::SystemControlSet {
+                subject,
+                operation,
+                target,
+                value,
+            } => matches!(
+                fact.payload(),
+                FactPayload::SystemControlSetAccepted {
+                    character,
+                    subject: fact_subject,
+                    operation: fact_operation,
+                    target: fact_target,
+                    value: fact_value,
+                    ..
+                } if *character == intent.character
+                    && fact_subject == subject
+                    && fact_operation == operation
+                    && fact_target == target
+                    && fact_value == value
+            ),
+            IntentBody::SystemControlActivate { .. } => false,
         };
         if same {
             IntentStatus::Same(fact)
@@ -1061,6 +1196,61 @@ impl Kernel {
                 quantity,
                 executor,
             } => return self.cargo_unload(tick, intent, *container, *quantity, *executor),
+            IntentBody::DeliveryContractAccept {
+                contract,
+                vessel,
+                container,
+            } => {
+                return self.delivery_contract_accept(tick, intent, *contract, *vessel, *container);
+            }
+            IntentBody::DeliveryDocumentsPresent {
+                contract,
+                destination,
+                good,
+                quantity,
+                container,
+            } => {
+                return self.delivery_documents_present(
+                    tick,
+                    intent,
+                    Manifest {
+                        contract: *contract,
+                        destination: *destination,
+                        good: *good,
+                        quantity: *quantity,
+                        container: *container,
+                    },
+                );
+            }
+            IntentBody::DeliveryInspectionRequest { contract } => {
+                return self.delivery_inspection_request(tick, intent, *contract);
+            }
+            IntentBody::DeliveryCargoSeize { contract } => {
+                return self.delivery_cargo_seize(tick, intent, *contract);
+            }
+            IntentBody::DeliveryContractComplete { contract } => {
+                return self.delivery_contract_complete(tick, intent, *contract);
+            }
+            IntentBody::SystemControlSet {
+                subject,
+                operation,
+                target,
+                value,
+            } => {
+                return self.system_control_set(
+                    tick,
+                    intent,
+                    subject,
+                    operation,
+                    target.as_deref(),
+                    value,
+                );
+            }
+            IntentBody::SystemControlActivate { .. } => {
+                return Err(IntentRejection::SystemControl(
+                    "system.operation_unsupported",
+                ));
+            }
         };
         intent::validate(
             self.entities(),
@@ -1079,6 +1269,103 @@ impl Kernel {
             },
         };
         debug_assert!(payload.is_emitted_by_intent_validator());
+        self.log
+            .append_produced_by(
+                tick,
+                Some(intent.character),
+                intent.intent_id.clone(),
+                payload,
+            )
+            .map_err(IntentRejection::Log)
+    }
+
+    fn system_control_set(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        subject: &str,
+        operation: &str,
+        target: Option<&str>,
+        value: &str,
+    ) -> Result<&Fact, IntentRejection> {
+        if subject != "propulsion" || operation != "thrust_setpoint" {
+            return Err(IntentRejection::SystemControl(
+                "system.operation_unsupported",
+            ));
+        }
+        let RoomOf::InRoom { vessel, .. } = self.room_of(intent.character) else {
+            return Err(IntentRejection::SystemControl("system.not_aboard"));
+        };
+        let target = target.ok_or(IntentRejection::SystemControl("system.malformed"))?;
+        let components = self.log.state().cargo.component_counts(vessel);
+        let fallback_engine = if target == "thruster" && components.contains_key(target) {
+            match value {
+                "idle" => Some(0),
+                "cruise" => Some(3_000),
+                "full" => Some(10_000),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let engine_target = self
+            .catalog()
+            .propulsion_engine(target)
+            .map(|engine| engine.levels.get(value).map(|level| level.setpoint));
+        let group_target = self.catalog().propulsion_group(target).map(|group| {
+            group.levels.get(value).map(|level| {
+                let members = group.members.iter().cloned().collect::<Vec<_>>();
+                (level.setpoint, members)
+            })
+        });
+        let (setpoint, members) = if let Some(setpoint) = fallback_engine {
+            (setpoint, vec![String::from(target)])
+        } else if let Some(Some(setpoint)) = engine_target {
+            if !components.contains_key(target) {
+                return Err(IntentRejection::SystemControl("system.unknown_target"));
+            }
+            (setpoint, vec![String::from(target)])
+        } else if let Some(Some((setpoint, members))) = group_target {
+            if members
+                .iter()
+                .any(|member| !components.contains_key(member.as_str()))
+            {
+                return Err(IntentRejection::SystemControl("system.unknown_target"));
+            }
+            (setpoint, members)
+        } else if self.catalog().propulsion_engine(target).is_some()
+            || self.catalog().propulsion_group(target).is_some()
+        {
+            return Err(IntentRejection::SystemControl("system.unknown_value"));
+        } else {
+            return Err(IntentRejection::SystemControl("system.unknown_target"));
+        };
+        let is_group = self.catalog().propulsion_group(target).is_some();
+        let propulsion = self.propulsion.entry(vessel).or_default();
+        for member in &members {
+            if propulsion.engine(member.as_str()).is_none() {
+                propulsion.add_engine(member.as_str(), SETPOINT_MAX, SETPOINT_MAX);
+            }
+        }
+        if is_group && propulsion.group_members(target).is_none() {
+            propulsion
+                .add_group(target, members)
+                .map_err(|_| IntentRejection::SystemControl("system.unknown_target"))?;
+        }
+        propulsion
+            .accept_level(target, value, setpoint)
+            .map_err(|_| IntentRejection::SystemControl("system.unknown_value"))?;
+        propulsion
+            .command_level(target, value)
+            .map_err(|_| IntentRejection::SystemControl("system.unknown_value"))?;
+        let payload = FactPayload::SystemControlSetAccepted {
+            character: intent.character,
+            vessel,
+            subject: String::from(subject),
+            operation: String::from(operation),
+            target: Some(String::from(target)),
+            value: String::from(value),
+        };
         self.log
             .append_produced_by(
                 tick,
@@ -1280,6 +1567,395 @@ impl Kernel {
             .moored_at(vessel)
             .ok_or(IntentRejection::Cargo(CargoError::NotDocked))?;
         Ok((actor, station))
+    }
+
+    fn delivery_contract_accept(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        contract: EntityId,
+        vessel: EntityId,
+        container: EntityId,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let location = self
+            .entities()
+            .location_of(intent.character)
+            .ok_or(IntentRejection::Delivery(DeliveryError::NotAtOfferStation))?;
+        let station = self
+            .delivery_station_for_character(intent.character)
+            .map_err(|_| IntentRejection::Delivery(DeliveryError::NotAtOfferStation))?;
+        if self.entities().vessel_at(location) != Some(vessel)
+            || self.entities().moored_at(vessel) != Some(station)
+        {
+            return Err(IntentRejection::Delivery(DeliveryError::NotDocked));
+        }
+        let item = self
+            .log
+            .state()
+            .delivery
+            .contract(contract)
+            .copied()
+            .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
+        if item.offer_station != station {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtOfferStation));
+        }
+        if item.status != ContractStatus::Available {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractUnavailable,
+            ));
+        }
+        if self.log.state().cargo.carrier_of(container) != Some(vessel) {
+            return Err(IntentRejection::Delivery(DeliveryError::NotDocked));
+        }
+        let source = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::CONTRACT_ACCEPTED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "contract".into(),
+                    i64::try_from(contract.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "character".into(),
+                    i64::try_from(intent.character.0).unwrap_or(i64::MAX),
+                ),
+                ("ship".into(), i64::try_from(vessel.0).unwrap_or(i64::MAX)),
+                (
+                    "container".into(),
+                    i64::try_from(container.0).unwrap_or(i64::MAX),
+                ),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            source,
+            Some((intent.character, intent.intent_id.clone())),
+        )
+        .map_err(|error| match error {
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Delivery(DeliveryError::ContractUnavailable),
+        })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(
+                DeliveryError::ContractUnavailable,
+            ))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn delivery_documents_present(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        manifest: Manifest,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        if manifest.good < 0 || manifest.quantity < 0 {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractUnavailable,
+            ));
+        }
+        let station = self
+            .delivery_station_for_character(intent.character)
+            .map_err(|_| IntentRejection::Delivery(DeliveryError::WrongDestination))?;
+        if station != manifest.destination {
+            return Err(IntentRejection::Delivery(DeliveryError::WrongDestination));
+        }
+        let item = self
+            .log
+            .state()
+            .delivery
+            .contract(manifest.contract)
+            .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
+        if item.status != ContractStatus::Accepted {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ));
+        }
+        if item.accepted_by != Some(intent.character) || item.container != Some(manifest.container)
+        {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ));
+        }
+        let source = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::DOCUMENTS_PRESENTED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "contract".into(),
+                    i64::try_from(manifest.contract.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "destination".into(),
+                    i64::try_from(manifest.destination.0).unwrap_or(i64::MAX),
+                ),
+                ("good".into(), manifest.good),
+                ("quantity".into(), manifest.quantity),
+                (
+                    "container".into(),
+                    i64::try_from(manifest.container.0).unwrap_or(i64::MAX),
+                ),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            source,
+            Some((intent.character, intent.intent_id.clone())),
+        )
+        .map_err(|error| match error {
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Delivery(DeliveryError::ManifestMissing),
+        })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(DeliveryError::ManifestMissing))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn delivery_inspection_request(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        contract: EntityId,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let item = self
+            .log
+            .state()
+            .delivery
+            .contract(contract)
+            .copied()
+            .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
+        if item.status != ContractStatus::Accepted {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ));
+        }
+        let station = self
+            .delivery_station_for_character(intent.character)
+            .map_err(|_| IntentRejection::Delivery(DeliveryError::WrongDestination))?;
+        if station != item.destination {
+            return Err(IntentRejection::Delivery(DeliveryError::WrongDestination));
+        }
+        if self.log.state().delivery.manifest(contract).is_none() {
+            return Err(IntentRejection::Delivery(DeliveryError::ManifestMissing));
+        }
+        let source = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::INSPECTION_REQUESTED.into(),
+                version: 1,
+            },
+            fields: [(
+                "contract".into(),
+                i64::try_from(contract.0).unwrap_or(i64::MAX),
+            )]
+            .into_iter()
+            .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            source,
+            Some((intent.character, intent.intent_id.clone())),
+        )
+        .map_err(|error| match error {
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Delivery(DeliveryError::InspectionNotRequested),
+        })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(
+                DeliveryError::InspectionNotRequested,
+            ))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn delivery_cargo_seize(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        contract: EntityId,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let item = self
+            .log
+            .state()
+            .delivery
+            .contract(contract)
+            .copied()
+            .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
+        if item.status != ContractStatus::Accepted {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ));
+        }
+        let station = self
+            .entities()
+            .location_of(intent.character)
+            .ok_or(IntentRejection::Delivery(DeliveryError::WrongDestination))?;
+        if station != item.destination {
+            return Err(IntentRejection::Delivery(DeliveryError::WrongDestination));
+        }
+        if !matches!(
+            self.log.state().delivery.inspection(contract),
+            Some(InspectionState::Completed(
+                InspectionResult::QuantityOutsideTolerance | InspectionResult::GoodMismatch
+            ))
+        ) {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::InspectionNotRequested,
+            ));
+        }
+        let source = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::CARGO_SEIZED.into(),
+                version: 1,
+            },
+            fields: [(
+                "contract".into(),
+                i64::try_from(contract.0).unwrap_or(i64::MAX),
+            )]
+            .into_iter()
+            .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            source,
+            Some((intent.character, intent.intent_id.clone())),
+        )
+        .map_err(|error| match error {
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Delivery(DeliveryError::InspectionNotRequested),
+        })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(
+                DeliveryError::InspectionNotRequested,
+            ))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn delivery_contract_complete(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        contract: EntityId,
+    ) -> Result<&Fact, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .delivery_station_for_character(intent.character)
+            .map_err(|_| IntentRejection::Delivery(DeliveryError::WrongDestination))?;
+        let item = self
+            .log
+            .state()
+            .delivery
+            .contract(contract)
+            .copied()
+            .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
+        if item.destination != station {
+            return Err(IntentRejection::Delivery(DeliveryError::WrongDestination));
+        }
+        if item.accepted_by != Some(intent.character) {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ));
+        }
+        let manifest = self
+            .log
+            .state()
+            .delivery
+            .manifest(contract)
+            .copied()
+            .ok_or(IntentRejection::Delivery(DeliveryError::ManifestMissing))?;
+        if manifest.destination != station
+            || manifest.container != item.container.unwrap_or(EntityId(0))
+            || manifest.good != item.good
+            || manifest.quantity != item.quantity
+        {
+            return Err(IntentRejection::Delivery(DeliveryError::DocumentsIrregular));
+        }
+        if !matches!(
+            self.log.state().delivery.inspection(contract),
+            Some(
+                InspectionState::NotRequested
+                    | InspectionState::Completed(InspectionResult::Conforming)
+            )
+        ) {
+            return Err(IntentRejection::Delivery(DeliveryError::InspectionRequired));
+        }
+        let completion = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::CONTRACT_COMPLETED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "contract".into(),
+                    i64::try_from(contract.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "destination".into(),
+                    i64::try_from(station.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "container".into(),
+                    i64::try_from(manifest.container.0).unwrap_or(i64::MAX),
+                ),
+                ("good".into(), manifest.good),
+                ("quantity".into(), manifest.quantity),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            completion,
+            Some((intent.character, intent.intent_id.clone())),
+        )
+        .map_err(|error| match error {
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Delivery(DeliveryError::ContractNotAccepted),
+        })?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ))?;
+        Ok(self.log.indexed(key))
     }
 
     fn cargo_load(
@@ -1757,10 +2433,23 @@ impl Kernel {
     /// Query: the pilot's image of `character` at `time_ms` (specs/noyau/vue-pilote.md, section
     /// 3.3). It writes no fact.
     pub fn pilot_view(&self, character: EntityId, time_ms: i64) -> PilotView {
-        let state = self.log.state();
         let Some(vessel) = self.viewing_vessel(character) else {
             return PilotView::Unavailable;
         };
+        self.pilot_image(vessel, time_ms)
+    }
+
+    /// The image of the systems of the vessel carrying `character`, independent of the room
+    /// where the character stands. The client uses this projection for control-panel MFDs.
+    pub fn systems_view(&self, character: EntityId, time_ms: i64) -> PilotView {
+        let RoomOf::InRoom { vessel, .. } = self.room_of(character) else {
+            return PilotView::Unavailable;
+        };
+        self.pilot_image(vessel, time_ms)
+    }
+
+    fn pilot_image(&self, vessel: EntityId, time_ms: i64) -> PilotView {
+        let state = self.log.state();
         let around = state.around_flight();
         let place = match state.flight.state(vessel, &around) {
             Ok(
@@ -1857,6 +2546,29 @@ impl Kernel {
                 Some((state.catalog.module(model)?.designation.clone(), count))
             })
             .collect();
+        let propulsion = cargo
+            .component_counts(vessel)
+            .into_keys()
+            .filter_map(|engine| {
+                let definition = state.catalog.propulsion_engine(engine)?;
+                let state = self.propulsion.get(&vessel).and_then(|p| p.engine(engine));
+                Some(PropulsionEngineView {
+                    engine: engine.to_string(),
+                    designation: definition.designation.clone(),
+                    levels: definition
+                        .levels
+                        .iter()
+                        .map(|(key, level)| PropulsionLevelView {
+                            key: key.clone(),
+                            order: level.order,
+                            setpoint: level.setpoint,
+                        })
+                        .collect(),
+                    requested: state.map_or(0, |engine| engine.target),
+                    effective: state.map_or(0, |engine| engine.effective),
+                })
+            })
+            .collect();
         let berth = match state.flight.state(vessel, &around) {
             Ok(VesselState::Moored { station } | VesselState::Holding { station }) => {
                 self.entities().place_name(station).map(String::from)
@@ -1876,6 +2588,7 @@ impl Kernel {
             modules,
             berth,
             max_acceleration: state.flight.allowed_acceleration(vessel, &around).ok(),
+            propulsion,
         })
     }
 
@@ -1943,6 +2656,13 @@ impl Kernel {
         } else {
             if !payload.is_emitted_by_world_engine() {
                 return Err(SubmitError::EmitterNotAllowed);
+            }
+            if let FactPayload::Declared(declared) = &payload {
+                self.log
+                    .state()
+                    .relations
+                    .check(declared)
+                    .map_err(SubmitError::Relation)?;
             }
             self.log
                 .append(tick, None, payload)
@@ -2265,12 +2985,18 @@ impl Kernel {
             | FactPayload::CrewRoutineDefined { .. }
             | FactPayload::CrewSpeechDefined { .. }
             | FactPayload::CharacterRoomChanged { .. }
+            | FactPayload::SystemControlSetAccepted { .. }
             | FactPayload::CrewOrderAccepted { .. }
             | FactPayload::CrewWatchHandedOver { .. }
             | FactPayload::CrewOrderEnded { .. }
             | FactPayload::CrewWatchReliefLate { .. }
             | FactPayload::VesselModuleDefined { .. }
             | FactPayload::VesselSystemDefined { .. }
+            | FactPayload::PropulsionEngineDefined { .. }
+            | FactPayload::PropulsionLevelDefined { .. }
+            | FactPayload::PropulsionGroupDefined { .. }
+            | FactPayload::PropulsionGroupLevelDefined { .. }
+            | FactPayload::PropulsionGroupMemberDefined { .. }
             | FactPayload::VesselClassDefined { .. }
             | FactPayload::VesselClassPropertyDeclared { .. }
             | FactPayload::VesselPresetDefined { .. }

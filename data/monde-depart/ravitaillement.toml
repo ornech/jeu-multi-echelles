@@ -34,6 +34,22 @@ statut = "CHOIX FICTIF"
 source = "aucune"
 
 [[marche]]
+etablissement = "Station de Kourou 54° O"
+porter_sur_bien = "sugar"
+stock_initial = 0
+prix_initial = 15000
+production_par_periode = 0
+consommation_de_reference = 0
+prix_de_reference = 15000
+sensibilite_de_la_consommation = 500
+couverture = 4
+sensibilite_du_prix = 300
+duree_de_periode = 604800000
+premiere_echeance = 3600000
+statut = "CHOIX FICTIF"
+source = "aucune"
+
+[[marche]]
 etablissement = "Station capitale de Kourou"
 porter_sur_bien = "sugar"
 stock_initial = 228000

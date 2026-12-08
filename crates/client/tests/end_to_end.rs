@@ -8,7 +8,7 @@ use client::render::render;
 use client::session::Session;
 use ed25519_dalek::SigningKey;
 use kernel::{
-    EntityId, FactPayload, Intent, IntentRejection, Kernel, LogbookView, PositionView,
+    EntityId, FactPayload, Intent, IntentRejection, Kernel, LogbookView, PilotView, PositionView,
     QueryRefusal, VesselView,
 };
 use po_catalog::Catalog;
@@ -58,6 +58,24 @@ impl WorldPort for WithGabrielAccount {
     }
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
         WorldPort::vessel_view(&self.0, character)
+    }
+    fn macroscopic_projection(
+        &self,
+        character: EntityId,
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal> {
+        WorldPort::macroscopic_projection(&self.0, character)
+    }
+    fn delivery_contracts_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<kernel::DeliveryContract>, QueryRefusal> {
+        WorldPort::delivery_contracts_for_character(&self.0, character)
+    }
+    fn delivery_station_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<EntityId, QueryRefusal> {
+        WorldPort::delivery_station_for_character(&self.0, character)
     }
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         WorldPort::logbook_held_by(&self.0, character)
@@ -606,8 +624,7 @@ async fn rf_t01_the_radar_agent_writes_one_line_per_image() {
     assert_eq!(sky["type"], "sky", "{sky}");
     assert_eq!(sky["time_rate"].as_u64(), Some(time.k));
     assert!(!sky["bodies"].as_array().unwrap().is_empty(), "{sky}");
-    // BV-T04 (specs/noyau/bord-du-vaisseau.md): at each tick a `radar` line, then an `aboard`
-    // line, then a `pilot` line (vue-pilote.md, 3.3), and nothing else.
+    // BV-T04: the legacy views remain available for this ashore session.
     let lines: Vec<(String, u64)> = read[1..]
         .iter()
         .map(|line| {
@@ -770,6 +787,24 @@ impl WorldPort for StartingAccount {
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
         WorldPort::vessel_view(&self.kernel, character)
     }
+    fn macroscopic_projection(
+        &self,
+        character: EntityId,
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal> {
+        WorldPort::macroscopic_projection(&self.kernel, character)
+    }
+    fn delivery_contracts_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<Vec<kernel::DeliveryContract>, QueryRefusal> {
+        WorldPort::delivery_contracts_for_character(&self.kernel, character)
+    }
+    fn delivery_station_for_character(
+        &self,
+        character: EntityId,
+    ) -> Result<EntityId, QueryRefusal> {
+        WorldPort::delivery_station_for_character(&self.kernel, character)
+    }
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         WorldPort::logbook_held_by(&self.kernel, character)
     }
@@ -850,6 +885,263 @@ async fn bv_t03_the_move_agent_writes_the_result_of_the_intent() {
     let moved = run_move(&run, &next).await;
     assert_eq!(moved["type"], "intent.result", "{moved}");
     assert_eq!(moved["outcome"], "accepted", "{moved}");
+}
+
+/// SI-T01, SI-T02, SI-T03: the economic situation crosses the real server
+/// boundary as the existing delivery-contract view, and remains local to the
+/// controlled character.
+#[tokio::test]
+async fn a_delivery_situation_is_perceived_through_the_server() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let files = starting_world::Sources::read(
+        &root.join("data/monde-depart"),
+        &root.join("data/catalogue"),
+    )
+    .expect("starting-world sources");
+    let rows = starting_world::load(&files, 42).expect("starting-world rows");
+    let destination_name = rows["lieu"]
+        .iter()
+        .find(|row| row["id"].as_u64() == Some(2))
+        .and_then(|row| row["nom"].as_str())
+        .expect("contract destination name")
+        .to_owned();
+    let starting = server::starting::load(&root).expect("starting world");
+    let account = starting.accounts[0].clone();
+    let character = starting
+        .kernel
+        .controlled_character(&account)
+        .expect("controlled character");
+    let station = starting
+        .kernel
+        .delivery_station_for_character(character)
+        .expect("delivery station")
+        .0;
+    let vessel_view = starting.kernel.vessel_view(character).expect("vessel view");
+    let vessel = vessel_view.vessel.0;
+    let container = vessel_view
+        .containers
+        .iter()
+        .find(|container| container.quantity == 0)
+        .map(|container| container.id.0)
+        .expect("empty container");
+    let acceleration = match starting.kernel.pilot_view(character, 0) {
+        PilotView::On(image) => image
+            .vessel
+            .and_then(|vessel| vessel.max_acceleration)
+            .expect("maximum acceleration"),
+        PilotView::Unavailable => panic!("pilot view"),
+    };
+    let mut loaded_probe = starting.kernel.clone();
+    loaded_probe
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "delivery-test-load".into(),
+                character: EntityId(character.0),
+                session_character: EntityId(character.0),
+                body: kernel::IntentBody::CargoLoad {
+                    container: EntityId(container),
+                    good: 2,
+                    quantity: 10_000,
+                    executor: None,
+                },
+            },
+        )
+        .expect("probe load");
+    let loaded_acceleration = match loaded_probe.pilot_view(character, 0) {
+        PilotView::On(image) => image
+            .vessel
+            .and_then(|vessel| vessel.max_acceleration)
+            .expect("loaded maximum acceleration"),
+        PilotView::Unavailable => panic!("loaded pilot view"),
+    };
+    let mut scenario = starting.kernel.clone();
+    scenario
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "delivery-test-accept".into(),
+                character,
+                session_character: character,
+                body: kernel::IntentBody::DeliveryContractAccept {
+                    contract: EntityId(900000000000),
+                    vessel: EntityId(vessel),
+                    container: EntityId(container),
+                },
+            },
+        )
+        .expect("probe acceptance");
+    scenario
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "delivery-test-load-real".into(),
+                character,
+                session_character: character,
+                body: kernel::IntentBody::CargoLoad {
+                    container: EntityId(container),
+                    good: 2,
+                    quantity: 10_000,
+                    executor: None,
+                },
+            },
+        )
+        .expect("probe cargo load");
+    scenario
+        .submit_intent(
+            1,
+            &Intent {
+                intent_id: "delivery-test-depart".into(),
+                character,
+                session_character: character,
+                body: kernel::IntentBody::DepartureOrder {
+                    destination: destination_name.clone(),
+                    acceleration_mm_s2: acceleration.min(loaded_acceleration),
+                },
+            },
+        )
+        .expect("probe departure");
+    let mut arrival_tick: u64 = 1;
+    loop {
+        arrival_tick = arrival_tick.saturating_mul(2);
+        scenario.advance_to(arrival_tick).expect("probe advance");
+        if matches!(
+            scenario.vessel_state(EntityId(vessel)),
+            Ok(kernel::VesselState::Moored {
+                station: EntityId(2)
+            })
+        ) {
+            break;
+        }
+        assert!(arrival_tick < 1_000_000_000, "probe flight did not arrive");
+    }
+    scenario
+        .submit_intent(
+            arrival_tick,
+            &Intent {
+                intent_id: "delivery-test-documents".into(),
+                character,
+                session_character: character,
+                body: kernel::IntentBody::DeliveryDocumentsPresent {
+                    contract: EntityId(900000000000),
+                    destination: EntityId(2),
+                    good: 2,
+                    quantity: 10_000,
+                    container: EntityId(container),
+                },
+            },
+        )
+        .expect("probe documents");
+    scenario
+        .submit_intent(
+            arrival_tick,
+            &Intent {
+                intent_id: "delivery-test-complete".into(),
+                character,
+                session_character: character,
+                body: kernel::IntentBody::DeliveryContractComplete {
+                    contract: EntityId(900000000000),
+                },
+            },
+        )
+        .expect("probe completion");
+    scenario
+        .advance_to(arrival_tick.saturating_add(1))
+        .expect("probe completion effects");
+    let destination = scenario
+        .macroscopic_projection_at_place(EntityId(2))
+        .expect("destination projection");
+    let sugar = destination
+        .market
+        .iter()
+        .find(|line| line.good == 2)
+        .expect("destination sugar market");
+    assert_eq!(sugar.stock, 10_000);
+    assert_eq!(
+        scenario
+            .delivery_contract(EntityId(900000000000))
+            .expect("delivery status")
+            .status,
+        kernel::ContractStatus::Completed
+    );
+    assert_eq!(scenario.delivery_personal_balance(character), Some(150_000));
+    let time = starting.time;
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
+        time.region_tick_ms,
+    )));
+    let run = start_with_clock(
+        Box::new(StartingAccount {
+            kernel: starting.kernel,
+            account,
+        }),
+        time,
+        clock.clone(),
+    )
+    .await;
+    run.server.advance_step().expect("advance initial tick");
+    let mut session = Session::connect(&run.addr, run.cert.clone(), key(1))
+        .await
+        .expect("session");
+    let answer = session
+        .delivery_contracts()
+        .await
+        .expect("delivery contracts");
+    let json = serde_json::to_value(answer).expect("protocol JSON");
+    assert_eq!(json["type"], "view", "{json}");
+    assert_eq!(json["view"], "delivery_contracts", "{json}");
+    assert_eq!(json["station"], station, "{json}");
+    assert_eq!(json["contracts"].as_array().unwrap().len(), 1, "{json}");
+    assert_eq!(json["contracts"][0]["contract"], 900000000000u64, "{json}");
+    let accepted = session
+        .delivery_accept(900000000000, vessel, container)
+        .await
+        .expect("accept delivery");
+    let accepted = serde_json::to_value(accepted).expect("accepted protocol JSON");
+    assert_eq!(accepted["type"], "intent.result", "{accepted}");
+    assert_eq!(accepted["outcome"], "accepted", "{accepted}");
+    let loaded = session
+        .load_cargo(container, 2, 10_000, None)
+        .await
+        .expect("load cargo");
+    let loaded = serde_json::to_value(loaded).expect("loaded protocol JSON");
+    assert_eq!(loaded["outcome"], "accepted", "{loaded}");
+    let departure = session
+        .depart(&destination_name, acceleration.min(loaded_acceleration))
+        .await
+        .expect("depart");
+    let departure = serde_json::to_value(departure).expect("departure protocol JSON");
+    assert_eq!(departure["outcome"], "accepted", "{departure}");
+    let arrival_ms = arrival_tick
+        .saturating_mul(100_000)
+        .saturating_mul(time.region_tick_ms)
+        / time.k.max(1);
+    clock
+        .0
+        .store(arrival_ms, std::sync::atomic::Ordering::SeqCst);
+    while !run
+        .server
+        .advance_step()
+        .expect("advance to destination")
+        .caught_up
+    {}
+    let after_arrival = session
+        .delivery_contracts()
+        .await
+        .expect("arrival contracts");
+    let after_arrival = serde_json::to_value(after_arrival).expect("arrival contracts JSON");
+    let destination_station = after_arrival["station"].as_u64().expect("arrival station");
+    let documents = session
+        .delivery_documents(900000000000, destination_station, 2, 10_000, container)
+        .await
+        .expect("present documents");
+    let documents = serde_json::to_value(documents).expect("documents protocol JSON");
+    assert_eq!(documents["outcome"], "accepted", "{documents}");
+    let completed = session
+        .delivery_complete(900000000000)
+        .await
+        .expect("complete delivery");
+    let completed = serde_json::to_value(completed).expect("completed protocol JSON");
+    assert_eq!(completed["outcome"], "accepted", "{completed}");
 }
 
 /// Runs `client depart --to <to> --acceleration <acceleration>` against `run` and gives its line.
@@ -1153,6 +1445,12 @@ impl WorldPort for Commanding {
     }
     fn vessel_view(&self, character: EntityId) -> Result<VesselView, QueryRefusal> {
         WorldPort::vessel_view(&self.kernel, character)
+    }
+    fn macroscopic_projection(
+        &self,
+        character: EntityId,
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal> {
+        WorldPort::macroscopic_projection(&self.kernel, character)
     }
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {
         WorldPort::logbook_held_by(&self.kernel, character)

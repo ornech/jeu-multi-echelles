@@ -1438,6 +1438,26 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 "equiper_vaisseau": vessel,
             }));
         }
+        // A controlled vessel is the player's first physical means of acting on
+        // an available delivery contract. Give it the empty containers already
+        // prescribed by its cargo class; supply carriers remain generated below
+        // and are never duplicated here.
+        if game
+            .accounts
+            .iter()
+            .any(|account| account.vessel.as_deref() == Some(v.registration.as_str()))
+            && let Some((_, hold)) = module_ids
+                .last()
+                .into_iter()
+                .flatten()
+                .find(|(module, _)| class.hold.as_ref() == Some(module))
+        {
+            for _ in 0..class.container_slots {
+                rows.entry("caisson")
+                    .or_default()
+                    .push(json!({ "id": new_id(), "ranger": hold }));
+            }
+        }
         rows.entry("equipage").or_default().push(json!({
             "id": crew,
             "exploiter": vessel,

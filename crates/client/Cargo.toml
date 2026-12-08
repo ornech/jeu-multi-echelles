@@ -21,6 +21,7 @@ futures-util = "=0.3.34"
 kernel = { path = "../kernel", features = ["test-support"] }
 server = { path = "../server" }
 world = { path = "../world" }
+starting_world = { path = "../starting_world" }
 rcgen = "=0.14.10"
 
 [lints]

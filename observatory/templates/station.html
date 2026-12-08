@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="/">← Vue globale</a>
+<section class="hero">
+  <div>
+    <p class="eyebrow">Station</p>
+    <h1 id="station-title">Chargement…</h1>
+    <p id="station-subtitle" class="muted"></p>
+  </div>
+  <div id="station-status" class="status-card">Actualisation…</div>
+</section>
+<section id="station-content" class="station-grid"></section>
+<script>window.SILLAGE_STATION_ID = {{ station_id|tojson }};</script>
+{% endblock %}

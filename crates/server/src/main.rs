@@ -237,7 +237,7 @@ fn run(
             .ok_or_else(|| "server.local_no_account".to_owned())?;
         enrolments = enrolments.with_local_device(folder.join("device.pub"), account);
     }
-    let server = Server::with_world(
+    let server = Server::with_world_and_observer(
         enrolments,
         Arc::new(MonotonicClock::new()),
         Box::new(SystemEntropy),
@@ -266,9 +266,27 @@ fn run(
         // The world advances by itself; an error of the advance stops the server
         // (specs/noyau/avance-du-monde.md, section 3.4).
         let advance = server::advance::run(Arc::clone(&server), logs);
+        let observatory = if access.local {
+            Some(
+                TcpListener::bind(
+                    std::env::var("SILLAGE_OBSERVATORY_LISTEN")
+                        .unwrap_or_else(|_| "127.0.0.1:8787".to_owned()),
+                )
+                .await
+                .map_err(|e| e.to_string())?,
+            )
+        } else {
+            None
+        };
         tokio::select! {
-            served = server::net::serve_with_logs(listener, acceptor, server, logs) => served,
+            served = server::net::serve_with_logs(listener, acceptor, Arc::clone(&server), logs) => served,
             advanced = advance => advanced,
+            observed = async {
+                match observatory {
+                    Some(listener) => server::observatory::serve(listener, Arc::clone(&server)).await,
+                    None => std::future::pending::<Result<(), String>>().await,
+                }
+            } => observed,
         }
     })
 }

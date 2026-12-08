@@ -12,6 +12,7 @@ pub mod enrollment;
 pub mod entropy;
 pub mod logging;
 pub mod net;
+pub mod observatory;
 pub(crate) mod service;
 pub(crate) mod speech;
 pub mod starting;

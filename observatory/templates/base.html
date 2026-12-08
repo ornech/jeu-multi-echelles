@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sillage — Observatoire</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='observatory.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Sillage <span>Observatoire</span></a>
+    <span id="mode" class="mode">observateur privilégié · local</span>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{{ url_for('static', filename='observatory.js') }}"></script>
+</body>
+</html>

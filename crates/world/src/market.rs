@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{
-    Cargo, Credit, Distress, FactPayload, Flight, Market, Population, Relations, Rescue, RuleDefinition,
-    Supply,
+    Cargo, Credit, DeliveryContracts, Distress, FactPayload, Flight, Market, Population, Relations,
+    Rescue, RuleDefinition, Supply,
 };
 use serde_json::json;
 
@@ -137,6 +137,7 @@ pub(crate) fn rules(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
                 .into_iter()
                 .flatten(),
         )
+        .chain(DeliveryContracts::fact_types())
         .map(|t| (t.name, t.version))
         .collect();
     let mut facts = Vec::new();
