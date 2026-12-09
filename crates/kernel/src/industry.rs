@@ -331,9 +331,10 @@ impl Industry {
     pub(crate) fn next_due(&self, tick: u64, market: &Market) -> Option<ComponentFact> {
         if let Some((&process, pending)) = self.pending.iter().next() {
             let state = self.processes.get(&process)?;
+            let due_tick = u64::try_from(state.next_deadline_ms? / TICK_MS).ok()?;
             if let Some((good, quantity)) = pending.inputs.first().copied() {
                 return Some(ComponentFact {
-                    tick,
+                    tick: due_tick,
                     cause: format!("industry:{}:cycle", process),
                     fact: declared(
                         INPUT_CONSUMED,
@@ -347,7 +348,7 @@ impl Industry {
                 });
             }
             return Some(ComponentFact {
-                tick,
+                tick: due_tick,
                 cause: format!("industry:{}:input", process),
                 fact: declared(
                     PRODUCTION_APPLIED,
@@ -363,16 +364,13 @@ impl Industry {
                 ),
             });
         }
-        let &(_deadline, process) = self.due.iter().find(|(deadline, _)| {
+        let &(deadline, process) = self.due.iter().find(|(deadline, _)| {
             i128::from(*deadline) <= i128::from(tick) * i128::from(TICK_MS)
         })?;
         let state = self.processes.get(&process)?;
         let (effective, limiting) = self.effective_capacity(process, market)?;
         Some(ComponentFact {
-            // `reach` may already have processed another component at the
-            // requested horizon; industrial backlog is settled at that
-            // horizon rather than writing a fact in the past.
-            tick,
+            tick: u64::try_from(deadline / TICK_MS).ok()?,
             cause: format!("industry:{}", process),
             fact: declared(
                 CYCLE_DUE,
