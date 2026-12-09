@@ -1,7 +1,7 @@
 # Décision : moteur macroscopique piloté par les événements
 
 - **Date** : 2026-12-09
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-09)
 - **Concerne** : `docs/feuille-de-route.md`, `docs/architecture.md`,
   `crates/kernel/`, `crates/server/src/observatory.rs`
 - **Complète** : `docs/decisions/2026-12-08-economie-decentralisee.md`,

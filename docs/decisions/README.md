@@ -184,5 +184,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-05-tache-au-serveur.md | Le monde garde la tâche et la pièce, changement de pièce immédiat ; marche, chemin et places entièrement côté client ; reconnexion à la place de la tâche (modifie presence-a-bord PB2-PB3, vie-de-l-equipage VE7) | acceptée |
 | 2026-12-08-economie-decentralisee.md | Économie décentralisée portée par les organisations existantes, boucle commerciale minimale et rémunération fixe | acceptée |
 | 2026-12-08-contrats-autonomes-et-transports.md | Publication temporaire, attribution exclusive et transports persistants | acceptée |
-| 2026-12-09-paradigme-macroscopique.md | Moteur macroscopique : état T0 et boucles de rétroaction, observatoire comme instrument principal, pénuries laissées visibles | proposée |
+| 2026-12-09-paradigme-macroscopique.md | Moteur macroscopique : état T0 et boucles de rétroaction, observatoire comme instrument principal, pénuries laissées visibles | acceptée |
 | 2026-12-06-fonctions-et-objets-installes.md | Fonctions portées par des objets installés, non par des pièces | acceptée |
