@@ -93,6 +93,10 @@ Après cette étape (`docs/decisions/2026-12-03-bases-au-sol-points-ouverts.md`,
 
 Réponses de JF du 2026-12-03 aux questions des briques 1 et 2 (`docs/decisions/2026-12-03-perception-et-radar.md`, acceptée) : le temps du monde s'arrête avec le serveur ; un départ est perçu au dock et par écran ou radar de trafic ; un vaisseau à transpondeur actif apparaît comme un plot avec classe et immatriculation, sinon comme un plot seul ; les observations sont envoyées sur le moment, non conservées. Brique 5, à la demande de JF du 2026-12-03 : radar MFD 2D du cockpit (plots, vecteurs vitesse, étiquettes, interpolation sans saut de plus de 10 m, moins de 16 ms par image avec 20 voisins et plus) et vue rapprochée par modèle 3D de chaque classe, vérifié à ±5 % des dimensions du catalogue.
 
+## Changement de paradigme proposé (JF, 2026-12-09)
+
+Le monde est simulé à l'échelle macroscopique : état T0 et boucles de rétroaction, observatoire comme instrument principal (`docs/decisions/2026-12-09-paradigme-macroscopique.md`, proposée). Première boucle : industrie → économie → commerce → transport → industrie. Chaîne des contrats autonomes rétablie le 2026-12-09 (publication, acceptation, transport, livraison) ; les contrats en attente reflètent le manque de transporteurs à quai du monde de départ. Reproductibilité de la boucle garantie par `crates/server/tests/economic_loop.rs`.
+
 ## Étape en cours
 
 - Phase : 3 (G2 franchie le 2026-11-27)
