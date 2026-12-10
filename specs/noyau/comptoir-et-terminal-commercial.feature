@@ -1,7 +1,8 @@
-# Proposée le 2026-12-10, en attente de validation par JF.
+# Validée par JF le 2026-12-10 ; à déplacer dans crates/kernel/tests/features/ avec le code.
 # Origine : specs/noyau/comptoir-et-terminal-commercial.md
 # language: fr
 
+@validated
 Fonctionnalité: Comptoir et terminal commercial
 
   Règle: Les offres ne se consultent et ne s'acceptent qu'au comptoir

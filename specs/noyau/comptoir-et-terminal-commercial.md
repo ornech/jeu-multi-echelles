@@ -1,6 +1,6 @@
 # Composant : comptoir commercial et terminal commercial (B1 + B2)
 
-- Statut : proposée
+- Statut : validée par JF le 2026-12-10
 - Date : 2026-12-10
 - Code : non commencé
 - Porte visée : phase 3 bis (Commerce), étape 3 de l'ordre A9 de `docs/decisions/2026-12-10-jalon-commerce.md`
