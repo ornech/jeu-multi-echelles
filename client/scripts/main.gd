@@ -6,6 +6,7 @@ extends Control
 const Feed := preload("res://scripts/feed.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
+const DeliveryContractsPanel := preload("res://panels/delivery_contracts_panel.gd")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
@@ -19,6 +20,7 @@ var feed := Feed.new()
 var follow_feed := FollowFeed.new()
 var aboard: AboardView
 var cargo_view: Control
+var delivery_view: PanelHost
 ## The pilot view, over the aboard view.
 var pilot: PilotView
 ## A single MFD page on a specialized post, over the aboard view.
@@ -50,12 +52,15 @@ var connection_background: Control
 var connection_notice: Label
 var refusal := ""
 var _last_pilot := {}
+var _last_sky := {}
 ## The arguments after `--`; a test sets them before adding the node.
 var arguments := PackedStringArray()
 var _move_thread: Thread
 var _depart_thread: Thread
 var _order_thread: Thread
+var _order_queue: Array = []
 var _cargo_thread: Thread
+var _delivery_thread: Thread
 
 
 func _trace_connection(text: String) -> void:
@@ -70,6 +75,7 @@ func _ready() -> void:
 	follow_feed.aboard.connect(_aboard_message)
 	follow_feed.sky.connect(_sky_message)
 	follow_feed.pilot.connect(_pilot_message)
+	follow_feed.systems.connect(_systems_message)
 	follow_feed.ended.connect(_feed_ended)
 	if arguments.is_empty():
 		arguments = OS.get_cmdline_user_args()
@@ -218,6 +224,7 @@ func _enter_aboard() -> void:
 	aboard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	aboard.move_requested.connect(_move)
 	aboard.order_requested.connect(_order)
+	aboard.intercom_order_requested.connect(_intercom_order)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
 	aboard.interaction_used.connect(_use_interaction)
 	cargo_view = CargoView.new(texts)
@@ -230,8 +237,13 @@ func _enter_aboard() -> void:
 	pilot = PilotView.new(texts)
 	add_child(pilot)
 	pilot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not _last_sky.is_empty():
+		pilot.take_sky(_last_sky)
+	if not _last_pilot.is_empty():
+		pilot.take_pilot(_last_pilot, Time.get_ticks_msec())
 	pilot.closed.connect(close_pilot)
 	pilot.depart_asked.connect(_depart)
+	pilot.propulsion_set_asked.connect(_propulsion_set)
 	pilot.hide()
 	mfd_view = MfdView.new(texts)
 	add_child(mfd_view)
@@ -378,22 +390,135 @@ func close_pilot() -> void:
 
 ## An interaction declared by the plan opens its screen, when the client has one: the mapping is
 ## the client's, the identifier, the screen and the page come from the data.
-func _use_interaction(_interaction_id: String, screen: String, index: int, page: String) -> void:
+func _use_interaction(_interaction_id: String, screen: String, index: int, page: String,
+		subject: String) -> void:
 	match screen:
 		"pilot":
 			open_pilot()
 		"cargo":
 			_open_cargo(index)
 		"mfd":
-			_open_mfd(page)
+			_open_mfd(page, subject)
+		"delivery_contracts":
+			_open_delivery_contracts()
 		_:
 			pass
 
 
-func _open_mfd(page: String) -> void:
+func _open_delivery_contracts() -> void:
+	if delivery_view != null or aboard == null or aboard.outside:
+		return
+	delivery_view = PanelHost.new()
+	delivery_view.texts = texts
+	add_child(delivery_view)
+	delivery_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	delivery_view.show_text(texts.text("client.delivery_contracts.loading"))
+	_delivery_thread = Thread.new()
+	_delivery_thread.start(func() -> void:
+		_delivery_done.call_deferred(feed.request("delivery_contracts")))
+
+
+func _close_delivery_contracts() -> void:
+	if _delivery_thread != null:
+		_delivery_thread.wait_to_finish()
+		_delivery_thread = null
+	if delivery_view != null:
+		delivery_view.queue_free()
+		delivery_view = null
+
+
+func _delivery_done(answer: Dictionary) -> void:
+	if _delivery_thread != null:
+		_delivery_thread.wait_to_finish()
+		_delivery_thread = null
+	if delivery_view == null:
+		return
+	if answer.get("type") == "view":
+		delivery_view.show_view(answer)
+		if delivery_view.panel is DeliveryContractsPanel:
+			var panel: DeliveryContractsPanel = delivery_view.panel
+			if not panel.accept_requested.is_connected(_accept_delivery):
+				panel.accept_requested.connect(_accept_delivery)
+			if not panel.documents_requested.is_connected(_present_delivery_documents):
+				panel.documents_requested.connect(_present_delivery_documents)
+			if not panel.complete_requested.is_connected(_complete_delivery):
+				panel.complete_requested.connect(_complete_delivery)
+	else:
+		delivery_view.refuse(str(answer.get("reason", PanelHost.INVALID_VIEW)))
+
+
+func _accept_delivery(contract: int) -> void:
+	if _delivery_thread != null or aboard == null:
+		return
+	delivery_view.show_text(texts.text("client.delivery.accepting"))
+	_delivery_thread = Thread.new()
+	_delivery_thread.start(func() -> void:
+		var vessel_answer := feed.request("vessel")
+		if vessel_answer.get("type") != "view":
+			_delivery_action_done.call_deferred(vessel_answer)
+			return
+		var vessel := int(vessel_answer.get("vessel", 0))
+		var container := _empty_container()
+		if vessel <= 0 or container <= 0:
+			_delivery_action_done.call_deferred({
+				"type": "refusal", "reason": "client.delivery.no_container"})
+			return
+		_delivery_action_done.call_deferred(feed.delivery_accept(contract, vessel, container)))
+
+
+func _empty_container() -> int:
+	for item: Dictionary in aboard.cargo:
+		if int(item.get("quantity_kg", 0)) == 0:
+			return int(item.get("id", 0))
+	return 0
+
+
+func _delivery_action_done(answer: Dictionary) -> void:
+	if _delivery_thread != null:
+		_delivery_thread.wait_to_finish()
+		_delivery_thread = null
+	if delivery_view == null:
+		return
+	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
+		delivery_view.show_text(texts.text("client.delivery.accepted"))
+		_reload_delivery_contracts()
+	else:
+		delivery_view.refuse(str(answer.get("reason", PanelHost.INVALID_VIEW)))
+
+
+func _present_delivery_documents(contract: int, destination: int, good: int, quantity: int,
+		container: int) -> void:
+	_delivery_action(func() -> Dictionary:
+		return feed.delivery_documents(contract, destination, good, quantity, container))
+
+
+func _complete_delivery(contract: int) -> void:
+	_delivery_action(func() -> Dictionary:
+		return feed.delivery_complete(contract))
+
+
+func _delivery_action(action: Callable) -> void:
+	if _delivery_thread != null or delivery_view == null:
+		return
+	delivery_view.show_text(texts.text("client.delivery.processing"))
+	_delivery_thread = Thread.new()
+	_delivery_thread.start(func() -> void:
+		_delivery_action_done.call_deferred(action.call()))
+
+
+func _reload_delivery_contracts() -> void:
+	if delivery_view == null or _delivery_thread != null:
+		return
+	delivery_view.show_text(texts.text("client.delivery_contracts.loading"))
+	_delivery_thread = Thread.new()
+	_delivery_thread.start(func() -> void:
+		_delivery_done.call_deferred(feed.request("delivery_contracts")))
+
+
+func _open_mfd(page: String, subject := "") -> void:
 	if mfd_view == null or pilot == null or aboard == null or page.is_empty():
 		return
-	if not mfd_view.show_page(page, pilot.sky, pilot.settings):
+	if not mfd_view.show_page(page, pilot.sky, pilot.settings, subject):
 		return
 	aboard.frozen = true
 
@@ -448,6 +573,11 @@ func _cargo_done(answer: Dictionary) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode == KEY_ESCAPE and delivery_view != null:
+		_close_delivery_contracts()
+		get_viewport().set_input_as_handled()
+		return
 	if pilot == null or not pilot.visible:
 		return
 	if event is InputEventKey and event.pressed and pilot.take_key(event):
@@ -484,6 +614,17 @@ func _order(member: int, kind: String, room: String) -> void:
 	_order_thread.start(func() -> void: _order_done.call_deferred(feed.order(member, kind, room)))
 
 
+## Sends an order selected at an intercom. It is the same server intention with the intercom
+## marker; the kernel, not the client, decides whether the member can receive it.
+func _intercom_order(member: int, kind: String, room: String) -> void:
+	if _order_thread != null:
+		_order_queue.append([member, kind, room, true])
+		return
+	_order_thread = Thread.new()
+	_order_thread.start(func() -> void:
+		_order_done.call_deferred(feed.order(member, kind, room, true)))
+
+
 func _order_done(answer: Dictionary) -> void:
 	if _order_thread != null:
 		_order_thread.wait_to_finish()
@@ -493,6 +634,9 @@ func _order_done(answer: Dictionary) -> void:
 		_cargo_thread = null
 	if aboard != null:
 		aboard.order_result(answer)
+	if not _order_queue.is_empty():
+		var next: Array = _order_queue.pop_front()
+		_intercom_order(int(next[0]), str(next[1]), str(next[2]))
 
 
 ## Sends the departure order, off the main thread; the answer goes to the PLAN pages.
@@ -502,6 +646,24 @@ func _depart(to: String, acceleration_mm_s2: int) -> void:
 	_depart_thread = Thread.new()
 	_depart_thread.start(func() -> void:
 		_depart_done.call_deferred(feed.depart(to, acceleration_mm_s2)))
+
+
+var _propulsion_thread: Thread
+
+
+func _propulsion_set(target: String, value: String) -> void:
+	if _propulsion_thread != null:
+		return
+	_propulsion_thread = Thread.new()
+	_propulsion_thread.start(func() -> void:
+		_propulsion_done.call_deferred(feed.system_set("propulsion", "thrust_setpoint",
+				target, value)))
+
+
+func _propulsion_done(answer: Dictionary) -> void:
+	if _propulsion_thread != null:
+		_propulsion_thread.wait_to_finish()
+		_propulsion_thread = null
 
 
 func _depart_done(answer: Dictionary) -> void:
@@ -535,13 +697,14 @@ func _aboard_message(message: Dictionary) -> void:
 
 
 func _radar_image(message: Dictionary) -> void:
-	if pilot != null and pilot.radar.receive(message, Time.get_ticks_msec()):
+	if pilot != null and pilot.take_radar(message):
 		var line := texts.text("client.loading.blips", {"count": message.blips.size()}) \
 				if message.state == "on" else texts.text("client.radar." + str(message.state))
 		_received("radar", [line])
 
 
 func _sky_message(message: Dictionary) -> void:
+	_last_sky = message.duplicate(true)
 	if pilot != null:
 		pilot.take_sky(message)
 		var lines := []
@@ -556,12 +719,27 @@ func _pilot_message(message: Dictionary) -> void:
 		message.get("tick", "?"), message.get("state", "?"),
 		not message.get("flight", {}).is_empty(),
 		message.get("vessel", {}).get("berth", "?")])
-	_last_pilot = message
+	if message.get("state") == "on":
+		_last_pilot = message.duplicate(true)
 	if aboard != null:
 		aboard.take_pilot(message)
 	if pilot != null:
 		pilot.take_pilot(message, Time.get_ticks_msec())
 		_received("pilot", _pilot_details(message))
+
+
+func _systems_message(message: Dictionary) -> void:
+	_trace_connection("systems tick=%s state=%s flight=%s" % [
+		message.get("tick", "?"), message.get("state", "?"),
+		not message.get("flight", {}).is_empty()])
+	if pilot != null:
+		pilot.take_systems(message, Time.get_ticks_msec())
+		pilot.take_radar({
+			"type": "radar",
+			"tick": message.get("tick", 0),
+			"state": message.get("radar", "unavailable"),
+			"blips": message.get("blips", []),
+		})
 
 
 ## The lines of the first `aboard` message: plan, crew, room of the character.

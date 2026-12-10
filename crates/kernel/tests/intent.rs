@@ -207,7 +207,15 @@ fn claim_values_serialize_by_their_json_type() {
         | IntentBody::DepartureOrder { .. }
         | IntentBody::CrewOrder { .. }
         | IntentBody::CargoLoad { .. }
-        | IntentBody::CargoUnload { .. } => {
+        | IntentBody::CargoUnload { .. }
+        | IntentBody::DeliveryContractAccept { .. }
+        | IntentBody::DeliveryDocumentsPresent { .. }
+        | IntentBody::DeliveryInspectionRequest { .. }
+        | IntentBody::DeliveryCargoSeize { .. }
+        | IntentBody::DeliveryContractComplete { .. } => {
+            unreachable!("a logbook intent")
+        }
+        IntentBody::SystemControlSet { .. } | IntentBody::SystemControlActivate { .. } => {
             unreachable!("a logbook intent")
         }
     };

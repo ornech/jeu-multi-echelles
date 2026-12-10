@@ -43,6 +43,8 @@ CATALOGUE_TABLES = {
     "CONVENTION_DE_POPULATION", "NATURE_DE_DÉTRESSE", "PIÈCE_DE_PONT", "PERCER",
     "PORTE_EXTÉRIEURE",
     "CONVENTION_DE_PRÉSENCE", "GENRE_RÉSERVÉ", "CONVENTION_DE_RADAR",
+    "CRAN_DE_GROUPE_PROPULSION", "CRAN_DE_PROPULSION",
+    "GROUPE_DE_PROPULSION", "MEMBRE_GROUPE_PROPULSION", "MOTEUR_DE_PROPULSION",
     "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE", "CONVENTION_D_ORDRE",
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
@@ -98,6 +100,10 @@ INTEGER_ATTRIBUTES = {
     ("CONVENTION_D_ORDRE", "durée pause"),
     ("NATURE_DE_DÉTRESSE", "code"),
     ("NATURE_DE_DÉTRESSE", "code de transpondeur"),
+    ("CRAN_DE_GROUPE_PROPULSION", "ordre"),
+    ("CRAN_DE_GROUPE_PROPULSION", "consigne normalisée"),
+    ("CRAN_DE_PROPULSION", "ordre"),
+    ("CRAN_DE_PROPULSION", "consigne normalisée"),
     ("REMPLIR_AU_DÉPART", "quantité"),
     ("DESSERVIR", "accélération"),
     ("DESSERVIR", "durée par caisson"),
@@ -271,9 +277,19 @@ CONSTRAINTS = {
         bound("greater_than", "couverture", 0),
     ],
     "categorie_de_systeme": required("designation"),
+    "cran_de_groupe_propulsion": [
+        *required("ordre", "consigne_normalisee"),
+        bound("at_most", "consigne_normalisee", 10000),
+    ],
+    "cran_de_propulsion": [
+        *required("ordre", "consigne_normalisee"),
+        bound("at_most", "consigne_normalisee", 10000),
+    ],
+    "groupe_de_propulsion": required("designation"),
     "sorte": required("designation", "appartenir"),
     "systeme_embarque": required("designation", "etat_initial", "avoir_sorte"),
     "module": required("designation", "etat_initial"),
+    "moteur_de_propulsion": required("designation"),
     "offrir": [*required("emplacements"), bound("greater_than", "emplacements", 0)],
     "prereglage": required("designation", "configurer"),
     "modele_de_foreuse": required("designation"),
@@ -472,9 +488,15 @@ def build_schema(table, rows):
             while key in properties:  # association réflexive (RELIER) : « interface », « interface_2 »
                 rank += 1
                 key = f"{ascii_name(target)}_{rank}"
-            add(key, type_for(table, target in CATALOGUE_TABLES | TEXT_ID_TABLES, False), True)
+            schema = (
+                {"type": "string", "minLength": 1}
+                if not target
+                else type_for(table, target in CATALOGUE_TABLES | TEXT_ID_TABLES, False)
+            )
+            add(key, schema, True)
             primary.append(key)
-            references[key] = ascii_name(target)
+            if target:
+                references[key] = ascii_name(target)
         elif nature == "foreign_key" and (table, r["association name"]) in NAME_REFERENCES:
             schema = {"type": "string", "minLength": 1}
             if optional:

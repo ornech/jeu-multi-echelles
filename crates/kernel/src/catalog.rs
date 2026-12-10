@@ -47,6 +47,14 @@ pub enum DefinitionError {
     UnknownVesselClass,
     /// A class, a preset or a registration cites an onboard system that is not defined.
     UnknownOnboardSystem,
+    PropulsionEngineExists,
+    UnknownPropulsionEngine,
+    PropulsionLevelExists,
+    PropulsionSetpointOutOfRange,
+    PropulsionGroupExists,
+    UnknownPropulsionGroup,
+    PropulsionGroupLevelExists,
+    PropulsionGroupMemberExists,
     /// A preset cites a module that is not defined.
     UnknownModule,
     /// A slot of a class cites a category the class does not have.
@@ -107,6 +115,25 @@ pub(crate) struct OnboardSystem {
     pub sort: String,
     pub initial_state: String,
     pub screen: Option<Screen>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct PropulsionLevel {
+    pub order: u32,
+    pub setpoint: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct PropulsionEngine {
+    pub designation: String,
+    pub levels: BTreeMap<String, PropulsionLevel>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct PropulsionGroup {
+    pub designation: String,
+    pub members: BTreeSet<String>,
+    pub levels: BTreeMap<String, PropulsionLevel>,
 }
 
 /// A module of the catalogue (a space): its label key, its initial state and the screen it
@@ -195,6 +222,8 @@ pub(crate) struct Catalog {
     interface_types: BTreeSet<String>,
     categories: BTreeMap<String, Vec<ClaimableType>>,
     onboard_systems: BTreeMap<String, OnboardSystem>,
+    propulsion_engines: BTreeMap<String, PropulsionEngine>,
+    propulsion_groups: BTreeMap<String, PropulsionGroup>,
     modules: BTreeMap<String, Module>,
     vessel_classes: BTreeMap<String, VesselClass>,
     /// Presets, with the class each one configures.
@@ -280,6 +309,70 @@ impl Catalog {
                         screen: screen.clone(),
                     },
                 );
+            }
+            FactPayload::PropulsionEngineDefined {
+                engine,
+                designation,
+                ..
+            } => {
+                self.propulsion_engines.insert(
+                    engine.clone(),
+                    PropulsionEngine {
+                        designation: designation.clone(),
+                        levels: BTreeMap::new(),
+                    },
+                );
+            }
+            FactPayload::PropulsionLevelDefined {
+                engine,
+                level,
+                order,
+                setpoint,
+                ..
+            } => {
+                if let Some(engine) = self.propulsion_engines.get_mut(engine) {
+                    engine.levels.insert(
+                        level.clone(),
+                        PropulsionLevel {
+                            order: *order,
+                            setpoint: *setpoint,
+                        },
+                    );
+                }
+            }
+            FactPayload::PropulsionGroupDefined {
+                group, designation, ..
+            } => {
+                self.propulsion_groups.insert(
+                    group.clone(),
+                    PropulsionGroup {
+                        designation: designation.clone(),
+                        members: BTreeSet::new(),
+                        levels: BTreeMap::new(),
+                    },
+                );
+            }
+            FactPayload::PropulsionGroupLevelDefined {
+                group,
+                level,
+                order,
+                setpoint,
+                ..
+            } => {
+                if let Some(group) = self.propulsion_groups.get_mut(group) {
+                    group.levels.insert(
+                        level.clone(),
+                        PropulsionLevel {
+                            order: *order,
+                            setpoint: *setpoint,
+                        },
+                    );
+                }
+            }
+            FactPayload::PropulsionGroupMemberDefined { group, engine, .. } => {
+                if let Some(group) = self.propulsion_groups.get_mut(group) {
+                    group.members.insert(engine.clone());
+                }
             }
             FactPayload::VesselModuleDefined {
                 module,
@@ -465,6 +558,14 @@ impl Catalog {
     pub(crate) fn version(&self, id: &str) -> Option<&ModelVersion> {
         self.versions.get(id)
     }
+
+    pub(crate) fn propulsion_engine(&self, id: &str) -> Option<&PropulsionEngine> {
+        self.propulsion_engines.get(id)
+    }
+
+    pub(crate) fn propulsion_group(&self, id: &str) -> Option<&PropulsionGroup> {
+        self.propulsion_groups.get(id)
+    }
 }
 
 /// Accepts a definition fact only if it is new and what it cites is defined.
@@ -541,6 +642,75 @@ pub(crate) fn validate(
         } => {
             check_reason(reason)?;
             fresh(catalog.onboard_systems.contains_key(onboard_system))
+        }
+        FactPayload::PropulsionEngineDefined { engine, reason, .. } => {
+            check_reason(reason)?;
+            if catalog.propulsion_engines.contains_key(engine) {
+                return Err(DefinitionError::PropulsionEngineExists);
+            }
+            Ok(())
+        }
+        FactPayload::PropulsionLevelDefined {
+            engine,
+            level,
+            setpoint,
+            reason,
+            ..
+        } => {
+            check_reason(reason)?;
+            let Some(engine_definition) = catalog.propulsion_engines.get(engine) else {
+                return Err(DefinitionError::UnknownPropulsionEngine);
+            };
+            if engine_definition.levels.contains_key(level) {
+                return Err(DefinitionError::PropulsionLevelExists);
+            }
+            if !(0..=crate::propulsion::SETPOINT_MAX).contains(setpoint) {
+                return Err(DefinitionError::PropulsionSetpointOutOfRange);
+            }
+            Ok(())
+        }
+        FactPayload::PropulsionGroupDefined { group, reason, .. } => {
+            check_reason(reason)?;
+            if catalog.propulsion_groups.contains_key(group) {
+                return Err(DefinitionError::PropulsionGroupExists);
+            }
+            Ok(())
+        }
+        FactPayload::PropulsionGroupLevelDefined {
+            group,
+            level,
+            setpoint,
+            reason,
+            ..
+        } => {
+            check_reason(reason)?;
+            let Some(group_definition) = catalog.propulsion_groups.get(group) else {
+                return Err(DefinitionError::UnknownPropulsionGroup);
+            };
+            if group_definition.levels.contains_key(level) {
+                return Err(DefinitionError::PropulsionGroupLevelExists);
+            }
+            if !(0..=crate::propulsion::SETPOINT_MAX).contains(setpoint) {
+                return Err(DefinitionError::PropulsionSetpointOutOfRange);
+            }
+            Ok(())
+        }
+        FactPayload::PropulsionGroupMemberDefined {
+            group,
+            engine,
+            reason,
+        } => {
+            check_reason(reason)?;
+            let Some(group_definition) = catalog.propulsion_groups.get(group) else {
+                return Err(DefinitionError::UnknownPropulsionGroup);
+            };
+            if !catalog.propulsion_engines.contains_key(engine) {
+                return Err(DefinitionError::UnknownPropulsionEngine);
+            }
+            if group_definition.members.contains(engine) {
+                return Err(DefinitionError::PropulsionGroupMemberExists);
+            }
+            Ok(())
         }
         FactPayload::VesselClassDefined {
             vessel_class,

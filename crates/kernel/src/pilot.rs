@@ -53,8 +53,25 @@ pub struct PilotVessel {
     pub berth: Option<String>,
     /// The highest acceleration a departure order may ask, mm/s².
     pub max_acceleration: Option<i64>,
+    /// Propulsion engines installed aboard, by definition identifier.
+    pub propulsion: Vec<PropulsionEngineView>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PropulsionEngineView {
+    pub engine: String,
+    pub designation: String,
+    pub levels: Vec<PropulsionLevelView>,
+    pub requested: i64,
+    pub effective: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PropulsionLevelView {
+    pub key: String,
+    pub order: u32,
+    pub setpoint: i64,
+}
 /// A container of the hold: what it carries, what it can, and for whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PilotContainer {

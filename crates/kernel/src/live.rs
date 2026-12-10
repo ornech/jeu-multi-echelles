@@ -158,7 +158,13 @@ impl LiveState {
         self.population.follow(fact);
         self.space.follow(fact.payload());
         self.cargo.follow(fact.payload());
-        self.delivery.follow(fact.payload());
+        self.delivery.follow(
+            fact.payload(),
+            matches!(
+                fact.produced_by.as_ref(),
+                Some(crate::fact::Producer::Intent(_))
+            ),
+        );
         self.credit.follow(fact);
         let around = flight::Around {
             entities: &self.entities,

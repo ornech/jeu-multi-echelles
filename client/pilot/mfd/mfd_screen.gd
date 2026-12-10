@@ -10,13 +10,14 @@ const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const DataPage := preload("res://pilot/mfd/data_page.gd")
 const CommPage := preload("res://pilot/mfd/comm_page.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
+const ProgPage := preload("res://pilot/mfd/prog_page.gd")
 
 ## DÉPART was pressed on PLAN (specs/noyau/ordre-de-depart.md, 3.4): the station and the step.
 signal depart_asked(to: String, acceleration_mm_s2: int)
 
 ## The pages drawn here; RADAR is a panel the pilot view puts on the screen.
 const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage,
-		"plan": PlanPage}
+		"plan": PlanPage, "prog": ProgPage}
 const RADAR := "radar"
 ## Side of the screen in drawing units; the control scales it.
 const SIDE := 600.0
@@ -38,6 +39,7 @@ var sky: SkyState
 var texts: RefCounted
 var settings: Dictionary
 var page := "nav"
+var subject := ""
 ## The radar panel, while RADAR is shown.
 var radar: Control
 ## The agent has ended: the screen keeps its last image and says so.
@@ -49,8 +51,6 @@ var show_vectors := true
 var show_orbits := true
 var acceleration_in_g := true
 var thrust_in_kn := false
-var masses_in_kg := false
-var all_equipment := false
 var brightness := 1.0
 ## PLAN: the search typed, whether the keyboard goes to it, the station chosen in the list, the
 ## step set (-1 until a key sets it) and the last answer to an order.
@@ -94,7 +94,7 @@ func t(key: String, params: Dictionary = {}) -> String:
 
 ## The vessel block of the last `pilot` message, or empty.
 func vessel() -> Dictionary:
-	return sky.pilot.get("vessel", {})
+	return sky.operational(subject).get("vessel", {})
 
 
 func _draw() -> void:
@@ -135,10 +135,6 @@ func keys() -> Dictionary:
 					else "unit.m_s2")}), null, _flip.bind("acceleration_in_g")]
 			found[1] = [t("key.thrust", {"unit": t("unit.kn" if thrust_in_kn else "unit.pct")}),
 					null, _flip.bind("thrust_in_kn")]
-		"data":
-			found[0] = [t("key.mass", {"unit": t("unit.kg" if masses_in_kg else "unit.t")}),
-					null, _flip.bind("masses_in_kg")]
-			found[1] = [t("key.equipment"), all_equipment, _flip.bind("all_equipment")]
 		"plan":
 			found[0] = [t("key.search"), typing, _type]
 			found[1] = [t("key.previous"), null, _choose.bind(-1)]

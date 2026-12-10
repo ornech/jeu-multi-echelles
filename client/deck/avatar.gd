@@ -44,7 +44,7 @@ func _draw() -> void:
 			draw_circle(foot + Vector2(0, -4), 5.0, Color("343c44"))
 	for side: float in [-1.0, 1.0]:
 		var shoulder := Vector2(side * 17.0, 0)
-		var hand := Vector2(side * 11.0, -27.0) if seated \
+		var hand := _seated_hand(side) if seated \
 				else Vector2(side * 19.0, -24.0) if carrying \
 				else _posed_hand(side) if not moving and not pose.is_empty() \
 				else Vector2(side * 23.0, stride * side * 0.9 - 2.0)
@@ -63,6 +63,23 @@ func _draw() -> void:
 		draw_rect(pad, Color("1c2630"))
 		draw_rect(pad, outline, false, 2.0)
 		draw_rect(pad.grow(-3), Color("4fb8c8").darkened(0.2 - 0.1 * sin(_time * 2.0)))
+	if not moving and pose == "coffee":
+		draw_circle(Vector2(0, -34), 7.0, Color("e8ecef"))
+		draw_arc(Vector2(0, -34), 6.0, -PI * 0.8, PI * 0.8, 12, outline, 2.0)
+		for i in 3:
+			var steam := sin(_time * 1.8 + i) * 2.0
+			draw_arc(Vector2(-4 + i * 4, -45), 3.0, -PI, 0.0, 8,
+					Color(0.9, 0.95, 1.0, 0.7), 2.0)
+			draw_circle(Vector2(-4 + i * 4 + steam, -48 - i * 2), 1.5,
+					Color(0.9, 0.95, 1.0, 0.55))
+	if not moving and pose == "newspaper":
+		draw_rect(Rect2(-20, -40, 40, 17), Color("eee7d2"))
+		for line in 3:
+			draw_line(Vector2(-16, -36 + line * 4), Vector2(16, -36 + line * 4),
+					Color("59616a"), 1.0)
+	if not moving and pose == "toolbox":
+		draw_rect(Rect2(-18, -38, 36, 20), Color("c45b32"))
+		draw_rect(Rect2(-8, -43, 16, 7), Color("d98b42"), false, 3.0)
 	# Backpack, shoulders, helmet.
 	_pill(Vector2(0, 12), Vector2(26, 18 + breath), outline, Color("495560"))
 	draw_circle(Vector2(-7, 17), 3.0, Color("232a31"))
@@ -90,10 +107,28 @@ func _posed_hand(side: float) -> Vector2:
 			return Vector2(side * (24.0 + 6.0 * reach), -6.0 - 20.0 * reach)
 		"tablet":
 			return Vector2(side * 10.0, -32.0)
+		"coffee":
+			return Vector2(side * 8.0, -30.0)
+		"newspaper":
+			return Vector2(side * 16.0, -31.0)
+		"meal":
+			return Vector2(side * 10.0, -29.0 + sin(_time * 2.5) * 3.0)
+		"toolbox":
+			return Vector2(side * 14.0, -26.0 + sin(_time * 4.0) * 4.0)
 		"talk":
 			if side > 0.0:
 				return Vector2(20.0 + sin(_time * 3.1) * 4.0, -20.0 + sin(_time * 4.3) * 6.0)
 	return Vector2(side * 22.0, -2.0)
+
+
+func _seated_hand(side: float) -> Vector2:
+	if pose == "coffee":
+		return Vector2(side * 8.0, -30.0)
+	if pose == "newspaper":
+		return Vector2(side * 16.0, -31.0)
+	if pose == "meal":
+		return Vector2(side * 10.0, -29.0 + sin(_time * 2.5) * 3.0)
+	return Vector2(side * 11.0, -27.0)
 
 
 func _limb(a: Vector2, b: Vector2, width: float, outline: Color, colour: Color) -> void:

@@ -10,7 +10,7 @@ const MAP := Rect2(8, 64, 384, 330)
 
 static func paint(screen: Control) -> void:
 	var shown: float = screen.time_ms()
-	var flight: Dictionary = screen.sky.pilot.get("flight", {})
+	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
 	if flight.is_empty():
 		screen.text(8, 38, screen.texts.text("client.pilot.no_flight"), screen.YELLOW)
 		_map(screen, flight, shown, "system")
@@ -53,7 +53,7 @@ static func _figures(screen: Control, flight: Dictionary, time: float) -> void:
 
 
 static func _vessel(screen: Control, own: Dictionary) -> void:
-	var frame := str(screen.sky.pilot.get("frame", ""))
+	var frame := str(screen.sky.operational(screen.subject).get("frame", ""))
 	var altitude: float = own.position.length() - Flight.radius(screen.sky, frame)
 	_rows(screen, 400, 220, 192, screen.t("nav.vessel"), screen.GREEN, [
 		[screen.t("nav.speed"), _speed(screen, own.velocity.length())],

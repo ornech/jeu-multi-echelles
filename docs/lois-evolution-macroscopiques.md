@@ -10,6 +10,28 @@ Ce document fixe le premier modèle testable, pas les règles définitives du
 jeu. Les coefficients du profil sont choisis pour éprouver les dynamiques,
 non pour prétendre représenter une économie réelle.
 
+## 0. États locaux et relations
+
+Une propriété locale ne vaut pas automatiquement comme relation :
+
+- une légitimité faible n'est pas une rivalité politique ;
+- une capacité industrielle différente n'est pas une concurrence ;
+- une technologie moins avancée n'est pas une dépendance ;
+- un mécontentement n'est pas une inégalité ;
+- une restriction commerciale n'est pas une rivalité territoriale.
+
+Les relations initiales sont lues séparément dans les attitudes du monde de
+départ. Elles concernent notamment Tycho–Serenitatis, Tharsis–Hellas et les
+bandes pirates face aux marines. Une relation peut produire coopération,
+concurrence, négociation, restriction, escalade ou désescalade selon son niveau
+et l'état observable des parties. Plusieurs relations et plusieurs tensions
+peuvent être actives simultanément ; aucune sélection d'une tension dominante
+ne les supprime.
+
+Le prototype ne matérialise pas chaque membre d'une organisation. Il conserve
+le lieu et l'organisation concernés dans les situations produites, afin de
+distinguer une opportunité générique d'une situation effectivement jouable.
+
 ## 1. Régimes
 
 | Régime | Variables du prototype | Loi expérimentale |
@@ -46,11 +68,24 @@ stock_suivant
 Les multiplications sont effectuées en parties par million dans le prototype.
 Toutes les quantités sont tronquées à l'entier inférieur et bornées à zéro.
 
+Le prototype simule les 50 établissements de `data/monde-depart/lieux.toml`,
+et non les huit États comme unités de production. Les stocks sont exprimés en
+unités de bien ; avec le profil initial, une unité de demande correspond à une
+personne et une période hebdomadaire.
+
 ```text
 demande = population × demande_par_habitant
 consommation_effective = min(demande, stock + production_locale + importations)
 pertes = stock × taux_de_perte
 ```
+
+Les exportations sont d'abord des demandes de transfert. Elles sont ensuite
+bornées par le surplus effectivement disponible chez l'implantation source.
+L'importation comptabilisée chez la destination est exactement l'exportation
+réalisée chez la source. Le prototype expose aussi `unserved_demand` et
+`unfulfilled_exports` afin qu'un déficit ne soit pas masqué par un bornage à
+zéro. Une livraison du joueur est un transfert depuis une implantation source ;
+elle ne restaure jamais directement la disponibilité industrielle.
 
 Le prix cible dépend de la couverture du stock. Le prix courant ne rejoint
 qu'une fraction du prix cible afin de représenter l'inertie. La capacité
@@ -79,6 +114,12 @@ capacité d'intervention.
 Une restriction commerciale peut donc empêcher une décision d'importer ou
 d'exporter ; elle ne réécrit pas le stock. Le stock ne change qu'au moment du
 bilan physique.
+
+Les risques sécuritaires diminuent les échanges et peuvent, avec un tirage
+déterministe conditionné par la pression observée, annuler un transfert. La
+légitimité observée réduit également la capacité d'intervention décisionnelle ;
+les restrictions et les capacités ne sont donc pas indépendantes de la
+politique.
 
 ## 4. Lois sociales, politiques et sécuritaires
 

@@ -19,9 +19,13 @@ pub mod reason {
     pub const OFFER_MISMATCH: &str = "auth.offer_mismatch";
     pub const VESSEL_NOT_ABOARD: &str = "vessel.not_aboard";
     pub const VESSEL_INCOMPLETE: &str = "vessel.incomplete";
+    pub const SYSTEM_NOT_ABOARD: &str = "system.not_aboard";
+    pub const SYSTEM_UNKNOWN_TARGET: &str = "system.unknown_target";
+    pub const SYSTEM_UNKNOWN_VALUE: &str = "system.unknown_value";
+    pub const SYSTEM_MALFORMED: &str = "system.malformed";
 
     /// Every reason above, for the clients that must translate them all.
-    pub const ALL: [&str; 12] = [
+    pub const ALL: [&str; 16] = [
         UNSUPPORTED_VERSION,
         UNSUPPORTED_FORMAT,
         MALFORMED,
@@ -34,6 +38,10 @@ pub mod reason {
         OFFER_MISMATCH,
         VESSEL_NOT_ABOARD,
         VESSEL_INCOMPLETE,
+        SYSTEM_NOT_ABOARD,
+        SYSTEM_UNKNOWN_TARGET,
+        SYSTEM_UNKNOWN_VALUE,
+        SYSTEM_MALFORMED,
     ];
 }
 
@@ -102,6 +110,10 @@ pub enum QueryBody {
         logbook: Option<u64>,
     },
     Vessel {
+        request: u64,
+    },
+    #[serde(rename = "delivery_contracts")]
+    DeliveryContracts {
         request: u64,
     },
 }
@@ -367,6 +379,34 @@ pub enum ViewContent {
         /// Boxed: the plan outweighs every other variant of `ViewContent`.
         plan: Box<VesselPlan>,
     },
+    #[serde(rename = "delivery_contracts")]
+    DeliveryContracts {
+        station: u64,
+        /// Display scale of the credit, in decimals, as the world's unit declares it: the
+        /// client converts a payment at that scale (A12, no world data in the client).
+        payment_decimals: i64,
+        contracts: Vec<DeliveryContract>,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeliveryContract {
+    pub contract: u64,
+    pub destination: u64,
+    /// Proper noun of the destination station (world data, not translated).
+    pub destination_name: String,
+    pub good: i64,
+    /// Catalogue key of the good's designation, translated by the client (A12).
+    pub good_designation: String,
+    /// Catalogue key of the good's unit, translated by the client (A12).
+    pub unit: String,
+    pub quantity: i64,
+    pub payment: i64,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vessel: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<u64>,
 }
 
 /// Server to client messages. A refusal carries its reason only (A15).
@@ -467,6 +507,30 @@ pub enum ServerMessage {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         vessel: Option<PilotVessel>,
     },
+    /// The onboard systems projection at a tick. It is independent of the room in which the
+    /// character stands; the pilot view remains restricted to its own access rule.
+    #[serde(rename = "systems")]
+    Systems {
+        tick: u64,
+        state: PilotState,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time_ms: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        x_m: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        y_m: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        velocity_mm_s: Option<[i64; 2]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        flight: Option<Box<PilotFlight>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vessel: Option<PilotVessel>,
+        radar: RadarState,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        blips: Vec<RadarBlip>,
+    },
 }
 
 /// The vessel of the character: masses in kg, thrust in N, exhaust velocity in m/s.
@@ -489,8 +553,28 @@ pub struct PilotVessel {
     /// The highest acceleration a departure order may ask.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_acceleration_mm_s2: Option<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub propulsion: Vec<PropulsionEngine>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropulsionEngine {
+    pub engine: String,
+    pub designation: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<PropulsionLevel>,
+    pub requested: i64,
+    pub effective: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropulsionLevel {
+    pub key: String,
+    pub order: u32,
+    pub setpoint: i64,
+}
 /// A station with a dock: its name and the label key of its body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

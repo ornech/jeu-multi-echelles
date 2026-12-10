@@ -1,53 +1,96 @@
 {% extends "base.html" %}
 {% block content %}
-<section class="hero">
+<section class="dashboard-header">
   <div>
-    <p class="eyebrow">Monde réel · lecture seule</p>
-    <h1>Observatoire de Sillage</h1>
-    <p class="muted">Les valeurs viennent du serveur Rust. Une donnée absente reste absente.</p>
+    <p class="eyebrow">MONDE RÉEL · LECTURE SEULE</p>
+    <h1>Tableau de bord</h1>
+    <p class="muted">État courant du monde fourni par le serveur Rust.</p>
   </div>
-  <div id="world-status" class="status-card">Actualisation…</div>
+  <div id="world-status" class="status-card">Connexion…</div>
 </section>
 
-<section class="panel controls">
-  <div class="panel-head"><h2>Temps de simulation</h2><span id="time-state">—</span></div>
-  <div class="actions">
-    <button data-time-action="pause">Pause</button>
-    <button data-time-action="resume">Reprendre</button>
-    <button data-time-action="advance" data-ticks="1">+1 tick</button>
-    <button data-time-action="advance" data-ticks="60">+60 ticks</button>
+<section class="dashboard-toolbar">
+  <strong id="time-state">Tick —</strong><span id="world-time-detail" class="time-detail">Temps simulé —</span>
+  <span class="live-dot"></span><label class="toolbar-check"><input id="auto-refresh" type="checkbox" checked> actualisation automatique</label>
+  <button id="refresh-now" class="toolbar-button" type="button">Actualiser</button>
+  <span class="time-admin-label">Avance administrative :</span>
+  <button class="toolbar-button time-advance" data-advance="60" type="button">+1 h</button>
+  <button class="toolbar-button time-advance" data-advance="1440" type="button">+1 j</button>
+  <button class="toolbar-button time-advance" data-advance="10080" type="button">+1 sem.</button>
+  <button class="toolbar-button time-advance" data-advance="43200" type="button">+1 mois</button>
+  <button id="time-pause" class="toolbar-button" type="button">Pause</button>
+  <button id="time-resume" class="toolbar-button" type="button">Reprendre</button>
+  <label class="toolbar-search"><span>Filtrer les stations</span><input id="station-filter" type="search" placeholder="Nom ou identifiant"></label>
+  <label class="toolbar-select"><span>Classer</span><select id="station-sort">
+    <option value="name">Nom</option><option value="residents">Population</option>
+    <option value="market">Marché</option><option value="delivery">Contrats</option>
+  </select></label>
+</section>
+<div id="time-command-state" class="time-command-state" role="status"></div>
+
+<section class="kpi-grid" id="world-metrics"></section>
+
+<section class="dashboard-columns trend-columns">
+  <section class="panel dashboard-panel">
+    <div class="panel-head"><h2>Stocks et production</h2><span id="market-trend-label"></span></div>
+    <div class="chart-toolbar">
+      <label>Station <select id="trend-station"></select></label>
+      <label>Bien <select id="trend-good"></select></label>
+    </div>
+    <div id="market-chart" class="chart" aria-label="Évolution du stock, de la production et de la consommation"></div>
+    <div id="market-chart-legend" class="chart-legend"></div>
+  </section>
+  <section class="panel dashboard-panel">
+    <div class="panel-head"><h2>Contrats</h2><span id="contract-trend-label"></span></div>
+    <div id="contract-chart" class="chart" aria-label="Évolution des contrats par statut"></div>
+    <div id="contract-statuses" class="status-breakdown"></div>
+  </section>
+</section>
+
+<section class="dashboard-columns">
+  <section class="panel dashboard-panel station-panel">
+    <div class="panel-head"><h2>Implantations</h2><span id="station-count"></span></div>
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Station / base</th><th>Population</th><th>Marché</th><th>Contrats</th><th></th></tr></thead>
+      <tbody id="station-table"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel dashboard-panel">
+    <div class="panel-head"><h2>Échanges</h2><span id="exchange-count"></span></div>
+    <div id="exchange-map" class="exchange-network"></div>
+  </section>
+</section>
+
+<section class="dashboard-columns">
+  <section class="panel dashboard-panel">
+    <div class="panel-head"><h2>Marché</h2><span id="market-count"></span></div>
+    <div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Station</th><th>Bien</th><th>Stock</th><th>Prix</th><th>Production</th><th>Demande</th></tr></thead>
+      <tbody id="market-table"></tbody>
+    </table></div>
+  </section>
+
+  <section class="panel dashboard-panel">
+    <div class="panel-head"><h2>FactLog récent</h2><span>Rust</span></div>
+    <div id="event-list" class="event-list"></div>
+  </section>
+</section>
+
+<section class="panel dashboard-panel unavailable-panel">
+  <div class="panel-head"><h2>Vues de pilotage</h2><span>projections Rust</span></div>
+  <div id="sections" class="availability-grid">
+    {% for title, key in [
+      ("Courbes stocks / prix", "economy"),
+      ("Contrats publiés / exécutés / expirés", "contracts"),
+      ("Flottes en activité", "fleets"),
+      ("Pénuries persistantes", "diplomacy"),
+      ("Conséquences démographiques", "character"),
+      ("Organisations : santé", "organisations"),
+      ("Flux historiques", "factlog")
+    ] %}
+    <article class="availability-item" data-section="{{ key }}"><strong>{{ title }}</strong><span class="section-state">Lecture…</span></article>
+    {% endfor %}
   </div>
-</section>
-
-<section class="grid metrics" id="world-metrics"></section>
-
-<section class="panel">
-  <div class="panel-head"><h2>Flux et événements récents</h2><span>FactLog Rust</span></div>
-  <div id="event-list" class="list"></div>
-</section>
-
-<section class="grid" id="sections">
-  <a class="card primary" href="/stations">
-    <h2>Stations et bases</h2><p>Stations, bases, stocks, prix, population et flux.</p>
-  </a>
-  {% for title, key in [
-    ("Stocks, production et prix", "economy"),
-    ("Contrats", "contracts"),
-    ("Flottes et cargaisons", "fleets"),
-    ("Organisations", "organisations"),
-    ("Relations diplomatiques", "diplomacy"),
-    ("Événements du FactLog", "factlog"),
-    ("Personnage et intentions", "character")
-  ] %}
-  <article class="card" data-section="{{ key }}">
-    <h2>{{ title }}</h2><p class="section-state">Chargement…</p>
-  </article>
-  {% endfor %}
-</section>
-
-<section class="panel">
-  <div class="panel-head"><h2>Stations et bases</h2><span id="station-count"></span></div>
-  <input id="station-filter" class="filter" type="search" placeholder="Rechercher par nom ou identifiant…">
-  <div id="station-list" class="list"></div>
 </section>
 {% endblock %}

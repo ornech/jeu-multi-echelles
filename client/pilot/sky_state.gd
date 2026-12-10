@@ -46,6 +46,11 @@ func take_pilot(message: Dictionary, now_ms: int) -> void:
 	received_ms = now_ms
 
 
+## The data source used by MFD pages. The WorldStore overrides this with the systems projection.
+func operational(_subject := "") -> Dictionary:
+	return pilot
+
+
 func on() -> bool:
 	return pilot.get("state") == "on"
 

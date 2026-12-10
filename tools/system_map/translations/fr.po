@@ -1487,3 +1487,90 @@ msgstr "Croiseur"
 
 msgid "vessel_preset.copernic.standard"
 msgstr "Copernic standard"
+
+msgid "fact.delivery.contract.acceptance.due"
+msgstr "échéance d'acceptation d'un contrat"
+
+msgid "fact.delivery.contract.attribution.deferred"
+msgstr "attribution de contrat différée"
+
+msgid "fact.delivery.contract.decided"
+msgstr "contrat de livraison décidé"
+
+msgid "fact.delivery.contract.declared"
+msgstr "contrat de livraison déclaré"
+
+msgid "fact.delivery.contract.expired"
+msgstr "contrat de livraison expiré"
+
+msgid "fact.delivery.contract.need.anticipated"
+msgstr "besoin anticipé par un contrat"
+
+msgid "fact.delivery.contract.publication.deferred"
+msgstr "publication de contrat différée"
+
+msgid "fact.delivery.contract.published"
+msgstr "contrat de livraison publié"
+
+msgid "fact.delivery.contract.scheduled"
+msgstr "contrat de livraison programmé"
+
+msgid "fact_category.delivery"
+msgstr "livraison"
+
+msgid "good.aluminum"
+msgstr "Aluminium"
+
+msgid "good.ammonia"
+msgstr "Ammoniaque"
+
+msgid "good.carbon"
+msgstr "Carbone"
+
+msgid "good.cargo_containers"
+msgstr "Conteneurs de fret"
+
+msgid "good.copper"
+msgstr "Cuivre"
+
+msgid "good.electronics"
+msgstr "Électronique"
+
+msgid "good.fresh_food"
+msgstr "Produits frais"
+
+msgid "good.hydrogen"
+msgstr "Hydrogène"
+
+msgid "good.ice"
+msgstr "Glace"
+
+msgid "good.mechanical_parts"
+msgstr "Pièces mécaniques"
+
+msgid "good.medicine"
+msgstr "Médicaments"
+
+msgid "good.nitrogen"
+msgstr "Azote"
+
+msgid "good.oxygen"
+msgstr "Oxygène"
+
+msgid "good.preserved_food"
+msgstr "Aliments conservés"
+
+msgid "good.propellant"
+msgstr "Ergols"
+
+msgid "good.silicon"
+msgstr "Silicium"
+
+msgid "good.structures"
+msgstr "Structures"
+
+msgid "good.sulfur_phosphorus"
+msgstr "Soufre et phosphore"
+
+msgid "good.water"
+msgstr "Eau"

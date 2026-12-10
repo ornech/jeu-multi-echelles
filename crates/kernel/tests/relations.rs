@@ -1,8 +1,6 @@
 use std::collections::BTreeMap;
 
-use kernel::{
-    DeclaredFact, Emitter, FactPayload, FactTypeDefinition, FieldKind, Kernel, TypeRef,
-};
+use kernel::{DeclaredFact, Emitter, FactPayload, FactTypeDefinition, FieldKind, Kernel, TypeRef};
 
 const ATTITUDE: &str = "relation.attitude.declared";
 const MANIFESTATION: &str = "relation.manifested";

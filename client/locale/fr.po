@@ -21,6 +21,111 @@ msgstr "Identifiant sans traduction : {id}"
 msgid "view.position"
 msgstr "Vous êtes à {name}."
 
+msgid "view.delivery_contracts.empty"
+msgstr "Aucun contrat local n'est disponible."
+
+msgid "client.delivery_contracts.loading"
+msgstr "Chargement des contrats locaux..."
+
+msgid "client.delivery.accepting"
+msgstr "Acceptation du contrat..."
+
+msgid "client.delivery.accepted"
+msgstr "Contrat accepté."
+
+msgid "client.delivery.processing"
+msgstr "Traitement de la livraison..."
+
+msgid "client.delivery.no_container"
+msgstr "Aucun caisson vide disponible."
+
+msgid "client.interaction.delivery_clerk"
+msgstr "Consulter les contrats de transport"
+
+msgid "view.delivery_contract"
+msgstr "Contrat {contract} — {status}\n{good} : {quantity} {unit}\nVers : {destination}\nPaiement : {payment}"
+
+msgid "view.delivery_contract.accept"
+msgstr "Accepter"
+
+msgid "view.delivery_contract.present"
+msgstr "Présenter les papiers"
+
+msgid "view.delivery_contract.complete"
+msgstr "Valider la livraison"
+
+msgid "delivery.status.available"
+msgstr "disponible"
+
+msgid "delivery.status.accepted"
+msgstr "accepté"
+
+msgid "delivery.status.completed"
+msgstr "livré"
+
+msgid "delivery.status.failed"
+msgstr "échoué"
+
+msgid "delivery.status.seized"
+msgstr "saisi"
+
+msgid "delivery_contract_exists"
+msgstr "Un contrat porte déjà cet identifiant."
+
+msgid "delivery_unknown_contract"
+msgstr "Ce contrat n'existe pas."
+
+msgid "delivery_contract_unavailable"
+msgstr "Ce contrat n'est plus disponible."
+
+msgid "delivery_invalid_contract_quantity"
+msgstr "La quantité du contrat est invalide."
+
+msgid "delivery_not_at_offer_station"
+msgstr "Ce contrat n'est pas proposé par cette station."
+
+msgid "delivery_not_docked"
+msgstr "Le vaisseau n'est pas amarré à cette station."
+
+msgid "delivery_documents_irregular"
+msgstr "Les documents sont irréguliers : une inspection physique est obligatoire."
+
+msgid "delivery_manifest_exists"
+msgstr "Un manifeste a déjà été présenté pour ce contrat."
+
+msgid "delivery_manifest_missing"
+msgstr "Aucun manifeste n'a été présenté pour ce contrat."
+
+msgid "delivery_inspection_not_requested"
+msgstr "Aucune inspection n'a été demandée pour ce contrat."
+
+msgid "delivery_inspection_already_completed"
+msgstr "L'inspection de ce contrat est déjà terminée."
+
+msgid "delivery_wrong_destination"
+msgstr "La livraison n'est valable qu'à la station destinataire."
+
+msgid "delivery_contract_not_accepted"
+msgstr "Ce contrat n'a pas été accepté par vous."
+
+msgid "delivery_quantity_outside_tolerance"
+msgstr "La quantité dépasse la tolérance admise pour ce bien."
+
+msgid "delivery_inspection_required"
+msgstr "Une inspection physique doit précéder cette étape."
+
+msgid "delivery_already_completed"
+msgstr "Ce contrat est déjà livré."
+
+msgid "delivery_already_failed"
+msgstr "Ce contrat a échoué."
+
+msgid "delivery_account_missing"
+msgstr "Aucun compte ne peut recevoir le paiement."
+
+msgid "depassement"
+msgstr "La valeur dépasse ce que le monde peut représenter."
+
 msgid "view.logbook.empty"
 msgstr "Le journal est vide."
 
@@ -143,6 +248,27 @@ msgstr "Aucun format de message n'est commun avec le serveur."
 
 msgid "protocol.malformed"
 msgstr "Le serveur a refusé un message mal formé."
+
+msgid "system.not_aboard"
+msgstr "Le système n'est pas disponible à bord."
+
+msgid "system.unknown_target"
+msgstr "La cible du système est inconnue ou indisponible."
+
+msgid "system.unknown_value"
+msgstr "La valeur demandée n'est pas déclarée pour ce système."
+
+msgid "system.malformed"
+msgstr "La commande du système est mal formée."
+
+msgid "client.mfd.prop.setpoint"
+msgstr "Consigne propulsion"
+
+msgid "client.mfd.prop.requested"
+msgstr "Demandée : {v} %"
+
+msgid "client.mfd.prop.effective"
+msgstr "Effective : {v} %"
 
 msgid "character.unknown"
 msgstr "Ce personnage n'existe pas."
@@ -340,6 +466,72 @@ msgstr "mètre par seconde"
 
 msgid "unit.newton"
 msgstr "newton"
+
+msgid "good.textile"
+msgstr "Textile"
+
+msgid "good.sugar"
+msgstr "Sucre"
+
+msgid "good.metal"
+msgstr "Métaux"
+
+msgid "good.water"
+msgstr "Eau"
+
+msgid "good.ice"
+msgstr "Glace"
+
+msgid "good.oxygen"
+msgstr "Oxygène"
+
+msgid "good.nitrogen"
+msgstr "Azote"
+
+msgid "good.fresh_food"
+msgstr "Aliments frais"
+
+msgid "good.preserved_food"
+msgstr "Aliments conservés"
+
+msgid "good.aluminum"
+msgstr "Aluminium"
+
+msgid "good.copper"
+msgstr "Cuivre"
+
+msgid "good.silicon"
+msgstr "Silicium"
+
+msgid "good.carbon"
+msgstr "Carbone"
+
+msgid "good.sulfur_phosphorus"
+msgstr "Soufre et phosphore"
+
+msgid "good.hydrogen"
+msgstr "Hydrogène"
+
+msgid "good.ammonia"
+msgstr "Ammoniac"
+
+msgid "good.propellant"
+msgstr "Propergol"
+
+msgid "good.mechanical_parts"
+msgstr "Pièces mécaniques"
+
+msgid "good.electronics"
+msgstr "Électronique"
+
+msgid "good.medicine"
+msgstr "Médicaments"
+
+msgid "good.structures"
+msgstr "Structures"
+
+msgid "good.cargo_containers"
+msgstr "Caissons de fret"
 
 msgid "interior.piece.airlock"
 msgstr "Sas"
@@ -599,11 +791,17 @@ msgstr "E : poste de données"
 msgid "client.interaction.seat"
 msgstr "E : s'asseoir"
 
+msgid "client.interaction.intercom"
+msgstr "E : ouvrir Intercom"
+
 msgid "client.aboard.order_prompt"
 msgstr "F : donner un ordre à {name}"
 
 msgid "client.aboard.order_title"
 msgstr "Ordre à {name} :"
+
+msgid "client.aboard.order_all"
+msgstr "tout l'équipage"
 
 msgid "client.aboard.order.work"
 msgstr "Travailler à un poste"
@@ -612,7 +810,7 @@ msgid "client.aboard.order.watch"
 msgstr "Prendre la veille"
 
 msgid "client.aboard.order.pause"
-msgstr "Pause"
+msgstr "Faire une pause"
 
 msgid "client.aboard.order.follow"
 msgstr "Me suivre"
@@ -1224,6 +1422,69 @@ msgstr "{module} × {count}"
 msgid "client.mfd.comm.todo"
 msgstr "COMM : à spécifier"
 
+msgid "client.mfd.data.link_title"
+msgstr "DATA LINK"
+
+msgid "client.mfd.data.link_target"
+msgstr "CIBLE"
+
+msgid "client.mfd.data.link_detection"
+msgstr "Détection"
+
+msgid "client.mfd.data.link_no_targets"
+msgstr "AUCUNE CIBLE"
+
+msgid "client.mfd.data.link_selected"
+msgstr "Sélection"
+
+msgid "client.mfd.data.link_none"
+msgstr "AUCUNE"
+
+msgid "client.mfd.data.link_state_title"
+msgstr "ÉTAT LIAISON"
+
+msgid "client.mfd.data.link_state_unavailable"
+msgstr "PROJECTION SERVEUR EN ATTENTE"
+
+msgid "client.mfd.data.link_challenge"
+msgstr "DÉFI"
+
+msgid "client.mfd.data.link_waiting_server"
+msgstr "AUCUN DÉFI REÇU"
+
+msgid "client.mfd.data.link_scratchpad"
+msgstr "RÉPONSE"
+
+msgid "client.mfd.data.link_keyboard"
+msgstr "SAISIE CLAVIER DANS LE SCRATCHPAD"
+
+msgid "client.mfd.comm.title"
+msgstr "COMMUNICATIONS"
+
+msgid "client.mfd.comm.transponder"
+msgstr "TRANSPONDEUR"
+
+msgid "client.mfd.comm.state"
+msgstr "État"
+
+msgid "client.mfd.comm.code"
+msgstr "Code"
+
+msgid "client.mfd.comm.unavailable"
+msgstr "PROJECTION SERVEUR EN ATTENTE"
+
+msgid "client.mfd.comm.modes"
+msgstr "MODES"
+
+msgid "client.mfd.comm.modes_list"
+msgstr "OFF · STBY · ON · IDENT"
+
+msgid "client.mfd.comm.messages"
+msgstr "MESSAGES"
+
+msgid "client.mfd.comm.waiting_server"
+msgstr "CANAL NON DISPONIBLE"
+
 msgid "client.mfd.alarm.off"
 msgstr "ALARME"
 
@@ -1259,6 +1520,51 @@ msgstr "+VECT"
 
 msgid "client.pilot.page.plan"
 msgstr "PLAN"
+
+msgid "client.pilot.page.prog"
+msgstr "PROG"
+
+msgid "client.mfd.prog.no_flight"
+msgstr "AUCUN VOL ACTIF"
+
+msgid "client.mfd.prog.state"
+msgstr "ÉTAT : {value}"
+
+msgid "client.mfd.prog.navigation"
+msgstr "PROGRESSION"
+
+msgid "client.mfd.prog.destination"
+msgstr "Destination"
+
+msgid "client.mfd.prog.departure"
+msgstr "Départ"
+
+msgid "client.mfd.prog.inversion"
+msgstr "Inversion"
+
+msgid "client.mfd.prog.arrival"
+msgstr "Arrivée"
+
+msgid "client.mfd.prog.remaining"
+msgstr "Temps restant"
+
+msgid "client.mfd.prog.fuel"
+msgstr "CARBURANT"
+
+msgid "client.mfd.prog.at_departure"
+msgstr "Au départ"
+
+msgid "client.mfd.prog.current"
+msgstr "Actuel"
+
+msgid "client.mfd.prog.burned"
+msgstr "Brûlé"
+
+msgid "client.mfd.prog.at_arrival"
+msgstr "À l'arrivée"
+
+msgid "client.mfd.prog.sequence"
+msgstr "SÉQUENCE"
 
 msgid "client.mfd.key.search"
 msgstr "RECH."
@@ -1322,6 +1628,90 @@ msgstr "PANNE SÈCHE PRÉVUE"
 
 msgid "client.mfd.plan.accepted"
 msgstr "ORDRE ACCEPTÉ"
+
+msgid "client.mfd.plan.state"
+msgstr "ÉTAT : {value}"
+
+msgid "client.mfd.plan.phase.ready"
+msgstr "PRÊT"
+
+msgid "client.mfd.plan.phase.accelerating"
+msgstr "ACCÉLÉRATION"
+
+msgid "client.mfd.plan.phase.braking"
+msgstr "FREINAGE"
+
+msgid "client.mfd.plan.phase.docked"
+msgstr "AMARRÉ"
+
+msgid "client.mfd.plan.phase.fuel_exhausted"
+msgstr "PANNE SÈCHE"
+
+msgid "client.mfd.plan.schedule"
+msgstr "HORAIRE"
+
+msgid "client.mfd.plan.eto_departure"
+msgstr "Départ"
+
+msgid "client.mfd.plan.eto_inversion"
+msgstr "Inversion"
+
+msgid "client.mfd.plan.eto_arrival"
+msgstr "Arrivée"
+
+msgid "client.mfd.plan.remaining"
+msgstr "Prochain jalon"
+
+msgid "client.mfd.plan.complete"
+msgstr "TERMINÉ"
+
+msgid "client.mfd.plan.fuel"
+msgstr "CARBURANT"
+
+msgid "client.mfd.plan.at_departure"
+msgstr "Au départ"
+
+msgid "client.mfd.plan.burned_now"
+msgstr "Brûlé"
+
+msgid "client.mfd.plan.at_arrival"
+msgstr "À l'arrivée"
+
+msgid "client.mfd.plan.current"
+msgstr "Actuel"
+
+msgid "client.mfd.plan.route"
+msgstr "TRAJECTOIRE NOMINALE"
+
+msgid "client.mfd.plan.inversion_short"
+msgstr "INV"
+
+msgid "client.mfd.plan.arrival_short"
+msgstr "ARR"
+
+msgid "client.mfd.plan.timeline"
+msgstr "SÉQUENCE DU VOL"
+
+msgid "client.mfd.plan.stage.departure"
+msgstr "DÉPART"
+
+msgid "client.mfd.plan.stage.acceleration"
+msgstr "ACCÉL."
+
+msgid "client.mfd.plan.stage.inversion"
+msgstr "INV."
+
+msgid "client.mfd.plan.stage.braking"
+msgstr "FREIN."
+
+msgid "client.mfd.plan.stage.arrival"
+msgstr "ARRIV."
+
+msgid "client.mfd.plan.stage.docking"
+msgstr "DOCK"
+
+msgid "client.mfd.plan.dry_short"
+msgstr "PANNE SÈCHE"
 
 msgid "departure.not_at_console"
 msgstr "Ordre refusé : votre personnage n'est pas au poste de la passerelle."
@@ -1487,3 +1877,24 @@ msgstr "pause"
 
 msgid "speech.kind.follow"
 msgstr "suivre"
+
+msgid "activity.coffee"
+msgstr "☕"
+
+msgid "activity.newspaper"
+msgstr "📰"
+
+msgid "activity.tablet"
+msgstr "📱"
+
+msgid "activity.meal"
+msgstr "🍽"
+
+msgid "activity.toolbox"
+msgstr "🔧"
+
+msgid "activity.sleep"
+msgstr "Zzzz"
+
+msgid "activity.talk"
+msgstr "..."

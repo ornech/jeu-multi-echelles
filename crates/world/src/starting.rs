@@ -6,7 +6,9 @@ use std::path::Path;
 
 use kernel::{FactPayload, Kernel};
 
-use crate::{Layout, LoadError, Sources, build_zero_state, load_zero_state, read_sources};
+use crate::{
+    Layout, LoadError, Sources, build_zero_state, load_zero_state, read_sources, sources::read_json,
+};
 
 /// The region of the starting world.
 const REGION: &str = "r1";
@@ -39,7 +41,14 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     .map_err(StartingError::Genesis)?;
     let root = starting_world::game_root(&files).map_err(StartingError::Genesis)?;
     let accounts = starting_world::game_accounts(&files).map_err(StartingError::Genesis)?;
-    let rows = starting_world::load(&files, root).map_err(StartingError::Genesis)?;
+    let mut rows = starting_world::load(&files, root).map_err(StartingError::Genesis)?;
+    let contracts = read_json(&data.join("data/monde-depart/contrat_de_livraison.json"))
+        .map_err(StartingError::World)?;
+    let contracts = contracts
+        .as_array()
+        .cloned()
+        .ok_or_else(|| StartingError::World(LoadError::new(crate::Cause::NotAnArray)))?;
+    rows.insert("contrat_de_livraison", contracts);
     let sources = read_sources(&Layout::under(data))
         .map_err(StartingError::World)?
         .with_world_rows(rows);

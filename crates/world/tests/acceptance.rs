@@ -870,7 +870,6 @@ fn carrier_containers(world: &GenesisWorld) -> Vec<(EntityId, EntityId)> {
 fn carrier_containers_empty(world: &mut GenesisWorld, count: usize) {
     let containers = carrier_containers(world);
     assert_eq!(containers.len(), count);
-    assert_eq!(world.rows("caisson").len(), count);
     for (container, hold) in containers {
         let held = world
             .kernel

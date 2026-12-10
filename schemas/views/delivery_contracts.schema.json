@@ -1,29 +1,40 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "schemas/views/delivery-contracts.schema.json",
+  "$id": "schemas/views/delivery_contracts.schema.json",
   "title": "view delivery contracts v1",
-  "description": "Local delivery contracts offered by the character's current station.",
+  "description": "Local offers and the character's accepted delivery contracts.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["type", "request", "view", "station", "contracts"],
-  "properties": {
+  "required": ["type", "request", "view", "station", "payment_decimals", "contracts"],
+          "properties": {
     "type": {"const": "view"},
     "request": {"type": "integer", "minimum": 0},
     "view": {"const": "delivery_contracts"},
     "station": {"type": "integer", "minimum": 0},
+    "payment_decimals": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 18,
+      "description": "Display scale of the credit, declared by the world data (data catalogue, credit unit): the number of decimals of a payment."
+    },
     "contracts": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["contract", "destination", "good", "quantity", "payment", "status"],
+        "required": ["contract", "destination", "destination_name", "good", "good_designation", "unit", "quantity", "payment", "status"],
         "properties": {
           "contract": {"type": "integer", "minimum": 0},
           "destination": {"type": "integer", "minimum": 0},
+          "destination_name": {"type": "string"},
           "good": {"type": "integer"},
+          "good_designation": {"type": "string"},
+          "unit": {"type": "string"},
           "quantity": {"type": "integer", "minimum": 0},
           "payment": {"type": "integer", "minimum": 0},
-          "status": {"type": "string", "minLength": 1}
+          "status": {"type": "string", "minLength": 1},
+          "vessel": {"type": "integer", "minimum": 0},
+          "container": {"type": "integer", "minimum": 0}
         }
       }
     }

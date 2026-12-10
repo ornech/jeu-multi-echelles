@@ -144,6 +144,19 @@ fn cp_t02_polo_class_and_preset_load_with_the_validated_equipment() {
         })
         .expect("Aube's radiator");
     radiator["installer_systeme"] = json!("radiator_polo");
+    // The Polo's hold takes fewer crates than the light freighter's: Aube keeps what fits.
+    let sheet =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalogue/vaisseaux/polo.json");
+    let sheet: Value =
+        serde_json::from_str(&std::fs::read_to_string(sheet).expect("the Polo sheet"))
+            .expect("a JSON sheet");
+    let capacity = sheet["soute"]["caissons"].as_u64().expect("a capacity");
+    let mut kept = 0;
+    rows(&mut s, "caisson").retain(|row| {
+        let aboard = row["ranger"] == json!(AUBE_HOLD);
+        kept += u64::from(aboard);
+        !aboard || kept <= capacity
+    });
     let kernel = load_sources("r1", &s).expect("the Polo configuration loads");
     for (property, expected) in [
         ("mass", 92_000),

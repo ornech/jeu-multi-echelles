@@ -8,6 +8,7 @@ const Feed := preload("res://scripts/feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const Texts := preload("res://scripts/texts.gd")
+const Amounts := preload("res://scripts/amounts.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const VesselPanel := preload("res://panels/vessel_panel.gd")
@@ -22,6 +23,7 @@ const Crowd := preload("res://deck/crowd.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
+const WorldStore := preload("res://scripts/world_store.gd")
 const Windshield := preload("res://pilot/windshield.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const Flight := preload("res://pilot/mfd/flight.gd")
@@ -30,19 +32,20 @@ const Glass := preload("res://pilot/glass.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 
 const TESTS := [
-	"test_default_launch", "test_examples", "test_refusals", "test_added_panel", "test_catalogue_only",
+	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_interaction_resolver",
-	"test_mfd_view", "test_crew_seated",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_interaction_resolver",
+	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
-	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_pilot_surfaces",
+	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
+	"test_pilot_surfaces",
 	"test_systems_are_frames", "test_flight_room_sync",
 ]
 const OPEN_MARK := "‹"
@@ -157,6 +160,29 @@ func test_examples() -> bool:
 			expect(shown == expected[file][1], "%s shows %s" % [file, shown])
 	expect(host.texts.missing.is_empty(), "missing: %s" % [host.texts.missing])
 	host.free()
+	return true
+
+
+func test_delivery_contracts() -> bool:
+	var host := _new_host()
+	host.show_file("res://examples/delivery_contracts.json")
+	expect(host.refusal.is_empty(), "delivery contracts are refused: %s" % host.refusal)
+	expect(host.panel != null and host.panel.get_script() == preload("res://panels/delivery_contracts_panel.gd"),
+		"wrong delivery contracts panel")
+	expect(_shown(host) == ["Contrat 4 — disponible\nSucre : 100 kilogramme\nVers : Station capitale de Kourou\nPaiement : ₡150,000"],
+		"delivery contracts show %s" % [_shown(host)])
+	host.free()
+	return true
+
+
+# CO-T20: an amount is an integer in the indivisible unit, converted at the declared display
+# scale, never a float (`specs/noyau/conservation.md`, 1).
+func test_credit_amounts() -> bool:
+	expect(Amounts.credit(1587, 3) == "₡1,587", "1587 -> %s" % Amounts.credit(1587, 3))
+	expect(Amounts.credit(150000, 3) == "₡150,000", "150000 -> %s" % Amounts.credit(150000, 3))
+	expect(Amounts.credit(10000000000, 3) == "₡10\u00A0000\u00A0000,000",
+		"grouping -> %s" % Amounts.credit(10000000000, 3))
+	expect(Amounts.credit(1500, 0) == "₡1\u00A0500", "scale 0 -> %s" % Amounts.credit(1500, 0))
 	return true
 
 
@@ -922,6 +948,9 @@ func test_aboard_flight_locks_station() -> bool:
 	expect(not view._station_drawing.visible, "the station stays visible in flight")
 	expect(view.crowd.grid.plan == view._vessel_plan,
 			"the crowd still collides against the composite plan")
+	view.position_m = view.plan.console.point
+	expect(view.interaction_near().get("action", "") == "screen",
+			"an interior E interaction is unavailable in flight")
 	var station_centre := view.plan.centre_of("station_operations")
 	expect(not view._vessel_grid.is_free(station_centre),
 			"the invisible station remains walkable in flight")
@@ -1379,7 +1408,7 @@ func test_aboard_walls() -> bool:
 
 
 # BV-T08, modified by VP-T07 (specs/noyau/vue-pilote.md, 3.5) and MP-T04 (mfd-pilote.md, 3.2):
-# near the console, E opens the pilot view, three MFDs on the pages NAV, PROP and DATA, each with
+# near the console, E opens the pilot view, the two right MFDs on PROP and DATA, with
 # the page keys and AGRANDIR, which enlarges it and gives it back; E or Escape closes the view;
 # far from the console, E opens nothing.
 func test_aboard_console() -> bool:
@@ -1414,7 +1443,8 @@ sleep 5
 	expect(main.pilot.visible and view.frozen, "E near the console does not open the pilot view")
 	var pilot: PilotView = main.pilot
 	var pages: Array = pilot.units.map(func(unit: Control) -> String: return unit.screen.page)
-	expect(pages == pilot.settings.pages and pages.size() == 3, "the pages are %s" % [pages])
+	expect(pages == pilot.settings.pages.slice(0, 2) and pages.size() == 2,
+			"the pages are %s" % [pages])
 	var bar: Array = pilot.settings.page_keys.map(func(page: String) -> String:
 			return main.texts.text("client.pilot.page." + page))
 	bar.append(main.texts.text("client.mfd.key.enlarge"))
@@ -1423,12 +1453,12 @@ sleep 5
 				return key.text)
 		expect(labels == bar, "the page keys are %s" % [labels])
 	# RADAR moves the radar onto the screen that shows it.
-	pilot.show_page(MfdScreen.RADAR, 2)
-	expect(pilot.units[2].screen.get_children().has(pilot.radar),
+	pilot.show_page(MfdScreen.RADAR, 1)
+	expect(pilot.units[1].screen.get_children().has(pilot.radar),
 			"the radar is not drawn on its MFD")
 	pilot.show_page(MfdScreen.RADAR, 0)
 	expect(pilot.units[0].screen.get_children().has(pilot.radar)
-			and pilot.units[2].screen.page != MfdScreen.RADAR, "two screens show the radar")
+			and pilot.units[1].screen.page != MfdScreen.RADAR, "two screens show the radar")
 	# The window of a headless run is tiny: the view is given a screen size.
 	pilot.size = Vector2(1600, 1000)
 	var small: Vector2 = pilot.units[1].screen.size
@@ -1481,7 +1511,19 @@ func test_interaction_resolver() -> bool:
 			"the console opens %s" % [view.interaction_near()])
 	expect(view._prompt.text == view.texts.text("client.aboard.use_console"),
 			"the prompt reads %s" % view._prompt.text)
+	# An intercom exposes its own E action and its order menu, without changing F's meaning.
+	var intercom := {"piece": view.shown_room, "rect": Rect2(view.position_m, Vector2(0.2, 0.1)),
+			"interaction_id": "intercom", "screen": "", "page": "", "action": "intercom",
+			"solid": false, "kind": "intercom", "variant": 0, "turns": 0, "image": ""}
+	view.plan.props.append(intercom)
+	view.position_m = intercom.rect.get_center()
+	view._show_state()
+	expect(view.interaction_near().get("action", "") == "intercom",
+			"the intercom is not offered: %s" % [view.interaction_near()])
+	expect(view._prompt.text == view.texts.text("client.interaction.intercom"),
+			"the intercom prompt reads %s" % view._prompt.text)
 	# A crew member standing beside the console keeps F for its orders.
+	view.position_m = view.plan.console.point
 	view.crowd.walkers["Iris"].position_m = view.plan.console.point + Vector2(0.4, 0.0)
 	expect(view.listener() == "Iris", "the listener is %s" % view.listener())
 	expect(view.interaction_near().get("action", "") == "screen",
@@ -1498,8 +1540,8 @@ func test_interaction_resolver() -> bool:
 			"interaction_id": "pilot_console", "screen": "pilot"})
 	var used := []
 	view.interaction_used.connect(func(identifier: String, screen: String, index: int,
-			page: String) -> void:
-		used.append([identifier, screen, index, page]))
+			page: String, subject: String) -> void:
+		used.append([identifier, screen, index, page, subject]))
 	view.position_m = panel_at
 	view._show_state()
 	var panel := view.interaction_near()
@@ -1509,7 +1551,7 @@ func test_interaction_resolver() -> bool:
 	expect(view._prompt.text == view.texts.text("client.interaction.pilot_console"),
 			"the prompt reads %s" % view._prompt.text)
 	_press(view, KEY_E)
-	expect(used == [["pilot_console", "pilot", -1, ""]], "E used %s" % [used])
+	expect(used == [["pilot_console", "pilot", -1, "", ""]], "E used %s" % [used])
 	# The nearest object of another kind is offered under its own action.
 	var crate_at: Vector2 = view.plan.console.point + Vector2(-5.0, -5.0)
 	view.plan.props.append({"kind": "crate", "rect": Rect2(crate_at - Vector2(0.3, 0.3),
@@ -1525,7 +1567,7 @@ func test_interaction_resolver() -> bool:
 	var container_index := view.cargo_index_near()
 	view.cargo = []
 	_press(view, KEY_E)
-	expect(used.back() == ["cargo_container", "cargo", container_index, ""],
+	expect(used.back() == ["cargo_container", "cargo", container_index, "", ""],
 			"E used %s" % [used])
 	# A specialized post declares its screen and the page it shows alone.
 	var post_at: Vector2 = view.plan.centre_of(view.shown_room) + Vector2(1.2, 0.0)
@@ -1541,7 +1583,7 @@ func test_interaction_resolver() -> bool:
 			== view.texts.text("client.interaction.engineering_station"),
 			"the prompt reads %s" % view._prompt.text)
 	_press(view, KEY_E)
-	expect(used.back() == ["engineering_station", "mfd", -1, "prop"],
+	expect(used.back() == ["engineering_station", "mfd", -1, "prop", ""],
 			"E used %s" % [used])
 	# A seat takes E for a local seat, never for a screen; E again stands the character up.
 	var seat_at: Vector2 = view.plan.centre_of(view.shown_room) - Vector2(1.2, 0.0)
@@ -1564,6 +1606,30 @@ func test_interaction_resolver() -> bool:
 	return true
 
 
+func test_delivery_shop_interaction() -> bool:
+	var view := _new_aboard()
+	view.dock_name = "Relais des Quais"
+	view.receive(_aboard_message())
+	var shops: Array = view._station_plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "delivery_clerk")
+	expect(shops.size() == 1, "the station has no unique delivery shop")
+	expect(view.station_clerk != null and view.station_clerk.visible,
+			"the delivery clerk is not visible behind the counter")
+	if shops.is_empty():
+		view.free()
+		return true
+	var shop: Dictionary = shops[0]
+	view.shown_room = "station_workshop"
+	view.position_m = shop.rect.get_center()
+	view._show_state()
+	var interaction := view.interaction_near()
+	expect(interaction.get("action", "") == "screen"
+			and interaction.get("screen", "") == "delivery_contracts",
+			"the delivery shop is not offered: %s" % [interaction])
+	view.free()
+	return true
+
+
 # A specialized post shows one MFD page alone, read-only; an unknown page is refused, E closes it.
 func test_mfd_view() -> bool:
 	var view := MfdView.new(Texts.new())
@@ -1576,6 +1642,13 @@ func test_mfd_view() -> bool:
 	expect(view.show_page("prop", sky, {}), "the PROP page is refused")
 	expect(view.visible and view.screen.page == "prop",
 			"the screen shows %s" % view.screen.page)
+	var store := WorldStore.new()
+	store.take_pilot({"state": "on", "tick": 10, "time_ms": 1000,
+			"vessel": {"name": "Polo"}}, 0)
+	store.take_pilot({"state": "unavailable", "tick": 11}, 1)
+	expect(store.projection("pilot").get("vessel", {}).get("name", "") == "Polo"
+			and store.status("pilot") == "unavailable",
+			"WorldStore did not retain the valid pilot projection")
 	view.close()
 	expect(not view.visible, "the screen did not close")
 	view.free()
@@ -1600,6 +1673,32 @@ func test_crew_seated() -> bool:
 	view.receive(message)
 	view._move_crew(0.0)
 	expect(not view.crew_avatars["Alma"].seated, "Alma still sits on watch")
+	view.free()
+	return true
+
+
+func test_crew_common_room() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	var common := str(message.plan.pieces[0].piece)
+	message.plan.pieces[0].kind = "common"
+	message.me.room = common
+	message.crew = [{"handle": 1, "name": "Alma", "room": common, "activity": "leisure"}]
+	view.receive(message)
+	view._move_crew(0.0)
+	expect(view.crew_avatars["Alma"].seated, "leisure crew member does not sit in common")
+	var tables := 0
+	var seats := 0
+	for prop: Dictionary in view.plan.props:
+		if prop.piece != common:
+			continue
+		if prop.kind == "table":
+			tables += 1
+		elif prop.kind == "seat" or prop.kind == "bank":
+			seats += 1
+	expect(tables >= 1 and seats >= 2, "common room lacks collective table or side benches")
+	expect(view.texts.text("client.aboard.order.pause") == "Faire une pause",
+			"pause order label is not translated as requested")
 	view.free()
 	return true
 
@@ -1968,26 +2067,23 @@ func test_mfd_prop() -> bool:
 	return true
 
 
-# MP-T07 (3.5): DATA draws one frame per container received and the count of modules; ÉQUIP.
-# LISTE shows the models.
+# DATA LINK has no server projection or commands yet: show an explicit unavailable state,
+# not the former vessel sheet or side keys that appear to operate it.
 func test_mfd_data() -> bool:
 	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
-	var data: Control = view.units[2]
+	view.show_page("data", 1)
+	var data: Control = view.units[1]
+	data.refresh()
+	await process_frame
 	var screen: MfdScreen = data.screen
 	var vessel: Dictionary = view.sky.pilot.vessel
-	var empty: int = vessel.containers.filter(func(each: Dictionary) -> bool:
-			return int(each.quantity_kg) == 0).size()
-	expect(screen.drawn.count(screen.t("data.empty")) == empty
-			and screen.drawn.has(vessel.containers[0].recipient),
-			"the containers drawn: %s" % [screen.drawn])
-	var model: Dictionary = vessel.modules[0]
-	var listed := screen.t("data.module", {"module": view.texts.text(model.designation),
-			"count": model.count})
-	expect(screen.drawn.has(screen.t("data.equipment", {"count": model.count}))
-			and not screen.drawn.has(listed), "the equipment: %s" % [screen.drawn])
-	data.press(_key(data, "key.equipment"))
-	await _redrawn(view)
-	expect(screen.drawn.has(listed), "ÉQUIP. LISTE does not list %s" % listed)
+	for key: String in ["data.link_title", "data.link_no_targets",
+			"data.link_state_unavailable", "data.link_waiting_server"]:
+		expect(screen.drawn.has(screen.t(key)), "DATA LINK lacks %s: %s" % [key, screen.drawn])
+	expect(not screen.drawn.has(vessel.containers[0].recipient),
+			"DATA LINK still shows the vessel's cargo: %s" % [screen.drawn])
+	expect(not screen.keys().has(0) and not screen.keys().has(1),
+			"DATA LINK still exposes obsolete vessel-sheet controls: %s" % [screen.keys()])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -2348,6 +2444,57 @@ func test_plan_page() -> bool:
 	await _redrawn(view)
 	expect(_key(unit, "key.depart") < 0, "DÉPART is offered out of reach")
 	expect(screen.t("plan.out_of_reach") in screen.drawn, "out of reach is not shown")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# PROG: active-flight progress is separate from PLAN departure programming.
+func test_plan_visual_flight() -> bool:
+	var flight := _flight()
+	var message := _pilot_message(0, 0, flight)
+	var sky := _sky(message, 600000)
+	sky.stopped = true
+	var view := PilotView.new(Texts.new())
+	view.size = Vector2(1600, 1000)
+	root.add_child(view)
+	view.take_sky(_sky_message())
+	view.take_pilot(message, 0)
+	view.show_page("prog", 0)
+	var screen: MfdScreen = view.units[0].screen
+	await _redrawn(view)
+	expect(PlanPage.phase(screen) == "accelerating", "initial plan phase is not acceleration")
+	expect(screen.t("prog.sequence") in screen.drawn
+			and str(screen.drawn).contains(screen.t("plan.stage.inversion")),
+			"the flight sequence is not drawn: %s" % [screen.drawn])
+	expect(screen.t("prog.departure") in screen.drawn
+			and screen.t("prog.arrival") in screen.drawn,
+			"the flight progress values are not drawn")
+	expect(not screen.keys().has(9) and not screen.keys().has(10),
+			"future flight controls are offered")
+
+	var braking := _pilot_message(0, 0, flight)
+	braking.time_ms = 8000000
+	view.take_pilot(braking, 0)
+	await _redrawn(view)
+	expect(PlanPage.phase(screen) == "braking", "plan does not show braking")
+
+	var docked := _pilot_message(flight.arrival_x_m, flight.arrival_y_m, flight)
+	docked.time_ms = flight.arrival_ms
+	view.take_pilot(docked, 0)
+	await _redrawn(view)
+	expect(PlanPage.phase(screen) == "docked", "plan does not show docking")
+
+	var dry := flight.duplicate(true)
+	dry.runs_dry = true
+	dry.end_ms = 10000000
+	var exhausted := _pilot_message(0, 0, dry)
+	exhausted.time_ms = dry.end_ms
+	view.take_pilot(exhausted, 0)
+	await _redrawn(view)
+	expect(PlanPage.phase(screen) == "fuel_exhausted", "plan does not show fuel exhaustion")
+	expect(str(screen.drawn).contains(screen.t("plan.phase.fuel_exhausted")),
+			"fuel exhaustion is not drawn: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true

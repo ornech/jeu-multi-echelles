@@ -62,6 +62,15 @@ Un terme est ajouté ici avant d'être utilisé dans le code.
 | bulle tactique | `TacticalBubble` |
 | lookahead | `Lookahead` |
 | projection (vue de lecture) | `Projection` |
+| observatoire web (interface de consultation et d'essai hors moteur) | `WebObservatory` |
+| observateur privilégié (accès de développement à la projection réelle) | `PrivilegedObserver` |
+| mode joueur (accès limité aux perceptions et aux intentions) | `PlayerMode` |
+| indisponible (information non fournie par une projection) | `Unavailable` |
+| boucle économique (avance, production, consommation, flux, prix et consultation) | `EconomicLoop` |
+| magasin de projections du client | `WorldStore` |
+| panneau de contrôle | `ControlPanel` |
+| contrôle de panneau | `PanelControl` |
+| réconciliation d'affichage | `DisplayReconciliation` |
 
 ## Simulation et connaissance
 
@@ -260,6 +269,15 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | quai d'amarrage | `DockingBerth` |
 | sas | `Airlock` |
 | réabsorption (dans une cohorte) | `Reabsorption` |
+
+## Économie
+
+| Français | Anglais |
+| --- | --- |
+| entreprise agricole | `AgriculturalEnterprise` |
+| réserve minimale | `MinimumReserve` |
+| cycle de production | `ProductionCycle` |
+| rémunération fixe d'un contrat de transport | `FixedTransportPayment` |
 
 ## Génération des lieux et client
 
@@ -728,6 +746,23 @@ Statut : provisoire, introduits avec `specs/noyau/credits-et-achats.md` (validé
 | propriétaire d'un contenu (station au stock de laquelle ce contenu peut revenir) | `owner` |
 | quantité payable (ce que le solde de l'acheteuse permet de payer au prix affiché) | `affordable quantity` |
 
+## Contrats de livraison et stations provisoires
+
+Statut : provisoire, introduits avec `specs/noyau/contrats-de-livraison-et-stations-provisoires.md` (validée par JF le 2026-12-07).
+
+| Français | Anglais |
+| --- | --- |
+| contrat de livraison (engagement de transporter un caisson vers une station destinataire contre un paiement fixe) | `DeliveryContract` |
+| manifeste (déclaration du contrat, du destinataire, du bien et de la quantité d'un caisson) | `Manifest` |
+| tolérance de quantité (écart entier maximal autorisé entre quantité réelle et quantité déclarée pour un bien) | `QuantityTolerance` |
+| contrôle documentaire (comparaison du contrat et du manifeste par la police) | `DocumentCheck` |
+| inspection physique (vérification de la cargaison réelle par la police) | `PhysicalInspection` |
+| irrégularité documentaire (écart constaté dans les papiers) | `DocumentIrregularity` |
+| non-conformité physique (écart constaté dans le bien ou la quantité au-delà de la tolérance) | `PhysicalNonCompliance` |
+| plan provisoire de station (plan utilisé par une station dépourvue de plan déclaré) | `ProvisionalStationPlan` |
+| boutique logistique (lieu donnant accès aux contrats locaux) | `DeliveryShop` |
+| compte personnel (compte de crédits attaché à un personnage) | `PersonalCreditAccount` |
+
 ## Vol et carburant
 
 Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée par JF le 2026-11-28).
@@ -743,6 +778,9 @@ Statut : provisoire, introduits avec `specs/noyau/vol-et-carburant.md` (validée
 | combustion (consommation de carburant d'un vol à accélération constante) | `Burn` |
 | en approche | `approaching` |
 | amarrage | `docking` |
+| commande des gaz (action maintenue qui demande l'application de la poussée programmée) | `throttle command` |
+| sortie du hangar (séquence visuelle entre le quai et le vol dégagé) | `hangar egress` |
+| phase visuelle du vol (état d'affichage d'une étape du trajet) | `flight display phase` |
 | panne sèche | `fuel exhaustion` |
 | à la dérive | `adrift`, `Drift` |
 | plein (ajout de carburant à un réservoir) | `refuel` |

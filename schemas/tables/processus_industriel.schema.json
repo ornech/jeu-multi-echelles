@@ -19,5 +19,6 @@
   "x-scope": "world",
   "x-primary-key": ["id"],
   "x-references": {"lieu": "lieu"},
-  "x-unique": []
+  "x-unique": [],
+  "x-constraints": []
 }

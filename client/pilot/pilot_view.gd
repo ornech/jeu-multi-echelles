@@ -1,21 +1,23 @@
 extends Control
 ## The pilot view (specs/noyau/vue-pilote.md, section 3.5), opened by E at the console of the
-## bridge: the windshield above, with its symbols and alarm lamp, three MFDs below, laid out as in
+## bridge: the windshield above, with its symbols and alarm lamp, the two right MFDs below, laid out as in
 ## the prototype (tools/deck/cockpit/cockpit.gd). The MFDs follow specs/noyau/mfd-pilote.md. It
 ## writes nothing in the world and sends no request: every value comes from the pushed messages.
 
 signal closed
 ## DÉPART was pressed on a PLAN page (specs/noyau/ordre-de-depart.md, 3.4).
 signal depart_asked(to: String, acceleration_mm_s2: int)
+signal propulsion_set_asked(target: String, value: String)
 
 const SETTINGS := "res://data/pilote.json"
-const SkyState := preload("res://pilot/sky_state.gd")
+const WorldStore := preload("res://scripts/world_store.gd")
 const Windshield := preload("res://pilot/windshield.gd")
 const Glass := preload("res://pilot/glass.gd")
 const MfdUnit := preload("res://pilot/mfd/mfd_unit.gd")
 const MfdScreen := preload("res://pilot/mfd/mfd_screen.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
+const ThrottleControl := preload("res://pilot/throttle_control.gd")
 
 ## The share of the height given to the windshield.
 const GLASS := 0.46
@@ -23,7 +25,7 @@ const FRAME := Color("161c23")
 
 var texts: RefCounted
 var settings: Dictionary
-var sky := SkyState.new()
+var sky := WorldStore.new()
 var windshield: Windshield
 var glass := Glass.new()
 var units: Array[MfdUnit] = []
@@ -32,6 +34,7 @@ var hint := Label.new()
 ## The MFD shown enlarged, or -1.
 var zoomed := -1
 var _shade := ColorRect.new()
+var throttle_bar := VBoxContainer.new()
 
 
 func _init(catalogue: RefCounted) -> void:
@@ -52,7 +55,8 @@ func _init(catalogue: RefCounted) -> void:
 	_shade.color = Color(0, 0, 0, 0.72)
 	_shade.visible = false
 	add_child(_shade)
-	for first: String in settings.pages:
+	# The left MFD is removed from the cockpit. The two retained positions are NAV and PROP.
+	for first: String in settings.pages.slice(0, 2):
 		var unit := MfdUnit.new(settings.page_keys, texts)
 		unit.screen.sky = sky
 		unit.screen.settings = settings
@@ -65,6 +69,9 @@ func _init(catalogue: RefCounted) -> void:
 	hint.text = texts.text("client.aboard.close_screens")
 	hint.add_theme_color_override("font_color", Color("#7f9aab"))
 	add_child(hint)
+	throttle_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
+	throttle_bar.add_theme_constant_override("separation", 8)
+	add_child(throttle_bar)
 	resized.connect(_lay_out)
 
 
@@ -80,10 +87,15 @@ func _lay_out() -> void:
 		part.position = upper.position
 		part.size = upper.size
 	hint.position = Vector2(12, 8)
+	throttle_bar.position = Vector2(12, size.y - 48)
+	throttle_bar.size = Vector2(size.x - 24, 36)
 	_shade.position = Vector2.ZERO
 	_shade.size = size
 	var lower := size.y - upper.end.y
-	var side := minf(lower - MfdUnit.BAR - 32.0, size.x / 3.0 - 2.0 * (MfdUnit.KEY.x + 24.0))
+	var controls_width := 190.0
+	var gap := 28.0
+	var side := minf(lower - MfdUnit.BAR - 32.0,
+			(size.x - controls_width - gap) / 2.0 - 2.0 * (MfdUnit.KEY.x + 24.0))
 	side = maxf(side, 40.0)
 	for index in units.size():
 		var unit := units[index]
@@ -93,8 +105,10 @@ func _lay_out() -> void:
 			var large := maxf(minf(size.y - MfdUnit.BAR - 40.0, size.x - 4.0 * MfdUnit.KEY.x), 40.0)
 			unit.place(Rect2((size.x - large) / 2.0, 8.0, large, large), 6.0)
 		else:
-			var middle := size.x * (index + 0.5) / units.size()
+			var middle := (size.x - controls_width - gap) * (index + 0.5) / units.size()
 			unit.place(Rect2(middle - side / 2.0, upper.end.y + 12.0, side, side))
+	throttle_bar.position = Vector2(size.x - controls_width, upper.end.y + 20.0)
+	throttle_bar.size = Vector2(controls_width - 12.0, lower - 28.0)
 	_shade.visible = zoomed >= 0
 	if zoomed >= 0:
 		move_child(_shade, -1)
@@ -163,8 +177,44 @@ func take_sky(message: Dictionary) -> void:
 ## A `pilot` message: kept; `unavailable` while the view is open closes it.
 func take_pilot(message: Dictionary, now_ms: int) -> void:
 	sky.take_pilot(message, now_ms)
+	_refresh_throttle()
 	if message.get("state") != "on" and visible:
 		closed.emit()
+
+
+func take_systems(message: Dictionary, now_ms: int) -> void:
+	sky.take_systems(message, now_ms)
+
+
+func _refresh_throttle() -> void:
+	for child in throttle_bar.get_children():
+		child.queue_free()
+	var title := Label.new()
+	title.text = "COMMANDES DE GAZ"
+	title.add_theme_color_override("font_color", Color("#7f9aab"))
+	throttle_bar.add_child(title)
+	var vessel: Dictionary = sky.operational().get("vessel", {})
+	var propulsion: Array = vessel.get("propulsion", [])
+	var engine: Dictionary = propulsion[0] if not propulsion.is_empty() else {}
+	var levels: Array = engine.get("levels", [])
+	if levels.is_empty():
+		# The control remains visible while the first authoritative systems projection is
+		# unavailable. The server still validates the key against its catalogue.
+		engine = {"engine": "thruster"}
+		levels = [
+			{"key": "idle", "label": "ARRÊT", "order": 0},
+			{"key": "cruise", "label": "CROISIÈRE", "order": 1},
+			{"key": "full", "label": "PLEINE PUISSANCE", "order": 2},
+		]
+	var control := ThrottleControl.new()
+	control.configure(str(engine.get("engine", "")), levels)
+	control.level_chosen.connect(propulsion_set_asked.emit)
+	throttle_bar.add_child(control)
+
+
+func take_radar(message: Dictionary) -> bool:
+	sky.take_radar(message)
+	return radar.receive(message, Time.get_ticks_msec())
 
 
 ## The agent has ended: the time stops at the last message, the MFDs say so.

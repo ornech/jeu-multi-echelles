@@ -152,7 +152,7 @@ Détail (demande de JF du 2026-12-04 : « bien plus de granularité sur les info
 | VP-T02 | 3.2, VP-I5 | Une session authentifiée reçoit un seul `sky`, conforme à son schéma, avec chaque astre du catalogue et son orbite, sans identifiant d'entité. | exemple |
 | VP-T03 | 3.3, VP-I5 | Sur un monde de test, un personnage sur la passerelle d'un vaisseau en vol reçoit `On` avec son astre central, sa position, sa vitesse et son vol, sans identifiant d'entité. | exemple |
 | VP-T04 | 3.3 | Le même personnage dans une autre pièce reçoit `Unavailable` ; à bord d'un vaisseau amarré ou en attente, il reçoit `On` sans `flight`. | négatif |
-| VP-T05 | 3.3 | Sur le monde de départ, une session reçoit à chaque tick un `pilot` conforme à son schéma ; `client follow` écrit des lignes `radar`, `aboard`, `pilot` et `sky`, et rien d'autre. | exemple |
+| VP-T05 | 3.3 | Sur le monde de départ, une session reçoit à chaque tick un `pilot` conforme à son schéma ; lorsqu'elle est à bord, `client follow` écrit aussi la projection `systems` définie par `acces-aux-systemes-et-panneaux.md`, et rien d'autre. | exemple |
 | VP-T06 | 3.4 | Pour chaque satellite et à plusieurs instants, la position calculée par le client est à moins de 10 m de celle du noyau (`place_position`). | propriété |
 | VP-T07 | 3.5 | Près du poste, E ouvre la vue pilote avec trois MFD aux pages NAV, PROP et DATA (`mfd-pilote.md`) ; loin du poste, E n'ouvre rien ; Échap la referme. | exemple |
 | VP-T08 | 3.5, VP-I1, VP-I2 | Pour des messages donnés, le pare-brise contient une sphère par astre du même astre central, et la taille apparente de chacune est exacte à un pour cent près. | propriété |

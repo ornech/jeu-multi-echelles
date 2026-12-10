@@ -49,7 +49,7 @@ Trois tables du catalogue, réunies par le chargeur en un fait de définition `c
 | 2 | `meal` | 30 min | genre `mess` | CHOIX FICTIF, provisoire |
 | 3 | `work` | 480 min | lieu de travail (3.4) | CHOIX FICTIF, provisoire |
 | 4 | `meal` | 30 min | genre `mess` | CHOIX FICTIF, provisoire |
-| 5 | `leisure` | le reste | genre `mess` | CHOIX FICTIF, provisoire |
+| 5 | `leisure` | le reste | genre `common` | CHOIX FICTIF, provisoire |
 | 6 | `sleep` | 480 min | genre `quarters` | CHOIX FICTIF, provisoire |
 
 `remplace_par` : horaires selon la fatigue, l'organisation et les ordres permanents du second. Exactement un segment de durée « reste » et un segment `watch` ; sinon, refus au chargement (`world.routine_invalid`).

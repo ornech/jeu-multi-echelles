@@ -17,7 +17,8 @@ const OUTLINE := Color("0b0f13")
 ## The kinds of furniture this script knows how to draw (specs/noyau/amenagement-des-classes.md,
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
-		"container", "crate", "galley", "tank", "reactor", "thruster", "post"]
+		"container", "crate", "galley", "tank", "reactor", "thruster", "post", "intercom", "desk",
+		"cup", "delivery_counter"]
 
 var plan: DeckPlan
 var materials: Materials
@@ -320,6 +321,10 @@ func _paint_props(c: CanvasItem) -> void:
 				_berth(c, r, prop.variant, 0.0)
 			"table":
 				_table(c, r, 1.0, [-1.0, -1.0])
+			"desk":
+				_desk(c, r)
+			"cup":
+				_cup(c, r)
 			"lockers":
 				_lockers(c, r)
 			"wetcell":
@@ -340,7 +345,20 @@ func _paint_props(c: CanvasItem) -> void:
 				_thruster(c, r, prop.variant)
 			"post":
 				_post(c, r)
+			"intercom":
+				_intercom(c, r)
+			"delivery_counter":
+				_delivery_counter(c, r)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _delivery_counter(c: CanvasItem, r: Rect2) -> void:
+	_shadow(c, r, 9.0, 12.0)
+	_box(c, r, Color("6b4934"), 7.0, OUTLINE, 3)
+	_box(c, r.grow(-8.0), Color("c08a57"), 4.0)
+	c.draw_line(r.position + Vector2(12, r.size.y * 0.45),
+			Vector2(r.end.x - 12, r.position.y + r.size.y * 0.45),
+			Color("f0c47e"), 3.0)
 
 
 ## The console of the bridge: a desk along the wall, its screens on the glow layer.
@@ -451,6 +469,29 @@ func _table(c: CanvasItem, r: Rect2, open: float, meals: Array) -> void:
 		c.draw_circle(mug, 9.0, OUTLINE)
 		c.draw_circle(mug, 7.0, Color("c9ced4"))
 		c.draw_circle(mug, 4.0, Color("3b2a1e"))
+
+
+## A compact cabin desk with a raised tablet and a recessed writing surface.
+func _desk(c: CanvasItem, r: Rect2) -> void:
+	_shadow(c, r, 5.0, 8.0)
+	_box(c, r, Color("5b5148"), 4.0, OUTLINE, 2)
+	var top := r.grow(-6.0)
+	_box(c, top, Color("332e2b"), 2.0, Color("8c765f"), 1)
+	var tablet := Rect2(top.position + Vector2(top.size.x * 0.18, 5),
+			Vector2(top.size.x * 0.64, minf(18.0, top.size.y * 0.45)))
+	_box(c, tablet, Color("172b31"), 2.0, Color("6fd9d8"), 1)
+	c.draw_line(tablet.position + Vector2(5, tablet.size.y - 5),
+			Vector2(tablet.end.x - 5, tablet.size.y - 5), Color("62c6ca"), 1.5)
+
+
+## A small cup left on the cabin desk.
+func _cup(c: CanvasItem, r: Rect2) -> void:
+	var radius := minf(r.size.x, r.size.y) * 0.34
+	c.draw_circle(r.get_center() + Vector2(2, 2), radius + 2.0, Color(0, 0, 0, 0.35))
+	c.draw_circle(r.get_center(), radius, Color("d7d0bc"))
+	c.draw_circle(r.get_center(), radius * 0.55, Color("493326"))
+	c.draw_arc(r.get_center() + Vector2(radius * 0.75, 0), radius * 0.55,
+			-PI * 0.5, PI * 0.5, 12, Color("d7d0bc"), 2.0, true)
 
 
 func _lockers(c: CanvasItem, r: Rect2) -> void:
@@ -593,6 +634,14 @@ func _post(c: CanvasItem, r: Rect2) -> void:
 			Color("222a32"), 4.0)
 
 
+func _intercom(c: CanvasItem, r: Rect2) -> void:
+	_shadow(c, r, 3.0, 5.0)
+	_box(c, r, Color("566673"), 4.0, OUTLINE, 2.0)
+	c.draw_circle(r.get_center() + Vector2(0, 2), minf(r.size.x, r.size.y) * 0.22,
+			Color("18242b"))
+	c.draw_line(r.position + Vector2(7, 7), r.end - Vector2(7, 7), Color("9cb5bd"), 2.0)
+
+
 func _marking(c: CanvasItem, r: Rect2) -> void:
 	var paint := Color(0.88, 0.68, 0.18, 0.55)
 	c.draw_rect(r, paint, false, 5.0)
@@ -705,6 +754,8 @@ func _paint_glow(c: CanvasItem) -> void:
 					_led(c, r.position + Vector2(18 + i * 22, 11), GREEN if i != 3 else AMBER, i)
 			"container":
 				_led(c, r.position + Vector2(r.size.x - 38, r.size.y - 16), AMBER, r.position.x)
+			"intercom":
+				_led(c, r.get_center() + Vector2(0, -r.size.y * 0.22), CYAN, r.position.x)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Floor guide lights along the rooms whose genre asks for them.
 	for piece: Dictionary in plan.pieces:

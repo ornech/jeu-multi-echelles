@@ -58,7 +58,7 @@ static func body_state(sky: SkyState, key: String, time_ms: float) -> Dictionary
 
 ## Whether a body is placed in the frame of the vessel: the central body or one of its satellites.
 static func in_frame(sky: SkyState, key: String) -> bool:
-	var frame := str(sky.pilot.get("frame", ""))
+	var frame := str(sky.operational().get("frame", ""))
 	return sky.bodies.has(key) and (key == frame or sky.bodies[key].get("centre") == frame)
 
 
@@ -68,10 +68,12 @@ static func radius(sky: SkyState, key: String) -> float:
 
 ## The vessel at `time_ms`: along its flight, or still at its last position.
 static func vessel(sky: SkyState, time_ms: float) -> Dictionary:
-	var flight: Dictionary = sky.pilot.get("flight", {})
+	var operational := sky.operational()
+	var flight: Dictionary = operational.get("flight", {})
 	if not flight.is_empty():
 		return state(flight, time_ms)
-	return {"position": Vector2(float(sky.pilot.get("x_m", 0)), float(sky.pilot.get("y_m", 0))),
+	return {"position": Vector2(float(operational.get("x_m", 0)),
+			float(operational.get("y_m", 0))),
 			"velocity": Vector2.ZERO, "thrust": Vector2.ZERO}
 
 

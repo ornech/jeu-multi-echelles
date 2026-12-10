@@ -140,3 +140,10 @@ etablissement = "Colonie de Tycho"
 solde_initial = 10000000000
 statut = "CHOIX FICTIF"
 source = "aucune"
+
+# Destination des contrats de livraison de départ : elle paie le fret (specs/noyau/socle-monetaire-des-contrats.md).
+[[caisse]]
+etablissement = "Station de Kourou 54° O"
+solde_initial = 10000000000
+statut = "CHOIX FICTIF"
+source = "aucune"

@@ -151,6 +151,8 @@ pub struct MacroscopicMarketLine {
     pub reference_demand: i64,
     pub applied_produced: i64,
     pub applied_consumed: i64,
+    pub period_ms: i64,
+    pub next_deadline_ms: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -233,6 +235,8 @@ pub(crate) fn macroscopic_projection_at_place(
             reference_demand: line.reference_demand,
             applied_produced: line.last_produced,
             applied_consumed: line.last_consumed,
+            period_ms: line.period_ms,
+            next_deadline_ms: line.next_deadline_ms,
         })
         .collect();
 

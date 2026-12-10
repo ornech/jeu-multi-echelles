@@ -102,7 +102,7 @@ Le mobilier du genre de consultation du radar porte un poste (`console` dans `bo
 | BV-T01 | 3.1, 3.2, BV-I4 | Sur le monde de départ, une session reçoit à chaque tick un `aboard` conforme à son schéma, avec sa pièce et chaque autre membre de l'équipage dans la sienne, sans identifiant. | exemple |
 | BV-T02 | 3.1 | Un personnage hors de tout vaisseau reçoit `state: ashore`. | négatif |
 | BV-T03 | 3.3 | `client move` vers une pièce voisine écrit un résultat accepté ; vers la pièce où il se tient, le refus `presence.same_room`. | exemple |
-| BV-T04 | 3.3 | `client follow` écrit des lignes `radar` et `aboard`, et rien d'autre. | exemple |
+| BV-T04 | 3.3, SP | `client follow` écrit les lignes `radar`, `aboard` et `pilot` à chaque tick ; quand le personnage est à bord, il reçoit aussi `systems` ; `sky` est reçu une fois, et rien d'autre. | exemple |
 | BV-T05 | 3.4, BV-I1 | Pour le plan d'une classe du catalogue, la vue dessine une salle par pièce, une porte par porte, et l'équipage dans ses pièces. | exemple |
 | BV-T06 | 3.4, BV-I2 | Faire passer le personnage par une porte lance un seul `move` vers la pièce d'arrivée ; un refus le ramène dans la pièce quittée. | exemple |
 | BV-T07 | 3.4 | Le personnage ne traverse ni cloison ni mobilier bloquant. | propriété |

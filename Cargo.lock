@@ -344,6 +344,7 @@ dependencies = [
  "rustls",
  "serde_json",
  "server",
+ "starting_world",
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",

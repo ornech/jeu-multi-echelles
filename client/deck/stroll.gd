@@ -13,6 +13,8 @@ var home := Vector2.ZERO
 var spots: Array = []
 var floor_points: Array = []
 var settings: Dictionary
+var activity := ""
+var room := ""
 var away := false
 ## The pose and the way it faces when it stands where it was sent.
 var pose := ""
@@ -27,16 +29,19 @@ var _listen_facing := Vector2.ZERO
 
 
 ## `face` gives the way to the furniture nearest a point, or zero.
-func _init(handle: int, at: Vector2, others: Array, near: Array, stroll: Dictionary, face: Callable) -> void:
+func _init(handle: int, at: Vector2, others: Array, near: Array, stroll: Dictionary, face: Callable,
+		current_activity := "", current_room := "") -> void:
 	_rng.seed = handle
 	home = at
 	spots = others
 	floor_points = near
 	settings = stroll
+	activity = current_activity
+	room = current_room
 	_face = face
 	_left = _draw(settings.every)
 	if not spots.is_empty():
-		pose = BUSY
+		pose = _activity_pose()
 		facing = face.call(at)
 
 
@@ -53,7 +58,7 @@ func advance(delta: float, walker, neighbours: Dictionary) -> void:
 		return
 	partner = ""
 	if away:
-		_send(walker, home, BUSY, _face.call(home))
+		_send(walker, home, _activity_pose(), _face.call(home))
 		_left = _draw(settings.every)
 		away = false
 		return
@@ -91,6 +96,11 @@ func time_left() -> float:
 
 func _take_break(walker, neighbours: Dictionary) -> bool:
 	var kinds: Array = settings.breaks.keys()
+	if room not in settings.get("rest_rooms", []):
+		kinds = kinds.filter(func(kind: String) -> bool:
+			return kind not in settings.get("rest_breaks", []))
+	if kinds.is_empty():
+		return false
 	kinds.sort()
 	var kind: String = kinds[_rng.randi() % kinds.size()]
 	if kind == TALK:
@@ -120,6 +130,14 @@ func _send(walker, at: Vector2, shown: String, way: Vector2) -> void:
 	walker.go_to(at)
 	pose = shown
 	facing = way
+
+
+func _activity_pose() -> String:
+	if activity in settings.get("rest_activities", []) \
+			and room not in settings.get("rest_rooms", []):
+		return BUSY
+	var choices: Array = settings.get("activity_poses", {}).get(activity, [BUSY])
+	return str(choices[_rng.randi() % choices.size()]) if not choices.is_empty() else BUSY
 
 
 func _clear_of(at: Vector2, neighbours: Dictionary) -> bool:

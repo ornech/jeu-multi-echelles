@@ -50,11 +50,14 @@ fn cn_t04_the_reference_world_loads_the_colony_the_shuttle_and_its_service() {
             _ => None,
         })
         .collect();
-    assert_eq!(goods, [1, 2, METAL]);
+    // The catalogue holds 22 goods since the quantified T0 cartography; the colony's three
+    // goods come first.
+    assert_eq!(goods.len(), 22);
+    assert_eq!(goods[..3], [1, 2, METAL]);
     let market = replay(Market::default(), kernel.fact_log()).expect("replay");
     for station in [B1, COLONY] {
         let station = i64::try_from(station).unwrap();
-        for good in goods.iter().copied() {
+        for good in goods[..3].iter().copied() {
             assert!(market.line(station, good).is_some(), "{station} {good}");
         }
     }

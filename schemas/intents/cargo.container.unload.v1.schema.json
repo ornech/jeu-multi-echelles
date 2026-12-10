@@ -8,6 +8,10 @@
   "properties": {
     "container": {"type": "integer", "minimum": 1},
     "quantity": {"type": "integer", "minimum": 1},
-    "executor": {"type": "integer", "minimum": 1}
+    "executor": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Crew number of the executing member: the rank from 1 in the crew of the vessel sorted by entity identifier (specs/noyau/ordres-a-l-equipage.md, section 3.2), as the message `aboard` gives it (specs/noyau/marche-de-l-equipage.md, 3.1). Absent for a direct action of the session's character."
+    }
   }
 }

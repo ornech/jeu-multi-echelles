@@ -411,6 +411,28 @@ create table monde."corps" (
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
+create table monde."cran_de_groupe_propulsion" (
+  "rang" bigint not null check ("rang" >= 0),
+  "groupe_de_propulsion" text not null check (length("groupe_de_propulsion") > 0),
+  "cle_de_cran" text not null check (length("cle_de_cran") > 0),
+  "ordre" bigint not null check ("ordre" >= 0),
+  "consigne_normalisee" bigint not null check ("consigne_normalisee" >= 0),
+  primary key ("groupe_de_propulsion", "cle_de_cran"),
+  unique ("rang"),
+  check ("consigne_normalisee" <= 10000)
+);
+
+create table monde."cran_de_propulsion" (
+  "rang" bigint not null check ("rang" >= 0),
+  "moteur_de_propulsion" text not null check (length("moteur_de_propulsion") > 0),
+  "cle_de_cran" text not null check (length("cle_de_cran") > 0),
+  "ordre" bigint not null check ("ordre" >= 0),
+  "consigne_normalisee" bigint not null check ("consigne_normalisee" >= 0),
+  primary key ("moteur_de_propulsion", "cle_de_cran"),
+  unique ("rang"),
+  check ("consigne_normalisee" <= 10000)
+);
+
 create table monde."declarer_classe" (
   "rang" bigint not null check ("rang" >= 0),
   "classe_de_vaisseau" text not null check (length("classe_de_vaisseau") > 0),
@@ -541,6 +563,31 @@ create table monde."genre_reserve" (
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
+create table monde."groupe_de_propulsion" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."groupe_propulsion_installe" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "utiliser_groupe_de_propulsion" text not null check (length("utiliser_groupe_de_propulsion") > 0),
+  "utiliser_systeme_propulsion" bigint not null check ("utiliser_systeme_propulsion" >= 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."installer_moteur_propulsion" (
+  "rang" bigint not null check ("rang" >= 0),
+  "composant" bigint not null check ("composant" >= 0),
+  "moteur_de_propulsion" text not null check (length("moteur_de_propulsion") > 0),
+  primary key ("composant", "moteur_de_propulsion"),
+  unique ("rang")
+);
+
 create table monde."interface" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -658,6 +705,22 @@ create table monde."limite_de_vol" (
   check ("acceleration_maximale" > 0)
 );
 
+create table monde."membre_groupe_propulsion" (
+  "rang" bigint not null check ("rang" >= 0),
+  "groupe_de_propulsion" text not null check (length("groupe_de_propulsion") > 0),
+  "moteur_de_propulsion" text not null check (length("moteur_de_propulsion") > 0),
+  primary key ("groupe_de_propulsion", "moteur_de_propulsion"),
+  unique ("rang")
+);
+
+create table monde."membre_groupe_propulsion_installe" (
+  "rang" bigint not null check ("rang" >= 0),
+  "groupe_installe" bigint not null check ("groupe_installe" >= 0),
+  "composant" bigint not null check ("composant" >= 0),
+  primary key ("groupe_installe", "composant"),
+  unique ("rang")
+);
+
 create table monde."memoire" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -726,6 +789,14 @@ create table monde."module_installe" (
   "etat" text not null check (length("etat") > 0),
   "installer_module" text not null check (length("installer_module") > 0),
   "equiper_vaisseau" bigint not null check ("equiper_vaisseau" >= 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."moteur_de_propulsion" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "designation" text not null check (length("designation") > 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -1274,6 +1345,12 @@ alter table monde."consommation_par_habitant" add foreign key ("bien")
 alter table monde."corps" add foreign key ("orbiter")
   references monde."corps" ("id") deferrable initially deferred;
 
+alter table monde."cran_de_groupe_propulsion" add foreign key ("groupe_de_propulsion")
+  references monde."groupe_de_propulsion" ("id") deferrable initially deferred;
+
+alter table monde."cran_de_propulsion" add foreign key ("moteur_de_propulsion")
+  references monde."moteur_de_propulsion" ("id") deferrable initially deferred;
+
 alter table monde."declarer_classe" add foreign key ("classe_de_vaisseau")
   references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
 
@@ -1331,6 +1408,18 @@ alter table monde."etre_envers" add foreign key ("de")
 alter table monde."etre_envers" add foreign key ("envers")
   references monde."organisation" ("id") deferrable initially deferred;
 
+alter table monde."groupe_propulsion_installe" add foreign key ("utiliser_groupe_de_propulsion")
+  references monde."groupe_de_propulsion" ("id") deferrable initially deferred;
+
+alter table monde."groupe_propulsion_installe" add foreign key ("utiliser_systeme_propulsion")
+  references monde."systeme" ("id") deferrable initially deferred;
+
+alter table monde."installer_moteur_propulsion" add foreign key ("composant")
+  references monde."composant" ("id") deferrable initially deferred;
+
+alter table monde."installer_moteur_propulsion" add foreign key ("moteur_de_propulsion")
+  references monde."moteur_de_propulsion" ("id") deferrable initially deferred;
+
 alter table monde."interface" add foreign key ("equiper_lieu")
   references monde."lieu" ("id") deferrable initially deferred;
 
@@ -1360,6 +1449,18 @@ alter table monde."ligne_de_marche" add foreign key ("porter_sur_bien")
 
 alter table monde."ligne_de_marche" add foreign key ("tenir_marche")
   references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."membre_groupe_propulsion" add foreign key ("groupe_de_propulsion")
+  references monde."groupe_de_propulsion" ("id") deferrable initially deferred;
+
+alter table monde."membre_groupe_propulsion" add foreign key ("moteur_de_propulsion")
+  references monde."moteur_de_propulsion" ("id") deferrable initially deferred;
+
+alter table monde."membre_groupe_propulsion_installe" add foreign key ("groupe_installe")
+  references monde."groupe_propulsion_installe" ("id") deferrable initially deferred;
+
+alter table monde."membre_groupe_propulsion_installe" add foreign key ("composant")
+  references monde."composant" ("id") deferrable initially deferred;
 
 alter table monde."memoire" add foreign key ("se_trouver_memoire")
   references monde."lieu" ("id") deferrable initially deferred;

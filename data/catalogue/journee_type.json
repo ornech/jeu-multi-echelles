@@ -47,7 +47,7 @@
     "ordre": 5,
     "activite": "leisure",
     "part": "reste",
-    "genre": "mess",
+    "genre": "common",
     "statut": "CHOIX FICTIF",
     "source": "aucune",
     "provisoire": "fixed_day_plan",

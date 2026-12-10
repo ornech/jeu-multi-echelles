@@ -26,7 +26,8 @@
     "data",
     "radar",
     "comm",
-    "plan"
+    "plan",
+    "prog"
   ],
   "light_reference": "body.earth",
   "loading": [

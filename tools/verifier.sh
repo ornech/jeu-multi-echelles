@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
-# Single pre-commit command: Rust tests, Python tests, system map and client tests, documentation
-# check.
+# Pre-commit verification: `quick` and `intermediate` are development modes;
+# `full` is the complete pre-commit verification.
 # Never masks a failure. Prints the number of tests of each suite.
 # Runs every check even after a failure, then lists all the failures and exits 1 if there was
 # any (plan of 2026-12-03, docs/feuille-de-route.md, step 6): one failure never hides the others.
 # Run from anywhere: bash tools/verifier.sh
 set -uo pipefail
 cd "$(dirname "$0")/.."
+
+mode="${1:-full}"
+case "$mode" in
+  quick|intermediate|full) ;;
+  *)
+    echo "Usage: bash tools/verifier.sh [quick|intermediate|full]" >&2
+    exit 2
+    ;;
+esac
 
 # Load cargo if installed under $HOME (non-interactive shells do not).
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
@@ -22,7 +31,183 @@ export XDG_CONFIG_HOME
 failures=()
 fail() { echo "$1"; failures+=("$1"); }
 # A guard script: its own output is kept, its failure is recorded.
-guard() { bash "$@" || fail "ECHEC garde : $*"; }
+guard() {
+  local label="garde : $*"
+  local start end code
+  start=$(date +%s%3N)
+  bash "$@"
+  code=$?
+  end=$(date +%s%3N)
+  record_duration "$label" "$((end - start))"
+  [ "$code" -eq 0 ] || fail "ECHEC $label"
+  return 0
+}
+
+# Durations are printed immediately and summarized at the end. Milliseconds are
+# used because the short checks are useful when tuning the development modes.
+durations=()
+record_duration() {
+  local label="$1"
+  local elapsed="$2"
+  durations+=("$elapsed"$'\t'"$label")
+  printf 'Durée : %s : %ss\n' "$label" "$(LC_ALL=C awk "BEGIN { printf \"%.3f\", $elapsed / 1000 }")"
+}
+run_checked() {
+  local label="$1"
+  shift
+  local start end code
+  start=$(date +%s%3N)
+  "$@"
+  code=$?
+  end=$(date +%s%3N)
+  record_duration "$label" "$((end - start))"
+  [ "$code" -eq 0 ] || fail "ECHEC $label"
+  return 0
+}
+run_shell_checked() {
+  local label="$1"
+  local command="$2"
+  local start end code
+  start=$(date +%s%3N)
+  bash -c "$command"
+  code=$?
+  end=$(date +%s%3N)
+  record_duration "$label" "$((end - start))"
+  [ "$code" -eq 0 ] || fail "ECHEC $label"
+  return 0
+}
+timed_capture() {
+  local label="$1"
+  shift
+  local start end
+  start=$(date +%s%3N)
+  CAPTURED_OUTPUT=$("$@" 2>&1)
+  CAPTURED_STATUS=$?
+  end=$(date +%s%3N)
+  record_duration "$label" "$((end - start))"
+  return 0
+}
+print_duration_summary() {
+  local total=0 line elapsed label
+  for line in "${durations[@]}"; do
+    elapsed="${line%%$'\t'*}"
+    total=$((total + elapsed))
+  done
+  echo
+  echo "Durées des contrôles ($mode) :"
+  while IFS=$'\t' read -r elapsed label; do
+    [ -n "$label" ] && printf '  %8ss  %s\n' "$(LC_ALL=C awk "BEGIN { printf \"%.3f\", $elapsed / 1000 }")" "$label"
+  done < <(printf '%s\n' "${durations[@]}" | sort -t $'\t' -k1,1nr)
+  printf '  %8ss  total mesuré\n' "$(LC_ALL=C awk "BEGIN { printf \"%.3f\", $total / 1000 }")"
+}
+
+changed_file_list="$(git status --porcelain | sed -E 's/^.. //')"
+changed_files() {
+  printf '%s\n' "$changed_file_list"
+}
+has_changed() {
+  # Do not use grep -q here: with pipefail it can close the pipe early and
+  # turn git/sed's SIGPIPE into a false "no change".
+  changed_files | grep -E "$1" >/dev/null
+}
+changed_packages() {
+  local manifest root package
+  while IFS= read -r manifest; do
+    root="${manifest%/Cargo.toml}"
+    package="$(sed -n 's/^name = "\(.*\)"/\1/p' "$manifest" | head -n1)"
+    [ -n "$package" ] && has_changed "^${root}/" && echo "$package"
+  done < <(find crates -maxdepth 2 -name Cargo.toml | sort)
+}
+changed_test_targets() {
+  local file package target
+  while IFS= read -r file; do
+    case "$file" in
+      crates/*/tests/*.rs)
+        package="${file#crates/}"
+        package="${package%%/*}"
+        target="${file##*/}"
+        target="${target%.rs}"
+        case "$target" in
+          acceptance|duration) continue ;;
+        esac
+        echo "$package"$'\t'"$target"
+        ;;
+    esac
+  done < <(changed_files)
+}
+
+run_quick() {
+  run_checked "formatage Rust" cargo fmt --all --check
+  run_checked "compilation Rust" cargo check --workspace
+  local packages package
+  local -a package_args=()
+  packages="$(changed_packages || true)"
+  if [ -n "$packages" ]; then
+    while IFS= read -r package; do
+      [ -n "$package" ] || continue
+      package_args+=(-p "$package")
+    done <<<"$packages"
+    run_checked "tests unitaires ciblés Rust : $packages" cargo test "${package_args[@]}" --lib --no-fail-fast
+  else
+    echo "Tests ciblés Rust : aucun crate modifié"
+  fi
+  if has_changed '^(observatory/|tests/observatory_test.py$)'; then
+    run_checked "tests ciblés observatoire Python" env PYTHONPATH=. python3 tests/observatory_test.py
+  fi
+  print_duration_summary
+  [ "${#failures[@]}" -eq 0 ]
+}
+
+run_intermediate() {
+  run_checked "formatage Rust" cargo fmt --all --check
+  local packages package
+  local -a package_args=()
+  packages="$(changed_packages || true)"
+  if [ -n "$packages" ]; then
+    while IFS= read -r package; do
+      [ -n "$package" ] || continue
+      package_args+=(-p "$package")
+    done <<<"$packages"
+    run_checked "lint ciblé Rust : $packages" cargo clippy "${package_args[@]}" --all-targets -- -D warnings
+    run_checked "tests unitaires ciblés Rust : $packages" cargo test "${package_args[@]}" --lib --no-fail-fast
+    local target_package target_name
+    while IFS=$'\t' read -r target_package target_name; do
+      [ -n "$target_package" ] || continue
+      run_checked "test d'intégration ciblé : $target_package/$target_name" \
+        cargo test -p "$target_package" --test "$target_name" --no-fail-fast
+    done < <(changed_test_targets)
+  else
+    echo "Contrôles Rust ciblés : aucun crate modifié"
+  fi
+  if has_changed '^(tests/tools/|tools/.*\.py$)'; then
+    run_checked "tests outils Python" python3 -m unittest discover -s tests/tools
+  fi
+  if has_changed '^(observatory/|tests/observatory_test.py$)'; then
+    run_checked "tests observatoire Python" env PYTHONPATH=. python3 tests/observatory_test.py
+  fi
+  if has_changed '^(docs/|specs/|regles/|schemas/)'; then
+    run_checked "contrôle documentaire" python3 tools/check_docs.py
+  fi
+  if has_changed '^(specs/noyau/mcd/|specs/noyau/mld/)'; then
+    run_checked "contrôle MLD" python3 tools/build_mld.py --check
+  fi
+  if has_changed '^(schemas/tables/|specs/noyau/mld/)'; then
+    run_checked "contrôle schémas de tables" python3 tools/build_table_schemas.py --check
+  fi
+  if has_changed '^(schemas/sql/|schemas/tables/|specs/noyau/mld/)'; then
+    run_checked "contrôle SQL du monde" python3 tools/build_world_sql.py --check
+  fi
+  print_duration_summary
+  [ "${#failures[@]}" -eq 0 ]
+}
+
+if [ "$mode" = "quick" ]; then
+  run_quick
+  exit $?
+elif [ "$mode" = "intermediate" ]; then
+  run_intermediate
+  exit $?
+fi
 
 # 0. Guard of the provisional toy world: marks present, no reference from outside.
 guard tools/garde_monde_jouet.sh
@@ -43,7 +228,7 @@ guard tools/garde_outillage.sh
 guard tools/garde_lints.sh
 
 # 0g. No file of the index cites a file that exists but is not tracked (plan of 2026-12-03, step 6).
-python3 tools/garde_fichiers_suivis.py || fail "ECHEC garde : fichiers cités non suivis (git add)"
+run_checked "garde : fichiers suivis" python3 tools/garde_fichiers_suivis.py
 
 # 0b. The kernel does not depend on the G1 bench (BG-T02, SD-I10).
 if cargo tree -p kernel 2>&1 | grep -q g1_bench; then
@@ -91,12 +276,16 @@ done
 if [ -z "$packages" ]; then
   echo "Rust : 0 crate, 0 test"
 else
-  if out=$(cargo fmt --all --check 2>&1); then
+  timed_capture "Rust : formatage" cargo fmt --all --check
+  out="$CAPTURED_OUTPUT"
+  if [ "$CAPTURED_STATUS" -eq 0 ]; then
     echo "Rust : cargo fmt --all --check OK"
   else
     echo "$out"; fail "ECHEC Rust (cargo fmt --check)"
   fi
-  if out=$(cargo clippy --workspace --all-targets -- -D warnings 2>&1); then
+  timed_capture "Rust : clippy" cargo clippy --workspace --all-targets -- -D warnings
+  out="$CAPTURED_OUTPUT"
+  if [ "$CAPTURED_STATUS" -eq 0 ]; then
     echo "Rust : cargo clippy --workspace --all-targets -D warnings OK"
   else
     echo "$out"; fail "ECHEC Rust (cargo clippy -D warnings)"
@@ -105,18 +294,24 @@ else
   # and the duration guarantees (run in release below).
   targets=$(for f in crates/*/tests/*.rs; do basename "$f" .rs; done | grep -vxE 'acceptance|duration' | sort -u | sed 's/^/--test /' | tr '\n' ' ')
   # shellcheck disable=SC2086
-  if ! tests_out=$(cargo test --workspace --no-fail-fast --lib $targets 2>&1); then
+  timed_capture "Rust : tests debug" cargo test --workspace --no-fail-fast --lib $targets
+  tests_out="$CAPTURED_OUTPUT"
+  if [ "$CAPTURED_STATUS" -ne 0 ]; then
     echo "$tests_out"; fail "ECHEC Rust (tests unitaires ou d'intégration)"
   fi
-  start=$SECONDS
-  if ! long_out=$(cargo test --release --workspace --no-fail-fast --test duration -- --include-ignored 2>&1); then
+  timed_capture "Rust : garanties de durée release" cargo test --release --workspace --no-fail-fast --test duration -- --include-ignored
+  long_out="$CAPTURED_OUTPUT"
+  if [ "$CAPTURED_STATUS" -ne 0 ]; then
     echo "$long_out"; fail "ECHEC Rust (garanties de durée, release)"
   fi
-  echo "Rust : tests de durée en release, 10 ans inclus, $(( SECONDS - start )) s (GD-T01 à GD-T07)"
-  if ! gate_out=$(cargo test --workspace --no-fail-fast --test acceptance 2>&1); then
+  echo "Rust : tests de durée en release, 10 ans inclus (GD-T01 à GD-T07)"
+  timed_capture "Rust : acceptation hors @wip" cargo test --workspace --no-fail-fast --test acceptance
+  gate_out="$CAPTURED_OUTPUT"
+  if [ "$CAPTURED_STATUS" -ne 0 ]; then
     echo "$gate_out"; fail "ECHEC Rust (acceptation hors @wip)"
   fi
-  wip_out=$(cargo test --workspace --no-fail-fast --test acceptance -- --tags '@wip' 2>&1)
+  timed_capture "Rust : acceptation @wip" cargo test --workspace --no-fail-fast --test acceptance -- --tags '@wip'
+  wip_out="$CAPTURED_OUTPUT"
   # The M12 scenarios need PostgreSQL: their exclusion is displayed, never silent (reply Q-P3 of 2026-11-24).
   echo "$wip_out" | bash tools/ligne_m12.sh || fail "ECHEC ligne M12 : crates/g1_storage"
   counts=$(printf '%s\n%s\n' "$tests_out" "$long_out" | count_by_crate)
@@ -132,8 +327,9 @@ else
 fi
 
 # 2. Python: 0 test is accepted; any failure or error is not.
-out=$(python3 -m unittest discover -s tests/tools 2>&1)
-code=$?
+timed_capture "Python : tests outils" python3 -m unittest discover -s tests/tools
+out="$CAPTURED_OUTPUT"
+code="$CAPTURED_STATUS"
 n=$(echo "$out" | sed -n 's/^Ran \([0-9]*\) test.*/\1/p')
 echo "Python : ${n:-0} test(s)"
 if [ "$code" -ne 0 ] && [ "${n:-}" != "0" ]; then echo "$out"; fail "ECHEC Python"; fi
@@ -145,7 +341,13 @@ godot_suite() { # $1 = project path, $2 = success marker, $3 = label
   local component
   component="test-client"
   [ "$1" = "tools/system_map" ] && component="test-map"
-  if out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 python3 tools/local_logs.py "$component" 2>&1) \
+  local start end code
+  start=$(date +%s%3N)
+  out=$(XDG_DATA_HOME="$XDG_CONFIG_HOME" timeout 120 python3 tools/local_logs.py "$component" 2>&1)
+  code=$?
+  end=$(date +%s%3N)
+  record_duration "$3 : Godot" "$((end - start))"
+  if [ "$code" -eq 0 ] \
     && grep -q "^$2\$" <<<"$out" && ! grep -qE 'SCRIPT ERROR|Parse Error' <<<"$out"; then
     echo "$3 : Godot $godot_version, tests réussis"
     if grep -qE 'were leaked|resources still in use' <<<"$out"; then
@@ -171,15 +373,21 @@ else
 fi
 
 # 3. Documentation.
-docs_output="$(python3 tools/check_docs.py)"
+timed_capture "Documentation : check_docs" python3 tools/check_docs.py
+docs_output="$CAPTURED_OUTPUT"
+docs_status="$CAPTURED_STATUS"
 printf '%s\n' "$docs_output"
-if ! printf '%s\n' "$docs_output" | grep -q "0 erreur(s), 0 avertissement(s)\."; then
+if [ "$docs_status" -ne 0 ] || ! printf '%s\n' "$docs_output" | grep -q "0 erreur(s), 0 avertissement(s)\."; then
   fail "ÉCHEC : check_docs.py doit rendre 0 erreur(s), 0 avertissement(s)."
 fi
 # 3a. Requirements (XX-Tnn of specs/noyau) that no test or scenario cites: information only, never blocks.
-python3 tools/exigences_sans_test.py || echo "AVERTISSEMENT : exigences_sans_test.py a échoué (information seulement)."
+timed_capture "Documentation : exigences sans test" python3 tools/exigences_sans_test.py
+printf '%s\n' "$CAPTURED_OUTPUT"
+[ "$CAPTURED_STATUS" -eq 0 ] || echo "AVERTISSEMENT : exigences_sans_test.py a échoué (information seulement)."
 # 3b. Protocol examples must validate against the JSON schemas (schemas/protocol, schemas/views).
-python3 tools/check_protocol_examples.py || fail "ECHEC : exemples de protocole non conformes aux schémas."
+timed_capture "Documentation : exemples de protocole" python3 tools/check_protocol_examples.py
+printf '%s\n' "$CAPTURED_OUTPUT"
+[ "$CAPTURED_STATUS" -eq 0 ] || fail "ECHEC : exemples de protocole non conformes aux schémas."
 # 4. MCD views: every specs/noyau/mcd/*.mcd must compile with Mocodo (fails if Mocodo is
 #    missing or reports an error). Output goes to a temporary directory.
 if ! command -v mocodo >/dev/null 2>&1; then
@@ -191,7 +399,9 @@ else
   trap 'rm -rf "$mcd_tmp"' EXIT
   mcd_count=0
   for f in $mcd_files; do
-    if ! mocodo_out=$(mocodo --input "$f" --output_dir "$mcd_tmp" 2>&1) \
+    timed_capture "Mocodo : $(basename "$f")" mocodo --input "$f" --output_dir "$mcd_tmp"
+    mocodo_out="$CAPTURED_OUTPUT"
+    if [ "$CAPTURED_STATUS" -ne 0 ] \
       || printf '%s\n' "$mocodo_out" | grep -qiE 'error|erreur'; then
       echo "$mocodo_out"; fail "ECHEC Mocodo : $f"
     else
@@ -202,19 +412,21 @@ else
 fi
 
 # 5. Generated MLD: specs/noyau/mld/ must match what tools/build_mld.py produces from the views.
-python3 tools/build_mld.py --check || fail "ECHEC MLD : régénérer avec python3 tools/build_mld.py"
+run_checked "MLD : cohérence" python3 tools/build_mld.py --check
 
 # 6. Table schemas: schemas/tables/ must match what tools/build_table_schemas.py produces from the MLD.
-python3 tools/build_table_schemas.py --check || fail "ECHEC schémas de table : régénérer avec python3 tools/build_table_schemas.py"
+run_checked "Schémas de table : cohérence" python3 tools/build_table_schemas.py --check
 
 # 7. World SQL definition: schemas/sql/monde.sql must match the table schemas (WD-T07). No server is needed.
-python3 tools/build_world_sql.py --check || fail "ECHEC définition SQL : régénérer avec python3 tools/build_world_sql.py"
+run_checked "SQL du monde : cohérence" python3 tools/build_world_sql.py --check
 
 # Summary: every failure, in the order met.
 if [ "${#failures[@]}" -gt 0 ]; then
   echo
   echo "Vérification : ${#failures[@]} échec(s)"
   for f in "${failures[@]}"; do echo "  - $f"; done
+  print_duration_summary
   exit 1
 fi
+print_duration_summary
 echo "Vérification complète : OK"

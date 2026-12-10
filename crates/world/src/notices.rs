@@ -91,6 +91,18 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "contrat_de_livraison",
+        &[
+            "station_offre",
+            "station_destination",
+            "bien",
+            "quantite",
+            "paiement",
+            "statut",
+            "source",
+        ],
+    ),
+    (
         "cohorte",
         &[
             "effectif",

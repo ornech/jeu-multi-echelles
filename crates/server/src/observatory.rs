@@ -1,7 +1,7 @@
 //! Loopback HTTP adapter for the privileged development observatory.
 //!
-//! This is deliberately read-only. The web application is not allowed to
-//! advance the world or write facts through this endpoint.
+//! Reads are projections from the world. Administrative time controls are
+//! deliberately narrow and still pass through the Rust server.
 
 use std::sync::Arc;
 
@@ -65,6 +65,7 @@ async fn answer(mut stream: TcpStream, server: Arc<Server>) -> Result<(), String
                 },
                 |station| json_response(200, station),
             ),
+        ("GET", "/control/time") => time_status(&server),
         ("POST", "/control/time") => control_time(&server, body),
         _ => json_response(
             404,
@@ -111,9 +112,26 @@ fn section(snapshot: serde_json::Value, path: &str) -> serde_json::Value {
     };
     let mut result = serde_json::json!({
         "tick": snapshot["tick"],
+        "time": snapshot["time"],
         "projection": key,
     });
     result[key] = value;
+    if key == "contracts" {
+        result["history"] = snapshot["history"]["contracts"].clone();
+        result["contract_diagnostics"] = snapshot["history"]["contract_diagnostics"].clone();
+        result["publication_refusals"] = snapshot["history"]["publication_refusals"].clone();
+        result["events"] = serde_json::json!(
+            snapshot["economic_events"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|event| event["type"].as_str().is_some_and(|kind| {
+                    kind.starts_with("delivery.") || kind.starts_with("cargo.")
+                }))
+                .cloned()
+                .collect::<Vec<_>>()
+        );
+    }
     result
 }
 
@@ -137,9 +155,14 @@ fn control_time(server: &Server, body: &str) -> String {
             server.observatory_set_paused(false);
             Ok(server.current_tick())
         }
-        "advance" => server
-            .observatory_advance(payload["ticks"].as_u64().unwrap_or(0))
-            .map(Some),
+        "advance" => {
+            let result = if let Some(target) = payload["target_tick"].as_u64() {
+                server.observatory_advance_to(target)
+            } else {
+                server.observatory_advance(payload["ticks"].as_u64().unwrap_or(0))
+            };
+            result.map(Some)
+        }
         _ => Err("observatory.unknown_time_action".to_owned()),
     };
     match result {
@@ -149,9 +172,34 @@ fn control_time(server: &Server, body: &str) -> String {
                 "status": "ok",
                 "tick": tick,
                 "paused": server.observatory_paused(),
+                "time": server
+                    .current_tick()
+                    .and_then(|tick| server.world_time().map(|time| {
+                        serde_json::json!({
+                            "tick": tick,
+                            "world_ms_per_tick": time.region_tick_ms,
+                            "time_scale": time.k,
+                        })
+                    })),
             }),
         ),
         Err(code) => json_response(409, serde_json::json!({"status": "error", "code": code})),
+    }
+}
+
+fn time_status(server: &Server) -> String {
+    match (server.current_tick(), server.world_time()) {
+        (Some(tick), Some(time)) => json_response(
+            200,
+            serde_json::json!({
+                "status": "ok",
+                "tick": tick,
+                "paused": server.observatory_paused(),
+                "world_ms_per_tick": time.region_tick_ms,
+                "time_scale": time.k,
+            }),
+        ),
+        _ => unavailable(),
     }
 }
 

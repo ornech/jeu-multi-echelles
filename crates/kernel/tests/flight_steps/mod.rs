@@ -129,6 +129,7 @@ fn loaded_containers(
 
 pub(crate) fn advance(world: &mut KernelWorld, tick: u64) {
     world.kernel.advance_to(tick).expect("the time advances");
+    world.propulsion.advance();
     world.tick = tick;
     for fact in world.kernel.fact_log().iter() {
         crate::assert_conforms_to_schema(fact);

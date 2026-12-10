@@ -255,7 +255,6 @@ fn rs_t02_a_full_cycle_gives_the_expected_facts_at_the_expected_ticks() {
         let Some((name, _)) = declared(fact) else {
             continue;
         };
-        let cause = fact.causation().map(named);
         let expected = match name {
             "cargo.container.purchased" | "vessel.refuel.completed" => {
                 Some("supply.container.assessed")
@@ -264,6 +263,7 @@ fn rs_t02_a_full_cycle_gives_the_expected_facts_at_the_expected_ticks() {
             "cargo.container.unloaded" => Some("vessel.docking.completed"),
             _ => continue,
         };
+        let cause = fact.causation().map(named);
         assert_eq!(cause.as_deref(), expected, "{name}");
     }
 }

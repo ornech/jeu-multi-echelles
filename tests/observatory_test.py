@@ -38,11 +38,47 @@ class ObservatoryTest(unittest.TestCase):
         self.assertEqual(self.client.get("/").status_code, 200)
         self.assertEqual(self.client.get("/stations").status_code, 200)
         self.assertEqual(self.client.get("/stations/1").status_code, 200)
+        self.assertEqual(self.client.get("/contracts").status_code, 200)
 
     def test_data_is_forwarded_without_local_simulation(self):
         response = self.client.get("/api/stations/1")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["market"][0]["stock"], 3)
+
+    def test_catalogue_goods_is_exposed_for_display(self):
+        response = self.client.get("/api/catalogue/goods")
+        self.assertEqual(response.status_code, 200)
+        goods = response.get_json()["goods"]
+        self.assertEqual(goods[0]["code"], 1)
+        self.assertEqual(goods[0]["id"], "textile")
+
+    def test_administrative_time_advance_is_forwarded(self):
+        response = self.client.post("/api/control/time", json={"action": "advance", "ticks": 1440})
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.get_json()["payload"]["ticks"], 1440)
+
+    def test_administrative_time_advance_rejects_invalid_ticks(self):
+        response = self.client.post("/api/control/time", json={"action": "advance", "ticks": 0})
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(
+            "/api/control/time", json={"action": "advance", "ticks": 60, "target_tick": "43200"}
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_administrative_time_controls_support_pause_resume_and_target(self):
+        for action in ("pause", "resume"):
+            response = self.client.post("/api/control/time", json={"action": action})
+            self.assertEqual(response.status_code, 202)
+            self.assertEqual(response.get_json()["payload"]["action"], action)
+        response = self.client.post(
+            "/api/control/time", json={"action": "advance", "target_tick": 43200}
+        )
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.get_json()["payload"]["target_tick"], 43200)
+
+    def test_time_status_is_forwarded(self):
+        response = self.client.get("/api/control/time")
+        self.assertEqual(response.status_code, 200)
 
     def test_missing_sections_are_explicit(self):
         response = self.client.get("/api/sections/diplomacy")

@@ -10,6 +10,7 @@ use alloc::collections::BTreeSet;
 use crate::cargo::{Cargo, CargoError};
 use crate::creation::{self, CreationError, DockError, EntityKind};
 use crate::credit::{Credit, CreditError};
+use crate::delivery::DeliveryContracts;
 use crate::fact::{EntityId, FactPayload};
 use crate::flight::{Flight, FlightError};
 use crate::kernel_snapshot::RetentionError;
@@ -73,6 +74,7 @@ pub fn is_zero_state_declaration(payload: &FactPayload) -> bool {
 
 fn is_declared_object(fact: &DeclaredFact) -> bool {
     Market::is_declaration(&fact.fact)
+        || DeliveryContracts::is_declaration(&fact.fact)
         || Credit::is_opening(&fact.fact)
         || Cargo::is_declaration(&fact.fact)
         || Supply::is_declaration(&fact.fact)

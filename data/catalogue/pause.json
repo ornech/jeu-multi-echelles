@@ -2,7 +2,7 @@
   {
     "id": "boire",
     "activite": "drink",
-    "genre": "mess",
+    "genre": "common",
     "duree": 10,
     "statut": "CHOIX FICTIF",
     "source": "aucune",

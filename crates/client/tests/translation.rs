@@ -52,6 +52,14 @@ fn every_intent_rejection_is_translated() {
 }
 
 #[test]
+fn every_delivery_error_is_translated() {
+    assert_eq!(
+        untranslated(kernel::DeliveryError::ALL.iter().map(|error| error.code())),
+        Vec::<&str>::new()
+    );
+}
+
+#[test]
 fn the_view_templates_are_translated() {
     assert_eq!(
         untranslated([
@@ -61,6 +69,8 @@ fn the_view_templates_are_translated() {
             "view.logbook.entry",
             "view.logbook.author.character",
             "view.logbook.author.robot",
+            "view.delivery_contracts.empty",
+            "view.delivery_contract",
             "intent.accepted",
             "intent.rejected",
             "refusal",

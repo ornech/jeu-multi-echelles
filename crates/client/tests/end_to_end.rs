@@ -817,6 +817,18 @@ impl WorldPort for StartingAccount {
     fn docks(&self) -> Vec<protocol::message::SkyDock> {
         WorldPort::docks(&self.kernel)
     }
+    fn place_name(&self, place: EntityId) -> Option<String> {
+        WorldPort::place_name(&self.kernel, place)
+    }
+    fn good_designation(&self, good: i64) -> Option<String> {
+        WorldPort::good_designation(&self.kernel, good)
+    }
+    fn good_unit(&self, good: i64) -> Option<String> {
+        WorldPort::good_unit(&self.kernel, good)
+    }
+    fn credit_unit(&self) -> Option<(String, i64)> {
+        WorldPort::credit_unit(&self.kernel)
+    }
 }
 
 /// Runs `client move --room <room>` against `run` and gives its single line.
@@ -887,6 +899,186 @@ async fn bv_t03_the_move_agent_writes_the_result_of_the_intent() {
     assert_eq!(moved["outcome"], "accepted", "{moved}");
 }
 
+/// Runs `client delivery-accept` against `run` and gives its single line.
+async fn run_delivery_accept(
+    run: &Running,
+    contract: u64,
+    vessel: u64,
+    container: u64,
+) -> serde_json::Value {
+    let dir = agent_dir("delivery-accept");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let contract = contract.to_string();
+    let vessel = vessel.to_string();
+    let container = container.to_string();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args([
+                "delivery-accept",
+                "--contract",
+                &contract,
+                "--vessel",
+                &vessel,
+                "--container",
+                &container,
+                "--server",
+                &addr,
+                "--trust",
+            ])
+            .arg(&trust)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    serde_json::from_str(text.trim()).expect("one JSON line")
+}
+
+/// DL-T04 (`specs/noyau/contrats-de-livraison-et-stations-provisoires.md`, section 9): on the
+/// starting world, `client delivery-accept` writes the result of the intent as one JSON line,
+/// which is how the Godot client reads an action (`specs/noyau/client-connexion.md`, section 3.1).
+#[tokio::test]
+async fn dl_t04_the_delivery_accept_agent_writes_the_result_of_the_intent() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let starting = server::starting::load(&root).unwrap();
+    let account = starting.accounts[0].clone();
+    let character = starting.kernel.controlled_character(&account).unwrap();
+    let station = starting
+        .kernel
+        .delivery_station_for_character(character)
+        .expect("delivery station");
+    let contract = starting
+        .kernel
+        .local_delivery_contracts(station)
+        .first()
+        .expect("an offered contract")
+        .contract
+        .0;
+    let view = starting.kernel.vessel_view(character).expect("vessel view");
+    let vessel = view.vessel.0;
+    let container = view
+        .containers
+        .iter()
+        .find(|container| container.quantity == 0)
+        .expect("an empty container")
+        .id
+        .0;
+    let time = starting.time;
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
+        time.region_tick_ms,
+    )));
+    let run = start_with_clock(
+        Box::new(StartingAccount {
+            kernel: starting.kernel,
+            account,
+        }),
+        time,
+        clock,
+    )
+    .await;
+    run.server.advance_step().expect("advance initial tick");
+    let answer = run_delivery_accept(&run, contract, vessel, container).await;
+    assert_eq!(answer["type"], "intent.result", "{answer}");
+    assert_eq!(answer["outcome"], "accepted", "{answer}");
+}
+
+/// Runs `client cargo-load` against `run` and gives its single line.
+async fn run_cargo_load(
+    run: &Running,
+    container: u64,
+    good: i64,
+    quantity: u64,
+    executor: u64,
+) -> serde_json::Value {
+    let dir = agent_dir("cargo-load");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args([
+                "cargo-load",
+                "--container",
+                &container.to_string(),
+                "--good",
+                &good.to_string(),
+                "--quantity",
+                &quantity.to_string(),
+                "--executor",
+                &executor.to_string(),
+                "--server",
+                &addr,
+                "--trust",
+            ])
+            .arg(&trust)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    serde_json::from_str(text.trim()).expect("one JSON line")
+}
+
+/// The executor of a cargo order is a crew number (`specs/noyau/interaction-cargo-a-bord.md`,
+/// section 4.1): the client only holds the handles of the `aboard` message, never the entity
+/// identifiers of the crew, so the server resolves the number it sends to the member it names.
+#[tokio::test]
+async fn a_delegated_cargo_load_names_a_crew_number() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let starting = server::starting::load(&root).unwrap();
+    let account = starting.accounts[0].clone();
+    let character = starting.kernel.controlled_character(&account).unwrap();
+    let view = starting.kernel.vessel_view(character).expect("vessel view");
+    let container = view
+        .containers
+        .iter()
+        .find(|container| container.quantity == 0)
+        .expect("an empty container")
+        .id
+        .0;
+    let mut members: Vec<EntityId> = view.crew.iter().map(|member| member.id).collect();
+    members.sort();
+    let handle = members
+        .iter()
+        .position(|member| *member != character)
+        .expect("another crew member") as u64
+        + 1;
+    let time = starting.time;
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
+        time.region_tick_ms,
+    )));
+    let run = start_with_clock(
+        Box::new(StartingAccount {
+            kernel: starting.kernel,
+            account,
+        }),
+        time,
+        clock,
+    )
+    .await;
+    run.server.advance_step().expect("advance initial tick");
+    let answer = run_cargo_load(&run, container, 2, 10, handle).await;
+    assert_eq!(answer["type"], "intent.result", "{answer}");
+    assert_eq!(answer["outcome"], "accepted", "{answer}");
+    // A number that names no member of the vessel is not a crew number: the server refuses the
+    // order as malformed rather than guessing an executor.
+    let unknown = run_cargo_load(&run, container, 2, 10, 999).await;
+    assert_eq!(unknown["type"], "refusal", "{unknown}");
+    assert_eq!(unknown["reason"], "protocol.malformed", "{unknown}");
+}
+
 /// SI-T01, SI-T02, SI-T03: the economic situation crosses the real server
 /// boundary as the existing delivery-contract view, and remains local to the
 /// controlled character.
@@ -911,6 +1103,11 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .kernel
         .controlled_character(&account)
         .expect("controlled character");
+    let initial_character_balance = starting.kernel.credit_balance(character).unwrap_or(0);
+    assert!(
+        starting.kernel.credit_balance(character).is_some(),
+        "no account for {character:?}"
+    );
     let station = starting
         .kernel
         .delivery_station_for_character(character)
@@ -931,10 +1128,14 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
             .expect("maximum acceleration"),
         PilotView::Unavailable => panic!("pilot view"),
     };
+    // The server's first tick is the one its clock reads when it starts; the probe repeats the
+    // flight from that same tick so that the arrival tick it finds is the server's.
+    let time = starting.time;
+    let departure_tick = time.tick_at(time.region_tick_ms);
     let mut loaded_probe = starting.kernel.clone();
     loaded_probe
         .submit_intent(
-            1,
+            departure_tick,
             &Intent {
                 intent_id: "delivery-test-load".into(),
                 character: EntityId(character.0),
@@ -956,9 +1157,10 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         PilotView::Unavailable => panic!("loaded pilot view"),
     };
     let mut scenario = starting.kernel.clone();
+    scenario.advance_to(departure_tick).expect("probe advance");
     scenario
         .submit_intent(
-            1,
+            departure_tick,
             &Intent {
                 intent_id: "delivery-test-accept".into(),
                 character,
@@ -973,7 +1175,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .expect("probe acceptance");
     scenario
         .submit_intent(
-            1,
+            departure_tick,
             &Intent {
                 intent_id: "delivery-test-load-real".into(),
                 character,
@@ -989,7 +1191,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .expect("probe cargo load");
     scenario
         .submit_intent(
-            1,
+            departure_tick,
             &Intent {
                 intent_id: "delivery-test-depart".into(),
                 character,
@@ -1001,7 +1203,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
             },
         )
         .expect("probe departure");
-    let mut arrival_tick: u64 = 1;
+    let mut arrival_tick: u64 = departure_tick;
     loop {
         arrival_tick = arrival_tick.saturating_mul(2);
         scenario.advance_to(arrival_tick).expect("probe advance");
@@ -1064,8 +1266,18 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
             .status,
         kernel::ContractStatus::Completed
     );
-    assert_eq!(scenario.delivery_personal_balance(character), Some(150_000));
-    let time = starting.time;
+    // The payment is a transfer: the station pays what its account holds, owes the rest, and
+    // the character holds what was paid.
+    let paid = scenario
+        .credit_balance(character)
+        .expect("character account");
+    let owed: i64 = scenario
+        .debts(EntityId(2))
+        .iter()
+        .filter(|debt| debt.creditor == character)
+        .map(|debt| debt.amount)
+        .sum();
+    assert_eq!(paid + owed, 150_000 + initial_character_balance);
     let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
         time.region_tick_ms,
     )));
@@ -1090,8 +1302,19 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
     assert_eq!(json["type"], "view", "{json}");
     assert_eq!(json["view"], "delivery_contracts", "{json}");
     assert_eq!(json["station"], station, "{json}");
+    assert_eq!(json["payment_decimals"], 3, "{json}");
     assert_eq!(json["contracts"].as_array().unwrap().len(), 1, "{json}");
     assert_eq!(json["contracts"][0]["contract"], 900000000000u64, "{json}");
+    assert_eq!(
+        json["contracts"][0]["destination_name"],
+        destination_name.as_str(),
+        "{json}"
+    );
+    assert_eq!(
+        json["contracts"][0]["good_designation"], "good.sugar",
+        "{json}"
+    );
+    assert_eq!(json["contracts"][0]["unit"], "unit.kilogram", "{json}");
     let accepted = session
         .delivery_accept(900000000000, vessel, container)
         .await
@@ -1111,10 +1334,9 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .expect("depart");
     let departure = serde_json::to_value(departure).expect("departure protocol JSON");
     assert_eq!(departure["outcome"], "accepted", "{departure}");
-    let arrival_ms = arrival_tick
-        .saturating_mul(100_000)
-        .saturating_mul(time.region_tick_ms)
-        / time.k.max(1);
+    // A kernel tick lasts one region tick of world time; the clock runs `k` times faster than
+    // the world, so the server clock reading for that tick is its duration divided by `k`.
+    let arrival_ms = arrival_tick.saturating_mul(time.region_tick_ms) / time.k.max(1);
     clock
         .0
         .store(arrival_ms, std::sync::atomic::Ordering::SeqCst);

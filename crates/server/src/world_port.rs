@@ -72,6 +72,22 @@ pub trait WorldPort: Send {
     ) -> Result<EntityId, QueryRefusal> {
         self.where_am_i(character).map(|position| position.place)
     }
+    /// Proper noun of a place, for the views that name a station (world data, not translated).
+    fn place_name(&self, _place: EntityId) -> Option<String> {
+        None
+    }
+    /// Catalogue key of a good's designation, translated by the client (A12).
+    fn good_designation(&self, _good: i64) -> Option<String> {
+        None
+    }
+    /// Catalogue key of a good's unit, translated by the client (A12).
+    fn good_unit(&self, _good: i64) -> Option<String> {
+        None
+    }
+    /// Designation key and display scale of the unit the accounts use (A12).
+    fn credit_unit(&self) -> Option<(String, i64)> {
+        None
+    }
     /// The logbook the character holds the rights of: the default of an intent without logbook.
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId>;
     /// The image of the onboard radar of the character (`specs/noyau/radar-de-bord.md`). A world
@@ -280,6 +296,22 @@ impl WorldPort for Kernel {
         character: EntityId,
     ) -> Result<EntityId, QueryRefusal> {
         Kernel::delivery_station_for_character(self, character)
+    }
+
+    fn place_name(&self, place: EntityId) -> Option<String> {
+        Kernel::place_name(self, place).map(String::from)
+    }
+
+    fn good_designation(&self, good: i64) -> Option<String> {
+        Kernel::good_designation(self, good).map(String::from)
+    }
+
+    fn good_unit(&self, good: i64) -> Option<String> {
+        Kernel::good_unit(self, good).map(String::from)
+    }
+
+    fn credit_unit(&self) -> Option<(String, i64)> {
+        Kernel::credit_unit(self).map(|(designation, decimals)| (designation.to_owned(), decimals))
     }
 
     fn logbook_held_by(&self, character: EntityId) -> Option<EntityId> {

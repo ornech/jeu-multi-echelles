@@ -58,6 +58,8 @@ pub struct Session {
     sky: Option<ServerMessage>,
     /// The last pilot's image (specs/noyau/vue-pilote.md, section 3.3).
     pilot: Option<ServerMessage>,
+    /// The latest onboard systems projection.
+    systems: Option<ServerMessage>,
 }
 
 fn connection<E: fmt::Display>(e: E) -> ClientError {
@@ -92,6 +94,7 @@ impl Session {
             aboard: None,
             sky: None,
             pilot: None,
+            systems: None,
         };
         let versions = vec![1];
         let formats = vec!["json".to_owned()];
@@ -159,6 +162,10 @@ impl Session {
                             self.pilot = Some(message);
                             continue;
                         }
+                        ServerMessage::Systems { .. } => {
+                            self.systems = Some(message);
+                            continue;
+                        }
                         // Before the session is open, a refusal is the end of the attempt.
                         ServerMessage::Refusal {
                             request: None,
@@ -202,7 +209,8 @@ impl Session {
                 Some(
                     ServerMessage::Aboard { .. }
                     | ServerMessage::Sky { .. }
-                    | ServerMessage::Pilot { .. },
+                    | ServerMessage::Pilot { .. }
+                    | ServerMessage::Systems { .. },
                 ) => continue,
                 other => return Ok(other),
             }
@@ -219,6 +227,7 @@ impl Session {
             &mut self.radar,
             &mut self.aboard,
             &mut self.pilot,
+            &mut self.systems,
         ] {
             if let Some(message) = kept.take() {
                 return Ok(Some(message));
@@ -233,7 +242,8 @@ impl Session {
                         ServerMessage::Radar { .. }
                         | ServerMessage::Aboard { .. }
                         | ServerMessage::Sky { .. }
-                        | ServerMessage::Pilot { .. } => Ok(Some(message)),
+                        | ServerMessage::Pilot { .. }
+                        | ServerMessage::Systems { .. } => Ok(Some(message)),
                         _ => Err(ClientError::Unexpected),
                     };
                 }
@@ -274,6 +284,13 @@ impl Session {
     pub async fn vessel(&mut self) -> Result<ServerMessage, ClientError> {
         let request = self.next_request();
         self.call(Signed::Query(QueryBody::Vessel { request }))
+            .await
+    }
+
+    /// Local delivery contracts at the character's current station.
+    pub async fn delivery_contracts(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::Query(QueryBody::DeliveryContracts { request }))
             .await
     }
 
@@ -343,6 +360,32 @@ impl Session {
         .await
     }
 
+    /// Sets a declared control value on an onboard system.
+    pub async fn system_set(
+        &mut self,
+        subject: &str,
+        operation: &str,
+        target: &str,
+        value: &str,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "system.control.set".into(),
+                type_version: 1,
+                payload: json!({
+                    "subject": subject,
+                    "operation": operation,
+                    "target": target,
+                    "value": value
+                }),
+            },
+        }))
+        .await
+    }
+
     /// Loads a good into an empty container (`cargo.container.load` v1).
     pub async fn load_cargo(
         &mut self,
@@ -392,6 +435,76 @@ impl Session {
             intent_id: new_intent_id(),
             intent: IntentBody {
                 kind: "cargo.container.unload".into(),
+                type_version: 1,
+                payload,
+            },
+        }))
+        .await
+    }
+
+    pub async fn delivery_accept(
+        &mut self,
+        contract: u64,
+        vessel: u64,
+        container: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent(
+            "delivery.contract.accept",
+            json!({"contract": contract, "vessel": vessel, "container": container}),
+        )
+        .await
+    }
+
+    pub async fn delivery_documents(
+        &mut self,
+        contract: u64,
+        destination: u64,
+        good: i64,
+        quantity: i64,
+        container: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent(
+            "delivery.documents.present",
+            json!({
+                "contract": contract,
+                "destination": destination,
+                "good": good,
+                "quantity": quantity,
+                "container": container
+            }),
+        )
+        .await
+    }
+
+    pub async fn delivery_inspection(
+        &mut self,
+        contract: u64,
+    ) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent("delivery.inspection.request", json!({"contract": contract}))
+            .await
+    }
+
+    pub async fn delivery_seize(&mut self, contract: u64) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent("delivery.cargo.seize", json!({"contract": contract}))
+            .await
+    }
+
+    pub async fn delivery_complete(&mut self, contract: u64) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent("delivery.contract.complete", json!({"contract": contract}))
+            .await
+    }
+
+    async fn delivery_intent(
+        &mut self,
+        kind: &str,
+        payload: serde_json::Value,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: kind.into(),
                 type_version: 1,
                 payload,
             },

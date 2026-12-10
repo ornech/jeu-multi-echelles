@@ -253,6 +253,14 @@ impl Credit {
             .ok_or(CreditError::UnitUndefined)
     }
 
+    /// Catalogue key of the designation of the unit the accounts use, and its display scale
+    /// (how many decimals its indivisible amount stands for). `None` before the convention.
+    pub fn account_unit(&self) -> Option<(&str, i64)> {
+        let convention = self.convention.as_ref()?;
+        let unit = self.units.get(&convention.unit)?;
+        Some((unit.designation.as_str(), unit.decimals))
+    }
+
     /// Whether the opening of an account not yet recorded is accepted: that of a station, or
     /// that of an owner.
     pub(crate) fn check_opening(

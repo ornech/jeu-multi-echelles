@@ -1823,8 +1823,17 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "appartenir_equipage": crew_ids[m.vessel],
             "se_trouver_personnage": interior_ids[m.vessel],
         });
+        let id = row["id"].clone();
         if let Some(account) = controllers.get(&n) {
             row["controler"] = json!(account);
+            // A played character holds an empty account, so a contract can pay it.
+            rows.entry("caisse_de_personnage").or_default().push(json!({
+                "personnage": id,
+                "unite": catalogue::credit_unit(&src.catalogue)?,
+                "solde_initial": 0,
+                "statut": "CHOIX FICTIF",
+                "source": "aucune",
+            }));
         }
         rows.entry("personnage").or_default().push(row);
     }

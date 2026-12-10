@@ -43,19 +43,13 @@ fn set_contract_status(states: &mut Vec<(i64, &'static str)>, contract: i64, sta
     }
 }
 
-fn contract_status(states: &[(i64, &'static str)], contract: i64) -> Option<&'static str> {
-    states
-        .iter()
-        .find(|(id, _)| *id == contract)
-        .map(|(_, status)| *status)
-}
-
 fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
     let Some(log) = log else {
         return serde_json::json!({"market": [], "contracts": []});
     };
     let mut market = Vec::new();
     let mut contracts: Vec<(i64, &'static str)> = Vec::new();
+    let mut contract_goods: Vec<(i64, i64)> = Vec::new();
     let mut contract_ships: Vec<(i64, i64)> = Vec::new();
     let mut contract_history = Vec::new();
     let mut contract_diagnostics: Vec<(i64, serde_json::Map<String, serde_json::Value>)> =
@@ -67,7 +61,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
             $fields.get($name).copied()
         };
     }
-    let snapshot_contracts = |states: &[(i64, &'static str)]| {
+    let snapshot_contracts = |states: &[(i64, &'static str)], goods: &[(i64, i64)]| {
         let mut counts = serde_json::Map::new();
         for (_, status) in states {
             let count = counts
@@ -75,6 +69,22 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                 .and_then(|value| value.as_i64())
                 .unwrap_or(0);
             counts.insert((*status).to_owned(), serde_json::json!(count + 1));
+        }
+        let mut by_good = serde_json::Map::new();
+        for (contract, status) in states {
+            let Some((_, good)) = goods.iter().find(|(id, _)| id == contract) else {
+                continue;
+            };
+            let statuses = by_good
+                .entry(good.to_string())
+                .or_insert_with(|| serde_json::json!({}));
+            if let Some(statuses) = statuses.as_object_mut() {
+                let count = statuses
+                    .get(*status)
+                    .and_then(|value| value.as_i64())
+                    .unwrap_or(0);
+                statuses.insert((*status).to_owned(), serde_json::json!(count + 1));
+            }
         }
         serde_json::json!({
             "available": counts.get("available").and_then(|value| value.as_i64()).unwrap_or(0),
@@ -84,6 +94,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
             "expired": counts.get("expired").and_then(|value| value.as_i64()).unwrap_or(0),
             "failed": counts.get("failed").and_then(|value| value.as_i64()).unwrap_or(0),
             "seized": counts.get("seized").and_then(|value| value.as_i64()).unwrap_or(0),
+            "by_good": by_good,
         })
     };
 
@@ -141,9 +152,12 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                     }
                     detail.insert("status".into(), serde_json::json!("available"));
                     set_contract_status(&mut contracts, contract, "available");
+                    if let Some(good) = field!(fields, "good") {
+                        contract_goods.push((contract, good));
+                    }
                     contract_history.push(serde_json::json!({
                         "tick": fact.tick(),
-                        "counts": snapshot_contracts(&contracts),
+                        "counts": snapshot_contracts(&contracts, &contract_goods),
                     }));
                 }
             }
@@ -226,7 +240,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                     contract_ships.push((ship, contract));
                     contract_history.push(serde_json::json!({
                         "tick": fact.tick(),
-                        "counts": snapshot_contracts(&contracts),
+                        "counts": snapshot_contracts(&contracts, &contract_goods),
                     }));
                 }
             }
@@ -240,7 +254,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                     set_contract_status(&mut contracts, contract, "transit");
                     contract_history.push(serde_json::json!({
                         "tick": fact.tick(),
-                        "counts": snapshot_contracts(&contracts),
+                        "counts": snapshot_contracts(&contracts, &contract_goods),
                     }));
                 }
             }
@@ -252,7 +266,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                     set_contract_status(&mut contracts, contract, "delivered");
                     contract_history.push(serde_json::json!({
                         "tick": fact.tick(),
-                        "counts": snapshot_contracts(&contracts),
+                        "counts": snapshot_contracts(&contracts, &contract_goods),
                     }));
                 }
             }
@@ -264,7 +278,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                     set_contract_status(&mut contracts, contract, "expired");
                     contract_history.push(serde_json::json!({
                         "tick": fact.tick(),
-                        "counts": snapshot_contracts(&contracts),
+                        "counts": snapshot_contracts(&contracts, &contract_goods),
                     }));
                 }
             }
@@ -276,7 +290,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                     set_contract_status(&mut contracts, contract, "failed");
                     contract_history.push(serde_json::json!({
                         "tick": fact.tick(),
-                        "counts": snapshot_contracts(&contracts),
+                        "counts": snapshot_contracts(&contracts, &contract_goods),
                     }));
                 }
             }
@@ -288,7 +302,7 @@ fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
                     set_contract_status(&mut contracts, contract, "seized");
                     contract_history.push(serde_json::json!({
                         "tick": fact.tick(),
-                        "counts": snapshot_contracts(&contracts),
+                        "counts": snapshot_contracts(&contracts, &contract_goods),
                     }));
                 }
             }
@@ -459,6 +473,15 @@ impl Server {
         let world = self.world.as_ref().ok_or("world.unavailable".to_owned())?;
         let current = world.reached.load(Ordering::SeqCst);
         let target = current.saturating_add(ticks);
+        self.observatory_advance_to(target)
+    }
+
+    pub fn observatory_advance_to(&self, target: u64) -> Result<u64, String> {
+        let world = self.world.as_ref().ok_or("world.unavailable".to_owned())?;
+        let current = world.reached.load(Ordering::SeqCst);
+        if target < current {
+            return Err("world.time_target_before_current".to_owned());
+        }
         let mut port = world.port.lock().map_err(|_| "world.locked".to_owned())?;
         port.advance_to(target)?;
         world.reached.store(target, Ordering::SeqCst);

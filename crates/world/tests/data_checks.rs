@@ -123,6 +123,12 @@ fn break_constraint(s: &mut Sources, table: &str, constraint: &Value) {
 fn sample_row(table: &str) -> Value {
     match table {
         "entree" => json!({"id": 9_001, "contenir_entree": 6, "ecrire_robot": 7}),
+        "groupe_de_propulsion" => json!({"id": "g", "designation": "g"}),
+        "moteur_de_propulsion" => json!({"id": "m", "designation": "m"}),
+        "cran_de_groupe_propulsion" => json!({"groupe_de_propulsion": "g", "cle_de_cran": "c",
+                                              "ordre": 0, "consigne_normalisee": 0}),
+        "cran_de_propulsion" => json!({"moteur_de_propulsion": "m", "cle_de_cran": "c",
+                                       "ordre": 0, "consigne_normalisee": 0}),
         other => panic!("no sample row for {other}"),
     }
 }
@@ -146,10 +152,21 @@ fn qd_t02_each_violated_constraint_is_refused() {
     let mut new_refusals = 0;
     for (table, constraint) in all {
         let mut s = sources();
-        // Tables the reference data leaves empty get one valid row first.
+        // Tables the reference data leaves empty get one valid row first, after one row of each
+        // empty table they refer to.
         if rows(&mut s, &table).is_empty() {
-            let row = sample_row(&table);
-            rows(&mut s, &table).push(row);
+            let targets: Vec<String> = s.schemas[&table]["x-references"]
+                .as_object()
+                .into_iter()
+                .flat_map(|references| references.values())
+                .map(|target| target.as_str().expect("a table").to_string())
+                .collect();
+            for target in targets.iter().chain([&table]) {
+                if rows(&mut s, target).is_empty() {
+                    let row = sample_row(target);
+                    rows(&mut s, target).push(row);
+                }
+            }
             load_sources("r1", &s).expect("the sample row is valid");
         }
         break_constraint(&mut s, &table, &constraint);
@@ -450,7 +467,8 @@ fn an_empty_column_is_not_signalled() {
     rows(&mut s, "alarme");
     let all = notices(&s);
     assert!(!all.contains(&column_notice("lieu", "quartier", 1)));
-    assert_eq!(all.len(), 41);
+    // Only the removed column's notice goes: the other notices follow the data.
+    assert_eq!(all.len(), notices(&sources()).len() - 1);
 }
 
 /// Asserts a refusal and its place: cause, file, 1-based line and column.

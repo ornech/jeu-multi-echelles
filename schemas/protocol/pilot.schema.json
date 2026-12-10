@@ -223,6 +223,11 @@
               "capacity_kg"
             ],
             "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "Entity identifier of the container, absent when zero."
+              },
               "quantity_kg": {
                 "type": "integer",
                 "minimum": 0
@@ -234,6 +239,10 @@
               "recipient": {
                 "type": "string",
                 "description": "Name of the establishment the content goes to."
+              },
+              "good": {
+                "type": "integer",
+                "description": "Good code the container holds, when it holds one."
               }
             }
           }
@@ -252,6 +261,33 @@
                 "type": "string",
                 "minLength": 1
               },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "key",
+                    "order",
+                    "setpoint"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "order": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "setpoint": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 10000
+                    }
+                  }
+                }
+              },
               "count": {
                 "type": "integer",
                 "minimum": 1
@@ -268,6 +304,39 @@
           "type": "integer",
           "minimum": 1,
           "description": "The highest acceleration a departure order may ask, in mm/s^2."
+        },
+        "propulsion": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "engine",
+              "designation",
+              "requested",
+              "effective"
+            ],
+            "properties": {
+              "engine": {
+                "type": "string",
+                "minLength": 1
+              },
+              "designation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "requested": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "effective": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            }
+          }
         }
       }
     }

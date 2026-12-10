@@ -2,7 +2,7 @@ extends RefCounted
 ## PLAN (specs/noyau/ordre-de-depart.md, 3.4): the search among the stations with a dock, the
 ## acceleration step, the estimate of the flight and the last answer to an order. The estimate is
 ## a display computation; the kernel alone decides, at the order. The lower half also renders the
-## active flight plan from the pilot projection (specs/noyau/plan-visuel-du-vol.md).
+## Active-flight progress is displayed on PROG; PLAN only prepares a departure.
 
 const Flight := preload("res://pilot/mfd/flight.gd")
 
@@ -128,7 +128,6 @@ static func paint(screen: Control) -> void:
 		screen.text(16, y + 6, screen.t("plan.station", {"name": listed.name,
 				"body": screen.texts.text(listed.body)}), screen.YELLOW if mine else screen.GREEN_DIM)
 	_estimate(screen, dock)
-	_flight_plan(screen)
 	var answer: Dictionary = screen.answer
 	if not answer.is_empty():
 		var accepted: bool = answer.get("type") == "intent.result" \

@@ -90,8 +90,110 @@ msgstr "Les paramètres de l'affirmation sont invalides."
 msgid "log.write_refused"
 msgstr "Le journal des faits a refusé l'écriture."
 
+msgid "delivery_contract_exists"
+msgstr "Un contrat porte déjà cet identifiant."
+
+msgid "delivery_unknown_contract"
+msgstr "Ce contrat n'existe pas."
+
+msgid "delivery_contract_unavailable"
+msgstr "Ce contrat n'est plus disponible."
+
+msgid "delivery_invalid_contract_quantity"
+msgstr "La quantité du contrat est invalide."
+
+msgid "delivery_not_at_offer_station"
+msgstr "Ce contrat n'est pas proposé par cette station."
+
+msgid "delivery_not_docked"
+msgstr "Le vaisseau n'est pas amarré à cette station."
+
+msgid "delivery_documents_irregular"
+msgstr "Les documents sont irréguliers : une inspection physique est obligatoire."
+
+msgid "delivery_manifest_exists"
+msgstr "Un manifeste a déjà été présenté pour ce contrat."
+
+msgid "delivery_manifest_missing"
+msgstr "Aucun manifeste n'a été présenté pour ce contrat."
+
+msgid "delivery_inspection_not_requested"
+msgstr "Aucune inspection n'a été demandée pour ce contrat."
+
+msgid "delivery_inspection_already_completed"
+msgstr "L'inspection de ce contrat est déjà terminée."
+
+msgid "delivery_wrong_destination"
+msgstr "La livraison n'est valable qu'à la station destinataire."
+
+msgid "delivery_contract_not_accepted"
+msgstr "Ce contrat n'a pas été accepté par vous."
+
+msgid "delivery_quantity_outside_tolerance"
+msgstr "La quantité dépasse la tolérance admise pour ce bien."
+
+msgid "delivery_inspection_required"
+msgstr "Une inspection physique doit précéder cette étape."
+
+msgid "delivery_already_completed"
+msgstr "Ce contrat est déjà livré."
+
+msgid "delivery_already_failed"
+msgstr "Ce contrat a échoué."
+
+msgid "delivery_account_missing"
+msgstr "Aucun compte ne peut recevoir le paiement."
+
+msgid "depassement"
+msgstr "La valeur dépasse ce que le monde peut représenter."
+
 msgid "view.position"
 msgstr "Vous êtes à {name}."
+
+msgid "view.delivery_contracts.empty"
+msgstr "Aucun contrat local n'est disponible."
+
+msgid "view.delivery_contract"
+msgstr "Contrat {contract} — {status}\n{good} : {quantity} {unit}\nVers : {destination}\nPaiement : {payment}"
+
+msgid "view.delivery_contract.accept"
+msgstr "Accepter"
+
+msgid "view.delivery_contract.present"
+msgstr "Présenter les papiers"
+
+msgid "view.delivery_contract.complete"
+msgstr "Valider la livraison"
+
+msgid "client.delivery.accepting"
+msgstr "Acceptation du contrat..."
+
+msgid "client.delivery.accepted"
+msgstr "Contrat accepté."
+
+msgid "client.delivery.processing"
+msgstr "Traitement de la livraison..."
+
+msgid "client.delivery.no_container"
+msgstr "Aucun caisson vide disponible."
+
+msgid "client.interaction.delivery_shop"
+msgstr "Consulter les contrats de transport"
+
+msgid "delivery.status.available"
+msgstr "disponible"
+
+msgid "delivery.status.accepted"
+msgstr "accepté"
+
+msgid "delivery.status.completed"
+msgstr "livré"
+
+msgid "delivery.status.failed"
+msgstr "échoué"
+
+msgid "delivery.status.seized"
+msgstr "saisi"
 
 msgid "view.logbook.empty"
 msgstr "Le journal est vide."
@@ -158,6 +260,15 @@ msgstr "La valeur demandée n'est pas déclarée pour ce système."
 
 msgid "system.malformed"
 msgstr "La commande du système est mal formée."
+
+msgid "client.mfd.prop.setpoint"
+msgstr "Consigne propulsion"
+
+msgid "client.mfd.prop.requested"
+msgstr "Demandée : {v} %"
+
+msgid "client.mfd.prop.effective"
+msgstr "Effective : {v} %"
 
 msgid "client.key.public"
 msgstr "Clé publique à enrôler côté serveur : {public}"
@@ -284,6 +395,63 @@ msgstr "Sucre"
 
 msgid "good.metal"
 msgstr "Métaux"
+
+msgid "good.water"
+msgstr "Eau"
+
+msgid "good.ice"
+msgstr "Glace"
+
+msgid "good.oxygen"
+msgstr "Oxygène"
+
+msgid "good.nitrogen"
+msgstr "Azote"
+
+msgid "good.fresh_food"
+msgstr "Aliments frais"
+
+msgid "good.preserved_food"
+msgstr "Aliments conservés"
+
+msgid "good.aluminum"
+msgstr "Aluminium"
+
+msgid "good.copper"
+msgstr "Cuivre"
+
+msgid "good.silicon"
+msgstr "Silicium"
+
+msgid "good.carbon"
+msgstr "Carbone"
+
+msgid "good.sulfur_phosphorus"
+msgstr "Soufre et phosphore"
+
+msgid "good.hydrogen"
+msgstr "Hydrogène"
+
+msgid "good.ammonia"
+msgstr "Ammoniac"
+
+msgid "good.propellant"
+msgstr "Propergol"
+
+msgid "good.mechanical_parts"
+msgstr "Pièces mécaniques"
+
+msgid "good.electronics"
+msgstr "Électronique"
+
+msgid "good.medicine"
+msgstr "Médicaments"
+
+msgid "good.structures"
+msgstr "Structures"
+
+msgid "good.cargo_containers"
+msgstr "Caissons de fret"
 
 msgid "property.container_capacity"
 msgstr "Capacité d'un caisson"

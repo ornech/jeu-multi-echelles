@@ -3,7 +3,7 @@
 - Statut : validée par JF le 2026-12-05 (question fermée : vitesse d'affichage de 1,8 m/s distincte de celle du monde)
 - Modifiée par : `docs/decisions/2026-12-05-tache-au-serveur.md` (2026-12-05, acceptée : plus de champ `walking`, le client anime le changement de pièce ; TS3 à la connexion)
 - Date : 2026-12-05
-- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; MQ-T02, MQ-T08 et MQ-T10 faits le 2026-12-05 (places, bulles, mouvements au poste : `client/deck/places.gd`, `stroll.gd`, `bubble.gd`, réglages `places`, `stroll`, `bubble`) ; MQ-T11 à MQ-T13 faits le 2026-12-05 (gestes, pauses, cession anticipée : `avatar.gd`, `stroll.gd`, `crowd.gd`)
+- Code : MQ-T01 fait le 2026-12-05 (champs `handle`, `activity`, `walking` du message `aboard`, avec les ordres) ; MQ-T03 à MQ-T06 faits le 2026-12-05 (chemin lissé, évitement, destination hors d'atteinte, portes : `client/deck/walk_grid.gd`, `walker.gd`, `crowd.gd`, réglages `walk` de `client/data/bord.json`) ; MQ-T07 et le menu des ordres (3.7, 3.9) faits le 2026-12-05 (`client order`, réglages `orders`) ; MQ-T02, MQ-T08 et MQ-T10 faits le 2026-12-05 (places, bulles, mouvements au poste : `client/deck/places.gd`, `stroll.gd`, `bubble.gd`, réglages `places`, `stroll`, `bubble`) ; MQ-T11 à MQ-T13 faits le 2026-12-05 (gestes, pauses, cession anticipée : `avatar.gd`, `stroll.gd`, `crowd.gd`) ; extension visuelle des attitudes validée le 2026-12-07 : variantes café, lecture, tablette, repas, caisse à outils, sommeil et indicateurs courts, avec portée des bulles limitée au même lieu et à 6 m
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Décisions servies : `docs/decisions/2026-12-05-vie-de-l-equipage.md` (VE7, proposée) ; `docs/decisions/2026-12-02-prototype-visuel-godot.md` (acceptée : PG1, PG2)
 - Modifie : `specs/noyau/bord-du-vaisseau.md` (3.1 : champs de `crew` et `speech` ; 3.4 : les équipiers marchent et se placent au lieu d'être dessinés au centre ; BV-I2 : `crew.order.give` s'ajoute à `character.room.move`)
@@ -77,7 +77,7 @@ Une porte s'ouvre quand une personne, joueur ou équipier, est à moins de la di
 
 1. Travailler à un poste : une seconde liste propose les pièces du plan ;
 2. Prendre la veille ;
-3. Pause ;
+3. Faire une pause : le noyau place l'équipier dans le genre de pièce de pause, actuellement `common`, et le client le conduit à une place assise libre autour d'une table ;
 4. Me suivre, remplacé par Libérer quand l'équipier vous suit.
 
 Le client envoie `crew.order.give` v1. Un refus est traduit sur une ligne. L'acceptation n'affiche rien d'autre que la parole `order_ack` reçue du monde.
@@ -96,6 +96,8 @@ Un équipier éveillé ne reste pas figé à sa place. Il se tient face à l'éq
 
 C'est un affichage. Le tirage se fait localement, dans le client. Chaque équipier a son propre générateur, initialisé par son `handle`, ce qui rend les tests reproductibles. Bornes, listes et portée de l'équipement sont dans `client/data/bord.json`, sections `stroll` et `places`.
 
+Les poses de travail peuvent varier entre mains sur l'équipement, tablette et caisse à outils. La variante est un choix d'affichage local et ne change pas `activity`.
+
 ### 3.11 Pauses dans la pièce
 
 Au lieu de changer de place, un équipier fait parfois une pause, selon la probabilité `stroll.break_chance`. Il en existe trois sortes, chacune avec sa propre durée tirée entre deux bornes :
@@ -103,6 +105,14 @@ Au lieu de changer de place, un équipier fait parfois une pause, selon la proba
 - **s'étirer** : sur un point libre du sol, les bras levés ;
 - **tablette** : sur un point libre du sol, une tablette en main ;
 - **discuter** : il rejoint l'équipier arrêté le plus proche dans la pièce et s'arrête à une distance de conversation, face à lui. Le voisin se tourne vers lui et gesticule aussi. S'il n'a aucun voisin arrêté, il change de place comme en 3.10.
+
+Les pauses peuvent aussi montrer un équipier assis qui boit un café fumant, lit un journal ou consulte une tablette. Le repas conserve une pose assise avec ustensile ou plateau. Le sommeil reste immobile et peut être accompagné de l'indicateur court `Zzzz`.
+
+Le café, la lecture et le repos sont réservés à la pièce de genre `common`, qui est la salle de repos. Dans cette pièce, les places sont fournies par des banquettes latérales et des tables collectives ; l'axe central de circulation reste libre. Hors de cette pièce, ces variantes sont remplacées par une pose liée à l'activité courante.
+
+Les indicateurs courts d'attitude ou d'activité sont des éléments d'affichage local : ils peuvent afficher `...`, `Zzzz`, `!`, `?` ou un symbole de travail. Ils ne constituent pas des paroles et ne sont pas envoyés par le noyau.
+
+Une bulle d'indicateur ou de conversation n'est visible que si le locuteur est dans la même pièce que le personnage joueur et à au plus 6 m de sa position affichée. Elle est masquée immédiatement au-delà de cette portée.
 
 Ces pauses restent un affichage. Les pauses qui font sortir de la pièce (boire, toilettes) relèvent du monde : voir `specs/noyau/routine-de-l-equipage.md`.
 
@@ -130,6 +140,9 @@ Ces pauses restent un affichage. Les pauses qui font sortir de la pièce (boire,
 | MQ-T11 | 3.10 | Test Godot : un équipier au travail arrêté à sa place a la pose de travail et fait face au meuble le plus proche. | exemple |
 | MQ-T12 | 3.11 | Test Godot : avec une probabilité de pause de 1 et la seule sorte « discuter », deux équipiers de la même pièce finissent face à face à la distance de conversation, tous deux en pose de discussion. | exemple |
 | MQ-T13 | 3.5 | Test Godot : un équipier arrêté au milieu d'une coursive de test s'écarte avant que le marcheur ne l'atteigne, jamais à moins de 0,5 m de lui, puis revient à sa place. | propriété |
+| MQ-T14 | 3.10, 3.11 | Test Godot : les poses locales montrent au moins café fumant, journal, tablette, repas, caisse à outils et sommeil, sans modifier l'activité reçue. | exemple |
+| MQ-T15 | 3.11 | Test Godot : deux équipiers en discussion alternent l'indicateur `...` et prennent la pose de conversation. | exemple |
+| MQ-T16 | 3.11 | Test Godot : une bulle d'indicateur est visible à 6 m dans la même pièce, puis masquée au-delà ou dans une autre pièce. | limite |
 
 ## 6. Choix techniques (tranchés par Claude, signalés)
 
@@ -137,6 +150,7 @@ Ces pauses restent un affichage. Les pauses qui font sortir de la pièce (boire,
 - Grille et lissage plutôt qu'un maillage de navigation : c'est la grille du prototype, déjà éprouvée, et le lissage suffit à supprimer l'escalier.
 - Priorité au joueur : il ne doit jamais être bloqué par l'équipage.
 - Gestes et pauses dessinés par la pose des mains de l'avatar, sans animation image par image : c'est la forme du prototype, lisible à l'échelle de la vue.
+- Les accessoires et la vapeur sont dessinés par l'avatar, sans ressources externes ; les variantes sont tirées localement par le générateur propre à chaque équipier.
 
 ## 7. Questions ouvertes
 

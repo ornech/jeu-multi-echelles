@@ -353,6 +353,15 @@ impl Entities {
         self.place_names.get(&place).map(String::as_str)
     }
 
+    /// All named stations and bases, excluding places constituted by vessels.
+    pub(crate) fn stations(&self) -> impl Iterator<Item = (EntityId, &str)> + '_ {
+        self.known
+            .iter()
+            .filter(|(_, kind)| **kind == EntityKind::Place)
+            .filter(|(id, _)| self.vessel_at(**id).is_none())
+            .filter_map(|(id, _)| self.place_name(*id).map(|name| (*id, name)))
+    }
+
     /// Proper noun of a citable entity (character, vessel or place): its creation fact's name,
     /// or else the name of the vessel that constitutes the place. `None` for any other entity.
     pub(crate) fn name_of(&self, entity: EntityId) -> Option<&str> {

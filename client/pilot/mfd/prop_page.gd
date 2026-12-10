@@ -13,7 +13,7 @@ const ATTITUDE_AT := Vector2(490, 162)
 static func reading(screen: Control) -> Dictionary:
 	var vessel: Dictionary = screen.vessel()
 	var time: float = screen.time_ms()
-	var flight: Dictionary = screen.sky.pilot.get("flight", {})
+	var flight: Dictionary = screen.sky.operational(screen.subject).get("flight", {})
 	var exhaust := float(vessel.exhaust_m_s)
 	var fuel := float(vessel.fuel_kg)
 	var mass := float(vessel.dry_mass_kg) + float(vessel.load_kg) + fuel
@@ -95,6 +95,14 @@ static func paint(screen: Control) -> void:
 					maxi(floori(margin / now.dv_flight), 0) if now.dv_flight > 0.0 else 0})],
 		])
 	_figures(screen, 404, screen.t("prop.balance"), screen.GREEN, rows)
+	var propulsion: Array = screen.vessel().get("propulsion", [])
+	var engine: Dictionary = propulsion[0] if not propulsion.is_empty() else {}
+	screen.text(206, 548, screen.t("prop.setpoint"), screen.YELLOW)
+	screen.text(206, 568, screen.t("prop.requested",
+			{"v": "%.2f" % (float(engine.get("requested", 0)) / 100.0)}), screen.GREEN, 12)
+	screen.text(206, 586, screen.t("prop.effective",
+			{"v": "%.2f" % (float(engine.get("effective", 0)) / 100.0)}),
+			screen.GREEN_DIM, 12)
 
 
 static func _tank(screen: Control, now: Dictionary) -> void:

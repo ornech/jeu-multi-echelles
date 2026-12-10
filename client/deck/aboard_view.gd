@@ -9,11 +9,13 @@ signal move_requested(room: String)
 ## An interactive piece of the plan was used: its interaction identifier, the screen it opens
 ## (empty when it opens none), its rank among the objects of that interaction, and the page of
 ## that screen when it names one.
-signal interaction_used(interaction_id: String, screen: String, index: int, page: String)
+signal interaction_used(interaction_id: String, screen: String, index: int, page: String,
+		subject: String)
 signal cargo_delivery_requested(container: int, quantity: int)
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
 ## `room` only for an order that names one, empty otherwise.
 signal order_requested(member: int, kind: String, room: String)
+signal intercom_order_requested(member: int, kind: String, room: String)
 
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
@@ -24,6 +26,7 @@ const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
 const STATION_CATALOG := "res://data/stations.json"
+const PROVISIONAL_STATION := "res://data/station_provisional.json"
 const Crowd := preload("res://deck/crowd.gd")
 const Places := preload("res://deck/places.gd")
 const Stroll := preload("res://deck/stroll.gd")
@@ -64,6 +67,7 @@ var notice := ""
 ## No walking while the screens of the console are open.
 var frozen := false
 var avatar: Avatar
+var station_clerk: Avatar
 ## Avatars of the other crew members, by name.
 var crew_avatars := {}
 ## The crew members walking (specs/noyau/marche-de-l-equipage.md), by name.
@@ -72,6 +76,7 @@ var crowd: Crowd
 var order_menu := ""
 ## The name of the crew member the menu of the orders speaks to.
 var order_to := ""
+var order_by_intercom := false
 ## The first room shown by the list of rooms.
 var _rooms_from := 0
 ## The last entry of each crew member in the message `aboard`, by name.
@@ -89,6 +94,8 @@ var _dock_detail_layer: Layer
 var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
 var _drawing: DeckDrawing
+var _interaction_layer: Layer
+var _interaction_time := 0.0
 var _vessel_plan: DeckPlan
 var _composite_grid: WalkGrid
 var _vessel_grid: WalkGrid
@@ -113,6 +120,9 @@ var _plan_key := ""
 var _crew_tags := {}
 ## The speech bubble over each crew member who spoke, by name.
 var bubbles := {}
+## Local attitude indicators, separate from server speech.
+var activity_bubbles := {}
+var _activity_bubble_pose := {}
 ## The place of each crew member's task, and its moves around it, by name (3.3, 3.10).
 var homes := {}
 ## The place of each crew member's task by name, kept across a rebuild of the plan: a crew member
@@ -312,13 +322,31 @@ func _order_key(code: Key) -> bool:
 	return true
 
 
+func _open_intercom_menu() -> void:
+	order_menu = "intercom_members"
+	order_to = ""
+	order_by_intercom = true
+	_rooms_from = 0
+	_show_state()
+
+
 func _event_key(event: InputEventKey) -> Key:
 	return event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 
 
 func _choose(digit: int) -> void:
 	var orders: Dictionary = _settings.orders
-	if order_menu == "kinds":
+	if order_menu == "intercom_members":
+		var members := _crew_entries.keys()
+		members.sort()
+		if digit == 0:
+			order_to = "*"
+			order_menu = "kinds"
+		elif digit >= 1 and digit <= members.size():
+			order_to = str(members[digit - 1])
+			order_menu = "kinds"
+		return
+	elif order_menu == "kinds":
 		var kinds := _kinds()
 		if digit < 1 or digit > kinds.size():
 			return
@@ -340,8 +368,16 @@ func _choose(digit: int) -> void:
 func _send(kind: String, room: String) -> void:
 	var entry: Dictionary = _crew_entries.get(order_to, {})
 	order_menu = ""
-	if not entry.is_empty():
-		order_requested.emit(int(entry.get("handle", 0)), kind, room)
+	if order_by_intercom and order_to == "*":
+		for member: Dictionary in _crew_entries.values():
+			intercom_order_requested.emit(int(member.get("handle", 0)), kind, room)
+	elif not entry.is_empty():
+		if order_by_intercom:
+			intercom_order_requested.emit(int(entry.get("handle", 0)), kind, room)
+		else:
+			order_requested.emit(int(entry.get("handle", 0)), kind, room)
+	order_to = ""
+	order_by_intercom = false
 
 
 ## The kinds of the menu: the follow order becomes the release of a member who follows.
@@ -356,7 +392,13 @@ func _kinds() -> Array:
 
 func _order_lines() -> PackedStringArray:
 	var lines := PackedStringArray([texts.text("client.aboard.order_title", {"name": order_to})])
-	if order_menu == "kinds":
+	if order_menu == "intercom_members":
+		var members := _crew_entries.keys()
+		members.sort()
+		lines.append("0 : " + texts.text("client.aboard.order_all"))
+		for i in members.size():
+			lines.append("%d : %s" % [i + 1, str(members[i])])
+	elif order_menu == "kinds":
 		var kinds := _kinds()
 		for i in kinds.size():
 			lines.append("%d : %s" % [i + 1, texts.text("client.aboard.order." + str(kinds[i]))])
@@ -466,7 +508,10 @@ func interaction_near() -> Dictionary:
 		return {"action": "stand", "distance": 0.0, "priority": 100,
 				"interaction_id": "stand", "screen": "", "index": -1, "page": ""}
 	var candidates: Array = []
-	if station_accessible():
+	# Interior objects remain usable during flight. Station-only interactions are still gated by
+	# station_accessible() through the outside branch; the previous outer gate accidentally
+	# disabled every E interaction as soon as the vessel left the dock.
+	if station_accessible() or not outside:
 		if outside:
 			if carrying_container >= 0 and _delivery_near():
 				candidates.append({"action": "delivery", "distance":
@@ -478,7 +523,10 @@ func interaction_near() -> Dictionary:
 			# Every piece of furniture the plan declares interactive is offered under its own
 			# identifier and screen; the client never names a piece of the world.
 			var console_declared := false
-			for prop: Dictionary in plan.props:
+			var interactive_props: Array = plan.props.duplicate()
+			if _station_plan != null:
+				interactive_props.append_array(_station_plan.props)
+			for prop: Dictionary in interactive_props:
 				if str(prop.get("piece", "")) != shown_room:
 					continue
 				var declared := str(prop.get("interaction_id", ""))
@@ -496,12 +544,14 @@ func interaction_near() -> Dictionary:
 				console_declared = console_declared or screen == "pilot"
 				candidates.append({"action": action, "distance": apart, "priority": 55,
 						"interaction_id": declared, "screen": screen, "index": -1,
-						"page": str(prop.get("page", "")), "point": prop.rect.get_center()})
+						"page": str(prop.get("page", "")),
+						"subject": str(prop.get("subject", "")), "point": prop.rect.get_center()})
 			# Plans without a declared console still offer the one their genre carries.
 			if not console_declared and near_console():
 				candidates.append({"action": "screen", "distance":
 						position_m.distance_to(plan.console.point), "priority": 50,
-						"interaction_id": "", "screen": "pilot", "index": -1, "page": ""})
+						"interaction_id": "", "screen": "pilot", "index": -1, "page": "",
+						"point": plan.console.point})
 			var cargo_index := cargo_index_near()
 			if cargo_index >= 0:
 				var holds: Array = plan.props.filter(
@@ -509,7 +559,8 @@ func interaction_near() -> Dictionary:
 							return prop.get("interaction_id", "") == "cargo_container")
 				candidates.append({"action": "cargo", "distance":
 						position_m.distance_to(holds[cargo_index].rect.get_center()),
-						"priority": 60, "index": cargo_index})
+						"priority": 60, "index": cargo_index,
+						"point": holds[cargo_index].rect.get_center()})
 			if carrying_container >= 0 and _cargo_door_near():
 				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
@@ -591,6 +642,9 @@ func _process(delta: float) -> void:
 	_airlock_indicator_time += delta
 	if _airlock_indicator_layer != null:
 		_airlock_indicator_layer.queue_redraw()
+	_interaction_time += delta
+	if _interaction_layer != null:
+		_interaction_layer.queue_redraw()
 	if docked and _dock_layer != null:
 		_gangway_light_time += delta
 		_dock_layer.queue_redraw()
@@ -697,7 +751,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "screen":
 		interaction_used.emit(str(interaction.get("interaction_id", "")),
 				str(interaction.get("screen", "")), int(interaction.get("index", -1)),
-				str(interaction.get("page", "")))
+				str(interaction.get("page", "")), str(interaction.get("subject", "")))
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "intercom":
+		_open_intercom_menu()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "sit":
@@ -714,7 +772,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if int(item.get("quantity_kg", 0)) > 0:
 			carrying_container = id
 		else:
-			interaction_used.emit("cargo_container", "cargo", cargo_index_near(), "")
+			interaction_used.emit("cargo_container", "cargo", cargo_index_near(), "", "")
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "cargo_door":
@@ -861,7 +919,7 @@ func _show_crew(crew: Array) -> void:
 			var near: Array = [] if activity in _settings.stroll.still \
 					else _places.floor_near(room, at, float(_settings.stroll.wander))
 			strolls[name] = Stroll.new(handle, at, _spots(room, activity, at), near, _settings.stroll,
-					func(point: Vector2) -> Vector2: return _places.face(room, point))
+					func(point: Vector2) -> Vector2: return _places.face(room, point), activity, room)
 		else:
 			crowd.walkers[name].handle = handle
 		rooms[name] = room
@@ -895,6 +953,10 @@ func _show_crew(crew: Array) -> void:
 			crowd.forget(name)
 			homes.erase(name)
 			strolls.erase(name)
+			if activity_bubbles.has(name):
+				activity_bubbles[name].queue_free()
+				activity_bubbles.erase(name)
+			_activity_bubble_pose.erase(name)
 			rooms.erase(name)
 			server_rooms.erase(name)
 			activities.erase(name)
@@ -914,12 +976,42 @@ func _move_crew(delta: float) -> void:
 		if stroll != null:
 			crew_avatars[name].pose = stroll.shown_pose()
 			crew_avatars[name].facing = stroll.shown_facing()
-		crew_avatars[name].seated = str(activities.get(name, "")) \
-				in _settings.places.get("seated", []) and not walker.walking()
+		crew_avatars[name].seated = (str(activities.get(name, "")) \
+				in _settings.places.get("seated", []) or \
+				crew_avatars[name].pose in _settings.stroll.get("seated_poses", [])) \
+				and not walker.walking()
 		crew_avatars[name].advance(delta, walker.heading)
 		_crew_tags[name].position = at + Vector2(-80, -58)
 		if bubbles.has(name):
 			bubbles[name].position = at - Vector2(0, float(_settings.bubble.lift))
+			bubbles[name].visible = _bubble_in_reach(name, walker.position_m)
+		_update_activity_bubble(name, at, walker)
+
+
+func _bubble_in_reach(name: String, at: Vector2) -> bool:
+	return str(server_rooms.get(name, "")) == server_room \
+			and at.distance_to(position_m) <= float(_settings.bubble.reach)
+
+
+func _update_activity_bubble(name: String, at: Vector2, walker) -> void:
+	var pose := str(crew_avatars[name].pose)
+	var indicator := str(_settings.stroll.get("indicators", {}).get(pose, ""))
+	var local: Bubble = activity_bubbles.get(name) as Bubble
+	if indicator.is_empty() or walker.walking() or not _bubble_in_reach(name, walker.position_m):
+		if local != null:
+			local.visible = false
+		return
+	if _activity_bubble_pose.get(name, "") != pose:
+		if local == null:
+			local = Bubble.new(_settings.bubble)
+			_world.add_child(local)
+			activity_bubbles[name] = local
+		local.text = texts.text("activity." + indicator)
+		local.left = INF
+		_activity_bubble_pose[name] = pose
+	if local != null:
+		local.position = at - Vector2(0, float(_settings.bubble.lift))
+		local.visible = true
 
 
 ## The positions, by name, of the crew members standing still in the room of `name`.
@@ -972,6 +1064,7 @@ func _show_speech(speech: Array, crew: Array) -> void:
 			bubbles[name] = bubble
 		bubble.text = texts.text(id, params)
 		bubble.left = Bubble.seconds_for(bubble.text, _settings.bubble)
+		bubble.visible = _bubble_in_reach(name, crowd.walkers[name].position_m)
 	_move_crew(0.0)
 
 
@@ -1055,6 +1148,21 @@ func _add_avatar(suit: Color) -> Avatar:
 	return found
 
 
+func _add_station_clerk() -> void:
+	if _station_plan == null:
+		return
+	for prop: Dictionary in _station_plan.props:
+		if prop.get("interaction_id", "") != "delivery_clerk":
+			continue
+		station_clerk = _add_avatar(Color("395b72"))
+		station_clerk.name = "DeliveryClerk"
+		station_clerk.z_index = 2
+		station_clerk.position = (prop.rect.get_center() + Vector2(0.0, -0.75)) * PX
+		station_clerk.facing = Vector2.DOWN
+		station_clerk.pose = "tablet"
+		return
+
+
 # ---------------------------------------------------------------- the scene
 
 func _clear_world() -> void:
@@ -1073,12 +1181,15 @@ func _clear_world() -> void:
 	crew_avatars.clear()
 	_crew_tags.clear()
 	bubbles.clear()
+	activity_bubbles.clear()
+	_activity_bubble_pose.clear()
 	homes.clear()
 	strolls.clear()
 	rooms.clear()
 	server_rooms.clear()
 	activities.clear()
 	avatar = null
+	station_clerk = null
 	camera = null
 	_drawing = null
 	_station_drawing = null
@@ -1179,9 +1290,17 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_vessel_plan = DeckPlan.new(vessel_plan, _settings, layout)
 	_vessel_grid = WalkGrid.new(_vessel_plan, float(walk.cell))
 	drawing.build(_vessel_plan)
+	_interaction_layer = Layer.new()
+	_interaction_layer.z_index = 4
+	_interaction_layer.painter = _paint_interaction
+	var interaction_material := CanvasItemMaterial.new()
+	interaction_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_interaction_layer.material = interaction_material
+	_world.add_child(_interaction_layer)
 	_station_drawing = DeckDrawing.new()
 	_world.add_child(_station_drawing)
 	_station_drawing.build(_station_plan)
+	_add_station_clerk()
 	for data: Dictionary in plan.doors:
 		var door := Door.new()
 		_world.add_child(door)
@@ -1251,9 +1370,7 @@ func _combined_plan(vessel: Dictionary) -> Dictionary:
 func _station_source_for(berth: String) -> Dictionary:
 	var catalog: Dictionary = JSON.parse_string(
 			FileAccess.get_file_as_string(STATION_CATALOG))
-	var path := str(catalog.get(berth, ""))
-	if path.is_empty():
-		return {"pieces": [], "doors": []}
+	var path := str(catalog.get(berth, PROVISIONAL_STATION))
 	var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return source if source is Dictionary else {"pieces": [], "doors": []}
 
@@ -1325,6 +1442,8 @@ func _set_docked(value: bool) -> void:
 		crowd.grid = _composite_grid if value else _vessel_grid
 	if _station_drawing != null:
 		_station_drawing.visible = docked
+	if station_clerk != null:
+		station_clerk.visible = docked
 	if _dock_layer != null:
 		_dock_layer.visible = docked
 	if _dock_detail_layer != null:
@@ -1556,6 +1675,22 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 			Vector2(rect.get_center().x, rect.end.y), Color("#5b3e28"), 3.0)
 
 
+## A fast expanding and fading ring marks the object currently usable with E.
+func _paint_interaction(c: CanvasItem) -> void:
+	if plan == null or state != "aboard" or frozen or outside:
+		return
+	var interaction := interaction_near()
+	if interaction.is_empty() or not interaction.has("point"):
+		return
+	var centre: Vector2 = interaction.point * PX
+	var pulse := (sin(_interaction_time * TAU * 1.8) + 1.0) * 0.5
+	var radius := PX * lerpf(0.24, 0.52, pulse)
+	var alpha := lerpf(0.68, 0.08, pulse)
+	c.draw_circle(centre, radius, Color(0.35, 0.9, 1.0, alpha * 0.18))
+	c.draw_arc(centre, radius, 0.0, TAU, 40,
+			Color(0.55, 1.0, 1.0, alpha), 3.0, true)
+
+
 func _update_hatch_state() -> void:
 	if _drawing == null or plan == null:
 		return
@@ -1621,6 +1756,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.aboard.leave_ship")
 		"return":
 			return texts.text("client.cargo.return_to_ship")
+		"intercom":
+			return texts.text("client.interaction.intercom")
 		"sit":
 			return texts.text("client.interaction.seat")
 		"stand":

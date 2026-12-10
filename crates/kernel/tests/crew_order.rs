@@ -281,7 +281,6 @@ fn oq_t11_intercom_reaches_another_room() {
     ));
 }
 
-
 /// OQ-T06: a commander whose profession does not command, and numbers outside the crew.
 #[test]
 fn oq_t06_command_and_crew_numbers() {

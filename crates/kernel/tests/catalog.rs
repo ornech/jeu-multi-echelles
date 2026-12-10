@@ -28,6 +28,81 @@ fn robot_model() -> String {
         .expect("the catalogue defines a robot model")
 }
 
+#[test]
+fn propulsion_engine_and_levels_are_catalogue_definitions() {
+    let mut kernel = common::kernel_with_catalog();
+    kernel
+        .record_world_fact(
+            TICK,
+            FactPayload::PropulsionEngineDefined {
+                engine: "engine_test".into(),
+                designation: "propulsion.engine.test".into(),
+                reason: common::reason(),
+            },
+        )
+        .expect("engine definition");
+    kernel
+        .record_world_fact(
+            TICK,
+            FactPayload::PropulsionLevelDefined {
+                engine: "engine_test".into(),
+                level: "cruise".into(),
+                order: 1,
+                setpoint: 3_000,
+                reason: common::reason(),
+            },
+        )
+        .expect("level definition");
+    kernel
+        .record_world_fact(
+            TICK,
+            FactPayload::PropulsionGroupDefined {
+                group: "main_test".into(),
+                designation: "propulsion.group.test".into(),
+                reason: common::reason(),
+            },
+        )
+        .expect("group definition");
+    kernel
+        .record_world_fact(
+            TICK,
+            FactPayload::PropulsionGroupMemberDefined {
+                group: "main_test".into(),
+                engine: "engine_test".into(),
+                reason: common::reason(),
+            },
+        )
+        .expect("group member definition");
+    kernel
+        .record_world_fact(
+            TICK,
+            FactPayload::PropulsionGroupLevelDefined {
+                group: "main_test".into(),
+                level: "cruise".into(),
+                order: 1,
+                setpoint: 3_000,
+                reason: common::reason(),
+            },
+        )
+        .expect("group level definition");
+    let error = kernel
+        .record_world_fact(
+            TICK,
+            FactPayload::PropulsionLevelDefined {
+                engine: "engine_test".into(),
+                level: "too_high".into(),
+                order: 2,
+                setpoint: 10_001,
+                reason: common::reason(),
+            },
+        )
+        .expect_err("out-of-range setpoint");
+    assert_eq!(
+        error,
+        SubmitError::Definition(DefinitionError::PropulsionSetpointOutOfRange)
+    );
+}
+
 fn vessel_with(vessel_class: String, systems: Vec<kernel::SystemSpec>) -> FactPayload {
     FactPayload::VesselRegistrationCompleted {
         vessel: VESSEL,

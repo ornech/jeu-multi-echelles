@@ -332,7 +332,13 @@ pub(crate) fn handle(
                         request: *request,
                         content: ViewContent::DeliveryContracts {
                             station,
-                            contracts: contracts.into_iter().map(delivery_contract).collect(),
+                            payment_decimals: port
+                                .credit_unit()
+                                .map_or(0, |(_designation, decimals)| decimals),
+                            contracts: contracts
+                                .into_iter()
+                                .map(|contract| delivery_contract(&**port, contract))
+                                .collect(),
                         },
                     }
                 }
@@ -343,11 +349,42 @@ pub(crate) fn handle(
     }
 }
 
-fn delivery_contract(contract: kernel::DeliveryContract) -> DeliveryContract {
+/// The executor an order names: no number, or zero, means the session's character acts itself;
+/// otherwise the crew number is resolved on the vessel. `None` for a number that names no
+/// member of the crew.
+fn executor_of(
+    port: &dyn WorldPort,
+    character: EntityId,
+    number: Option<u64>,
+) -> Option<Option<EntityId>> {
+    match number.filter(|number| *number > 0) {
+        None => Some(None),
+        Some(number) => crew_member(port, character, number).map(Some),
+    }
+}
+
+/// The crew member a cargo order names, from its crew number: the rank from 1 in the crew of
+/// the character's vessel sorted by identifier
+/// (`specs/noyau/ordres-a-l-equipage.md`, section 3.2), as the message `aboard` gives it
+/// (`specs/noyau/marche-de-l-equipage.md`, 3.1; the client never holds entity identifiers of
+/// the crew). `None` for a number that names no member of the vessel, or the character itself.
+fn crew_member(port: &dyn WorldPort, character: EntityId, number: u64) -> Option<EntityId> {
+    let mut team = port.vessel_view(character).ok()?.crew;
+    team.sort_by_key(|member| member.id);
+    let at = usize::try_from(number).ok()?.checked_sub(1)?;
+    team.get(at)
+        .map(|member| member.id)
+        .filter(|id| *id != character)
+}
+
+fn delivery_contract(port: &dyn WorldPort, contract: kernel::DeliveryContract) -> DeliveryContract {
     DeliveryContract {
         contract: contract.contract.0,
         destination: contract.destination.0,
+        destination_name: port.place_name(contract.destination).unwrap_or_default(),
         good: contract.good,
+        good_designation: port.good_designation(contract.good).unwrap_or_default(),
+        unit: port.good_unit(contract.good).unwrap_or_default(),
         quantity: contract.quantity,
         payment: contract.payment,
         vessel: contract.vessel.map(|id| id.0),
@@ -427,11 +464,14 @@ fn submit(
                 Ok(payload)
                     if payload.container > 0 && payload.good >= 0 && payload.quantity > 0 =>
                 {
+                    let Some(executor) = executor_of(port, character, payload.executor) else {
+                        return malformed();
+                    };
                     kernel::IntentBody::CargoLoad {
                         container: EntityId(payload.container),
                         good: payload.good,
                         quantity: payload.quantity,
-                        executor: payload.executor.filter(|id| *id > 0).map(EntityId),
+                        executor,
                     }
                 }
                 _ => return malformed(),
@@ -440,10 +480,13 @@ fn submit(
         "cargo.container.unload" => {
             match serde_json::from_value::<CargoUnloadPayload>(body.intent.payload.clone()) {
                 Ok(payload) if payload.container > 0 && payload.quantity > 0 => {
+                    let Some(executor) = executor_of(port, character, payload.executor) else {
+                        return malformed();
+                    };
                     kernel::IntentBody::CargoUnload {
                         container: EntityId(payload.container),
                         quantity: payload.quantity,
-                        executor: payload.executor.filter(|id| *id > 0).map(EntityId),
+                        executor,
                     }
                 }
                 _ => return malformed(),

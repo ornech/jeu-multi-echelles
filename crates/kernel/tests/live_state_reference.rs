@@ -12,6 +12,12 @@
 //! the population convention (`population.convention.defined`) before their cohorts: the added
 //! fact moves the head of their FactLog, the fact ids that follow it and the population state;
 //! the transcripts of the two- and six-station worlds were unchanged.
+//!
+//! Regenerated on 2026-12-09 for the market world of EM-T07: its line lacks a good no other
+//! station offers, so the delivery component now records `delivery.contract.publication.deferred`
+//! after the market chain of each station (`specs/noyau/contrats-de-livraison-et-stations-provisoires.md`).
+//! The added fact shifts the ids of the facts that follow it, which the market state holds as
+//! causes: the market hash moves, the population hash is unchanged.
 
 mod common;
 mod market_support;
@@ -216,14 +222,14 @@ fn em_t07_market_and_population_forms() {
     assert_eq!(
         state_references(1, 2),
         expected(
-            "cefefb0e584a8f1e16887e0ae727e58781dfca00e1d75f4982bfcb23a03f7d68",
+            "36aadd381de3023faeb6479f3832633f69728aea8665b9160838f2f92926520a",
             "629421df376f97a02d2f8200882d93b7c41cdc0b710fe251c47dadd79760262d"
         )
     );
     assert_eq!(
         state_references(2, 6),
         expected(
-            "f433ef43378745e5b340887a25599e33ed19bef4bbf505e550e05e1d077335b8",
+            "2d062c9544e143bb91d4aedaa353fb0c45d42efcde594844330ca76ea9488a69",
             "824ccc7cff0943a96515e9f9b3e14e753ff4cc515b2d3794403710fc41197fc7"
         )
     );

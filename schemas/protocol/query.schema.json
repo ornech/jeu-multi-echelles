@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "schemas/protocol/query.schema.json",
   "title": "query v1",
-  "description": "Signed. view=position, view=logbook with an optional logbook number (without: the logbook the character holds the rights to; with: a designated one, subject to the reading rule), or view=vessel (the sheet of the vessel whose place is the character's place).",
+  "description": "Signed. view=position, view=logbook with an optional logbook number, view=vessel, or view=delivery_contracts for local offers and accepted deliveries.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -78,6 +78,23 @@
             },
             "view": {
               "const": "vessel"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "request",
+            "view"
+          ],
+          "properties": {
+            "request": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "view": {
+              "const": "delivery_contracts"
             }
           }
         }

@@ -79,10 +79,12 @@ func move(room: String) -> Dictionary:
 ## Gives an order to the crew member numbered `member` (`client order`,
 ## specs/noyau/marche-de-l-equipage.md, 3.9); `room` only when the order names one. The result of
 ## the intent, or a refusal. Blocks while the agent runs: call it off the main thread.
-func order(member: int, kind: String, room: String) -> Dictionary:
+func order(member: int, kind: String, room: String, intercom := false) -> Dictionary:
 	var command := PackedStringArray(["order", "--member", str(member), "--kind", kind])
 	if not room.is_empty():
 		command.append_array(["--room", room])
+	if intercom:
+		command.append("--intercom")
 	return _intent(command)
 
 
@@ -92,6 +94,11 @@ func order(member: int, kind: String, room: String) -> Dictionary:
 func depart(to: String, acceleration_mm_s2: int) -> Dictionary:
 	return _intent(PackedStringArray(["depart", "--to", to, "--acceleration",
 			str(acceleration_mm_s2)]))
+
+
+func system_set(subject: String, operation: String, target: String, value: String) -> Dictionary:
+	return _intent(PackedStringArray(["system-set", "--subject", subject, "--operation",
+			operation, "--target", target, "--value", value]))
 
 
 ## Loads a good into an empty container, optionally delegating to a crew member.
@@ -112,6 +119,30 @@ func unload_cargo(container: int, quantity: int, executor := 0) -> Dictionary:
 	return _intent(command)
 
 
+func delivery_accept(contract: int, vessel: int, container: int) -> Dictionary:
+	return _intent(PackedStringArray(["delivery-accept", "--contract", str(contract),
+			"--vessel", str(vessel), "--container", str(container)]))
+
+
+func delivery_documents(contract: int, destination: int, good: int, quantity: int,
+		container: int) -> Dictionary:
+	return _intent(PackedStringArray(["delivery-documents", "--contract", str(contract),
+			"--destination", str(destination), "--good", str(good), "--quantity", str(quantity),
+			"--container", str(container)]))
+
+
+func delivery_inspection(contract: int) -> Dictionary:
+	return _intent(PackedStringArray(["delivery-inspection", "--contract", str(contract)]))
+
+
+func delivery_seize(contract: int) -> Dictionary:
+	return _intent(PackedStringArray(["delivery-seize", "--contract", str(contract)]))
+
+
+func delivery_complete(contract: int) -> Dictionary:
+	return _intent(PackedStringArray(["delivery-complete", "--contract", str(contract)]))
+
+
 ## Runs the agent with `command` and gives its single line, an intent result or a refusal.
 func _intent(command: PackedStringArray) -> Dictionary:
 	if not FileAccess.file_exists(agent):
@@ -119,6 +150,7 @@ func _intent(command: PackedStringArray) -> Dictionary:
 	var arguments := _identity() + command + _link()
 	var output := []
 	var code := OS.execute(agent, arguments, output, true)
+	_trace(arguments, output, code)
 	if code < 0 or output.size() != 1:
 		return _refusal(FAILED)
 	var json := JSON.new()
@@ -140,6 +172,7 @@ func request(view: String) -> Dictionary:
 		arguments.append_array(["--logbook", logbook])
 	var output := []
 	var code := OS.execute(agent, arguments, output, true)
+	_trace(arguments, output, code)
 	if code < 0 or output.size() != 1:
 		return _refusal(FAILED)
 	var text: String = str(output[0]).strip_edges()
@@ -156,3 +189,15 @@ func request(view: String) -> Dictionary:
 
 func _refusal(id: String) -> Dictionary:
 	return {"type": "refusal", "reason": id}
+
+
+## Prints the agent's command line, its exit code and every line it wrote, when `POLO_TRACE=1`.
+## Godot takes the process' stdout and stderr into an array and echoes neither, so the engine's
+## verbose log shows nothing of this conversation without this trace
+## (`specs/noyau/client-connexion.md`, section 3.1).
+func _trace(arguments: PackedStringArray, output: Array, code: int) -> void:
+	if OS.get_environment("POLO_TRACE") != "1":
+		return
+	print("[polo.trace] agent %s %s → code %d" % [agent, String(" ").join(arguments), code])
+	for line: Variant in output:
+		print("[polo.trace]   " + str(line))

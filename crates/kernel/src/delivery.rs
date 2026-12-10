@@ -1,7 +1,11 @@
 //! Delivery contracts, manifests and station fallback plans.
 //! See `specs/noyau/contrats-de-livraison-et-stations-provisoires.md`.
 
-use alloc::{collections::BTreeMap, format, vec::Vec};
+use alloc::{
+    collections::{BTreeMap, BTreeSet},
+    format,
+    vec::Vec,
+};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 
 use crate::fact::{EntityId, FactPayload};
@@ -52,6 +56,29 @@ pub enum DeliveryError {
 }
 
 impl DeliveryError {
+    /// Every code below, for the clients that must translate them all (A12).
+    pub const ALL: [DeliveryError; 19] = [
+        Self::ContractExists,
+        Self::UnknownContract,
+        Self::ContractUnavailable,
+        Self::InvalidContractQuantity,
+        Self::NotAtOfferStation,
+        Self::NotDocked,
+        Self::DocumentsIrregular,
+        Self::ManifestExists,
+        Self::ManifestMissing,
+        Self::InspectionNotRequested,
+        Self::InspectionAlreadyCompleted,
+        Self::WrongDestination,
+        Self::ContractNotAccepted,
+        Self::QuantityOutsideTolerance,
+        Self::InspectionRequired,
+        Self::AlreadyCompleted,
+        Self::AlreadyFailed,
+        Self::AccountMissing,
+        Self::Overflow,
+    ];
+
     pub fn code(self) -> &'static str {
         match self {
             Self::ContractExists => "delivery_contract_exists",
@@ -156,9 +183,12 @@ pub struct DeliveryContracts {
     manifests: BTreeMap<EntityId, Manifest>,
     tolerances: BTreeMap<i64, i64>,
     inspections: BTreeMap<EntityId, InspectionState>,
-    personal_balances: BTreeMap<EntityId, i64>,
     next_attempt_at: BTreeMap<EntityId, u64>,
     autonomous_candidates: BTreeMap<EntityId, Vec<AutonomousCandidate>>,
+    /// Contracts the autonomous cycle accepted without an intention: they deliver on arrival,
+    /// while a contract accepted by an intention waits for its manifest (`specs/noyau/
+    /// contrats-de-livraison-et-stations-provisoires.md`, 4.3).
+    autonomous: BTreeSet<EntityId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -196,31 +226,39 @@ pub struct AutonomousDraftInput<'a> {
     pub good: i64,
     pub line: &'a MarketLine,
     pub unit_price: i64,
+    /// The most one carrier can take from what the offer station can spare.
+    pub ceiling: i64,
     pub schedule: ContractSchedule,
 }
 
 impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("DeliveryContracts", 8)?;
+        let mut state = serializer.serialize_struct("DeliveryContracts", 9)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
         state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
         state.serialize_field("manifests", &self.manifests.iter().collect::<Vec<_>>())?;
         state.serialize_field("tolerances", &self.tolerances.iter().collect::<Vec<_>>())?;
         state.serialize_field("inspections", &self.inspections.iter().collect::<Vec<_>>())?;
         state.serialize_field(
-            "personal_balances",
-            &self.personal_balances.iter().collect::<Vec<_>>(),
+            "next_attempt_at",
+            &self.next_attempt_at.iter().collect::<Vec<_>>(),
         )?;
-        state.serialize_field("next_attempt_at", &self.next_attempt_at)?;
         state.serialize_field(
             "autonomous_candidates",
             &self.autonomous_candidates.iter().collect::<Vec<_>>(),
         )?;
+        state.serialize_field("autonomous", &self.autonomous.iter().collect::<Vec<_>>())?;
         state.end()
     }
 }
 
 impl DeliveryContracts {
+    /// Whether the autonomous cycle accepted `contract` without an intention: such a contract
+    /// delivers on arrival (section 4.3).
+    pub(crate) fn is_autonomous(&self, contract: EntityId) -> bool {
+        self.autonomous.contains(&contract)
+    }
+
     pub(crate) fn is_declaration(fact: &crate::rule::TypeRef) -> bool {
         (fact.name == CONTRACT_DECLARED || fact.name == CONTRACT_SCHEDULED) && fact.version == 1
     }
@@ -229,10 +267,10 @@ impl DeliveryContracts {
         self.contracts.is_empty()
             && self.manifests.is_empty()
             && self.tolerances.is_empty()
-            && self.personal_balances.is_empty()
             && self.schedules.is_empty()
             && self.next_attempt_at.is_empty()
             && self.autonomous_candidates.is_empty()
+            && self.autonomous.is_empty()
     }
 
     pub fn fact_types() -> [TypeRef; 17] {
@@ -268,12 +306,7 @@ impl DeliveryContracts {
         &self,
         input: AutonomousDraftInput<'_>,
     ) -> Result<Option<AutonomousContractDraft>, DeliveryError> {
-        let projected_stock = input.line.stock.saturating_add(input.line.production);
-        let target_stock = input
-            .line
-            .reference_demand
-            .saturating_mul(input.line.coverage.max(1));
-        let quantity = target_stock.saturating_sub(projected_stock).max(0);
+        let quantity = needed_quantity(input.line).min(input.ceiling);
         if quantity <= 0 {
             return Ok(None);
         }
@@ -343,7 +376,10 @@ impl DeliveryContracts {
             .unwrap_or(schedule.expires_at)
     }
 
-    pub(crate) fn follow(&mut self, payload: &FactPayload) {
+    /// Takes into account a recorded fact. `deliberate` says whether an intention produced it:
+    /// a contract accepted without one comes from the autonomous cycle, and delivers on
+    /// arrival, while an intention's contract waits for its manifest (section 4.3).
+    pub(crate) fn follow(&mut self, payload: &FactPayload, deliberate: bool) {
         let FactPayload::Declared(fact) = payload else {
             return;
         };
@@ -445,14 +481,19 @@ impl DeliveryContracts {
                 ) && let Some(item) = self.contracts.get(&EntityId(contract as u64)).copied()
                 {
                     self.next_attempt_at.remove(&EntityId(contract as u64));
-                    let _ = self.accept(
-                        EntityId(contract as u64),
-                        EntityId(character as u64),
-                        EntityId(vessel as u64),
-                        EntityId(container as u64),
-                        item.offer_station,
-                        true,
-                    );
+                    let accepted = self
+                        .accept(
+                            EntityId(contract as u64),
+                            EntityId(character as u64),
+                            EntityId(vessel as u64),
+                            EntityId(container as u64),
+                            item.offer_station,
+                            true,
+                        )
+                        .is_ok();
+                    if accepted && !deliberate {
+                        self.autonomous.insert(EntityId(contract as u64));
+                    }
                 }
             }
             DOCUMENTS_PRESENTED => {
@@ -664,17 +705,6 @@ impl DeliveryContracts {
         Ok(())
     }
 
-    pub fn open_personal_account(
-        &mut self,
-        character: EntityId,
-        balance: i64,
-    ) -> Result<(), DeliveryError> {
-        if balance < 0 || self.personal_balances.insert(character, balance).is_some() {
-            return Err(DeliveryError::AccountMissing);
-        }
-        Ok(())
-    }
-
     pub fn declare(&mut self, contract: DeliveryContract) -> Result<(), DeliveryError> {
         if contract.quantity <= 0 {
             return Err(DeliveryError::InvalidContractQuantity);
@@ -752,7 +782,6 @@ impl DeliveryContracts {
         item.vessel = Some(vessel);
         item.container = Some(container);
         item.status = ContractStatus::Accepted;
-        self.personal_balances.entry(character).or_insert(0);
         Ok(())
     }
 
@@ -868,13 +897,6 @@ impl DeliveryContracts {
         }
         let character = item.accepted_by.ok_or(DeliveryError::ContractNotAccepted)?;
         let payment = item.payment;
-        let balance = self
-            .personal_balances
-            .get_mut(&character)
-            .ok_or(DeliveryError::AccountMissing)?;
-        *balance = balance
-            .checked_add(payment)
-            .ok_or(DeliveryError::Overflow)?;
         self.contract_mut(contract)?.status = ContractStatus::Completed;
         Ok((character, payment))
     }
@@ -912,9 +934,6 @@ impl DeliveryContracts {
     pub fn manifest(&self, contract: EntityId) -> Option<&Manifest> {
         self.manifests.get(&contract)
     }
-    pub fn personal_balance(&self, character: EntityId) -> Option<i64> {
-        self.personal_balances.get(&character).copied()
-    }
     pub fn inspection(&self, contract: EntityId) -> Option<InspectionState> {
         self.inspections.get(&contract).copied()
     }
@@ -924,6 +943,14 @@ impl DeliveryContracts {
             .get_mut(&contract)
             .ok_or(DeliveryError::UnknownContract)
     }
+}
+
+/// What a destination line lacks to cover its reference demand over its coverage, once its
+/// stock and production are counted: zero when nothing is lacking.
+pub(crate) fn needed_quantity(line: &MarketLine) -> i64 {
+    let projected_stock = line.stock.saturating_add(line.production);
+    let target_stock = line.reference_demand.saturating_mul(line.coverage.max(1));
+    target_stock.saturating_sub(projected_stock).max(0)
 }
 
 #[cfg(test)]
@@ -943,7 +970,6 @@ mod tests {
     fn world() -> DeliveryContracts {
         let mut world = DeliveryContracts::default();
         world.declare_good(10, 2).unwrap();
-        world.open_personal_account(CHARACTER, 0).unwrap();
         world
             .declare(DeliveryContract {
                 contract: CONTRACT,
@@ -1058,7 +1084,6 @@ mod tests {
         let mut world = world();
         assert!(world.record_manifest(manifest(100, 10)).unwrap());
         assert_eq!(world.complete(CONTRACT, DESTINATION), Ok((CHARACTER, 500)));
-        assert_eq!(world.personal_balance(CHARACTER), Some(500));
     }
 
     #[test]
@@ -1111,7 +1136,6 @@ mod tests {
             world.contract(CONTRACT).map(|contract| contract.status),
             Some(ContractStatus::Failed)
         );
-        assert_eq!(world.personal_balance(CHARACTER), Some(0));
     }
 
     #[test]
@@ -1214,6 +1238,7 @@ mod tests {
                 good: 10,
                 line: &line,
                 unit_price: 9,
+                ceiling: 100,
                 schedule: ContractSchedule {
                     published_at: 1,
                     acceptance_deadline: 2,
@@ -1225,6 +1250,31 @@ mod tests {
         assert_eq!(draft.quantity, 30);
         assert_eq!(draft.payment, 270);
         assert!(world.contract(EntityId(20)).is_none());
+    }
+
+    #[test]
+    fn autonomous_draft_takes_no_more_than_one_carrier_can_take() {
+        let world = DeliveryContracts::default();
+        let line = Market::test_line(20, 7, 50);
+        let draft = world
+            .draft_from_market_line(AutonomousDraftInput {
+                contract: EntityId(20),
+                offer_station: OFFER,
+                destination: DESTINATION,
+                good: 10,
+                line: &line,
+                unit_price: 9,
+                ceiling: 12,
+                schedule: ContractSchedule {
+                    published_at: 1,
+                    acceptance_deadline: 2,
+                    expires_at: 3,
+                },
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(draft.quantity, 12);
+        assert_eq!(draft.payment, 108);
     }
 
     fn declared(name: &str, fields: &[(&str, i64)]) -> FactPayload {
@@ -1240,46 +1290,61 @@ mod tests {
         })
     }
 
+    fn follow(world: &mut DeliveryContracts, payload: &FactPayload) {
+        world.follow(payload, true);
+    }
+
     #[test]
     fn facts_rebuild_the_delivery_state_in_order() {
         let mut world = DeliveryContracts::default();
         world.declare_good(10, 2).unwrap();
-        world.open_personal_account(CHARACTER, 0).unwrap();
-        world.follow(&declared(
-            CONTRACT_DECLARED,
-            &[
-                ("contract", 4),
-                ("offer_station", 5),
-                ("destination", 6),
-                ("good", 10),
-                ("quantity", 100),
-                ("payment", 500),
-            ],
-        ));
-        world.follow(&declared(
-            CONTRACT_ACCEPTED,
-            &[
-                ("contract", 4),
-                ("character", 1),
-                ("ship", 2),
-                ("container", 3),
-            ],
-        ));
-        world.follow(&declared(
-            DOCUMENTS_PRESENTED,
-            &[
-                ("contract", 4),
-                ("destination", 6),
-                ("good", 10),
-                ("quantity", 101),
-                ("container", 3),
-            ],
-        ));
-        world.follow(&declared(
-            INSPECTION_COMPLETED,
-            &[("contract", 4), ("good", 10), ("quantity", 104)],
-        ));
-        world.follow(&declared(CARGO_SEIZED, &[("contract", 4)]));
+        follow(
+            &mut world,
+            &declared(
+                CONTRACT_DECLARED,
+                &[
+                    ("contract", 4),
+                    ("offer_station", 5),
+                    ("destination", 6),
+                    ("good", 10),
+                    ("quantity", 100),
+                    ("payment", 500),
+                ],
+            ),
+        );
+        follow(
+            &mut world,
+            &declared(
+                CONTRACT_ACCEPTED,
+                &[
+                    ("contract", 4),
+                    ("character", 1),
+                    ("ship", 2),
+                    ("container", 3),
+                ],
+            ),
+        );
+        follow(
+            &mut world,
+            &declared(
+                DOCUMENTS_PRESENTED,
+                &[
+                    ("contract", 4),
+                    ("destination", 6),
+                    ("good", 10),
+                    ("quantity", 101),
+                    ("container", 3),
+                ],
+            ),
+        );
+        follow(
+            &mut world,
+            &declared(
+                INSPECTION_COMPLETED,
+                &[("contract", 4), ("good", 10), ("quantity", 104)],
+            ),
+        );
+        follow(&mut world, &declared(CARGO_SEIZED, &[("contract", 4)]));
         assert_eq!(
             world.contract(CONTRACT).map(|contract| contract.status),
             Some(ContractStatus::Seized)
@@ -1296,36 +1361,40 @@ mod tests {
     fn replaying_a_completed_contract_rebuilds_its_fixed_payment() {
         let mut world = DeliveryContracts::default();
         world.declare_good(10, 2).unwrap();
-        world.open_personal_account(CHARACTER, 0).unwrap();
-        world.follow(&declared(
-            CONTRACT_DECLARED,
-            &[
-                ("contract", 4),
-                ("offer_station", 5),
-                ("destination", 6),
-                ("good", 10),
-                ("quantity", 100),
-                ("payment", 500),
-            ],
-        ));
-        world.follow(&declared(
-            CONTRACT_ACCEPTED,
-            &[
-                ("contract", 4),
-                ("character", 1),
-                ("ship", 2),
-                ("container", 3),
-            ],
-        ));
-        world.follow(&declared(
-            CONTRACT_COMPLETED,
-            &[("contract", 4), ("destination", 6)],
-        ));
+        follow(
+            &mut world,
+            &declared(
+                CONTRACT_DECLARED,
+                &[
+                    ("contract", 4),
+                    ("offer_station", 5),
+                    ("destination", 6),
+                    ("good", 10),
+                    ("quantity", 100),
+                    ("payment", 500),
+                ],
+            ),
+        );
+        follow(
+            &mut world,
+            &declared(
+                CONTRACT_ACCEPTED,
+                &[
+                    ("contract", 4),
+                    ("character", 1),
+                    ("ship", 2),
+                    ("container", 3),
+                ],
+            ),
+        );
+        follow(
+            &mut world,
+            &declared(CONTRACT_COMPLETED, &[("contract", 4), ("destination", 6)]),
+        );
         assert_eq!(
             world.contract(CONTRACT).map(|contract| contract.status),
             Some(ContractStatus::Completed)
         );
-        assert_eq!(world.personal_balance(CHARACTER), Some(500));
     }
 
     #[test]
@@ -1342,6 +1411,5 @@ mod tests {
             world.contract(CONTRACT).map(|contract| contract.status),
             Some(ContractStatus::Seized)
         );
-        assert_eq!(world.personal_balance(CHARACTER), Some(0));
     }
 }

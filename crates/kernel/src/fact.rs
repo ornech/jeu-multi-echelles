@@ -553,6 +553,40 @@ pub enum FactPayload {
         screen: Option<Screen>,
         reason: String,
     },
+    /// `propulsion.engine.defined` v1: a propulsion engine definition.
+    PropulsionEngineDefined {
+        engine: String,
+        designation: String,
+        reason: String,
+    },
+    /// `propulsion.level.defined` v1: a named normalized setpoint.
+    PropulsionLevelDefined {
+        engine: String,
+        level: String,
+        order: u32,
+        setpoint: i64,
+        reason: String,
+    },
+    /// `propulsion.group.defined` v1: a propulsion group definition.
+    PropulsionGroupDefined {
+        group: String,
+        designation: String,
+        reason: String,
+    },
+    /// `propulsion.group_level.defined` v1: a named group setpoint.
+    PropulsionGroupLevelDefined {
+        group: String,
+        level: String,
+        order: u32,
+        setpoint: i64,
+        reason: String,
+    },
+    /// `propulsion.group_member.defined` v1: an engine in a group.
+    PropulsionGroupMemberDefined {
+        group: String,
+        engine: String,
+        reason: String,
+    },
     /// `vessel.class.defined` v1: a vessel class, its present categories, the sorts it
     /// offers with their slots, its module places, and its deck plan.
     VesselClassDefined {
@@ -1033,6 +1067,15 @@ pub enum FactPayload {
         from: String,
         to: String,
     },
+    /// `system.control.set.accepted` v1.
+    SystemControlSetAccepted {
+        character: EntityId,
+        vessel: EntityId,
+        subject: String,
+        operation: String,
+        target: Option<String>,
+        value: String,
+    },
     /// `rule.defined` v1: one version of a rule (specs/noyau/chargeur-de-regles.md, section 6).
     RuleDefined(Box<RuleDefinition>),
     /// `fact_type.defined` v1: one version of a fact type usable by rules.
@@ -1115,6 +1158,40 @@ enum FactPayloadByType {
         initial_state: String,
         properties: Vec<PropertyValue>,
         screen: Option<Screen>,
+        reason: String,
+    },
+    #[serde(rename = "propulsion.engine.defined")]
+    PropulsionEngineDefined {
+        engine: String,
+        designation: String,
+        reason: String,
+    },
+    #[serde(rename = "propulsion.level.defined")]
+    PropulsionLevelDefined {
+        engine: String,
+        level: String,
+        order: u32,
+        setpoint: i64,
+        reason: String,
+    },
+    #[serde(rename = "propulsion.group.defined")]
+    PropulsionGroupDefined {
+        group: String,
+        designation: String,
+        reason: String,
+    },
+    #[serde(rename = "propulsion.group_level.defined")]
+    PropulsionGroupLevelDefined {
+        group: String,
+        level: String,
+        order: u32,
+        setpoint: i64,
+        reason: String,
+    },
+    #[serde(rename = "propulsion.group_member.defined")]
+    PropulsionGroupMemberDefined {
+        group: String,
+        engine: String,
         reason: String,
     },
     #[serde(rename = "vessel.class.defined")]
@@ -1525,6 +1602,15 @@ enum FactPayloadByType {
         from: String,
         to: String,
     },
+    #[serde(rename = "system.control.set.accepted")]
+    SystemControlSetAccepted {
+        character: EntityId,
+        vessel: EntityId,
+        subject: String,
+        operation: String,
+        target: Option<String>,
+        value: String,
+    },
     #[serde(rename = "entity.created")]
     EntityCreated {
         entity: EntityId,
@@ -1665,6 +1751,11 @@ impl FactPayload {
             FactPayload::RobotCreationCompleted { .. } => "robot.creation.completed",
             FactPayload::VesselModuleDefined { .. } => "vessel.module.defined",
             FactPayload::VesselSystemDefined { .. } => "vessel.system.defined",
+            FactPayload::PropulsionEngineDefined { .. } => "propulsion.engine.defined",
+            FactPayload::PropulsionLevelDefined { .. } => "propulsion.level.defined",
+            FactPayload::PropulsionGroupDefined { .. } => "propulsion.group.defined",
+            FactPayload::PropulsionGroupLevelDefined { .. } => "propulsion.group_level.defined",
+            FactPayload::PropulsionGroupMemberDefined { .. } => "propulsion.group_member.defined",
             FactPayload::VesselClassDefined { .. } => "vessel.class.defined",
             FactPayload::VesselClassPropertyDeclared { .. } => "vessel.class.property.declared",
             FactPayload::VesselPresetDefined { .. } => "vessel.preset.defined",
@@ -1724,6 +1815,7 @@ impl FactPayload {
             FactPayload::CrewOrderEnded { .. } => "crew.order.ended",
             FactPayload::CrewWatchReliefLate { .. } => "crew.watch.relief_late",
             FactPayload::CharacterRoomChanged { .. } => "character.room.changed",
+            FactPayload::SystemControlSetAccepted { .. } => "system.control.set.accepted",
             FactPayload::RegionCheckpointed { .. } => "region.checkpointed",
             FactPayload::RuleDefined(_) => "rule.defined",
             FactPayload::FactTypeDefined(_) => "fact_type.defined",
@@ -1789,6 +1881,11 @@ impl FactPayload {
             | FactPayload::VesselCrewMemberAssigned { reason, .. }
             | FactPayload::VesselModuleDefined { reason, .. }
             | FactPayload::VesselSystemDefined { reason, .. }
+            | FactPayload::PropulsionEngineDefined { reason, .. }
+            | FactPayload::PropulsionLevelDefined { reason, .. }
+            | FactPayload::PropulsionGroupDefined { reason, .. }
+            | FactPayload::PropulsionGroupLevelDefined { reason, .. }
+            | FactPayload::PropulsionGroupMemberDefined { reason, .. }
             | FactPayload::VesselClassDefined { reason, .. }
             | FactPayload::VesselClassPropertyDeclared { reason, .. }
             | FactPayload::VesselPresetDefined { reason, .. }
@@ -1844,6 +1941,11 @@ impl FactPayload {
             self,
             FactPayload::VesselModuleDefined { .. }
                 | FactPayload::VesselSystemDefined { .. }
+                | FactPayload::PropulsionEngineDefined { .. }
+                | FactPayload::PropulsionLevelDefined { .. }
+                | FactPayload::PropulsionGroupDefined { .. }
+                | FactPayload::PropulsionGroupLevelDefined { .. }
+                | FactPayload::PropulsionGroupMemberDefined { .. }
                 | FactPayload::VesselClassDefined { .. }
                 | FactPayload::VesselClassPropertyDeclared { .. }
                 | FactPayload::VesselPresetDefined { .. }
@@ -1921,6 +2023,7 @@ impl FactPayload {
                 | FactPayload::CharacterRoomChanged { .. }
                 | FactPayload::CrewOrderAccepted { .. }
                 | FactPayload::CrewOrderEnded { .. }
+                | FactPayload::SystemControlSetAccepted { .. }
         )
     }
 

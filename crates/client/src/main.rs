@@ -127,6 +127,19 @@ enum Command {
         #[arg(long)]
         acceleration: i64,
     },
+    /// Sets a declared onboard system control value.
+    SystemSet {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        subject: String,
+        #[arg(long)]
+        operation: String,
+        #[arg(long)]
+        target: String,
+        #[arg(long)]
+        value: String,
+    },
     /// Gives an order to a crew member, and writes the result as one JSON line
     /// (`crew.order.give` v1, specs/noyau/ordres-a-l-equipage.md, sections 3.2 and 3.10).
     Order {
@@ -155,6 +168,7 @@ enum Command {
         good: i64,
         #[arg(long)]
         quantity: i64,
+        /// The crew number of the member who executes, as the message `aboard` gives it.
         #[arg(long)]
         executor: Option<u64>,
     },
@@ -166,12 +180,60 @@ enum Command {
         container: u64,
         #[arg(long)]
         quantity: i64,
+        /// The crew number of the member who executes, as the message `aboard` gives it.
         #[arg(long)]
         executor: Option<u64>,
     },
+    /// Accepts a delivery contract and reserves a container.
+    DeliveryAccept {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        contract: u64,
+        #[arg(long)]
+        vessel: u64,
+        #[arg(long)]
+        container: u64,
+    },
+    /// Presents the manifest of an accepted delivery at its destination.
+    DeliveryDocuments {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        contract: u64,
+        #[arg(long)]
+        destination: u64,
+        #[arg(long)]
+        good: i64,
+        #[arg(long)]
+        quantity: i64,
+        #[arg(long)]
+        container: u64,
+    },
+    /// Requests the physical inspection decided by the police.
+    DeliveryInspection {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        contract: u64,
+    },
+    /// Seizes non-conforming cargo after an inspection.
+    DeliverySeize {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        contract: u64,
+    },
+    /// Completes a conforming delivery and triggers payment.
+    DeliveryComplete {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        contract: u64,
+    },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
-        /// View name: position, logbook or vessel.
+        /// View name: position, logbook, vessel or delivery_contracts.
         view: String,
         #[command(flatten)]
         link: Link,
@@ -296,7 +358,7 @@ fn server_refusal(id: &str) -> ExitCode {
 /// The view agent of the Godot client: the same session as the other commands, then the answer
 /// to one view as a single JSON line, or a refusal line.
 async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -> ExitCode {
-    if view != "position" && view != "logbook" && view != "vessel" {
+    if view != "position" && view != "logbook" && view != "vessel" && view != "delivery_contracts" {
         return refusal("client.feed_configure", &[]);
     }
     let mut session = match agent_session(key, link).await {
@@ -306,6 +368,7 @@ async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -
     let answer = match view {
         "position" => session.position().await,
         "vessel" => session.vessel().await,
+        "delivery_contracts" => session.delivery_contracts().await,
         _ => session.read_logbook(logbook).await,
     };
     match answer {
@@ -413,6 +476,70 @@ async fn cargo_unload_agent(
         Err(code) => return code,
     };
     match session.unload_cargo(container, quantity, executor).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
+/// One delivery intention, as the Godot client asks it.
+enum DeliveryIntent {
+    Accept {
+        contract: u64,
+        vessel: u64,
+        container: u64,
+    },
+    Documents {
+        contract: u64,
+        destination: u64,
+        good: i64,
+        quantity: i64,
+        container: u64,
+    },
+    Inspection {
+        contract: u64,
+    },
+    Seize {
+        contract: u64,
+    },
+    Complete {
+        contract: u64,
+    },
+}
+
+/// The delivery agents (`specs/noyau/contrats-de-livraison-et-stations-provisoires.md`): the same
+/// session as the other intent agents, then the answer as one JSON line, which is what the Godot
+/// client reads (`specs/noyau/client-connexion.md`, section 3.1).
+async fn delivery_agent(key: &KeyChoice, link: &Link, intent: DeliveryIntent) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let answer = match intent {
+        DeliveryIntent::Accept {
+            contract,
+            vessel,
+            container,
+        } => session.delivery_accept(contract, vessel, container).await,
+        DeliveryIntent::Documents {
+            contract,
+            destination,
+            good,
+            quantity,
+            container,
+        } => {
+            session
+                .delivery_documents(contract, destination, good, quantity, container)
+                .await
+        }
+        DeliveryIntent::Inspection { contract } => session.delivery_inspection(contract).await,
+        DeliveryIntent::Seize { contract } => session.delivery_seize(contract).await,
+        DeliveryIntent::Complete { contract } => session.delivery_complete(contract).await,
+    };
+    match answer {
         Ok(message) => line(&message),
         Err(ClientError::Connection(detail)) => {
             refusal("client.connection_failed", &[("detail", detail)])
@@ -540,6 +667,19 @@ async fn main() -> ExitCode {
             to,
             acceleration,
         } => depart_agent(&key, &link, &to, acceleration).await,
+        Command::SystemSet {
+            link,
+            subject,
+            operation,
+            target,
+            value,
+        } => match open(&catalog, &key, &link).await {
+            Ok(mut s) => finish(
+                &catalog,
+                s.system_set(&subject, &operation, &target, &value).await,
+            ),
+            Err(code) => code,
+        },
         Command::Order {
             link,
             member,
@@ -560,5 +700,52 @@ async fn main() -> ExitCode {
             quantity,
             executor,
         } => cargo_unload_agent(&key, &link, container, quantity, executor).await,
+        Command::DeliveryAccept {
+            link,
+            contract,
+            vessel,
+            container,
+        } => {
+            delivery_agent(
+                &key,
+                &link,
+                DeliveryIntent::Accept {
+                    contract,
+                    vessel,
+                    container,
+                },
+            )
+            .await
+        }
+        Command::DeliveryDocuments {
+            link,
+            contract,
+            destination,
+            good,
+            quantity,
+            container,
+        } => {
+            delivery_agent(
+                &key,
+                &link,
+                DeliveryIntent::Documents {
+                    contract,
+                    destination,
+                    good,
+                    quantity,
+                    container,
+                },
+            )
+            .await
+        }
+        Command::DeliveryInspection { link, contract } => {
+            delivery_agent(&key, &link, DeliveryIntent::Inspection { contract }).await
+        }
+        Command::DeliverySeize { link, contract } => {
+            delivery_agent(&key, &link, DeliveryIntent::Seize { contract }).await
+        }
+        Command::DeliveryComplete { link, contract } => {
+            delivery_agent(&key, &link, DeliveryIntent::Complete { contract }).await
+        }
     }
 }

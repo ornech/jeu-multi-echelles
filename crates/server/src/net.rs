@@ -88,7 +88,12 @@ pub async fn serve_with_logs(
                         // Then what the character perceives aboard
                         // (specs/noyau/bord-du-vaisseau.md, section 3.1).
                         let mut sent = true;
-                        for image in [conn.radar(tick), conn.aboard(tick), conn.pilot(tick)]
+                        for image in [
+                            conn.radar(tick),
+                            conn.aboard(tick),
+                            conn.pilot(tick),
+                            conn.systems(tick),
+                        ]
                             .into_iter()
                             .flatten()
                         {
@@ -165,6 +170,14 @@ pub async fn serve_with_logs(
                                     plan.pieces.len(),
                                     crew.len(),
                                 ),
+                                ViewContent::DeliveryContracts {
+                                    station, contracts, ..
+                                } => {
+                                    format!(
+                                        "delivery_contracts, station={station}, contrats={}",
+                                        contracts.len()
+                                    )
+                                }
                             };
                             logs.write(
                                 Category::Query,
@@ -200,7 +213,8 @@ pub async fn serve_with_logs(
                         ServerMessage::Radar { .. }
                         | ServerMessage::Aboard { .. }
                         | ServerMessage::Sky { .. }
-                        | ServerMessage::Pilot { .. } => {}
+                        | ServerMessage::Pilot { .. }
+                        | ServerMessage::Systems { .. } => {}
                         ServerMessage::Refusal { request, reason } => {
                             let category = if reason.starts_with("auth.") {
                                 Category::Auth

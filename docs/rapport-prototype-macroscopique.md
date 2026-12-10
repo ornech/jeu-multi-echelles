@@ -3,40 +3,40 @@
 Paramètres expérimentaux, non valeurs définitives. Le prototype est indépendant du noyau Rust et ne simule aucun individu absent.
 
 - Scénarios : 10
-- Coût total : 0.253 s
+- Coût total : 10.283 s
 
 | Scénario | événements | population finale | stock final moyen | mécontentement final moyen |
 |---|---:|---:|---:|---:|
-| baseline | 7 | 28533 | 304202 | 222 |
+| baseline | 12 | 4869 | 57705 | 15 |
 
-**baseline — opportunité :** observer les écarts de prix et préparer un premier contrat.
-| food_shortage | 21 | 19800 | 742475 | 73 |
+**baseline — opportunité :** livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
+| food_shortage | 23 | 4119 | 39981 | 8754 |
 
-**food_shortage — opportunité :** ravitailler l'implantation avant l'épuisement du stock.
-| industrial_failure | 13 | 21277 | 322847 | 5574 |
+**food_shortage — opportunité :** livrer une implantation avant l'épuisement du stock, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
+| industrial_failure | 14 | 4781 | 49041 | 2449 |
 
-**industrial_failure — opportunité :** réparer, remplacer ou protéger l'installation.
-| trade_embargo | 8 | 33341 | 66907 | 5 |
+**industrial_failure — opportunité :** livrer une implantation avant l'épuisement du stock, réparer, remplacer ou protéger une capacité industrielle, consolider la récupération avant une nouvelle perturbation.
+| trade_embargo | 16 | 4852 | 58850 | 16 |
 
-**trade_embargo — opportunité :** négocier une licence ou ouvrir une route de contournement.
-| crime_wave | 8 | 28533 | 304202 | 222 |
+**trade_embargo — opportunité :** livrer une implantation avant l'épuisement du stock, négocier une restriction ou ouvrir une route commerciale, consolider la récupération avant une nouvelle perturbation.
+| crime_wave | 14 | 4860 | 58565 | 14 |
 
-**crime_wave — opportunité :** escorter un flux ou fournir une information aux intervenants.
-| legitimacy_crisis | 8 | 28533 | 304202 | 222 |
+**crime_wave — opportunité :** livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
+| legitimacy_crisis | 13 | 4877 | 57190 | 15 |
 
-**legitimacy_crisis — opportunité :** soutenir, contester ou négocier avec le pouvoir.
-| crisis_spread | 22 | 20329 | 731029 | 55 |
+**legitimacy_crisis — opportunité :** livrer une implantation avant l'épuisement du stock, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
+| crisis_spread | 26 | 4065 | 40580 | 51660 |
 
-**crisis_spread — opportunité :** empêcher la transmission de la crise à l'implantation voisine.
-| player_economic_intervention | 18 | 20365 | 1258590 | 65 |
+**crisis_spread — opportunité :** livrer une implantation avant l'épuisement du stock, négocier une restriction ou ouvrir une route commerciale, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
+| player_economic_intervention | 22 | 4208 | 36072 | 6933 |
 
-**player_economic_intervention — opportunité :** arbitrer entre coût du ravitaillement et récupération.
-| player_security_intervention | 9 | 28533 | 304202 | 222 |
+**player_economic_intervention — opportunité :** livrer une implantation avant l'épuisement du stock, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
+| player_security_intervention | 15 | 4860 | 58565 | 14 |
 
-**player_security_intervention — opportunité :** déployer une capacité de sécurité avant la saturation.
-| recovery | 22 | 20217 | 1259737 | 67 |
+**player_security_intervention — opportunité :** livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
+| recovery | 22 | 4186 | 35564 | 15755 |
 
-**recovery — opportunité :** choisir le moment et la destination d'un soutien de récupération.
+**recovery — opportunité :** livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
 
 ## Trajectoires par scénario
 
@@ -46,119 +46,119 @@ Les valeurs ci-dessous sont les moyennes des implantations aux semaines 0, 52, 1
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 33368 | 107263 | 0 | 973603 | 25 |
-| 104 | 24869 | 178776 | 16789 | 959517 | 17826 |
-| 156 | 28533 | 304202 | 222 | 995116 | 294 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4915 | 39151 | 54938 | 860591 | 59129 |
+| 104 | 4866 | 50631 | 729 | 983531 | 967 |
+| 156 | 4869 | 57705 | 15 | 998759 | 15 |
 
-Événements : S58:food_shortage, S61:social_recovery, S62:social_recovery, S63:social_recovery, S64:social_recovery, S65:social_recovery, S98:food_shortage.
-Opportunité : observer les écarts de prix et préparer un premier contrat.
+Événements : S17:food_shortage, S17:food_shortage, S25:social_recovery, S25:social_recovery, S26:food_shortage, S26:food_shortage, S26:food_shortage, S28:social_recovery, S28:social_recovery, S32:social_recovery, S32:food_shortage, S44:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
 
 ### food_shortage
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 21033 | 73313 | 67826 | 876996 | 48947 |
-| 104 | 8622 | 695712 | 5141 | 951245 | 6786 |
-| 156 | 19800 | 742475 | 73 | 995971 | 91 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4641 | 18201 | 103492 | 806506 | 98981 |
+| 104 | 4252 | 24405 | 97674 | 876512 | 75867 |
+| 156 | 4119 | 39981 | 8754 | 960224 | 10492 |
 
-Événements : S12:industrial_availability_changed, S25:food_shortage, S31:social_recovery, S32:social_recovery, S32:food_shortage, S33:social_recovery, S34:social_recovery, S35:social_recovery, S35:social_recovery, S36:social_recovery, S36:social_recovery, S37:social_recovery, S37:social_recovery, S38:social_recovery, S38:social_recovery, S72:food_shortage, S76:food_shortage, S85:food_shortage, S87:food_shortage, S91:food_shortage, S94:food_shortage.
-Opportunité : ravitailler l'implantation avant l'épuisement du stock.
+Événements : S12:industrial_availability_changed, S17:food_shortage, S17:food_shortage, S20:food_shortage, S25:food_shortage, S27:food_shortage, S28:social_recovery, S28:social_recovery, S28:social_recovery, S32:food_shortage, S32:food_shortage, S33:food_shortage, S36:food_shortage, S45:social_recovery, S45:social_recovery, S47:legitimacy_crisis, S50:social_recovery, S60:social_recovery, S87:food_shortage, S91:social_recovery, S98:food_shortage, S105:food_shortage, S111:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
 
 ### industrial_failure
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 28640 | 95508 | 53876 | 920875 | 22689 |
-| 104 | 28464 | 68077 | 19803 | 975392 | 12786 |
-| 156 | 21277 | 322847 | 5574 | 975018 | 6950 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4837 | 34562 | 57336 | 846186 | 63553 |
+| 104 | 4777 | 43447 | 2143 | 976286 | 2772 |
+| 156 | 4781 | 49041 | 2449 | 991554 | 2941 |
 
-Événements : S10:industrial_failure, S37:food_shortage, S41:social_recovery, S42:social_recovery, S43:social_recovery, S44:social_recovery, S45:social_recovery, S46:social_recovery, S47:social_recovery, S99:food_shortage, S107:food_shortage, S125:food_shortage, S137:food_shortage.
-Opportunité : réparer, remplacer ou protéger l'installation.
+Événements : S10:industrial_failure, S17:food_shortage, S17:food_shortage, S23:social_recovery, S23:social_recovery, S25:food_shortage, S25:food_shortage, S25:food_shortage, S25:social_recovery, S25:social_recovery, S30:food_shortage, S33:social_recovery, S33:social_recovery, S46:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, réparer, remplacer ou protéger une capacité industrielle, consolider la récupération avant une nouvelle perturbation.
 
 ### trade_embargo
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 28640 | 181585 | 29285 | 931742 | 24559 |
-| 104 | 30875 | 177077 | 384 | 991652 | 512 |
-| 156 | 33341 | 66907 | 5 | 999362 | 7 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4905 | 39286 | 58946 | 857138 | 62824 |
+| 104 | 4849 | 51374 | 778 | 982825 | 1033 |
+| 156 | 4852 | 58850 | 16 | 998704 | 16 |
 
-Événements : S16:trade_embargo, S33:food_shortage, S36:social_recovery, S37:social_recovery, S38:social_recovery, S39:social_recovery, S40:social_recovery, S73:food_shortage.
-Opportunité : négocier une licence ou ouvrir une route de contournement.
+Événements : S16:trade_embargo, S17:food_shortage, S17:food_shortage, S20:food_shortage, S20:food_shortage, S25:social_recovery, S25:social_recovery, S26:food_shortage, S26:food_shortage, S28:social_recovery, S32:social_recovery, S32:food_shortage, S42:food_shortage, S44:social_recovery, S44:social_recovery, S52:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, négocier une restriction ou ouvrir une route commerciale, consolider la récupération avant une nouvelle perturbation.
 
 ### crime_wave
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 33368 | 107263 | 0 | 973603 | 57 |
-| 104 | 24869 | 178776 | 16789 | 959517 | 17826 |
-| 156 | 28533 | 304202 | 222 | 995116 | 294 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4903 | 39946 | 45987 | 861640 | 53173 |
+| 104 | 4858 | 51483 | 676 | 984241 | 894 |
+| 156 | 4860 | 58565 | 14 | 998815 | 14 |
 
-Événements : S12:crime_wave, S58:food_shortage, S61:social_recovery, S62:social_recovery, S63:social_recovery, S64:social_recovery, S65:social_recovery, S98:food_shortage.
-Opportunité : escorter un flux ou fournir une information aux intervenants.
+Événements : S12:crime_wave, S17:food_shortage, S17:food_shortage, S20:food_shortage, S20:food_shortage, S26:food_shortage, S26:food_shortage, S28:social_recovery, S28:social_recovery, S28:social_recovery, S28:social_recovery, S32:social_recovery, S39:social_recovery, S39:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
 
 ### legitimacy_crisis
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 33368 | 107263 | 0 | 966735 | 25 |
-| 104 | 24869 | 178776 | 16789 | 959041 | 17826 |
-| 156 | 28533 | 304202 | 222 | 995083 | 294 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4917 | 39130 | 41699 | 872830 | 47740 |
+| 104 | 4874 | 50326 | 753 | 984740 | 993 |
+| 156 | 4877 | 57190 | 15 | 998840 | 15 |
 
-Événements : S12:legitimacy_crisis, S58:food_shortage, S61:social_recovery, S62:social_recovery, S63:social_recovery, S64:social_recovery, S65:social_recovery, S98:food_shortage.
-Opportunité : soutenir, contester ou négocier avec le pouvoir.
+Événements : S12:legitimacy_crisis, S17:food_shortage, S17:food_shortage, S20:food_shortage, S20:food_shortage, S25:social_recovery, S25:social_recovery, S26:food_shortage, S26:food_shortage, S28:social_recovery, S32:social_recovery, S39:social_recovery, S39:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
 
 ### crisis_spread
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 16746 | 88841 | 209710 | 862058 | 77914 |
-| 104 | 9339 | 721013 | 3780 | 958379 | 5005 |
-| 156 | 20329 | 731029 | 55 | 996634 | 67 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4641 | 16724 | 122451 | 804158 | 98904 |
+| 104 | 4248 | 24195 | 88342 | 891276 | 64794 |
+| 156 | 4065 | 40580 | 51660 | 939612 | 31796 |
 
-Événements : S8:industrial_availability_changed, S20:trade_embargo, S23:food_shortage, S29:social_recovery, S29:food_shortage, S30:social_recovery, S31:social_recovery, S32:social_recovery, S32:social_recovery, S33:social_recovery, S33:social_recovery, S34:social_recovery, S34:social_recovery, S35:social_recovery, S35:social_recovery, S36:social_recovery, S69:food_shortage, S73:food_shortage, S79:food_shortage, S84:food_shortage, S86:food_shortage, S89:food_shortage.
-Opportunité : empêcher la transmission de la crise à l'implantation voisine.
+Événements : S8:industrial_availability_changed, S17:food_shortage, S20:trade_embargo, S24:food_shortage, S25:social_recovery, S25:social_recovery, S28:social_recovery, S28:social_recovery, S29:food_shortage, S29:food_shortage, S30:food_shortage, S33:food_shortage, S35:food_shortage, S35:food_shortage, S39:food_shortage, S42:food_shortage, S49:food_shortage, S50:social_recovery, S53:legitimacy_crisis, S57:social_recovery, S64:social_recovery, S89:food_shortage, S97:food_shortage, S98:food_shortage, S105:social_recovery, S151:food_shortage.
+Opportunité : livrer une implantation avant l'épuisement du stock, négocier une restriction ou ouvrir une route commerciale, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
 
 ### player_economic_intervention
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 21033 | 231127 | 57773 | 891566 | 42928 |
-| 104 | 9500 | 1078944 | 4567 | 956503 | 6029 |
-| 156 | 20365 | 1258590 | 65 | 996407 | 80 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4641 | 18177 | 105022 | 807174 | 98931 |
+| 104 | 4314 | 23154 | 100255 | 889223 | 74846 |
+| 156 | 4208 | 36072 | 6933 | 967353 | 8188 |
 
-Événements : S12:industrial_availability_changed, S25:food_shortage, S30:player_supply_action, S30:social_recovery, S31:social_recovery, S32:social_recovery, S32:food_shortage, S33:social_recovery, S34:social_recovery, S35:social_recovery, S36:social_recovery, S37:social_recovery, S64:food_shortage, S68:food_shortage, S85:food_shortage, S87:food_shortage, S91:food_shortage, S94:food_shortage.
-Opportunité : arbitrer entre coût du ravitaillement et récupération.
+Événements : S12:industrial_availability_changed, S17:food_shortage, S20:food_shortage, S27:food_shortage, S28:social_recovery, S28:social_recovery, S28:social_recovery, S28:social_recovery, S30:player_delivery, S30:food_shortage, S32:food_shortage, S36:food_shortage, S44:food_shortage, S45:social_recovery, S45:social_recovery, S47:legitimacy_crisis, S50:social_recovery, S96:food_shortage, S103:social_recovery, S107:social_recovery, S109:food_shortage, S120:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, soutenir, contester ou négocier avec le pouvoir, consolider la récupération avant une nouvelle perturbation.
 
 ### player_security_intervention
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 33368 | 107263 | 0 | 973603 | 22 |
-| 104 | 24869 | 178776 | 16789 | 959517 | 17826 |
-| 156 | 28533 | 304202 | 222 | 995116 | 294 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4903 | 39944 | 51646 | 862987 | 53332 |
+| 104 | 4858 | 51483 | 708 | 983973 | 938 |
+| 156 | 4860 | 58565 | 14 | 998792 | 14 |
 
-Événements : S12:crime_wave, S24:player_security_action, S58:food_shortage, S61:social_recovery, S62:social_recovery, S63:social_recovery, S64:social_recovery, S65:social_recovery, S98:food_shortage.
-Opportunité : déployer une capacité de sécurité avant la saturation.
+Événements : S12:crime_wave, S17:food_shortage, S17:food_shortage, S20:food_shortage, S20:food_shortage, S24:player_security_action, S26:food_shortage, S26:food_shortage, S26:food_shortage, S28:social_recovery, S28:social_recovery, S28:social_recovery, S28:social_recovery, S32:social_recovery, S39:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
 
 ### recovery
 
 | Semaine | Population | Stock | Mécontentement | Légitimité | Pression criminelle |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 30875 | 247000 | 0 | 700000 | 0 |
-| 52 | 21033 | 202587 | 67826 | 876996 | 48947 |
-| 104 | 9267 | 1067967 | 4699 | 954257 | 6205 |
-| 156 | 20217 | 1259737 | 67 | 996235 | 83 |
+| 0 | 5500 | 44000 | 0 | 700000 | 0 |
+| 52 | 4671 | 17716 | 96810 | 815136 | 88915 |
+| 104 | 4349 | 21684 | 111587 | 904428 | 65259 |
+| 156 | 4186 | 35564 | 15755 | 949315 | 17994 |
 
-Événements : S12:industrial_availability_changed, S25:food_shortage, S31:social_recovery, S32:social_recovery, S32:food_shortage, S33:social_recovery, S34:social_recovery, S35:player_supply_action, S35:social_recovery, S35:social_recovery, S36:social_recovery, S36:social_recovery, S37:social_recovery, S37:social_recovery, S38:social_recovery, S38:social_recovery, S65:food_shortage, S72:food_shortage, S85:food_shortage, S87:food_shortage, S91:food_shortage, S94:food_shortage.
-Opportunité : choisir le moment et la destination d'un soutien de récupération.
+Événements : S12:industrial_availability_changed, S17:food_shortage, S20:food_shortage, S25:food_shortage, S27:food_shortage, S28:social_recovery, S28:social_recovery, S28:social_recovery, S30:food_shortage, S32:food_shortage, S32:food_shortage, S35:player_delivery, S39:social_recovery, S43:social_recovery, S46:food_shortage, S60:social_recovery, S68:food_shortage, S73:social_recovery, S93:food_shortage, S97:food_shortage, S104:food_shortage, S120:social_recovery.
+Opportunité : livrer une implantation avant l'épuisement du stock, consolider la récupération avant une nouvelle perturbation.
 

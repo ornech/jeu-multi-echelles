@@ -164,6 +164,146 @@ function renderContractTrend(history, currentContracts) {
   ).join("");
 }
 
+function contractStatus(status) {
+  const value = String(status || "").toLowerCase();
+  return {accepted: "attributed", completed: "delivered"}[value] || value || "indisponible";
+}
+
+const contractViewState = {filter: "", status: "", good: "", sort: "contract"};
+
+function renderContractRows(contracts, labels) {
+  const filter = contractViewState.filter;
+  const needle = filter.trim().toLocaleLowerCase();
+  const visible = contracts.filter(contract => [
+    contract.contract, contract.offer_station, contract.destination, contract.good,
+    contract.status, goodLabel(labels, contract.good),
+  ].join(" ").toLocaleLowerCase().includes(needle)
+    && (!contractViewState.status || contractStatus(contract.status) === contractViewState.status)
+    && (!contractViewState.good || String(contract.good) === contractViewState.good));
+  const value = contract => {
+    if (contractViewState.sort === "status") return contractStatus(contract.status);
+    if (contractViewState.sort === "good") return goodLabel(labels, contract.good);
+    if (contractViewState.sort === "deadline") return Number(contract.acceptance_deadline ?? Number.MAX_SAFE_INTEGER);
+    return Number(contract.contract ?? Number.MAX_SAFE_INTEGER);
+  };
+  visible.sort((left, right) => {
+    const difference = typeof value(left) === "number" && typeof value(right) === "number"
+      ? value(left) - value(right)
+      : String(value(left)).localeCompare(String(value(right)), "fr");
+    return difference || Number(left.contract || 0) - Number(right.contract || 0);
+  });
+  document.querySelector("#contract-count").textContent =
+    `${visible.length} / ${contracts.length}`;
+  document.querySelector("#contract-table").innerHTML = visible.map(contract => {
+    const status = contractStatus(contract.status);
+    const candidates = (contract.candidate_vessels || []).join(", ") || "—";
+    return `<tr>
+      <td><strong>#${esc(contract.contract)}</strong><small class="table-muted">candidats : ${esc(candidates)}</small></td>
+      <td><a href="/stations/${encodeURIComponent(contract.offer_station)}">#${esc(contract.offer_station)}</a>
+        <span class="route-arrow">→</span><a href="/stations/${encodeURIComponent(contract.destination)}">#${esc(contract.destination)}</a></td>
+      <td>${esc(goodLabel(labels, contract.good))}<small class="table-muted">${esc(contract.quantity)} unités · paiement ${esc(contract.payment)}</small></td>
+      <td><span class="contract-status contract-${esc(status)}">${esc(status)}</span></td>
+      <td>attribution ${formatContractTick(contract.acceptance_deadline)}<small class="table-muted">expiration ${formatContractTick(contract.expires_at)}</small></td>
+      <td>${esc((contract.attempts || []).length)} tentative(s)<small class="table-muted">prochaine ${formatContractTick((contract.attribution_refusals || []).at(-1)?.next_attempt_at)}</small></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted">Aucun contrat correspondant.</td></tr>`;
+}
+
+async function loadContracts() {
+  const response = await readJson("/api/sections/contracts");
+  const catalogue = await readJson("/api/catalogue/goods", true);
+  const statusNode = document.querySelector("#contracts-status");
+  if (!statusNode) return;
+  showStatus(statusNode, response.data);
+  if (unavailable(response.data)) return;
+  const data = response.data;
+  const labels = new Map((catalogue.data.goods || []).map(good => [String(good.code), good.id]));
+  const diagnostics = new Map((data.contract_diagnostics || [])
+    .map(contract => [String(contract.contract), contract]));
+  const contracts = (data.contracts || []).map(contract => ({
+    ...contract, ...(diagnostics.get(String(contract.contract)) || {}),
+  }));
+  const counts = new Map(contractStatuses.map(([key]) => [key, 0]));
+  contracts.forEach(contract => {
+    const status = contractStatus(contract.status);
+    if (counts.has(status)) counts.set(status, counts.get(status) + 1);
+  });
+  document.querySelector("#contracts-tick").textContent = `Tick ${data.tick ?? "—"}`;
+  document.querySelector("#contract-metrics").innerHTML = [
+    ["Exposés", contracts.length, "contrats dans la projection courante"],
+    ["En transit", counts.get("transit") || 0, "transport programmé"],
+    ["Livrés", counts.get("delivered") || 0, "livraisons terminées"],
+    ["Refus publication", (data.publication_refusals || []).length, "décisions différées"],
+  ].map(([label, value, detail]) =>
+    `<article class="kpi"><span>${label}</span><strong>${esc(value)}</strong><small>${detail}</small></article>`
+  ).join("");
+  const history = data.history || [];
+  const renderContractHistory = () => {
+    const selectedGood = contractViewState.good;
+    const selectedContracts = selectedGood
+      ? contracts.filter(contract => String(contract.good) === selectedGood)
+      : contracts;
+    const currentCounts = Object.fromEntries(contractStatuses.map(([key]) => [
+      key, selectedContracts.filter(contract => contractStatus(contract.status) === key).length,
+    ]));
+    const chartHistory = history.length
+      ? history.map(point => ({
+        tick: point.tick,
+        counts: selectedGood ? point.by_good?.[selectedGood] || {} : point.counts,
+      }))
+      : [{tick: data.tick, counts: currentCounts}];
+    drawChart(document.querySelector("#contract-history-chart"), chartHistory.map(point => ({
+      tick: point.tick, ...point.counts,
+    })), contractStatuses.map(([key, , color]) => ({key, color})),
+    history.length ? "Aucun changement de statut exposé." : "Historique indisponible : point courant seulement.");
+    document.querySelector("#contract-history-count").textContent =
+      history.length ? `${history.length} mesures` : "historique indisponible";
+  };
+  renderContractHistory();
+  document.querySelector("#contract-history-legend").innerHTML = contractStatuses.map(([, label, color]) =>
+    `<span><i style="background:${color}"></i>${label}</span>`).join("");
+  const refusals = data.publication_refusals || [];
+  document.querySelector("#publication-refusal-count").textContent = `${refusals.length} événement(s)`;
+  document.querySelector("#publication-refusals").innerHTML = refusals.map(refusal =>
+    `<div class="event-row"><strong>t${esc(refusal.tick)}</strong><span>${esc(refusal.good)} → ${esc(refusal.destination)}</span><code>${esc(refusal.reason)}</code></div>`
+  ).join("") || `<p class="muted">Aucun refus exposé.</p>`;
+  document.querySelector("#contract-events").innerHTML = (data.events || []).map(event =>
+    `<div class="event-row"><strong>t${esc(event.tick)}</strong><span>${esc(event.type)}</span><code>${esc(event.id)}</code></div>`
+  ).join("") || `<p class="muted">Aucun événement de contrat exposé.</p>`;
+  const filter = document.querySelector("#contract-filter");
+  const goodFilter = document.querySelector("#contract-good-filter");
+  goodFilter.innerHTML = `<option value="">Toutes</option>${
+    [...new Set(contracts.map(contract => String(contract.good)))].sort()
+      .map(good => `<option value="${esc(good)}">${esc(goodLabel(labels, good))}</option>`).join("")
+  }`;
+  filter.value = contractViewState.filter;
+  document.querySelector("#contract-status-filter").value = contractViewState.status;
+  goodFilter.value = contractViewState.good;
+  document.querySelector("#contract-sort").value = contractViewState.sort;
+  renderContractRows(contracts, labels);
+  if (!filter.dataset.bound) {
+    filter.oninput = () => {
+      contractViewState.filter = filter.value;
+      renderContractRows(contracts, labels);
+    };
+    document.querySelector("#contract-status-filter").onchange = event => {
+      contractViewState.status = event.target.value;
+      renderContractRows(contracts, labels);
+    };
+    goodFilter.onchange = event => {
+      contractViewState.good = event.target.value;
+      renderContractRows(contracts, labels);
+      renderContractHistory();
+    };
+    document.querySelector("#contract-sort").onchange = event => {
+      contractViewState.sort = event.target.value;
+      renderContractRows(contracts, labels);
+    };
+    document.querySelector("#contracts-refresh").onclick = loadContracts;
+    filter.dataset.bound = "true";
+  }
+}
+
 async function loadHome() {
   if (dashboardState.loading) return;
   dashboardState.loading = true;
@@ -247,6 +387,29 @@ async function advanceTime(ticks) {
   }
 }
 
+async function setTimePaused(action) {
+  const buttons = [...document.querySelectorAll(".time-advance, #time-pause, #time-resume")];
+  buttons.forEach(button => { button.disabled = true; });
+  const state = document.querySelector("#time-command-state");
+  try {
+    const response = await fetch("/api/control/time", {
+      method: "POST",
+      headers: {"Accept": "application/json", "Content-Type": "application/json"},
+      body: JSON.stringify({action}),
+    });
+    const data = await response.json();
+    if (!response.ok || data.status === "error" || data.status === "unavailable") {
+      throw new Error(data.code || "commande refusée");
+    }
+    if (state) state.textContent = action === "pause" ? "Monde en pause." : "Monde repris.";
+    await loadHome();
+  } catch (error) {
+    if (state) state.textContent = `Commande impossible · ${error.message}`;
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
 function bindDashboardControls(stations, byPlace) {
   const filter = document.querySelector("#station-filter");
   const sort = document.querySelector("#station-sort");
@@ -265,6 +428,8 @@ function bindDashboardControls(stations, byPlace) {
     for (const button of document.querySelectorAll(".time-advance")) {
       button.onclick = () => advanceTime(Number(button.dataset.advance));
     }
+    document.querySelector("#time-pause").onclick = () => setTimePaused("pause");
+    document.querySelector("#time-resume").onclick = () => setTimePaused("resume");
     document.querySelector("#trend-station").onchange = () => renderMarketTrend({market: window.dashboardHistory?.market || []}, []);
     document.querySelector("#trend-good").onchange = () => renderMarketTrend({market: window.dashboardHistory?.market || []}, []);
     document.querySelector("#auto-refresh").onchange = event => {
@@ -428,10 +593,12 @@ async function navigate(path, replace = false) {
   document.querySelector("main").replaceChildren(...main.childNodes);
   const match = path.match(/^\/stations\/([^/?#]+)/);
   window.SILLAGE_STATION_ID = match ? decodeURIComponent(match[1]) : undefined;
+  window.SILLAGE_CONTRACTS = path === "/contracts";
   if (replace) history.replaceState({}, "", path);
   else history.pushState({}, "", path);
   bindNavigation();
-  if (window.SILLAGE_STATION_ID) loadStation();
+  if (window.SILLAGE_CONTRACTS) loadContracts();
+  else if (window.SILLAGE_STATION_ID) loadStation();
   else loadHome();
 }
 
@@ -442,7 +609,8 @@ function bindNavigation() {
     if (!link || link.origin !== window.location.origin || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey || link.target === "_blank") return;
     const url = new URL(link.href);
-    if (url.pathname === "/" || url.pathname === "/stations" || url.pathname.startsWith("/stations/")) {
+    if (url.pathname === "/" || url.pathname === "/stations" ||
+        url.pathname === "/contracts" || url.pathname.startsWith("/stations/")) {
       event.preventDefault();
       navigate(`${url.pathname}${url.search}`);
     }
@@ -452,11 +620,13 @@ function bindNavigation() {
 }
 
 bindNavigation();
-if (window.SILLAGE_STATION_ID) loadStation();
+if (window.SILLAGE_CONTRACTS || document.querySelector("#contracts-status")) loadContracts();
+else if (window.SILLAGE_STATION_ID) loadStation();
 else if (document.querySelector("#world-status")) loadHome();
 
 window.setInterval(() => {
   if (document.querySelector("#auto-refresh")?.checked === false) return;
-  if (window.SILLAGE_STATION_ID) loadStation();
+  if (window.SILLAGE_CONTRACTS || document.querySelector("#contracts-status")) loadContracts();
+  else if (window.SILLAGE_STATION_ID) loadStation();
   else if (document.querySelector("#world-status")) loadHome();
 }, 2000);

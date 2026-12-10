@@ -55,7 +55,8 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 		pieces.append({"piece": str(piece.piece), "kind": kind, "rect": _rect(piece.rect),
 				"look": look, "category": piece.get("category", ""), "module": piece.get("module", ""),
 				"local_only": bool(piece.get("local_only", false)),
-				"open_deck": bool(piece.get("open_deck", false))})
+				"open_deck": bool(piece.get("open_deck", false)),
+				"props": piece.get("props", [])})
 	for door: Dictionary in plan.get("doors", []):
 		var found := _door(door)
 		if not found.is_empty():
@@ -75,7 +76,7 @@ func _init(plan: Dictionary, display: Dictionary, interior := {}) -> void:
 			reports.append("piece %s is not in the plan" % id)
 	for piece: Dictionary in pieces:
 		var own: Dictionary = interior.get(piece.piece, {})
-		_place_own(piece, own.get("props", []))
+		_place_own(piece, own.get("props", []) + piece.get("props", []))
 		if not own.get("furnished", false):
 			_furnish(piece)
 
@@ -93,16 +94,17 @@ func _own_look(genre: Dictionary, own: Dictionary) -> Dictionary:
 func _place_own(piece: Dictionary, own: Array) -> void:
 	var room: Rect2 = piece.rect
 	for item: Dictionary in own:
-		var size: Vector2 = item.size
+		var size := _vector2(item.size)
 		var turns := int(item.get("quarter_turns", 0)) % 4
 		var footprint := Vector2(size.y, size.x) if turns % 2 == 1 else size
-		var rect := Rect2(room.position + (item.centre as Vector2) - footprint * 0.5, footprint)
+		var rect := Rect2(room.position + _vector2(item.centre) - footprint * 0.5, footprint)
 		var in_bridge_nose: bool = not nose.is_empty() and item.get("console", false) \
 				and fits_in_bridge_nose(rect)
 		if not room.encloses(rect) and not in_bridge_nose:
 			reports.append("%s of %s overflows its piece" % [item.kind, piece.piece])
 			continue
-		if blocks_a_door(rect):
+		if bool(item.get("solid", true)) and item.get("kind", "") != "intercom" \
+				and blocks_a_door(rect):
 			reports.append("%s of %s blocks a door" % [item.kind, piece.piece])
 			continue
 		props.append({"kind": str(item.kind), "rect": rect, "solid": bool(item.get("solid", true)),
@@ -111,9 +113,18 @@ func _place_own(piece: Dictionary, own: Array) -> void:
 				"interaction_id": str(item.get("interaction_id", "")),
 				"screen": str(item.get("screen", "")),
 				"page": str(item.get("page", "")),
+				"subject": str(item.get("subject", "")),
 				"action": str(item.get("action", ""))})
 		if item.get("console", false) and console.is_empty():
 			_set_console(rect, piece)
+
+
+func _vector2(value: Variant) -> Vector2:
+	if value is Vector2:
+		return value
+	if value is Array and value.size() == 2:
+		return Vector2(float(value[0]), float(value[1]))
+	return Vector2.ZERO
 
 ## The room under `point`, or an empty dictionary.
 func piece_at(point: Vector2) -> Dictionary:
@@ -402,7 +413,7 @@ func _furnish(piece: Dictionary) -> void:
 		size = size.clamp(Vector2(0.1, 0.1), inner.size)
 		var at := Vector2(float(item.at[0]), float(item.at[1]))
 		var rect := Rect2(inner.position + (inner.size - size) * at, size)
-		if blocks_a_door(rect):
+		if bool(item.get("solid", true)) and blocks_a_door(rect):
 			continue
 		if item.get("console", false) and console.get("piece", "") == piece.piece:
 			continue
@@ -411,6 +422,7 @@ func _furnish(piece: Dictionary) -> void:
 				"interaction_id": str(item.get("interaction_id", "")),
 				"screen": str(item.get("screen", "")),
 				"page": str(item.get("page", "")),
+				"subject": str(item.get("subject", "")),
 				"action": str(item.get("action", ""))})
 		if item.get("console", false) and console.is_empty():
 			_set_console(rect, piece)

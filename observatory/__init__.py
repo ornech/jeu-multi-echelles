@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -74,6 +75,10 @@ def create_app(gateway: RustGateway | None = None) -> Flask:
     def stations_page():
         return render_template("index.html")
 
+    @app.get("/contracts")
+    def contracts_page():
+        return render_template("contracts.html")
+
     @app.get("/stations/<station_id>")
     def station(station_id: str):
         return render_template("station.html", station_id=station_id)
@@ -89,6 +94,51 @@ def create_app(gateway: RustGateway | None = None) -> Flask:
     @app.get("/api/stations/<station_id>")
     def station_api(station_id: str):
         return forward(f"stations/{station_id}")
+
+    @app.get("/api/catalogue/goods")
+    def catalogue_goods():
+        path = Path(__file__).resolve().parents[1] / "data" / "catalogue" / "bien.json"
+        try:
+            goods = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return jsonify(unavailable("observatory.catalogue_unavailable")), 503
+        return jsonify({"goods": [
+            {"code": good["code"], "id": good["id"], "designation": good["designation"]}
+            for good in goods
+            if isinstance(good, dict) and "code" in good and "id" in good
+        ]})
+
+    @app.post("/api/control/time")
+    def control_time():
+        payload = request.get_json(silent=True) or {}
+        ticks = payload.get("ticks")
+        target_tick = payload.get("target_tick")
+        action = payload.get("action")
+        valid_ticks = (
+            isinstance(ticks, int) and not isinstance(ticks, bool) and 1 <= ticks <= 10_000_000
+        )
+        valid_target = (
+            isinstance(target_tick, int)
+            and not isinstance(target_tick, bool)
+            and 0 <= target_tick <= 10_000_000_000
+        )
+        valid_advance = action == "advance" and (
+            valid_target and ticks is None or valid_ticks and target_tick is None
+        )
+        if action in {"pause", "resume"}:
+            return forward_post("control/time", {"action": action})
+        if not valid_advance:
+            return jsonify(unavailable("observatory.invalid_time_advance")), 400
+        forwarded = {"action": "advance"}
+        if target_tick is not None:
+            forwarded["target_tick"] = target_tick
+        else:
+            forwarded["ticks"] = ticks
+        return forward_post("control/time", forwarded)
+
+    @app.get("/api/control/time")
+    def time_status():
+        return forward("control/time")
 
     @app.get("/api/sections/<section>")
     def section(section: str):
@@ -112,13 +162,12 @@ def create_app(gateway: RustGateway | None = None) -> Flask:
         # the authenticated Rust WebSocket protocol and are not proxied here.
         return jsonify(unavailable("observatory.player_transport_required")), 501
 
-    @app.post("/api/control/time")
-    def control_time():
-        response = app.config["GATEWAY"].post("control/time", request.get_json(silent=True) or {})
-        return jsonify(response.body), response.status
-
     def forward(path: str):
         response = app.config["GATEWAY"].get(path)
+        return jsonify(response.body), response.status
+
+    def forward_post(path: str, payload: dict):
+        response = app.config["GATEWAY"].post(path, payload)
         return jsonify(response.body), response.status
 
     return app

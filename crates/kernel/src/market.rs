@@ -10,6 +10,7 @@ use crate::cargo::{CONTAINER_LOADED, CONTAINER_UNLOADED};
 use crate::credit::CONTAINER_PURCHASED;
 use crate::delivery::CONTRACT_COMPLETED;
 use crate::fact::{Fact, FactPayload};
+use crate::industry::{INPUT_CONSUMED, PRODUCTION_APPLIED};
 use crate::ledger::LedgerRegistry;
 use crate::population::Population;
 use crate::rule::{DeclaredFact, TypeRef};

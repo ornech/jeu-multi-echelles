@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::Catalog;
 use crate::creation::Entities;
 use crate::credit::CONTAINER_PURCHASED;
+use crate::delivery::CONTRACT_COMPLETED;
 use crate::fact::{EntityId, FactPayload, PropertyValue};
 use crate::market::{Market, MarketLine, as_pairs};
 use crate::population::Population;
@@ -164,6 +165,9 @@ pub struct Cargo {
     class_values: BTreeMap<String, BTreeMap<String, i64>>,
     #[serde(serialize_with = "as_pairs")]
     good_units: BTreeMap<i64, String>,
+    /// Catalogue key of each good's designation, translated by the client (A12).
+    #[serde(serialize_with = "as_pairs")]
+    good_designations: BTreeMap<i64, String>,
     /// The installed parts of each vessel: components and modules.
     #[serde(serialize_with = "as_pairs")]
     vessels: BTreeMap<EntityId, BTreeSet<EntityId>>,
@@ -509,8 +513,14 @@ impl Cargo {
                     .or_default()
                     .insert(property.clone(), *value);
             }
-            FactPayload::MarketGoodDefined { good, unit, .. } => {
+            FactPayload::MarketGoodDefined {
+                good,
+                designation,
+                unit,
+                ..
+            } => {
                 self.good_units.insert(*good, unit.clone());
+                self.good_designations.insert(*good, designation.clone());
             }
             FactPayload::VesselRegistrationCompleted {
                 vessel,
@@ -577,14 +587,14 @@ impl Cargo {
             let owner = match name {
                 CONTAINER_LOADED => id("station"),
                 CONTAINER_PURCHASED => id("buyer"),
-                CONTAINER_UNLOADED => None,
+                CONTAINER_UNLOADED | CONTRACT_COMPLETED => None,
                 _ => return,
             };
             let (Ok(good), Ok(quantity)) = (field(fact, "good"), field(fact, "quantity")) else {
                 return;
             };
             container.content = match name {
-                CONTAINER_UNLOADED => container.content.and_then(|content| {
+                CONTAINER_UNLOADED | CONTRACT_COMPLETED => container.content.and_then(|content| {
                     let remaining = content.quantity.checked_sub(quantity)?;
                     (remaining > 0).then_some(CargoContent {
                         good: content.good,
@@ -736,6 +746,16 @@ impl Cargo {
                     .and_then(|property| self.property_unit(property)),
             )
             .is_some_and(|(unit, capacity)| unit == capacity)
+    }
+
+    /// Catalogue key of a good's designation, for the views that show a contract's good (A12).
+    pub(crate) fn good_designation(&self, good: i64) -> Option<&str> {
+        self.good_designations.get(&good).map(String::as_str)
+    }
+
+    /// Catalogue key of a good's unit, for the views that show a quantity.
+    pub(crate) fn good_unit(&self, good: i64) -> Option<&str> {
+        self.good_units.get(&good).map(String::as_str)
     }
 
     /// The quantity of a good that containers hold for a station.

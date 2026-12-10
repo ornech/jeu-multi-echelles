@@ -45,7 +45,7 @@ fn starting_world_imports_the_quantified_economic_cartography() {
     );
     assert_eq!(
         contracts.len(),
-        13,
+        31,
         "the component state is the single source for visible contracts"
     );
     assert!(contracts.iter().all(|contract| contract.quantity > 0));

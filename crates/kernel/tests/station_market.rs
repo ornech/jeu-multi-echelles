@@ -87,7 +87,11 @@ fn chain(kernel: &Kernel) -> Vec<(u64, String, BTreeMap<String, i64>)> {
         .fact_log()
         .iter()
         .filter_map(|fact| match fact.payload() {
-            FactPayload::Declared(declared) if declared.fact.name != "market.line.declared" => {
+            // The market chain only: the delivery component may follow it with its own facts.
+            FactPayload::Declared(declared)
+                if declared.fact.name.starts_with("market.")
+                    && declared.fact.name != "market.line.declared" =>
+            {
                 Some((
                     fact.tick(),
                     declared.fact.name.clone(),
@@ -481,6 +485,10 @@ fn ms_t07_each_fact_of_a_chain_is_caused_by_the_previous_one() {
         .iter()
         .skip_while(|f| f.id() != declaration)
         .skip(1)
+        .filter(|f| match f.payload() {
+            FactPayload::Declared(declared) => declared.fact.name.starts_with("market."),
+            _ => true,
+        })
         .collect();
     assert_eq!(facts.len(), 8);
     for four in facts.chunks(4) {

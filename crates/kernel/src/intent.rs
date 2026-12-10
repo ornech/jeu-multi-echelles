@@ -8,6 +8,7 @@ use alloc::string::String;
 use crate::cargo::CargoError;
 use crate::catalog::Catalog;
 use crate::creation::Entities;
+use crate::delivery::DeliveryError;
 use crate::fact::{Claim, ClaimValue, EntityId};
 use crate::fact_log::FactLogError;
 use crate::presence::MoveRefusal;
@@ -65,6 +66,35 @@ pub enum IntentBody {
         quantity: i64,
         executor: Option<EntityId>,
     },
+    /// `delivery.contract.accept` v1.
+    DeliveryContractAccept {
+        contract: EntityId,
+        vessel: EntityId,
+        container: EntityId,
+    },
+    /// `delivery.documents.presented` v1.
+    DeliveryDocumentsPresent {
+        contract: EntityId,
+        destination: EntityId,
+        good: i64,
+        quantity: i64,
+        container: EntityId,
+    },
+    /// `delivery.inspection.requested` v1.
+    DeliveryInspectionRequest { contract: EntityId },
+    /// `delivery.cargo.seized` v1.
+    DeliveryCargoSeize { contract: EntityId },
+    /// `delivery.contract.completed` v1.
+    DeliveryContractComplete { contract: EntityId },
+    /// `system.control.set` v1.
+    SystemControlSet {
+        subject: String,
+        operation: String,
+        target: Option<String>,
+        value: String,
+    },
+    /// `system.control.activate` v1.
+    SystemControlActivate { subject: String, operation: String },
 }
 
 /// What the commander orders a crew member (`specs/noyau/ordres-a-l-equipage.md`, 3.2).
@@ -147,6 +177,8 @@ pub enum IntentRejection {
     Crew(CrewRefusal),
     /// A cargo movement was refused (`specs/noyau/interaction-cargo-a-bord.md`).
     Cargo(CargoError),
+    Delivery(DeliveryError),
+    SystemControl(&'static str),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
 }
@@ -165,6 +197,8 @@ impl IntentRejection {
             IntentRejection::Departure(refusal) => refusal.reason(),
             IntentRejection::Crew(refusal) => refusal.reason(),
             IntentRejection::Cargo(error) => error.code(),
+            IntentRejection::Delivery(error) => error.code(),
+            IntentRejection::SystemControl(reason) => reason,
             IntentRejection::Log(_) => "log.write_refused",
         }
     }

@@ -1,7 +1,7 @@
 # Composant : MFD de la vue pilote, repris du prototype
 
-- Statut : validée par Claude sur délégation de JF du 2026-11-24, sur les réponses de JF du 2026-12-04 aux questions fermées (« envoyer les valeurs » ; « page RADAR en plus »)
-- Modifiée par : `specs/noyau/ordre-de-depart.md` (2026-12-04 : bloc `vessel` enrichi de `berth` et `max_acceleration_mm_s2` ; page PLAN ajoutée après COMM) ; `specs/noyau/plan-visuel-du-vol.md` (2026-12-07 : timeline, trajectoire et état visuel du vol)
+- Statut : proposition de mise à jour après validation de JF du 2026-12-07 ; séparation PLAN/PROG, DATA LINK et transpondeur à intégrer
+- Modifiée par : `specs/noyau/ordre-de-depart.md` (2026-12-04 : bloc `vessel` enrichi de `berth` et `max_acceleration_mm_s2` ; page PLAN ajoutée après COMM) ; `specs/noyau/plan-visuel-du-vol.md` (2026-12-07 : timeline, trajectoire et état visuel du vol) ; validation JF du 2026-12-07 (séparation des pages et liaison de données)
 - Date : 2026-12-04
 - Porte visée : travaux du client sous dérogation (`docs/decisions/2026-11-26-client-godot.md`, C3)
 - Origine : demande de JF du 2026-12-04 : « les MFD ne respectent pas ce que j'ai mis en place dans le prototype. Ces MFD se sont inspirés du dépôt Orbiter, certains ont été totalement réécrits. C'est ce que je veux, mais ce travail a déjà été fait. »
@@ -12,7 +12,7 @@
 
 ## 1. Objet
 
-Les trois MFD de la vue pilote reprennent ceux du prototype `tools/deck/mfd`, eux-mêmes dessinés d'après les MFD d'Orbiter (licence MIT). Même écran, mêmes couleurs, mêmes pages, mêmes touches. La différence : le prototype lisait les fichiers de l'histoire et simulait ses propres pannes ; ici, tout vient du serveur.
+Les MFD de la vue pilote reprennent ceux du prototype `tools/deck/mfd`, eux-mêmes dessinés d'après les MFD d'Orbiter (licence MIT). Même écran, mêmes couleurs et mêmes touches latérales. Les pages sont séparées entre préparation, progression, instruments et communications ; ici, tout vient du serveur.
 
 Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Le MFD de gauche montre NAV : la carte du trajet, la destination en chiffres, les profils du vol, l'horaire. Celui du centre montre PROP : la jauge du réservoir, la poussée, le cap de poussée, le budget Δv. Celui de droite montre DATA : identité, masses, caissons de la soute, équipements. Un clic sur RADAR, sous un écran, y affiche le radar.
 
@@ -102,27 +102,50 @@ Calculs d'affichage, sans conséquence sur le monde :
 
 Le carburant affiché est toujours celui du noyau.
 
-### 3.5 DATA
+### 3.5 PLAN et PROG
 
-Reprise de `data_page.gd` :
+`PLAN` prépare un départ uniquement :
 
-- **IDENTITÉ** : nom, classe ;
-- **MASSES** : vaisseau, réservoir maximal, maximum par caisson ;
-- **CARGAISON** : un cadre par caisson, avec sa quantité et son destinataire, ou « vide » ;
-- **ÉQUIPEMENTS** : le nombre de modules ; avec la touche ÉQUIP. LISTE, la liste des modèles et leur nombre.
+- recherche et sélection d'une destination parmi les stations détectées ;
+- choix de l'accélération par les touches latérales ;
+- estimation du trajet ;
+- `EXEC` prépare l'ordre ; le départ effectif nécessite ensuite la commande des gaz ;
+- aucune trajectoire, timeline ou journal de vol actif n'est affiché sur cette page.
 
-Touches : MASSE, pour l'unité (t ou kg) ; ÉQUIP. LISTE.
+`PROG` est en lecture seule pendant un vol :
 
-Le noyau ne connaît ni la nature d'un bien, ni l'état d'un module, ni le pavillon, ni le propriétaire : ces lignes du prototype attendent leur spécification.
+- état et destination ;
+- horaires de départ, bascule et arrivée ;
+- temps restant ;
+- carburant au départ, actuel, brûlé et prévu à l'arrivée ;
+- séquence des étapes et journal de progression.
 
-### 3.6 RADAR et COMM
+### 3.6 DATA LINK
+
+`DATA` ne présente plus la fiche technique du vaisseau. Elle sert à la liaison de données :
+
+- cibles limitées aux stations et vaisseaux détectés à portée ;
+- demande de liaison vers une cible ;
+- la cible génère le défi unique ;
+- l'autorité fournit au joueur le code de réponse au défi ;
+- saisie de ce code dans le scratchpad par le clavier réel ;
+- envoi de la réponse et affichage des états `OFF`, `CONNECTING`, `CHALLENGE`, `AUTHENTICATED` ou `DENIED`.
+- après un refus, l'état reste `DENIED` jusqu'à une nouvelle demande explicite de défi.
+
+Le protocole de liaison, les faits produits et la validation serveur doivent être spécifiés avant leur implantation.
+
+### 3.7 DATA — contenu historique
+
+La fiche technique du vaisseau, les masses, la cargaison et les équipements ne font plus partie de DATA LINK. Ils restent disponibles dans les projections existantes jusqu'à la création d'une page STATUS dédiée.
+
+### 3.8 RADAR et COMM
 
 - **RADAR** : le panneau de `radar-mfd.md`, dans l'écran, sans boutons propres ; deux touches latérales le règlent (consigne de JF du 2026-12-04) :
   - **PORTÉE** : un appui passe à l'échelle suivante de `client/data/radar.json`, après la dernière revient à la première ; la touche affiche l'échelle en cours ;
   - **ÉTIQ.** : un appui ajoute un élément aux plots, dans l'ordre IMMAT (immatriculation), NOM (libellé de la classe, ex. « Polo »), VECTEUR (vecteur vitesse) ; après VECTEUR, un appui efface tout. Le radar s'ouvre sur IMMAT (réponses de JF du 2026-12-04). Les 20 étiquettes au plus restent sur les plus proches.
-- **COMM** : « à spécifier », comme dans le prototype.
+- **COMM** : communications vocales et textuelles, plus gestion du transpondeur. Le code et l'état du transpondeur sont modifiables depuis COMM ; le serveur valide tout changement. Les états sont `OFF`, `STBY`, `ON` et `IDENT`.
 
-### 3.7 Lampe d'alarme et symboles du pare-brise
+### 3.9 Lampe d'alarme et symboles du pare-brise
 
 Reprise de `tools/deck/cockpit/cockpit.gd` :
 
@@ -132,7 +155,7 @@ Reprise de `tools/deck/cockpit/cockpit.gd` :
   - un cadre d'angles sur chaque astre visible, avec son nom et sa distance ; plus marqué pour l'astre de destination ;
   - quand cet astre est hors du champ, une flèche sur le bord, avec son nom et l'angle à tourner.
 
-### 3.8 Ce qui n'est pas repris
+### 3.10 Ce qui n'est pas repris
 
 - **Pannes simulées des capteurs** : touches PANNE CAPT. et VRAIE VAL., hachures « DOUTEUX », valeurs figées « vu à ». Le monde n'a pas de capteurs.
 - **Barre de la maquette** : vitesse du temps et saut de vol. Le temps du monde appartient au serveur.
@@ -155,10 +178,10 @@ Reprise de `tools/deck/cockpit/cockpit.gd` :
 | MP-T04 | 3.2 | La vue pilote ouvre trois MFD aux pages NAV, PROP, DATA ; chaque écran offre les touches de page NAV, PROP, DATA, RADAR, COMM et AGRANDIR ; AGRANDIR agrandit l'écran, un second appui le rend. | exemple |
 | MP-T05 | 3.3 | Pour un vol donné, NAV affiche distance, horaire et veille calculés depuis le message ; les touches SYST, TRAJ, APPR, VECT, ORB changent leur voyant. | exemple |
 | MP-T06 | 3.4 | Pour un vol donné, PROP affiche le carburant reçu, et un Δv égal à v·ln(m/(m−c)) ; ACC et POUS changent d'unité. | exemple |
-| MP-T07 | 3.5 | DATA affiche un cadre par caisson reçu et le nombre de modules ; ÉQUIP. LISTE affiche les modèles. | exemple |
-| MP-T08 | 3.7 | La lampe est éteinte sur un vol qui arrive ; allumée sur un vol à sec après sa fin. | exemple |
+| MP-T07 | 3.5 | PLAN ne dessine aucun suivi de vol actif ; PROG affiche l'état, les horaires, le carburant et la séquence d'un vol reçu. | exemple |
+| MP-T08 | 3.9 | La lampe est éteinte sur un vol qui arrive ; allumée sur un vol à sec après sa fin. | exemple |
 | MP-T09 | MP-I2 | Les scripts des MFD ne contiennent aucun astre, classe ni module du catalogue ; chaque texte affiché vient de `fr.po`. | propriété |
-| MP-T10 | 3.6 | PORTÉE fait défiler toutes les échelles et revient à la première ; ÉTIQ. passe d'IMMAT à IMMAT et NOM, puis à IMMAT, NOM et VECTEUR, puis à rien ; chaque cran montre exactement ces éléments. | exemple |
+| MP-T10 | 3.8 | PORTÉE fait défiler toutes les échelles et revient à la première ; ÉTIQ. passe d'IMMAT à IMMAT et NOM, puis à IMMAT, NOM et VECTEUR, puis à rien ; chaque cran montre exactement ces éléments. | exemple |
 
 ## 6. Cas limites
 
@@ -174,7 +197,8 @@ Reprise de `tools/deck/cockpit/cockpit.gd` :
 
 ## 8. Questions ouvertes
 
-Aucune.
+- Le protocole DATA LINK et ses intentions/faits restent à spécifier.
+- Les droits précis de modification du transpondeur restent à spécifier.
 
 ## 9. Sources
 

@@ -32,6 +32,40 @@ fn borrowed(params: &[(String, String)]) -> Vec<(&str, String)> {
         .collect()
 }
 
+/// An amount in credits, at the display scale the world declares, with the credit sign: a C
+/// struck through where the dollar's S stands (A12; the scale is data, `unite.json`).
+fn credit(milliemes: i64, decimals: i64) -> String {
+    let negative = milliemes < 0;
+    let value = milliemes.unsigned_abs();
+    let width = usize::try_from(decimals).unwrap_or(0);
+    let scale = 10u64
+        .checked_pow(u32::try_from(decimals).unwrap_or(0))
+        .unwrap_or(1);
+    let mut text = String::from("\u{20A1}");
+    if negative {
+        text.insert(0, '-');
+    }
+    text.push_str(&grouped(value / scale));
+    if width > 0 {
+        text.push(',');
+        text.push_str(&format!("{:0width$}", value % scale));
+    }
+    text
+}
+
+/// `value` with its thousands grouped by a non-breaking space, so it never wraps.
+fn grouped(value: u64) -> String {
+    let digits = value.to_string();
+    let mut out = String::new();
+    for (i, digit) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push('\u{00A0}');
+        }
+        out.push(digit);
+    }
+    out
+}
+
 /// Joins sub-renderings: the text of the outer one, the missing identifiers of all.
 fn with(catalog: &Catalog, id: &str, params: &[(&str, Rendered)]) -> Rendered {
     let mut missing = vec![];
@@ -93,7 +127,8 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
         ServerMessage::Radar { .. }
         | ServerMessage::Aboard { .. }
         | ServerMessage::Sky { .. }
-        | ServerMessage::Pilot { .. } => Rendered {
+        | ServerMessage::Pilot { .. }
+        | ServerMessage::Systems { .. } => Rendered {
             text: String::new(),
             missing: Vec::new(),
         },
@@ -155,8 +190,98 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
             }
             out
         }
+        ServerMessage::View {
+            content:
+                ViewContent::DeliveryContracts {
+                    contracts,
+                    payment_decimals,
+                    ..
+                },
+            ..
+        } => {
+            if contracts.is_empty() {
+                return catalog.render("view.delivery_contracts.empty", &[]);
+            }
+            let mut out = Rendered {
+                text: String::new(),
+                missing: vec![],
+            };
+            for (index, contract) in contracts.iter().enumerate() {
+                let status = catalog.render(&format!("delivery.status.{}", contract.status), &[]);
+                let good = catalog.render(&contract.good_designation, &[]);
+                let unit = catalog.render(&contract.unit, &[]);
+                let line = with(
+                    catalog,
+                    "view.delivery_contract",
+                    &[
+                        ("contract", literal(contract.contract.to_string())),
+                        ("destination", literal(contract.destination_name.clone())),
+                        ("good", good),
+                        ("unit", unit),
+                        ("quantity", literal(contract.quantity.to_string())),
+                        (
+                            "payment",
+                            literal(credit(contract.payment, *payment_decimals)),
+                        ),
+                        ("status", status),
+                    ],
+                );
+                if index > 0 {
+                    out.text.push('\n');
+                }
+                out.text.push_str(&line.text);
+                out.missing.extend(line.missing);
+            }
+            out
+        }
         ServerMessage::HelloAccepted { .. } | ServerMessage::AuthAccepted {} => {
             literal(String::new())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use protocol::message::{DeliveryContract, ViewContent};
+
+    #[test]
+    fn delivery_contracts_are_rendered_in_french() {
+        let message = ServerMessage::View {
+            request: 4,
+            content: ViewContent::DeliveryContracts {
+                station: 5,
+                payment_decimals: 3,
+                contracts: vec![DeliveryContract {
+                    contract: 4,
+                    destination: 6,
+                    destination_name: "Station capitale de Kourou".into(),
+                    good: 10,
+                    good_designation: "good.sugar".into(),
+                    unit: "unit.kilogram".into(),
+                    quantity: 100,
+                    payment: 150_000,
+                    status: "available".into(),
+                    vessel: None,
+                    container: None,
+                }],
+            },
+        };
+        let rendered = render(&Catalog::french(), &message);
+        assert!(rendered.missing.is_empty(), "{:?}", rendered.missing);
+        assert_eq!(
+            rendered.text,
+            "Contrat 4 — disponible\nSucre : 100 kilogramme\nVers : Station capitale de Kourou\nPaiement : ₡150,000"
+        );
+    }
+
+    /// CO-T20 (`specs/noyau/conservation.md`): an amount is an integer in the indivisible unit,
+    /// converted at the declared display scale, never a float.
+    #[test]
+    fn an_amount_uses_the_declared_scale() {
+        assert_eq!(credit(1587, 3), "₡1,587");
+        assert_eq!(credit(150_000, 3), "₡150,000");
+        assert_eq!(credit(10_000_000_000, 3), "₡10\u{00A0}000\u{00A0}000,000");
+        assert_eq!(credit(1500, 0), "₡1\u{00A0}500");
     }
 }

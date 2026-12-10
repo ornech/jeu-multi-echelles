@@ -638,6 +638,7 @@ impl Presence {
 
     /// The facts of the order `command` of `commander` to the crew member numbered `number`
     /// at `tick`, or its refusal, in the order of section 3.3.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn order<'a>(
         &self,
         commander: EntityId,

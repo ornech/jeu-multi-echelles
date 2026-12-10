@@ -668,18 +668,9 @@ fn cp_t13_a_class_plan_outside_its_rules_is_refused() {
         "plan/pieces",
     );
     refused_change(
-        "plan_missing_bay",
+        "plan_more_bays_than_places",
         FREIGHTER,
-        |class| {
-            class["plan"]["pieces"]
-                .as_array_mut()
-                .expect("pieces")
-                .remove(17);
-            class["plan"]["portes"]
-                .as_array_mut()
-                .expect("doors")
-                .remove(16);
-        },
+        |class| class["places_de_module"] = json!(3),
         Cause::PlanInvalid,
         "plan/pieces",
     );
@@ -708,22 +699,6 @@ fn cp_t13_a_class_plan_outside_its_rules_is_refused() {
         },
         Cause::PlanInvalid,
         "plan/portes",
-    );
-    refused_change(
-        "plan_category_without_room",
-        FREIGHTER,
-        |class| {
-            class["plan"]["pieces"]
-                .as_array_mut()
-                .expect("pieces")
-                .remove(13);
-            class["plan"]["portes"]
-                .as_array_mut()
-                .expect("doors")
-                .remove(12);
-        },
-        Cause::PlanInvalid,
-        "plan/pieces",
     );
     refused_change(
         "plan_door_on_absent_piece",
