@@ -1,6 +1,6 @@
 # Composant du noyau : contractualisation des livraisons (bloc B3)
 
-- Statut : proposée, en attente de validation par JF
+- Statut : validée par JF le 2026-12-10
 - Date : 2026-12-10
 - Code : non commencé
 - Porte visée : phase 3 bis (Commerce), étape 2 de l'ordre A9 de `docs/decisions/2026-12-10-jalon-commerce.md`
@@ -110,8 +110,9 @@ Scénarios proposés dans `specs/noyau/contractualisation.feature`, à déplacer
 - Quantité minimale, délai de retard maximal, taux de pénalité, durée de période et taux de caution des organisations : valeurs de catalogue, statut CHOIX FICTIF, provisoires. Phénomène qui les remplacera : assurance, cautionnement et jurisprudence propres à chaque juridiction, formés par le monde (relations entre organisations, réputation A12). Champ `provisoire` dans les données ; étiquette `@simplification` dans le `.feature`.
 - Pénalité versée à la station destinataire seule.
 
-## 8. Points à faire valider
+## 8. Choix validés par JF (2026-12-10)
 
-1. Le bénéficiaire de la pénalité (la station destinataire) convient-il ?
-2. Le taux de caution d'une organisation est-il une donnée posée à la main, ou doit-il se déduire d'une mesure de sa taille ? Aucune mesure de taille n'existe aujourd'hui dans le noyau : je propose la donnée posée à la main.
-3. « Plus l'organisation est grande, plus les marges sont grandes » : cette phrase concerne la négociation (A10) ; je la renvoie à ce module et ne l'inclus pas ici.
+- Pénalité plafonnée à la caution, sans dette au-delà ; en zone sans caution, le retard ne coûte rien, seul le défaut prive du paiement.
+- Pénalité et caution perdue versées à la station destinataire.
+- Taux de caution : donnée posée à la main par organisation, sans mesure de taille.
+- Les marges des organisations relèvent de la négociation (A10), module distinct.

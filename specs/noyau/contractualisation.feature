@@ -1,8 +1,8 @@
 # language: fr
-# Scénarios proposés ; à déplacer dans crates/kernel/tests/features/ après validation.
+# Validée par JF le 2026-12-10 ; à déplacer dans crates/kernel/tests/features/ après validation.
 # Origine : specs/noyau/contractualisation.md
 
-@proposed @simplification
+@validated @simplification
 Fonctionnalité: Contractualisation des livraisons
 
   Contexte:
