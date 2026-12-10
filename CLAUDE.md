@@ -31,6 +31,7 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 
 ## Façon de travailler
 - Autonomie bornée : trancher seul tout ce qui ne modifie ni une règle du jeu, ni une valeur du monde, ni une décision acceptée, et le signaler dans le compte rendu. S'arrêter uniquement dans ces trois cas, y compris quand une ambiguïté de spécification les touche : poser alors la question, ne pas supposer.
+- Pour le jalon Commerce, le référentiel du premier prompt de la session du 2026-12-10 prime sur l'état actuel du code, des données, des tests et des `.feature`. Quand un scénario validé contredit ce référentiel ou une décision de données plus récente, Claude le met à jour et le signale dans le compte rendu, sans attendre un accord préalable.
 - Pour faire valider JF : une série de questions fermées, pas un document à relire.
 - Commandes explicites à copier-coller, pas de scripts opaques, pas d'éditeur interactif au milieu d'un bloc.
 - Réponses en français, ton sérieux.

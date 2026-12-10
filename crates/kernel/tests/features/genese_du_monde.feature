@@ -8,6 +8,7 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
   Valeurs du monde : CHOIX FICTIF ou DÉCISION DE CONCEPTION, selon les décisions citées.
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Validé par JF le 2026-12-03 (« je valide les scénarios de la genèse ») : ne se modifie plus sans son accord.
+  Modifié avec l'accord de JF le 2026-12-10 : 118 vaisseaux à quai (vaisseau du joueur, lieux.toml du 2026-12-06).
 
   Règle: La genèse est reproductible et vérifiable (GE-T01, GE-T08)
 
@@ -82,7 +83,7 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors chaque vaisseau a une classe et un préréglage du catalogue
       Et chaque vaisseau a une immatriculation qu'aucun autre ne porte
-      Et 117 vaisseaux sont à quai, au plus un par dock
+      Et 118 vaisseaux sont à quai, au plus un par dock
       Et les autres vaisseaux sont en attente près de l'établissement de leur propriétaire
       Et aucun vaisseau de classe non amarrable n'est à quai
       Et chaque vaisseau a son réservoir plein

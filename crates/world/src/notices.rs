@@ -52,7 +52,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         "asteroide",
         &["designation", "classe_spectrale", "contenir_reserve"],
     ),
-    ("bien", &["code", "designation", "unite"]),
+    ("bien", &["code", "designation", "unite", "tarif_fret"]),
     ("caisse", &["solde_initial", "statut", "source"]),
     (
         "caisse_d_organisation",

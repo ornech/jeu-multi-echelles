@@ -32,6 +32,7 @@ fn service(
             good: TEXTILE,
             designation: "good.textile".to_string(),
             unit: "unit.kilogram".to_string(),
+            freight_tariff: 1_000,
             reason: common::reason(),
         },
     );

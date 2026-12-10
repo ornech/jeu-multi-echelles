@@ -348,6 +348,10 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         [
             column_notice("activite_avec_pause", "provisoire", 2),
             column_notice("activite_avec_pause", "remplace_par", 2),
+            column_notice("bien", "provisoire", 22),
+            column_notice("bien", "remplace_par", 22),
+            column_notice("bien", "source", 22),
+            column_notice("bien", "statut", 22),
             column_notice("convention_d_ordre", "provisoire", 1),
             column_notice("convention_d_ordre", "remplace_par", 1),
             column_notice("convention_de_presence", "provisoire", 1),
@@ -387,7 +391,7 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
         ]
     );
     assert_eq!(
-        notices(&sources())[10].to_string(),
+        notices(&sources())[14].to_string(),
         "world.column_not_loaded corps provisoire 9"
     );
 }

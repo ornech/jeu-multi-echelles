@@ -3,132 +3,242 @@
     "id": "textile",
     "code": 1,
     "designation": "good.textile",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "sugar",
     "code": 2,
     "designation": "good.sugar",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "metal",
     "code": 3,
     "designation": "good.metal",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "water",
     "code": 4,
     "designation": "good.water",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "ice",
     "code": 5,
     "designation": "good.ice",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "oxygen",
     "code": 6,
     "designation": "good.oxygen",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "nitrogen",
     "code": 7,
     "designation": "good.nitrogen",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "fresh_food",
     "code": 8,
     "designation": "good.fresh_food",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "preserved_food",
     "code": 9,
     "designation": "good.preserved_food",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "aluminum",
     "code": 10,
     "designation": "good.aluminum",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "copper",
     "code": 11,
     "designation": "good.copper",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "silicon",
     "code": 12,
     "designation": "good.silicon",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "carbon",
     "code": 13,
     "designation": "good.carbon",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "sulfur_phosphorus",
     "code": 14,
     "designation": "good.sulfur_phosphorus",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "hydrogen",
     "code": 15,
     "designation": "good.hydrogen",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "ammonia",
     "code": 16,
     "designation": "good.ammonia",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "propellant",
     "code": 17,
     "designation": "good.propellant",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "mechanical_parts",
     "code": 18,
     "designation": "good.mechanical_parts",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "electronics",
     "code": 19,
     "designation": "good.electronics",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "medicine",
     "code": 20,
     "designation": "good.medicine",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "structures",
     "code": 21,
     "designation": "good.structures",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   },
   {
     "id": "cargo_containers",
     "code": 22,
     "designation": "good.cargo_containers",
-    "unite": "unit.kilogram"
+    "unite": "unit.kilogram",
+    "tarif_fret": 1000,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_freight_tariff",
+    "remplace_par": "prix du fret formé par l'offre et la demande de transport (specs/noyau/socle-monetaire-des-contrats.md, §5)"
   }
 ]

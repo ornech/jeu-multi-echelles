@@ -1,0 +1,9 @@
+% Les biens sont référencés ici par leur code numérique de marché.
+PROCESSUS_INDUSTRIEL: id processus industriel, activité, bien, capacité nominale, durée de période, première échéance, statut, source
+LIEU_DU_PROCESSUS, 11 PROCESSUS_INDUSTRIEL, 0N LIEU
+INTRANT_INDUSTRIEL: id intrant industriel, bien, quantité par cycle, statut, source
+PROCESSUS, 11 INTRANT_INDUSTRIEL, 0N PROCESSUS_INDUSTRIEL
+CONTRAT_DE_LIVRAISON: id contrat de livraison, bien, quantité, paiement, publié à, échéance attribution, échéance expiration, statut, source
+STATION_OFFRE, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
+STATION_DESTINATION, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
+LIEU: id lieu

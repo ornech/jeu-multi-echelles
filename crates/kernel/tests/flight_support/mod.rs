@@ -208,6 +208,7 @@ pub fn catalogue_facts(setup: Setup) -> Vec<FactPayload> {
             good: GOOD,
             designation: "good.test".to_string(),
             unit: setup.capacity_unit.to_string(),
+            freight_tariff: 1_000,
             reason: common::reason(),
         },
         property("mass", UNIT, Aggregation::Sum, true),

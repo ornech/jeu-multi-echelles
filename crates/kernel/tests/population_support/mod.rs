@@ -54,6 +54,7 @@ pub fn good(code: i64) -> FactPayload {
         good: code,
         designation: format!("good.{code}"),
         unit: "unit.test".into(),
+        freight_tariff: 1_000,
         reason: "test".into(),
     }
 }

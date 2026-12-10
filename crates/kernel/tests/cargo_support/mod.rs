@@ -107,6 +107,7 @@ pub fn good(good: i64, unit: &str) -> FactPayload {
         good,
         designation: format!("good.{good}"),
         unit: unit.to_string(),
+        freight_tariff: 1_000,
         reason: common::reason(),
     }
 }

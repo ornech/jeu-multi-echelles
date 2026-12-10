@@ -225,7 +225,8 @@ pub struct AutonomousDraftInput<'a> {
     pub destination: EntityId,
     pub good: i64,
     pub line: &'a MarketLine,
-    pub unit_price: i64,
+    /// Freight per kilogram, in thousandths of a credit.
+    pub freight_tariff: i64,
     /// The most one carrier can take from what the offer station can spare.
     pub ceiling: i64,
     pub schedule: ContractSchedule,
@@ -322,7 +323,7 @@ impl DeliveryContracts {
             return Err(DeliveryError::ContractUnavailable);
         }
         let payment = input
-            .unit_price
+            .freight_tariff
             .checked_mul(quantity)
             .ok_or(DeliveryError::Overflow)?;
         if input.schedule.acceptance_deadline < input.schedule.published_at
@@ -1227,7 +1228,7 @@ mod tests {
     }
 
     #[test]
-    fn autonomous_draft_uses_market_shortage_and_source_price() {
+    fn autonomous_draft_pays_quantity_times_freight_tariff() {
         let world = DeliveryContracts::default();
         let line = Market::test_line(20, 7, 50);
         let draft = world
@@ -1237,7 +1238,7 @@ mod tests {
                 destination: DESTINATION,
                 good: 10,
                 line: &line,
-                unit_price: 9,
+                freight_tariff: 9,
                 ceiling: 100,
                 schedule: ContractSchedule {
                     published_at: 1,
@@ -1263,7 +1264,7 @@ mod tests {
                 destination: DESTINATION,
                 good: 10,
                 line: &line,
-                unit_price: 9,
+                freight_tariff: 9,
                 ceiling: 12,
                 schedule: ContractSchedule {
                     published_at: 1,

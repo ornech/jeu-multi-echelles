@@ -3435,13 +3435,16 @@ impl Kernel {
                 continue;
             };
             next_contract = EntityId(next);
+            let Some(freight_tariff) = state.catalog.freight_tariff(good) else {
+                continue;
+            };
             let mut draft = match state.delivery.draft_from_market_line(AutonomousDraftInput {
                 contract,
                 offer_station,
                 destination,
                 good,
                 line: &destination_line,
-                unit_price: offer_line.price,
+                freight_tariff,
                 ceiling: spare.min(carrier_capacity),
                 schedule: crate::delivery::ContractSchedule {
                     published_at: tick,

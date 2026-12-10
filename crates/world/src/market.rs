@@ -38,7 +38,8 @@ pub(crate) fn goods(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, Loa
             typed(
                 "market.good.defined",
                 json!({"good": r.number("code")?, "designation": r.text("designation")?,
-                       "unit": r.text("unite")?, "reason": reason}),
+                       "unit": r.text("unite")?,
+                       "freight_tariff": r.number("tarif_fret")?, "reason": reason}),
             )
         })
         .collect()

@@ -7,6 +7,7 @@ Fonctionnalité: Ravitaillement du monde de départ
   Valeurs : DÉCISION DE CONCEPTION (réponses de JF du 2026-12-04) et CHOIX FICTIF repris du monde de référence.
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Validé par JF le 2026-12-04 (« je valide ») : ne se modifie plus sans son accord.
+  Modifié avec l'accord de JF le 2026-12-10 : au moins 3 lignes de marché par station (la cartographie économique T0 en ajoute : 13 à Kourou, 17 à Tycho).
 
   @simplification
   Règle: Le cargo, les marchés et les caisses sont dans l'état zéro (RM-T01 à RM-T04)
@@ -18,7 +19,7 @@ Fonctionnalité: Ravitaillement du monde de départ
       Et son cargo est un vaisseau de classe "polo" à quai à la Station capitale de Kourou, au réservoir plein
       Et ce cargo a 2 caissons vides
       Et aucun membre d'équipage de ce cargo n'est contrôlé par un compte
-      Et la Station capitale de Kourou et la Colonie de Tycho ont chacune 3 lignes de marché et une caisse
+      Et la Station capitale de Kourou et la Colonie de Tycho ont chacune au moins 3 lignes de marché et une caisse
       Et la première échéance de ces lignes est à 3600000 ms
       Et le FactLog contient les faits de définition du catalogue puis un seul "region.checkpointed" au tick 0
       Et les équipages totalisent 25000 personnages

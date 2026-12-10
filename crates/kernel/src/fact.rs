@@ -769,6 +769,8 @@ pub enum FactPayload {
         good: i64,
         designation: String,
         unit: String,
+        /// Freight paid per kilogram carried, in thousandths of a credit.
+        freight_tariff: i64,
         reason: String,
     },
     /// `organization.declared` v1.
@@ -1310,6 +1312,7 @@ enum FactPayloadByType {
         good: i64,
         designation: String,
         unit: String,
+        freight_tariff: i64,
         reason: String,
     },
     #[serde(rename = "organization.declared")]

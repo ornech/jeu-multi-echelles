@@ -36,6 +36,11 @@ BIEN	id bien	!		primary_key	True
 BIEN	code			normal_attribute	False					
 BIEN	désignation			normal_attribute	False					
 BIEN	unité			normal_attribute	False					
+BIEN	tarif fret			normal_attribute	False					
+BIEN	statut			normal_attribute	False					
+BIEN	source			normal_attribute	False					
+BIEN	provisoire			normal_attribute	False					
+BIEN	remplacé par			normal_attribute	False					
 CAISSON	id caisson	!		primary_key	True					
 CAISSON	id module installé	!		foreign_key	False	MODULE_INSTALLÉ	MODULE_INSTALLÉ	RANGER		
 CATÉGORIE_DE_POPULATION	id catégorie de population	!		primary_key	True					
@@ -95,6 +100,17 @@ CONSOMMER	durée de période			association_attribute	False			CONSOMMER
 CONSOMMER	poids de privation			association_attribute	False			CONSOMMER		
 CONSOMMER	statut			association_attribute	False			CONSOMMER		
 CONSOMMER	source			association_attribute	False			CONSOMMER		
+CONTRAT_DE_LIVRAISON	id contrat de livraison	!		primary_key	True					
+CONTRAT_DE_LIVRAISON	bien			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	quantité			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	paiement			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	publié à			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	échéance attribution			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	échéance expiration			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	statut			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	source			normal_attribute	False					
+CONTRAT_DE_LIVRAISON	id lieu	!		foreign_key	False	LIEU	LIEU	STATION_DESTINATION		
+CONTRAT_DE_LIVRAISON	id lieu	!		foreign_key	False	LIEU	LIEU	STATION_OFFRE		
 CONVENTION_DE_CARGAISON	id convention de cargaison	!		primary_key	True					
 CONVENTION_DE_CARGAISON	places de caissons			normal_attribute	False					
 CONVENTION_DE_CARGAISON	capacité de caisson			normal_attribute	False					
@@ -168,6 +184,14 @@ CORPS	source			normal_attribute	False
 CORPS	provisoire			normal_attribute	False					
 CORPS	remplacé par			normal_attribute	False					
 CORPS	id corps	?		foreign_key	False	CORPS	CORPS	ORBITER		
+CRAN_DE_GROUPE_PROPULSION	id groupe de propulsion	!		strengthening_primary_foreign_key	True	GROUPE_DE_PROPULSION	GROUPE_DE_PROPULSION	DÉFINIR_CRAN_GROUPE		
+CRAN_DE_GROUPE_PROPULSION	clé de cran	!		primary_key	True					
+CRAN_DE_GROUPE_PROPULSION	ordre			normal_attribute	False					
+CRAN_DE_GROUPE_PROPULSION	consigne normalisée			normal_attribute	False					
+CRAN_DE_PROPULSION	id moteur de propulsion	!		strengthening_primary_foreign_key	True	MOTEUR_DE_PROPULSION	MOTEUR_DE_PROPULSION	DÉFINIR_CRAN_MOTEUR		
+CRAN_DE_PROPULSION	clé de cran	!		primary_key	True					
+CRAN_DE_PROPULSION	ordre			normal_attribute	False					
+CRAN_DE_PROPULSION	consigne normalisée			normal_attribute	False					
 DÉCLARER_CLASSE	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	DÉCLARER_CLASSE		
 DÉCLARER_CLASSE	id propriété	!		primary_foreign_key	True	PROPRIÉTÉ	PROPRIÉTÉ	DÉCLARER_CLASSE		
 DÉCLARER_CLASSE	valeur			association_attribute	False			DÉCLARER_CLASSE		
@@ -235,9 +259,22 @@ ENTRÉE	id robot	?		foreign_key	False	ROBOT	ROBOT	ÉCRIRE_ROBOT
 GENRE_RÉSERVÉ	id genre réservé	!		primary_key	True					
 GENRE_RÉSERVÉ	statut			normal_attribute	False					
 GENRE_RÉSERVÉ	source			normal_attribute	False					
+GROUPE_DE_PROPULSION	id groupe de propulsion	!		primary_key	True					
+GROUPE_DE_PROPULSION	désignation			normal_attribute	False					
+GROUPE_PROPULSION_INSTALLÉ	id groupe installé	!		primary_key	True					
+GROUPE_PROPULSION_INSTALLÉ	id groupe de propulsion	!		foreign_key	False	GROUPE_DE_PROPULSION	GROUPE_DE_PROPULSION	UTILISER_GROUPE_DE_PROPULSION		
+GROUPE_PROPULSION_INSTALLÉ	id système	!		foreign_key	False	SYSTÈME	SYSTÈME	UTILISER_SYSTÈME_PROPULSION		
+INSTALLER_MOTEUR_PROPULSION	id composant	!		primary_foreign_key	True	COMPOSANT	COMPOSANT	INSTALLER_MOTEUR_PROPULSION		
+INSTALLER_MOTEUR_PROPULSION	id moteur de propulsion	!		primary_foreign_key	True	MOTEUR_DE_PROPULSION	MOTEUR_DE_PROPULSION	INSTALLER_MOTEUR_PROPULSION		
 INTERFACE	id interface	!		primary_key	True					
 INTERFACE	id lieu	?		foreign_key	False	LIEU	LIEU	ÉQUIPER_LIEU		
 INTERFACE	id type d interface	!		foreign_key	False	TYPE_D_INTERFACE	TYPE_D_INTERFACE	ÊTRE_D_UN_TYPE_D_INTERFACE		
+INTRANT_INDUSTRIEL	id intrant industriel	!		primary_key	True					
+INTRANT_INDUSTRIEL	bien			normal_attribute	False					
+INTRANT_INDUSTRIEL	quantité par cycle			normal_attribute	False					
+INTRANT_INDUSTRIEL	statut			normal_attribute	False					
+INTRANT_INDUSTRIEL	source			normal_attribute	False					
+INTRANT_INDUSTRIEL	id processus industriel	!		foreign_key	False	PROCESSUS_INDUSTRIEL	PROCESSUS_INDUSTRIEL	PROCESSUS		
 JOURNAL	id journal	!		primary_key	True					
 JOURNAL	id personnage	!	1	foreign_key	False	PERSONNAGE	PERSONNAGE	DÉTENIR_DROITS		
 JOURNAL	id vaisseau	!	2	foreign_key	False	VAISSEAU	VAISSEAU	PLACER_ORIGINAL		
@@ -292,6 +329,10 @@ LIMITE_DE_VOL	id limite de vol	!		primary_key	True
 LIMITE_DE_VOL	accélération maximale			normal_attribute	False					
 LIMITE_DE_VOL	statut			normal_attribute	False					
 LIMITE_DE_VOL	source			normal_attribute	False					
+MEMBRE_GROUPE_PROPULSION	id groupe de propulsion	!		primary_foreign_key	True	GROUPE_DE_PROPULSION	GROUPE_DE_PROPULSION	MEMBRE_GROUPE_PROPULSION		
+MEMBRE_GROUPE_PROPULSION	id moteur de propulsion	!		primary_foreign_key	True	MOTEUR_DE_PROPULSION	MOTEUR_DE_PROPULSION	MEMBRE_GROUPE_PROPULSION		
+MEMBRE_GROUPE_PROPULSION_INSTALLÉ	id groupe installé	!		primary_foreign_key	True	GROUPE_PROPULSION_INSTALLÉ	GROUPE_PROPULSION_INSTALLÉ	MEMBRE_GROUPE_PROPULSION_INSTALLÉ		groupe installé
+MEMBRE_GROUPE_PROPULSION_INSTALLÉ	id composant	!		primary_foreign_key	True	COMPOSANT	COMPOSANT	MEMBRE_GROUPE_PROPULSION_INSTALLÉ		
 MÉMOIRE	id mémoire	!		primary_key	True					
 MÉMOIRE	id lieu	?		foreign_key	False	LIEU	LIEU	SE_TROUVER_MÉMOIRE		
 MÉTIER_QUI_COMMANDE	id métier qui commande	!		primary_key	True					
@@ -321,6 +362,8 @@ MODULE_INSTALLÉ	id module installé	!		primary_key	True
 MODULE_INSTALLÉ	état			normal_attribute	False					
 MODULE_INSTALLÉ	id module	!		foreign_key	False	MODULE	MODULE	INSTALLER_MODULE		
 MODULE_INSTALLÉ	id vaisseau	!		foreign_key	False	VAISSEAU	VAISSEAU	ÉQUIPER_VAISSEAU		
+MOTEUR_DE_PROPULSION	id moteur de propulsion	!		primary_key	True					
+MOTEUR_DE_PROPULSION	désignation			normal_attribute	False					
 MOTIF_COMPTABLE	id motif comptable	!		primary_key	True					
 MOTIF_COMPTABLE	désignation			normal_attribute	False					
 MOTIF_COMPTABLE	sens			normal_attribute	False					
@@ -426,6 +469,15 @@ PORTE_EXTÉRIEURE	id pièce de pont	!		foreign_key	False	PIÈCE_DE_PONT	PIÈCE_D
 PRÉRÉGLAGE	id préréglage	!		primary_key	True					
 PRÉRÉGLAGE	désignation			normal_attribute	False					
 PRÉRÉGLAGE	id classe de vaisseau	!		foreign_key	False	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	CONFIGURER		
+PROCESSUS_INDUSTRIEL	id processus industriel	!		primary_key	True					
+PROCESSUS_INDUSTRIEL	activité			normal_attribute	False					
+PROCESSUS_INDUSTRIEL	bien			normal_attribute	False					
+PROCESSUS_INDUSTRIEL	capacité nominale			normal_attribute	False					
+PROCESSUS_INDUSTRIEL	durée de période			normal_attribute	False					
+PROCESSUS_INDUSTRIEL	première échéance			normal_attribute	False					
+PROCESSUS_INDUSTRIEL	statut			normal_attribute	False					
+PROCESSUS_INDUSTRIEL	source			normal_attribute	False					
+PROCESSUS_INDUSTRIEL	id lieu	!		foreign_key	False	LIEU	LIEU	LIEU_DU_PROCESSUS		
 PROPRIÉTÉ	id propriété	!		primary_key	True					
 PROPRIÉTÉ	désignation			normal_attribute	False					
 PROPRIÉTÉ	unité			normal_attribute	False					

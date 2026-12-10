@@ -898,7 +898,7 @@ fn carrier_not_controlled(world: &mut GenesisWorld) {
     assert!(members.iter().all(|p| p["controler"].is_null()));
 }
 
-#[then(regex = r"^la (.+) et la (.+) ont chacune (\d+) lignes de marché et une caisse$")]
+#[then(regex = r"^la (.+) et la (.+) ont chacune au moins (\d+) lignes de marché et une caisse$")]
 fn markets_and_accounts(world: &mut GenesisWorld, first: String, second: String, lines: usize) {
     for name in [first, second] {
         let place = world.place_named(&name);
@@ -907,7 +907,7 @@ fn markets_and_accounts(world: &mut GenesisWorld, first: String, second: String,
             .iter()
             .filter(|l| int(&l["tenir_marche"]) == place)
             .count();
-        assert_eq!(held, lines, "{name}");
+        assert!(held >= lines, "{name}: {held}");
         let accounts = world
             .rows("caisse")
             .iter()

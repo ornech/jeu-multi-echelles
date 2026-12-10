@@ -98,7 +98,7 @@ def merge_views(views):
     for name, line in associations.items():
         legs = line.partition(":")[0].split(",")[1:]
         for leg in legs:
-            referenced = re.sub(r"^\s*\S{2}[<>]?\s*(\[[^\]]*\]\s*)?", "", leg).strip()
+            referenced = re.sub(r"^\s*_?\S{2}[<>]?\s*(\[[^\]]*\]\s*)?", "", leg).strip()
             if referenced not in entities:
                 raise MergeError(f"association « {name} » : entité « {referenced} » définie dans aucune vue")
     lines = ["% Généré par tools/build_mld.py à partir de specs/noyau/mcd/*.mcd. Ne pas modifier à la main.", ""]

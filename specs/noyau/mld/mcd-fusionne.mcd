@@ -7,7 +7,7 @@ ACTIVITÉ_SANS_SALUTATION: id activité sans salutation, statut, source, proviso
 ALARME: id alarme, niveau, tick
 ANNOTATION: id annotation, note, tick
 ASTÉROÏDE: id astéroïde, désignation, classe spectrale
-BIEN: id bien, code, désignation, unité
+BIEN: id bien, code, désignation, unité, tarif fret, statut, source, provisoire, remplacé par
 CAISSON: id caisson
 CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_DE_SYSTÈME: id catégorie de système, désignation
@@ -15,6 +15,7 @@ CATÉGORIE_D_ENTRÉE: id catégorie, désignation
 CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module, amarrable
 COHORTE: id cohorte, effectif, enfants, statut, source
 COMPOSANT: id composant, état
+CONTRAT_DE_LIVRAISON: id contrat de livraison, bien, quantité, paiement, publié à, échéance attribution, échéance expiration, statut, source
 CONVENTION_DE_CARGAISON: id convention de cargaison, places de caissons, capacité de caisson, statut, source
 CONVENTION_DE_CRÉDIT: id convention de crédit, unité, motif d ouverture, statut, source
 CONVENTION_DE_POPULATION: id convention de population, motif initial, statut, source
@@ -24,9 +25,14 @@ CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de rep
 CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source
 CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
 CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
+CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
+CRAN_DE_PROPULSION: clé de cran, ordre, consigne normalisée
 ENTRÉE: id entrée, catégorie, contenu, tick
 GENRE_RÉSERVÉ: id genre réservé, statut, source
+GROUPE_DE_PROPULSION: id groupe de propulsion, désignation
+GROUPE_PROPULSION_INSTALLÉ: id groupe installé
 INTERFACE: id interface
+INTRANT_INDUSTRIEL: id intrant industriel, bien, quantité par cycle, statut, source
 JOUEUR: id compte
 JOURNAL: id journal
 JOURNÉE_TYPE: id journée type, ordre, activité, durée, part, genre, statut, source, provisoire, remplacé par
@@ -39,6 +45,7 @@ MODULE_INSTALLÉ: id module installé, état
 MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation
 MODÈLE_DE_MINE: id modèle de mine, désignation
 MODÈLE_DE_ROBOT: id modèle de robot, désignation
+MOTEUR_DE_PROPULSION: id moteur de propulsion, désignation
 MOTIF_COMPTABLE: id motif comptable, désignation, sens
 MOTIF_DE_CRÉATION: id motif, désignation, admis en genèse
 MÉMOIRE: id mémoire
@@ -53,6 +60,7 @@ PERSONNAGE: id personnage, nom, statut, état, métier
 PIÈCE: id pièce, type, contenu
 PIÈCE_DE_PONT: id pièce de pont, genre, x, y, largeur, hauteur
 PORTE_EXTÉRIEURE: id porte extérieure, x, y, largeur, hauteur
+PROCESSUS_INDUSTRIEL: id processus industriel, activité, bien, capacité nominale, durée de période, première échéance, statut, source
 PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
 PRÉRÉGLAGE: id préréglage, désignation
 ROBOT: id robot, modules
@@ -110,6 +118,8 @@ DÉCLARER_MODULE, 0N MODULE, 0N PROPRIÉTÉ: valeur, statut, source, provisoire,
 DÉCLARER_SYSTÈME, 0N SYSTÈME_EMBARQUÉ, 0N PROPRIÉTÉ: valeur, statut, source, provisoire, remplacé par
 DÉCRIRE_PARAMÈTRE, 11 PARAMÈTRE_AFFIRMABLE, 1N TYPE_AFFIRMABLE
 DÉFINIR, 11 CATÉGORIE_DE_POPULATION, 0N ORGANISATION
+DÉFINIR_CRAN_GROUPE, _11 CRAN_DE_GROUPE_PROPULSION, 0N GROUPE_DE_PROPULSION
+DÉFINIR_CRAN_MOTEUR, _11 CRAN_DE_PROPULSION, 0N MOTEUR_DE_PROPULSION
 DÉFINIR_MESSAGE, 11 PARAMÈTRE_DE_MESSAGE, 1N RÈGLE_DE_CONSIGNATION
 DÉPANNER, 0N VAISSEAU, 0N [base] LIEU: accélération, prix du carburant, marge de carburant, statut, source
 DÉPOSER_COMPOSANT, 01 COMPOSANT, 0N LIEU
@@ -123,11 +133,15 @@ EXERCER_LE_POUVOIR, 01 LIEU, 0N ORGANISATION
 EXPLOITER, 11 ÉQUIPAGE, 11 VAISSEAU
 HABITER, 11 COHORTE, 0N LIEU
 INSTALLER_MODULE, 11 MODULE_INSTALLÉ, 0N MODULE
+INSTALLER_MOTEUR_PROPULSION, 0N COMPOSANT, 0N MOTEUR_DE_PROPULSION
 INSTALLER_SYSTÈME, 11 COMPOSANT, 0N SYSTÈME_EMBARQUÉ
 INSTALLER_VERSION, 11 ROBOT, 0N VERSION_DE_MODÈLE_DE_ROBOT: tick d installation
 INTÉGRER_COMPOSANT, 01 COMPOSANT, 0N SYSTÈME
 JOINDRE_PIÈCE, 11 PIÈCE, 0N JOURNAL
+LIEU_DU_PROCESSUS, 11 PROCESSUS_INDUSTRIEL, 0N LIEU
 LOGER_SYSTÈME, 01 PIÈCE_DE_PONT, 0N CATÉGORIE_DE_SYSTÈME
+MEMBRE_GROUPE_PROPULSION, 0N GROUPE_DE_PROPULSION, 0N MOTEUR_DE_PROPULSION
+MEMBRE_GROUPE_PROPULSION_INSTALLÉ, 0N [groupe installé] GROUPE_PROPULSION_INSTALLÉ, 0N COMPOSANT
 MOTIF_DE_DÉPART, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
 MOTIF_DE_MORT, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
 MOTIF_DE_NAISSANCE, 01 CATÉGORIE_DE_POPULATION, 0N MOTIF_COMPTABLE
@@ -146,6 +160,7 @@ POSSÉDER_LIEU_PAR_ORGANISATION, 01 LIEU, 0N ORGANISATION
 POSSÉDER_LIEU_PAR_PERSONNAGE, 01 LIEU, 0N PERSONNAGE
 POSSÉDER_PAR_ORGANISATION, 01 VAISSEAU, 0N ORGANISATION
 POSSÉDER_PAR_PERSONNAGE, 01 VAISSEAU, 0N PERSONNAGE
+PROCESSUS, 11 INTRANT_INDUSTRIEL, 0N PROCESSUS_INDUSTRIEL
 PRÊTER_ALLÉGEANCE_PERSONNAGE, 01 PERSONNAGE, 0N ORGANISATION
 PRÊTER_ALLÉGEANCE_ÉQUIPAGE, 01 ÉQUIPAGE, 0N ORGANISATION
 RANGER, 11 CAISSON, 0N MODULE_INSTALLÉ
@@ -161,9 +176,13 @@ SE_TROUVER_MÉMOIRE, 01 MÉMOIRE, 0N LIEU
 SE_TROUVER_PERSONNAGE, 11 PERSONNAGE, 0N LIEU
 SE_TROUVER_ROBOT, 11 ROBOT, 0N LIEU
 SIÉGER, 01 ORGANISATION, 0N LIEU
+STATION_DESTINATION, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
+STATION_OFFRE, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
 STOCKER_JOURS, 11 MODÈLE_DE_MINE, 0N VALEUR_SOURCÉE
 SUIVRE, 11 SEGMENT_TRAJECTOIRE, 0N VAISSEAU
 TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU
+UTILISER_GROUPE_DE_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N GROUPE_DE_PROPULSION
+UTILISER_SYSTÈME_PROPULSION, 11 GROUPE_PROPULSION_INSTALLÉ, 0N SYSTÈME
 VERSIONNER, 11 VERSION_DE_MODÈLE_DE_ROBOT, 0N MODÈLE_DE_ROBOT
 VISER_ORGANISATION, 01 RÈGLE_D_ENGAGEMENT, 0N [cible] ORGANISATION
 ÉCRIRE_PERSONNAGE, 01 ENTRÉE, 0N PERSONNAGE

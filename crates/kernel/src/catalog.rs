@@ -237,8 +237,14 @@ pub(crate) struct Catalog {
     parts_sources: BTreeMap<String, u64>,
     /// Reasons of creation and destruction of quantities.
     ledger_reasons: BTreeMap<String, LedgerDirection>,
-    /// Class codes of the goods.
-    goods: BTreeSet<i64>,
+    /// Class codes of the goods, with the freight per kilogram of each.
+    #[serde(serialize_with = "pairs")]
+    goods: BTreeMap<i64, i64>,
+}
+
+/// A map with integer keys as a list of pairs: the canonical form admits no other.
+fn pairs<S: serde::Serializer>(map: &BTreeMap<i64, i64>, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(map.iter())
 }
 
 impl Catalog {
@@ -257,7 +263,12 @@ impl Catalog {
     }
 
     pub(crate) fn has_good(&self, good: i64) -> bool {
-        self.goods.contains(&good)
+        self.goods.contains_key(&good)
+    }
+
+    /// Freight per kilogram of a good, in thousandths of a credit.
+    pub(crate) fn freight_tariff(&self, good: i64) -> Option<i64> {
+        self.goods.get(&good).copied()
     }
 
     /// Takes into account a recorded fact: only definition facts change the catalogue.
@@ -282,8 +293,12 @@ impl Catalog {
                 self.ledger_reasons
                     .insert(ledger_reason.clone(), *direction);
             }
-            FactPayload::MarketGoodDefined { good, .. } => {
-                self.goods.insert(*good);
+            FactPayload::MarketGoodDefined {
+                good,
+                freight_tariff,
+                ..
+            } => {
+                self.goods.insert(*good, *freight_tariff);
             }
             FactPayload::LogbookEntryCategoryDefined {
                 category,

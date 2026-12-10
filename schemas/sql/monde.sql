@@ -87,9 +87,15 @@ create table monde."bien" (
   "code" bigint not null check ("code" >= 0),
   "designation" text not null check (length("designation") > 0),
   "unite" text not null check (length("unite") > 0),
+  "tarif_fret" bigint not null check ("tarif_fret" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
   primary key ("id"),
   unique ("rang"),
-  unique ("code")
+  unique ("code"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
 );
 
 create table monde."caisse" (
@@ -268,6 +274,23 @@ create table monde."consommation_par_habitant" (
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   check ("duree_de_periode" > 0)
+);
+
+create table monde."contrat_de_livraison" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "bien" bigint not null check ("bien" >= 0),
+  "quantite" bigint not null check ("quantite" >= 0),
+  "paiement" bigint not null check ("paiement" >= 0),
+  "publie_a" bigint check ("publie_a" >= 0),
+  "echeance_attribution" bigint check ("echeance_attribution" >= 0),
+  "echeance_expiration" bigint check ("echeance_expiration" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "station_destination" bigint not null check ("station_destination" >= 0),
+  "station_offre" bigint not null check ("station_offre" >= 0),
+  primary key ("id"),
+  unique ("rang")
 );
 
 create table monde."convention_d_ordre" (
@@ -593,6 +616,18 @@ create table monde."interface" (
   "id" bigint not null check ("id" >= 0),
   "equiper_lieu" bigint check ("equiper_lieu" >= 0),
   "etre_d_un_type_d_interface" text not null check (length("etre_d_un_type_d_interface") > 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
+create table monde."intrant_industriel" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "bien" bigint not null check ("bien" >= 0),
+  "quantite_par_cycle" bigint not null check ("quantite_par_cycle" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "processus" bigint not null check ("processus" >= 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -1019,6 +1054,21 @@ create table monde."prereglage" (
   unique ("rang")
 );
 
+create table monde."processus_industriel" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" bigint not null check ("id" >= 0),
+  "activite" bigint not null check ("activite" >= 0),
+  "bien" bigint not null check ("bien" >= 0),
+  "capacite_nominale" bigint not null check ("capacite_nominale" >= 0),
+  "duree_de_periode" bigint not null check ("duree_de_periode" >= 0),
+  "premiere_echeance" bigint not null check ("premiere_echeance" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "lieu" bigint not null check ("lieu" >= 0),
+  primary key ("id"),
+  unique ("rang")
+);
+
 create table monde."propriete" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -1342,6 +1392,12 @@ alter table monde."consommation_par_habitant" add foreign key ("categorie_de_pop
 alter table monde."consommation_par_habitant" add foreign key ("bien")
   references monde."bien" ("id") deferrable initially deferred;
 
+alter table monde."contrat_de_livraison" add foreign key ("station_destination")
+  references monde."lieu" ("id") deferrable initially deferred;
+
+alter table monde."contrat_de_livraison" add foreign key ("station_offre")
+  references monde."lieu" ("id") deferrable initially deferred;
+
 alter table monde."corps" add foreign key ("orbiter")
   references monde."corps" ("id") deferrable initially deferred;
 
@@ -1425,6 +1481,9 @@ alter table monde."interface" add foreign key ("equiper_lieu")
 
 alter table monde."interface" add foreign key ("etre_d_un_type_d_interface")
   references monde."type_d_interface" ("id") deferrable initially deferred;
+
+alter table monde."intrant_industriel" add foreign key ("processus")
+  references monde."processus_industriel" ("id") deferrable initially deferred;
 
 alter table monde."journal" add foreign key ("detenir_droits")
   references monde."personnage" ("id") deferrable initially deferred;
@@ -1563,6 +1622,9 @@ alter table monde."porte_exterieure" add foreign key ("donner_sur")
 
 alter table monde."prereglage" add foreign key ("configurer")
   references monde."classe_de_vaisseau" ("id") deferrable initially deferred;
+
+alter table monde."processus_industriel" add foreign key ("lieu")
+  references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."regle_d_engagement" add foreign key ("porter_regle_d_engagement")
   references monde."organisation" ("id") deferrable initially deferred;

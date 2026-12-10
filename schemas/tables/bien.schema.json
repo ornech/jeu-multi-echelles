@@ -19,6 +19,26 @@
     "unite": {
       "type": "string",
       "minLength": 1
+    },
+    "tarif_fret": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [
@@ -45,9 +65,24 @@
       "column": "unite"
     },
     {
+      "kind": "required",
+      "column": "tarif_fret"
+    },
+    {
       "kind": "unique",
       "columns": [
         "code"
+      ]
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
       ]
     }
   ]

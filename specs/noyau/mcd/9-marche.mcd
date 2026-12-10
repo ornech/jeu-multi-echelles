@@ -15,7 +15,7 @@
 %  - le sens d'un motif comptable est « creation » ou « destruction » (choisi par JF le 2026-11-27) ;
 %  - une règle active désigne par sa clé et sa version une règle de `regles/` qui entre au lancement.
 
-BIEN: id bien, code, désignation, unité
+BIEN: id bien, code, désignation, unité, tarif fret, statut, source, provisoire, remplacé par
 PORTER_SUR_BIEN, 11 LIGNE_DE_MARCHÉ, 0N BIEN
 LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
 TENIR_MARCHÉ, 11 LIGNE_DE_MARCHÉ, 0N LIEU

@@ -240,7 +240,7 @@ fn em_t01_two_stations() {
     assert_eq!(
         station_reference(1, 2),
         expected(
-            "51a865433eae513c05e7930ca279ebb5b05b4b21379d657c32e33feec174551a",
+            "f3d384df84810417b8a1d3ecd3415d3487f4a5119aa22cb6a71340b099465f3c",
             "3a12f081867ed33067d770313b22baf3978fb1a937e59b060492061154aef619",
         )
     );
@@ -251,7 +251,7 @@ fn em_t01_six_stations() {
     assert_eq!(
         station_reference(2, 6),
         expected(
-            "c8b7345e31ade482b61b950de9d5ab570dcb3d8dfa984da5cc0e608caf8b8d16",
+            "68341b66a0ea4c31583cc37f22ce9425075c226105efce8de3ac014c0679b185",
             "87a981b84131a285ea90fc270a37c431ebe00a8d85f241336e2b99bfca88f37a",
         )
     );
@@ -275,8 +275,8 @@ fn em_t01_genesis_and_its_refusals() {
     assert_eq!(
         transcript.reference(&kernel),
         expected(
-            "0374033e4c5f39e62c57ddc38af882a2ba7c23ee7f62852c4ce7b88f25923053",
-            "357c0fecd61397bb465e4071508e1640aa2d175072c21be8040fb4bf9579c37b",
+            "51486cc5c70bf8011c19cf03ffacba23b9182542297101afd056baff13c7f805",
+            "50338e37c9c36966ac9d4ac487a355951d4ef20cff986a5df05e0f5bd3c3be39",
         )
     );
 }

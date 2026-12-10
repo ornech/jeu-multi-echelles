@@ -51,6 +51,9 @@ CATALOGUE_TABLES = {
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
+    *(("PROCESSUS_INDUSTRIEL", attr) for attr in ("activité", "bien", "capacité nominale", "durée de période", "première échéance")),
+    *(("INTRANT_INDUSTRIEL", attr) for attr in ("bien", "quantité par cycle")),
+    *(("CONTRAT_DE_LIVRAISON", attr) for attr in ("bien", "quantité", "paiement", "publié à", "échéance attribution", "échéance expiration")),
     ("LIEU", "nombre de docks"),
     ("LIEU", "distance"),
     ("LIEU", "angle"),
@@ -114,7 +117,7 @@ INTEGER_ATTRIBUTES = {
     ("ROBOT", "tick d installation"),
     ("MOTIF_DE_CRÉATION", "admis en genèse"),
     ("VALEUR_SOURCÉE", "valeur"),
-    ("BIEN", "code"),
+    ("BIEN", "code"), ("BIEN", "tarif fret"),
     ("RÈGLE_ACTIVE", "version"),
     ("CORPS", "rayon moyen"),
     ("CORPS", "rayon d orbite"),
@@ -225,7 +228,7 @@ MARKET_VALUES = [
 # Contraintes de specs/noyau/controles-des-donnees-du-monde.md, section 3.1 : {nom de schéma: contraintes}.
 CONSTRAINTS = {
     "asteroide": required("designation", "classe_spectrale"),
-    "bien": [*required("code", "designation", "unite"), columns_rule("unique", "code")],
+    "bien": [*required("code", "designation", "unite", "tarif_fret"), columns_rule("unique", "code"), SOURCED],
     "caisse": [*required("solde_initial"), SOURCED, columns_rule("unique", "lieu")],
     "caisse_d_organisation": [*required("solde_initial"), SOURCED, columns_rule("unique", "organisation")],
     "caisse_de_personnage": [*required("solde_initial"), SOURCED, columns_rule("unique", "personnage")],
@@ -464,7 +467,8 @@ def type_for(table, target_is_catalogue_or_text, integer):
 
 def build_schema(table, rows):
     properties, required, references, unique, primary = {}, [], {}, {}, []
-    composite = any(r["nature"] == "primary_foreign_key" for r in rows)
+    weak = any(r["nature"] == "strengthening_primary_foreign_key" for r in rows)
+    composite = weak or any(r["nature"] == "primary_foreign_key" for r in rows)
 
     def add(key, schema, mandatory):
         if key in properties:
@@ -478,9 +482,10 @@ def build_schema(table, rows):
         if nature == "primary_key":
             text = table in CATALOGUE_TABLES | TEXT_ID_TABLES
             kind = {"type": "string", "minLength": 1} if text else {"type": "integer", "minimum": 0}
-            add("id", kind, True)
-            primary.append("id")
-        elif nature == "primary_foreign_key":
+            key = ascii_name(r["attribute"]) if weak else "id"
+            add(key, kind, True)
+            primary.append(key)
+        elif nature in ("primary_foreign_key", "strengthening_primary_foreign_key"):
             target = r["adjacent source"]
             # The note of a leg names its column.
             key = ascii_name(r["leg note"] or target)
@@ -504,6 +509,8 @@ def build_schema(table, rows):
             add(NAME_REFERENCES[table, r["association name"]], schema, not optional)
         elif nature in ("foreign_key", "ex_foreign_key"):
             key = ascii_name(r["association name"])
+            if (table, key) == ("PROCESSUS_INDUSTRIEL", "lieu_du_processus"):
+                key = "lieu"
             target = r["adjacent source"]
             text = nature == "ex_foreign_key" or target in CATALOGUE_TABLES | TEXT_ID_TABLES
             schema = type_for(table, text, False)
@@ -529,6 +536,15 @@ def build_schema(table, rows):
             raise SchemaError(f"{table} : nature inconnue « {nature} »")
     if composite and "id" in properties:
         raise SchemaError(f"{table} : clé primaire simple et composite à la fois")
+    # Les trois tables économiques ont des colonnes obligatoires dans les données T0.
+    if table in {"PROCESSUS_INDUSTRIEL", "INTRANT_INDUSTRIEL", "CONTRAT_DE_LIVRAISON"}:
+        required = [key for key in properties if key not in {"publie_a", "echeance_attribution", "echeance_expiration"}]
+        for key in {
+            "PROCESSUS_INDUSTRIEL": ("capacite_nominale", "duree_de_periode", "premiere_echeance"),
+            "INTRANT_INDUSTRIEL": ("quantite_par_cycle",),
+            "CONTRAT_DE_LIVRAISON": ("id", "station_offre", "station_destination", "bien", "quantite"),
+        }[table]:
+            properties[key]["minimum"] = 1
     constraints = CONSTRAINTS.get(table_name(table), [])
     for constraint in constraints:
         unknown = [c for c in constraint_columns(constraint) if c not in properties]

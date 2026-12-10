@@ -10,13 +10,14 @@ Fonctionnalité: Personnages des comptes dans le monde de départ
   Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9.
   Validé par JF le 2026-12-03 (« je valide ») : ne se modifie plus sans son accord.
   Modifié avec l'accord de JF le 2026-12-04 (« en attente près de Kourou ») : situation par compte.
+  Modifié avec l'accord de JF le 2026-12-10 : le compte de test commence à quai (partie.toml du 2026-12-06).
 
   Règle: Un compte reçoit un membre d'équipage dans sa situation à son établissement (SM-T02, SM-T04)
 
-    Exemple: le compte de test commence en attente près de Kourou
+    Exemple: le compte de test commence à quai à Kourou
       Étant donné les fichiers de départ et la racine de hasard "r1"
       Quand le monde de départ est créé
-      Alors le compte "compte-test" contrôle un membre d'équipage d'un vaisseau en attente près de la Station capitale de Kourou
+      Alors le compte "compte-test" contrôle un membre d'équipage d'un vaisseau à quai à la Station capitale de Kourou
       Et les équipages totalisent 25000 personnages
       Et les personnages et les effectifs agrégés totalisent 300000 habitants
 

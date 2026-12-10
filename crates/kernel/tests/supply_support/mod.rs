@@ -318,6 +318,7 @@ pub fn bare_world(setup: &Setup) -> Kernel {
             good,
             designation: format!("good.{good}"),
             unit: unit.to_string(),
+            freight_tariff: 1_000,
             reason: common::reason(),
         });
     }

@@ -15,6 +15,7 @@
     "good",
     "designation",
     "unit",
+    "freight_tariff",
     "reason"
   ],
   "properties": {
@@ -32,6 +33,11 @@
       "type": "string",
       "minLength": 1,
       "description": "Label key of the indivisible unit (A12)."
+    },
+    "freight_tariff": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Freight paid per kilogram carried, in thousandths of a credit."
     },
     "reason": {
       "type": "string",

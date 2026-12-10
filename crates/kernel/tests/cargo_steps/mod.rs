@@ -372,6 +372,7 @@ pub(crate) fn open_market(world: &mut KernelWorld) {
             good: SUGAR,
             designation: "good.sugar".to_string(),
             unit: "unit.kilogram".to_string(),
+            freight_tariff: 1_000,
             reason: common::reason(),
         },
     );
