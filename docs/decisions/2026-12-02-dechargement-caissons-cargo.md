@@ -1,7 +1,7 @@
-# Décision proposée : manutention et livraison physique des caissons cargo
+# Décision acceptée : manutention et livraison physique des caissons cargo
 
 - **Date** : 2026-12-02
-- **Statut** : proposée ; seul JF peut la passer au statut acceptée
+- **Statut** : acceptée par JF le 2026-12-10 (arbitrage A4 de `2026-12-10-jalon-commerce.md`)
 - **Modifie** : [2026-11-28-choix-du-transport.md](./2026-11-28-choix-du-transport.md), pour les livraisons contractuelles décrites ici
 - **Concerne** : [cargaison.md](../../specs/noyau/cargaison.md), hors de son périmètre actuel
 - **Origine** : réponses de JF sur les emplacements, l'axe de circulation, la reconnexion et le paiement à la livraison.

@@ -1,6 +1,6 @@
 # Composant du noyau : contrats de livraison et stations provisoires
 
-- **Statut** : validée par JF le 2026-12-07
+- **Statut** : validée par JF le 2026-12-07 ; remplacée par la spécification du bloc B3 du jalon Commerce (`docs/decisions/2026-12-10-jalon-commerce.md`, A3)
 - **Date** : 2026-12-07
 - **Porte visée** : phase 3, avec réutilisation des composants de cargaison et de crédits
 - **Suppose** : `specs/noyau/cargaison.md`, `specs/noyau/credits-et-achats.md`, `specs/noyau/vol-et-carburant.md`

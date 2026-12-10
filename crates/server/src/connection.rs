@@ -24,6 +24,309 @@ use crate::entropy::Entropy;
 use crate::service::{self, World};
 use crate::world_port::{WorldPort, WorldTime};
 
+fn contract_detail(
+    diagnostics: &mut Vec<(i64, serde_json::Map<String, serde_json::Value>)>,
+    contract: i64,
+) -> &mut serde_json::Map<String, serde_json::Value> {
+    if let Some(index) = diagnostics.iter().position(|(id, _)| *id == contract) {
+        return &mut diagnostics[index].1;
+    }
+    diagnostics.push((contract, serde_json::Map::new()));
+    &mut diagnostics.last_mut().expect("just inserted").1
+}
+
+fn set_contract_status(states: &mut Vec<(i64, &'static str)>, contract: i64, status: &'static str) {
+    if let Some((_, current)) = states.iter_mut().find(|(id, _)| *id == contract) {
+        *current = status;
+    } else {
+        states.push((contract, status));
+    }
+}
+
+fn contract_status(states: &[(i64, &'static str)], contract: i64) -> Option<&'static str> {
+    states
+        .iter()
+        .find(|(id, _)| *id == contract)
+        .map(|(_, status)| *status)
+}
+
+fn observatory_history(log: Option<&kernel::FactLog>) -> serde_json::Value {
+    let Some(log) = log else {
+        return serde_json::json!({"market": [], "contracts": []});
+    };
+    let mut market = Vec::new();
+    let mut contracts: Vec<(i64, &'static str)> = Vec::new();
+    let mut contract_ships: Vec<(i64, i64)> = Vec::new();
+    let mut contract_history = Vec::new();
+    let mut contract_diagnostics: Vec<(i64, serde_json::Map<String, serde_json::Value>)> =
+        Vec::new();
+    let mut publication_refusals = Vec::new();
+
+    macro_rules! field {
+        ($fields:expr, $name:expr) => {
+            $fields.get($name).copied()
+        };
+    }
+    let snapshot_contracts = |states: &[(i64, &'static str)]| {
+        let mut counts = serde_json::Map::new();
+        for (_, status) in states {
+            let count = counts
+                .get(*status)
+                .and_then(|value| value.as_i64())
+                .unwrap_or(0);
+            counts.insert((*status).to_owned(), serde_json::json!(count + 1));
+        }
+        serde_json::json!({
+            "available": counts.get("available").and_then(|value| value.as_i64()).unwrap_or(0),
+            "attributed": counts.get("attributed").and_then(|value| value.as_i64()).unwrap_or(0),
+            "transit": counts.get("transit").and_then(|value| value.as_i64()).unwrap_or(0),
+            "delivered": counts.get("delivered").and_then(|value| value.as_i64()).unwrap_or(0),
+            "expired": counts.get("expired").and_then(|value| value.as_i64()).unwrap_or(0),
+            "failed": counts.get("failed").and_then(|value| value.as_i64()).unwrap_or(0),
+            "seized": counts.get("seized").and_then(|value| value.as_i64()).unwrap_or(0),
+        })
+    };
+
+    for fact in log.iter() {
+        let kernel::FactPayload::Declared(declared) = fact.payload() else {
+            continue;
+        };
+        let fields = &declared.fields;
+        match declared.fact.name.as_str() {
+            "market.flows.applied" => {
+                if let (
+                    Some(station),
+                    Some(good),
+                    Some(opening_stock),
+                    Some(produced),
+                    Some(demanded),
+                    Some(consumed),
+                    Some(price),
+                ) = (
+                    field!(fields, "station"),
+                    field!(fields, "good"),
+                    field!(fields, "opening_stock"),
+                    field!(fields, "produced"),
+                    field!(fields, "demanded"),
+                    field!(fields, "consumed"),
+                    field!(fields, "price"),
+                ) {
+                    market.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "station": station,
+                        "good": good,
+                        "opening_stock": opening_stock,
+                        "stock": opening_stock.saturating_add(produced).saturating_sub(consumed),
+                        "produced": produced,
+                        "demand": demanded,
+                        "consumed": consumed,
+                        "price": price,
+                    }));
+                }
+            }
+            "delivery.contract.declared" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    for name in [
+                        "offer_station",
+                        "destination",
+                        "good",
+                        "quantity",
+                        "payment",
+                    ] {
+                        if let Some(value) = field!(fields, name) {
+                            detail.insert(name.into(), serde_json::json!(value));
+                        }
+                    }
+                    detail.insert("status".into(), serde_json::json!("available"));
+                    set_contract_status(&mut contracts, contract, "available");
+                    contract_history.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "counts": snapshot_contracts(&contracts),
+                    }));
+                }
+            }
+            "delivery.contract.scheduled" | "delivery.contract.published" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    for name in ["published_at", "acceptance_deadline", "expires_at"] {
+                        if let Some(value) = field!(fields, name) {
+                            detail.insert(name.into(), serde_json::json!(value));
+                        }
+                    }
+                }
+            }
+            "delivery.contract.candidate.available" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    let candidates = detail
+                        .entry("candidate_count")
+                        .or_insert_with(|| serde_json::json!(0));
+                    if let Some(count) = candidates.as_i64() {
+                        *candidates = serde_json::json!(count.saturating_add(1));
+                    }
+                    let vessels = detail
+                        .entry("candidate_vessels")
+                        .or_insert_with(|| serde_json::json!([]));
+                    if let (Some(values), Some(vessel)) =
+                        (vessels.as_array_mut(), field!(fields, "ship"))
+                        && !values.iter().any(|value| value.as_i64() == Some(vessel))
+                    {
+                        values.push(serde_json::json!(vessel));
+                    }
+                }
+            }
+            "delivery.contract.acceptance.due" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    let attempts = detail
+                        .entry("attempts")
+                        .or_insert_with(|| serde_json::json!([]));
+                    if let Some(values) = attempts.as_array_mut() {
+                        values.push(serde_json::json!(fact.tick()));
+                    }
+                }
+            }
+            "delivery.contract.attribution.deferred" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    let refusals = detail
+                        .entry("attribution_refusals")
+                        .or_insert_with(|| serde_json::json!([]));
+                    if let Some(values) = refusals.as_array_mut() {
+                        values.push(serde_json::json!({
+                            "tick": fact.tick(),
+                            "reason": field!(fields, "reason"),
+                            "next_attempt_at": field!(fields, "next_attempt_at"),
+                        }));
+                    }
+                }
+            }
+            "delivery.contract.publication.deferred" => {
+                publication_refusals.push(serde_json::json!({
+                    "tick": fact.tick(),
+                    "destination": field!(fields, "destination"),
+                    "good": field!(fields, "good"),
+                    "reason": field!(fields, "reason"),
+                }));
+            }
+            "delivery.contract.accepted" => {
+                if let (Some(contract), Some(ship)) =
+                    (field!(fields, "contract"), field!(fields, "ship"))
+                {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    detail.insert("status".into(), serde_json::json!("attributed"));
+                    set_contract_status(&mut contracts, contract, "attributed");
+                    contract_ships.push((ship, contract));
+                    contract_history.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "counts": snapshot_contracts(&contracts),
+                    }));
+                }
+            }
+            "vessel.destination.programmed" => {
+                if let Some(ship) = field!(fields, "vessel_id")
+                    && let Some(contract) = contract_ships
+                        .iter()
+                        .find(|(id, _)| *id == ship)
+                        .map(|(_, contract)| *contract)
+                {
+                    set_contract_status(&mut contracts, contract, "transit");
+                    contract_history.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "counts": snapshot_contracts(&contracts),
+                    }));
+                }
+            }
+            "delivery.contract.completed" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    detail.insert("status".into(), serde_json::json!("delivered"));
+                    set_contract_status(&mut contracts, contract, "delivered");
+                    contract_history.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "counts": snapshot_contracts(&contracts),
+                    }));
+                }
+            }
+            "delivery.contract.expired" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    detail.insert("status".into(), serde_json::json!("expired"));
+                    set_contract_status(&mut contracts, contract, "expired");
+                    contract_history.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "counts": snapshot_contracts(&contracts),
+                    }));
+                }
+            }
+            "delivery.contract.failed" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    detail.insert("status".into(), serde_json::json!("failed"));
+                    set_contract_status(&mut contracts, contract, "failed");
+                    contract_history.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "counts": snapshot_contracts(&contracts),
+                    }));
+                }
+            }
+            "delivery.cargo.seized" => {
+                if let Some(contract) = field!(fields, "contract") {
+                    let detail = contract_detail(&mut contract_diagnostics, contract);
+                    detail.insert("contract".into(), serde_json::json!(contract));
+                    detail.insert("status".into(), serde_json::json!("seized"));
+                    set_contract_status(&mut contracts, contract, "seized");
+                    contract_history.push(serde_json::json!({
+                        "tick": fact.tick(),
+                        "counts": snapshot_contracts(&contracts),
+                    }));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    serde_json::json!({
+        "market": market,
+        "contracts": contract_history,
+        "contract_diagnostics": contract_diagnostics
+            .into_iter()
+            .map(|(_, detail)| serde_json::Value::Object(detail))
+            .collect::<Vec<_>>(),
+        "publication_refusals": publication_refusals,
+    })
+}
+
+fn observatory_time(world: &World, tick: u64) -> serde_json::Value {
+    let world_ms = tick.saturating_mul(world.time.region_tick_ms);
+    let world_minutes = world_ms / 60_000;
+    let world_days = world_minutes / 1_440;
+    let world_hours = (world_minutes % 1_440) / 60;
+    let world_remainder_minutes = world_minutes % 60;
+    let real_ms_per_tick = world.time.region_tick_ms / world.time.k.max(1);
+    serde_json::json!({
+        "tick": tick,
+        "world_time_ms": world_ms,
+        "world_time_days": world_days,
+        "world_time_hours": world_hours,
+        "world_time_minutes": world_remainder_minutes,
+        "time_scale": world.time.k,
+        "world_ms_per_tick": world.time.region_tick_ms,
+        "real_ms_per_tick": real_ms_per_tick,
+        "real_seconds_per_tick": format!("{}.{}", real_ms_per_tick / 1000, (real_ms_per_tick % 1000) / 100),
+    })
+}
+
 /// Versions and formats this server speaks.
 pub const SUPPORTED_VERSIONS: [u32; 1] = [1];
 pub const SUPPORTED_FORMATS: [&str; 1] = ["json"];
@@ -167,13 +470,16 @@ impl Server {
     pub fn observatory_snapshot(&self) -> Option<serde_json::Value> {
         let world = self.world.as_ref()?;
         let port = world.port.lock().ok()?;
+        let tick = world.reached.load(Ordering::SeqCst);
         let stations = port
             .stations()
             .into_iter()
             .map(|(id, name)| serde_json::json!({"id": id.0, "name": name}))
             .collect::<Vec<_>>();
+        let history = observatory_history(port.fact_log());
         Some(serde_json::json!({
-            "tick": self.current_tick(),
+            "tick": tick,
+            "time": observatory_time(world, tick),
             "region": "r1",
             "paused": self.observatory_paused(),
             "stations": stations,
@@ -239,6 +545,7 @@ impl Server {
                     })
                 })
                 .collect::<Vec<_>>(),
+            "history": history,
         }))
     }
 
@@ -251,8 +558,18 @@ impl Server {
             .find(|(id, _)| *id == place)
             .map(|(_, name)| name)?;
         let projection = port.macroscopic_projection_at_place(place).ok()?;
+        let time = observatory_time(world, projection.tick);
+        let history = observatory_history(port.fact_log());
+        let market_history = history["market"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|point| point["station"].as_i64() == Some(place.0 as i64))
+            .cloned()
+            .collect::<Vec<_>>();
         Some(serde_json::json!({
             "tick": projection.tick,
+            "time": time,
             "place": projection.place.0,
             "name": name,
             "residents": projection.residents,
@@ -261,6 +578,11 @@ impl Server {
             "population": projection.population,
             "delivery": projection.delivery,
             "situations": projection.situations,
+            "history": {
+                "market": market_history,
+                "contract_diagnostics": history["contract_diagnostics"],
+                "publication_refusals": history["publication_refusals"],
+            },
             "economic_events": port
                 .fact_log()
                 .into_iter()

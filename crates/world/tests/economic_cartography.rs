@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use world::starting;
@@ -27,6 +28,45 @@ fn starting_world_imports_the_quantified_economic_cartography() {
             .rows
             .iter()
             .any(|row| row["source"] == "cartographie-economique-t0.json")
+    );
+    loaded.kernel.advance_to(563).expect("contract publication");
+    let mut contracts = Vec::new();
+    for (station, _) in loaded.kernel.stations() {
+        contracts.extend(loaded.kernel.local_delivery_contracts(station));
+    }
+    let ids = contracts
+        .iter()
+        .map(|contract| contract.contract)
+        .collect::<BTreeSet<_>>();
+    assert_eq!(
+        contracts.len(),
+        ids.len(),
+        "contract identifiers must be unique"
+    );
+    assert_eq!(
+        contracts.len(),
+        13,
+        "the component state is the single source for visible contracts"
+    );
+    assert!(contracts.iter().all(|contract| contract.quantity > 0));
+    assert!(contracts.iter().all(|contract| {
+        loaded
+            .kernel
+            .delivery_contract(contract.contract)
+            .map(|_| ())
+            .is_some()
+    }));
+    let historical = contracts
+        .iter()
+        .find(|contract| contract.contract.0 == 900_000_000_000)
+        .expect("historical contract");
+    assert_eq!(
+        loaded.kernel.delivery_schedule(historical.contract),
+        Some(kernel::ContractSchedule {
+            published_at: 0,
+            acceptance_deadline: 10_080,
+            expires_at: 20_160,
+        })
     );
     loaded.kernel.advance_to(10_080).expect("industrial cycle");
     let events: Vec<_> = loaded

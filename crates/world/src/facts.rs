@@ -732,9 +732,10 @@ fn crews(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
 fn delivery_contracts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     by_id(&src.world, "contrat_de_livraison")
         .into_iter()
-        .map(|r| {
+        .map(|r| -> Result<Vec<FactPayload>, LoadError> {
+            let contract_id = r.id("id")? as i64;
             let fields = [
-                ("contract", r.id("id")? as i64),
+                ("contract", contract_id),
                 ("offer_station", r.id("station_offre")? as i64),
                 ("destination", r.id("station_destination")? as i64),
                 ("good", r.number("bien")? as i64),
@@ -744,15 +745,38 @@ fn delivery_contracts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
             .into_iter()
             .map(|(name, value)| (name.to_string(), value))
             .collect();
-            Ok(FactPayload::Declared(DeclaredFact {
+            let declared = FactPayload::Declared(DeclaredFact {
                 fact: TypeRef {
                     name: "delivery.contract.declared".into(),
                     version: 1,
                 },
                 fields,
-            }))
+            });
+            let mut facts = vec![declared];
+            if let (Some(published_at), Some(acceptance_deadline), Some(expires_at)) = (
+                r.row["publie_a"].as_u64(),
+                r.row["echeance_attribution"].as_u64(),
+                r.row["echeance_expiration"].as_u64(),
+            ) {
+                facts.push(FactPayload::Declared(DeclaredFact {
+                    fact: TypeRef {
+                        name: "delivery.contract.scheduled".into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("contract".into(), contract_id),
+                        ("published_at".into(), published_at as i64),
+                        ("acceptance_deadline".into(), acceptance_deadline as i64),
+                        ("expires_at".into(), expires_at as i64),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }));
+            }
+            Ok(facts)
         })
-        .collect()
+        .collect::<Result<Vec<_>, _>>()
+        .map(|groups| groups.into_iter().flatten().collect())
 }
 
 fn industrial_processes(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {

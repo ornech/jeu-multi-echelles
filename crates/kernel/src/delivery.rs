@@ -1,7 +1,6 @@
 //! Delivery contracts, manifests and station fallback plans.
 //! See `specs/noyau/contrats-de-livraison-et-stations-provisoires.md`.
 
-use alloc::collections::BTreeSet;
 use alloc::{collections::BTreeMap, format, vec::Vec};
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 
@@ -34,6 +33,7 @@ pub enum DeliveryError {
     ContractExists,
     UnknownContract,
     ContractUnavailable,
+    InvalidContractQuantity,
     NotAtOfferStation,
     NotDocked,
     DocumentsIrregular,
@@ -57,6 +57,7 @@ impl DeliveryError {
             Self::ContractExists => "delivery_contract_exists",
             Self::UnknownContract => "delivery_unknown_contract",
             Self::ContractUnavailable => "delivery_contract_unavailable",
+            Self::InvalidContractQuantity => "delivery_invalid_contract_quantity",
             Self::NotAtOfferStation => "delivery_not_at_offer_station",
             Self::NotDocked => "delivery_not_docked",
             Self::DocumentsIrregular => "delivery_documents_irregular",
@@ -156,7 +157,7 @@ pub struct DeliveryContracts {
     tolerances: BTreeMap<i64, i64>,
     inspections: BTreeMap<EntityId, InspectionState>,
     personal_balances: BTreeMap<EntityId, i64>,
-    acceptance_attempted: BTreeSet<EntityId>,
+    next_attempt_at: BTreeMap<EntityId, u64>,
     autonomous_candidates: BTreeMap<EntityId, Vec<AutonomousCandidate>>,
 }
 
@@ -210,7 +211,7 @@ impl Serialize for DeliveryContracts {
             "personal_balances",
             &self.personal_balances.iter().collect::<Vec<_>>(),
         )?;
-        state.serialize_field("acceptance_attempted", &self.acceptance_attempted)?;
+        state.serialize_field("next_attempt_at", &self.next_attempt_at)?;
         state.serialize_field(
             "autonomous_candidates",
             &self.autonomous_candidates.iter().collect::<Vec<_>>(),
@@ -230,7 +231,7 @@ impl DeliveryContracts {
             && self.tolerances.is_empty()
             && self.personal_balances.is_empty()
             && self.schedules.is_empty()
-            && self.acceptance_attempted.is_empty()
+            && self.next_attempt_at.is_empty()
             && self.autonomous_candidates.is_empty()
     }
 
@@ -272,8 +273,8 @@ impl DeliveryContracts {
             .line
             .reference_demand
             .saturating_mul(input.line.coverage.max(1));
-        let quantity = target_stock.saturating_sub(projected_stock);
-        if quantity == 0 {
+        let quantity = target_stock.saturating_sub(projected_stock).max(0);
+        if quantity <= 0 {
             return Ok(None);
         }
         if self.contracts.values().any(|item| {
@@ -315,6 +316,31 @@ impl DeliveryContracts {
             .and_then(|id| id.0.checked_add(1))
             .map(EntityId)
             .or(Some(EntityId(1)))
+    }
+
+    /// The next retry is earlier when more suitable carrier resources exist.
+    /// This is deterministic and depends only on the contract window and the
+    /// carrier pool already discovered for this contract.
+    pub(crate) fn next_attribution_attempt(&self, contract: EntityId, at: u64) -> u64 {
+        let Some(item) = self.contracts.get(&contract) else {
+            return at;
+        };
+        let Some(schedule) = self.schedules.get(&contract) else {
+            return at;
+        };
+        let candidates = self
+            .autonomous_candidates
+            .get(&contract)
+            .map_or(1, |items| items.len().max(1)) as u64;
+        let window = schedule.expires_at.saturating_sub(schedule.published_at);
+        let quantity_factor = item.quantity.saturating_div(10_000).max(1) as u64;
+        let delay = window
+            .checked_div(candidates.saturating_add(quantity_factor))
+            .unwrap_or(1)
+            .max(1);
+        at.checked_add(delay)
+            .filter(|next| *next < schedule.expires_at)
+            .unwrap_or(schedule.expires_at)
     }
 
     pub(crate) fn follow(&mut self, payload: &FactPayload) {
@@ -400,8 +426,14 @@ impl DeliveryContracts {
                 }
             }
             CONTRACT_ACCEPTANCE_DUE => {
-                if let Some(contract) = field("contract") {
-                    self.acceptance_attempted.insert(EntityId(contract as u64));
+                // The due fact records an attempt. A failed attempt is
+                // rescheduled by CONTRACT_ATTRIBUTION_DEFERRED.
+            }
+            CONTRACT_ATTRIBUTION_DEFERRED => {
+                if let (Some(contract), Some(next)) = (field("contract"), field("next_attempt_at"))
+                {
+                    self.next_attempt_at
+                        .insert(EntityId(contract as u64), next as u64);
                 }
             }
             CONTRACT_ACCEPTED => {
@@ -412,6 +444,7 @@ impl DeliveryContracts {
                     field("container"),
                 ) && let Some(item) = self.contracts.get(&EntityId(contract as u64)).copied()
                 {
+                    self.next_attempt_at.remove(&EntityId(contract as u64));
                     let _ = self.accept(
                         EntityId(contract as u64),
                         EntityId(character as u64),
@@ -476,6 +509,7 @@ impl DeliveryContracts {
             }
             CONTRACT_EXPIRED => {
                 if let Some(contract) = field("contract") {
+                    self.next_attempt_at.remove(&EntityId(contract as u64));
                     let _ = self.expire(EntityId(contract as u64));
                 }
             }
@@ -562,14 +596,32 @@ impl DeliveryContracts {
             .schedules
             .iter()
             .filter(|(contract, schedule)| {
-                schedule.acceptance_deadline <= tick
-                    && !self.acceptance_attempted.contains(contract)
+                self.next_attempt_at
+                    .get(contract)
+                    .copied()
+                    .unwrap_or(schedule.acceptance_deadline)
+                    < schedule.expires_at
+                    && self
+                        .next_attempt_at
+                        .get(contract)
+                        .copied()
+                        .unwrap_or(schedule.acceptance_deadline)
+                        <= tick
                     && self
                         .contracts
                         .get(contract)
                         .is_some_and(|item| item.status == ContractStatus::Available)
             })
-            .map(|(contract, schedule)| (schedule.acceptance_deadline, *contract, true));
+            .map(|(contract, schedule)| {
+                (
+                    self.next_attempt_at
+                        .get(contract)
+                        .copied()
+                        .unwrap_or(schedule.acceptance_deadline),
+                    *contract,
+                    true,
+                )
+            });
         let expiration = self
             .schedules
             .iter()
@@ -624,7 +676,10 @@ impl DeliveryContracts {
     }
 
     pub fn declare(&mut self, contract: DeliveryContract) -> Result<(), DeliveryError> {
-        if contract.quantity < 0 || contract.payment < 0 {
+        if contract.quantity <= 0 {
+            return Err(DeliveryError::InvalidContractQuantity);
+        }
+        if contract.payment < 0 {
             return Err(DeliveryError::ContractUnavailable);
         }
         if self.contracts.insert(contract.contract, contract).is_some() {
@@ -934,6 +989,24 @@ mod tests {
     }
 
     #[test]
+    fn a_contract_quantity_must_be_strictly_positive() {
+        let mut world = DeliveryContracts::default();
+        let result = world.declare(DeliveryContract {
+            contract: CONTRACT,
+            offer_station: OFFER,
+            destination: DESTINATION,
+            good: 10,
+            quantity: 0,
+            payment: 500,
+            accepted_by: None,
+            vessel: None,
+            container: None,
+            status: ContractStatus::Available,
+        });
+        assert_eq!(result, Err(DeliveryError::InvalidContractQuantity));
+    }
+
+    #[test]
     fn acceptance_associates_the_contract_with_one_character_vessel_and_container() {
         let world = world();
         let contract = world.contract(CONTRACT).unwrap();
@@ -1071,7 +1144,7 @@ mod tests {
         let due = world.next_due(12).unwrap();
         assert_eq!(due.tick, 8);
         assert_eq!(due.fact.fact.name, CONTRACT_ACCEPTANCE_DUE);
-        world.acceptance_attempted.insert(CONTRACT);
+        world.next_attempt_at.insert(CONTRACT, 100);
         let due = world.next_due(12).unwrap();
         assert_eq!(due.tick, 12);
         assert_eq!(due.fact.fact.name, CONTRACT_EXPIRED);

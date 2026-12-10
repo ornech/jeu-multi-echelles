@@ -7,9 +7,10 @@
   "x-emitters": ["world-engine"],
   "type": "object",
   "additionalProperties": false,
-  "required": ["contract", "reason"],
+  "required": ["contract", "reason", "next_attempt_at"],
   "properties": {
     "contract": {"type": "integer"},
-    "reason": {"type": "integer", "minimum": 1}
+    "reason": {"type": "integer", "minimum": 1},
+    "next_attempt_at": {"type": "integer", "minimum": 0}
   }
 }

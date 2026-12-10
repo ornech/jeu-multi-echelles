@@ -159,7 +159,7 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-11-30-bases-au-sol-3d-et-textures.md | Bases au sol en latitude et longitude, positions du noyau en 3D ; astres texturés sur la carte (cartes réelles pour planètes et grosses lunes, surfaces génériques ailleurs), textures d'abord | acceptée |
 | 2026-12-02-prototype-visuel-godot.md | Le prototype Godot `tools/deck` devient la référence visuelle ; vue de dessus, pièces rondes permises et circulation adaptée | acceptée |
 | 2026-12-02-architecture-electrique-vaisseau.md | Architecture électrique du prototype retenue comme base ; valeurs numériques non validées | acceptée |
-| 2026-12-02-dechargement-caissons-cargo.md | Caissons numérotés et livrés un par un via un axe réservé ; état de déchargement visible et repris après reconnexion | proposée |
+| 2026-12-02-dechargement-caissons-cargo.md | Caissons numérotés et livrés un par un via un axe réservé ; état de déchargement visible et repris après reconnexion | acceptée |
 | 2026-12-02-commandement-equipage-embarquement.md | Un joueur commande un vaisseau ; équipage lié au vaisseau ; autorisation d'embarquement ; vue limitée à l'équipage présent ; débarquement des personnes non autorisées au départ | acceptée |
 | 2026-12-02-population-etats-et-attitudes-de-depart.md | Monde de départ : 300 000 habitants, 2 351 organisations, 8 États, 4 marines, attitudes initiales sans conflit ouvert ; fichiers TOML traduits en faits ; corrections par faits de modification | proposée |
 | 2026-12-02-creation-de-vaisseaux-sans-amarrage.md | Création sans amarrage à la genèse, localisation provisoire et immatriculation unique servant de nom initial (remplace faits-de-creation-complets à l'acceptation) | acceptée, modifiée par 2026-12-03-etat-zero-du-monde.md et 2026-12-03-attente-et-docks.md |
@@ -186,3 +186,5 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-08-contrats-autonomes-et-transports.md | Publication temporaire, attribution exclusive et transports persistants | acceptée |
 | 2026-12-09-paradigme-macroscopique.md | Moteur macroscopique : état T0 et boucles de rétroaction, observatoire comme instrument principal, pénuries laissées visibles | acceptée |
 | 2026-12-06-fonctions-et-objets-installes.md | Fonctions portées par des objets installés, non par des pièces | acceptée |
+| 2026-12-10-jalon-commerce.md | Jalon Commerce : phase 3 bis, une spécification par bloc, arbitrages A1 à A12 | acceptée |
+| 2026-12-10-masse-cargo-sans-effet.md | Masse de la cargaison affichée, sans effet sur le vol (exception provisoire) | proposée |

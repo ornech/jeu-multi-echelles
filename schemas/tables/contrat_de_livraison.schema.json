@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "contrat_de_livraison",
+  "description": "Contrat de transport local déclaré dans les données du monde.",
+  "type": "object",
+  "properties": {
+    "id": {"type": "integer", "minimum": 1},
+    "station_offre": {"type": "integer", "minimum": 1},
+    "station_destination": {"type": "integer", "minimum": 1},
+    "bien": {"type": "integer", "minimum": 1},
+    "quantite": {"type": "integer", "minimum": 1},
+    "paiement": {"type": "integer", "minimum": 0},
+    "publie_a": {"type": "integer", "minimum": 0},
+    "echeance_attribution": {"type": "integer", "minimum": 0},
+    "echeance_expiration": {"type": "integer", "minimum": 0},
+    "statut": {"type": "string", "minLength": 1},
+    "source": {"type": "string", "minLength": 1}
+  },
+  "required": [
+    "id",
+    "station_offre",
+    "station_destination",
+    "bien",
+    "quantite",
+    "paiement",
+    "statut",
+    "source"
+  ],
+  "additionalProperties": false,
+  "x-scope": "world",
+  "x-primary-key": ["id"]
+}

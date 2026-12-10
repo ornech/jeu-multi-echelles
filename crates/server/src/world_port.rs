@@ -39,7 +39,10 @@ pub trait WorldPort: Send {
     fn macroscopic_projection(
         &self,
         character: EntityId,
-    ) -> Result<kernel::MacroscopicProjection, QueryRefusal>;
+    ) -> Result<kernel::MacroscopicProjection, QueryRefusal> {
+        let position = self.where_am_i(character)?;
+        self.macroscopic_projection_at_place(position.place)
+    }
     fn stations(&self) -> Vec<(EntityId, String)> {
         Vec::new()
     }

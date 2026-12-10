@@ -963,6 +963,13 @@ impl Kernel {
         self.log.state().delivery.contract(contract).copied()
     }
 
+    pub fn delivery_schedule(
+        &self,
+        contract: EntityId,
+    ) -> Option<crate::delivery::ContractSchedule> {
+        self.log.state().delivery.schedule_of(contract)
+    }
+
     pub fn delivery_personal_balance(&self, character: EntityId) -> Option<i64> {
         self.log.state().delivery.personal_balance(character)
     }
@@ -2770,6 +2777,7 @@ impl Kernel {
             return Ok(());
         }
         let registry = self.catalog().ledger_registry();
+        let mut generated_contract_ids = BTreeSet::new();
         loop {
             // What is owed aboard is written once nothing is owed before it.
             if let Some((at, cause, arrived)) = self.aboard_due(tick)
@@ -2813,6 +2821,15 @@ impl Kernel {
                     )?;
                     self.start_autonomous_delivery(&registry, at, contract)?;
                 } else if let Some(contract) = acceptance {
+                    let next_attempt_at = self
+                        .log
+                        .state()
+                        .delivery
+                        .next_attribution_attempt(contract, at);
+                    let mut fields = [("contract".into(), contract.0 as i64), ("reason".into(), 1)]
+                        .into_iter()
+                        .collect::<BTreeMap<_, _>>();
+                    fields.insert("next_attempt_at".into(), next_attempt_at as i64);
                     self.record_component_and_apply(
                         &registry,
                         ComponentFact {
@@ -2823,12 +2840,7 @@ impl Kernel {
                                     name: crate::delivery::CONTRACT_ATTRIBUTION_DEFERRED.into(),
                                     version: 1,
                                 },
-                                fields: [
-                                    ("contract".into(), contract.0 as i64),
-                                    ("reason".into(), 1),
-                                ]
-                                .into_iter()
-                                .collect(),
+                                fields,
                             },
                         },
                     )?;
@@ -2894,7 +2906,12 @@ impl Kernel {
             let Some(station) = station.filter(|_| !more) else {
                 continue;
             };
-            self.generate_autonomous_contracts(at, EntityId(station as u64), &registry)?;
+            self.generate_autonomous_contracts(
+                at,
+                EntityId(station as u64),
+                &registry,
+                &mut generated_contract_ids,
+            )?;
             // All are measured before anyone leaves.
             for evaluation in self.population().evaluations_due(station, at) {
                 let cohort = evaluation.fact.fields.get("cohort").copied();
@@ -3211,6 +3228,7 @@ impl Kernel {
         tick: u64,
         destination: EntityId,
         registry: &LedgerRegistry,
+        generated_contract_ids: &mut BTreeSet<EntityId>,
     ) -> Result<(), FactLogError> {
         let state = self.log.state();
         let stations = state
@@ -3224,7 +3242,6 @@ impl Kernel {
             .map(|(good, line)| (good, line.clone()))
             .collect::<Vec<_>>();
         let mut next_contract = state.delivery.next_generated_id().unwrap_or(EntityId(1));
-        let mut generated = BTreeSet::new();
         let mut plans = Vec::new();
         let mut deferred = Vec::new();
         for (good, destination_line) in destinations {
@@ -3265,7 +3282,7 @@ impl Kernel {
             };
             while state.entities.known().contains_key(&next_contract)
                 || state.delivery.contract(next_contract).is_some()
-                || generated.contains(&next_contract)
+                || generated_contract_ids.contains(&next_contract)
             {
                 let Some(next) = next_contract.0.checked_add(1) else {
                     break;
@@ -3274,17 +3291,17 @@ impl Kernel {
             }
             if state.entities.known().contains_key(&next_contract)
                 || state.delivery.contract(next_contract).is_some()
-                || generated.contains(&next_contract)
+                || generated_contract_ids.contains(&next_contract)
             {
                 continue;
             }
             let contract = next_contract;
-            generated.insert(contract);
+            generated_contract_ids.insert(contract);
             let Some(next) = contract.0.checked_add(1) else {
                 continue;
             };
             next_contract = EntityId(next);
-            let draft = match state.delivery.draft_from_market_line(AutonomousDraftInput {
+            let mut draft = match state.delivery.draft_from_market_line(AutonomousDraftInput {
                 contract,
                 offer_station,
                 destination,
@@ -3375,6 +3392,18 @@ impl Kernel {
                         })
                 })
                 .collect::<Vec<_>>();
+            // Attribution is conditional rather than synchronized: the
+            // window depends on the contract workload and on the number of
+            // carrier resources that satisfy the existing policy.
+            let workload = draft.quantity.saturating_div(10_000).max(1) as u64;
+            let carrier_pool = candidates.len().max(1) as u64;
+            let attribution_window = period_ticks
+                .checked_div(workload.saturating_add(carrier_pool))
+                .unwrap_or(1)
+                .max(1);
+            draft.schedule.acceptance_deadline = tick
+                .saturating_add(attribution_window)
+                .min(draft.schedule.expires_at);
             plans.push((draft, candidates));
         }
         for (good, reason) in deferred {
