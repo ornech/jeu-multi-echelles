@@ -231,9 +231,30 @@ enum Command {
         #[arg(long)]
         contract: u64,
     },
+    /// Enters the counter of the station the character is at.
+    CounterEnter {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        counter: u64,
+    },
+    /// Leaves the counter.
+    CounterLeave(#[command(flatten)] Link),
+    /// Opens the commercial terminal of the counter (reads the local prices).
+    TerminalOpen(#[command(flatten)] Link),
+    /// Submits a basket of offers as one batch.
+    BasketSubmit {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        vessel: u64,
+        /// contract:container or contract:container:quantity. Repeatable.
+        #[arg(long = "line", value_parser = basket_line)]
+        lines: Vec<(u64, u64, Option<i64>)>,
+    },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
-        /// View name: position, logbook, vessel or delivery_contracts.
+        /// View name: position, logbook, vessel, delivery_contracts or market_prices.
         view: String,
         #[command(flatten)]
         link: Link,
@@ -369,6 +390,7 @@ async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -
         "position" => session.position().await,
         "vessel" => session.vessel().await,
         "delivery_contracts" => session.delivery_contracts().await,
+        "market_prices" => session.market_prices().await,
         _ => session.read_logbook(logbook).await,
     };
     match answer {
@@ -508,6 +530,30 @@ enum DeliveryIntent {
     Complete {
         contract: u64,
     },
+    CounterEnter {
+        counter: u64,
+    },
+    CounterLeave,
+    TerminalOpen,
+    Basket {
+        vessel: u64,
+        lines: Vec<(u64, u64, Option<i64>)>,
+    },
+}
+
+/// Reads a basket line given as contract:container or contract:container:quantity.
+fn basket_line(text: &str) -> Result<(u64, u64, Option<i64>), String> {
+    let parts: Vec<&str> = text.split(':').collect();
+    let number = |part: &str| part.parse::<u64>().map_err(|e| e.to_string());
+    match parts.as_slice() {
+        [contract, container] => Ok((number(contract)?, number(container)?, None)),
+        [contract, container, quantity] => Ok((
+            number(contract)?,
+            number(container)?,
+            Some(quantity.parse::<i64>().map_err(|e| e.to_string())?),
+        )),
+        _ => Err("contract:container[:quantity]".into()),
+    }
 }
 
 /// The delivery agents (`specs/noyau/contrats-de-livraison-et-stations-provisoires.md`): the same
@@ -538,6 +584,10 @@ async fn delivery_agent(key: &KeyChoice, link: &Link, intent: DeliveryIntent) ->
         DeliveryIntent::Inspection { contract } => session.delivery_inspection(contract).await,
         DeliveryIntent::Seize { contract } => session.delivery_seize(contract).await,
         DeliveryIntent::Complete { contract } => session.delivery_complete(contract).await,
+        DeliveryIntent::CounterEnter { counter } => session.counter_enter(counter).await,
+        DeliveryIntent::CounterLeave => session.counter_leave().await,
+        DeliveryIntent::TerminalOpen => session.terminal_open().await,
+        DeliveryIntent::Basket { vessel, lines } => session.basket_submit(vessel, &lines).await,
     };
     match answer {
         Ok(message) => line(&message),
@@ -700,6 +750,20 @@ async fn main() -> ExitCode {
             quantity,
             executor,
         } => cargo_unload_agent(&key, &link, container, quantity, executor).await,
+        Command::CounterEnter { link, counter } => {
+            delivery_agent(&key, &link, DeliveryIntent::CounterEnter { counter }).await
+        }
+        Command::CounterLeave(link) => {
+            delivery_agent(&key, &link, DeliveryIntent::CounterLeave).await
+        }
+        Command::TerminalOpen(link) => {
+            delivery_agent(&key, &link, DeliveryIntent::TerminalOpen).await
+        }
+        Command::BasketSubmit {
+            link,
+            vessel,
+            lines,
+        } => delivery_agent(&key, &link, DeliveryIntent::Basket { vessel, lines }).await,
         Command::DeliveryAccept {
             link,
             contract,

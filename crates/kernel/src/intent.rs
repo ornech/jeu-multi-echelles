@@ -74,6 +74,17 @@ pub enum IntentBody {
         /// The quantity taken of a split offer; `None` takes the whole remainder.
         quantity: Option<i64>,
     },
+    /// `commerce.counter.entered` v1.
+    CounterEnter { counter: EntityId },
+    /// `commerce.counter.left` v1.
+    CounterLeave,
+    /// Opens the commercial terminal: one `market.price.observed` v1 per good of the station.
+    TerminalOpen,
+    /// A basket of offers validated as one batch, all or nothing.
+    BasketSubmit {
+        vessel: EntityId,
+        lines: alloc::vec::Vec<crate::commerce::BasketLine>,
+    },
     /// `delivery.documents.presented` v1.
     DeliveryDocumentsPresent {
         contract: EntityId,
@@ -180,6 +191,8 @@ pub enum IntentRejection {
     /// A cargo movement was refused (`specs/noyau/interaction-cargo-a-bord.md`).
     Cargo(CargoError),
     Delivery(DeliveryError),
+    /// A basket was refused as a whole; the lines carry the revised basket.
+    Basket(alloc::vec::Vec<crate::commerce::LineReview>),
     SystemControl(&'static str),
     /// The fact log refused the write (for example a tick going backwards).
     Log(FactLogError),
@@ -200,6 +213,7 @@ impl IntentRejection {
             IntentRejection::Crew(refusal) => refusal.reason(),
             IntentRejection::Cargo(error) => error.code(),
             IntentRejection::Delivery(error) => error.code(),
+            IntentRejection::Basket(_) => "delivery_basket_revised",
             IntentRejection::SystemControl(reason) => reason,
             IntentRejection::Log(_) => "log.write_refused",
         }

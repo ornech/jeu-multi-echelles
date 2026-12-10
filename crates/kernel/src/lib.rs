@@ -12,6 +12,7 @@ extern crate alloc;
 mod canonical;
 mod cargo;
 mod catalog;
+mod commerce;
 mod creation;
 mod credit;
 mod crew_order;
@@ -59,13 +60,15 @@ mod zero_state;
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
+pub use commerce::{BasketLine, Commerce, LineReview, LineVerdict, Reading};
 pub use creation::{CreationError, DockError, EntityKind};
 pub use credit::{Credit, CreditError, Debt};
 pub use crew_order::CrewState;
 pub use delivery::{
     AutonomousCandidate, AutonomousContractDraft, AutonomousDraftInput, ContractSchedule,
     ContractStatus, DeliveryContract, DeliveryContracts, DeliveryError, GoodTolerance,
-    InspectionResult, InspectionState, Manifest, PROVISIONAL_STATION_PLAN, Part, StationPlan,
+    InspectionResult, InspectionState, Manifest, OfferQuote, PROVISIONAL_STATION_PLAN, Part,
+    StationPlan,
 };
 pub use distress::{Distress, DistressCall, DistressError};
 pub use entity::{

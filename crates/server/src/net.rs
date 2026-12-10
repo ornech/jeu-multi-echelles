@@ -170,6 +170,12 @@ pub async fn serve_with_logs(
                                     plan.pieces.len(),
                                     crew.len(),
                                 ),
+                                ViewContent::MarketPrices {
+                                    station, prices, ..
+                                } => format!(
+                                    "market_prices, station={station}, relevés={}",
+                                    prices.len()
+                                ),
                                 ViewContent::DeliveryContracts {
                                     station, contracts, ..
                                 } => {
@@ -208,6 +214,16 @@ pub async fn serve_with_logs(
                             logs.write(Category::IntentReceived, level, format_args!(
                                 "{peer} Résultat envoyé, requête {request} : intention {label}{reason}",
                             ));
+                        }
+                        ServerMessage::BasketRevised { request, lines } => {
+                            logs.write(
+                                Category::IntentReceived,
+                                Level::Error,
+                                format_args!(
+                                    "{peer} Panier révisé, requête {request} : {} lignes",
+                                    lines.len(),
+                                ),
+                            );
                         }
                         // Never a reply: sent at the ticks above.
                         ServerMessage::Radar { .. }

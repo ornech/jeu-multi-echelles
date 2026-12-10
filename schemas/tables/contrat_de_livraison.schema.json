@@ -40,11 +40,11 @@
       "type": "string",
       "minLength": 1
     },
-    "station_destination": {
+    "comptoir_destination": {
       "type": "integer",
       "minimum": 1
     },
-    "station_offre": {
+    "comptoir_offre": {
       "type": "integer",
       "minimum": 1
     }
@@ -56,8 +56,8 @@
     "paiement",
     "statut",
     "source",
-    "station_destination",
-    "station_offre"
+    "comptoir_destination",
+    "comptoir_offre"
   ],
   "additionalProperties": false,
   "x-scope": "world",
@@ -65,8 +65,8 @@
     "id"
   ],
   "x-references": {
-    "station_destination": "lieu",
-    "station_offre": "lieu"
+    "comptoir_destination": "lieu",
+    "comptoir_offre": "lieu"
   },
   "x-unique": [],
   "x-constraints": []

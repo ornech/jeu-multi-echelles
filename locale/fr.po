@@ -99,6 +99,12 @@ msgstr "Ce contrat n'existe pas."
 msgid "delivery_contract_unavailable"
 msgstr "Ce contrat n'est plus disponible."
 
+msgid "delivery_not_at_counter"
+msgstr "Il faut être au comptoir pour consulter ou accepter les offres."
+
+msgid "delivery_basket_revised"
+msgstr "Le panier a changé : certaines lignes ne sont plus valables."
+
 msgid "delivery_invalid_contract_quantity"
 msgstr "La quantité du contrat est invalide."
 
@@ -155,6 +161,39 @@ msgstr "Aucun contrat local n'est disponible."
 
 msgid "view.delivery_contract"
 msgstr "Contrat {contract} — {status}\n{good} : {quantity} {unit}\nVers : {destination}\nPaiement : {payment}"
+
+msgid "view.market_prices.empty"
+msgstr "Aucun prix relevé."
+
+msgid "view.market_price.local"
+msgstr "{station} — {good} : {price} le {unit} (actuel)"
+
+msgid "view.market_price.remote"
+msgstr "{station} — {good} : {price} le {unit} (relevé il y a {age} ticks, {readings} relevés)"
+
+msgid "basket.revised"
+msgstr "Panier révisé : rien n'est accepté."
+
+msgid "basket.line"
+msgstr "Contrat {contract} : {verdict} {available}"
+
+msgid "basket.verdict.accepted"
+msgstr "acceptable"
+
+msgid "basket.verdict.unavailable"
+msgstr "offre indisponible"
+
+msgid "basket.verdict.wrong_container"
+msgstr "conteneur hors du vaisseau"
+
+msgid "basket.verdict.reduced"
+msgstr "quantité réduite, reste"
+
+msgid "basket.verdict.capacity"
+msgstr "capacité cargo dépassée, place"
+
+msgid "basket.verdict.deposit"
+msgstr "caution non couverte"
 
 msgid "view.delivery_contract.accept"
 msgstr "Accepter"

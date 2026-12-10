@@ -829,6 +829,29 @@ impl WorldPort for StartingAccount {
     fn credit_unit(&self) -> Option<(String, i64)> {
         WorldPort::credit_unit(&self.kernel)
     }
+    fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<kernel::OfferQuote> {
+        WorldPort::offer_quote(&self.kernel, offer, tick)
+    }
+    fn delivery_schedule(&self, contract: EntityId) -> Option<kernel::ContractSchedule> {
+        WorldPort::delivery_schedule(&self.kernel, contract)
+    }
+    fn station_counter(&self, station: EntityId) -> Option<EntityId> {
+        WorldPort::station_counter(&self.kernel, station)
+    }
+    fn distance_between(&self, from: EntityId, to: EntityId, time_ms: i64) -> Option<i64> {
+        WorldPort::distance_between(&self.kernel, from, to, time_ms)
+    }
+    fn known_prices(&self, character: EntityId) -> Vec<(EntityId, i64, kernel::Reading)> {
+        WorldPort::known_prices(&self.kernel, character)
+    }
+    fn price_readings(
+        &self,
+        character: EntityId,
+        station: EntityId,
+        good: i64,
+    ) -> Vec<kernel::Reading> {
+        WorldPort::price_readings(&self.kernel, character, station, good)
+    }
 }
 
 /// Runs `client move --room <room>` against `run` and gives its single line.
@@ -899,6 +922,37 @@ async fn bv_t03_the_move_agent_writes_the_result_of_the_intent() {
     assert_eq!(moved["outcome"], "accepted", "{moved}");
 }
 
+/// Runs `client counter-enter` against `run` and gives its single line.
+async fn run_counter_enter(run: &Running, counter: u64) -> serde_json::Value {
+    let dir = agent_dir("counter-enter");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let counter = counter.to_string();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args([
+                "counter-enter",
+                "--counter",
+                &counter,
+                "--server",
+                &addr,
+                "--trust",
+            ])
+            .arg(&trust)
+            .output()
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    serde_json::from_str(text.trim()).expect("one JSON line")
+}
+
 /// Runs `client delivery-accept` against `run` and gives its single line.
 async fn run_delivery_accept(
     run: &Running,
@@ -954,6 +1008,11 @@ async fn dl_t04_the_delivery_accept_agent_writes_the_result_of_the_intent() {
         .kernel
         .delivery_station_for_character(character)
         .expect("delivery station");
+    let counter = starting
+        .kernel
+        .station_counter(station)
+        .expect("the counter of the station")
+        .0;
     let contract = starting
         .kernel
         .local_delivery_contracts(station)
@@ -984,6 +1043,9 @@ async fn dl_t04_the_delivery_accept_agent_writes_the_result_of_the_intent() {
     )
     .await;
     run.server.advance_step().expect("advance initial tick");
+    // An offer is accepted at the counter only (comptoir-et-terminal-commercial.md, R5).
+    let entered = run_counter_enter(&run, counter).await;
+    assert_eq!(entered["outcome"], "accepted", "{entered}");
     let answer = run_delivery_accept(&run, contract, vessel, container).await;
     assert_eq!(answer["type"], "intent.result", "{answer}");
     assert_eq!(answer["outcome"], "accepted", "{answer}");
@@ -1156,8 +1218,23 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
             .expect("loaded maximum acceleration"),
         PilotView::Unavailable => panic!("loaded pilot view"),
     };
+    let counter = starting
+        .kernel
+        .station_counter(EntityId(station))
+        .expect("station counter");
     let mut scenario = starting.kernel.clone();
     scenario.advance_to(departure_tick).expect("probe advance");
+    scenario
+        .submit_intent(
+            departure_tick,
+            &Intent {
+                intent_id: "delivery-test-counter".into(),
+                character,
+                session_character: character,
+                body: kernel::IntentBody::CounterEnter { counter },
+            },
+        )
+        .expect("probe counter entry");
     scenario
         .submit_intent(
             departure_tick,
@@ -1296,6 +1373,12 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
     let mut session = Session::connect(&run.addr, run.cert.clone(), key(1))
         .await
         .expect("session");
+    let entered = session
+        .counter_enter(counter.0)
+        .await
+        .expect("enter counter");
+    let entered = serde_json::to_value(entered).expect("counter protocol JSON");
+    assert_eq!(entered["outcome"], "accepted", "{entered}");
     let answer = session
         .delivery_contracts()
         .await
@@ -1304,6 +1387,10 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
     assert_eq!(json["type"], "view", "{json}");
     assert_eq!(json["view"], "delivery_contracts", "{json}");
     assert_eq!(json["station"], station, "{json}");
+    assert_eq!(
+        json["counter"], counter.0,
+        "the view names the counter to enter: {json}"
+    );
     assert_eq!(json["payment_decimals"], 3, "{json}");
     assert_eq!(json["contracts"].as_array().unwrap().len(), 1, "{json}");
     assert_eq!(json["contracts"][0]["contract"], 900000000000u64, "{json}");
@@ -1317,6 +1404,16 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         "{json}"
     );
     assert_eq!(json["contracts"][0]["unit"], "unit.kilogram", "{json}");
+    assert_eq!(json["contracts"][0]["origin"], station, "{json}");
+    assert!(json["contracts"][0]["terms"].is_object(), "{json}");
+    assert!(
+        json["contracts"][0]["acceptance_deadline"].is_u64(),
+        "{json}"
+    );
+    let prices = session.market_prices().await.expect("market prices");
+    let prices = serde_json::to_value(prices).expect("prices protocol JSON");
+    assert_eq!(prices["view"], "market_prices", "{prices}");
+    assert_eq!(prices["station"], station, "{prices}");
     let accepted = session
         .delivery_accept(900000000000, vessel, container)
         .await

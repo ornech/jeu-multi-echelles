@@ -1,0 +1,211 @@
+//! Counters and price readings (`specs/noyau/comptoir-et-terminal-commercial.md`).
+//!
+//! A counter is a place contained in a station. A character is present at one counter at most;
+//! a reading is what a character observed of a price, dated by the tick of the observation.
+
+use alloc::{collections::BTreeMap, vec::Vec};
+
+use serde::Serialize;
+use serde::ser::{SerializeStruct, Serializer};
+
+use crate::fact::{EntityId, FactPayload};
+use crate::rule::TypeRef;
+
+pub const COUNTER_DECLARED: &str = "commerce.counter.declared";
+pub const COUNTER_ENTERED: &str = "commerce.counter.entered";
+pub const COUNTER_LEFT: &str = "commerce.counter.left";
+pub const PRICE_OBSERVED: &str = "market.price.observed";
+
+const VERSION: u32 = 1;
+
+/// One dated reading of a price, in thousandths of a credit per market unit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Reading {
+    pub tick: u64,
+    pub price: i64,
+}
+
+/// One line of a basket: an offer, the container that will carry it and the quantity taken
+/// (`None` takes what is left of the offer).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BasketLine {
+    pub contract: EntityId,
+    pub container: EntityId,
+    pub quantity: Option<i64>,
+}
+
+/// What the validation found for one line of a basket.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LineVerdict {
+    Accepted,
+    /// The offer is unknown, taken, expired or not published at this counter.
+    Unavailable,
+    /// The container is not carried by the vessel.
+    WrongContainer,
+    /// The quantity exceeds what is left; `available` is the quantity that can be proposed.
+    Reduced {
+        available: i64,
+    },
+    /// The container's remaining capacity is too small.
+    Capacity {
+        available: i64,
+    },
+    /// The deposits of the basket exceed what the account holds.
+    Deposit,
+}
+
+/// A line with its verdict: the revised basket the character gets back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LineReview {
+    pub line: BasketLine,
+    pub verdict: LineVerdict,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Commerce {
+    counters: BTreeMap<EntityId, EntityId>,
+    present: BTreeMap<EntityId, EntityId>,
+    readings: BTreeMap<EntityId, BTreeMap<EntityId, BTreeMap<i64, Vec<Reading>>>>,
+}
+
+/// Canonical JSON has string keys only: maps are written as lists of pairs.
+impl Serialize for Commerce {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut state = serializer.serialize_struct("Commerce", 3)?;
+        state.serialize_field("counters", &self.counters.iter().collect::<Vec<_>>())?;
+        state.serialize_field("present", &self.present.iter().collect::<Vec<_>>())?;
+        let readings = self
+            .readings
+            .iter()
+            .flat_map(|(observer, by_station)| {
+                by_station.iter().flat_map(move |(station, by_good)| {
+                    by_good
+                        .iter()
+                        .map(move |(good, series)| (observer, station, good, series))
+                })
+            })
+            .collect::<Vec<_>>();
+        state.serialize_field("readings", &readings)?;
+        state.end()
+    }
+}
+
+impl Commerce {
+    pub fn fact_types() -> [TypeRef; 4] {
+        [
+            COUNTER_DECLARED,
+            COUNTER_ENTERED,
+            COUNTER_LEFT,
+            PRICE_OBSERVED,
+        ]
+        .map(|name| TypeRef {
+            name: name.into(),
+            version: VERSION,
+        })
+    }
+
+    pub(crate) fn is_declaration(fact: &TypeRef) -> bool {
+        fact.name == COUNTER_DECLARED && fact.version == VERSION
+    }
+
+    pub(crate) fn is_unused(&self) -> bool {
+        self.counters.is_empty() && self.present.is_empty() && self.readings.is_empty()
+    }
+
+    pub(crate) fn follow(&mut self, payload: &FactPayload) {
+        let FactPayload::Declared(fact) = payload else {
+            return;
+        };
+        let field = |name: &str| fact.fields.get(name).copied();
+        let id = |name: &str| field(name).map(|value| EntityId(value as u64));
+        match fact.fact.name.as_str() {
+            COUNTER_DECLARED => {
+                if let (Some(counter), Some(station)) = (id("counter"), id("station")) {
+                    self.counters.insert(counter, station);
+                }
+            }
+            COUNTER_ENTERED => {
+                if let (Some(character), Some(counter)) = (id("character"), id("counter")) {
+                    self.present.insert(character, counter);
+                }
+            }
+            COUNTER_LEFT => {
+                if let Some(character) = id("character") {
+                    self.present.remove(&character);
+                }
+            }
+            PRICE_OBSERVED => {
+                if let (Some(observer), Some(station), Some(good), Some(tick), Some(price)) = (
+                    id("observer"),
+                    id("station"),
+                    field("good"),
+                    field("tick"),
+                    field("price"),
+                ) {
+                    self.readings
+                        .entry(observer)
+                        .or_default()
+                        .entry(station)
+                        .or_default()
+                        .entry(good)
+                        .or_default()
+                        .push(Reading {
+                            tick: tick as u64,
+                            price,
+                        });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The station a counter belongs to.
+    pub fn station_of(&self, counter: EntityId) -> Option<EntityId> {
+        self.counters.get(&counter).copied()
+    }
+
+    /// The counter of a station (the first declared, counters being unique per station).
+    pub fn counter_of(&self, station: EntityId) -> Option<EntityId> {
+        self.counters
+            .iter()
+            .find_map(|(counter, owner)| (*owner == station).then_some(*counter))
+    }
+
+    pub fn is_counter(&self, place: EntityId) -> bool {
+        self.counters.contains_key(&place)
+    }
+
+    pub fn counter_present(&self, character: EntityId) -> Option<EntityId> {
+        self.present.get(&character).copied()
+    }
+
+    /// Whether the character stands at the counter of `station`.
+    pub fn is_at_station_counter(&self, character: EntityId, station: EntityId) -> bool {
+        self.counter_present(character)
+            .and_then(|counter| self.station_of(counter))
+            == Some(station)
+    }
+
+    /// Readings of one observer for one station and good, oldest first.
+    pub fn series(&self, observer: EntityId, station: EntityId, good: i64) -> &[Reading] {
+        self.readings
+            .get(&observer)
+            .and_then(|by_station| by_station.get(&station))
+            .and_then(|by_good| by_good.get(&good))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// The last reading of an observer for each station and good it read, by station then good.
+    pub fn latest(&self, observer: EntityId) -> Vec<(EntityId, i64, Reading)> {
+        self.readings
+            .get(&observer)
+            .into_iter()
+            .flat_map(|by_station| by_station.iter())
+            .flat_map(|(station, by_good)| {
+                by_good
+                    .iter()
+                    .filter_map(move |(good, series)| Some((*station, *good, *series.last()?)))
+            })
+            .collect()
+    }
+}

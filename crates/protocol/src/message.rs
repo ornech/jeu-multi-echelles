@@ -116,6 +116,10 @@ pub enum QueryBody {
     DeliveryContracts {
         request: u64,
     },
+    #[serde(rename = "market_prices")]
+    MarketPrices {
+        request: u64,
+    },
 }
 
 /// What a signed message can be, with its body. The type name is the wire `type`.
@@ -382,11 +386,50 @@ pub enum ViewContent {
     #[serde(rename = "delivery_contracts")]
     DeliveryContracts {
         station: u64,
+        /// The counter of that station, the place the character enters to see the offers
+        /// (R5): absent when the station has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        counter: Option<u64>,
+        /// Tick of the snapshot (R12): the kernel checks again when the basket is submitted.
+        tick: u64,
         /// Display scale of the credit, in decimals, as the world's unit declares it: the
         /// client converts a payment at that scale (A12, no world data in the client).
         payment_decimals: i64,
         contracts: Vec<DeliveryContract>,
     },
+    /// The prices the character read (R9 to R11): never a true market line of another station.
+    #[serde(rename = "market_prices")]
+    MarketPrices {
+        /// The station the character is at: its lines are the current local prices.
+        station: u64,
+        tick: u64,
+        payment_decimals: i64,
+        prices: Vec<PriceReading>,
+    },
+}
+
+/// The last price the character read for a station and a good, with its tick and the series of
+/// their readings of that pair, oldest first (R9, R10).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PriceReading {
+    pub station: u64,
+    /// Proper noun of the station (world data, not translated).
+    pub station_name: String,
+    pub good: i64,
+    /// Catalogue key of the good's designation, translated by the client (A12).
+    pub good_designation: String,
+    /// Catalogue key of the good's unit, translated by the client (A12).
+    pub unit: String,
+    pub price: i64,
+    /// Tick of the reading: a remote price is never shown as current (R10).
+    pub read_at: u64,
+    pub series: Vec<PricePoint>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PricePoint {
+    pub tick: u64,
+    pub price: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -407,6 +450,32 @@ pub struct DeliveryContract {
     pub vessel: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub container: Option<u64>,
+    /// Station where the offer was published.
+    pub origin: u64,
+    /// Counter of the destination station, where the goods are handed over.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination_counter: Option<u64>,
+    /// Terms of an open offer accepted at the view's tick (R7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terms: Option<OfferTerms>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acceptance_deadline: Option<u64>,
+    /// Distance in metres from the origin to the destination at the view's tick.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distance: Option<i64>,
+}
+
+/// What accepting an open offer at the view's tick would commit to (R7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OfferTerms {
+    /// Quantity still open.
+    pub remainder: i64,
+    pub deposit: i64,
+    pub due_at: u64,
+    /// Thousandths of the payment per started late period.
+    pub penalty_rate: i64,
+    pub late_period: u64,
+    pub max_late_periods: u64,
 }
 
 /// Server to client messages. A refusal carries its reason only (A15).
@@ -428,6 +497,13 @@ pub enum ServerMessage {
         outcome: Outcome,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
+    },
+    /// The refusal of a basket: every line with its verdict, to confirm again
+    /// (`specs/noyau/comptoir-et-terminal-commercial.md`, R14). Nothing was created.
+    #[serde(rename = "basket.revised")]
+    BasketRevised {
+        request: u64,
+        lines: Vec<BasketLineReview>,
     },
     #[serde(rename = "view")]
     View {
@@ -771,6 +847,21 @@ pub struct RadarBlip {
     pub dy_m: i64,
     pub vessel_class: String,
     pub registration: String,
+}
+
+/// One line of a revised basket: the line as presented and its verdict, a stable key
+/// (`accepted`, `unavailable`, `wrong_container`, `reduced`, `capacity`, `deposit`), with the
+/// quantity that can be proposed for `reduced` and `capacity`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BasketLineReview {
+    pub contract: u64,
+    pub container: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantity: Option<i64>,
+    pub verdict: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub available: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

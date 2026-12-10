@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/commerce.counter.entered.v1.schema.json",
+  "title": "commerce.counter.entered",
+  "description": "A character steps up to a counter.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character",
+    "counter"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "description": "Entity identifier of the character."
+    },
+    "counter": {
+      "type": "integer",
+      "description": "Entity identifier of the counter."
+    }
+  }
+}

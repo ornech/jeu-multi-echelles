@@ -550,7 +550,7 @@ def build_schema(table, rows):
         for key in {
             "PROCESSUS_INDUSTRIEL": ("capacite_nominale", "duree_de_periode", "premiere_echeance"),
             "INTRANT_INDUSTRIEL": ("quantite_par_cycle",),
-            "CONTRAT_DE_LIVRAISON": ("id", "station_offre", "station_destination", "bien", "quantite"),
+            "CONTRAT_DE_LIVRAISON": ("id", "comptoir_offre", "comptoir_destination", "bien", "quantite"),
         }[table]:
             properties[key]["minimum"] = 1
     constraints = CONSTRAINTS.get(table_name(table), [])

@@ -52,17 +52,21 @@ fn a_local_delivery_contract_becomes_an_actionable_situation() {
     let offer_station = rows["personnage"][0]["se_trouver_personnage"]
         .as_u64()
         .expect("character place");
-    let destination = rows["lieu"]
-        .iter()
-        .map(|place| place["id"].as_u64().expect("place id"))
-        .find(|place| *place != offer_station)
-        .expect("another place");
+    let counter_in = |inside: &dyn Fn(u64) -> bool| {
+        rows["lieu"]
+            .iter()
+            .filter(|place| place["archetype"] == starting_world::COUNTER_ARCHETYPE)
+            .find(|place| place["contenir_lieu"].as_u64().is_some_and(inside))
+            .and_then(|place| place["id"].as_u64())
+    };
+    let offer_counter = counter_in(&|station| station == offer_station).expect("offer counter");
+    let destination = counter_in(&|station| station != offer_station).expect("another counter");
     rows.entry("contrat_de_livraison")
         .or_default()
         .push(serde_json::json!({
             "id": 900000000001u64,
-            "station_offre": offer_station,
-            "station_destination": destination,
+            "comptoir_offre": offer_counter,
+            "comptoir_destination": destination,
             "bien": 2,
             "quantite": 10000,
             "paiement": 150000,

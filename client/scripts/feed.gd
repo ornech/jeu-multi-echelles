@@ -143,6 +143,30 @@ func delivery_complete(contract: int) -> Dictionary:
 	return _intent(PackedStringArray(["delivery-complete", "--contract", str(contract)]))
 
 
+## The character steps up to the counter `counter` (specs/noyau/comptoir-et-terminal-commercial.md).
+func counter_enter(counter: int) -> Dictionary:
+	return _intent(PackedStringArray(["counter-enter", "--counter", str(counter)]))
+
+
+func counter_leave() -> Dictionary:
+	return _intent(PackedStringArray(["counter-leave"]))
+
+
+func terminal_open() -> Dictionary:
+	return _intent(PackedStringArray(["terminal-open"]))
+
+
+## Submits the basket in one batch: each line is {contract, container, quantity?}.
+func basket_submit(vessel: int, lines: Array) -> Dictionary:
+	var command := PackedStringArray(["basket-submit", "--vessel", str(vessel)])
+	for line: Dictionary in lines:
+		var text := "%d:%d" % [int(line["contract"]), int(line["container"])]
+		if line.has("quantity"):
+			text += ":%d" % int(line["quantity"])
+		command.append_array(["--line", text])
+	return _intent(command)
+
+
 ## Runs the agent with `command` and gives its single line, an intent result or a refusal.
 func _intent(command: PackedStringArray) -> Dictionary:
 	if not FileAccess.file_exists(agent):
@@ -155,7 +179,7 @@ func _intent(command: PackedStringArray) -> Dictionary:
 		return _refusal(FAILED)
 	var json := JSON.new()
 	if json.parse(str(output[0]).strip_edges()) != OK or not json.data is Dictionary \
-			or not (json.data.get("type") in ["intent.result", "refusal"]):
+			or not (json.data.get("type") in ["intent.result", "refusal", "basket.revised"]):
 		return _refusal(UNREADABLE)
 	return json.data
 

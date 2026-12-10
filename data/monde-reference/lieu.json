@@ -42,5 +42,23 @@
     "posseder_lieu_par_organisation": null,
     "posseder_lieu_par_personnage": null,
     "organisation_au_pouvoir": null
+  },
+  {
+    "id": 800000000000,
+    "nom": "Comptoir 1",
+    "archetype": "comptoir",
+    "contenir_lieu": 1,
+    "posseder_lieu_par_organisation": null,
+    "posseder_lieu_par_personnage": null,
+    "organisation_au_pouvoir": null
+  },
+  {
+    "id": 800000000001,
+    "nom": "Comptoir 42",
+    "archetype": "comptoir",
+    "contenir_lieu": 42,
+    "posseder_lieu_par_organisation": null,
+    "posseder_lieu_par_personnage": null,
+    "organisation_au_pouvoir": null
   }
 ]

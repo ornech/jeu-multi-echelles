@@ -77,6 +77,8 @@ fn w1_the_reference_world_loads_in_order() {
             "place.creation.completed",
             "place.creation.completed",
             "place.creation.completed",
+            "place.creation.completed",
+            "place.creation.completed",
             "character.creation.completed",
             "character.creation.completed",
             "vessel.registration.completed",
@@ -417,6 +419,8 @@ fn the_named_place_carries_its_name_and_the_vessel_place_none() {
             (42, named("Les Serres d'Utopia")),
             (43, None),
             (80, None),
+            (800_000_000_000, named("Comptoir 1")),
+            (800_000_000_001, named("Comptoir 42")),
         ]
     );
 }
@@ -759,4 +763,21 @@ fn the_kernel_fixture_and_the_real_catalogue_agree_on_the_mine_values() {
         assert_eq!(from_fixture.len(), 1, "{fact_type}: one in the fixture");
         assert_eq!(from_fixture, from_catalogue, "{fact_type}");
     }
+}
+
+// R4 of `specs/noyau/comptoir-et-terminal-commercial.md`: an offer is posted at a counter; a
+// station place that is not a counter is refused at load, with the place of the row.
+#[test]
+fn r4_an_offer_outside_a_counter_is_refused() {
+    let mut s = sources();
+    let station = world_row(&mut s, "lieu", 800_000_000_000)["contenir_lieu"].clone();
+    world_row(&mut s, "contrat_de_livraison", 900_000_000_000)["comptoir_offre"] = station;
+    let e = refused(&s);
+    assert_at(
+        &e,
+        Cause::FactMalformed,
+        "contrat_de_livraison.json",
+        1,
+        "comptoir_offre",
+    );
 }

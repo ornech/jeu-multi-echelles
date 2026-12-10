@@ -18,6 +18,8 @@ const PILOT: EntityId = EntityId(6_001);
 const ORGANISATION: EntityId = EntityId(6_002);
 const CREW: EntityId = EntityId(6_003);
 const CONTRACT: i64 = 7_001;
+/// The counter of station A, where its offers are taken.
+const COUNTER: i64 = 7_500;
 /// The hull of the carrier: the place where its character stands.
 const HULL: u64 = 100 * CARRIER + 99;
 /// One credit, in thousandths.
@@ -192,6 +194,20 @@ fn contract_id() -> EntityId {
 
 /// The character takes the contract at A, in the first container of the carrier.
 fn accept_by_character(kernel: &mut Kernel, tick: u64) {
+    // An offer is taken at the counter of its station.
+    let counter = EntityId(u64::try_from(COUNTER).unwrap());
+    if kernel.counter_of_character(PILOT).is_none() {
+        send(
+            kernel,
+            tick,
+            "commerce.counter.declared",
+            &[("counter", COUNTER), ("station", A)],
+        )
+        .expect("a counter");
+        kernel
+            .submit_intent(tick, &intent("enter", IntentBody::CounterEnter { counter }))
+            .expect("entered the counter");
+    }
     let body = IntentBody::DeliveryContractAccept {
         contract: contract_id(),
         vessel: EntityId(CARRIER),

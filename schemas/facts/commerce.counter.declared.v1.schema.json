@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/commerce.counter.declared.v1.schema.json",
+  "title": "commerce.counter.declared",
+  "description": "A counter is declared as a place of a station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "counter",
+    "station"
+  ],
+  "properties": {
+    "counter": {
+      "type": "integer",
+      "description": "Entity identifier of the counter place."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station that contains the counter."
+    }
+  }
+}

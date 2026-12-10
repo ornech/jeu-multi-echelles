@@ -72,6 +72,35 @@ pub trait WorldPort: Send {
     ) -> Result<EntityId, QueryRefusal> {
         self.where_am_i(character).map(|position| position.place)
     }
+    /// Terms of an offer if accepted at `tick`: remainder, deposit, deadline, penalty.
+    fn offer_quote(&self, _offer: EntityId, _tick: u64) -> Option<kernel::OfferQuote> {
+        None
+    }
+    /// Publication, acceptance deadline and expiry of a delivery contract.
+    fn delivery_schedule(&self, _contract: EntityId) -> Option<kernel::ContractSchedule> {
+        None
+    }
+    /// The last price the character read for each station and good (A15).
+    fn known_prices(&self, _character: EntityId) -> Vec<(EntityId, i64, kernel::Reading)> {
+        Vec::new()
+    }
+    /// The series of the character's readings for a station and a good, oldest first.
+    fn price_readings(
+        &self,
+        _character: EntityId,
+        _station: EntityId,
+        _good: i64,
+    ) -> Vec<kernel::Reading> {
+        Vec::new()
+    }
+    /// The counter of a station.
+    fn station_counter(&self, _station: EntityId) -> Option<EntityId> {
+        None
+    }
+    /// Distance in metres between two places at `time_ms`, when the world can tell it.
+    fn distance_between(&self, _from: EntityId, _to: EntityId, _time_ms: i64) -> Option<i64> {
+        None
+    }
     /// Proper noun of a place, for the views that name a station (world data, not translated).
     fn place_name(&self, _place: EntityId) -> Option<String> {
         None
@@ -296,6 +325,35 @@ impl WorldPort for Kernel {
         character: EntityId,
     ) -> Result<EntityId, QueryRefusal> {
         Kernel::delivery_station_for_character(self, character)
+    }
+
+    fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<kernel::OfferQuote> {
+        Kernel::offer_quote(self, offer, tick)
+    }
+
+    fn delivery_schedule(&self, contract: EntityId) -> Option<kernel::ContractSchedule> {
+        Kernel::delivery_schedule(self, contract)
+    }
+
+    fn station_counter(&self, station: EntityId) -> Option<EntityId> {
+        Kernel::station_counter(self, station)
+    }
+
+    fn known_prices(&self, character: EntityId) -> Vec<(EntityId, i64, kernel::Reading)> {
+        Kernel::known_prices(self, character)
+    }
+
+    fn price_readings(
+        &self,
+        character: EntityId,
+        station: EntityId,
+        good: i64,
+    ) -> Vec<kernel::Reading> {
+        Kernel::price_readings(self, character, station, good)
+    }
+
+    fn distance_between(&self, from: EntityId, to: EntityId, time_ms: i64) -> Option<i64> {
+        Kernel::distance_between(self, from, to, time_ms).ok()
     }
 
     fn place_name(&self, place: EntityId) -> Option<String> {

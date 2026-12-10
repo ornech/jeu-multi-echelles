@@ -209,6 +209,10 @@ fn claim_values_serialize_by_their_json_type() {
         | IntentBody::CargoLoad { .. }
         | IntentBody::CargoUnload { .. }
         | IntentBody::DeliveryContractAccept { .. }
+        | IntentBody::CounterEnter { .. }
+        | IntentBody::CounterLeave
+        | IntentBody::TerminalOpen
+        | IntentBody::BasketSubmit { .. }
         | IntentBody::DeliveryDocumentsPresent { .. }
         | IntentBody::DeliveryInspectionRequest { .. }
         | IntentBody::DeliveryCargoSeize { .. }

@@ -234,6 +234,75 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
             }
             out
         }
+        ServerMessage::View {
+            content:
+                ViewContent::MarketPrices {
+                    station,
+                    tick,
+                    payment_decimals,
+                    prices,
+                },
+            ..
+        } => {
+            if prices.is_empty() {
+                return catalog.render("view.market_prices.empty", &[]);
+            }
+            let mut out = Rendered {
+                text: String::new(),
+                missing: vec![],
+            };
+            for (index, reading) in prices.iter().enumerate() {
+                // R10: a price of another station carries its age; the local one is current.
+                let key = if reading.station == *station {
+                    "view.market_price.local"
+                } else {
+                    "view.market_price.remote"
+                };
+                let line = with(
+                    catalog,
+                    key,
+                    &[
+                        ("station", literal(reading.station_name.clone())),
+                        ("good", catalog.render(&reading.good_designation, &[])),
+                        ("unit", catalog.render(&reading.unit, &[])),
+                        ("price", literal(credit(reading.price, *payment_decimals))),
+                        (
+                            "age",
+                            literal(tick.saturating_sub(reading.read_at).to_string()),
+                        ),
+                        ("readings", literal(reading.series.len().to_string())),
+                    ],
+                );
+                if index > 0 {
+                    out.text.push('\n');
+                }
+                out.text.push_str(&line.text);
+                out.missing.extend(line.missing);
+            }
+            out
+        }
+        ServerMessage::BasketRevised { lines, .. } => {
+            let mut out = catalog.render("basket.revised", &[]);
+            for review in lines {
+                let verdict = catalog.render(&format!("basket.verdict.{}", review.verdict), &[]);
+                let line = with(
+                    catalog,
+                    "basket.line",
+                    &[
+                        ("contract", literal(review.contract.to_string())),
+                        (
+                            "available",
+                            literal(review.available.map_or_else(String::new, |n| n.to_string())),
+                        ),
+                        ("verdict", verdict),
+                    ],
+                );
+                out.text.push('\n');
+                out.text.push_str(&line.text);
+                out.missing.extend(line.missing);
+            }
+            out
+        }
         ServerMessage::HelloAccepted { .. } | ServerMessage::AuthAccepted {} => {
             literal(String::new())
         }
@@ -246,11 +315,42 @@ mod tests {
     use protocol::message::{DeliveryContract, ViewContent};
 
     #[test]
+    fn remote_prices_carry_their_age() {
+        let message = ServerMessage::View {
+            request: 5,
+            content: ViewContent::MarketPrices {
+                station: 5,
+                tick: 40,
+                payment_decimals: 3,
+                prices: vec![protocol::message::PriceReading {
+                    station: 6,
+                    station_name: "Station capitale de Kourou".into(),
+                    good: 10,
+                    good_designation: "good.sugar".into(),
+                    unit: "unit.kilogram".into(),
+                    price: 2500,
+                    read_at: 10,
+                    series: vec![protocol::message::PricePoint {
+                        tick: 10,
+                        price: 2500,
+                    }],
+                }],
+            },
+        };
+        let rendered = render(&Catalog::french(), &message);
+        assert!(rendered.missing.is_empty(), "{:?}", rendered.missing);
+        assert!(rendered.text.contains("30"), "{}", rendered.text);
+        assert!(rendered.text.contains("Kourou"), "{}", rendered.text);
+    }
+
+    #[test]
     fn delivery_contracts_are_rendered_in_french() {
         let message = ServerMessage::View {
             request: 4,
             content: ViewContent::DeliveryContracts {
                 station: 5,
+                counter: None,
+                tick: 0,
                 payment_decimals: 3,
                 contracts: vec![DeliveryContract {
                     contract: 4,
@@ -264,6 +364,11 @@ mod tests {
                     status: "available".into(),
                     vessel: None,
                     container: None,
+                    origin: 5,
+                    destination_counter: None,
+                    terms: None,
+                    acceptance_deadline: None,
+                    distance: None,
                 }],
             },
         };

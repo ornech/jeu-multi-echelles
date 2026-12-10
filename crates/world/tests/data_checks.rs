@@ -376,7 +376,7 @@ fn qd_t08_the_reference_data_signals_its_unloaded_columns() {
             column_notice("evenement_a_signaler", "remplace_par", 6),
             column_notice("journee_type", "provisoire", 6),
             column_notice("journee_type", "remplace_par", 6),
-            column_notice("lieu", "archetype", 1),
+            column_notice("lieu", "archetype", 3),
             column_notice("lieu", "etablissement", 1),
             column_notice("lieu", "quartier", 1),
             column_notice("lieu_de_travail", "provisoire", 16),

@@ -68,4 +68,4 @@ Hors périmètre : la négociation (règle A10, bloc B3.3 ultérieur ; le champ 
 
 ## 6. Tests
 
-Voir `comptoir-et-terminal-commercial.feature` ; tests techniques : CT-T01 reproductibilité de la validation du panier (même état, même résultat) ; CT-T02 conservation des quantités sur refus (aucun reste modifié) ; CT-T03 déterminisme des identifiants de faits de relevé ; CT-T04 schéma `market.price.observed` déclare `x-emitters` et `x-kinds`.
+Voir `crates/kernel/tests/features/comptoir_et_terminal_commercial.feature` ; tests techniques : CT-T01 reproductibilité de la validation du panier (même état, même résultat) ; CT-T02 conservation des quantités sur refus (aucun reste modifié) ; CT-T03 déterminisme des identifiants de faits de relevé ; CT-T04 schéma `market.price.observed` déclare `x-emitters` et `x-kinds`.

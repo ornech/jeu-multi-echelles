@@ -294,6 +294,13 @@ impl Session {
             .await
     }
 
+    /// The prices the character read (terminal, R9 to R11).
+    pub async fn market_prices(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::Query(QueryBody::MarketPrices { request }))
+            .await
+    }
+
     /// Asks the character to walk to `room` of its vessel (`character.room.move` v1,
     /// specs/noyau/presence-a-bord.md).
     pub async fn move_to(&mut self, room: &str) -> Result<ServerMessage, ClientError> {
@@ -451,6 +458,44 @@ impl Session {
         self.delivery_intent(
             "delivery.contract.accept",
             json!({"contract": contract, "vessel": vessel, "container": container}),
+        )
+        .await
+    }
+
+    /// Enters the counter of the station the character is at (R1).
+    pub async fn counter_enter(&mut self, counter: u64) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent("commerce.counter.enter", json!({"counter": counter}))
+            .await
+    }
+
+    pub async fn counter_leave(&mut self) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent("commerce.counter.leave", json!({}))
+            .await
+    }
+
+    pub async fn terminal_open(&mut self) -> Result<ServerMessage, ClientError> {
+        self.delivery_intent("commerce.terminal.open", json!({}))
+            .await
+    }
+
+    /// Submits a basket of offers as one batch: `lines` are (contract, container, quantity).
+    pub async fn basket_submit(
+        &mut self,
+        vessel: u64,
+        lines: &[(u64, u64, Option<i64>)],
+    ) -> Result<ServerMessage, ClientError> {
+        let lines: Vec<_> = lines
+            .iter()
+            .map(|(contract, container, quantity)| match quantity {
+                Some(quantity) => {
+                    json!({"contract": contract, "container": container, "quantity": quantity})
+                }
+                None => json!({"contract": contract, "container": container}),
+            })
+            .collect();
+        self.delivery_intent(
+            "delivery.basket.submit",
+            json!({"vessel": vessel, "lines": lines}),
         )
         .await
     }

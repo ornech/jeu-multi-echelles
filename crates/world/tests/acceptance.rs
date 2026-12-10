@@ -20,12 +20,14 @@ use kernel::{
 };
 use serde_json::Value;
 
+mod commerce_steps;
 mod contract_steps;
 use world::{Layout, LoadError, Sources, audit_zero_state, build_zero_state, load_zero_state};
 
 /// The directory of the features, relative to this crate, and the ones this harness runs.
 const FEATURES: &str = "../kernel/tests/features";
-const RUN_HERE: [&str; 4] = [
+const RUN_HERE: [&str; 5] = [
+    "comptoir_et_terminal_commercial.feature",
     "contractualisation.feature",
     "genese_du_monde.feature",
     "comptes_du_monde_de_depart.feature",
@@ -235,6 +237,7 @@ struct GenesisWorld {
     audit: Option<Result<(), String>>,
     vessel: Option<(EntityId, EntityId, i64)>,
     facts_before: usize,
+    commerce: commerce_steps::Commerce,
     contract: contract_steps::Contract,
 }
 
@@ -254,6 +257,7 @@ impl Default for GenesisWorld {
             audit: None,
             vessel: None,
             facts_before: 0,
+            commerce: commerce_steps::Commerce::default(),
             contract: contract_steps::Contract::default(),
         }
     }

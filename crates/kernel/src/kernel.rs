@@ -947,13 +947,66 @@ impl Kernel {
         character: EntityId,
     ) -> Result<Vec<crate::delivery::DeliveryContract>, QueryRefusal> {
         let station = self.delivery_station_for_character(character)?;
-        Ok(self
-            .log
-            .state()
-            .delivery
+        let delivery = &self.log.state().delivery;
+        let at_counter = delivery
+            .commerce()
+            .is_at_station_counter(character, station);
+        Ok(delivery
             .visible_to(character, station)
+            .filter(|contract| at_counter || contract.accepted_by == Some(character))
             .copied()
             .collect())
+    }
+
+    /// The counter of a station, where its offers are taken and its terminal stands.
+    pub fn station_counter(&self, station: EntityId) -> Option<EntityId> {
+        self.log.state().delivery.commerce().counter_of(station)
+    }
+
+    /// The counter the character stands at, if any.
+    pub fn counter_of_character(&self, character: EntityId) -> Option<EntityId> {
+        self.log
+            .state()
+            .delivery
+            .commerce()
+            .counter_present(character)
+    }
+
+    /// The prices the character read, oldest first: only their own readings (A15).
+    pub fn price_readings(
+        &self,
+        character: EntityId,
+        station: EntityId,
+        good: i64,
+    ) -> Vec<crate::commerce::Reading> {
+        self.log
+            .state()
+            .delivery
+            .commerce()
+            .series(character, station, good)
+            .to_vec()
+    }
+
+    /// The prices of the other stations as the character last read them, each with its tick:
+    /// a station the character never read is absent (R10), and no true market line is read
+    /// here (A15).
+    pub fn remote_prices(
+        &self,
+        character: EntityId,
+        here: EntityId,
+    ) -> Vec<(EntityId, i64, crate::commerce::Reading)> {
+        let mut prices = self.known_prices(character);
+        prices.retain(|(station, _, _)| *station != here);
+        prices
+    }
+
+    /// The last price the character read for each station and good, each with its tick:
+    /// only their own readings (A15).
+    pub fn known_prices(
+        &self,
+        character: EntityId,
+    ) -> Vec<(EntityId, i64, crate::commerce::Reading)> {
+        self.log.state().delivery.commerce().latest(character)
     }
 
     pub fn delivery_contract(
@@ -1132,6 +1185,33 @@ impl Kernel {
                             == Some(&i64::try_from(container.0).unwrap_or(i64::MAX))
                         && fact.executor() == Some(intent.character)
             ),
+            IntentBody::CounterEnter { counter } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::commerce::COUNTER_ENTERED
+                        && declared.fields.get("counter") == Some(&i64::try_from(counter.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("character") == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+            ),
+            IntentBody::CounterLeave => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::commerce::COUNTER_LEFT
+                        && declared.fields.get("character") == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+            ),
+            IntentBody::TerminalOpen => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::commerce::PRICE_OBSERVED
+                        && declared.fields.get("observer") == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+            ),
+            IntentBody::BasketSubmit { vessel, .. } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if (declared.fact.name == crate::delivery::PART_ACCEPTED
+                        || declared.fact.name == crate::delivery::CONTRACT_ACCEPTED)
+                        && declared.fields.get("character") == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+                        && declared.fields.get("ship") == Some(&i64::try_from(vessel.0).unwrap_or(i64::MAX))
+            ),
             IntentBody::DeliveryDocumentsPresent {
                 contract,
                 destination,
@@ -1250,6 +1330,14 @@ impl Kernel {
                 return self.delivery_contract_accept(
                     tick, intent, *contract, *vessel, *container, *quantity,
                 );
+            }
+            IntentBody::CounterEnter { counter } => {
+                return self.counter_enter(tick, intent, *counter);
+            }
+            IntentBody::CounterLeave => return self.counter_leave(tick, intent),
+            IntentBody::TerminalOpen => return self.terminal_open(tick, intent),
+            IntentBody::BasketSubmit { vessel, lines } => {
+                return self.basket_submit(tick, intent, *vessel, lines);
             }
             IntentBody::DeliveryDocumentsPresent {
                 contract,
@@ -1641,6 +1729,15 @@ impl Kernel {
         {
             return Err(IntentRejection::Delivery(DeliveryError::NotDocked));
         }
+        if !self
+            .log
+            .state()
+            .delivery
+            .commerce()
+            .is_at_station_counter(intent.character, station)
+        {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+        }
         let item = self
             .log
             .state()
@@ -1731,6 +1828,51 @@ impl Kernel {
     /// The part a carrier takes of a split offer (contracting spec, sections 3.1 to 3.3):
     /// its quantity, payment, deposit and due date. `carrier` is the character, the vessel and
     /// the container; `beneficiary` pays the deposit and receives the payment.
+    /// The payment and the deposit of `quantity` taken of an offer.
+    fn part_price(
+        &self,
+        item: &crate::delivery::DeliveryContract,
+        quantity: i64,
+    ) -> Result<(i64, i64), DeliveryError> {
+        let state = self.log.state();
+        let payment = state
+            .catalog
+            .freight_tariff(item.good)
+            .ok_or(DeliveryError::ContractUnavailable)?
+            .checked_mul(quantity)
+            .ok_or(DeliveryError::Overflow)?;
+        let rate = state
+            .population
+            .authority(item.offer_station)
+            .and_then(|name| state.population.organization_id(name))
+            .map_or(0, |organization| state.delivery.deposit_rate(organization));
+        let deposit = i64::try_from(i128::from(payment) * i128::from(rate) / 1000)
+            .map_err(|_| DeliveryError::Overflow)?;
+        Ok((payment, deposit))
+    }
+
+    /// What taking the whole remainder of an open offer at `tick` would bring and cost: the
+    /// figures the commercial terminal shows next to the offer (R7).
+    pub fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<crate::delivery::OfferQuote> {
+        let state = self.log.state();
+        let terms = state.delivery.terms()?;
+        let item = state.delivery.contract(offer).copied()?;
+        let remainder = state.delivery.remainder(offer);
+        if remainder <= 0 {
+            return None;
+        }
+        let (payment, deposit) = self.part_price(&item, remainder).ok()?;
+        Some(crate::delivery::OfferQuote {
+            remainder,
+            payment,
+            deposit,
+            due_at: tick.checked_add(terms.delivery_delay)?,
+            penalty_rate: terms.penalty_rate,
+            late_period: terms.late_period,
+            max_late_periods: terms.max_late_periods,
+        })
+    }
+
     fn part_source(
         &self,
         tick: u64,
@@ -1760,19 +1902,7 @@ impl Kernel {
         {
             return Err(DeliveryError::InsufficientQuantity);
         }
-        let payment = state
-            .catalog
-            .freight_tariff(item.good)
-            .ok_or(DeliveryError::ContractUnavailable)?
-            .checked_mul(quantity)
-            .ok_or(DeliveryError::Overflow)?;
-        let rate = state
-            .population
-            .authority(item.offer_station)
-            .and_then(|name| state.population.organization_id(name))
-            .map_or(0, |organization| state.delivery.deposit_rate(organization));
-        let deposit = i64::try_from(i128::from(payment) * i128::from(rate) / 1000)
-            .map_err(|_| DeliveryError::Overflow)?;
+        let (payment, deposit) = self.part_price(&item, quantity)?;
         if deposit > 0
             && state
                 .credit
@@ -1811,6 +1941,320 @@ impl Kernel {
             .map(|(name, value)| (name.into(), value))
             .collect(),
         })
+    }
+
+    /// The counter of the character's station, or the refusal that tells why there is none.
+    fn counter_session(&self, intent: &Intent) -> Result<EntityId, IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let station = self
+            .delivery_station_for_character(intent.character)
+            .map_err(|_| IntentRejection::Delivery(DeliveryError::NotAtOfferStation))?;
+        Ok(station)
+    }
+
+    fn record_commerce(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        fact: &str,
+        fields: &[(&str, i64)],
+    ) -> Result<(), IntentRejection> {
+        let source = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: fact.into(),
+                version: 1,
+            },
+            fields: fields
+                .iter()
+                .map(|(name, value)| ((*name).into(), *value))
+                .collect(),
+        };
+        self.record_source_by(
+            tick,
+            Emitter::IntentValidator,
+            source,
+            Some((intent.character, intent.intent_id.clone())),
+        )
+        .map(|_| ())
+        .map_err(|error| match error {
+            SubmitError::Log(error) => IntentRejection::Log(error),
+            _ => IntentRejection::Delivery(DeliveryError::NotAtCounter),
+        })
+    }
+
+    fn intent_fact(&self, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(DeliveryError::NotAtCounter))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn counter_enter(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        counter: EntityId,
+    ) -> Result<&Fact, IntentRejection> {
+        let station = self.counter_session(intent)?;
+        let commerce = self.log.state().delivery.commerce();
+        if commerce.station_of(counter) != Some(station) {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtOfferStation));
+        }
+        let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        self.record_commerce(
+            tick,
+            intent,
+            crate::commerce::COUNTER_ENTERED,
+            &[
+                ("character", id(intent.character)),
+                ("counter", id(counter)),
+            ],
+        )?;
+        self.intent_fact(intent)
+    }
+
+    fn counter_leave(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        let station = self.counter_session(intent)?;
+        let commerce = self.log.state().delivery.commerce();
+        if !commerce.is_at_station_counter(intent.character, station) {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+        }
+        let counter = commerce
+            .counter_present(intent.character)
+            .ok_or(IntentRejection::Delivery(DeliveryError::NotAtCounter))?;
+        let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        self.record_commerce(
+            tick,
+            intent,
+            crate::commerce::COUNTER_LEFT,
+            &[
+                ("character", id(intent.character)),
+                ("counter", id(counter)),
+            ],
+        )?;
+        self.intent_fact(intent)
+    }
+
+    /// Opening the terminal reads the local prices: one observation per good of the station.
+    fn terminal_open(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        let station = self.counter_session(intent)?;
+        if !self
+            .log
+            .state()
+            .delivery
+            .commerce()
+            .is_at_station_counter(intent.character, station)
+        {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+        }
+        let lines: Vec<(i64, i64)> = self
+            .log
+            .state()
+            .market
+            .lines_of(i64::try_from(station.0).unwrap_or(i64::MAX))
+            .map(|(good, line)| (good, line.price))
+            .collect();
+        if lines.is_empty() {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+        }
+        let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        for (good, price) in lines {
+            self.record_commerce(
+                tick,
+                intent,
+                crate::commerce::PRICE_OBSERVED,
+                &[
+                    ("observer", id(intent.character)),
+                    ("station", id(station)),
+                    ("good", good),
+                    ("tick", i64::try_from(tick).unwrap_or(i64::MAX)),
+                    ("price", price),
+                ],
+            )?;
+        }
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(DeliveryError::NotAtCounter))?;
+        Ok(self.log.indexed(key))
+    }
+
+    /// Verdict of each line of a basket, in order, as if the lines were taken one after the other.
+    fn basket_review(
+        &self,
+        tick: u64,
+        character: EntityId,
+        station: EntityId,
+        vessel: EntityId,
+        lines: &[crate::commerce::BasketLine],
+    ) -> Vec<crate::commerce::LineReview> {
+        use crate::commerce::{LineReview, LineVerdict};
+        let state = self.log.state();
+        let has_terms = state.delivery.terms().is_some();
+        let mut taken_offer: BTreeMap<EntityId, i64> = BTreeMap::new();
+        let mut taken_container: BTreeMap<EntityId, i64> = BTreeMap::new();
+        let mut deposits = 0_i64;
+        let mut review = Vec::new();
+        for line in lines {
+            let verdict = (|| {
+                let offer = state.delivery.contract(line.contract).copied();
+                match offer {
+                    Some(item)
+                        if item.status == ContractStatus::Available
+                            && item.offer_station == station => {}
+                    _ => return LineVerdict::Unavailable,
+                }
+                if state.cargo.carrier_of(line.container) != Some(vessel) {
+                    return LineVerdict::WrongContainer;
+                }
+                let already = taken_offer.get(&line.contract).copied().unwrap_or(0);
+                let left = state
+                    .delivery
+                    .remainder(line.contract)
+                    .saturating_sub(already);
+                if !has_terms {
+                    if line.quantity.is_some() || already > 0 {
+                        return LineVerdict::Reduced { available: 0 };
+                    }
+                    return LineVerdict::Accepted;
+                }
+                if left <= 0 {
+                    return LineVerdict::Reduced { available: 0 };
+                }
+                let quantity = line.quantity.unwrap_or(left);
+                if quantity <= 0 || quantity > left {
+                    return LineVerdict::Reduced { available: left };
+                }
+                let committed: i64 = state
+                    .delivery
+                    .accepted_for_vessel(vessel)
+                    .filter(|contract| contract.container == Some(line.container))
+                    .map(|contract| contract.quantity)
+                    .sum();
+                let in_batch = taken_container.get(&line.container).copied().unwrap_or(0);
+                let free = state
+                    .cargo
+                    .capacity_of(line.container)
+                    .unwrap_or(0)
+                    .saturating_sub(committed)
+                    .saturating_sub(in_batch);
+                if quantity > free {
+                    return LineVerdict::Capacity {
+                        available: free.max(0),
+                    };
+                }
+                match self.part_source(
+                    tick,
+                    line.contract,
+                    [character, vessel, line.container],
+                    Some(quantity),
+                    character,
+                ) {
+                    Ok(source) => {
+                        let deposit = source.fields.get("deposit").copied().unwrap_or(0);
+                        let held = state.credit.available(character).unwrap_or(0);
+                        if deposits.saturating_add(deposit) > held {
+                            return LineVerdict::Deposit;
+                        }
+                        deposits = deposits.saturating_add(deposit);
+                        *taken_offer.entry(line.contract).or_insert(0) += quantity;
+                        *taken_container.entry(line.container).or_insert(0) += quantity;
+                        LineVerdict::Accepted
+                    }
+                    Err(DeliveryError::InsufficientDeposit) => LineVerdict::Deposit,
+                    Err(DeliveryError::InsufficientQuantity) => {
+                        LineVerdict::Reduced { available: left }
+                    }
+                    Err(_) => LineVerdict::Unavailable,
+                }
+            })();
+            if !has_terms && verdict == LineVerdict::Accepted {
+                *taken_offer.entry(line.contract).or_insert(0) += 1;
+            }
+            review.push(LineReview {
+                line: *line,
+                verdict,
+            });
+        }
+        review
+    }
+
+    /// A basket is validated as one batch: one refused line refuses all and records nothing.
+    fn basket_submit(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        vessel: EntityId,
+        lines: &[crate::commerce::BasketLine],
+    ) -> Result<&Fact, IntentRejection> {
+        let station = self.counter_session(intent)?;
+        let location = self
+            .entities()
+            .location_of(intent.character)
+            .ok_or(IntentRejection::Delivery(DeliveryError::NotAtOfferStation))?;
+        if self.entities().vessel_at(location) != Some(vessel)
+            || self.entities().moored_at(vessel) != Some(station)
+        {
+            return Err(IntentRejection::Delivery(DeliveryError::NotDocked));
+        }
+        if !self
+            .log
+            .state()
+            .delivery
+            .commerce()
+            .is_at_station_counter(intent.character, station)
+        {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+        }
+        if lines.is_empty() {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractUnavailable,
+            ));
+        }
+        let review = self.basket_review(tick, intent.character, station, vessel, lines);
+        if review
+            .iter()
+            .any(|entry| entry.verdict != crate::commerce::LineVerdict::Accepted)
+        {
+            return Err(IntentRejection::Basket(review));
+        }
+        for line in lines {
+            let source = if self.log.state().delivery.terms().is_some() {
+                self.part_source(
+                    tick,
+                    line.contract,
+                    [intent.character, vessel, line.container],
+                    line.quantity,
+                    intent.character,
+                )
+                .map_err(IntentRejection::Delivery)?
+            } else {
+                Self::whole_acceptance(line.contract, intent.character, vessel, line.container)
+            };
+            self.record_source_by(
+                tick,
+                Emitter::IntentValidator,
+                source,
+                Some((intent.character, intent.intent_id.clone())),
+            )
+            .map_err(|error| match error {
+                SubmitError::Log(error) => IntentRejection::Log(error),
+                _ => IntentRejection::Delivery(DeliveryError::ContractUnavailable),
+            })?;
+        }
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(
+                DeliveryError::ContractUnavailable,
+            ))?;
+        Ok(self.log.indexed(key))
     }
 
     fn delivery_documents_present(

@@ -302,8 +302,8 @@ create table monde."contrat_de_livraison" (
   "echeance_expiration" bigint check ("echeance_expiration" >= 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
-  "station_destination" bigint not null check ("station_destination" >= 0),
-  "station_offre" bigint not null check ("station_offre" >= 0),
+  "comptoir_destination" bigint not null check ("comptoir_destination" >= 0),
+  "comptoir_offre" bigint not null check ("comptoir_offre" >= 0),
   primary key ("id"),
   unique ("rang")
 );
@@ -1424,10 +1424,10 @@ alter table monde."consommation_par_habitant" add foreign key ("categorie_de_pop
 alter table monde."consommation_par_habitant" add foreign key ("bien")
   references monde."bien" ("id") deferrable initially deferred;
 
-alter table monde."contrat_de_livraison" add foreign key ("station_destination")
+alter table monde."contrat_de_livraison" add foreign key ("comptoir_destination")
   references monde."lieu" ("id") deferrable initially deferred;
 
-alter table monde."contrat_de_livraison" add foreign key ("station_offre")
+alter table monde."contrat_de_livraison" add foreign key ("comptoir_offre")
   references monde."lieu" ("id") deferrable initially deferred;
 
 alter table monde."corps" add foreign key ("orbiter")

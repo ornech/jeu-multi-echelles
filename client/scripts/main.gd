@@ -7,6 +7,7 @@ const Feed := preload("res://scripts/feed.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const DeliveryContractsPanel := preload("res://panels/delivery_contracts_panel.gd")
+const CounterDesk := preload("res://scripts/counter_desk.gd")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
@@ -21,6 +22,8 @@ var follow_feed := FollowFeed.new()
 var aboard: AboardView
 var cargo_view: Control
 var delivery_view: PanelHost
+## The counter of the station: its clerk and its commercial terminal.
+var counter_desk: CounterDesk
 ## The pilot view, over the aboard view.
 var pilot: PilotView
 ## A single MFD page on a specialized post, over the aboard view.
@@ -400,9 +403,33 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 		"mfd":
 			_open_mfd(page, subject)
 		"delivery_contracts":
-			_open_delivery_contracts()
+			_open_counter("dialogue")
+		"commercial_terminal":
+			_open_counter("terminal")
 		_:
 			pass
+
+
+func _open_counter(start: String) -> void:
+	if counter_desk != null or delivery_view != null or aboard == null or aboard.outside:
+		return
+	counter_desk = CounterDesk.new()
+	counter_desk.feed = feed
+	counter_desk.texts = texts
+	counter_desk.empty_containers = _empty_containers
+	add_child(counter_desk)
+	counter_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	counter_desk.closed.connect(_close_counter)
+	counter_desk.contracts_requested.connect(func() -> void:
+		_close_counter()
+		_open_delivery_contracts())
+	counter_desk.open(start)
+
+
+func _close_counter() -> void:
+	if counter_desk != null:
+		counter_desk.queue_free()
+		counter_desk = null
 
 
 func _open_delivery_contracts() -> void:
@@ -464,6 +491,14 @@ func _accept_delivery(contract: int) -> void:
 				"type": "refusal", "reason": "client.delivery.no_container"})
 			return
 		_delivery_action_done.call_deferred(feed.delivery_accept(contract, vessel, container)))
+
+
+func _empty_containers() -> Array:
+	var free: Array = []
+	for item: Dictionary in aboard.cargo:
+		if int(item.get("quantity_kg", 0)) == 0:
+			free.append(int(item.get("id", 0)))
+	return free
 
 
 func _empty_container() -> int:
@@ -574,7 +609,9 @@ func _cargo_done(answer: Dictionary) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode == KEY_ESCAPE and delivery_view != null:
+			and event.keycode == KEY_ESCAPE and (delivery_view != null or counter_desk != null):
+		if counter_desk != null:
+			counter_desk.leave()
 		_close_delivery_contracts()
 		get_viewport().set_input_as_handled()
 		return

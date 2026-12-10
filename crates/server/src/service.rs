@@ -9,10 +9,11 @@ use std::sync::{Arc, Mutex};
 
 use kernel::{Claim, EntityId, Intent};
 use protocol::message::{
-    Author, CharacterAuthor, ClaimContent, Content, CrewMember, DeliveryContract, Entry,
-    MessageContent, Outcome, QueryBody, RobotMarker, ServerMessage, Signed, SubmitBody,
-    VesselCategory, VesselDoor, VesselExteriorDoor, VesselModule, VesselPiece, VesselPlan,
-    VesselProperty, VesselScreen, VesselSystem, ViewContent, reason,
+    Author, BasketLineReview, CharacterAuthor, ClaimContent, Content, CrewMember, DeliveryContract,
+    Entry, MessageContent, OfferTerms, Outcome, PricePoint, PriceReading, QueryBody, RobotMarker,
+    ServerMessage, Signed, SubmitBody, VesselCategory, VesselDoor, VesselExteriorDoor,
+    VesselModule, VesselPiece, VesselPlan, VesselProperty, VesselScreen, VesselSystem, ViewContent,
+    reason,
 };
 use serde::Deserialize;
 
@@ -116,6 +117,28 @@ struct DeliveryContractAcceptPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CounterEnterPayload {
+    counter: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BasketLinePayload {
+    contract: u64,
+    container: u64,
+    #[serde(default)]
+    quantity: Option<i64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BasketSubmitPayload {
+    vessel: u64,
+    lines: Vec<BasketLinePayload>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DeliveryDocumentsPayload {
     contract: u64,
     destination: u64,
@@ -188,6 +211,7 @@ pub(crate) fn handle(
                 QueryBody::Logbook { request, .. } => (*request, "logbook"),
                 QueryBody::Vessel { request } => (*request, "vessel"),
                 QueryBody::DeliveryContracts { request } => (*request, "delivery_contracts"),
+                QueryBody::MarketPrices { request } => (*request, "market_prices"),
             };
             logs.write(
                 Category::Query,
@@ -317,6 +341,10 @@ pub(crate) fn handle(
         Signed::Query(QueryBody::DeliveryContracts { request }) => {
             match port.delivery_contracts_for_character(character) {
                 Ok(contracts) => {
+                    let reached = world.reached.load(Ordering::SeqCst);
+                    let tick = world.time.tick_at(clock.now_ms()).max(reached);
+                    let time_ms = i64::try_from(tick.saturating_mul(world.time.region_tick_ms))
+                        .unwrap_or(i64::MAX);
                     let station = port
                         .delivery_station_for_character(character)
                         .map_or(0, |station| station.0);
@@ -334,13 +362,56 @@ pub(crate) fn handle(
                         request: *request,
                         content: ViewContent::DeliveryContracts {
                             station,
+                            counter: port.station_counter(EntityId(station)).map(|c| c.0),
+                            tick,
                             payment_decimals: port
                                 .credit_unit()
                                 .map_or(0, |(_designation, decimals)| decimals),
                             contracts: contracts
                                 .into_iter()
-                                .map(|contract| delivery_contract(&**port, contract))
+                                .map(|contract| delivery_contract(&**port, contract, tick, time_ms))
                                 .collect(),
+                        },
+                    }
+                }
+                Err(e) => refusal(*request, e.reason()),
+            }
+        }
+        Signed::Query(QueryBody::MarketPrices { request }) => {
+            match port.delivery_station_for_character(character) {
+                Ok(station) => {
+                    let reached = world.reached.load(Ordering::SeqCst);
+                    let tick = world.time.tick_at(clock.now_ms()).max(reached);
+                    let prices = port
+                        .known_prices(character)
+                        .into_iter()
+                        .map(|(place, good, reading)| PriceReading {
+                            station: place.0,
+                            station_name: port.place_name(place).unwrap_or_default(),
+                            good,
+                            good_designation: port.good_designation(good).unwrap_or_default(),
+                            unit: port.good_unit(good).unwrap_or_default(),
+                            price: reading.price,
+                            read_at: reading.tick,
+                            series: port
+                                .price_readings(character, place, good)
+                                .into_iter()
+                                .map(|point| PricePoint {
+                                    tick: point.tick,
+                                    price: point.price,
+                                })
+                                .collect(),
+                        })
+                        .collect();
+                    ServerMessage::View {
+                        request: *request,
+                        content: ViewContent::MarketPrices {
+                            station: station.0,
+                            tick,
+                            payment_decimals: port
+                                .credit_unit()
+                                .map_or(0, |(_designation, decimals)| decimals),
+                            prices,
                         },
                     }
                 }
@@ -379,8 +450,32 @@ fn crew_member(port: &dyn WorldPort, character: EntityId, number: u64) -> Option
         .filter(|id| *id != character)
 }
 
-fn delivery_contract(port: &dyn WorldPort, contract: kernel::DeliveryContract) -> DeliveryContract {
+/// One line of the offers view (R7), its terms computed at the snapshot's tick.
+fn delivery_contract(
+    port: &dyn WorldPort,
+    contract: kernel::DeliveryContract,
+    tick: u64,
+    time_ms: i64,
+) -> DeliveryContract {
+    let open = contract.status == kernel::ContractStatus::Available;
     DeliveryContract {
+        origin: contract.offer_station.0,
+        destination_counter: port.station_counter(contract.destination).map(|id| id.0),
+        terms: open
+            .then(|| port.offer_quote(contract.contract, tick))
+            .flatten()
+            .map(|quote| OfferTerms {
+                remainder: quote.remainder,
+                deposit: quote.deposit,
+                due_at: quote.due_at,
+                penalty_rate: quote.penalty_rate,
+                late_period: quote.late_period,
+                max_late_periods: quote.max_late_periods,
+            }),
+        acceptance_deadline: port
+            .delivery_schedule(contract.contract)
+            .map(|schedule| schedule.acceptance_deadline),
+        distance: port.distance_between(contract.offer_station, contract.destination, time_ms),
         contract: contract.contract.0,
         destination: contract.destination.0,
         destination_name: port.place_name(contract.destination).unwrap_or_default(),
@@ -516,6 +611,42 @@ fn submit(
                 _ => return malformed(),
             }
         }
+        "commerce.counter.enter" => {
+            match serde_json::from_value::<CounterEnterPayload>(body.intent.payload.clone()) {
+                Ok(payload) if payload.counter > 0 => kernel::IntentBody::CounterEnter {
+                    counter: EntityId(payload.counter),
+                },
+                _ => return malformed(),
+            }
+        }
+        "commerce.counter.leave" => kernel::IntentBody::CounterLeave,
+        "commerce.terminal.open" => kernel::IntentBody::TerminalOpen,
+        "delivery.basket.submit" => {
+            match serde_json::from_value::<BasketSubmitPayload>(body.intent.payload.clone()) {
+                Ok(payload)
+                    if payload.vessel > 0
+                        && payload.lines.iter().all(|line| {
+                            line.contract > 0
+                                && line.container > 0
+                                && line.quantity.is_none_or(|quantity| quantity > 0)
+                        }) =>
+                {
+                    kernel::IntentBody::BasketSubmit {
+                        vessel: EntityId(payload.vessel),
+                        lines: payload
+                            .lines
+                            .into_iter()
+                            .map(|line| kernel::BasketLine {
+                                contract: EntityId(line.contract),
+                                container: EntityId(line.container),
+                                quantity: line.quantity,
+                            })
+                            .collect(),
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
         "delivery.documents.present" => {
             match serde_json::from_value::<DeliveryDocumentsPayload>(body.intent.payload.clone()) {
                 Ok(payload)
@@ -625,6 +756,10 @@ fn submit(
             let tick = time.tick_at(clock.now_ms()).max(reached);
             match port.submit_intent(tick, &intent) {
                 Ok(()) => accepted,
+                Err(kernel::IntentRejection::Basket(reviews)) => ServerMessage::BasketRevised {
+                    request,
+                    lines: reviews.into_iter().map(basket_line_review).collect(),
+                },
                 Err(e) => ServerMessage::IntentResult {
                     request,
                     outcome: Outcome::Rejected,
@@ -632,6 +767,25 @@ fn submit(
                 },
             }
         }
+    }
+}
+
+/// A line of a refused basket for the client: its verdict as a stable key.
+fn basket_line_review(review: kernel::LineReview) -> BasketLineReview {
+    let (verdict, available) = match review.verdict {
+        kernel::LineVerdict::Accepted => ("accepted", None),
+        kernel::LineVerdict::Unavailable => ("unavailable", None),
+        kernel::LineVerdict::WrongContainer => ("wrong_container", None),
+        kernel::LineVerdict::Reduced { available } => ("reduced", Some(available)),
+        kernel::LineVerdict::Capacity { available } => ("capacity", Some(available)),
+        kernel::LineVerdict::Deposit => ("deposit", None),
+    };
+    BasketLineReview {
+        contract: review.line.contract.0,
+        container: review.line.container.0,
+        quantity: review.line.quantity,
+        verdict: verdict.to_owned(),
+        available,
     }
 }
 

@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/market.price.observed.v1.schema.json",
+  "title": "market.price.observed",
+  "description": "A character read the displayed price of a good at a station.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "observer",
+    "station",
+    "good",
+    "price",
+    "tick"
+  ],
+  "properties": {
+    "observer": {
+      "type": "integer",
+      "description": "Entity identifier of the observing character."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Good identifier."
+    },
+    "price": {
+      "type": "integer",
+      "description": "Displayed price, in thousandths of a credit per market unit."
+    },
+    "tick": {
+      "type": "integer",
+      "description": "Tick of the observation."
+    }
+  }
+}

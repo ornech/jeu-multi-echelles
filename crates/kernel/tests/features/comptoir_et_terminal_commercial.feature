@@ -1,6 +1,6 @@
-# Validée par JF le 2026-12-10 ; à déplacer dans crates/kernel/tests/features/ avec le code.
-# Origine : specs/noyau/comptoir-et-terminal-commercial.md
 # language: fr
+# Validée par JF le 2026-12-10.
+# Origine : specs/noyau/comptoir-et-terminal-commercial.md
 
 @validated
 Fonctionnalité: Comptoir et terminal commercial

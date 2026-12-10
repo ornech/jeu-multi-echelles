@@ -131,6 +131,26 @@ impl Contract {
         assert!(injection.errors.is_empty(), "{:?}", injection.errors);
     }
 
+    /// The character walks up to the counter of the offer's station, as an offer can only be
+    /// taken there.
+    fn stand_at_counter(&mut self) {
+        let character = base().character;
+        let tick = self.tick;
+        let kernel = self.kernel();
+        if kernel.counter_of_character(character).is_some() {
+            return;
+        }
+        let counter = kernel
+            .station_counter(ORIGIN)
+            .expect("a counter at the origin");
+        kernel
+            .submit_intent(
+                tick,
+                &intent("enter-counter", IntentBody::CounterEnter { counter }),
+            )
+            .expect("entered the counter");
+    }
+
     /// The carrier of the world accepts `quantity` of the offer in its next free container.
     fn accept(&mut self, quantity: i64) {
         let container = base().containers[self.children.len()];
@@ -142,6 +162,7 @@ impl Contract {
             container,
             quantity: Some(quantity),
         };
+        self.stand_at_counter();
         let id = format!("accept-{}", self.children.len());
         let result = self
             .kernel()

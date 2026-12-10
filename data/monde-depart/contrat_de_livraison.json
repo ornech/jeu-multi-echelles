@@ -1,8 +1,8 @@
 [
   {
     "id": 900000000000,
-    "station_offre": 1,
-    "station_destination": 2,
+    "comptoir_offre": 800000000000,
+    "comptoir_destination": 800000000001,
     "bien": 2,
     "quantite": 10000,
     "paiement": 150000,

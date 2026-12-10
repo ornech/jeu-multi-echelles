@@ -30,13 +30,14 @@ const Flight := preload("res://pilot/mfd/flight.gd")
 const PropPage := preload("res://pilot/mfd/prop_page.gd")
 const Glass := preload("res://pilot/glass.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
+const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_interaction_resolver",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -1626,6 +1627,55 @@ func test_delivery_shop_interaction() -> bool:
 	expect(interaction.get("action", "") == "screen"
 			and interaction.get("screen", "") == "delivery_contracts",
 			"the delivery shop is not offered: %s" % [interaction])
+	view.free()
+	return true
+
+
+# The counter (comptoir-et-terminal-commercial.md, R17 to R19): the clerk offers four choices,
+# the terminal shows the prices read and the open offers, a revised basket keeps its lines at
+# the quantities still possible and drops the unavailable ones; the terminal is in the station.
+func test_counter_desk() -> bool:
+	var desk := CounterDesk.new()
+	desk.texts = Texts.new()
+	root.add_child(desk)
+	desk._contracts = {"tick": 40, "payment_decimals": 2, "contracts": [
+		{"contract": 7, "destination_name": "Lune", "good_designation": "good.water",
+			"unit": "unit.kilogram", "quantity": 10, "payment": 12345, "status": "available",
+			"distance": 384000000, "terms": {"remainder": 10, "deposit": 500, "due_at": 90}},
+		{"contract": 8, "destination_name": "Mars", "good_designation": "good.water",
+			"unit": "unit.kilogram", "quantity": 4, "payment": 100, "status": "accepted"}]}
+	desk._prices = {"station": 1, "tick": 40, "prices": [
+		{"station": 1, "station_name": "Kourou", "good_designation": "good.water",
+			"unit": "unit.kilogram", "price": 250, "read_at": 40,
+			"series": [{"tick": 10, "price": 200}, {"tick": 40, "price": 250}]},
+		{"station": 2, "station_name": "Lune", "good_designation": "good.water",
+			"unit": "unit.kilogram", "price": 300, "read_at": 30,
+			"series": [{"tick": 30, "price": 300}]}]}
+	expect(desk._money(12345) == "123,45" and desk._money(-5) == "-0,05",
+			"amounts are not at the scale of the credit")
+	desk._dialogue()
+	var choices := desk._body.get_children().filter(
+			func(node: Node) -> bool: return node is Button and not node.is_queued_for_deletion())
+	expect(choices.size() == 4, "the clerk does not offer four choices: %d" % choices.size())
+	desk._terminal()
+	var rows := desk._body.get_children().filter(
+			func(node: Node) -> bool: return node is HBoxContainer and not node.is_queued_for_deletion())
+	expect(rows.size() == 1, "the terminal does not list the one open offer: %d" % rows.size())
+	desk._basket = {7: 10}
+	desk._submitted({"type": "basket.revised", "lines": [
+		{"contract": 7, "container": 3, "quantity": 10, "verdict": "reduced", "available": 6}]})
+	expect(desk._basket.get(7) == 6, "a reduced line does not keep the quantity still possible")
+	desk._submitted({"type": "basket.revised", "lines": [
+		{"contract": 7, "container": 3, "verdict": "unavailable"}]})
+	expect(desk._basket.is_empty(), "an unavailable line stays in the basket")
+	desk.free()
+	var view := _new_aboard()
+	view.dock_name = "Station capitale de Kourou"
+	view.receive(_aboard_message())
+	var terminals: Array = view._station_plan.props.filter(
+			func(prop: Dictionary) -> bool:
+				return prop.get("screen", "") == "commercial_terminal")
+	expect(terminals.size() == 1, "the station has no unique commercial terminal")
 	view.free()
 	return true
 

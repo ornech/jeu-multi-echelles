@@ -585,6 +585,11 @@ enum Position {
     Lagrange { second: bool },
 }
 
+/// First id of the counters, one per establishment (CHOIX FICTIF, outside the sequence of ids).
+pub const COUNTER_ID_BASE: usize = 800_000_000_000;
+/// Archetype of a counter place.
+pub const COUNTER_ARCHETYPE: &str = "comptoir";
+
 const FULL_TURN_NDEG: i64 = 360_000_000_000;
 const HALF_TURN_NDEG: i64 = FULL_TURN_NDEG / 2;
 
@@ -1572,6 +1577,18 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             row["nombre_de_docks"] = json!(docks);
         }
         rows.entry("lieu").or_default().push(row);
+    }
+    // One counter per establishment (specs/noyau/comptoir-et-terminal-commercial.md, R1), in its
+    // own id range so that the ids of the other rows do not move.
+    // A counter bears the proper noun of its station: the client adds the word from its
+    // archetype, so no displayable text is written here.
+    for (index, (id, e)) in place_ids.iter().zip(&places.establishments).enumerate() {
+        rows.entry("lieu").or_default().push(json!({
+            "id": COUNTER_ID_BASE + index,
+            "nom": e.name,
+            "archetype": COUNTER_ARCHETYPE,
+            "contenir_lieu": id,
+        }));
     }
     for (o, id) in owners.iter().zip(&owner_ids) {
         let statutes = new_id();

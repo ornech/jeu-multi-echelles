@@ -780,15 +780,46 @@ fn delivery_terms(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     Ok(out)
 }
 
+/// The station containing each counter of the world (R1 of the counter specification).
+fn counter_stations(src: &Sources) -> BTreeMap<u64, u64> {
+    by_id(&src.world, "lieu")
+        .into_iter()
+        .filter(|r| r.row["archetype"].as_str() == Some(starting_world::COUNTER_ARCHETYPE))
+        .filter_map(|r| Some((r.row["id"].as_u64()?, r.row["contenir_lieu"].as_u64()?)))
+        .collect()
+}
+
+/// One declaration per counter place: the counter and the station containing it.
+fn counters(src: &Sources) -> Vec<FactPayload> {
+    counter_stations(src)
+        .into_iter()
+        .map(|(counter, station)| {
+            declared_integers(
+                "commerce.counter.declared",
+                &[("counter", counter as i64), ("station", station as i64)],
+            )
+        })
+        .collect()
+}
+
 fn delivery_contracts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    let stations = counter_stations(src);
     by_id(&src.world, "contrat_de_livraison")
         .into_iter()
         .map(|r| -> Result<Vec<FactPayload>, LoadError> {
             let contract_id = r.id("id")? as i64;
+            // An offer or a destination that is not a counter is refused (R4).
+            let station_of = |col: &str| -> Result<(i64, i64), LoadError> {
+                let counter = r.id(col)?;
+                let station = stations.get(&counter).ok_or_else(|| r.bad(col))?;
+                Ok((counter as i64, *station as i64))
+            };
+            let (_, offer_station) = station_of("comptoir_offre")?;
+            let (_, destination) = station_of("comptoir_destination")?;
             let fields = [
                 ("contract", contract_id),
-                ("offer_station", r.id("station_offre")? as i64),
-                ("destination", r.id("station_destination")? as i64),
+                ("offer_station", offer_station),
+                ("destination", destination),
                 ("good", r.number("bien")? as i64),
                 ("quantity", r.number("quantite")? as i64),
                 ("payment", r.number("paiement")? as i64),
@@ -1052,6 +1083,7 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(retention::definitions(src, &reason)?);
     facts.extend(creations(src, &reason, zero)?);
     facts.extend(relations(src)?);
+    facts.extend(counters(src));
     facts.extend(delivery_contracts(src)?);
     facts.extend(market::lines(src)?);
     facts.extend(industrial_processes(src)?);

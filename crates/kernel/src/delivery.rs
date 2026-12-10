@@ -8,6 +8,7 @@ use alloc::{
 };
 use serde::{Serialize, Serializer, ser::SerializeStruct};
 
+use crate::commerce::Commerce;
 use crate::fact::{EntityId, FactPayload};
 use crate::market::{ComponentFact, MarketLine};
 use crate::rule::{DeclaredFact, TypeRef};
@@ -46,6 +47,7 @@ pub enum DeliveryError {
     InvalidContractQuantity,
     NotAtOfferStation,
     NotDocked,
+    NotAtCounter,
     DocumentsIrregular,
     ManifestExists,
     ManifestMissing,
@@ -65,13 +67,14 @@ pub enum DeliveryError {
 
 impl DeliveryError {
     /// Every code below, for the clients that must translate them all (A12).
-    pub const ALL: [DeliveryError; 21] = [
+    pub const ALL: [DeliveryError; 22] = [
         Self::ContractExists,
         Self::UnknownContract,
         Self::ContractUnavailable,
         Self::InvalidContractQuantity,
         Self::NotAtOfferStation,
         Self::NotDocked,
+        Self::NotAtCounter,
         Self::DocumentsIrregular,
         Self::ManifestExists,
         Self::ManifestMissing,
@@ -97,6 +100,7 @@ impl DeliveryError {
             Self::InvalidContractQuantity => "delivery_invalid_contract_quantity",
             Self::NotAtOfferStation => "delivery_not_at_offer_station",
             Self::NotDocked => "delivery_not_docked",
+            Self::NotAtCounter => "delivery_not_at_counter",
             Self::DocumentsIrregular => "delivery_documents_irregular",
             Self::ManifestExists => "delivery_manifest_exists",
             Self::ManifestMissing => "delivery_manifest_missing",
@@ -148,6 +152,20 @@ pub enum ContractStatus {
     Allotted,
     /// A part not delivered within the maximum late delay.
     Defaulted,
+}
+
+/// The figures of an open offer taken whole: what the terminal shows next to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct OfferQuote {
+    pub remainder: i64,
+    pub payment: i64,
+    pub deposit: i64,
+    /// The tick by which a contract accepted now must be delivered.
+    pub due_at: u64,
+    /// Thousandths of the payment per started late period.
+    pub penalty_rate: i64,
+    pub late_period: u64,
+    pub max_late_periods: u64,
 }
 
 /// Catalogue values governing divisible offers, deposits and lateness
@@ -231,6 +249,7 @@ pub struct DeliveryContracts {
     /// Deposit rate in thousandths of the payment, by organization.
     deposit_rates: BTreeMap<EntityId, i64>,
     parts: BTreeMap<EntityId, Part>,
+    commerce: Commerce,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -276,7 +295,7 @@ pub struct AutonomousDraftInput<'a> {
 
 impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("DeliveryContracts", 12)?;
+        let mut state = serializer.serialize_struct("DeliveryContracts", 13)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
         state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
         state.serialize_field("manifests", &self.manifests.iter().collect::<Vec<_>>())?;
@@ -303,6 +322,9 @@ impl Serialize for DeliveryContracts {
         if !self.parts.is_empty() {
             state.serialize_field("parts", &self.parts.iter().collect::<Vec<_>>())?;
         }
+        if !self.commerce.is_unused() {
+            state.serialize_field("commerce", &self.commerce)?;
+        }
         state.end()
     }
 }
@@ -315,14 +337,15 @@ impl DeliveryContracts {
     }
 
     pub(crate) fn is_declaration(fact: &crate::rule::TypeRef) -> bool {
-        [
-            CONTRACT_DECLARED,
-            CONTRACT_SCHEDULED,
-            TERMS_DEFINED,
-            DEPOSIT_RATE_DEFINED,
-        ]
-        .contains(&fact.name.as_str())
-            && fact.version == 1
+        Commerce::is_declaration(fact)
+            || [
+                CONTRACT_DECLARED,
+                CONTRACT_SCHEDULED,
+                TERMS_DEFINED,
+                DEPOSIT_RATE_DEFINED,
+            ]
+            .contains(&fact.name.as_str())
+                && fact.version == 1
     }
 
     pub(crate) fn is_unused(&self) -> bool {
@@ -336,9 +359,10 @@ impl DeliveryContracts {
             && self.terms.is_none()
             && self.deposit_rates.is_empty()
             && self.parts.is_empty()
+            && self.commerce.is_unused()
     }
 
-    pub fn fact_types() -> [TypeRef; 23] {
+    pub fn fact_types() -> [TypeRef; 27] {
         [
             CONTRACT_DECLARED,
             CONTRACT_SCHEDULED,
@@ -363,6 +387,10 @@ impl DeliveryContracts {
             PART_LATE,
             PART_DEFAULTED,
             PART_SETTLED,
+            crate::commerce::COUNTER_DECLARED,
+            crate::commerce::COUNTER_ENTERED,
+            crate::commerce::COUNTER_LEFT,
+            crate::commerce::PRICE_OBSERVED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -451,6 +479,7 @@ impl DeliveryContracts {
     /// a contract accepted without one comes from the autonomous cycle, and delivers on
     /// arrival, while an intention's contract waits for its manifest (section 4.3).
     pub(crate) fn follow(&mut self, payload: &FactPayload, deliberate: bool) {
+        self.commerce.follow(payload);
         let FactPayload::Declared(fact) = payload else {
             return;
         };
@@ -757,6 +786,10 @@ impl DeliveryContracts {
     /// Deposit rate of `organization`, in thousandths of the payment; 0 when undefined.
     pub fn deposit_rate(&self, organization: EntityId) -> i64 {
         self.deposit_rates.get(&organization).copied().unwrap_or(0)
+    }
+
+    pub fn commerce(&self) -> &Commerce {
+        &self.commerce
     }
 
     pub fn part(&self, part: EntityId) -> Option<Part> {
