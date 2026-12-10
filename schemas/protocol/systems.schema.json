@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/protocol/systems.schema.json",
+  "title": "systems v1",
+  "description": "Server to client, without request: the projections of the onboard systems at a tick.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "tick",
+    "state",
+    "radar"
+  ],
+  "properties": {
+    "type": {
+      "const": "systems"
+    },
+    "tick": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "state": {
+      "enum": [
+        "on",
+        "unavailable"
+      ]
+    },
+    "time_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "frame": {
+      "type": "string",
+      "minLength": 1
+    },
+    "x_m": {
+      "type": "integer"
+    },
+    "y_m": {
+      "type": "integer"
+    },
+    "velocity_mm_s": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "flight": {
+      "$ref": "pilot.schema.json#/properties/flight"
+    },
+    "vessel": {
+      "$ref": "pilot.schema.json#/properties/vessel"
+    },
+    "radar": {
+      "enum": [
+        "on",
+        "off",
+        "unavailable"
+      ]
+    },
+    "blips": {
+      "type": "array",
+      "items": {
+        "$ref": "radar.schema.json#/properties/blips/items"
+      }
+    }
+  }
+}
