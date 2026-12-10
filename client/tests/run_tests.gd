@@ -1638,13 +1638,16 @@ func test_counter_desk() -> bool:
 	var desk := CounterDesk.new()
 	desk.texts = Texts.new()
 	root.add_child(desk)
-	desk._contracts = {"tick": 40, "payment_decimals": 2, "contracts": [
+	var contracts := {"tick": 40, "payment_decimals": 2, "contracts": [
 		{"contract": 7, "destination_name": "Lune", "good_designation": "good.water",
 			"unit": "unit.kilogram", "quantity": 10, "payment": 12345, "status": "available",
 			"distance": 384000000, "terms": {"remainder": 10, "deposit": 500, "due_at": 90}},
 		{"contract": 8, "destination_name": "Mars", "good_designation": "good.water",
 			"unit": "unit.kilogram", "quantity": 4, "payment": 100, "status": "accepted"}]}
-	desk._prices = {"station": 1, "tick": 40, "prices": [
+	desk._contracts = contracts
+	var unit: Control = desk._unit
+	unit.contracts = contracts
+	unit.prices = {"station": 1, "tick": 40, "prices": [
 		{"station": 1, "station_name": "Kourou", "good_designation": "good.water",
 			"unit": "unit.kilogram", "price": 250, "read_at": 40,
 			"series": [{"tick": 10, "price": 200}, {"tick": 40, "price": 250}]},
@@ -1657,17 +1660,35 @@ func test_counter_desk() -> bool:
 	var choices := desk._body.get_children().filter(
 			func(node: Node) -> bool: return node is Button and not node.is_queued_for_deletion())
 	expect(choices.size() == 4, "the clerk does not offer four choices: %d" % choices.size())
-	desk._terminal()
-	var rows := desk._body.get_children().filter(
-			func(node: Node) -> bool: return node is HBoxContainer and not node.is_queued_for_deletion())
-	expect(rows.size() == 1, "the terminal does not list the one open offer: %d" % rows.size())
-	desk._basket = {7: 10}
+	expect(not unit.visible, "the terminal shows over the clerk")
+	desk._show_terminal(true)
+	expect(unit.visible and not desk._frame.visible, "the terminal does not replace the clerk")
+	desk.size = Vector2(1200, 800)
+	unit.refresh()
+	expect(unit._screen.size.x == unit._screen.size.y and unit._screen.size.x > 400,
+			"the terminal screen is not a large square: %s" % unit._screen.size)
+	expect(unit.keys().keys() == [0, 1], "the prices page has keys other than the cursor")
+	unit.show_page("offers")
+	expect(unit._rows().size() == 1, "the terminal does not list the one open offer: %d"
+			% unit._rows().size())
+	expect(unit.keys().keys() == [6], "an offer not taken has keys other than PRENDRE")
+	unit.press(6)
+	expect(unit.basket.get(7) == 10 and unit.keys().has(8),
+			"PRENDRE does not put the whole remainder in the basket")
+	unit.press(8)
+	expect(unit.basket.get(7) == 9, "QTÉ − does not take one tenth off: %s" % unit.basket.get(7))
+	unit.show_page("basket")
+	expect(unit.totals() == [11110, 450], "the basket totals are %s" % [unit.totals()])
+	expect(unit.keys().has(11), "the basket offers no VALIDER key")
+	unit.basket = {7: 10}
 	desk._submitted({"type": "basket.revised", "lines": [
 		{"contract": 7, "container": 3, "quantity": 10, "verdict": "reduced", "available": 6}]})
-	expect(desk._basket.get(7) == 6, "a reduced line does not keep the quantity still possible")
+	expect(unit.basket.get(7) == 6, "a reduced line does not keep the quantity still possible")
 	desk._submitted({"type": "basket.revised", "lines": [
 		{"contract": 7, "container": 3, "verdict": "unavailable"}]})
-	expect(desk._basket.is_empty(), "an unavailable line stays in the basket")
+	expect(unit.basket.is_empty(), "an unavailable line stays in the basket")
+	unit.left.emit()
+	expect(not unit.visible and desk._frame.visible, "GUICHET does not go back to the clerk")
 	desk.free()
 	var view := _new_aboard()
 	view.dock_name = "Station capitale de Kourou"

@@ -10,11 +10,7 @@ signal contracts_requested
 
 const Texts := preload("res://scripts/texts.gd")
 
-## The terminal's own identity (R17): its frame, palette and type, not the cockpit's.
-const TERMINAL_BACK := Color("1c1712")
-const TERMINAL_EDGE := Color("d79a3c")
-const TERMINAL_INK := Color("f1e4c8")
-const TERMINAL_DIM := Color("a8977a")
+const CommercialTerminal := preload("res://scripts/commercial_terminal.gd")
 const CLERK_BACK := Color("23292e")
 const CLERK_EDGE := Color("8aa3b3")
 
@@ -28,11 +24,8 @@ var _thread: Thread
 var _frame := PanelContainer.new()
 var _body := VBoxContainer.new()
 var _contracts: Dictionary = {}
-var _prices: Dictionary = {}
-## Quantities in the basket, by contract.
-var _basket: Dictionary = {}
-var _series := -1
-var _verdicts: Array = []
+## The terminal, drawn like an MFD with its own identity (R17).
+var _unit: CommercialTerminal = CommercialTerminal.new()
 
 
 func _init() -> void:
@@ -47,6 +40,16 @@ func _init() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_body)
 	_frame.add_child(scroll)
+	_style()
+	_unit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_unit.visible = false
+	_unit.submit_asked.connect(_submit)
+	_unit.left.connect(_dialogue)
+
+
+func _ready() -> void:
+	_unit.texts = texts
+	add_child(_unit)
 
 
 ## Opens the counter: `start` is "dialogue" (the clerk) or "terminal".
@@ -103,7 +106,11 @@ func _finish(answer: Dictionary, done: Callable) -> void:
 
 func _refused(answer: Dictionary) -> bool:
 	if answer.get("type") == "refusal" or answer.get("outcome") == "rejected":
-		_message(texts.text(str(answer.get("reason", "panel.error.unreadable"))))
+		var reason := texts.text(str(answer.get("reason", "panel.error.unreadable")))
+		if _unit.visible:
+			_unit.report(reason, true)
+		else:
+			_message(reason)
 		return true
 	return false
 
@@ -111,7 +118,7 @@ func _refused(answer: Dictionary) -> bool:
 # ------------------------------------------------------------------ The clerk (R19)
 
 func _dialogue() -> void:
-	_style(CLERK_BACK, CLERK_EDGE)
+	_show_terminal(false)
 	_clear()
 	_label(texts.text("client.counter.clerk.greeting"))
 	_button(texts.text("client.counter.clerk.offers"), _offers)
@@ -167,117 +174,29 @@ func _open_terminal() -> void:
 		func(answer: Dictionary) -> void:
 			if _refused(answer):
 				return
-			_prices = answer.prices
 			_contracts = answer.contracts
-			_terminal())
+			_unit.prices = answer.prices
+			_unit.contracts = answer.contracts
+			_show_terminal(true)
+			_unit.report(""))
 
 
-func _terminal() -> void:
-	_style(TERMINAL_BACK, TERMINAL_EDGE)
-	_clear()
-	_label(texts.text("client.terminal.title", {"tick": int(_contracts.get("tick", 0))}), true)
-	_label(texts.text("client.terminal.prices"), true)
-	var readings: Array = _prices.get("prices", [])
-	if readings.is_empty():
-		_label(texts.text("view.market_prices.empty"))
-	for index in readings.size():
-		var reading: Dictionary = readings[index]
-		var local: bool = int(reading.station) == int(_prices.get("station", 0))
-		var line := texts.text("view.market_price.local" if local else "view.market_price.remote", {
-			"station": reading.station_name,
-			"good": texts.text(str(reading.good_designation)),
-			"unit": texts.text(str(reading.unit)),
-			"price": _money(int(reading.price)),
-			"age": int(_prices.get("tick", 0)) - int(reading.read_at),
-			"readings": reading.series.size()})
-		_button(line, _select_series.bind(index))
-	if _series >= 0 and _series < readings.size():
-		var graph := SeriesGraph.new()
-		graph.points = readings[_series].series
-		graph.ink = TERMINAL_EDGE
-		_body.add_child(graph)
-	_label(texts.text("client.terminal.offers"), true)
-	var open := 0
-	for contract: Dictionary in _contracts.get("contracts", []):
-		if contract.get("status") != "available":
-			continue
-		open += 1
-		_offer_row(contract)
-	if open == 0:
-		_label(texts.text("client.counter.offers.none"))
-	_basket_summary()
-	_button(texts.text("client.counter.back"), _dialogue)
-
-
-func _select_series(index: int) -> void:
-	_series = -1 if _series == index else index
-	_terminal()
-
-
-func _offer_row(contract: Dictionary) -> void:
-	var id := int(contract.contract)
-	var remainder := int(contract.get("terms", {}).get("remainder", contract.quantity))
-	var row := HBoxContainer.new()
-	var take := CheckBox.new()
-	take.button_pressed = _basket.has(id)
-	var amount := SpinBox.new()
-	amount.min_value = 1
-	amount.max_value = maxi(remainder, 1)
-	amount.value = int(_basket.get(id, remainder))
-	take.toggled.connect(func(on: bool) -> void:
-		if on:
-			_basket[id] = int(amount.value)
-		else:
-			_basket.erase(id)
-		_terminal())
-	amount.value_changed.connect(func(value: float) -> void:
-		if _basket.has(id):
-			_basket[id] = int(value))
-	var text := Label.new()
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.text = _describe(contract)
-	text.add_theme_color_override("font_color", TERMINAL_INK)
-	row.add_child(take)
-	row.add_child(text)
-	row.add_child(amount)
-	_body.add_child(row)
-
-
-## The basket (R16): lines, estimated payment and deposits, verdicts of the last refusal.
-func _basket_summary() -> void:
-	_label(texts.text("client.terminal.basket"), true)
-	var payment := 0
-	var deposit := 0
-	for contract: Dictionary in _contracts.get("contracts", []):
-		var id := int(contract.contract)
-		if not _basket.has(id):
-			continue
-		var terms: Dictionary = contract.get("terms", {})
-		var remainder := maxi(int(terms.get("remainder", contract.quantity)), 1)
-		payment += int(contract.payment) * int(_basket[id]) / remainder
-		deposit += int(terms.get("deposit", 0)) * int(_basket[id]) / remainder
-	_label(texts.text("client.terminal.basket.totals", {
-		"lines": _basket.size(), "payment": _money(payment), "deposit": _money(deposit)}))
-	for review: Dictionary in _verdicts:
-		_label(texts.text("basket.line", {
-			"contract": int(review.contract),
-			"verdict": texts.text("basket.verdict." + str(review.verdict)),
-			"available": str(int(review.available)) if review.has("available") else ""}))
-	if not _basket.is_empty():
-		_button(texts.text("client.terminal.basket.submit"), _submit)
+func _show_terminal(shown: bool) -> void:
+	_unit.visible = shown
+	_frame.visible = not shown
 
 
 func _submit() -> void:
 	var free: Array = empty_containers.call()
-	if free.size() < _basket.size():
-		_verdicts = []
+	if free.size() < _unit.basket.size():
+		_unit.verdicts = []
 		_message(texts.text("client.delivery.no_container"))
 		return
 	var lines: Array = []
 	var index := 0
-	for id: int in _basket:
-		lines.append({"contract": id, "container": int(free[index]), "quantity": int(_basket[id])})
+	for id: int in _unit.basket:
+		lines.append({"contract": id, "container": int(free[index]),
+				"quantity": int(_unit.basket[id])})
 		index += 1
 	_message(texts.text("client.delivery.processing"))
 	_run(func() -> Dictionary:
@@ -291,31 +210,31 @@ func _submit() -> void:
 ## A basket accepted empties; a revised one keeps its lines at the quantities still possible
 ## and waits for a new confirmation (R14).
 func _submitted(answer: Dictionary) -> void:
-	_verdicts = []
+	_unit.verdicts = []
 	if answer.get("type") == "basket.revised":
-		_verdicts = answer.get("lines", [])
-		for review: Dictionary in _verdicts:
+		_unit.verdicts = answer.get("lines", [])
+		for review: Dictionary in _unit.verdicts:
 			var id := int(review.contract)
 			if review.verdict == "unavailable":
-				_basket.erase(id)
-			elif review.has("available") and _basket.has(id):
-				_basket[id] = int(review.available)
-		_terminal()
+				_unit.basket.erase(id)
+			elif review.has("available") and _unit.basket.has(id):
+				_unit.basket[id] = int(review.available)
+		_unit.report(texts.text("basket.revised"), true)
 		return
 	if _refused(answer):
 		return
-	_basket.clear()
+	_unit.basket.clear()
 	_open_terminal()
 
 
 # ------------------------------------------------------------------ Drawing
 
-func _style(back: Color, edge: Color) -> void:
+func _style() -> void:
 	var box := StyleBoxFlat.new()
-	box.bg_color = back
-	box.border_color = edge
+	box.bg_color = CLERK_BACK
+	box.border_color = CLERK_EDGE
 	box.set_border_width_all(3)
-	box.set_corner_radius_all(2 if back == TERMINAL_BACK else 12)
+	box.set_corner_radius_all(12)
 	box.set_content_margin_all(18)
 	_frame.add_theme_stylebox_override("panel", box)
 
@@ -325,7 +244,12 @@ func _clear() -> void:
 		child.queue_free()
 
 
+## A sentence for the character: on the terminal's status line while it is open, else in the
+## clerk's frame.
 func _message(text: String) -> void:
+	if _unit.visible:
+		_unit.report(text)
+		return
 	_clear()
 	_label(text)
 	_button(texts.text("client.counter.back"), _back)
@@ -338,13 +262,10 @@ func _back() -> void:
 		_dialogue()
 
 
-func _label(text: String, heading := false) -> void:
+func _label(text: String) -> void:
 	var label := Label.new()
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.text = text
-	if heading:
-		label.add_theme_color_override("font_color", TERMINAL_EDGE)
-		label.add_theme_font_size_override("font_size", 20)
 	_body.add_child(label)
 
 
@@ -359,35 +280,4 @@ func _button(text: String, action: Callable) -> void:
 
 ## An amount in the world's credit, at the scale its unit declares (payment_decimals).
 func _money(value: int) -> String:
-	var decimals := int(_contracts.get("payment_decimals", 0))
-	if decimals <= 0:
-		return str(value)
-	var digits := str(absi(value)).pad_zeros(decimals + 1)
-	var cut := digits.length() - decimals
-	return ("-" if value < 0 else "") + digits.substr(0, cut) + "," + digits.substr(cut)
-
-
-## The series of the readings of one station and good (R9): price over tick.
-class SeriesGraph extends Control:
-	var points: Array = []
-	var ink := Color.WHITE
-
-	func _init() -> void:
-		custom_minimum_size = Vector2(0, 120)
-
-	func _draw() -> void:
-		if points.size() < 2:
-			return
-		var low := INF
-		var high := -INF
-		for point: Dictionary in points:
-			low = minf(low, float(point.price))
-			high = maxf(high, float(point.price))
-		var first := float(points[0].tick)
-		var span := maxf(float(points[-1].tick) - first, 1.0)
-		var height := maxf(high - low, 1.0)
-		var line := PackedVector2Array()
-		for point: Dictionary in points:
-			line.append(Vector2((float(point.tick) - first) / span * size.x,
-					size.y - (float(point.price) - low) / height * size.y))
-		draw_polyline(line, ink, 2.0)
+	return CommercialTerminal.money(value, int(_contracts.get("payment_decimals", 0)))

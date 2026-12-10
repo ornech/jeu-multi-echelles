@@ -1982,7 +1982,7 @@ msgid "client.counter.terminal.opening"
 msgstr "Ouverture du terminal…"
 
 msgid "client.terminal.title"
-msgstr "TERMINAL COMMERCIAL — tick {tick}"
+msgstr "TERMINAL COMMERCIAL"
 
 msgid "client.terminal.prices"
 msgstr "Prix relevés"
@@ -1996,5 +1996,104 @@ msgstr "Panier"
 msgid "client.terminal.basket.totals"
 msgstr "{lines} ligne(s) — rémunération estimée {payment}, cautions {deposit}"
 
-msgid "client.terminal.basket.submit"
-msgstr "Valider le panier"
+msgid "client.terminal.tick"
+msgstr "T {tick}"
+
+msgid "client.terminal.page.prices"
+msgstr "PRIX"
+
+msgid "client.terminal.page.offers"
+msgstr "OFFRES"
+
+msgid "client.terminal.page.basket"
+msgstr "PANIER"
+
+msgid "client.terminal.key.leave"
+msgstr "GUICHET"
+
+msgid "client.terminal.key.up"
+msgstr "▲"
+
+msgid "client.terminal.key.down"
+msgstr "▼"
+
+msgid "client.terminal.key.take"
+msgstr "PRENDRE"
+
+msgid "client.terminal.key.more"
+msgstr "QTÉ +"
+
+msgid "client.terminal.key.less"
+msgstr "QTÉ −"
+
+msgid "client.terminal.key.all"
+msgstr "TOUT"
+
+msgid "client.terminal.key.remove"
+msgstr "RETIRER"
+
+msgid "client.terminal.key.clear"
+msgstr "VIDER"
+
+msgid "client.terminal.key.submit"
+msgstr "VALIDER"
+
+msgid "client.terminal.col.station"
+msgstr "STATION"
+
+msgid "client.terminal.col.good"
+msgstr "BIEN"
+
+msgid "client.terminal.col.price"
+msgstr "PRIX"
+
+msgid "client.terminal.col.age"
+msgstr "ÂGE"
+
+msgid "client.terminal.col.quantity"
+msgstr "QTÉ"
+
+msgid "client.terminal.col.destination"
+msgstr "DESTINATION"
+
+msgid "client.terminal.col.distance"
+msgstr "KM"
+
+msgid "client.terminal.col.payment"
+msgstr "RÉMUN."
+
+msgid "client.terminal.col.contract"
+msgstr "CONTRAT"
+
+msgid "client.terminal.now"
+msgstr "actuel"
+
+msgid "client.terminal.age"
+msgstr "-{age} t"
+
+msgid "client.terminal.more"
+msgstr "{from}–{to} / {of}"
+
+msgid "client.terminal.series"
+msgstr "{station} — {good} : {readings} relevé(s)"
+
+msgid "client.terminal.series.single"
+msgstr "Un seul relevé : pas de courbe."
+
+msgid "client.terminal.detail.route"
+msgstr "Pour {destination}, {distance} km"
+
+msgid "client.terminal.detail.cargo"
+msgstr "{quantity} {unit} de {good}"
+
+msgid "client.terminal.detail.money"
+msgstr "Rémunération {payment}, caution {deposit}"
+
+msgid "client.terminal.detail.due"
+msgstr "Échéance au tick {due}"
+
+msgid "client.terminal.detail.taken"
+msgstr "Au panier : {quantity} / {remainder} {unit}"
+
+msgid "client.terminal.basket.empty"
+msgstr "Panier vide. Page OFFRES, touche PRENDRE."
