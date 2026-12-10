@@ -1,6 +1,6 @@
 # Composant du noyau : socle monétaire des contrats de livraison
 
-- Statut : proposée, à valider par JF
+- Statut : validée par JF le 2026-12-10
 - Date : 2026-12-10
 - Code : non commencé
 - Porte visée : phase 3 bis (Commerce), étape 1 de l'ordre A9 de `docs/decisions/2026-12-10-jalon-commerce.md`
@@ -52,6 +52,8 @@ Le tarif de fret est un champ du catalogue des biens (`data/catalogue/bien.json`
 
 Le montant est fixé à l'acceptation et inscrit dans le contrat ; une variation ultérieure du tarif ne le change pas.
 
+Valeur initiale : 1 crédit par kg pour toutes les marchandises, statut CHOIX FICTIF, provisoire (JF, 2026-12-10).
+
 ### 3.4 Payeur insuffisamment pourvu
 
 Le paiement passe par le mécanisme de facture existant (`BILL_ISSUED`) : le payeur paie ce que sa caisse permet ; le reste devient une dette du payeur envers le bénéficiaire. Aucun crédit ne se crée ni ne se perd.
@@ -83,5 +85,5 @@ Scénarios proposés dans `specs/noyau/socle-monetaire-des-contrats.feature`, à
 
 ## 8. Choix techniques signalés
 
-- Transporteur autonome payé sur le compte de son organisation propriétaire (choix de Claude, à confirmer par JF).
+- Transporteur autonome payé sur le compte de son organisation propriétaire (confirmé par JF le 2026-12-10).
 - Contrôles d'acceptation déplacés vers B3 (découpage).

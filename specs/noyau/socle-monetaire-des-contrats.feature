@@ -1,8 +1,8 @@
-# Scénarios proposés ; à déplacer dans crates/kernel/tests/features/ après validation.
+# Validée par JF le 2026-12-10 ; à déplacer dans crates/kernel/tests/features/ avec le code.
 # Origine : specs/noyau/socle-monetaire-des-contrats.md
 # language: fr
 
-@proposed
+@validated
 Fonctionnalité: Socle monétaire des contrats de livraison
 
   Règle: La station de destination paie le transporteur, sans créer de crédit
