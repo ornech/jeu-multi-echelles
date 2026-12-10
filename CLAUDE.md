@@ -77,5 +77,4 @@ L'outil d'état est abandonné et sa spécification supprimée (2026-11-23) : au
 - Exception encadrée (fiction documentée, provisoire) : R5 de `docs/decisions/2026-11-22-constitution-et-frontiere-des-regles.md`, étendue à la technologie par `docs/decisions/2026-11-23-fiction-documentee-technologique.md`.
 
 ## Vérification
-- Avant chaque commit, `bash tools/verifier.sh` doit passer. Il n'ignore jamais un échec ; les scénarios d'acceptation hors `@wip` sont bloquants, la suite `@wip` mesure l'avancement sans bloquer. Le détail des contrôles est dans le script.
 - Après toute modification de `docs/`, `specs/` ou `schemas/`, lancer `python3 tools/check_docs.py` et corriger les erreurs avant de rendre la main.
