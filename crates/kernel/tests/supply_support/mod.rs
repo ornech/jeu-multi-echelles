@@ -181,6 +181,17 @@ fn properties(values: &[(&str, i64)]) -> Vec<PropertyValue> {
 
 /// The hold of a vessel is module `100 * vessel + 2`.
 fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
+    register_owned(kernel, vessel, station, models, Owner::Character(OWNER));
+}
+
+/// The same registration, under the given owner.
+pub fn register_owned(
+    kernel: &mut Kernel,
+    vessel: u64,
+    station: i64,
+    models: &[&str],
+    owner: Owner,
+) {
     let mut slots: Vec<SystemSlot> = Vec::new();
     let mut module_places = 0u32;
     for model in models {
@@ -251,7 +262,7 @@ fn register(kernel: &mut Kernel, vessel: u64, station: i64, models: &[&str]) {
             place(i64::try_from(hull.0).unwrap()),
             FactPayload::VesselRegistrationCompleted {
                 vessel: EntityId(vessel),
-                owner: Owner::Character(OWNER),
+                owner,
                 vessel_class,
                 place: hull,
                 moored_at: id(station),
@@ -280,6 +291,11 @@ pub fn send(
 /// Definitions, stations, the carrier berthed at A with four empty containers, lines, accounts
 /// and fuel, all at tick 0; no service.
 pub fn bare_world(setup: &Setup) -> Kernel {
+    bare_world_owned(setup, Owner::Character(OWNER))
+}
+
+/// The same world, the carrier registered under `carrier_owner`.
+pub fn bare_world_owned(setup: &Setup, carrier_owner: Owner) -> Kernel {
     let mut kernel = Kernel::new("r1");
     common::record_catalog(&mut kernel, 0);
     let ledger = |name: &str, direction| FactPayload::LedgerReasonDefined {
@@ -397,7 +413,17 @@ pub fn bare_world(setup: &Setup) -> Kernel {
             reason: common::reason(),
         }],
     );
-    register(&mut kernel, CARRIER, A, &[DRIVE, HOLD]);
+    if let Owner::Organisation(organization) = carrier_owner {
+        accept(
+            &mut kernel,
+            vec![FactPayload::OrganizationDeclared {
+                organization,
+                name: "carrier owner".to_string(),
+                organization_type: "test".to_string(),
+            }],
+        );
+    }
+    register_owned(&mut kernel, CARRIER, A, &[DRIVE, HOLD], carrier_owner);
     register(&mut kernel, BARE_VESSEL, A, &[DRIVE]);
     for line in &setup.lines {
         declare(&mut kernel, 0, line).expect("a line");

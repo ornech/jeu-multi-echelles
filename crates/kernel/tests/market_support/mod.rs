@@ -66,6 +66,14 @@ pub fn flight_types() -> Vec<FactTypeDefinition> {
         .collect()
 }
 
+/// The fact types of the delivery contracts.
+pub fn delivery_types() -> Vec<FactTypeDefinition> {
+    kernel::DeliveryContracts::fact_types()
+        .iter()
+        .map(|fact| versioned_type(&fact.name, fact.version))
+        .collect()
+}
+
 /// The source fact types of the distress calls, which a world with distress natures adds.
 pub fn distress_types() -> Vec<FactTypeDefinition> {
     ["vessel.distress.declared", "vessel.distress.cancelled"]

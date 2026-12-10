@@ -156,6 +156,9 @@ fn account_holds(world: &mut KernelWorld, station: String, expected: String) {
 
 #[then(expr = "le total des crédits est {word}")]
 fn total_credits(world: &mut KernelWorld, expected: String) {
+    if expected == "inchangé" {
+        return crate::delivery_payment_steps::total_unchanged(world);
+    }
     let total: i64 = world
         .cargo
         .accounts

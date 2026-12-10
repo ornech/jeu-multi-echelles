@@ -3270,6 +3270,38 @@ impl Kernel {
                     .collect(),
                 },
             },
+        )?;
+        // The destination station pays the owner of the carrier (section 3 of
+        // `socle-monetaire-des-contrats.md`); without an owner account nothing is billed.
+        let Some(owner) = self.log.state().rescue.owner_of(vessel) else {
+            return Ok(());
+        };
+        if contract.payment <= 0 {
+            return Ok(());
+        }
+        let bill = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::credit::BILL_ISSUED.into(),
+                version: 1,
+            },
+            fields: [
+                ("debtor".into(), id(destination)),
+                ("creditor".into(), id(owner)),
+                ("amount".into(), contract.payment),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        if self.log.state().credit.check_bill(&bill).is_err() {
+            return Ok(());
+        }
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:payment", contract.contract.0),
+                fact: bill,
+            },
         )
     }
 

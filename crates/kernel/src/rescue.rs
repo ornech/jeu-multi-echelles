@@ -270,6 +270,11 @@ impl Rescue {
 
     /// A world without response nor service holds nothing to hash: its snapshot does not
     /// change (DE-I6).
+    /// Owner (character or organisation) of a registered vessel.
+    pub(crate) fn owner_of(&self, vessel: EntityId) -> Option<EntityId> {
+        self.owners.get(&vessel).copied()
+    }
+
     pub(crate) fn is_unused(&self) -> bool {
         self.services.is_empty() && self.responses.is_empty()
     }

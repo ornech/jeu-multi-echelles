@@ -7,6 +7,7 @@ mod bill_steps;
 mod cargo_steps;
 mod common;
 mod credit_steps;
+mod delivery_payment_steps;
 mod distress_steps;
 mod dock_steps;
 mod flight_steps;
@@ -22,6 +23,7 @@ mod rescue_steps;
 mod resumption_steps;
 mod rules;
 mod supply_steps;
+mod supply_support;
 
 use std::collections::BTreeMap;
 
@@ -82,6 +84,7 @@ struct KernelWorld {
     distress: distress_steps::Distress,
     /// Dock and holding steps.
     docks: dock_steps::Docks,
+    payment: delivery_payment_steps::Payment,
 }
 
 /// Result of a query step: what the kernel returned, views or a refusal.
@@ -131,6 +134,7 @@ impl Default for KernelWorld {
             propulsion_result: None,
             distress: distress_steps::Distress::default(),
             docks: dock_steps::Docks::default(),
+            payment: delivery_payment_steps::Payment::default(),
         }
     }
 }
