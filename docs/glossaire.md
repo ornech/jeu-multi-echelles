@@ -721,7 +721,14 @@ Statut : provisoire, introduits avec `specs/noyau/cargaison.md` (validée par JF
 | Français | Anglais |
 | --- | --- |
 | propriétés des modules et caissons d'une région (état tenu par le composant) | `Cargo` |
-| caisson (contenant numéroté, vide ou chargé d'un seul bien) | `CargoContainer` |
+| conteneur (anciennement caisson ; contenant au format standard, en un seul lieu, `specs/noyau/conteneurs.md`) | `CargoContainer` |
+| format standard de conteneur | `ContainerFormat` |
+| ligne de conteneur (bien, quantité, part de contrat éventuelle) | `ContainerLine` |
+| lieu d'un conteneur (stockage, zone de dépôt, soute) | `ContainerPlace` |
+| zone de dépôt (lieu du tarmac où la logistique dépose les conteneurs) | `DropZone` |
+| préparation (travail de la logistique avant la zone de dépôt) | `Preparation` |
+| transporteur (personnage qui a accepté la part) | `carrier` |
+| remettre à disposition (intention) | `restage` |
 | contenu d'un caisson (bien et quantité) | `CargoContent` |
 | soute (module qui porte des caissons) | `CargoHold` |
 | réservoir de carburant | `FuelTank` |

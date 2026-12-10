@@ -1,8 +1,8 @@
 # language: fr
-# Proposée le 2026-12-11 ; à déplacer dans crates/kernel/tests/features/ après validation.
+# Validée par JF le 2026-12-11.
 # Origine : specs/noyau/conteneurs.md
 
-@simplification
+@validated @simplification
 Fonctionnalité: Conteneurs et mise à disposition
 
   Contexte:
@@ -47,9 +47,9 @@ Fonctionnalité: Conteneurs et mise à disposition
 
   Règle: Un départ sans les conteneurs les ramène au stockage
 
-    Scénario: Désamarrage avant le chargement
+    Scénario: Départ du joueur avant le chargement
       Étant donné le joueur a accepté 10000 kg et son conteneur est sur la zone de dépôt
-      Quand son vaisseau se désamarre
+      Quand le joueur quitte la station à bord de son vaisseau
       Alors le conteneur est au stockage avec le même identifiant
       Et la part reste acceptée
 

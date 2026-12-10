@@ -1,6 +1,6 @@
 # Composant du noyau : conteneurs et mise à disposition (B4)
 
-- Statut : proposée
+- Statut : validée par JF le 2026-12-11
 - Date : 2026-12-11
 - Code : `crates/kernel/src/cargo.rs`, `crates/kernel/src/delivery.rs`, `crates/kernel/src/kernel.rs`, vue du bord du client
 - Porte visée : jalon Commerce, bloc B4 (`docs/decisions/2026-12-10-jalon-commerce.md`, ordre A9)
@@ -101,7 +101,7 @@ Hors périmètre :
 
 ### 3.6 Départ sans les conteneurs et nouvelle demande
 
-- R19. Si le vaisseau nommé à l'acceptation se désamarre de la station alors que des conteneurs de son transporteur sont sur la zone de dépôt, ces conteneurs retournent au stockage (fait `cargo.container.stored`, B4.7). Le client les retire de la zone de dépôt.
+- R19. Si le transporteur quitte la station alors que certains de ses conteneurs sont sur la zone de dépôt, ces conteneurs retournent au stockage (fait `cargo.container.stored`, B4.7). Le vaisseau dans lequel il part n'importe pas. Dans le noyau, un personnage ne change pas de lieu : il quitte la station quand le vaisseau à bord duquel il se trouve en part (fait `vessel.departure.occurred`). Le client retire les conteneurs de la zone de dépôt.
 - R20. Les contrats restent actifs. Les échéances de B3 continuent de courir.
 - R21. Au terminal d'un comptoir de la station, l'intention **remettre à disposition** relance la préparation de tous les conteneurs du personnage qui se trouvent au stockage de cette station, selon R15.
 
@@ -157,7 +157,7 @@ Codes de refus nouveaux :
 
 ## 6. Critères d'acceptation
 
-`.feature` proposé : `specs/noyau/conteneurs.feature`. Les scénarios portent sur le monde de départ, le seul monde, et son offre de sucre.
+`.feature` validé : `crates/kernel/tests/features/conteneurs.feature`. Les scénarios portent sur le monde de départ, le seul monde, et son offre de sucre.
 
 | Id | Règle | Garantie | Nature |
 | --- | --- | --- | --- |
@@ -165,10 +165,10 @@ Codes de refus nouveaux :
 | CT-T02 | R12, R14 | Deux parts de 5 000 kg acceptées par le même personnage partagent un conteneur à deux lignes. | acceptation |
 | CT-T03 | R12 | Deux parts acceptées par deux personnages occupent deux conteneurs. | acceptation |
 | CT-T04 | R15, R17, R18 | 30 ticks après l'acceptation, le conteneur est sur la zone de dépôt et la notification est émise. | acceptation |
-| CT-T05 | R19, R20 | Un désamarrage avec des conteneurs sur la zone de dépôt les ramène au stockage, et la part reste acceptée. | acceptation |
+| CT-T05 | R19, R20 | Le départ du transporteur avec des conteneurs sur la zone de dépôt les ramène au stockage, et la part reste acceptée. | acceptation |
 | CT-T06 | R21 | La remise à disposition au terminal les ramène sur la zone de dépôt 30 ticks plus tard ; chaque code de refus est obtenu. | acceptation, négatif |
 | CT-T07 | R22, R23 | Une part défaillante rend sa ligne inactive ; le conteneur et l'autre ligne restent. | acceptation |
-| CT-T08 | CT-I1, CT-I2, CT-I6 | Sur des suites tirées au hasard d'acceptations, d'échéances et de désamarrages, le bilan de chaque bien est nul, et chaque conteneur et chaque part restent dans leurs bornes. | propriété |
+| CT-T08 | CT-I1, CT-I2, CT-I6 | Sur des suites tirées au hasard d'acceptations, d'échéances et de départs, le bilan de chaque bien est nul, et chaque conteneur et chaque part restent dans leurs bornes. | propriété |
 | CT-T09 | R13 | Pour une suite de parts d'un même groupe, le nombre de conteneurs ouverts égale la somme des quantités divisée par la capacité, arrondie au supérieur. | propriété |
 | CT-T10 | CT-I5, R10 | Rejeu complet et rejeu depuis un instantané donnent les mêmes conteneurs, avec les mêmes identifiants et les mêmes lignes. | métamorphique |
 | CT-T11 | R11 | Une acceptation au-delà du stock est refusée avec `cargo_stock_insufficient`, sans changer l'état ni le FactLog. | négatif |
@@ -189,7 +189,7 @@ Les tests de cargaison existants (CG-T05, CG-T11, CG-T12) sont adaptés à R2, R
 | notification affichée dans la ligne d'état | Datapad (B8) |
 | conteneur sans masse propre | masse à vide du conteneur (déjà prévue par `cargaison.md`) |
 
-## 8. Termes à ajouter au glossaire avec le code
+## 8. Termes ajoutés au glossaire
 
 | Terme | Code |
 | --- | --- |
@@ -208,11 +208,12 @@ Arbitrages de JF du 2026-12-11 :
 - le caisson devient le conteneur ;
 - préparation de 30 minutes par conteneur ;
 - nouvelle demande au terminal après un départ sans les conteneurs ;
-- sortie du stock à l'acceptation.
+- sortie du stock à l'acceptation ;
+- retour au stockage déclenché par le départ du personnage transporteur, quel que soit son vaisseau (R19) ;
+- validation de l'ensemble de la spécification.
 
-Choix de Claude, à confirmer avec la validation :
+Choix de Claude, confirmés par la validation :
 - condition du même transporteur dans le partage (R12) ;
 - équipe unique par station (R15) ;
 - conteneur sur la zone de dépôt non complété (R13) ;
-- déclenchement du retour au stockage par le désamarrage du vaisseau nommé à l'acceptation (R19) ;
 - notification par fait noyau, affichée provisoirement dans la ligne d'état (R18).

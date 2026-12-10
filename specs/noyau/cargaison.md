@@ -53,11 +53,11 @@ Fichiers : `data/catalogue/propriete.json`, les fiches de module pour les valeur
 | `exhaust_velocity` | m/s | minimum | non | `thruster` |
 | `fuel_capacity` | kg | somme | non | `fuel_tank` |
 | `container_slots` | caisson | somme | non | `hold` |
-| `container_capacity` | kg | minimum | non | `hold` |
+| `container_capacity` (retirée le 2026-12-11 : capacité du format standard, `specs/noyau/conteneurs.md`) | kg | minimum | non | `hold` |
 
 Les valeurs sont celles du calibrage, avec leur statut DÉCISION DE CONCEPTION, provisoires.
 
-La convention de cargaison (`data/catalogue/convention_de_cargaison.json`, DÉCISION DE CONCEPTION, entité CONVENTION_DE_CARGAISON de la vue 12) nomme les deux propriétés qui bornent une soute : le nombre de caissons d'une classe (`container_slots`) et la capacité d'un caisson (`container_capacity`). Les fiches de classe déclarent leur nombre de caissons sous la propriété qu'elle nomme. Le noyau refuse une convention qui cite une propriété non définie.
+La convention de cargaison (`data/catalogue/convention_de_cargaison.json`, DÉCISION DE CONCEPTION, entité CONVENTION_DE_CARGAISON de la vue 12) nomme les deux propriétés qui bornent une soute : le nombre de caissons d'une classe (`container_slots`) et, jusqu'au 2026-12-11, la capacité d'un caisson (`container_capacity`) ; cette capacité est désormais celle du format standard de conteneur (`specs/noyau/conteneurs.md`, R3–R4). Les fiches de classe déclarent leur nombre de caissons sous la propriété qu'elle nomme. Le noyau refuse une convention qui cite une propriété non définie.
 
 Données ajoutées avec elles : le module de vaisseau `fuel_tank` (système de propulsion), sa ligne dans les modules emportés par `light_freighter`, un composant de ce module dans la propulsion de l'Aube, et quatre caissons dans sa soute.
 
@@ -138,7 +138,7 @@ La masse propre d'un caisson et l'état des composants sont traités au calibrag
 ## 5. Invariants
 
 - **CG-I1** Pour chaque bien, la somme des stocks des stations et des contenus des caissons ne varie que par les motifs de création et de destruction du marché.
-- **CG-I2** Un caisson est vide, ou contient un seul bien en quantité entière comprise entre 1 et sa capacité.
+- **CG-I2** Remplacé par CT-I2 de `specs/noyau/conteneurs.md` (2026-12-11) : un conteneur porte des lignes dont la somme ne dépasse pas la capacité du format standard.
 - **CG-I3** Une soute ne porte jamais plus de caissons que son module en admet.
 - **CG-I4** Une propriété calculée n'est ni un fait ni une partie de l'état.
 - **CG-I5** Mêmes faits, mêmes contenus et mêmes valeurs calculées, au rejeu complet comme depuis un instantané.
