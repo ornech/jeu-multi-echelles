@@ -43,7 +43,7 @@ Une acceptation porte une quantité q. Elle crée un contrat fils indépendant. 
 
 Le contrat fils porte sa propre quantité, son propre paiement (q × tarif de fret, socle monétaire §3.3), sa propre caution, sa propre échéance et son propre statut. Le sort d'un fils (livré, en retard, en défaut) n'a aucun effet sur les autres fils ni sur l'offre. À l'expiration de l'offre, la quantité restante est annulée ; les fils déjà acceptés continuent.
 
-L'identifiant d'un fils est dérivé de l'offre et de son rang d'acceptation (déterministe).
+L'identifiant d'un fils est tiré du compteur d'identifiants générés du noyau (déterministe, mais non prévisible par le client).
 
 ### 3.2 Caution
 

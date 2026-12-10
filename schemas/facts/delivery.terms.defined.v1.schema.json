@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.terms.defined.v1.schema.json",
+  "title": "delivery.terms.defined",
+  "description": "The delivery terms of the catalogue: minimum split quantity, delivery delay, late penalty rate, late period and maximum number of late periods.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "min_quantity",
+    "delivery_delay",
+    "penalty_rate",
+    "late_period",
+    "max_late_periods"
+  ],
+  "properties": {
+    "min_quantity": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "delivery_delay": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "penalty_rate": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "late_period": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_late_periods": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

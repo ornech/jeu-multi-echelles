@@ -762,6 +762,12 @@ Statut : provisoire, introduits avec `specs/noyau/contrats-de-livraison-et-stati
 | plan provisoire de station (plan utilisé par une station dépourvue de plan déclaré) | `ProvisionalStationPlan` |
 | boutique logistique (lieu donnant accès aux contrats locaux) | `DeliveryShop` |
 | compte personnel (compte de crédits attaché à un personnage) | `PersonalCreditAccount` |
+| offre fractionnable, part (contrat enfant acceptant une quantité de l'offre), reste (quantité non encore acceptée) | `offer`, `Part`, `remainder` |
+| conditions de livraison (quantité minimale, délai, taux et période de pénalité, nombre maximal de périodes de retard) | `Terms` |
+| caution (somme bloquée sur le compte du payeur à l'acceptation d'une part) ; taux de caution d'une organisation | `deposit` ; `deposit rate` |
+| solde disponible (solde du compte diminué des cautions bloquées) | `available balance` |
+| échéance, retard, défaut, pénalité de retard, règlement d'une part | `due_at`, `late`, `defaulted`, `penalty`, `settled` |
+| offre entièrement attribuée | `Allotted` |
 
 ## Vol et carburant
 

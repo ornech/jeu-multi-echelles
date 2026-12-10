@@ -71,6 +71,8 @@ pub enum IntentBody {
         contract: EntityId,
         vessel: EntityId,
         container: EntityId,
+        /// The quantity taken of a split offer; `None` takes the whole remainder.
+        quantity: Option<i64>,
     },
     /// `delivery.documents.presented` v1.
     DeliveryDocumentsPresent {

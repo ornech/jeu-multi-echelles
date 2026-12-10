@@ -12,12 +12,14 @@ CAISSON: id caisson
 CATÉGORIE_DE_POPULATION: id catégorie de population, code, désignation, rang de service, seuil de troubles, seuil de départ, rythme de départ, poids de contagion, taux de naissance, taux de mort, années d enfance, consommation d un enfant, seuil de crise des naissances, part rattrapable, rythme de rattrapage, statut, source
 CATÉGORIE_DE_SYSTÈME: id catégorie de système, désignation
 CATÉGORIE_D_ENTRÉE: id catégorie, désignation
+CAUTION_DE_TYPE: id caution de type, type d organisation, taux de caution, statut, source, provisoire, remplacé par
 CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module, amarrable
 COHORTE: id cohorte, effectif, enfants, statut, source
 COMPOSANT: id composant, état
 CONTRAT_DE_LIVRAISON: id contrat de livraison, bien, quantité, paiement, publié à, échéance attribution, échéance expiration, statut, source
 CONVENTION_DE_CARGAISON: id convention de cargaison, places de caissons, capacité de caisson, statut, source
 CONVENTION_DE_CRÉDIT: id convention de crédit, unité, motif d ouverture, statut, source
+CONVENTION_DE_LIVRAISON: id convention de livraison, quantité minimale, délai de livraison, taux de pénalité, durée de période de retard, périodes de retard maximales, statut, source, provisoire, remplacé par
 CONVENTION_DE_POPULATION: id convention de population, motif initial, statut, source
 CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, source, provisoire, remplacé par
 CONVENTION_DE_RADAR: id convention de radar, genre de consultation, portée, statut, source, provisoire, remplacé par

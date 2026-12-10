@@ -1051,6 +1051,7 @@ struct Settlement {
     vessel_status: Status,
     member_status: String,
     member_state: String,
+    player_balance: i64,
 }
 
 /// Draws of a name before an organization type is refused for lack of free names.
@@ -1203,6 +1204,7 @@ fn read_settlement(
         vessel_status: status(vessels)?,
         member_status: setting("statut_des_membres")?,
         member_state: setting("etat_des_membres")?,
+        player_balance: number(vessels, "solde_du_joueur")?,
     })
 }
 
@@ -1826,11 +1828,11 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
         let id = row["id"].clone();
         if let Some(account) = controllers.get(&n) {
             row["controler"] = json!(account);
-            // A played character holds an empty account, so a contract can pay it.
+            // A played character holds an account, so a contract can pay it and a carrier can post a deposit.
             rows.entry("caisse_de_personnage").or_default().push(json!({
                 "personnage": id,
                 "unite": catalogue::credit_unit(&src.catalogue)?,
-                "solde_initial": 0,
+                "solde_initial": settlement.player_balance,
                 "statut": "CHOIX FICTIF",
                 "source": "aucune",
             }));

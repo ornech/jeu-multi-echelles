@@ -1,0 +1,20 @@
+[
+  {
+    "id": "etat",
+    "type_d_organisation": "etat",
+    "taux_de_caution": 100,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_deposit_rate",
+    "remplace_par": "caution fixée par chaque organisation selon ses lois (specs/noyau/contractualisation.md)"
+  },
+  {
+    "id": "administration",
+    "type_d_organisation": "administration",
+    "taux_de_caution": 50,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_deposit_rate",
+    "remplace_par": "caution fixée par chaque organisation selon ses lois (specs/noyau/contractualisation.md)"
+  }
+]

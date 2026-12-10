@@ -7,3 +7,6 @@ CONTRAT_DE_LIVRAISON: id contrat de livraison, bien, quantité, paiement, publi�
 STATION_OFFRE, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
 STATION_DESTINATION, 11 CONTRAT_DE_LIVRAISON, 0N LIEU
 LIEU: id lieu
+% Contractualisation (specs/noyau/contractualisation.md) : conditions de livraison du catalogue (une seule ligne pour un monde) et taux de caution par type d'organisation.
+CONVENTION_DE_LIVRAISON: id convention de livraison, quantité minimale, délai de livraison, taux de pénalité, durée de période de retard, périodes de retard maximales, statut, source, provisoire, remplacé par
+CAUTION_DE_TYPE: id caution de type, type d organisation, taux de caution, statut, source, provisoire, remplacé par

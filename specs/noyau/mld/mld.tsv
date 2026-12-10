@@ -68,6 +68,13 @@ CATÉGORIE_DE_SYSTÈME	id catégorie de système	!		primary_key	True
 CATÉGORIE_DE_SYSTÈME	désignation			normal_attribute	False					
 CATÉGORIE_D_ENTRÉE	id catégorie	!		primary_key	True					
 CATÉGORIE_D_ENTRÉE	désignation			normal_attribute	False					
+CAUTION_DE_TYPE	id caution de type	!		primary_key	True					
+CAUTION_DE_TYPE	type d organisation			normal_attribute	False					
+CAUTION_DE_TYPE	taux de caution			normal_attribute	False					
+CAUTION_DE_TYPE	statut			normal_attribute	False					
+CAUTION_DE_TYPE	source			normal_attribute	False					
+CAUTION_DE_TYPE	provisoire			normal_attribute	False					
+CAUTION_DE_TYPE	remplacé par			normal_attribute	False					
 CLASSER	id classe de vaisseau	!		primary_foreign_key	True	CLASSE_DE_VAISSEAU	CLASSE_DE_VAISSEAU	CLASSER		
 CLASSER	id catégorie de système	!		primary_foreign_key	True	CATÉGORIE_DE_SYSTÈME	CATÉGORIE_DE_SYSTÈME	CLASSER		
 CLASSE_DE_VAISSEAU	id classe de vaisseau	!		primary_key	True					
@@ -121,6 +128,16 @@ CONVENTION_DE_CRÉDIT	unité			normal_attribute	False
 CONVENTION_DE_CRÉDIT	motif d ouverture			normal_attribute	False					
 CONVENTION_DE_CRÉDIT	statut			normal_attribute	False					
 CONVENTION_DE_CRÉDIT	source			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	id convention de livraison	!		primary_key	True					
+CONVENTION_DE_LIVRAISON	quantité minimale			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	délai de livraison			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	taux de pénalité			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	durée de période de retard			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	périodes de retard maximales			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	statut			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	source			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	provisoire			normal_attribute	False					
+CONVENTION_DE_LIVRAISON	remplacé par			normal_attribute	False					
 CONVENTION_DE_POPULATION	id convention de population	!		primary_key	True					
 CONVENTION_DE_POPULATION	motif initial			normal_attribute	False					
 CONVENTION_DE_POPULATION	statut			normal_attribute	False					

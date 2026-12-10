@@ -1115,7 +1115,8 @@ const FROM_TIME_ZERO: [&str; 7] = [
 
 /// Features run by another harness: the genesis needs `starting_world` and `world`, whose
 /// acceptance harness runs it (crates/world/tests/acceptance.rs).
-const OTHER_HARNESSES: [&str; 3] = [
+const OTHER_HARNESSES: [&str; 4] = [
+    "contractualisation.feature",
     "genese_du_monde.feature",
     "comptes_du_monde_de_depart.feature",
     "ravitaillement_du_monde_de_depart.feature",

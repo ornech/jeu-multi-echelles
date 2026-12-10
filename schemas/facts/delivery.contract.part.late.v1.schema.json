@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.part.late.v1.schema.json",
+  "title": "delivery.contract.part.late",
+  "description": "A part of a delivery offer passes its due date undelivered.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "part"
+  ],
+  "properties": {
+    "part": {
+      "type": "integer"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+[
+  {
+    "id": "livraison",
+    "quantite_minimale": 500,
+    "delai_de_livraison": 10080,
+    "taux_de_penalite": 100,
+    "duree_de_periode_de_retard": 1440,
+    "periodes_de_retard_maximales": 3,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "flat_delivery_terms",
+    "remplace_par": "conditions de livraison fixées par chaque organisation et le marché du transport (specs/noyau/contractualisation.md)"
+  }
+]

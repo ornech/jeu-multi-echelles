@@ -30,6 +30,12 @@ pub(crate) const CARGO_SEIZED: &str = "delivery.cargo.seized";
 pub(crate) const CONTRACT_COMPLETED: &str = "delivery.contract.completed";
 const CONTRACT_FAILED: &str = "delivery.contract.failed";
 pub(crate) const CONTRACT_EXPIRED: &str = "delivery.contract.expired";
+pub(crate) const TERMS_DEFINED: &str = "delivery.terms.defined";
+pub(crate) const DEPOSIT_RATE_DEFINED: &str = "organization.deposit_rate.defined";
+pub(crate) const PART_ACCEPTED: &str = "delivery.contract.part.accepted";
+pub(crate) const PART_LATE: &str = "delivery.contract.part.late";
+pub(crate) const PART_DEFAULTED: &str = "delivery.contract.part.defaulted";
+pub(crate) const PART_SETTLED: &str = "delivery.contract.part.settled";
 const VERSION: u32 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,12 +58,14 @@ pub enum DeliveryError {
     AlreadyCompleted,
     AlreadyFailed,
     AccountMissing,
+    InsufficientQuantity,
+    InsufficientDeposit,
     Overflow,
 }
 
 impl DeliveryError {
     /// Every code below, for the clients that must translate them all (A12).
-    pub const ALL: [DeliveryError; 19] = [
+    pub const ALL: [DeliveryError; 21] = [
         Self::ContractExists,
         Self::UnknownContract,
         Self::ContractUnavailable,
@@ -76,6 +84,8 @@ impl DeliveryError {
         Self::AlreadyCompleted,
         Self::AlreadyFailed,
         Self::AccountMissing,
+        Self::InsufficientQuantity,
+        Self::InsufficientDeposit,
         Self::Overflow,
     ];
 
@@ -99,6 +109,8 @@ impl DeliveryError {
             Self::AlreadyCompleted => "delivery_already_completed",
             Self::AlreadyFailed => "delivery_already_failed",
             Self::AccountMissing => "delivery_account_missing",
+            Self::InsufficientQuantity => "delivery_insufficient_quantity",
+            Self::InsufficientDeposit => "delivery_insufficient_deposit",
             Self::Overflow => "depassement",
         }
     }
@@ -132,6 +144,32 @@ pub enum ContractStatus {
     Failed,
     Seized,
     Expired,
+    /// A divisible offer whose whole quantity is taken by accepted parts.
+    Allotted,
+    /// A part not delivered within the maximum late delay.
+    Defaulted,
+}
+
+/// Catalogue values governing divisible offers, deposits and lateness
+/// (`specs/noyau/contractualisation.md`, section 3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Terms {
+    pub min_quantity: i64,
+    pub delivery_delay: u64,
+    /// Thousandths of the payment per started late period.
+    pub penalty_rate: i64,
+    pub late_period: u64,
+    pub max_late_periods: u64,
+}
+
+/// A contract carved out of a divisible offer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Part {
+    pub offer: EntityId,
+    pub deposit: i64,
+    pub beneficiary: EntityId,
+    pub due_at: u64,
+    pub late: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -189,6 +227,10 @@ pub struct DeliveryContracts {
     /// while a contract accepted by an intention waits for its manifest (`specs/noyau/
     /// contrats-de-livraison-et-stations-provisoires.md`, 4.3).
     autonomous: BTreeSet<EntityId>,
+    terms: Option<Terms>,
+    /// Deposit rate in thousandths of the payment, by organization.
+    deposit_rates: BTreeMap<EntityId, i64>,
+    parts: BTreeMap<EntityId, Part>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -234,7 +276,7 @@ pub struct AutonomousDraftInput<'a> {
 
 impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("DeliveryContracts", 9)?;
+        let mut state = serializer.serialize_struct("DeliveryContracts", 12)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
         state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
         state.serialize_field("manifests", &self.manifests.iter().collect::<Vec<_>>())?;
@@ -249,6 +291,18 @@ impl Serialize for DeliveryContracts {
             &self.autonomous_candidates.iter().collect::<Vec<_>>(),
         )?;
         state.serialize_field("autonomous", &self.autonomous.iter().collect::<Vec<_>>())?;
+        if let Some(terms) = &self.terms {
+            state.serialize_field("terms", terms)?;
+        }
+        if !self.deposit_rates.is_empty() {
+            state.serialize_field(
+                "deposit_rates",
+                &self.deposit_rates.iter().collect::<Vec<_>>(),
+            )?;
+        }
+        if !self.parts.is_empty() {
+            state.serialize_field("parts", &self.parts.iter().collect::<Vec<_>>())?;
+        }
         state.end()
     }
 }
@@ -261,7 +315,14 @@ impl DeliveryContracts {
     }
 
     pub(crate) fn is_declaration(fact: &crate::rule::TypeRef) -> bool {
-        (fact.name == CONTRACT_DECLARED || fact.name == CONTRACT_SCHEDULED) && fact.version == 1
+        [
+            CONTRACT_DECLARED,
+            CONTRACT_SCHEDULED,
+            TERMS_DEFINED,
+            DEPOSIT_RATE_DEFINED,
+        ]
+        .contains(&fact.name.as_str())
+            && fact.version == 1
     }
 
     pub(crate) fn is_unused(&self) -> bool {
@@ -272,9 +333,12 @@ impl DeliveryContracts {
             && self.next_attempt_at.is_empty()
             && self.autonomous_candidates.is_empty()
             && self.autonomous.is_empty()
+            && self.terms.is_none()
+            && self.deposit_rates.is_empty()
+            && self.parts.is_empty()
     }
 
-    pub fn fact_types() -> [TypeRef; 17] {
+    pub fn fact_types() -> [TypeRef; 23] {
         [
             CONTRACT_DECLARED,
             CONTRACT_SCHEDULED,
@@ -293,6 +357,12 @@ impl DeliveryContracts {
             CONTRACT_COMPLETED,
             CONTRACT_FAILED,
             CONTRACT_EXPIRED,
+            TERMS_DEFINED,
+            DEPOSIT_RATE_DEFINED,
+            PART_ACCEPTED,
+            PART_LATE,
+            PART_DEFAULTED,
+            PART_SETTLED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -555,13 +625,267 @@ impl DeliveryContracts {
                     let _ = self.expire(EntityId(contract as u64));
                 }
             }
+            TERMS_DEFINED => {
+                if let (
+                    Some(min_quantity),
+                    Some(delivery_delay),
+                    Some(penalty_rate),
+                    Some(late_period),
+                    Some(max_late_periods),
+                ) = (
+                    field("min_quantity"),
+                    field("delivery_delay"),
+                    field("penalty_rate"),
+                    field("late_period"),
+                    field("max_late_periods"),
+                ) {
+                    self.terms = Some(Terms {
+                        min_quantity,
+                        delivery_delay: delivery_delay as u64,
+                        penalty_rate,
+                        late_period: late_period as u64,
+                        max_late_periods: max_late_periods as u64,
+                    });
+                }
+            }
+            DEPOSIT_RATE_DEFINED => {
+                if let (Some(organization), Some(rate)) = (field("organization"), field("rate")) {
+                    self.deposit_rates
+                        .insert(EntityId(organization as u64), rate);
+                }
+            }
+            PART_ACCEPTED => {
+                if let (
+                    Some(offer),
+                    Some(part),
+                    Some(character),
+                    Some(ship),
+                    Some(container),
+                    Some(quantity),
+                    Some(payment),
+                    Some(deposit),
+                    Some(beneficiary),
+                    Some(due_at),
+                ) = (
+                    field("offer"),
+                    field("part"),
+                    field("character"),
+                    field("ship"),
+                    field("container"),
+                    field("quantity"),
+                    field("payment"),
+                    field("deposit"),
+                    field("beneficiary"),
+                    field("due_at"),
+                ) {
+                    let offer = EntityId(offer as u64);
+                    let part = EntityId(part as u64);
+                    let Some(item) = self.contracts.get(&offer).copied() else {
+                        return;
+                    };
+                    let declared = self.declare(DeliveryContract {
+                        contract: part,
+                        offer_station: item.offer_station,
+                        destination: item.destination,
+                        good: item.good,
+                        quantity,
+                        payment,
+                        accepted_by: Some(EntityId(character as u64)),
+                        vessel: Some(EntityId(ship as u64)),
+                        container: Some(EntityId(container as u64)),
+                        status: ContractStatus::Accepted,
+                    });
+                    if declared.is_err() {
+                        return;
+                    }
+                    self.parts.insert(
+                        part,
+                        Part {
+                            offer,
+                            deposit,
+                            beneficiary: EntityId(beneficiary as u64),
+                            due_at: due_at as u64,
+                            late: false,
+                        },
+                    );
+                    if !deliberate {
+                        self.autonomous.insert(part);
+                    }
+                    if item.status == ContractStatus::Available && self.remainder(offer) == 0 {
+                        self.next_attempt_at.remove(&offer);
+                        if let Some(item) = self.contracts.get_mut(&offer) {
+                            item.status = ContractStatus::Allotted;
+                        }
+                    }
+                }
+            }
+            PART_LATE => {
+                if let Some(part) = field("part")
+                    && let Some(item) = self.parts.get_mut(&EntityId(part as u64))
+                {
+                    item.late = true;
+                }
+            }
+            PART_DEFAULTED => {
+                if let Some(part) = field("part")
+                    && let Some(item) = self.contracts.get_mut(&EntityId(part as u64))
+                    && item.status == ContractStatus::Accepted
+                {
+                    item.status = ContractStatus::Defaulted;
+                }
+            }
             _ => {}
         }
     }
 
     pub(crate) fn is_component_type(fact: &crate::rule::TypeRef) -> bool {
-        (fact.name == CONTRACT_ACCEPTANCE_DUE || fact.name == CONTRACT_EXPIRED)
+        [
+            CONTRACT_ACCEPTANCE_DUE,
+            CONTRACT_EXPIRED,
+            PART_LATE,
+            PART_DEFAULTED,
+        ]
+        .contains(&fact.name.as_str())
             && fact.version == VERSION
+    }
+
+    /// The catalogue terms of divisible offers, once defined.
+    pub fn terms(&self) -> Option<Terms> {
+        self.terms
+    }
+
+    /// Deposit rate of `organization`, in thousandths of the payment; 0 when undefined.
+    pub fn deposit_rate(&self, organization: EntityId) -> i64 {
+        self.deposit_rates.get(&organization).copied().unwrap_or(0)
+    }
+
+    pub fn part(&self, part: EntityId) -> Option<Part> {
+        self.parts.get(&part).copied()
+    }
+
+    /// What is still open in `offer`: its quantity minus its parts, and nothing once it has
+    /// expired or been allotted.
+    pub fn remainder(&self, offer: EntityId) -> i64 {
+        let Some(item) = self.contracts.get(&offer) else {
+            return 0;
+        };
+        if item.status != ContractStatus::Available {
+            return 0;
+        }
+        let taken = self
+            .parts
+            .iter()
+            .filter(|(_, part)| part.offer == offer)
+            .filter_map(|(id, _)| self.contracts.get(id))
+            .fold(0_i64, |sum, child| sum.saturating_add(child.quantity));
+        item.quantity.saturating_sub(taken).max(0)
+    }
+
+    /// Penalty owed for delivering `part` at `tick`: the rate times the started late periods
+    /// times the payment, capped by the deposit (section 3.4).
+    pub fn penalty(&self, part: EntityId, tick: u64) -> i64 {
+        let (Some(item), Some(child), Some(terms)) =
+            (self.parts.get(&part), self.contracts.get(&part), self.terms)
+        else {
+            return 0;
+        };
+        let late = tick.saturating_sub(item.due_at);
+        if late == 0 || terms.late_period == 0 {
+            return 0;
+        }
+        let periods = late.div_ceil(terms.late_period) as i128;
+        let owed = periods * terms.penalty_rate as i128 * child.payment as i128 / 1000;
+        owed.min(item.deposit as i128).max(0) as i64
+    }
+
+    fn default_at(&self, part: &Part) -> Option<u64> {
+        let terms = self.terms?;
+        terms
+            .late_period
+            .checked_mul(terms.max_late_periods)
+            .and_then(|delay| part.due_at.checked_add(delay))
+            .and_then(|at| at.checked_add(1))
+    }
+
+    /// Lateness and default facts due at or before `tick`, with their rank in the order of
+    /// due facts.
+    fn part_due(&self, tick: u64) -> impl Iterator<Item = (u64, u8, EntityId, DeclaredFact)> + '_ {
+        self.parts
+            .iter()
+            .filter(|(id, _)| {
+                self.contracts
+                    .get(id)
+                    .is_some_and(|item| item.status == ContractStatus::Accepted)
+            })
+            .flat_map(move |(id, part)| {
+                let late = (!part.late)
+                    .then(|| part.due_at.checked_add(1))
+                    .flatten()
+                    .filter(|at| *at <= tick)
+                    .map(|at| {
+                        (
+                            at,
+                            2,
+                            *id,
+                            DeclaredFact {
+                                fact: TypeRef {
+                                    name: PART_LATE.into(),
+                                    version: VERSION,
+                                },
+                                fields: [("part".into(), id.0 as i64)].into_iter().collect(),
+                            },
+                        )
+                    });
+                let destination = self.contracts.get(id).map(|item| item.destination);
+                let defaulted = self
+                    .default_at(part)
+                    .filter(|at| *at <= tick)
+                    .zip(destination)
+                    .map(|(at, destination)| {
+                        (
+                            at,
+                            3,
+                            *id,
+                            DeclaredFact {
+                                fact: TypeRef {
+                                    name: PART_DEFAULTED.into(),
+                                    version: VERSION,
+                                },
+                                fields: [
+                                    ("part".into(), id.0 as i64),
+                                    ("beneficiary".into(), part.beneficiary.0 as i64),
+                                    ("destination".into(), destination.0 as i64),
+                                    ("deposit".into(), part.deposit),
+                                ]
+                                .into_iter()
+                                .collect(),
+                            },
+                        )
+                    });
+                late.into_iter().chain(defaulted)
+            })
+    }
+
+    /// The settlement fact of `part` delivered at `tick`, or `None` for a contract that is
+    /// not a part.
+    pub(crate) fn settlement(&self, part: EntityId, tick: u64) -> Option<DeclaredFact> {
+        let item = self.parts.get(&part)?;
+        let child = self.contracts.get(&part)?;
+        Some(DeclaredFact {
+            fact: TypeRef {
+                name: PART_SETTLED.into(),
+                version: VERSION,
+            },
+            fields: [
+                ("part".into(), part.0 as i64),
+                ("beneficiary".into(), item.beneficiary.0 as i64),
+                ("destination".into(), child.destination.0 as i64),
+                ("deposit".into(), item.deposit),
+                ("penalty".into(), self.penalty(part, tick)),
+            ]
+            .into_iter()
+            .collect(),
+        })
     }
 
     /// Registers existing transport references for a scheduled contract.
@@ -614,6 +938,26 @@ impl DeliveryContracts {
             .into_iter()
             .collect(),
         })
+    }
+
+    /// The candidates of an offer whose vessel and container carry no accepted contract, one
+    /// per vessel, in candidate order.
+    pub(crate) fn free_candidates(&self, contract: EntityId) -> Vec<AutonomousCandidate> {
+        let mut vessels = BTreeSet::new();
+        self.autonomous_candidates
+            .get(&contract)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|candidate| {
+                !self.contracts.values().any(|other| {
+                    other.status == ContractStatus::Accepted
+                        && (other.vessel == Some(candidate.vessel)
+                            || other.container == Some(candidate.container))
+                })
+            })
+            .filter(|candidate| vessels.insert(candidate.vessel))
+            .collect()
     }
 
     /// Associates an autonomous publication schedule with an existing contract.
@@ -675,26 +1019,33 @@ impl DeliveryContracts {
                         .is_some_and(|item| item.status == ContractStatus::Available)
             })
             .map(|(contract, schedule)| (schedule.expires_at, *contract, false));
+        let schedule_fact = |name: &str, contract: EntityId| DeclaredFact {
+            fact: TypeRef {
+                name: name.into(),
+                version: VERSION,
+            },
+            fields: [("contract".into(), contract.0 as i64), ("reason".into(), 1)]
+                .into_iter()
+                .collect(),
+        };
         acceptance
-            .chain(expiration)
-            .min_by_key(|(at, contract, acceptance)| (*at, !*acceptance, *contract))
-            .map(|(at, contract, acceptance)| ComponentFact {
+            .map(|(at, contract, _)| {
+                (
+                    at,
+                    0,
+                    contract,
+                    schedule_fact(CONTRACT_ACCEPTANCE_DUE, contract),
+                )
+            })
+            .chain(expiration.map(|(at, contract, _)| {
+                (at, 1, contract, schedule_fact(CONTRACT_EXPIRED, contract))
+            }))
+            .chain(self.part_due(tick))
+            .min_by_key(|(at, rank, contract, _)| (*at, *rank, *contract))
+            .map(|(at, _, contract, fact)| ComponentFact {
                 tick: at,
                 cause: format!("contract:{}", contract.0),
-                fact: DeclaredFact {
-                    fact: TypeRef {
-                        name: if acceptance {
-                            CONTRACT_ACCEPTANCE_DUE
-                        } else {
-                            CONTRACT_EXPIRED
-                        }
-                        .into(),
-                        version: VERSION,
-                    },
-                    fields: [("contract".into(), contract.0 as i64), ("reason".into(), 1)]
-                        .into_iter()
-                        .collect(),
-                },
+                fact,
             })
     }
 

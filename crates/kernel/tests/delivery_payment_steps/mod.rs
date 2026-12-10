@@ -196,6 +196,7 @@ fn accept_by_character(kernel: &mut Kernel, tick: u64) {
         contract: contract_id(),
         vessel: EntityId(CARRIER),
         container: EntityId(u64::try_from(CONTAINERS[0]).unwrap()),
+        quantity: None,
     };
     kernel
         .submit_intent(tick, &intent("accept", body))

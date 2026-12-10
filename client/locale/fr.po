@@ -1898,3 +1898,9 @@ msgstr "Zzzz"
 
 msgid "activity.talk"
 msgstr "..."
+
+msgid "delivery_insufficient_quantity"
+msgstr "La quantité demandée est inférieure au minimum du contrat et ne correspond pas au reste de l'offre."
+
+msgid "delivery_insufficient_deposit"
+msgstr "Votre solde disponible ne couvre pas la caution exigée."

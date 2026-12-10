@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/organization.deposit_rate.defined.v1.schema.json",
+  "title": "organization.deposit_rate.defined",
+  "description": "The deposit rate, in thousandths of the payment, that an organisation requires from carriers accepting a delivery contract at a place it controls.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "organization",
+    "rate"
+  ],
+  "properties": {
+    "organization": {
+      "type": "integer"
+    },
+    "rate": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

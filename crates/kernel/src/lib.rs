@@ -65,7 +65,7 @@ pub use crew_order::CrewState;
 pub use delivery::{
     AutonomousCandidate, AutonomousContractDraft, AutonomousDraftInput, ContractSchedule,
     ContractStatus, DeliveryContract, DeliveryContracts, DeliveryError, GoodTolerance,
-    InspectionResult, InspectionState, Manifest, PROVISIONAL_STATION_PLAN, StationPlan,
+    InspectionResult, InspectionState, Manifest, PROVISIONAL_STATION_PLAN, Part, StationPlan,
 };
 pub use distress::{Distress, DistressCall, DistressError};
 pub use entity::{

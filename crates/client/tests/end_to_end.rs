@@ -1169,6 +1169,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
                     contract: EntityId(900000000000),
                     vessel: EntityId(vessel),
                     container: EntityId(container),
+                    quantity: None,
                 },
             },
         )
@@ -1203,6 +1204,8 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
             },
         )
         .expect("probe departure");
+    // The acceptance allots the offer and creates a child contract, which takes the next free id.
+    let child = EntityId(900000000000 + 1);
     let mut arrival_tick: u64 = departure_tick;
     loop {
         arrival_tick = arrival_tick.saturating_mul(2);
@@ -1225,7 +1228,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
                 character,
                 session_character: character,
                 body: kernel::IntentBody::DeliveryDocumentsPresent {
-                    contract: EntityId(900000000000),
+                    contract: child,
                     destination: EntityId(2),
                     good: 2,
                     quantity: 10_000,
@@ -1241,9 +1244,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
                 intent_id: "delivery-test-complete".into(),
                 character,
                 session_character: character,
-                body: kernel::IntentBody::DeliveryContractComplete {
-                    contract: EntityId(900000000000),
-                },
+                body: kernel::IntentBody::DeliveryContractComplete { contract: child },
             },
         )
         .expect("probe completion");
@@ -1261,7 +1262,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
     assert_eq!(sugar.stock, 10_000);
     assert_eq!(
         scenario
-            .delivery_contract(EntityId(900000000000))
+            .delivery_contract(child)
             .expect("delivery status")
             .status,
         kernel::ContractStatus::Completed
@@ -1277,7 +1278,8 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .filter(|debt| debt.creditor == character)
         .map(|debt| debt.amount)
         .sum();
-    assert_eq!(paid + owed, 150_000 + initial_character_balance);
+    // The child pays its quantity at the tariff of the good (10 000 at 1 000), not the offer's amount.
+    assert_eq!(paid + owed, 10_000 * 1_000 + initial_character_balance);
     let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
         time.region_tick_ms,
     )));
@@ -1353,13 +1355,13 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
     let after_arrival = serde_json::to_value(after_arrival).expect("arrival contracts JSON");
     let destination_station = after_arrival["station"].as_u64().expect("arrival station");
     let documents = session
-        .delivery_documents(900000000000, destination_station, 2, 10_000, container)
+        .delivery_documents(900000000001, destination_station, 2, 10_000, container)
         .await
         .expect("present documents");
     let documents = serde_json::to_value(documents).expect("documents protocol JSON");
     assert_eq!(documents["outcome"], "accepted", "{documents}");
     let completed = session
-        .delivery_complete(900000000000)
+        .delivery_complete(900000000001)
         .await
         .expect("complete delivery");
     let completed = serde_json::to_value(completed).expect("completed protocol JSON");

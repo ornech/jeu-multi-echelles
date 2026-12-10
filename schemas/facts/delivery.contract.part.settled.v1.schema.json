@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.part.settled.v1.schema.json",
+  "title": "delivery.contract.part.settled",
+  "description": "A delivered part of a delivery offer releases its deposit, minus the late penalty paid to the destination.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator",
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "part",
+    "beneficiary",
+    "destination",
+    "deposit",
+    "penalty"
+  ],
+  "properties": {
+    "part": {
+      "type": "integer"
+    },
+    "beneficiary": {
+      "type": "integer"
+    },
+    "destination": {
+      "type": "integer"
+    },
+    "deposit": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "penalty": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

@@ -261,6 +261,22 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         &["unite", "motif_d_ouverture", "statut", "source"],
     ),
     (
+        "convention_de_livraison",
+        &[
+            "quantite_minimale",
+            "delai_de_livraison",
+            "taux_de_penalite",
+            "duree_de_periode_de_retard",
+            "periodes_de_retard_maximales",
+            "statut",
+            "source",
+        ],
+    ),
+    (
+        "caution_de_type",
+        &["type_d_organisation", "taux_de_caution", "statut", "source"],
+    ),
+    (
         "convention_de_cargaison",
         &[
             "places_de_caissons",

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/delivery.contract.part.defaulted.v1.schema.json",
+  "title": "delivery.contract.part.defaulted",
+  "description": "A part of a delivery offer is still undelivered after the last late period: the whole deposit goes to the destination.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "part",
+    "beneficiary",
+    "destination",
+    "deposit"
+  ],
+  "properties": {
+    "part": {
+      "type": "integer"
+    },
+    "beneficiary": {
+      "type": "integer"
+    },
+    "destination": {
+      "type": "integer"
+    },
+    "deposit": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

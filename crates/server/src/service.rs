@@ -110,6 +110,8 @@ struct DeliveryContractAcceptPayload {
     contract: u64,
     vessel: u64,
     container: u64,
+    #[serde(default)]
+    quantity: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -392,6 +394,8 @@ fn delivery_contract(port: &dyn WorldPort, contract: kernel::DeliveryContract) -
         status: match contract.status {
             kernel::ContractStatus::Available => "available",
             kernel::ContractStatus::Accepted => "accepted",
+            kernel::ContractStatus::Allotted => "allotted",
+            kernel::ContractStatus::Defaulted => "defaulted",
             kernel::ContractStatus::Completed => "completed",
             kernel::ContractStatus::Failed => "failed",
             kernel::ContractStatus::Seized => "seized",
@@ -497,12 +501,16 @@ fn submit(
                 body.intent.payload.clone(),
             ) {
                 Ok(payload)
-                    if payload.contract > 0 && payload.vessel > 0 && payload.container > 0 =>
+                    if payload.contract > 0
+                        && payload.vessel > 0
+                        && payload.container > 0
+                        && payload.quantity.is_none_or(|quantity| quantity > 0) =>
                 {
                     kernel::IntentBody::DeliveryContractAccept {
                         contract: EntityId(payload.contract),
                         vessel: EntityId(payload.vessel),
                         container: EntityId(payload.container),
+                        quantity: payload.quantity,
                     }
                 }
                 _ => return malformed(),

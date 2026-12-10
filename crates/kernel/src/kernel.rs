@@ -1112,12 +1112,18 @@ impl Kernel {
                 contract,
                 vessel,
                 container,
+                quantity,
             } => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared)
-                    if declared.fact.name == crate::delivery::CONTRACT_ACCEPTED
+                    if ((declared.fact.name == crate::delivery::CONTRACT_ACCEPTED
+                        && quantity.is_none()
                         && declared.fields.get("contract")
-                            == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
+                            == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX)))
+                        || (declared.fact.name == crate::delivery::PART_ACCEPTED
+                            && quantity.is_none_or(|q| declared.fields.get("quantity") == Some(&q))
+                            && declared.fields.get("offer")
+                                == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))))
                         && declared.fields.get("character")
                             == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
                         && declared.fields.get("ship")
@@ -1239,8 +1245,11 @@ impl Kernel {
                 contract,
                 vessel,
                 container,
+                quantity,
             } => {
-                return self.delivery_contract_accept(tick, intent, *contract, *vessel, *container);
+                return self.delivery_contract_accept(
+                    tick, intent, *contract, *vessel, *container, *quantity,
+                );
             }
             IntentBody::DeliveryDocumentsPresent {
                 contract,
@@ -1615,6 +1624,7 @@ impl Kernel {
         contract: EntityId,
         vessel: EntityId,
         container: EntityId,
+        quantity: Option<i64>,
     ) -> Result<&Fact, IntentRejection> {
         if intent.character != intent.session_character {
             return Err(IntentRejection::CharacterSessionMismatch);
@@ -1649,28 +1659,22 @@ impl Kernel {
         if self.log.state().cargo.carrier_of(container) != Some(vessel) {
             return Err(IntentRejection::Delivery(DeliveryError::NotDocked));
         }
-        let source = DeclaredFact {
-            fact: crate::rule::TypeRef {
-                name: crate::delivery::CONTRACT_ACCEPTED.into(),
-                version: 1,
-            },
-            fields: [
-                (
-                    "contract".into(),
-                    i64::try_from(contract.0).unwrap_or(i64::MAX),
-                ),
-                (
-                    "character".into(),
-                    i64::try_from(intent.character.0).unwrap_or(i64::MAX),
-                ),
-                ("ship".into(), i64::try_from(vessel.0).unwrap_or(i64::MAX)),
-                (
-                    "container".into(),
-                    i64::try_from(container.0).unwrap_or(i64::MAX),
-                ),
-            ]
-            .into_iter()
-            .collect(),
+        let source = if self.log.state().delivery.terms().is_some() {
+            self.part_source(
+                tick,
+                contract,
+                [intent.character, vessel, container],
+                quantity,
+                intent.character,
+            )
+            .map_err(IntentRejection::Delivery)?
+        } else {
+            if quantity.is_some() {
+                return Err(IntentRejection::Delivery(
+                    DeliveryError::InsufficientQuantity,
+                ));
+            }
+            Self::whole_acceptance(contract, intent.character, vessel, container)
         };
         self.record_source_by(
             tick,
@@ -1690,6 +1694,123 @@ impl Kernel {
                 DeliveryError::ContractUnavailable,
             ))?;
         Ok(self.log.indexed(key))
+    }
+
+    /// The acceptance of a whole offer, when no contracting terms are defined.
+    fn whole_acceptance(
+        contract: EntityId,
+        character: EntityId,
+        vessel: EntityId,
+        container: EntityId,
+    ) -> DeclaredFact {
+        DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::CONTRACT_ACCEPTED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "contract".into(),
+                    i64::try_from(contract.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "character".into(),
+                    i64::try_from(character.0).unwrap_or(i64::MAX),
+                ),
+                ("ship".into(), i64::try_from(vessel.0).unwrap_or(i64::MAX)),
+                (
+                    "container".into(),
+                    i64::try_from(container.0).unwrap_or(i64::MAX),
+                ),
+            ]
+            .into_iter()
+            .collect(),
+        }
+    }
+
+    /// The part a carrier takes of a split offer (contracting spec, sections 3.1 to 3.3):
+    /// its quantity, payment, deposit and due date. `carrier` is the character, the vessel and
+    /// the container; `beneficiary` pays the deposit and receives the payment.
+    fn part_source(
+        &self,
+        tick: u64,
+        offer: EntityId,
+        carrier: [EntityId; 3],
+        quantity: Option<i64>,
+        beneficiary: EntityId,
+    ) -> Result<DeclaredFact, DeliveryError> {
+        let state = self.log.state();
+        let terms = state
+            .delivery
+            .terms()
+            .ok_or(DeliveryError::ContractUnavailable)?;
+        let item = state
+            .delivery
+            .contract(offer)
+            .copied()
+            .ok_or(DeliveryError::UnknownContract)?;
+        let remainder = state.delivery.remainder(offer);
+        if remainder <= 0 {
+            return Err(DeliveryError::ContractUnavailable);
+        }
+        let quantity = quantity.unwrap_or(remainder);
+        if quantity <= 0
+            || quantity > remainder
+            || (quantity < terms.min_quantity && quantity != remainder)
+        {
+            return Err(DeliveryError::InsufficientQuantity);
+        }
+        let payment = state
+            .catalog
+            .freight_tariff(item.good)
+            .ok_or(DeliveryError::ContractUnavailable)?
+            .checked_mul(quantity)
+            .ok_or(DeliveryError::Overflow)?;
+        let rate = state
+            .population
+            .authority(item.offer_station)
+            .and_then(|name| state.population.organization_id(name))
+            .map_or(0, |organization| state.delivery.deposit_rate(organization));
+        let deposit = i64::try_from(i128::from(payment) * i128::from(rate) / 1000)
+            .map_err(|_| DeliveryError::Overflow)?;
+        if deposit > 0
+            && state
+                .credit
+                .available(beneficiary)
+                .is_none_or(|available| available < deposit)
+        {
+            return Err(DeliveryError::InsufficientDeposit);
+        }
+        let due_at = tick
+            .checked_add(terms.delivery_delay)
+            .ok_or(DeliveryError::Overflow)?;
+        let part = state
+            .delivery
+            .next_generated_id()
+            .ok_or(DeliveryError::Overflow)?;
+        let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        let [character, vessel, container] = carrier;
+        Ok(DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::PART_ACCEPTED.into(),
+                version: 1,
+            },
+            fields: [
+                ("offer", id(offer)),
+                ("part", id(part)),
+                ("character", id(character)),
+                ("ship", id(vessel)),
+                ("container", id(container)),
+                ("quantity", quantity),
+                ("payment", payment),
+                ("deposit", deposit),
+                ("beneficiary", id(beneficiary)),
+                ("due_at", i64::try_from(due_at).unwrap_or(i64::MAX)),
+            ]
+            .into_iter()
+            .map(|(name, value)| (name.into(), value))
+            .collect(),
+        })
     }
 
     fn delivery_documents_present(
@@ -1925,11 +2046,12 @@ impl Kernel {
         if item.destination != station {
             return Err(IntentRejection::Delivery(DeliveryError::WrongDestination));
         }
-        if item.accepted_by != Some(intent.character) {
+        if item.accepted_by != Some(intent.character) || item.status != ContractStatus::Accepted {
             return Err(IntentRejection::Delivery(
                 DeliveryError::ContractNotAccepted,
             ));
         }
+        let settlement = self.log.state().delivery.settlement(contract, tick);
         let manifest = self
             .log
             .state()
@@ -2009,6 +2131,14 @@ impl Kernel {
             SubmitError::Log(error) => IntentRejection::Log(error),
             _ => IntentRejection::Delivery(DeliveryError::ContractNotAccepted),
         })?;
+        // A part returns its deposit, less its penalty (contracting spec, section 3.4).
+        if let Some(settlement) = settlement {
+            self.record_source_by(tick, Emitter::IntentValidator, settlement, None)
+                .map_err(|error| match error {
+                    SubmitError::Log(error) => IntentRejection::Log(error),
+                    _ => IntentRejection::Delivery(DeliveryError::ContractNotAccepted),
+                })?;
+        }
         if let Some(bill) = bill {
             self.record_source_by(tick, Emitter::IntentValidator, bill, None)
                 .map_err(|error| match error {
@@ -2860,6 +2990,10 @@ impl Kernel {
                     self.refresh_autonomous_candidates(&registry, at, contract)?;
                 }
                 if let Some(contract) = acceptance
+                    && self.log.state().delivery.terms().is_some()
+                {
+                    self.attribute_parts(&registry, at, contract)?;
+                } else if let Some(contract) = acceptance
                     && let Some(fact) = self.log.state().delivery.autonomous_acceptance(contract)
                 {
                     self.record_component_and_apply(
@@ -3097,6 +3231,84 @@ impl Kernel {
         Ok(())
     }
 
+    /// The world attributes a split offer by parts (contracting spec, section 3.5): each free
+    /// candidate takes what its container holds of the remainder, its owner paying the
+    /// deposit; a candidate whose part is refused is passed. A remainder left is deferred.
+    fn attribute_parts(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        offer: EntityId,
+    ) -> Result<(), FactLogError> {
+        for candidate in self.log.state().delivery.free_candidates(offer) {
+            let state = self.log.state();
+            let remainder = state.delivery.remainder(offer);
+            if remainder <= 0 {
+                break;
+            }
+            let Some(capacity) = state.cargo.capacity_of(candidate.container) else {
+                continue;
+            };
+            let beneficiary = state
+                .rescue
+                .owner_of(candidate.vessel)
+                .unwrap_or(candidate.character);
+            let Ok(fact) = self.part_source(
+                tick,
+                offer,
+                [candidate.character, candidate.vessel, candidate.container],
+                Some(capacity.min(remainder)),
+                beneficiary,
+            ) else {
+                continue;
+            };
+            let part = fact
+                .fields
+                .get("part")
+                .and_then(|id| u64::try_from(*id).ok())
+                .map(EntityId);
+            self.record_component_and_apply(
+                registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("contract:{}", offer.0),
+                    fact,
+                },
+            )?;
+            if let Some(part) = part {
+                self.start_autonomous_delivery(registry, tick, part)?;
+            }
+        }
+        if self.log.state().delivery.remainder(offer) <= 0 {
+            return Ok(());
+        }
+        let next_attempt_at = self
+            .log
+            .state()
+            .delivery
+            .next_attribution_attempt(offer, tick);
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("contract:{}:attribution", offer.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::delivery::CONTRACT_ATTRIBUTION_DEFERRED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("contract".into(), offer.0 as i64),
+                        ("reason".into(), 1),
+                        ("next_attempt_at".into(), next_attempt_at as i64),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )
+    }
+
     /// Starts an autonomous delivery with the existing cargo and flight facts.
     /// Cargo and Flight remain the owners of the physical state.
     fn start_autonomous_delivery(
@@ -3271,6 +3483,22 @@ impl Kernel {
                 },
             },
         )?;
+        // A part returns its deposit, less its penalty (contracting spec, section 3.4).
+        if let Some(settlement) = self
+            .log
+            .state()
+            .delivery
+            .settlement(contract.contract, tick)
+        {
+            self.record_component_and_apply(
+                registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("contract:{}:settlement", contract.contract.0),
+                    fact: settlement,
+                },
+            )?;
+        }
         // The destination station pays the owner of the carrier (section 3 of
         // `socle-monetaire-des-contrats.md`); without an owner account nothing is billed.
         let Some(owner) = self.log.state().rescue.owner_of(vessel) else {
@@ -4044,6 +4272,37 @@ impl Kernel {
     /// Query: the balance of a holder, in thousandths of a credit; `None` without an account.
     pub fn credit_balance(&self, holder: EntityId) -> Option<i64> {
         self.log.state().credit.balance(holder)
+    }
+
+    /// The organization that controls a station, if its authority is a known organization:
+    /// the one whose deposit rate applies to the offers published there.
+    pub fn station_organization(&self, station: EntityId) -> Option<EntityId> {
+        let state = self.log.state();
+        state
+            .population
+            .authority(station)
+            .and_then(|name| state.population.organization_id(name))
+    }
+
+    /// Query: what a holder can spend, its balance less the deposits blocked on accepted
+    /// parts, in thousandths of a credit; `None` without an account.
+    pub fn credit_available(&self, holder: EntityId) -> Option<i64> {
+        self.log.state().credit.available(holder)
+    }
+
+    /// Query: owner (character or organisation) of a registered vessel.
+    pub fn vessel_owner(&self, vessel: EntityId) -> Option<EntityId> {
+        self.log.state().rescue.owner_of(vessel)
+    }
+
+    /// Query: what is still open in a divisible offer (contracting spec, section 3.1).
+    pub fn delivery_remainder(&self, offer: EntityId) -> i64 {
+        self.log.state().delivery.remainder(offer)
+    }
+
+    /// Query: the deposit, beneficiary and due date of a contract carved out of an offer.
+    pub fn delivery_part(&self, part: EntityId) -> Option<crate::delivery::Part> {
+        self.log.state().delivery.part(part)
     }
 
     /// Query: what a holder owes, in the order of the bills.

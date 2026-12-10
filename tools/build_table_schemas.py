@@ -48,12 +48,15 @@ CATALOGUE_TABLES = {
     "JOURNÉE_TYPE", "LIEU_DE_TRAVAIL", "CONVENTION_DE_ROUTINE", "CONVENTION_D_ORDRE",
     "MÉTIER_QUI_COMMANDE", "ACTIVITÉ_SANS_ORDRE", "PAROLE", "ÉVÉNEMENT_À_SIGNALER", "ACTIVITÉ_MUETTE",
     "ACTIVITÉ_SANS_SALUTATION", "PAUSE", "ACTIVITÉ_AVEC_PAUSE",
+    "CONVENTION_DE_LIVRAISON", "CAUTION_DE_TYPE",
 }
 # Le TSV ne porte pas de types : ces attributs sont des entiers ≥ 0, les autres des chaînes.
 INTEGER_ATTRIBUTES = {
     *(("PROCESSUS_INDUSTRIEL", attr) for attr in ("activité", "bien", "capacité nominale", "durée de période", "première échéance")),
     *(("INTRANT_INDUSTRIEL", attr) for attr in ("bien", "quantité par cycle")),
     *(("CONTRAT_DE_LIVRAISON", attr) for attr in ("bien", "quantité", "paiement", "publié à", "échéance attribution", "échéance expiration")),
+    *(("CONVENTION_DE_LIVRAISON", attr) for attr in ("quantité minimale", "délai de livraison", "taux de pénalité", "durée de période de retard", "périodes de retard maximales")),
+    ("CAUTION_DE_TYPE", "taux de caution"),
     ("LIEU", "nombre de docks"),
     ("LIEU", "distance"),
     ("LIEU", "angle"),
@@ -351,6 +354,11 @@ CONSTRAINTS = {
         ),
         SOURCED,
     ],
+    "convention_de_livraison": [
+        *required("quantite_minimale", "delai_de_livraison", "taux_de_penalite", "duree_de_periode_de_retard", "periodes_de_retard_maximales"),
+        SOURCED,
+    ],
+    "caution_de_type": [*required("type_d_organisation", "taux_de_caution"), columns_rule("unique", "type_d_organisation"), SOURCED],
     "convention_de_credit": [*required("unite", "motif_d_ouverture"), SOURCED],
     "convention_de_cargaison": [*required("places_de_caissons", "capacite_de_caisson"), SOURCED],
     "convention_de_population": [*required("motif_initial"), SOURCED],

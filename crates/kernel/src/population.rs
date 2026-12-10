@@ -730,6 +730,14 @@ impl Population {
         self.organizations.contains_key(&id)
     }
 
+    /// The identifier of a declared organization, from its name.
+    pub(crate) fn organization_id(&self, name: &str) -> Option<EntityId> {
+        self.organizations
+            .iter()
+            .find(|(_, o)| o.name == name)
+            .map(|(id, _)| *id)
+    }
+
     fn declared_organization(&self, name: &str) -> Result<(), PopulationError> {
         if self.organizations.values().any(|o| o.name == name) {
             Ok(())

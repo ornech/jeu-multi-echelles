@@ -729,6 +729,57 @@ fn crews(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadError> {
     Ok(out)
 }
 
+/// A fact of the delivery contracting, declared with integer fields.
+fn declared_integers(fact_type: &str, fields: &[(&str, i64)]) -> FactPayload {
+    FactPayload::Declared(DeclaredFact {
+        fact: TypeRef {
+            name: fact_type.into(),
+            version: 1,
+        },
+        fields: fields
+            .iter()
+            .map(|(name, value)| ((*name).to_string(), *value))
+            .collect(),
+    })
+}
+
+/// The delivery terms of the catalogue, and the deposit rate of each organization by its type;
+/// a type without a row requires no deposit.
+fn delivery_terms(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
+    let mut out = Vec::new();
+    for r in each(&src.catalogue, "convention_de_livraison") {
+        out.push(declared_integers(
+            "delivery.terms.defined",
+            &[
+                ("min_quantity", r.number("quantite_minimale")? as i64),
+                ("delivery_delay", r.number("delai_de_livraison")? as i64),
+                ("penalty_rate", r.number("taux_de_penalite")? as i64),
+                (
+                    "late_period",
+                    r.number("duree_de_periode_de_retard")? as i64,
+                ),
+                (
+                    "max_late_periods",
+                    r.number("periodes_de_retard_maximales")? as i64,
+                ),
+            ],
+        ));
+    }
+    let mut rates = BTreeMap::new();
+    for r in each(&src.catalogue, "caution_de_type") {
+        rates.insert(r.text("type_d_organisation")?, r.number("taux_de_caution")?);
+    }
+    for r in by_id(&src.world, "organisation") {
+        if let Some(rate) = rates.get(&r.text("type")?) {
+            out.push(declared_integers(
+                "organization.deposit_rate.defined",
+                &[("organization", r.id("id")? as i64), ("rate", *rate as i64)],
+            ));
+        }
+    }
+    Ok(out)
+}
+
 fn delivery_contracts(src: &Sources) -> Result<Vec<FactPayload>, LoadError> {
     by_id(&src.world, "contrat_de_livraison")
         .into_iter()
@@ -995,6 +1046,8 @@ fn facts_of(src: &Sources, zero: bool) -> Result<Vec<FactPayload>, LoadError> {
     facts.extend(rescue::responses(src, &reason)?);
     facts.extend(population::definitions(src, &reason)?);
     facts.extend(market::rules(src)?);
+    // After the rules, which declare the types, and the organizations, which the rates name.
+    facts.extend(delivery_terms(src)?);
     // After the rules, which declare types; before the facts the kept sorts cover.
     facts.extend(retention::definitions(src, &reason)?);
     facts.extend(creations(src, &reason, zero)?);

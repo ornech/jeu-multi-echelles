@@ -80,7 +80,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 20],
+        families[start..start + 21],
         [
             "ledger.reason.defined",
             "market.good.defined",
@@ -100,6 +100,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "population.demography.defined",
             "fact_type.defined",
             "rule.defined",
+            "delivery.terms.defined",
             "retention.duration.defined",
             "retention.kind.defined",
         ]
@@ -112,7 +113,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         "{:?}",
         &families[..start]
     );
-    assert_eq!(families[start + 20], "place.creation.completed");
+    assert_eq!(families[start + 21], "place.creation.completed");
     assert_eq!(
         families[families.len() - 10..],
         [

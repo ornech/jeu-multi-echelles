@@ -121,6 +121,13 @@ pub struct Credit {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     debts: BTreeMap<EntityId, Vec<Debt>>,
+    /// The deposits each holder has blocked on accepted parts: held, not spendable
+    /// (`specs/noyau/contractualisation.md`, section 3.2).
+    #[serde(
+        serialize_with = "as_pairs",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    blocked: BTreeMap<EntityId, i64>,
 }
 
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, CreditError> {
@@ -447,6 +454,39 @@ impl Credit {
         let (Some(ledger), Some(names)) = (self.ledger.as_mut(), self.convention.as_ref()) else {
             return;
         };
+        let part = |name| field(fact, name).unwrap_or(0).max(0);
+        match fact.fact.name.as_str() {
+            crate::delivery::PART_ACCEPTED => {
+                if let Some(holder) = id("beneficiary") {
+                    *self.blocked.entry(holder).or_default() += part("deposit");
+                }
+                return;
+            }
+            crate::delivery::PART_SETTLED | crate::delivery::PART_DEFAULTED => {
+                let (Some(holder), Some(destination)) = (id("beneficiary"), id("destination"))
+                else {
+                    return;
+                };
+                let deposit = part("deposit");
+                if let Some(blocked) = self.blocked.get_mut(&holder) {
+                    *blocked = blocked.saturating_sub(deposit).max(0);
+                    if *blocked == 0 {
+                        self.blocked.remove(&holder);
+                    }
+                }
+                // A defaulted part loses its whole deposit; a settled one only its penalty.
+                let lost = if fact.fact.name == crate::delivery::PART_DEFAULTED {
+                    deposit
+                } else {
+                    part("penalty").min(deposit)
+                };
+                if lost > 0 {
+                    let _ = ledger.transfer(&names.unit, holder, destination, lost.unsigned_abs());
+                }
+                return;
+            }
+            _ => {}
+        }
         let opened = match fact.fact.name.as_str() {
             ACCOUNT_OPENED => Some("station"),
             OWNER_ACCOUNT_OPENED => Some("owner"),
@@ -476,7 +516,13 @@ impl Credit {
         }
     }
 
+    /// What a holder can spend: its balance less its blocked deposits.
     fn held(&self, station: EntityId) -> i64 {
+        let blocked = self.blocked.get(&station).copied().unwrap_or(0);
+        self.raw(station).saturating_sub(blocked)
+    }
+
+    fn raw(&self, station: EntityId) -> i64 {
         let held = match (self.ledger.as_ref(), self.unit()) {
             (Some(ledger), Ok(unit)) => ledger.balance(unit, station),
             _ => 0,
@@ -494,6 +540,12 @@ impl Credit {
 
     /// The balance of a holder, in thousandths of a credit; `None` without an account.
     pub fn balance(&self, holder: EntityId) -> Option<i64> {
+        self.accounts.contains(&holder).then(|| self.raw(holder))
+    }
+
+    /// The available balance of a holder: its balance less its blocked deposits, in
+    /// thousandths of a credit; `None` without an account.
+    pub fn available(&self, holder: EntityId) -> Option<i64> {
         self.accounts.contains(&holder).then(|| self.held(holder))
     }
 
@@ -511,7 +563,7 @@ impl Credit {
         good: i64,
         market: &Market,
     ) -> Result<i64, CreditError> {
-        let balance = self.balance(buyer).ok_or(CreditError::UnknownAccount)?;
+        let balance = self.available(buyer).ok_or(CreditError::UnknownAccount)?;
         let line = i64::try_from(seller.0)
             .ok()
             .and_then(|seller| market.line(seller, good))

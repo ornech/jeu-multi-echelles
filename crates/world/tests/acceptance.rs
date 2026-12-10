@@ -19,11 +19,14 @@ use kernel::{
     ZeroStateError,
 };
 use serde_json::Value;
+
+mod contract_steps;
 use world::{Layout, LoadError, Sources, audit_zero_state, build_zero_state, load_zero_state};
 
 /// The directory of the features, relative to this crate, and the ones this harness runs.
 const FEATURES: &str = "../kernel/tests/features";
-const RUN_HERE: [&str; 3] = [
+const RUN_HERE: [&str; 4] = [
+    "contractualisation.feature",
     "genese_du_monde.feature",
     "comptes_du_monde_de_depart.feature",
     "ravitaillement_du_monde_de_depart.feature",
@@ -232,6 +235,7 @@ struct GenesisWorld {
     audit: Option<Result<(), String>>,
     vessel: Option<(EntityId, EntityId, i64)>,
     facts_before: usize,
+    contract: contract_steps::Contract,
 }
 
 impl Default for GenesisWorld {
@@ -250,6 +254,7 @@ impl Default for GenesisWorld {
             audit: None,
             vessel: None,
             facts_before: 0,
+            contract: contract_steps::Contract::default(),
         }
     }
 }

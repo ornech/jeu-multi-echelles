@@ -203,6 +203,21 @@ create table monde."categorie_de_systeme" (
   unique ("rang")
 );
 
+create table monde."caution_de_type" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "type_d_organisation" text not null check (length("type_d_organisation") > 0),
+  "taux_de_caution" bigint not null check ("taux_de_caution" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  unique ("type_d_organisation"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
 create table monde."classe_de_vaisseau" (
   "rang" bigint not null check ("rang" >= 0),
   "id" text not null check (length("id") > 0),
@@ -329,6 +344,23 @@ create table monde."convention_de_credit" (
   "motif_d_ouverture" text not null check (length("motif_d_ouverture") > 0),
   "statut" text not null check (length("statut") > 0),
   "source" text not null check (length("source") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
+);
+
+create table monde."convention_de_livraison" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "quantite_minimale" bigint not null check ("quantite_minimale" >= 0),
+  "delai_de_livraison" bigint not null check ("delai_de_livraison" >= 0),
+  "taux_de_penalite" bigint not null check ("taux_de_penalite" >= 0),
+  "duree_de_periode_de_retard" bigint not null check ("duree_de_periode_de_retard" >= 0),
+  "periodes_de_retard_maximales" bigint not null check ("periodes_de_retard_maximales" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
   primary key ("id"),
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF'))
