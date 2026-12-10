@@ -48,6 +48,10 @@ pub enum CargoError {
     UnknownProperty,
     /// The catalogue already defines the convention of the cargo.
     ConventionExists,
+    /// The standard container format is already defined.
+    FormatExists,
+    /// The standard container format has a capacity or a preparation that is not positive.
+    BadFormat,
     UnknownModel,
     ValueExists,
     BadValue,
@@ -78,6 +82,8 @@ impl CargoError {
         match self {
             Self::PropertyExists => "property_exists",
             Self::ConventionExists => "cargo_convention_exists",
+            Self::FormatExists => "cargo_format_exists",
+            Self::BadFormat => "cargo_bad_format",
             Self::UnknownProperty => "property_unknown",
             Self::UnknownModel => "property_unknown_model",
             Self::ValueExists => "property_value_exists",
@@ -181,6 +187,18 @@ pub struct Cargo {
     /// `None` until the convention of the cargo is defined.
     #[serde(skip_serializing_if = "Option::is_none")]
     convention: Option<CargoConvention>,
+    /// `None` until the standard container format is defined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<ContainerFormat>,
+}
+
+/// The standard container: what it holds, in which unit, and how long it takes to prepare.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ContainerFormat {
+    pub capacity: i64,
+    pub unit: String,
+    /// Ticks between the start of a preparation and the container being ready.
+    pub preparation: i64,
 }
 
 fn field(fact: &DeclaredFact, name: &str) -> Result<i64, CargoError> {
@@ -230,6 +248,31 @@ impl Cargo {
             .any(|property| !self.properties.contains_key(*property))
         {
             return Err(CargoError::UnknownProperty);
+        }
+        Ok(())
+    }
+
+    /// The standard container format, once defined.
+    pub fn format(&self) -> Option<&ContainerFormat> {
+        self.format.as_ref()
+    }
+
+    /// Whether a container format not yet recorded is accepted: a single one, with a positive
+    /// capacity and preparation.
+    pub(crate) fn check_format(&self, payload: &FactPayload) -> Result<(), CargoError> {
+        let FactPayload::CargoContainerFormatDefined {
+            capacity,
+            preparation,
+            ..
+        } = payload
+        else {
+            return Ok(());
+        };
+        if self.format.is_some() {
+            return Err(CargoError::FormatExists);
+        }
+        if *capacity <= 0 || *preparation <= 0 {
+            return Err(CargoError::BadFormat);
         }
         Ok(())
     }
@@ -461,6 +504,18 @@ impl Cargo {
     /// Takes into account a recorded fact.
     pub(crate) fn follow(&mut self, payload: &FactPayload) {
         match payload {
+            FactPayload::CargoContainerFormatDefined {
+                capacity,
+                unit,
+                preparation,
+                ..
+            } => {
+                self.format = Some(ContainerFormat {
+                    capacity: *capacity,
+                    unit: unit.clone(),
+                    preparation: *preparation,
+                });
+            }
             FactPayload::CargoConventionDefined {
                 slots_property,
                 capacity_property,

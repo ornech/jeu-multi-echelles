@@ -107,6 +107,14 @@ CONSOMMER	durée de période			association_attribute	False			CONSOMMER
 CONSOMMER	poids de privation			association_attribute	False			CONSOMMER		
 CONSOMMER	statut			association_attribute	False			CONSOMMER		
 CONSOMMER	source			association_attribute	False			CONSOMMER		
+CONTENEUR	id format de conteneur	!		primary_key	True					
+CONTENEUR	capacité			normal_attribute	False					
+CONTENEUR	unité			normal_attribute	False					
+CONTENEUR	durée de préparation			normal_attribute	False					
+CONTENEUR	statut			normal_attribute	False					
+CONTENEUR	source			normal_attribute	False					
+CONTENEUR	provisoire			normal_attribute	False					
+CONTENEUR	remplacé par			normal_attribute	False					
 CONTRAT_DE_LIVRAISON	id contrat de livraison	!		primary_key	True					
 CONTRAT_DE_LIVRAISON	bien			normal_attribute	False					
 CONTRAT_DE_LIVRAISON	quantité			normal_attribute	False					

@@ -739,6 +739,14 @@ pub enum FactPayload {
         opening_reason: String,
         reason: String,
     },
+    /// `cargo.container.format.defined` v1: the standard container, bounded in `unit` by `capacity`
+    /// and prepared in `preparation` ticks.
+    CargoContainerFormatDefined {
+        capacity: i64,
+        unit: String,
+        preparation: i64,
+        reason: String,
+    },
     /// `cargo.convention.defined` v1: the two properties that bound a hold.
     CargoConventionDefined {
         slots_property: String,
@@ -1434,6 +1442,13 @@ enum FactPayloadByType {
         opening_reason: String,
         reason: String,
     },
+    #[serde(rename = "cargo.container.format.defined")]
+    CargoContainerFormatDefined {
+        capacity: i64,
+        unit: String,
+        preparation: i64,
+        reason: String,
+    },
     #[serde(rename = "cargo.convention.defined")]
     CargoConventionDefined {
         slots_property: String,
@@ -1789,6 +1804,7 @@ impl FactPayload {
             FactPayload::FlightLimitDefined { .. } => "flight.limit.defined",
             FactPayload::FlightConventionDefined { .. } => "flight.convention.defined",
             FactPayload::CreditConventionDefined { .. } => "credit.convention.defined",
+            FactPayload::CargoContainerFormatDefined { .. } => "cargo.container.format.defined",
             FactPayload::CargoConventionDefined { .. } => "cargo.convention.defined",
             FactPayload::PopulationConventionDefined { .. } => "population.convention.defined",
             FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
@@ -1915,6 +1931,7 @@ impl FactPayload {
             | FactPayload::FlightLimitDefined { reason, .. }
             | FactPayload::FlightConventionDefined { reason, .. }
             | FactPayload::CreditConventionDefined { reason, .. }
+            | FactPayload::CargoContainerFormatDefined { reason, .. }
             | FactPayload::CargoConventionDefined { reason, .. }
             | FactPayload::PopulationConventionDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
@@ -1972,6 +1989,7 @@ impl FactPayload {
                 | FactPayload::FlightLimitDefined { .. }
                 | FactPayload::FlightConventionDefined { .. }
                 | FactPayload::CreditConventionDefined { .. }
+                | FactPayload::CargoContainerFormatDefined { .. }
                 | FactPayload::CargoConventionDefined { .. }
                 | FactPayload::PopulationConventionDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }

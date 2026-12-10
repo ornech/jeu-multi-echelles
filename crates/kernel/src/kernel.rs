@@ -783,6 +783,16 @@ impl Kernel {
                     .check_convention(&payload, self.catalog())
                     .map_err(DefinitionError::Credit)?;
             }
+            FactPayload::CargoContainerFormatDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .cargo
+                    .check_format(&payload)
+                    .map_err(DefinitionError::Cargo)?;
+            }
             FactPayload::CargoConventionDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
@@ -4478,6 +4488,7 @@ impl Kernel {
             | FactPayload::FlightLimitDefined { .. }
             | FactPayload::FlightConventionDefined { .. }
             | FactPayload::CreditConventionDefined { .. }
+            | FactPayload::CargoContainerFormatDefined { .. }
             | FactPayload::CargoConventionDefined { .. }
             | FactPayload::PopulationConventionDefined { .. }
             | FactPayload::DistressNatureDefined { .. }

@@ -1013,6 +1013,17 @@ fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
             out.push(typed(fact_type, fields.into())?);
         }
     }
+    for r in each(&src.catalogue, "conteneur") {
+        out.push(typed(
+            "cargo.container.format.defined",
+            json!({
+                "capacity": r.number("capacite")?,
+                "unit": r.text("unite")?,
+                "preparation": r.number("duree_de_preparation")?,
+                "reason": reason,
+            }),
+        )?);
+    }
     Ok(out)
 }
 

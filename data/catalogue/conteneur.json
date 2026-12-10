@@ -1,0 +1,12 @@
+[
+  {
+    "id": "standard",
+    "capacite": 10000,
+    "unite": "unit.kilogram",
+    "duree_de_preparation": 30,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "standard_container_format",
+    "remplace_par": "formats de conteneur multiples (modèles de conteneurs du marché) ; durée de préparation fixée par la main-d'œuvre du comptoir"
+  }
+]

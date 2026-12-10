@@ -286,6 +286,16 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "conteneur",
+        &[
+            "capacite",
+            "unite",
+            "duree_de_preparation",
+            "statut",
+            "source",
+        ],
+    ),
+    (
         "convention_de_population",
         &["motif_initial", "statut", "source"],
     ),

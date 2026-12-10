@@ -16,6 +16,7 @@ CAUTION_DE_TYPE: id caution de type, type d organisation, taux de caution, statu
 CLASSE_DE_VAISSEAU: id classe de vaisseau, désignation, description, rôle, équipage minimum, équipage maximum, longueur, largeur, hauteur, places de module, amarrable
 COHORTE: id cohorte, effectif, enfants, statut, source
 COMPOSANT: id composant, état
+CONTENEUR: id format de conteneur, capacité, unité, durée de préparation, statut, source, provisoire, remplacé par
 CONTRAT_DE_LIVRAISON: id contrat de livraison, bien, quantité, paiement, publié à, échéance attribution, échéance expiration, statut, source
 CONVENTION_DE_CARGAISON: id convention de cargaison, places de caissons, capacité de caisson, statut, source
 CONVENTION_DE_CRÉDIT: id convention de crédit, unité, motif d ouverture, statut, source

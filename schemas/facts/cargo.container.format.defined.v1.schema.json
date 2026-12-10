@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.container.format.defined.v1.schema.json",
+  "title": "cargo.container.format.defined",
+  "description": "Definition of the standard container: what it holds, in which unit, and how long a preparation takes.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "capacity",
+    "unit",
+    "preparation",
+    "reason"
+  ],
+  "properties": {
+    "capacity": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Quantity a container holds, in `unit`."
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unit of the quantities a container holds; a good is carried only if it has this unit."
+    },
+    "preparation": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Ticks between the start of a container's preparation and its being ready."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

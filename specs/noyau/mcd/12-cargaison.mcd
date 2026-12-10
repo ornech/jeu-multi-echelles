@@ -15,6 +15,7 @@
 
 PROPRIÉTÉ: id propriété, désignation, unité, agrégation, exigée
 CONVENTION_DE_CARGAISON: id convention de cargaison, places de caissons, capacité de caisson, statut, source
+CONTENEUR: id format de conteneur, capacité, unité, durée de préparation, statut, source, provisoire, remplacé par
 
 CAISSON: id caisson
 RANGER, 11 CAISSON, 0N MODULE_INSTALLÉ
