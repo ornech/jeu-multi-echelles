@@ -861,6 +861,10 @@ impl Connection {
                         capacity_kg: c.capacity,
                         good: c.good,
                         recipient: c.recipient,
+                        contract: None,
+                        sender: None,
+                        destination: None,
+                        due_tick: None,
                         slot: 0,
                         locked: false,
                     })
@@ -988,6 +992,10 @@ impl Connection {
                         capacity_kg: c.capacity,
                         good: c.good,
                         recipient: c.recipient,
+                        contract: None,
+                        sender: None,
+                        destination: None,
+                        due_tick: None,
                         slot: 0,
                         locked: false,
                     })
@@ -1078,6 +1086,10 @@ impl Connection {
                     capacity_kg: container.capacity,
                     good: container.good,
                     recipient: container.recipient,
+                    contract: container.contract,
+                    sender: container.sender,
+                    destination: container.destination,
+                    due_tick: container.due_tick,
                     slot: container.slot,
                     locked: container.locked,
                 })
@@ -1091,6 +1103,10 @@ impl Connection {
                     capacity_kg: container.capacity,
                     good: container.good,
                     recipient: container.recipient,
+                    contract: container.contract,
+                    sender: container.sender,
+                    destination: container.destination,
+                    due_tick: container.due_tick,
                     slot: container.slot,
                     locked: container.locked,
                 })

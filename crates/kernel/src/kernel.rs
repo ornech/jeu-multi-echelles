@@ -506,7 +506,12 @@ impl Kernel {
             .fields
             .keys()
             .all(|key| source.fields.contains_key(key) || definition.optional.contains(key));
-        if !complete || !source.fields.keys().all(|key| definition.fields.contains_key(key)) {
+        if !complete
+            || !source
+                .fields
+                .keys()
+                .all(|key| definition.fields.contains_key(key))
+        {
             return Err(SubmitError::FieldsMismatch);
         }
         // Only the engine docks a vessel: a docking submitted is judged as the engine would
@@ -3233,12 +3238,10 @@ impl Kernel {
                 ("quantity".into(), quantity),
             ]
             .into_iter()
-            .chain(destination.map(|place| {
-                (
-                    "owner".into(),
-                    i64::try_from(place.0).unwrap_or(i64::MAX),
-                )
-            }))
+            .chain(
+                destination
+                    .map(|place| ("owner".into(), i64::try_from(place.0).unwrap_or(i64::MAX))),
+            )
             .collect(),
         };
         self.record_source_by(
@@ -5461,6 +5464,7 @@ impl Kernel {
             &state.catalog,
             &state.cargo,
             &state.market,
+            &state.delivery,
             character,
         )
     }

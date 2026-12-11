@@ -691,6 +691,15 @@ pub struct PilotContainer {
     pub good: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<String>,
+    /// The label of a container carried for an accepted contract (`specs/noyau/mfd-cargo.md`, R2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contract: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sender: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_tick: Option<u64>,
     /// Numbered floor slot of the container, 0 when it is on none.
     #[serde(default, skip_serializing_if = "is_zero_slot")]
     pub slot: i64,

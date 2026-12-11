@@ -530,6 +530,11 @@ pub struct VesselCargoView {
     pub capacity: i64,
     pub good: Option<i64>,
     pub recipient: Option<String>,
+    /// The label of a container carried for an accepted contract (`specs/noyau/mfd-cargo.md`, R2).
+    pub contract: Option<u64>,
+    pub sender: Option<String>,
+    pub destination: Option<String>,
+    pub due_tick: Option<u64>,
     /// The numbered floor slot the container stands on (0 when it is on no slot).
     pub slot: i64,
     pub locked: bool,
@@ -556,6 +561,7 @@ pub(crate) fn vessel_view(
     catalog: &Catalog,
     cargo: &Cargo,
     market: &Market,
+    delivery: &DeliveryContracts,
     character: EntityId,
 ) -> Result<VesselView, QueryRefusal> {
     if entities.known().get(&character) != Some(&EntityKind::Character) {
@@ -747,6 +753,14 @@ pub(crate) fn vessel_view(
                 good: content.map(|content| content.good),
                 recipient: content
                     .and_then(|content| entities.name_of(content.owner).map(str::to_owned)),
+                contract: delivery.label_of(id).map(|label| label.contract.0),
+                sender: delivery
+                    .label_of(id)
+                    .and_then(|label| entities.name_of(label.sender).map(str::to_owned)),
+                destination: delivery
+                    .label_of(id)
+                    .and_then(|label| entities.name_of(label.destination).map(str::to_owned)),
+                due_tick: delivery.label_of(id).and_then(|label| label.due_at),
                 slot: cargo.slot_of(id).unwrap_or(0),
                 locked: cargo.is_locked(id),
             })
@@ -766,6 +780,14 @@ pub(crate) fn vessel_view(
                 good: content.map(|content| content.good),
                 recipient: content
                     .and_then(|content| entities.name_of(content.owner).map(str::to_owned)),
+                contract: delivery.label_of(id).map(|label| label.contract.0),
+                sender: delivery
+                    .label_of(id)
+                    .and_then(|label| entities.name_of(label.sender).map(str::to_owned)),
+                destination: delivery
+                    .label_of(id)
+                    .and_then(|label| entities.name_of(label.destination).map(str::to_owned)),
+                due_tick: delivery.label_of(id).and_then(|label| label.due_at),
                 slot: 0,
                 locked: false,
             })

@@ -237,7 +237,11 @@
         "recipient": {
           "type": "string",
           "minLength": 1
-        }
+        },
+        "contract": {"type": "integer", "minimum": 1},
+        "sender": {"type": "string", "minLength": 1},
+        "destination": {"type": "string", "minLength": 1},
+        "due_tick": {"type": "integer", "minimum": 0}
       }
     },
     "market_line": {

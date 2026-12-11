@@ -191,6 +191,15 @@ pub struct Part {
     pub late: bool,
 }
 
+/// What the label of a container says (`DeliveryContracts::label_of`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ContainerLabel {
+    pub contract: EntityId,
+    pub sender: EntityId,
+    pub destination: EntityId,
+    pub due_at: Option<u64>,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Manifest {
     pub contract: EntityId,
@@ -1149,6 +1158,24 @@ impl DeliveryContracts {
         })
     }
 
+    /// The label of a container carried for an accepted contract: the contract, the station
+    /// that offered it, its destination and the tick it is due (`specs/noyau/mfd-cargo.md`, R2).
+    pub(crate) fn label_of(&self, container: EntityId) -> Option<ContainerLabel> {
+        let contract = self.contracts.values().find(|contract| {
+            contract.status == ContractStatus::Accepted && contract.container == Some(container)
+        })?;
+        Some(ContainerLabel {
+            contract: contract.contract,
+            sender: contract.offer_station,
+            destination: contract.destination,
+            due_at: self
+                .parts
+                .values()
+                .find(|part| part.offer == contract.contract)
+                .map(|part| part.due_at),
+        })
+    }
+
     pub(crate) fn accepted_for_vessel(
         &self,
         vessel: EntityId,
@@ -1465,6 +1492,17 @@ mod tests {
         assert_eq!(contract.vessel, Some(VESSEL));
         assert_eq!(contract.container, Some(CONTAINER));
         assert_eq!(contract.status, ContractStatus::Accepted);
+    }
+
+    #[test]
+    fn the_label_of_an_accepted_container_names_contract_sender_and_destination() {
+        let world = world();
+        let label = world.label_of(CONTAINER).expect("a label");
+        assert_eq!(label.contract, CONTRACT);
+        assert_eq!(label.sender, OFFER);
+        assert_eq!(label.destination, DESTINATION);
+        assert_eq!(label.due_at, None);
+        assert!(world.label_of(EntityId(99)).is_none());
     }
 
     #[test]
