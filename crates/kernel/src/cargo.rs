@@ -10,6 +10,7 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 mod handling;
+pub use handling::Task as HandlingTask;
 
 use crate::catalog::Catalog;
 use crate::creation::Entities;

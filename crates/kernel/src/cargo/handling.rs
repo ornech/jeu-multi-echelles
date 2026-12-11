@@ -29,14 +29,14 @@ pub(crate) const CLOSING: i64 = 3;
 
 /// A handling task: one actor, one exoskeleton, one container, one slot reserved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct Task {
-    pub(crate) actor: EntityId,
-    pub(crate) vessel: EntityId,
-    pub(crate) equipment: EntityId,
-    pub(crate) container: EntityId,
+pub struct Task {
+    pub actor: EntityId,
+    pub vessel: EntityId,
+    pub equipment: EntityId,
+    pub container: EntityId,
     /// 0: loading, 1: unloading.
-    pub(crate) direction: i64,
-    pub(crate) slot: i64,
+    pub direction: i64,
+    pub slot: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]

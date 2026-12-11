@@ -5403,6 +5403,42 @@ impl Kernel {
         self.log.state().cargo.container_ids()
     }
 
+    /// Query: the state of the ramp of a vessel (0 closed, 1 opening, 2 open, 3 closing).
+    pub fn ramp_state(&self, vessel: EntityId) -> i64 {
+        self.log.state().cargo.ramp_state(vessel)
+    }
+
+    /// Query: the running handling tasks, by ascending identifier.
+    pub fn handling_tasks(&self) -> Vec<(i64, crate::cargo::HandlingTask)> {
+        self.log
+            .state()
+            .cargo
+            .handling_tasks()
+            .iter()
+            .map(|(id, task)| (*id, *task))
+            .collect()
+    }
+
+    /// Query: whether a container placed aboard is locked.
+    pub fn container_locked(&self, container: EntityId) -> bool {
+        self.log.state().cargo.is_locked(container)
+    }
+
+    /// Query: the hold slot a container occupies aboard.
+    pub fn container_slot(&self, container: EntityId) -> Option<i64> {
+        self.log.state().cargo.slot_of(container)
+    }
+
+    /// Query: the exoskeletons installed on a vessel.
+    pub fn exoskeletons(&self, vessel: EntityId) -> Vec<EntityId> {
+        self.log.state().cargo.exoskeletons(vessel)
+    }
+
+    /// Query: the quantity of a good inscribed as destroyed.
+    pub fn destroyed_quantity(&self, good: i64) -> i64 {
+        self.log.state().cargo.destroyed(good)
+    }
+
     /// Query: the standard container format, once defined.
     pub fn container_format(&self) -> Option<&crate::cargo::ContainerFormat> {
         self.log.state().cargo.format()
