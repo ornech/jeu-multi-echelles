@@ -420,9 +420,6 @@ func _open_counter(start: String) -> void:
 	add_child(counter_desk)
 	counter_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	counter_desk.closed.connect(_close_counter)
-	counter_desk.contracts_requested.connect(func() -> void:
-		_close_counter()
-		_open_delivery_contracts())
 	counter_desk.open(start)
 
 

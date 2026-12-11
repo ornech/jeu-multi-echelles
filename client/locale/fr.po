@@ -72,6 +72,15 @@ msgstr "livré"
 msgid "delivery.status.failed"
 msgstr "échoué"
 
+msgid "delivery.status.defaulted"
+msgstr "défaillant"
+
+msgid "delivery.status.expired"
+msgstr "expiré"
+
+msgid "delivery.status.allotted"
+msgstr "entièrement attribué"
+
 msgid "delivery.status.seized"
 msgstr "saisi"
 
@@ -2019,6 +2028,12 @@ msgstr "Aucune offre ouverte pour le moment."
 
 msgid "client.counter.offer"
 msgstr "{good} : {quantity} {unit} pour {destination} ({distance} km) — rémunération {payment}, caution {deposit}, échéance au tick {due}"
+
+msgid "client.counter.own_contract"
+msgstr "{good} : {quantity} {unit} pour {destination}, rémunération {payment} — {status}"
+
+msgid "client.counter.own_contracts.none"
+msgstr "Le commis consulte son registre : « Vous n'avez aucun contrat en cours chez nous. »"
 
 msgid "client.counter.terminal.opening"
 msgstr "Ouverture du terminal…"

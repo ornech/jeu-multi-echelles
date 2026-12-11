@@ -1661,6 +1661,16 @@ func test_counter_desk() -> bool:
 			func(node: Node) -> bool: return node is Button and not node.is_queued_for_deletion())
 	expect(choices.size() == 4, "the clerk does not offer four choices: %d" % choices.size())
 	expect(not unit.visible, "the terminal shows over the clerk")
+	desk._contracts = {"payment_decimals": 2, "contracts": contracts.contracts + [
+		{"contract": 9, "destination_name": "Mars", "good_designation": "good.water",
+			"unit": "unit.kilogram", "quantity": 4, "payment": 100, "status": "accepted",
+			"vessel": 3, "origin": 1, "terms": {}}]}
+	desk._list_own_contracts()
+	var told := desk._body.get_children().filter(
+			func(node: Node) -> bool: return node is Label and not node.is_queued_for_deletion())
+	expect(told.size() == 1 and told[0].text.contains("Mars"),
+			"the clerk does not tell the one contract taken: %d" % told.size())
+	desk._contracts = contracts
 	desk._show_terminal(true)
 	expect(unit.visible and not desk._frame.visible, "the terminal does not replace the clerk")
 	desk.size = Vector2(1200, 800)
@@ -2845,8 +2855,11 @@ func test_drop_zone_shown() -> bool:
 	view.receive(message)
 	expect(view.drop_zone_points().size() == 2, "shown: %d" % view.drop_zone_points().size())
 	expect(not view.notice.is_empty(), "the containers made available are announced")
+	view.move_result({"type": "intent.result", "outcome": "accepted"})
+	expect(not view.notice.is_empty(), "an accepted move erases the announcement")
 	message.erase("drop_zone")
 	view.receive(message)
+	expect(view.notice.is_empty(), "the announcement outlives the containers")
 	expect(view.drop_zone_points().is_empty(), "a departure takes them away (R19)")
 	view.free()
 	return true

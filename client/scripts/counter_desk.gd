@@ -5,8 +5,6 @@ extends Control
 ## sentence comes from the client's .po file (A12); the server decides everything.
 
 signal closed
-## The clerk is asked for the contracts of the character: their documents and completion.
-signal contracts_requested
 
 const Texts := preload("res://scripts/texts.gd")
 
@@ -121,7 +119,7 @@ func _dialogue() -> void:
 	_label(texts.text("client.counter.clerk.greeting"))
 	_button(texts.text("client.counter.clerk.offers"), _offers)
 	_button(texts.text("client.counter.clerk.terminal"), _open_terminal)
-	_button(texts.text("client.counter.clerk.contracts"), contracts_requested.emit)
+	_button(texts.text("client.counter.clerk.contracts"), _own_contracts)
 	_button(texts.text("client.counter.clerk.leave"), leave)
 
 
@@ -136,6 +134,36 @@ func _offers() -> void:
 		shown += 1
 	if shown == 0:
 		_label(texts.text("client.counter.offers.none"))
+	_button(texts.text("client.counter.back"), _dialogue)
+
+
+## The clerk reads out the contracts taken by a vessel, from a fresh view of the counter.
+func _own_contracts() -> void:
+	_run(func() -> Dictionary: return feed.request("delivery_contracts"),
+		func(answer: Dictionary) -> void:
+			if _refused(answer):
+				return
+			_contracts = answer
+			_list_own_contracts())
+
+
+func _list_own_contracts() -> void:
+	_clear()
+	var shown := 0
+	for contract: Dictionary in _contracts.get("contracts", []):
+		if contract.get("vessel") == null:
+			continue
+		_label(texts.text("client.counter.own_contract", {
+			"good": texts.text(str(contract.good_designation)),
+			"quantity": int(contract.quantity),
+			"unit": texts.text(str(contract.unit)),
+			"destination": contract.destination_name,
+			"payment": _money(int(contract.payment)),
+			"status": texts.text("delivery.status." + str(contract.status)),
+		}))
+		shown += 1
+	if shown == 0:
+		_label(texts.text("client.counter.own_contracts.none"))
 	_button(texts.text("client.counter.back"), _dialogue)
 
 

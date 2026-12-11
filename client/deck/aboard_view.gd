@@ -259,9 +259,11 @@ func receive(message: Dictionary) -> void:
 	cargo = message.get("cargo", [])
 	var staged: Array = message.get("drop_zone", [])
 	# R18: the containers made available are announced on the status line until the Datapad (B8).
-	if staged.size() > drop_zone.size() and texts != null:
-		notice = texts.text("client.aboard.containers_available", {"count": staged.size()})
+	# The announcement stays until the zone is emptied, whatever result clears the line.
+	var announced := _standing_notice()
 	drop_zone = staged
+	if notice.is_empty() or notice == announced:
+		notice = _standing_notice()
 	var server_ramp := int(message.get("ramp", 0))
 	# A ramp command shows at once; the server state takes over when it confirms the movement
 	# or after RAMP_REQUEST_HOLD seconds without confirmation.
@@ -289,11 +291,18 @@ func end() -> void:
 	_show_state()
 
 
+## The R18 announcement of the containers waiting on the drop zone, or "" when it is empty.
+func _standing_notice() -> String:
+	if drop_zone.is_empty() or texts == null:
+		return ""
+	return texts.text("client.aboard.containers_available", {"count": drop_zone.size()})
+
+
 ## The result of an order asked by `order_requested`: an accepted result shows nothing, the
 ## acknowledgement comes as speech; a refusal is shown, translated, on one line.
 func order_result(answer: Dictionary) -> void:
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
-		notice = ""
+		notice = _standing_notice()
 	else:
 		notice = texts.text(str(answer.get("reason", "client.feed_failed")), answer.get("params", {}))
 	_show_state()
@@ -454,7 +463,7 @@ func _order_lines() -> PackedStringArray:
 ## The result of a move asked by `move_requested`: an `intent.result` or a refusal.
 func move_result(answer: Dictionary) -> void:
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
-		notice = ""
+		notice = _standing_notice()
 		return
 	var reason := str(answer.get("reason", "client.feed_failed"))
 	notice = texts.text(reason, answer.get("params", {}))
@@ -469,7 +478,7 @@ func delivery_result(answer: Dictionary) -> void:
 		carrying_container = -1
 		outside = false
 		_place_in(cargo_piece)
-		notice = ""
+		notice = _standing_notice()
 	else:
 		notice = texts.text(str(answer.get("reason", "client.feed_failed")),
 				answer.get("params", {}))
