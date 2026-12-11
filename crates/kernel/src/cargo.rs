@@ -1139,6 +1139,20 @@ impl Cargo {
         highest.map_or(Some(EntityId(1)), |id| id.0.checked_add(1).map(EntityId))
     }
 
+    /// Whether a fact name is one of the handling facts an intention may produce.
+    pub(crate) fn is_handling_fact(name: &str) -> bool {
+        [
+            handling::RAMP_MOVED,
+            handling::TASK_STARTED,
+            handling::TASK_COMPLETED,
+            handling::TASK_CANCELLED,
+            handling::CONTAINER_PLACED,
+            handling::CONTAINER_REMOVED,
+            handling::CONTAINER_UNLOCKED,
+        ]
+        .contains(&name)
+    }
+
     /// The next fact due in the cargo component: a container staged, a ramp that ends its
     /// movement or a container that locks itself.
     pub(crate) fn next_fact_due(&self, tick: u64) -> Option<crate::market::ComponentFact> {

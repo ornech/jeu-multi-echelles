@@ -84,6 +84,22 @@ pub enum IntentBody {
     TerminalOpen,
     /// `cargo.container.preparation.started` v1 for each container of the character in storage.
     ContainersRestage,
+    /// `handling.task.started` v1: the start of a loading (`direction` 0) or an unloading (1).
+    HandlingBegin {
+        container: EntityId,
+        direction: i64,
+        executor: Option<EntityId>,
+    },
+    /// `cargo.container.placed` v1.
+    HandlingPlace { task: i64, slot: i64 },
+    /// `handling.task.completed` v1.
+    HandlingComplete { task: i64 },
+    /// `handling.task.cancelled` v1.
+    HandlingCancel { task: i64 },
+    /// `vessel.ramp.moved` v1: the ramp of the vessel of the character opens or closes.
+    RampCommand { open: bool },
+    /// `cargo.container.unlocked` v1.
+    ContainerUnlock { container: EntityId },
     /// A basket of offers validated as one batch, all or nothing.
     BasketSubmit {
         vessel: EntityId,

@@ -1238,6 +1238,16 @@ impl Kernel {
                             })
                         })
             ),
+            IntentBody::HandlingBegin { .. }
+            | IntentBody::HandlingPlace { .. }
+            | IntentBody::HandlingComplete { .. }
+            | IntentBody::HandlingCancel { .. }
+            | IntentBody::RampCommand { .. }
+            | IntentBody::ContainerUnlock { .. } => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if Cargo::is_handling_fact(&declared.fact.name)
+            ),
             IntentBody::BasketSubmit { vessel, .. } => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared)
@@ -1371,6 +1381,24 @@ impl Kernel {
             IntentBody::CounterLeave => return self.counter_leave(tick, intent),
             IntentBody::TerminalOpen => return self.terminal_open(tick, intent),
             IntentBody::ContainersRestage => return self.containers_restage(tick, intent),
+            IntentBody::HandlingBegin {
+                container,
+                direction,
+                executor,
+            } => return self.handling_begin(tick, intent, *container, *direction, *executor),
+            IntentBody::HandlingPlace { task, slot } => {
+                return self.handling_place(tick, intent, *task, *slot);
+            }
+            IntentBody::HandlingComplete { task } => {
+                return self.handling_end(tick, intent, *task, false);
+            }
+            IntentBody::HandlingCancel { task } => {
+                return self.handling_end(tick, intent, *task, true);
+            }
+            IntentBody::RampCommand { open } => return self.ramp_command(tick, intent, *open),
+            IntentBody::ContainerUnlock { container } => {
+                return self.container_unlock(tick, intent, *container);
+            }
             IntentBody::BasketSubmit { vessel, lines } => {
                 return self.basket_submit(tick, intent, *vessel, lines);
             }
@@ -2234,6 +2262,160 @@ impl Kernel {
     /// Opening the terminal reads the local prices: one observation per good of the station.
     /// R21: the preparation of every container of the character in storage at the station of
     /// their counter starts again, one after the other.
+    /// The vessel the character is aboard, with the station it is moored at (if any).
+    fn handling_scene(
+        &self,
+        intent: &Intent,
+    ) -> Result<(EntityId, Option<EntityId>), IntentRejection> {
+        if intent.character != intent.session_character {
+            return Err(IntentRejection::CharacterSessionMismatch);
+        }
+        let vessel = self
+            .entities()
+            .location_of(intent.character)
+            .and_then(|place| self.entities().vessel_at(place))
+            .ok_or(IntentRejection::Cargo(CargoError::RampNotReachable))?;
+        Ok((vessel, self.entities().moored_at(vessel)))
+    }
+
+    /// Records the facts of one handling intention: the first is tied to the intention.
+    fn record_handling(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        facts: Vec<DeclaredFact>,
+    ) -> Result<&Fact, IntentRejection> {
+        let registry = self.catalog().ledger_registry();
+        for (index, fact) in facts.into_iter().enumerate() {
+            if index == 0 {
+                self.record_source_by(
+                    tick,
+                    Emitter::IntentValidator,
+                    fact,
+                    Some((intent.character, intent.intent_id.clone())),
+                )
+                .map_err(|error| match error {
+                    SubmitError::Log(error) => IntentRejection::Log(error),
+                    _ => IntentRejection::Cargo(CargoError::HandlingTaskUnknown),
+                })?;
+            } else {
+                self.record_component_and_apply(
+                    &registry,
+                    ComponentFact {
+                        tick,
+                        cause: format!("intent:{}:{index}", intent.intent_id),
+                        fact,
+                    },
+                )
+                .map_err(IntentRejection::Log)?;
+            }
+        }
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Cargo(CargoError::HandlingTaskUnknown))?;
+        Ok(self.log.indexed(key))
+    }
+
+    fn ramp_command(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        open: bool,
+    ) -> Result<&Fact, IntentRejection> {
+        let (vessel, _) = self.handling_scene(intent)?;
+        let fact = self
+            .log
+            .state()
+            .cargo
+            .plan_ramp(vessel, open)
+            .map_err(IntentRejection::Cargo)?;
+        match fact {
+            Some(fact) => self.record_handling(tick, intent, vec![fact]),
+            None => Err(IntentRejection::Cargo(CargoError::RampMoving)),
+        }
+    }
+
+    fn handling_begin(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        container: EntityId,
+        direction: i64,
+        executor: Option<EntityId>,
+    ) -> Result<&Fact, IntentRejection> {
+        let (vessel, _) = self.handling_scene(intent)?;
+        let actor = executor.unwrap_or(intent.character);
+        if actor != intent.character {
+            let place = self.entities().location_of(intent.character);
+            let is_crew = self
+                .entities()
+                .crew_of(vessel)
+                .any(|(member, _)| *member == actor);
+            if !is_crew || self.entities().location_of(actor) != place {
+                return Err(IntentRejection::Cargo(CargoError::RampNotReachable));
+            }
+        }
+        let fact = self
+            .log
+            .state()
+            .cargo
+            .plan_begin(vessel, actor, container, direction)
+            .map_err(IntentRejection::Cargo)?;
+        self.record_handling(tick, intent, vec![fact])
+    }
+
+    fn handling_place(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        task: i64,
+        slot: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        self.handling_scene(intent)?;
+        let fact = self
+            .log
+            .state()
+            .cargo
+            .plan_place(task, slot)
+            .map_err(IntentRejection::Cargo)?;
+        self.record_handling(tick, intent, vec![fact])
+    }
+
+    fn handling_end(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        task: i64,
+        cancel: bool,
+    ) -> Result<&Fact, IntentRejection> {
+        let (_, station) = self.handling_scene(intent)?;
+        let cargo = &self.log.state().cargo;
+        let facts = if cancel {
+            cargo.plan_cancel(task, station)
+        } else {
+            cargo.plan_complete(task, station)
+        }
+        .map_err(IntentRejection::Cargo)?;
+        self.record_handling(tick, intent, facts)
+    }
+
+    fn container_unlock(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        container: EntityId,
+    ) -> Result<&Fact, IntentRejection> {
+        let (vessel, _) = self.handling_scene(intent)?;
+        let cargo = &self.log.state().cargo;
+        if cargo.carrier_of(container) != Some(vessel) {
+            return Err(IntentRejection::Cargo(CargoError::UnknownContainer));
+        }
+        let fact = cargo.plan_unlock(container).map_err(IntentRejection::Cargo)?;
+        self.record_handling(tick, intent, vec![fact])
+    }
+
     fn containers_restage(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
         let station = self.counter_session(intent)?;
         let docked = self
