@@ -7,6 +7,8 @@ const DeckPlan := preload("res://deck/deck_plan.gd")
 
 ## Spacing of the samples checked along a straight line, in metres.
 const SAMPLE := 0.05
+## Side of the squares of the obstacle index, in metres.
+const BUCKET := 0.5
 ## No cell.
 const NOWHERE := Vector2i(-1073741824, 0)
 
@@ -14,17 +16,16 @@ var plan: DeckPlan
 var cell := 0.1
 var _grid := AStarGrid2D.new()
 var _region := Rect2i()
-var _all_open := []
 ## The people a path is being searched around, and the distance it keeps from them.
 var _people: Array = []
 var _people_radius := 0.0
-
+## The walls and solid props near each square of `BUCKET` metres, by square: `is_free` tests only
+## these, every door open.
+var _near: Dictionary = {}
 
 func _init(deck: DeckPlan, cell_m: float) -> void:
 	plan = deck
 	cell = cell_m
-	_all_open.resize(plan.doors.size())
-	_all_open.fill(1.0)
 	var bounds := Rect2()
 	for piece: Dictionary in plan.pieces:
 		bounds = piece.rect if bounds.size == Vector2.ZERO else bounds.merge(piece.rect)
@@ -47,11 +48,28 @@ func _init(deck: DeckPlan, cell_m: float) -> void:
 	for prop: Dictionary in plan.props:
 		if prop.solid:
 			_fill(prop.rect, true, DeckPlan.RADIUS)
+	var obstacles: Array[Rect2] = plan.walls.duplicate()
+	for prop: Dictionary in plan.props:
+		if prop.solid:
+			obstacles.append(prop.rect)
+	for rect: Rect2 in obstacles:
+		var grown := rect.grow(DeckPlan.RADIUS)
+		for x in range(floori(grown.position.x / BUCKET), floori(grown.end.x / BUCKET) + 1):
+			for y in range(floori(grown.position.y / BUCKET), floori(grown.end.y / BUCKET) + 1):
+				var at := Vector2i(x, y)
+				if not _near.has(at):
+					_near[at] = []
+				_near[at].append(rect)
 
 
 ## Whether a person may stand at `point`, every door open.
 func is_free(point: Vector2) -> bool:
-	return plan.is_free(point, _all_open)
+	if plan.piece_at(point).is_empty():
+		return false
+	for rect: Rect2 in _near.get(Vector2i(floori(point.x / BUCKET), floori(point.y / BUCKET)), []):
+		if point.clamp(rect.position, rect.end).distance_to(point) < DeckPlan.RADIUS:
+			return false
+	return true
 
 
 ## Whether the straight line from `a` to `b` touches no obstacle, every door open, nor the people
@@ -89,7 +107,12 @@ func path(from: Vector2, to: Vector2, partial := false) -> PackedVector2Array:
 	if cells.is_empty():
 		return cells
 	var points := PackedVector2Array([from])
-	points.append_array(cells)
+	# Only the cells where the path turns: those of a straight run add nothing to the smoothing,
+	# which tests a straight line to every point it may keep.
+	for i in cells.size():
+		if i == 0 or i == cells.size() - 1 \
+				or not (cells[i] - cells[i - 1]).is_equal_approx(cells[i + 1] - cells[i]):
+			points.append(cells[i])
 	if not partial and is_free(to) and is_clear(cells[cells.size() - 1], to):
 		points.append(to)
 	return smooth(points)
