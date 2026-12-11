@@ -61,9 +61,7 @@ fn class<'a>(world: &'a KernelWorld, name: &str) -> &'a Class {
         .unwrap_or_else(|| panic!("unknown class {name}"))
 }
 
-#[given(
-    expr = "une classe {string} avec {int} places de module et ces emplacements"
-)]
+#[given(expr = "une classe {string} avec {int} places de module et ces emplacements")]
 fn vessel_class(world: &mut KernelWorld, name: String, places: u32, step: &Step) {
     world.ensure_catalog();
     let table = step.table.as_ref().expect("a table of slots");

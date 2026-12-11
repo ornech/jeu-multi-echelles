@@ -217,7 +217,13 @@ fn claim_values_serialize_by_their_json_type() {
         | IntentBody::DeliveryDocumentsPresent { .. }
         | IntentBody::DeliveryInspectionRequest { .. }
         | IntentBody::DeliveryCargoSeize { .. }
-        | IntentBody::DeliveryContractComplete { .. } => {
+        | IntentBody::DeliveryContractComplete { .. }
+        | IntentBody::HandlingBegin { .. }
+        | IntentBody::HandlingPlace { .. }
+        | IntentBody::HandlingComplete { .. }
+        | IntentBody::HandlingCancel { .. }
+        | IntentBody::RampCommand { .. }
+        | IntentBody::ContainerUnlock { .. } => {
             unreachable!("a logbook intent")
         }
         IntentBody::SystemControlSet { .. } | IntentBody::SystemControlActivate { .. } => {

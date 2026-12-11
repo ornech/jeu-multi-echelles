@@ -350,15 +350,9 @@ pub fn bare_world_owned(setup: &Setup, carrier_owner: Owner) -> Kernel {
     ]);
     facts.push(system(
         DRIVE,
-        &[
-            ("fuel_flow", setup.fuel_flow),
-            ("fuel_capacity", TANK),
-        ],
+        &[("fuel_flow", setup.fuel_flow), ("fuel_capacity", TANK)],
     ));
-    facts.push(module(
-        HOLD,
-        &[("container_capacity", CAPACITY)],
-    ));
+    facts.push(module(HOLD, &[("container_capacity", CAPACITY)]));
     facts.extend([A, B, C, UNATTACHED, NO_ACCOUNT].map(place));
     for (station, name) in [
         (A, "mars"),

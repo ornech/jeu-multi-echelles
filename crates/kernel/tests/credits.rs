@@ -754,7 +754,11 @@ fn ca_t09_replay_and_snapshot_give_the_same_balances_owners_and_next_fact() {
         let owners: BTreeSet<_> = state(&restored)
             .1
             .iter()
-            .filter_map(|c| c.as_ref().and_then(|c| c.content()).map(|content| content.owner))
+            .filter_map(|c| {
+                c.as_ref()
+                    .and_then(|c| c.content())
+                    .map(|content| content.owner)
+            })
             .collect();
         assert!(owners.len() == 2, "seed {seed}: {owners:?}");
         let [first, second] = [&mut kernel, &mut restored].map(|k| {

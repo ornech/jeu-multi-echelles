@@ -236,10 +236,7 @@ pub fn catalogue_facts(setup: Setup) -> Vec<FactPayload> {
             ("fuel_capacity", setup.tank),
         ],
     ));
-    facts.push(module(
-        HOLD,
-        &[("container_capacity", CONTAINER)],
-    ));
+    facts.push(module(HOLD, &[("container_capacity", CONTAINER)]));
     facts.push(system(HULL, &[]));
     if setup.fuel_unit && setup.reasons == SETUP.reasons {
         facts.push(market_support::flight_convention(common::reason()));

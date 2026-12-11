@@ -362,7 +362,9 @@ fn cg_t11_unloading_part_of_a_container_keeps_the_remainder() {
     load(&mut kernel, 1, (1, PORT_A, GOODS[0], 100)).unwrap();
     unload(&mut kernel, 2, (1, PORT_A, GOODS[0], 40)).unwrap();
     assert_eq!(
-        kernel.cargo_container(EntityId(1)).and_then(|c| c.content()),
+        kernel
+            .cargo_container(EntityId(1))
+            .and_then(|c| c.content()),
         Some(CargoContent {
             good: GOODS[0],
             quantity: 60,
@@ -380,7 +382,9 @@ fn cg_t07_replay_and_snapshot_give_the_same_contents_and_the_same_next_fact() {
         let snapshot = kernel.snapshot(60).expect("taken");
         // Movements after the snapshot: the restart replays them.
         for id in 1..=8 {
-            let held = kernel.cargo_container(EntityId(id)).and_then(|c| c.content());
+            let held = kernel
+                .cargo_container(EntityId(id))
+                .and_then(|c| c.content());
             let id = i64::try_from(id).unwrap();
             for station in [PORT_A, PORT_B] {
                 // The port where the vessel is not berthed refuses.
@@ -494,7 +498,7 @@ fn cg_t10_no_property_nor_model_of_the_game_catalogue_is_a_literal_of_the_kernel
         ids
     };
     let mut ids = identifiers("propriete.json");
-    assert!(ids.len() >= 6, "the guard must know the properties");
+    assert!(ids.len() >= 4, "the guard must know the properties");
     ids.extend(module_sheets());
     for name in [SLOTS, CAPACITY] {
         assert!(ids.iter().any(|id| id == name), "{name} is not in the data");

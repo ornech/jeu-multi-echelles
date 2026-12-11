@@ -14,20 +14,20 @@ use kernel::{
 use crate::{GenesisWorld, repo};
 
 const OFFER: EntityId = EntityId(900_000_000_000);
-const ORIGIN: EntityId = EntityId(1);
-const DESTINATION: EntityId = EntityId(2);
+pub(crate) const ORIGIN: EntityId = EntityId(1);
+pub(crate) const DESTINATION: EntityId = EntityId(2);
 /// The good of the offer: sugar.
-const GOOD: i64 = 2;
-const START: u64 = 10;
+pub(crate) const GOOD: i64 = 2;
+pub(crate) const START: u64 = 10;
 
-struct Base {
-    kernel: Kernel,
-    character: EntityId,
+pub(crate) struct Base {
+    pub(crate) kernel: Kernel,
+    pub(crate) character: EntityId,
     /// Another character whose vessel is moored at the origin, when the data has one.
-    second: Option<EntityId>,
+    pub(crate) second: Option<EntityId>,
 }
 
-fn base() -> &'static Base {
+pub(crate) fn base() -> &'static Base {
     static BASE: OnceLock<Base> = OnceLock::new();
     BASE.get_or_init(|| {
         let loaded = world::starting::load(&repo()).expect("the starting world");
@@ -63,18 +63,18 @@ fn base() -> &'static Base {
 
 #[derive(Debug, Default)]
 pub struct Container {
-    kernel: Option<Box<Kernel>>,
-    tick: u64,
+    pub(crate) kernel: Option<Box<Kernel>>,
+    pub(crate) tick: u64,
     first_accept_tick: u64,
     stock_before: i64,
-    refusal: Option<IntentRejection>,
+    pub(crate) refusal: Option<IntentRejection>,
     /// The acceleration the vessel of the player was last ordered to fly at.
-    acceleration: Option<i64>,
+    pub(crate) acceleration: Option<i64>,
     /// Parts accepted, with the character who took them.
     parts: Vec<(EntityId, EntityId)>,
 }
 
-fn intent(character: EntityId, id: &str, body: IntentBody) -> Intent {
+pub(crate) fn intent(character: EntityId, id: &str, body: IntentBody) -> Intent {
     Intent {
         intent_id: id.to_string(),
         character,
@@ -84,7 +84,7 @@ fn intent(character: EntityId, id: &str, body: IntentBody) -> Intent {
 }
 
 impl Container {
-    fn kernel(&mut self) -> &mut Kernel {
+    pub(crate) fn kernel(&mut self) -> &mut Kernel {
         if self.kernel.is_none() {
             let mut kernel = base().kernel.clone();
             kernel.advance_to(START).expect("advanced");
@@ -94,13 +94,13 @@ impl Container {
         self.kernel.as_mut().expect("a kernel")
     }
 
-    fn advance(&mut self, ticks: u64) {
+    pub(crate) fn advance(&mut self, ticks: u64) {
         let tick = self.tick + ticks;
         self.kernel().advance_to(tick).expect("advanced");
         self.tick = tick;
     }
 
-    fn at_counter(&mut self, character: EntityId) {
+    pub(crate) fn at_counter(&mut self, character: EntityId) {
         let tick = self.tick;
         let kernel = self.kernel();
         if kernel.counter_of_character(character).is_some() {
@@ -122,7 +122,7 @@ impl Container {
     }
 
     /// `character` accepts `quantity` of the offer; the kernel fills the containers.
-    fn accept(&mut self, character: EntityId, quantity: i64) {
+    pub(crate) fn accept(&mut self, character: EntityId, quantity: i64) {
         self.at_counter(character);
         let tick = self.tick;
         let vessel = self
@@ -159,7 +159,7 @@ impl Container {
         }
     }
 
-    fn containers(&mut self) -> Vec<(EntityId, kernel::CargoContainer)> {
+    pub(crate) fn containers(&mut self) -> Vec<(EntityId, kernel::CargoContainer)> {
         let kernel = self.kernel();
         let ids: Vec<EntityId> = kernel.container_ids().collect();
         ids.into_iter()
@@ -173,7 +173,7 @@ impl Container {
             .collect()
     }
 
-    fn facts(&mut self, name: &str) -> Vec<BTreeMap<String, i64>> {
+    pub(crate) fn facts(&mut self, name: &str) -> Vec<BTreeMap<String, i64>> {
         self.kernel()
             .fact_log()
             .iter()
@@ -234,7 +234,12 @@ fn second_at_counter(world: &mut GenesisWorld) {
         };
         let injection = c
             .kernel()
-            .inject_source_fact(tick, kernel::Emitter::WorldEngine, opening.fact, opening.fields)
+            .inject_source_fact(
+                tick,
+                kernel::Emitter::WorldEngine,
+                opening.fact,
+                opening.fields,
+            )
             .expect("injected");
         assert!(injection.errors.is_empty(), "{:?}", injection.errors);
     }
@@ -316,7 +321,7 @@ fn two_lines(world: &mut GenesisWorld) {
     c.accept(base().character, 5_000);
 }
 
-fn order_departure(c: &mut Container, destination: String) {
+pub(crate) fn order_departure(c: &mut Container, destination: String) {
     let character = base().character;
     let tick = c.tick;
     let acceleration = match c.acceleration {
@@ -340,7 +345,7 @@ fn order_departure(c: &mut Container, destination: String) {
         .expect("departed");
 }
 
-fn depart(world: &mut GenesisWorld) {
+pub(crate) fn depart(world: &mut GenesisWorld) {
     let c = state(world);
     let destination = c
         .kernel()
