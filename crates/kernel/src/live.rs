@@ -157,7 +157,7 @@ impl LiveState {
         self.industry.follow(fact);
         self.population.follow(fact);
         self.space.follow(fact.payload());
-        self.cargo.follow(fact.payload());
+        self.cargo.follow_at(fact.tick(), fact.payload());
         self.delivery.follow(
             fact.payload(),
             matches!(
@@ -340,7 +340,7 @@ impl LiveState {
 
     /// The next container whose preparation ends at `tick` or before.
     pub(crate) fn cargo_due(&self, tick: u64) -> Option<ComponentFact> {
-        self.cargo.next_due(tick)
+        self.cargo.next_fact_due(tick)
     }
 
     pub(crate) fn industry_due(&self, tick: u64) -> Option<industry::ComponentFact> {

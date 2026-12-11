@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.container.placed.v1.schema.json",
+  "title": "cargo.container.placed",
+  "description": "A container taken from the drop zone is set on a numbered slot of a hold.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container",
+    "vessel",
+    "hold",
+    "slot"
+  ],
+  "properties": {
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier of the container."
+    },
+    "vessel": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "hold": {
+      "type": "integer",
+      "description": "Entity identifier of the hold module."
+    },
+    "slot": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Slot number of the hold."
+    }
+  }
+}

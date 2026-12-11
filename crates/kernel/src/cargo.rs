@@ -9,9 +9,13 @@ use alloc::vec::Vec;
 
 use serde::{Deserialize, Serialize};
 
+mod handling;
+
 use crate::catalog::Catalog;
 use crate::creation::Entities;
 use crate::credit::CONTAINER_PURCHASED;
+
+
 use crate::delivery::CONTRACT_COMPLETED;
 use crate::fact::{EntityId, FactPayload, PropertyValue};
 use crate::market::{Market, MarketLine, as_pairs};
@@ -93,6 +97,18 @@ pub enum CargoError {
     NothingStored,
     /// The type definition of the fact lacks a field the component needs.
     MissingField,
+    /// The character is not in the place of the ramp.
+    RampNotReachable,
+    /// The ramp is moving.
+    RampMoving,
+    HandlingRampClosed,
+    HandlingSlotInvalid,
+    HandlingEquipmentBusy,
+    HandlingContainerBusy,
+    HandlingSlotBusy,
+    HandlingNoExoskeleton,
+    HandlingTaskUnknown,
+    ContainerNotLocked,
 }
 
 impl CargoError {
@@ -132,6 +148,16 @@ impl CargoError {
             Self::MixedDestination => "cargo_mixed_destination",
             Self::NothingStored => "cargo_nothing_stored",
             Self::MissingField => "champs_non_conformes",
+            Self::RampNotReachable => "ramp_not_reachable",
+            Self::RampMoving => "ramp_moving",
+            Self::HandlingRampClosed => "handling_ramp_closed",
+            Self::HandlingSlotInvalid => "handling_slot_invalid",
+            Self::HandlingEquipmentBusy => "handling_equipment_busy",
+            Self::HandlingContainerBusy => "handling_container_busy",
+            Self::HandlingSlotBusy => "handling_slot_busy",
+            Self::HandlingNoExoskeleton => "handling_no_exoskeleton",
+            Self::HandlingTaskUnknown => "handling_task_unknown",
+            Self::ContainerNotLocked => "container_not_locked",
         }
     }
 }
@@ -262,6 +288,8 @@ pub struct Cargo {
     /// `None` until the handling convention is defined.
     #[serde(skip_serializing_if = "Option::is_none")]
     handling: Option<HandlingConvention>,
+    /// Ramps, tasks, slots and locks of the vessels.
+    stowage: handling::Handling,
 }
 
 /// The handling convention: the exoskeleton model, durations and damage at departure.
@@ -392,7 +420,7 @@ impl Cargo {
     }
 
     /// The fact types of the component, which a world with containers must define.
-    pub fn fact_types() -> [TypeRef; 8] {
+    pub fn fact_types() -> [TypeRef; 17] {
         [
             CONTAINER_DECLARED,
             CONTAINER_LOADED,
@@ -402,6 +430,15 @@ impl Cargo {
             CONTAINER_STAGED,
             CONTAINER_STORED,
             CONTAINERS_AVAILABLE,
+            handling::RAMP_MOVED,
+            handling::TASK_STARTED,
+            handling::TASK_COMPLETED,
+            handling::TASK_CANCELLED,
+            handling::CONTAINER_PLACED,
+            handling::CONTAINER_REMOVED,
+            handling::CONTAINER_LOCKED,
+            handling::CONTAINER_UNLOCKED,
+            handling::CONTAINER_DAMAGED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -1100,6 +1137,25 @@ impl Cargo {
     pub(crate) fn next_container_id(&self, known: Option<EntityId>) -> Option<EntityId> {
         let highest = self.containers.keys().next_back().copied().max(known);
         highest.map_or(Some(EntityId(1)), |id| id.0.checked_add(1).map(EntityId))
+    }
+
+    /// The next fact due in the cargo component: a container staged, a ramp that ends its
+    /// movement or a container that locks itself.
+    pub(crate) fn next_fact_due(&self, tick: u64) -> Option<crate::market::ComponentFact> {
+        [self.next_due(tick), self.handling_due(tick)]
+            .into_iter()
+            .flatten()
+            .min_by_key(|fact| fact.tick)
+    }
+
+    /// Takes into account a recorded fact at `tick`.
+    pub(crate) fn follow_at(&mut self, tick: u64, payload: &FactPayload) {
+        if let FactPayload::Declared(declared) = payload
+            && declared.fact.version == VERSION
+        {
+            self.follow_handling(tick, declared);
+        }
+        self.follow(payload);
     }
 
     /// The next container whose preparation ends at `tick` or before: it reaches the drop zone.

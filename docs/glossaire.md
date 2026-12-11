@@ -730,6 +730,7 @@ Statut : provisoire, introduits avec `specs/noyau/cargaison.md` (validée par JF
 | rampe (accès de la soute ; fermée, en ouverture, ouverte, en fermeture) | `Ramp` |
 | emplacement de soute (place numérotée d'un conteneur dans une soute) | `HoldSlot` |
 | verrouillage (arrimage d'un conteneur à son emplacement) | `lock` |
+| pose en soute (le conteneur passe de la zone de dépôt à un emplacement ; à ne pas confondre avec `cargo.container.loaded`, marchandise chargée dans un conteneur à la station) | `cargo.container.placed` / `cargo.container.removed` |
 | tâche de manutention (chargement ou déchargement d'un conteneur par un acteur avec un exosquelette) | `HandlingTask` |
 | décollage non arrimé (départ avec des conteneurs déverrouillés) | `unsecured departure` |
 | préparation (travail de la logistique avant la zone de dépôt) | `Preparation` |
