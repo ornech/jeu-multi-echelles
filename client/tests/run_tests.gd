@@ -2898,6 +2898,18 @@ func test_carry_staged_container() -> bool:
 	view.facing_m = Vector2.RIGHT
 	expect(view._free_slot_near() == 1, "the free slot is found: %d" % view._free_slot_near())
 	expect(view.interaction_near().get("action", "") == "place", "E sets it down")
+	# Away from any slot, nothing offers a slot; the container can be put back.
+	view.position_m = piece.rect.position + Vector2(0.4, 0.4)
+	view.facing_m = Vector2.LEFT
+	expect(view.interaction_near().get("action", "") != "place", "no slot, no placement")
+	expect(view.interaction_near().get("action", "") == "release", "E puts it back")
+	# The carried container is solid: walking it into the wall stops the character.
+	view.position_m = piece.rect.get_center()
+	view.facing_m = Vector2.LEFT
+	for k in 200:
+		view.advance(0.05, Vector2.LEFT)
+	expect(view.position_m.x - size.x - 0.35 >= piece.rect.position.x - 0.2,
+			"the container stops against the wall: %s" % view.position_m)
 	view.free()
 	return true
 

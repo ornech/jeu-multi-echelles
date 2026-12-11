@@ -566,6 +566,8 @@ func interaction_near() -> Dictionary:
 	# disabled every E interaction as soon as the vessel left the dock.
 	if station_accessible() or not outside:
 		if outside:
+			if carrying_container >= 0 and _carrying_staged():
+				candidates.append({"action": "release", "distance": 1.0e6, "priority": 20})
 			if carrying_container >= 0 and not _carrying_staged() and _delivery_near():
 				candidates.append({"action": "delivery", "distance":
 						position_m.distance_to(delivery_area.get_center()), "priority": 80})
@@ -624,9 +626,11 @@ func interaction_near() -> Dictionary:
 				candidates.append({"action": "ramp_button", "distance":
 						position_m.distance_to(ramp_button), "priority": 65, "point": ramp_button})
 			var slot := _free_slot_near()
-			if carrying_container >= 0 and _carrying_staged() and slot >= 0:
+			if carrying_container >= 0 and _carrying_staged() and slot > 0:
 				candidates.append({"action": "place", "distance": 0.0, "priority": 90,
 						"slot": slot})
+			if carrying_container >= 0 and _carrying_staged():
+				candidates.append({"action": "release", "distance": 1.0e6, "priority": 20})
 			if _cargo_door_near():
 				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
@@ -743,7 +747,9 @@ func has_focus_in_tree() -> bool:
 func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
 		return
-	if heading != Vector2.ZERO:
+	var carried_inside := carrying_container >= 0 and not outside and _carrying_staged()
+	if heading != Vector2.ZERO and not (carried_inside and not _crate_fits(
+			position_m, heading.normalized(), plan, _openness())):
 		facing_m = heading.normalized()
 	if carrying_container >= 0 and _cargo_layer != null:
 		_cargo_layer.queue_redraw()
@@ -773,6 +779,17 @@ func advance(delta: float, heading: Vector2) -> void:
 	if heading != Vector2.ZERO:
 		var before := position_m
 		var next := navigation.step(position_m, heading * SPEED * delta, openness)
+		# A carried container is solid: the step is refused where it would push it into a wall
+		# (unless it already overlaps one, so that nothing ever traps the character).
+		if carried_inside and _crate_fits(position_m, facing_m, navigation, openness) \
+				and not _crate_fits(next, facing_m, navigation, openness):
+			var slid := position_m
+			for axis: Vector2 in [Vector2(next.x - position_m.x, 0.0),
+					Vector2(0.0, next.y - position_m.y)]:
+				if _crate_fits(slid + axis, facing_m, navigation, openness) \
+						and navigation.is_free(slid + axis, openness):
+					slid += axis
+			next = slid
 		# The character has the right of way (3.5): the crew steps aside, it is never stopped by
 		# them. A narrow passage may leave no room for the step aside; the character still goes.
 		crowd.lets_character_pass(before, next)
@@ -877,6 +894,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		for hatch: Dictionary in _cargo_hatches():
 			position_m = hatch.rect.get_center() - _hatch_outward(hatch) * 1.1
 			break
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "release":
+		carrying_container = -1
+		if _cargo_layer != null:
+			_cargo_layer.queue_redraw()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "place":
@@ -2109,6 +2132,19 @@ func _carried_centre() -> Vector2:
 	return position_m + facing_m * (reach + 0.35)
 
 
+## Whether a container held in front of `at`, towards `facing`, stands clear of walls and doors.
+func _crate_fits(at: Vector2, facing: Vector2, navigation: DeckPlan, openness: Array) -> bool:
+	var size := _crate_size_m()
+	var reach := absf(facing.x) * size.x * 0.5 + absf(facing.y) * size.y * 0.5
+	var centre := at + facing * (reach + 0.35)
+	var half := size * 0.5 - Vector2.ONE * 0.08
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1),
+			Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)]:
+		if not navigation.is_free(centre + corner * half, openness):
+			return false
+	return true
+
+
 func _staged_by_id(id: int) -> Dictionary:
 	for item: Dictionary in drop_zone:
 		if int(item.get("id", 0)) == id:
@@ -2270,6 +2306,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.cargo.pickup")
 		"enter_ship":
 			return texts.text("client.cargo.enter_ship")
+		"release":
+			return texts.text("client.cargo.release")
 		"place":
 			return texts.text("client.cargo.place", {"slot": int(interaction.get("slot", 0))})
 		"exterior":
