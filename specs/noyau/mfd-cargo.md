@@ -1,6 +1,6 @@
 # Composant du noyau : MFD cargo et ordre de manutention par l'intercom (B6)
 
-- Statut : proposée (à valider par JF)
+- Statut : validée par JF le 2026-12-11
 - Date : 2026-12-11
 - Code : client : page CARGO du MFD (`client/pilot/mfd/`), vue du bord ; noyau : `crates/kernel/src/crew_order.rs`, `crates/kernel/src/cargo/handling.rs`
 - Porte visée : jalon Commerce, bloc B6 (`docs/decisions/2026-12-10-jalon-commerce.md`, ordre A9)
@@ -53,7 +53,7 @@ La page CARGO n'émet aucune intention.
 
 ## 5. Faits
 
-Aucun nouveau type de fait de manutention. `crew.order.given` et `crew.order.ended` gagnent le genre `handle` (schéma versionné : le champ `kind` accepte la nouvelle valeur, ajout de `direction` et `container`, `x-emitters` et `x-kinds` inchangés).
+Aucun nouveau type de fait de manutention. `crew.order.accepted` et `crew.order.ended` gagnent le genre `handle` (schéma versionné : le champ `kind` accepte la nouvelle valeur, ajout de `direction` et `container`, `x-emitters` et `x-kinds` inchangés).
 
 ## 6. Invariants
 

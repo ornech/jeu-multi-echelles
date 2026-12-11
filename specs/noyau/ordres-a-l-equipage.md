@@ -45,7 +45,7 @@ Hors périmètre :
 
 ### 3.2 Intention `crew.order.give` v1
 
-Émise par le personnage que contrôle la session : `{ "member": <numéro d'équipier>, "kind": "work" | "watch" | "pause" | "follow" | "release", "room": "<id de pièce>", "intercom": <booléen, facultatif> }`. `room` n'est donné que pour `work`. `intercom` absent vaut `false` ; `true` désigne un ordre donné par l'intercom du bord (3.10).
+Émise par le personnage que contrôle la session : `{ "member": <numéro d'équipier>, "kind": "work" | "watch" | "pause" | "follow" | "release" | "handle", "room": "<id de pièce>", "intercom": <booléen, facultatif> }`. `room` n'est donné que pour `work`. `intercom` absent vaut `false` ; `true` désigne un ordre donné par l'intercom du bord (3.10). Le genre `handle` (manutention : `direction`, `container`) est défini par `specs/noyau/mfd-cargo.md` (B6), ajouté le 2026-12-11.
 
 Le **numéro d'équipier** est le rang du membre dans l'équipage du vaisseau trié par identifiant d'entité, à partir de 1. Le message `aboard` le donne pour chaque équipier ; ce n'est pas un identifiant d'entité (BV-I4).
 
@@ -82,7 +82,7 @@ Pour `watch`, le veilleur relevé est lui aussi hors routine jusqu'à la fin de 
 | --- | --- | --- |
 | `crew.order.accepted` v1 | `vessel`, `member`, `ordered_by`, `kind`, `room` (facultatif), `until_tick` (facultatif) | le noyau, sur intention acceptée |
 | `crew.watch.handed_over` v1 | `vessel`, `from`, `to`, `until_tick` | le noyau, avec un ordre `watch` |
-| `crew.order.ended` v1 | `vessel`, `member`, `kind`, `reason` : `done`, `released`, `superseded` ou `left` | le noyau, à l'échéance ou sur l'événement |
+| `crew.order.ended` v1 | `vessel`, `member`, `kind`, `reason` : `done`, `released`, `superseded`, `left` ou, pour `handle`, `refused` | le noyau, à l'échéance ou sur l'événement |
 
 `until_tick` est connu dès l'acceptation pour `watch`. Pour `work` et `pause`, il est fixé à l'arrivée et porté par `crew.order.ended` à l'échéance. Le fait de fin vaut compte rendu (`paroles-de-l-equipage.md`).
 
