@@ -43,7 +43,7 @@ const TESTS := [
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
-	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
+	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data", "test_mfd_cargo",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
 	"test_pilot_surfaces",
@@ -2150,6 +2150,57 @@ func test_mfd_prop() -> bool:
 
 # DATA LINK has no server projection or commands yet: show an explicit unavailable state,
 # not the former vessel sheet or side keys that appear to operate it.
+class FakeHold:
+	extends RefCounted
+	var cargo: Array = []
+	var drop_zone: Array = []
+	var handling: Array = []
+	var market: Array = [{"good": 5, "good_designation": "good.sugar"}]
+	var ramp := 0
+
+
+# MC-T01..T03 (specs/noyau/mfd-cargo.md): CARGO is a read-only display, one card per slot with the
+# label; an unknown field is left out, and the page shows what the aboard view holds.
+func test_mfd_cargo() -> bool:
+	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
+	var hold := FakeHold.new()
+	hold.ramp = 2
+	hold.cargo = [
+		{"id": 41, "slot": 1, "locked": true, "good": 5, "quantity_kg": 800,
+				"contract": 7, "sender": "Polo", "destination": "Mars", "due_tick": 9000},
+		{"id": 42, "slot": 3, "locked": false, "good": 6, "quantity_kg": 50},
+	]
+	for unit: Control in view.units:
+		unit.screen.aboard = hold
+	view.show_page("cargo", 1)
+	var unit: Control = view.units[1]
+	var screen: MfdScreen = unit.screen
+	unit.refresh()
+	await process_frame
+	# MC-T01: no key acts on the hold; only the brightness keys remain.
+	for slot: int in screen.keys():
+		expect(slot == 5 or slot == 11, "CARGO exposes a command key: %s" % [screen.keys()])
+	# MC-T02: three slots (up to the highest), the label of the first, none for the unknown fields.
+	for key: String in ["cargo.ramp_open", "cargo.locked", "cargo.unlocked", "cargo.free"]:
+		expect(Array(screen.drawn).any(func(line: String) -> bool:
+				return line.ends_with(screen.t(key))), "CARGO lacks %s: %s" % [key, screen.drawn])
+	for text: String in [screen.t("cargo.contract", {"id": 7}),
+			screen.t("cargo.sender", {"name": "Polo"}), screen.t("cargo.destination", {"name": "Mars"}),
+			screen.t("cargo.due", {"tick": 9000}), screen.t("cargo.id", {"id": 42})]:
+		expect(screen.drawn.has(text), "CARGO lacks %s: %s" % [text, screen.drawn])
+	expect(Array(screen.drawn).filter(func(line: String) -> bool:
+			return line.begins_with(screen.t("cargo.contract", {"id": ""}))).size() == 1,
+			"a card without contract still shows one: %s" % [screen.drawn])
+	# MC-T03: without a hold the page says so.
+	for each: Control in view.units:
+		each.screen.aboard = null
+	unit.refresh()
+	await process_frame
+	expect(screen.drawn.has(screen.t("cargo.no_data")), "no hold: %s" % [screen.drawn])
+	view.free()
+	return true
+
+
 func test_mfd_data() -> bool:
 	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
 	view.show_page("data", 1)

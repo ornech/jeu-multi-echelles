@@ -27,7 +27,8 @@
     "radar",
     "comm",
     "plan",
-    "prog"
+    "prog",
+    "cargo"
   ],
   "light_reference": "body.earth",
   "loading": [

@@ -238,6 +238,8 @@
           "type": "string",
           "minLength": 1
         },
+        "slot": {"type": "integer", "minimum": 0, "description": "Numbered floor slot, absent when on none."},
+        "locked": {"type": "boolean", "description": "Whether the container is locked to its slot; absent when not."},
         "contract": {"type": "integer", "minimum": 1},
         "sender": {"type": "string", "minLength": 1},
         "destination": {"type": "string", "minLength": 1},

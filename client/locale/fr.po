@@ -2166,3 +2166,51 @@ msgstr "Au panier : {quantity} / {remainder} {unit}"
 
 msgid "client.terminal.basket.empty"
 msgstr "Panier vide. Page OFFRES, touche PRENDRE."
+
+msgid "client.pilot.page.cargo"
+msgstr "SOUTE"
+
+msgid "client.mfd.cargo.no_data"
+msgstr "AUCUNE DONNÉE DE SOUTE"
+
+msgid "client.mfd.cargo.ramp_open"
+msgstr "RAMPE OUVERTE"
+
+msgid "client.mfd.cargo.ramp_closed"
+msgstr "RAMPE FERMÉE"
+
+msgid "client.mfd.cargo.on_drop_zone"
+msgstr "ZONE DE DÉPÔT : {count}"
+
+msgid "client.mfd.cargo.slot"
+msgstr "EMPL. {n}"
+
+msgid "client.mfd.cargo.free"
+msgstr "LIBRE"
+
+msgid "client.mfd.cargo.locked"
+msgstr "VERROUILLÉ"
+
+msgid "client.mfd.cargo.unlocked"
+msgstr "DÉVERROUILLÉ"
+
+msgid "client.mfd.cargo.contract"
+msgstr "CONTRAT {id}"
+
+msgid "client.mfd.cargo.sender"
+msgstr "EXP. {name}"
+
+msgid "client.mfd.cargo.destination"
+msgstr "DEST. {name}"
+
+msgid "client.mfd.cargo.goods"
+msgstr "{good} {kg} kg"
+
+msgid "client.mfd.cargo.due"
+msgstr "ÉCHÉANCE {tick}"
+
+msgid "client.mfd.cargo.id"
+msgstr "N° {id}"
+
+msgid "client.mfd.cargo.tasks"
+msgstr "TÂCHES EN COURS : {count}"

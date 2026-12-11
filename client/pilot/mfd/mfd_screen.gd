@@ -11,13 +11,14 @@ const DataPage := preload("res://pilot/mfd/data_page.gd")
 const CommPage := preload("res://pilot/mfd/comm_page.gd")
 const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const ProgPage := preload("res://pilot/mfd/prog_page.gd")
+const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
 
 ## DÉPART was pressed on PLAN (specs/noyau/ordre-de-depart.md, 3.4): the station and the step.
 signal depart_asked(to: String, acceleration_mm_s2: int)
 
 ## The pages drawn here; RADAR is a panel the pilot view puts on the screen.
 const PAGES := {"nav": NavPage, "prop": PropPage, "data": DataPage, "comm": CommPage,
-		"plan": PlanPage, "prog": ProgPage}
+		"plan": PlanPage, "prog": ProgPage, "cargo": CargoPage}
 const RADAR := "radar"
 ## Side of the screen in drawing units; the control scales it.
 const SIDE := 600.0
@@ -36,6 +37,8 @@ const FAMILIES := ["DejaVu Sans Mono", "Liberation Mono", "Ubuntu Mono", "Noto M
 		"Courier 10 Pitch", "FreeMono"]
 
 var sky: SkyState
+## The aboard view whose cargo the CARGO page shows (one source for the hold).
+var aboard: Object
 var texts: RefCounted
 var settings: Dictionary
 var page := "nav"

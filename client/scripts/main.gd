@@ -252,6 +252,9 @@ func _enter_aboard() -> void:
 	pilot.propulsion_set_asked.connect(_propulsion_set)
 	pilot.hide()
 	mfd_view = MfdView.new(texts)
+	mfd_view.screen.aboard = aboard
+	for unit in pilot.units:
+		unit.screen.aboard = aboard
 	add_child(mfd_view)
 	mfd_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mfd_view.closed.connect(_close_mfd)
