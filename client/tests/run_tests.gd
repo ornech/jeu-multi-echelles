@@ -2849,6 +2849,17 @@ func test_cargo_ramp() -> bool:
 	return true
 
 
+func test_cargo_slot_lights() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message["cargo"] = [{"id": 7, "quantity_kg": 10, "capacity_kg": 20, "slot": 2, "locked": true}]
+	view.receive(message)
+	expect(int(view.cargo[0].get("slot", 0)) == 2 and bool(view.cargo[0].get("locked", false)),
+			"the slot and lock state of the container are kept")
+	view.free()
+	return true
+
+
 func test_aboard_orders() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()

@@ -48,6 +48,7 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
         me,
         crew,
         ramp,
+        cargo,
         ..
     } = &message
     else {
@@ -56,6 +57,12 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
     assert_eq!((*tick, *state), (5, AboardState::Aboard));
     // B5 (R3): the ramp state of the vessel is the world's own (closed in the starting world).
     assert_eq!(*ramp, world().kernel.ramp_state(vessel));
+    // B5 (R12): each container carries the slot and lock state the world holds for it.
+    for container in cargo {
+        let id = EntityId(container.id);
+        assert_eq!(container.slot, world().kernel.container_slot(id).unwrap_or(0));
+        assert_eq!(container.locked, world().kernel.container_locked(id));
+    }
     assert!(access.is_some());
     let plan_of_class = &crews.plans[&vessel];
     let start = starting_room(plan_of_class, &crews.starting_genre);

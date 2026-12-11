@@ -672,6 +672,12 @@ pub struct PilotContainer {
     pub good: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recipient: Option<String>,
+    /// Numbered floor slot of the container, 0 when it is on none.
+    #[serde(default, skip_serializing_if = "is_zero_slot")]
+    pub slot: i64,
+    /// Whether the container is locked to its slot.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
 }
 
 /// One market line available to an onboard cargo interaction.
@@ -684,6 +690,10 @@ pub struct AboardMarketLine {
 }
 
 fn ramp_closed(value: &i64) -> bool {
+    *value == 0
+}
+
+fn is_zero_slot(value: &i64) -> bool {
     *value == 0
 }
 

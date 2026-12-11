@@ -861,6 +861,8 @@ impl Connection {
                         capacity_kg: c.capacity,
                         good: c.good,
                         recipient: c.recipient,
+                        slot: 0,
+                        locked: false,
                     })
                     .collect(),
                 modules: v
@@ -986,6 +988,8 @@ impl Connection {
                         capacity_kg: c.capacity,
                         good: c.good,
                         recipient: c.recipient,
+                        slot: 0,
+                        locked: false,
                     })
                     .collect(),
                 modules: v
@@ -1072,6 +1076,8 @@ impl Connection {
                     capacity_kg: container.capacity,
                     good: container.good,
                     recipient: container.recipient,
+                    slot: container.slot,
+                    locked: container.locked,
                 })
                 .collect(),
             market: view

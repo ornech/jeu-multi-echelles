@@ -246,6 +246,8 @@ func receive(message: Dictionary) -> void:
 	_sync_cargo_positions()
 	if _cargo_layer != null:
 		_cargo_layer.queue_redraw()
+	if _slot_layer != null:
+		_slot_layer.queue_redraw()
 	for member: Dictionary in message.get("crew", []):
 		_crew_entries[str(member.get("name", ""))] = member
 	_show_crew(message.get("crew", []))
@@ -1700,6 +1702,11 @@ func _paint_cargo_slots(c: CanvasItem) -> void:
 			var sy := 1.0 if corner.y == rect.position.y else -1.0
 			c.draw_line(corner, corner + Vector2(arm * sx, 0.0), colour, 4.0)
 			c.draw_line(corner, corner + Vector2(0.0, arm * sy), colour, 4.0)
+		# HM-T12: a container on the slot shows a lock light, green when locked, red when not.
+		for item: Dictionary in cargo:
+			if int(item.get("slot", 0)) == number:
+				var light := Color("#38d66b") if bool(item.get("locked", false)) else Color("#e5483b")
+				c.draw_circle(Vector2(rect.end.x - 18.0, rect.position.y + 18.0), 9.0, light)
 		var label := str(number)
 		var font := ThemeDB.fallback_font
 		var size := int(rect.size.y * 0.45)

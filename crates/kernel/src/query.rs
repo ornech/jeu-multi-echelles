@@ -515,6 +515,9 @@ pub struct VesselCargoView {
     pub capacity: i64,
     pub good: Option<i64>,
     pub recipient: Option<String>,
+    /// The numbered floor slot the container stands on (0 when it is on no slot).
+    pub slot: i64,
+    pub locked: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -729,6 +732,8 @@ pub(crate) fn vessel_view(
                 good: content.map(|content| content.good),
                 recipient: content
                     .and_then(|content| entities.name_of(content.owner).map(str::to_owned)),
+                slot: cargo.slot_of(id).unwrap_or(0),
+                locked: cargo.is_locked(id),
             })
         })
         .collect();
