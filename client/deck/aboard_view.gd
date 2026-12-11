@@ -85,6 +85,9 @@ var _rooms_from := 0
 ## The last entry of each crew member in the message `aboard`, by name.
 var _crew_entries := {}
 var cargo := []
+## The contract containers the station has put on its drop zone for the character (R17): drawn
+## at the foot of the cargo ramp, as many as received.
+var drop_zone := []
 var market := []
 var outside := false
 var carrying_container := -1
@@ -254,6 +257,11 @@ func receive(message: Dictionary) -> void:
 			_place_in(server_room)
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
+	var staged: Array = message.get("drop_zone", [])
+	# R18: the containers made available are announced on the status line until the Datapad (B8).
+	if staged.size() > drop_zone.size() and texts != null:
+		notice = texts.text("client.aboard.containers_available", {"count": staged.size()})
+	drop_zone = staged
 	var server_ramp := int(message.get("ramp", 0))
 	# A ramp command shows at once; the server state takes over when it confirms the movement
 	# or after RAMP_REQUEST_HOLD seconds without confirmation.
@@ -1935,15 +1943,7 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 	for hatch: Dictionary in _cargo_hatches():
 		var hatch_rect := _px_rect(hatch.rect)
 		var door_rect := hatch_rect.grow(10.0)
-		# Direction away from the hold, so the ramp unfolds outside the hull.
-		var outward := Vector2.ZERO
-		for piece: Dictionary in plan.pieces:
-			if piece.piece == hatch.piece:
-				outward = (hatch.rect.get_center() - piece.rect.get_center())
-		if hatch.axis == "h":
-			outward = Vector2(0.0, signf(outward.y) if outward.y != 0.0 else 1.0)
-		else:
-			outward = Vector2(signf(outward.x) if outward.x != 0.0 else 1.0, 0.0)
+		var outward := _hatch_outward(hatch)
 		# The door slides into the hull first, then the ramp plate slides out of it.
 		var door_share := clampf(_ramp_fraction / RAMP_DOOR_SHARE, 0.0, 1.0)
 		var slide := clampf((_ramp_fraction - RAMP_DOOR_SHARE * 0.8) / (1.0 - RAMP_DOOR_SHARE * 0.8), 0.0, 1.0)
@@ -1970,14 +1970,49 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 			if grip.has_area():
 				c.draw_rect(grip, Color("#66737a"))
 		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 6.0, door_rect.size.x, 6.0), 10.0)
+	for point: Vector2 in drop_zone_points():
+		_paint_crate(c, Rect2(point * PX - Vector2(34, 24), Vector2(68, 48)))
 	if carrying_container < 0:
 		return
-	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))
+	_paint_crate(c, Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48)))
+
+
+## A container seen from above (provisional primitive).
+func _paint_crate(c: CanvasItem, rect: Rect2) -> void:
 	c.draw_rect(rect, Color("#a97842"))
 	c.draw_rect(rect, Color("#f0c77c"), false, 3.0)
 	c.draw_line(rect.position + Vector2(10, 0), rect.end - Vector2(10, 0), Color("#5b3e28"), 3.0)
 	c.draw_line(Vector2(rect.get_center().x, rect.position.y),
 			Vector2(rect.get_center().x, rect.end.y), Color("#5b3e28"), 3.0)
+
+
+## Direction away from the hold through a cargo hatch, so the ramp unfolds outside the hull.
+func _hatch_outward(hatch: Dictionary) -> Vector2:
+	var outward := Vector2.ZERO
+	for piece: Dictionary in plan.pieces:
+		if piece.piece == hatch.piece:
+			outward = (hatch.rect.get_center() - piece.rect.get_center())
+	if hatch.axis == "h":
+		return Vector2(0.0, signf(outward.y) if outward.y != 0.0 else 1.0)
+	return Vector2(signf(outward.x) if outward.x != 0.0 else 1.0, 0.0)
+
+
+## Where the drop zone containers stand, in metres: one row across the foot of the first cargo
+## ramp, one point per container received (CT-T13).
+func drop_zone_points() -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	var hatches := _cargo_hatches() if plan != null else []
+	if drop_zone.is_empty() or hatches.is_empty():
+		return points
+	var hatch: Dictionary = hatches[0]
+	var outward := _hatch_outward(hatch)
+	var across := Vector2(absf(outward.y), absf(outward.x))
+	var foot: Vector2 = hatch.rect.get_center() \
+			+ outward * (absf(hatch.rect.size.dot(outward)) * 0.5 + RAMP_LENGTH_M + 1.0)
+	var spacing := 1.5
+	for index in drop_zone.size():
+		points.append(foot + across * spacing * (index - (drop_zone.size() - 1) * 0.5))
+	return points
 
 
 ## A fast expanding and fading ring marks the object currently usable with E.

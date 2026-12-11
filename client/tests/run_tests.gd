@@ -42,7 +42,7 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_cargo_slot_lights", "test_terminal_container_room", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_drop_zone_shown", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -2829,6 +2829,29 @@ func _press(view: AboardView, code: Key) -> void:
 # MQ (3.7): near a crew member, F opens the menu of the orders; a digit sends the order of the
 # settings, work asking a room of the plan first; a refusal is shown translated.
 # B5 (R3, R4): the ramp state the world sends drives the drawn opening, and R commands the ramp.
+## CT-T13: as many containers on the drop zone as received, and their arrival announced (R18).
+func test_drop_zone_shown() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	# The example plan has no cargo hold: one hatch of its first piece stands for it.
+	var piece: Dictionary = view.plan.pieces[0]
+	view.cargo_piece = str(piece.piece)
+	view.plan.hatches.append({"piece": piece.piece, "axis": "h",
+		"rect": Rect2(piece.rect.get_center() + Vector2(-1.0, piece.rect.size.y * 0.5), Vector2(2.0, 0.2))})
+	expect(view.drop_zone_points().is_empty(), "no container without a drop zone")
+	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000},
+		{"id": 42, "quantity_kg": 4000, "capacity_kg": 10000}]
+	view.receive(message)
+	expect(view.drop_zone_points().size() == 2, "shown: %d" % view.drop_zone_points().size())
+	expect(not view.notice.is_empty(), "the containers made available are announced")
+	message.erase("drop_zone")
+	view.receive(message)
+	expect(view.drop_zone_points().is_empty(), "a departure takes them away (R19)")
+	view.free()
+	return true
+
+
 func test_cargo_ramp() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()
@@ -2857,18 +2880,6 @@ func test_cargo_slot_lights() -> bool:
 	expect(int(view.cargo[0].get("slot", 0)) == 2 and bool(view.cargo[0].get("locked", false)),
 			"the slot and lock state of the container are kept")
 	view.free()
-	return true
-
-
-func test_terminal_container_room() -> bool:
-	var unit: Node = load("res://scripts/commercial_terminal.gd").new()
-	var row := {"contract": 9, "terms": {"remainder": 30000}}
-	expect(unit.ceiling(row) == 30000, "without a known container, the remainder is proposed")
-	unit.hold = 10000
-	expect(unit.ceiling(row) == 10000, "a line never proposes more than one container holds")
-	row.terms.remainder = 800
-	expect(unit.ceiling(row) == 800, "a small remainder is proposed whole")
-	unit.free()
 	return true
 
 

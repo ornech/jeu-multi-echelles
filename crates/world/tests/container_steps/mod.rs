@@ -523,6 +523,14 @@ fn on_drop_zone(world: &mut GenesisWorld) {
         ),
         "{containers:?}"
     );
+    // R17: the character's view shows that container on the drop zone, and nothing more.
+    let character = base().character;
+    let view = state(world)
+        .kernel()
+        .vessel_view(character)
+        .expect("a vessel");
+    let shown: Vec<EntityId> = view.drop_zone.iter().map(|c| c.id).collect();
+    assert_eq!(shown, vec![containers[0].0]);
 }
 
 #[then(regex = r"^le joueur reçoit la notification de 1 conteneur disponible$")]

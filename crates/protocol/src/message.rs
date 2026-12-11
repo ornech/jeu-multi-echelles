@@ -544,6 +544,10 @@ pub enum ServerMessage {
         /// Containers and market lines available at the vessel's berth.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         cargo: Vec<PilotContainer>,
+        /// The character's containers on the drop zone of the berth station
+        /// (specs/noyau/conteneurs.md, R17).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        drop_zone: Vec<PilotContainer>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         market: Vec<AboardMarketLine>,
         /// State of the cargo ramp (0 closed, 1 opening, 2 open, 3 closing).

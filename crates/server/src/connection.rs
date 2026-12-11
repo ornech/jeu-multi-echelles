@@ -1022,6 +1022,7 @@ impl Connection {
             me: None,
             crew: Vec::new(),
             cargo: Vec::new(),
+            drop_zone: Vec::new(),
             market: Vec::new(),
             ramp: 0,
             speech: Vec::new(),
@@ -1069,6 +1070,19 @@ impl Connection {
             crew,
             cargo: view
                 .containers
+                .into_iter()
+                .map(|container| PilotContainer {
+                    id: container.id.0,
+                    quantity_kg: container.quantity,
+                    capacity_kg: container.capacity,
+                    good: container.good,
+                    recipient: container.recipient,
+                    slot: container.slot,
+                    locked: container.locked,
+                })
+                .collect(),
+            drop_zone: view
+                .drop_zone
                 .into_iter()
                 .map(|container| PilotContainer {
                     id: container.id.0,

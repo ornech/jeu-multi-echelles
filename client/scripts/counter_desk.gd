@@ -17,10 +17,6 @@ const CLERK_EDGE := Color("8aa3b3")
 ## The agent the requests go through (scripts/feed.gd).
 var feed: RefCounted
 var texts: Texts
-## Gives the identifiers of the vessel's empty containers, one per basket line.
-var empty_containers: Callable
-## Room of one empty container aboard, in kg.
-var container_room: Callable
 
 var _thread: Thread
 var _frame := PanelContainer.new()
@@ -160,7 +156,8 @@ func _describe(contract: Dictionary) -> String:
 
 # ------------------------------------------------------------------ The terminal (R8 to R16)
 
-func _open_terminal() -> void:
+## Opens the terminal; `said` stays on its status line (the clerk's word after a deal).
+func _open_terminal(said := "") -> void:
 	_message(texts.text("client.counter.terminal.opening"))
 	_run(func() -> Dictionary:
 		var opened: Dictionary = feed.terminal_open()
@@ -179,7 +176,6 @@ func _open_terminal() -> void:
 			_contracts = answer.contracts
 			_unit.prices = answer.prices
 			_unit.contracts = answer.contracts
-			_unit.hold = int(container_room.call()) if container_room.is_valid() else 0
 			_show_terminal(true)
 			_unit.report(""))
 
@@ -190,17 +186,9 @@ func _show_terminal(shown: bool) -> void:
 
 
 func _submit() -> void:
-	var free: Array = empty_containers.call()
-	if free.size() < _unit.basket.size():
-		_unit.verdicts = []
-		_message(texts.text("client.delivery.no_container"))
-		return
 	var lines: Array = []
-	var index := 0
 	for id: int in _unit.basket:
-		lines.append({"contract": id, "container": int(free[index]),
-				"quantity": int(_unit.basket[id])})
-		index += 1
+		lines.append({"contract": id, "quantity": int(_unit.basket[id])})
 	_message(texts.text("client.delivery.processing"))
 	_run(func() -> Dictionary:
 		var vessel: Dictionary = feed.request("vessel")
@@ -227,7 +215,7 @@ func _submitted(answer: Dictionary) -> void:
 	if _refused(answer):
 		return
 	_unit.basket.clear()
-	_open_terminal()
+	_open_terminal(texts.text("client.delivery.basket_accepted"))
 
 
 # ------------------------------------------------------------------ Drawing

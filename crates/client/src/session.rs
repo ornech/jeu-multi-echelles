@@ -497,15 +497,19 @@ impl Session {
     pub async fn basket_submit(
         &mut self,
         vessel: u64,
-        lines: &[(u64, u64, Option<i64>)],
+        lines: &[(u64, Option<u64>, Option<i64>)],
     ) -> Result<ServerMessage, ClientError> {
         let lines: Vec<_> = lines
             .iter()
-            .map(|(contract, container, quantity)| match quantity {
-                Some(quantity) => {
-                    json!({"contract": contract, "container": container, "quantity": quantity})
+            .map(|(contract, container, quantity)| {
+                let mut line = json!({"contract": contract});
+                if let Some(container) = container {
+                    line["container"] = json!(container);
                 }
-                None => json!({"contract": contract, "container": container}),
+                if let Some(quantity) = quantity {
+                    line["quantity"] = json!(quantity);
+                }
+                line
             })
             .collect();
         self.delivery_intent(

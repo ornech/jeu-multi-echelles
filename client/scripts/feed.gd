@@ -165,7 +165,8 @@ func terminal_open() -> Dictionary:
 func basket_submit(vessel: int, lines: Array) -> Dictionary:
 	var command := PackedStringArray(["basket-submit", "--vessel", str(vessel)])
 	for line: Dictionary in lines:
-		var text := "%d:%d" % [int(line["contract"]), int(line["container"])]
+		var text := "%d:%s" % [int(line["contract"]),
+				str(int(line["container"])) if line.has("container") else ""]
 		if line.has("quantity"):
 			text += ":%d" % int(line["quantity"])
 		command.append_array(["--line", text])

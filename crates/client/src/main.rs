@@ -256,9 +256,10 @@ enum Command {
         link: Link,
         #[arg(long)]
         vessel: u64,
-        /// contract:container or contract:container:quantity. Repeatable.
+        /// contract:container or contract:container:quantity; an empty container
+        /// (contract::quantity) lets the station prepare containers (R15). Repeatable.
         #[arg(long = "line", value_parser = basket_line)]
-        lines: Vec<(u64, u64, Option<i64>)>,
+        lines: Vec<(u64, Option<u64>, Option<i64>)>,
     },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
@@ -568,19 +569,24 @@ enum DeliveryIntent {
     TerminalOpen,
     Basket {
         vessel: u64,
-        lines: Vec<(u64, u64, Option<i64>)>,
+        lines: Vec<(u64, Option<u64>, Option<i64>)>,
     },
 }
 
-/// Reads a basket line given as contract:container or contract:container:quantity.
-fn basket_line(text: &str) -> Result<(u64, u64, Option<i64>), String> {
+/// Reads a basket line given as contract:container or contract:container:quantity; an empty
+/// container field means none.
+fn basket_line(text: &str) -> Result<(u64, Option<u64>, Option<i64>), String> {
     let parts: Vec<&str> = text.split(':').collect();
     let number = |part: &str| part.parse::<u64>().map_err(|e| e.to_string());
+    let container = |part: &str| match part {
+        "" => Ok(None),
+        part => number(part).map(Some),
+    };
     match parts.as_slice() {
-        [contract, container] => Ok((number(contract)?, number(container)?, None)),
-        [contract, container, quantity] => Ok((
+        [contract, held] => Ok((number(contract)?, container(held)?, None)),
+        [contract, held, quantity] => Ok((
             number(contract)?,
-            number(container)?,
+            container(held)?,
             Some(quantity.parse::<i64>().map_err(|e| e.to_string())?),
         )),
         _ => Err("contract:container[:quantity]".into()),

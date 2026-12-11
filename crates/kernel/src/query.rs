@@ -503,6 +503,9 @@ pub struct VesselView {
     pub crew: Vec<CrewMemberView>,
     /// The installed containers and the lines of the market at the vessel's berth.
     pub containers: Vec<VesselCargoView>,
+    /// The containers the character carries on the drop zone of the berth station
+    /// (specs/noyau/conteneurs.md, R17): no slot, never locked.
+    pub drop_zone: Vec<VesselCargoView>,
     pub market: Vec<VesselMarketLineView>,
     /// State of the cargo ramp (0 closed, 1 opening, 2 open, 3 closing).
     pub ramp: i64,
@@ -737,6 +740,25 @@ pub(crate) fn vessel_view(
             })
         })
         .collect();
+    let drop_zone = entities
+        .moored_at(vessel)
+        .into_iter()
+        .flat_map(|station| cargo.staged_for(character, station))
+        .filter_map(|id| {
+            let container = cargo.container(id)?;
+            let content = container.content();
+            Some(VesselCargoView {
+                id,
+                quantity: content.map_or(0, |content| content.quantity),
+                capacity: cargo.format()?.capacity,
+                good: content.map(|content| content.good),
+                recipient: content
+                    .and_then(|content| entities.name_of(content.owner).map(str::to_owned)),
+                slot: 0,
+                locked: false,
+            })
+        })
+        .collect();
     let market = entities
         .moored_at(vessel)
         .and_then(|place| i64::try_from(place.0).ok())
@@ -764,6 +786,7 @@ pub(crate) fn vessel_view(
         plan,
         crew,
         containers,
+        drop_zone,
         market,
         ramp: cargo.ramp_state(vessel),
     })

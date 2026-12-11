@@ -82,6 +82,13 @@
         "$ref": "#/$defs/container"
       }
     },
+    "drop_zone": {
+      "description": "The character's containers on the drop zone of the berth station (specs/noyau/conteneurs.md, R17): slot 0, unlocked.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/container"
+      }
+    },
     "market": {
       "type": "array",
       "items": {

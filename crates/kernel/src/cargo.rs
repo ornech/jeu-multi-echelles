@@ -1294,6 +1294,20 @@ impl Cargo {
         (staged, preparing)
     }
 
+    /// The contract containers a carrier has on the drop zone of a station (R17).
+    pub(crate) fn staged_for(
+        &self,
+        carrier: EntityId,
+        station: EntityId,
+    ) -> impl Iterator<Item = EntityId> + '_ {
+        self.containers
+            .iter()
+            .filter(move |(_, c)| {
+                c.carrier == Some(carrier) && c.place == ContainerPlace::DropZone(station)
+            })
+            .map(|(id, _)| *id)
+    }
+
     /// The tick at which a container is ready, when its preparation has started.
     pub(crate) fn ready_at_of(&self, container: EntityId) -> Option<u64> {
         self.containers.get(&container).and_then(|c| c.ready_at)
