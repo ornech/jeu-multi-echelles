@@ -2898,6 +2898,15 @@ func test_carry_staged_container() -> bool:
 	view.facing_m = Vector2.RIGHT
 	expect(view._free_slot_near() == 1, "the free slot is found: %d" % view._free_slot_near())
 	expect(view.interaction_near().get("action", "") == "place", "E sets it down")
+	# The crate is shown on its slot, locked, before the server has answered; a refusal reverts it.
+	view._presume_placement(41, 1)
+	expect(view.carrying_container == -1, "the hands are free at once")
+	expect(view._cargo_by_id(41).get("slot", 0) == 1 and view._cargo_by_id(41).get("locked", false),
+			"the crate is shown locked on its slot")
+	view.receive(message)
+	expect(not view._cargo_by_id(41).is_empty(), "a view older than the answer keeps it shown")
+	view.placement_result({"type": "refusal", "reason": "client.feed_failed"})
+	expect(view.carrying_container == 41 and view._cargo_by_id(41).is_empty(), "a refusal reverts it")
 	# Away from any slot, nothing offers a slot; the container can be put back.
 	view.position_m = piece.rect.position + Vector2(0.4, 0.4)
 	view.facing_m = Vector2.LEFT
@@ -2906,15 +2915,24 @@ func test_carry_staged_container() -> bool:
 	# Carrying a crate back from the apron, a crate-length from the hatch still offers entry.
 	var hatch: Dictionary = view.plan.hatches[view.plan.hatches.size() - 1]
 	view.outside = true
+	view.dock_area = Rect2(hatch.rect.get_center() - Vector2(10.0, 3.0), Vector2(20.0, 6.0))
 	view.position_m = hatch.rect.get_center() + Vector2(0.0, 1.5)
 	expect(view.interaction_near().get("action", "") == "enter_ship", "carrying, the hatch offers entry")
 	# Walking into the open hatch enters, and walking out of it leaves, crate in hand, no key.
 	view.ramp = 2
-	view.advance(0.0, Vector2.UP)
+	view.advance(0.016, Vector2.UP)
 	expect(not view.outside, "walking into the open hatch enters the ship")
 	expect(view.carrying_container == 41, "the crate is still carried")
-	view.advance(0.0, Vector2.DOWN)
+	for k in 200:
+		view.advance(0.016, Vector2.ZERO)
+	expect(view.position_m.distance_to(hatch.rect.get_center()) < 1.3, "the walk ends past the hatch")
+	var step_before: Vector2 = view.position_m
+	view.advance(0.016, Vector2.DOWN)
 	expect(view.outside, "walking out of the open hatch leaves the ship")
+	view.advance(0.016, Vector2.DOWN)
+	expect(view.position_m.distance_to(step_before) < 0.1, "crossing never jumps: %s" % view.position_m.distance_to(step_before))
+	for k in 200:
+		view.advance(0.016, Vector2.ZERO)
 	view.ramp = 0
 	view.outside = false
 	# The carried container is solid: walking it into the wall stops the character.

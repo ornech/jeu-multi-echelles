@@ -138,6 +138,10 @@ var access_state: AccessState = AccessState.DOCKED
 var dock_name := ""
 var _star_offset := Vector2.ZERO
 var _gangway_light_time := 0.0
+## Where the character is walking to through the cargo hatch; infinite when it is not crossing.
+var _crossing_to := Vector2(INF, INF)
+## The placement shown before the server has answered: container, slot and the item drawn.
+var _presumed := {}
 var _airlock_indicator_time := 0.0
 var doors: Array = []
 var camera: Camera2D
@@ -264,6 +268,7 @@ func receive(message: Dictionary) -> void:
 			_place_in(server_room)
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
+	_keep_presumed_placement()
 	var staged: Array = message.get("drop_zone", [])
 	# R18: the containers made available are announced on the status line until the Datapad (B8).
 	# The announcement stays until the zone is emptied, whatever result clears the line.
@@ -493,14 +498,56 @@ func delivery_result(answer: Dictionary) -> void:
 	_show_state()
 
 
+## What is shown is the near-truth: the crate is drawn on its slot, locked, as soon as the
+## character sets it down; the server's answer then confirms it or the display is reverted.
+func _presume_placement(id: int, slot: int) -> void:
+	var item := _staged_by_id(id).duplicate()
+	if item.is_empty():
+		item = _cargo_by_id(id).duplicate()
+	item["id"] = id
+	item["slot"] = slot
+	item["locked"] = true
+	_presumed = {"id": id, "slot": slot, "item": item}
+	carrying_container = -1
+	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
+	cargo.append(item)
+	if _cargo_layer != null:
+		_cargo_layer.queue_redraw()
+	if _slot_layer != null:
+		_slot_layer.queue_redraw()
+
+
+## A view received before the server's answer does not yet hold the crate: it stays shown.
+func _keep_presumed_placement() -> void:
+	if _presumed.is_empty() or not _cargo_by_id(int(_presumed.id)).is_empty():
+		return
+	cargo = cargo.duplicate()
+	cargo.append(_presumed.item)
+
+
+func _revert_presumed_placement() -> void:
+	if _presumed.is_empty():
+		return
+	var id := int(_presumed.id)
+	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
+	carrying_container = id
+	_presumed = {}
+	if _cargo_layer != null:
+		_cargo_layer.queue_redraw()
+	if _slot_layer != null:
+		_slot_layer.queue_redraw()
+
+
 ## Outcome of a container placement: the character lets go of it once the server accepts.
 func placement_result(answer: Dictionary) -> void:
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
 		carrying_container = -1
+		_presumed = {}
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
 		notice = _standing_notice()
 	else:
+		_revert_presumed_placement()
 		notice = texts.text(str(answer.get("reason", "client.feed_failed")),
 				answer.get("params", {}))
 	_show_state()
@@ -767,10 +814,10 @@ func _cross_cargo_hatch(heading: Vector2) -> void:
 		if outside:
 			if heading.dot(outward) < -0.5 and position_m.distance_to(centre) < 1.6:
 				outside = false
-				position_m = centre - outward * 1.1
+				_crossing_to = centre - outward * 1.1
 		elif heading.dot(outward) > 0.5 and _cargo_door_near():
 			outside = true
-			position_m = centre + outward * 1.1
+			_crossing_to = centre + outward * 1.1
 		return
 
 
@@ -783,6 +830,21 @@ func has_focus_in_tree() -> bool:
 ## another room asks the server to move there.
 func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
+		return
+	if _crossing_to.is_finite():
+		# Through the hatch the character walks on at its own pace; no step is taken at once.
+		var walk := (_crossing_to - position_m)
+		heading = walk.normalized()
+		position_m = position_m.move_toward(_crossing_to, SPEED * delta)
+		if position_m.is_equal_approx(_crossing_to):
+			_crossing_to = Vector2(INF, INF)
+		facing_m = heading if heading != Vector2.ZERO else facing_m
+		avatar.position = position_m * PX
+		avatar.advance(delta, heading)
+		camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
+		if _cargo_layer != null:
+			_cargo_layer.queue_redraw()
+		_show_state()
 		return
 	_cross_cargo_hatch(heading)
 	var carried_inside := carrying_container >= 0 and not outside and _carrying_staged()
@@ -941,7 +1003,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "place":
-		container_placement_requested.emit(carrying_container, int(interaction.get("slot", 0)))
+		_presume_placement(carrying_container, int(interaction.get("slot", 0)))
+		container_placement_requested.emit(_presumed.id, _presumed.slot)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "return":
@@ -2089,7 +2152,8 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 6.0, door_rect.size.x, 6.0), 10.0)
 	var points := drop_zone_points()
 	for index in points.size():
-		if int(drop_zone[index].get("id", 0)) != carrying_container:
+		var staged_id := int(drop_zone[index].get("id", 0))
+		if staged_id != carrying_container and staged_id != int(_presumed.get("id", -1)):
 			_paint_crate(c, _crate_rect(points[index]), float(drop_zone[index].get("quantity_kg", 0))
 					/ maxf(1.0, float(drop_zone[index].get("capacity_kg", 1))))
 	if carrying_container < 0:
