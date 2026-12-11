@@ -29,7 +29,7 @@ Hors périmètre : toute commande depuis le MFD (rampe, déverrouillage, annulat
 ### 3.1 Page CARGO (lecture seule)
 
 - R1. La page CARGO s'ajoute aux pages du MFD de la passerelle et à celui d'un module de soute (décision de JF du 2026-12-11). Elle ne porte **aucune touche de commande** : ses touches ne servent qu'à changer de page et à régler la luminosité (`mfd-pilote.md`, 3.2).
-- R2. La page est un **simple afficheur**, sans graphisme de soute : une fiche par emplacement, composée comme l'**étiquette de colis** des transporteurs (décision de JF du 2026-12-11). Chaque fiche porte : le numéro d'emplacement et son état (libre, réservé, occupé verrouillé, occupé déverrouillé) ; pour un conteneur occupant, l'étiquette : numéro de contrat, destination, bien et quantité, échéance, identifiant du conteneur. Un champ que la vue ne donne pas est omis, jamais inventé. En en-tête, une ligne : état de la rampe et nombre de conteneurs sur la zone de dépôt ; en pied, les tâches de manutention en cours en une ligne chacune (acteur, sens, conteneur).
+- R2. La page est un **simple afficheur**, sans graphisme de soute : une fiche par emplacement, composée comme l'**étiquette de colis** des transporteurs (décision de JF du 2026-12-11). Chaque fiche porte : le numéro d'emplacement et son état (libre, réservé, occupé verrouillé, occupé déverrouillé) ; pour un conteneur occupant, l'étiquette : numéro de contrat, expéditeur, destination, bien et quantité, échéance, identifiant du conteneur. Un champ que la vue ne donne pas est omis, jamais inventé. En en-tête, une ligne : état de la rampe et nombre de conteneurs sur la zone de dépôt ; en pied, les tâches de manutention en cours en une ligne chacune (acteur, sens, conteneur).
 - R3. Elle lit la même vue de bord que la vue du bord (champs `cargo`, `drop_zone`, `handling`, `ramp`) : un fait, une source. Aucune donnée n'est copiée dans un second état.
 - R4. Elle n'affiche que ce que croit le personnage (A15) : hors de la soute et sans capteur, la page montre les valeurs de la dernière lecture, datée. Une valeur absente s'affiche comme absente, jamais comme zéro.
 - R5. Les libellés viennent des textes du client (A12) ; le nombre de lignes suit le nombre d'emplacements de la vue, jamais une constante.
@@ -67,7 +67,7 @@ Aucun nouveau type de fait de manutention. `crew.order.accepted` et `crew.order.
 | Id | Exigence | Test | Genre |
 |---|---|---|---|
 | MC-T01 | R1, R3 | Les touches de la page CARGO n'émettent aucune intention ; une capture de messages le prouve. | client, négatif |
-| MC-T02 | R2, R5 | La page montre autant de fiches que d'emplacements de la vue, avec le bon état et l'étiquette (contrat, destination, bien, quantité, échéance) ; un champ absent est omis. | client |
+| MC-T02 | R2, R5 | La page montre autant de fiches que d'emplacements de la vue, avec le bon état et l'étiquette (contrat, expéditeur, destination, bien, quantité, échéance) ; un champ absent est omis. | client |
 | MC-T03 | R4 | Hors lecture, la page affiche la dernière valeur datée, et « inconnu » pour une valeur absente. | client |
 | MC-T04 | R6, R7 | Un ordre `handle` par l'intercom à un équipier d'une autre pièce est accepté ; le refus de B5 sur rampe fermée est obtenu avec son code. | acceptation, négatif |
 | MC-T05 | R8, R9 | « Tout charger » crée une file de tâches ; chaque fait porte l'équipier et le commandant. | acceptation |
