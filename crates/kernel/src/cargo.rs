@@ -21,6 +21,11 @@ use crate::rule::{DeclaredFact, TypeRef};
 pub(crate) const CONTAINER_DECLARED: &str = "cargo.container.declared";
 pub(crate) const CONTAINER_LOADED: &str = "cargo.container.loaded";
 pub(crate) const CONTAINER_UNLOADED: &str = "cargo.container.unloaded";
+pub(crate) const CONTAINER_PACKED: &str = "cargo.container.packed";
+pub(crate) const PREPARATION_STARTED: &str = "cargo.container.preparation.started";
+pub(crate) const CONTAINER_STAGED: &str = "cargo.container.staged";
+pub(crate) const CONTAINER_STORED: &str = "cargo.container.stored";
+pub(crate) const CONTAINERS_AVAILABLE: &str = "logistics.containers.available";
 const VERSION: u32 = 1;
 
 /// The two properties that bound a hold, as the catalogue names them
@@ -321,8 +326,18 @@ impl Cargo {
     }
 
     /// The fact types of the component, which a world with containers must define.
-    pub fn fact_types() -> [TypeRef; 3] {
-        [CONTAINER_DECLARED, CONTAINER_LOADED, CONTAINER_UNLOADED].map(|name| TypeRef {
+    pub fn fact_types() -> [TypeRef; 8] {
+        [
+            CONTAINER_DECLARED,
+            CONTAINER_LOADED,
+            CONTAINER_UNLOADED,
+            CONTAINER_PACKED,
+            PREPARATION_STARTED,
+            CONTAINER_STAGED,
+            CONTAINER_STORED,
+            CONTAINERS_AVAILABLE,
+        ]
+        .map(|name| TypeRef {
             name: name.into(),
             version: VERSION,
         })
@@ -683,6 +698,48 @@ impl Cargo {
                 ready_at: None,
             };
             self.containers.insert(container, empty);
+        } else if name == CONTAINER_PACKED {
+            let (Some(container), Some(station)) = (id("container"), id("station")) else {
+                return;
+            };
+            let (Ok(good), Ok(quantity)) = (field(fact, "good"), field(fact, "quantity")) else {
+                return;
+            };
+            let entry = self.containers.entry(container).or_insert(CargoContainer {
+                place: ContainerPlace::Storage(station),
+                owner: None,
+                lines: Vec::new(),
+                destination: None,
+                carrier: None,
+                ready_at: None,
+            });
+            entry.owner = id("owner");
+            entry.destination = id("destination");
+            entry.carrier = id("carrier");
+            entry.lines.push(ContainerLine {
+                good,
+                quantity,
+                part: id("part"),
+            });
+        } else if matches!(
+            name,
+            PREPARATION_STARTED | CONTAINER_STAGED | CONTAINER_STORED
+        ) {
+            let Some(container) = id("container").and_then(|id| self.containers.get_mut(&id))
+            else {
+                return;
+            };
+            let Some(station) = id("station") else {
+                return;
+            };
+            match name {
+                PREPARATION_STARTED => container.ready_at = field(fact, "ready_at").ok().and_then(|t| u64::try_from(t).ok()),
+                CONTAINER_STAGED => {
+                    container.place = ContainerPlace::DropZone(station);
+                    container.ready_at = None;
+                }
+                _ => container.place = ContainerPlace::Storage(station),
+            }
         } else if let Some(container) = id("container").and_then(|id| self.containers.get_mut(&id))
         {
             // A loading leaves the goods to its station, a purchase gives them to the buyer.

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/logistics.containers.available.v1.schema.json",
+  "title": "logistics.containers.available",
+  "description": "All containers of a carrier prepared at a station are on the drop zone.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "character",
+    "station",
+    "count"
+  ],
+  "properties": {
+    "character": {
+      "type": "integer",
+      "description": "Entity identifier of the character."
+    },
+    "station": {
+      "type": "integer",
+      "description": "Entity identifier of the station."
+    },
+    "count": {
+      "type": "integer",
+      "description": "Number of containers on the drop zone."
+    }
+  }
+}

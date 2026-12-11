@@ -6,7 +6,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::{String, ToString};
 use serde::{Serialize, Serializer};
 
-use crate::cargo::{CONTAINER_LOADED, CONTAINER_UNLOADED};
+use crate::cargo::{CONTAINER_LOADED, CONTAINER_PACKED, CONTAINER_UNLOADED};
 use crate::credit::CONTAINER_PURCHASED;
 use crate::delivery::CONTRACT_COMPLETED;
 use crate::fact::{Fact, FactPayload};
@@ -438,7 +438,7 @@ impl Market {
             }
             // A transfer between the line and a container: it creates and destroys nothing.
             moved @ (CONTAINER_LOADED | CONTAINER_UNLOADED | CONTAINER_PURCHASED
-            | CONTRACT_COMPLETED) => {
+            | CONTRACT_COMPLETED | CONTAINER_PACKED) => {
                 let quantity = field(fact, "quantity")?;
                 // The goods of a purchase leave the line of the seller.
                 let key = if moved == CONTAINER_PURCHASED {
