@@ -221,20 +221,26 @@ action = "intercom"
 [node name="airlock" type="Control" parent="."]
 offset_left = 480.0
 offset_top = 480.0
-offset_right = 672.0
+offset_right = 768.0
 offset_bottom = 864.0
 script = ExtResource("2")
 genre = "airlock"
 furnished = true
 
 [node name="locker" type="Node2D" parent="airlock"]
-position = Vector2(160, 150)
+position = Vector2(13, 192)
 script = ExtResource("3")
 kind = "lockers"
-size = Vector2(0.4, 1.2)
+size = Vector2(0.27, 1.6)
+
+[node name="locker_2" type="Node2D" parent="airlock"]
+position = Vector2(275, 192)
+script = ExtResource("3")
+kind = "lockers"
+size = Vector2(0.27, 1.6)
 
 [node name="intercom" type="Node2D" parent="airlock"]
-position = Vector2(184, 330)
+position = Vector2(230, 300)
 script = ExtResource("3")
 kind = "intercom"
 size = Vector2(0.3, 0.1)
@@ -244,29 +250,29 @@ interaction_id = "intercom"
 action = "intercom"
 
 [node name="reserve" type="Control" parent="."]
-offset_left = 672.0
+offset_left = 768.0
 offset_top = 480.0
 offset_right = 960.0
-offset_bottom = 672.0
+offset_bottom = 864.0
 script = ExtResource("2")
 genre = "cargo_hold"
 furnished = true
 
 [node name="crate_1" type="Node2D" parent="reserve"]
-position = Vector2(40, 130)
+position = Vector2(45, 330)
 script = ExtResource("3")
 kind = "crate"
 size = Vector2(0.6, 0.6)
 
 [node name="crate_2" type="Node2D" parent="reserve"]
-position = Vector2(250, 130)
+position = Vector2(145, 330)
 script = ExtResource("3")
 kind = "crate"
 size = Vector2(0.6, 0.6)
 variant = 1
 
 [node name="crate_3" type="Node2D" parent="reserve"]
-position = Vector2(140, 150)
+position = Vector2(150, 235)
 script = ExtResource("3")
 kind = "crate"
 size = Vector2(0.5, 0.5)
@@ -405,9 +411,9 @@ script = ExtResource("4")
 between = PackedStringArray("common", "corridor")
 
 [node name="corridor_airlock" type="Control" parent="."]
-offset_left = 480.0
+offset_left = 576.0
 offset_top = 480.0
-offset_right = 576.0
+offset_right = 672.0
 offset_bottom = 576.0
 script = ExtResource("4")
 between = PackedStringArray("corridor", "airlock")
@@ -445,9 +451,9 @@ script = ExtResource("4")
 between = PackedStringArray("cargo_hold", "engine_room_2")
 
 [node name="airlock_exit" type="Control" parent="."]
-offset_left = 480.0
+offset_left = 576.0
 offset_top = 768.0
-offset_right = 576.0
+offset_right = 672.0
 offset_bottom = 864.0
 script = ExtResource("4")
 exterior = "airlock"

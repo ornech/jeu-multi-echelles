@@ -103,7 +103,10 @@ var _interaction_time := 0.0
 ## fraction drawn from it. PROVISIONAL representation in primitives (specs/noyau/manutention-et-chargement.md,
 ## section 8): the articulated ramp model comes from the artists.
 const RAMP_OPEN_SECONDS := 2.0
+const RAMP_REQUEST_HOLD := 6.0
 var ramp := 0
+## When the last ramp command left, in seconds; negative when none is awaiting confirmation.
+var _ramp_request_time := -1.0
 var _ramp_fraction := 0.0
 var _vessel_plan: DeckPlan
 var _composite_grid: WalkGrid
@@ -243,7 +246,14 @@ func receive(message: Dictionary) -> void:
 			_place_in(server_room)
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
-	ramp = int(message.get("ramp", 0))
+	var server_ramp := int(message.get("ramp", 0))
+	# A ramp command shows at once; the server state takes over when it confirms the movement
+	# or after RAMP_REQUEST_HOLD seconds without confirmation.
+	var held := _ramp_request_time >= 0.0 \
+			and Time.get_ticks_msec() / 1000.0 - _ramp_request_time < RAMP_REQUEST_HOLD
+	if not held or server_ramp in ([1, 2] if ramp == 1 else [3, 0]):
+		_ramp_request_time = -1.0
+		ramp = server_ramp
 	market = message.get("market", [])
 	_sync_cargo_positions()
 	if _cargo_layer != null:
@@ -800,11 +810,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_R and not outside and _cargo_door_near():
 		# Opens when closed or closing, closes when open or opening.
-		ramp_requested.emit(ramp == 0 or ramp == 3)
+		_request_ramp()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "ramp_button":
-		ramp_requested.emit(ramp == 0 or ramp == 3)
+		_request_ramp()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "cargo_door":
@@ -1287,7 +1297,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	if interiors.has(vessel_class):
 		layout = interiors[vessel_class].layout()
 	plan = DeckPlan.new(received, _settings, layout)
-	var station_source := _station_source_for(dock_name)
+	var station_source := _station_source_for(dock_name, received)
 	_station_plan = DeckPlan.new(station_source, _settings)
 	for problem: String in plan.reports:
 		_report("interior %s: %s" % [vessel_class, problem])
@@ -1395,7 +1405,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 
 func _combined_plan(vessel: Dictionary) -> Dictionary:
 	var combined := vessel.duplicate(true)
-	var station := _station_source_for(dock_name)
+	var station := _station_source_for(dock_name, vessel)
 	_vessel_pieces.clear()
 	for piece: Dictionary in vessel.get("pieces", []):
 		var piece_name := str(piece.get("piece", piece.get("id", "")))
@@ -1406,12 +1416,42 @@ func _combined_plan(vessel: Dictionary) -> Dictionary:
 	return combined
 
 
-func _station_source_for(berth: String) -> Dictionary:
+## The station plan of the berth, moved so that its joining door lies right under the exterior
+## door of the vessel room it names: the gangway meets the airlock whatever the vessel layout.
+func _station_source_for(berth: String, vessel: Dictionary) -> Dictionary:
 	var catalog: Dictionary = JSON.parse_string(
 			FileAccess.get_file_as_string(STATION_CATALOG))
 	var path := str(catalog.get(berth, PROVISIONAL_STATION))
 	var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	return source if source is Dictionary else {"pieces": [], "doors": []}
+	if not source is Dictionary:
+		return {"pieces": [], "doors": []}
+	var shift := _station_shift(source, vessel)
+	if shift != Vector2.ZERO:
+		for item: Dictionary in source.get("pieces", []) + source.get("doors", []):
+			var rect: Array = item.get("rect", [])
+			if rect.size() == 4:
+				item["rect"] = [float(rect[0]) + shift.x, float(rect[1]) + shift.y, rect[2], rect[3]]
+	return source
+
+
+## Offset that puts the station door leading to a vessel room just outside that room's exterior
+## door; zero when the station names no vessel room or the vessel has no such door.
+func _station_shift(station: Dictionary, vessel: Dictionary) -> Vector2:
+	var own := {}
+	for piece: Dictionary in station.get("pieces", []):
+		own[str(piece.get("piece", ""))] = true
+	for door: Dictionary in station.get("doors", []):
+		for side: Variant in door.get("between", []):
+			if own.has(str(side)):
+				continue
+			for exit: Dictionary in vessel.get("exterior_doors", []):
+				if str(exit.get("piece", "")) != str(side):
+					continue
+				var to: Array = exit.rect
+				var from: Array = door.rect
+				return Vector2(float(to[0]) - float(from[0]),
+						float(to[1]) + float(to[3]) - float(from[1]))
+	return Vector2.ZERO
 
 
 func _background() -> void:
@@ -1786,6 +1826,16 @@ func _hazard(c: CanvasItem, rect: Rect2, width: float = 18.0) -> void:
 		offset += width * 2.0
 
 
+## Sends the ramp command and starts the movement on screen without waiting for the server.
+func _request_ramp() -> void:
+	var open := ramp == 0 or ramp == 3
+	ramp_requested.emit(open)
+	ramp = 1 if open else 3
+	_ramp_request_time = Time.get_ticks_msec() / 1000.0
+	if _cargo_layer != null:
+		_cargo_layer.queue_redraw()
+
+
 ## The wall button that actuates the ramp, left of the cargo hatch (provisional primitive);
 ## far off-grid when the plan has no cargo hatch.
 func _ramp_button_point() -> Vector2:
@@ -1802,21 +1852,19 @@ func _paint_ramp_button(c: CanvasItem) -> void:
 	if point.x < -1.0e8:
 		return
 	var centre := point * PX
-	var housing := Rect2(centre - Vector2(20, 28), Vector2(40, 56))
-	c.draw_rect(housing.grow(4.0), Color("#0b0f11", 0.7))
-	c.draw_rect(housing, Color("#2d383d"))
-	c.draw_rect(housing.grow(-4.0), Color("#1b2226"))
-	c.draw_rect(housing, Color("#e6a817"), false, 3.0)
-	var light := Color("#e5483b")
+	# Flush wall plate, the size of a real hatch control: an LED above a recessed push button.
+	var plate := Rect2(centre - Vector2(7, 11), Vector2(14, 22))
+	c.draw_rect(plate, Color("#262f33"))
+	c.draw_rect(plate, Color("#47545a"), false, 1.0)
+	var light := Color("#c0392b")
 	if ramp == 2:
-		light = Color("#38d66b")
+		light = Color("#2fbf5f")
 	elif ramp == 1 or ramp == 3:
-		light = Color("#e6a817")
-	c.draw_circle(centre + Vector2(0, -14), 11.0, Color(light, 0.28))
-	c.draw_circle(centre + Vector2(0, -14), 6.0, light)
-	c.draw_circle(centre + Vector2(0, 10), 12.0, Color("#0b0f11"))
-	c.draw_circle(centre + Vector2(0, 10), 9.0, Color("#66737a"))
-	c.draw_arc(centre + Vector2(0, 10), 10.0, 0.0, TAU, 20, Color("#c9d3d8"), 2.0)
+		light = Color("#d89a1a")
+	c.draw_circle(centre + Vector2(0, -5), 4.0, Color(light, 0.25))
+	c.draw_circle(centre + Vector2(0, -5), 2.0, light)
+	c.draw_circle(centre + Vector2(0, 5), 3.5, Color("#11161a"))
+	c.draw_circle(centre + Vector2(0, 5), 2.5, Color("#7d898f"))
 
 
 func _paint_external_cargo(c: CanvasItem) -> void:

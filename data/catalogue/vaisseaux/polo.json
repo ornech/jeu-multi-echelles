@@ -54,8 +54,8 @@
       { "id": "cabin_2", "genre": "quarters", "rect": [3, 5, 2, 2] },
       { "id": "corridor", "genre": "corridor", "rect": [3, 4, 7, 1] },
       { "id": "common", "genre": "common", "rect": [5, 1, 5, 3] },
-      { "id": "airlock", "genre": "airlock", "rect": [5, 5, 2, 4] },
-      { "id": "reserve", "genre": "cargo_hold", "rect": [7, 5, 3, 2] },
+      { "id": "airlock", "genre": "airlock", "rect": [5, 5, 3, 4] },
+      { "id": "reserve", "genre": "cargo_hold", "rect": [8, 5, 2, 4] },
       { "id": "cargo_hold", "genre": "cargo_hold", "rect": [10, 0, 4, 9] },
       { "id": "engine_room", "genre": "engine_room", "rect": [14, 1, 4, 3] },
       { "id": "engine_room_2", "genre": "engine_room", "rect": [14, 5, 4, 3] }
@@ -65,14 +65,14 @@
       { "entre": ["cabin_1", "corridor"], "rect": [4, 4, 1, 1] },
       { "entre": ["corridor", "cabin_2"], "rect": [4, 5, 1, 1] },
       { "entre": ["common", "corridor"], "rect": [7, 4, 1, 1] },
-      { "entre": ["corridor", "airlock"], "rect": [5, 5, 1, 1] },
+      { "entre": ["corridor", "airlock"], "rect": [6, 5, 1, 1] },
       { "entre": ["corridor", "reserve"], "rect": [8, 5, 1, 1] },
       { "entre": ["corridor", "cargo_hold"], "rect": [10, 4, 1, 1] },
       { "entre": ["cargo_hold", "engine_room"], "rect": [14, 2, 1, 1] },
       { "entre": ["cargo_hold", "engine_room_2"], "rect": [14, 6, 1, 1] }
     ],
     "portes_exterieures": [
-      { "piece": "airlock", "rect": [5, 8, 1, 1] },
+      { "piece": "airlock", "rect": [6, 8, 1, 1] },
       { "piece": "cargo_hold", "rect": [11, 8, 2, 1] }
     ]
   }

@@ -125,7 +125,8 @@ Cette spécification ne définit pas encore les états ou les actions de ces
 Le plan de référence part de la maquette fournie par JF le 2026-12-11, revue
 le même jour pour la circulation : un couloir central unique dessert toutes
 les pièces, les cabines sont réduites à 2 × 2 m et le sas, entré depuis le
-couloir, sort dans l'axe de la passerelle de la station. Les rectangles sont
+couloir, est traversé en ligne droite : sa porte intérieure, sa sortie et la
+passerelle de la station sont sur le même axe. Les rectangles sont
 en mètres, `[x, y, largeur, hauteur]`, nez à gauche :
 
 | Élément | Genre | Rectangle |
@@ -135,14 +136,14 @@ en mètres, `[x, y, largeur, hauteur]`, nez à gauche :
 | Couloir central, du poste à la soute | corridor | `[3, 4, 7, 1]` |
 | Cabine 2, couchette et tablette | quarters | `[3, 5, 2, 2]` |
 | Salle commune, coin repas et cuisine | common | `[5, 1, 5, 3]` |
-| Sas, casiers des combinaisons | airlock | `[5, 5, 2, 4]` |
-| Réserve | cargo_hold | `[7, 5, 3, 2]` |
+| Sas, casiers des combinaisons de part et d'autre | airlock | `[5, 5, 3, 4]` |
+| Réserve | cargo_hold | `[8, 5, 2, 4]` |
 | Soute, trois emplacements en colonne | cargo_hold | `[10, 0, 4, 9]` |
 | Salle des machines 1 | engine_room | `[14, 1, 4, 3]` |
 | Salle des machines 2 | engine_room | `[14, 5, 4, 3]` |
 
 La coque mesure 18 × 9 m. Le vaisseau a deux accès extérieurs, tous deux sur
-le flanc bas : la sortie du sas, large de 1 m, et la porte cargo de la soute,
+le flanc bas : la sortie du sas, large de 1 m et centrée sur le sas, et la porte cargo de la soute,
 large de 2 m, prolongée par la rampe. Le rectangle d'un accès extérieur occupe
 la dernière rangée de la pièce, le long de la coque. Les portes intérieures
 destinées aux personnes font 1 × 1 m. La console du poste de pilotage est
