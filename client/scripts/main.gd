@@ -615,7 +615,10 @@ func _place_container(container: int, slot: int) -> void:
 			feed.handling_end(task, true)
 			_cargo_done.call_deferred(answer)
 			return
-		_cargo_done.call_deferred(feed.handling_end(task)))
+		# The crate rests on its slot once the placement is accepted; closing the task is
+		# bookkeeping and must not keep the crate in the character's hands.
+		var closing := feed.handling_end(task)
+		_cargo_done.call_deferred(answer if closing.get("outcome") != "accepted" else closing))
 
 
 func _cargo_action(kind: String, container: int, good: int, quantity: int, executor: int) -> void:

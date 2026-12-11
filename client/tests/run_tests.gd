@@ -2908,6 +2908,14 @@ func test_carry_staged_container() -> bool:
 	view.outside = true
 	view.position_m = hatch.rect.get_center() + Vector2(0.0, 1.5)
 	expect(view.interaction_near().get("action", "") == "enter_ship", "carrying, the hatch offers entry")
+	# Walking into the open hatch enters, and walking out of it leaves, crate in hand, no key.
+	view.ramp = 2
+	view.advance(0.0, Vector2.UP)
+	expect(not view.outside, "walking into the open hatch enters the ship")
+	expect(view.carrying_container == 41, "the crate is still carried")
+	view.advance(0.0, Vector2.DOWN)
+	expect(view.outside, "walking out of the open hatch leaves the ship")
+	view.ramp = 0
 	view.outside = false
 	# The carried container is solid: walking it into the wall stops the character.
 	view.position_m = piece.rect.get_center()

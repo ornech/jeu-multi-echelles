@@ -756,6 +756,24 @@ func _process(delta: float) -> void:
 	_age_bubbles(delta)
 
 
+## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:
+## no key is needed.
+func _cross_cargo_hatch(heading: Vector2) -> void:
+	if heading == Vector2.ZERO or ramp != 2 or not station_accessible() or state != "aboard":
+		return
+	for hatch: Dictionary in _cargo_hatches():
+		var outward := _hatch_outward(hatch)
+		var centre: Vector2 = hatch.rect.get_center()
+		if outside:
+			if heading.dot(outward) < -0.5 and position_m.distance_to(centre) < 1.6:
+				outside = false
+				position_m = centre - outward * 1.1
+		elif heading.dot(outward) > 0.5 and _cargo_door_near():
+			outside = true
+			position_m = centre + outward * 1.1
+		return
+
+
 func has_focus_in_tree() -> bool:
 	var focused := get_viewport().gui_get_focus_owner()
 	return focused == null or not focused is LineEdit
@@ -766,6 +784,7 @@ func has_focus_in_tree() -> bool:
 func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
 		return
+	_cross_cargo_hatch(heading)
 	var carried_inside := carrying_container >= 0 and not outside and _carrying_staged()
 	if heading != Vector2.ZERO and not (carried_inside and not _crate_fits(
 			position_m, heading.normalized(), plan, _openness())):
@@ -1865,11 +1884,14 @@ func _paint_cargo_slots(c: CanvasItem) -> void:
 			var sy := 1.0 if corner.y == rect.position.y else -1.0
 			c.draw_line(corner - Vector2(2.0 * sx, 0.0), corner + Vector2(arm * sx, 0.0), amber, 4.0)
 			c.draw_line(corner, corner + Vector2(0.0, arm * sy), amber, 4.0)
-		# HM-T12: a container on the slot shows a lock light, green when locked, red when not.
+		# HM-T12: a container on the slot shows a lock light on itself, green when locked, red
+		# when not.
 		for item: Dictionary in cargo:
 			if int(item.get("slot", 0)) == number:
+				_paint_crate(c, rect.grow(-4.0), float(item.get("quantity_kg", 0))
+						/ maxf(1.0, float(item.get("capacity_kg", 1))))
 				var light := Color("#38d66b") if bool(item.get("locked", false)) else Color("#e5483b")
-				var spot := Vector2(rect.end.x - 20.0, rect.position.y + 20.0)
+				var spot := rect.get_center()
 				c.draw_circle(spot, 15.0, Color(light, 0.25))
 				c.draw_circle(spot, 9.0, light)
 		var label := str(number)
