@@ -1830,6 +1830,8 @@ func cargo_piece_name() -> String:
 ## `anchor` (the rectangle's corner by default), so that stripes painted on a moving part move with it.
 func _hazard(c: CanvasItem, rect: Rect2, width: float = 18.0, anchor: Vector2 = Vector2.INF) -> void:
 	c.draw_rect(rect, HAZARD_OCHRE)
+	if rect.size.x < 1.0 or rect.size.y < 1.0:
+		return
 	if anchor == Vector2.INF:
 		anchor = rect.position
 	# A stripe is the band where x + y lies between `edge` and `edge + width`.
@@ -1844,8 +1846,18 @@ func _hazard(c: CanvasItem, rect: Rect2, width: float = 18.0, anchor: Vector2 = 
 		var quad := PackedVector2Array([Vector2(edge - top, top), Vector2(edge + width - top, top),
 				Vector2(edge + width - bottom, bottom), Vector2(edge - bottom, bottom)])
 		for piece: PackedVector2Array in Geometry2D.intersect_polygons(quad, outline):
-			c.draw_colored_polygon(piece, Color("#1a1e20"))
+			# Clipping a stripe against a barely extended plate leaves slivers that cannot be triangulated.
+			if piece.size() >= 3 and absf(_signed_area(piece)) >= 0.5:
+				c.draw_colored_polygon(piece, Color("#1a1e20"))
 		edge += width * 2.0
+
+
+## Shoelace area of a polygon, positive when counter-clockwise.
+func _signed_area(points: PackedVector2Array) -> float:
+	var area := 0.0
+	for i in points.size():
+		area += points[i].cross(points[(i + 1) % points.size()])
+	return area * 0.5
 
 
 ## Sends the ramp command and starts the movement on screen without waiting for the server.
