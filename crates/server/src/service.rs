@@ -772,10 +772,10 @@ fn submit(
                 _ => return malformed(),
             }
         }
-        "delivery.contract.complete" => {
+        "delivery.contract.close_partial" => {
             match serde_json::from_value::<DeliveryInspectionPayload>(body.intent.payload.clone()) {
                 Ok(payload) if payload.contract > 0 => {
-                    kernel::IntentBody::DeliveryContractComplete {
+                    kernel::IntentBody::DeliveryContractClosePartial {
                         contract: EntityId(payload.contract),
                     }
                 }

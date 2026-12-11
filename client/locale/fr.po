@@ -1866,6 +1866,12 @@ msgstr "E : livrer le caisson"
 msgid "client.cargo.open_door"
 msgstr "Porte cargo : chargement / déchargement"
 
+msgid "client.cargo.ramp_open"
+msgstr "R : ouvrir la rampe"
+
+msgid "client.cargo.ramp_close"
+msgstr "R : fermer la rampe"
+
 msgid "cargo_not_owner"
 msgstr "Opération refusée : ce contenu appartient à une autre station."
 

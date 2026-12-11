@@ -229,6 +229,7 @@ func _enter_aboard() -> void:
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
+	aboard.ramp_requested.connect(_command_ramp)
 	aboard.interaction_used.connect(_use_interaction)
 	cargo_view = CargoView.new(texts)
 	add_child(cargo_view)
@@ -585,6 +586,14 @@ func _close_cargo() -> void:
 		return
 	cargo_view.hide()
 	aboard.frozen = false
+
+
+func _command_ramp(open: bool) -> void:
+	if _cargo_thread != null:
+		return
+	_cargo_thread = Thread.new()
+	_cargo_thread.start(func() -> void:
+		_cargo_done.call_deferred(feed.command_ramp(open)))
 
 
 func _cargo_action(kind: String, container: int, good: int, quantity: int, executor: int) -> void:

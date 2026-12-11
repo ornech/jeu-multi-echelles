@@ -782,6 +782,7 @@ Statut : provisoire, introduits avec `specs/noyau/contrats-de-livraison-et-stati
 | solde disponible (solde du compte diminué des cautions bloquées) | `available balance` |
 | échéance, retard, défaut, pénalité de retard, règlement d'une part | `due_at`, `late`, `defaulted`, `penalty`, `settled` |
 | offre entièrement attribuée | `Allotted` |
+| réception (constat automatique de la quantité déchargée à la station destinataire) ; quantité reçue ; livraison partielle définitive | `receipt` ; `received` ; `close_partial` |
 
 ## Vol et carburant
 

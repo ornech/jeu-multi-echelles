@@ -1019,6 +1019,7 @@ impl Connection {
             crew: Vec::new(),
             cargo: Vec::new(),
             market: Vec::new(),
+            ramp: 0,
             speech: Vec::new(),
         };
         let Some(me) = whereabouts(port.room_of(character)) else {
@@ -1082,6 +1083,7 @@ impl Connection {
                     price: line.price,
                 })
                 .collect(),
+            ramp: view.ramp,
             speech,
         })
     }

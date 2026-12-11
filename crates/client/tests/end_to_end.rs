@@ -1246,7 +1246,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
                     contract: EntityId(900000000000),
                     vessel: EntityId(vessel),
                     container: Some(EntityId(container)),
-                    quantity: None,
+                    quantity: Some(10_000),
                 },
             },
         )
@@ -1301,30 +1301,17 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .submit_intent(
             arrival_tick,
             &Intent {
-                intent_id: "delivery-test-documents".into(),
+                intent_id: "delivery-test-unload".into(),
                 character,
                 session_character: character,
-                body: kernel::IntentBody::DeliveryDocumentsPresent {
-                    contract: child,
-                    destination: EntityId(2),
-                    good: 2,
-                    quantity: 10_000,
+                body: kernel::IntentBody::CargoUnload {
                     container: EntityId(container),
+                    quantity: 10_000,
+                    executor: None,
                 },
             },
         )
-        .expect("probe documents");
-    scenario
-        .submit_intent(
-            arrival_tick,
-            &Intent {
-                intent_id: "delivery-test-complete".into(),
-                character,
-                session_character: character,
-                body: kernel::IntentBody::DeliveryContractComplete { contract: child },
-            },
-        )
-        .expect("probe completion");
+        .expect("probe unload");
     scenario
         .advance_to(arrival_tick.saturating_add(1))
         .expect("probe completion effects");
@@ -1445,18 +1432,12 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         .expect("advance to destination")
         .caught_up
     {}
-    let after_arrival = session
-        .delivery_contracts()
+    let unloaded = session
+        .unload_cargo(container, 10_000, None)
         .await
-        .expect("arrival contracts");
-    let after_arrival = serde_json::to_value(after_arrival).expect("arrival contracts JSON");
-    let destination_station = after_arrival["station"].as_u64().expect("arrival station");
-    let documents = session
-        .delivery_documents(900000000001, destination_station, 2, 10_000, container)
-        .await
-        .expect("present documents");
-    let documents = serde_json::to_value(documents).expect("documents protocol JSON");
-    assert_eq!(documents["outcome"], "accepted", "{documents}");
+        .expect("unload cargo");
+    let unloaded = serde_json::to_value(unloaded).expect("unloaded protocol JSON");
+    assert_eq!(unloaded["outcome"], "accepted", "{unloaded}");
     let completed = session
         .delivery_complete(900000000001)
         .await

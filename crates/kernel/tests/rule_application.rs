@@ -38,6 +38,7 @@ fn fact_type(
             .iter()
             .map(|field| (String::from(*field), FieldKind::Integer))
             .collect(),
+        optional: Default::default(),
         variables: variables
             .iter()
             .map(|(variable, value, keys)| {

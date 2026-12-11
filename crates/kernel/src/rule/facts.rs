@@ -1,7 +1,7 @@
 //! Fact types declared as data, and the facts of those types
 //! (specs/noyau/application-des-regles.md, section 3.1).
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
 use serde::{Serialize, Serializer};
@@ -17,6 +17,9 @@ pub struct FactTypeDefinition {
     /// Who may write a fact of this type.
     pub emitters: Vec<Emitter>,
     pub fields: BTreeMap<String, FieldKind>,
+    /// Fields a fact of this type may leave out (`x-optional` in its schema).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub optional: BTreeSet<String>,
     /// Variables the facts of this type bring to rules, by name.
     pub variables: BTreeMap<String, VariableBinding>,
 }

@@ -502,7 +502,11 @@ impl Kernel {
         {
             return Err(SubmitError::EmitterNotAllowed);
         }
-        if !source.fields.keys().eq(definition.fields.keys()) {
+        let complete = definition
+            .fields
+            .keys()
+            .all(|key| source.fields.contains_key(key) || definition.optional.contains(key));
+        if !complete || !source.fields.keys().all(|key| definition.fields.contains_key(key)) {
             return Err(SubmitError::FieldsMismatch);
         }
         // Only the engine docks a vessel: a docking submitted is judged as the engine would
@@ -1294,7 +1298,7 @@ impl Kernel {
                             == Some(&i64::try_from(contract.0).unwrap_or(i64::MAX))
                         && fact.executor() == Some(intent.character)
             ),
-            IntentBody::DeliveryContractComplete { contract } => matches!(
+            IntentBody::DeliveryContractClosePartial { contract } => matches!(
                 fact.payload(),
                 FactPayload::Declared(declared)
                     if declared.fact.name == crate::delivery::CONTRACT_COMPLETED
@@ -1429,8 +1433,8 @@ impl Kernel {
             IntentBody::DeliveryCargoSeize { contract } => {
                 return self.delivery_cargo_seize(tick, intent, *contract);
             }
-            IntentBody::DeliveryContractComplete { contract } => {
-                return self.delivery_contract_complete(tick, intent, *contract);
+            IntentBody::DeliveryContractClosePartial { contract } => {
+                return self.delivery_contract_close_partial(tick, intent, *contract);
             }
             IntentBody::SystemControlSet {
                 subject,
@@ -2992,7 +2996,9 @@ impl Kernel {
         Ok(self.log.indexed(key))
     }
 
-    fn delivery_contract_complete(
+    /// The partial closing of a delivery (`specs/noyau/reception-et-paiement.md`, R6): the
+    /// character declares final what was received, which is paid in proportion.
+    fn delivery_contract_close_partial(
         &mut self,
         tick: u64,
         intent: &Intent,
@@ -3019,20 +3025,100 @@ impl Kernel {
                 DeliveryError::ContractNotAccepted,
             ));
         }
-        let settlement = self.log.state().delivery.settlement(contract, tick);
-        let manifest = self
+        let received = self.log.state().delivery.received(contract);
+        if received <= 0 {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::InsufficientQuantity,
+            ));
+        }
+        self.finish_contract(
+            tick,
+            contract,
+            received,
+            Some((intent.character, intent.intent_id.clone())),
+        )?;
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ))?;
+        Ok(self.log.indexed(key))
+    }
+
+    /// The reception that follows an unloading (`specs/noyau/reception-et-paiement.md`, R2 to
+    /// R5): when the container of an accepted contract is unloaded at its destination and the
+    /// whole quantity is there, the contract is closed and paid. Otherwise nothing happens and
+    /// the contract stays active.
+    fn receive_after_unload(&mut self, tick: u64, container: EntityId) {
+        let state = self.log.state();
+        let Some(item) = state.delivery.accepted_for_container(container).copied() else {
+            return;
+        };
+        let received = state.delivery.received(item.contract);
+        if received < item.quantity || state.delivery.manifest(item.contract).is_some() {
+            return;
+        }
+        let manifest = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::delivery::DOCUMENTS_PRESENTED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "contract".into(),
+                    i64::try_from(item.contract.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "destination".into(),
+                    i64::try_from(item.destination.0).unwrap_or(i64::MAX),
+                ),
+                ("good".into(), item.good),
+                ("quantity".into(), received),
+                (
+                    "container".into(),
+                    i64::try_from(container.0).unwrap_or(i64::MAX),
+                ),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        if self
+            .record_source_by(tick, Emitter::IntentValidator, manifest, None)
+            .is_err()
+        {
+            return;
+        }
+        // A refusal (irregular papers, inspection pending, no account) leaves the contract
+        // active: the reception is never forced.
+        let _ = self.finish_contract(tick, item.contract, received, None);
+    }
+
+    /// Records the closing of `contract` for `received` goods: completion, settlement of the
+    /// deposit and the bill, the payment being proportional to what was received.
+    fn finish_contract(
+        &mut self,
+        tick: u64,
+        contract: EntityId,
+        received: i64,
+        by: Option<(EntityId, String)>,
+    ) -> Result<(), IntentRejection> {
+        let item = self
             .log
             .state()
             .delivery
-            .manifest(contract)
+            .contract(contract)
             .copied()
-            .ok_or(IntentRejection::Delivery(DeliveryError::ManifestMissing))?;
-        if manifest.destination != station
-            || manifest.container != item.container.unwrap_or(EntityId(0))
-            || manifest.good != item.good
-            || manifest.quantity != item.quantity
-        {
-            return Err(IntentRejection::Delivery(DeliveryError::DocumentsIrregular));
+            .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
+        let character = item.accepted_by.ok_or(IntentRejection::Delivery(
+            DeliveryError::ContractNotAccepted,
+        ))?;
+        let station = item.destination;
+        if item.status != ContractStatus::Accepted {
+            return Err(IntentRejection::Delivery(
+                DeliveryError::ContractNotAccepted,
+            ));
         }
         if !matches!(
             self.log.state().delivery.inspection(contract),
@@ -3043,40 +3129,45 @@ impl Kernel {
         ) {
             return Err(IntentRejection::Delivery(DeliveryError::InspectionRequired));
         }
+        let settlement = self.log.state().delivery.settlement(contract, tick);
+        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
+        // The goods already entered the stock with the unloading: the completion moves none.
         let completion = DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: crate::delivery::CONTRACT_COMPLETED.into(),
                 version: 1,
             },
             fields: [
-                (
-                    "contract".into(),
-                    i64::try_from(contract.0).unwrap_or(i64::MAX),
-                ),
-                (
-                    "destination".into(),
-                    i64::try_from(station.0).unwrap_or(i64::MAX),
-                ),
+                ("contract".into(), id(contract)),
+                ("destination".into(), id(station)),
                 (
                     "container".into(),
-                    i64::try_from(manifest.container.0).unwrap_or(i64::MAX),
+                    id(item.container.unwrap_or(EntityId(0))),
                 ),
-                ("good".into(), manifest.good),
-                ("quantity".into(), manifest.quantity),
+                ("good".into(), item.good),
+                ("quantity".into(), 0),
             ]
             .into_iter()
             .collect(),
         };
-        let id = |id: EntityId| i64::try_from(id.0).unwrap_or(i64::MAX);
-        let bill = (item.payment > 0).then(|| DeclaredFact {
+        // The proportional payment, rounded down, without any floating point.
+        let due = if item.quantity > 0 && received < item.quantity {
+            i64::try_from(
+                i128::from(item.payment) * i128::from(received) / i128::from(item.quantity),
+            )
+            .unwrap_or(0)
+        } else {
+            item.payment
+        };
+        let bill = (due > 0).then(|| DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: crate::credit::BILL_ISSUED.into(),
                 version: 1,
             },
             fields: [
                 ("debtor".into(), id(station)),
-                ("creditor".into(), id(intent.character)),
-                ("amount".into(), item.payment),
+                ("creditor".into(), id(character)),
+                ("amount".into(), due),
             ]
             .into_iter()
             .collect(),
@@ -3089,39 +3180,22 @@ impl Kernel {
                 .check_bill(bill)
                 .map_err(|_| IntentRejection::Delivery(DeliveryError::AccountMissing))?;
         }
-        self.record_source_by(
-            tick,
-            Emitter::IntentValidator,
-            completion,
-            Some((intent.character, intent.intent_id.clone())),
-        )
-        .map_err(|error| match error {
+        let refusal = |error: SubmitError| match error {
             SubmitError::Log(error) => IntentRejection::Log(error),
             _ => IntentRejection::Delivery(DeliveryError::ContractNotAccepted),
-        })?;
+        };
+        self.record_source_by(tick, Emitter::IntentValidator, completion, by)
+            .map_err(refusal)?;
         // A part returns its deposit, less its penalty (contracting spec, section 3.4).
         if let Some(settlement) = settlement {
             self.record_source_by(tick, Emitter::IntentValidator, settlement, None)
-                .map_err(|error| match error {
-                    SubmitError::Log(error) => IntentRejection::Log(error),
-                    _ => IntentRejection::Delivery(DeliveryError::ContractNotAccepted),
-                })?;
+                .map_err(refusal)?;
         }
         if let Some(bill) = bill {
             self.record_source_by(tick, Emitter::IntentValidator, bill, None)
-                .map_err(|error| match error {
-                    SubmitError::Log(error) => IntentRejection::Log(error),
-                    _ => IntentRejection::Delivery(DeliveryError::AccountMissing),
-                })?;
+                .map_err(refusal)?;
         }
-        let key = self
-            .log
-            .state()
-            .intent(&intent.intent_id)
-            .ok_or(IntentRejection::Delivery(
-                DeliveryError::ContractNotAccepted,
-            ))?;
-        Ok(self.log.indexed(key))
+        Ok(())
     }
 
     fn cargo_load(
@@ -3134,6 +3208,13 @@ impl Kernel {
         executor: Option<EntityId>,
     ) -> Result<&Fact, IntentRejection> {
         let (actor, station) = self.cargo_actor(intent, container, executor)?;
+        // The goods of an accepted contract belong to its destination from the loading.
+        let destination = self
+            .log
+            .state()
+            .delivery
+            .accepted_for_container(container)
+            .map(|item| item.destination);
         let source = DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: crate::cargo::CONTAINER_LOADED.into(),
@@ -3152,6 +3233,12 @@ impl Kernel {
                 ("quantity".into(), quantity),
             ]
             .into_iter()
+            .chain(destination.map(|place| {
+                (
+                    "owner".into(),
+                    i64::try_from(place.0).unwrap_or(i64::MAX),
+                )
+            }))
             .collect(),
         };
         self.record_source_by(
@@ -3221,6 +3308,7 @@ impl Kernel {
             SubmitError::Log(error) => IntentRejection::Log(error),
             _ => IntentRejection::Cargo(CargoError::ContentMismatch),
         })?;
+        self.receive_after_unload(tick, container);
         let key = self
             .log
             .state()

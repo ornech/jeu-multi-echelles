@@ -117,8 +117,8 @@ pub enum IntentBody {
     DeliveryInspectionRequest { contract: EntityId },
     /// `delivery.cargo.seized` v1.
     DeliveryCargoSeize { contract: EntityId },
-    /// `delivery.contract.completed` v1.
-    DeliveryContractComplete { contract: EntityId },
+    /// `delivery.contract.completed` v1, the quantity received being paid in proportion.
+    DeliveryContractClosePartial { contract: EntityId },
     /// `system.control.set` v1.
     SystemControlSet {
         subject: String,

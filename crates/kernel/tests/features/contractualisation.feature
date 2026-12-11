@@ -1,27 +1,27 @@
 # language: fr
 # Validée par JF le 2026-12-10 ; scénarios joués sur le monde de départ unique (data/monde-depart),
-# sans monde de test : l'offre est celle des données (10000 kg de sucre, de la station 1 à la station 2).
+# sans monde de test : l'offre est celle des données (30000 kg de sucre, de la station 1 à la station 2).
 # Origine : specs/noyau/contractualisation.md
 
 @validated @simplification
 Fonctionnalité: Contractualisation des livraisons
 
   Contexte:
-    Étant donné le monde de départ et son offre de 10000 kg de sucre
+    Étant donné le monde de départ et son offre de 30000 kg de sucre
 
   Règle: Une offre se fractionne en contrats fils indépendants
 
     Scénario: Acceptation d'une partie de l'offre
       Quand le transporteur du monde accepte 3000 kg de l'offre
       Alors un contrat fils de 3000 kg payé 3000 crédits existe
-      Et la quantité restante de l'offre est de 7000 kg
+      Et la quantité restante de l'offre est de 27000 kg
 
     Scénario: Quantité sous le minimum refusée
       Quand le transporteur du monde accepte 200 kg de l'offre
       Alors l'acceptation est refusée pour quantité insuffisante
 
     Scénario: Le reste de l'offre s'accepte même sous le minimum
-      Étant donné 9800 kg de l'offre déjà acceptés
+      Étant donné 29800 kg de l'offre déjà acceptés
       Quand le transporteur du monde accepte 200 kg de l'offre
       Alors un contrat fils de 200 kg payé 200 crédits existe
       Et la quantité restante de l'offre est de 0 kg
@@ -97,7 +97,7 @@ Fonctionnalité: Contractualisation des livraisons
       Étant donné aucune acceptation de l'offre par un personnage
       Et un transporteur autonome disposant d'un compte
       Quand le monde passe l'échéance d'attribution de l'offre
-      Alors la quantité restante de l'offre est de 0 kg
+      Alors la quantité restante de l'offre est de 20000 kg
       Et chaque contrat fils attribué est de 500 kg au moins ou égal au reste
 
     Scénario: Reproductibilité

@@ -504,6 +504,8 @@ pub struct VesselView {
     /// The installed containers and the lines of the market at the vessel's berth.
     pub containers: Vec<VesselCargoView>,
     pub market: Vec<VesselMarketLineView>,
+    /// State of the cargo ramp (0 closed, 1 opening, 2 open, 3 closing).
+    pub ramp: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -758,5 +760,6 @@ pub(crate) fn vessel_view(
         crew,
         containers,
         market,
+        ramp: cargo.ramp_state(vessel),
     })
 }

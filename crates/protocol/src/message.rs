@@ -546,6 +546,9 @@ pub enum ServerMessage {
         cargo: Vec<PilotContainer>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         market: Vec<AboardMarketLine>,
+        /// State of the cargo ramp (0 closed, 1 opening, 2 open, 3 closing).
+        #[serde(default, skip_serializing_if = "ramp_closed")]
+        ramp: i64,
         /// What is said in the character's room at this tick
         /// (specs/noyau/paroles-de-l-equipage.md, section 3.4).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -678,6 +681,10 @@ pub struct AboardMarketLine {
     pub good: i64,
     pub stock_kg: i64,
     pub price: i64,
+}
+
+fn ramp_closed(value: &i64) -> bool {
+    *value == 0
 }
 
 fn is_zero(value: &u64) -> bool {

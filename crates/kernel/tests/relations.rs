@@ -14,6 +14,7 @@ fn definition(name: &str, fields: &[&str]) -> FactPayload {
             .iter()
             .map(|field| ((*field).into(), FieldKind::Integer))
             .collect(),
+        optional: Default::default(),
         variables: BTreeMap::new(),
     }))
 }

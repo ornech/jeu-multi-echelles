@@ -1,6 +1,6 @@
-# Validée par JF le 2026-12-11 ; à déplacer dans crates/kernel/tests/features/ avec le code.
-# Origine : specs/noyau/reception-et-paiement.md
 # language: fr
+# Validée par JF le 2026-12-11 ; exécutée par crates/world/tests/acceptance.rs (monde de départ).
+# Origine : specs/noyau/reception-et-paiement.md
 
 @validated
 Fonctionnalité: Réception automatique et paiement

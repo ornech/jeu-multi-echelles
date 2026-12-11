@@ -319,34 +319,13 @@ fn first_taken(world: &mut GenesisWorld) {
     c.publish_second();
     c.enter_counter(ORIGIN);
     c.lines = vec![line(OFFER, 0, 1_000), line(SECOND, 1, 1_000)];
-    // An autonomous carrier of the world, given an account, takes the first offer when its
-    // acceptance deadline passes.
-    let owner = c
-        .kernel()
-        .vessel_owner(EntityId(27_539))
-        .map_or(75_096, |owner| owner.0 as i64);
-    let tick = c.tick;
-    let fields: BTreeMap<String, i64> = [("owner", owner), ("initial_balance", 100_000)]
-        .into_iter()
-        .map(|(key, value)| (key.to_string(), value))
-        .collect();
-    c.kernel()
-        .inject_source_fact(
-            tick,
-            kernel::Emitter::WorldEngine,
-            kernel::TypeRef {
-                name: "credit.owner_account.opened".to_string(),
-                version: 1,
-            },
-            fields,
-        )
-        .expect("an account");
-    c.advance(10_200);
-    let offer = c.kernel().delivery_contract(OFFER).expect("the offer");
+    // The offer, now larger than the container of the autonomous carrier, is not taken by
+    // it: it leaves the counter when its validity ends.
+    c.advance(20_200);
     assert_ne!(
-        offer.status,
+        c.kernel().delivery_contract(OFFER).expect("the offer").status,
         ContractStatus::Available,
-        "the offer was not taken"
+        "the offer is still available"
     );
 }
 

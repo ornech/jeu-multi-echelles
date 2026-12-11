@@ -251,6 +251,9 @@ pub struct DeliveryContracts {
     deposit_rates: BTreeMap<EntityId, i64>,
     parts: BTreeMap<EntityId, Part>,
     commerce: Commerce,
+    /// Goods unloaded at the destination from the container of an accepted contract, by
+    /// contract (specs/noyau/reception-et-paiement.md, R4).
+    received: BTreeMap<EntityId, i64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -296,7 +299,7 @@ pub struct AutonomousDraftInput<'a> {
 
 impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("DeliveryContracts", 13)?;
+        let mut state = serializer.serialize_struct("DeliveryContracts", 14)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
         state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
         state.serialize_field("manifests", &self.manifests.iter().collect::<Vec<_>>())?;
@@ -322,6 +325,9 @@ impl Serialize for DeliveryContracts {
         }
         if !self.parts.is_empty() {
             state.serialize_field("parts", &self.parts.iter().collect::<Vec<_>>())?;
+        }
+        if !self.received.is_empty() {
+            state.serialize_field("received", &self.received.iter().collect::<Vec<_>>())?;
         }
         if !self.commerce.is_unused() {
             state.serialize_field("commerce", &self.commerce)?;
@@ -360,6 +366,7 @@ impl DeliveryContracts {
             && self.terms.is_none()
             && self.deposit_rates.is_empty()
             && self.parts.is_empty()
+            && self.received.is_empty()
             && self.commerce.is_unused()
     }
 
@@ -634,6 +641,24 @@ impl DeliveryContracts {
                     (field("contract"), field("good"), field("quantity"))
                 {
                     let _ = self.complete_inspection(EntityId(contract as u64), good, quantity);
+                }
+            }
+            crate::cargo::CONTAINER_UNLOADED => {
+                if let (Some(container), Some(station), Some(quantity)) =
+                    (field("container"), field("station"), field("quantity"))
+                {
+                    let found = self
+                        .contracts
+                        .values()
+                        .find(|item| {
+                            item.status == ContractStatus::Accepted
+                                && item.container == Some(EntityId(container as u64))
+                                && item.destination == EntityId(station as u64)
+                        })
+                        .map(|item| item.contract);
+                    if let Some(contract) = found {
+                        *self.received.entry(contract).or_insert(0) += quantity;
+                    }
                 }
             }
             CARGO_SEIZED => {
@@ -1319,6 +1344,18 @@ impl DeliveryContracts {
     pub fn schedule_of(&self, contract: EntityId) -> Option<ContractSchedule> {
         self.schedules.get(&contract).copied()
     }
+    /// The accepted contract whose container is `container`.
+    pub(crate) fn accepted_for_container(&self, container: EntityId) -> Option<&DeliveryContract> {
+        self.contracts.values().find(|item| {
+            item.status == ContractStatus::Accepted && item.container == Some(container)
+        })
+    }
+
+    /// What was unloaded at the destination from the container of `contract`.
+    pub fn received(&self, contract: EntityId) -> i64 {
+        self.received.get(&contract).copied().unwrap_or(0)
+    }
+
     pub fn manifest(&self, contract: EntityId) -> Option<&Manifest> {
         self.manifests.get(&contract)
     }

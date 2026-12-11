@@ -34,6 +34,11 @@
     "quantity": {
       "type": "integer",
       "description": "Quantity moved, in the indivisible unit of the good."
+    },
+    "owner": {
+      "type": "integer",
+      "x-optional": true,
+      "description": "Entity identifier of the owner of the goods when it is not the station: the destination of the accepted contract the container is bound to."
     }
   }
 }

@@ -68,6 +68,8 @@ pub struct Contract {
     deposit: i64,
     due: u64,
     delivered: Option<Result<(), IntentRejection>>,
+    /// The quantity the scenario unloads from the container.
+    loaded: i64,
     /// The summaries of the runs of the reproducibility scenario.
     runs: Vec<String>,
 }
@@ -195,25 +197,39 @@ impl Contract {
         }
     }
 
-    /// The child `index` is loaded, the vessel flies to the destination and moors there.
+    /// The child `index` is loaded at the origin (the goods then belong to the destination
+    /// of its contract), the vessel flies to the destination and moors there.
     fn fly(&mut self, index: usize) {
+        self.load(index, None);
+        self.travel();
+    }
+
+    /// The container of the child `index` is loaded where the vessel is, with `quantity` of
+    /// the good (the quantity of the contract when `None`).
+    fn load(&mut self, index: usize, quantity: Option<i64>) {
         let child = self.children[index];
-        let quantity = self
+        let contracted = self
             .kernel()
             .delivery_contract(child)
             .expect("a child")
             .quantity;
+        let quantity = quantity.unwrap_or(contracted);
         let tick = self.tick;
-        let container = base().containers[index];
         let load = IntentBody::CargoLoad {
-            container,
+            container: base().containers[index],
             good: GOOD,
             quantity,
             executor: None,
         };
+        self.loaded = quantity;
         self.kernel()
             .submit_intent(tick, &intent("load", load))
             .expect("loaded");
+    }
+
+    /// The vessel flies to the destination and moors there.
+    fn travel(&mut self) {
+        let tick = self.tick;
         let character = base().character;
         let acceleration = match self.kernel().pilot_view(character, 0) {
             PilotView::On(image) => image
@@ -249,29 +265,28 @@ impl Contract {
         }
     }
 
-    /// The documents are presented and the contract completed at the current tick.
+    /// The container of the child `index` is unloaded at the current tick: the reception
+    /// follows (`specs/noyau/reception-et-paiement.md`).
     fn present(&mut self, index: usize) {
         let child = self.children[index];
         let quantity = self.kernel().delivery_contract(child).unwrap().quantity;
+        self.unload(index, quantity);
+    }
+
+    fn unload(&mut self, index: usize, quantity: i64) {
         let tick = self.tick;
         self.total_before = total(self.kernel());
-        let container = base().containers[index];
-        let documents = IntentBody::DeliveryDocumentsPresent {
-            contract: child,
-            destination: DESTINATION,
-            good: GOOD,
+        let unload = IntentBody::CargoUnload {
+            container: base().containers[index],
             quantity,
-            container,
+            executor: None,
         };
-        let kernel = self.kernel();
-        let complete = IntentBody::DeliveryContractComplete { contract: child };
-        let result = match kernel.submit_intent(tick, &intent("documents", documents)) {
-            Ok(_) => kernel
-                .submit_intent(tick + 1, &intent("complete", complete))
-                .map(|_| ()),
-            Err(refusal) => Err(refusal),
-        };
+        let result = self
+            .kernel()
+            .submit_intent(tick + 1, &intent("unload", unload))
+            .map(|_| ());
         self.delivered = Some(result);
+        self.tick = tick + 1;
     }
 
     fn status(&mut self, index: usize) -> ContractStatus {
@@ -309,12 +324,12 @@ fn refused_with(world: &mut GenesisWorld, expected: DeliveryError) {
 
 // ---------------------------------------------------------------- Given
 
-#[given("le monde de départ et son offre de 10000 kg de sucre")]
+#[given("le monde de départ et son offre de 30000 kg de sucre")]
 fn world_and_offer(world: &mut GenesisWorld) {
     let c = contract(world);
     let offer = c.kernel().delivery_contract(OFFER).expect("the offer");
-    assert_eq!((offer.good, offer.quantity), (GOOD, 10_000));
-    assert_eq!(c.kernel().delivery_remainder(OFFER), 10_000);
+    assert_eq!((offer.good, offer.quantity), (GOOD, 30_000));
+    assert_eq!(c.kernel().delivery_remainder(OFFER), 30_000);
 }
 
 #[given(regex = r"^(\d+) kg de l'offre déjà acceptés$")]
@@ -388,7 +403,7 @@ fn two_children(world: &mut GenesisWorld) {
 #[given("aucune acceptation de l'offre par un personnage")]
 fn no_acceptance(world: &mut GenesisWorld) {
     let c = contract(world);
-    assert_eq!(c.kernel().delivery_remainder(OFFER), 10_000);
+    assert_eq!(c.kernel().delivery_remainder(OFFER), 30_000);
 }
 
 #[given("un transporteur autonome disposant d'un compte")]
@@ -398,11 +413,11 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
     let c = contract(world);
     let beneficiary = c
         .kernel()
-        .vessel_owner(EntityId(27_539))
-        .map_or(75_096, |owner| owner.0 as i64);
+        .vessel_owner(EntityId(28_413))
+        .map_or(917, |owner| owner.0 as i64);
     c.inject(
         "credit.owner_account.opened",
-        &[("owner", beneficiary), ("initial_balance", 100 * CREDIT)],
+        &[("owner", beneficiary), ("initial_balance", 100_000 * CREDIT)],
     );
 }
 
@@ -637,7 +652,8 @@ fn deposit_seized(world: &mut GenesisWorld, credits: i64) {
 
 #[then("une livraison du contrat fils est refusée")]
 fn delivery_refused(world: &mut GenesisWorld) {
-    assert!(matches!(contract(world).delivered, Some(Err(_))));
+    // The unloading is a cargo movement; the reception of a defaulted contract is ignored.
+    assert_eq!(contract(world).status(0), ContractStatus::Defaulted);
 }
 
 #[then("aucun paiement n'a été émis pour ce contrat fils")]
@@ -688,4 +704,126 @@ fn runs_equal(world: &mut GenesisWorld) {
     let runs = &contract(world).runs;
     assert_eq!(runs.len(), 2);
     assert_eq!(runs[0], runs[1]);
+}
+
+// Steps of `reception-et-paiement.feature` (specs/noyau/reception-et-paiement.md).
+
+/// The quantity of the contract of the scenarios of the reception, in kg.
+const RECEIVED_LOT: i64 = 1_000;
+
+fn accepted_lot(world: &mut GenesisWorld) -> &mut Contract {
+    world_and_offer(world);
+    let c = contract(world);
+    c.accept(RECEIVED_LOT);
+    assert!(c.refusal.is_none(), "{:?}", c.refusal);
+    c
+}
+
+#[given("un contrat accepté dont le conteneur est à bord, à la station destinataire")]
+fn container_at_destination(world: &mut GenesisWorld) {
+    let c = accepted_lot(world);
+    c.load(0, None);
+    c.travel();
+}
+
+#[given("un contrat accepté dont le conteneur est à bord, à une autre station")]
+fn container_elsewhere(world: &mut GenesisWorld) {
+    let c = accepted_lot(world);
+    c.load(0, None);
+}
+
+#[given("un contrat accepté dont le conteneur a perdu une partie de son contenu")]
+fn container_lost_part(world: &mut GenesisWorld) {
+    let c = accepted_lot(world);
+    c.load(0, Some(RECEIVED_LOT / 2));
+    c.travel();
+}
+
+#[given("un contrat clôturé par réception")]
+fn contract_closed_by_reception(world: &mut GenesisWorld) {
+    container_at_destination(world);
+    unloaded(world);
+    let c = contract(world);
+    assert_eq!(c.status(0), ContractStatus::Completed);
+}
+
+#[when(regex = r"^le conteneur est déchargé( à la station destinataire)?$")]
+fn unloaded_when(world: &mut GenesisWorld, _at: String) {
+    unloaded(world);
+}
+
+fn unloaded(world: &mut GenesisWorld) {
+    let c = contract(world);
+    let quantity = c.loaded;
+    c.unload(0, quantity);
+}
+
+#[when("le joueur déclare la livraison partielle définitive")]
+fn declares_partial(world: &mut GenesisWorld) {
+    let c = contract(world);
+    let child = c.children[0];
+    c.total_before = balance(c.kernel(), base().character);
+    let tick = c.tick;
+    let result = c
+        .kernel()
+        .submit_intent(
+            tick,
+            &intent(
+                "close-partial",
+                IntentBody::DeliveryContractClosePartial { contract: child },
+            ),
+        )
+        .map(|_| ());
+    c.delivered = Some(result);
+}
+
+#[then("le contrat est clôturé")]
+fn contract_closed(world: &mut GenesisWorld) {
+    let c = contract(world);
+    assert!(c.delivered.as_ref().is_some_and(Result::is_ok));
+    assert_eq!(c.status(0), ContractStatus::Completed);
+}
+
+#[then("le contrat reste actif")]
+fn contract_active(world: &mut GenesisWorld) {
+    let c = contract(world);
+    assert_eq!(c.status(0), ContractStatus::Accepted);
+}
+
+#[then("aucun paiement n'est versé")]
+fn nothing_paid(world: &mut GenesisWorld) {
+    let c = contract(world);
+    let paid = balance(c.kernel(), base().character);
+    assert_eq!(paid, c.carrier_after_accept, "the carrier was paid");
+}
+
+#[then("le paiement plein est versé une seule fois au compte personnel")]
+fn full_payment_once(world: &mut GenesisWorld) {
+    let c = contract(world);
+    let child = c.children[0];
+    let payment = c.kernel().delivery_contract(child).unwrap().payment;
+    let delta = balance(c.kernel(), base().character) - c.carrier_after_accept;
+    assert_eq!(delta, payment);
+}
+
+#[then("le paiement est proportionnel à la quantité reçue")]
+fn proportional_payment(world: &mut GenesisWorld) {
+    let c = contract(world);
+    let child = c.children[0];
+    let contract = c.kernel().delivery_contract(child).unwrap();
+    let expected = contract.payment * (RECEIVED_LOT / 2) / contract.quantity;
+    let delta = balance(c.kernel(), base().character) - c.carrier_after_accept;
+    assert_eq!(delta, expected);
+}
+
+#[then("l'intention est refusée")]
+fn intention_refused(world: &mut GenesisWorld) {
+    let c = contract(world);
+    assert!(c.delivered.as_ref().is_some_and(Result::is_err));
+}
+
+#[then("le compte personnel est inchangé")]
+fn account_unchanged(world: &mut GenesisWorld) {
+    let c = contract(world);
+    assert_eq!(balance(c.kernel(), base().character), c.total_before);
 }

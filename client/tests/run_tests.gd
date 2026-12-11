@@ -42,7 +42,7 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -2828,6 +2828,27 @@ func _press(view: AboardView, code: Key) -> void:
 
 # MQ (3.7): near a crew member, F opens the menu of the orders; a digit sends the order of the
 # settings, work asking a room of the plan first; a refusal is shown translated.
+# B5 (R3, R4): the ramp state the world sends drives the drawn opening, and R commands the ramp.
+func test_cargo_ramp() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	expect(view.ramp == 0, "the ramp starts %d" % view.ramp)
+	message["ramp"] = 1
+	view.receive(message)
+	for k in 30:
+		view._process(0.1)
+	expect(view.ramp == 1 and is_equal_approx(view._ramp_fraction, 1.0),
+			"the opening ramp is drawn at %f" % view._ramp_fraction)
+	message["ramp"] = 3
+	view.receive(message)
+	for k in 30:
+		view._process(0.1)
+	expect(is_zero_approx(view._ramp_fraction), "the closed ramp is drawn at %f" % view._ramp_fraction)
+	view.free()
+	return true
+
+
 func test_aboard_orders() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()

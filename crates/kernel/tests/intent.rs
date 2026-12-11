@@ -217,7 +217,7 @@ fn claim_values_serialize_by_their_json_type() {
         | IntentBody::DeliveryDocumentsPresent { .. }
         | IntentBody::DeliveryInspectionRequest { .. }
         | IntentBody::DeliveryCargoSeize { .. }
-        | IntentBody::DeliveryContractComplete { .. }
+        | IntentBody::DeliveryContractClosePartial { .. }
         | IntentBody::HandlingBegin { .. }
         | IntentBody::HandlingPlace { .. }
         | IntentBody::HandlingComplete { .. }

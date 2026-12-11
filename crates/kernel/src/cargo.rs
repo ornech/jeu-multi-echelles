@@ -867,9 +867,9 @@ impl Cargo {
             }
         } else if let Some(container) = id("container").and_then(|id| self.containers.get_mut(&id))
         {
-            // A loading leaves the goods to its station, a purchase gives them to the buyer.
+            // A loading leaves the goods to its station (or to the destination of its contract), a purchase gives them to the buyer.
             let owner = match name {
-                CONTAINER_LOADED => id("station"),
+                CONTAINER_LOADED => id("owner").or(id("station")),
                 CONTAINER_PURCHASED => id("buyer"),
                 CONTAINER_UNLOADED | CONTRACT_COMPLETED => None,
                 _ => return,

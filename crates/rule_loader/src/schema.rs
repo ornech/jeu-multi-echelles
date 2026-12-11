@@ -1,7 +1,7 @@
 //! From the text of a fact type schema to the `FactTypeDefinition` the kernel records
 //! (specs/noyau/application-des-regles.md, section 3.1).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use kernel::{Emitter, FactTypeDefinition, FieldKind, VariableBinding};
 use serde_json::{Map, Value};
@@ -24,6 +24,11 @@ pub fn load_fact_type(text: &str) -> Result<FactTypeDefinition, LoadError> {
             .iter()
             .map(|(field, property)| (field.clone(), kind(property)))
             .collect();
+    let optional: BTreeSet<String> = object(required(schema, "properties")?, "properties")?
+        .iter()
+        .filter(|(_, property)| property.get("x-optional").and_then(Value::as_bool) == Some(true))
+        .map(|(field, _)| field.clone())
+        .collect();
     let variables = match schema.get("x-variables") {
         None => BTreeMap::new(),
         Some(declared) => object(declared, "x-variables")?
@@ -36,6 +41,7 @@ pub fn load_fact_type(text: &str) -> Result<FactTypeDefinition, LoadError> {
         version,
         emitters,
         fields,
+        optional,
         variables,
     })
 }

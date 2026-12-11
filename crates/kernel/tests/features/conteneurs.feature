@@ -8,7 +8,7 @@ Fonctionnalité: Conteneurs et mise à disposition
   Contexte:
     Étant donné le monde de départ
     Et le format standard de conteneur de 10000 kg préparé en 30 ticks
-    Et l'offre de 10000 kg de "sugar" au comptoir d'offre
+    Et l'offre de 30000 kg de "sugar" au comptoir d'offre
     Et le personnage du joueur au comptoir d'offre, son vaisseau amarré
 
   Règle: Le noyau remplit seul les conteneurs, sans destinations mêlées

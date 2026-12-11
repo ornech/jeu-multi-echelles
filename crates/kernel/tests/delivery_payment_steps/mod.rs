@@ -125,7 +125,7 @@ fn build_world(config: &Payment, autonomous: bool) -> Kernel {
         }],
     );
     for station in [A, B] {
-        let stock = if station == A { 10_000 } else { 0 };
+        let stock = 10_000;
         let line = supply_support::line(station, METAL, stock, 0, 0);
         market_support::declare(&mut kernel, 0, &line).expect("a line");
     }
@@ -235,7 +235,7 @@ fn accepted_by_character(payment: &mut Payment) {
     mark(payment);
 }
 
-/// The carrier flies to B; the character presents the documents and completes the contract.
+/// The carrier flies to B; the character unloads the container, which receives and pays the contract.
 fn deliver_by_character(kernel: &mut Kernel) {
     kernel.advance_to(3).expect("advanced");
     send(
@@ -251,22 +251,25 @@ fn deliver_by_character(kernel: &mut Kernel) {
     .expect("programmed");
     kernel.advance_to(ARRIVED).expect("advanced");
     assert_eq!(berth(kernel), Some(B), "the carrier is moored at B");
-    let documents = IntentBody::DeliveryDocumentsPresent {
-        contract: contract_id(),
-        destination: EntityId(u64::try_from(B).unwrap()),
+    let container = EntityId(u64::try_from(CONTAINERS[0]).unwrap());
+    // The goods of the contract belong to the destination once they are in its hold.
+    let load = IntentBody::CargoLoad {
+        container,
         good: METAL,
         quantity: 100,
-        container: EntityId(u64::try_from(CONTAINERS[0]).unwrap()),
+        executor: None,
     };
     kernel
-        .submit_intent(ARRIVED + 1, &intent("documents", documents))
-        .expect("documents presented");
-    let complete = IntentBody::DeliveryContractComplete {
-        contract: contract_id(),
+        .submit_intent(ARRIVED, &intent("load", load))
+        .expect("goods owned by the destination");
+    let unload = IntentBody::CargoUnload {
+        container,
+        quantity: 100,
+        executor: None,
     };
     kernel
-        .submit_intent(ARRIVED + 2, &intent("complete", complete))
-        .expect("a completed contract");
+        .submit_intent(ARRIVED + 1, &intent("unload", unload))
+        .expect("an unloaded container, received and paid");
 }
 
 fn kernel(world: &KernelWorld) -> &Kernel {

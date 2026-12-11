@@ -12,6 +12,8 @@ signal move_requested(room: String)
 signal interaction_used(interaction_id: String, screen: String, index: int, page: String,
 		subject: String)
 signal cargo_delivery_requested(container: int, quantity: int)
+## The player commands the cargo ramp from inside the cargo room (R key; true opens).
+signal ramp_requested(open: bool)
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
 ## `room` only for an order that names one, empty otherwise.
 signal order_requested(member: int, kind: String, room: String)
@@ -96,6 +98,12 @@ var _cargo_layer: Layer
 var _drawing: DeckDrawing
 var _interaction_layer: Layer
 var _interaction_time := 0.0
+## Cargo ramp state sent by the world (0 closed, 1 opening, 2 open, 3 closing) and the opening
+## fraction drawn from it. PROVISIONAL representation in primitives (specs/noyau/manutention-et-chargement.md,
+## section 8): the articulated ramp model comes from the artists.
+const RAMP_OPEN_SECONDS := 2.0
+var ramp := 0
+var _ramp_fraction := 0.0
 var _vessel_plan: DeckPlan
 var _composite_grid: WalkGrid
 var _vessel_grid: WalkGrid
@@ -232,6 +240,7 @@ func receive(message: Dictionary) -> void:
 			_place_in(server_room)
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
+	ramp = int(message.get("ramp", 0))
 	market = message.get("market", [])
 	_sync_cargo_positions()
 	if _cargo_layer != null:
@@ -643,6 +652,11 @@ func _process(delta: float) -> void:
 	if _airlock_indicator_layer != null:
 		_airlock_indicator_layer.queue_redraw()
 	_interaction_time += delta
+	var ramp_target := 1.0 if ramp == 1 or ramp == 2 else 0.0
+	if not is_equal_approx(_ramp_fraction, ramp_target):
+		_ramp_fraction = move_toward(_ramp_fraction, ramp_target, delta / RAMP_OPEN_SECONDS)
+		if _cargo_layer != null:
+			_cargo_layer.queue_redraw()
 	if _interaction_layer != null:
 		_interaction_layer.queue_redraw()
 	if docked and _dock_layer != null:
@@ -773,6 +787,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			carrying_container = id
 		else:
 			interaction_used.emit("cargo_container", "cargo", cargo_index_near(), "", "")
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_R and not outside and _cargo_door_near():
+		# Opens when closed or closing, closes when open or opening.
+		ramp_requested.emit(ramp == 0 or ramp == 3)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "cargo_door":
@@ -1662,9 +1681,17 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 		var door_rect := hatch_rect.grow(8.0)
 		c.draw_rect(door_rect, Color("#f0c77c"), false, 6.0)
 		c.draw_rect(hatch_rect, Color("#11181c", 0.95))
-		for y in range(int(hatch_rect.position.y) + 10, int(hatch_rect.end.y), 14):
-			c.draw_line(Vector2(hatch_rect.position.x + 5.0, y),
-					Vector2(hatch_rect.end.x - 5.0, y), Color("#66737a"), 3.0)
+		# The ramp panel slides away as it opens: it covers the closed fraction of the hatch.
+		var covered := hatch_rect
+		if hatch.axis == "h":
+			covered.size.x *= 1.0 - _ramp_fraction
+		else:
+			covered.size.y *= 1.0 - _ramp_fraction
+		if _ramp_fraction < 1.0:
+			c.draw_rect(covered, Color("#2a3338"))
+		for y in range(int(covered.position.y) + 10, int(covered.end.y), 14):
+			c.draw_line(Vector2(covered.position.x + 5.0, y),
+					Vector2(maxf(covered.position.x + 5.0, covered.end.x - 5.0), y), Color("#66737a"), 3.0)
 	if carrying_container < 0:
 		return
 	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))
@@ -1749,7 +1776,9 @@ func _interaction_line(interaction: Dictionary) -> String:
 		"cargo":
 			return texts.text("client.aboard.use_cargo")
 		"cargo_door":
-			return texts.text("client.cargo.open_door")
+			var ramp_key := "client.cargo.ramp_close" if ramp == 1 or ramp == 2 \
+					else "client.cargo.ramp_open"
+			return texts.text("client.cargo.open_door") + "\n" + texts.text(ramp_key)
 		"delivery":
 			return texts.text("client.cargo.deliver")
 		"exterior":

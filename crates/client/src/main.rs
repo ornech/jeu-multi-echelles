@@ -158,6 +158,14 @@ enum Command {
         #[arg(long)]
         intercom: bool,
     },
+    /// Opens or closes the cargo ramp of the vessel.
+    Ramp {
+        #[command(flatten)]
+        link: Link,
+        /// True to open the ramp, false to close it.
+        #[arg(long)]
+        open: bool,
+    },
     /// Loads a good into a container, optionally delegating execution.
     CargoLoad {
         #[command(flatten)]
@@ -469,6 +477,21 @@ async fn order_agent(
     }
 }
 
+async fn ramp_agent(key: &KeyChoice, link: &Link, open: bool) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    match session.command_ramp(open).await {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 async fn cargo_load_agent(
     key: &KeyChoice,
     link: &Link,
@@ -745,6 +768,7 @@ async fn main() -> ExitCode {
             room,
             intercom,
         } => order_agent(&key, &link, member, &kind, room.as_deref(), intercom).await,
+        Command::Ramp { link, open } => ramp_agent(&key, &link, open).await,
         Command::CargoLoad {
             link,
             container,

@@ -19,6 +19,14 @@
     "variables"
   ],
   "properties": {
+    "optional": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Fields a fact of the type may leave out; absent when none."
+    },
     "name": {
       "type": "string",
       "minLength": 1,

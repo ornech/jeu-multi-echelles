@@ -101,6 +101,11 @@ func system_set(subject: String, operation: String, target: String, value: Strin
 			operation, "--target", target, "--value", value]))
 
 
+## Opens or closes the cargo ramp of the vessel.
+func command_ramp(open: bool) -> Dictionary:
+	return _intent(PackedStringArray(["ramp", "--open", "true" if open else "false"]))
+
+
 ## Loads a good into an empty container, optionally delegating to a crew member.
 func load_cargo(container: int, good: int, quantity: int, executor := 0) -> Dictionary:
 	var command := PackedStringArray(["cargo-load", "--container", str(container),

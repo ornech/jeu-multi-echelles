@@ -137,6 +137,7 @@ fn test_type(
         version,
         emitters: emitters.to_vec(),
         fields: BTreeMap::from([(field.into(), FieldKind::Integer)]),
+        optional: Default::default(),
         variables: variable
             .map(|variable| {
                 let binding = VariableBinding {

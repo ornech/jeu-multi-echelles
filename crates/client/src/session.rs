@@ -393,6 +393,21 @@ impl Session {
         .await
     }
 
+    /// Opens or closes the cargo ramp (`ramp.command` v1).
+    pub async fn command_ramp(&mut self, open: bool) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: "ramp.command".into(),
+                type_version: 1,
+                payload: json!({"open": open}),
+            },
+        }))
+        .await
+    }
+
     /// Loads a good into an empty container (`cargo.container.load` v1).
     pub async fn load_cargo(
         &mut self,
@@ -535,8 +550,11 @@ impl Session {
     }
 
     pub async fn delivery_complete(&mut self, contract: u64) -> Result<ServerMessage, ClientError> {
-        self.delivery_intent("delivery.contract.complete", json!({"contract": contract}))
-            .await
+        self.delivery_intent(
+            "delivery.contract.close_partial",
+            json!({"contract": contract}),
+        )
+        .await
     }
 
     async fn delivery_intent(

@@ -47,12 +47,15 @@ fn bv_t01_a_crew_member_perceives_its_vessel_and_crew() {
         plan,
         me,
         crew,
+        ramp,
         ..
     } = &message
     else {
         panic!("an aboard message");
     };
     assert_eq!((*tick, *state), (5, AboardState::Aboard));
+    // B5 (R3): the ramp state of the vessel is the world's own (closed in the starting world).
+    assert_eq!(*ramp, world().kernel.ramp_state(vessel));
     assert!(access.is_some());
     let plan_of_class = &crews.plans[&vessel];
     let start = starting_room(plan_of_class, &crews.starting_genre);
