@@ -1,8 +1,8 @@
 # language: fr
-# Proposée à JF le 2026-12-11, à valider avant le code.
+# Validée par JF le 2026-12-11.
 # Origine : specs/noyau/manutention-et-chargement.md
 
-@simplification
+@validated @simplification
 Fonctionnalité: Manutention et chargement
 
   Contexte:
