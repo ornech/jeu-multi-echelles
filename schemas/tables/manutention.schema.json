@@ -20,6 +20,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "duree_de_trajet_equipier": {
+      "type": "integer",
+      "minimum": 0
+    },
     "probabilite_de_dommage": {
       "type": "integer",
       "minimum": 0
@@ -70,6 +74,10 @@
     },
     {
       "kind": "required",
+      "column": "duree_de_trajet_equipier"
+    },
+    {
+      "kind": "required",
       "column": "probabilite_de_dommage"
     },
     {
@@ -95,6 +103,11 @@
     {
       "kind": "greater_than",
       "column": "duree_de_tache",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_de_trajet_equipier",
       "value": 0
     }
   ]

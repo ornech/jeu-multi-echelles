@@ -301,6 +301,8 @@ pub struct HandlingConvention {
     pub task_duration: i64,
     pub damage_probability: i64,
     pub damage_fraction: i64,
+    /// Ticks a crew member takes to reach the ramp before trying a handling order.
+    pub crew_travel: i64,
 }
 
 /// The standard container: what it holds, in which unit, and how long it takes to prepare.
@@ -381,6 +383,7 @@ impl Cargo {
             task_duration,
             damage_probability,
             damage_fraction,
+            crew_travel,
             ..
         } = payload
         else {
@@ -394,6 +397,7 @@ impl Cargo {
             || *task_duration <= 0
             || !thousandths.contains(damage_probability)
             || !thousandths.contains(damage_fraction)
+            || crew_travel.is_some_and(|ticks| ticks <= 0)
         {
             return Err(CargoError::BadHandling);
         }
@@ -685,9 +689,11 @@ impl Cargo {
                 task_duration,
                 damage_probability,
                 damage_fraction,
+                crew_travel,
                 ..
             } => {
                 self.handling = Some(HandlingConvention {
+                    crew_travel: crew_travel.unwrap_or(*task_duration),
                     exoskeleton: exoskeleton.clone(),
                     ramp_travel: *ramp_travel,
                     task_duration: *task_duration,

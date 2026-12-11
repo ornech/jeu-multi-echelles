@@ -299,6 +299,7 @@ pub(crate) const READ: &[(&str, &[&str])] = &[
             "exosquelette",
             "duree_de_mouvement_de_rampe",
             "duree_de_tache",
+            "duree_de_trajet_equipier",
             "probabilite_de_dommage",
             "fraction_de_dommage",
             "statut",

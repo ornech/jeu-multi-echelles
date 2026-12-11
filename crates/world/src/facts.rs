@@ -92,7 +92,7 @@ fn admitted_at_genesis(r: &Row) -> Result<bool, LoadError> {
 pub(crate) fn typed(fact_type: &str, payload: Value) -> Result<FactPayload, LoadError> {
     // The body and place declarations carrying the fields of their v2
     // (specs/noyau/positions-des-etablissements.md, sections 3.2 and 3.3).
-    let extended = ["rotation_initial_ndeg", "anchor"]
+    let extended = ["rotation_initial_ndeg", "anchor", "crew_travel"]
         .iter()
         .any(|field| payload.get(*field).is_some());
     let version = if extended { 2 } else { 1 };
@@ -1031,6 +1031,7 @@ fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
                 "exoskeleton": r.text("exosquelette")?,
                 "ramp_travel": r.number("duree_de_mouvement_de_rampe")?,
                 "task_duration": r.number("duree_de_tache")?,
+                "crew_travel": r.number("duree_de_trajet_equipier")?,
                 "damage_probability": r.number("probabilite_de_dommage")?,
                 "damage_fraction": r.number("fraction_de_dommage")?,
                 "reason": reason,

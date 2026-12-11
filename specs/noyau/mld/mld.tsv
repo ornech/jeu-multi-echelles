@@ -356,6 +356,7 @@ MANUTENTION	id modèle de manutention	!		primary_key	True
 MANUTENTION	exosquelette			normal_attribute	False					
 MANUTENTION	durée de mouvement de rampe			normal_attribute	False					
 MANUTENTION	durée de tâche			normal_attribute	False					
+MANUTENTION	durée de trajet équipier			normal_attribute	False					
 MANUTENTION	probabilité de dommage			normal_attribute	False					
 MANUTENTION	fraction de dommage			normal_attribute	False					
 MANUTENTION	statut			normal_attribute	False					

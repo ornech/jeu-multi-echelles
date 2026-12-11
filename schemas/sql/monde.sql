@@ -792,6 +792,7 @@ create table monde."manutention" (
   "exosquelette" text not null check (length("exosquelette") > 0),
   "duree_de_mouvement_de_rampe" bigint not null check ("duree_de_mouvement_de_rampe" >= 0),
   "duree_de_tache" bigint not null check ("duree_de_tache" >= 0),
+  "duree_de_trajet_equipier" bigint not null check ("duree_de_trajet_equipier" >= 0),
   "probabilite_de_dommage" bigint not null check ("probabilite_de_dommage" >= 0),
   "fraction_de_dommage" bigint not null check ("fraction_de_dommage" >= 0),
   "statut" text not null check (length("statut") > 0),
@@ -802,7 +803,8 @@ create table monde."manutention" (
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   check ("duree_de_mouvement_de_rampe" > 0),
-  check ("duree_de_tache" > 0)
+  check ("duree_de_tache" > 0),
+  check ("duree_de_trajet_equipier" > 0)
 );
 
 create table monde."membre_groupe_propulsion" (

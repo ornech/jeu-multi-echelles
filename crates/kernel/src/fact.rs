@@ -753,6 +753,8 @@ pub enum FactPayload {
         task_duration: i64,
         damage_probability: i64,
         damage_fraction: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crew_travel: Option<i64>,
         reason: String,
     },
     /// `cargo.convention.defined` v1: the two properties that bound a hold.
@@ -1462,6 +1464,8 @@ enum FactPayloadByType {
         task_duration: i64,
         damage_probability: i64,
         damage_fraction: i64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        crew_travel: Option<i64>,
         reason: String,
     },
     #[serde(rename = "cargo.convention.defined")]
@@ -1751,7 +1755,10 @@ impl FactPayload {
         version: u32,
         deserializer: D,
     ) -> Result<Self, D::Error> {
-        let extended = matches!(fact_type, "space.body.defined" | "place.body.declared");
+        let extended = matches!(
+            fact_type,
+            "space.body.defined" | "place.body.declared" | "handling.convention.defined"
+        );
         if version != 1 && !(extended && version == 2) {
             return Err(D::Error::custom("unsupported fact type version"));
         }
@@ -1874,6 +1881,10 @@ impl FactPayload {
                 angle_ndeg,
                 ..
             } if anchor.is_some() || distance_m.is_some() || angle_ndeg.is_some() => 2,
+            FactPayload::HandlingConventionDefined {
+                crew_travel: Some(_),
+                ..
+            } => 2,
             _ => 1,
         }
     }
