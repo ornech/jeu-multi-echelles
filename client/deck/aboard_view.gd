@@ -95,6 +95,7 @@ var _dock_layer: Layer
 var _dock_detail_layer: Layer
 var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
+var _slot_layer: Layer
 var _drawing: DeckDrawing
 var _interaction_layer: Layer
 var _interaction_time := 0.0
@@ -1217,6 +1218,7 @@ func _clear_world() -> void:
 	_dock_detail_layer = null
 	_airlock_indicator_layer = null
 	_cargo_layer = null
+	_slot_layer = null
 	_star_layer = null
 	_background_fill = null
 	outside = false
@@ -1369,6 +1371,10 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_cargo_layer.z_index = 10
 	_cargo_layer.painter = _paint_external_cargo
 	_world.add_child(_cargo_layer)
+	_slot_layer = Layer.new()
+	_slot_layer.z_index = 2
+	_slot_layer.painter = _paint_cargo_slots
+	_world.add_child(_slot_layer)
 	_set_docked(station_accessible())
 	_update_hatch_state()
 
@@ -1673,6 +1679,33 @@ func _cargo_hatches() -> Array[Dictionary]:
 		if is_cargo:
 			found.append(hatch)
 	return found
+
+
+## Numbered floor slots of the hold: yellow corner brackets and the slot number (provisional
+## primitives; the lock indicators of HM-T12 come with the slot state of the world).
+func _paint_cargo_slots(c: CanvasItem) -> void:
+	if plan == null:
+		return
+	var number := 0
+	for prop: Dictionary in plan.props:
+		if prop.get("interaction_id", "") != "cargo_container":
+			continue
+		number += 1
+		var rect := _px_rect(prop.rect).grow(10.0)
+		var arm := minf(rect.size.x, rect.size.y) * 0.22
+		var colour := Color("#e6a817")
+		for corner in [rect.position, Vector2(rect.end.x, rect.position.y),
+				rect.end, Vector2(rect.position.x, rect.end.y)]:
+			var sx := 1.0 if corner.x == rect.position.x else -1.0
+			var sy := 1.0 if corner.y == rect.position.y else -1.0
+			c.draw_line(corner, corner + Vector2(arm * sx, 0.0), colour, 4.0)
+			c.draw_line(corner, corner + Vector2(0.0, arm * sy), colour, 4.0)
+		var label := str(number)
+		var font := ThemeDB.fallback_font
+		var size := int(rect.size.y * 0.45)
+		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		c.draw_string(font, rect.get_center() + Vector2(-width * 0.5, size * 0.35), label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.85, 0.85, 0.85, 0.55))
 
 
 func _paint_external_cargo(c: CanvasItem) -> void:
