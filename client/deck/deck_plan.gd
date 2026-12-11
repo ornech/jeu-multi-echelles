@@ -267,16 +267,17 @@ func _hatch(door: Dictionary) -> Dictionary:
 	var hi: float
 	var line: float
 	var axis: String
+	# The opening is the cell beyond the edge of the room or the last cell inside it.
 	if is_equal_approx(r.size.y, 1.0) and (is_equal_approx(r.position.y, room.position.y)
-			or is_equal_approx(r.position.y, room.end.y)):
+			or is_equal_approx(r.position.y, room.end.y) or is_equal_approx(r.end.y, room.end.y)):
 		axis = "h"
-		line = r.position.y
+		line = room.end.y if is_equal_approx(r.end.y, room.end.y) else r.position.y
 		lo = r.position.x
 		hi = r.end.x
 	elif is_equal_approx(r.size.x, 1.0) and (is_equal_approx(r.position.x, room.position.x)
-			or is_equal_approx(r.position.x, room.end.x)):
+			or is_equal_approx(r.position.x, room.end.x) or is_equal_approx(r.end.x, room.end.x)):
 		axis = "v"
-		line = r.position.x
+		line = room.end.x if is_equal_approx(r.end.x, room.end.x) else r.position.x
 		lo = r.position.y
 		hi = r.end.y
 	else:

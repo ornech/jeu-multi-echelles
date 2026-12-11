@@ -1691,36 +1691,95 @@ func _cargo_hatches() -> Array[Dictionary]:
 	return found
 
 
-## Numbered floor slots of the hold: yellow corner brackets and the slot number (provisional
-## primitives; the lock indicators of HM-T12 come with the slot state of the world).
+## Numbered floor slots of the hold: an inset floor plate, yellow corner brackets, a large
+## faded slot number and the HM-T12 lock light (provisional primitives).
 func _paint_cargo_slots(c: CanvasItem) -> void:
 	if plan == null:
 		return
+	_paint_hold_lights(c)
 	var number := 0
+	var amber := Color("#e6a817")
 	for prop: Dictionary in plan.props:
 		if prop.get("interaction_id", "") != "cargo_container":
 			continue
 		number += 1
-		var rect := _px_rect(prop.rect).grow(10.0)
-		var arm := minf(rect.size.x, rect.size.y) * 0.22
-		var colour := Color("#e6a817")
+		var rect := _px_rect(prop.rect).grow(14.0)
+		# Floor plate: dark inset with a lighter bevel, so the slot reads as a docking cradle.
+		c.draw_rect(rect.grow(6.0), Color("#0d1417", 0.55))
+		c.draw_rect(rect, Color("#1c262b", 0.9))
+		c.draw_rect(rect, Color("#46555c"), false, 2.0)
+		c.draw_rect(rect.grow(-6.0), Color("#0f171a", 0.7), false, 2.0)
+		for step in range(1, 4):
+			var y := rect.position.y + rect.size.y * step / 4.0
+			c.draw_line(Vector2(rect.position.x + 8.0, y), Vector2(rect.end.x - 8.0, y),
+					Color("#2b393f", 0.8), 2.0)
+		var arm := minf(rect.size.x, rect.size.y) * 0.24
 		for corner in [rect.position, Vector2(rect.end.x, rect.position.y),
 				rect.end, Vector2(rect.position.x, rect.end.y)]:
 			var sx := 1.0 if corner.x == rect.position.x else -1.0
 			var sy := 1.0 if corner.y == rect.position.y else -1.0
-			c.draw_line(corner, corner + Vector2(arm * sx, 0.0), colour, 4.0)
-			c.draw_line(corner, corner + Vector2(0.0, arm * sy), colour, 4.0)
+			c.draw_line(corner - Vector2(2.0 * sx, 0.0), corner + Vector2(arm * sx, 0.0), amber, 6.0)
+			c.draw_line(corner, corner + Vector2(0.0, arm * sy), amber, 6.0)
 		# HM-T12: a container on the slot shows a lock light, green when locked, red when not.
 		for item: Dictionary in cargo:
 			if int(item.get("slot", 0)) == number:
 				var light := Color("#38d66b") if bool(item.get("locked", false)) else Color("#e5483b")
-				c.draw_circle(Vector2(rect.end.x - 18.0, rect.position.y + 18.0), 9.0, light)
+				var spot := Vector2(rect.end.x - 20.0, rect.position.y + 20.0)
+				c.draw_circle(spot, 15.0, Color(light, 0.25))
+				c.draw_circle(spot, 9.0, light)
 		var label := str(number)
 		var font := ThemeDB.fallback_font
-		var size := int(rect.size.y * 0.45)
+		var size := int(rect.size.y * 0.62)
 		var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		c.draw_string(font, rect.get_center() + Vector2(-width * 0.5, size * 0.35), label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.85, 0.85, 0.85, 0.55))
+				HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.8, 0.82, 0.83, 0.5))
+
+
+## Amber strip lights along the long walls of the hold with a soft halo (provisional primitive).
+func _paint_hold_lights(c: CanvasItem) -> void:
+	if plan == null:
+		return
+	for piece: Dictionary in plan.pieces:
+		if str(piece.piece) != cargo_piece_name():
+			continue
+		var rect := _px_rect(piece.rect)
+		for side in [0, 1]:
+			var x := rect.position.x + 10.0 if side == 0 else rect.end.x - 10.0
+			for step in range(1, 6):
+				var y := rect.position.y + rect.size.y * step / 6.0
+				var half := Vector2(0.0, 26.0)
+				for halo in 4:
+					c.draw_line(Vector2(x, y) - half, Vector2(x, y) + half,
+							Color("#ffb347", 0.05), 30.0 - halo * 7.0)
+				c.draw_line(Vector2(x, y) - half, Vector2(x, y) + half, Color("#ffd27a"), 5.0)
+
+
+func cargo_piece_name() -> String:
+	if not cargo_piece.is_empty():
+		return cargo_piece
+	if plan != null:
+		for prop: Dictionary in plan.props:
+			if prop.get("interaction_id", "") == "cargo_container":
+				return str(prop.get("piece", ""))
+	return ""
+
+
+## Yellow and black diagonal hazard stripes clipped to `rect`.
+func _hazard(c: CanvasItem, rect: Rect2, width: float = 18.0) -> void:
+	c.draw_rect(rect, Color("#e6a817"))
+	var span := rect.size.x + rect.size.y
+	var offset := 0.0
+	while offset < span:
+		var quad := PackedVector2Array([
+				rect.position + Vector2(offset, 0.0),
+				rect.position + Vector2(offset + width, 0.0),
+				rect.position + Vector2(offset + width - rect.size.y, rect.size.y),
+				rect.position + Vector2(offset - rect.size.y, rect.size.y)])
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(quad, PackedVector2Array([
+				rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+				Vector2(rect.position.x, rect.end.y)])):
+			c.draw_colored_polygon(piece, Color("#15191b"))
+		offset += width * 2.0
 
 
 ## The wall button that actuates the ramp, left of the cargo hatch (provisional primitive);
@@ -1739,27 +1798,57 @@ func _paint_ramp_button(c: CanvasItem) -> void:
 	if point.x < -1.0e8:
 		return
 	var centre := point * PX
-	var housing := Rect2(centre - Vector2(16, 22), Vector2(32, 44))
-	c.draw_rect(housing, Color("#1b2226"))
+	var housing := Rect2(centre - Vector2(20, 28), Vector2(40, 56))
+	c.draw_rect(housing.grow(4.0), Color("#0b0f11", 0.7))
+	c.draw_rect(housing, Color("#2d383d"))
+	c.draw_rect(housing.grow(-4.0), Color("#1b2226"))
 	c.draw_rect(housing, Color("#e6a817"), false, 3.0)
 	var light := Color("#e5483b")
 	if ramp == 2:
 		light = Color("#38d66b")
 	elif ramp == 1 or ramp == 3:
 		light = Color("#e6a817")
-	c.draw_circle(centre + Vector2(0, -8), 6.0, light)
-	c.draw_circle(centre + Vector2(0, 9), 9.0, Color("#66737a"))
-	c.draw_arc(centre + Vector2(0, 9), 9.0, 0.0, TAU, 20, Color("#c9d3d8"), 2.0)
+	c.draw_circle(centre + Vector2(0, -14), 11.0, Color(light, 0.28))
+	c.draw_circle(centre + Vector2(0, -14), 6.0, light)
+	c.draw_circle(centre + Vector2(0, 10), 12.0, Color("#0b0f11"))
+	c.draw_circle(centre + Vector2(0, 10), 9.0, Color("#66737a"))
+	c.draw_arc(centre + Vector2(0, 10), 10.0, 0.0, TAU, 20, Color("#c9d3d8"), 2.0)
 
 
 func _paint_external_cargo(c: CanvasItem) -> void:
 	_paint_ramp_button(c)
 	for hatch: Dictionary in _cargo_hatches():
 		var hatch_rect := _px_rect(hatch.rect)
-		var door_rect := hatch_rect.grow(8.0)
-		c.draw_rect(door_rect, Color("#f0c77c"), false, 6.0)
+		var door_rect := hatch_rect.grow(10.0)
+		# Direction away from the hold, so the ramp unfolds outside the hull.
+		var outward := Vector2.ZERO
+		for piece: Dictionary in plan.pieces:
+			if piece.piece == hatch.piece:
+				outward = (hatch.rect.get_center() - piece.rect.get_center())
+		if hatch.axis == "h":
+			outward = Vector2(0.0, signf(outward.y) if outward.y != 0.0 else 1.0)
+		else:
+			outward = Vector2(signf(outward.x) if outward.x != 0.0 else 1.0, 0.0)
+		# Deployed ramp: hazard-striped plate that grows out of the hatch.
+		if _ramp_fraction > 0.0:
+			var length := PX * 1.8 * _ramp_fraction
+			var ramp_rect := hatch_rect
+			if outward.y > 0.0:
+				ramp_rect = Rect2(hatch_rect.position.x, hatch_rect.end.y, hatch_rect.size.x, length)
+			elif outward.y < 0.0:
+				ramp_rect = Rect2(hatch_rect.position.x, hatch_rect.position.y - length, hatch_rect.size.x, length)
+			elif outward.x > 0.0:
+				ramp_rect = Rect2(hatch_rect.end.x, hatch_rect.position.y, length, hatch_rect.size.y)
+			else:
+				ramp_rect = Rect2(hatch_rect.position.x - length, hatch_rect.position.y, length, hatch_rect.size.y)
+			c.draw_rect(ramp_rect.grow(6.0), Color("#0b0f11", 0.6))
+			_hazard(c, ramp_rect)
+			c.draw_rect(ramp_rect, Color("#2d383d"), false, 4.0)
+		c.draw_rect(door_rect, Color("#0b0f11", 0.55))
+		c.draw_rect(door_rect, Color("#59676e"), false, 10.0)
+		c.draw_rect(door_rect.grow(-5.0), Color("#8d9ba2"), false, 2.0)
 		c.draw_rect(hatch_rect, Color("#11181c", 0.95))
-		# The ramp panel slides away as it opens: it covers the closed fraction of the hatch.
+		# The door panel slides away as the ramp opens: it covers the closed fraction.
 		var covered := hatch_rect
 		if hatch.axis == "h":
 			covered.size.x *= 1.0 - _ramp_fraction
@@ -1767,9 +1856,11 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 			covered.size.y *= 1.0 - _ramp_fraction
 		if _ramp_fraction < 1.0:
 			c.draw_rect(covered, Color("#2a3338"))
-		for y in range(int(covered.position.y) + 10, int(covered.end.y), 14):
-			c.draw_line(Vector2(covered.position.x + 5.0, y),
-					Vector2(maxf(covered.position.x + 5.0, covered.end.x - 5.0), y), Color("#66737a"), 3.0)
+			c.draw_rect(covered, Color("#3d4a50"), false, 3.0)
+			for y in range(int(covered.position.y) + 10, int(covered.end.y), 14):
+				c.draw_line(Vector2(covered.position.x + 5.0, y),
+						Vector2(maxf(covered.position.x + 5.0, covered.end.x - 5.0), y), Color("#66737a"), 3.0)
+		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 8.0, door_rect.size.x, 8.0), 12.0)
 	if carrying_container < 0:
 		return
 	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))

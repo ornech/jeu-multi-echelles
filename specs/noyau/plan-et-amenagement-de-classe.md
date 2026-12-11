@@ -122,28 +122,32 @@ Cette spécification ne définit pas encore les états ou les actions de ces
 
 ## 6. Polo compact
 
-La proposition visuelle de référence est :
+Le plan de référence suit la maquette fournie par JF le 2026-12-11. Les
+rectangles sont en mètres, `[x, y, largeur, hauteur]`, nez à gauche :
 
-| Élément | Rectangle |
-| --- | --- |
-| Cockpit centré à l'avant | `[0, 2, 3, 5]` |
-| Sas central | `[3, 3, 1, 3]` |
-| Cabine bâbord | `[5, 1, 2, 2]` |
-| Salle commune | `[4, 3, 4, 3]` |
-| Cabine tribord | `[5, 6, 2, 2]` |
-| Soute centrale, deux caissons | `[8, 0, 5, 9]` |
-| Salle des machines arrière | `[13, 3, 5, 3]` |
+| Élément | Genre | Rectangle |
+| --- | --- | --- |
+| Poste de pilotage, deux sièges, nez vitré | bridge | `[0, 2, 3, 5]` |
+| Cabine 1 | quarters | `[3, 1, 3, 3]` |
+| Couloir, du poste à la soute | corridor | `[3, 4, 7, 1]` |
+| Cabine 2 | quarters | `[3, 5, 3, 3]` |
+| Salle commune, banquette en U | common | `[6, 1, 4, 3]` |
+| Dégagement devant le sas | corridor | `[6, 5, 2, 2]` |
+| Réserve | cargo_hold | `[8, 5, 2, 2]` |
+| Sas | airlock | `[6, 7, 2, 2]` |
+| Soute, trois emplacements en colonne | cargo_hold | `[10, 0, 4, 9]` |
+| Salle des machines 1 | engine_room | `[14, 1, 4, 3]` |
+| Salle des machines 2 | engine_room | `[14, 5, 4, 3]` |
 
-La coque proposée mesure 18 × 9 m. La symétrie transversale est autour de
-`y = 4,5`. Les volumes et les accès extérieurs sont organisés en miroir ; le
-sas possède deux ouvertures extérieures symétriques et la soute deux vantaux
-cargo symétriques. Les portes intérieures destinées aux personnes font 1 × 1
-m, à l'exception des portes du sas et des passages techniques définis par les
-données de la classe. La console du cockpit est installée dans l'avancée
-demi-hexagonale vitrée ; elle peut donc se trouver hors du rectangle de la
-pièce, mais entièrement dans le polygone de cette avancée. Cette avancée est
-également praticable : le joueur et les PNJ peuvent franchir le trait de la
-cloison avant et atteindre le bord du nez.
+La coque mesure 18 × 9 m. Le vaisseau a deux accès extérieurs, tous deux sur
+le flanc bas : la sortie du sas, large de 2 m, et la porte cargo de la soute,
+large de 2 m, prolongée par la rampe. Le rectangle d'un accès extérieur occupe
+la dernière rangée de la pièce, le long de la coque. Les portes intérieures
+destinées aux personnes font 1 × 1 m. La console du poste de pilotage est
+installée dans l'avancée demi-hexagonale vitrée ; elle peut donc se trouver
+hors du rectangle de la pièce, mais entièrement dans le polygone de cette
+avancée. Cette avancée est également praticable : le joueur et les PNJ peuvent
+franchir le trait de la cloison avant et atteindre le bord du nez.
 
 ## 7. Invariants
 
@@ -154,8 +158,8 @@ cloison avant et atteindre le bord du nez.
 - **PA-I5.** Un écran provient d'un objet qui le déclare, jamais du seul genre
   d'une pièce.
 - **PA-I6.** Une modification refusée ne change aucune fiche de catalogue.
-- **PA-I7.** La variante Polo compacte respecte la symétrie transversale
-  déclarée.
+- **PA-I7.** La variante Polo compacte reproduit les pièces et les accès
+  extérieurs du plan de référence de la section 6.
 - **PA-I8.** Aucun plan de production ne dépend d'une grille ASCII ou d'un
   générateur automatique de pièces.
 
@@ -170,7 +174,7 @@ cloison avant et atteindre le bord du nez.
 | PA-T05 | PA-I3 | Une scène d'aménagement ne peut pas ajouter au client une pièce absente du message `aboard`. |
 | PA-T06 | PA-I5 | Un MFD est disponible lorsque l'objet qui le déclare est installé, indépendamment du genre de sa pièce. |
 | PA-T07 | PA-I6 | Une vérification refusée laisse la fiche de classe inchangée. |
-| PA-T08 | PA-I7 | Le plan compact du Polo est invariant par réflexion autour de son axe transversal. |
+| PA-T08 | PA-I7 | Les pièces et les accès extérieurs du plan compact du Polo sont ceux de la section 6. |
 | PA-T09 | PA-I8 | Aucun test de production du plan n'appelle le parseur ASCII ou un générateur automatique de pièces. |
 | PA-T10 | 4 | L'aperçu Godot du Polo et le rendu de la vue de bord utilisent les mêmes pièces, portes et objets. |
 
