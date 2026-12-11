@@ -47,7 +47,7 @@ Hors périmètre : modèles 3D, animations, sons (le noyau n'en porte aucun, voi
 
 ### 3.5 Tâches de manutention
 
-- R13. Une tâche de manutention porte : un acteur (joueur ou équipier), un exosquelette, un conteneur, un sens (chargement ou déchargement), un emplacement réservé. Elle naît d'une intention du joueur (directe ou ordre à un équipier, par le mécanisme de `ordres-a-l-equipage.md`, le même pour l'intercom, le Datapad et le MFD).
+- R13. Une tâche de manutention porte : un acteur (joueur ou équipier), un exosquelette, un conteneur, un sens (chargement ou déchargement), un emplacement réservé (une tâche en file derrière une autre du même acteur ne réserve rien : son emplacement est choisi à la pose). Elle naît d'une intention du joueur (directe ou ordre à un équipier, par le mécanisme de `ordres-a-l-equipage.md`, le même pour l'intercom, le Datapad et le MFD).
 - R14. Exclusions : un exosquelette, un conteneur et un emplacement ne sont tenus que par une tâche à la fois. Toute intention qui violerait cela est refusée avec un code (`handling_equipment_busy`, `handling_container_busy`, `handling_slot_busy`).
 - R15. Ordres groupés : « charger tous les conteneurs disponibles » et « décharger tous » créent autant de tâches que de conteneurs, exécutées l'une après l'autre par le même acteur (« une équipe, une file », comme B4).
 - R16. Durée logique d'une tâche : valeur de catalogue (provisoire, CHOIX FICTIF), quand le joueur ne regarde pas. Quand il regarde, la fin est signalée par le client (intention de fin) ; elle ne peut pas précéder un minimum fixé par la même valeur.
@@ -74,7 +74,7 @@ Hors périmètre : modèles 3D, animations, sons (le noyau n'en porte aucun, voi
 
 ## 5. Faits (versionnés, `x-emitters`, `x-kinds` dans chaque schéma)
 
-`vessel.ramp.moved` (état de départ et d'arrivée), `handling.task.started`, `handling.task.completed`, `handling.task.cancelled`, `cargo.container.locked`, `cargo.container.unlocked`, `cargo.container.damaged` (conteneur, ligne, quantité perdue), et l'enrichissement de `cargo.container.loaded` / `unloaded` (emplacement). Émetteur : le moteur du monde sur validation d'intention ; jamais un acteur.
+`vessel.ramp.moved` (état de départ et d'arrivée), `handling.task.started`, `handling.task.completed`, `handling.task.cancelled`, `cargo.container.locked`, `cargo.container.unlocked`, `cargo.container.damaged` (conteneur, ligne, quantité perdue), `cargo.departure.requested` (départ différé à la fermeture de la rampe : vaisseau, destination, accélération), et l'enrichissement de `cargo.container.loaded` / `unloaded` (emplacement). Émetteur : le moteur du monde sur validation d'intention ; jamais un acteur.
 
 ## 6. Invariants
 
