@@ -1878,6 +1878,15 @@ msgstr "E : sas · revenir au vaisseau"
 msgid "client.cargo.deliver"
 msgstr "E : livrer le caisson"
 
+msgid "client.cargo.pickup"
+msgstr "E : saisir le conteneur"
+
+msgid "client.cargo.enter_ship"
+msgstr "E : rentrer dans le vaisseau"
+
+msgid "client.cargo.place"
+msgstr "E : poser le conteneur sur l'emplacement {slot}"
+
 msgid "client.cargo.open_door"
 msgstr "Porte cargo : chargement / déchargement"
 

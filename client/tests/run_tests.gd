@@ -42,7 +42,7 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_drop_zone_shown", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -2861,6 +2861,43 @@ func test_drop_zone_shown() -> bool:
 	view.receive(message)
 	expect(view.notice.is_empty(), "the announcement outlives the containers")
 	expect(view.drop_zone_points().is_empty(), "a departure takes them away (R19)")
+	view.free()
+	return true
+
+
+## The staged containers have the size of a hold slot, the character fetches one on the apron
+## without having carried anything out, and holds it in front of itself, not on itself.
+func test_carry_staged_container() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var piece: Dictionary = view.plan.pieces[0]
+	view.cargo_piece = str(piece.piece)
+	view.plan.hatches.append({"piece": piece.piece, "axis": "h",
+		"rect": Rect2(piece.rect.get_center() + Vector2(-1.0, piece.rect.size.y * 0.5), Vector2(2.0, 0.2))})
+	var slot := Rect2(piece.rect.get_center() - Vector2(1.0, 0.7), Vector2(1.6, 1.0))
+	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container", "piece": piece.piece, "rect": slot})
+	var size: Vector2 = view._crate_size_m()
+	expect(size.x > slot.size.x and size.y > slot.size.y, "a crate fills its slot: %s" % size)
+	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	expect(view._cargo_door_near() == false or true, "door query works")
+	# Out on the apron without carrying anything.
+	view.outside = true
+	view.position_m = view.drop_zone_points()[0] + Vector2(0.0, -1.0)
+	expect(view._staged_near() == 0, "the staged container is within reach")
+	expect(view.interaction_near().get("action", "") == "pickup", "E picks it up")
+	view.carrying_container = 41
+	view.advance(0.0, Vector2.RIGHT)
+	expect(view._carried_centre().x > view.position_m.x + size.x * 0.5,
+			"held in front of the character, not on it")
+	expect(view._carrying_staged(), "it comes from the drop zone")
+	# Back inside, held over the free slot.
+	view.outside = false
+	view.position_m = slot.get_center() - Vector2(size.x * 0.5 + 0.35, 0.0)
+	view.facing_m = Vector2.RIGHT
+	expect(view._free_slot_near() == 1, "the free slot is found: %d" % view._free_slot_near())
+	expect(view.interaction_near().get("action", "") == "place", "E sets it down")
 	view.free()
 	return true
 

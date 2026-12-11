@@ -12,6 +12,8 @@ signal move_requested(room: String)
 signal interaction_used(interaction_id: String, screen: String, index: int, page: String,
 		subject: String)
 signal cargo_delivery_requested(container: int, quantity: int)
+## The character sets a staged container down on the numbered hold slot (R9 of B5).
+signal container_placement_requested(container: int, slot: int)
 ## The player commands the cargo ramp from inside the cargo room (R key; true opens).
 signal ramp_requested(open: bool)
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
@@ -91,6 +93,8 @@ var drop_zone := []
 var market := []
 var outside := false
 var carrying_container := -1
+## Where the character looks: the carried container is held in front of it.
+var facing_m := Vector2.DOWN
 var cargo_positions := {}
 var cargo_piece := ""
 var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
@@ -562,9 +566,14 @@ func interaction_near() -> Dictionary:
 	# disabled every E interaction as soon as the vessel left the dock.
 	if station_accessible() or not outside:
 		if outside:
-			if carrying_container >= 0 and _delivery_near():
+			if carrying_container >= 0 and not _carrying_staged() and _delivery_near():
 				candidates.append({"action": "delivery", "distance":
 						position_m.distance_to(delivery_area.get_center()), "priority": 80})
+			elif carrying_container < 0 and _staged_near() >= 0:
+				candidates.append({"action": "pickup", "distance": 0.0, "priority": 85})
+			elif _cargo_door_near():
+				candidates.append({"action": "enter_ship", "distance":
+						_cargo_hatch_distance(), "priority": 75})
 			elif exterior_near():
 				candidates.append({"action": "return", "distance":
 						position_m.distance_to(_station_hatch_centre()), "priority": 70})
@@ -614,7 +623,11 @@ func interaction_near() -> Dictionary:
 			if ramp_button.x > -1.0e8 and position_m.distance_to(ramp_button) < CONSOLE_REACH:
 				candidates.append({"action": "ramp_button", "distance":
 						position_m.distance_to(ramp_button), "priority": 65, "point": ramp_button})
-			if carrying_container >= 0 and _cargo_door_near():
+			var slot := _free_slot_near()
+			if carrying_container >= 0 and _carrying_staged() and slot >= 0:
+				candidates.append({"action": "place", "distance": 0.0, "priority": 90,
+						"slot": slot})
+			if _cargo_door_near():
 				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
 			elif exterior_near():
@@ -730,6 +743,10 @@ func has_focus_in_tree() -> bool:
 func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
 		return
+	if heading != Vector2.ZERO:
+		facing_m = heading.normalized()
+	if carrying_container >= 0 and _cargo_layer != null:
+		_cargo_layer.queue_redraw()
 	if outside:
 		if heading != Vector2.ZERO:
 			position_m += heading * SPEED * delta
@@ -849,6 +866,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		for hatch: Dictionary in _cargo_hatches():
 			position_m = hatch.rect.get_center() + Vector2(0.0, 1.1)
 			break
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "pickup":
+		carrying_container = int(drop_zone[_staged_near()].get("id", -1))
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "enter_ship":
+		outside = false
+		for hatch: Dictionary in _cargo_hatches():
+			position_m = hatch.rect.get_center() - _hatch_outward(hatch) * 1.1
+			break
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "place":
+		container_placement_requested.emit(carrying_container, int(interaction.get("slot", 0)))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "return":
@@ -1991,20 +2023,134 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 			if grip.has_area():
 				c.draw_rect(grip, Color("#66737a"))
 		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 6.0, door_rect.size.x, 6.0), 10.0)
-	for point: Vector2 in drop_zone_points():
-		_paint_crate(c, Rect2(point * PX - Vector2(34, 24), Vector2(68, 48)))
+	var points := drop_zone_points()
+	for index in points.size():
+		if int(drop_zone[index].get("id", 0)) != carrying_container:
+			_paint_crate(c, _crate_rect(points[index]), float(drop_zone[index].get("quantity_kg", 0))
+					/ maxf(1.0, float(drop_zone[index].get("capacity_kg", 1))))
 	if carrying_container < 0:
 		return
-	_paint_crate(c, Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48)))
+	var item := _cargo_by_id(carrying_container)
+	if item.is_empty():
+		item = _staged_by_id(carrying_container)
+	_paint_crate(c, _crate_rect(_carried_centre()), float(item.get("quantity_kg", 0))
+			/ maxf(1.0, float(item.get("capacity_kg", 1))))
 
 
-## A container seen from above (provisional primitive).
-func _paint_crate(c: CanvasItem, rect: Rect2) -> void:
-	c.draw_rect(rect, Color("#a97842"))
-	c.draw_rect(rect, Color("#f0c77c"), false, 3.0)
-	c.draw_line(rect.position + Vector2(10, 0), rect.end - Vector2(10, 0), Color("#5b3e28"), 3.0)
-	c.draw_line(Vector2(rect.get_center().x, rect.position.y),
-			Vector2(rect.get_center().x, rect.end.y), Color("#5b3e28"), 3.0)
+## A container seen from above, as large as a hold slot: ribbed lid, reinforced corner castings,
+## an accent band and a lamp whose fill bar shows how loaded it is.
+func _paint_crate(c: CanvasItem, rect: Rect2, fill := 0.0) -> void:
+	var steel := Color("#3b4a52")
+	c.draw_rect(rect.grow(5.0), Color("#05090b", 0.45))
+	c.draw_rect(rect, steel)
+	var lid := rect.grow(-10.0)
+	c.draw_rect(lid, Color("#52646d"))
+	c.draw_rect(lid, Color("#2a363c"), false, 2.0)
+	var along_x := rect.size.x >= rect.size.y
+	var ribs := 6
+	for step in range(1, ribs):
+		var share := float(step) / ribs
+		if along_x:
+			var x := lid.position.x + lid.size.x * share
+			c.draw_line(Vector2(x, lid.position.y + 3.0), Vector2(x, lid.end.y - 3.0), Color("#33424a"), 3.0)
+			c.draw_line(Vector2(x + 3.0, lid.position.y + 3.0), Vector2(x + 3.0, lid.end.y - 3.0),
+					Color("#6d818b", 0.6), 1.0)
+		else:
+			var y := lid.position.y + lid.size.y * share
+			c.draw_line(Vector2(lid.position.x + 3.0, y), Vector2(lid.end.x - 3.0, y), Color("#33424a"), 3.0)
+			c.draw_line(Vector2(lid.position.x + 3.0, y + 3.0), Vector2(lid.end.x - 3.0, y + 3.0),
+					Color("#6d818b", 0.6), 1.0)
+	# Accent band across the middle, in the same ochre as the slot corners.
+	var band := Rect2(lid.position + lid.size * Vector2(0.38, 0.0) if along_x
+			else lid.position + lid.size * Vector2(0.0, 0.38),
+			Vector2(lid.size.x * 0.24, lid.size.y) if along_x else Vector2(lid.size.x, lid.size.y * 0.24))
+	c.draw_rect(band, Color(HAZARD_OCHRE, 0.85))
+	c.draw_rect(band, Color("#1c262b"), false, 2.0)
+	# Corner castings.
+	var cast := minf(rect.size.x, rect.size.y) * 0.2
+	for corner in [rect.position, Vector2(rect.end.x - cast, rect.position.y),
+			Vector2(rect.position.x, rect.end.y - cast), rect.end - Vector2(cast, cast)]:
+		var block := Rect2(corner, Vector2(cast, cast))
+		c.draw_rect(block, Color("#1c262b"))
+		c.draw_rect(block, Color("#8d9ba2"), false, 2.0)
+		c.draw_circle(block.get_center(), cast * 0.18, Color("#8d9ba2"))
+	# Fill gauge along the long edge, and a calm status lamp.
+	var gauge := Rect2(lid.position + Vector2(6.0, lid.size.y - 12.0), Vector2(lid.size.x * 0.3, 6.0)) \
+			if along_x else Rect2(lid.position + Vector2(lid.size.x - 12.0, 6.0), Vector2(6.0, lid.size.y * 0.3))
+	c.draw_rect(gauge, Color("#0f171a"))
+	var filled := gauge
+	if along_x:
+		filled.size.x *= clampf(fill, 0.0, 1.0)
+	else:
+		filled.size.y *= clampf(fill, 0.0, 1.0)
+	c.draw_rect(filled, Color("#38b6a6"))
+	c.draw_circle(rect.position + Vector2(cast * 1.4, cast * 0.5), 4.0, Color("#38d66b"))
+	c.draw_rect(rect, Color("#8d9ba2"), false, 2.0)
+
+
+## A hold slot is a prop rectangle; a container fills it with the margin the slot plate leaves.
+func _crate_size_m() -> Vector2:
+	if plan != null:
+		for prop: Dictionary in plan.props:
+			if prop.get("interaction_id", "") == "cargo_container":
+				return prop.rect.size + Vector2.ONE * (28.0 / PX)
+	return Vector2(2.0, 1.4)
+
+
+func _crate_rect(centre_m: Vector2) -> Rect2:
+	var size := _crate_size_m() * PX
+	return Rect2(centre_m * PX - size * 0.5, size)
+
+
+## Where the carried container is held: in front of the character, along its heading.
+func _carried_centre() -> Vector2:
+	var size := _crate_size_m()
+	var reach := absf(facing_m.x) * size.x * 0.5 + absf(facing_m.y) * size.y * 0.5
+	return position_m + facing_m * (reach + 0.35)
+
+
+func _staged_by_id(id: int) -> Dictionary:
+	for item: Dictionary in drop_zone:
+		if int(item.get("id", 0)) == id:
+			return item
+	return {}
+
+
+func _carrying_staged() -> bool:
+	return carrying_container >= 0 and not _staged_by_id(carrying_container).is_empty()
+
+
+## Index in the drop zone of the container the character can take, or -1.
+func _staged_near() -> int:
+	var reach := _crate_size_m().length() * 0.5 + 0.6
+	var points := drop_zone_points()
+	var best := -1
+	var best_distance := reach
+	for index in points.size():
+		var apart := points[index].distance_to(position_m)
+		if apart < best_distance:
+			best_distance = apart
+			best = index
+	return best
+
+
+## Number (1-based, as drawn) of the free hold slot the carried container is held over, or 0.
+func _free_slot_near() -> int:
+	if plan == null:
+		return 0
+	var number := 0
+	var reach := _crate_size_m().length() * 0.5 + 0.4
+	for prop: Dictionary in plan.props:
+		if prop.get("interaction_id", "") != "cargo_container":
+			continue
+		number += 1
+		var taken := false
+		for item: Dictionary in cargo:
+			if int(item.get("slot", 0)) == number:
+				taken = true
+		if not taken and prop.rect.get_center().distance_to(_carried_centre()) < reach:
+			return number
+	return 0
 
 
 ## Direction away from the hold through a cargo hatch, so the ramp unfolds outside the hull.
@@ -2029,8 +2175,10 @@ func drop_zone_points() -> Array[Vector2]:
 	var outward := _hatch_outward(hatch)
 	var across := Vector2(absf(outward.y), absf(outward.x))
 	var foot: Vector2 = hatch.rect.get_center() \
-			+ outward * (absf(hatch.rect.size.dot(outward)) * 0.5 + RAMP_LENGTH_M + 1.0)
-	var spacing := 1.5
+			+ outward * (absf(hatch.rect.size.dot(outward)) * 0.5 + RAMP_LENGTH_M + 0.6
+					+ absf(outward.x) * _crate_size_m().x * 0.5 + absf(outward.y) * _crate_size_m().y * 0.5)
+	var size := _crate_size_m()
+	var spacing := absf(across.x) * size.x + absf(across.y) * size.y + 0.4
 	for index in drop_zone.size():
 		points.append(foot + across * spacing * (index - (drop_zone.size() - 1) * 0.5))
 	return points
@@ -2118,6 +2266,12 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.cargo.open_door") + "\n" + texts.text(ramp_key)
 		"delivery":
 			return texts.text("client.cargo.deliver")
+		"pickup":
+			return texts.text("client.cargo.pickup")
+		"enter_ship":
+			return texts.text("client.cargo.enter_ship")
+		"place":
+			return texts.text("client.cargo.place", {"slot": int(interaction.get("slot", 0))})
 		"exterior":
 			return texts.text("client.aboard.leave_ship")
 		"return":
