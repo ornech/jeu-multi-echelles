@@ -32,7 +32,7 @@ Hors périmètre : acceptation d'un contrat (refusée hors comptoir, motif `deli
 - R6. Commande unique : « Clore la livraison partielle » émet `delivery.contract.close_partial` (contrat). Elle n'est offerte que pour un contrat actif dont la quantité reçue est non nulle ; le serveur reste juge (R6 de B7 : refus d'une quantité nulle, d'un contrat déjà clos).
 - R7. Affichage d'abord, réconciliation ensuite : à l'appui, le Datapad montre le contrat « en clôture » ; la confirmation du fait le passe à « clos », un refus le rétablit avec le motif.
 - R9. Une notification s'efface seule après quelques secondes (valeur du client, corrigeable) et rejoint l'historique du Datapad, borné aux dernières entrées ; l'historique est une aide d'affichage, jamais un état du monde.
-- R8. Le Datapad s'ouvre par une touche, à tout moment. Il est un objet que le personnage porte ; il n'a aucune position dans le monde et fonctionne partout, à bord comme à quai. La ligne d'état de la vue du bord (annonce des conteneurs mis à disposition) cède la place aux notifications (aboard_view, R18).
+- R8. Le Datapad s'ouvre par une touche, à tout moment. Il est un objet que le personnage porte ; il n'a aucune position dans le monde ; sa portée de réseau est réglée par `specs/noyau/datapad.md` (3.2). La ligne d'état de la vue du bord (annonce des conteneurs mis à disposition) cède la place aux notifications (aboard_view, R18).
 
 ## 4. Intentions
 
