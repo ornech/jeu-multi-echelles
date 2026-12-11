@@ -831,6 +831,8 @@ func has_focus_in_tree() -> bool:
 func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
 		return
+	if not _crossing_to.is_finite():
+		_cross_cargo_hatch(heading)
 	if _crossing_to.is_finite():
 		# Through the hatch the character walks on at its own pace; no step is taken at once.
 		var walk := (_crossing_to - position_m)
@@ -846,7 +848,6 @@ func advance(delta: float, heading: Vector2) -> void:
 			_cargo_layer.queue_redraw()
 		_show_state()
 		return
-	_cross_cargo_hatch(heading)
 	var carried_inside := carrying_container >= 0 and not outside and _carrying_staged()
 	if heading != Vector2.ZERO and not (carried_inside and not _crate_fits(
 			position_m, heading.normalized(), plan, _openness())):
