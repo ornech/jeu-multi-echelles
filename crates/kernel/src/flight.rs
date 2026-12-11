@@ -85,7 +85,6 @@ pub enum FlightError {
     LimitUndefined,
     BadAcceleration,
     AccelerationTooHigh,
-    UnitMismatch,
     BadTime,
     /// A refusal of the trip estimate or of a place.
     Space(SpaceError),
@@ -122,7 +121,6 @@ impl FlightError {
             Self::LimitUndefined => "flight_limit_undefined",
             Self::BadAcceleration => "flight_bad_acceleration",
             Self::AccelerationTooHigh => "flight_acceleration_too_high",
-            Self::UnitMismatch => "flight_unit_mismatch",
             Self::BadTime => "flight_bad_time",
             Self::Space(error) => error.code(),
             Self::Property(error) => error.code(),

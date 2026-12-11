@@ -691,13 +691,13 @@ fn de_t06_a_diverted_rescuer_leaves_the_call_to_another() {
     program(&mut kernel, 0, client, P1, LIMIT).expect("programmed");
     kernel.advance_to(40).expect("advanced");
     // At equal rendezvous, the smallest identifier leaves.
-    assert_eq!(started(&kernel), [(29, number(first), number(client))]);
+    assert_eq!(started(&kernel), [(14, number(first), number(client))]);
     cut(&mut kernel, 40, first).expect("diverted");
     kernel.advance_to(41).expect("advanced");
     assert_eq!(
         started(&kernel),
         [
-            (29, number(first), number(client)),
+            (14, number(first), number(client)),
             (40, number(second), number(client)),
         ]
     );
@@ -728,7 +728,7 @@ fn de_t07_a_rescuer_short_of_fuel_stays() {
     declare(&mut kernel, 0, number(SHORT), B1, [LIMIT, PRICE, MARGIN]).expect("declared");
     fill(&mut kernel, 0, client, 1_000).expect("filled");
     program(&mut kernel, 0, client, P1, LIMIT).expect("programmed");
-    kernel.advance_to(28).expect("advanced");
+    kernel.advance_to(13).expect("advanced");
     let before = kernel.fact_log().len();
     kernel.advance_to(40).expect("advanced");
     assert_eq!(state(&kernel, client), VesselState::Adrift);

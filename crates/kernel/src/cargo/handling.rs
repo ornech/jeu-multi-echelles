@@ -89,10 +89,6 @@ impl Handling {
             .map(|(key, _)| *key)
     }
 
-    pub(crate) fn occupant(&self, vessel: EntityId, slot: i64) -> Option<EntityId> {
-        self.slots.get(&(vessel, slot)).copied()
-    }
-
     pub(crate) fn destroyed(&self, good: i64) -> i64 {
         self.destroyed.get(&good).copied().unwrap_or(0)
     }

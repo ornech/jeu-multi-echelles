@@ -192,17 +192,17 @@ fn rt_t01_the_control_values_are_found_again() {
     let (tick, done) = only(&kernel, ARRIVED);
     assert_eq!(tick, 58);
     close("duration", done["arrived_at"] - time(20), 2_269_781, 20);
-    close("burned", done["burned"], 1_839, 1);
+    close("burned", done["burned"], 2_761, 1);
 
     // The tow.
     let mut kernel = alongside(TANK, 60);
-    close("tug", fuel(&kernel, SECOURS, time(60)), 22_145, 1);
-    close("towed", fuel(&kernel, AUBE, time(60)), 23_507, 1);
+    close("tug", fuel(&kernel, SECOURS, time(60)), 21_232, 1);
+    close("towed", fuel(&kernel, AUBE, time(60)), 23_270, 1);
     assert_refused(&mut kernel, 60, "flight_acceleration_too_high", |k| {
-        tow(k, 60, number(SECOURS), number(AUBE), B1, 7_344)
+        tow(k, 60, number(SECOURS), number(AUBE), B1, 9_811)
     });
     let mut at_most = kernel.clone();
-    tow(&mut at_most, 60, number(SECOURS), number(AUBE), B1, 7_343).expect("towed");
+    tow(&mut at_most, 60, number(SECOURS), number(AUBE), B1, 9_810).expect("towed");
     tow(&mut kernel, 60, number(SECOURS), number(AUBE), B1, 7_000).expect("towed");
     kernel.advance_to(70).expect("advanced");
     let at = position(&kernel, AUBE, time(70));
@@ -229,7 +229,7 @@ fn rt_t01_the_control_values_are_found_again() {
     let (tick, done) = only(&kernel, ARRIVED);
     assert_eq!(tick, 132);
     close("duration", done["arrived_at"] - time(60), 4_273_157, 20);
-    close("burned", done["burned"], 4_882, 1);
+    close("burned", done["burned"], 3_708, 1);
     let docked: Vec<u64> = recorded(&kernel, "vessel.docking.completed")
         .iter()
         .map(|fact| fact.tick())
@@ -239,19 +239,19 @@ fn rt_t01_the_control_values_are_found_again() {
     // A dry vessel receives fuel; both then leave.
     let mut kernel = dry_and_joined();
     let (tick, done) = only(&kernel, COMPLETED);
-    assert_eq!(tick, 116);
-    close("burned", done["burned"], 4_127, 1);
+    assert_eq!(tick, 84);
+    close("burned", done["burned"], 3_920, 1);
     transfer(&mut kernel, 118, number(SECOURS), number(AUBE), 8_000).expect("transferred");
     assert_eq!(fuel(&kernel, AUBE, time(118)), 8_000);
-    close("giver", fuel(&kernel, SECOURS, time(118)), 11_873, 1);
+    close("giver", fuel(&kernel, SECOURS, time(118)), 12_080, 1);
     resume(&mut kernel, 118, number(AUBE), B1, LIMIT).expect("resumed");
     resume(&mut kernel, 118, number(SECOURS), B1, LIMIT).expect("resumed");
     kernel.advance_to(400).expect("advanced");
     let mut arrivals = facts(&kernel, ARRIVED);
     arrivals.sort_by_key(|(_, fields)| fields["vessel_id"]);
-    for ((tick, done), burned) in arrivals.into_iter().zip([5_403, 5_711]) {
-        assert_eq!(tick, 259);
-        close("duration", done["arrived_at"] - time(118), 8_439_360, 20);
+    for ((tick, done), burned) in arrivals.into_iter().zip([6_674, 6_674]) {
+        assert_eq!(tick, 210);
+        close("duration", done["arrived_at"] - time(118), 5_488_387, 20);
         close("burned", done["burned"], burned, 1);
     }
 }
@@ -450,8 +450,8 @@ fn rt_t03_each_refusal_changes_nothing() {
 /// together, and only a dry tug calls.
 #[test]
 fn rt_t04_a_dry_or_cut_tug_leaves_both_adrift_together() {
-    // The rendezvous leaves the tug about 645 kg, too little for the tow.
-    for (joiner_fuel, cut_at) in [(2_500, None), (TANK, Some(80))] {
+    // The rendezvous leaves the tug about 230 kg, too little for the tow.
+    for (joiner_fuel, cut_at) in [(3_000, None), (TANK, Some(80))] {
         let mut kernel = pair(joiner_fuel);
         kernel
             .record_rules(0, market_support::distress_types(), Vec::new())

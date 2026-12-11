@@ -152,7 +152,6 @@ Un fait refusé ne change ni l'état ni le FactLog.
 | `flight_limit_undefined` | programmation | aucune limite de vol |
 | `flight_bad_acceleration` | programmation | accélération nulle ou négative |
 | `flight_acceleration_too_high` | programmation | au-delà du maximum de la section 3.4 |
-| `flight_unit_mismatch` | programmation | unité de masse différente de celle des caissons |
 | `flight_bad_time` | requêtes | heure antérieure à l'état courant |
 
 Une programmation reprend aussi les refus d'une estimation de trajet (`travel_…`, `space_unknown_place`) et ceux d'une propriété de vaisseau (`vessel_property_…`). Un résultat hors d'un entier est `depassement`, y compris la somme des réservoirs lors d'un plein.
