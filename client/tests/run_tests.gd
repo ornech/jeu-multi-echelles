@@ -2903,6 +2903,12 @@ func test_carry_staged_container() -> bool:
 	view.facing_m = Vector2.LEFT
 	expect(view.interaction_near().get("action", "") != "place", "no slot, no placement")
 	expect(view.interaction_near().get("action", "") == "release", "E puts it back")
+	# Carrying a crate back from the apron, a crate-length from the hatch still offers entry.
+	var hatch: Dictionary = view.plan.hatches[view.plan.hatches.size() - 1]
+	view.outside = true
+	view.position_m = hatch.rect.get_center() + Vector2(0.0, 1.5)
+	expect(view.interaction_near().get("action", "") == "enter_ship", "carrying, the hatch offers entry")
+	view.outside = false
 	# The carried container is solid: walking it into the wall stops the character.
 	view.position_m = piece.rect.get_center()
 	view.facing_m = Vector2.LEFT

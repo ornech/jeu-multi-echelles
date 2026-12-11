@@ -562,8 +562,10 @@ func _cargo_by_id(id: int) -> Dictionary:
 func _cargo_door_near() -> bool:
 	if plan == null:
 		return false
+	# A carried crate keeps the character a crate-length away from the hatch frame.
+	var reach := CONSOLE_REACH + (1.0 if carrying_container >= 0 else 0.0)
 	for hatch: Dictionary in _cargo_hatches():
-		if hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
+		if hatch.rect.get_center().distance_to(position_m) < reach:
 			return true
 	return false
 
