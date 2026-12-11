@@ -590,6 +590,7 @@ func _command_ramp(open: bool) -> void:
 ## identifier comes back in the next vessel view.
 func _place_container(container: int, slot: int) -> void:
 	if _cargo_thread != null:
+		aboard.placement_result({"type": "refusal", "reason": "client.feed_failed"})
 		return
 	_placing = true
 	_cargo_thread = Thread.new()
@@ -639,6 +640,17 @@ func _cargo_done(answer: Dictionary) -> void:
 			aboard.placement_result(answer)
 	elif aboard != null and aboard.outside:
 		aboard.delivery_result(answer)
+
+
+## The aboard view is frozen exactly while a view covers it; derived each frame, so that no
+## opening or closing path can leave it frozen.
+func _process(_delta: float) -> void:
+	if aboard == null:
+		return
+	aboard.frozen = loading != null \
+			or (pilot != null and pilot.visible) \
+			or (mfd_view != null and mfd_view.visible) \
+			or (cargo_view != null and cargo_view.visible)
 
 
 func _unhandled_input(event: InputEvent) -> void:
