@@ -7,7 +7,5 @@
   "source": "aucune",
   "provisoire": "polo_radiator_calibration",
   "remplace_par": "un radiateur dont la masse et le bilan thermique sont vérifiés en configuration",
-  "proprietes": {
-    "mass": 40000
-  }
+  "proprietes": {}
 }

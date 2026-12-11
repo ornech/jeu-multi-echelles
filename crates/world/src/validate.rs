@@ -218,7 +218,7 @@ impl Index {
 }
 
 /// Catalogue tables, so that an absent file is read as an empty table.
-const CATALOGUE_TABLES: [&str; 53] = [
+const CATALOGUE_TABLES: [&str; 54] = [
     "activite_avec_pause",
     "activite_muette",
     "activite_sans_ordre",
@@ -230,6 +230,7 @@ const CATALOGUE_TABLES: [&str; 53] = [
     "classe_de_vaisseau",
     "classer",
     "conteneur",
+    "manutention",
     "convention_d_ordre",
     "convention_de_cargaison",
     "convention_de_credit",

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.container.locked.v1.schema.json",
+  "title": "cargo.container.locked",
+  "description": "A container placed in a slot is locked.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container"
+  ],
+  "properties": {
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier of the container."
+    }
+  }
+}

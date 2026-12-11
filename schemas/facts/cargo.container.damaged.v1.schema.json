@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/cargo.container.damaged.v1.schema.json",
+  "title": "cargo.container.damaged",
+  "description": "An unsecured departure destroys a part of a container line.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container",
+    "good",
+    "quantity"
+  ],
+  "properties": {
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier."
+    },
+    "good": {
+      "type": "integer",
+      "description": "Good identifier."
+    },
+    "quantity": {
+      "type": "integer",
+      "description": "Quantity lost."
+    }
+  }
+}

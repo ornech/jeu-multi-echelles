@@ -8,9 +8,7 @@
   "provisoire": "calibrated_module_values",
   "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
   "proprietes": {
-    "exhaust_velocity": 1000000,
-    "mass": 4000,
-    "thrust": 608220
+    "fuel_flow": 608
   },
   "ecran": {
     "nom": "propulsion",

@@ -117,7 +117,6 @@ fn the_vessel_query_answers_with_the_sheet_of_the_vessel_aboard() {
                 name,
                 vessel_class,
                 module_places,
-                properties,
                 screens,
                 plan,
                 ..
@@ -130,11 +129,6 @@ fn the_vessel_query_answers_with_the_sheet_of_the_vessel_aboard() {
         (aboard, name.as_str(), vessel_class.as_str(), module_places),
         (5, "Aube", "light_freighter", 4)
     );
-    let mass = properties
-        .iter()
-        .find(|p| p.property == "mass")
-        .expect("the mass of the vessel");
-    assert_eq!((mass.class_value, mass.value), (Some(15_000), 60_000));
     let where_of = |screen: &str| {
         screens
             .iter()

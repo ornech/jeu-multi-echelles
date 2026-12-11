@@ -137,7 +137,7 @@ Définies dans `crates/kernel/tests/preset_steps/mod.rs`, avec les étapes de la
 
 | Étape | Faits créés ou lecture |
 | --- | --- |
-| `une classe C de masse à vide M avec P places de module et ces emplacements` (table) | `vessel.class.defined` (un emplacement par sorte, en `test_fitting`) et `vessel.class.property.declared` de `mass` |
+| `une classe C de masse à vide M avec P places de module et ces emplacements` (table) | `vessel.class.defined` (un emplacement par sorte, en `test_fitting`) et `vessel.class.property.declared` de `crew_max` |
 | `la classe C admet N caissons` | `vessel.class.property.declared` de `container_slots` |
 | `un préréglage P de la classe C avec ces systèmes` (table), `ce préréglage emporte ces modules` (table) | rien : le préréglage est retenu, la table des modules suit celle des systèmes |
 | `le préréglage P est admis` | `vessel.preset.defined`, accepté |

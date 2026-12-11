@@ -71,24 +71,10 @@ impl Flight {
         trip.burned(trip.end_ms).ok()
     }
 
-    /// The consumption of a leg of a mission by `vessel` with `fuel` on board, pushing
-    /// `towed_mass` besides: at the acceleration wanted, or the highest the mass allows.
-    fn leg(
-        &self,
-        vessel: EntityId,
-        fuel: i64,
-        towed_mass: i64,
-        wanted: i64,
-        around: &Around,
-    ) -> Result<Burn, FlightError> {
-        let besides = towed_mass
-            .checked_add(fuel - self.tank(vessel))
-            .ok_or(FlightError::Overflow)?;
-        let (_, pushed) = self.thrust_over_mass(vessel, besides, around)?;
-        let limit = self
-            .max_acceleration_mm_s2
-            .ok_or(FlightError::LimitUndefined)?;
-        self.burn_of(vessel, besides, wanted.min(pushed).min(limit), around)
+    /// The consumption of a leg of a mission by `vessel`: at the acceleration wanted, or the
+    /// highest the flight allows.
+    fn leg(&self, vessel: EntityId, wanted: i64, around: &Around) -> Result<Burn, FlightError> {
+        self.burn(vessel, wanted.min(self.allowed_acceleration()?), around)
     }
 
     /// The rendezvous of a rescuer leaving at `tick`, when its tank covers it and the flight
@@ -114,7 +100,7 @@ impl Flight {
         let origin = around.entities.moored_at(rescuer)?;
         let fuel = self.tank(rescuer);
         let burn = self
-            .leg(rescuer, fuel, 0, order.acceleration_mm_s2, around)
+            .leg(rescuer, order.acceleration_mm_s2, around)
             .ok()?;
         let acceleration_mm_s2 = burn.acceleration_mm_s2;
         let leg = Leg {
@@ -171,9 +157,9 @@ impl Flight {
     ) -> Option<Return> {
         let Pair { rescuer, target } = pair;
         let wanted = order.acceleration_mm_s2;
-        // The flight home of a vessel with `fuel`, pushing `towed_mass`.
-        let home = |vessel, fuel, towed_mass| {
-            let burn = self.leg(vessel, fuel, towed_mass, wanted, around).ok()?;
+        // The flight home of a vessel with `fuel`.
+        let home = |vessel, fuel| {
+            let burn = self.leg(vessel, wanted, around).ok()?;
             let acceleration = burn.acceleration_mm_s2;
             let leg = Leg {
                 vessel_to: order.base,
@@ -185,25 +171,18 @@ impl Flight {
             let trip = Self::departure_trip(drift, leg, around).ok()?;
             Some((acceleration, trip))
         };
-        let (transfer, towed_mass) = match answer {
+        let transfer = match answer {
             Answer::Transfer => {
                 let capacity = self.room(target, around).ok()? + self.tank(target);
-                // The least quantity on board that covers the flight it gives the mass of.
+                // The least quantity on board that covers the flight home.
                 let mut on_board = held;
                 loop {
                     if on_board > capacity || on_board - held >= rescuer_fuel {
                         return None;
                     }
                     // A tank that never runs dry, to read the whole consumption.
-                    let (acceleration, trip) = home(target, on_board.max(1), 0)?;
-                    let flown = Burn {
-                        mass: trip.mass,
-                        acceleration_mm_s2: acceleration,
-                        exhaust_m_s: trip.exhaust_m_s,
-                    }
-                    .exact(trip.trajectory.duration_ms)
-                    .ok()?
-                    .div_ceil(ONE);
+                    let (_, trip) = home(target, on_board.max(1))?;
+                    let flown = trip.burn().kilograms(trip.trajectory.duration_ms);
                     let needed = i128::try_from(flown)
                         .ok()?
                         .checked_mul(i128::from(order.margin) + 1_000)?;
@@ -213,18 +192,15 @@ impl Flight {
                     }
                     on_board = needed;
                 }
-                (on_board - held, 0)
+                on_board - held
             }
-            Answer::Tow => {
-                let (mass, _) = self.thrust_over_mass(target, 0, around).ok()?;
-                (0, mass - self.tank(target) + held)
-            }
+            Answer::Tow => 0,
         };
         let left = rescuer_fuel - transfer;
         if left < 1 {
             return None;
         }
-        let (rescuer_mm_s2, trip) = home(rescuer, left, towed_mass)?;
+        let (rescuer_mm_s2, trip) = home(rescuer, left)?;
         (!trip.runs_dry).then_some(Return {
             transfer,
             rescuer_mm_s2,

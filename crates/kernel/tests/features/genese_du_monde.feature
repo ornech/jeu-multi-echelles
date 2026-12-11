@@ -98,7 +98,7 @@ Fonctionnalité: Genèse du monde de départ (état zéro)
       Quand le monde de départ est créé
       Alors la genèse est refusée avec le motif "genesis.dock_capacity_exceeded"
 
-  Règle: Les classes sont tirées selon la masse de coque, dans les limites de l'équipage et du plafond (2026-12-03-lieux-et-classes-du-depart.md, points 6 à 8)
+  Règle: Les classes sont tirées selon la taille de l'équipage, dans les limites de l'équipage et du plafond (2026-12-03-lieux-et-classes-du-depart.md, points 6 à 8)
 
     Exemple: classes compatibles et plafond respecté
       Étant donné les fichiers de départ et la racine de hasard "r1"

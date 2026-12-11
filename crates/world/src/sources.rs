@@ -289,7 +289,6 @@ pub fn read_sources(layout: &Layout) -> Result<Sources, LoadError> {
                 .map(str::to_string)
         };
         let class_values = [
-            (convention("convention_de_vol", "masse"), "masse_a_vide_kg"),
             (
                 convention("convention_de_cargaison", "places_de_caissons"),
                 "soute/caissons",

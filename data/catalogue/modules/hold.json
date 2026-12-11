@@ -7,12 +7,7 @@
   "provisoire": "calibrated_module_values, container_mass_in_hold",
   "remplace_par": "des modules aux caractéristiques sourcées ; la masse de chaque caisson",
   "proprietes": {
-    "container_capacity": 10000,
-    "mass": {
-      "valeur": 3500,
-      "provisoire": "calibrated_module_values, container_mass_in_hold",
-      "remplace_par": "des modules aux caractéristiques sourcées ; la masse de chaque caisson"
-    }
+    "container_capacity": 10000
   },
   "ecran": {
     "nom": "cargo",

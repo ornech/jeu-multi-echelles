@@ -57,6 +57,10 @@ pub enum CargoError {
     FormatExists,
     /// The standard container format has a capacity or a preparation that is not positive.
     BadFormat,
+    /// The handling convention is already defined.
+    HandlingExists,
+    /// The handling convention has a duration not positive or a thousandth out of range.
+    BadHandling,
     UnknownModel,
     ValueExists,
     BadValue,
@@ -99,6 +103,8 @@ impl CargoError {
             Self::ConventionExists => "cargo_convention_exists",
             Self::FormatExists => "cargo_format_exists",
             Self::BadFormat => "cargo_bad_format",
+            Self::HandlingExists => "handling_exists",
+            Self::BadHandling => "handling_bad_convention",
             Self::UnknownProperty => "property_unknown",
             Self::UnknownModel => "property_unknown_model",
             Self::ValueExists => "property_value_exists",
@@ -253,6 +259,19 @@ pub struct Cargo {
     /// `None` until the standard container format is defined.
     #[serde(skip_serializing_if = "Option::is_none")]
     format: Option<ContainerFormat>,
+    /// `None` until the handling convention is defined.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    handling: Option<HandlingConvention>,
+}
+
+/// The handling convention: the exoskeleton model, durations and damage at departure.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct HandlingConvention {
+    pub exoskeleton: String,
+    pub ramp_travel: i64,
+    pub task_duration: i64,
+    pub damage_probability: i64,
+    pub damage_fraction: i64,
 }
 
 /// The standard container: what it holds, in which unit, and how long it takes to prepare.
@@ -318,6 +337,38 @@ impl Cargo {
     /// The standard container format, once defined.
     pub fn format(&self) -> Option<&ContainerFormat> {
         self.format.as_ref()
+    }
+
+    /// The handling convention, once defined.
+    pub fn handling(&self) -> Option<&HandlingConvention> {
+        self.handling.as_ref()
+    }
+
+    /// Whether a handling convention not yet recorded is accepted: a single one, with positive
+    /// durations and probabilities in thousandths.
+    pub(crate) fn check_handling(&self, payload: &FactPayload) -> Result<(), CargoError> {
+        let FactPayload::HandlingConventionDefined {
+            ramp_travel,
+            task_duration,
+            damage_probability,
+            damage_fraction,
+            ..
+        } = payload
+        else {
+            return Ok(());
+        };
+        if self.handling.is_some() {
+            return Err(CargoError::HandlingExists);
+        }
+        let thousandths = 0..=1000;
+        if *ramp_travel <= 0
+            || *task_duration <= 0
+            || !thousandths.contains(damage_probability)
+            || !thousandths.contains(damage_fraction)
+        {
+            return Err(CargoError::BadHandling);
+        }
+        Ok(())
     }
 
     /// Whether a container format not yet recorded is accepted: a single one, with a positive
@@ -587,6 +638,22 @@ impl Cargo {
                     capacity: *capacity,
                     unit: unit.clone(),
                     preparation: *preparation,
+                });
+            }
+            FactPayload::HandlingConventionDefined {
+                exoskeleton,
+                ramp_travel,
+                task_duration,
+                damage_probability,
+                damage_fraction,
+                ..
+            } => {
+                self.handling = Some(HandlingConvention {
+                    exoskeleton: exoskeleton.clone(),
+                    ramp_travel: *ramp_travel,
+                    task_duration: *task_duration,
+                    damage_probability: *damage_probability,
+                    damage_fraction: *damage_fraction,
                 });
             }
             FactPayload::CargoConventionDefined {

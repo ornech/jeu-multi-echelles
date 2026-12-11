@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/handling.task.started.v1.schema.json",
+  "title": "handling.task.started",
+  "description": "A handling task reserves an exoskeleton, a container and a slot.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task",
+    "actor",
+    "vessel",
+    "equipment",
+    "container",
+    "direction",
+    "slot"
+  ],
+  "properties": {
+    "task": {
+      "type": "integer",
+      "description": "Identifier of the task."
+    },
+    "actor": {
+      "type": "integer",
+      "description": "Entity identifier of the character who does it."
+    },
+    "vessel": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "equipment": {
+      "type": "integer",
+      "description": "Entity identifier of the exoskeleton."
+    },
+    "container": {
+      "type": "integer",
+      "description": "Entity identifier of the container."
+    },
+    "direction": {
+      "type": "integer",
+      "description": "0 loading, 1 unloading."
+    },
+    "slot": {
+      "type": "integer",
+      "description": "Slot number of the hold."
+    }
+  }
+}

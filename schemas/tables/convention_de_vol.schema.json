@@ -24,15 +24,7 @@
       "type": "string",
       "minLength": 1
     },
-    "masse": {
-      "type": "string",
-      "minLength": 1
-    },
-    "poussee": {
-      "type": "string",
-      "minLength": 1
-    },
-    "vitesse_d_ejection": {
+    "debit_de_carburant": {
       "type": "string",
       "minLength": 1
     },
@@ -82,15 +74,7 @@
     },
     {
       "kind": "required",
-      "column": "masse"
-    },
-    {
-      "kind": "required",
-      "column": "poussee"
-    },
-    {
-      "kind": "required",
-      "column": "vitesse_d_ejection"
+      "column": "debit_de_carburant"
     },
     {
       "kind": "required",

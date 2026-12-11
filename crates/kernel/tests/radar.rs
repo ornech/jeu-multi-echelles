@@ -336,17 +336,13 @@ fn mp_t01_the_pilot_sees_its_vessel_and_engines() {
             .expect("a fuel")
     );
     assert!(vessel.fuel < TANK && vessel.fuel <= vessel.tank_capacity);
-    assert!(vessel.dry_mass > 0 && vessel.thrust > 0 && vessel.exhaust_velocity > 0);
+    assert!(vessel.fuel_flow > 0);
     let modules: Vec<(String, u32)> = sheet
         .modules
         .iter()
         .map(|m| (m.designation.clone(), m.count))
         .collect();
     assert_eq!(vessel.modules, modules);
-    assert_eq!(
-        vessel.load,
-        vessel.containers.iter().map(|c| c.quantity).sum::<i64>()
-    );
     let flight = image.flight.expect("a flight");
     let progress = kernel
         .flight_progress(EntityId(WATCHER), AT_MS)
@@ -355,10 +351,6 @@ fn mp_t01_the_pilot_sees_its_vessel_and_engines() {
     assert!(flight.from_body.is_some() && flight.to_body.is_some());
     assert_eq!(flight.end_ms, progress.end_ms);
     assert_eq!(flight.departure_fuel, TANK);
-    assert_eq!(
-        flight.departure_mass,
-        vessel.dry_mass + vessel.load + flight.departure_fuel
-    );
     assert_eq!(
         flight.end_fuel,
         kernel

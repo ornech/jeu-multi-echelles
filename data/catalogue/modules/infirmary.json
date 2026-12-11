@@ -6,7 +6,5 @@
   "source": "aucune",
   "provisoire": "calibrated_module_values",
   "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
-  "proprietes": {
-    "mass": 1500
-  }
+  "proprietes": {}
 }

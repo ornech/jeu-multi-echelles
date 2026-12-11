@@ -178,9 +178,7 @@ CONVENTION_DE_VOL	unité			normal_attribute	False
 CONVENTION_DE_VOL	motif initial			normal_attribute	False					
 CONVENTION_DE_VOL	motif de plein			normal_attribute	False					
 CONVENTION_DE_VOL	motif de combustion			normal_attribute	False					
-CONVENTION_DE_VOL	masse			normal_attribute	False					
-CONVENTION_DE_VOL	poussée			normal_attribute	False					
-CONVENTION_DE_VOL	vitesse d éjection			normal_attribute	False					
+CONVENTION_DE_VOL	débit de carburant			normal_attribute	False					
 CONVENTION_DE_VOL	capacité du réservoir			normal_attribute	False					
 CONVENTION_DE_VOL	capacité de caisson			normal_attribute	False					
 CONVENTION_DE_VOL	statut			normal_attribute	False					
@@ -354,6 +352,16 @@ LIMITE_DE_VOL	id limite de vol	!		primary_key	True
 LIMITE_DE_VOL	accélération maximale			normal_attribute	False					
 LIMITE_DE_VOL	statut			normal_attribute	False					
 LIMITE_DE_VOL	source			normal_attribute	False					
+MANUTENTION	id modèle de manutention	!		primary_key	True					
+MANUTENTION	exosquelette			normal_attribute	False					
+MANUTENTION	durée de mouvement de rampe			normal_attribute	False					
+MANUTENTION	durée de tâche			normal_attribute	False					
+MANUTENTION	probabilité de dommage			normal_attribute	False					
+MANUTENTION	fraction de dommage			normal_attribute	False					
+MANUTENTION	statut			normal_attribute	False					
+MANUTENTION	source			normal_attribute	False					
+MANUTENTION	provisoire			normal_attribute	False					
+MANUTENTION	remplacé par			normal_attribute	False					
 MEMBRE_GROUPE_PROPULSION	id groupe de propulsion	!		primary_foreign_key	True	GROUPE_DE_PROPULSION	GROUPE_DE_PROPULSION	MEMBRE_GROUPE_PROPULSION		
 MEMBRE_GROUPE_PROPULSION	id moteur de propulsion	!		primary_foreign_key	True	MOTEUR_DE_PROPULSION	MOTEUR_DE_PROPULSION	MEMBRE_GROUPE_PROPULSION		
 MEMBRE_GROUPE_PROPULSION_INSTALLÉ	id groupe installé	!		primary_foreign_key	True	GROUPE_PROPULSION_INSTALLÉ	GROUPE_PROPULSION_INSTALLÉ	MEMBRE_GROUPE_PROPULSION_INSTALLÉ		groupe installé

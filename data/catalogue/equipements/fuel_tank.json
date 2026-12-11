@@ -8,7 +8,6 @@
   "provisoire": "calibrated_module_values",
   "remplace_par": "des modules aux caractéristiques sourcées ; pour la propulsion, la base Daedalus une fois lue",
   "proprietes": {
-    "fuel_capacity": 24000,
-    "mass": 2000
+    "fuel_capacity": 24000
   }
 }

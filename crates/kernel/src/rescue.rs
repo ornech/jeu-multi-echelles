@@ -683,7 +683,7 @@ impl Rescue {
     ) -> Option<ComponentFact> {
         let allowed = around
             .flight
-            .allowed_acceleration(target, &around.flying)
+            .allowed_acceleration()
             .ok()?;
         let fields = [
             ("vessel_id", integer(target)),

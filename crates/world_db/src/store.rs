@@ -314,7 +314,7 @@ mod tests {
         assert!(
             error
                 .location()
-                .ends_with("equipements/airlock_control.json:proprietes/mass"),
+                .ends_with("equipements/fuel_tank.json:proprietes/fuel_capacity"),
             "{}",
             error.location()
         );

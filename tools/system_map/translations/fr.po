@@ -1574,3 +1574,30 @@ msgstr "Soufre et phosphore"
 
 msgid "good.water"
 msgstr "Eau"
+
+msgid "onboard_system.exoskeleton"
+msgstr "Exosquelette de manutention"
+
+msgid "property.fuel_flow"
+msgstr "Débit de carburant"
+
+msgid "unit.gram_per_second"
+msgstr "g/s"
+
+msgid "fact.cargo.container.format.defined"
+msgstr "format de conteneur défini"
+
+msgid "fact.commerce.counter.declared"
+msgstr "comptoir déclaré"
+
+msgid "fact.delivery.terms.defined"
+msgstr "conditions de livraison définies"
+
+msgid "fact.handling.convention.defined"
+msgstr "convention de manutention définie"
+
+msgid "fact_category.commerce"
+msgstr "commerce"
+
+msgid "fact_category.handling"
+msgstr "manutention"

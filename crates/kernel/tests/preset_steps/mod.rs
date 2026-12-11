@@ -62,9 +62,9 @@ fn class<'a>(world: &'a KernelWorld, name: &str) -> &'a Class {
 }
 
 #[given(
-    expr = "une classe {string} de masse à vide {int} avec {int} places de module et ces emplacements"
+    expr = "une classe {string} avec {int} places de module et ces emplacements"
 )]
-fn vessel_class(world: &mut KernelWorld, name: String, empty_mass: i64, places: u32, step: &Step) {
+fn vessel_class(world: &mut KernelWorld, name: String, places: u32, step: &Step) {
     world.ensure_catalog();
     let table = step.table.as_ref().expect("a table of slots");
     let mut slots = Vec::new();
@@ -87,15 +87,6 @@ fn vessel_class(world: &mut KernelWorld, name: String, empty_mass: i64, places: 
             plan: common::plan(),
             reason: common::reason(),
             dockable: None,
-        },
-    );
-    cargo_steps::record(
-        world,
-        FactPayload::VesselClassPropertyDeclared {
-            vessel_class: name.clone(),
-            property: "mass".to_string(),
-            value: empty_mass,
-            reason: common::reason(),
         },
     );
     world.presets.classes.insert(name, Class { categories });

@@ -14,48 +14,46 @@ Fonctionnalité: Service de ravitaillement
 
   Contexte:
     Étant donné ces propriétés de modules
-      | propriété          | unité                  | agrégation | exigée |
-      | mass               | unit.kilogram          | somme      | oui    |
-      | thrust             | unit.newton            | somme      | non    |
-      | exhaust_velocity   | unit.metre_per_second  | minimum    | non    |
-      | fuel_capacity      | unit.kilogram          | somme      | non    |
-      | container_slots    | unit.container         | somme      | non    |
-      | container_capacity | unit.kilogram          | minimum    | non    |
+      | propriété          | unité                | agrégation | exigée |
+      | fuel_flow          | unit.gram_per_second | somme      | non |
+      | fuel_capacity      | unit.kilogram        | somme      | non |
+      | container_slots    | unit.container       | somme      | non |
+      | container_capacity | unit.kilogram        | minimum    | non |
     Et ces modules de vaisseau avec leurs valeurs
-      | modèle          | mass  | thrust | exhaust_velocity | fuel_capacity | container_slots | container_capacity |
-      | hull            | 15000 |        |                  |               |                 |                    |
-      | fusion_reactor  | 15000 |        |                  |               |                 |                    |
-      | thruster        | 4000  | 608220 | 1000000          |               |                 |                    |
-      | radiator        | 8000  |        |                  |               |                 |                    |
-      | hold            | 3500  |        |                  |               | 4               | 10000              |
-      | generator       | 3000  |        |                  |               |                 |                    |
-      | recycler        | 2000  |        |                  |               |                 |                    |
-      | fuel_tank       | 2000  |        |                  | 24000         |                 |                    |
-      | infirmary       | 1500  |        |                  |               |                 |                    |
-      | airlock_control | 1000  |        |                  |               |                 |                    |
-      | flight_computer | 500   |        |                  |               |                 |                    |
-      | antenna         | 500   |        |                  |               |                 |                    |
+      | modèle          | fuel_flow | fuel_capacity | container_slots | container_capacity |
+      | hull            |           |               |                 | |
+      | fusion_reactor  |           |               |                 | |
+      | thruster        | 608       |               |                 | |
+      | radiator        |           |               |                 | |
+      | hold            |           |               | 4               | 10000 |
+      | generator       |           |               |                 | |
+      | recycler        |           |               |                 | |
+      | fuel_tank       |           | 24000         |                 | |
+      | infirmary       |           |               |                 | |
+      | airlock_control |           |               |                 | |
+      | flight_computer |           |               |                 | |
+      | antenna         |           |               |                 | |
     Et ces corps célestes
       | corps  | corps central | rayon d'orbite (m) | mouvement moyen (ndeg/jour) | phase initiale (ndeg) |
-      | mars   |               |                    |                             |                       |
-      | phobos | mars          | 9378562            | 1127970594380               | 42245105582           |
-      | deimos | mars          | 23458413           | 285137431840                | 197050705314          |
+      | mars   |               |                    |                             | |
+      | phobos | mars          | 9378562            | 1127970594380               | 42245105582 |
+      | deimos | mars          | 23458413           | 285137431840                | 197050705314 |
     Et une station "B1" rattachée à "deimos"
     Et une station "P1" rattachée à "phobos"
     Et un vaisseau "Aube" amarré à "B1" avec ces modules
       | modèle          | quantité |
-      | hull            | 1        |
-      | fusion_reactor  | 1        |
-      | thruster        | 2        |
-      | radiator        | 1        |
-      | hold            | 1        |
-      | generator       | 1        |
-      | recycler        | 1        |
-      | fuel_tank       | 1        |
-      | infirmary       | 1        |
-      | airlock_control | 1        |
-      | flight_computer | 1        |
-      | antenna         | 1        |
+      | hull            | 1 |
+      | fusion_reactor  | 1 |
+      | thruster        | 2 |
+      | radiator        | 1 |
+      | hold            | 1 |
+      | generator       | 1 |
+      | recycler        | 1 |
+      | fuel_tank       | 1 |
+      | infirmary       | 1 |
+      | airlock_control | 1 |
+      | flight_computer | 1 |
+      | antenna         | 1 |
     Et la limite de vol de 9810 mm/s²
     Et 4 caissons vides dans la soute de "Aube"
 
@@ -72,10 +70,10 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Deux manques réunis atteignent le seuil
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien    | stock | consommation | prix |
-        | B1      | sucre   | 85000 | 5000         | 15   |
-        | B1      | textile | 85000 | 5000         | 15   |
-        | P1      | sucre   | 19000 | 5000         | 15   |
-        | P1      | textile | 21000 | 5000         | 15   |
+        | B1      | sucre   | 85000 | 5000         | 15 |
+        | B1      | textile | 85000 | 5000         | 15 |
+        | P1      | sucre   | 19000 | 5000         | 15 |
+        | P1      | textile | 21000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 31
       Alors "Aube" décide de charger au tick 1
       Et le caisson "C1" contient 6000 de sucre
@@ -86,10 +84,10 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Sous le seuil, le porteur attend
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien    | stock | consommation | prix |
-        | B1      | sucre   | 85000 | 5000         | 15   |
-        | B1      | textile | 85000 | 5000         | 15   |
-        | P1      | sucre   | 19000 | 5000         | 15   |
-        | P1      | textile | 21001 | 5000         | 15   |
+        | B1      | sucre   | 85000 | 5000         | 15 |
+        | B1      | textile | 85000 | 5000         | 15 |
+        | P1      | sucre   | 19000 | 5000         | 15 |
+        | P1      | textile | 21001 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 200
       Alors "Aube" décide d'attendre au tick 1
       Et aucun achat n'est enregistré
@@ -108,8 +106,8 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Rien à prendre ici, assez à prendre là-bas : il part à vide
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien  | stock | consommation | prix |
-        | B1      | sucre | 15000 | 5000         | 15   |
-        | P1      | sucre | 85000 | 5000         | 15   |
+        | B1      | sucre | 15000 | 5000         | 15 |
+        | P1      | sucre | 85000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 1
       Alors "Aube" décide d'aller à vide au tick 1
       Et "Aube" est en vol de "B1" vers "P1"
@@ -119,8 +117,8 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Arrivé à vide, il charge pour la station qu'il vient de quitter
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien  | stock | consommation | prix |
-        | B1      | sucre | 15000 | 5000         | 15   |
-        | P1      | sucre | 85000 | 5000         | 15   |
+        | B1      | sucre | 15000 | 5000         | 15 |
+        | P1      | sucre | 85000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 76
       Alors le caisson "C1" contient 10000 de sucre
       Et le contenu du caisson "C1" appartient à "B1"
@@ -130,8 +128,8 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Sous le seuil là-bas aussi, il reste à quai
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien  | stock | consommation | prix |
-        | B1      | sucre | 15001 | 5000         | 15   |
-        | P1      | sucre | 85000 | 5000         | 15   |
+        | B1      | sucre | 15001 | 5000         | 15 |
+        | P1      | sucre | 85000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 200
       Alors "Aube" décide d'attendre au tick 1
       Et "Aube" est à quai à "B1"
@@ -149,10 +147,10 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Le bien qui manque le plus passe d'abord, le surplus limite l'autre
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien    | stock | consommation | prix |
-        | B1      | sucre   | 85000 | 5000         | 15   |
-        | B1      | textile | 28000 | 5000         | 15   |
-        | P1      | sucre   | 10000 | 5000         | 15   |
-        | P1      | textile | 17000 | 5000         | 15   |
+        | B1      | sucre   | 85000 | 5000         | 15 |
+        | B1      | textile | 28000 | 5000         | 15 |
+        | P1      | sucre   | 10000 | 5000         | 15 |
+        | P1      | textile | 17000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 46
       Alors le caisson "C1" contient 10000 de sucre
       Et le caisson "C2" contient 3000 de textile
@@ -166,10 +164,10 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Une vendeuse sans surplus d'un bien n'en cède rien
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien    | stock | consommation | prix |
-        | B1      | sucre   | 85000 | 5000         | 15   |
-        | B1      | textile | 25000 | 5000         | 15   |
-        | P1      | sucre   | 10000 | 5000         | 15   |
-        | P1      | textile | 17000 | 5000         | 15   |
+        | B1      | sucre   | 85000 | 5000         | 15 |
+        | B1      | textile | 25000 | 5000         | 15 |
+        | P1      | sucre   | 10000 | 5000         | 15 |
+        | P1      | textile | 17000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 31
       Alors le caisson "C1" contient 10000 de sucre
       Et le caisson "C2" contient 5000 de sucre
@@ -189,8 +187,8 @@ Fonctionnalité: Service de ravitaillement
       Et le service de ravitaillement de "Aube" entre "B1" et "P1", à 9810 mm/s² et 15 minutes par caisson
       Et ces marchés, de couverture 4, à échéance au tick 1
         | station | bien  | stock  | consommation | prix |
-        | B1      | sucre | 250000 | 10000        | 15   |
-        | P1      | sucre | 25000  | 10000        | 15   |
+        | B1      | sucre | 250000 | 10000        | 15 |
+        | P1      | sucre | 25000  | 10000        | 15 |
       Quand le monde avance jusqu'au tick 31
       Alors le caisson "C1" contient 10000 de sucre
       Et le caisson "C2" contient 2000 de sucre
@@ -206,10 +204,10 @@ Fonctionnalité: Service de ravitaillement
       Et le service de ravitaillement de "Aube" entre "B1" et "P1", à 9810 mm/s² et 15 minutes par caisson
       Et ces marchés, de couverture 4, à échéance au tick 1
         | station | bien    | stock | consommation | prix |
-        | B1      | sucre   | 85000 | 5000         | 15   |
-        | B1      | textile | 15000 | 5000         | 15   |
-        | P1      | sucre   | 10000 | 5000         | 15   |
-        | P1      | textile | 85000 | 5000         | 15   |
+        | B1      | sucre   | 85000 | 5000         | 15 |
+        | B1      | textile | 15000 | 5000         | 15 |
+        | P1      | sucre   | 10000 | 5000         | 15 |
+        | P1      | textile | 85000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 1
       Alors "Aube" décide d'aller à vide au tick 1
       Et "Aube" est en vol de "B1" vers "P1"
@@ -222,10 +220,10 @@ Fonctionnalité: Service de ravitaillement
       Et le service de ravitaillement de "Aube" entre "B1" et "P1", à 9810 mm/s² et 15 minutes par caisson
       Et ces marchés, de couverture 4, à échéance au tick 1
         | station | bien    | stock | consommation | prix |
-        | B1      | sucre   | 85000 | 5000         | 15   |
-        | B1      | textile | 15000 | 5000         | 15   |
-        | P1      | sucre   | 10000 | 5000         | 15   |
-        | P1      | textile | 85000 | 5000         | 15   |
+        | B1      | sucre   | 85000 | 5000         | 15 |
+        | B1      | textile | 15000 | 5000         | 15 |
+        | P1      | sucre   | 10000 | 5000         | 15 |
+        | P1      | textile | 85000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 200
       Alors "Aube" décide d'attendre au tick 1
       Et aucun achat n'est enregistré
@@ -241,8 +239,8 @@ Fonctionnalité: Service de ravitaillement
       Et le service de ravitaillement de "Aube" entre "B1" et "P1", à 9810 mm/s² et 15 minutes par caisson
       Et ces marchés, de couverture 4, à échéance au tick 1
         | station | bien  | stock | consommation | prix |
-        | B1      | sucre | 85000 | 5000         | 15   |
-        | P1      | sucre | 10000 | 5000         | 15   |
+        | B1      | sucre | 85000 | 5000         | 15 |
+        | P1      | sucre | 10000 | 5000         | 15 |
 
     @simplification
     Exemple: Rien n'entre en stock avant la fin du premier déchargement
@@ -278,8 +276,8 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Le plein est fait au départ
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien  | stock | consommation | prix |
-        | B1      | sucre | 85000 | 5000         | 15   |
-        | P1      | sucre | 15000 | 5000         | 15   |
+        | B1      | sucre | 85000 | 5000         | 15 |
+        | P1      | sucre | 15000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 16
       Alors "Aube" est en vol de "B1" vers "P1"
       Et le réservoir de "Aube" contient 24000 kg
@@ -288,10 +286,10 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Après la livraison, il rapporte l'autre marchandise
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien    | stock | consommation | prix |
-        | B1      | sucre   | 85000 | 5000         | 15   |
-        | B1      | textile | 15000 | 5000         | 15   |
-        | P1      | sucre   | 15000 | 5000         | 15   |
-        | P1      | textile | 85000 | 5000         | 15   |
+        | B1      | sucre   | 85000 | 5000         | 15 |
+        | B1      | textile | 15000 | 5000         | 15 |
+        | P1      | sucre   | 15000 | 5000         | 15 |
+        | P1      | textile | 85000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 173
       Alors le stock de sucre à "P1" est 20000
       Et le stock de textile à "B1" est 20000
@@ -301,8 +299,8 @@ Fonctionnalité: Service de ravitaillement
     Exemple: Sans rien à transporter, il reste à quai sans faire le plein
       Étant donné ces marchés, de couverture 4, à échéance au tick 1
         | station | bien  | stock | consommation | prix |
-        | B1      | sucre | 25000 | 5000         | 15   |
-        | P1      | sucre | 25000 | 5000         | 15   |
+        | B1      | sucre | 25000 | 5000         | 15 |
+        | P1      | sucre | 25000 | 5000         | 15 |
       Quand le monde avance jusqu'au tick 200
       Alors "Aube" est à quai à "B1"
       Et le réservoir de "Aube" contient 5000 kg

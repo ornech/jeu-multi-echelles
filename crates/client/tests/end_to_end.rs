@@ -473,7 +473,7 @@ async fn vv_t07_the_agent_writes_the_vessel_view_as_one_line() {
     assert_eq!(line["vessel_class"], "light_freighter");
     assert_eq!(line["class_designation"], "vessel_class.light_freighter");
     assert_eq!(line["module_places"], 4);
-    assert_eq!(line["properties"].as_array().unwrap().len(), 6);
+    assert_eq!(line["properties"].as_array().unwrap().len(), 4);
     assert_eq!(line["modules"][0]["designation"], "module.hold");
 }
 

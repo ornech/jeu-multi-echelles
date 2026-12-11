@@ -919,7 +919,7 @@ fn tb_t01_each_vessel_and_point_equal_what_the_kernel_gives() {
             )
         })
         .collect();
-    let expected = ["exhaust_velocity", "mass", "thrust"].map(|name| (name, property(name)));
+    let expected = ["fuel_flow"].map(|name| (name, property(name)));
     assert_eq!(characteristics, BTreeMap::from(expected));
     // Every station of a point is named.
     let stations: BTreeSet<i64> = array(&document, "stations")

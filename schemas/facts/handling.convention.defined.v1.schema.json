@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/handling.convention.defined.v1.schema.json",
+  "title": "handling.convention.defined",
+  "description": "Definition of the handling convention: exoskeleton model, ramp travel and task durations, and damage of an unsecured departure.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "exoskeleton",
+    "ramp_travel",
+    "task_duration",
+    "damage_probability",
+    "damage_fraction",
+    "reason"
+  ],
+  "properties": {
+    "exoskeleton": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Model of the handling exoskeleton."
+    },
+    "ramp_travel": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Ticks a ramp takes to open or close."
+    },
+    "task_duration": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Ticks of a handling task."
+    },
+    "damage_probability": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Probability in thousandths that an unsecured container is damaged at departure.",
+      "maximum": 1000
+    },
+    "damage_fraction": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Fraction in thousandths of the goods destroyed when damaged.",
+      "maximum": 1000
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Creation reason."
+    }
+  }
+}

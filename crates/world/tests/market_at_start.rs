@@ -80,7 +80,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         .position(|t| *t == "ledger.reason.defined")
         .expect("ledger reasons");
     assert_eq!(
-        families[start..start + 22],
+        families[start..start + 23],
         [
             "ledger.reason.defined",
             "market.good.defined",
@@ -89,6 +89,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
             "cargo.convention.defined",
             "population.convention.defined",
             "cargo.container.format.defined",
+            "handling.convention.defined",
             "flight.convention.defined",
             "flight.limit.defined",
             "distress.nature.defined",
@@ -114,7 +115,7 @@ fn ml_t01_the_reference_world_loads_its_market_in_the_described_order() {
         "{:?}",
         &families[..start]
     );
-    assert_eq!(families[start + 22], "place.creation.completed");
+    assert_eq!(families[start + 23], "place.creation.completed");
     assert_eq!(
         families[families.len() - 10..],
         [

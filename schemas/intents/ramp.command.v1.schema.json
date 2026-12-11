@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/ramp.command.v1.schema.json",
+  "title": "ramp.command",
+  "description": "Command of the ramp, from aboard in its place.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "open"
+  ],
+  "properties": {
+    "open": {
+      "type": "boolean",
+      "description": "True opens the ramp, false closes it."
+    }
+  }
+}

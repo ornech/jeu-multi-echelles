@@ -112,14 +112,12 @@ pub fn supply_rules() -> Vec<RuleDefinition> {
 
 /// The data identifiers the flight reads by convention (FL-I7): the unit of the tanks, the
 /// reasons that move fuel and the properties of a vessel.
-pub const FLIGHT_CONVENTION: [&str; 9] = [
+pub const FLIGHT_CONVENTION: [&str; 7] = [
     "fuel",
     "fuel.initial",
     "fuel.refuel",
     "fuel.burn",
-    "mass",
-    "thrust",
-    "exhaust_velocity",
+    "fuel_flow",
     "fuel_capacity",
     "container_capacity",
 ];
@@ -157,9 +155,7 @@ pub fn flight_convention(reason: String) -> FactPayload {
         initial_reason,
         refuel_reason,
         burn_reason,
-        mass,
-        thrust,
-        exhaust_velocity,
+        fuel_flow,
         tank_capacity,
         container_capacity,
     ] = FLIGHT_CONVENTION.map(String::from);
@@ -168,9 +164,7 @@ pub fn flight_convention(reason: String) -> FactPayload {
         initial_reason,
         refuel_reason,
         burn_reason,
-        mass_property: mass,
-        thrust_property: thrust,
-        exhaust_velocity_property: exhaust_velocity,
+        fuel_flow_property: fuel_flow,
         tank_capacity_property: tank_capacity,
         container_capacity_property: container_capacity,
         reason,

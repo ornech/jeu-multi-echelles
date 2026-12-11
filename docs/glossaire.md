@@ -193,7 +193,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | place de module (place comptée par une classe de vaisseau, qui accepte tout module) | `ModuleSlot` |
 | sorte de système embarqué (ce que compte un emplacement ; chaque sorte a sa catégorie) | `SystemSort` |
 | préréglage de vaisseau (systèmes embarqués et modules d'une classe ; une classe en admet plusieurs) | `VesselPreset` |
-| masse à vide (masse de la coque d'une classe, sans système embarqué ni module) | `empty mass` |
+| débit de carburant (g/s, somme des propulseurs ; la masse n'influe sur rien, décision du 2026-12-11) | `fuel_flow` |
 | passerelle (poste de pilotage) | `Bridge` |
 | intercom (interface de bord pour appeler et consulter certaines données, sous autorisation) | `Intercom` |
 | fiche de catalogue (fichier qui décrit en entier un module, un système embarqué ou une classe de vaisseau ; `docs/decisions/2026-11-29-fiches-de-modules.md`) | `CatalogSheet` |

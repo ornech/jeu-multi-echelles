@@ -725,9 +725,7 @@ pub enum FactPayload {
         initial_reason: String,
         refuel_reason: String,
         burn_reason: String,
-        mass_property: String,
-        thrust_property: String,
-        exhaust_velocity_property: String,
+        fuel_flow_property: String,
         tank_capacity_property: String,
         container_capacity_property: String,
         reason: String,
@@ -745,6 +743,16 @@ pub enum FactPayload {
         capacity: i64,
         unit: String,
         preparation: i64,
+        reason: String,
+    },
+    /// `handling.convention.defined` v1: the exoskeleton model, the ramp travel and handling task
+    /// durations (ticks) and the damage of an unsecured departure (per thousand).
+    HandlingConventionDefined {
+        exoskeleton: String,
+        ramp_travel: i64,
+        task_duration: i64,
+        damage_probability: i64,
+        damage_fraction: i64,
         reason: String,
     },
     /// `cargo.convention.defined` v1: the two properties that bound a hold.
@@ -1429,9 +1437,7 @@ enum FactPayloadByType {
         initial_reason: String,
         refuel_reason: String,
         burn_reason: String,
-        mass_property: String,
-        thrust_property: String,
-        exhaust_velocity_property: String,
+        fuel_flow_property: String,
         tank_capacity_property: String,
         container_capacity_property: String,
         reason: String,
@@ -1447,6 +1453,15 @@ enum FactPayloadByType {
         capacity: i64,
         unit: String,
         preparation: i64,
+        reason: String,
+    },
+    #[serde(rename = "handling.convention.defined")]
+    HandlingConventionDefined {
+        exoskeleton: String,
+        ramp_travel: i64,
+        task_duration: i64,
+        damage_probability: i64,
+        damage_fraction: i64,
         reason: String,
     },
     #[serde(rename = "cargo.convention.defined")]
@@ -1805,6 +1820,7 @@ impl FactPayload {
             FactPayload::FlightConventionDefined { .. } => "flight.convention.defined",
             FactPayload::CreditConventionDefined { .. } => "credit.convention.defined",
             FactPayload::CargoContainerFormatDefined { .. } => "cargo.container.format.defined",
+            FactPayload::HandlingConventionDefined { .. } => "handling.convention.defined",
             FactPayload::CargoConventionDefined { .. } => "cargo.convention.defined",
             FactPayload::PopulationConventionDefined { .. } => "population.convention.defined",
             FactPayload::DistressNatureDefined { .. } => "distress.nature.defined",
@@ -1932,6 +1948,7 @@ impl FactPayload {
             | FactPayload::FlightConventionDefined { reason, .. }
             | FactPayload::CreditConventionDefined { reason, .. }
             | FactPayload::CargoContainerFormatDefined { reason, .. }
+            | FactPayload::HandlingConventionDefined { reason, .. }
             | FactPayload::CargoConventionDefined { reason, .. }
             | FactPayload::PopulationConventionDefined { reason, .. }
             | FactPayload::DistressNatureDefined { reason, .. }
@@ -1990,6 +2007,7 @@ impl FactPayload {
                 | FactPayload::FlightConventionDefined { .. }
                 | FactPayload::CreditConventionDefined { .. }
                 | FactPayload::CargoContainerFormatDefined { .. }
+                | FactPayload::HandlingConventionDefined { .. }
                 | FactPayload::CargoConventionDefined { .. }
                 | FactPayload::PopulationConventionDefined { .. }
                 | FactPayload::DistressNatureDefined { .. }

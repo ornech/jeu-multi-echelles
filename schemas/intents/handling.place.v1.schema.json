@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/handling.place.v1.schema.json",
+  "title": "handling.place",
+  "description": "Places the container of a task on a slot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task",
+    "slot"
+  ],
+  "properties": {
+    "task": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "slot": {
+      "type": "integer"
+    }
+  }
+}

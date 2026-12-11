@@ -70,27 +70,13 @@ fn vv_t01_the_aube_gives_its_sheet() {
                 "unit.container"
             ),
             (
-                "exhaust_velocity",
-                "property.exhaust_velocity",
-                None,
-                1_000_000,
-                "unit.metre_per_second"
-            ),
-            (
                 "fuel_capacity",
                 "property.fuel_capacity",
                 None,
                 24_000,
                 "unit.kilogram"
             ),
-            (
-                "mass",
-                "property.mass",
-                Some(15_000),
-                60_000,
-                "unit.kilogram"
-            ),
-            ("thrust", "property.thrust", None, 1_216_440, "unit.newton"),
+            ("fuel_flow", "property.fuel_flow", None, 1_216, "unit.gram_per_second"),
         ]
     );
 
@@ -137,7 +123,10 @@ fn vv_t01_the_aube_gives_its_sheet() {
             ),
             (
                 "security",
-                vec![("airlock_control", "onboard_system.airlock_control", 1)]
+                vec![
+                    ("airlock_control", "onboard_system.airlock_control", 1),
+                    ("exoskeleton", "onboard_system.exoskeleton", 1)
+                ]
             ),
         ]
     );

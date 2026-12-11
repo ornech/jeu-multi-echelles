@@ -51,9 +51,7 @@ fn cp_t01_the_three_vessels_have_the_calibrated_values() {
     let kernel = load_sources("r1", &sources()).expect("the reference world loads");
     for vessel in [AUBE, NAVETTE, ENTRAIDE] {
         for (property, expected) in [
-            ("mass", 60_000),
-            ("thrust", 1_216_440),
-            ("exhaust_velocity", 1_000_000),
+            ("fuel_flow", 1_216),
             ("fuel_capacity", 24_000),
             ("container_slots", 4),
         ] {
@@ -65,6 +63,11 @@ fn cp_t01_the_three_vessels_have_the_calibrated_values() {
             );
         }
     }
+}
+
+/// Removes the exoskeleton of the light freighter, which the other classes have no slot for.
+fn drop_exoskeleton(s: &mut Sources) {
+    rows(s, "composant").retain(|row| row["installer_systeme"] != json!("exoskeleton"));
 }
 
 /// Adds `count` thrusters to the propulsion system of `Aube`.
@@ -86,11 +89,7 @@ fn cp_t02_another_onboard_system_changes_the_propulsion_only() {
         "id": "test_thruster", "designation": "onboard_system.test_thruster",
         "etat_initial": "operational", "avoir_sorte": "thruster",
     }));
-    for (property, value) in [
-        ("mass", 1_000),
-        ("thrust", 500_000),
-        ("exhaust_velocity", 2_000_000),
-    ] {
+    for (property, value) in [("fuel_flow", 500)] {
         rows(&mut s, "declarer_systeme").push(json!({
             "systeme_embarque": "test_thruster", "propriete": property, "valeur": value,
             "statut": "CHOIX FICTIF", "source": "aucune",
@@ -104,12 +103,7 @@ fn cp_t02_another_onboard_system_changes_the_propulsion_only() {
         }
     }
     let kernel = load_sources("r1", &s).expect("the altered world loads");
-    assert_eq!(kernel.vessel_property(AUBE, "mass"), Ok(54_000));
-    assert_eq!(kernel.vessel_property(AUBE, "thrust"), Ok(1_000_000));
-    assert_eq!(
-        kernel.vessel_property(AUBE, "exhaust_velocity"),
-        Ok(2_000_000)
-    );
+    assert_eq!(kernel.vessel_property(AUBE, "fuel_flow"), Ok(1_000));
     // The class side is untouched: its fuel capacity and its slots keep their values.
     assert_eq!(kernel.vessel_property(AUBE, "fuel_capacity"), Ok(24_000));
     assert_eq!(kernel.vessel_property(AUBE, "container_slots"), Ok(4));
@@ -157,11 +151,10 @@ fn cp_t02_polo_class_and_preset_load_with_the_validated_equipment() {
         kept += u64::from(aboard);
         !aboard || kept <= capacity
     });
+    drop_exoskeleton(&mut s);
     let kernel = load_sources("r1", &s).expect("the Polo configuration loads");
     for (property, expected) in [
-        ("mass", 92_000),
-        ("thrust", 1_216_440),
-        ("exhaust_velocity", 1_000_000),
+        ("fuel_flow", 1_216),
         ("fuel_capacity", 24_000),
     ] {
         assert_eq!(kernel.vessel_property(AUBE, property), Ok(expected));
@@ -193,12 +186,12 @@ fn cp_t02_polo_class_and_preset_load_with_the_validated_equipment() {
 #[test]
 fn cp_t07_validated_thrusters_are_loaded_as_definition_facts() {
     let kernel = load_sources("r1", &sources()).expect("the catalogue loads");
-    for (id, mass, thrust, exhaust_velocity) in [
-        ("thruster_pf_s", 800, 121_644, 1_000_000),
-        ("thruster_pf_l", 16_000, 2_432_880, 1_000_000),
-        ("thruster_pf_xl", 64_000, 9_731_520, 1_000_000),
-        ("thruster_pf_xxl", 256_000, 38_926_080, 1_000_000),
-        ("thruster_pf_m_long_range", 6_000, 608_220, 3_000_000),
+    for (id, fuel_flow) in [
+        ("thruster_pf_s", 122),
+        ("thruster_pf_l", 2_433),
+        ("thruster_pf_xl", 9_732),
+        ("thruster_pf_xxl", 38_926),
+        ("thruster_pf_m_long_range", 203),
     ] {
         let properties = kernel
             .fact_log()
@@ -213,11 +206,7 @@ fn cp_t07_validated_thrusters_are_loaded_as_definition_facts() {
                 _ => None,
             })
             .unwrap_or_else(|| panic!("missing thruster {id}"));
-        for (name, value) in [
-            ("mass", mass),
-            ("thrust", thrust),
-            ("exhaust_velocity", exhaust_velocity),
-        ] {
+        for (name, value) in [("fuel_flow", fuel_flow)] {
             assert!(
                 properties
                     .iter()
@@ -230,12 +219,12 @@ fn cp_t07_validated_thrusters_are_loaded_as_definition_facts() {
 
 #[test]
 fn cp_t02_validated_thrusters_can_be_installed_in_existing_slots() {
-    for (id, mass, thrust, exhaust_velocity) in [
-        ("thruster_pf_s", 53_600, 243_288, 1_000_000),
-        ("thruster_pf_l", 84_000, 4_865_760, 1_000_000),
-        ("thruster_pf_xl", 180_000, 19_463_040, 1_000_000),
-        ("thruster_pf_xxl", 564_000, 77_852_160, 1_000_000),
-        ("thruster_pf_m_long_range", 64_000, 1_216_440, 3_000_000),
+    for (id, fuel_flow) in [
+        ("thruster_pf_s", 244),
+        ("thruster_pf_l", 4_866),
+        ("thruster_pf_xl", 19_464),
+        ("thruster_pf_xxl", 77_852),
+        ("thruster_pf_m_long_range", 406),
     ] {
         let mut s = sources();
         for component in rows(&mut s, "composant") {
@@ -246,11 +235,7 @@ fn cp_t02_validated_thrusters_can_be_installed_in_existing_slots() {
             }
         }
         let kernel = load_sources("r1", &s).expect("the installed thrusters load");
-        for (property, expected) in [
-            ("mass", mass),
-            ("thrust", thrust),
-            ("exhaust_velocity", exhaust_velocity),
-        ] {
+        for (property, expected) in [("fuel_flow", fuel_flow)] {
             assert_eq!(kernel.vessel_property(AUBE, property), Ok(expected), "{id}");
         }
     }
@@ -259,50 +244,18 @@ fn cp_t02_validated_thrusters_can_be_installed_in_existing_slots() {
 #[test]
 fn cp_t02_starting_classes_load_with_their_validated_propulsion_presets() {
     let catalogue = load_sources("r1", &sources()).expect("the catalogue loads");
-    for (class, model, count, tank_factor, mass, thrust, exhaust_velocity) in [
-        (
-            "hellas",
-            "pf_xxl",
-            4,
-            128,
-            10_633_000,
-            155_704_320,
-            1_000_000,
-        ),
-        ("gagarine", "pf_l", 4, 8, 673_000, 9_731_520, 1_000_000),
-        ("pallas", "pf_xl", 4, 32, 2_665_000, 38_926_080, 1_000_000),
-        ("encelade", "pf_xl", 2, 16, 1_337_000, 19_463_040, 1_000_000),
-        ("ceres", "pf_l", 2, 4, 341_000, 4_865_760, 1_000_000),
-        ("hopper", "pf_l", 2, 4, 341_000, 4_865_760, 1_000_000),
-        (
-            "hypatie",
-            "pf_m_long_range",
-            2,
-            1,
-            242_000,
-            1_216_440,
-            3_000_000,
-        ),
-        ("cassini", "pf_l", 2, 4, 341_000, 4_865_760, 1_000_000),
-        ("jackson", "pf_l", 4, 8, 673_000, 9_731_520, 1_000_000),
-        (
-            "terechkova",
-            "pf_xl",
-            4,
-            32,
-            2_665_000,
-            38_926_080,
-            1_000_000,
-        ),
-        (
-            "copernic",
-            "pf_xxl",
-            4,
-            128,
-            11_113_000,
-            155_704_320,
-            1_000_000,
-        ),
+    for (class, model, count, tank_factor, fuel_flow) in [
+        ("hellas", "pf_xxl", 4, 128, 155704),
+        ("gagarine", "pf_l", 4, 8, 9732),
+        ("pallas", "pf_xl", 4, 32, 38928),
+        ("encelade", "pf_xl", 2, 16, 19464),
+        ("ceres", "pf_l", 2, 4, 4866),
+        ("hopper", "pf_l", 2, 4, 4866),
+        ("hypatie", "pf_m_long_range", 2, 1, 406),
+        ("cassini", "pf_l", 2, 4, 4866),
+        ("jackson", "pf_l", 4, 8, 9732),
+        ("terechkova", "pf_xl", 4, 32, 38928),
+        ("copernic", "pf_xxl", 4, 128, 155704),
     ] {
         let preset_id = format!("{class}.standard");
         let systems = catalogue
@@ -364,11 +317,10 @@ fn cp_t02_starting_classes_load_with_their_validated_propulsion_presets() {
                 next_id += 1;
             }
         }
+        drop_exoskeleton(&mut s);
         let kernel = load_sources("r1", &s).expect("the class configuration loads");
         for (property, expected) in [
-            ("mass", mass),
-            ("thrust", thrust),
-            ("exhaust_velocity", exhaust_velocity),
+            ("fuel_flow", fuel_flow),
             ("fuel_capacity", 24_000 * tank_factor),
         ] {
             assert_eq!(
@@ -386,7 +338,7 @@ fn cp_t05_a_vessel_within_its_slots_is_admitted() {
     let mut s = sources();
     add_thrusters(&mut s, 1);
     let kernel = load_sources("r1", &s).expect("the vessel is admitted");
-    assert_eq!(kernel.vessel_property(AUBE, "thrust"), Ok(1_824_660));
+    assert_eq!(kernel.vessel_property(AUBE, "fuel_flow"), Ok(1_824));
 }
 
 /// CP-T05: a fifth thruster exceeds the four slots of the class.
@@ -473,7 +425,7 @@ fn cp_t07_a_new_sort_system_and_property_load() {
         "id": "radar", "designation": "onboard_system.radar",
         "etat_initial": "operational", "avoir_sorte": "radar",
     }));
-    for (property, value) in [("mass", 500), ("range", 15_000)] {
+    for (property, value) in [("fuel_flow", 500), ("range", 15_000)] {
         rows(&mut s, "declarer_systeme").push(json!({
             "systeme_embarque": "radar", "propriete": property, "valeur": value,
             "statut": "CHOIX FICTIF", "source": "aucune",

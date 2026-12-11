@@ -1,7 +1,7 @@
 # language: fr
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9. Origine : specs/noyau/vol-et-carburant.md
 # (validée par JF le 2026-11-28). Règles du vol, de la panne et de l'amarrage : docs/decisions/2026-11-28-vol-carburant-et-panne.md
-# et docs/decisions/2026-11-28-arrivee-et-amarrage.md (DÉCISION DE CONCEPTION). Masses, poussée, vitesse d'éjection,
+# et docs/decisions/2026-11-28-arrivee-et-amarrage.md (DÉCISION DE CONCEPTION). Débit de carburant,
 # réservoir et caissons : specs/noyau/calibrage-du-cargo-temoin.md (DÉCISION DE CONCEPTION, provisoire). Orbites : RÉEL
 # (clé naifgenerickernels, a-verifier). Stations, stocks, prix, caisses et quantités de carburant des exemples : CHOIX
 # FICTIF. Les résultats attendus sont calculés hors du noyau. Carburant et marchandises en kilogrammes, temps du monde
@@ -13,48 +13,46 @@ Fonctionnalité: Vol et carburant
 
   Contexte:
     Étant donné ces propriétés de modules
-      | propriété          | unité                  | agrégation | exigée |
-      | mass               | unit.kilogram          | somme      | oui    |
-      | thrust             | unit.newton            | somme      | non    |
-      | exhaust_velocity   | unit.metre_per_second  | minimum    | non    |
-      | fuel_capacity      | unit.kilogram          | somme      | non    |
-      | container_slots    | unit.container         | somme      | non    |
-      | container_capacity | unit.kilogram          | minimum    | non    |
+      | propriété          | unité                | agrégation | exigée |
+      | fuel_flow          | unit.gram_per_second | somme      | non |
+      | fuel_capacity      | unit.kilogram        | somme      | non |
+      | container_slots    | unit.container       | somme      | non |
+      | container_capacity | unit.kilogram        | minimum    | non |
     Et ces modules de vaisseau avec leurs valeurs
-      | modèle          | mass  | thrust | exhaust_velocity | fuel_capacity | container_slots | container_capacity |
-      | hull            | 15000 |        |                  |               |                 |                    |
-      | fusion_reactor  | 15000 |        |                  |               |                 |                    |
-      | thruster        | 4000  | 608220 | 1000000          |               |                 |                    |
-      | radiator        | 8000  |        |                  |               |                 |                    |
-      | hold            | 3500  |        |                  |               | 4               | 10000              |
-      | generator       | 3000  |        |                  |               |                 |                    |
-      | recycler        | 2000  |        |                  |               |                 |                    |
-      | fuel_tank       | 2000  |        |                  | 24000         |                 |                    |
-      | infirmary       | 1500  |        |                  |               |                 |                    |
-      | airlock_control | 1000  |        |                  |               |                 |                    |
-      | flight_computer | 500   |        |                  |               |                 |                    |
-      | antenna         | 500   |        |                  |               |                 |                    |
+      | modèle          | fuel_flow | fuel_capacity | container_slots | container_capacity |
+      | hull            |           |               |                 | |
+      | fusion_reactor  |           |               |                 | |
+      | thruster        | 608       |               |                 | |
+      | radiator        |           |               |                 | |
+      | hold            |           |               | 4               | 10000 |
+      | generator       |           |               |                 | |
+      | recycler        |           |               |                 | |
+      | fuel_tank       |           | 24000         |                 | |
+      | infirmary       |           |               |                 | |
+      | airlock_control |           |               |                 | |
+      | flight_computer |           |               |                 | |
+      | antenna         |           |               |                 | |
     Et ces corps célestes
       | corps  | corps central | rayon d'orbite (m) | mouvement moyen (ndeg/jour) | phase initiale (ndeg) |
-      | mars   |               |                    |                             |                       |
-      | phobos | mars          | 9378562            | 1127970594380               | 42245105582           |
-      | deimos | mars          | 23458413           | 285137431840                | 197050705314          |
+      | mars   |               |                    |                             | |
+      | phobos | mars          | 9378562            | 1127970594380               | 42245105582 |
+      | deimos | mars          | 23458413           | 285137431840                | 197050705314 |
     Et une station "B1" rattachée à "deimos"
     Et une station "P1" rattachée à "phobos"
     Et un vaisseau "Aube" amarré à "B1" avec ces modules
       | modèle          | quantité |
-      | hull            | 1        |
-      | fusion_reactor  | 1        |
-      | thruster        | 2        |
-      | radiator        | 1        |
-      | hold            | 1        |
-      | generator       | 1        |
-      | recycler        | 1        |
-      | fuel_tank       | 1        |
-      | infirmary       | 1        |
-      | airlock_control | 1        |
-      | flight_computer | 1        |
-      | antenna         | 1        |
+      | hull            | 1 |
+      | fusion_reactor  | 1 |
+      | thruster        | 2 |
+      | radiator        | 1 |
+      | hold            | 1 |
+      | generator       | 1 |
+      | recycler        | 1 |
+      | fuel_tank       | 1 |
+      | infirmary       | 1 |
+      | airlock_control | 1 |
+      | flight_computer | 1 |
+      | antenna         | 1 |
     Et la limite de vol de 9810 mm/s²
 
   Règle: Un vol brûle du carburant ; à l'arrivée, le vaisseau s'amarre automatiquement (FL-S1)
@@ -65,7 +63,7 @@ Fonctionnalité: Vol et carburant
       Étant donné le réservoir de "Aube" rempli de 24000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Quand le carburant à bord de "Aube" est demandé au temps 1800000
-      Alors le carburant demandé est 22529 kg, à 1 kg près
+      Alors le carburant demandé est 21811 kg, à 1 kg près
       Et "Aube" est en vol de "B1" vers "P1"
       Et la demande n'enregistre aucun fait
 
@@ -84,18 +82,18 @@ Fonctionnalité: Vol et carburant
       Alors l'arrivée de "Aube" à "P1" est enregistrée au tick 61
       Et l'amarrage de "Aube" à "P1" est enregistré au tick 61
       Et "Aube" est à quai à "P1"
-      Et le réservoir de "Aube" contient 21084 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 19621 kg, à 1 kg près
       Et le carburant à bord et le carburant détruit de "Aube" totalisent 24000 kg
 
     @simplification
-    Exemple: Chargé, le vaisseau brûle davantage
+    Exemple: Chargé, le vaisseau brûle autant
       Étant donné le réservoir de "Aube" rempli de 24000 kg
       Et à "B1" un stock de sucre de 228000
       Et 4 caissons de la soute de "Aube", chargés chacun de 10000 de sucre à "B1"
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Quand le monde avance jusqu'au tick 61
       Alors "Aube" est à quai à "P1"
-      Et le réservoir de "Aube" contient 19696 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 19621 kg, à 1 kg près
       Et la quantité totale de sucre est 228000
 
     @simplification
@@ -140,10 +138,10 @@ Fonctionnalité: Vol et carburant
     Exemple: La panne a lieu en route et le vaisseau ne s'amarre pas
       Étant donné le réservoir de "Aube" rempli de 1000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Quand le monde avance jusqu'au tick 29
-      Alors la panne sèche de "Aube" est enregistrée au tick 29, à l'heure 1684944 ms à 20 ms près
-      Et la position à la panne est x = -11085316 m et y = -112147 m, à 500 m près
-      Et la vitesse à la panne est x = 13066564 mm/s et y = 9323258 mm/s, à 1000 mm/s près
+      Quand le monde avance jusqu'au tick 14
+      Alors la panne sèche de "Aube" est enregistrée au tick 14, à l'heure 822369 ms à 20 ms près
+      Et la position à la panne est x = -19558725 m et y = -5810465 m, à 500 m près
+      Et la vitesse à la panne est x = 6580209 mm/s et y = 3889081 mm/s, à 1000 mm/s près
       Et le réservoir de "Aube" contient 0 kg
       Et "Aube" est à la dérive
       Et la destination programmée de "Aube" est "P1"
@@ -154,7 +152,7 @@ Fonctionnalité: Vol et carburant
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
       Et le monde avancé jusqu'au tick 200
       Quand la position de "Aube" est demandée au temps 5284945
-      Alors la position est x = 35954316 m et y = 33451583 m, à 5000 m près
+      Alors la position est x = 9805957 m et y = 11544854 m, à 5000 m près
       Et "Aube" est à la dérive
 
     @simplification
@@ -166,25 +164,25 @@ Fonctionnalité: Vol et carburant
       Et le réservoir de "Aube" contient 0 kg
 
       Exemples:
-        | plein | état         |
-        | 2158  | à quai à "P1" |
-        | 2130  | à la dérive   |
+        | plein | état |
+        | 4379  | à quai à "P1" |
+        | 4378  | à la dérive |
 
     @simplification
     Exemple: À la dérive, la destination se programme et la route ne change pas
       Étant donné le réservoir de "Aube" rempli de 1000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Et le monde avancé jusqu'au tick 29
+      Et le monde avancé jusqu'au tick 14
       Quand la destination "B1" est programmée pour "Aube" à 9810 mm/s²
       Alors la destination programmée de "Aube" est "B1"
       Et "Aube" est à la dérive
-      Et au temps 5284945, la position de "Aube" est x = 35954316 m et y = 33451583 m, à 5000 m près
+      Et au temps 5284945, la position de "Aube" est x = 9805957 m et y = 11544854 m, à 5000 m près
 
     @simplification
     Exemple: À la dérive, une accélération hors des bornes reste refusée
       Étant donné le réservoir de "Aube" rempli de 1000 kg
       Et la destination "P1" est programmée pour "Aube" à 9810 mm/s²
-      Et le monde avancé jusqu'au tick 29
+      Et le monde avancé jusqu'au tick 14
       Quand la destination "B1" est programmée pour "Aube" à 9811 mm/s²
       Alors la programmation est refusée avec le motif "flight_acceleration_too_high"
       Et la destination programmée de "Aube" est "P1"
@@ -208,8 +206,8 @@ Fonctionnalité: Vol et carburant
       Et le réservoir de "Aube" contient 24000 kg
 
       Exemples:
-        | accélération | motif                        |
-        | 0            | flight_bad_acceleration      |
+        | accélération | motif |
+        | 0            | flight_bad_acceleration |
         | 9811         | flight_acceleration_too_high |
 
     @simplification
@@ -238,8 +236,8 @@ Fonctionnalité: Vol et carburant
 
       Exemples:
         | quantité |
-        | 0        |
-        | 22001    |
+        | 0 |
+        | 22001 |
 
     @simplification
     Exemple: Un vaisseau absent de la station n'y fait pas le plein

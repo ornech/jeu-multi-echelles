@@ -7,7 +7,5 @@
   "source": "aucune",
   "provisoire": "starting_world_equipment_calibration",
   "remplace_par": "des équipements dont les masses et les bilans sont vérifiés en configuration",
-  "proprietes": {
-    "mass": 60000
-  }
+  "proprietes": {}
 }

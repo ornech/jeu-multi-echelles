@@ -10,14 +10,12 @@ use crate::facts::{Row, each, typed};
 use crate::sources::Sources;
 
 /// The columns of a flight convention and the fields of its fact.
-const CONVENTION: [(&str, &str); 9] = [
+const CONVENTION: [(&str, &str); 7] = [
     ("unite", "unit"),
     ("motif_initial", "initial_reason"),
     ("motif_de_plein", "refuel_reason"),
     ("motif_de_combustion", "burn_reason"),
-    ("masse", "mass_property"),
-    ("poussee", "thrust_property"),
-    ("vitesse_d_ejection", "exhaust_velocity_property"),
+    ("debit_de_carburant", "fuel_flow_property"),
     ("capacite_du_reservoir", "tank_capacity_property"),
     ("capacite_de_caisson", "container_capacity_property"),
 ];

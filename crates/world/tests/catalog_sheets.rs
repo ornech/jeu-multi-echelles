@@ -164,13 +164,6 @@ fn fc_t02_a_value_inherits_the_mentions_of_its_sheet() {
     for mention in ["statut", "source", "provisoire", "remplace_par"] {
         assert_eq!(capacity[mention], head[mention], "{mention}");
     }
-    let mass = declared(&sources, "declarer_module", "module", "hold", "mass");
-    let written = &head["proprietes"]["mass"];
-    assert_eq!(mass["valeur"], written["valeur"]);
-    assert_eq!(mass["provisoire"], written["provisoire"]);
-    assert_eq!(mass["remplace_par"], written["remplace_par"]);
-    assert_eq!(mass["statut"], head["statut"]);
-    assert_eq!(mass["source"], head["source"]);
 }
 
 // FC-T02: a correction replaces the pair it writes, and that one only.
@@ -262,9 +255,12 @@ fn fc_t04_an_incomplete_pair_is_refused() {
     refused_change(
         "value_pair",
         HOLD,
-        |hold| hold["proprietes"]["mass"]["statut"] = json!("PROJECTION"),
+        |hold| {
+            hold["proprietes"]["container_capacity"] =
+                json!({"valeur": 10000, "statut": "PROJECTION"})
+        },
         violation(),
-        "proprietes/mass/source",
+        "proprietes/container_capacity/source",
     );
     refused_change(
         "line_pair",
@@ -318,16 +314,22 @@ fn fc_t05_a_sheet_that_breaks_its_schema_is_refused() {
     refused_change(
         "decimal_value",
         THRUSTER,
-        |thruster| thruster["proprietes"]["mass"] = json!(4000.5),
+        |thruster| thruster["proprietes"]["fuel_flow"] = json!(608.5),
         violation(),
-        "proprietes/mass",
+        "proprietes/fuel_flow",
     );
     refused_change(
         "decimal_corrected_value",
         HOLD,
-        |hold| hold["proprietes"]["mass"]["valeur"] = json!(3500.5),
+        |hold| {
+            hold["proprietes"]["container_capacity"] = json!({
+                "valeur": 3500.5,
+                "statut": "PROJECTION",
+                "source": "none"
+            })
+        },
         violation(),
-        "proprietes/mass/valeur",
+        "proprietes/container_capacity/valeur",
     );
     refused_change(
         "decimal_quantity",
@@ -420,18 +422,11 @@ fn the_other_refusals_name_the_sheet_and_the_field() {
         "unknown_status",
         HOLD,
         |hold| {
-            hold["proprietes"]["mass"]["statut"] = json!("GUESS");
-            hold["proprietes"]["mass"]["source"] = json!("none");
+            hold["proprietes"]["container_capacity"] =
+                json!({"valeur": 10000, "statut": "GUESS", "source": "none"});
         },
         Cause::ConstraintViolation,
-        "proprietes/mass/statut",
-    );
-    refused_change(
-        "no_mass",
-        HOLD,
-        |hold| remove(&mut hold["proprietes"], "mass"),
-        Cause::RequiredPropertyMissing,
-        "id",
+        "proprietes/container_capacity/statut",
     );
 }
 
@@ -599,13 +594,6 @@ fn cp_t04_a_class_sheet_outside_its_form_is_refused() {
         |class| remove(class, "description"),
         Cause::SchemaViolation,
         "description",
-    );
-    refused_change(
-        "class_no_mass",
-        FREIGHTER,
-        |class| remove(class, "masse_a_vide_kg"),
-        Cause::SchemaViolation,
-        "masse_a_vide_kg",
     );
     refused_change(
         "class_no_category",

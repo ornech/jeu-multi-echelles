@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "manutention",
+  "description": "Une ligne de la table ; engendré par tools/build_table_schemas.py, ne pas modifier.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "exosquelette": {
+      "type": "string",
+      "minLength": 1
+    },
+    "duree_de_mouvement_de_rampe": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "duree_de_tache": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "probabilite_de_dommage": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fraction_de_dommage": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "statut": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provisoire": {
+      "type": "string",
+      "minLength": 1
+    },
+    "remplace_par": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false,
+  "x-scope": "catalogue",
+  "x-primary-key": [
+    "id"
+  ],
+  "x-references": {},
+  "x-unique": [],
+  "x-constraints": [
+    {
+      "kind": "required",
+      "column": "exosquelette"
+    },
+    {
+      "kind": "required",
+      "column": "duree_de_mouvement_de_rampe"
+    },
+    {
+      "kind": "required",
+      "column": "duree_de_tache"
+    },
+    {
+      "kind": "required",
+      "column": "probabilite_de_dommage"
+    },
+    {
+      "kind": "required",
+      "column": "fraction_de_dommage"
+    },
+    {
+      "kind": "sourced",
+      "values": [
+        "RÉEL",
+        "PROJECTION",
+        "FICTION DOCUMENTÉE PROVISOIRE",
+        "SOURCE À VÉRIFIER",
+        "DÉCISION DE CONCEPTION",
+        "CHOIX FICTIF"
+      ]
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_de_mouvement_de_rampe",
+      "value": 0
+    },
+    {
+      "kind": "greater_than",
+      "column": "duree_de_tache",
+      "value": 0
+    }
+  ]
+}

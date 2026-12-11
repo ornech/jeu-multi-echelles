@@ -25,7 +25,7 @@ CONVENTION_DE_POPULATION: id convention de population, motif initial, statut, so
 CONVENTION_DE_PRÉSENCE: id convention de présence, genre de départ, statut, source, provisoire, remplacé par
 CONVENTION_DE_RADAR: id convention de radar, genre de consultation, portée, statut, source, provisoire, remplacé par
 CONVENTION_DE_ROUTINE: id convention de routine, plafond de veille, genre de repli, attente maximale de relève, décalage d'heure de bord, pause toutes les, statut, source, provisoire, remplacé par
-CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, masse, poussée, vitesse d éjection, capacité du réservoir, capacité de caisson, statut, source
+CONVENTION_DE_VOL: id convention de vol, unité, motif initial, motif de plein, motif de combustion, débit de carburant, capacité du réservoir, capacité de caisson, statut, source
 CONVENTION_D_ORDRE: id convention d'ordre, durée travail ordonné, durée pause, genre de pause, statut, source, provisoire, remplacé par
 CORPS: id corps, désignation, rayon moyen, rayon d orbite, mouvement moyen, phase initiale, rotation initiale, rotation par jour, rayon synchrone, distance l1, distance l2, statut, source, provisoire, remplacé par
 CRAN_DE_GROUPE_PROPULSION: clé de cran, ordre, consigne normalisée
@@ -43,6 +43,7 @@ LIEU: id lieu, nom, établissement, quartier, archétype, nombre de docks
 LIEU_DE_TRAVAIL: id lieu de travail, métier, pièce, rang, statut, source, provisoire, remplacé par
 LIGNE_DE_MARCHÉ: id ligne de marché, stock initial, prix initial, production par période, durée de période, première échéance, consommation de référence, prix de référence, sensibilité de la consommation, couverture, sensibilité du prix, statut, source
 LIMITE_DE_VOL: id limite de vol, accélération maximale, statut, source
+MANUTENTION: id modèle de manutention, exosquelette, durée de mouvement de rampe, durée de tâche, probabilité de dommage, fraction de dommage, statut, source, provisoire, remplacé par
 MODULE: id module, désignation, état initial, écran, désignation d écran
 MODULE_INSTALLÉ: id module installé, état
 MODÈLE_DE_FOREUSE: id modèle de foreuse, désignation

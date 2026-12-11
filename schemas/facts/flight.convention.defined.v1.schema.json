@@ -16,9 +16,7 @@
     "initial_reason",
     "refuel_reason",
     "burn_reason",
-    "mass_property",
-    "thrust_property",
-    "exhaust_velocity_property",
+    "fuel_flow_property",
     "tank_capacity_property",
     "container_capacity_property",
     "reason"
@@ -44,21 +42,6 @@
       "minLength": 1,
       "description": "Ledger reason of the fuel burnt (destruction)."
     },
-    "mass_property": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Vessel property of the dry mass."
-    },
-    "thrust_property": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Vessel property of the thrust."
-    },
-    "exhaust_velocity_property": {
-      "type": "string",
-      "minLength": 1,
-      "description": "Vessel property of the exhaust velocity."
-    },
     "tank_capacity_property": {
       "type": "string",
       "minLength": 1,
@@ -73,6 +56,11 @@
       "type": "string",
       "minLength": 1,
       "description": "Creation reason."
+    },
+    "fuel_flow_property": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Vessel property of the fuel flow."
     }
   }
 }

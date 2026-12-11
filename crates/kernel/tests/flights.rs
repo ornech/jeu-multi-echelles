@@ -236,7 +236,6 @@ fn fl_t03_the_fuel_burned_grows_and_stays_within_the_tank() {
         // Far beyond the end, a query is brought back to it.
         let at_end = fuel(&kernel, AUBE, 1_000_000_000);
         assert!(at_end <= before && at_end >= 0, "seed {seed}");
-        assert!(on_board - at_end <= DRY_MASS + on_board, "seed {seed}");
         kernel.advance_to(2_000_000).expect("advanced");
         let ends = [
             facts(&kernel, "vessel.flight.arrived"),
@@ -440,11 +439,10 @@ fn assert_refused(
     assert_eq!(after, before, "{code}");
 }
 
-/// FL-T06: the largest acceleration is accepted and a millimetre above refused, empty as
-/// loaded, whether the limit or the thrust bounds it.
+/// FL-T06: the largest acceleration is the limit: accepted, and a millimetre above refused,
+/// empty as loaded, whatever the load.
 #[test]
-fn fl_t06_the_largest_acceleration_is_the_limit_or_the_thrust() {
-    let (mut by_limit, mut by_thrust) = (0, 0);
+fn fl_t06_the_largest_acceleration_is_the_limit() {
     for seed in 0..60 {
         let setup = Setup {
             limit: Some(if seed % 2 == 0 { LIMIT } else { 30_000 }),
@@ -460,17 +458,12 @@ fn fl_t06_the_largest_acceleration_is_the_limit_or_the_thrust() {
             between(seed, 1, 1, TANK)
         };
         fill(&mut kernel, 0, AUBE, on_board).expect("filled");
-        let mass = DRY_MASS + containers * CONTAINER + on_board;
-        let pushed = THRUST * 1_000 / mass;
-        let largest = pushed.min(setup.limit.unwrap());
-        by_limit += usize::from(largest < pushed);
-        by_thrust += usize::from(largest == pushed);
+        let largest = setup.limit.unwrap();
         assert_refused(&mut kernel, 0, "flight_acceleration_too_high", |k| {
             program(k, 0, AUBE, P1, largest + 1)
         });
         program(&mut kernel, 0, AUBE, P1, largest).expect("the largest acceleration");
     }
-    assert!(by_limit > 10 && by_thrust > 10, "{by_limit} {by_thrust}");
 }
 
 /// FL-T07: a flight starts at its origin and ends at its destination; past an exhaustion the
@@ -604,8 +597,7 @@ fn fl_t08_flight_facts_follow_the_deadlines_of_their_tick() {
     // A flight shorter than a tick ends at the next one.
     let mut kernel = world_of(Setup {
         limit: Some(100_000_000),
-        thrust: 10_000_000_000,
-        exhaust: 1_000_000_000,
+        fuel_flow: 1_216_000,
         ..SETUP
     });
     register(&mut kernel, AUBE, B1, &[DRIVE]);

@@ -291,6 +291,22 @@ create table monde."consommation_par_habitant" (
   check ("duree_de_periode" > 0)
 );
 
+create table monde."conteneur" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "capacite" bigint not null check ("capacite" >= 0),
+  "unite" text not null check (length("unite") > 0),
+  "duree_de_preparation" bigint not null check ("duree_de_preparation" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("capacite" > 0)
+);
+
 create table monde."contrat_de_livraison" (
   "rang" bigint not null check ("rang" >= 0),
   "id" bigint not null check ("id" >= 0),
@@ -431,9 +447,7 @@ create table monde."convention_de_vol" (
   "motif_initial" text not null check (length("motif_initial") > 0),
   "motif_de_plein" text not null check (length("motif_de_plein") > 0),
   "motif_de_combustion" text not null check (length("motif_de_combustion") > 0),
-  "masse" text not null check (length("masse") > 0),
-  "poussee" text not null check (length("poussee") > 0),
-  "vitesse_d_ejection" text not null check (length("vitesse_d_ejection") > 0),
+  "debit_de_carburant" text not null check (length("debit_de_carburant") > 0),
   "capacite_du_reservoir" text not null check (length("capacite_du_reservoir") > 0),
   "capacite_de_caisson" text not null check (length("capacite_de_caisson") > 0),
   "statut" text not null check (length("statut") > 0),
@@ -770,6 +784,25 @@ create table monde."limite_de_vol" (
   unique ("rang"),
   check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
   check ("acceleration_maximale" > 0)
+);
+
+create table monde."manutention" (
+  "rang" bigint not null check ("rang" >= 0),
+  "id" text not null check (length("id") > 0),
+  "exosquelette" text not null check (length("exosquelette") > 0),
+  "duree_de_mouvement_de_rampe" bigint not null check ("duree_de_mouvement_de_rampe" >= 0),
+  "duree_de_tache" bigint not null check ("duree_de_tache" >= 0),
+  "probabilite_de_dommage" bigint not null check ("probabilite_de_dommage" >= 0),
+  "fraction_de_dommage" bigint not null check ("fraction_de_dommage" >= 0),
+  "statut" text not null check (length("statut") > 0),
+  "source" text not null check (length("source") > 0),
+  "provisoire" text check (length("provisoire") > 0),
+  "remplace_par" text check (length("remplace_par") > 0),
+  primary key ("id"),
+  unique ("rang"),
+  check ("statut" in ('RÉEL', 'PROJECTION', 'FICTION DOCUMENTÉE PROVISOIRE', 'SOURCE À VÉRIFIER', 'DÉCISION DE CONCEPTION', 'CHOIX FICTIF')),
+  check ("duree_de_mouvement_de_rampe" > 0),
+  check ("duree_de_tache" > 0)
 );
 
 create table monde."membre_groupe_propulsion" (

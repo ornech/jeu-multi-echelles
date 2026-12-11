@@ -353,8 +353,7 @@ fn vessel_class(
             None => return Err(sheet.refused(Cause::SchemaViolation, &path)),
         }
     }
-    // The values the class declares, under the properties the conventions name: its dry mass
-    // and its container slots.
+    // The values the class declares, under the properties the conventions name: its container slots.
     for (property, path) in class_values {
         let path = *path;
         let mut row = Map::from_iter([

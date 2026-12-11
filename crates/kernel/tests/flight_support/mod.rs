@@ -27,15 +27,14 @@ pub const NOWHERE: i64 = 5_005;
 pub const STATIONS: [i64; 3] = [B1, P1, R1];
 pub const AUBE: u64 = 5;
 
-/// Carries mass, thrust, exhaust velocity and tank.
+/// Carries the fuel flow and the tank.
 pub const DRIVE: &str = "test_drive";
 pub const HOLD: &str = "test_flight_hold";
 /// A vessel with it only can be pushed by nothing.
 pub const HULL: &str = "test_hull";
 
 pub const TANK: i64 = 24_000;
-pub const THRUST: i64 = 1_216_440;
-pub const DRY_MASS: i64 = 60_000;
+pub const FUEL_FLOW: i64 = 1_216;
 pub const CONTAINER: i64 = 10_000;
 pub const LIMIT: i64 = 9_810;
 
@@ -49,8 +48,7 @@ pub struct Setup {
     pub reasons: [LedgerDirection; 3],
     pub capacity_unit: &'static str,
     pub tank: i64,
-    pub thrust: i64,
-    pub exhaust: i64,
+    pub fuel_flow: i64,
 }
 
 pub const SETUP: Setup = Setup {
@@ -63,8 +61,7 @@ pub const SETUP: Setup = Setup {
     ],
     capacity_unit: UNIT,
     tank: TANK,
-    thrust: THRUST,
-    exhaust: 1_000_000,
+    fuel_flow: FUEL_FLOW,
 };
 
 pub fn accept(kernel: &mut Kernel, facts: Vec<FactPayload>) {
@@ -211,14 +208,7 @@ pub fn catalogue_facts(setup: Setup) -> Vec<FactPayload> {
             freight_tariff: 1_000,
             reason: common::reason(),
         },
-        property("mass", UNIT, Aggregation::Sum, true),
-        property("thrust", "unit.push", Aggregation::Sum, false),
-        property(
-            "exhaust_velocity",
-            "unit.speed",
-            Aggregation::Minimum,
-            false,
-        ),
+        property("fuel_flow", "unit.gram_per_second", Aggregation::Sum, false),
         property("fuel_capacity", UNIT, Aggregation::Sum, false),
         property("container_slots", "unit.slot", Aggregation::Sum, false),
         property(
@@ -242,17 +232,15 @@ pub fn catalogue_facts(setup: Setup) -> Vec<FactPayload> {
     facts.push(system(
         DRIVE,
         &[
-            ("mass", DRY_MASS - 4_500),
-            ("thrust", setup.thrust),
-            ("exhaust_velocity", setup.exhaust),
+            ("fuel_flow", setup.fuel_flow),
             ("fuel_capacity", setup.tank),
         ],
     ));
     facts.push(module(
         HOLD,
-        &[("mass", 3_500), ("container_capacity", CONTAINER)],
+        &[("container_capacity", CONTAINER)],
     ));
-    facts.push(system(HULL, &[("mass", 1_000)]));
+    facts.push(system(HULL, &[]));
     if setup.fuel_unit && setup.reasons == SETUP.reasons {
         facts.push(market_support::flight_convention(common::reason()));
     }
@@ -313,12 +301,6 @@ pub fn class_facts(vessel: u64, models: &[&str], dockable: Option<bool>) -> Vec<
             plan: common::plan(),
             reason: common::reason(),
             dockable,
-        },
-        FactPayload::VesselClassPropertyDeclared {
-            vessel_class: vessel_class.clone(),
-            property: "mass".to_string(),
-            value: 1_000,
-            reason: common::reason(),
         },
         FactPayload::VesselClassPropertyDeclared {
             vessel_class,

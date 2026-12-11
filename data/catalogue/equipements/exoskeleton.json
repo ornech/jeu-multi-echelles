@@ -1,0 +1,11 @@
+{
+  "id": "exoskeleton",
+  "designation": "onboard_system.exoskeleton",
+  "sorte": "exoskeleton",
+  "etat_initial": "operational",
+  "statut": "CHOIX FICTIF",
+  "source": "aucune",
+  "provisoire": "calibrated_module_values",
+  "remplace_par": "des exosquelettes aux caractéristiques sourcées (charge, autonomie)",
+  "proprietes": {}
+}

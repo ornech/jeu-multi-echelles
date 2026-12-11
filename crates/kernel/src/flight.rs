@@ -54,19 +54,12 @@ struct FlightConvention {
     initial_reason: String,
     refuel_reason: String,
     burn_reason: String,
-    mass: String,
-    thrust: String,
-    exhaust_velocity: String,
+    fuel_flow: String,
     tank_capacity: String,
     container_capacity: String,
 }
 
 const TICK_MS: i64 = TickDuration::REGION_DEFAULT_MS as i64;
-/// Fraction bits of the exponential.
-const FRACTION: u32 = 62;
-const ONE: u128 = 1 << FRACTION;
-/// round(ln 2 * 2^62).
-const LN_2: u128 = 3_196_577_161_300_663_915;
 
 /// Why a definition, a query or a flight fact was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,8 +199,7 @@ pub struct FlightProgress {
     pub arrival_velocity_um_s: (i64, i64),
     /// (x, y) in nm/s^2, before and after the switch.
     pub thrust_nm_s2: [(i64, i64); 2],
-    /// Mass and fuel at the departure, fuel left at the end.
-    pub departure_mass: i64,
+    /// Fuel at the departure, fuel left at the end.
     pub departure_fuel: i64,
     pub end_fuel: i64,
 }
@@ -218,10 +210,7 @@ pub struct FlightProgress {
 pub struct Propulsion {
     pub fuel: i64,
     pub tank_capacity: i64,
-    pub dry_mass: i64,
-    pub load: i64,
-    pub thrust: i64,
-    pub exhaust_velocity: i64,
+    pub fuel_flow: i64,
 }
 
 /// A flight under way: what its departure fixed.
@@ -242,9 +231,9 @@ struct Trip {
     /// The whole trip, were the tank large enough.
     trajectory: Trajectory,
     acceleration_mm_s2: i64,
-    /// Mass at departure, fuel included.
-    mass: i64,
-    exhaust_m_s: i64,
+    /// Fuel flow at the highest acceleration, in g/s, and that acceleration.
+    fuel_flow_g_s: i64,
+    limit_mm_s2: i64,
     fuel: i64,
     /// When the vessel arrives, or runs dry.
     end_ms: i64,
@@ -693,45 +682,10 @@ impl Flight {
         }
     }
 
-    /// The mass of a vessel, load and fuel included, and of what it pushes besides; and the
-    /// acceleration its thrust gives that mass.
-    fn thrust_over_mass(
-        &self,
-        vessel: EntityId,
-        besides: i64,
-        around: &Around,
-    ) -> Result<(i64, i64), FlightError> {
-        let cargo = around.cargo;
-        let names = self.names()?;
-        let dry_mass = cargo.vessel_property(vessel, &names.mass)?;
-        let capacity_unit = cargo.property_unit(&names.container_capacity);
-        if capacity_unit.is_some() && capacity_unit != cargo.property_unit(&names.mass) {
-            return Err(FlightError::UnitMismatch);
-        }
-        let mass = dry_mass
-            .checked_add(cargo.load_of(vessel)?)
-            .and_then(|mass| mass.checked_add(self.tank(vessel)))
-            .and_then(|mass| mass.checked_add(besides))
-            .ok_or(FlightError::Overflow)?;
-        let thrust = cargo.vessel_property(vessel, &names.thrust)?;
-        // Thrust in newtons over mass in kilograms, in mm/s^2, rounded down.
-        let pushed = (i128::from(thrust) * 1_000)
-            .checked_div(i128::from(mass))
-            .ok_or(FlightError::Overflow)?;
-        // An acceleration no integer holds is above any limit.
-        Ok((mass, i64::try_from(pushed).unwrap_or(i64::MAX)))
-    }
-
-    /// The highest acceleration a vessel can be programmed at as it is (section 3.4).
-    pub(crate) fn allowed_acceleration(
-        &self,
-        vessel: EntityId,
-        around: &Around,
-    ) -> Result<i64, FlightError> {
-        let limit = self
-            .max_acceleration_mm_s2
-            .ok_or(FlightError::LimitUndefined)?;
-        Ok(self.thrust_over_mass(vessel, 0, around)?.1.min(limit))
+    /// The highest acceleration a vessel can be programmed at: the limit of the flight (section 3.4).
+    pub(crate) fn allowed_acceleration(&self) -> Result<i64, FlightError> {
+        self.max_acceleration_mm_s2
+            .ok_or(FlightError::LimitUndefined)
     }
 
     /// What the tank of a vessel can still receive.
@@ -793,40 +747,26 @@ impl Flight {
     }
 
     /// The consumption of a flight of `vessel` at an acceleration it can be programmed at
-    /// (section 3.4).
+    /// (section 3.4): its fuel flow is proportional to the acceleration chosen (section 3.5).
     fn burn(
         &self,
         vessel: EntityId,
         acceleration: i64,
         around: &Around,
     ) -> Result<Burn, FlightError> {
-        self.burn_of(vessel, 0, acceleration, around)
-    }
-
-    /// The consumption of `vessel` with `besides` added to its mass: what it tows.
-    fn burn_of(
-        &self,
-        vessel: EntityId,
-        besides: i64,
-        acceleration: i64,
-        around: &Around,
-    ) -> Result<Burn, FlightError> {
-        let limit = self
-            .max_acceleration_mm_s2
-            .ok_or(FlightError::LimitUndefined)?;
+        let limit = self.allowed_acceleration()?;
         if acceleration <= 0 {
             return Err(FlightError::BadAcceleration);
         }
-        let (mass, pushed) = self.thrust_over_mass(vessel, besides, around)?;
-        if acceleration > pushed.min(limit) {
+        if acceleration > limit {
             return Err(FlightError::AccelerationTooHigh);
         }
         Ok(Burn {
-            mass,
             acceleration_mm_s2: acceleration,
-            exhaust_m_s: around
+            limit_mm_s2: limit,
+            fuel_flow_g_s: around
                 .cargo
-                .vessel_property(vessel, &self.names()?.exhaust_velocity)?,
+                .vessel_property(vessel, &self.names()?.fuel_flow)?,
         })
     }
 
@@ -932,8 +872,7 @@ impl Flight {
         if self.awaited(towed) {
             return Err(FlightError::Awaited);
         }
-        let (mass, _) = self.thrust_over_mass(towed, 0, around)?;
-        let burn = self.burn_of(tug, mass, field(fact, "acceleration")?, around)?;
+        let burn = self.burn(tug, field(fact, "acceleration")?, around)?;
         let mut trip = self.leave(fact, drift, burn, around, tick, cause)?;
         trip.towed = Some(towed);
         Ok(trip)
@@ -1068,9 +1007,7 @@ impl Flight {
                 initial_reason,
                 refuel_reason,
                 burn_reason,
-                mass_property,
-                thrust_property,
-                exhaust_velocity_property,
+                fuel_flow_property,
                 tank_capacity_property,
                 container_capacity_property,
                 ..
@@ -1087,9 +1024,7 @@ impl Flight {
                     initial_reason: initial_reason.clone(),
                     refuel_reason: refuel_reason.clone(),
                     burn_reason: burn_reason.clone(),
-                    mass: mass_property.clone(),
-                    thrust: thrust_property.clone(),
-                    exhaust_velocity: exhaust_velocity_property.clone(),
+                    fuel_flow: fuel_flow_property.clone(),
                     tank_capacity: tank_capacity_property.clone(),
                     container_capacity: container_capacity_property.clone(),
                 });
@@ -1520,7 +1455,6 @@ impl Flight {
             departure_velocity_um_s,
             arrival_velocity_um_s,
             thrust_nm_s2: trajectory.thrusts_nm_s2()?,
-            departure_mass: trip.mass,
             departure_fuel: trip.fuel,
             end_fuel: trip.fuel - trip.burned(trip.end_ms)?,
         }))
@@ -1538,10 +1472,7 @@ impl Flight {
         Ok(Propulsion {
             fuel: self.fuel(vessel, time_ms, around)?,
             tank_capacity: cargo.vessel_property(vessel, &names.tank_capacity)?,
-            dry_mass: cargo.vessel_property(vessel, &names.mass)?,
-            load: cargo.load_of(vessel)?,
-            thrust: cargo.vessel_property(vessel, &names.thrust)?,
-            exhaust_velocity: cargo.vessel_property(vessel, &names.exhaust_velocity)?,
+            fuel_flow: cargo.vessel_property(vessel, &names.fuel_flow)?,
         })
     }
 
@@ -1591,76 +1522,44 @@ impl Flight {
     }
 }
 
-/// The consumption of a flight under constant acceleration.
+/// The consumption of a flight under constant acceleration: the fuel flow of the vessel at the
+/// highest acceleration, in proportion to the acceleration chosen.
 struct Burn {
-    mass: i64,
     acceleration_mm_s2: i64,
-    exhaust_m_s: i64,
+    limit_mm_s2: i64,
+    fuel_flow_g_s: i64,
 }
 
 impl Burn {
-    /// mass * (1 - exp(-a t / (v * 10^6))), in units of 2^-62 kilogram.
-    fn exact(&self, flown_ms: i64) -> Result<u128, FlightError> {
-        let product = u128::from(self.acceleration_mm_s2.unsigned_abs())
-            * u128::from(flown_ms.unsigned_abs());
-        let divisor = u128::from(self.exhaust_m_s.unsigned_abs()) * 1_000_000;
-        let whole = product.checked_div(divisor).ok_or(FlightError::Overflow)?;
-        let share = if whole >= 64 {
-            // exp(-64) is below the precision kept.
-            ONE
-        } else {
-            let rest = (product % divisor)
-                .checked_mul(ONE)
-                .ok_or(FlightError::Overflow)?
-                / divisor;
-            ONE - exp_minus(whole * ONE + rest)
-        };
-        Ok(u128::from(self.mass.unsigned_abs()) * share)
+    /// Grams-millimetres per second squared-milliseconds burned over `flown_ms`: a kilogram
+    /// is this over `divisor`.
+    fn product(&self, flown_ms: i64) -> u128 {
+        u128::from(self.fuel_flow_g_s.unsigned_abs())
+            * u128::from(self.acceleration_mm_s2.unsigned_abs())
+            * u128::from(flown_ms.unsigned_abs())
     }
 
-    fn exceeds(&self, flown_ms: i64, fuel: i64) -> Result<bool, FlightError> {
-        Ok(self.exact(flown_ms)? > u128::from(fuel.unsigned_abs()) * ONE)
+    /// The product of one kilogram: limit * 10^6 (g/s over ms).
+    fn divisor(&self) -> u128 {
+        u128::from(self.limit_mm_s2.unsigned_abs()) * 1_000_000
+    }
+
+    /// Whole kilograms burned over `flown_ms`, rounded up.
+    fn kilograms(&self, flown_ms: i64) -> u128 {
+        self.product(flown_ms).div_ceil(self.divisor())
+    }
+
+    fn exceeds(&self, flown_ms: i64, fuel: i64) -> bool {
+        self.product(flown_ms) > u128::from(fuel.unsigned_abs()) * self.divisor()
     }
 
     /// The first millisecond at which a positive `fuel` is burned, within a flight that burns
     /// more than it.
-    fn dry_after(&self, duration_ms: i64, fuel: i64) -> Result<i64, FlightError> {
-        let wanted = u128::from(fuel.unsigned_abs()) * ONE;
-        let (mut before, mut reached) = (0, duration_ms);
-        while reached - before > 1 {
-            let middle = before + (reached - before) / 2;
-            if self.exact(middle)? >= wanted {
-                reached = middle;
-            } else {
-                before = middle;
-            }
-        }
-        Ok(reached)
-    }
-}
-
-/// exp(-x), x and the result in units of 2^-62.
-fn exp_minus(x: u128) -> u128 {
-    let halvings = x / LN_2;
-    let rest = x % LN_2;
-    let mut term = ONE;
-    let (mut added, mut removed) = (0u128, 0u128);
-    let mut order: u128 = 0;
-    // Below ln 2 each term is smaller than the one before: it reaches 0.
-    while term != 0 {
-        if order.is_multiple_of(2) {
-            added += term;
-        } else {
-            removed += term;
-        }
-        order += 1;
-        term = ((term * rest) >> FRACTION) / order;
-    }
-    let value = added - removed;
-    if halvings >= 128 {
-        0
-    } else {
-        value >> halvings
+    fn dry_after(&self, fuel: i64) -> i64 {
+        let rate = u128::from(self.fuel_flow_g_s.unsigned_abs())
+            * u128::from(self.acceleration_mm_s2.unsigned_abs());
+        let wanted = u128::from(fuel.unsigned_abs()) * self.divisor();
+        i64::try_from(wanted.div_ceil(rate.max(1))).unwrap_or(i64::MAX)
     }
 }
 
@@ -1701,8 +1600,8 @@ impl Trip {
             departure_ms,
             trajectory,
             acceleration_mm_s2: leg.burn.acceleration_mm_s2,
-            mass: leg.burn.mass,
-            exhaust_m_s: leg.burn.exhaust_m_s,
+            fuel_flow_g_s: leg.burn.fuel_flow_g_s,
+            limit_mm_s2: leg.burn.limit_mm_s2,
             fuel: leg.fuel,
             end_ms: departure_ms,
             runs_dry: false,
@@ -1721,9 +1620,9 @@ impl Trip {
     /// programming, never the deadline.
     fn ended(mut self, burn: &Burn) -> Result<Self, FlightError> {
         let duration_ms = self.trajectory.duration_ms;
-        self.runs_dry = burn.exceeds(duration_ms, self.fuel)?;
+        self.runs_dry = burn.exceeds(duration_ms, self.fuel);
         let flown_ms = if self.runs_dry {
-            burn.dry_after(duration_ms, self.fuel)?
+            burn.dry_after(self.fuel)
         } else {
             duration_ms
         };
@@ -1743,15 +1642,19 @@ impl Trip {
         if self.runs_dry && time_ms >= self.end_ms {
             return Ok(self.fuel);
         }
-        let burn = Burn {
-            mass: self.mass,
-            acceleration_mm_s2: self.acceleration_mm_s2,
-            exhaust_m_s: self.exhaust_m_s,
-        };
-        let kilograms = burn.exact(time_ms - self.departure_ms)?.div_ceil(ONE);
+        let kilograms = self.burn().kilograms(time_ms - self.departure_ms);
         Ok(i64::try_from(kilograms)
             .map_err(|_| FlightError::Overflow)?
             .min(self.fuel))
+    }
+
+    /// The consumption this flight was fixed with.
+    fn burn(&self) -> Burn {
+        Burn {
+            acceleration_mm_s2: self.acceleration_mm_s2,
+            limit_mm_s2: self.limit_mm_s2,
+            fuel_flow_g_s: self.fuel_flow_g_s,
+        }
     }
 
     /// Position, and velocity as (x, y) in mm/s, at a time of the flight.

@@ -617,10 +617,8 @@ pub struct PilotVessel {
     pub class: String,
     pub fuel_kg: i64,
     pub tank_capacity_kg: i64,
-    pub dry_mass_kg: i64,
-    pub load_kg: i64,
-    pub thrust_n: i64,
-    pub exhaust_m_s: i64,
+    /// Fuel burnt per second at the class ceiling, in g/s.
+    pub fuel_flow_g_s: i64,
     pub containers: Vec<PilotContainer>,
     pub modules: Vec<PilotModule>,
     /// Station where the vessel is moored or holding (specs/noyau/ordre-de-depart.md, 3.3).
@@ -741,7 +739,6 @@ pub struct PilotFlight {
     pub arrival_velocity_um_s: [i64; 2],
     /// Before and after the switch, (x, y) in nm/s^2.
     pub thrust_nm_s2: [[i64; 2]; 2],
-    pub departure_mass_kg: i64,
     pub departure_fuel_kg: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel_kg: i64,

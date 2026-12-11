@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/handling.cancel.v1.schema.json",
+  "title": "handling.cancel",
+  "description": "Cancels a handling task.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task"
+  ],
+  "properties": {
+    "task": {
+      "type": "integer"
+    }
+  }
+}

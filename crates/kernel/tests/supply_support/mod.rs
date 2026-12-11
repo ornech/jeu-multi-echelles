@@ -50,7 +50,7 @@ pub const LONG_PERIOD_MS: i64 = 1_000 * TICK_MS;
 /// What a world of the tests is made of.
 #[derive(Clone)]
 pub struct Setup {
-    pub thrust: i64,
+    pub fuel_flow: i64,
     /// Fuel in the tank of the carrier at the start.
     pub fuel: i64,
     pub handling_ms: i64,
@@ -63,7 +63,7 @@ pub struct Setup {
 impl Default for Setup {
     fn default() -> Self {
         Setup {
-            thrust: 1_216_440,
+            fuel_flow: 1_216,
             fuel: TANK,
             handling_ms: HANDLING_MS,
             balances: [1_000_000_000_000; 2],
@@ -249,12 +249,6 @@ pub fn register_owned(
             },
             FactPayload::VesselClassPropertyDeclared {
                 vessel_class: vessel_class.clone(),
-                property: "mass".to_string(),
-                value: 1_000,
-                reason: common::reason(),
-            },
-            FactPayload::VesselClassPropertyDeclared {
-                vessel_class: vessel_class.clone(),
                 property: "container_slots".to_string(),
                 value: 4,
                 reason: common::reason(),
@@ -339,14 +333,7 @@ pub fn bare_world_owned(setup: &Setup, carrier_owner: Owner) -> Kernel {
         });
     }
     facts.extend([
-        property("mass", UNIT, Aggregation::Sum, true),
-        property("thrust", "unit.push", Aggregation::Sum, false),
-        property(
-            "exhaust_velocity",
-            "unit.speed",
-            Aggregation::Minimum,
-            false,
-        ),
+        property("fuel_flow", "unit.gram_per_second", Aggregation::Sum, false),
         property("fuel_capacity", UNIT, Aggregation::Sum, false),
         property("container_slots", "unit.slot", Aggregation::Sum, false),
         property("container_capacity", UNIT, Aggregation::Minimum, false),
@@ -364,15 +351,13 @@ pub fn bare_world_owned(setup: &Setup, carrier_owner: Owner) -> Kernel {
     facts.push(system(
         DRIVE,
         &[
-            ("mass", DRY_MASS - 4_500),
-            ("thrust", setup.thrust),
-            ("exhaust_velocity", 1_000_000),
+            ("fuel_flow", setup.fuel_flow),
             ("fuel_capacity", TANK),
         ],
     ));
     facts.push(module(
         HOLD,
-        &[("mass", 3_500), ("container_capacity", CAPACITY)],
+        &[("container_capacity", CAPACITY)],
     ));
     facts.extend([A, B, C, UNATTACHED, NO_ACCOUNT].map(place));
     for (station, name) in [

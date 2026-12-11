@@ -44,14 +44,7 @@ fn table(rows: &[&[&str]]) -> Vec<Vec<String>> {
 fn properties() -> Vec<Vec<String>> {
     table(&[
         &["propriété", "unité", "agrégation", "exigée"],
-        &["mass", "unit.kilogram", "somme", "oui"],
-        &["thrust", "unit.newton", "somme", "non"],
-        &[
-            "exhaust_velocity",
-            "unit.metre_per_second",
-            "minimum",
-            "non",
-        ],
+        &["fuel_flow", "unit.gram_per_second", "somme", "non"],
         &["fuel_capacity", "unit.kilogram", "somme", "non"],
         &["container_slots", "unit.container", "somme", "non"],
         &["container_capacity", "unit.kilogram", "minimum", "non"],
@@ -61,27 +54,25 @@ fn properties() -> Vec<Vec<String>> {
 fn models() -> Vec<Vec<String>> {
     let header: &[&str] = &[
         "modèle",
-        "mass",
-        "thrust",
-        "exhaust_velocity",
+        "fuel_flow",
         "fuel_capacity",
         "container_slots",
         "container_capacity",
     ];
     table(&[
         header,
-        &["hull", "15000", "", "", "", "", ""],
-        &["fusion_reactor", "15000", "", "", "", "", ""],
-        &["thruster", "4000", "608220", "1000000", "", "", ""],
-        &["radiator", "8000", "", "", "", "", ""],
-        &["hold", "3500", "", "", "", "4", "10000"],
-        &["generator", "3000", "", "", "", "", ""],
-        &["recycler", "2000", "", "", "", "", ""],
-        &["fuel_tank", "2000", "", "", "24000", "", ""],
-        &["infirmary", "1500", "", "", "", "", ""],
-        &["airlock_control", "1000", "", "", "", "", ""],
-        &["flight_computer", "500", "", "", "", "", ""],
-        &["antenna", "500", "", "", "", "", ""],
+        &["hull", "", "", "", ""],
+        &["fusion_reactor", "", "", "", ""],
+        &["thruster", "608", "", "", ""],
+        &["radiator", "", "", "", ""],
+        &["hold", "", "", "4", "10000"],
+        &["generator", "", "", "", ""],
+        &["recycler", "", "", "", ""],
+        &["fuel_tank", "", "24000", "", ""],
+        &["infirmary", "", "", "", ""],
+        &["airlock_control", "", "", "", ""],
+        &["flight_computer", "", "", "", ""],
+        &["antenna", "", "", "", ""],
     ])
 }
 

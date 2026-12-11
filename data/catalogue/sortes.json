@@ -43,5 +43,10 @@
     "id": "airlock_control",
     "designation": "sort.airlock_control",
     "appartenir": "security"
+  },
+  {
+    "id": "exoskeleton",
+    "designation": "sort.exoskeleton",
+    "appartenir": "security"
   }
 ]

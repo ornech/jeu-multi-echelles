@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/handling.complete.v1.schema.json",
+  "title": "handling.complete",
+  "description": "Ends a handling task.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task"
+  ],
+  "properties": {
+    "task": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

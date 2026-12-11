@@ -117,7 +117,7 @@ fn centre(draw_params: &ClassDraw, n: usize, members: i64) -> i128 {
     i128::try_from(n.saturating_sub(1)).unwrap_or(0) * SCALE * position / span
 }
 
-/// Draws the class of a vessel among `candidates` (indices in `classes`, by empty mass).
+/// Draws the class of a vessel among `candidates` (indices in `classes`, by maximum crew).
 fn draw_class(
     root: u64,
     vessel: u64,
@@ -153,10 +153,9 @@ fn classes_of(
     params: &ClassDraw,
     cap: &Cap,
 ) -> Result<Vec<(usize, usize)>, LoadError> {
-    let mut by_mass: Vec<usize> = (0..classes.len()).collect();
-    by_mass.sort_by(|a, b| {
-        (classes[*a].empty_mass_kg, &classes[*a].id)
-            .cmp(&(classes[*b].empty_mass_kg, &classes[*b].id))
+    let mut by_size: Vec<usize> = (0..classes.len()).collect();
+    by_size.sort_by(|a, b| {
+        (classes[*a].crew_max, &classes[*a].id).cmp(&(classes[*b].crew_max, &classes[*b].id))
     });
     let mut capped: BTreeMap<&str, i64> = BTreeMap::new();
     let mut vessels = Vec::new();
@@ -174,7 +173,7 @@ fn classes_of(
             Some(crew) => c.crew_min <= crew && crew <= c.crew_max,
             None => c.crew_min <= fleet.members,
         };
-        let allowed: Vec<usize> = by_mass
+        let allowed: Vec<usize> = by_size
             .iter()
             .copied()
             .filter(|i| fleet.classes.contains(&classes[*i].id))

@@ -10,62 +10,60 @@ Fonctionnalité: Reprise de vol et remorquage
 
   Contexte:
     Étant donné ces propriétés de modules
-      | propriété          | unité                  | agrégation | exigée |
-      | mass               | unit.kilogram          | somme      | oui    |
-      | thrust             | unit.newton            | somme      | non    |
-      | exhaust_velocity   | unit.metre_per_second  | minimum    | non    |
-      | fuel_capacity      | unit.kilogram          | somme      | non    |
-      | container_slots    | unit.container         | somme      | non    |
-      | container_capacity | unit.kilogram          | minimum    | non    |
+      | propriété          | unité                | agrégation | exigée |
+      | fuel_flow          | unit.gram_per_second | somme      | non |
+      | fuel_capacity      | unit.kilogram        | somme      | non |
+      | container_slots    | unit.container       | somme      | non |
+      | container_capacity | unit.kilogram        | minimum    | non |
     Et ces modules de vaisseau avec leurs valeurs
-      | modèle          | mass  | thrust | exhaust_velocity | fuel_capacity | container_slots | container_capacity |
-      | hull            | 15000 |        |                  |               |                 |                    |
-      | fusion_reactor  | 15000 |        |                  |               |                 |                    |
-      | thruster        | 4000  | 608220 | 1000000          |               |                 |                    |
-      | radiator        | 8000  |        |                  |               |                 |                    |
-      | hold            | 3500  |        |                  |               | 4               | 10000              |
-      | generator       | 3000  |        |                  |               |                 |                    |
-      | recycler        | 2000  |        |                  |               |                 |                    |
-      | fuel_tank       | 2000  |        |                  | 24000         |                 |                    |
-      | infirmary       | 1500  |        |                  |               |                 |                    |
-      | airlock_control | 1000  |        |                  |               |                 |                    |
-      | flight_computer | 500   |        |                  |               |                 |                    |
-      | antenna         | 500   |        |                  |               |                 |                    |
+      | modèle          | fuel_flow | fuel_capacity | container_slots | container_capacity |
+      | hull            |           |               |                 | |
+      | fusion_reactor  |           |               |                 | |
+      | thruster        | 608       |               |                 | |
+      | radiator        |           |               |                 | |
+      | hold            |           |               | 4               | 10000 |
+      | generator       |           |               |                 | |
+      | recycler        |           |               |                 | |
+      | fuel_tank       |           | 24000         |                 | |
+      | infirmary       |           |               |                 | |
+      | airlock_control |           |               |                 | |
+      | flight_computer |           |               |                 | |
+      | antenna         |           |               |                 | |
     Et ces corps célestes
       | corps  | corps central | rayon d'orbite (m) | mouvement moyen (ndeg/jour) | phase initiale (ndeg) |
-      | mars   |               |                    |                             |                       |
-      | phobos | mars          | 9378562            | 1127970594380               | 42245105582           |
-      | deimos | mars          | 23458413           | 285137431840                | 197050705314          |
+      | mars   |               |                    |                             | |
+      | phobos | mars          | 9378562            | 1127970594380               | 42245105582 |
+      | deimos | mars          | 23458413           | 285137431840                | 197050705314 |
     Et une station "B1" rattachée à "deimos"
     Et une station "P1" rattachée à "phobos"
     Et un vaisseau "Aube" amarré à "B1" avec ces modules
       | modèle          | quantité |
-      | hull            | 1        |
-      | fusion_reactor  | 1        |
-      | thruster        | 2        |
-      | radiator        | 1        |
-      | hold            | 1        |
-      | generator       | 1        |
-      | recycler        | 1        |
-      | fuel_tank       | 1        |
-      | infirmary       | 1        |
-      | airlock_control | 1        |
-      | flight_computer | 1        |
-      | antenna         | 1        |
+      | hull            | 1 |
+      | fusion_reactor  | 1 |
+      | thruster        | 2 |
+      | radiator        | 1 |
+      | hold            | 1 |
+      | generator       | 1 |
+      | recycler        | 1 |
+      | fuel_tank       | 1 |
+      | infirmary       | 1 |
+      | airlock_control | 1 |
+      | flight_computer | 1 |
+      | antenna         | 1 |
     Et un vaisseau "Secours" amarré à "B1" avec ces modules
       | modèle          | quantité |
-      | hull            | 1        |
-      | fusion_reactor  | 1        |
-      | thruster        | 2        |
-      | radiator        | 1        |
-      | hold            | 1        |
-      | generator       | 1        |
-      | recycler        | 1        |
-      | fuel_tank       | 1        |
-      | infirmary       | 1        |
-      | airlock_control | 1        |
-      | flight_computer | 1        |
-      | antenna         | 1        |
+      | hull            | 1 |
+      | fusion_reactor  | 1 |
+      | thruster        | 2 |
+      | radiator        | 1 |
+      | hold            | 1 |
+      | generator       | 1 |
+      | recycler        | 1 |
+      | fuel_tank       | 1 |
+      | infirmary       | 1 |
+      | airlock_control | 1 |
+      | flight_computer | 1 |
+      | antenna         | 1 |
     Et la limite de vol de 9810 mm/s²
 
   Règle: Un vaisseau à la dérive qui a du carburant reprend son vol (RT-S1)
@@ -91,7 +89,7 @@ Fonctionnalité: Reprise de vol et remorquage
       Étant donné la reprise de vol de "Aube" vers "B1" à 9810 mm/s² programmée
       Quand le monde avance jusqu'au tick 58
       Alors "Aube" est à quai à "B1"
-      Et le réservoir de "Aube" contient 21668 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 20509 kg, à 1 kg près
 
     @simplification
     Exemple: Un vaisseau à quai n'a pas de vol à reprendre
@@ -113,7 +111,7 @@ Fonctionnalité: Reprise de vol et remorquage
     Exemple: Le carburant passe d'un réservoir à l'autre
       Quand 8000 kg de carburant sont transférés de "Secours" à "Aube"
       Alors le réservoir de "Aube" contient 8000 kg
-      Et le réservoir de "Secours" contient 11873 kg, à 1 kg près
+      Et le réservoir de "Secours" contient 12080 kg, à 1 kg près
 
     @simplification
     Exemple: Le vaisseau ravitaillé repart et le donneur, laissé seul, dérive
@@ -130,12 +128,12 @@ Fonctionnalité: Reprise de vol et remorquage
       Quand le monde avance jusqu'au tick 259
       Alors "Aube" est à quai à "B1"
       Et "Secours" est à quai à "B1"
-      Et le réservoir de "Aube" contient 2597 kg, à 1 kg près
-      Et le réservoir de "Secours" contient 6162 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 1326 kg, à 1 kg près
+      Et le réservoir de "Secours" contient 5406 kg, à 1 kg près
 
     @simplification
     Exemple: Un donneur ne transfère pas plus qu'il n'a
-      Quand 20000 kg de carburant sont transférés de "Secours" à "Aube"
+      Quand 24000 kg de carburant sont transférés de "Secours" à "Aube"
       Alors le transfert est refusé avec le motif "flight_bad_quantity"
 
     @simplification
@@ -170,13 +168,14 @@ Fonctionnalité: Reprise de vol et remorquage
       Quand le monde avance jusqu'au tick 132
       Alors "Secours" est à quai à "B1"
       Et "Aube" est à quai à "B1"
-      Et le réservoir de "Secours" contient 17263 kg, à 1 kg près
-      Et le réservoir de "Aube" contient 23507 kg, à 1 kg près
+      Et le réservoir de "Secours" contient 17524 kg, à 1 kg près
+      Et le réservoir de "Aube" contient 23270 kg, à 1 kg près
 
     @simplification
-    Exemple: La masse des deux vaisseaux borne l'accélération
+    Exemple: Le remorquage n'a aucun effet sur l'accélération permise
       Quand le remorquage de "Aube" par "Secours" vers "B1" à 7500 mm/s² est programmé
-      Alors le remorquage est refusé avec le motif "flight_acceleration_too_high"
+      Et le monde avance jusqu'au tick 70
+      Alors "Secours" vole vers "B1"
 
     @simplification
     Exemple: Seul le vaisseau à couple remorque

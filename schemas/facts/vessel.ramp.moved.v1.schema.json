@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/vessel.ramp.moved.v1.schema.json",
+  "title": "vessel.ramp.moved",
+  "description": "A vessel ramp starts or ends a movement.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "from",
+    "to"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "description": "Entity identifier of the vessel."
+    },
+    "from": {
+      "type": "integer",
+      "description": "State before: 0 closed, 1 opening, 2 open, 3 closing."
+    },
+    "to": {
+      "type": "integer",
+      "description": "State after, same codes."
+    }
+  }
+}

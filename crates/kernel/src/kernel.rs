@@ -793,6 +793,16 @@ impl Kernel {
                     .check_format(&payload)
                     .map_err(DefinitionError::Cargo)?;
             }
+            FactPayload::HandlingConventionDefined { ref reason, .. } => {
+                if !self.catalog().has_reason(reason) {
+                    return Err(DefinitionError::UnknownReason);
+                }
+                self.log
+                    .state()
+                    .cargo
+                    .check_handling(&payload)
+                    .map_err(DefinitionError::Cargo)?;
+            }
             FactPayload::CargoConventionDefined { ref reason, .. } => {
                 if !self.catalog().has_reason(reason) {
                     return Err(DefinitionError::UnknownReason);
@@ -1655,7 +1665,7 @@ impl Kernel {
         }
         let allowed = state
             .flight
-            .allowed_acceleration(vessel, &around)
+            .allowed_acceleration()
             .map_err(|_| refused(DepartureRefusal::Refused))?;
         if !(1..=allowed).contains(&acceleration) {
             return Err(refused(DepartureRefusal::BadAcceleration));
@@ -3444,7 +3454,6 @@ impl Kernel {
                 departure_velocity_um_s: p.departure_velocity_um_s,
                 arrival_velocity_um_s: p.arrival_velocity_um_s,
                 thrust_nm_s2: p.thrust_nm_s2,
-                departure_mass: p.departure_mass,
                 departure_fuel: p.departure_fuel,
                 end_fuel: p.end_fuel,
             }),
@@ -3517,14 +3526,11 @@ impl Kernel {
             class: class.designation.clone(),
             fuel: engines.fuel,
             tank_capacity: engines.tank_capacity,
-            dry_mass: engines.dry_mass,
-            load: engines.load,
-            thrust: engines.thrust,
-            exhaust_velocity: engines.exhaust_velocity,
+            fuel_flow: engines.fuel_flow,
             containers,
             modules,
             berth,
-            max_acceleration: state.flight.allowed_acceleration(vessel, &around).ok(),
+            max_acceleration: state.flight.allowed_acceleration().ok(),
             propulsion,
         })
     }
@@ -4190,7 +4196,7 @@ impl Kernel {
         let state = self.log.state();
         let acceleration = state
             .flight
-            .allowed_acceleration(vessel, &state.around_flight())
+            .allowed_acceleration()
             .ok()
             .filter(|value| *value > 0);
         let Some(acceleration) = acceleration else {
@@ -4915,6 +4921,7 @@ impl Kernel {
             | FactPayload::FlightConventionDefined { .. }
             | FactPayload::CreditConventionDefined { .. }
             | FactPayload::CargoContainerFormatDefined { .. }
+            | FactPayload::HandlingConventionDefined { .. }
             | FactPayload::CargoConventionDefined { .. }
             | FactPayload::PopulationConventionDefined { .. }
             | FactPayload::DistressNatureDefined { .. }

@@ -67,7 +67,6 @@
         "departure_velocity_um_s",
         "arrival_velocity_um_s",
         "thrust_nm_s2",
-        "departure_mass_kg",
         "departure_fuel_kg",
         "end_fuel_kg"
       ],
@@ -148,10 +147,6 @@
           "maxItems": 2,
           "description": "Accelerations before and after the switch, in nm/s2."
         },
-        "departure_mass_kg": {
-          "type": "integer",
-          "minimum": 0
-        },
         "departure_fuel_kg": {
           "type": "integer",
           "minimum": 0
@@ -172,10 +167,7 @@
         "class",
         "fuel_kg",
         "tank_capacity_kg",
-        "dry_mass_kg",
-        "load_kg",
-        "thrust_n",
-        "exhaust_m_s",
+        "fuel_flow_g_s",
         "containers",
         "modules"
       ],
@@ -194,22 +186,6 @@
           "minimum": 0
         },
         "tank_capacity_kg": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "dry_mass_kg": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "load_kg": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "thrust_n": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "exhaust_m_s": {
           "type": "integer",
           "minimum": 0
         },
@@ -337,6 +313,11 @@
               }
             }
           }
+        },
+        "fuel_flow_g_s": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Fuel burnt per second at the class ceiling, in g/s."
         }
       }
     }

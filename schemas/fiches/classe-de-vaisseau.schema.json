@@ -135,9 +135,6 @@
       ],
       "additionalProperties": false
     },
-    "masse_a_vide_kg": {
-      "$ref": "#/$defs/entier"
-    },
     "categories": {
       "type": "object",
       "additionalProperties": {
@@ -296,7 +293,6 @@
     "description",
     "informations",
     "dimensions_m",
-    "masse_a_vide_kg",
     "categories",
     "soute",
     "places_de_module",

@@ -41,15 +41,13 @@ fn position(s: &mut Sources, table: &str, columns: &[(&str, &str)]) -> usize {
         .expect("the row")
 }
 
-/// CG-T01: the six properties of the calibration, computed from the reference data.
+/// CG-T01: the four properties of the calibration, computed from the reference data.
 #[test]
 fn cg_t01_the_aube_has_the_calibrated_properties() {
     let kernel = world();
     let before = kernel.fact_log().len();
     for (property, expected) in [
-        ("mass", 60_000),
-        ("thrust", 1_216_440),
-        ("exhaust_velocity", 1_000_000),
+        ("fuel_flow", 1_216),
         ("fuel_capacity", 24_000),
         ("container_slots", 4),
         ("container_capacity", 10_000),
@@ -135,15 +133,11 @@ fn cg_t11_a_decimal_value_is_refused() {
 #[test]
 fn cg_t11_a_module_without_a_required_property_is_refused() {
     let mut s = sources();
-    let at = position(
-        &mut s,
-        "declarer_module",
-        &[("module", "infirmary"), ("propriete", "mass")],
-    );
-    rows(&mut s, "declarer_module").remove(at);
+    let at = position(&mut s, "propriete", &[("id", "container_slots")]);
+    rows(&mut s, "propriete")[at]["exigee"] = json!(1);
     let cause = Cause::RequiredPropertyMissing;
     assert_eq!(cause.id(), "world.required_property_missing");
-    assert_refused_at(&s, cause, "modules/infirmary.json", "id");
+    assert_refused_at(&s, cause, "equipements/airlock_control.json", "id");
 }
 
 /// CG-T11: an unknown aggregation.

@@ -821,7 +821,6 @@ impl Connection {
                     ],
                     arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
                     thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
-                    departure_mass_kg: f.departure_mass,
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
                 })
@@ -831,10 +830,7 @@ impl Connection {
                 class: v.class,
                 fuel_kg: v.fuel,
                 tank_capacity_kg: v.tank_capacity,
-                dry_mass_kg: v.dry_mass,
-                load_kg: v.load,
-                thrust_n: v.thrust,
-                exhaust_m_s: v.exhaust_velocity,
+                fuel_flow_g_s: v.fuel_flow,
                 berth: v.berth,
                 max_acceleration_mm_s2: v.max_acceleration,
                 propulsion: v
@@ -950,7 +946,6 @@ impl Connection {
                     ],
                     arrival_velocity_um_s: [f.arrival_velocity_um_s.0, f.arrival_velocity_um_s.1],
                     thrust_nm_s2: f.thrust_nm_s2.map(|(x, y)| [x, y]),
-                    departure_mass_kg: f.departure_mass,
                     departure_fuel_kg: f.departure_fuel,
                     end_fuel_kg: f.end_fuel,
                 })
@@ -960,10 +955,7 @@ impl Connection {
                 class: v.class,
                 fuel_kg: v.fuel,
                 tank_capacity_kg: v.tank_capacity,
-                dry_mass_kg: v.dry_mass,
-                load_kg: v.load,
-                thrust_n: v.thrust,
-                exhaust_m_s: v.exhaust_velocity,
+                fuel_flow_g_s: v.fuel_flow,
                 berth: v.berth,
                 max_acceleration_mm_s2: v.max_acceleration,
                 propulsion: v

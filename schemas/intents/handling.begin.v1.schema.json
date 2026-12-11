@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/handling.begin.v1.schema.json",
+  "title": "handling.begin",
+  "description": "Starts a handling task: 0 loading, 1 unloading.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "container",
+    "direction"
+  ],
+  "properties": {
+    "container": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "direction": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "executor": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

@@ -8,7 +8,6 @@
   "provisoire": "starting_world_equipment_calibration",
   "remplace_par": "un réservoir dont la masse, la capacité et la matière sont vérifiées",
   "proprietes": {
-    "fuel_capacity": 384000,
-    "mass": 32000
+    "fuel_capacity": 384000
   }
 }

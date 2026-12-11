@@ -11,17 +11,16 @@ Fonctionnalité: Achats entre stations en crédits
   Contexte:
     Étant donné ces propriétés de modules
       | propriété          | unité          | agrégation | exigée |
-      | mass               | unit.kilogram  | somme      | oui    |
-      | container_slots    | unit.container | somme      | non    |
-      | container_capacity | unit.kilogram  | minimum    | non    |
+      | container_slots    | unit.container | somme      | non |
+      | container_capacity | unit.kilogram  | minimum    | non |
     Et ces modules de vaisseau avec leurs valeurs
-      | modèle | mass  | container_slots | container_capacity |
-      | hull   | 15000 |                 |                    |
-      | hold   | 3500  | 4               | 10000              |
+      | modèle | container_slots | container_capacity |
+      | hull   |                 | |
+      | hold   | 4               | 10000 |
     Et un vaisseau "Navette" amarré à "B1" avec ces modules
       | modèle | quantité |
-      | hull   | 1        |
-      | hold   | 1        |
+      | hull   | 1 |
+      | hold   | 1 |
     Et à "B1" un stock de sucre de 228000 affiché à 15 crédits
     Et à "Stickney" un stock de sucre de 5000 affiché à 20 crédits
     Et la caisse de "B1" ouverte avec 10000000 crédits
@@ -49,8 +48,8 @@ Fonctionnalité: Achats entre stations en crédits
       Et la caisse de "Stickney" ouverte avec 200 crédits
       Et un vaisseau "Aube" amarré à "P1" avec ces modules
         | modèle | quantité |
-        | hull   | 1        |
-        | hold   | 1        |
+        | hull   | 1 |
+        | hold   | 1 |
       Et un caisson "A1" vide dans la soute de "Aube"
       Quand l'achat par "Stickney" de 7 de sucre à "P1" dans "A1" au prix de 15,3 crédits est enregistré
       Alors la caisse de "Stickney" contient 92,9 crédits
@@ -68,9 +67,9 @@ Fonctionnalité: Achats entre stations en crédits
 
       Exemples:
         | caisse | quantité |
-        | 90000  | 6000     |
-        | 100    | 6        |
-        | 14     | 0        |
+        | 90000  | 6000 |
+        | 100    | 6 |
+        | 14     | 0 |
 
     @simplification
     Exemple: L'achat réduit à la caisse est accepté

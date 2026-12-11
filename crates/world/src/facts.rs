@@ -1024,6 +1024,19 @@ fn conventions(src: &Sources, reason: &str) -> Result<Vec<FactPayload>, LoadErro
             }),
         )?);
     }
+    for r in each(&src.catalogue, "manutention") {
+        out.push(typed(
+            "handling.convention.defined",
+            json!({
+                "exoskeleton": r.text("exosquelette")?,
+                "ramp_travel": r.number("duree_de_mouvement_de_rampe")?,
+                "task_duration": r.number("duree_de_tache")?,
+                "damage_probability": r.number("probabilite_de_dommage")?,
+                "damage_fraction": r.number("fraction_de_dommage")?,
+                "reason": reason,
+            }),
+        )?);
+    }
     Ok(out)
 }
 

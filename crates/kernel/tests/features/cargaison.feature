@@ -1,6 +1,6 @@
 # language: fr
 # Conventions : docs/decisions/2026-11-22-workflow-gherkin.md, section 9. Origine : specs/noyau/cargaison.md
-# (validée par JF le 2026-11-28). Masses, poussée, vitesse d'éjection, réservoir et caissons :
+# (validée par JF le 2026-11-28). Débit de carburant, réservoir et caissons :
 # specs/noyau/calibrage-du-cargo-temoin.md (DÉCISION DE CONCEPTION, provisoire). Stations, stocks, second vaisseau et
 # caissons des exemples : CHOIX FICTIF. Quantités en kilogrammes. Scénarios validés par JF le 2026-11-28.
 
@@ -9,41 +9,39 @@ Fonctionnalité: Propriétés des modules et cargaison
 
   Contexte:
     Étant donné ces propriétés de modules
-      | propriété          | unité                  | agrégation | exigée |
-      | mass               | unit.kilogram          | somme      | oui    |
-      | thrust             | unit.newton            | somme      | non    |
-      | exhaust_velocity   | unit.metre_per_second  | minimum    | non    |
-      | fuel_capacity      | unit.kilogram          | somme      | non    |
-      | container_slots    | unit.container         | somme      | non    |
-      | container_capacity | unit.kilogram          | minimum    | non    |
+      | propriété          | unité                | agrégation | exigée |
+      | fuel_flow          | unit.gram_per_second | somme      | non |
+      | fuel_capacity      | unit.kilogram        | somme      | non |
+      | container_slots    | unit.container       | somme      | non |
+      | container_capacity | unit.kilogram        | minimum    | non |
     Et ces modules de vaisseau avec leurs valeurs
-      | modèle          | mass  | thrust | exhaust_velocity | fuel_capacity | container_slots | container_capacity |
-      | hull            | 15000 |        |                  |               |                 |                    |
-      | fusion_reactor  | 15000 |        |                  |               |                 |                    |
-      | thruster        | 4000  | 608220 | 1000000          |               |                 |                    |
-      | radiator        | 8000  |        |                  |               |                 |                    |
-      | hold            | 3500  |        |                  |               | 4               | 10000              |
-      | generator       | 3000  |        |                  |               |                 |                    |
-      | recycler        | 2000  |        |                  |               |                 |                    |
-      | fuel_tank       | 2000  |        |                  | 24000         |                 |                    |
-      | infirmary       | 1500  |        |                  |               |                 |                    |
-      | airlock_control | 1000  |        |                  |               |                 |                    |
-      | flight_computer | 500   |        |                  |               |                 |                    |
-      | antenna         | 500   |        |                  |               |                 |                    |
+      | modèle          | fuel_flow | fuel_capacity | container_slots | container_capacity |
+      | hull            |           |               |                 | |
+      | fusion_reactor  |           |               |                 | |
+      | thruster        | 608       |               |                 | |
+      | radiator        |           |               |                 | |
+      | hold            |           |               | 4               | 10000 |
+      | generator       |           |               |                 | |
+      | recycler        |           |               |                 | |
+      | fuel_tank       |           | 24000         |                 | |
+      | infirmary       |           |               |                 | |
+      | airlock_control |           |               |                 | |
+      | flight_computer |           |               |                 | |
+      | antenna         |           |               |                 | |
     Et un vaisseau "Aube" amarré à "B1" avec ces modules
       | modèle          | quantité |
-      | hull            | 1        |
-      | fusion_reactor  | 1        |
-      | thruster        | 2        |
-      | radiator        | 1        |
-      | hold            | 1        |
-      | generator       | 1        |
-      | recycler        | 1        |
-      | fuel_tank       | 1        |
-      | infirmary       | 1        |
-      | airlock_control | 1        |
-      | flight_computer | 1        |
-      | antenna         | 1        |
+      | hull            | 1 |
+      | fusion_reactor  | 1 |
+      | thruster        | 2 |
+      | radiator        | 1 |
+      | hold            | 1 |
+      | generator       | 1 |
+      | recycler        | 1 |
+      | fuel_tank       | 1 |
+      | infirmary       | 1 |
+      | airlock_control | 1 |
+      | flight_computer | 1 |
+      | antenna         | 1 |
     Et à "B1" un stock de sucre de 228000
 
   Règle: Les caractéristiques d'un vaisseau sont celles de ses modules (CG-S1)
@@ -56,28 +54,26 @@ Fonctionnalité: Propriétés des modules et cargaison
       Et la demande n'enregistre aucun fait
 
       Exemples:
-        | propriété          | valeur  |
-        | mass               | 60000   |
-        | thrust             | 1216440 |
-        | exhaust_velocity   | 1000000 |
-        | fuel_capacity      | 24000   |
-        | container_slots    | 4       |
-        | container_capacity | 10000   |
+        | propriété          | valeur |
+        | fuel_flow          | 1216 |
+        | fuel_capacity      | 24000 |
+        | container_slots    | 4 |
+        | container_capacity | 10000 |
 
     @simplification
-    Exemple: Avec un seul propulseur, la poussée est moitié moindre
+    Exemple: Avec un seul propulseur, le débit de carburant est moitié moindre
       Étant donné un vaisseau "Remorqueur" amarré à "B1" avec ces modules
         | modèle   | quantité |
-        | hull     | 1        |
-        | thruster | 1        |
-      Quand la propriété "thrust" de "Remorqueur" est demandée
-      Alors la valeur de la propriété est 608220
+        | hull     | 1 |
+        | thruster | 1 |
+      Quand la propriété "fuel_flow" de "Remorqueur" est demandée
+      Alors la valeur de la propriété est 608
 
     Exemple: Une propriété qu'aucun module ne porte est refusée
       Étant donné un vaisseau "Remorqueur" amarré à "B1" avec ces modules
         | modèle   | quantité |
-        | hull     | 1        |
-        | thruster | 1        |
+        | hull     | 1 |
+        | thruster | 1 |
       Quand la propriété "fuel_capacity" de "Remorqueur" est demandée
       Alors la requête est refusée avec le motif "vessel_property_absent"
 
@@ -117,8 +113,8 @@ Fonctionnalité: Propriétés des modules et cargaison
 
       Exemples:
         | quantité |
-        | 1        |
-        | 10000    |
+        | 1 |
+        | 10000 |
 
     Plan du scénario: Une quantité nulle ou trop grande est refusée
       Étant donné un caisson "C1" vide dans la soute de "Aube"
@@ -128,8 +124,8 @@ Fonctionnalité: Propriétés des modules et cargaison
 
       Exemples:
         | quantité |
-        | 0        |
-        | 10001    |
+        | 0 |
+        | 10001 |
 
     Exemple: Un caisson déjà occupé est refusé
       Étant donné un caisson "C1" dans la soute de "Aube", chargé de 1400 de sucre à "B1"
@@ -149,8 +145,8 @@ Fonctionnalité: Propriétés des modules et cargaison
       Étant donné à "P1" un stock de sucre de 5000
       Et un vaisseau "Navette" amarré à "P1" avec ces modules
         | modèle | quantité |
-        | hull   | 1        |
-        | hold   | 1        |
+        | hull   | 1 |
+        | hold   | 1 |
       Et un caisson "N1" vide dans la soute de "Navette"
       Quand le chargement de 6000 de sucre dans "N1" à "P1" est enregistré
       Alors le mouvement de cargaison est refusé avec le motif "cargo_stock_insufficient"

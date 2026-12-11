@@ -1,0 +1,14 @@
+[
+  {
+    "id": "standard",
+    "exosquelette": "exoskeleton",
+    "duree_de_mouvement_de_rampe": 3,
+    "duree_de_tache": 5,
+    "probabilite_de_dommage": 1000,
+    "fraction_de_dommage": 100,
+    "statut": "CHOIX FICTIF",
+    "source": "aucune",
+    "provisoire": "fixed_handling_values",
+    "remplace_par": "durées et probabilités tirées de la masse du conteneur, de la puissance de l'exosquelette et de l'arrimage réel"
+  }
+]

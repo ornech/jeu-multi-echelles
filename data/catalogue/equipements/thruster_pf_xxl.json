@@ -8,9 +8,7 @@
   "provisoire": "propulsion_range_calibration",
   "remplace_par": "un calibrage de propulsion tenant compte des bilans énergétiques et thermiques",
   "proprietes": {
-    "exhaust_velocity": 1000000,
-    "mass": 256000,
-    "thrust": 38926080
+    "fuel_flow": 38926
   },
   "ecran": {
     "nom": "propulsion",

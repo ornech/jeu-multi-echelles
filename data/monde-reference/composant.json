@@ -178,5 +178,23 @@
     "etat": "operational",
     "installer_systeme": "fuel_tank",
     "integrer_composant": 82
+  },
+  {
+    "id": 105,
+    "etat": "operational",
+    "installer_systeme": "exoskeleton",
+    "integrer_composant": 18
+  },
+  {
+    "id": 106,
+    "etat": "operational",
+    "installer_systeme": "exoskeleton",
+    "integrer_composant": 54
+  },
+  {
+    "id": 107,
+    "etat": "operational",
+    "installer_systeme": "exoskeleton",
+    "integrer_composant": 91
   }
 ]

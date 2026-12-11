@@ -285,19 +285,14 @@ fn free_goods_are_bought_up_to_the_other_limits() {
     assert_eq!(facts(&kernel, "cargo.container.purchased").len(), 3);
 }
 
-/// Section 3.6: the acceleration of the service, or what the mass at departure allows.
+/// Section 3.6: the carrier leaves at the acceleration of the service, whatever its load.
 #[test]
-fn a_heavy_carrier_leaves_at_the_acceleration_its_mass_allows() {
-    let setup = Setup {
-        thrust: 800_000,
-        ..shipping()
-    };
-    let mut kernel = world(&setup);
+fn a_loaded_carrier_leaves_at_the_acceleration_of_the_service() {
+    let mut kernel = world(&shipping());
     kernel.advance_to(46).expect("advanced");
-    // 800 000 N over 60 000 + 25 000 + 24 000 kg.
     let departure = facts(&kernel, "vessel.destination.programmed");
     assert_eq!(departure.len(), 1);
-    assert_eq!(departure[0].1["acceleration"], 7_339);
+    assert_eq!(departure[0].1["acceleration"], LIMIT);
 }
 
 /// RS-S2, section 8: nothing to take here, enough over there; empty, the carrier goes, and

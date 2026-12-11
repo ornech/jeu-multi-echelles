@@ -574,7 +574,7 @@ impl Supply {
         }
         let allowed = around
             .flight
-            .allowed_acceleration(vessel, &around.flying)
+            .allowed_acceleration()
             .ok()?;
         let fields = [
             ("vessel_id", integer(vessel)),

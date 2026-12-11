@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/handling.task.cancelled.v1.schema.json",
+  "title": "handling.task.cancelled",
+  "description": "A handling task is cancelled; nothing is lost or duplicated.",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "world-engine",
+    "intent-validator"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task"
+  ],
+  "properties": {
+    "task": {
+      "type": "integer",
+      "description": "Identifier of the task."
+    }
+  }
+}

@@ -41,10 +41,7 @@ pub struct PilotVessel {
     pub class: String,
     pub fuel: i64,
     pub tank_capacity: i64,
-    pub dry_mass: i64,
-    pub load: i64,
-    pub thrust: i64,
-    pub exhaust_velocity: i64,
+    pub fuel_flow: i64,
     /// By ascending identifier.
     pub containers: Vec<PilotContainer>,
     /// Label key of each module model aboard, and how many.
@@ -106,7 +103,6 @@ pub struct PilotFlight {
     pub arrival_velocity_um_s: (i64, i64),
     /// (x, y) in nm/s^2, before and after the switch.
     pub thrust_nm_s2: [(i64, i64); 2],
-    pub departure_mass: i64,
     pub departure_fuel: i64,
     /// Fuel left at `end_ms`.
     pub end_fuel: i64,

@@ -80,8 +80,6 @@ pub(crate) fn tank(catalogue: &Catalogue) -> Result<(String, String), LoadError>
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct VesselClass {
     pub id: String,
-    /// Empty mass, in kg: the order of the classes in the draw.
-    pub empty_mass_kg: i64,
     pub crew_min: i64,
     pub crew_max: i64,
     pub dockable: bool,
@@ -259,7 +257,6 @@ pub(crate) fn classes(
             _ => (None, 0, Fitting::default()),
         };
         classes.push(VesselClass {
-            empty_mass_kg: int(&class, &["masse_a_vide_kg"], &id)?,
             crew_min: int(&class, &["informations", "equipage", "minimum"], &id)?,
             crew_max: int(&class, &["informations", "equipage", "maximum"], &id)?,
             dockable: field(&class, &["amarrable"], &id)?

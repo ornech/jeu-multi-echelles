@@ -498,29 +498,20 @@ msgstr "Capacité d'un caisson"
 msgid "property.container_slots"
 msgstr "Emplacements de caisson"
 
-msgid "property.exhaust_velocity"
-msgstr "Vitesse d'éjection"
+msgid "property.fuel_flow"
+msgstr "Débit de carburant"
 
 msgid "property.fuel_capacity"
 msgstr "Capacité en carburant"
 
-msgid "property.mass"
-msgstr "Masse"
-
-msgid "property.thrust"
-msgstr "Poussée"
-
 msgid "unit.container"
 msgstr "caissons"
 
+msgid "unit.gram_per_second"
+msgstr "gramme par seconde"
+
 msgid "unit.kilogram"
 msgstr "kilogramme"
-
-msgid "unit.metre_per_second"
-msgstr "mètre par seconde"
-
-msgid "unit.newton"
-msgstr "newton"
 
 msgid "observer.error.duration"
 msgstr "La durée demandée dépasse ce que l'outil peut compter."
@@ -582,6 +573,9 @@ msgstr "Antenne"
 msgid "onboard_system.flight_computer"
 msgstr "Calculateur de vol"
 
+msgid "onboard_system.exoskeleton"
+msgstr "Exosquelette de manutention"
+
 msgid "onboard_system.fuel_tank"
 msgstr "Réservoir"
 
@@ -638,6 +632,9 @@ msgstr "Antenne"
 
 msgid "sort.flight_computer"
 msgstr "Calculateur de vol"
+
+msgid "sort.exoskeleton"
+msgstr "Exosquelette de manutention"
 
 msgid "sort.fuel_tank"
 msgstr "Réservoir"
