@@ -726,6 +726,12 @@ Statut : provisoire, introduits avec `specs/noyau/cargaison.md` (validée par JF
 | ligne de conteneur (bien, quantité, part de contrat éventuelle) | `ContainerLine` |
 | lieu d'un conteneur (stockage, zone de dépôt, soute) | `ContainerPlace` |
 | zone de dépôt (lieu du tarmac où la logistique dépose les conteneurs) | `DropZone` |
+| exosquelette (équipement de manutention embarqué ; un seul usage à la fois) | `Exoskeleton` |
+| rampe (accès de la soute ; fermée, en ouverture, ouverte, en fermeture) | `Ramp` |
+| emplacement de soute (place numérotée d'un conteneur dans une soute) | `HoldSlot` |
+| verrouillage (arrimage d'un conteneur à son emplacement) | `lock` |
+| tâche de manutention (chargement ou déchargement d'un conteneur par un acteur avec un exosquelette) | `HandlingTask` |
+| décollage non arrimé (départ avec des conteneurs déverrouillés) | `unsecured departure` |
 | préparation (travail de la logistique avant la zone de dépôt) | `Preparation` |
 | transporteur (personnage qui a accepté la part) | `carrier` |
 | remettre à disposition (intention) | `restage` |
