@@ -12,6 +12,9 @@ signal move_requested(room: String)
 signal interaction_used(interaction_id: String, screen: String, index: int, page: String,
 		subject: String)
 signal cargo_delivery_requested(container: int, quantity: int)
+## Handling tasks of the vessel as the server reports them (task, actor, container, direction, slot).
+var handling: Array = []
+
 ## The character sets a staged container down on the numbered hold slot (R9 of B5).
 signal container_placement_requested(container: int, slot: int)
 ## The player commands the cargo ramp from inside the cargo room (R key; true opens).
@@ -276,6 +279,7 @@ func receive(message: Dictionary) -> void:
 	if not held or server_ramp in ([1, 2] if ramp == 1 else [3, 0]):
 		_ramp_request_time = -1.0
 		ramp = server_ramp
+	handling = message.get("handling", [])
 	market = message.get("market", [])
 	_sync_cargo_positions()
 	if _cargo_layer != null:
@@ -482,6 +486,19 @@ func delivery_result(answer: Dictionary) -> void:
 		carrying_container = -1
 		outside = false
 		_place_in(cargo_piece)
+		notice = _standing_notice()
+	else:
+		notice = texts.text(str(answer.get("reason", "client.feed_failed")),
+				answer.get("params", {}))
+	_show_state()
+
+
+## Outcome of a container placement: the character lets go of it once the server accepts.
+func placement_result(answer: Dictionary) -> void:
+	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
+		carrying_container = -1
+		if _cargo_layer != null:
+			_cargo_layer.queue_redraw()
 		notice = _standing_notice()
 	else:
 		notice = texts.text(str(answer.get("reason", "client.feed_failed")),

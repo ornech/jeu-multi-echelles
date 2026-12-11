@@ -63,6 +63,7 @@ var _depart_thread: Thread
 var _order_thread: Thread
 var _order_queue: Array = []
 var _cargo_thread: Thread
+var _placing := false
 var _delivery_thread: Thread
 
 
@@ -230,6 +231,7 @@ func _enter_aboard() -> void:
 	aboard.intercom_order_requested.connect(_intercom_order)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
 	aboard.ramp_requested.connect(_command_ramp)
+	aboard.container_placement_requested.connect(_place_container)
 	aboard.interaction_used.connect(_use_interaction)
 	cargo_view = CargoView.new(texts)
 	add_child(cargo_view)
@@ -584,6 +586,37 @@ func _command_ramp(open: bool) -> void:
 		_cargo_done.call_deferred(feed.command_ramp(open)))
 
 
+## Puts the carried container on a hold slot: begin, place, then complete (R9, R16). The task
+## identifier comes back in the next vessel view.
+func _place_container(container: int, slot: int) -> void:
+	if _cargo_thread != null:
+		return
+	_placing = true
+	_cargo_thread = Thread.new()
+	_cargo_thread.start(func() -> void:
+		var answer := feed.handling_begin(container, 0)
+		if answer.get("outcome") != "accepted":
+			_cargo_done.call_deferred(answer)
+			return
+		var task := -1
+		for attempt in 50:
+			for entry: Dictionary in aboard.handling:
+				if int(entry.get("container", -1)) == container:
+					task = int(entry.get("task", -1))
+			if task >= 0:
+				break
+			OS.delay_msec(100)
+		if task < 0:
+			_cargo_done.call_deferred({"type": "refusal", "reason": "client.feed_failed"})
+			return
+		answer = feed.handling_place(task, slot)
+		if answer.get("outcome") != "accepted":
+			feed.handling_end(task, true)
+			_cargo_done.call_deferred(answer)
+			return
+		_cargo_done.call_deferred(feed.handling_end(task)))
+
+
 func _cargo_action(kind: String, container: int, good: int, quantity: int, executor: int) -> void:
 	if _cargo_thread != null:
 		return
@@ -600,7 +633,11 @@ func _cargo_done(answer: Dictionary) -> void:
 		_cargo_thread = null
 	if cargo_view != null:
 		cargo_view.result(answer)
-	if aboard != null and aboard.outside:
+	if _placing:
+		_placing = false
+		if aboard != null:
+			aboard.placement_result(answer)
+	elif aboard != null and aboard.outside:
 		aboard.delivery_result(answer)
 
 

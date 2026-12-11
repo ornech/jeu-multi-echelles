@@ -1294,6 +1294,18 @@ impl Cargo {
         (staged, preparing)
     }
 
+    /// The running handling tasks of a vessel, in identifier order.
+    pub(crate) fn tasks_of(
+        &self,
+        vessel: EntityId,
+    ) -> impl Iterator<Item = (i64, handling::Task)> + '_ {
+        self.stowage
+            .tasks()
+            .iter()
+            .filter(move |(_, task)| task.vessel == vessel)
+            .map(|(id, task)| (*id, *task))
+    }
+
     /// The contract containers a carrier has on the drop zone of a station (R17).
     pub(crate) fn staged_for(
         &self,

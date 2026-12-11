@@ -509,6 +509,18 @@ pub struct VesselView {
     pub market: Vec<VesselMarketLineView>,
     /// State of the cargo ramp (0 closed, 1 opening, 2 open, 3 closing).
     pub ramp: i64,
+    /// The handling tasks running on the vessel (specs/noyau/manutention-et-chargement.md, R13).
+    pub handling: Vec<VesselTaskView>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VesselTaskView {
+    pub task: i64,
+    pub actor: EntityId,
+    pub container: EntityId,
+    /// 0: loading, 1: unloading.
+    pub direction: i64,
+    pub slot: i64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -789,5 +801,15 @@ pub(crate) fn vessel_view(
         drop_zone,
         market,
         ramp: cargo.ramp_state(vessel),
+        handling: cargo
+            .tasks_of(vessel)
+            .map(|(task, value)| VesselTaskView {
+                task,
+                actor: value.actor,
+                container: value.container,
+                direction: value.direction,
+                slot: value.slot,
+            })
+            .collect(),
     })
 }

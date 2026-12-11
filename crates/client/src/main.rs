@@ -192,6 +192,37 @@ enum Command {
         #[arg(long)]
         executor: Option<u64>,
     },
+    /// Starts the handling of a container: loading from the drop zone or unloading.
+    HandlingBegin {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        container: u64,
+        /// 0 to load the container from the drop zone, 1 to unload it from its slot.
+        #[arg(long)]
+        direction: i64,
+        /// The crew number of the member who executes, as the message `aboard` gives it.
+        #[arg(long)]
+        executor: Option<u64>,
+    },
+    /// Puts the container carried by a handling task on a slot.
+    HandlingPlace {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        task: i64,
+        #[arg(long)]
+        slot: i64,
+    },
+    /// Reports the end of a handling task, or abandons it with `--cancel`.
+    HandlingEnd {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        task: i64,
+        #[arg(long)]
+        cancel: bool,
+    },
     /// Accepts a delivery contract and reserves a container.
     DeliveryAccept {
         #[command(flatten)]
@@ -539,6 +570,47 @@ async fn cargo_unload_agent(
     }
 }
 
+/// One handling intention, as the Godot client asks it.
+enum HandlingIntent {
+    Begin {
+        container: u64,
+        direction: i64,
+        executor: Option<u64>,
+    },
+    Place {
+        task: i64,
+        slot: i64,
+    },
+    End {
+        task: i64,
+        cancel: bool,
+    },
+}
+
+async fn handling_agent(key: &KeyChoice, link: &Link, intent: HandlingIntent) -> ExitCode {
+    let mut session = match agent_session(key, link).await {
+        Ok(session) => session,
+        Err(code) => return code,
+    };
+    let result = match intent {
+        HandlingIntent::Begin {
+            container,
+            direction,
+            executor,
+        } => session.handling_begin(container, direction, executor).await,
+        HandlingIntent::Place { task, slot } => session.handling_place(task, slot).await,
+        HandlingIntent::End { task, cancel } => session.handling_end(task, cancel).await,
+    };
+    match result {
+        Ok(message) => line(&message),
+        Err(ClientError::Connection(detail)) => {
+            refusal("client.connection_failed", &[("detail", detail)])
+        }
+        Err(ClientError::Refused(reason)) => server_refusal(&reason),
+        Err(ClientError::Unexpected) => refusal("client.unexpected_reply", &[]),
+    }
+}
+
 /// One delivery intention, as the Godot client asks it.
 enum DeliveryIntent {
     Accept {
@@ -788,6 +860,25 @@ async fn main() -> ExitCode {
             quantity,
             executor,
         } => cargo_unload_agent(&key, &link, container, quantity, executor).await,
+        Command::HandlingBegin {
+            link,
+            container,
+            direction,
+            executor,
+        } => {
+            let intent = HandlingIntent::Begin {
+                container,
+                direction,
+                executor,
+            };
+            handling_agent(&key, &link, intent).await
+        }
+        Command::HandlingPlace { link, task, slot } => {
+            handling_agent(&key, &link, HandlingIntent::Place { task, slot }).await
+        }
+        Command::HandlingEnd { link, task, cancel } => {
+            handling_agent(&key, &link, HandlingIntent::End { task, cancel }).await
+        }
         Command::CounterEnter { link, counter } => {
             delivery_agent(&key, &link, DeliveryIntent::CounterEnter { counter }).await
         }

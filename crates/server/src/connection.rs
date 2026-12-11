@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use protocol::message::{
-    AboardAccess, AboardMarketLine, AboardState, AuthBody, CrewWhereabouts, Frame, Hello,
-    PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip, RadarState,
-    ServerMessage, Signed, Whereabouts, reason,
+    AboardAccess, AboardMarketLine, AboardState, AuthBody, CrewWhereabouts, Frame, HandlingTask,
+    Hello, PilotContainer, PilotFlight, PilotModule, PilotState, PilotVessel, RadarBlip,
+    RadarState, ServerMessage, Signed, Whereabouts, reason,
 };
 use protocol::signing::{device_key, encode_device_key, verify};
 use tokio::sync::watch;
@@ -1025,6 +1025,7 @@ impl Connection {
             drop_zone: Vec::new(),
             market: Vec::new(),
             ramp: 0,
+            handling: Vec::new(),
             speech: Vec::new(),
         };
         let Some(me) = whereabouts(port.room_of(character)) else {
@@ -1104,6 +1105,17 @@ impl Connection {
                 })
                 .collect(),
             ramp: view.ramp,
+            handling: view
+                .handling
+                .into_iter()
+                .map(|task| HandlingTask {
+                    task: task.task,
+                    actor: task.actor.0,
+                    container: task.container.0,
+                    direction: task.direction,
+                    slot: task.slot,
+                })
+                .collect(),
             speech,
         })
     }

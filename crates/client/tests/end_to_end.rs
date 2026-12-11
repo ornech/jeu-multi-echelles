@@ -1141,6 +1141,67 @@ async fn a_delegated_cargo_load_names_a_crew_number() {
     assert_eq!(unknown["reason"], "protocol.malformed", "{unknown}");
 }
 
+/// Runs `client handling-begin` against `run` and gives its single line.
+async fn run_handling_begin(run: &Running, container: u64, direction: u8) -> serde_json::Value {
+    let dir = agent_dir("handling-begin");
+    let key = write_key(&dir, 1);
+    let trust = write_cert(&dir, &run.cert);
+    let addr = run.addr.clone();
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(env!("CARGO_BIN_EXE_client"))
+            .arg("--key")
+            .arg(&key)
+            .args([
+                "handling-begin",
+                "--container",
+                &container.to_string(),
+                "--direction",
+                &direction.to_string(),
+                "--server",
+                &addr,
+                "--trust",
+            ])
+            .arg(&trust)
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(text.lines().count(), 1, "{text}");
+    serde_json::from_str(text.trim()).expect("one JSON line")
+}
+
+/// The handling commands of the line client reach the server as intents (R9, R16 of
+/// `manutention-et-chargement.md`) and the vessel view carries the handling tasks.
+#[tokio::test]
+async fn a_handling_begin_is_submitted_through_the_line_client() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let starting = server::starting::load(&root).unwrap();
+    let account = starting.accounts[0].clone();
+    let character = starting.kernel.controlled_character(&account).unwrap();
+    let view = starting.kernel.vessel_view(character).expect("vessel view");
+    assert!(view.handling.is_empty(), "no task at the start");
+    let container = view.containers.first().expect("a container").id.0;
+    let time = starting.time;
+    let clock = Arc::new(TickClock(std::sync::atomic::AtomicU64::new(
+        time.region_tick_ms,
+    )));
+    let run = start_with_clock(
+        Box::new(StartingAccount {
+            kernel: starting.kernel,
+            account,
+        }),
+        time,
+        clock,
+    )
+    .await;
+    run.server.advance_step().expect("advance initial tick");
+    let answer = run_handling_begin(&run, container, 1).await;
+    assert_eq!(answer["type"], "intent.result", "{answer}");
+}
+
 /// SI-T01, SI-T02, SI-T03: the economic situation crosses the real server
 /// boundary as the existing delivery-contract view, and remains local to the
 /// controlled character.

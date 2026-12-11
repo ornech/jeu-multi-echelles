@@ -553,6 +553,9 @@ pub enum ServerMessage {
         /// State of the cargo ramp (0 closed, 1 opening, 2 open, 3 closing).
         #[serde(default, skip_serializing_if = "ramp_closed")]
         ramp: i64,
+        /// The handling tasks running on the vessel.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        handling: Vec<HandlingTask>,
         /// What is said in the character's room at this tick
         /// (specs/noyau/paroles-de-l-equipage.md, section 3.4).
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -662,6 +665,18 @@ pub struct PropulsionLevel {
 pub struct SkyDock {
     pub name: String,
     pub body: String,
+}
+
+/// A handling task running on the vessel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HandlingTask {
+    pub task: i64,
+    pub actor: u64,
+    pub container: u64,
+    /// 0: loading, 1: unloading.
+    pub direction: i64,
+    pub slot: i64,
 }
 
 /// A container of the hold, by ascending identifier.

@@ -106,6 +106,26 @@ func command_ramp(open: bool) -> Dictionary:
 	return _intent(PackedStringArray(["ramp", "--open", "true" if open else "false"]))
 
 
+## Starts the handling of a container (direction 0 loads it, 1 unloads it).
+func handling_begin(container: int, direction: int) -> Dictionary:
+	return _intent(PackedStringArray(["handling-begin", "--container", str(container),
+			"--direction", str(direction)]))
+
+
+## Puts the container of a handling task on a hold slot.
+func handling_place(task: int, slot: int) -> Dictionary:
+	return _intent(PackedStringArray(["handling-place", "--task", str(task),
+			"--slot", str(slot)]))
+
+
+## Ends a handling task: completes it, or cancels it.
+func handling_end(task: int, cancel := false) -> Dictionary:
+	var command := PackedStringArray(["handling-end", "--task", str(task)])
+	if cancel:
+		command.append("--cancel")
+	return _intent(command)
+
+
 ## Loads a good into an empty container, optionally delegating to a crew member.
 func load_cargo(container: int, good: int, quantity: int, executor := 0) -> Dictionary:
 	var command := PackedStringArray(["cargo-load", "--container", str(container),

@@ -89,6 +89,22 @@
         "$ref": "#/$defs/container"
       }
     },
+    "handling": {
+      "description": "The handling tasks running on the vessel (specs/noyau/manutention-et-chargement.md, R13).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task", "actor", "container", "direction", "slot"],
+        "properties": {
+          "task": {"type": "integer"},
+          "actor": {"type": "integer"},
+          "container": {"type": "integer"},
+          "direction": {"type": "integer", "enum": [0, 1]},
+          "slot": {"type": "integer"}
+        }
+      }
+    },
     "market": {
       "type": "array",
       "items": {

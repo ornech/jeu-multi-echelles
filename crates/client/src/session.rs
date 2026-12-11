@@ -464,6 +464,64 @@ impl Session {
         .await
     }
 
+    /// Starts the handling of a container (`handling.begin` v1): `direction` 0 loads it from
+    /// the drop zone, 1 unloads it from its slot.
+    pub async fn handling_begin(
+        &mut self,
+        container: u64,
+        direction: i64,
+        executor: Option<u64>,
+    ) -> Result<ServerMessage, ClientError> {
+        let mut payload = json!({"container": container, "direction": direction});
+        if let Some(executor) = executor {
+            payload["executor"] = json!(executor);
+        }
+        self.handling_intent("handling.begin", payload).await
+    }
+
+    /// Puts the carried container on a slot (`handling.place` v1).
+    pub async fn handling_place(
+        &mut self,
+        task: i64,
+        slot: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        self.handling_intent("handling.place", json!({"task": task, "slot": slot}))
+            .await
+    }
+
+    /// Reports the end of a handling task (`handling.complete` v1), or abandons it
+    /// (`handling.cancel` v1).
+    pub async fn handling_end(
+        &mut self,
+        task: i64,
+        cancel: bool,
+    ) -> Result<ServerMessage, ClientError> {
+        let kind = if cancel {
+            "handling.cancel"
+        } else {
+            "handling.complete"
+        };
+        self.handling_intent(kind, json!({"task": task})).await
+    }
+
+    async fn handling_intent(
+        &mut self,
+        kind: &str,
+        payload: serde_json::Value,
+    ) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::IntentSubmit(SubmitBody {
+            request,
+            intent_id: new_intent_id(),
+            intent: IntentBody {
+                kind: kind.into(),
+                type_version: 1,
+                payload,
+            },
+        }))
+        .await
+    }
+
     pub async fn delivery_accept(
         &mut self,
         contract: u64,
