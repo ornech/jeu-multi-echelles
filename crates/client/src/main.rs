@@ -379,7 +379,15 @@ fn server_refusal(id: &str) -> ExitCode {
 /// The view agent of the Godot client: the same session as the other commands, then the answer
 /// to one view as a single JSON line, or a refusal line.
 async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -> ExitCode {
-    if view != "position" && view != "logbook" && view != "vessel" && view != "delivery_contracts" {
+    if ![
+        "position",
+        "logbook",
+        "vessel",
+        "delivery_contracts",
+        "market_prices",
+    ]
+    .contains(&view)
+    {
         return refusal("client.feed_configure", &[]);
     }
     let mut session = match agent_session(key, link).await {

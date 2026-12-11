@@ -58,7 +58,10 @@ mod trajectory;
 mod zero_state;
 
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
-pub use cargo::{Aggregation, Cargo, CargoContainer, CargoContent, CargoError};
+pub use cargo::{
+    Aggregation, Cargo, CargoContainer, CargoContent, CargoError, ContainerFormat, ContainerLine,
+    ContainerPlace,
+};
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use commerce::{BasketLine, Commerce, LineReview, LineVerdict, Reading};
 pub use creation::{CreationError, DockError, EntityKind};

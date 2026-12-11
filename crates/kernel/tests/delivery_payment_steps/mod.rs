@@ -211,7 +211,7 @@ fn accept_by_character(kernel: &mut Kernel, tick: u64) {
     let body = IntentBody::DeliveryContractAccept {
         contract: contract_id(),
         vessel: EntityId(CARRIER),
-        container: EntityId(u64::try_from(CONTAINERS[0]).unwrap()),
+        container: Some(EntityId(u64::try_from(CONTAINERS[0]).unwrap())),
         quantity: None,
     };
     kernel

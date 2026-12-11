@@ -1191,8 +1191,11 @@ impl Kernel {
                             == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
                         && declared.fields.get("ship")
                             == Some(&i64::try_from(vessel.0).unwrap_or(i64::MAX))
-                        && declared.fields.get("container")
-                            == Some(&i64::try_from(container.0).unwrap_or(i64::MAX))
+                        && match container {
+                            Some(container) => declared.fields.get("container")
+                                == Some(&i64::try_from(container.0).unwrap_or(i64::MAX)),
+                            None => !declared.fields.contains_key("container"),
+                        }
                         && fact.executor() == Some(intent.character)
             ),
             IntentBody::CounterEnter { counter } => matches!(
@@ -1213,6 +1216,17 @@ impl Kernel {
                 FactPayload::Declared(declared)
                     if declared.fact.name == crate::commerce::PRICE_OBSERVED
                         && declared.fields.get("observer") == Some(&i64::try_from(intent.character.0).unwrap_or(i64::MAX))
+            ),
+            IntentBody::ContainersRestage => matches!(
+                fact.payload(),
+                FactPayload::Declared(declared)
+                    if declared.fact.name == crate::cargo::PREPARATION_STARTED
+                        && declared.fields.get("container").is_some_and(|container| {
+                            u64::try_from(*container).ok().is_some_and(|container| {
+                                self.log.state().cargo.carrier_of_container(EntityId(container))
+                                    == Some(intent.character)
+                            })
+                        })
             ),
             IntentBody::BasketSubmit { vessel, .. } => matches!(
                 fact.payload(),
@@ -1346,6 +1360,7 @@ impl Kernel {
             }
             IntentBody::CounterLeave => return self.counter_leave(tick, intent),
             IntentBody::TerminalOpen => return self.terminal_open(tick, intent),
+            IntentBody::ContainersRestage => return self.containers_restage(tick, intent),
             IntentBody::BasketSubmit { vessel, lines } => {
                 return self.basket_submit(tick, intent, *vessel, lines);
             }
@@ -1669,6 +1684,8 @@ impl Kernel {
                 }
                 _ => refused(DepartureRefusal::Refused),
             })?;
+        self.store_departed_containers(tick, vessel)
+            .map_err(IntentRejection::Log)?;
         let key = self
             .log
             .state()
@@ -1721,7 +1738,7 @@ impl Kernel {
         intent: &Intent,
         contract: EntityId,
         vessel: EntityId,
-        container: EntityId,
+        container: Option<EntityId>,
         quantity: Option<i64>,
     ) -> Result<&Fact, IntentRejection> {
         if intent.character != intent.session_character {
@@ -1763,14 +1780,16 @@ impl Kernel {
                 DeliveryError::ContractUnavailable,
             ));
         }
-        if self.log.state().cargo.carrier_of(container) != Some(vessel) {
+        if let Some(container) = container
+            && self.log.state().cargo.carrier_of(container) != Some(vessel)
+        {
             return Err(IntentRejection::Delivery(DeliveryError::NotDocked));
         }
         let source = if self.log.state().delivery.terms().is_some() {
             self.part_source(
                 tick,
                 contract,
-                [intent.character, vessel, container],
+                (intent.character, vessel, container),
                 quantity,
                 intent.character,
             )
@@ -1781,18 +1800,31 @@ impl Kernel {
                     DeliveryError::InsufficientQuantity,
                 ));
             }
+            let Some(container) = container else {
+                return Err(IntentRejection::Delivery(
+                    DeliveryError::ContractUnavailable,
+                ));
+            };
             Self::whole_acceptance(contract, intent.character, vessel, container)
         };
+        if container.is_none() {
+            let wanted = source.fields.get("quantity").copied().unwrap_or(0);
+            self.check_stock(&[(contract, wanted)])
+                .map_err(IntentRejection::Cargo)?;
+        }
         self.record_source_by(
             tick,
             Emitter::IntentValidator,
-            source,
+            source.clone(),
             Some((intent.character, intent.intent_id.clone())),
         )
         .map_err(|error| match error {
             SubmitError::Log(error) => IntentRejection::Log(error),
             _ => IntentRejection::Delivery(DeliveryError::ContractUnavailable),
         })?;
+        if container.is_none() {
+            self.pack_part(tick, contract, &source)?;
+        }
         let key = self
             .log
             .state()
@@ -1887,7 +1919,7 @@ impl Kernel {
         &self,
         tick: u64,
         offer: EntityId,
-        carrier: [EntityId; 3],
+        carrier: (EntityId, EntityId, Option<EntityId>),
         quantity: Option<i64>,
         beneficiary: EntityId,
     ) -> Result<DeclaredFact, DeliveryError> {
@@ -1929,18 +1961,23 @@ impl Kernel {
             .next_generated_id()
             .ok_or(DeliveryError::Overflow)?;
         let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
-        let [character, vessel, container] = carrier;
+        let (character, vessel, container) = carrier;
+        // Without a container the part is the second version of the fact: the engine packs it.
+        let version = if container.is_some() {
+            1
+        } else {
+            crate::delivery::PART_ACCEPTED_V2
+        };
         Ok(DeclaredFact {
             fact: crate::rule::TypeRef {
                 name: crate::delivery::PART_ACCEPTED.into(),
-                version: 1,
+                version,
             },
             fields: [
                 ("offer", id(offer)),
                 ("part", id(part)),
                 ("character", id(character)),
                 ("ship", id(vessel)),
-                ("container", id(container)),
                 ("quantity", quantity),
                 ("payment", payment),
                 ("deposit", deposit),
@@ -1948,9 +1985,144 @@ impl Kernel {
                 ("due_at", i64::try_from(due_at).unwrap_or(i64::MAX)),
             ]
             .into_iter()
+            .chain(container.map(|container| ("container", id(container))))
             .map(|(name, value)| (name.into(), value))
             .collect(),
         })
+    }
+
+    /// Refuses a taking of goods that the offering stations do not hold in stock (CT-T11).
+    /// `takings` are (offer, quantity) pairs; several takings of one good add up.
+    fn check_stock(&self, takings: &[(EntityId, i64)]) -> Result<(), CargoError> {
+        let state = self.log.state();
+        let mut wanted: BTreeMap<(i64, i64), i64> = BTreeMap::new();
+        for (offer, quantity) in takings {
+            let item = state
+                .delivery
+                .contract(*offer)
+                .ok_or(CargoError::StockInsufficient)?;
+            let key = (i64::try_from(item.offer_station.0).unwrap_or(i64::MAX), item.good);
+            let total = wanted.entry(key).or_insert(0);
+            *total = total.saturating_add(*quantity);
+        }
+        for ((station, good), total) in wanted {
+            let stock = self.market().line(station, good).map_or(0, |line| line.stock);
+            if stock < total {
+                return Err(CargoError::StockInsufficient);
+            }
+        }
+        Ok(())
+    }
+
+    /// Puts an accepted part into the containers of the offering station and starts their
+    /// preparation (R12-R16). Each step is a fact of the engine, at the tick of the acceptance.
+    fn pack_part(
+        &mut self,
+        tick: u64,
+        offer: EntityId,
+        source: &DeclaredFact,
+    ) -> Result<(), IntentRejection> {
+        let field = |name: &str| source.fields.get(name).copied().unwrap_or(0);
+        let entity = |name: &str| EntityId(u64::try_from(field(name)).unwrap_or(0));
+        let item = self
+            .log
+            .state()
+            .delivery
+            .contract(offer)
+            .copied()
+            .ok_or(IntentRejection::Delivery(DeliveryError::UnknownContract))?;
+        let consignment = crate::cargo::Consignment {
+            station: item.offer_station,
+            owner: item.destination,
+            destination: item.destination,
+            carrier: entity("character"),
+            good: item.good,
+            quantity: field("quantity"),
+        };
+        let part = field("part");
+        let cargo = &self.log.state().cargo;
+        let first_new = cargo
+            .next_container_id(self.entities().known().keys().next_back().copied())
+            .ok_or(IntentRejection::Cargo(CargoError::Overflow))?;
+        let plan = cargo
+            .plan_packing(&consignment, first_new)
+            .map_err(IntentRejection::Cargo)?;
+        let preparation = cargo.format().map_or(0, |format| format.preparation);
+        let already_prepared: Vec<EntityId> = plan
+            .iter()
+            .filter(|(id, _)| cargo.ready_at_of(*id).is_some())
+            .map(|(id, _)| *id)
+            .collect();
+        let registry = self.catalog().ledger_registry();
+        let station = i64::try_from(item.offer_station.0).unwrap_or(i64::MAX);
+        let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        for (container, quantity) in &plan {
+            let fact = DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: crate::cargo::CONTAINER_PACKED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("container", id(*container)),
+                    ("station", station),
+                    ("part", part),
+                    ("good", item.good),
+                    ("quantity", *quantity),
+                    ("owner", id(consignment.owner)),
+                    ("destination", id(consignment.destination)),
+                    ("carrier", id(consignment.carrier)),
+                ]
+                .into_iter()
+                .map(|(name, value)| (name.into(), value))
+                .collect(),
+            };
+            self.record_component_and_apply(
+                &registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("part:{part}:packed"),
+                    fact,
+                },
+            )
+            .map_err(IntentRejection::Log)?;
+        }
+        for (container, _) in &plan {
+            if already_prepared.contains(container) {
+                continue;
+            }
+            let queue_end = self
+                .log
+                .state()
+                .cargo
+                .last_ready_at(item.offer_station)
+                .unwrap_or(0);
+            let ready_at = tick.max(queue_end)
+                .saturating_add(u64::try_from(preparation).unwrap_or(0));
+            let fact = DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: crate::cargo::PREPARATION_STARTED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("container", id(*container)),
+                    ("station", station),
+                    ("ready_at", i64::try_from(ready_at).unwrap_or(i64::MAX)),
+                ]
+                .into_iter()
+                .map(|(name, value)| (name.into(), value))
+                .collect(),
+            };
+            self.record_component_and_apply(
+                &registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("part:{part}:preparation"),
+                    fact,
+                },
+            )
+            .map_err(IntentRejection::Log)?;
+        }
+        Ok(())
     }
 
     /// The counter of the character's station, or the refusal that tells why there is none.
@@ -2050,6 +2222,95 @@ impl Kernel {
     }
 
     /// Opening the terminal reads the local prices: one observation per good of the station.
+    /// R21: the preparation of every container of the character in storage at the station of
+    /// their counter starts again, one after the other.
+    fn containers_restage(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
+        let station = self.counter_session(intent)?;
+        let docked = self
+            .entities()
+            .location_of(intent.character)
+            .and_then(|place| self.entities().vessel_at(place))
+            .and_then(|vessel| self.entities().moored_at(vessel))
+            .is_some();
+        if !docked {
+            return Err(IntentRejection::Cargo(CargoError::NotDocked));
+        }
+        if !self
+            .log
+            .state()
+            .delivery
+            .commerce()
+            .is_at_station_counter(intent.character, station)
+        {
+            return Err(IntentRejection::Delivery(DeliveryError::NotAtCounter));
+        }
+        let stored = self.log.state().cargo.stored_for(intent.character, station);
+        if stored.is_empty() {
+            return Err(IntentRejection::Cargo(CargoError::NothingStored));
+        }
+        let preparation = self
+            .log
+            .state()
+            .cargo
+            .format()
+            .map_or(0, |format| format.preparation);
+        let registry = self.catalog().ledger_registry();
+        let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
+        for (index, container) in stored.into_iter().enumerate() {
+            let queue_end = self
+                .log
+                .state()
+                .cargo
+                .last_ready_at(station)
+                .unwrap_or(0);
+            let ready_at = tick
+                .max(queue_end)
+                .saturating_add(u64::try_from(preparation).unwrap_or(0));
+            let fact = DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: crate::cargo::PREPARATION_STARTED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("container", id(container)),
+                    ("station", id(station)),
+                    ("ready_at", i64::try_from(ready_at).unwrap_or(i64::MAX)),
+                ]
+                .into_iter()
+                .map(|(name, value)| (name.into(), value))
+                .collect(),
+            };
+            if index == 0 {
+                self.record_source_by(
+                    tick,
+                    Emitter::IntentValidator,
+                    fact,
+                    Some((intent.character, intent.intent_id.clone())),
+                )
+                .map_err(|error| match error {
+                    SubmitError::Log(error) => IntentRejection::Log(error),
+                    _ => IntentRejection::Cargo(CargoError::NothingStored),
+                })?;
+            } else {
+                self.record_component_and_apply(
+                    &registry,
+                    ComponentFact {
+                        tick,
+                        cause: format!("container:{}:preparation", container.0),
+                        fact,
+                    },
+                )
+                .map_err(IntentRejection::Log)?;
+            }
+        }
+        let key = self
+            .log
+            .state()
+            .intent(&intent.intent_id)
+            .ok_or(IntentRejection::Cargo(CargoError::NothingStored))?;
+        Ok(self.log.indexed(key))
+    }
+
     fn terminal_open(&mut self, tick: u64, intent: &Intent) -> Result<&Fact, IntentRejection> {
         let station = self.counter_session(intent)?;
         if !self
@@ -2119,7 +2380,9 @@ impl Kernel {
                             && item.offer_station == station => {}
                     _ => return LineVerdict::Unavailable,
                 }
-                if state.cargo.carrier_of(line.container) != Some(vessel) {
+                if let Some(container) = line.container
+                    && state.cargo.carrier_of(container) != Some(vessel)
+                {
                     return LineVerdict::WrongContainer;
                 }
                 let already = taken_offer.get(&line.contract).copied().unwrap_or(0);
@@ -2140,28 +2403,30 @@ impl Kernel {
                 if quantity <= 0 || quantity > left {
                     return LineVerdict::Reduced { available: left };
                 }
-                let committed: i64 = state
-                    .delivery
-                    .accepted_for_vessel(vessel)
-                    .filter(|contract| contract.container == Some(line.container))
-                    .map(|contract| contract.quantity)
-                    .sum();
-                let in_batch = taken_container.get(&line.container).copied().unwrap_or(0);
-                let free = state
-                    .cargo
-                    .capacity_of(line.container)
-                    .unwrap_or(0)
-                    .saturating_sub(committed)
-                    .saturating_sub(in_batch);
-                if quantity > free {
-                    return LineVerdict::Capacity {
-                        available: free.max(0),
-                    };
+                if let Some(container) = line.container {
+                    let committed: i64 = state
+                        .delivery
+                        .accepted_for_vessel(vessel)
+                        .filter(|contract| contract.container == Some(container))
+                        .map(|contract| contract.quantity)
+                        .sum();
+                    let in_batch = taken_container.get(&container).copied().unwrap_or(0);
+                    let free = state
+                        .cargo
+                        .capacity_of(container)
+                        .unwrap_or(0)
+                        .saturating_sub(committed)
+                        .saturating_sub(in_batch);
+                    if quantity > free {
+                        return LineVerdict::Capacity {
+                            available: free.max(0),
+                        };
+                    }
                 }
                 match self.part_source(
                     tick,
                     line.contract,
-                    [character, vessel, line.container],
+                    (character, vessel, line.container),
                     Some(quantity),
                     character,
                 ) {
@@ -2173,7 +2438,9 @@ impl Kernel {
                         }
                         deposits = deposits.saturating_add(deposit);
                         *taken_offer.entry(line.contract).or_insert(0) += quantity;
-                        *taken_container.entry(line.container).or_insert(0) += quantity;
+                        if let Some(container) = line.container {
+                            *taken_container.entry(container).or_insert(0) += quantity;
+                        }
                         LineVerdict::Accepted
                     }
                     Err(DeliveryError::InsufficientDeposit) => LineVerdict::Deposit,
@@ -2227,35 +2494,53 @@ impl Kernel {
             ));
         }
         let review = self.basket_review(tick, intent.character, station, vessel, lines);
+        let stock_check: Vec<(EntityId, i64)> = lines
+            .iter()
+            .filter(|line| line.container.is_none())
+            .map(|line| {
+                let wanted = line
+                    .quantity
+                    .unwrap_or_else(|| self.log.state().delivery.remainder(line.contract));
+                (line.contract, wanted)
+            })
+            .collect();
         if review
             .iter()
             .any(|entry| entry.verdict != crate::commerce::LineVerdict::Accepted)
         {
             return Err(IntentRejection::Basket(review));
         }
+        self.check_stock(&stock_check)
+            .map_err(IntentRejection::Cargo)?;
         for line in lines {
             let source = if self.log.state().delivery.terms().is_some() {
                 self.part_source(
                     tick,
                     line.contract,
-                    [intent.character, vessel, line.container],
+                    (intent.character, vessel, line.container),
                     line.quantity,
                     intent.character,
                 )
                 .map_err(IntentRejection::Delivery)?
             } else {
-                Self::whole_acceptance(line.contract, intent.character, vessel, line.container)
+                let container = line.container.ok_or(IntentRejection::Delivery(
+                    DeliveryError::ContractUnavailable,
+                ))?;
+                Self::whole_acceptance(line.contract, intent.character, vessel, container)
             };
             self.record_source_by(
                 tick,
                 Emitter::IntentValidator,
-                source,
+                source.clone(),
                 Some((intent.character, intent.intent_id.clone())),
             )
             .map_err(|error| match error {
                 SubmitError::Log(error) => IntentRejection::Log(error),
                 _ => IntentRejection::Delivery(DeliveryError::ContractUnavailable),
             })?;
+            if line.container.is_none() {
+                self.pack_part(tick, line.contract, &source)?;
+            }
         }
         let key = self
             .log
@@ -3326,6 +3611,14 @@ impl Kernel {
         let position = self.log.len() - 1;
         debug_assert_eq!(self.log.last().id(), id);
         self.react()?;
+        let departed = match self.log.last().payload() {
+            FactPayload::VesselDepartureOccurred { vessel, .. } => Some(*vessel),
+            _ => None,
+        };
+        if let Some(vessel) = departed {
+            self.store_departed_containers(tick, vessel)
+                .map_err(SubmitError::Log)?;
+        }
         Ok(self.log.fact(position))
     }
 
@@ -3402,6 +3695,7 @@ impl Kernel {
             && self.log.state().supply_due(tick).is_none()
             && self.log.state().rescue_due(tick).is_none()
             && self.log.state().delivery_due(tick).is_none()
+            && self.log.state().cargo_due(tick).is_none()
         {
             return Ok(());
         }
@@ -3425,6 +3719,14 @@ impl Kernel {
             // A vessel that has just run dry calls before anything else happens.
             if let Some(call) = self.log.state().distress.next_due(tick) {
                 self.record_component_and_apply(&registry, call)?;
+                continue;
+            }
+            if let Some(staged) = self.log.state().cargo_due(tick)
+                && self
+                    .first_other_due(tick)
+                    .is_none_or(|other| staged.tick <= other)
+            {
+                self.stage_container(&registry, staged)?;
                 continue;
             }
             if let Some(expired) = self.log.state().delivery_due(tick)
@@ -3593,6 +3895,85 @@ impl Kernel {
             .next_due(tick, &state.catalog, |vessel| state.cargo.class_of(vessel))
     }
 
+    /// A container whose preparation ends reaches the drop zone; when the last container of
+    /// its carrier at that station arrives, the carrier is told they are available.
+    fn stage_container(
+        &mut self,
+        registry: &LedgerRegistry,
+        staged: ComponentFact,
+    ) -> Result<(), FactLogError> {
+        let at = staged.tick;
+        let field = |name: &str| staged.fact.fields.get(name).copied();
+        let container = field("container").and_then(|v| u64::try_from(v).ok()).map(EntityId);
+        let station = field("station").and_then(|v| u64::try_from(v).ok()).map(EntityId);
+        self.record_component_and_apply(registry, staged)?;
+        let (Some(container), Some(station)) = (container, station) else {
+            return Ok(());
+        };
+        let cargo = &self.log.state().cargo;
+        let Some(carrier) = cargo.carrier_of_container(container) else {
+            return Ok(());
+        };
+        let (count, preparing) = cargo.staging_of(carrier, station);
+        if preparing > 0 {
+            return Ok(());
+        }
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick: at,
+                cause: format!("container:{}:available", container.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::cargo::CONTAINERS_AVAILABLE.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("character".to_string(), carrier.0 as i64),
+                        ("station".to_string(), station.0 as i64),
+                        ("count".to_string(), count),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )
+    }
+
+    /// The characters aboard a departing vessel leave their station: the containers they
+    /// carry that are on a drop zone return to storage (specs/noyau/conteneurs.md, R19).
+    fn store_departed_containers(&mut self, tick: u64, vessel: EntityId) -> Result<(), FactLogError> {
+        let registry = self.catalog().ledger_registry();
+        let state = self.log.state();
+        let returning: Vec<(EntityId, EntityId)> = state
+            .entities
+            .crew_of(vessel)
+            .flat_map(|(character, _)| state.cargo.dropped_by(*character))
+            .collect();
+        for (container, station) in returning {
+            self.record_component_and_apply(
+                &registry,
+                ComponentFact {
+                    tick,
+                    cause: format!("container:{}:stored", container.0),
+                    fact: DeclaredFact {
+                        fact: crate::rule::TypeRef {
+                            name: crate::cargo::CONTAINER_STORED.into(),
+                            version: 1,
+                        },
+                        fields: [
+                            ("container".to_string(), container.0 as i64),
+                            ("station".to_string(), station.0 as i64),
+                        ]
+                        .into_iter()
+                        .collect(),
+                    },
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     fn first_other_due(&self, tick: u64) -> Option<u64> {
         let state = self.log.state();
         [
@@ -3605,6 +3986,7 @@ impl Kernel {
             state.rescue_due(tick).map(|due| due.tick),
             state.supply_due(tick).map(|due| due.tick),
             state.delivery_due(tick).map(|due| due.tick),
+            state.cargo_due(tick).map(|due| due.tick),
         ]
         .into_iter()
         .flatten()
@@ -3710,7 +4092,7 @@ impl Kernel {
             let Ok(fact) = self.part_source(
                 tick,
                 offer,
-                [candidate.character, candidate.vessel, candidate.container],
+                (candidate.character, candidate.vessel, Some(candidate.container)),
                 Some(capacity.min(remainder)),
                 beneficiary,
             ) else {
@@ -4343,6 +4725,50 @@ impl Kernel {
             .cloned()
     }
 
+    /// Takes `quantity` of `good` out of the stock of `station`, as an industrial process
+    /// consuming it would. Test support only: the stock of a station falls through the
+    /// processes of the engine, which a scenario cannot wait for.
+    #[cfg(feature = "test-support")]
+    pub fn consume_station_stock(
+        &mut self,
+        tick: u64,
+        station: EntityId,
+        good: i64,
+        quantity: i64,
+    ) -> Result<(), SubmitError> {
+        self.reach(tick).map_err(SubmitError::Log)?;
+        let registry = self.catalog().ledger_registry();
+        let fields = [
+            ("process", 0),
+            ("station", i64::try_from(station.0).unwrap_or(i64::MAX)),
+            ("good", good),
+            ("quantity", quantity),
+        ]
+        .into_iter()
+        .map(|(name, value)| (String::from(name), value))
+        .collect();
+        let fact = DeclaredFact {
+            fact: TypeRef {
+                name: crate::industry::INPUT_CONSUMED.into(),
+                version: 1,
+            },
+            fields,
+        };
+        self.market()
+            .excerpt(core::slice::from_ref(&fact), None)
+            .check(&fact, None, tick, &registry)
+            .map_err(SubmitError::Market)?;
+        self.record_component_and_apply(
+            &registry,
+            ComponentFact {
+                tick,
+                cause: String::from("test:stock"),
+                fact,
+            },
+        )
+        .map_err(SubmitError::Log)
+    }
+
     /// Records a source fact of a declared type at `tick`, written by `emitter`, then applies
     /// the rules to it and to the facts they produce, breadth first. Test support only: no
     /// production actor writes a source fact during play yet.
@@ -4781,6 +5207,22 @@ impl Kernel {
     /// Query: a declared cargo container.
     pub fn cargo_container(&self, container: EntityId) -> Option<&CargoContainer> {
         self.log.state().cargo.container(container)
+    }
+
+    /// Query: every declared cargo container, by ascending identifier.
+    pub fn container_ids(&self) -> impl Iterator<Item = EntityId> {
+        self.log.state().cargo.container_ids()
+    }
+
+    /// Query: the standard container format, once defined.
+    pub fn container_format(&self) -> Option<&crate::cargo::ContainerFormat> {
+        self.log.state().cargo.format()
+    }
+
+    /// Query: the stock of `good` held by `station`, zero when it has no line for it.
+    pub fn station_stock(&self, station: EntityId, good: i64) -> i64 {
+        let station = i64::try_from(station.0).unwrap_or(i64::MAX);
+        self.market().line(station, good).map_or(0, |line| line.stock)
     }
 
     /// Query: the containers a component carries, by ascending identifier.

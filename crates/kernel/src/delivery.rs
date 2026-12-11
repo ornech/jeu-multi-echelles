@@ -38,6 +38,7 @@ pub(crate) const PART_LATE: &str = "delivery.contract.part.late";
 pub(crate) const PART_DEFAULTED: &str = "delivery.contract.part.defaulted";
 pub(crate) const PART_SETTLED: &str = "delivery.contract.part.settled";
 const VERSION: u32 = 1;
+pub(crate) const PART_ACCEPTED_V2: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeliveryError {
@@ -362,8 +363,8 @@ impl DeliveryContracts {
             && self.commerce.is_unused()
     }
 
-    pub fn fact_types() -> [TypeRef; 27] {
-        [
+    pub fn fact_types() -> [TypeRef; 28] {
+        let mut types = [
             CONTRACT_DECLARED,
             CONTRACT_SCHEDULED,
             CONTRACT_ACCEPTANCE_DUE,
@@ -391,11 +392,15 @@ impl DeliveryContracts {
             crate::commerce::COUNTER_ENTERED,
             crate::commerce::COUNTER_LEFT,
             crate::commerce::PRICE_OBSERVED,
+            PART_ACCEPTED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
             version: VERSION,
-        })
+        });
+        // The last entry is the second version of the part acceptance, without container.
+        types[27].version = PART_ACCEPTED_V2;
+        types
     }
 
     /// Builds one offer from an existing market line, without creating any
@@ -689,7 +694,6 @@ impl DeliveryContracts {
                     Some(part),
                     Some(character),
                     Some(ship),
-                    Some(container),
                     Some(quantity),
                     Some(payment),
                     Some(deposit),
@@ -700,7 +704,6 @@ impl DeliveryContracts {
                     field("part"),
                     field("character"),
                     field("ship"),
-                    field("container"),
                     field("quantity"),
                     field("payment"),
                     field("deposit"),
@@ -721,7 +724,7 @@ impl DeliveryContracts {
                         payment,
                         accepted_by: Some(EntityId(character as u64)),
                         vessel: Some(EntityId(ship as u64)),
-                        container: Some(EntityId(container as u64)),
+                        container: field("container").map(|container| EntityId(container as u64)),
                         status: ContractStatus::Accepted,
                     });
                     if declared.is_err() {

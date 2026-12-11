@@ -159,7 +159,7 @@ impl Contract {
         let body = IntentBody::DeliveryContractAccept {
             contract: OFFER,
             vessel: base().vessel,
-            container,
+            container: Some(container),
             quantity: Some(quantity),
         };
         self.stand_at_counter();

@@ -1245,7 +1245,7 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
                 body: kernel::IntentBody::DeliveryContractAccept {
                     contract: EntityId(900000000000),
                     vessel: EntityId(vessel),
-                    container: EntityId(container),
+                    container: Some(EntityId(container)),
                     quantity: None,
                 },
             },

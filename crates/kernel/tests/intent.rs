@@ -212,6 +212,7 @@ fn claim_values_serialize_by_their_json_type() {
         | IntentBody::CounterEnter { .. }
         | IntentBody::CounterLeave
         | IntentBody::TerminalOpen
+        | IntentBody::ContainersRestage
         | IntentBody::BasketSubmit { .. }
         | IntentBody::DeliveryDocumentsPresent { .. }
         | IntentBody::DeliveryInspectionRequest { .. }

@@ -85,7 +85,7 @@ fn basket(quantity: i64) -> IntentBody {
         vessel: base.vessel,
         lines: vec![BasketLine {
             contract: OFFER,
-            container: base.container,
+            container: Some(base.container),
             quantity: Some(quantity),
         }],
     }

@@ -856,7 +856,8 @@ pub struct RadarBlip {
 #[serde(deny_unknown_fields)]
 pub struct BasketLineReview {
     pub contract: u64,
-    pub container: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub container: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quantity: Option<i64>,
     pub verdict: String,

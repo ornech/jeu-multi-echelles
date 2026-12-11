@@ -77,6 +77,16 @@ pub enum CargoError {
     ContentMismatch,
     NotOwner,
     Overflow,
+    /// A container is not in the storage of its station.
+    NotInStorage,
+    /// A container is not on the drop zone of its station.
+    NotOnDropZone,
+    /// A line goes beyond the capacity of the container.
+    ContainerFull,
+    /// A line has another owner, destination or carrier than the container.
+    MixedDestination,
+    /// The character has no container in the storage of the station.
+    NothingStored,
     /// The type definition of the fact lacks a field the component needs.
     MissingField,
 }
@@ -110,6 +120,11 @@ impl CargoError {
             Self::ContentMismatch => "cargo_content_mismatch",
             Self::NotOwner => "cargo_not_owner",
             Self::Overflow => "depassement",
+            Self::NotInStorage => "cargo_not_in_storage",
+            Self::NotOnDropZone => "cargo_not_on_drop_zone",
+            Self::ContainerFull => "cargo_container_full",
+            Self::MixedDestination => "cargo_mixed_destination",
+            Self::NothingStored => "cargo_nothing_stored",
             Self::MissingField => "champs_non_conformes",
         }
     }
@@ -945,11 +960,170 @@ impl Cargo {
     }
 
     /// The containers a hold module carries, by ascending identifier.
+    pub(crate) fn container_ids(&self) -> impl Iterator<Item = EntityId> {
+        self.containers.keys().copied()
+    }
+
     pub(crate) fn containers_in(&self, hold: EntityId) -> impl Iterator<Item = EntityId> {
         self.parts
             .get(&hold)
             .into_iter()
             .flat_map(|part| part.containers.iter().copied())
+    }
+}
+
+/// What a part of a contract hands to the logistics of its offer station (R11-R13).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Consignment {
+    pub(crate) station: EntityId,
+    pub(crate) owner: EntityId,
+    pub(crate) destination: EntityId,
+    pub(crate) carrier: EntityId,
+    pub(crate) good: i64,
+    pub(crate) quantity: i64,
+}
+
+impl Cargo {
+    /// The containers that take a consignment, in order: the most recent admissible container
+    /// is completed, then full containers are opened, then a last partial one. `first_new` is
+    /// the identifier of the first container opened, the next ones follow it.
+    pub(crate) fn plan_packing(
+        &self,
+        consignment: &Consignment,
+        first_new: EntityId,
+    ) -> Result<Vec<(EntityId, i64)>, CargoError> {
+        let format = self.format.as_ref().ok_or(CargoError::BadFormat)?;
+        if self.good_units.get(&consignment.good) != Some(&format.unit) {
+            return Err(CargoError::UnitMismatch);
+        }
+        if consignment.quantity <= 0 {
+            return Err(CargoError::BadQuantity);
+        }
+        let mut left = consignment.quantity;
+        let mut plan = Vec::new();
+        let admissible = self.containers.iter().rev().find(|(_, container)| {
+            container.place == ContainerPlace::Storage(consignment.station)
+                && container.owner == Some(consignment.owner)
+                && container.destination == Some(consignment.destination)
+                && container.carrier == Some(consignment.carrier)
+        });
+        if let Some((id, container)) = admissible {
+            let held = container
+                .lines
+                .iter()
+                .fold(0i64, |total, line| total.saturating_add(line.quantity));
+            let room = format.capacity.saturating_sub(held);
+            if room > 0 {
+                let taken = room.min(left);
+                plan.push((*id, taken));
+                left -= taken;
+            }
+        }
+        let mut next = first_new.0;
+        while left > 0 {
+            let taken = format.capacity.min(left);
+            plan.push((EntityId(next), taken));
+            next = next.checked_add(1).ok_or(CargoError::Overflow)?;
+            left -= taken;
+        }
+        Ok(plan)
+    }
+
+    /// The identifier after the highest container known to the state.
+    pub(crate) fn next_container_id(&self, known: Option<EntityId>) -> Option<EntityId> {
+        let highest = self.containers.keys().next_back().copied().max(known);
+        highest.map_or(Some(EntityId(1)), |id| id.0.checked_add(1).map(EntityId))
+    }
+
+    /// The next container whose preparation ends at `tick` or before: it reaches the drop zone.
+    pub(crate) fn next_due(&self, tick: u64) -> Option<crate::market::ComponentFact> {
+        let (id, container, ready_at) = self
+            .containers
+            .iter()
+            .filter_map(|(id, container)| Some((*id, container, container.ready_at?)))
+            .filter(|(_, container, ready_at)| {
+                *ready_at <= tick && matches!(container.place, ContainerPlace::Storage(_))
+            })
+            .min_by_key(|(id, _, ready_at)| (*ready_at, *id))?;
+        let ContainerPlace::Storage(station) = container.place else {
+            return None;
+        };
+        Some(crate::market::ComponentFact {
+            tick: ready_at,
+            cause: alloc::format!("container:{}:staged", id.0),
+            fact: crate::rule::DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: CONTAINER_STAGED.into(),
+                    version: 1,
+                },
+                fields: [
+                    ("container".into(), id.0 as i64),
+                    ("station".into(), station.0 as i64),
+                ]
+                .into_iter()
+                .collect(),
+            },
+        })
+    }
+
+    /// The containers of a carrier on a drop zone, with their station, by identifier.
+    pub(crate) fn dropped_by(&self, carrier: EntityId) -> Vec<(EntityId, EntityId)> {
+        self.containers
+            .iter()
+            .filter(|(_, c)| c.carrier == Some(carrier))
+            .filter_map(|(id, c)| match c.place {
+                ContainerPlace::DropZone(station) => Some((*id, station)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The containers of a carrier in storage at a station and not in preparation.
+    pub(crate) fn stored_for(&self, carrier: EntityId, station: EntityId) -> Vec<EntityId> {
+        self.containers
+            .iter()
+            .filter(|(_, c)| {
+                c.carrier == Some(carrier)
+                    && c.place == ContainerPlace::Storage(station)
+                    && c.ready_at.is_none()
+            })
+            .map(|(id, _)| *id)
+            .collect()
+    }
+
+    /// The character who carries a contract container.
+    pub(crate) fn carrier_of_container(&self, container: EntityId) -> Option<EntityId> {
+        self.containers.get(&container)?.carrier
+    }
+
+    /// The containers of a carrier on the drop zone of a station, and those still in preparation.
+    pub(crate) fn staging_of(&self, carrier: EntityId, station: EntityId) -> (i64, i64) {
+        let mut staged = 0;
+        let mut preparing = 0;
+        for container in self.containers.values().filter(|c| c.carrier == Some(carrier)) {
+            match container.place {
+                ContainerPlace::DropZone(s) if s == station => staged += 1,
+                ContainerPlace::Storage(s) if s == station && container.ready_at.is_some() => {
+                    preparing += 1
+                }
+                _ => {}
+            }
+        }
+        (staged, preparing)
+    }
+
+    /// The tick at which a container is ready, when its preparation has started.
+    pub(crate) fn ready_at_of(&self, container: EntityId) -> Option<u64> {
+        self.containers.get(&container).and_then(|c| c.ready_at)
+    }
+
+    /// The tick at which the last container in preparation at `station` is ready.
+    pub(crate) fn last_ready_at(&self, station: EntityId) -> Option<u64> {
+        self.containers
+            .values()
+            .filter(|container| container.place == ContainerPlace::Storage(station))
+            .filter_map(|container| container.ready_at)
+            .max()
     }
 }
 

@@ -70,7 +70,9 @@ pub enum IntentBody {
     DeliveryContractAccept {
         contract: EntityId,
         vessel: EntityId,
-        container: EntityId,
+        /// The container that carries the part; `None` lets the engine pack it into the
+        /// containers of the station (containers spec).
+        container: Option<EntityId>,
         /// The quantity taken of a split offer; `None` takes the whole remainder.
         quantity: Option<i64>,
     },
@@ -80,6 +82,8 @@ pub enum IntentBody {
     CounterLeave,
     /// Opens the commercial terminal: one `market.price.observed` v1 per good of the station.
     TerminalOpen,
+    /// `cargo.container.preparation.started` v1 for each container of the character in storage.
+    ContainersRestage,
     /// A basket of offers validated as one batch, all or nothing.
     BasketSubmit {
         vessel: EntityId,

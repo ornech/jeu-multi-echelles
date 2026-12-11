@@ -252,7 +252,7 @@ fn commerce(world: &mut GenesisWorld) -> &mut Commerce {
 fn line(offer: EntityId, container: usize, quantity: i64) -> BasketLine {
     BasketLine {
         contract: offer,
-        container: base().containers[container].0,
+        container: Some(base().containers[container].0),
         quantity: Some(quantity),
     }
 }

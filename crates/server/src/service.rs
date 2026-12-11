@@ -110,7 +110,8 @@ struct CargoUnloadPayload {
 struct DeliveryContractAcceptPayload {
     contract: u64,
     vessel: u64,
-    container: u64,
+    #[serde(default)]
+    container: Option<u64>,
     #[serde(default)]
     quantity: Option<i64>,
 }
@@ -125,7 +126,8 @@ struct CounterEnterPayload {
 #[serde(deny_unknown_fields)]
 struct BasketLinePayload {
     contract: u64,
-    container: u64,
+    #[serde(default)]
+    container: Option<u64>,
     #[serde(default)]
     quantity: Option<i64>,
 }
@@ -598,13 +600,13 @@ fn submit(
                 Ok(payload)
                     if payload.contract > 0
                         && payload.vessel > 0
-                        && payload.container > 0
+                        && payload.container.is_none_or(|container| container > 0)
                         && payload.quantity.is_none_or(|quantity| quantity > 0) =>
                 {
                     kernel::IntentBody::DeliveryContractAccept {
                         contract: EntityId(payload.contract),
                         vessel: EntityId(payload.vessel),
-                        container: EntityId(payload.container),
+                        container: payload.container.map(EntityId),
                         quantity: payload.quantity,
                     }
                 }
@@ -621,13 +623,14 @@ fn submit(
         }
         "commerce.counter.leave" => kernel::IntentBody::CounterLeave,
         "commerce.terminal.open" => kernel::IntentBody::TerminalOpen,
+        "cargo.container.restage" => kernel::IntentBody::ContainersRestage,
         "delivery.basket.submit" => {
             match serde_json::from_value::<BasketSubmitPayload>(body.intent.payload.clone()) {
                 Ok(payload)
                     if payload.vessel > 0
                         && payload.lines.iter().all(|line| {
                             line.contract > 0
-                                && line.container > 0
+                                && line.container.is_none_or(|container| container > 0)
                                 && line.quantity.is_none_or(|quantity| quantity > 0)
                         }) =>
                 {
@@ -638,7 +641,7 @@ fn submit(
                             .into_iter()
                             .map(|line| kernel::BasketLine {
                                 contract: EntityId(line.contract),
-                                container: EntityId(line.container),
+                                container: line.container.map(EntityId),
                                 quantity: line.quantity,
                             })
                             .collect(),
@@ -782,7 +785,7 @@ fn basket_line_review(review: kernel::LineReview) -> BasketLineReview {
     };
     BasketLineReview {
         contract: review.line.contract.0,
-        container: review.line.container.0,
+        container: review.line.container.map(|container| container.0),
         quantity: review.line.quantity,
         verdict: verdict.to_owned(),
         available,

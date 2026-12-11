@@ -338,6 +338,11 @@ impl LiveState {
         self.supply.next_due(tick, &self.around_supply(), accepts)
     }
 
+    /// The next container whose preparation ends at `tick` or before.
+    pub(crate) fn cargo_due(&self, tick: u64) -> Option<ComponentFact> {
+        self.cargo.next_due(tick)
+    }
+
     pub(crate) fn industry_due(&self, tick: u64) -> Option<industry::ComponentFact> {
         self.industry.next_due(tick, &self.market)
     }

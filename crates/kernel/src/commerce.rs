@@ -30,7 +30,7 @@ pub struct Reading {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BasketLine {
     pub contract: EntityId,
-    pub container: EntityId,
+    pub container: Option<EntityId>,
     pub quantity: Option<i64>,
 }
 
