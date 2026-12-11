@@ -573,6 +573,10 @@ func interaction_near() -> Dictionary:
 						position_m.distance_to(holds[cargo_index].rect.get_center()),
 						"priority": 60, "index": cargo_index,
 						"point": holds[cargo_index].rect.get_center()})
+			var ramp_button := _ramp_button_point()
+			if ramp_button.x > -1.0e8 and position_m.distance_to(ramp_button) < CONSOLE_REACH:
+				candidates.append({"action": "ramp_button", "distance":
+						position_m.distance_to(ramp_button), "priority": 65, "point": ramp_button})
 			if carrying_container >= 0 and _cargo_door_near():
 				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
@@ -794,6 +798,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_R and not outside and _cargo_door_near():
 		# Opens when closed or closing, closes when open or opening.
+		ramp_requested.emit(ramp == 0 or ramp == 3)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "ramp_button":
 		ramp_requested.emit(ramp == 0 or ramp == 3)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
@@ -1715,7 +1723,37 @@ func _paint_cargo_slots(c: CanvasItem) -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.85, 0.85, 0.85, 0.55))
 
 
+## The wall button that actuates the ramp, left of the cargo hatch (provisional primitive);
+## far off-grid when the plan has no cargo hatch.
+func _ramp_button_point() -> Vector2:
+	if plan == null:
+		return Vector2(-1.0e9, -1.0e9)
+	for hatch: Dictionary in _cargo_hatches():
+		return Vector2(hatch.rect.position.x - 0.4, hatch.rect.get_center().y)
+	return Vector2(-1.0e9, -1.0e9)
+
+
+## Housing, push button and status light: red closed, amber moving, green open.
+func _paint_ramp_button(c: CanvasItem) -> void:
+	var point := _ramp_button_point()
+	if point.x < -1.0e8:
+		return
+	var centre := point * PX
+	var housing := Rect2(centre - Vector2(16, 22), Vector2(32, 44))
+	c.draw_rect(housing, Color("#1b2226"))
+	c.draw_rect(housing, Color("#e6a817"), false, 3.0)
+	var light := Color("#e5483b")
+	if ramp == 2:
+		light = Color("#38d66b")
+	elif ramp == 1 or ramp == 3:
+		light = Color("#e6a817")
+	c.draw_circle(centre + Vector2(0, -8), 6.0, light)
+	c.draw_circle(centre + Vector2(0, 9), 9.0, Color("#66737a"))
+	c.draw_arc(centre + Vector2(0, 9), 9.0, 0.0, TAU, 20, Color("#c9d3d8"), 2.0)
+
+
 func _paint_external_cargo(c: CanvasItem) -> void:
+	_paint_ramp_button(c)
 	for hatch: Dictionary in _cargo_hatches():
 		var hatch_rect := _px_rect(hatch.rect)
 		var door_rect := hatch_rect.grow(8.0)
@@ -1815,6 +1853,9 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return _interaction_text(interaction)
 		"cargo":
 			return texts.text("client.aboard.use_cargo")
+		"ramp_button":
+			return texts.text("client.cargo.ramp_close" if ramp == 1 or ramp == 2
+					else "client.cargo.ramp_open").replace("R :", "E :")
 		"cargo_door":
 			var ramp_key := "client.cargo.ramp_close" if ramp == 1 or ramp == 2 \
 					else "client.cargo.ramp_open"
