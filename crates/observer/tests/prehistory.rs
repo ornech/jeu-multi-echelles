@@ -834,7 +834,7 @@ fn vessel_point_of(kernel: &Kernel, tick: u64) -> Value {
             let container = kernel
                 .cargo_container(kernel::EntityId(id))
                 .expect("a container");
-            let content = container.content;
+            let content = container.content();
             json!({
                 "id": id,
                 "bien": content.map(|c| c.good),

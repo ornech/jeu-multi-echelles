@@ -120,12 +120,55 @@ pub struct CargoContent {
     pub owner: EntityId,
 }
 
-/// A numbered container, always in a hold.
+/// Where a container is: in the storage of a station, on its drop zone, or in a hold module.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub enum ContainerPlace {
+    Hold(EntityId),
+    Storage(EntityId),
+    DropZone(EntityId),
+}
+
+/// One line of a container: a good, a quantity, and the contract part it serves, if any.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct ContainerLine {
+    pub good: i64,
+    pub quantity: i64,
+    pub part: Option<EntityId>,
+}
+
+/// A numbered container, in one place at a time (specs/noyau/conteneurs.md, R1-R2).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CargoContainer {
-    pub hold: EntityId,
-    /// `None` while the container is empty.
-    pub content: Option<CargoContent>,
+    pub place: ContainerPlace,
+    /// The station that owns the goods; `None` while the container is empty.
+    pub owner: Option<EntityId>,
+    pub lines: Vec<ContainerLine>,
+    /// The counter that receives the goods of a contract container.
+    pub destination: Option<EntityId>,
+    /// The character who carries a contract container.
+    pub carrier: Option<EntityId>,
+    /// The tick at which the preparation ends, while the container is in preparation.
+    pub ready_at: Option<u64>,
+}
+
+impl CargoContainer {
+    /// The hold module of a container aboard a vessel.
+    pub fn hold(&self) -> Option<EntityId> {
+        match self.place {
+            ContainerPlace::Hold(hold) => Some(hold),
+            _ => None,
+        }
+    }
+
+    /// The single good a hold container carries: `None` when empty.
+    pub fn content(&self) -> Option<CargoContent> {
+        let (line, owner) = (self.lines.first()?, self.owner?);
+        Some(CargoContent {
+            good: line.good,
+            quantity: self.lines.iter().map(|l| l.quantity).sum(),
+            owner,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -438,7 +481,7 @@ impl Cargo {
             .ok_or(CargoError::UnknownContainer)?;
         let hold = self
             .parts
-            .get(&container.hold)
+            .get(&container.hold().ok_or(CargoError::UnknownHold)?)
             .ok_or(CargoError::UnknownHold)?;
         let (station, good) = (field(fact, at)?, field(fact, "good")?);
         let berth = around.entities.moored_at(hold.vessel);
@@ -461,7 +504,7 @@ impl Cargo {
         at: &str,
     ) -> Result<(), CargoError> {
         let (container, hold, line) = self.movement(fact, around, at)?;
-        if container.content.is_some() {
+        if !container.lines.is_empty() {
             return Err(CargoError::ContainerNotEmpty);
         }
         let capacity = self
@@ -489,7 +532,7 @@ impl Cargo {
         let (container, _, line) = self.movement(fact, around, "station")?;
         let (good, quantity) = (field(fact, "good")?, field(fact, "quantity")?);
         let content = container
-            .content
+            .content()
             .filter(|content| content.good == good && quantity > 0 && quantity <= content.quantity)
             .ok_or(CargoError::ContentMismatch)?;
         if entity(field(fact, "station")?) != Some(content.owner) {
@@ -632,8 +675,12 @@ impl Cargo {
             };
             part.containers.insert(container);
             let empty = CargoContainer {
-                hold,
-                content: None,
+                place: ContainerPlace::Hold(hold),
+                owner: None,
+                lines: Vec::new(),
+                destination: None,
+                carrier: None,
+                ready_at: None,
             };
             self.containers.insert(container, empty);
         } else if let Some(container) = id("container").and_then(|id| self.containers.get_mut(&id))
@@ -648,21 +695,35 @@ impl Cargo {
             let (Ok(good), Ok(quantity)) = (field(fact, "good"), field(fact, "quantity")) else {
                 return;
             };
-            container.content = match name {
-                CONTAINER_UNLOADED | CONTRACT_COMPLETED => container.content.and_then(|content| {
-                    let remaining = content.quantity.checked_sub(quantity)?;
-                    (remaining > 0).then_some(CargoContent {
-                        good: content.good,
-                        quantity: remaining,
-                        owner: content.owner,
-                    })
-                }),
-                _ => owner.map(|owner| CargoContent {
-                    good,
-                    quantity,
-                    owner,
-                }),
+            let remaining = match name {
+                CONTAINER_UNLOADED | CONTRACT_COMPLETED => container
+                    .content()
+                    .and_then(|content| content.quantity.checked_sub(quantity))
+                    .filter(|remaining| *remaining > 0)
+                    .zip(container.lines.first().map(|line| line.good)),
+                _ => Some((quantity, good)),
             };
+            match (name, remaining) {
+                (CONTAINER_UNLOADED | CONTRACT_COMPLETED, Some((left, kept))) => {
+                    container.lines = alloc::vec![ContainerLine {
+                        good: kept,
+                        quantity: left,
+                        part: None,
+                    }];
+                }
+                (CONTAINER_UNLOADED | CONTRACT_COMPLETED, None) => {
+                    container.lines.clear();
+                    container.owner = None;
+                }
+                _ => {
+                    container.lines = alloc::vec![ContainerLine {
+                        good,
+                        quantity,
+                        part: None,
+                    }];
+                    container.owner = owner;
+                }
+            }
         }
     }
 
@@ -762,7 +823,7 @@ impl Cargo {
             .flatten()
             .filter_map(|part| self.parts.get(part))
             .flat_map(|part| &part.containers)
-            .filter_map(|container| self.containers.get(container)?.content)
+            .filter_map(|container| self.containers.get(container)?.content())
             .try_fold(0i64, |total, content| {
                 total
                     .checked_add(content.quantity)
@@ -782,13 +843,13 @@ impl Cargo {
 
     /// The vessel whose hold carries a container.
     pub(crate) fn carrier_of(&self, container: EntityId) -> Option<EntityId> {
-        let hold = self.containers.get(&container)?.hold;
+        let hold = self.containers.get(&container)?.hold()?;
         Some(self.parts.get(&hold)?.vessel)
     }
 
     /// The capacity of a container, as the module of its hold declares it.
     pub(crate) fn capacity_of(&self, container: EntityId) -> Option<i64> {
-        let hold = self.containers.get(&container)?.hold;
+        let hold = self.containers.get(&container)?.hold()?;
         self.capacity(&self.parts.get(&hold)?.model)
     }
 
@@ -817,7 +878,7 @@ impl Cargo {
     pub(crate) fn owned(&self, owner: EntityId, good: i64) -> i64 {
         self.containers
             .values()
-            .filter_map(|container| container.content)
+            .filter_map(|container| container.content())
             .filter(|content| (content.owner, content.good) == (owner, good))
             .fold(0, |total, content| total.saturating_add(content.quantity))
     }

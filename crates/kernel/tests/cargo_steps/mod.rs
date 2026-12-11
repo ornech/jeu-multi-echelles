@@ -594,7 +594,7 @@ pub(crate) fn content(world: &mut KernelWorld, container: &str) -> Option<CargoC
         .kernel
         .cargo_container(id)
         .expect("a declared container")
-        .content
+        .content()
 }
 
 #[then(expr = "le caisson {string} contient {int} de sucre")]
@@ -615,7 +615,7 @@ fn total_sugar(world: &mut KernelWorld, expected: i64) {
         .cargo
         .containers
         .iter()
-        .filter_map(|id| world.kernel.cargo_container(*id)?.content)
+        .filter_map(|id| world.kernel.cargo_container(*id)?.content())
         .filter(|content| content.good == SUGAR)
         .map(|content| content.quantity)
         .sum();

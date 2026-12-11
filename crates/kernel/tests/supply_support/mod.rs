@@ -520,7 +520,7 @@ pub fn berth(kernel: &Kernel) -> Option<i64> {
 pub fn carried(kernel: &Kernel) -> i64 {
     CONTAINERS
         .iter()
-        .filter_map(|number| kernel.cargo_container(id(*number))?.content)
+        .filter_map(|number| kernel.cargo_container(id(*number))?.content())
         .map(|content| content.quantity)
         .sum()
 }

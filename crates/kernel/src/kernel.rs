@@ -2673,7 +2673,7 @@ impl Kernel {
             .state()
             .cargo
             .container(container)
-            .and_then(|container| container.content)
+            .and_then(|container| container.content())
             .ok_or(IntentRejection::Cargo(CargoError::ContentMismatch))?
             .good;
         let source = DeclaredFact {
@@ -3180,7 +3180,7 @@ impl Kernel {
             .containers_of(vessel)
             .into_iter()
             .map(|container| {
-                let content = cargo.container(container).and_then(|c| c.content);
+                let content = cargo.container(container).and_then(|c| c.content());
                 PilotContainer {
                     id: container.0,
                     quantity: content.map_or(0, |c| c.quantity),
@@ -3654,7 +3654,7 @@ impl Kernel {
                         state
                             .cargo
                             .container(container)
-                            .filter(|container| container.content.is_none())
+                            .filter(|container| container.content().is_none())
                             .and_then(|_| character.map(|character| (character, vessel, container)))
                     })
             })
@@ -4066,7 +4066,7 @@ impl Kernel {
                             state
                                 .cargo
                                 .container(container)
-                                .filter(|container| container.content.is_none())
+                                .filter(|container| container.content().is_none())
                                 .and_then(|_| {
                                     character.map(|character| {
                                         crate::delivery::AutonomousCandidate {

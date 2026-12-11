@@ -719,7 +719,7 @@ pub(crate) fn vessel_view(
         .into_iter()
         .filter_map(|id| {
             let container = cargo.container(id)?;
-            let content = container.content;
+            let content = container.content();
             Some(VesselCargoView {
                 id,
                 quantity: content.map_or(0, |content| content.quantity),

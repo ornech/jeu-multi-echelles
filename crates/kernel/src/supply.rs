@@ -253,7 +253,7 @@ impl Around<'_> {
         let container = self.cargo.containers_of(vessel).into_iter().find(|id| {
             self.cargo
                 .container(*id)
-                .is_some_and(|held| held.content.is_none())
+                .is_some_and(|held| held.content().is_none())
         })?;
         let money = self.credit.balance(buyer)?;
         let offer = self
@@ -271,7 +271,7 @@ impl Around<'_> {
     /// The first container of the carrier holding goods of `station`.
     fn first_of(&self, vessel: EntityId, station: EntityId) -> Option<(EntityId, i64, i64)> {
         self.cargo.containers_of(vessel).into_iter().find_map(|id| {
-            let content = self.cargo.container(id)?.content?;
+            let content = self.cargo.container(id)?.content()?;
             (content.owner == station).then_some((id, content.good, content.quantity))
         })
     }

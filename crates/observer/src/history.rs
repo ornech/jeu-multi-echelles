@@ -442,7 +442,7 @@ impl Declarations {
             .filter(|vessel| self.vessels.contains_key(vessel))
             .or_else(|| {
                 let container = integer(fields, "container").and_then(entity)?;
-                let hold = number(replay.cargo_container(container)?.hold);
+                let hold = number(replay.cargo_container(container)?.hold()?);
                 self.components.get(&hold).copied()
             })
             .or(of_cause)
@@ -469,7 +469,7 @@ fn vessel_point(
         .map(|container| {
             let content = replay
                 .cargo_container(container)
-                .and_then(|found| found.content);
+                .and_then(|found| found.content());
             Container {
                 id: number(container),
                 bien: content.map(|c| c.good),

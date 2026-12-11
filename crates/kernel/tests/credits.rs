@@ -101,7 +101,7 @@ fn price(kernel: &Kernel, station: i64, good: i64) -> i64 {
 
 fn owner(kernel: &Kernel, container: i64) -> Option<EntityId> {
     let held = kernel.cargo_container(id(container)).expect("declared");
-    held.content.map(|content| content.owner)
+    held.content().map(|content| content.owner)
 }
 
 const VESSELS: u64 = 8;
@@ -167,10 +167,10 @@ fn random_run(seed: u64, last: u64) -> Run {
             let base = 10 * turn;
             let container_id = FIRST_CONTAINER + draw(base, 1, CONTAINERS);
             let good = draw(base + 4, GOODS[0], GOODS[1]);
-            let held = kernel.cargo_container(id(container_id)).copied();
+            let held = kernel.cargo_container(id(container_id)).cloned();
             // The station where the vessel of the container is berthed.
-            let berth = held.map_or(PORT_A, |c| {
-                let first = holds[..usize::try_from(VESSELS).unwrap()].contains(&c.hold);
+            let berth = held.as_ref().map_or(PORT_A, |c| {
+                let first = holds[..usize::try_from(VESSELS).unwrap()].contains(&c.hold().unwrap());
                 if first { PORT_A } else { PORT_B }
             });
             // Sometimes the other station.
@@ -213,7 +213,7 @@ fn random_run(seed: u64, last: u64) -> Run {
                     purchase(&mut kernel, tick, p)
                 }
                 _ => {
-                    let content = held.and_then(|c| c.content);
+                    let content = held.as_ref().and_then(|c| c.content());
                     let (good, quantity) = content.map_or((GOODS[0], 1), |c| (c.good, c.quantity));
                     unload(&mut kernel, tick, (container_id, at, good, quantity))
                 }
@@ -317,7 +317,7 @@ fn ca_t03_and_t04_credits_and_goods_are_conserved_after_every_fact() {
             let found = run
                 .kernel
                 .cargo_container(id(number))
-                .and_then(|c| c.content)
+                .and_then(|c| c.content())
                 .map(|c| (c.good, c.quantity, c.owner));
             let expected = contents.get(&number).map(|c| (c.0, c.1, id(c.2)));
             assert_eq!(found, expected, "seed {seed}, container {number}");
@@ -746,7 +746,7 @@ fn ca_t09_replay_and_snapshot_give_the_same_balances_owners_and_next_fact() {
             let balances = [PORT_A, PORT_B].map(|station| k.credit_balance(id(station)));
             let contents: Vec<_> = numbers
                 .clone()
-                .map(|number| k.cargo_container(id(number)).copied())
+                .map(|number| k.cargo_container(id(number)).cloned())
                 .collect();
             (balances, contents)
         };
@@ -754,13 +754,13 @@ fn ca_t09_replay_and_snapshot_give_the_same_balances_owners_and_next_fact() {
         let owners: BTreeSet<_> = state(&restored)
             .1
             .iter()
-            .filter_map(|c| c.and_then(|c| c.content).map(|content| content.owner))
+            .filter_map(|c| c.as_ref().and_then(|c| c.content()).map(|content| content.owner))
             .collect();
         assert!(owners.len() == 2, "seed {seed}: {owners:?}");
         let [first, second] = [&mut kernel, &mut restored].map(|k| {
             let outcome = open(k, 42, PORT_A, 1);
             let loaded = numbers.clone().find_map(|number| {
-                let content = k.cargo_container(id(number))?.content?;
+                let content = k.cargo_container(id(number))?.content()?;
                 let owner = i64::try_from(content.owner.0).ok()?;
                 let m = (number, owner, content.good, content.quantity);
                 unload(k, 42, m).ok()

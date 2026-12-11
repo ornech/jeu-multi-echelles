@@ -86,7 +86,7 @@ fn cg_t12_the_reference_world_holds_the_tank_and_four_empty_containers() {
     assert_eq!(containers, [38, 39, 40, 41].map(EntityId));
     for id in containers {
         let container = kernel.cargo_container(id).expect("declared");
-        assert_eq!(container.content, None);
+        assert_eq!(container.content(), None);
     }
 }
 

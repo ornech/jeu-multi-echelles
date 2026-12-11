@@ -884,8 +884,8 @@ fn carrier_containers_empty(world: &mut GenesisWorld, count: usize) {
             .kernel
             .cargo_container(container)
             .expect("a container");
-        assert_eq!(held.hold, hold);
-        assert_eq!(held.content, None);
+        assert_eq!(held.hold(), Some(hold));
+        assert_eq!(held.content(), None);
     }
 }
 

@@ -117,7 +117,7 @@ fn random_run(seed: u64, last: u64) -> (Kernel, [EntityId; 2], Vec<Line>) {
                 _ => {
                     let held = kernel
                         .cargo_container(EntityId(id.unsigned_abs()))
-                        .and_then(|c| c.content);
+                        .and_then(|c| c.content());
                     let (good, quantity) = held.map_or((GOODS[0], 1), |c| (c.good, c.quantity));
                     // Sometimes one unit too many.
                     let extra = i64::from(draw(base + 6, 0, 9) == 0);
@@ -220,8 +220,8 @@ fn cg_t04_and_t05_the_books_balance_and_the_bounds_hold_after_every_fact() {
             let found = kernel
                 .cargo_container(EntityId(id.unsigned_abs()))
                 .expect("declared");
-            assert_eq!(found.hold.0, hold.unsigned_abs());
-            assert_eq!(found.content, *content);
+            assert_eq!(found.hold().unwrap().0, hold.unsigned_abs());
+            assert_eq!(found.content(), *content);
         }
         for hold in holds {
             let carried = kernel.containers_in(hold).count();
@@ -362,7 +362,7 @@ fn cg_t11_unloading_part_of_a_container_keeps_the_remainder() {
     load(&mut kernel, 1, (1, PORT_A, GOODS[0], 100)).unwrap();
     unload(&mut kernel, 2, (1, PORT_A, GOODS[0], 40)).unwrap();
     assert_eq!(
-        kernel.cargo_container(EntityId(1)).and_then(|c| c.content),
+        kernel.cargo_container(EntityId(1)).and_then(|c| c.content()),
         Some(CargoContent {
             good: GOODS[0],
             quantity: 60,
@@ -380,7 +380,7 @@ fn cg_t07_replay_and_snapshot_give_the_same_contents_and_the_same_next_fact() {
         let snapshot = kernel.snapshot(60).expect("taken");
         // Movements after the snapshot: the restart replays them.
         for id in 1..=8 {
-            let held = kernel.cargo_container(EntityId(id)).and_then(|c| c.content);
+            let held = kernel.cargo_container(EntityId(id)).and_then(|c| c.content());
             let id = i64::try_from(id).unwrap();
             for station in [PORT_A, PORT_B] {
                 // The port where the vessel is not berthed refuses.
@@ -398,15 +398,15 @@ fn cg_t07_replay_and_snapshot_give_the_same_contents_and_the_same_next_fact() {
         let contents = |k: &Kernel| {
             holds.map(|hold| {
                 k.containers_in(hold)
-                    .map(|id| (id, *k.cargo_container(id).expect("carried")))
+                    .map(|id| (id, k.cargo_container(id).expect("carried").clone()))
                     .collect::<Vec<_>>()
             })
         };
         assert_eq!(contents(&restored), contents(&kernel), "seed {seed}");
         let [first, second] = [&mut kernel, &mut restored].map(|k| {
-            let (id, held) = contents(k)[0][0];
+            let (id, held) = contents(k)[0][0].clone();
             let id = i64::try_from(id.0).unwrap();
-            let outcome = match held.content {
+            let outcome = match held.content() {
                 Some(c) => unload(k, 62, (id, PORT_A, c.good, c.quantity)),
                 None => load(k, 62, (id, PORT_A, GOODS[0], 1)),
             };
