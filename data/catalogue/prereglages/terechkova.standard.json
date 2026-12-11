@@ -42,6 +42,10 @@
     {
       "systeme": "airlock_control",
       "quantite": 1
+    },
+    {
+      "systeme": "exoskeleton",
+      "quantite": 1
     }
   ],
   "modules": [

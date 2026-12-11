@@ -15,7 +15,8 @@
     { "systeme": "recycler", "quantite": 1 },
     { "systeme": "antenna", "quantite": 1 },
     { "systeme": "flight_computer", "quantite": 1 },
-    { "systeme": "airlock_control", "quantite": 1 }
+    { "systeme": "airlock_control", "quantite": 1 },
+    { "systeme": "exoskeleton", "quantite": 1 }
   ],
   "modules": ["hold", "infirmary"]
 }
