@@ -1578,6 +1578,12 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_cargo_layer.z_index = 10
 	_cargo_layer.painter = _paint_external_cargo
 	_world.add_child(_cargo_layer)
+	# The ramp plate lies on the ground: the character and the crate it carries walk over it.
+	var ramp_layer := Layer.new()
+	ramp_layer.z_index = -11
+	ramp_layer.painter = _paint_ramp_plates
+	_cargo_layer.add_child(ramp_layer)
+	_cargo_layer.draw.connect(ramp_layer.queue_redraw)
 	_slot_layer = Layer.new()
 	_slot_layer.z_index = 2
 	_slot_layer.painter = _paint_cargo_slots
@@ -2118,6 +2124,12 @@ func _follow_ramp_sound(moving: bool, opening: bool, delta: float) -> void:
 	_ramp_sound.follow(moving, opening, distance, delta)
 
 
+func _paint_ramp_plates(c: CanvasItem) -> void:
+	for hatch: Dictionary in _cargo_hatches():
+		var slide := clampf((_ramp_fraction - RAMP_DOOR_SHARE * 0.8) / (1.0 - RAMP_DOOR_SHARE * 0.8), 0.0, 1.0)
+		_paint_ramp_plate(c, _px_rect(hatch.rect), _hatch_outward(hatch), smoothstep(0.0, 1.0, slide))
+
+
 func _paint_external_cargo(c: CanvasItem) -> void:
 	_paint_ramp_button(c)
 	for hatch: Dictionary in _cargo_hatches():
@@ -2126,8 +2138,6 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 		var outward := _hatch_outward(hatch)
 		# The door slides into the hull first, then the ramp plate slides out of it.
 		var door_share := clampf(_ramp_fraction / RAMP_DOOR_SHARE, 0.0, 1.0)
-		var slide := clampf((_ramp_fraction - RAMP_DOOR_SHARE * 0.8) / (1.0 - RAMP_DOOR_SHARE * 0.8), 0.0, 1.0)
-		_paint_ramp_plate(c, hatch_rect, outward, smoothstep(0.0, 1.0, slide))
 		c.draw_rect(door_rect, Color("#0b0f11", 0.55))
 		c.draw_rect(door_rect, Color("#59676e"), false, 10.0)
 		c.draw_rect(door_rect.grow(-5.0), Color("#8d9ba2"), false, 2.0)
