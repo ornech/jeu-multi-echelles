@@ -59,52 +59,47 @@ action = "intercom"
 
 [node name="cabin_1" type="Control" parent="."]
 offset_left = 288.0
-offset_top = 96.0
-offset_right = 576.0
+offset_top = 192.0
+offset_right = 480.0
 offset_bottom = 384.0
 script = ExtResource("2")
 genre = "quarters"
 furnished = true
 
 [node name="berth" type="Node2D" parent="cabin_1"]
-position = Vector2(80, 40)
+position = Vector2(96, 30)
 script = ExtResource("3")
 kind = "berth"
 size = Vector2(1.3, 0.5)
 
-[node name="wetcell" type="Node2D" parent="cabin_1"]
-position = Vector2(240, 60)
-script = ExtResource("3")
-kind = "wetcell"
-size = Vector2(0.9, 0.9)
-
 [node name="desk" type="Node2D" parent="cabin_1"]
-position = Vector2(40, 170)
+position = Vector2(24, 96)
 script = ExtResource("3")
 kind = "desk"
 size = Vector2(0.35, 0.35)
 
 [node name="desk_seat" type="Node2D" parent="cabin_1"]
-position = Vector2(90, 170)
+position = Vector2(24, 144)
 script = ExtResource("3")
 kind = "seat"
-size = Vector2(0.45, 0.45)
+size = Vector2(0.4, 0.4)
 solid = false
 interaction_id = "seat"
 action = "sit"
 
 [node name="tea_cup" type="Node2D" parent="cabin_1"]
-position = Vector2(40, 156)
+position = Vector2(24, 90)
 script = ExtResource("3")
 kind = "cup"
 size = Vector2(0.14, 0.14)
 solid = false
 
 [node name="intercom" type="Node2D" parent="cabin_1"]
-position = Vector2(60, 278)
+position = Vector2(184, 110)
 script = ExtResource("3")
 kind = "intercom"
-size = Vector2(0.35, 0.12)
+size = Vector2(0.3, 0.1)
+quarter_turns = 1
 solid = false
 interaction_id = "intercom"
 action = "intercom"
@@ -112,53 +107,47 @@ action = "intercom"
 [node name="cabin_2" type="Control" parent="."]
 offset_left = 288.0
 offset_top = 480.0
-offset_right = 576.0
-offset_bottom = 768.0
+offset_right = 480.0
+offset_bottom = 672.0
 script = ExtResource("2")
 genre = "quarters"
 furnished = true
 
 [node name="berth" type="Node2D" parent="cabin_2"]
-position = Vector2(80, 248)
+position = Vector2(96, 162)
 script = ExtResource("3")
 kind = "berth"
 size = Vector2(1.3, 0.5)
 variant = 1
 
-[node name="wetcell" type="Node2D" parent="cabin_2"]
-position = Vector2(240, 228)
-script = ExtResource("3")
-kind = "wetcell"
-size = Vector2(0.9, 0.9)
-variant = 1
-
 [node name="desk" type="Node2D" parent="cabin_2"]
-position = Vector2(40, 118)
+position = Vector2(24, 100)
 script = ExtResource("3")
 kind = "desk"
 size = Vector2(0.35, 0.35)
 
 [node name="desk_seat" type="Node2D" parent="cabin_2"]
-position = Vector2(90, 118)
+position = Vector2(24, 48)
 script = ExtResource("3")
 kind = "seat"
-size = Vector2(0.45, 0.45)
+size = Vector2(0.4, 0.4)
 solid = false
 interaction_id = "seat"
 action = "sit"
 
 [node name="tea_cup" type="Node2D" parent="cabin_2"]
-position = Vector2(40, 104)
+position = Vector2(24, 94)
 script = ExtResource("3")
 kind = "cup"
 size = Vector2(0.14, 0.14)
 solid = false
 
 [node name="intercom" type="Node2D" parent="cabin_2"]
-position = Vector2(60, 10)
+position = Vector2(184, 82)
 script = ExtResource("3")
 kind = "intercom"
-size = Vector2(0.35, 0.12)
+size = Vector2(0.3, 0.1)
+quarter_turns = 1
 solid = false
 interaction_id = "intercom"
 action = "intercom"
@@ -173,7 +162,7 @@ genre = "corridor"
 furnished = true
 
 [node name="common" type="Control" parent="."]
-offset_left = 576.0
+offset_left = 480.0
 offset_top = 96.0
 offset_right = 960.0
 offset_bottom = 384.0
@@ -181,8 +170,14 @@ script = ExtResource("2")
 genre = "common"
 furnished = true
 
+[node name="galley" type="Node2D" parent="common"]
+position = Vector2(370, 32)
+script = ExtResource("3")
+kind = "galley"
+size = Vector2(1.6, 0.5)
+
 [node name="bank_left" type="Node2D" parent="common"]
-position = Vector2(40, 130)
+position = Vector2(34, 150)
 script = ExtResource("3")
 kind = "bank"
 size = Vector2(1.4, 0.45)
@@ -190,29 +185,21 @@ quarter_turns = 1
 solid = false
 
 [node name="bank_back" type="Node2D" parent="common"]
-position = Vector2(192, 30)
-script = ExtResource("3")
-kind = "bank"
-size = Vector2(2.2, 0.45)
-solid = false
-
-[node name="bank_right" type="Node2D" parent="common"]
-position = Vector2(344, 130)
+position = Vector2(140, 34)
 script = ExtResource("3")
 kind = "bank"
 size = Vector2(1.4, 0.45)
-quarter_turns = 1
-variant = 1
+solid = false
 
 [node name="table" type="Node2D" parent="common"]
-position = Vector2(192, 140)
+position = Vector2(140, 150)
 script = ExtResource("3")
 kind = "table"
 size = Vector2(0.9, 0.9)
 solid = false
 
 [node name="data_station" type="Node2D" parent="common"]
-position = Vector2(300, 250)
+position = Vector2(420, 240)
 script = ExtResource("3")
 kind = "post"
 size = Vector2(0.2, 0.2)
@@ -222,7 +209,7 @@ screen = "mfd"
 page = "data"
 
 [node name="intercom" type="Node2D" parent="common"]
-position = Vector2(372, 250)
+position = Vector2(470, 150)
 script = ExtResource("3")
 kind = "intercom"
 size = Vector2(0.25, 0.12)
@@ -231,27 +218,33 @@ solid = false
 interaction_id = "intercom"
 action = "intercom"
 
-[node name="hall" type="Control" parent="."]
-offset_left = 576.0
+[node name="airlock" type="Control" parent="."]
+offset_left = 480.0
 offset_top = 480.0
-offset_right = 768.0
-offset_bottom = 672.0
+offset_right = 672.0
+offset_bottom = 864.0
 script = ExtResource("2")
-genre = "corridor"
+genre = "airlock"
 furnished = true
 
-[node name="intercom" type="Node2D" parent="hall"]
-position = Vector2(180, 96)
+[node name="locker" type="Node2D" parent="airlock"]
+position = Vector2(160, 150)
+script = ExtResource("3")
+kind = "lockers"
+size = Vector2(0.4, 1.2)
+
+[node name="intercom" type="Node2D" parent="airlock"]
+position = Vector2(184, 330)
 script = ExtResource("3")
 kind = "intercom"
-size = Vector2(0.35, 0.12)
+size = Vector2(0.3, 0.1)
 quarter_turns = 1
 solid = false
 interaction_id = "intercom"
 action = "intercom"
 
 [node name="reserve" type="Control" parent="."]
-offset_left = 768.0
+offset_left = 672.0
 offset_top = 480.0
 offset_right = 960.0
 offset_bottom = 672.0
@@ -260,48 +253,23 @@ genre = "cargo_hold"
 furnished = true
 
 [node name="crate_1" type="Node2D" parent="reserve"]
-position = Vector2(140, 50)
+position = Vector2(40, 130)
 script = ExtResource("3")
 kind = "crate"
 size = Vector2(0.6, 0.6)
 
 [node name="crate_2" type="Node2D" parent="reserve"]
-position = Vector2(140, 130)
+position = Vector2(250, 130)
 script = ExtResource("3")
 kind = "crate"
 size = Vector2(0.6, 0.6)
 variant = 1
 
 [node name="crate_3" type="Node2D" parent="reserve"]
-position = Vector2(70, 150)
+position = Vector2(140, 150)
 script = ExtResource("3")
 kind = "crate"
 size = Vector2(0.5, 0.5)
-
-[node name="airlock" type="Control" parent="."]
-offset_left = 576.0
-offset_top = 672.0
-offset_right = 768.0
-offset_bottom = 864.0
-script = ExtResource("2")
-genre = "airlock"
-furnished = true
-
-[node name="locker" type="Node2D" parent="airlock"]
-position = Vector2(170, 60)
-script = ExtResource("3")
-kind = "lockers"
-size = Vector2(0.4, 0.8)
-
-[node name="intercom" type="Node2D" parent="airlock"]
-position = Vector2(180, 150)
-script = ExtResource("3")
-kind = "intercom"
-size = Vector2(0.35, 0.12)
-quarter_turns = 1
-solid = false
-interaction_id = "intercom"
-action = "intercom"
 
 [node name="cargo_hold" type="Control" parent="."]
 offset_left = 960.0
@@ -372,7 +340,7 @@ kind = "thruster"
 size = Vector2(0.6, 0.6)
 
 [node name="engineering_station" type="Node2D" parent="engine_room"]
-position = Vector2(60, 240)
+position = Vector2(110, 240)
 script = ExtResource("3")
 kind = "post"
 size = Vector2(0.6, 0.6)
@@ -413,17 +381,17 @@ script = ExtResource("4")
 between = PackedStringArray("bridge", "corridor")
 
 [node name="corridor_cabin_1" type="Control" parent="."]
-offset_left = 480.0
+offset_left = 384.0
 offset_top = 384.0
-offset_right = 576.0
+offset_right = 480.0
 offset_bottom = 480.0
 script = ExtResource("4")
 between = PackedStringArray("cabin_1", "corridor")
 
 [node name="corridor_cabin_2" type="Control" parent="."]
-offset_left = 480.0
+offset_left = 384.0
 offset_top = 480.0
-offset_right = 576.0
+offset_right = 480.0
 offset_bottom = 576.0
 script = ExtResource("4")
 between = PackedStringArray("corridor", "cabin_2")
@@ -436,29 +404,21 @@ offset_bottom = 480.0
 script = ExtResource("4")
 between = PackedStringArray("common", "corridor")
 
-[node name="corridor_hall" type="Control" parent="."]
-offset_left = 576.0
+[node name="corridor_airlock" type="Control" parent="."]
+offset_left = 480.0
 offset_top = 480.0
-offset_right = 672.0
+offset_right = 576.0
 offset_bottom = 576.0
 script = ExtResource("4")
-between = PackedStringArray("corridor", "hall")
+between = PackedStringArray("corridor", "airlock")
 
-[node name="hall_airlock" type="Control" parent="."]
-offset_left = 576.0
-offset_top = 672.0
-offset_right = 672.0
-offset_bottom = 768.0
-script = ExtResource("4")
-between = PackedStringArray("hall", "airlock")
-
-[node name="hall_reserve" type="Control" parent="."]
+[node name="corridor_reserve" type="Control" parent="."]
 offset_left = 768.0
 offset_top = 480.0
 offset_right = 864.0
 offset_bottom = 576.0
 script = ExtResource("4")
-between = PackedStringArray("hall", "reserve")
+between = PackedStringArray("corridor", "reserve")
 
 [node name="corridor_cargo" type="Control" parent="."]
 offset_left = 960.0
@@ -485,9 +445,9 @@ script = ExtResource("4")
 between = PackedStringArray("cargo_hold", "engine_room_2")
 
 [node name="airlock_exit" type="Control" parent="."]
-offset_left = 576.0
+offset_left = 480.0
 offset_top = 768.0
-offset_right = 768.0
+offset_right = 576.0
 offset_bottom = 864.0
 script = ExtResource("4")
 exterior = "airlock"

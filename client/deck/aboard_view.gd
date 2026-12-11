@@ -219,7 +219,9 @@ func receive(message: Dictionary) -> void:
 		}
 		var class_key := str(message.get("vessel_class", ""))
 		var received_plan: Dictionary = message.plan
-		if message.plan.get("exterior_doors", []).size() >= 4:
+		# Docked at a known berth: the station rooms join the vessel plan so the walk can leave
+		# through the airlock.
+		if access_state == AccessState.DOCKED and not dock_name.is_empty():
 			received_plan = _combined_plan(received_plan)
 		_build(received_plan, class_key)
 		_plan_key = key
@@ -807,7 +809,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "cargo_door":
 		outside = true
-		position_m = Vector2(11.0, 9.9)
+		for hatch: Dictionary in _cargo_hatches():
+			position_m = hatch.rect.get_center() + Vector2(0.0, 1.1)
+			break
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "return":

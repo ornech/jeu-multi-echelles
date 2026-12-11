@@ -163,7 +163,7 @@ enum Command {
         #[command(flatten)]
         link: Link,
         /// True to open the ramp, false to close it.
-        #[arg(long)]
+        #[arg(long, action = clap::ArgAction::Set)]
         open: bool,
     },
     /// Loads a good into a container, optionally delegating execution.
