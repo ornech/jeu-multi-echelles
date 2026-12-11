@@ -42,7 +42,7 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_cargo_slot_lights", "test_terminal_container_room", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -2857,6 +2857,18 @@ func test_cargo_slot_lights() -> bool:
 	expect(int(view.cargo[0].get("slot", 0)) == 2 and bool(view.cargo[0].get("locked", false)),
 			"the slot and lock state of the container are kept")
 	view.free()
+	return true
+
+
+func test_terminal_container_room() -> bool:
+	var unit: Node = load("res://scripts/commercial_terminal.gd").new()
+	var row := {"contract": 9, "terms": {"remainder": 30000}}
+	expect(unit.ceiling(row) == 30000, "without a known container, the remainder is proposed")
+	unit.hold = 10000
+	expect(unit.ceiling(row) == 10000, "a line never proposes more than one container holds")
+	row.terms.remainder = 800
+	expect(unit.ceiling(row) == 800, "a small remainder is proposed whole")
+	unit.free()
 	return true
 
 

@@ -33,6 +33,7 @@ const Crowd := preload("res://deck/crowd.gd")
 const Places := preload("res://deck/places.gd")
 const Stroll := preload("res://deck/stroll.gd")
 const Bubble := preload("res://deck/bubble.gd")
+const RampSound := preload("res://deck/ramp_sound.gd")
 
 const SETTINGS := "res://data/bord.json"
 ## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
@@ -102,12 +103,19 @@ var _interaction_time := 0.0
 ## Cargo ramp state sent by the world (0 closed, 1 opening, 2 open, 3 closing) and the opening
 ## fraction drawn from it. PROVISIONAL representation in primitives (specs/noyau/manutention-et-chargement.md,
 ## section 8): the articulated ramp model comes from the artists.
-const RAMP_OPEN_SECONDS := 2.0
+const RAMP_OPEN_SECONDS := 2.8
+## Share of the movement spent opening the hatch door before the ramp slides out.
+const RAMP_DOOR_SHARE := 0.3
+## Length of the ramp plate once out of the hull, in metres.
+const RAMP_LENGTH_M := 1.8
+## Hazard marking colour: a worn ochre, not a bright yellow (JF, 2026-12-11).
+const HAZARD_OCHRE := Color("#9c8248")
 const RAMP_REQUEST_HOLD := 6.0
 var ramp := 0
 ## When the last ramp command left, in seconds; negative when none is awaiting confirmation.
 var _ramp_request_time := -1.0
 var _ramp_fraction := 0.0
+var _ramp_sound: Node
 var _vessel_plan: DeckPlan
 var _composite_grid: WalkGrid
 var _vessel_grid: WalkGrid
@@ -672,10 +680,12 @@ func _process(delta: float) -> void:
 		_airlock_indicator_layer.queue_redraw()
 	_interaction_time += delta
 	var ramp_target := 1.0 if ramp == 1 or ramp == 2 else 0.0
-	if not is_equal_approx(_ramp_fraction, ramp_target):
+	var ramp_moving := not is_equal_approx(_ramp_fraction, ramp_target)
+	if ramp_moving:
 		_ramp_fraction = move_toward(_ramp_fraction, ramp_target, delta / RAMP_OPEN_SECONDS)
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
+	_follow_ramp_sound(ramp_moving, ramp_target > 0.5, delta)
 	if _interaction_layer != null:
 		_interaction_layer.queue_redraw()
 	if docked and _dock_layer != null:
@@ -1742,7 +1752,7 @@ func _paint_cargo_slots(c: CanvasItem) -> void:
 		return
 	_paint_hold_lights(c)
 	var number := 0
-	var amber := Color("#e6a817")
+	var amber := Color(HAZARD_OCHRE, 0.7)
 	for prop: Dictionary in plan.props:
 		if prop.get("interaction_id", "") != "cargo_container":
 			continue
@@ -1762,8 +1772,8 @@ func _paint_cargo_slots(c: CanvasItem) -> void:
 				rect.end, Vector2(rect.position.x, rect.end.y)]:
 			var sx := 1.0 if corner.x == rect.position.x else -1.0
 			var sy := 1.0 if corner.y == rect.position.y else -1.0
-			c.draw_line(corner - Vector2(2.0 * sx, 0.0), corner + Vector2(arm * sx, 0.0), amber, 6.0)
-			c.draw_line(corner, corner + Vector2(0.0, arm * sy), amber, 6.0)
+			c.draw_line(corner - Vector2(2.0 * sx, 0.0), corner + Vector2(arm * sx, 0.0), amber, 4.0)
+			c.draw_line(corner, corner + Vector2(0.0, arm * sy), amber, 4.0)
 		# HM-T12: a container on the slot shows a lock light, green when locked, red when not.
 		for item: Dictionary in cargo:
 			if int(item.get("slot", 0)) == number:
@@ -1779,7 +1789,7 @@ func _paint_cargo_slots(c: CanvasItem) -> void:
 				HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(0.8, 0.82, 0.83, 0.5))
 
 
-## Amber strip lights along the long walls of the hold with a soft halo (provisional primitive).
+## Warm white strip lights along the long walls of the hold with a faint halo (provisional primitive).
 func _paint_hold_lights(c: CanvasItem) -> void:
 	if plan == null:
 		return
@@ -1794,8 +1804,8 @@ func _paint_hold_lights(c: CanvasItem) -> void:
 				var half := Vector2(0.0, 26.0)
 				for halo in 4:
 					c.draw_line(Vector2(x, y) - half, Vector2(x, y) + half,
-							Color("#ffb347", 0.05), 30.0 - halo * 7.0)
-				c.draw_line(Vector2(x, y) - half, Vector2(x, y) + half, Color("#ffd27a"), 5.0)
+							Color("#d8c3a0", 0.03), 26.0 - halo * 6.0)
+				c.draw_line(Vector2(x, y) - half, Vector2(x, y) + half, Color("#e3dccd", 0.85), 4.0)
 
 
 func cargo_piece_name() -> String:
@@ -1808,22 +1818,26 @@ func cargo_piece_name() -> String:
 	return ""
 
 
-## Yellow and black diagonal hazard stripes clipped to `rect`.
-func _hazard(c: CanvasItem, rect: Rect2, width: float = 18.0) -> void:
-	c.draw_rect(rect, Color("#e6a817"))
-	var span := rect.size.x + rect.size.y
-	var offset := 0.0
-	while offset < span:
-		var quad := PackedVector2Array([
-				rect.position + Vector2(offset, 0.0),
-				rect.position + Vector2(offset + width, 0.0),
-				rect.position + Vector2(offset + width - rect.size.y, rect.size.y),
-				rect.position + Vector2(offset - rect.size.y, rect.size.y)])
-		for piece: PackedVector2Array in Geometry2D.intersect_polygons(quad, PackedVector2Array([
-				rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
-				Vector2(rect.position.x, rect.end.y)])):
-			c.draw_colored_polygon(piece, Color("#15191b"))
-		offset += width * 2.0
+## Worn ochre and black diagonal hazard stripes clipped to `rect`. The stripes are anchored at
+## `anchor` (the rectangle's corner by default), so that stripes painted on a moving part move with it.
+func _hazard(c: CanvasItem, rect: Rect2, width: float = 18.0, anchor: Vector2 = Vector2.INF) -> void:
+	c.draw_rect(rect, HAZARD_OCHRE)
+	if anchor == Vector2.INF:
+		anchor = rect.position
+	# A stripe is the band where x + y lies between `edge` and `edge + width`.
+	var first := rect.position.x + rect.position.y
+	var last := rect.end.x + rect.end.y
+	var edge := anchor.x + anchor.y - ceilf((anchor.x + anchor.y - first) / (width * 2.0) + 1.0) * width * 2.0
+	var outline := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+			Vector2(rect.position.x, rect.end.y)])
+	while edge < last:
+		var top := rect.position.y
+		var bottom := rect.end.y
+		var quad := PackedVector2Array([Vector2(edge - top, top), Vector2(edge + width - top, top),
+				Vector2(edge + width - bottom, bottom), Vector2(edge - bottom, bottom)])
+		for piece: PackedVector2Array in Geometry2D.intersect_polygons(quad, outline):
+			c.draw_colored_polygon(piece, Color("#1a1e20"))
+		edge += width * 2.0
 
 
 ## Sends the ramp command and starts the movement on screen without waiting for the server.
@@ -1867,6 +1881,55 @@ func _paint_ramp_button(c: CanvasItem) -> void:
 	c.draw_circle(centre + Vector2(0, 5), 2.5, Color("#7d898f"))
 
 
+## The ramp plate, of fixed length, slid out of the hatch by `out` (0 to 1) towards `outward`: only
+## the part outside the hull is drawn, and its treads, side stripes and lip move with it.
+func _paint_ramp_plate(c: CanvasItem, hatch_rect: Rect2, outward: Vector2, out: float) -> void:
+	if out <= 0.0:
+		return
+	var across := Vector2(absf(outward.y), absf(outward.x))
+	var half := absf(hatch_rect.size.dot(across)) * 0.5 - 4.0
+	var base := hatch_rect.get_center() + outward * absf(hatch_rect.size.dot(outward)) * 0.5
+	var length := PX * RAMP_LENGTH_M
+	var reach := length * out
+	# Plate coordinate p (0 at its inner end) is drawn at distance reach - length + p from the hull.
+	var start := reach - length
+	var band := func(s0: float, s1: float, t0: float, t1: float) -> Rect2:
+		var p0 := base + outward * s0 + across * t0
+		var p1 := base + outward * s1 + across * t1
+		return Rect2(p0.min(p1), (p1 - p0).abs())
+	c.draw_rect(band.call(0.0, reach + 5.0, -half - 5.0, half + 5.0), Color("#05080a", 0.55))
+	c.draw_rect(band.call(0.0, reach, -half, half), Color("#353d41"))
+	var anchor := base + outward * start
+	var rail := 12.0
+	_hazard(c, band.call(0.0, reach, -half, -half + rail), 12.0, anchor)
+	_hazard(c, band.call(0.0, reach, half - rail, half), 12.0, anchor)
+	var p := 14.0
+	while p < length - 10.0:
+		var s := start + p
+		if s > 1.0 and s < reach - 1.0:
+			var a := base + outward * s + across * (-half + rail + 6.0)
+			var b := base + outward * s + across * (half - rail - 6.0)
+			c.draw_line(a, b, Color("#20272a"), 4.0)
+			c.draw_line(a + outward * 3.0, b + outward * 3.0, Color("#4d585d"), 1.0)
+		p += 15.0
+	if reach > 8.0:
+		c.draw_rect(band.call(reach - 8.0, reach, -half, half), Color("#5a666b"))
+	c.draw_rect(band.call(0.0, reach, -half, half), Color("#252d31"), false, 2.0)
+
+
+## Plays the actuator while the ramp moves, softer as the player stands further from the hatch.
+func _follow_ramp_sound(moving: bool, opening: bool, delta: float) -> void:
+	if _ramp_sound == null:
+		if not moving or not is_inside_tree():
+			return
+		_ramp_sound = RampSound.new()
+		add_child(_ramp_sound)
+	var distance := 0.0
+	for hatch: Dictionary in _cargo_hatches():
+		distance = hatch.rect.get_center().distance_to(position_m)
+	_ramp_sound.follow(moving, opening, distance, delta)
+
+
 func _paint_external_cargo(c: CanvasItem) -> void:
 	_paint_ramp_button(c)
 	for hatch: Dictionary in _cargo_hatches():
@@ -1881,38 +1944,32 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 			outward = Vector2(0.0, signf(outward.y) if outward.y != 0.0 else 1.0)
 		else:
 			outward = Vector2(signf(outward.x) if outward.x != 0.0 else 1.0, 0.0)
-		# Deployed ramp: hazard-striped plate that grows out of the hatch.
-		if _ramp_fraction > 0.0:
-			var length := PX * 1.8 * _ramp_fraction
-			var ramp_rect := hatch_rect
-			if outward.y > 0.0:
-				ramp_rect = Rect2(hatch_rect.position.x, hatch_rect.end.y, hatch_rect.size.x, length)
-			elif outward.y < 0.0:
-				ramp_rect = Rect2(hatch_rect.position.x, hatch_rect.position.y - length, hatch_rect.size.x, length)
-			elif outward.x > 0.0:
-				ramp_rect = Rect2(hatch_rect.end.x, hatch_rect.position.y, length, hatch_rect.size.y)
-			else:
-				ramp_rect = Rect2(hatch_rect.position.x - length, hatch_rect.position.y, length, hatch_rect.size.y)
-			c.draw_rect(ramp_rect.grow(6.0), Color("#0b0f11", 0.6))
-			_hazard(c, ramp_rect)
-			c.draw_rect(ramp_rect, Color("#2d383d"), false, 4.0)
+		# The door slides into the hull first, then the ramp plate slides out of it.
+		var door_share := clampf(_ramp_fraction / RAMP_DOOR_SHARE, 0.0, 1.0)
+		var slide := clampf((_ramp_fraction - RAMP_DOOR_SHARE * 0.8) / (1.0 - RAMP_DOOR_SHARE * 0.8), 0.0, 1.0)
+		_paint_ramp_plate(c, hatch_rect, outward, smoothstep(0.0, 1.0, slide))
 		c.draw_rect(door_rect, Color("#0b0f11", 0.55))
 		c.draw_rect(door_rect, Color("#59676e"), false, 10.0)
 		c.draw_rect(door_rect.grow(-5.0), Color("#8d9ba2"), false, 2.0)
 		c.draw_rect(hatch_rect, Color("#11181c", 0.95))
-		# The door panel slides away as the ramp opens: it covers the closed fraction.
-		var covered := hatch_rect
+		# The door panel slides sideways into the hull, its grip handle moving with it.
+		var shift := smoothstep(0.0, 1.0, door_share)
+		var panel := hatch_rect
 		if hatch.axis == "h":
-			covered.size.x *= 1.0 - _ramp_fraction
+			panel.position.x += hatch_rect.size.x * shift
 		else:
-			covered.size.y *= 1.0 - _ramp_fraction
-		if _ramp_fraction < 1.0:
+			panel.position.y += hatch_rect.size.y * shift
+		var covered := panel.intersection(hatch_rect)
+		if covered.has_area():
 			c.draw_rect(covered, Color("#2a3338"))
 			c.draw_rect(covered, Color("#3d4a50"), false, 3.0)
-			for y in range(int(covered.position.y) + 10, int(covered.end.y), 14):
-				c.draw_line(Vector2(covered.position.x + 5.0, y),
-						Vector2(maxf(covered.position.x + 5.0, covered.end.x - 5.0), y), Color("#66737a"), 3.0)
-		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 8.0, door_rect.size.x, 8.0), 12.0)
+			var grip := Rect2(panel.position + Vector2(6.0, 6.0), Vector2(8.0, panel.size.y - 12.0))
+			if hatch.axis != "h":
+				grip = Rect2(panel.position + Vector2(6.0, 6.0), Vector2(panel.size.x - 12.0, 8.0))
+			grip = grip.intersection(covered)
+			if grip.has_area():
+				c.draw_rect(grip, Color("#66737a"))
+		_hazard(c, Rect2(door_rect.position.x, door_rect.position.y - 6.0, door_rect.size.x, 6.0), 10.0)
 	if carrying_container < 0:
 		return
 	var rect := Rect2(position_m * PX - Vector2(34, 24), Vector2(68, 48))
