@@ -38,6 +38,8 @@ var prices: Dictionary = {}
 var contracts: Dictionary = {}
 ## Quantities in the basket, by contract.
 var basket: Dictionary = {}
+## Room of one empty container aboard, in kg: a line never proposes more (0: unknown).
+var hold := 0
 ## The lines of the last revised basket.
 var verdicts: Array = []
 var status := ""
@@ -146,15 +148,15 @@ func press(slot: int) -> void:
 		6:
 			var id := int(row.contract)
 			if page == "offers" and not basket.has(id):
-				basket[id] = remainder(row)
+				basket[id] = ceiling(row)
 			else:
 				basket.erase(id)
 		7, 8:
 			var id := int(row.contract)
-			var step := maxi(remainder(row) / 10, 1)
-			basket[id] = clampi(int(basket[id]) + (step if slot == 7 else -step), 1, remainder(row))
+			var step := maxi(ceiling(row) / 10, 1)
+			basket[id] = clampi(int(basket[id]) + (step if slot == 7 else -step), 1, ceiling(row))
 		9:
-			basket[int(row.contract)] = remainder(row)
+			basket[int(row.contract)] = ceiling(row)
 		10:
 			basket.clear()
 		11:
@@ -225,6 +227,11 @@ func current() -> Dictionary:
 	if rows.is_empty():
 		return {}
 	return rows[clampi(int(cursor[page]), 0, rows.size() - 1)]
+
+
+## The most a line can take: the contract's remainder, within one container's room.
+func ceiling(contract: Dictionary) -> int:
+	return mini(remainder(contract), hold) if hold > 0 else remainder(contract)
 
 
 static func remainder(contract: Dictionary) -> int:

@@ -418,6 +418,7 @@ func _open_counter(start: String) -> void:
 	counter_desk.feed = feed
 	counter_desk.texts = texts
 	counter_desk.empty_containers = _empty_containers
+	counter_desk.container_room = _container_room
 	add_child(counter_desk)
 	counter_desk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	counter_desk.closed.connect(_close_counter)
@@ -500,6 +501,14 @@ func _empty_containers() -> Array:
 		if int(item.get("quantity_kg", 0)) == 0:
 			free.append(int(item.get("id", 0)))
 	return free
+
+
+func _container_room() -> int:
+	var room := 0
+	for item: Dictionary in aboard.cargo:
+		if int(item.get("quantity_kg", 0)) == 0:
+			room = maxi(room, int(item.get("capacity_kg", 0)))
+	return room
 
 
 func _empty_container() -> int:

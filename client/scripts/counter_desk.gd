@@ -19,6 +19,8 @@ var feed: RefCounted
 var texts: Texts
 ## Gives the identifiers of the vessel's empty containers, one per basket line.
 var empty_containers: Callable
+## Room of one empty container aboard, in kg.
+var container_room: Callable
 
 var _thread: Thread
 var _frame := PanelContainer.new()
@@ -177,6 +179,7 @@ func _open_terminal() -> void:
 			_contracts = answer.contracts
 			_unit.prices = answer.prices
 			_unit.contracts = answer.contracts
+			_unit.hold = int(container_room.call()) if container_room.is_valid() else 0
 			_show_terminal(true)
 			_unit.report(""))
 
@@ -215,7 +218,7 @@ func _submitted(answer: Dictionary) -> void:
 		_unit.verdicts = answer.get("lines", [])
 		for review: Dictionary in _unit.verdicts:
 			var id := int(review.contract)
-			if review.verdict == "unavailable":
+			if review.verdict == "unavailable" or int(review.get("available", 1)) <= 0:
 				_unit.basket.erase(id)
 			elif review.has("available") and _unit.basket.has(id):
 				_unit.basket[id] = int(review.available)
