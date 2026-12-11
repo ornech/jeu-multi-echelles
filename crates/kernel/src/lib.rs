@@ -60,7 +60,7 @@ mod zero_state;
 pub use canonical::{CanonicalError, Value, to_canonical_bytes, to_value};
 pub use cargo::{
     Aggregation, Cargo, CargoContainer, CargoContent, CargoError, ContainerFormat, ContainerLine,
-    ContainerPlace, HandlingTask,
+    ContainerPlace, HandlingConvention, HandlingTask,
 };
 pub use catalog::{BOOTSTRAP_REASON, DefinitionError};
 pub use commerce::{BasketLine, Commerce, LineReview, LineVerdict, Reading};

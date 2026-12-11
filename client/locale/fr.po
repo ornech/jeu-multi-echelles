@@ -1761,6 +1761,36 @@ msgstr "Opération refusée : stock insuffisant à la station."
 msgid "cargo_content_mismatch"
 msgstr "Opération refusée : le contenu ou la quantité ne correspondent pas."
 
+msgid "ramp_not_reachable"
+msgstr "Opération refusée : la rampe n'est pas accessible depuis ici."
+
+msgid "ramp_moving"
+msgstr "Opération refusée : la rampe est déjà en mouvement ou dans l'état demandé."
+
+msgid "handling_ramp_closed"
+msgstr "Opération refusée : la rampe est fermée."
+
+msgid "handling_slot_invalid"
+msgstr "Opération refusée : emplacement de soute invalide ou occupé."
+
+msgid "handling_equipment_busy"
+msgstr "Opération refusée : l'exosquelette est déjà occupé par une tâche."
+
+msgid "handling_container_busy"
+msgstr "Opération refusée : le conteneur est déjà occupé ou verrouillé."
+
+msgid "handling_slot_busy"
+msgstr "Opération refusée : l'emplacement de soute est déjà réservé."
+
+msgid "handling_no_exoskeleton"
+msgstr "Opération refusée : aucun exosquelette n'est disponible à bord."
+
+msgid "handling_task_unknown"
+msgstr "Opération refusée : cette tâche de manutention n'existe pas."
+
+msgid "container_not_locked"
+msgstr "Opération refusée : le conteneur n'est pas verrouillé."
+
 msgid "client.aboard.use_cargo"
 msgstr "E : ouvrir le caisson cargo"
 

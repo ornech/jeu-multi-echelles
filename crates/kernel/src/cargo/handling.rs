@@ -5,9 +5,7 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use serde::Serialize;
 
-use super::{
-    Cargo, CargoError, ContainerLine, ContainerPlace, PartKind, VERSION, entity, field,
-};
+use super::{Cargo, CargoError, ContainerLine, ContainerPlace, PartKind, VERSION, entity, field};
 use crate::fact::EntityId;
 use crate::market::{ComponentFact, as_pairs};
 use crate::rule::{DeclaredFact, TypeRef};
@@ -21,6 +19,9 @@ pub(crate) const CONTAINER_REMOVED: &str = "cargo.container.removed";
 pub(crate) const CONTAINER_LOCKED: &str = "cargo.container.locked";
 pub(crate) const CONTAINER_UNLOCKED: &str = "cargo.container.unlocked";
 pub(crate) const CONTAINER_DAMAGED: &str = "cargo.container.damaged";
+pub(crate) const DEPARTURE_REQUESTED: &str = "cargo.departure.requested";
+/// Field naming the vessel in the handling facts the kernel builds or reads.
+pub(crate) const VESSEL_FIELD: &str = "vessel";
 
 pub(crate) const CLOSED: i64 = 0;
 pub(crate) const OPENING: i64 = 1;
@@ -55,6 +56,9 @@ pub(crate) struct Handling {
     /// Tick at which a placed container locks itself, unless unlocked by hand first.
     #[serde(serialize_with = "as_pairs")]
     lock_due: BTreeMap<EntityId, u64>,
+    /// Departures waiting for the ramp to close: destination and acceleration by vessel.
+    #[serde(serialize_with = "as_pairs")]
+    pending: BTreeMap<EntityId, (i64, i64)>,
     /// Goods inscribed as destroyed, by good.
     #[serde(serialize_with = "as_pairs")]
     destroyed: BTreeMap<i64, i64>,
@@ -91,6 +95,10 @@ impl Handling {
 
     pub(crate) fn destroyed(&self, good: i64) -> i64 {
         self.destroyed.get(&good).copied().unwrap_or(0)
+    }
+
+    pub(crate) fn pending(&self, vessel: EntityId) -> Option<(i64, i64)> {
+        self.pending.get(&vessel).copied()
     }
 
     /// Containers placed in a slot and not locked.
@@ -321,6 +329,20 @@ impl Cargo {
                     self.stowage.unlock(container);
                 }
             }
+            DEPARTURE_REQUESTED => {
+                if let (Some(vessel), Some(destination), Some(acceleration)) =
+                    (id("vessel"), get("destination"), get("acceleration"))
+                {
+                    self.stowage
+                        .pending
+                        .insert(vessel, (destination, acceleration));
+                }
+            }
+            crate::flight::DESTINATION_PROGRAMMED => {
+                if let Some(vessel) = id("vessel_id") {
+                    self.stowage.pending.remove(&vessel);
+                }
+            }
             CONTAINER_DAMAGED => {
                 let (Some(container), Some(good), Some(lost)) =
                     (id("container"), get("good"), get("quantity"))
@@ -364,6 +386,11 @@ impl Cargo {
 
     pub(crate) fn destroyed(&self, good: i64) -> i64 {
         self.stowage.destroyed(good)
+    }
+
+    /// The departure of `vessel` waiting for its ramp to close.
+    pub(crate) fn pending_departure(&self, vessel: EntityId) -> Option<(i64, i64)> {
+        self.stowage.pending(vessel)
     }
 
     pub(crate) fn handling_tasks(&self) -> &BTreeMap<i64, Task> {
@@ -459,9 +486,15 @@ impl Cargo {
             if !matches!(place, ContainerPlace::DropZone(_)) {
                 return Err(CargoError::NotOnDropZone);
             }
-            self.stowage
-                .free_slot(vessel, self.slot_count(vessel))
-                .ok_or(CargoError::HandlingSlotBusy)?
+            // A task queued behind another of the same actor reserves nothing (slot 0): the
+            // slot is chosen when it places its container.
+            if self.stowage.active_task_of(actor).is_some() {
+                0
+            } else {
+                self.stowage
+                    .free_slot(vessel, self.slot_count(vessel))
+                    .ok_or(CargoError::HandlingSlotBusy)?
+            }
         } else {
             match self.stowage.slot_of(container) {
                 Some((v, slot)) if v == vessel => slot,

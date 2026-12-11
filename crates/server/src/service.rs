@@ -98,6 +98,40 @@ struct CargoLoadPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct HandlingBeginPayload {
+    container: u64,
+    direction: i64,
+    #[serde(default)]
+    executor: Option<u64>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HandlingPlacePayload {
+    task: i64,
+    slot: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HandlingTaskPayload {
+    task: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RampCommandPayload {
+    open: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContainerUnlockPayload {
+    container: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct CargoUnloadPayload {
     container: u64,
     quantity: i64,
@@ -590,6 +624,56 @@ fn submit(
                         executor,
                     }
                 }
+                _ => return malformed(),
+            }
+        }
+        "handling.begin" => {
+            match serde_json::from_value::<HandlingBeginPayload>(body.intent.payload.clone()) {
+                Ok(payload)
+                    if payload.container > 0
+                        && (payload.direction == 0 || payload.direction == 1) =>
+                {
+                    let Some(executor) = executor_of(port, character, payload.executor) else {
+                        return malformed();
+                    };
+                    kernel::IntentBody::HandlingBegin {
+                        container: EntityId(payload.container),
+                        direction: payload.direction,
+                        executor,
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "handling.place" => {
+            match serde_json::from_value::<HandlingPlacePayload>(body.intent.payload.clone()) {
+                Ok(payload) => kernel::IntentBody::HandlingPlace {
+                    task: payload.task,
+                    slot: payload.slot,
+                },
+                _ => return malformed(),
+            }
+        }
+        "handling.complete" | "handling.cancel" => {
+            match serde_json::from_value::<HandlingTaskPayload>(body.intent.payload.clone()) {
+                Ok(payload) if body.intent.kind == "handling.complete" => {
+                    kernel::IntentBody::HandlingComplete { task: payload.task }
+                }
+                Ok(payload) => kernel::IntentBody::HandlingCancel { task: payload.task },
+                _ => return malformed(),
+            }
+        }
+        "ramp.command" => {
+            match serde_json::from_value::<RampCommandPayload>(body.intent.payload.clone()) {
+                Ok(payload) => kernel::IntentBody::RampCommand { open: payload.open },
+                _ => return malformed(),
+            }
+        }
+        "container.unlock" => {
+            match serde_json::from_value::<ContainerUnlockPayload>(body.intent.payload.clone()) {
+                Ok(payload) if payload.container > 0 => kernel::IntentBody::ContainerUnlock {
+                    container: EntityId(payload.container),
+                },
                 _ => return malformed(),
             }
         }

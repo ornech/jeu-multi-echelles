@@ -11,11 +11,11 @@ use serde::{Deserialize, Serialize};
 
 mod handling;
 pub use handling::Task as HandlingTask;
+pub(crate) use handling::{CLOSED as RAMP_CLOSED, DEPARTURE_REQUESTED, RAMP_MOVED, VESSEL_FIELD};
 
 use crate::catalog::Catalog;
 use crate::creation::Entities;
 use crate::credit::CONTAINER_PURCHASED;
-
 
 use crate::delivery::CONTRACT_COMPLETED;
 use crate::fact::{EntityId, FactPayload, PropertyValue};
@@ -421,7 +421,7 @@ impl Cargo {
     }
 
     /// The fact types of the component, which a world with containers must define.
-    pub fn fact_types() -> [TypeRef; 17] {
+    pub fn fact_types() -> [TypeRef; 18] {
         [
             CONTAINER_DECLARED,
             CONTAINER_LOADED,
@@ -440,6 +440,7 @@ impl Cargo {
             handling::CONTAINER_LOCKED,
             handling::CONTAINER_UNLOCKED,
             handling::CONTAINER_DAMAGED,
+            handling::DEPARTURE_REQUESTED,
         ]
         .map(|name| TypeRef {
             name: name.into(),
@@ -853,7 +854,11 @@ impl Cargo {
                 return;
             };
             match name {
-                PREPARATION_STARTED => container.ready_at = field(fact, "ready_at").ok().and_then(|t| u64::try_from(t).ok()),
+                PREPARATION_STARTED => {
+                    container.ready_at = field(fact, "ready_at")
+                        .ok()
+                        .and_then(|t| u64::try_from(t).ok())
+                }
                 CONTAINER_STAGED => {
                     container.place = ContainerPlace::DropZone(station);
                     container.ready_at = None;
@@ -1150,6 +1155,7 @@ impl Cargo {
             handling::CONTAINER_PLACED,
             handling::CONTAINER_REMOVED,
             handling::CONTAINER_UNLOCKED,
+            handling::DEPARTURE_REQUESTED,
         ]
         .contains(&name)
     }
@@ -1171,6 +1177,40 @@ impl Cargo {
             self.follow_handling(tick, declared);
         }
         self.follow(payload);
+    }
+
+    /// Test support: installs a part of `model` aboard `vessel`.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn install_part_for_test(&mut self, vessel: EntityId, part: EntityId, model: &str) {
+        self.vessels.entry(vessel).or_default().insert(part);
+        self.parts.insert(
+            part,
+            Installed {
+                vessel,
+                model: model.into(),
+                kind: PartKind::Component,
+                containers: BTreeSet::new(),
+            },
+        );
+    }
+
+    /// Test support: removes every part of `model` from `vessel`.
+    #[cfg(feature = "test-support")]
+    pub(crate) fn remove_parts_for_test(&mut self, vessel: EntityId, model: &str) {
+        let gone: Vec<EntityId> = self
+            .vessels
+            .get(&vessel)
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|p| self.parts.get(p).is_some_and(|i| i.model == model))
+            .collect();
+        for part in gone {
+            self.parts.remove(&part);
+            if let Some(set) = self.vessels.get_mut(&vessel) {
+                set.remove(&part);
+            }
+        }
     }
 
     /// The next container whose preparation ends at `tick` or before: it reaches the drop zone.
@@ -1238,7 +1278,11 @@ impl Cargo {
     pub(crate) fn staging_of(&self, carrier: EntityId, station: EntityId) -> (i64, i64) {
         let mut staged = 0;
         let mut preparing = 0;
-        for container in self.containers.values().filter(|c| c.carrier == Some(carrier)) {
+        for container in self
+            .containers
+            .values()
+            .filter(|c| c.carrier == Some(carrier))
+        {
             match container.place {
                 ContainerPlace::DropZone(s) if s == station => staged += 1,
                 ContainerPlace::Storage(s) if s == station && container.ready_at.is_some() => {

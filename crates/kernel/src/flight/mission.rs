@@ -99,9 +99,7 @@ impl Flight {
         };
         let origin = around.entities.moored_at(rescuer)?;
         let fuel = self.tank(rescuer);
-        let burn = self
-            .leg(rescuer, order.acceleration_mm_s2, around)
-            .ok()?;
+        let burn = self.leg(rescuer, order.acceleration_mm_s2, around).ok()?;
         let acceleration_mm_s2 = burn.acceleration_mm_s2;
         let leg = Leg {
             vessel_to: target,

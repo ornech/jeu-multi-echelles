@@ -468,6 +468,11 @@ impl LiveLog {
         &self.state
     }
 
+    #[cfg(feature = "test-support")]
+    pub(crate) fn state_mut(&mut self) -> &mut LiveState {
+        &mut self.state
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.facts.len()
     }

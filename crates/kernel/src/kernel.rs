@@ -1144,12 +1144,14 @@ impl Kernel {
             } => match fact.payload() {
                 FactPayload::Declared(declared) => {
                     let field = |name: &str| declared.fields.get(name).copied();
-                    declared.fact.name == flight::DESTINATION_PROGRAMMED
-                        && field("acceleration") == Some(*acceleration_mm_s2)
-                        && field("destination")
-                            .and_then(|id| u64::try_from(id).ok())
-                            .and_then(|id| self.entities().place_name(EntityId(id)))
-                            == Some(destination.as_str())
+                    (declared.fact.name == crate::cargo::RAMP_MOVED
+                        || declared.fact.name == crate::cargo::DEPARTURE_REQUESTED)
+                        || declared.fact.name == flight::DESTINATION_PROGRAMMED
+                            && field("acceleration") == Some(*acceleration_mm_s2)
+                            && field("destination")
+                                .and_then(|id| u64::try_from(id).ok())
+                                .and_then(|id| self.entities().place_name(EntityId(id)))
+                                == Some(destination.as_str())
                 }
                 _ => false,
             },
@@ -1713,6 +1715,35 @@ impl Kernel {
             .into_iter()
             .collect(),
         };
+        let ramp = state.cargo.ramp_state(vessel);
+        if ramp != crate::cargo::RAMP_CLOSED {
+            // The ramp closes first; the vessel leaves when it is closed.
+            let mut facts = Vec::new();
+            match state.cargo.plan_ramp(vessel, false) {
+                Ok(Some(closing)) => facts.push(closing),
+                Ok(None) => {}
+                Err(_) => return Err(refused(DepartureRefusal::Refused)),
+            }
+            facts.push(DeclaredFact {
+                fact: crate::rule::TypeRef {
+                    name: String::from(crate::cargo::DEPARTURE_REQUESTED),
+                    version: 1,
+                },
+                fields: [
+                    (String::from("acceleration"), acceleration),
+                    (String::from("destination"), entity(station)?),
+                    (String::from(crate::cargo::VESSEL_FIELD), entity(vessel)?),
+                ]
+                .into_iter()
+                .collect(),
+            });
+            return self
+                .record_handling(tick, intent, facts)
+                .map_err(|error| match error {
+                    IntentRejection::Cargo(_) => refused(DepartureRefusal::Refused),
+                    other => other,
+                });
+        }
         let by = (intent.character, intent.intent_id.clone());
         self.record_source_by(tick, Emitter::IntentValidator, programming, Some(by))
             .map_err(|error| match error {
@@ -1722,6 +1753,8 @@ impl Kernel {
                 }
                 _ => refused(DepartureRefusal::Refused),
             })?;
+        self.damage_unsecured(tick, vessel)
+            .map_err(IntentRejection::Log)?;
         self.store_departed_containers(tick, vessel)
             .map_err(IntentRejection::Log)?;
         let key = self
@@ -2039,12 +2072,18 @@ impl Kernel {
                 .delivery
                 .contract(*offer)
                 .ok_or(CargoError::StockInsufficient)?;
-            let key = (i64::try_from(item.offer_station.0).unwrap_or(i64::MAX), item.good);
+            let key = (
+                i64::try_from(item.offer_station.0).unwrap_or(i64::MAX),
+                item.good,
+            );
             let total = wanted.entry(key).or_insert(0);
             *total = total.saturating_add(*quantity);
         }
         for ((station, good), total) in wanted {
-            let stock = self.market().line(station, good).map_or(0, |line| line.stock);
+            let stock = self
+                .market()
+                .line(station, good)
+                .map_or(0, |line| line.stock);
             if stock < total {
                 return Err(CargoError::StockInsufficient);
             }
@@ -2134,7 +2173,8 @@ impl Kernel {
                 .cargo
                 .last_ready_at(item.offer_station)
                 .unwrap_or(0);
-            let ready_at = tick.max(queue_end)
+            let ready_at = tick
+                .max(queue_end)
                 .saturating_add(u64::try_from(preparation).unwrap_or(0));
             let fact = DeclaredFact {
                 fact: crate::rule::TypeRef {
@@ -2412,7 +2452,9 @@ impl Kernel {
         if cargo.carrier_of(container) != Some(vessel) {
             return Err(IntentRejection::Cargo(CargoError::UnknownContainer));
         }
-        let fact = cargo.plan_unlock(container).map_err(IntentRejection::Cargo)?;
+        let fact = cargo
+            .plan_unlock(container)
+            .map_err(IntentRejection::Cargo)?;
         self.record_handling(tick, intent, vec![fact])
     }
 
@@ -2449,12 +2491,7 @@ impl Kernel {
         let registry = self.catalog().ledger_registry();
         let id = |entity: EntityId| i64::try_from(entity.0).unwrap_or(i64::MAX);
         for (index, container) in stored.into_iter().enumerate() {
-            let queue_end = self
-                .log
-                .state()
-                .cargo
-                .last_ready_at(station)
-                .unwrap_or(0);
+            let queue_end = self.log.state().cargo.last_ready_at(station).unwrap_or(0);
             let ready_at = tick
                 .max(queue_end)
                 .saturating_add(u64::try_from(preparation).unwrap_or(0));
@@ -4092,9 +4129,24 @@ impl Kernel {
     ) -> Result<(), FactLogError> {
         let at = staged.tick;
         let field = |name: &str| staged.fact.fields.get(name).copied();
-        let container = field("container").and_then(|v| u64::try_from(v).ok()).map(EntityId);
-        let station = field("station").and_then(|v| u64::try_from(v).ok()).map(EntityId);
+        let container = field("container")
+            .and_then(|v| u64::try_from(v).ok())
+            .map(EntityId);
+        let station = field("station")
+            .and_then(|v| u64::try_from(v).ok())
+            .map(EntityId);
+        let ramp_closed = (staged.fact.fact.name == crate::cargo::RAMP_MOVED
+            && field("to") == Some(crate::cargo::RAMP_CLOSED))
+        .then(|| {
+            field(crate::cargo::VESSEL_FIELD)
+                .and_then(|v| u64::try_from(v).ok())
+                .map(EntityId)
+        })
+        .flatten();
         self.record_component_and_apply(registry, staged)?;
+        if let Some(vessel) = ramp_closed {
+            return self.launch_pending_departure(registry, at, vessel);
+        }
         let (Some(container), Some(station)) = (container, station) else {
             return Ok(());
         };
@@ -4128,9 +4180,96 @@ impl Kernel {
         )
     }
 
+    /// An unsecured container of a departing vessel may lose a fraction of what it carries:
+    /// one draw per container, keyed by the vessel, the container and the tick of departure.
+    fn damage_unsecured(&mut self, tick: u64, vessel: EntityId) -> Result<(), FactLogError> {
+        let Some(convention) = self.handling_convention().cloned() else {
+            return Ok(());
+        };
+        let registry = self.catalog().ledger_registry();
+        let seed = self.log.seed();
+        for container in self.log.state().cargo.unsecured(vessel) {
+            let Ok(context) = crate::rng::Context::new(crate::rng::ContextKind::Region, vessel.0)
+            else {
+                continue;
+            };
+            let key = crate::rng::DrawKey {
+                seed,
+                entity: container,
+                context,
+                local_tick: tick,
+                draw_type: crate::rng::DrawType::Stowage,
+            };
+            let lost = crate::rng::bounded(&key, 0, 1000).is_ok_and(|draw| {
+                i64::try_from(draw).unwrap_or(i64::MAX) < convention.damage_probability
+            });
+            if !lost {
+                continue;
+            }
+            let facts = self
+                .log
+                .state()
+                .cargo
+                .plan_damage(container, convention.damage_fraction);
+            for (index, fact) in facts.into_iter().enumerate() {
+                self.record_component_and_apply(
+                    &registry,
+                    ComponentFact {
+                        tick,
+                        cause: format!("container:{}:damaged:{index}", container.0),
+                        fact,
+                    },
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A departure that waited for the ramp leaves once the ramp is closed.
+    fn launch_pending_departure(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+        vessel: EntityId,
+    ) -> Result<(), FactLogError> {
+        let state = self.log.state();
+        if state.cargo.ramp_state(vessel) != crate::cargo::RAMP_CLOSED {
+            return Ok(());
+        }
+        let Some((destination, acceleration)) = state.cargo.pending_departure(vessel) else {
+            return Ok(());
+        };
+        self.record_component_and_apply(
+            registry,
+            ComponentFact {
+                tick,
+                cause: format!("vessel:{}:departure", vessel.0),
+                fact: DeclaredFact {
+                    fact: crate::rule::TypeRef {
+                        name: crate::flight::DESTINATION_PROGRAMMED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("vessel_id".into(), vessel.0 as i64),
+                        ("destination".into(), destination),
+                        ("acceleration".into(), acceleration),
+                    ]
+                    .into_iter()
+                    .collect(),
+                },
+            },
+        )?;
+        self.damage_unsecured(tick, vessel)?;
+        self.store_departed_containers(tick, vessel)
+    }
+
     /// The characters aboard a departing vessel leave their station: the containers they
     /// carry that are on a drop zone return to storage (specs/noyau/conteneurs.md, R19).
-    fn store_departed_containers(&mut self, tick: u64, vessel: EntityId) -> Result<(), FactLogError> {
+    fn store_departed_containers(
+        &mut self,
+        tick: u64,
+        vessel: EntityId,
+    ) -> Result<(), FactLogError> {
         let registry = self.catalog().ledger_registry();
         let state = self.log.state();
         let returning: Vec<(EntityId, EntityId)> = state
@@ -4280,7 +4419,11 @@ impl Kernel {
             let Ok(fact) = self.part_source(
                 tick,
                 offer,
-                (candidate.character, candidate.vessel, Some(candidate.container)),
+                (
+                    candidate.character,
+                    candidate.vessel,
+                    Some(candidate.container),
+                ),
                 Some(capacity.min(remainder)),
                 beneficiary,
             ) else {
@@ -5434,9 +5577,52 @@ impl Kernel {
         self.log.state().cargo.exoskeletons(vessel)
     }
 
+    /// Query: the randomness root of the world.
+    pub fn random_seed(&self) -> u64 {
+        self.log.seed()
+    }
+
     /// Query: the quantity of a good inscribed as destroyed.
     pub fn destroyed_quantity(&self, good: i64) -> i64 {
         self.log.state().cargo.destroyed(good)
+    }
+
+    /// Adds an exoskeleton to a vessel, outside the fact log. Test support only: the parts
+    /// of a vessel are fixed at its registration, which a scenario cannot redo.
+    #[cfg(feature = "test-support")]
+    pub fn add_exoskeleton_for_test(&mut self, vessel: EntityId, part: EntityId) {
+        let model = self
+            .log
+            .state()
+            .cargo
+            .handling()
+            .map(|h| h.exoskeleton.clone())
+            .unwrap_or_default();
+        self.log
+            .state_mut()
+            .cargo
+            .install_part_for_test(vessel, part, &model);
+    }
+
+    /// Removes the exoskeletons of a vessel, outside the fact log. Test support only.
+    #[cfg(feature = "test-support")]
+    pub fn remove_exoskeletons_for_test(&mut self, vessel: EntityId) {
+        let model = self
+            .log
+            .state()
+            .cargo
+            .handling()
+            .map(|h| h.exoskeleton.clone())
+            .unwrap_or_default();
+        self.log
+            .state_mut()
+            .cargo
+            .remove_parts_for_test(vessel, &model);
+    }
+
+    /// Query: the handling convention of the catalogue, once defined.
+    pub fn handling_convention(&self) -> Option<&crate::cargo::HandlingConvention> {
+        self.log.state().cargo.handling()
     }
 
     /// Query: the standard container format, once defined.
@@ -5447,7 +5633,9 @@ impl Kernel {
     /// Query: the stock of `good` held by `station`, zero when it has no line for it.
     pub fn station_stock(&self, station: EntityId, good: i64) -> i64 {
         let station = i64::try_from(station.0).unwrap_or(i64::MAX);
-        self.market().line(station, good).map_or(0, |line| line.stock)
+        self.market()
+            .line(station, good)
+            .map_or(0, |line| line.stock)
     }
 
     /// Query: the containers a component carries, by ascending identifier.

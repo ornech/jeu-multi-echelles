@@ -48,6 +48,9 @@ pub enum DrawType {
     /// Kind and start of a crew member's break out of the room
     /// (`specs/noyau/routine-de-l-equipage.md`, 3.7).
     Pause,
+    /// Damage to the unsecured containers of a departing vessel
+    /// (`specs/noyau/manutention-et-chargement.md`).
+    Stowage,
 }
 
 impl DrawType {
@@ -58,6 +61,7 @@ impl DrawType {
             DrawType::Breakdown => 2,
             DrawType::Utterance => 3,
             DrawType::Pause => 4,
+            DrawType::Stowage => 5,
         }
     }
 
@@ -68,6 +72,7 @@ impl DrawType {
             2 => Ok(DrawType::Breakdown),
             3 => Ok(DrawType::Utterance),
             4 => Ok(DrawType::Pause),
+            5 => Ok(DrawType::Stowage),
             other => Err(RngError::UnknownDrawType(other)),
         }
     }

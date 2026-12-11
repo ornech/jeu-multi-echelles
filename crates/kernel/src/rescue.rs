@@ -681,10 +681,7 @@ impl Rescue {
         target: EntityId,
         around: &Around,
     ) -> Option<ComponentFact> {
-        let allowed = around
-            .flight
-            .allowed_acceleration()
-            .ok()?;
+        let allowed = around.flight.allowed_acceleration().ok()?;
         let fields = [
             ("vessel_id", integer(target)),
             ("destination", integer(service.base)),
