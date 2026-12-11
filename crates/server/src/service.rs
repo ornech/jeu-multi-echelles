@@ -56,14 +56,61 @@ struct CrewOrderPayload {
     member: u64,
     kind: String,
     room: Option<String>,
+    direction: Option<HandleDirectionPayload>,
+    container: Option<ContainerPayload>,
     #[serde(default)]
     intercom: bool,
+}
+
+/// The direction of a `handle` order.
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum HandleDirectionPayload {
+    Load,
+    Unload,
+}
+
+/// A container named by its identifier, or `"all"`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ContainerPayload {
+    One(u64),
+    All(AllContainers),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum AllContainers {
+    All,
 }
 
 impl CrewOrderPayload {
     fn command(self) -> Option<kernel::CrewCommand> {
         use kernel::CrewCommand;
         if self.member == 0 {
+            return None;
+        }
+        if self.kind == "handle" {
+            let (Some(direction), Some(container), None) =
+                (self.direction, self.container, &self.room)
+            else {
+                return None;
+            };
+            let direction = match direction {
+                HandleDirectionPayload::Load => kernel::HandleDirection::Load,
+                HandleDirectionPayload::Unload => kernel::HandleDirection::Unload,
+            };
+            let container = match container {
+                ContainerPayload::One(0) => return None,
+                ContainerPayload::One(id) => Some(kernel::EntityId(id)),
+                ContainerPayload::All(AllContainers::All) => None,
+            };
+            return Some(CrewCommand::Handle {
+                direction,
+                container,
+            });
+        }
+        if self.direction.is_some() || self.container.is_some() {
             return None;
         }
         match (self.kind.as_str(), self.room) {

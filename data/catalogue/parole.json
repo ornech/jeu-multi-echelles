@@ -61,5 +61,14 @@
     "source": "aucune",
     "provisoire": "speech_by_key",
     "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
+  },
+  {
+    "id": "order_refused",
+    "occasion": "ordre de manutention refusé par la soute",
+    "variantes": 1,
+    "statut": "DÉCISION DE CONCEPTION",
+    "source": "aucune",
+    "provisoire": "speech_by_key",
+    "remplace_par": "paroles selon le moral, la loyauté et le gradient d'autorité"
   }
 ]

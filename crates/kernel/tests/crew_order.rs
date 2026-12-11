@@ -121,6 +121,8 @@ fn oq_t01_t02_an_ordered_work_ends_and_the_routine_resumes() {
             kind: CrewOrderKind::Work,
             room: Some("w2".into()),
             until_tick: None,
+            direction: None,
+            container: None,
         }
     );
     k.advance_to(t + 400).expect("advance");
@@ -225,6 +227,7 @@ fn oq_t04_follow_and_release() {
             member: member(1),
             kind: CrewOrderKind::Follow,
             reason: CrewOrderEnd::Released,
+            code: None,
         }
     );
     // Its routine has it eat in `m` until 450.

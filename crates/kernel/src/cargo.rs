@@ -1182,6 +1182,7 @@ impl Cargo {
         {
             self.follow_handling(tick, declared);
         }
+        self.follow_job(tick, payload);
         self.follow(payload);
     }
 

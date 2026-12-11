@@ -1143,6 +1143,7 @@ impl Kernel {
                                 CrewCommand::Pause => Some(CrewOrderKind::Pause),
                                 CrewCommand::Follow => Some(CrewOrderKind::Follow),
                                 CrewCommand::Release => None,
+                                CrewCommand::Handle { .. } => Some(CrewOrderKind::Handle),
                             }
                 }
                 _ => false,
@@ -4012,6 +4013,7 @@ impl Kernel {
             && self.log.state().rescue_due(tick).is_none()
             && self.log.state().delivery_due(tick).is_none()
             && self.log.state().cargo_due(tick).is_none()
+            && self.log.state().job_due(tick).is_none()
         {
             return Ok(());
         }
@@ -4043,6 +4045,12 @@ impl Kernel {
                     .is_none_or(|other| staged.tick <= other)
             {
                 self.stage_container(&registry, staged)?;
+                continue;
+            }
+            if let Some(at) = self.log.state().job_due(tick)
+                && self.first_other_due(tick).is_none_or(|other| at <= other)
+            {
+                self.step_handling_order(&registry, tick)?;
                 continue;
             }
             if let Some(expired) = self.log.state().delivery_due(tick)
@@ -4213,6 +4221,51 @@ impl Kernel {
 
     /// A container whose preparation ends reaches the drop zone; when the last container of
     /// its carrier at that station arrives, the carrier is told they are available.
+    /// The next step of a handling order of a crew member: the facts of its task, written
+    /// by the member and caused by the order, and its end when the cargo refuses or has done
+    /// (specs/noyau/mfd-cargo.md, R7 to R10).
+    fn step_handling_order(
+        &mut self,
+        registry: &LedgerRegistry,
+        tick: u64,
+    ) -> Result<(), FactLogError> {
+        let entities = self.entities();
+        let Some(step) = self
+            .log
+            .state()
+            .cargo
+            .job_step(tick, |vessel| entities.moored_at(vessel))
+        else {
+            return Ok(());
+        };
+        let cause = alloc::format!("crew:{}:handle", step.member.0);
+        for fact in step.facts {
+            self.record_component_and_apply(
+                registry,
+                ComponentFact {
+                    tick: step.at,
+                    cause: cause.clone(),
+                    fact,
+                },
+            )?;
+        }
+        if let Some((reason, code)) = step.end {
+            self.log.append_caused_by(
+                step.at,
+                None,
+                Some(cause),
+                FactPayload::CrewOrderEnded {
+                    vessel: step.vessel,
+                    member: step.member,
+                    kind: CrewOrderKind::Handle,
+                    reason,
+                    code: (!code.is_empty()).then_some(code),
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     fn stage_container(
         &mut self,
         registry: &LedgerRegistry,
@@ -4405,6 +4458,7 @@ impl Kernel {
             state.supply_due(tick).map(|due| due.tick),
             state.delivery_due(tick).map(|due| due.tick),
             state.cargo_due(tick).map(|due| due.tick),
+            state.job_due(tick),
         ]
         .into_iter()
         .flatten()

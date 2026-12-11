@@ -343,6 +343,10 @@ impl LiveState {
         self.cargo.next_fact_due(tick)
     }
 
+    pub(crate) fn job_due(&self, tick: u64) -> Option<u64> {
+        self.cargo.job_due_tick(tick)
+    }
+
     pub(crate) fn industry_due(&self, tick: u64) -> Option<industry::ComponentFact> {
         self.industry.next_due(tick, &self.market)
     }

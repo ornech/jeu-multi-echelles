@@ -72,6 +72,7 @@ pub enum Occasion {
     OrderAck,
     OrderReport,
     OrderReleased,
+    OrderRefused,
 }
 
 impl Occasion {
@@ -84,6 +85,7 @@ impl Occasion {
             Occasion::OrderAck => "order_ack",
             Occasion::OrderReport => "order_report",
             Occasion::OrderReleased => "order_released",
+            Occasion::OrderRefused => "order_refused",
         }
     }
 
@@ -168,10 +170,12 @@ pub(crate) fn order_occasion(
             member,
             kind,
             reason,
+            ..
         } if *v == vessel => {
             let occasion = match reason {
                 CrewOrderEnd::Done => Occasion::OrderReport,
-                CrewOrderEnd::Released => Occasion::OrderReleased,
+                CrewOrderEnd::Released | CrewOrderEnd::Cancelled => Occasion::OrderReleased,
+                CrewOrderEnd::Refused => Occasion::OrderRefused,
                 _ => return None,
             };
             let (by, room) = ordered_by(*member)?;

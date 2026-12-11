@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/facts/crew.order.ended.v2.schema.json",
+  "title": "crew.order.ended",
+  "description": "The end of an order, which is also its report: done at its term, released by the commander, superseded by another order, or left when the commander leaves the vessel (specs/noyau/ordres-a-l-equipage.md, section 3.5). Version 2 adds the handling order, refused by the cargo component or cancelled with its task (specs/noyau/mfd-cargo.md, R10).",
+  "x-kinds": [
+    "world"
+  ],
+  "x-emitters": [
+    "intent-validator",
+    "world-engine"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "vessel",
+    "member",
+    "kind",
+    "reason"
+  ],
+  "properties": {
+    "vessel": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The vessel."
+    },
+    "member": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The crew member."
+    },
+    "kind": {
+      "enum": [
+        "work",
+        "watch",
+        "pause",
+        "follow",
+        "handle"
+      ],
+      "description": "Kind of the order."
+    },
+    "reason": {
+      "enum": [
+        "done",
+        "released",
+        "superseded",
+        "left",
+        "refused",
+        "cancelled"
+      ],
+      "description": "Why the order ended."
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Code of the refusal of the cargo component, for the reason refused."
+    }
+  }
+}

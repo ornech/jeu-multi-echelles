@@ -21,7 +21,8 @@
         "watch",
         "pause",
         "follow",
-        "release"
+        "release",
+        "handle"
       ]
     },
     "room": {
@@ -33,6 +34,25 @@
       "type": "boolean",
       "default": false,
       "description": "The order comes by the intercom of the vessel: the member may be in any room of it (section 3.10)."
+    },
+    "direction": {
+      "enum": [
+        "load",
+        "unload"
+      ],
+      "description": "For handle only: loading or unloading."
+    },
+    "container": {
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "const": "all"
+        }
+      ],
+      "description": "For handle only: the identifier of a container, or all of them."
     }
   },
   "if": {
@@ -45,13 +65,62 @@
   "then": {
     "required": [
       "room"
-    ]
-  },
-  "else": {
+    ],
     "not": {
-      "required": [
-        "room"
+      "anyOf": [
+        {
+          "required": [
+            "direction"
+          ]
+        },
+        {
+          "required": [
+            "container"
+          ]
+        }
       ]
     }
+  },
+  "else": {
+    "allOf": [
+      {
+        "not": {
+          "required": [
+            "room"
+          ]
+        }
+      },
+      {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "handle"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "direction",
+            "container"
+          ]
+        },
+        "else": {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "direction"
+                ]
+              },
+              {
+                "required": [
+                  "container"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
   }
 }

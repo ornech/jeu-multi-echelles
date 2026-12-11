@@ -153,6 +153,16 @@ pub enum CrewOrderKind {
     Watch,
     Pause,
     Follow,
+    /// Load or unload containers (specs/noyau/mfd-cargo.md, R6).
+    Handle,
+}
+
+/// The direction of a handling order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HandleDirection {
+    Load,
+    Unload,
 }
 
 /// Why an order ended (specs/noyau/ordres-a-l-equipage.md, section 3.5).
@@ -163,6 +173,10 @@ pub enum CrewOrderEnd {
     Released,
     Superseded,
     Left,
+    /// A handling order that the cargo component refused (specs/noyau/mfd-cargo.md, R7).
+    Refused,
+    /// A handling order that ended while a task ran (specs/noyau/mfd-cargo.md, R10).
+    Cancelled,
 }
 
 /// A component of a system, as carried by `vessel.registration.completed`.
@@ -1056,6 +1070,12 @@ pub enum FactPayload {
         room: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         until_tick: Option<u64>,
+        /// Handling order only (v2).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        direction: Option<HandleDirection>,
+        /// Handling order only (v2): the container named, none for all of them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        container: Option<EntityId>,
     },
     /// `crew.watch.handed_over` v1: the watch passes to the member ordered to keep it.
     CrewWatchHandedOver {
@@ -1070,6 +1090,9 @@ pub enum FactPayload {
         member: EntityId,
         kind: CrewOrderKind,
         reason: CrewOrderEnd,
+        /// Code of the refusal of the cargo component (v2, reason `refused`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
     },
     /// `crew.watch.relief_late` v1: an outgoing watchkeeper waited for a late relief
     /// (specs/noyau/routine-de-l-equipage.md, section 3.5).
@@ -1610,6 +1633,12 @@ enum FactPayloadByType {
         room: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         until_tick: Option<u64>,
+        /// Handling order only (v2).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        direction: Option<HandleDirection>,
+        /// Handling order only (v2): the container named, none for all of them.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        container: Option<EntityId>,
     },
     #[serde(rename = "crew.watch.handed_over")]
     CrewWatchHandedOver {
@@ -1624,6 +1653,9 @@ enum FactPayloadByType {
         member: EntityId,
         kind: CrewOrderKind,
         reason: CrewOrderEnd,
+        /// Code of the refusal of the cargo component (v2, reason `refused`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
     },
     #[serde(rename = "crew.watch.relief_late")]
     CrewWatchReliefLate {
@@ -1757,7 +1789,11 @@ impl FactPayload {
     ) -> Result<Self, D::Error> {
         let extended = matches!(
             fact_type,
-            "space.body.defined" | "place.body.declared" | "handling.convention.defined"
+            "space.body.defined"
+                | "place.body.declared"
+                | "handling.convention.defined"
+                | "crew.order.accepted"
+                | "crew.order.ended"
         );
         if version != 1 && !(extended && version == 2) {
             return Err(D::Error::custom("unsupported fact type version"));
@@ -1883,6 +1919,18 @@ impl FactPayload {
             } if anchor.is_some() || distance_m.is_some() || angle_ndeg.is_some() => 2,
             FactPayload::HandlingConventionDefined {
                 crew_travel: Some(_),
+                ..
+            } => 2,
+            FactPayload::CrewOrderAccepted {
+                kind: CrewOrderKind::Handle,
+                ..
+            } => 2,
+            FactPayload::CrewOrderEnded {
+                kind: CrewOrderKind::Handle,
+                ..
+            } => 2,
+            FactPayload::CrewOrderEnded {
+                reason: CrewOrderEnd::Cancelled | CrewOrderEnd::Refused,
                 ..
             } => 2,
             _ => 1,

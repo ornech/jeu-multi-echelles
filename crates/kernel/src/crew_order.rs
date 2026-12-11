@@ -253,6 +253,7 @@ impl Presence {
                 kind,
                 room,
                 until_tick,
+                ..
             } => {
                 let here = self.standing(*member, tick, catalog, class_of);
                 self.orders.held.insert(
@@ -403,7 +404,9 @@ impl Presence {
                         match kind {
                             CrewOrderKind::Work => *until = Some(tick + work),
                             CrewOrderKind::Pause => *until = Some(tick + pause),
-                            CrewOrderKind::Watch | CrewOrderKind::Follow => {}
+                            CrewOrderKind::Watch
+                            | CrewOrderKind::Follow
+                            | CrewOrderKind::Handle => {}
                         }
                     }
                 }
@@ -554,6 +557,7 @@ impl Presence {
                 member,
                 kind,
                 reason,
+                code: None,
             };
             Some((at, held.cause.clone(), payload))
         };
@@ -702,6 +706,7 @@ impl Presence {
             member,
             kind,
             reason: CrewOrderEnd::Superseded,
+            code: None,
         };
         let accepted = |kind, room: Option<String>, until_tick| FactPayload::CrewOrderAccepted {
             vessel,
@@ -710,6 +715,8 @@ impl Presence {
             kind,
             room,
             until_tick,
+            direction: None,
+            container: None,
         };
         let walk = |character, to: &str| {
             (here != to)
@@ -726,6 +733,7 @@ impl Presence {
                 member,
                 kind: CrewOrderKind::Follow,
                 reason: CrewOrderEnd::Released,
+                code: None,
             },
             after: Vec::new(),
         };
@@ -778,6 +786,7 @@ impl Presence {
                             member: from,
                             kind: *kind,
                             reason: CrewOrderEnd::Superseded,
+                            code: None,
                         });
                     }
                     facts.after.push(FactPayload::CrewWatchHandedOver {
@@ -802,11 +811,38 @@ impl Presence {
                         .extend(self.walk(from, &rest, tick, catalog, class_of).ok());
                 }
             }
+            CrewCommand::Handle {
+                direction,
+                container,
+            } => {
+                facts.main = FactPayload::CrewOrderAccepted {
+                    vessel,
+                    member,
+                    ordered_by: commander,
+                    kind: CrewOrderKind::Handle,
+                    room: None,
+                    until_tick: None,
+                    direction: Some(*direction),
+                    container: *container,
+                };
+            }
             CrewCommand::Release => {
-                if current != Some((CrewOrderKind::Follow, commander)) {
-                    return refused(CrewRefusal::NotFollowing);
-                }
+                let kind = match current {
+                    Some((kind @ (CrewOrderKind::Follow | CrewOrderKind::Handle), by))
+                        if by == commander =>
+                    {
+                        kind
+                    }
+                    _ => return refused(CrewRefusal::NotFollowing),
+                };
                 facts.before.clear();
+                facts.main = FactPayload::CrewOrderEnded {
+                    vessel,
+                    member,
+                    kind,
+                    reason: CrewOrderEnd::Released,
+                    code: None,
+                };
             }
         }
         Ok(facts)

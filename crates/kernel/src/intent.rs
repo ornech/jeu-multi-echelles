@@ -133,11 +133,18 @@ pub enum IntentBody {
 /// What the commander orders a crew member (`specs/noyau/ordres-a-l-equipage.md`, 3.2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CrewCommand {
-    Work { room: String },
+    Work {
+        room: String,
+    },
     Watch,
     Pause,
     Follow,
     Release,
+    /// Load or unload containers; `container` is none for all of them.
+    Handle {
+        direction: crate::fact::HandleDirection,
+        container: Option<EntityId>,
+    },
 }
 
 /// Why an order to a crew member was refused (`specs/noyau/ordres-a-l-equipage.md`, 3.3).

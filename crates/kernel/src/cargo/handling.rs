@@ -2,11 +2,13 @@
 //! by an unsecured departure (specs/noyau/manutention-et-chargement.md).
 
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 use serde::Serialize;
 
 use super::{Cargo, CargoError, ContainerLine, ContainerPlace, PartKind, VERSION, entity, field};
-use crate::fact::EntityId;
+use crate::fact::{CrewOrderEnd, EntityId};
 use crate::market::{ComponentFact, as_pairs};
 use crate::rule::{DeclaredFact, TypeRef};
 
@@ -62,11 +64,104 @@ pub(crate) struct Handling {
     /// Goods inscribed as destroyed, by good.
     #[serde(serialize_with = "as_pairs")]
     destroyed: BTreeMap<i64, i64>,
+    /// The handling orders being carried out, by crew member.
+    #[serde(serialize_with = "as_pairs")]
+    jobs: BTreeMap<EntityId, Job>,
+}
+
+/// A handling order of the commander to a crew member (specs/noyau/mfd-cargo.md, R6 to R10),
+/// followed from the facts of the order and of its tasks alone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct Job {
+    pub vessel: EntityId,
+    /// 0 for a loading, 1 for an unloading.
+    pub direction: i64,
+    /// The container named by the order; none for "all".
+    pub container: Option<EntityId>,
+    /// Tick of the next step: the attempt, or the end of the running task.
+    pub next: u64,
+    pub task: Option<i64>,
+    /// A task of the job has been completed.
+    pub done: bool,
+    /// The order has ended: the running task is cancelled.
+    pub cancel: bool,
+}
+
+impl Handling {
+    pub(crate) fn open_job(&mut self, member: EntityId, job: Job) {
+        self.jobs.insert(member, job);
+    }
+
+    /// Takes into account the end of the order of `member`.
+    pub(crate) fn close_job(&mut self, member: EntityId, tick: u64) {
+        let Some(job) = self.jobs.get_mut(&member) else {
+            return;
+        };
+        if job.task.is_some() {
+            job.cancel = true;
+            job.next = tick;
+        } else {
+            self.jobs.remove(&member);
+        }
+    }
+
+    /// The job whose step falls due at `tick` or before: the earliest, then the lowest member.
+    pub(crate) fn job_due(&self, tick: u64) -> Option<(EntityId, &Job)> {
+        self.jobs
+            .iter()
+            .filter(|(_, job)| job.next <= tick)
+            .min_by_key(|(member, job)| (job.next, member.0))
+            .map(|(member, job)| (*member, job))
+    }
+
+    /// The tick of the next step of a handling order due at `tick`.
+    pub(crate) fn next_job_tick(&self, tick: u64) -> Option<u64> {
+        self.job_due(tick).map(|(_, job)| job.next)
+    }
+
+    fn job_of_task(&self, task: i64) -> Option<EntityId> {
+        self.jobs
+            .iter()
+            .find(|(_, job)| job.task == Some(task))
+            .map(|(member, _)| *member)
+    }
+
+    /// A task of `actor` has started at `tick`: it ends `duration` ticks later.
+    pub(crate) fn job_started(&mut self, actor: EntityId, task: i64, tick: u64, duration: i64) {
+        if let Some(job) = self.jobs.get_mut(&actor) {
+            job.task = Some(task);
+            job.next = tick + u64::try_from(duration).unwrap_or(0);
+        }
+    }
+
+    /// A task ended at `tick`: the job goes on with its next container, or is over.
+    pub(crate) fn job_task_ended(&mut self, task: i64, tick: u64, completed: bool) {
+        let Some(member) = self.job_of_task(task) else {
+            return;
+        };
+        let Some(job) = self.jobs.get_mut(&member) else {
+            return;
+        };
+        job.task = None;
+        job.next = tick;
+        job.done |= completed;
+        if job.cancel {
+            self.jobs.remove(&member);
+        }
+    }
 }
 
 impl Handling {
     pub(crate) fn ramp(&self, vessel: EntityId) -> (i64, u64) {
         self.ramps.get(&vessel).copied().unwrap_or((CLOSED, 0))
+    }
+
+    /// The containers in the slots of a vessel, by slot.
+    pub(crate) fn slots_of(&self, vessel: EntityId) -> impl Iterator<Item = EntityId> + '_ {
+        self.slots
+            .iter()
+            .filter(move |((v, _), _)| *v == vessel)
+            .map(|(_, container)| *container)
     }
 
     pub(crate) fn tasks(&self) -> &BTreeMap<i64, Task> {
@@ -273,6 +368,8 @@ impl Cargo {
                 let (Some(direction), Some(slot)) = (get("direction"), get("slot")) else {
                     return;
                 };
+                let duration = self.handling.as_ref().map_or(0, |h| h.task_duration);
+                self.stowage.job_started(actor, task, tick, duration);
                 self.stowage.start(
                     task,
                     Task {
@@ -287,6 +384,8 @@ impl Cargo {
             }
             TASK_COMPLETED | TASK_CANCELLED => {
                 if let Some(task) = get("task") {
+                    self.stowage
+                        .job_task_ended(task, tick, name == TASK_COMPLETED);
                     self.stowage.end(task);
                 }
             }
@@ -673,4 +772,150 @@ impl Cargo {
             },
         })
     }
+
+    /// Takes into account the order of a handling given to a crew member, or its end.
+    pub(crate) fn follow_job(&mut self, tick: u64, payload: &crate::fact::FactPayload) {
+        use crate::fact::{CrewOrderKind, FactPayload};
+        match payload {
+            FactPayload::CrewOrderAccepted {
+                vessel,
+                member,
+                kind: CrewOrderKind::Handle,
+                direction: Some(direction),
+                container,
+                ..
+            } => {
+                let travel = self.handling.as_ref().map_or(0, |h| h.crew_travel);
+                self.stowage.open_job(
+                    *member,
+                    Job {
+                        vessel: *vessel,
+                        direction: match direction {
+                            crate::fact::HandleDirection::Load => 0,
+                            crate::fact::HandleDirection::Unload => 1,
+                        },
+                        container: *container,
+                        next: tick + u64::try_from(travel).unwrap_or(0),
+                        task: None,
+                        done: false,
+                        cancel: false,
+                    },
+                );
+            }
+            FactPayload::CrewOrderEnded {
+                member,
+                kind: CrewOrderKind::Handle,
+                ..
+            } => self.stowage.close_job(*member, tick),
+            _ => {}
+        }
+    }
+
+    /// The tick of the next step of a handling order due at `tick`.
+    pub(crate) fn job_due_tick(&self, tick: u64) -> Option<u64> {
+        self.stowage.next_job_tick(tick)
+    }
+
+    /// The next step of a handling order: the facts it writes and, when the order ends, why.
+    /// `moored_at` gives the station where a vessel is moored.
+    pub(crate) fn job_step(
+        &self,
+        tick: u64,
+        moored_at: impl Fn(EntityId) -> Option<EntityId>,
+    ) -> Option<JobStep> {
+        let (member, job) = self.stowage.job_due(tick)?;
+        let station = moored_at(job.vessel);
+        let at = job.next;
+        let step = |facts, end| JobStep {
+            at,
+            member,
+            vessel: job.vessel,
+            facts,
+            end,
+        };
+        if let Some(task) = job.task {
+            if job.cancel {
+                let facts = self
+                    .plan_cancel(task, station)
+                    .unwrap_or_else(|_| vec![declared(TASK_CANCELLED, &[("task", task)])]);
+                return Some(step(facts, None));
+            }
+            let Ok(value) = self.task(task) else {
+                return Some(step(
+                    Vec::new(),
+                    Some((CrewOrderEnd::Refused, "handling_task_unknown".into())),
+                ));
+            };
+            if value.direction == 0 && self.stowage.slot_of(value.container).is_none() {
+                let slot = if value.slot > 0 {
+                    value.slot
+                } else {
+                    self.stowage
+                        .free_slot(value.vessel, self.slot_count(value.vessel))
+                        .unwrap_or(0)
+                };
+                return Some(match self.plan_place(task, slot) {
+                    Ok(fact) => step(vec![fact], None),
+                    Err(error) => step(
+                        Vec::new(),
+                        Some((CrewOrderEnd::Refused, error.code().into())),
+                    ),
+                });
+            }
+            return Some(match self.plan_complete(task, station) {
+                Ok(facts) => step(facts, None),
+                Err(error) => step(
+                    Vec::new(),
+                    Some((CrewOrderEnd::Refused, error.code().into())),
+                ),
+            });
+        }
+        // The attempt, after the travel of the member or at the end of the previous task.
+        let target = match job.container {
+            Some(_) if job.done => None,
+            Some(container) => Some(container),
+            None => self.available_for(job, station),
+        };
+        let Some(container) = target else {
+            return Some(step(Vec::new(), Some((CrewOrderEnd::Done, String::new()))));
+        };
+        Some(
+            match self.plan_begin(job.vessel, member, container, job.direction) {
+                Ok(fact) => step(vec![fact], None),
+                Err(error) => step(
+                    Vec::new(),
+                    Some((CrewOrderEnd::Refused, error.code().into())),
+                ),
+            },
+        )
+    }
+
+    /// The first container an "all" order can take: on the drop zone of the station for a
+    /// loading, in a slot of the vessel for an unloading.
+    fn available_for(&self, job: &Job, station: Option<EntityId>) -> Option<EntityId> {
+        if job.direction == 0 {
+            let station = station?;
+            self.containers
+                .iter()
+                .find(|(id, c)| {
+                    c.place == ContainerPlace::DropZone(station)
+                        && !self.stowage.container_busy(**id)
+                })
+                .map(|(id, _)| *id)
+        } else {
+            self.stowage
+                .slots_of(job.vessel)
+                .find(|id| !self.stowage.container_busy(*id))
+        }
+    }
+}
+
+/// What a handling order writes at its next step.
+pub(crate) struct JobStep {
+    pub at: u64,
+    pub member: EntityId,
+    pub vessel: EntityId,
+    pub facts: Vec<DeclaredFact>,
+    /// The order ends with this reason and, for a refusal, the code of the refusal.
+    pub end: Option<(CrewOrderEnd, String)>,
 }
