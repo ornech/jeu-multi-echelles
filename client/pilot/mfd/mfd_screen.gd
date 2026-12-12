@@ -53,7 +53,7 @@ var map_zoom := 1.0
 var show_vectors := true
 var show_orbits := true
 var acceleration_in_g := true
-var thrust_in_kn := false
+var flow_in_kg_s := false
 var brightness := 1.0
 ## PLAN: the search typed, whether the keyboard goes to it, the station chosen in the list, the
 ## step set (-1 until a key sets it) and the last answer to an order.
@@ -136,8 +136,8 @@ func keys() -> Dictionary:
 		"prop":
 			found[0] = [t("key.acceleration", {"unit": t("unit.g" if acceleration_in_g
 					else "unit.m_s2")}), null, _flip.bind("acceleration_in_g")]
-			found[1] = [t("key.thrust", {"unit": t("unit.kn" if thrust_in_kn else "unit.pct")}),
-					null, _flip.bind("thrust_in_kn")]
+			found[1] = [t("key.flow", {"unit": t("unit.kg_s_short" if flow_in_kg_s
+					else "unit.pct")}), null, _flip.bind("flow_in_kg_s")]
 		"plan":
 			found[0] = [t("key.search"), typing, _type]
 			found[1] = [t("key.previous"), null, _choose.bind(-1)]

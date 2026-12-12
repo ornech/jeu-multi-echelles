@@ -14,7 +14,7 @@
 
 Les MFD de la vue pilote reprennent ceux du prototype `tools/deck/mfd`, eux-mêmes dessinés d'après les MFD d'Orbiter (licence MIT). Même écran, mêmes couleurs et mêmes touches latérales. Les pages sont séparées entre préparation, progression, instruments et communications ; ici, tout vient du serveur.
 
-Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Le MFD de gauche montre NAV : la carte du trajet, la destination en chiffres, les profils du vol, l'horaire. Celui du centre montre PROP : la jauge du réservoir, la poussée, le cap de poussée, le budget Δv. Celui de droite montre DATA : identité, masses, caissons de la soute, équipements. Un clic sur RADAR, sous un écran, y affiche le radar.
+Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Le MFD de gauche montre NAV : la carte du trajet, la destination en chiffres, les profils du vol, l'horaire. Celui du centre montre PROP : la jauge du réservoir, le débit, le cap de poussée, le budget de carburant. Celui de droite montre DATA : identité, caissons de la soute, équipements. Un clic sur RADAR, sous un écran, y affiche le radar.
 
 ## 2. Exigences couvertes
 
@@ -33,8 +33,7 @@ Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Le MFD de
 
 - `vessel` : le vaisseau du personnage :
   - `name` (nom propre), `class` (clé de libellé de la classe) ;
-  - `fuel_kg` (carburant au temps demandé), `tank_capacity_kg`, `dry_mass_kg`, `load_kg` (somme des caissons) ;
-  - `thrust_n`, `exhaust_m_s` ;
+  - `fuel_kg` (carburant au temps demandé), `tank_capacity_kg`, `fuel_flow_g_s` (débit au plafond d'accélération), `max_acceleration_mm_s2` (plafond) ; aucune masse (`docs/decisions/2026-12-11-masse-sans-effet.md`) ;
   - `containers` : un élément par caisson, dans l'ordre des identifiants : `quantity_kg`, `capacity_kg` et, s'il est plein, `recipient`, le nom de l'établissement destinataire ;
   - `modules` : un élément par modèle de module à bord, `designation` (clé de libellé) et `count`.
 - dans `flight`, en plus :
@@ -42,7 +41,7 @@ Exemple : le personnage s'assoit au poste d'un cargo en vol vers Mars. Le MFD de
   - `end_ms` : fin du vol, l'arrivée ou la panne sèche ;
   - `departure_x_m`, `departure_y_m`, `departure_velocity_um_s`, `arrival_velocity_um_s` (en µm/s) ;
   - `thrust_nm_s2` : les deux accélérations, avant et après la bascule, en nm/s² ;
-  - `departure_mass_kg`, `departure_fuel_kg`, `end_fuel_kg` : masse et carburant au départ, carburant restant à la fin du vol.
+  - `departure_fuel_kg`, `end_fuel_kg` : carburant au départ, carburant restant à la fin du vol.
 
 Ce sont les valeurs mêmes du noyau, à sa précision interne. Avec elles, le client retrace la trajectoire à bascule (`trajectoire-a-bascule-libre.md`) sans la recalculer : avant la bascule, depuis le départ ; après, à rebours depuis l'arrivée, comme le noyau. Arrondies au mm/s², les poussées feraient dériver le tracé de plusieurs kilomètres sur un vol de quelques heures.
 
@@ -84,21 +83,20 @@ Hors d'un vol, la page affiche la carte SYST et la mention « aucun vol ».
 
 Reprise de `prop_page.gd` et `propulsion.gd` :
 
-- **Instruments** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; le cadran de poussée en pourcentage de la poussée maximale et en kN ; le cap de poussée, avec celui de l'autre phase, l'inversion des réacteurs à la bascule et la correction de cap qui l'accompagne (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas.
-- **Budget Δv au départ** : barre en trois parts, dépensé, reste du vol, marge à l'arrivée ; puis la barre des deux phases de poussée.
-- **MOTEUR** : poussée, accélération, accélération maximale, débit, puissance du jet, vitesse d'éjection, Isp.
-- **MASSES** : vaisseau, cargaison, carburant, totale, rapport de masse.
-- **BILAN** : Δv disponible, autonomie, reste du vol, marge, carburant à l'arrivée, nombre de trajets encore possibles.
+- **Instruments** : la jauge du réservoir, avec le niveau prévu à l'arrivée ; le cadran de débit, en pourcentage du plafond d'accélération et en kg/s ; le cap de poussée, avec celui de l'autre phase, l'inversion des réacteurs à la bascule et la correction de cap qui l'accompagne (`2026-12-04-inversion-des-reacteurs.md`) ; le vaisseau ne se retourne pas.
+- **Budget de carburant au départ** : barre en trois parts, dépensé, reste du vol, marge à l'arrivée ; puis la barre des deux phases de poussée.
+- **MOTEUR** : nombre de moteurs, accélération, accélération maximale, part du plafond, débit, débit au plafond.
+- **BILAN** : carburant, autonomie, reste du vol, marge, carburant à l'arrivée, nombre de trajets encore possibles.
 
-Touches : ACC, pour l'unité de l'accélération (g ou m/s²) ; POUS, pour l'unité de la poussée (% ou kN).
+Touches : ACC, pour l'unité de l'accélération (g ou m/s²) ; DÉB, pour l'unité du débit (% ou kg/s).
 
-Calculs d'affichage, sans conséquence sur le monde :
+Calculs d'affichage, sans conséquence sur le monde, tous faits par le client avec ce que le serveur envoie déjà (le serveur n'ajoute rien) :
 
-- masse = masse à vide + chargement + carburant ;
-- poussée = masse × accélération ;
-- Δv = vitesse d'éjection × ln(masse / (masse − carburant)) ;
-- débit = poussée / vitesse d'éjection ;
-- puissance du jet = poussée × vitesse d'éjection / 2.
+- part du plafond = accélération ÷ plafond ;
+- débit = débit au plafond × part du plafond ;
+- autonomie = carburant ÷ débit ;
+- carburant brûlé d'un vol = carburant au départ − carburant à la fin ; reste du vol = brûlé × (temps restant ÷ durée) ;
+- marge = carburant − reste du vol ; trajets encore possibles = marge ÷ brûlé.
 
 Le carburant affiché est toujours celui du noyau.
 
@@ -172,12 +170,12 @@ Reprise de `tools/deck/cockpit/cockpit.gd` :
 
 | Id | Exigence | Test (une phrase) | Nature |
 | --- | --- | --- | --- |
-| MP-T01 | 3.1, MP-I3 | Sur un monde de test, un personnage au poste d'un vaisseau en vol reçoit le bloc `vessel` (carburant du noyau au temps demandé, masses, poussée, caissons, modules) et, dans `flight`, les astres, les deux poussées, la fin, la masse et le carburant du départ et de l'arrivée, sans identifiant d'entité. | exemple |
+| MP-T01 | 3.1, MP-I3 | Sur un monde de test, un personnage au poste d'un vaisseau en vol reçoit le bloc `vessel` (carburant du noyau au temps demandé, débit et plafond d'accélération, caissons, modules) et, dans `flight`, les astres, les deux poussées, la fin, le carburant du départ et de l'arrivée, sans identifiant d'entité. | exemple |
 | MP-T02 | 3.1 | La position retracée par le client à partir des deux poussées concorde avec celle du noyau à 10 m près, à plusieurs instants de vols de test. | propriété |
 | MP-T03 | 3.1 | Sur le monde de départ, chaque `pilot` est conforme à son schéma. | exemple |
 | MP-T04 | 3.2 | La vue pilote ouvre trois MFD aux pages NAV, PROP, DATA ; chaque écran offre les touches de page NAV, PROP, DATA, RADAR, COMM et AGRANDIR ; AGRANDIR agrandit l'écran, un second appui le rend. | exemple |
 | MP-T05 | 3.3 | Pour un vol donné, NAV affiche distance, horaire et veille calculés depuis le message ; les touches SYST, TRAJ, APPR, VECT, ORB changent leur voyant. | exemple |
-| MP-T06 | 3.4 | Pour un vol donné, PROP affiche le carburant reçu, et un Δv égal à v·ln(m/(m−c)) ; ACC et POUS changent d'unité. | exemple |
+| MP-T06 | 3.4 | Pour un vol donné, PROP affiche le carburant reçu et ce que le client en dérive (part du plafond, débit, autonomie), sans lire aucune masse ; ACC et DÉB changent d'unité ; une page PROP s'ouvre sans erreur sur un vaisseau sans vol. | exemple |
 | MP-T07 | 3.5 | PLAN ne dessine aucun suivi de vol actif ; PROG affiche l'état, les horaires, le carburant et la séquence d'un vol reçu. | exemple |
 | MP-T08 | 3.9 | La lampe est éteinte sur un vol qui arrive ; allumée sur un vol à sec après sa fin. | exemple |
 | MP-T09 | MP-I2 | Les scripts des MFD ne contiennent aucun astre, classe ni module du catalogue ; chaque texte affiché vient de `fr.po`. | propriété |

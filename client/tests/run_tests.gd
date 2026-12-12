@@ -46,7 +46,7 @@ const TESTS := [
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
 	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
-	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data", "test_mfd_cargo",
+	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
 	"test_pilot_surfaces",
@@ -2189,8 +2189,8 @@ func _pilot_message(x: float, y: float, flight := {}) -> Dictionary:
 		message.velocity_mm_s = [3000000, -4000000]
 		message.flight = flight
 	message.vessel = {"name": "Navire d'essai", "class": _catalogued("vaisseaux"),
-		"fuel_kg": 20000, "tank_capacity_kg": 40000, "dry_mass_kg": 60000, "load_kg": 8000,
-		"thrust_n": 500000, "exhaust_m_s": 50000,
+		"fuel_kg": 20000, "tank_capacity_kg": 40000, "fuel_flow_g_s": 5450,
+		"max_acceleration_mm_s2": 9810,
 		"containers": [{"quantity_kg": 8000, "capacity_kg": 10000, "recipient": "Destinataire"},
 			{"quantity_kg": 0, "capacity_kg": 10000}, {"quantity_kg": 0, "capacity_kg": 10000}],
 		"modules": [{"designation": _catalogued("modules"), "count": 2}]}
@@ -2205,7 +2205,7 @@ func _flight() -> Dictionary:
 		"departure_x_m": 0, "departure_y_m": 0, "arrival_x_m": 51840000, "arrival_y_m": 0,
 		"departure_velocity_um_s": [0, 0], "arrival_velocity_um_s": [0, 0],
 		"thrust_nm_s2": [[1000000000, 0], [-1000000000, 0]],
-		"departure_mass_kg": 88000, "departure_fuel_kg": 20000, "end_fuel_kg": 12000}
+		"departure_fuel_kg": 20000, "end_fuel_kg": 12000}
 
 
 ## A body around the central body of `_frame`.
@@ -2392,32 +2392,46 @@ func test_mfd_nav() -> bool:
 	return true
 
 
-# MP-T06 (3.4): PROP shows the fuel received and a delta-v of v.ln(m/(m-c)); ACC and POUS
-# change unit.
+# MP-T06 (3.4): PROP shows the fuel received and the figures the client derives from it (flow, share
+# of the ceiling, endurance); ACC and DÉB change unit. No mass is read.
 func test_mfd_prop() -> bool:
 	var view: PilotView = await _drawn_pilot(_pilot_message(0, 0, _flight()))
 	var prop: Control = view.units[1]
 	var screen: MfdScreen = prop.screen
 	var vessel: Dictionary = view.sky.pilot.vessel
-	var mass := float(vessel.dry_mass_kg + vessel.load_kg + vessel.fuel_kg)
-	var dv := float(vessel.exhaust_m_s) * log(mass / (mass - float(vessel.fuel_kg)))
 	var reading := PropPage.reading(screen)
-	expect(absf(reading.dv_available - dv) < 0.001, "delta-v %f, expected %f"
-			% [reading.dv_available, dv])
+	expect(absf(reading.share - 1.0 / 9.81) < 0.0001, "share %f" % reading.share)
+	expect(absf(reading.flow - 5.45 / 9.81) < 0.0001, "flow %f" % reading.flow)
 	for expected: String in [
 		screen.t("unit.t_value", {"v": "%.3f" % (float(vessel.fuel_kg) / 1000.0)}),
-		screen.t("unit.km_s", {"v": "%.1f" % (dv / 1000.0)}),
 		screen.t("unit.g_value", {"v": "%.3f" % (reading.acceleration / Flight.STANDARD_G)}),
+		screen.t("unit.kg_s", {"v": "%.3f" % reading.flow}),
+		screen.span(float(vessel.fuel_kg) / reading.flow * 1000.0),
 	]:
 		expect(screen.drawn.has(expected), "%s not in %s" % [expected, screen.drawn])
-	for at: Array in [[0, "unit.m_s2_value", {"v": "%.2f" % reading.acceleration}],
-			[1, "unit.kn_value", {"v": "%.1f" % (reading.thrust / 1000.0)}]]:
-		var label: String = prop.keys[at[0]].text
-		prop.press(at[0])
+	for at: int in [0, 1]:
+		var label: String = prop.keys[at].text
+		prop.press(at)
 		await _redrawn(view)
-		expect(prop.keys[at[0]].text != label, "key %d does not change unit" % at[0])
+		expect(prop.keys[at].text != label, "key %d does not change unit" % at)
 	expect(screen.drawn.has(screen.t("unit.m_s2_value", {"v": "%.2f" % reading.acceleration})),
 			"ACC does not show m/s²: %s" % [screen.drawn])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+# PROP needs nothing but the fuel, the flow and the ceiling: a vessel without any of the former
+# mass fields, and no flight, opens without error.
+func test_mfd_prop_without_mass() -> bool:
+	var message := _pilot_message(0, 0)
+	for gone: String in ["dry_mass_kg", "load_kg", "thrust_n", "exhaust_m_s"]:
+		expect(not message.vessel.has(gone), "%s is still sent" % gone)
+	var view: PilotView = await _drawn_pilot(message)
+	var screen: MfdScreen = view.units[1].screen
+	var reading := PropPage.reading(screen)
+	expect(reading.flight.is_empty() and not reading.thrusting, "no flight, no thrust")
+	expect(screen.drawn.has(screen.t("unit.t_value", {"v": "20.000"})), "fuel: %s" % [screen.drawn])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true

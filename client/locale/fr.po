@@ -1095,8 +1095,8 @@ msgstr "ORB"
 msgid "client.mfd.key.acceleration"
 msgstr "ACC\n{unit}"
 
-msgid "client.mfd.key.thrust"
-msgstr "POUS\n{unit}"
+msgid "client.mfd.key.flow"
+msgstr "DÉB\n{unit}"
 
 msgid "client.mfd.key.mass"
 msgstr "MASSE\n{unit}"
@@ -1112,9 +1112,6 @@ msgstr "m/s²"
 
 msgid "client.mfd.unit.pct"
 msgstr "%"
-
-msgid "client.mfd.unit.kn"
-msgstr "kN"
 
 msgid "client.mfd.unit.t"
 msgstr "t"
@@ -1134,9 +1131,6 @@ msgstr "{v} m/s²"
 msgid "client.mfd.unit.g_value"
 msgstr "{v} g"
 
-msgid "client.mfd.unit.kn_value"
-msgstr "{v} kN"
-
 msgid "client.mfd.unit.pct_value"
 msgstr "{v} %"
 
@@ -1148,9 +1142,6 @@ msgstr "{v} kg"
 
 msgid "client.mfd.unit.kg_s"
 msgstr "{v} kg/s"
-
-msgid "client.mfd.unit.gw"
-msgstr "{v} GW"
 
 msgid "client.mfd.unit.s"
 msgstr "{v} s"
@@ -1311,11 +1302,23 @@ msgstr "poussée"
 msgid "client.mfd.nav.legend_switch"
 msgstr "+ inversion"
 
+msgid "client.mfd.unit.kg_s_short"
+msgstr "kg/s"
+
+msgid "client.mfd.prop.engines"
+msgstr "Moteurs"
+
+msgid "client.mfd.prop.share"
+msgstr "Part plafond"
+
+msgid "client.mfd.prop.flow_ceiling"
+msgstr "Débit plafond"
+
+msgid "client.mfd.prop.fuel_left"
+msgstr "Reste du vol"
+
 msgid "client.mfd.prop.engine"
 msgstr "--MOTEUR--"
-
-msgid "client.mfd.prop.thrust"
-msgstr "Poussée"
 
 msgid "client.mfd.prop.acceleration"
 msgstr "Accélér."
@@ -1326,41 +1329,11 @@ msgstr "Accél. max"
 msgid "client.mfd.prop.flow"
 msgstr "Débit"
 
-msgid "client.mfd.prop.power"
-msgstr "Jet"
-
-msgid "client.mfd.prop.exhaust"
-msgstr "V. éject."
-
-msgid "client.mfd.prop.isp"
-msgstr "Isp"
-
-msgid "client.mfd.prop.masses"
-msgstr "--MASSES--"
-
-msgid "client.mfd.prop.vessel"
-msgstr "Vaisseau"
-
-msgid "client.mfd.prop.cargo"
-msgstr "Cargaison"
-
 msgid "client.mfd.prop.fuel"
 msgstr "Carburant"
 
-msgid "client.mfd.prop.total"
-msgstr "Totale"
-
-msgid "client.mfd.prop.ratio"
-msgstr "Rapport"
-
-msgid "client.mfd.prop.dv_available"
-msgstr "Δv dispo"
-
 msgid "client.mfd.prop.endurance"
 msgstr "Autonomie"
-
-msgid "client.mfd.prop.dv_left"
-msgstr "Reste vol"
 
 msgid "client.mfd.prop.margin"
 msgstr "Marge"
@@ -1381,10 +1354,10 @@ msgid "client.mfd.prop.tank"
 msgstr "CARBURANT"
 
 msgid "client.mfd.prop.thrust_dial"
-msgstr "POUSSÉE"
+msgstr "DÉBIT"
 
 msgid "client.mfd.prop.out_of"
-msgstr "sur {v} kN"
+msgstr "plafond {v}"
 
 msgid "client.mfd.prop.attitude"
 msgstr "ORIENTATION"
@@ -1411,7 +1384,7 @@ msgid "client.mfd.prop.margin_left"
 msgstr "marge à l'arrivée"
 
 msgid "client.mfd.prop.budget"
-msgstr "BUDGET Δv au départ : {v} km/s"
+msgstr "CARBURANT au départ : {v} t"
 
 msgid "client.mfd.prop.first_phase"
 msgstr "poussée 1 : {span}"

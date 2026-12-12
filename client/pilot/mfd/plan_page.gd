@@ -159,10 +159,9 @@ static func _estimate(screen: Control, dock: Dictionary) -> void:
 	if a > 0:
 		var duration_s := 2.0 * sqrt(length / (a / 1000.0))
 		var vessel: Dictionary = screen.vessel()
-		var start := float(vessel.get("dry_mass_kg", 0)) + float(vessel.get("load_kg", 0)) \
-				+ float(vessel.get("fuel_kg", 0))
-		var exhaust := maxf(float(vessel.get("exhaust_m_s", 0)), 1.0)
-		var burned := start * (1.0 - exp(-(a / 1000.0) * duration_s / exhaust))
+		var ceiling := maxf(float(vessel.get("max_acceleration_mm_s2", 0)), 1.0)
+		var flow := float(vessel.get("fuel_flow_g_s", 0)) / 1000.0
+		var burned := ceilf(flow * minf(a / ceiling, 1.0) * duration_s)
 		var left := float(vessel.get("fuel_kg", 0)) - burned
 		rows.append([screen.t("plan.duration"), screen.t("plan.about",
 				{"v": screen.span(duration_s * 1000.0)})])
