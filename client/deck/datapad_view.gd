@@ -29,6 +29,7 @@ var logbook_lines: Array = []
 var seconds := 0.0
 var where := {}
 var _keys: Array[Button] = []
+var _page_labels: Array[Label] = []
 var _body: VBoxContainer
 var _status: Label
 
@@ -56,15 +57,33 @@ func setup(new_model: Datapad, new_texts) -> void:
 	screen.add_theme_stylebox_override("panel", _box(BACK, 8, 8, DIM, 1))
 	middle.add_child(screen)
 	var right := _key_column(middle)
-	for index in ids.size():
-		var key := PanelButton.make(left if index < (ids.size() + 1) / 2 else right,
-				texts.text("client.datapad.page." + ids[index]), show_page.bind(ids[index]))
-		key.name = "tab_" + ids[index]
-		key.custom_minimum_size = Vector2(72, 34)
-		key.add_theme_font_size_override("font_size", 11)
-		_keys.append(key)
+	# On the screen, the name of each page stands level with its key, on the key's side.
+	var across := HBoxContainer.new()
+	across.add_theme_constant_override("separation", 8)
+	screen.add_child(across)
+	var left_names := _key_column(across)
 	var inside := VBoxContainer.new()
-	screen.add_child(inside)
+	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	across.add_child(inside)
+	var right_names := _key_column(across)
+	for index in ids.size():
+		var on_left: bool = index < (ids.size() + 1) / 2
+		# The key carries only an arrow towards the screen; the page it shows is named on the screen.
+		var key := PanelButton.make(left if on_left else right, ">" if on_left else "<",
+				show_page.bind(ids[index]))
+		key.name = "tab_" + ids[index]
+		key.custom_minimum_size = Vector2(34, 34)
+		key.add_theme_font_size_override("font_size", 16)
+		_keys.append(key)
+		var name_label := _label(texts.text("client.datapad.page." + ids[index]), DIM)
+		name_label.name = "name_" + ids[index]
+		name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_label.custom_minimum_size = Vector2(78, 34)
+		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on_left \
+				else HORIZONTAL_ALIGNMENT_RIGHT
+		(left_names if on_left else right_names).add_child(name_label)
+		_page_labels.append(name_label)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -100,6 +119,9 @@ func show_page(id: String) -> void:
 func refresh() -> void:
 	for key: Button in _keys:
 		PanelButton.style(key, key.name == "tab_" + page)
+	for name_label: Label in _page_labels:
+		name_label.add_theme_color_override("font_color",
+				AMBER if name_label.name == "name_" + page else DIM)
 	for child in _body.get_children():
 		child.queue_free()
 		_body.remove_child(child)

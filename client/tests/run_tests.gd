@@ -40,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_unload_then_airlock", "test_airlock_docked_flow", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_unload_then_airlock", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -2005,6 +2005,29 @@ func test_aboard_texts() -> bool:
 
 ## Docked at a berth, the station joins the plan: the airlock leads out to the station and back,
 ## before and after a container is delivered, with containers waiting on the drop zone.
+func test_berth_from_systems() -> bool:
+	# The character starts in the airlock: the pilot message is `unavailable`, so the berth only
+	# comes with the `systems` message; the station and its markings must follow from it.
+	var scene := load("res://interieurs/polo.tscn") as PackedScene
+	var interior := scene.instantiate()
+	var view := _new_aboard()
+	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": _class_key(), "plan": interior.aboard_plan(), "me": {"room": "airlock"},
+		"crew": [], "cargo": [], "drop_zone": []})
+	view.take_pilot({"type": "pilot", "tick": 1, "state": "unavailable"})
+	expect(view._airlock_hatch().is_empty() or view.tarmac_marks().is_empty(),
+			"no berth known: no station and no markings")
+	view.take_systems({"type": "systems", "tick": 2, "state": "on",
+		"vessel": {"berth": "Station capitale de Kourou"}})
+	expect(view.dock_name == "Station capitale de Kourou", "the berth is learnt from systems")
+	expect(not view._airlock_hatch().is_empty(), "the airlock leads to the station once the berth is known")
+	expect(not view.tarmac_marks().is_empty(), "the stand markings are drawn once the berth is known")
+	expect(view.station_accessible(), "still docked after the rebuild")
+	view.free()
+	interior.free()
+	return true
+
+
 func test_airlock_docked_flow() -> bool:
 	var scene := load("res://interieurs/polo.tscn") as PackedScene
 	var interior := scene.instantiate()
@@ -3415,6 +3438,13 @@ func test_datapad_pages() -> bool:
 	view.show_page("contracts")
 	var key := view.find_child("tab_history", true, false) as Button
 	expect(key != null and key.focus_mode == Control.FOCUS_NONE, "a physical key for the History page")
+	var shown_name := view.find_child("name_history", true, false) as Label
+	expect(key != null and key.text in [">", "<"] and shown_name != null
+			and shown_name.text == view.texts.text("client.datapad.page.history"),
+			"the key bears only an arrow, the page is named on the screen")
+	var side_left := view.find_child("tab_contracts", true, false) as Button
+	var side_right := view.find_child("tab_credits", true, false) as Button
+	expect(side_left.text == ">" and side_right.text == "<", "arrows point to the screen")
 	if key != null:
 		key.pressed.emit()
 		expect(view.page == "history", "the key shows its page: %s" % view.page)

@@ -1863,6 +1863,12 @@ func _lock_station_access() -> void:
 	_update_hatch_state()
 
 
+## The berth of the vessel comes with the `systems` message as with the pilot one, whoever is at
+## the controls: the character may stand in the airlock with no pilot message at all.
+func take_systems(message: Dictionary) -> void:
+	take_pilot(message)
+
+
 func take_pilot(message: Dictionary) -> void:
 	_trace_connection("view.take_pilot tick=%s state=%s flight=%s berth=%s access=%s" % [
 		message.get("tick", "?"), message.get("state", "?"),

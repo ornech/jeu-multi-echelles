@@ -53,6 +53,8 @@ var connection_background: Control
 var connection_notice: Label
 var refusal := ""
 var _last_pilot := {}
+## The last `systems` message: it names the berth even when the character is not at the controls.
+var _last_systems := {}
 var _last_sky := {}
 ## The arguments after `--`; a test sets them before adding the node.
 var arguments := PackedStringArray()
@@ -228,6 +230,8 @@ func _enter_aboard() -> void:
 		connection_background = null
 	aboard = AboardView.new()
 	aboard.texts = texts
+	if not _last_systems.is_empty():
+		aboard.take_systems(_last_systems)
 	if not _last_pilot.is_empty():
 		aboard.take_pilot(_last_pilot)
 	add_child(aboard)
@@ -829,6 +833,10 @@ func _systems_message(message: Dictionary) -> void:
 	_trace_connection("systems tick=%s state=%s flight=%s" % [
 		message.get("tick", "?"), message.get("state", "?"),
 		not message.get("flight", {}).is_empty()])
+	if message.get("state") == "on":
+		_last_systems = message.duplicate(true)
+	if aboard != null:
+		aboard.take_systems(message)
 	if pilot != null:
 		pilot.take_systems(message, Time.get_ticks_msec())
 		pilot.take_radar({
@@ -906,9 +914,8 @@ func _toggle_datapad() -> void:
 	datapad_view.where = _datapad_where()
 	datapad_view.close_requested.connect(_close_partial)
 	add_child(datapad_view)
-	# A portable terminal: held at the lower right, not a window in the middle of the screen.
-	datapad_view.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	datapad_view.position -= Vector2(24, 24)
+	# A portable terminal, centred on the screen.
+	datapad_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_read_datapad()
 
 
