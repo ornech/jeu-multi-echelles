@@ -1845,6 +1845,10 @@ func test_counter_desk() -> bool:
 	desk._submitted({"type": "basket.revised", "lines": [
 		{"contract": 7, "container": 3, "verdict": "unavailable"}]})
 	expect(unit.basket.is_empty(), "an unavailable line stays in the basket")
+	desk._terminal_read({"type": "view", "prices": unit.prices, "contracts": contracts},
+			"Contrat conclu")
+	expect(unit.status == "Contrat conclu" and not unit.status_bad,
+			"the clerk's word after a deal is lost: '%s'" % unit.status)
 	unit.left.emit()
 	expect(not unit.visible and desk._frame.visible, "GUICHET does not go back to the clerk")
 	desk.free()

@@ -198,14 +198,18 @@ func _open_terminal(said := "") -> void:
 		if contracts.get("type") != "view":
 			return contracts
 		return {"type": "view", "prices": prices, "contracts": contracts},
-		func(answer: Dictionary) -> void:
-			if _refused(answer):
-				return
-			_contracts = answer.contracts
-			_unit.prices = answer.prices
-			_unit.contracts = answer.contracts
-			_show_terminal(true)
-			_unit.report(""))
+		func(answer: Dictionary) -> void: _terminal_read(answer, said))
+
+
+## The terminal shows what was read, and the clerk's word if there is one.
+func _terminal_read(answer: Dictionary, said: String) -> void:
+	if _refused(answer):
+		return
+	_contracts = answer.contracts
+	_unit.prices = answer.prices
+	_unit.contracts = answer.contracts
+	_show_terminal(true)
+	_unit.report(said)
 
 
 func _show_terminal(shown: bool) -> void:
