@@ -3452,6 +3452,21 @@ func test_datapad_pages() -> bool:
 	expect(text.contains("Contrat 8") and text.contains("Contrat 9"), "one line per contract: %s" % text)
 	expect(view.find_child("tab_credits", true, false) != null
 			and view.find_child("tab_finances", true, false) == null, "page renamed Credits")
+	# Logbook: empty before any reading, then the entries as the panel words them; a refused
+	# reading says why and keeps the last rows.
+	view.show_page("logbook")
+	expect(_datapad_text(view).contains(view.texts.text("client.datapad.logbook.empty")),
+			"never read: no entry")
+	pad.logbook_lines = LogbookPanel.entry_lines(_example("logbook.json"), view.texts)
+	view.refresh()
+	text = _datapad_text(view)
+	expect(text.contains("a quitté la base Base d'exemple") and text.contains("est arrivé"),
+			"one line per entry: %s" % text)
+	pad.logbook_refusal = "logbook.reader_not_rights_holder"
+	view.refresh()
+	text = _datapad_text(view)
+	expect(text.contains(view.texts.text("logbook.reader_not_rights_holder"))
+			and text.contains("est arrivé"), "refused: the reason, the last rows kept: %s" % text)
 	# The pages are chosen by keys on the sides of the screen, the key of the page shown lit.
 	view.show_page("contracts")
 	var key := view.find_child("tab_history", true, false) as Button

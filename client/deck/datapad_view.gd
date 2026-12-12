@@ -27,8 +27,6 @@ signal close_requested(contract: int)
 var model: Datapad
 var texts
 var page := ""
-## Rows of the Logbook page, as the `logbook` view gives them (empty when never read).
-var logbook_lines: Array = []
 var seconds := 0.0
 var where := {}
 var _keys: Array[Button] = []
@@ -279,9 +277,11 @@ func describe(row: Dictionary) -> String:
 
 
 func _logbook() -> void:
-	if logbook_lines.is_empty():
+	if not model.logbook_refusal.is_empty():
+		_line(texts.text(model.logbook_refusal), BAD)
+	if model.logbook_lines.is_empty():
 		_line(texts.text("client.datapad.logbook.empty"), DIM)
-	for text: String in logbook_lines:
+	for text: String in model.logbook_lines:
 		_line(text)
 
 

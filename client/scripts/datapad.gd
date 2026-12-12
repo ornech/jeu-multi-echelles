@@ -25,6 +25,10 @@ var loaded := false
 var refusal := ""
 ## Decimals of the payment amounts, as the last reading gave them.
 var payment_decimals := 0
+## Rows of the Logbook page from the last `logbook` reading, kept when a later reading fails; the
+## reason of the last refused reading is empty when it was received (never read: no rows).
+var logbook_lines: Array[String] = []
+var logbook_refusal := ""
 var _baseline := false
 
 

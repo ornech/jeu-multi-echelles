@@ -10,29 +10,42 @@ func conforms(view: Dictionary) -> bool:
 func display(view: Dictionary, texts: Texts) -> void:
 	if view.entries.is_empty():
 		add_line(texts.text("view.logbook.empty"))
-	for entry: Dictionary in view.entries:
-		add_line(texts.text("view.logbook.entry", {
+	for line: String in entry_lines(view, texts):
+		add_line(line)
+
+
+## One sentence per entry, in the order received; shared by this panel and the Datapad page.
+static func entry_lines(view: Dictionary, texts: Texts) -> Array[String]:
+	var rows: Array[String] = []
+	var entries: Variant = view.get("entries", [])
+	if not entries is Array:
+		return rows
+	for entry: Variant in entries:
+		if not entry is Dictionary or not entry.has_all(["index", "category", "tick", "author", "content"]):
+			continue
+		rows.append(texts.text("view.logbook.entry", {
 			"index": int(entry.index),
-			"category": texts.text("category." + entry.category),
+			"category": texts.text("category." + str(entry.category)),
 			"tick": int(entry.tick),
 			"author": _author(entry.author, texts),
 			"text": _content(entry.content, texts),
 		}))
+	return rows
 
 
-func _author(author: Variant, texts: Texts) -> String:
-	if author is String:
-		return texts.text("view.logbook.author.robot")
-	return texts.text("view.logbook.author.character", {"name": author.name})
+static func _author(author: Variant, texts: Texts) -> String:
+	if author is Dictionary:
+		return texts.text("view.logbook.author.character", {"name": str(author.get("name", ""))})
+	return texts.text("view.logbook.author.robot")
 
 
-func _content(content: Dictionary, texts: Texts) -> String:
+static func _content(content: Dictionary, texts: Texts) -> String:
 	if content.has("claim"):
-		return _sentence("fact." + content.claim.type, content.claim.params, texts)
-	return _sentence(content.message_id, content.params, texts)
+		return _sentence("fact." + str(content.claim.get("type", "")), content.claim.get("params", {}), texts)
+	return _sentence(str(content.get("message_id", "")), content.get("params", {}), texts)
 
 
-func _sentence(id: String, params: Dictionary, texts: Texts) -> String:
+static func _sentence(id: String, params: Dictionary, texts: Texts) -> String:
 	var shown := {}
 	for name: String in params:
 		shown[name] = _shown(params[name])
@@ -40,10 +53,10 @@ func _sentence(id: String, params: Dictionary, texts: Texts) -> String:
 
 
 ## A parameter: a text as it is, a named entity by its name, a whole number without decimals.
-func _shown(value: Variant) -> String:
+static func _shown(value: Variant) -> String:
 	if value is String:
 		return value
-	if value is Dictionary and is_name(value.get("name")):
+	if value is Dictionary and value.get("name") is String:
 		return value.name
 	if value is float and value == floorf(value):
 		return str(int(value))

@@ -70,6 +70,7 @@ var _orphans: Array[int] = []
 var _delivery_thread: Thread
 const Datapad := preload("res://scripts/datapad.gd")
 const DatapadView := preload("res://deck/datapad_view.gd")
+const LogbookPanel := preload("res://panels/logbook_panel.gd")
 var datapad := Datapad.new()
 var datapad_view: DatapadView
 var _datapad_thread: Thread
@@ -948,14 +949,22 @@ func _read_datapad() -> void:
 	if _datapad_thread != null:
 		return
 	_datapad_thread = Thread.new()
+	var with_logbook := datapad_view != null
 	_datapad_thread.start(func() -> void:
-		_datapad_read.call_deferred(feed.request("delivery_contracts")))
+		var contracts := feed.request("delivery_contracts")
+		var book := feed.request("logbook") if with_logbook else {}
+		_datapad_read.call_deferred(contracts, book))
 
 
-func _datapad_read(answer: Dictionary) -> void:
+func _datapad_read(answer: Dictionary, book: Dictionary = {}) -> void:
 	if _datapad_thread != null:
 		_datapad_thread.wait_to_finish()
 		_datapad_thread = null
+	if book.get("type") == "view":
+		datapad.logbook_refusal = ""
+		datapad.logbook_lines = LogbookPanel.entry_lines(book, texts)
+	elif book.get("type") == "refusal":
+		datapad.logbook_refusal = str(book.get("reason", ""))
 	if answer.get("type") != "view":
 		datapad.fail(str(answer.get("reason", answer.get("type", ""))))
 		_refresh_datapad()
