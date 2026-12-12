@@ -374,7 +374,7 @@ func _paint_offers() -> void:
 	var terms: Dictionary = row.get("terms", {})
 	var y := 380.0
 	for line: String in [
-			t("client.terminal.detail.route", {"destination": row.destination_name,
+			t("client.terminal.detail.route", {"origin": str(row.get("origin_name", "")), "destination": row.destination_name,
 				"distance": int(row.get("distance", 0)) / 1000}),
 			t("client.terminal.detail.cargo", {"good": t(str(row.good_designation)),
 				"quantity": remainder(row), "unit": t(str(row.unit))}),

@@ -2045,10 +2045,10 @@ msgid "client.counter.offers.none"
 msgstr "Aucune offre ouverte pour le moment."
 
 msgid "client.counter.offer"
-msgstr "{good} : {quantity} {unit} pour {destination} ({distance} km) — rémunération {payment}, caution {deposit}, échéance au tick {due}"
+msgstr "{good} : {quantity} {unit} de {origin} pour {destination} ({distance} km) — rémunération {payment}, caution {deposit}, échéance au tick {due}"
 
 msgid "client.counter.own_contract"
-msgstr "{good} : {quantity} {unit} pour {destination}, rémunération {payment} — {status}"
+msgstr "{good} : {quantity} {unit} de {origin} pour {destination}, rémunération {payment} — {status}"
 
 msgid "client.counter.own_contracts.none"
 msgstr "Le commis consulte son registre : « Vous n'avez aucun contrat en cours chez nous. »"
@@ -2156,7 +2156,7 @@ msgid "client.terminal.series.single"
 msgstr "Un seul relevé : pas de courbe."
 
 msgid "client.terminal.detail.route"
-msgstr "Pour {destination}, {distance} km"
+msgstr "De {origin} pour {destination}, {distance} km"
 
 msgid "client.terminal.detail.cargo"
 msgstr "{quantity} {unit} de {good}"
