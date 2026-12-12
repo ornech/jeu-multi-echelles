@@ -463,6 +463,12 @@ pub struct DeliveryContract {
     /// Distance in metres from the origin to the destination at the view's tick.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub distance: Option<i64>,
+    /// Quantity unloaded at the destination so far (absent when nothing was received).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub received: Option<i64>,
+    /// Tick by which an accepted contract must be delivered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub due_at: Option<u64>,
 }
 
 /// What accepting an open offer at the view's tick would commit to (R7).

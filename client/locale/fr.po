@@ -2217,3 +2217,81 @@ msgstr "N° {id}"
 
 msgid "client.mfd.cargo.tasks"
 msgstr "TÂCHES EN COURS : {count}"
+
+msgid "client.datapad.page.contracts"
+msgstr "Contrats"
+
+msgid "client.datapad.page.messages"
+msgstr "Messages"
+
+msgid "client.datapad.page.logbook"
+msgstr "Journal de bord"
+
+msgid "client.datapad.page.finances"
+msgstr "Finances"
+
+msgid "client.datapad.page.channel"
+msgstr "Canal"
+
+msgid "client.datapad.contracts.empty"
+msgstr "Aucun contrat accepté."
+
+msgid "client.datapad.contracts.line"
+msgstr "{good} vers {destination} : reçu {received} sur {quantity} {unit}"
+
+msgid "client.datapad.contracts.due"
+msgstr "échéance {tick}"
+
+msgid "client.datapad.state.active"
+msgstr "actif"
+
+msgid "client.datapad.state.partial"
+msgstr "partiel"
+
+msgid "client.datapad.state.closing"
+msgstr "en clôture"
+
+msgid "client.datapad.state.closed"
+msgstr "clos"
+
+msgid "client.datapad.state.expired"
+msgstr "expiré"
+
+msgid "client.datapad.close_partial"
+msgstr "Clore la livraison partielle"
+
+msgid "client.datapad.messages.empty"
+msgstr "Aucun message reçu."
+
+msgid "client.datapad.logbook.empty"
+msgstr "Aucune entrée lue."
+
+msgid "client.datapad.finances.empty"
+msgstr "Aucune donnée financière lue."
+
+msgid "client.datapad.channel.none"
+msgstr "Aucun réseau : rien n'est reçu ni envoyé."
+
+msgid "client.datapad.channel.vessel"
+msgstr "Réseau du vaisseau"
+
+msgid "client.datapad.channel.place"
+msgstr "Réseau du lieu"
+
+msgid "client.datapad.channel.throughput"
+msgstr "Débit : {value} %"
+
+msgid "client.datapad.notice.short"
+msgstr "{good} : reçu {received} sur {quantity}."
+
+msgid "client.datapad.notice.completed"
+msgstr "Livraison close : {good} à {destination}."
+
+msgid "client.datapad.notice.late"
+msgstr "{good} : livraison en retard."
+
+msgid "client.datapad.notice.close_failed"
+msgstr "{good} : la clôture n'a pas abouti."
+
+msgid "client.datapad.notice.close_refused"
+msgstr "Clôture refusée."

@@ -1065,6 +1065,12 @@ impl Kernel {
         self.log.state().credit.account_unit()
     }
 
+    /// Quantity unloaded at the destination for a contract, and the tick it is due.
+    pub fn delivery_progress(&self, contract: EntityId) -> (i64, Option<u64>) {
+        let delivery = &self.log.state().delivery;
+        (delivery.received(contract), delivery.due_of(contract))
+    }
+
     pub fn delivery_schedule(
         &self,
         contract: EntityId,

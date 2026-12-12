@@ -1,0 +1,163 @@
+extends RefCounted
+## Model of the Datapad (specs/noyau/datapad.md, datapad-et-notifications.md): what the character
+## holds about their delivery contracts, the notifications derived from it, the network the
+## device reaches. Pure data, no node: the views read it. The client receives views, never facts,
+## so a notification is derived from the change between two readings of the contracts view; its
+## key (contract, kind, value) plays the part of the fact identifier and never repeats.
+
+const SETTINGS := "res://data/datapad.json"
+const ENDED := ["completed", "failed", "defaulted", "seized", "expired"]
+## Readings without effect after which an asked close is taken back.
+const CLOSE_READINGS := 2
+
+var settings: Dictionary
+## Last known state of each contract of the character: {contract: row}.
+var contracts := {}
+## Notifications already produced, by key.
+var seen := {}
+## History, newest last, bounded (display aid only).
+var history: Array = []
+## Contracts whose close was asked and not yet reconciled: {contract: readings since the ask}.
+var closing := {}
+var _baseline := false
+
+
+func _init(source: Dictionary = {}) -> void:
+	settings = source if not source.is_empty() \
+			else JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
+
+
+func pages() -> Array:
+	return settings.pages
+
+
+## Reads one `delivery_contracts` view. Returns the notifications produced by the change, none at
+## the first reading (the state held on connection or reconnection is not news).
+func ingest(view: Dictionary) -> Array:
+	var fresh: Array = []
+	var tick := int(view.get("tick", 0))
+	var rows := {}
+	for item: Dictionary in view.get("contracts", []):
+		if str(item.get("status", "")) == "available":
+			continue
+		rows[int(item.contract)] = item
+	for id: int in rows:
+		var item: Dictionary = rows[id]
+		var before: Dictionary = contracts.get(id, {})
+		if _baseline:
+			_derive(fresh, id, item, before, tick)
+		if closing.has(id):
+			if item.status in ENDED:
+				closing.erase(id)
+			else:
+				closing[id] += 1
+				if closing[id] > CLOSE_READINGS:
+					closing.erase(id)
+					_add(fresh, id, "close_failed", tick, {"good": item.good_designation})
+		contracts[id] = {"item": item, "received": int(item.get("received", 0)),
+				"status": str(item.status)}
+	_baseline = true
+	for notice: Dictionary in fresh:
+		seen[notice.key] = true
+		history.append(notice)
+	while history.size() > int(settings.history_limit):
+		history.pop_front()
+	return fresh
+
+
+func _derive(fresh: Array, id: int, item: Dictionary, before: Dictionary, tick: int) -> void:
+	var received := int(item.get("received", 0))
+	var quantity := int(item.quantity)
+	var status := str(item.status)
+	var old_received := int(before.get("received", 0))
+	var old_status := str(before.get("status", ""))
+	if received > old_received and received < quantity:
+		_add(fresh, id, "short", received, {"received": received, "quantity": quantity,
+				"good": item.good_designation})
+	if status == "completed" and old_status != "completed":
+		_add(fresh, id, "completed", 0, {"good": item.good_designation,
+				"destination": item.destination_name})
+	var due := int(item.get("due_at", 0))
+	if status == "accepted" and due > 0 and tick > due:
+		_add(fresh, id, "late", due, {"good": item.good_designation})
+
+
+func _add(fresh: Array, id: int, kind: String, value: int, params: Dictionary) -> void:
+	var key := "%d:%s:%d" % [id, kind, value]
+	if seen.has(key):
+		return
+	fresh.append({"key": key, "kind": kind, "contract": id, "params": params})
+
+
+## The rows of the Contracts page: accepted or closed contracts, with their state.
+func rows() -> Array:
+	var out: Array = []
+	for id: int in contracts:
+		var item: Dictionary = contracts[id].item
+		out.append({
+			"contract": id, "good": item.good_designation, "unit": item.unit,
+			"destination": item.destination_name, "quantity": int(item.quantity),
+			"received": int(item.get("received", 0)), "due_at": int(item.get("due_at", 0)),
+			"payment": int(item.payment), "state": state_of(id, item),
+			"closable": can_close(id)})
+	return out
+
+
+func state_of(id: int, item: Dictionary) -> String:
+	if closing.has(id):
+		return "closing"
+	match str(item.status):
+		"completed":
+			return "closed"
+		"failed", "defaulted", "seized", "expired":
+			return "expired"
+	return "partial" if int(item.get("received", 0)) > 0 else "active"
+
+
+## R6: the close command exists for an active contract with something received.
+func can_close(id: int) -> bool:
+	if not contracts.has(id) or closing.has(id):
+		return false
+	var item: Dictionary = contracts[id].item
+	return str(item.status) in ["accepted", "allotted"] and int(item.get("received", 0)) > 0
+
+
+## R7: shows the close at once ("en clôture"); `release` restores the row when it is refused.
+func begin_close(id: int) -> void:
+	if can_close(id):
+		closing[id] = 0
+
+
+func release(id: int) -> void:
+	closing.erase(id)
+
+
+## Adds a notification of the player's own making (a refusal), without a fact behind it.
+func remember(notice: Dictionary) -> void:
+	history.append(notice)
+	while history.size() > int(settings.history_limit):
+		history.pop_front()
+
+
+## The networks the device reaches (datapad.md, R7 to R10). `where`: aboard (bool), docked (bool),
+## in_space (bool: outside any vessel and any place with a network). Empty: nothing is received
+## nor sent.
+static func networks(where: Dictionary) -> Array:
+	var out: Array = []
+	if where.get("aboard", false):
+		out.append("vessel")
+		if where.get("docked", false):
+			out.append("place")
+	elif not where.get("in_space", false):
+		out.append("place")
+	return out
+
+
+## The simulated throughput, 0 without a network (R12 to R14): a smooth deterministic wave of the
+## elapsed seconds, between the settings' bounds. Nothing is emitted.
+func throughput(reached: Array, seconds: float) -> int:
+	if reached.is_empty():
+		return 0
+	var span: Dictionary = settings.throughput
+	var wave := 0.5 + 0.5 * sin(TAU * seconds / float(span.period_seconds))
+	return int(span.min) + roundi(wave * (int(span.max) - int(span.min)))

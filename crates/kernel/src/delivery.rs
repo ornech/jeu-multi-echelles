@@ -1378,6 +1378,14 @@ impl DeliveryContracts {
         })
     }
 
+    /// The tick by which the part accepted for `contract` is due.
+    pub fn due_of(&self, contract: EntityId) -> Option<u64> {
+        self.parts
+            .values()
+            .find(|part| part.offer == contract)
+            .map(|part| part.due_at)
+    }
+
     /// What was unloaded at the destination from the container of `contract`.
     pub fn received(&self, contract: EntityId) -> i64 {
         self.received.get(&contract).copied().unwrap_or(0)

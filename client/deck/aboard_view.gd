@@ -311,6 +311,19 @@ func _standing_notice() -> String:
 	return texts.text("client.aboard.containers_available", {"count": drop_zone.size()})
 
 
+## B8 R8: a Datapad notification takes the status line; `clear_notification` hands it back to the
+## standing announcement.
+func show_notification(text: String) -> void:
+	notice = text
+	_show_state()
+
+
+func clear_notification(text: String) -> void:
+	if notice == text:
+		notice = _standing_notice()
+		_show_state()
+
+
 ## The result of an order asked by `order_requested`: an accepted result shows nothing, the
 ## acknowledgement comes as speech; a refusal is shown, translated, on one line.
 func order_result(answer: Dictionary) -> void:

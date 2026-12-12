@@ -1,0 +1,8 @@
+{
+  "_comment": "Display settings of the Datapad (specs/noyau/datapad.md, datapad-et-notifications.md): order of the pages (the key of each label is client.datapad.page.<id>), seconds a notification stays on the status line, bound of the history, seconds between two reads of the contracts view, bounds of the simulated throughput. Not a value of the world.",
+  "pages": ["contracts", "messages", "logbook", "finances", "channel"],
+  "notice_seconds": 6.0,
+  "history_limit": 20,
+  "poll_seconds": 15.0,
+  "throughput": {"min": 40, "max": 100, "period_seconds": 7.0}
+}

@@ -80,6 +80,10 @@ pub trait WorldPort: Send {
     fn delivery_schedule(&self, _contract: EntityId) -> Option<kernel::ContractSchedule> {
         None
     }
+    /// Quantity received at the destination for a contract, and the tick it is due.
+    fn delivery_progress(&self, _contract: EntityId) -> (i64, Option<u64>) {
+        (0, None)
+    }
     /// The last price the character read for each station and good (A15).
     fn known_prices(&self, _character: EntityId) -> Vec<(EntityId, i64, kernel::Reading)> {
         Vec::new()
@@ -333,6 +337,10 @@ impl WorldPort for Kernel {
 
     fn delivery_schedule(&self, contract: EntityId) -> Option<kernel::ContractSchedule> {
         Kernel::delivery_schedule(self, contract)
+    }
+
+    fn delivery_progress(&self, contract: EntityId) -> (i64, Option<u64>) {
+        Kernel::delivery_progress(self, contract)
     }
 
     fn station_counter(&self, station: EntityId) -> Option<EntityId> {

@@ -65,6 +65,13 @@ var _order_queue: Array = []
 var _cargo_thread: Thread
 var _placing := false
 var _delivery_thread: Thread
+const Datapad := preload("res://scripts/datapad.gd")
+const DatapadView := preload("res://deck/datapad_view.gd")
+var datapad := Datapad.new()
+var datapad_view: DatapadView
+var _datapad_thread: Thread
+var _datapad_clock := 0.0
+var _datapad_poll := 0.0
 
 
 func _trace_connection(text: String) -> void:
@@ -650,9 +657,17 @@ func _cargo_done(answer: Dictionary) -> void:
 
 ## The aboard view is frozen exactly while a view covers it; derived each frame, so that no
 ## opening or closing path can leave it frozen.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if aboard == null:
 		return
+	_datapad_clock += delta
+	_datapad_poll += delta
+	if _datapad_poll >= float(datapad.settings.poll_seconds):
+		_datapad_poll = 0.0
+		_read_datapad()
+	if datapad_view != null:
+		datapad_view.seconds = _datapad_clock
+		datapad_view.where = _datapad_where()
 	aboard.frozen = loading != null \
 			or (pilot != null and pilot.visible) \
 			or (mfd_view != null and mfd_view.visible) \
@@ -660,6 +675,15 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and aboard != null:
+		if event.keycode == KEY_TAB:
+			_toggle_datapad()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_ESCAPE and datapad_view != null:
+			_toggle_datapad()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.keycode == KEY_ESCAPE and (delivery_view != null or counter_desk != null):
 		if counter_desk != null:
@@ -885,3 +909,73 @@ func _save_connection_config() -> void:
 	var result := config.save(connection_config_path)
 	if result != OK:
 		push_warning("Could not save the connection configuration: %s" % error_string(result))
+
+
+## The Datapad opens at any time (B8): Tab shows or hides it.
+func _toggle_datapad() -> void:
+	if datapad_view != null:
+		datapad_view.queue_free()
+		datapad_view = null
+		return
+	datapad_view = DatapadView.new()
+	datapad_view.setup(datapad, texts)
+	datapad_view.where = _datapad_where()
+	datapad_view.close_requested.connect(_close_partial)
+	add_child(datapad_view)
+	datapad_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_read_datapad()
+
+
+func _datapad_where() -> Dictionary:
+	return {"aboard": not aboard.outside, "docked": aboard.docked, "in_space": aboard.outside and not aboard.docked}
+
+
+## Reads the contracts off the main thread; the Datapad derives its notifications from the reading.
+func _read_datapad() -> void:
+	if _datapad_thread != null or not feed.enabled:
+		return
+	_datapad_thread = Thread.new()
+	_datapad_thread.start(func() -> void:
+		_datapad_read.call_deferred(feed.request("delivery_contracts")))
+
+
+func _datapad_read(answer: Dictionary) -> void:
+	if _datapad_thread != null:
+		_datapad_thread.wait_to_finish()
+		_datapad_thread = null
+	if answer.get("type") != "view":
+		return
+	var fresh := datapad.ingest(answer)
+	if datapad_view != null:
+		datapad_view.payment_decimals = int(answer.get("payment_decimals", 0))
+		datapad_view.refresh()
+	for notice: Dictionary in fresh:
+		_notify(notice)
+
+
+func _notify(notice: Dictionary) -> void:
+	var text: String = texts.text("client.datapad.notice." + str(notice.kind), notice.get("params", {}))
+	aboard.show_notification(text)
+	get_tree().create_timer(float(datapad.settings.notice_seconds)).timeout.connect(
+			func() -> void: if aboard != null: aboard.clear_notification(text))
+
+
+func _close_partial(contract: int) -> void:
+	datapad.begin_close(contract)
+	datapad_view.refresh()
+	var answer: Dictionary = await _run_close(contract)
+	if answer.get("type") != "intent.result" or answer.get("outcome") != "accepted":
+		datapad.release(contract)
+		_notify({"kind": "close_refused", "params": {}})
+		if datapad_view != null:
+			datapad_view.refresh()
+
+
+func _run_close(contract: int) -> Dictionary:
+	var result := []
+	var thread := Thread.new()
+	thread.start(func() -> void: result.append(feed.delivery_complete(contract)))
+	while result.is_empty():
+		await get_tree().process_frame
+	thread.wait_to_finish()
+	return result[0]

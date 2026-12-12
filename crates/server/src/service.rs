@@ -541,7 +541,10 @@ fn delivery_contract(
     time_ms: i64,
 ) -> DeliveryContract {
     let open = contract.status == kernel::ContractStatus::Available;
+    let (received, due_at) = port.delivery_progress(contract.contract);
     DeliveryContract {
+        received: (received > 0).then_some(received),
+        due_at,
         origin: contract.offer_station.0,
         destination_counter: port.station_counter(contract.destination).map(|id| id.0),
         terms: open

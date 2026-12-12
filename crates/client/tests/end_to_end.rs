@@ -835,6 +835,9 @@ impl WorldPort for StartingAccount {
     fn delivery_schedule(&self, contract: EntityId) -> Option<kernel::ContractSchedule> {
         WorldPort::delivery_schedule(&self.kernel, contract)
     }
+    fn delivery_progress(&self, contract: EntityId) -> (i64, Option<u64>) {
+        WorldPort::delivery_progress(&self.kernel, contract)
+    }
     fn station_counter(&self, station: EntityId) -> Option<EntityId> {
         WorldPort::station_counter(&self.kernel, station)
     }

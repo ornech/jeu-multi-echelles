@@ -1,6 +1,6 @@
 # Composant : Datapad (appareil personnel du personnage)
 
-- Statut : proposée (à valider par JF)
+- Statut : validée par JF le 2026-12-12
 - Date : 2026-12-11
 - Code : client : Datapad ; noyau : seulement la portée du réseau (3.2) et des requêtes de lecture existantes
 - Porte visée : après le jalon Commerce ; B8 (`specs/noyau/datapad-et-notifications.md`) en est le premier contenu

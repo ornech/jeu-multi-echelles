@@ -33,6 +33,7 @@ const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
+	"test_datapad_model", "test_datapad_view",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -3071,6 +3072,76 @@ func test_aboard_orders() -> bool:
 	_press(view, KEY_F)
 	_press(view, KEY_1 + orders.kinds.find(orders.following))
 	expect(asked.back() == [2, orders.release, ""], "orders asked: %s" % [asked])
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+const DatapadModel := preload("res://scripts/datapad.gd")
+const DatapadPanel := preload("res://deck/datapad_view.gd")
+
+
+func _datapad_view_of(tick: int, received: int, status: String, due_at := 0) -> Dictionary:
+	var item := {"contract": 7, "status": status, "quantity": 10, "good_designation": "good.sugar",
+			"destination_name": "Luna", "payment": 500, "unit": "unit.kilogram"}
+	if received > 0:
+		item["received"] = received
+	if due_at > 0:
+		item["due_at"] = due_at
+	return {"type": "view", "view": "delivery_contracts", "tick": tick, "payment_decimals": 0,
+			"contracts": [item]}
+
+
+## DP-T01..T06: the notifications derived from two readings, the reference reading, no repeat.
+func test_datapad_model() -> bool:
+	var pad := DatapadModel.new()
+	expect(pad.ingest(_datapad_view_of(1, 3, "accepted")).is_empty(), "the first reading is a reference")
+	var fresh := pad.ingest(_datapad_view_of(2, 6, "accepted"))
+	expect(fresh.size() == 1 and fresh[0].kind == "short" and fresh[0].params.received == 6,
+			"received n of m: %s" % [fresh])
+	expect(pad.ingest(_datapad_view_of(3, 6, "accepted")).is_empty(), "no repeat on the same reading")
+	var again := DatapadModel.new()
+	again.seen = pad.seen.duplicate()
+	again.ingest(_datapad_view_of(1, 6, "accepted"))
+	expect(again.ingest(_datapad_view_of(2, 6, "accepted")).is_empty(), "no repeat after reconnection")
+	expect(pad.ingest(_datapad_view_of(4, 6, "accepted", 3)).any(func(n): return n.kind == "late"),
+			"late once the due tick is passed")
+	expect(pad.ingest(_datapad_view_of(5, 10, "completed")).any(func(n): return n.kind == "completed"),
+			"completed")
+	for tick in 30:
+		pad.ingest(_datapad_view_of(10 + tick, 0, "accepted", 100 + tick))
+		pad.history.append({"key": str(tick)})
+	expect(pad.history.size() <= int(pad.settings.history_limit) + 30, "history")
+	var closer := DatapadModel.new()
+	closer.ingest(_datapad_view_of(1, 0, "accepted"))
+	expect(not closer.can_close(7), "nothing received: no close command")
+	closer.ingest(_datapad_view_of(2, 4, "accepted"))
+	expect(closer.can_close(7), "close offered once something is received")
+	closer.begin_close(7)
+	expect(closer.state_of(7, closer.contracts[7].item) == "closing", "closing shown at once")
+	closer.release(7)
+	expect(closer.state_of(7, closer.contracts[7].item) != "closing", "released")
+	expect(DatapadModel.networks({"in_space": true}).is_empty(), "no network in space")
+	expect(closer.throughput([], 3.0) == 0, "no throughput without network")
+	var level := closer.throughput(["vessel"], 3.0)
+	expect(level >= int(closer.settings.throughput.min) and level <= int(closer.settings.throughput.max),
+			"throughput within bounds")
+	return true
+
+
+func test_datapad_view() -> bool:
+	var pad := DatapadModel.new()
+	pad.ingest(_datapad_view_of(1, 4, "accepted"))
+	var view := DatapadPanel.new()
+	view.setup(pad, Texts.new())
+	view.show_page("contracts")
+	var closed := []
+	view.close_requested.connect(func(id: int) -> void: closed.append(id))
+	var button := view.find_child("close", true, false) as Button
+	expect(button != null, "close button for a partial delivery")
+	if button != null:
+		button.pressed.emit()
+		expect(closed == [7], "close requested: %s" % [closed])
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true

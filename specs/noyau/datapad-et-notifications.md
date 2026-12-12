@@ -1,6 +1,6 @@
 # Composant du noyau : notifications de livraison et Datapad (B8)
 
-- Statut : proposée (à valider par JF)
+- Statut : validée par JF le 2026-12-12
 - Date : 2026-12-11
 - Code : client : Datapad et ligne de notification de la vue du bord ; noyau : aucune règle nouvelle (lecture des faits de B7)
 - Porte visée : jalon Commerce, bloc B8 (`docs/decisions/2026-12-10-jalon-commerce.md`, ordre A9)
