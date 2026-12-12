@@ -64,8 +64,9 @@ var _order_thread: Thread
 var _order_queue: Array = []
 var _move_next := ""
 var _cargo_thread: Thread
-var _placing := false
-var _delivering := false
+var _cargo_kind := ""
+var _cargo_queue: Array = []
+var _orphans: Array[int] = []
 var _delivery_thread: Thread
 const Datapad := preload("res://scripts/datapad.gd")
 const DatapadView := preload("res://deck/datapad_view.gd")
@@ -560,30 +561,36 @@ func _close_mfd() -> void:
 		aboard.frozen = false
 
 
+## Cargo operations (ramp, placement, delivery) run one at a time off the main thread; one asked
+## meanwhile waits its turn, none is refused or lost.
+func _cargo_run(kind: String, work: Callable) -> void:
+	if _cargo_thread != null:
+		_cargo_queue.append([kind, work])
+		return
+	_cargo_kind = kind
+	_cargo_thread = Thread.new()
+	_cargo_thread.start(func() -> void:
+		_cargo_done.call_deferred(work.call()))
+
+
 ## Unloads the carried container from its slot to the drop zone: a handling task of direction 1,
 ## begun then completed (specs/noyau/manutention-et-chargement.md, R18).
 func _deliver_cargo(container: int, _quantity: int) -> void:
-	if _cargo_thread != null:
-		aboard.delivery_result({"type": "refusal", "reason": "client.feed_failed"})
-		return
-	_delivering = true
-	_cargo_thread = Thread.new()
-	_cargo_thread.start(func() -> void:
+	_cargo_run("delivery", func() -> Dictionary:
+		_cancel_orphans()
 		var answer := feed.handling_begin(container, 1)
 		if answer.get("outcome") != "accepted":
-			_cargo_done.call_deferred(answer)
-			return
+			return answer
 		var task := _task_of(container)
 		if task < 0:
-			_cargo_done.call_deferred({"type": "refusal", "reason": "client.feed_failed"})
-			return
-		var closing := feed.handling_end(task)
-		_cargo_done.call_deferred(closing))
+			_orphans.append(container)
+			return {"type": "refusal", "reason": "client.feed_failed"}
+		return feed.handling_end(task))
 
 
 ## The handling task of `container` in the latest vessel view, waited for a few seconds.
-func _task_of(container: int) -> int:
-	for attempt in 50:
+func _task_of(container: int, attempts := 50) -> int:
+	for attempt in attempts:
 		for entry: Dictionary in aboard.handling:
 			if int(entry.get("container", -1)) == container:
 				return int(entry.get("task", -1))
@@ -591,54 +598,57 @@ func _task_of(container: int) -> int:
 	return -1
 
 
+## A task begun whose identifier never came back cannot be closed at once; it is cancelled as
+## soon as the vessel view shows it, before the next handling, so that it blocks nothing.
+func _cancel_orphans() -> void:
+	var waiting := _orphans.duplicate()
+	_orphans.clear()
+	for container: int in waiting:
+		var task := _task_of(container, 1)
+		if task >= 0:
+			feed.handling_end(task, true)
+
+
 func _command_ramp(open: bool) -> void:
-	if _cargo_thread != null:
-		return
-	_cargo_thread = Thread.new()
-	_cargo_thread.start(func() -> void:
-		_cargo_done.call_deferred(feed.command_ramp(open)))
+	_cargo_run("ramp", func() -> Dictionary: return feed.command_ramp(open))
 
 
 ## Puts the carried container on a hold slot: begin, place, then complete (R9, R16). The task
 ## identifier comes back in the next vessel view.
 func _place_container(container: int, slot: int) -> void:
-	if _cargo_thread != null:
-		aboard.placement_result({"type": "refusal", "reason": "client.feed_failed"})
-		return
-	_placing = true
-	_cargo_thread = Thread.new()
-	_cargo_thread.start(func() -> void:
+	_cargo_run("placement", func() -> Dictionary:
+		_cancel_orphans()
 		var answer := feed.handling_begin(container, 0)
 		if answer.get("outcome") != "accepted":
-			_cargo_done.call_deferred(answer)
-			return
+			return answer
 		var task := _task_of(container)
 		if task < 0:
-			_cargo_done.call_deferred({"type": "refusal", "reason": "client.feed_failed"})
-			return
+			_orphans.append(container)
+			return {"type": "refusal", "reason": "client.feed_failed"}
 		answer = feed.handling_place(task, slot)
 		if answer.get("outcome") != "accepted":
 			feed.handling_end(task, true)
-			_cargo_done.call_deferred(answer)
-			return
+			return answer
 		# The crate rests on its slot once the placement is accepted; closing the task is
 		# bookkeeping and must not keep the crate in the character's hands.
 		var closing := feed.handling_end(task)
-		_cargo_done.call_deferred(answer if closing.get("outcome") != "accepted" else closing))
+		return answer if closing.get("outcome") != "accepted" else closing)
 
 
 func _cargo_done(answer: Dictionary) -> void:
 	if _cargo_thread != null:
 		_cargo_thread.wait_to_finish()
 		_cargo_thread = null
-	if _placing:
-		_placing = false
-		if aboard != null:
+	var kind := _cargo_kind
+	_cargo_kind = ""
+	if aboard != null:
+		if kind == "placement":
 			aboard.placement_result(answer)
-	elif _delivering:
-		_delivering = false
-		if aboard != null:
+		elif kind == "delivery":
 			aboard.delivery_result(answer)
+	if not _cargo_queue.is_empty():
+		var next: Array = _cargo_queue.pop_front()
+		_cargo_run(str(next[0]), next[1])
 
 
 ## The aboard view is frozen exactly while a view covers it; derived each frame, so that no

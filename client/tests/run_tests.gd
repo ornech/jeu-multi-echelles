@@ -45,7 +45,7 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data", "test_mfd_cargo",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -3501,5 +3501,44 @@ printf '{"type":"intent.result","request":1,"outcome":"accepted"}'
 	if orders.size() == 3:
 		expect(not orders[0].contains("--intercom") and orders[1].contains("--intercom")
 				and not orders[2].contains("--intercom"), "intercom markers: %s" % [orders])
+	main.free()
+	return true
+
+
+## A cargo operation asked while another runs waits its turn instead of being refused, and a
+## handling task whose identifier never came back is cancelled before the next handling.
+func test_cargo_calls_queue() -> bool:
+	var calls := folder.get_current_dir().path_join("cargo_calls.txt")
+	var agent := _stub("cargo_queue", """#!/bin/sh
+echo "$@" >> '%s'
+case "$1" in
+  ramp) sleep 1; printf '{"type":"intent.result","request":1,"outcome":"accepted"}' ;;
+  *) printf '{"type":"intent.result","request":2,"outcome":"rejected","reason":"x"}' ;;
+esac
+""" % calls)
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("cargo.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await process_frame
+	var view := _new_aboard()
+	main.aboard = view
+	view.notice = ""
+	view.handling = [{"container": 7, "task": 42}]
+	main._orphans.append(7)
+	var start := Time.get_ticks_msec()
+	main._command_ramp(true)
+	main._place_container(8, 0)
+	expect(Time.get_ticks_msec() - start < 500, "the main thread waited for the agent")
+	var start_wait := Time.get_ticks_msec()
+	while (main._cargo_thread != null or not main._cargo_queue.is_empty()) \
+			and Time.get_ticks_msec() - start_wait < 8000:
+		await process_frame
+	var asked: Array = Array(FileAccess.get_file_as_string(calls).split("\n", false)).filter(
+			func(line: String) -> bool: return not line.begins_with("view "))
+	expect(asked.size() == 3 and asked[0].begins_with("ramp ")
+			and asked[1].begins_with("handling-end --task 42 --cancel")
+			and asked[2].begins_with("handling-begin --container 8"), "calls: %s" % [asked])
+	expect(not view.notice.is_empty(), "the refusal of the queued placement was not shown")
 	main.free()
 	return true
