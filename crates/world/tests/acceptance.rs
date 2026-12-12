@@ -28,8 +28,9 @@ use world::{Layout, LoadError, Sources, audit_zero_state, build_zero_state, load
 
 /// The directory of the features, relative to this crate, and the ones this harness runs.
 const FEATURES: &str = "../kernel/tests/features";
-const RUN_HERE: [&str; 8] = [
+const RUN_HERE: [&str; 9] = [
     "reception-et-paiement.feature",
+    "boucle-du-contrat.feature",
     "manutention-et-chargement.feature",
     "conteneurs.feature",
     "comptoir_et_terminal_commercial.feature",

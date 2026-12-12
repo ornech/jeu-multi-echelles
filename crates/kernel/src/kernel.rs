@@ -2443,6 +2443,9 @@ impl Kernel {
             .cargo
             .plan_transfer(vessel, container, direction, slot, station)
             .map_err(IntentRejection::Cargo)?;
+        if direction == 1 {
+            self.deliver_on_removal(tick, container, station);
+        }
         self.record_handling(tick, intent, vec![fact])
     }
 
@@ -3081,6 +3084,53 @@ impl Kernel {
                 DeliveryError::ContractNotAccepted,
             ))?;
         Ok(self.log.indexed(key))
+    }
+
+    /// A container of an accepted contract taken out of the vessel at the destination hands
+    /// its goods over in the same gesture: the unloading, then the reception and the payment.
+    /// Anywhere else the removal only moves the container.
+    fn deliver_on_removal(&mut self, tick: u64, container: EntityId, station: Option<EntityId>) {
+        let state = self.log.state();
+        let Some(item) = state.delivery.accepted_for_container(container).copied() else {
+            return;
+        };
+        let Some(content) = state
+            .cargo
+            .container(container)
+            .and_then(|container| container.content())
+        else {
+            return;
+        };
+        if station != Some(item.destination) {
+            return;
+        }
+        let (good, quantity) = (content.good, content.quantity);
+        let unloaded = DeclaredFact {
+            fact: crate::rule::TypeRef {
+                name: crate::cargo::CONTAINER_UNLOADED.into(),
+                version: 1,
+            },
+            fields: [
+                (
+                    "container".into(),
+                    i64::try_from(container.0).unwrap_or(i64::MAX),
+                ),
+                (
+                    "station".into(),
+                    i64::try_from(item.destination.0).unwrap_or(i64::MAX),
+                ),
+                ("good".into(), good),
+                ("quantity".into(), quantity),
+            ]
+            .into_iter()
+            .collect(),
+        };
+        if self
+            .record_source_by(tick, Emitter::IntentValidator, unloaded, None)
+            .is_ok()
+        {
+            self.receive_after_unload(tick, container);
+        }
     }
 
     /// The reception that follows an unloading (`specs/noyau/reception-et-paiement.md`, R2 to

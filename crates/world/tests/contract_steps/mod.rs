@@ -417,7 +417,10 @@ fn funded_autonomous_carrier(world: &mut GenesisWorld) {
         .map_or(917, |owner| owner.0 as i64);
     c.inject(
         "credit.owner_account.opened",
-        &[("owner", beneficiary), ("initial_balance", 100_000 * CREDIT)],
+        &[
+            ("owner", beneficiary),
+            ("initial_balance", 100_000 * CREDIT),
+        ],
     );
 }
 
@@ -750,6 +753,25 @@ fn contract_closed_by_reception(world: &mut GenesisWorld) {
 #[when(regex = r"^le conteneur est déchargé( à la station destinataire)?$")]
 fn unloaded_when(world: &mut GenesisWorld, _at: String) {
     unloaded(world);
+}
+
+/// The player's own gesture: the container is taken out of its slot by one transfer.
+#[when("le conteneur est sorti de la soute par un transfert")]
+fn removed_by_transfer(world: &mut GenesisWorld) {
+    let c = contract(world);
+    let tick = c.tick;
+    c.total_before = total(c.kernel());
+    let body = IntentBody::HandlingTransfer {
+        container: base().containers[0],
+        direction: 1,
+        slot: 0,
+    };
+    let result = c
+        .kernel()
+        .submit_intent(tick + 1, &intent("transfer-out", body))
+        .map(|_| ());
+    c.delivered = Some(result);
+    c.tick = tick + 1;
 }
 
 fn unloaded(world: &mut GenesisWorld) {

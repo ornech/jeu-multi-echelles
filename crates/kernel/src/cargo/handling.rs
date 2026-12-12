@@ -693,8 +693,10 @@ impl Cargo {
                 ],
             ))
         } else {
+            // A container of the starting world sits in the hold without a slot (slot 0).
             let slot = match self.stowage.slot_of(container) {
                 Some((v, slot)) if v == vessel => slot,
+                None if self.carrier_of(container) == Some(vessel) => 0,
                 _ => return Err(CargoError::UnknownContainer),
             };
             let station = station.ok_or(CargoError::NotDocked)?;
