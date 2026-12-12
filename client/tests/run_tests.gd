@@ -406,7 +406,10 @@ esac
 	# The launch is asked, and complete.
 	var feed := Feed.new()
 	feed.configure(PackedStringArray(["--agent", view_stub, "--key", "/k", "--trust", "/t"]))
-	expect(feed.enabled and feed.configured(), "the agent is not configured from the arguments")
+	expect(feed.configured(), "the agent is not configured from the arguments")
+	var form_feed := Feed.new()
+	form_feed.agent = view_stub
+	expect(form_feed.configured(), "an agent named by the connection form counts as a link")
 	var answer := feed.request("position")
 	expect(answer.get("type") == "view" and answer.get("view") == "position"
 			and answer.get("name") == "Aube", "the agent answer is %s" % [answer])

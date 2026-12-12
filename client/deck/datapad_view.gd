@@ -17,7 +17,10 @@ const INK := Color("#ffd98a")
 const DIM := Color("#8a6a35")
 const GOOD := Color("#a8e070")
 const BAD := Color("#ff6a4d")
-const SIZE := Vector2(560, 420)
+const RIM := Color("#4a3c28")
+const DIM_EDGE := Color("#5a4524")
+const CARD := Color("#1d1509")
+const SIZE := Vector2(780, 420)
 
 signal close_requested(contract: int)
 
@@ -32,38 +35,52 @@ var _keys: Array[Button] = []
 var _page_labels: Array[Label] = []
 var _body: VBoxContainer
 var _status: Label
+var _title: Label
 
 
 func setup(new_model: Datapad, new_texts) -> void:
 	model = new_model
 	texts = new_texts
 	custom_minimum_size = SIZE
-	add_theme_stylebox_override("panel", _box(BEZEL, 16, 10, EDGE, 4))
+	# Centred whatever the size the content settles on.
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	grow_vertical = Control.GROW_DIRECTION_BOTH
+	var bezel := _box(BEZEL, 22, 20, RIM, 2)
+	bezel.shadow_color = Color(0, 0, 0, 0.6)
+	bezel.shadow_size = 28
+	add_theme_stylebox_override("panel", bezel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 12)
 	add_child(column)
+	# The status bar: a dark strip with the network and the throughput.
+	var strip := PanelContainer.new()
+	strip.add_theme_stylebox_override("panel", _box(EDGE, 8, 8, DIM_EDGE, 1, 14))
+	column.add_child(strip)
 	_status = _label(texts.text("client.datapad.title"), AMBER)
-	column.add_child(_status)
+	_status.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_status.add_theme_font_size_override("font_size", 13)
+	strip.add_child(_status)
 	# The page keys stand on both sides of the screen, as on the other terminals; the key of the
 	# page shown is lit.
 	var middle := HBoxContainer.new()
 	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	middle.add_theme_constant_override("separation", 8)
+	middle.add_theme_constant_override("separation", 12)
 	column.add_child(middle)
 	var ids: Array = model.pages()
 	var left := _key_column(middle)
 	var screen := PanelContainer.new()
 	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	screen.add_theme_stylebox_override("panel", _box(BACK, 8, 8, DIM, 1))
+	screen.add_theme_stylebox_override("panel", _box(BACK, 10, 18, DIM_EDGE, 2, 16))
 	middle.add_child(screen)
 	var right := _key_column(middle)
 	# On the screen, the name of each page stands level with its key, on the key's side.
 	var across := HBoxContainer.new()
-	across.add_theme_constant_override("separation", 8)
+	across.add_theme_constant_override("separation", 18)
 	screen.add_child(across)
 	var left_names := _key_column(across)
 	var inside := VBoxContainer.new()
 	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inside.add_theme_constant_override("separation", 8)
 	across.add_child(inside)
 	var right_names := _key_column(across)
 	for index in ids.size():
@@ -72,27 +89,42 @@ func setup(new_model: Datapad, new_texts) -> void:
 		var key := PanelButton.make(left if on_left else right, ">" if on_left else "<",
 				show_page.bind(ids[index]))
 		key.name = "tab_" + ids[index]
-		key.custom_minimum_size = Vector2(34, 34)
-		key.add_theme_font_size_override("font_size", 16)
+		key.custom_minimum_size = Vector2(40, 40)
+		key.add_theme_font_size_override("font_size", 18)
 		_keys.append(key)
 		var name_label := _label(texts.text("client.datapad.page." + ids[index]), DIM)
 		name_label.name = "name_" + ids[index]
 		name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		name_label.custom_minimum_size = Vector2(78, 34)
+		name_label.add_theme_font_size_override("font_size", 13)
+		name_label.custom_minimum_size = Vector2(84, 40)
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if on_left \
 				else HORIZONTAL_ALIGNMENT_RIGHT
 		(left_names if on_left else right_names).add_child(name_label)
 		_page_labels.append(name_label)
+	# The title of the page shown, underlined, then the page.
+	_title = _label("", AMBER)
+	_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_title.add_theme_font_size_override("font_size", 18)
+	inside.add_child(_title)
+	var rule := HSeparator.new()
+	var line := StyleBoxLine.new()
+	line.color = DIM_EDGE
+	line.thickness = 1
+	rule.add_theme_stylebox_override("separator", line)
+	inside.add_child(rule)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	inside.add_child(scroll)
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 8)
+	_body.add_theme_constant_override("separation", 10)
 	scroll.add_child(_body)
-	column.add_child(_label(texts.text("client.datapad.hint"), DIM))
+	var hint := _label(texts.text("client.datapad.hint"), DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 11)
+	column.add_child(hint)
 	show_page(model.pages()[0])
 
 
@@ -119,6 +151,7 @@ func show_page(id: String) -> void:
 func refresh() -> void:
 	for key: Button in _keys:
 		PanelButton.style(key, key.name == "tab_" + page)
+	_title.text = texts.text("client.datapad.page." + page)
 	for name_label: Label in _page_labels:
 		name_label.add_theme_color_override("font_color",
 				AMBER if name_label.name == "name_" + page else DIM)
@@ -148,11 +181,14 @@ func _key_column(parent: Node) -> VBoxContainer:
 	return column
 
 
-func _box(color: Color, radius: int, margin: int, edge: Color, width: int) -> StyleBoxFlat:
+func _box(color: Color, radius: int, margin: int, edge: Color, width: int, side := -1) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = color
 	box.set_corner_radius_all(radius)
 	box.set_content_margin_all(margin)
+	if side >= 0:
+		box.content_margin_left = side
+		box.content_margin_right = side
 	box.border_color = edge
 	box.set_border_width_all(width)
 	return box
@@ -192,11 +228,17 @@ func _contracts(rows: Array, empty_key: String) -> void:
 
 ## One contract: what is carried, where, the due tick, the payment, the state.
 func _card(row: Dictionary) -> void:
-	var card := VBoxContainer.new()
-	card.name = "contract_%d" % row.contract
-	_body.add_child(card)
 	var ended: bool = row.state in ["closed", "expired"]
 	var state_color := GOOD if row.state == "closed" else (BAD if row.state == "expired" else AMBER)
+	var frame := PanelContainer.new()
+	frame.name = "contract_%d" % row.contract
+	var box := _box(CARD, 6, 12, state_color, 0, 16)
+	box.border_width_left = 4
+	frame.add_theme_stylebox_override("panel", box)
+	_body.add_child(frame)
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", 4)
+	frame.add_child(card)
 	card.add_child(_label(texts.text("client.datapad.contracts.title", {
 			"contract": row.contract, "good": texts.text(str(row.good)),
 			"destination": row.destination}), AMBER))
@@ -213,6 +255,12 @@ func _card(row: Dictionary) -> void:
 		button.name = "close"
 		button.text = texts.text("client.datapad.close_partial")
 		button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(0, 32)
+		button.add_theme_font_size_override("font_size", 13)
+		PanelButton.style(button)
+		for state: String in ["normal", "hover", "pressed", "disabled"]:
+			(button.get_theme_stylebox(state) as StyleBoxFlat).set_content_margin_all(8)
 		button.pressed.connect(func() -> void: close_requested.emit(int(row.contract)))
 		card.add_child(button)
 

@@ -98,7 +98,7 @@ func _ready() -> void:
 func start() -> void:
 	feed.configure(arguments)
 	_show_connection_form()
-	if feed.enabled:
+	if feed.configured():
 		connection_fields["agent"].text = feed.agent
 		if not feed.server.is_empty():
 			connection_fields["server"].text = feed.server
@@ -925,7 +925,7 @@ func _datapad_where() -> Dictionary:
 
 ## Reads the contracts off the main thread; the Datapad derives its notifications from the reading.
 func _read_datapad() -> void:
-	if not feed.enabled:
+	if not feed.configured():
 		datapad.fail(texts.text("client.datapad.contracts.no_link"))
 		_refresh_datapad()
 		return

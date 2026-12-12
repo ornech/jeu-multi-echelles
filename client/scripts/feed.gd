@@ -7,8 +7,6 @@ const CONFIGURE := "client.feed_configure"
 const FAILED := "client.feed_failed"
 const UNREADABLE := "client.feed_unreadable"
 
-## The launch was asked: `--agent` was given.
-var enabled := false
 var agent := ""
 var key := ""
 var trust := ""
@@ -33,10 +31,9 @@ func configure(args: PackedStringArray) -> void:
 			"--logbook":
 				logbook = value
 		index += 2
-	enabled = not agent.is_empty()
 
 
-## True when the launch was asked. Key and certificate are optional: without them, the agent uses
+## True when an agent is named, by `--agent` or by the connection form. Key and certificate are optional: without them, the agent uses
 ## the local ones (specs/noyau/connexion-locale.md, section 3.2).
 func configured() -> bool:
 	return not agent.is_empty()
