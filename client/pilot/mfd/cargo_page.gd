@@ -24,27 +24,33 @@ static func slots(aboard: Object) -> Array:
 ## The label lines of a container: contract, sender, destination, goods and quantity, due tick,
 ## id. A field the character does not know is left out.
 static func label_lines(screen: Control, item: Dictionary) -> PackedStringArray:
+	return lines_of(screen.texts, screen.aboard.market, item)
+
+
+## The same label lines from a text source and the market lines of an aboard view (also used to
+## label the containers themselves in the aboard view).
+static func lines_of(texts: Object, market: Array, item: Dictionary) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if item.has("contract"):
-		lines.append(screen.t("cargo.contract", {"id": item.contract}))
+		lines.append(texts.text("client.mfd.cargo.contract", {"id": item.contract}))
 	if item.has("sender"):
-		lines.append(screen.t("cargo.sender", {"name": item.sender}))
+		lines.append(texts.text("client.mfd.cargo.sender", {"name": item.sender}))
 	if item.has("destination"):
-		lines.append(screen.t("cargo.destination", {"name": item.destination}))
-	lines.append(screen.t("cargo.goods", {"good": _designation(screen, item),
+		lines.append(texts.text("client.mfd.cargo.destination", {"name": item.destination}))
+	lines.append(texts.text("client.mfd.cargo.goods", {"good": _designation(texts, market, item),
 			"kg": int(item.get("quantity_kg", 0))}))
 	if item.has("due_tick"):
-		lines.append(screen.t("cargo.due", {"tick": item.due_tick}))
-	lines.append(screen.t("cargo.id", {"id": item.get("id", 0)}))
+		lines.append(texts.text("client.mfd.cargo.due", {"tick": item.due_tick}))
+	lines.append(texts.text("client.mfd.cargo.id", {"id": item.get("id", 0)}))
 	return lines
 
 
 ## The designation of the good of a container, from the market lines of the aboard view; the
 ## number of the good when no line names it.
-static func _designation(screen: Control, item: Dictionary) -> String:
-	for line: Dictionary in screen.aboard.market:
+static func _designation(texts: Object, market: Array, item: Dictionary) -> String:
+	for line: Dictionary in market:
 		if int(line.get("good", -1)) == int(item.get("good", 0)):
-			return screen.texts.text(str(line.get("good_designation", "")))
+			return texts.text(str(line.get("good_designation", "")))
 	return "#%d" % int(item.get("good", 0))
 
 

@@ -7,6 +7,7 @@ const Main := preload("res://scripts/main.gd")
 const Feed := preload("res://scripts/feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
 const PanelRegistry := preload("res://scripts/panel_registry.gd")
+const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
 const Texts := preload("res://scripts/texts.gd")
 const Amounts := preload("res://scripts/amounts.gd")
 const LogbookPanel := preload("res://panels/logbook_panel.gd")
@@ -38,7 +39,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -1490,6 +1491,27 @@ sleep 5
 
 ## The contextual interaction resolver: one decision drives both the prompt and the keys. A crew
 ## member beside an object keeps F for its orders and does not steal E from the object.
+func test_container_label() -> bool:
+	var view := _new_aboard()
+	view.receive(_aboard_message())
+	var item := {"id": 7, "quantity_kg": 120, "destination": "Kourou", "contract": 3}
+	view.drop_zone = [item]
+	view.carrying_container = 7
+	var target := view.label_target()
+	expect(not target.is_empty() and int(target.item.id) == 7, "the carried container is not targeted")
+	var lines := CargoPage.lines_of(view.texts, view.market, item)
+	expect(lines.size() == 4, "label lines %s" % [lines])
+	expect(lines.has(view.texts.text("client.mfd.cargo.destination", {"name": "Kourou"})),
+			"the destination is missing: %s" % [lines])
+	expect(not lines[0].contains("EXP."), "an unknown sender must be left out")
+	view.carrying_container = -1
+	view.drop_zone = []
+	view.position_m = Vector2(-500.0, -500.0)
+	expect(view.label_target().is_empty(), "far from any container nothing is targeted")
+	view.free()
+	return true
+
+
 func test_interaction_resolver() -> bool:
 	var view := _new_aboard()
 	view.dock_name = "Station capitale de Kourou"

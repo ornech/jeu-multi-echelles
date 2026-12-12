@@ -32,6 +32,7 @@ const WalkGrid := preload("res://deck/walk_grid.gd")
 const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
+const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
 const STATION_CATALOG := "res://data/stations.json"
 const PROVISIONAL_STATION := "res://data/station_provisional.json"
 const Crowd := preload("res://deck/crowd.gd")
@@ -106,6 +107,7 @@ var _dock_layer: Layer
 var _dock_detail_layer: Layer
 var _airlock_indicator_layer: Layer
 var _cargo_layer: Layer
+var _label_layer: Layer
 var _slot_layer: Layer
 var _drawing: DeckDrawing
 var _interaction_layer: Layer
@@ -801,6 +803,8 @@ func _process(delta: float) -> void:
 	_follow_ramp_sound(ramp_moving, ramp_target > 0.5, delta)
 	if _interaction_layer != null:
 		_interaction_layer.queue_redraw()
+	if _label_layer != null:
+		_label_layer.queue_redraw()
 	if docked and _dock_layer != null:
 		_gangway_light_time += delta
 		_dock_layer.queue_redraw()
@@ -1437,6 +1441,7 @@ func _clear_world() -> void:
 	_dock_detail_layer = null
 	_airlock_indicator_layer = null
 	_cargo_layer = null
+	_label_layer = null
 	_slot_layer = null
 	_star_layer = null
 	_background_fill = null
@@ -1600,6 +1605,10 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_slot_layer.z_index = 2
 	_slot_layer.painter = _paint_cargo_slots
 	_world.add_child(_slot_layer)
+	_label_layer = Layer.new()
+	_label_layer.z_index = 12
+	_label_layer.painter = _paint_container_label
+	_world.add_child(_label_layer)
 	_set_docked(station_accessible())
 	_update_hatch_state()
 
@@ -2185,6 +2194,49 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 		item = _staged_by_id(carrying_container)
 	_paint_crate(c, _crate_rect(_carried_centre()), float(item.get("quantity_kg", 0))
 			/ maxf(1.0, float(item.get("capacity_kg", 1))))
+
+
+## The container whose label is shown: the carried one, else the one on the drop zone within
+## reach, else the one in the hold within reach. `item` is empty when there is none.
+func label_target() -> Dictionary:
+	if plan == null:
+		return {}
+	if carrying_container >= 0:
+		var held := _cargo_by_id(carrying_container)
+		if held.is_empty():
+			held = _staged_by_id(carrying_container)
+		return {"item": held, "centre": _carried_centre()} if not held.is_empty() else {}
+	var staged := _staged_near()
+	if staged >= 0 and staged < drop_zone.size():
+		return {"item": drop_zone[staged], "centre": drop_zone_points()[staged]}
+	var props: Array = plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
+	var near := cargo_index_near()
+	if near >= 0 and near < props.size() and near < cargo.size():
+		return {"item": cargo[near], "centre": props[near].rect.get_center()}
+	return {}
+
+
+## The label card of the targeted container, above it (specs/noyau/mfd-cargo.md R2).
+func _paint_container_label(c: CanvasItem) -> void:
+	var target := label_target()
+	if target.is_empty() or texts == null:
+		return
+	var lines := CargoPage.lines_of(texts, market, target.item)
+	var font := ThemeDB.fallback_font
+	var size := 15
+	var width := 0.0
+	for line in lines:
+		width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	var height := lines.size() * (size + 4.0) + 10.0
+	var top_left: Vector2 = target.centre * PX - Vector2(width * 0.5 + 6.0,
+			_crate_size_m().y * PX * 0.5 + height + 8.0)
+	var card := Rect2(top_left, Vector2(width + 12.0, height))
+	c.draw_rect(card, Color("#0b0f11", 0.88))
+	c.draw_rect(card, Color(HAZARD_OCHRE, 0.9), false, 2.0)
+	for index in lines.size():
+		c.draw_string(font, card.position + Vector2(6.0, 5.0 + (index + 1) * (size + 4.0) - 4.0),
+				lines[index], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color("#d7dfe3"))
 
 
 ## A container seen from above, as large as a hold slot: ribbed lid, reinforced corner castings,
