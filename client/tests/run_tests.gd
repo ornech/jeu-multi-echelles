@@ -1804,6 +1804,27 @@ func test_interaction_resolver() -> bool:
 			"the seated character is not offered a way up")
 	_press(view, KEY_E)
 	expect(not view.sitting and not view.avatar.seated, "the character did not stand up")
+	# The galley serves a coffee or a meal (local gesture); it is consumed while seated, lost on leaving.
+	var galley_at: Vector2 = seat_at + Vector2(0.0, 0.9)
+	view.plan.props.append({"kind": "galley", "rect": Rect2(galley_at - Vector2(0.3, 0.3),
+			Vector2(0.6, 0.6)), "solid": false, "piece": view.shown_room,
+			"interaction_id": "galley", "action": "galley"})
+	view.position_m = galley_at
+	view._show_state()
+	expect(view.interaction_near().get("action", "") == "galley",
+			"the galley is not offered: %s" % [view.interaction_near()])
+	_press(view, KEY_E)
+	expect(view.order_menu == "galley", "the galley menu did not open")
+	_press(view, KEY_1)
+	var served: String = str(view._settings.galley.items[0])
+	expect(view.holding == served and view.avatar.pose == served, "nothing was served")
+	view._tick_holding(1000.0)
+	expect(view.holding == served, "the item was consumed while standing")
+	view.position_m = seat_at
+	view._show_state()
+	_press(view, KEY_E)
+	view._tick_holding(float(view._settings.galley.consume_s) + 1.0)
+	expect(view.holding.is_empty() and view.avatar.pose.is_empty(), "the item was not consumed")
 	view.free()
 	return true
 

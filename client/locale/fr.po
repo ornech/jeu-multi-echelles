@@ -824,6 +824,18 @@ msgstr "E : afficheur de soute"
 msgid "client.interaction.seat"
 msgstr "E : s'asseoir"
 
+msgid "client.interaction.galley"
+msgstr "E : se servir"
+
+msgid "client.galley.title"
+msgstr "À la cuisine :"
+
+msgid "client.galley.coffee"
+msgstr "Un café"
+
+msgid "client.galley.meal"
+msgstr "Un plateau repas"
+
 msgid "client.interaction.intercom"
 msgstr "E : ouvrir Intercom"
 

@@ -182,6 +182,12 @@ var server_rooms := {}
 var activities := {}
 ## The character sits on a piece of furniture; only display, the world knows nothing of it.
 var sitting := false
+## What the character holds from the galley (a key of `galley.items` in bord.json, empty when
+## nothing), the room where it was served and the seconds still to eat or drink it while seated.
+## Display only, like the seat: the world knows nothing of it (specs/noyau/repas-et-cafe-du-joueur.md).
+var holding := ""
+var _holding_room := ""
+var _holding_left := 0.0
 var _places: Places
 var _status: Label
 var _place: Label
@@ -466,6 +472,37 @@ func _order_key(code: Key) -> bool:
 	return true
 
 
+## Serves what the galley menu lists at `digit`: the character holds it, in its hand, in this room.
+func _serve(digit: int) -> void:
+	var items: Array = _settings.galley.items
+	order_menu = ""
+	if digit < 1 or digit > items.size():
+		return
+	holding = str(items[digit - 1])
+	_holding_room = shown_room
+	_holding_left = float(_settings.galley.consume_s)
+	if avatar != null:
+		avatar.pose = holding
+
+
+## Eats or drinks while seated; the item is lost when the character leaves the room it was served in.
+func _tick_holding(delta: float) -> void:
+	if holding.is_empty():
+		return
+	if shown_room != _holding_room:
+		_drop_holding()
+	elif sitting:
+		_holding_left -= delta
+		if _holding_left <= 0.0:
+			_drop_holding()
+
+
+func _drop_holding() -> void:
+	holding = ""
+	if avatar != null:
+		avatar.pose = ""
+
+
 func _open_intercom_menu() -> void:
 	order_menu = "intercom_members"
 	order_to = ""
@@ -480,6 +517,9 @@ func _event_key(event: InputEventKey) -> Key:
 
 func _choose(digit: int) -> void:
 	var orders: Dictionary = _settings.orders
+	if order_menu == "galley":
+		_serve(digit)
+		return
 	if order_menu == "intercom_members":
 		var members := _crew_entries.keys()
 		members.sort()
@@ -535,6 +575,13 @@ func _kinds() -> Array:
 
 
 func _order_lines() -> PackedStringArray:
+	if order_menu == "galley":
+		var served := PackedStringArray([texts.text("client.galley.title")])
+		var items: Array = _settings.galley.items
+		for i in items.size():
+			served.append("%d : %s" % [i + 1, texts.text("client.galley." + str(items[i]))])
+		served.append(texts.text("client.aboard.order_cancel"))
+		return served
 	var lines := PackedStringArray([texts.text("client.aboard.order_title", {"name": order_to})])
 	if order_menu == "intercom_members":
 		var members := _crew_entries.keys()
@@ -996,6 +1043,7 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	_tick_holding(delta)
 	_airlock_indicator_time += delta
 	if _airlock_indicator_layer != null:
 		_airlock_indicator_layer.queue_redraw()
@@ -1180,6 +1228,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "intercom":
 		_open_intercom_menu()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E and interaction.get("action", "") == "galley":
+		order_menu = "galley"
+		_show_state()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "sit":
@@ -1627,6 +1680,7 @@ func _clear_world() -> void:
 		_world = null
 	plan = null
 	sitting = false
+	holding = ""
 	_vessel_plan = null
 	_composite_grid = null
 	_vessel_grid = null
@@ -2846,6 +2900,8 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.cargo.return_to_ship")
 		"intercom":
 			return texts.text("client.interaction.intercom")
+		"galley":
+			return texts.text("client.interaction.galley")
 		"sit":
 			return texts.text("client.interaction.seat")
 		"stand":
