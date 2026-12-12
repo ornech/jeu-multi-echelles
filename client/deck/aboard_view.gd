@@ -18,7 +18,6 @@ var handling: Array = []
 ## The character sets a staged container down on the numbered hold slot (R9 of B5).
 signal container_placement_requested(container: int, slot: int)
 ## The player commands the cargo ramp from inside the cargo room (R key; true opens).
-signal ramp_requested(open: bool)
 ## An order to the crew member numbered `member` (specs/noyau/marche-de-l-equipage.md, 3.7):
 ## `room` only for an order that names one, empty otherwise.
 signal order_requested(member: int, kind: String, room: String)
@@ -2397,7 +2396,6 @@ func _request_ramp() -> void:
 	var open := ramp == 0 or ramp == 3
 	if not open and _in_gangway():
 		return
-	ramp_requested.emit(open)
 	ramp = 1 if open else 3
 	if _cargo_layer != null:
 		_cargo_layer.queue_redraw()

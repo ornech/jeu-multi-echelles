@@ -219,6 +219,7 @@ fn claim_values_serialize_by_their_json_type() {
         | IntentBody::DeliveryCargoSeize { .. }
         | IntentBody::DeliveryContractClosePartial { .. }
         | IntentBody::HandlingBegin { .. }
+        | IntentBody::HandlingTransfer { .. }
         | IntentBody::HandlingPlace { .. }
         | IntentBody::HandlingComplete { .. }
         | IntentBody::HandlingCancel { .. }

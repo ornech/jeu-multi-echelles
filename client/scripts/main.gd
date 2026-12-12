@@ -67,7 +67,6 @@ var _move_next := ""
 var _cargo_thread: Thread
 var _cargo_kind := ""
 var _cargo_queue: Array = []
-var _orphans: Array[int] = []
 var _delivery_thread: Thread
 const Datapad := preload("res://scripts/datapad.gd")
 const DatapadView := preload("res://deck/datapad_view.gd")
@@ -243,7 +242,6 @@ func _enter_aboard() -> void:
 	aboard.order_requested.connect(_order)
 	aboard.intercom_order_requested.connect(_intercom_order)
 	aboard.cargo_delivery_requested.connect(_deliver_cargo)
-	aboard.ramp_requested.connect(_command_ramp)
 	aboard.container_placement_requested.connect(_place_container)
 	aboard.interaction_used.connect(_use_interaction)
 	aboard.hide()
@@ -578,22 +576,14 @@ func _cargo_run(kind: String, work: Callable) -> void:
 
 
 ## Unloads the carried container from its slot to the drop zone: a handling task of direction 1,
-## begun then completed (specs/noyau/manutention-et-chargement.md, R18).
+## one transfer (specs/noyau/manutention-et-chargement.md, R18).
 func _deliver_cargo(container: int, _quantity: int) -> void:
 	_cargo_run("delivery", func() -> Dictionary:
 		return _about(container, _unload(container)))
 
 
 func _unload(container: int) -> Dictionary:
-	_cancel_orphans()
-	var answer := feed.handling_begin(container, 1)
-	if answer.get("outcome") != "accepted":
-		return answer
-	var task := _task_of(container)
-	if task < 0:
-		_orphans.append(container)
-		return {"type": "refusal", "reason": "client.feed_failed"}
-	return feed.handling_end(task)
+	return feed.handling_transfer(container, 1, 0)
 
 
 ## `answer` marked with the container it is about: several cargo operations can follow one
@@ -604,59 +594,10 @@ func _about(container: int, answer: Dictionary) -> Dictionary:
 	return marked
 
 
-## The handling task of `container` in the latest vessel view, waited for a few seconds.
-func _task_of(container: int, attempts := 50) -> int:
-	for attempt in attempts:
-		for entry: Dictionary in aboard.handling:
-			if int(entry.get("container", -1)) == container:
-				TraceLog.write("action", "handling task of container %d found after %d tries: %d" % [
-						container, attempt + 1, int(entry.get("task", -1))])
-				return int(entry.get("task", -1))
-		OS.delay_msec(100)
-	TraceLog.write("action", "handling task of container %d not in the vessel view after %d tries (%d tasks shown)" % [
-			container, attempts, aboard.handling.size()])
-	return -1
-
-
-## A task begun whose identifier never came back cannot be closed at once; it is cancelled as
-## soon as the vessel view shows it, before the next handling, so that it blocks nothing.
-func _cancel_orphans() -> void:
-	var waiting := _orphans.duplicate()
-	_orphans.clear()
-	for container: int in waiting:
-		var task := _task_of(container, 1)
-		if task >= 0:
-			feed.handling_end(task, true)
-
-
-func _command_ramp(open: bool) -> void:
-	_cargo_run("ramp", func() -> Dictionary: return feed.command_ramp(open))
-
-
-## Puts the carried container on a hold slot: begin, place, then complete (R9, R16). The task
-## identifier comes back in the next vessel view.
+## Puts the carried container on a hold slot: one transfer, one fact (R9).
 func _place_container(container: int, slot: int) -> void:
 	_cargo_run("placement", func() -> Dictionary:
-		return _about(container, _store(container, slot)))
-
-
-func _store(container: int, slot: int) -> Dictionary:
-	_cancel_orphans()
-	var answer := feed.handling_begin(container, 0)
-	if answer.get("outcome") != "accepted":
-		return answer
-	var task := _task_of(container)
-	if task < 0:
-		_orphans.append(container)
-		return {"type": "refusal", "reason": "client.feed_failed"}
-	answer = feed.handling_place(task, slot)
-	if answer.get("outcome") != "accepted":
-		feed.handling_end(task, true)
-		return answer
-	# The crate rests on its slot once the placement is accepted; closing the task is
-	# bookkeeping and must not keep the crate in the character's hands.
-	var closing := feed.handling_end(task)
-	return answer if closing.get("outcome") != "accepted" else closing
+		return _about(container, feed.handling_transfer(container, 0, slot)))
 
 
 func _cargo_done(answer: Dictionary) -> void:

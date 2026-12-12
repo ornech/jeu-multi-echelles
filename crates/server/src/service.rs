@@ -154,6 +154,15 @@ struct HandlingBeginPayload {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct HandlingTransferPayload {
+    container: u64,
+    direction: i64,
+    #[serde(default)]
+    slot: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct HandlingPlacePayload {
     task: i64,
     slot: i64,
@@ -708,6 +717,21 @@ fn submit(
                         container: EntityId(payload.container),
                         direction: payload.direction,
                         executor,
+                    }
+                }
+                _ => return malformed(),
+            }
+        }
+        "handling.transfer" => {
+            match serde_json::from_value::<HandlingTransferPayload>(body.intent.payload.clone()) {
+                Ok(payload)
+                    if payload.container > 0
+                        && (payload.direction == 0 || payload.direction == 1) =>
+                {
+                    kernel::IntentBody::HandlingTransfer {
+                        container: EntityId(payload.container),
+                        direction: payload.direction,
+                        slot: payload.slot,
                     }
                 }
                 _ => return malformed(),

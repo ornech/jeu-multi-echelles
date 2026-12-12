@@ -869,3 +869,68 @@ fn no_vessel_damage(world: &mut GenesisWorld) {
     assert!(c.facts("vessel.damaged").is_empty());
     assert!(c.facts("vessel.hull.damaged").is_empty());
 }
+
+// ------------------------------------------------------------- Transfer
+
+fn transfer(c: &mut Container, h: &mut Handling, container: EntityId, direction: i64, slot: i64) {
+    h.container = Some(container);
+    h.slot = Some(slot);
+    submit(
+        c,
+        h,
+        base().character,
+        IntentBody::HandlingTransfer {
+            container,
+            direction,
+            slot,
+        },
+    );
+}
+
+#[given(regex = r"^un conteneur transféré à l'emplacement (\d+)$")]
+fn transferred(world: &mut GenesisWorld, slot: i64) {
+    let (c, h) = state(world);
+    let container = dropped(c)[0];
+    transfer(c, h, container, 0, slot);
+    assert_accepted(c);
+}
+
+#[when(regex = r"^le joueur transfère le conteneur vers l'emplacement (-?\d+)$")]
+fn transfer_to(world: &mut GenesisWorld, slot: i64) {
+    let (c, h) = state(world);
+    let container = dropped(c)[0];
+    transfer(c, h, container, 0, slot);
+}
+
+#[when(regex = r"^le joueur transfère un autre conteneur vers l'emplacement (-?\d+)$")]
+fn transfer_other(world: &mut GenesisWorld, slot: i64) {
+    let (c, h) = state(world);
+    let container = dropped(c)[0];
+    transfer(c, h, container, 0, slot);
+}
+
+#[when("le joueur décharge le conteneur par transfert")]
+fn untransfer(world: &mut GenesisWorld) {
+    let (c, h) = state(world);
+    let container = h.container.unwrap_or_else(|| dropped(c)[0]);
+    transfer(c, h, container, 1, 0);
+}
+
+#[then("le transfert est accepté sans tâche")]
+fn transfer_accepted(world: &mut GenesisWorld) {
+    let (c, _) = state(world);
+    assert_accepted(c);
+    assert!(tasks(c).is_empty());
+}
+
+#[then(regex = r#"^le transfert est refusé avec le motif "([a-z_]+)"$"#)]
+fn transfer_refused(world: &mut GenesisWorld, code: String) {
+    assert_refused(state(world).0, &code);
+}
+
+#[then(regex = r"^le conteneur est dans l'emplacement (\d+)$")]
+fn in_slot(world: &mut GenesisWorld, slot: i64) {
+    let (c, h) = state(world);
+    let container = h.container.expect("a container");
+    assert_eq!(c.kernel().container_slot(container), Some(slot));
+}

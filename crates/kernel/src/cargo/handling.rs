@@ -563,9 +563,6 @@ impl Cargo {
         container: EntityId,
         direction: i64,
     ) -> Result<DeclaredFact, CargoError> {
-        if self.ramp_state(vessel) != OPEN {
-            return Err(CargoError::HandlingRampClosed);
-        }
         let place = self
             .containers
             .get(&container)
@@ -638,9 +635,6 @@ impl Cargo {
         if value.direction != 0 {
             return Err(CargoError::HandlingTaskUnknown);
         }
-        if self.ramp_state(value.vessel) != OPEN {
-            return Err(CargoError::HandlingRampClosed);
-        }
         if slot < 1 || slot > self.slot_count(value.vessel) {
             return Err(CargoError::HandlingSlotInvalid);
         }
@@ -657,6 +651,63 @@ impl Cargo {
                 ("slot", slot),
             ],
         ))
+    }
+
+    /// One transfer by the player's own gesture: a loading (`direction` 0) places a container of
+    /// the drop zone on `slot`, an unloading (1) removes it from its slot onto the drop zone.
+    /// A single fact, no task and no ramp (the ramp belongs to the client).
+    pub(crate) fn plan_transfer(
+        &self,
+        vessel: EntityId,
+        container: EntityId,
+        direction: i64,
+        slot: i64,
+        station: Option<EntityId>,
+    ) -> Result<DeclaredFact, CargoError> {
+        let place = self
+            .containers
+            .get(&container)
+            .ok_or(CargoError::UnknownContainer)?
+            .place;
+        if self.stowage.container_busy(container) {
+            return Err(CargoError::HandlingContainerBusy);
+        }
+        if direction == 0 {
+            if !matches!(place, ContainerPlace::DropZone(_)) {
+                return Err(CargoError::NotOnDropZone);
+            }
+            if slot < 1 || slot > self.slot_count(vessel) {
+                return Err(CargoError::HandlingSlotInvalid);
+            }
+            if !self.stowage.slot_available(vessel, slot, None) {
+                return Err(CargoError::HandlingSlotBusy);
+            }
+            let hold = self.first_hold(vessel).ok_or(CargoError::NotAHold)?;
+            Ok(declared(
+                CONTAINER_PLACED,
+                &[
+                    ("container", container.0 as i64),
+                    ("vessel", vessel.0 as i64),
+                    ("hold", hold.0 as i64),
+                    ("slot", slot),
+                ],
+            ))
+        } else {
+            let slot = match self.stowage.slot_of(container) {
+                Some((v, slot)) if v == vessel => slot,
+                _ => return Err(CargoError::UnknownContainer),
+            };
+            let station = station.ok_or(CargoError::NotDocked)?;
+            Ok(declared(
+                CONTAINER_REMOVED,
+                &[
+                    ("container", container.0 as i64),
+                    ("vessel", vessel.0 as i64),
+                    ("station", station.0 as i64),
+                    ("slot", slot),
+                ],
+            ))
+        }
     }
 
     /// The facts that end a task: an unloading also removes the container from its slot.

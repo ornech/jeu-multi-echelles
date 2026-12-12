@@ -1257,6 +1257,7 @@ impl Kernel {
                         })
             ),
             IntentBody::HandlingBegin { .. }
+            | IntentBody::HandlingTransfer { .. }
             | IntentBody::HandlingPlace { .. }
             | IntentBody::HandlingComplete { .. }
             | IntentBody::HandlingCancel { .. }
@@ -1404,6 +1405,11 @@ impl Kernel {
                 direction,
                 executor,
             } => return self.handling_begin(tick, intent, *container, *direction, *executor),
+            IntentBody::HandlingTransfer {
+                container,
+                direction,
+                slot,
+            } => return self.handling_transfer(tick, intent, *container, *direction, *slot),
             IntentBody::HandlingPlace { task, slot } => {
                 return self.handling_place(tick, intent, *task, *slot);
             }
@@ -2418,6 +2424,24 @@ impl Kernel {
             .state()
             .cargo
             .plan_begin(vessel, actor, container, direction)
+            .map_err(IntentRejection::Cargo)?;
+        self.record_handling(tick, intent, vec![fact])
+    }
+
+    fn handling_transfer(
+        &mut self,
+        tick: u64,
+        intent: &Intent,
+        container: EntityId,
+        direction: i64,
+        slot: i64,
+    ) -> Result<&Fact, IntentRejection> {
+        let (vessel, station) = self.handling_scene(intent)?;
+        let fact = self
+            .log
+            .state()
+            .cargo
+            .plan_transfer(vessel, container, direction, slot, station)
             .map_err(IntentRejection::Cargo)?;
         self.record_handling(tick, intent, vec![fact])
     }

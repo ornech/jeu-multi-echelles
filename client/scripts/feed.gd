@@ -100,29 +100,10 @@ func system_set(subject: String, operation: String, target: String, value: Strin
 			operation, "--target", target, "--value", value]))
 
 
-## Opens or closes the cargo ramp of the vessel.
-func command_ramp(open: bool) -> Dictionary:
-	return _intent(PackedStringArray(["ramp", "--open", "true" if open else "false"]))
-
-
-## Starts the handling of a container (direction 0 loads it, 1 unloads it).
-func handling_begin(container: int, direction: int) -> Dictionary:
-	return _intent(PackedStringArray(["handling-begin", "--container", str(container),
-			"--direction", str(direction)]))
-
-
-## Puts the container of a handling task on a hold slot.
-func handling_place(task: int, slot: int) -> Dictionary:
-	return _intent(PackedStringArray(["handling-place", "--task", str(task),
-			"--slot", str(slot)]))
-
-
-## Ends a handling task: completes it, or cancels it.
-func handling_end(task: int, cancel := false) -> Dictionary:
-	var command := PackedStringArray(["handling-end", "--task", str(task)])
-	if cancel:
-		command.append("--cancel")
-	return _intent(command)
+## Transfers a container by one gesture: direction 0 loads it onto `slot`, 1 unloads it.
+func handling_transfer(container: int, direction: int, slot: int) -> Dictionary:
+	return _intent(PackedStringArray(["handling-transfer", "--container", str(container),
+			"--direction", str(direction), "--slot", str(slot)]))
 
 
 func delivery_accept(contract: int, vessel: int, container: int) -> Dictionary:

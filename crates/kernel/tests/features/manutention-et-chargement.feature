@@ -35,6 +35,36 @@ Fonctionnalité: Manutention et chargement
       Et le vaisseau n'est pas parti tant que la rampe n'est pas fermée
       Et le vaisseau part à la fermeture effective
 
+  Règle: Le joueur transfère un conteneur par un seul fait, sans rampe ni tâche
+
+    Scénario: Chargement par transfert
+      Quand le joueur transfère le conteneur vers l'emplacement 1
+      Alors le transfert est accepté sans tâche
+      Et le conteneur est dans l'emplacement 1
+      Et le conteneur n'est plus sur la zone de dépôt
+      Quand 1 tick passe
+      Alors l'emplacement est occupé verrouillé
+
+    Scénario: Déchargement par transfert
+      Étant donné un conteneur transféré à l'emplacement 1
+      Quand le joueur décharge le conteneur par transfert
+      Alors le transfert est accepté sans tâche
+      Et le conteneur est sur la zone de dépôt
+      Et l'emplacement est libre
+
+    Scénario: Emplacement invalide au transfert
+      Quand le joueur transfère le conteneur vers l'emplacement 0
+      Alors le transfert est refusé avec le motif "handling_slot_invalid"
+
+    Scénario: Emplacement occupé au transfert
+      Étant donné un conteneur transféré à l'emplacement 1
+      Quand le joueur transfère un autre conteneur vers l'emplacement 1
+      Alors le transfert est refusé avec le motif "handling_slot_busy"
+
+    Scénario: Déchargement d'un conteneur qui n'est pas à bord
+      Quand le joueur décharge le conteneur par transfert
+      Alors le transfert est refusé avec le motif "cargo_unknown_container"
+
   Règle: Un chargement réserve, pose puis verrouille
 
     Scénario: Chargement complet
@@ -54,10 +84,6 @@ Fonctionnalité: Manutention et chargement
       Et le joueur a commencé le chargement du conteneur
       Quand le joueur pose le conteneur sur l'emplacement 0
       Alors la pose est refusée avec le motif "handling_slot_invalid"
-
-    Scénario: Rampe fermée
-      Quand le joueur commence le chargement du conteneur
-      Alors la tâche est refusée avec le motif "handling_ramp_closed"
 
   Règle: Un déverrouillage volontaire dure jusqu'à la fin de la tâche
 

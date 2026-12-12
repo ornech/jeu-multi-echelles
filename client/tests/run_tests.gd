@@ -3815,14 +3815,13 @@ printf '{"type":"intent.result","request":1,"outcome":"accepted"}'
 	return true
 
 
-## A cargo operation asked while another runs waits its turn instead of being refused, and a
-## handling task whose identifier never came back is cancelled before the next handling.
+## A cargo operation asked while another runs waits its turn instead of being refused.
 func test_cargo_calls_queue() -> bool:
 	var calls := folder.get_current_dir().path_join("cargo_calls.txt")
 	var agent := _stub("cargo_queue", """#!/bin/sh
 echo "$@" >> '%s'
 case "$1" in
-  ramp) sleep 1; printf '{"type":"intent.result","request":1,"outcome":"accepted"}' ;;
+  handling-transfer) sleep 1; printf '{"type":"intent.result","request":1,"outcome":"rejected","reason":"x"}' ;;
   *) printf '{"type":"intent.result","request":2,"outcome":"rejected","reason":"x"}' ;;
 esac
 """ % calls)
@@ -3835,10 +3834,9 @@ esac
 	main.aboard = view
 	view.notice = ""
 	view.handling = [{"container": 7, "task": 42}]
-	main._orphans.append(7)
 	var start := Time.get_ticks_msec()
-	main._command_ramp(true)
 	main._place_container(8, 0)
+	main._place_container(9, 1)
 	expect(Time.get_ticks_msec() - start < 500, "the main thread waited for the agent")
 	var start_wait := Time.get_ticks_msec()
 	while (main._cargo_thread != null or not main._cargo_queue.is_empty()) \
@@ -3846,9 +3844,9 @@ esac
 		await process_frame
 	var asked: Array = Array(FileAccess.get_file_as_string(calls).split("\n", false)).filter(
 			func(line: String) -> bool: return not line.begins_with("view "))
-	expect(asked.size() == 3 and asked[0].begins_with("ramp ")
-			and asked[1].begins_with("handling-end --task 42 --cancel")
-			and asked[2].begins_with("handling-begin --container 8"), "calls: %s" % [asked])
+	expect(asked.size() == 2 and asked[0].begins_with("handling-transfer --container 8 --direction 0")
+			and asked[1].begins_with("handling-transfer --container 9 --direction 0"),
+			"calls: %s" % [asked])
 	expect(not view.notice.is_empty(), "the refusal of the queued placement was not shown")
 	main.free()
 	return true

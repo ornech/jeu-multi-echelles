@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "schemas/intents/handling.transfer.v1.schema.json",
+  "title": "handling.transfer",
+  "description": "One transfer of a container by the gesture of the player: a loading (direction 0) places a container of the drop zone on a slot, an unloading (direction 1) removes it from its slot onto the drop zone. A single fact, no task.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["container", "direction"],
+  "properties": {
+    "container": {"type": "integer", "minimum": 1},
+    "direction": {"type": "integer", "enum": [0, 1]},
+    "slot": {"type": "integer"}
+  }
+}

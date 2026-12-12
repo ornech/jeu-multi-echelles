@@ -205,6 +205,20 @@ enum Command {
         #[arg(long)]
         executor: Option<u64>,
     },
+    /// Transfers a container by one gesture: loads it onto a slot (direction 0) or unloads it
+    /// onto the drop zone (direction 1). One fact, no task.
+    HandlingTransfer {
+        #[command(flatten)]
+        link: Link,
+        #[arg(long)]
+        container: u64,
+        /// 0 to load the container from the drop zone, 1 to unload it from its slot.
+        #[arg(long)]
+        direction: i64,
+        /// The slot of a loading.
+        #[arg(long, default_value_t = 0)]
+        slot: i64,
+    },
     /// Puts the container carried by a handling task on a slot.
     HandlingPlace {
         #[command(flatten)]
@@ -579,6 +593,11 @@ enum HandlingIntent {
         direction: i64,
         executor: Option<u64>,
     },
+    Transfer {
+        container: u64,
+        direction: i64,
+        slot: i64,
+    },
     Place {
         task: i64,
         slot: i64,
@@ -600,6 +619,11 @@ async fn handling_agent(key: &KeyChoice, link: &Link, intent: HandlingIntent) ->
             direction,
             executor,
         } => session.handling_begin(container, direction, executor).await,
+        HandlingIntent::Transfer {
+            container,
+            direction,
+            slot,
+        } => session.handling_transfer(container, direction, slot).await,
         HandlingIntent::Place { task, slot } => session.handling_place(task, slot).await,
         HandlingIntent::End { task, cancel } => session.handling_end(task, cancel).await,
     };
@@ -872,6 +896,19 @@ async fn main() -> ExitCode {
                 container,
                 direction,
                 executor,
+            };
+            handling_agent(&key, &link, intent).await
+        }
+        Command::HandlingTransfer {
+            link,
+            container,
+            direction,
+            slot,
+        } => {
+            let intent = HandlingIntent::Transfer {
+                container,
+                direction,
+                slot,
             };
             handling_agent(&key, &link, intent).await
         }

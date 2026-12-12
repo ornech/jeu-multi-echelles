@@ -486,6 +486,21 @@ impl Session {
         self.handling_intent("handling.begin", payload).await
     }
 
+    /// Transfers a container by one gesture (`handling.transfer` v1): `direction` 0 loads it onto
+    /// `slot`, 1 unloads it onto the drop zone.
+    pub async fn handling_transfer(
+        &mut self,
+        container: u64,
+        direction: i64,
+        slot: i64,
+    ) -> Result<ServerMessage, ClientError> {
+        self.handling_intent(
+            "handling.transfer",
+            json!({"container": container, "direction": direction, "slot": slot}),
+        )
+        .await
+    }
+
     /// Puts the carried container on a slot (`handling.place` v1).
     pub async fn handling_place(
         &mut self,

@@ -90,6 +90,13 @@ pub enum IntentBody {
         direction: i64,
         executor: Option<EntityId>,
     },
+    /// `cargo.container.placed` v1 (loading, `direction` 0) or `cargo.container.removed` v1
+    /// (unloading, 1): one transfer of the gesture of the player.
+    HandlingTransfer {
+        container: EntityId,
+        direction: i64,
+        slot: i64,
+    },
     /// `cargo.container.placed` v1.
     HandlingPlace { task: i64, slot: i64 },
     /// `handling.task.completed` v1.
