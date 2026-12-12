@@ -45,7 +45,7 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data", "test_mfd_cargo",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -3464,3 +3464,42 @@ func _datapad_text(view: Control) -> String:
 	for label in view.find_children("*", "Label", true, false):
 		out.append((label as Label).text)
 	return "\n".join(out)
+
+
+## A slow agent never freezes the main thread: moves keep only the latest, orders all arrive with
+## their own intercom marker, closing the delivery panel does not wait for the agent.
+func test_agent_calls_do_not_block() -> bool:
+	var calls := folder.get_current_dir().path_join("slow_calls.txt")
+	var agent := _stub("slow", """#!/bin/sh
+echo "$@" >> '%s'
+sleep 1
+printf '{"type":"intent.result","request":1,"outcome":"accepted"}'
+""" % calls)
+	var main := Main.new()
+	main.connection_config_path = folder.get_current_dir().path_join("slow.cfg")
+	main.arguments = PackedStringArray(["--agent", agent])
+	root.add_child(main)
+	await process_frame
+	var start := Time.get_ticks_msec()
+	main._move("room_a")
+	main._move("room_b")
+	main._move("room_c")
+	main._order(1, "follow", "")
+	main._intercom_order(2, "go", "room_d")
+	main._order(3, "stay", "")
+	expect(Time.get_ticks_msec() - start < 500, "the main thread waited for the agent")
+	var start_wait := Time.get_ticks_msec()
+	while (main._order_thread != null or main._move_thread != null or not main._order_queue.is_empty()) \
+			and Time.get_ticks_msec() - start_wait < 8000:
+		await process_frame
+	var asked: Array = Array(FileAccess.get_file_as_string(calls).split("\n", false))
+	var moves := asked.filter(func(line: String) -> bool: return line.begins_with("move "))
+	expect(moves.size() == 2 and moves[0].contains("room_a") and moves[1].contains("room_c"),
+			"moves asked: %s" % [moves])
+	var orders := asked.filter(func(line: String) -> bool: return line.begins_with("order "))
+	expect(orders.size() == 3, "orders asked: %s" % [orders])
+	if orders.size() == 3:
+		expect(not orders[0].contains("--intercom") and orders[1].contains("--intercom")
+				and not orders[2].contains("--intercom"), "intercom markers: %s" % [orders])
+	main.free()
+	return true

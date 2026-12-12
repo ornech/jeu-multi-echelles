@@ -62,6 +62,7 @@ var _move_thread: Thread
 var _depart_thread: Thread
 var _order_thread: Thread
 var _order_queue: Array = []
+var _move_next := ""
 var _cargo_thread: Thread
 var _placing := false
 var _delivering := false
@@ -438,7 +439,7 @@ func _close_counter() -> void:
 
 
 func _open_delivery_contracts() -> void:
-	if delivery_view != null or aboard == null or aboard.outside:
+	if delivery_view != null or _delivery_thread != null or aboard == null or aboard.outside:
 		return
 	delivery_view = PanelHost.new()
 	delivery_view.texts = texts
@@ -450,10 +451,9 @@ func _open_delivery_contracts() -> void:
 		_delivery_done.call_deferred(feed.request("delivery_contracts")))
 
 
+## Closing never waits for the agent: a call still running ends by itself, and its answer is dropped
+## by `_delivery_done` since the view is gone.
 func _close_delivery_contracts() -> void:
-	if _delivery_thread != null:
-		_delivery_thread.wait_to_finish()
-		_delivery_thread = null
 	if delivery_view != null:
 		delivery_view.queue_free()
 		delivery_view = null
@@ -692,9 +692,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Asks the agent to move the character, off the main thread; the result goes to the aboard view.
+## A move asked while another runs waits for it (only the latest waits): the main thread never
+## blocks on the agent.
 func _move(room: String) -> void:
 	if _move_thread != null:
-		_move_thread.wait_to_finish()
+		_move_next = room
+		return
 	_move_thread = Thread.new()
 	_move_thread.start(func() -> void: _move_done.call_deferred(feed.move(room)))
 
@@ -705,39 +708,42 @@ func _move_done(answer: Dictionary) -> void:
 		_move_thread = null
 	if aboard != null:
 		aboard.move_result(answer)
+	if not _move_next.is_empty():
+		var next := _move_next
+		_move_next = ""
+		_move(next)
 
 
 ## Sends an order to a crew member, off the main thread; the answer goes to the aboard view.
 func _order(member: int, kind: String, room: String) -> void:
-	if _order_thread != null:
-		return
-	_order_thread = Thread.new()
-	_order_thread.start(func() -> void: _order_done.call_deferred(feed.order(member, kind, room)))
+	_send_order(member, kind, room, false)
 
 
 ## Sends an order selected at an intercom. It is the same server intention with the intercom
 ## marker; the kernel, not the client, decides whether the member can receive it.
 func _intercom_order(member: int, kind: String, room: String) -> void:
+	_send_order(member, kind, room, true)
+
+
+## One order at a time reaches the agent; the others wait their turn, none is lost.
+func _send_order(member: int, kind: String, room: String, intercom: bool) -> void:
 	if _order_thread != null:
-		_order_queue.append([member, kind, room, true])
+		_order_queue.append([member, kind, room, intercom])
 		return
 	_order_thread = Thread.new()
 	_order_thread.start(func() -> void:
-		_order_done.call_deferred(feed.order(member, kind, room, true)))
+		_order_done.call_deferred(feed.order(member, kind, room, intercom)))
 
 
 func _order_done(answer: Dictionary) -> void:
 	if _order_thread != null:
 		_order_thread.wait_to_finish()
 		_order_thread = null
-	if _cargo_thread != null:
-		_cargo_thread.wait_to_finish()
-		_cargo_thread = null
 	if aboard != null:
 		aboard.order_result(answer)
 	if not _order_queue.is_empty():
 		var next: Array = _order_queue.pop_front()
-		_intercom_order(int(next[0]), str(next[1]), str(next[2]))
+		_send_order(int(next[0]), str(next[1]), str(next[2]), bool(next[3]))
 
 
 ## Sends the departure order, off the main thread; the answer goes to the PLAN pages.

@@ -1046,7 +1046,9 @@ func _ask(room: String, from: String) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if plan == null or frozen:
 		return
-	var interaction := interaction_near()
+	# Only a key press needs the interaction: mouse motion would otherwise rebuild it every event.
+	var interaction := interaction_near() \
+			if event is InputEventKey and event.pressed and not event.echo else {}
 	if event is InputEventKey and event.pressed and not event.echo \
 			and _order_key(_event_key(event)):
 		get_viewport().set_input_as_handled()
