@@ -15,6 +15,11 @@ var pose := ""
 var facing := Vector2.ZERO
 var _phase := 0.0
 var _time := 0.0
+## What the last drawing showed: the pose and the quantised swing of the limbs and breath. The
+## avatar is drawn again only when one of them changes, not every frame.
+var _drawn := []
+## The rounded boxes of the body, by corner radius and colour: one per look, shared by everybody.
+static var _pills := {}
 
 
 func advance(delta: float, heading: Vector2) -> void:
@@ -25,7 +30,18 @@ func advance(delta: float, heading: Vector2) -> void:
 		rotation = lerp_angle(rotation, heading.angle() + PI * 0.5, 1.0 - exp(-14.0 * delta))
 	elif facing != Vector2.ZERO:
 		rotation = lerp_angle(rotation, facing.angle() + PI * 0.5, 1.0 - exp(-6.0 * delta))
-	queue_redraw()
+	var look := _look()
+	if look != _drawn:
+		_drawn = look
+		queue_redraw()
+
+
+## Everything `_draw` depends on, the swing and the breath rounded to a tenth of a pixel and the
+## animated poses to twenty images a second: while it is unchanged the drawing is too.
+func _look() -> Array:
+	return [moving, seated, carrying, pose, suit, accent, lamp,
+			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
+			floori(_time * 20.0) if not pose.is_empty() else 0]
 
 
 func _draw() -> void:
@@ -138,9 +154,14 @@ func _limb(a: Vector2, b: Vector2, width: float, outline: Color, colour: Color) 
 
 
 func _pill(at: Vector2, size: Vector2, outline: Color, colour: Color) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = colour
-	style.border_color = outline
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(int(size.y * 0.5))
+	var radius := int(size.y * 0.5)
+	var key := [radius, colour, outline]
+	var style: StyleBoxFlat = _pills.get(key)
+	if style == null:
+		style = StyleBoxFlat.new()
+		style.bg_color = colour
+		style.border_color = outline
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(radius)
+		_pills[key] = style
 	draw_style_box(style, Rect2(at - size * 0.5, size))

@@ -16,6 +16,9 @@ var settings: Dictionary
 ## The crew members by name.
 var walkers := {}
 var door_centres: Array = []
+## The boxes of the narrow pieces of the plan, found the first time they are needed.
+var _narrow_boxes: Array = []
+var _narrow_known := false
 
 
 func _init(walk_grid: WalkGrid, walk: Dictionary, centres: Array) -> void:
@@ -88,6 +91,8 @@ func _narrow_ahead(walker: Walker) -> Dictionary:
 	if walker.path.is_empty():
 		return {}
 	var to: Vector2 = walker.path[0]
+	if not _near_narrow(walker.position_m, to):
+		return {}
 	var steps := maxi(1, ceili(walker.position_m.distance_to(to) / 0.1))
 	for i in steps + 1:
 		var at := walker.position_m.lerp(to, float(i) / steps)
@@ -95,6 +100,28 @@ func _narrow_ahead(walker: Walker) -> Dictionary:
 		if _narrow(piece):
 			return {"piece": str(piece.piece), "at": at}
 	return {}
+
+
+## Whether the leg from `from` to `to` may touch a narrow piece: most plans have none near it, and
+## the leg is then not sampled at all.
+func _near_narrow(from: Vector2, to: Vector2) -> bool:
+	if not _narrow_known:
+		_narrow_known = true
+		for piece: Dictionary in grid.plan.pieces:
+			if _narrow(piece):
+				_narrow_boxes.append((piece.rect as Rect2).grow(0.2))
+		if _narrow(grid.plan.nose_piece):
+			var nose := Rect2(grid.plan.nose[0], Vector2.ZERO)
+			for corner: Vector2 in grid.plan.nose:
+				nose = nose.expand(corner)
+			_narrow_boxes.append(nose.grow(0.2))
+	if _narrow_boxes.is_empty():
+		return false
+	var leg := Rect2(from, Vector2.ZERO).expand(to)
+	for box: Rect2 in _narrow_boxes:
+		if box.intersects(leg, true):
+			return true
+	return false
 
 
 ## Whether `piece` is too narrow for two people to pass each other (3.5).
