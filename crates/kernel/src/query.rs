@@ -42,6 +42,9 @@ pub enum QueryRefusal {
     /// a required property incomplete. The data loader forbids it, so this only answers a log
     /// written by other means.
     VesselIncomplete,
+    /// The character holds no account: there is no balance to read. The reader is always the
+    /// character itself, so the refusal reveals nothing about anyone else.
+    NoAccount,
 }
 
 impl QueryRefusal {
@@ -55,6 +58,7 @@ impl QueryRefusal {
             QueryRefusal::EntityUnnamed => "entity.unnamed",
             QueryRefusal::NotAboard => "vessel.not_aboard",
             QueryRefusal::VesselIncomplete => "vessel.incomplete",
+            QueryRefusal::NoAccount => "balance.no_account",
         }
     }
 }

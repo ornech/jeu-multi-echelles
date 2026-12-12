@@ -295,6 +295,7 @@ pub(crate) fn handle(
                 QueryBody::Vessel { request } => (*request, "vessel"),
                 QueryBody::DeliveryContracts { request } => (*request, "delivery_contracts"),
                 QueryBody::MarketPrices { request } => (*request, "market_prices"),
+                QueryBody::Balance { request } => (*request, "balance"),
             };
             logs.write(
                 Category::Query,
@@ -501,6 +502,23 @@ pub(crate) fn handle(
                 Err(e) => refusal(*request, e.reason()),
             }
         }
+        Signed::Query(QueryBody::Balance { request }) => match port.balance_view(character) {
+            Ok((balance, available)) => {
+                let reached = world.reached.load(Ordering::SeqCst);
+                ServerMessage::View {
+                    request: *request,
+                    content: ViewContent::Balance {
+                        tick: world.time.tick_at(clock.now_ms()).max(reached),
+                        payment_decimals: port
+                            .credit_unit()
+                            .map_or(0, |(_designation, decimals)| decimals),
+                        balance,
+                        available,
+                    },
+                }
+            }
+            Err(e) => refusal(*request, e.reason()),
+        },
         Signed::AuthResponse(_) => unreachable!("handled above"),
     }
 }

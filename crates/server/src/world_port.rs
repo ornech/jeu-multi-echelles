@@ -117,6 +117,11 @@ pub trait WorldPort: Send {
     fn good_unit(&self, _good: i64) -> Option<String> {
         None
     }
+    /// The own balance and what can be spent, in thousandths of a credit; a world without
+    /// credit has no account to read.
+    fn balance_view(&self, _character: EntityId) -> Result<(i64, i64), QueryRefusal> {
+        Err(QueryRefusal::NoAccount)
+    }
     /// Designation key and display scale of the unit the accounts use (A12).
     fn credit_unit(&self) -> Option<(String, i64)> {
         None
@@ -374,6 +379,10 @@ impl WorldPort for Kernel {
 
     fn good_unit(&self, good: i64) -> Option<String> {
         Kernel::good_unit(self, good).map(String::from)
+    }
+
+    fn balance_view(&self, character: EntityId) -> Result<(i64, i64), QueryRefusal> {
+        Kernel::balance_view(self, character)
     }
 
     fn credit_unit(&self) -> Option<(String, i64)> {

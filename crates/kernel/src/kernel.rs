@@ -5655,6 +5655,18 @@ impl Kernel {
         self.log.state().credit.available(holder)
     }
 
+    /// Query: the own balance of a character and what it can spend, both in thousandths of a
+    /// credit (specs/noyau/vue-du-solde.md). It writes no fact.
+    pub fn balance_view(&self, character: EntityId) -> Result<(i64, i64), QueryRefusal> {
+        match (
+            self.credit_balance(character),
+            self.credit_available(character),
+        ) {
+            (Some(balance), Some(available)) => Ok((balance, available)),
+            _ => Err(QueryRefusal::NoAccount),
+        }
+    }
+
     /// Query: owner (character or organisation) of a registered vessel.
     pub fn vessel_owner(&self, vessel: EntityId) -> Option<EntityId> {
         self.log.state().rescue.owner_of(vessel)

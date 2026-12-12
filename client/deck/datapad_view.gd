@@ -287,11 +287,22 @@ func _logbook() -> void:
 		_line(text)
 
 
-## The Credits page: what the contracts carry as payment, one line per contract with its state
-## (due, paid, lost). No balance is shown: no view gives it, so it stays absent, not zero
-## (datapad.md, R4 and R11); no total either, the client computes none.
+## The Credits page: the own balance as the `balance` view gives it (and what can be spent, when
+## it differs), then what the contracts carry as payment, one line per contract with its state
+## (due, paid, lost). A balance never read stays absent, not zero (datapad.md, R4 and R11); a
+## refused reading says why and keeps the last figures; no total, the client computes none.
 func _credits() -> void:
-	_line(texts.text("client.datapad.credits.balance_unread"), DIM)
+	if model.balance_read:
+		var scale := model.balance_decimals
+		_line(texts.text("client.datapad.credits.balance",
+				{"amount": Amounts.credit(model.balance, scale)}))
+		if model.available != model.balance:
+			_line(texts.text("client.datapad.credits.available",
+					{"amount": Amounts.credit(model.available, scale)}))
+	else:
+		_line(texts.text("client.datapad.credits.balance_unread"), DIM)
+	if not model.balance_refusal.is_empty():
+		_line(texts.text(model.balance_refusal), BAD)
 	var rows := model.rows()
 	if rows.is_empty():
 		_line(_unread() if not _unread().is_empty() else texts.text("client.datapad.credits.empty"), DIM)

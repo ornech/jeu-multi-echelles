@@ -176,6 +176,7 @@ pub async fn serve_with_logs(
                                     "market_prices, station={station}, relevés={}",
                                     prices.len()
                                 ),
+                                ViewContent::Balance { .. } => "balance".to_string(),
                                 ViewContent::DeliveryContracts {
                                     station, contracts, ..
                                 } => {

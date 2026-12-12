@@ -301,6 +301,13 @@ impl Session {
             .await
     }
 
+    /// The own balance of the character (`specs/noyau/vue-du-solde.md`).
+    pub async fn balance(&mut self) -> Result<ServerMessage, ClientError> {
+        let request = self.next_request();
+        self.call(Signed::Query(QueryBody::Balance { request }))
+            .await
+    }
+
     /// Asks the character to walk to `room` of its vessel (`character.room.move` v1,
     /// specs/noyau/presence-a-bord.md).
     pub async fn move_to(&mut self, room: &str) -> Result<ServerMessage, ClientError> {

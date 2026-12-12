@@ -29,6 +29,7 @@ fn every_query_refusal_is_translated() {
         QueryRefusal::EntityUnnamed,
         QueryRefusal::NotAboard,
         QueryRefusal::VesselIncomplete,
+        QueryRefusal::NoAccount,
     ];
     assert_eq!(
         untranslated(all.iter().map(|r| r.reason())),

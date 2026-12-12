@@ -3454,6 +3454,25 @@ func test_datapad_pages() -> bool:
 	expect(text.contains(view.texts.text("client.datapad.credits.balance_unread")),
 			"no balance read: absent, not zero")
 	expect(text.contains("Contrat 8") and text.contains("Contrat 9"), "one line per contract: %s" % text)
+	# VS-T05 (vue-du-solde.md, R6): the balance, the spendable amount when it differs, the reason of
+	# a refusal; the last figures stay.
+	pad.ingest_balance({"type": "view", "view": "balance", "tick": 5, "payment_decimals": 3,
+			"balance": 150000, "available": 150000})
+	view.refresh()
+	text = _datapad_text(view)
+	expect(text.contains("Solde : ₡150,000") and not text.contains("Disponible")
+			and not text.contains(view.texts.text("client.datapad.credits.balance_unread")),
+			"balance shown, no spendable line when equal: %s" % text)
+	pad.ingest_balance({"type": "view", "view": "balance", "tick": 6, "payment_decimals": 3,
+			"balance": 150000, "available": 100000})
+	view.refresh()
+	text = _datapad_text(view)
+	expect(text.contains("Disponible : ₡100,000"), "spendable amount shown when it differs: %s" % text)
+	pad.ingest_balance({"type": "refusal", "reason": "balance.no_account", "request": 3})
+	view.refresh()
+	text = _datapad_text(view)
+	expect(text.contains(view.texts.text("balance.no_account")) and text.contains("Solde : ₡150,000"),
+			"a refusal says why and keeps the last figures: %s" % text)
 	expect(view.find_child("tab_credits", true, false) != null
 			and view.find_child("tab_finances", true, false) == null, "page renamed Credits")
 	# Logbook: empty before any reading, then the entries as the panel words them; a refused

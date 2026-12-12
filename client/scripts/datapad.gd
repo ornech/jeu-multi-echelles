@@ -29,6 +29,14 @@ var payment_decimals := 0
 ## reason of the last refused reading is empty when it was received (never read: no rows).
 var logbook_lines: Array[String] = []
 var logbook_refusal := ""
+## The own balance and what can be spent, as the last `balance` reading gave them, in thousandths
+## of a credit at the scale that reading declared. Never read: `balance_read` is false and the
+## screen shows no figure, not zero. A refused reading keeps the last figures and says why.
+var balance_read := false
+var balance := 0
+var available := 0
+var balance_decimals := 0
+var balance_refusal := ""
 var _baseline := false
 
 
@@ -76,6 +84,19 @@ func ingest(view: Dictionary) -> Array:
 	while history.size() > int(settings.history_limit):
 		history.pop_front()
 	return fresh
+
+
+## Takes a `balance` reading: a view replaces the figures, a refusal keeps them and gives its
+## reason. The client computes nothing from them.
+func ingest_balance(answer: Dictionary) -> void:
+	if answer.get("type") == "view" and answer.get("view") == "balance":
+		balance_read = true
+		balance = int(answer.balance)
+		available = int(answer.available)
+		balance_decimals = int(answer.get("payment_decimals", 0))
+		balance_refusal = ""
+	else:
+		balance_refusal = str(answer.get("reason", answer.get("type", "")))
 
 
 func _derive(fresh: Array, id: int, item: Dictionary, before: Dictionary, tick: int) -> void:

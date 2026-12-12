@@ -36,6 +36,9 @@ msgstr "Vous n'êtes pas à bord d'un vaisseau."
 msgid "vessel.incomplete"
 msgstr "Une donnée du vaisseau manque ou est illisible."
 
+msgid "balance.no_account"
+msgstr "Ce personnage n'a pas de compte."
+
 msgid "protocol.unsupported_version"
 msgstr "Aucune version du protocole n'est commune avec le serveur."
 
@@ -164,6 +167,9 @@ msgstr "Contrat {contract} — {status}\n{good} : {quantity} {unit}\nVers : {des
 
 msgid "view.market_prices.empty"
 msgstr "Aucun prix relevé."
+
+msgid "view.balance"
+msgstr "Solde : {balance} — disponible : {available}"
 
 msgid "view.market_price.local"
 msgstr "{station} — {good} : {price} le {unit} (actuel)"

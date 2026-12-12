@@ -120,6 +120,11 @@ pub enum QueryBody {
     MarketPrices {
         request: u64,
     },
+    /// The own balance of the character (`specs/noyau/vue-du-solde.md`).
+    #[serde(rename = "balance")]
+    Balance {
+        request: u64,
+    },
 }
 
 /// What a signed message can be, with its body. The type name is the wire `type`.
@@ -405,6 +410,17 @@ pub enum ViewContent {
         tick: u64,
         payment_decimals: i64,
         prices: Vec<PriceReading>,
+    },
+    /// The own balance of the character and what it can spend, in thousandths of a credit
+    /// (`specs/noyau/vue-du-solde.md`, R2).
+    #[serde(rename = "balance")]
+    Balance {
+        tick: u64,
+        /// Display scale of the credit, in decimals, as the world's unit declares it.
+        payment_decimals: i64,
+        balance: i64,
+        /// The balance less the deposits blocked on accepted parts.
+        available: i64,
     },
 }
 

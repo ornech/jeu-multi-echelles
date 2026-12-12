@@ -294,7 +294,7 @@ enum Command {
     },
     /// Writes the server's answer to a view as one JSON line (the Godot client's view agent).
     View {
-        /// View name: position, logbook, vessel, delivery_contracts or market_prices.
+        /// View name: position, logbook, vessel, delivery_contracts, market_prices or balance.
         view: String,
         #[command(flatten)]
         link: Link,
@@ -425,6 +425,7 @@ async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -
         "vessel",
         "delivery_contracts",
         "market_prices",
+        "balance",
     ]
     .contains(&view)
     {
@@ -439,6 +440,7 @@ async fn agent(key: &KeyChoice, link: &Link, view: &str, logbook: Option<u64>) -
         "vessel" => session.vessel().await,
         "delivery_contracts" => session.delivery_contracts().await,
         "market_prices" => session.market_prices().await,
+        "balance" => session.balance().await,
         _ => session.read_logbook(logbook).await,
     };
     match answer {

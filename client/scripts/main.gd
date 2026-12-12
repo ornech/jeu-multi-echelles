@@ -953,13 +953,16 @@ func _read_datapad() -> void:
 	_datapad_thread.start(func() -> void:
 		var contracts := feed.request("delivery_contracts")
 		var book := feed.request("logbook") if with_logbook else {}
-		_datapad_read.call_deferred(contracts, book))
+		var balance := feed.request("balance") if with_logbook else {}
+		_datapad_read.call_deferred(contracts, book, balance))
 
 
-func _datapad_read(answer: Dictionary, book: Dictionary = {}) -> void:
+func _datapad_read(answer: Dictionary, book: Dictionary = {}, balance: Dictionary = {}) -> void:
 	if _datapad_thread != null:
 		_datapad_thread.wait_to_finish()
 		_datapad_thread = null
+	if not balance.is_empty():
+		datapad.ingest_balance(balance)
 	if book.get("type") == "view":
 		datapad.logbook_refusal = ""
 		datapad.logbook_lines = LogbookPanel.entry_lines(book, texts)

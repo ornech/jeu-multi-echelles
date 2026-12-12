@@ -829,6 +829,9 @@ impl WorldPort for StartingAccount {
     fn credit_unit(&self) -> Option<(String, i64)> {
         WorldPort::credit_unit(&self.kernel)
     }
+    fn balance_view(&self, character: EntityId) -> Result<(i64, i64), kernel::QueryRefusal> {
+        WorldPort::balance_view(&self.kernel, character)
+    }
     fn offer_quote(&self, offer: EntityId, tick: u64) -> Option<kernel::OfferQuote> {
         WorldPort::offer_quote(&self.kernel, offer, tick)
     }
@@ -1465,6 +1468,17 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
     let prices = serde_json::to_value(prices).expect("prices protocol JSON");
     assert_eq!(prices["view"], "market_prices", "{prices}");
     assert_eq!(prices["station"], station, "{prices}");
+    // VS-T04 (specs/noyau/vue-du-solde.md, R1, R2): the own balance, at the world's scale.
+    let balance = session.balance().await.expect("balance");
+    let balance = serde_json::to_value(balance).expect("balance protocol JSON");
+    assert_eq!(balance["type"], "view", "{balance}");
+    assert_eq!(balance["view"], "balance", "{balance}");
+    assert_eq!(balance["payment_decimals"], 3, "{balance}");
+    assert!(balance["balance"].is_i64(), "{balance}");
+    assert!(
+        balance["available"].as_i64() <= balance["balance"].as_i64(),
+        "{balance}"
+    );
     let accepted = session
         .delivery_accept(900000000000, vessel, container)
         .await

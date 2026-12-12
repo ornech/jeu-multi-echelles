@@ -312,6 +312,9 @@ msgstr "Vous n'êtes pas à bord d'un vaisseau."
 msgid "vessel.incomplete"
 msgstr "Une donnée du vaisseau manque ou est illisible."
 
+msgid "balance.no_account"
+msgstr "Ce personnage n'a pas de compte."
+
 msgid "view.vessel"
 msgstr "Fiche du vaisseau : {name} — {class}"
 
@@ -1920,6 +1923,9 @@ msgstr "Votre solde disponible ne couvre pas la caution exigée."
 msgid "view.market_prices.empty"
 msgstr "Aucun prix relevé."
 
+msgid "view.balance"
+msgstr "Solde : {balance} — disponible : {available}"
+
 msgid "view.market_price.local"
 msgstr "{station} — {good} : {price} le {unit} (actuel)"
 
@@ -2211,6 +2217,12 @@ msgstr "Aucune entrée lue."
 
 msgid "client.datapad.credits.empty"
 msgstr "Aucun contrat : aucun paiement attendu."
+
+msgid "client.datapad.credits.balance"
+msgstr "Solde : {amount}"
+
+msgid "client.datapad.credits.available"
+msgstr "Disponible : {amount}"
 
 msgid "client.datapad.credits.balance_unread"
 msgstr "Solde : non lu"

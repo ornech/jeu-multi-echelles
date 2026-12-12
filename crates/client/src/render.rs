@@ -281,6 +281,23 @@ pub fn render(catalog: &Catalog, message: &ServerMessage) -> Rendered {
             }
             out
         }
+        ServerMessage::View {
+            content:
+                ViewContent::Balance {
+                    payment_decimals,
+                    balance,
+                    available,
+                    ..
+                },
+            ..
+        } => with(
+            catalog,
+            "view.balance",
+            &[
+                ("balance", literal(credit(*balance, *payment_decimals))),
+                ("available", literal(credit(*available, *payment_decimals))),
+            ],
+        ),
         ServerMessage::BasketRevised { lines, .. } => {
             let mut out = catalog.render("basket.revised", &[]);
             for review in lines {
@@ -380,6 +397,22 @@ mod tests {
             rendered.text,
             "Contrat 4 — disponible\nSucre : 100 kilogramme\nVers : Station capitale de Kourou\nPaiement : ₡150,000"
         );
+    }
+
+    #[test]
+    fn a_balance_is_rendered_at_the_declared_scale() {
+        let message = ServerMessage::View {
+            request: 6,
+            content: ViewContent::Balance {
+                tick: 0,
+                payment_decimals: 3,
+                balance: 150_000,
+                available: 100_000,
+            },
+        };
+        let rendered = render(&Catalog::french(), &message);
+        assert!(rendered.missing.is_empty(), "{:?}", rendered.missing);
+        assert_eq!(rendered.text, "Solde : ₡150,000 — disponible : ₡100,000");
     }
 
     /// CO-T20 (`specs/noyau/conservation.md`): an amount is an integer in the indivisible unit,
