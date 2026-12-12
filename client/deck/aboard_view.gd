@@ -1676,7 +1676,8 @@ func _spots(room: String, activity: String, home: Vector2) -> Array:
 
 func _add_avatar(suit: Color) -> Avatar:
 	var found := Avatar.new()
-	found.z_index = 5
+	# People cross above both interior doors (4) and the wall layer carrying exterior hatches (8).
+	found.z_index = 9
 	found.light_mask = 2
 	found.self_modulate = Color(0.84, 0.84, 0.86)
 	found.rotation = -PI * 0.5
@@ -1883,7 +1884,8 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	_dock_detail_layer.material = detail_material
 	_world.add_child(_dock_detail_layer)
 	_airlock_indicator_layer = Layer.new()
-	_airlock_indicator_layer.z_index = 9
+	# The status lamp belongs to the hatch frame and must not cover someone in the airlock.
+	_airlock_indicator_layer.z_index = 8
 	_airlock_indicator_layer.painter = _paint_airlock_indicator
 	var indicator_material := CanvasItemMaterial.new()
 	indicator_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED

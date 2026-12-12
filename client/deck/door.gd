@@ -19,7 +19,8 @@ func setup(door: Dictionary) -> void:
 	centre = Vector2(door.line, mid) if door.axis == "v" else Vector2(mid, door.line)
 	position = centre * PX
 	rotation = PI * 0.5 if door.axis == "v" else 0.0
-	z_index = 9
+	# The sill and jambs frame the passage without covering people who cross it.
+	z_index = 4
 	var half := length * PX * 0.5
 	for side in 2:
 		var occluder := LightOccluder2D.new()

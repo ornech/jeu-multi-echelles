@@ -903,6 +903,15 @@ func test_aboard_drawing() -> bool:
 			"%d rooms for %d pieces" % [view.plan.pieces.size(), message.plan.pieces.size()])
 	expect(view.doors.size() == message.plan.doors.size(),
 			"%d doors for %d" % [view.doors.size(), message.plan.doors.size()])
+	for door: Node2D in view.doors:
+		expect(door.z_index < view.avatar.z_index,
+				"a door is drawn over the character: %d >= %d" % [door.z_index, view.avatar.z_index])
+	expect(view._drawing._wall_layer.z_index < view.avatar.z_index,
+			"an exterior door is drawn over the character: %d >= %d" % [
+					view._drawing._wall_layer.z_index, view.avatar.z_index])
+	expect(view._airlock_indicator_layer.z_index < view.avatar.z_index,
+			"the airlock indicator is drawn over the character: %d >= %d" % [
+					view._airlock_indicator_layer.z_index, view.avatar.z_index])
 	expect(not view.plan.hull.is_empty() and not view.plan.walls.is_empty(), "no hull or wall")
 	expect(view.shown_room == message.me.room, "the character is in %s" % view.shown_room)
 	expect(view.crew_avatars.size() == message.crew.size(), "crew drawn: %s" % [view.crew_avatars.keys()])
