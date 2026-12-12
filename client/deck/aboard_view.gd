@@ -609,10 +609,18 @@ func _sync_cargo_positions() -> void:
 func _cargo_id_near() -> int:
 	if outside or carrying_container >= 0:
 		return -1
-	var nearest := cargo_index_near()
-	if nearest < 0 or nearest >= cargo.size():
-		return -1
-	return int(cargo[nearest].get("id", 0))
+	return int(_cargo_in_slot(cargo_index_near()).get("id", -1))
+
+
+## The container set on the slot of prop `index` (slots are numbered from 1, as drawn), whatever
+## its rank in the vessel view; empty when the slot is free.
+func _cargo_in_slot(index: int) -> Dictionary:
+	if index < 0:
+		return {}
+	for item: Dictionary in cargo:
+		if int(item.get("slot", 0)) == index + 1:
+			return item
+	return {}
 
 
 func _cargo_by_id(id: int) -> Dictionary:
@@ -695,7 +703,7 @@ func interaction_near() -> Dictionary:
 						"interaction_id": "", "screen": "pilot", "index": -1, "page": "",
 						"point": plan.console.point})
 			var cargo_index := cargo_index_near()
-			if cargo_index >= 0:
+			if not _cargo_in_slot(cargo_index).is_empty():
 				var holds: Array = plan.props.filter(
 						func(prop: Dictionary) -> bool:
 							return prop.get("interaction_id", "") == "cargo_container")
@@ -2291,8 +2299,9 @@ func label_target() -> Dictionary:
 	var props: Array = plan.props.filter(
 			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
 	var near := cargo_index_near()
-	if near >= 0 and near < props.size() and near < cargo.size():
-		return {"item": cargo[near], "centre": props[near].rect.get_center()}
+	var in_slot := _cargo_in_slot(near)
+	if near < props.size() and not in_slot.is_empty():
+		return {"item": in_slot, "centre": props[near].rect.get_center()}
 	return {}
 
 

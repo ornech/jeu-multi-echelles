@@ -40,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -1548,6 +1548,34 @@ func test_container_label() -> bool:
 	return true
 
 
+func test_hold_pickup_by_slot() -> bool:
+	var view := _new_aboard()
+	view.receive(_aboard_message())
+	for index in 2:
+		var at: Vector2 = view.plan.console.point + Vector2(-5.0 - 3.0 * index, -5.0)
+		view.plan.props.append({"kind": "crate", "rect": Rect2(at - Vector2(0.3, 0.3),
+				Vector2(0.6, 0.6)), "solid": true, "piece": view.shown_room,
+				"interaction_id": "cargo_container"})
+	var slots: Array = view.plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
+	var first := slots.size() - 2
+	# One loaded container on the second slot only, listed first in the view.
+	view.cargo = [{"id": 41, "slot": first + 2, "quantity_kg": 80, "capacity_kg": 100, "locked": true}]
+	view.position_m = slots[first + 1].rect.get_center()
+	view._show_state()
+	expect(view.interaction_near().get("action", "") == "cargo",
+			"the occupied slot offers %s" % [view.interaction_near()])
+	expect(view._cargo_id_near() == 41, "the container of slot 2 is not found: %d" % view._cargo_id_near())
+	expect(int(view.label_target().get("item", {}).get("id", -1)) == 41, "the label ignores the slot")
+	# A free slot offers no pickup.
+	view.position_m = slots[first].rect.get_center()
+	view._show_state()
+	expect(view._cargo_id_near() < 0, "a free slot yields container %d" % view._cargo_id_near())
+	expect(view.interaction_near().get("action", "") != "cargo", "a free slot offers a pickup")
+	view.free()
+	return true
+
+
 func test_interaction_resolver() -> bool:
 	var view := _new_aboard()
 	view.dock_name = "Station capitale de Kourou"
@@ -1618,6 +1646,9 @@ func test_interaction_resolver() -> bool:
 			Vector2(0.6, 0.6)), "solid": true, "piece": view.shown_room,
 			"interaction_id": "cargo_container"})
 	view.position_m = crate_at
+	var crate_slot: int = view.plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container").size()
+	view.cargo = [{"id": 5, "slot": crate_slot, "quantity_kg": 10, "capacity_kg": 100}]
 	view._show_state()
 	expect(view.interaction_near().get("action", "") == "cargo",
 			"the container is not offered: %s" % [view.interaction_near()])
