@@ -35,7 +35,7 @@ const PlanPage := preload("res://pilot/mfd/plan_page.gd")
 const CounterDesk := preload("res://scripts/counter_desk.gd")
 
 const TESTS := [
-	"test_datapad_model", "test_datapad_view",
+	"test_datapad_model", "test_datapad_view", "test_datapad_pages",
 	"test_default_launch", "test_examples", "test_delivery_contracts", "test_credit_amounts", "test_refusals", "test_added_panel", "test_catalogue_only",
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
@@ -3353,3 +3353,50 @@ func test_datapad_view() -> bool:
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
+
+
+## The accepted contract of a delivery of three containers, one delivered: shown with the number
+## planned, listed as active, then in the history once closed; Credits shows the payment, no total.
+func test_datapad_pages() -> bool:
+	var pad := DatapadModel.new()
+	var view := DatapadPanel.new()
+	view.setup(pad, Texts.new())
+	view.show_page("contracts")
+	expect(_datapad_text(view).contains(view.texts.text("client.datapad.contracts.reading")),
+			"before any reading: reading, not 'no contract'")
+	pad.fail("FAILED")
+	view.refresh()
+	expect(_datapad_text(view).contains("FAILED"), "a refused reading shows its reason")
+	var reading := {"type": "view", "view": "delivery_contracts", "tick": 5, "payment_decimals": 0,
+			"contracts": [
+				{"contract": 8, "status": "accepted", "quantity": 3, "good_designation": "good.sugar",
+					"destination_name": "Luna", "payment": 900, "unit": "unit.container"},
+				{"contract": 9, "status": "completed", "quantity": 2, "received": 2,
+					"good_designation": "good.sugar", "destination_name": "Mars", "payment": 400,
+					"unit": "unit.container"}]}
+	pad.ingest(reading)
+	view.refresh()
+	var text := _datapad_text(view)
+	expect(pad.refusal.is_empty() and text.contains("0 sur 3"), "planned containers shown: %s" % text)
+	expect(not text.contains("Mars"), "a closed contract is not on the Contracts page")
+	view.show_page("history")
+	text = _datapad_text(view)
+	expect(text.contains("Mars") and text.contains("2 sur 2") and not text.contains("Luna"),
+			"history lists the closed contract: %s" % text)
+	view.show_page("credits")
+	text = _datapad_text(view)
+	expect(text.contains(view.texts.text("client.datapad.credits.balance_unread")),
+			"no balance read: absent, not zero")
+	expect(text.contains("Contrat 8") and text.contains("Contrat 9"), "one line per contract: %s" % text)
+	expect(view.find_child("tab_credits", true, false) != null
+			and view.find_child("tab_finances", true, false) == null, "page renamed Credits")
+	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
+	view.free()
+	return true
+
+
+func _datapad_text(view: Control) -> String:
+	var out := []
+	for label in view.find_children("*", "Label", true, false):
+		out.append((label as Label).text)
+	return "\n".join(out)

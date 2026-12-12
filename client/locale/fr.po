@@ -2167,8 +2167,11 @@ msgstr "Messages"
 msgid "client.datapad.page.logbook"
 msgstr "Journal de bord"
 
-msgid "client.datapad.page.finances"
-msgstr "Finances"
+msgid "client.datapad.page.history"
+msgstr "Historique"
+
+msgid "client.datapad.page.credits"
+msgstr "Crédits"
 
 msgid "client.datapad.page.channel"
 msgstr "Canal"
@@ -2206,8 +2209,50 @@ msgstr "Aucun message reçu."
 msgid "client.datapad.logbook.empty"
 msgstr "Aucune entrée lue."
 
-msgid "client.datapad.finances.empty"
-msgstr "Aucune donnée financière lue."
+msgid "client.datapad.credits.empty"
+msgstr "Aucun contrat : aucun paiement attendu."
+
+msgid "client.datapad.credits.balance_unread"
+msgstr "Solde : non lu"
+
+msgid "client.datapad.credits.line"
+msgstr "Contrat {contract} · {good} : {amount} {state}"
+
+msgid "client.datapad.credits.due"
+msgstr "à recevoir"
+
+msgid "client.datapad.credits.paid"
+msgstr "perçus"
+
+msgid "client.datapad.credits.lost"
+msgstr "perdus"
+
+msgid "client.datapad.history.empty"
+msgstr "Aucun contrat terminé."
+
+msgid "client.datapad.title"
+msgstr "DATAPAD"
+
+msgid "client.datapad.hint"
+msgstr "Tab ou Échap : ranger"
+
+msgid "client.datapad.contracts.reading"
+msgstr "Lecture des contrats en cours…"
+
+msgid "client.datapad.contracts.refused"
+msgstr "Lecture impossible : {reason}"
+
+msgid "client.datapad.contracts.no_link"
+msgstr "aucune liaison avec le serveur"
+
+msgid "client.datapad.contracts.title"
+msgstr "Contrat {contract} · {good} vers {destination}"
+
+msgid "client.datapad.contracts.cargo"
+msgstr "{received} sur {quantity} {unit} prévus"
+
+msgid "client.datapad.channel.none_short"
+msgstr "pas de réseau"
 
 msgid "client.datapad.channel.none"
 msgstr "Aucun réseau : rien n'est reçu ni envoyé."

@@ -19,6 +19,12 @@ var seen := {}
 var history: Array = []
 ## Contracts whose close was asked and not yet reconciled: {contract: readings since the ask}.
 var closing := {}
+## True once a reading was received; the screen tells "reading" before, not "no contract".
+var loaded := false
+## Reason of the last refused reading, empty when the last reading was received.
+var refusal := ""
+## Decimals of the payment amounts, as the last reading gave them.
+var payment_decimals := 0
 var _baseline := false
 
 
@@ -35,6 +41,9 @@ func pages() -> Array:
 ## the first reading (the state held on connection or reconnection is not news).
 func ingest(view: Dictionary) -> Array:
 	var fresh: Array = []
+	loaded = true
+	refusal = ""
+	payment_decimals = int(view.get("payment_decimals", 0))
 	var tick := int(view.get("tick", 0))
 	var rows := {}
 	for item: Dictionary in view.get("contracts", []):
@@ -101,6 +110,28 @@ func rows() -> Array:
 			"payment": int(item.payment), "state": state_of(id, item),
 			"closable": can_close(id)})
 	return out
+
+
+## The Contracts page: contracts still running, oldest first.
+func active_rows() -> Array:
+	return rows().filter(func(row: Dictionary) -> bool: return not _ended(row))
+
+
+## The history page: contracts that ended (closed or lost), most recent first.
+func history_rows() -> Array:
+	var out := rows().filter(func(row: Dictionary) -> bool: return _ended(row))
+	out.reverse()
+	return out
+
+
+func _ended(row: Dictionary) -> bool:
+	return row.state in ["closed", "expired"]
+
+
+## A reading was refused (no link, agent missing, answer unreadable): the screen shows why
+## instead of an empty list.
+func fail(reason: String) -> void:
+	refusal = reason
 
 
 func state_of(id: int, item: Dictionary) -> String:

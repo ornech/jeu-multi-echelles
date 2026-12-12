@@ -9,7 +9,7 @@
 
 ## 1. Objet
 
-Le Datapad est l'appareil que le personnage porte. Il réunit, en pages, ce que le personnage sait et peut consulter : contrats, messages, Logbook, finances, canal de communication. Il ne crée aucune règle de jeu : il lit ce que le serveur lui a envoyé (A15) et n'émet que des intentions existantes.
+Le Datapad est l'appareil que le personnage porte. Il réunit, en pages, ce que le personnage sait et peut consulter : contrats, historique, messages, Logbook, crédits, canal de communication. Il ne crée aucune règle de jeu : il lit ce que le serveur lui a envoyé (A15) et n'émet que des intentions existantes.
 
 Exemple : le commandant est sur Mars, au sol. Le réseau planétaire porte son Datapad : il reçoit le compte rendu d'une équipière et lit son solde. Il décolle ; en orbite, entre deux mondes, le Datapad perd le réseau : l'indicateur de débit tombe à zéro, les pages gardent leur dernière lecture, datée.
 
@@ -23,10 +23,12 @@ Hors périmètre : contenu des pages Logbook, finances et messages (ils lisent d
 
 ### 3.1 Pages
 
-- R1. Le Datapad a cinq pages : **Contrats** (B8), **Messages**, **Logbook**, **Finances**, **Canal**. L'ordre et les libellés viennent des données du client (A12).
+- R1. Le Datapad a six pages : **Contrats** (B8), **Historique**, **Messages**, **Logbook**, **Crédits**, **Canal**. L'ordre et les libellés viennent des données du client (A12). Le Datapad est un terminal portatif que le personnage porte en permanence : il s'ouvre et se range à tout moment (Tab, Échap), à la manière des autres terminaux (cadre, écran sombre, barre d'état avec réseau et débit), jamais comme une fenêtre ordinaire.
+- R1b. **Contrats** : un contrat accepté et en cours s'affiche avec le bien, la destination, le nombre d'unités prévues (pour un contrat de conteneurs : le nombre de conteneurs prévus) et le nombre reçu, l'échéance, le paiement et l'état. Tant que la première lecture n'est pas arrivée, la page dit « lecture en cours » ; une lecture refusée en donne la raison ; « aucun contrat accepté » ne s'affiche qu'après une lecture reçue sans contrat.
+- R1c. **Historique** : les contrats terminés (clos, expirés, échoués, saisis), le plus récent en premier, avec les mêmes données que la page Contrats.
 - R2. **Messages** : messages reçus par le personnage (comptes rendus des équipiers, avis de stations, courriers), avec leur date de réception. Un message absent n'apparaît pas : le Datapad ne montre jamais ce qui n'est pas parvenu (A15).
 - R3. **Logbook** : lecture des entrées du Logbook dont le personnage détient les droits ; refus de lecture sinon (`logbook.reader_not_rights_holder`). Lecture seule ; l'écriture reste l'intention `logbook.entry.add` du Logbook, non reprise ici.
-- R4. **Finances** : solde du compte personnel, factures émises et payées, dépôts versés ou rendus, en entiers. Chaque ligne cite le fait qui la porte ; aucun total n'est recalculé par le client.
+- R4. **Crédits** (anciennement Finances) : solde du compte personnel, factures émises et payées, dépôts versés ou rendus, en entiers. Chaque ligne cite le fait qui la porte ; aucun total n'est recalculé par le client. Tant qu'aucune vue du solde n'existe, la page affiche « Solde : non lu » (une valeur jamais lue est absente, jamais zéro) et, par contrat, le paiement prévu avec son état (à recevoir, perçu, perdu).
 - R5. **Canal** : état du réseau, indicateur de débit, et rien d'autre en B8 (3.2 et 3.3).
 - R6. Le Datapad n'émet que des intentions existantes : clôture partielle (B8). Il n'accepte aucun contrat hors comptoir (comptoir R5).
 

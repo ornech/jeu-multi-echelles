@@ -906,7 +906,9 @@ func _toggle_datapad() -> void:
 	datapad_view.where = _datapad_where()
 	datapad_view.close_requested.connect(_close_partial)
 	add_child(datapad_view)
-	datapad_view.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	# A portable terminal: held at the lower right, not a window in the middle of the screen.
+	datapad_view.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	datapad_view.position -= Vector2(24, 24)
 	_read_datapad()
 
 
@@ -916,7 +918,11 @@ func _datapad_where() -> Dictionary:
 
 ## Reads the contracts off the main thread; the Datapad derives its notifications from the reading.
 func _read_datapad() -> void:
-	if _datapad_thread != null or not feed.enabled:
+	if not feed.enabled:
+		datapad.fail(texts.text("client.datapad.contracts.no_link"))
+		_refresh_datapad()
+		return
+	if _datapad_thread != null:
 		return
 	_datapad_thread = Thread.new()
 	_datapad_thread.start(func() -> void:
@@ -928,13 +934,18 @@ func _datapad_read(answer: Dictionary) -> void:
 		_datapad_thread.wait_to_finish()
 		_datapad_thread = null
 	if answer.get("type") != "view":
+		datapad.fail(str(answer.get("reason", answer.get("type", ""))))
+		_refresh_datapad()
 		return
 	var fresh := datapad.ingest(answer)
-	if datapad_view != null:
-		datapad_view.payment_decimals = int(answer.get("payment_decimals", 0))
-		datapad_view.refresh()
+	_refresh_datapad()
 	for notice: Dictionary in fresh:
 		_notify(notice)
+
+
+func _refresh_datapad() -> void:
+	if datapad_view != null:
+		datapad_view.refresh()
 
 
 func _notify(notice: Dictionary) -> void:
