@@ -1082,7 +1082,9 @@ func _process(delta: float) -> void:
 ## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:
 ## no key is needed, and the character never moves but by the keyboard.
 func _cross_cargo_hatch(heading: Vector2) -> void:
-	if heading == Vector2.ZERO or ramp != 2 or not station_accessible() or state != "aboard":
+	if heading == Vector2.ZERO:
+		return
+	if ramp != 2 or not station_accessible() or state != "aboard":
 		return
 	for hatch: Dictionary in _cargo_hatches():
 		var outward := _hatch_outward(hatch)
@@ -1091,9 +1093,32 @@ func _cross_cargo_hatch(heading: Vector2) -> void:
 			if heading.dot(outward) < -0.5 and _gangway_rect(hatch).has_point(position_m) \
 					and (position_m - centre).dot(outward) < 0.3:
 				outside = false
+				position_m = _inside_the_hatch(hatch, outward)
 		elif heading.dot(outward) > 0.5 and _cargo_door_near():
 			outside = true
 		return
+
+
+## The nearest free point inside the room behind `hatch`, on the line the character came along:
+## the hatch frame is the thickness of the wall, outside every room, where no step is possible.
+## The search stays within arm's reach of the hatch: never a jump into the ship.
+func _inside_the_hatch(hatch: Dictionary, outward: Vector2) -> Vector2:
+	var open := []
+	open.resize(plan.doors.size())
+	open.fill(1.0)
+	var hatches_open: Dictionary = plan.hatch_open
+	plan.hatch_open = {}
+	for index in plan.hatches.size():
+		plan.hatch_open[index] = true
+	var found := position_m
+	for k in range(0, 12):
+		var point := position_m - outward * (0.1 * k)
+		if (plan.piece_named(hatch.piece).rect as Rect2).has_point(point) \
+				and plan.is_free(point, open):
+			found = point
+			break
+	plan.hatch_open = hatches_open
+	return found
 
 
 ## The strip of ground in front of a cargo hatch, from inside the hatch frame to the apron: the

@@ -40,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -2182,6 +2182,38 @@ func test_airlock_docked_flow() -> bool:
 		_press(view, KEY_R)
 		expect(not view.outside and view.position_m == spot,
 				"E and R in flight leave the character inside at %s: %s" % [spot, view.position_m])
+	view.free()
+	interior.free()
+	return true
+
+
+## Out by the cargo door and back: the character comes back into the hold, in a room, and walks on
+## (the hatch frame, the thickness of the wall, is no place to stand).
+func test_cargo_hatch_return() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var view := _new_aboard()
+	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": _class_key(), "plan": interior.aboard_plan(), "me": {"room": "cargo_hold"},
+		"crew": []})
+	view.ramp = 2
+	var hatch: Dictionary = view._cargo_hatches()[0]
+	var centre: Vector2 = hatch.rect.get_center()
+	var outward: Vector2 = view._hatch_outward(hatch)
+	for heading: Vector2 in [outward * -1.0, (outward * -1.0 + outward.orthogonal() * 0.3).normalized()]:
+		view.outside = true
+		view.position_m = centre + outward * 1.5
+		var frames_inside := 0
+		for frame in 120:
+			view._update_hatch_state()
+			view.advance(1.0 / 30.0, heading)
+			frames_inside += 0 if view.outside else 1
+			if frames_inside >= 15:
+				break
+		expect(not view.outside, "back inside by the cargo door heading %s" % [heading])
+		expect(view.plan.piece_at(view.position_m).get("piece", "") == hatch.piece,
+				"back in the hold, not in the wall: %s" % [view.position_m])
+		expect((view.position_m - centre).dot(outward) < -1.0,
+				"walked on into the hold: %s" % [view.position_m])
 	view.free()
 	interior.free()
 	return true
