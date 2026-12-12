@@ -1100,7 +1100,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "pickup":
-		carrying_container = int(drop_zone[_staged_near()].get("id", -1))
+		var staged := _staged_near()
+		if staged >= 0 and staged < drop_zone.size():
+			carrying_container = int(drop_zone[staged].get("id", -1))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "enter_ship":
