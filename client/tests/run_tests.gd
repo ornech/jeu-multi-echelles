@@ -40,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -2214,6 +2214,43 @@ func test_cargo_hatch_return() -> bool:
 				"back in the hold, not in the wall: %s" % [view.position_m])
 		expect((view.position_m - centre).dot(outward) < -1.0,
 				"walked on into the hold: %s" % [view.position_m])
+	view.free()
+	interior.free()
+	return true
+
+
+## Contract crates locked on the three slots of the real polo hold, docked, aboard: standing beside
+## a crate (not on its centre) offers taking it, and it is the crate of that slot.
+func test_contract_crate_taken_beside_it() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var view := _new_aboard()
+	var cargo: Array = []
+	for slot in 3:
+		cargo.append({"id": 800000000050 + slot, "quantity_kg": 10000, "capacity_kg": 10000,
+				"good": 2, "recipient": "Station", "slot": slot + 1, "locked": true})
+	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(), "me": {"room": "cargo_hold"},
+		"crew": [], "cargo": cargo})
+	var holds: Array = view.plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
+	expect(holds.size() == 3, "three crate slots in the polo hold")
+	for index in holds.size():
+		var rect: Rect2 = holds[index].rect
+		for offset: Vector2 in [Vector2.ZERO, Vector2(-1.0, 0.0) * (rect.size.x / 2.0 + 0.6),
+				Vector2(1.0, 0.0) * (rect.size.x / 2.0 + 0.6),
+				Vector2(0.0, 1.0) * (rect.size.y / 2.0 + 0.6)]:
+			view.position_m = rect.get_center() + offset
+			# In reach of this crate whatever its side; the intercom beside slot 2 may be nearer.
+			expect(view.cargo_index_near() == index,
+					"slot %d in reach from offset %s" % [index + 1, offset])
+			if offset.x > 0.0:
+				continue
+			var interaction: Dictionary = view.interaction_near()
+			expect(interaction.get("action", "") == "cargo" and int(interaction.get("index", -1)) == index,
+					"slot %d taken from offset %s: %s" % [index + 1, offset, interaction])
+			expect(view._cargo_id_near() == 800000000050 + index, "crate of slot %d" % [index + 1])
+	view.position_m = holds[0].rect.get_center() + Vector2(0.0, -holds[0].rect.size.y / 2.0 - 1.6)
+	expect(view.cargo_index_near() != 0, "out of reach: no crate")
 	view.free()
 	interior.free()
 	return true

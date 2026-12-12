@@ -815,11 +815,13 @@ func cargo_index_near() -> int:
 			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container")
 	if not props.is_empty():
 		cargo_piece = str(props[0].get("piece", ""))
+	# The reach is measured from the edge of the crate, like a console's, not from its centre:
+	# a crate is wider than the reach, and the hold is wider than a crate.
 	var nearest := -1
-	var distance := 1.0
+	var distance := CONSOLE_REACH
 	for index in props.size():
 		var rect: Rect2 = props[index].rect
-		var apart := rect.get_center().distance_to(position_m)
+		var apart := position_m.clamp(rect.position, rect.end).distance_to(position_m)
 		if apart < distance:
 			distance = apart
 			nearest = index
@@ -947,8 +949,9 @@ func interaction_near() -> Dictionary:
 				var holds: Array = plan.props.filter(
 						func(prop: Dictionary) -> bool:
 							return prop.get("interaction_id", "") == "cargo_container")
+				var crate: Rect2 = holds[cargo_index].rect
 				candidates.append({"action": "cargo", "distance":
-						position_m.distance_to(holds[cargo_index].rect.get_center()),
+						position_m.clamp(crate.position, crate.end).distance_to(position_m),
 						"priority": 60, "index": cargo_index,
 						"point": holds[cargo_index].rect.get_center()})
 			var ramp_button := _ramp_button_point()
