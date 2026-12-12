@@ -1809,6 +1809,9 @@ msgstr "Opération refusée : cette tâche de manutention n'existe pas."
 msgid "container_not_locked"
 msgstr "Opération refusée : le conteneur n'est pas verrouillé."
 
+msgid "client.aboard.tarmac.stop"
+msgstr "ARRÊT"
+
 msgid "client.aboard.use_cargo"
 msgstr "E : ouvrir le caisson cargo"
 

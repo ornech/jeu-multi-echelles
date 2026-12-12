@@ -1,6 +1,6 @@
 # Composant : marquages du tarmac au dock (client)
 
-- Statut : proposée (à valider par JF)
+- Statut : validée par JF le 2026-12-12
 - Date : 2026-12-12
 - Porte visée : jalon Commerce (phase 3 bis), vue du bord
 - Origine : demande de JF du 2026-12-12 (marquages plus sérieux, inspirés des tarmacs d'aviation version spatiale ; position d'amarrage constante) ; réponses de JF du même jour : ancrage sur la coque, quatre familles de marquages

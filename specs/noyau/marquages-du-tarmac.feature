@@ -1,6 +1,6 @@
-# Scénarios proposés ; à déplacer après validation.
+# Scénarios validés par JF le 2026-12-12.
 
-@proposed
+@validated
 Feature: Marquages du tarmac au dock
 
   Scenario: Le cadre suit la coque

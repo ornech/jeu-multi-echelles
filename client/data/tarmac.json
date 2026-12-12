@@ -1,0 +1,14 @@
+{
+  "_comment": "Presentation values of the dock tarmac markings (specs/noyau/marquages-du-tarmac.md); status: DECISION DE CONCEPTION.",
+  "margin_m": 1.5,
+  "line_m": 0.12,
+  "handling_depth_m": 4.0,
+  "gangway_depth_m": 3.0,
+  "exclusion_depth_m": 4.0,
+  "zone_side_m": 0.5,
+  "number_offset_m": 1.2,
+  "number_px": 150,
+  "designation_px": 34,
+  "arrow_m": 1.0,
+  "hatch_step_m": 0.7
+}

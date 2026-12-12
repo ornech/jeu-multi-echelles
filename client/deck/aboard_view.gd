@@ -33,6 +33,7 @@ const Avatar := preload("res://deck/avatar.gd")
 const Layer := preload("res://deck/layer.gd")
 const Texts := preload("res://scripts/texts.gd")
 const CargoPage := preload("res://pilot/mfd/cargo_page.gd")
+const TarmacMarks := preload("res://deck/tarmac_marks.gd")
 const STATION_CATALOG := "res://data/stations.json"
 const PROVISIONAL_STATION := "res://data/station_provisional.json"
 const Crowd := preload("res://deck/crowd.gd")
@@ -1823,16 +1824,7 @@ func _paint_dock(c: CanvasItem) -> void:
 	for y in range(int(tarmac.position.y) + 192, int(tarmac.end.y), 384):
 		c.draw_line(Vector2(tarmac.position.x, y),
 				Vector2(tarmac.end.x, y), Color("#858f8d", 0.55), 2.0)
-	var dock_strip := _px_rect(Rect2(-1, 9.0, 20, 3.0))
-	c.draw_line(Vector2(dock_strip.position.x, dock_strip.get_center().y),
-			Vector2(dock_strip.end.x, dock_strip.get_center().y), Color("#c4a94e", 3.0))
-	var mark_rect := _px_rect(Rect2(5.5, 9.25, 4.5, 2.5))
-	var mark := _dock_mark()
-	var baseline := mark_rect.position.y + mark_rect.size.y * 0.78
-	c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x + 5.0, baseline + 6.0),
-			mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x - 10.0, 78, Color("#3d4032", 0.85))
-	c.draw_string(ThemeDB.fallback_font, Vector2(mark_rect.position.x, baseline),
-			mark, HORIZONTAL_ALIGNMENT_CENTER, mark_rect.size.x, 78, Color("#d2b64f", 0.82))
+	_paint_tarmac_marks(c)
 	c.draw_rect(_px_rect(delivery_area), Color("#b87845", 0.65))
 	c.draw_rect(_px_rect(delivery_area), Color("#f0c77c"), false, 3.0)
 
@@ -1919,9 +1911,96 @@ func _dock_mark() -> String:
 	for character in dock_name:
 		if character >= "0" and character <= "9":
 			digits += character
-	if digits.is_empty():
-		digits = "1"
-	return "D" + digits
+	return "" if digits.is_empty() else "D" + digits
+
+
+## Bounding rectangle of the vessel pieces, in metres; empty when no vessel is at the dock.
+func hull_rect() -> Rect2:
+	var hull := Rect2()
+	var first := true
+	if plan == null:
+		return hull
+	for piece: Dictionary in plan.pieces:
+		if not _vessel_pieces.has(str(piece.get("piece", ""))):
+			continue
+		hull = piece.rect if first else hull.merge(piece.rect)
+		first = false
+	return hull
+
+
+## Markings of the stand of the docked vessel (marquages-du-tarmac R1-R5); {} when none.
+func tarmac_marks() -> Dictionary:
+	var hull := hull_rect()
+	if not docked or plan == null or hull.size == Vector2.ZERO:
+		return {}
+	var cargo := {}
+	for hatch: Dictionary in _cargo_hatches():
+		if _vessel_pieces.has(str(hatch.piece)):
+			cargo = {"rect": hatch.rect, "outward": _hatch_outward(hatch)}
+			break
+	var gangway := {}
+	var airlock := _airlock_hatch()
+	if not airlock.is_empty() and _vessel_pieces.has(str(airlock.piece)):
+		gangway = {"rect": airlock.rect, "outward": _hatch_outward(airlock)}
+	var nose := TarmacMarks.nose_direction(hull, plan.nose)
+	var marks := TarmacMarks.compute(hull, nose, cargo, gangway, TarmacMarks.config())
+	marks["nose"] = nose
+	return marks
+
+
+func _paint_tarmac_marks(c: CanvasItem) -> void:
+	var marks := tarmac_marks()
+	if marks.is_empty():
+		return
+	var cfg := TarmacMarks.config()
+	var width := maxf(2.0, float(cfg.line_m) * PX)
+	var paint := Color("#d2b64f")
+	var frame := _px_rect(marks.frame)
+	c.draw_rect(frame, paint, false, width)
+	var nose: Vector2 = marks.nose
+	var axis: Array = marks.axis
+	var from: Vector2 = axis[0] * PX
+	var to: Vector2 = axis[1] * PX
+	c.draw_dashed_line(from, to, paint, width, width * 4.0)
+	var arrow := float(cfg.arrow_m) * PX
+	var side := Vector2(nose.y, nose.x).abs()
+	var tip := (axis[1] as Vector2) * PX - nose * float(cfg.margin_m) * PX * 0.5
+	for wing: float in [-1.0, 1.0]:
+		c.draw_line(tip, tip - nose * arrow + side * arrow * 0.5 * wing, paint, width)
+	for corner: Vector2 in [frame.position, Vector2(frame.end.x, frame.position.y),
+			frame.end, Vector2(frame.position.x, frame.end.y)]:
+		c.draw_circle(corner, width * 2.0, paint)
+	var bar: Array = marks.stop_bar
+	c.draw_line((bar[0] as Vector2) * PX, (bar[1] as Vector2) * PX, Color("#d94b3d"), width * 3.0)
+	var stop_text := tr("client.aboard.tarmac.stop")
+	c.draw_string(ThemeDB.fallback_font, (bar[1] as Vector2) * PX + Vector2(8.0, 8.0),
+			stop_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 28, Color("#d94b3d"))
+	_paint_hatched(c, marks.handling, Color("#d2b64f"), Color("#3d4032"), cfg)
+	_paint_hatched(c, marks.gangway, Color("#4fa1d9"), Color("#e8eef0"), cfg)
+	_paint_hatched(c, marks.exclusion, Color("#d94b3d"), Color("#e8eef0"), cfg)
+	var number_at: Vector2 = marks.number_at
+	var mark := _dock_mark()
+	var anchor := number_at * PX
+	if not mark.is_empty():
+		c.draw_string(ThemeDB.fallback_font, anchor + Vector2(-150.0, 0.0), mark,
+				HORIZONTAL_ALIGNMENT_CENTER, 300.0, int(cfg.number_px), Color("#d2b64f", 0.85))
+	c.draw_string(ThemeDB.fallback_font, anchor + Vector2(-300.0, 44.0), dock_name,
+			HORIZONTAL_ALIGNMENT_CENTER, 600.0, int(cfg.designation_px), Color("#3d4032", 0.85))
+
+
+func _paint_hatched(c: CanvasItem, area: Rect2, one: Color, two: Color, cfg: Dictionary) -> void:
+	if area.size == Vector2.ZERO:
+		return
+	var r := _px_rect(area)
+	c.draw_rect(r, Color(two, 0.25))
+	var step := float(cfg.hatch_step_m) * PX
+	var offset := 0.0
+	while offset < r.size.x + r.size.y:
+		var a := Vector2(r.position.x + minf(offset, r.size.x), r.position.y + maxf(0.0, offset - r.size.x))
+		var b := Vector2(r.position.x + maxf(0.0, offset - r.size.y), r.position.y + minf(offset, r.size.y))
+		c.draw_line(a, b, Color(one, 0.8), 6.0)
+		offset += step
+	c.draw_rect(r, one, false, 3.0)
 
 
 func _px_rect(rect: Rect2) -> Rect2:

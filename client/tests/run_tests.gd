@@ -21,6 +21,7 @@ const MfdView := preload("res://deck/mfd_view.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
 const Crowd := preload("res://deck/crowd.gd")
+const TarmacMarks := preload("res://deck/tarmac_marks.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const SkyState := preload("res://pilot/sky_state.gd")
@@ -39,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -1491,6 +1492,41 @@ sleep 5
 
 ## The contextual interaction resolver: one decision drives both the prompt and the keys. A crew
 ## member beside an object keeps F for its orders and does not steal E from the object.
+func test_tarmac_marks() -> bool:
+	var cfg := TarmacMarks.config()
+	var margin := float(cfg.margin_m)
+	var west := Vector2.LEFT
+	var hulls := [Rect2(2, 3, 12, 6), Rect2(10, -4, 20, 9)]
+	var cargo := {"rect": Rect2(8, 9, 3, 0.4), "outward": Vector2.DOWN}
+	var gangway := {"rect": Rect2(4, 2.6, 1.2, 0.4), "outward": Vector2.UP}
+	var results: Array[Dictionary] = []
+	for hull: Rect2 in hulls:
+		var marks := TarmacMarks.compute(hull, west, {"rect": Rect2(hull.position.x + 2, hull.end.y, 3, 0.4), "outward": Vector2.DOWN}, {"rect": Rect2(hull.position.x + 6, hull.position.y - 0.4, 1.2, 0.4), "outward": Vector2.UP}, cfg)
+		results.append(marks)
+		expect(marks.frame.is_equal_approx(hull.grow(margin)), "frame margin not constant")
+		var bar: Array = marks.stop_bar
+		expect(is_equal_approx(bar[0].x, hull.position.x - margin) and is_equal_approx(bar[1].x, bar[0].x), "stop bar not across the nose axis")
+		expect(is_equal_approx((bar[0].y + bar[1].y) * 0.5, hull.get_center().y), "stop bar not centred on the axis")
+		expect(bar[0].x < hull.position.x, "hull crosses the stop bar")
+		for zone: Rect2 in [marks.handling, marks.gangway, marks.exclusion]:
+			expect(zone.size != Vector2.ZERO and not zone.intersects(hull, false), "a service zone overlaps the hull")
+		expect(not marks.handling.intersects(marks.gangway, false) and not marks.handling.intersects(marks.exclusion, false) and not marks.gangway.intersects(marks.exclusion, false), "service zones overlap")
+	var moved := TarmacMarks.compute(hulls[0].grow(0.0), west, {}, {}, cfg)
+	var shifted := TarmacMarks.compute(Rect2(hulls[0].position + Vector2(25, 7), hulls[0].size), west, {}, {}, cfg)
+	expect(is_equal_approx(shifted.frame.position.x - moved.frame.position.x, 25.0), "frame does not follow the hull")
+	expect(moved.handling == Rect2() and moved.gangway == Rect2(), "zone without hatch")
+	expect(TarmacMarks.nose_direction(hulls[0], PackedVector2Array([Vector2(1, 6)])) == west, "nose direction")
+	expect(TarmacMarks.nose_direction(hulls[0], PackedVector2Array()) == west, "default direction")
+	var view := _new_aboard()
+	expect(view.tarmac_marks().is_empty(), "markings outside a dock")
+	view.dock_name = "Quai nord"
+	expect(view._dock_mark() == "", "an unknown dock number was invented")
+	view.dock_name = "Dock 12"
+	expect(view._dock_mark() == "D12", "dock number")
+	view.free()
+	return true
+
+
 func test_container_label() -> bool:
 	var view := _new_aboard()
 	view.receive(_aboard_message())
