@@ -8,6 +8,10 @@ extends RefCounted
 const WALL := 0.24
 const RADIUS := 0.26
 const DOOR_PASSABLE := 0.6
+## Corner assistance of the walk: the farthest sideways offset, in metres, that is corrected
+## when a step is blocked by a corner, and the offsets tried one after the other.
+const NUDGE_MAX := 0.45
+const NUDGE_STEP := 0.05
 ## The plan is snapped to whole metres; the client gives human doors 25% more useful width.
 const DOOR_PASSAGE_SCALE := 1.25
 ## Margin of the hull around the rooms, in metres.
@@ -197,13 +201,47 @@ func is_free(point: Vector2, openness: Array) -> bool:
 	return true
 
 
-## One step, axis by axis, so the character slides along what it hits.
+## One step, axis by axis, so the character slides along what it hits. When a move along one
+## axis is blocked only by a corner (a doorway of one cell, a wall end), the character is also
+## nudged sideways toward the opening, so that being a little off the axis never stops it.
 func step(from: Vector2, delta: Vector2, openness: Array) -> Vector2:
 	var at := from
-	if is_free(at + Vector2(delta.x, 0.0), openness):
-		at.x += delta.x
-	if is_free(at + Vector2(0.0, delta.y), openness):
-		at.y += delta.y
+	var along := [Vector2(delta.x, 0.0), Vector2(0.0, delta.y)]
+	for i in 2:
+		var move: Vector2 = along[i]
+		if move == Vector2.ZERO:
+			continue
+		if is_free(at + move, openness):
+			at += move
+			continue
+		var other: Vector2 = along[1 - i]
+		at = _nudged(at, move, other, openness)
+	return at
+
+
+## `at` moved sideways, towards the nearest side where `move` would be free, when that side is
+## within NUDGE_MAX and the character is not pushing the other way; then advanced along `move`
+## if the way is open from there. `at` itself when no opening is that near.
+func _nudged(at: Vector2, move: Vector2, other: Vector2, openness: Array) -> Vector2:
+	var side := Vector2(0.0, 1.0) if move.x != 0.0 else Vector2(1.0, 0.0)
+	var pushed := other.dot(side)
+	var shift := move.length()
+	var k := NUDGE_STEP
+	while k <= NUDGE_MAX:
+		var choice := 0.0
+		for sign in [1.0, -1.0]:
+			if pushed * sign < 0.0:
+				continue
+			if is_free(at + side * sign * k + move, openness) \
+					and is_free(at + side * sign * minf(k, shift), openness):
+				if choice == 0.0 or pushed * sign > 0.0:
+					choice = sign
+		if choice != 0.0:
+			at += side * choice * minf(k, shift)
+			if is_free(at + move, openness):
+				at += move
+			return at
+		k += NUDGE_STEP
 	return at
 
 

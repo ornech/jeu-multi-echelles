@@ -44,8 +44,8 @@ const TESTS := [
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
-	"test_walk_narrow_passage",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_narrow_passage", "test_walk_corner_assist",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_data", "test_mfd_cargo",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -3061,6 +3061,34 @@ func test_walk_crossing() -> bool:
 
 # MQ-T14 (3.5): in a passage too narrow for two people to pass, one enters at a time; the other
 # waits outside, then both arrive.
+## A one-cell doorway is crossed without being aligned with it; a wall far from any opening
+## still stops the character.
+func test_walk_corner_assist() -> bool:
+	var plan := _walk_plan([
+			{"piece": "a", "kind": "", "rect": [0, 0, 4, 3]},
+			{"piece": "b", "kind": "", "rect": [4, 0, 4, 3]}],
+			[{"between": ["a", "b"], "rect": [4, 1, 0, 1]}])
+	var open := _all_open(plan)
+	for y in [1.5, 1.35, 1.2, 1.1]:
+		var at := Vector2(2.0, y)
+		for frame in 200:
+			at = plan.step(at, Vector2(0.06, 0.0), open)
+		expect(at.x > 5.0, "off the door axis by %s: stopped at %s" % [1.5 - y, at])
+		var back := Vector2(6.0, y)
+		for frame in 200:
+			back = plan.step(back, Vector2(-0.06, 0.0), open)
+		expect(back.x < 3.0, "coming back, off the door axis by %s: stopped at %s" % [1.5 - y, back])
+	var far := Vector2(2.0, 0.4)
+	for frame in 200:
+		far = plan.step(far, Vector2(0.06, 0.0), open)
+	expect(far.x < 4.0 and absf(far.y - 0.4) < 0.001, "a wall far from the door stops at %s" % far)
+	var pushed := Vector2(2.0, 1.1)
+	for frame in 200:
+		pushed = plan.step(pushed, Vector2(0.06, -0.01), open)
+	expect(pushed.x < 4.0, "pushing away from the opening is not nudged into it: %s" % pushed)
+	return true
+
+
 func test_walk_narrow_passage() -> bool:
 	var plan := _walk_plan([
 			{"piece": "a", "kind": "", "rect": [0, 0, 4, 3]},
@@ -3193,6 +3221,51 @@ func test_drop_zone_shown() -> bool:
 
 ## The staged containers have the size of a hold slot, the character fetches one on the apron
 ## without having carried anything out, and holds it in front of itself, not on itself.
+## Two containers of one contract: a late answer about the first never takes the hands of the
+## second, and E always offers to put down what is carried.
+func test_carry_two_containers() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var piece: Dictionary = view.plan.pieces[0]
+	view.cargo_piece = str(piece.piece)
+	var slot := Rect2(piece.rect.get_center() - Vector2(1.0, 0.7), Vector2(1.6, 1.0))
+	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container", "piece": piece.piece, "rect": slot})
+	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000},
+			{"id": 42, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	view.outside = false
+	view.carrying_container = 41
+	view._presume_placement(41, 1)
+	view.carrying_container = 42
+	view.placement_result({"type": "refusal", "reason": "client.feed_failed", "container": 41})
+	expect(view.carrying_container == 42, "the late refusal of 41 leaves 42 in hand: %d" % view.carrying_container)
+	expect(view._cargo_by_id(41).is_empty(), "41 is no longer shown in the hold")
+	view.position_m = piece.rect.position + Vector2(0.4, 0.4)
+	view.facing_m = Vector2.LEFT
+	expect(view.interaction_near().get("action", "") == "release", "E puts down what is carried")
+	view.free()
+	return true
+
+
+## No refusal ever shows an untranslated identifier: an empty reason falls back to a known text,
+## the refusal codes of the cargo and of the handling are translated.
+func test_refusal_texts() -> bool:
+	var view := _new_aboard()
+	var texts: Texts = view.texts
+	expect(texts.text("") == "" and texts.missing.is_empty(), "an empty identifier is not reported")
+	expect(view._refusal_text({}) == texts.text("client.feed_failed"), "no reason falls back")
+	for code in ["cargo_hold_full", "cargo_not_on_drop_zone", "handling_exists", "property_bad_value",
+			"vessel_property_incomplete", "champs_non_conformes"]:
+		expect(texts.text(code) != code, "%s is translated" % code)
+	expect(texts.missing.is_empty(), "nothing missing: %s" % [texts.missing])
+	texts.text("zz.once")
+	texts.text("zz.once")
+	expect(texts.missing == ["zz.once"], "a missing identifier is reported once: %s" % [texts.missing])
+	view.free()
+	return true
+
+
 func test_carry_staged_container() -> bool:
 	var view := _new_aboard()
 	var message := _aboard_message()
