@@ -62,6 +62,7 @@ var _order_thread: Thread
 var _order_queue: Array = []
 var _cargo_thread: Thread
 var _placing := false
+var _delivering := false
 var _delivery_thread: Thread
 const Datapad := preload("res://scripts/datapad.gd")
 const DatapadView := preload("res://deck/datapad_view.gd")
@@ -559,7 +560,9 @@ func _close_mfd() -> void:
 ## begun then completed (specs/noyau/manutention-et-chargement.md, R18).
 func _deliver_cargo(container: int, _quantity: int) -> void:
 	if _cargo_thread != null:
+		aboard.delivery_result({"type": "refusal", "reason": "client.feed_failed"})
 		return
+	_delivering = true
 	_cargo_thread = Thread.new()
 	_cargo_thread.start(func() -> void:
 		var answer := feed.handling_begin(container, 1)
@@ -628,8 +631,10 @@ func _cargo_done(answer: Dictionary) -> void:
 		_placing = false
 		if aboard != null:
 			aboard.placement_result(answer)
-	elif aboard != null and aboard.outside:
-		aboard.delivery_result(answer)
+	elif _delivering:
+		_delivering = false
+		if aboard != null:
+			aboard.delivery_result(answer)
 
 
 ## The aboard view is frozen exactly while a view covers it; derived each frame, so that no

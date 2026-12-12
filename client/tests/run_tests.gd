@@ -40,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_unload_then_airlock", "test_airlock_docked_flow", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -1548,6 +1548,59 @@ func test_container_label() -> bool:
 	return true
 
 
+## The whole unloading round on the real hold plan: take a crate, leave by the cargo hatch,
+## deliver it on the apron, and the airlock stays reachable, from inside and from outside.
+func test_unload_then_airlock() -> bool:
+	var scene := load("res://interieurs/polo.tscn") as PackedScene
+	var interior := scene.instantiate()
+	var view := _new_aboard()
+	var message := {"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": _class_key(), "plan": interior.aboard_plan(), "me": {"room": "airlock"},
+		"crew": [], "cargo": [{"id": 1, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 1},
+			{"id": 2, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 2}]}
+	view.receive(message)
+	var airlock := view._station_hatch()
+	expect(not airlock.is_empty(), "the plan has an airlock hatch")
+	view.position_m = airlock.rect.get_center() + Vector2(0.0, -0.6)
+	expect(view.interaction_near().get("action", "") == "exterior", "airlock offered at start: %s" % [view.interaction_near()])
+	var slot_rect := Rect2(11.25, 1.0625, 1.5, 1.0)
+	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container",
+			"piece": "cargo_hold", "rect": slot_rect})
+	view.position_m = slot_rect.get_center() + Vector2(1.2, 0.0)
+	view.cargo_index_near()
+	view.carrying_container = 1
+	view.outside = true
+	view.position_m = view.delivery_area.get_center()
+	expect(view.interaction_near().get("action", "") == "delivery", "delivery offered: %s" % [view.interaction_near()])
+	view.cargo_delivery_requested.connect(func(_id: int, _quantity: int) -> void: pass)
+	view._presume_delivery(1)
+	expect(view.carrying_container == -1 and view._cargo_by_id(1).is_empty(),
+			"set down: hands free, crate gone from the hold at once")
+	expect(view.drop_zone.any(func(e: Dictionary) -> bool: return int(e.id) == 1),
+			"set down: crate shown on the apron at once")
+	view.receive(message)
+	expect(view._cargo_by_id(1).is_empty() and view.drop_zone.any(func(e: Dictionary) -> bool: return int(e.id) == 1),
+			"a stale view does not bring the ghost back to the hold")
+	view.delivery_result({"type": "intent.result", "outcome": "accepted"})
+	expect(view.carrying_container == -1 and not view.outside, "delivered: hands free")
+	expect(view.notice == view.texts.text("client.aboard.container_received", {}), "received notice: %s" % view.notice)
+	var after: Dictionary = message.duplicate(true)
+	after.cargo = []
+	after.drop_zone = [{"id": 1, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 0}]
+	view.receive(after)
+	expect(view.notice == view.texts.text("client.aboard.container_received", {}), "received notice kept: %s" % view.notice)
+	expect(view._standing_notice() == "", "a received container is not announced as ready: %s" % view._standing_notice())
+	expect(view._presumed_delivery.is_empty(), "presumption ends once the server shows the crate")
+	view.position_m = airlock.rect.get_center() + Vector2(0.0, -0.6)
+	expect(view.interaction_near().get("action", "") == "exterior", "airlock after delivery: %s" % [view.interaction_near()])
+	view.outside = true
+	view.position_m = airlock.rect.get_center() + Vector2(0.0, 0.7)
+	expect(view.interaction_near().get("action", "") == "return", "airlock from the apron: %s" % [view.interaction_near()])
+	view.free()
+	interior.free()
+	return true
+
+
 func test_hold_pickup_by_slot() -> bool:
 	var view := _new_aboard()
 	view.receive(_aboard_message())
@@ -1945,6 +1998,70 @@ func test_aboard_texts() -> bool:
 	view.free()
 	return true
 
+
+
+## Docked at a berth, the station joins the plan: the airlock leads out to the station and back,
+## before and after a container is delivered, with containers waiting on the drop zone.
+func test_airlock_docked_flow() -> bool:
+	var scene := load("res://interieurs/polo.tscn") as PackedScene
+	var interior := scene.instantiate()
+	var view := _new_aboard()
+	view.dock_name = "Station capitale de Kourou"
+	var plan_message: Dictionary = interior.aboard_plan()
+	var message := {"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": _class_key(), "plan": plan_message, "me": {"room": "airlock"},
+		"crew": [], "cargo": [{"id": 1, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 1}],
+		"drop_zone": [{"id": 7, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 0},
+			{"id": 8, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 0},
+			{"id": 9, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 0}]}
+	view.receive(message)
+	var gate := view._airlock_hatch()
+	expect(not gate.is_empty(), "the docked plan has an airlock hatch to the station")
+	if gate.is_empty():
+		view.free()
+		interior.free()
+		return true
+	var inside: Vector2 = gate.rect.get_center() + Vector2(0.0, -0.6)
+	view.position_m = inside
+	var offered: Dictionary = view.interaction_near()
+	expect(offered.get("action", "") == "exterior", "airlock offered inside: %s" % [offered])
+	var entry := view._station_entry_point()
+	expect(view.plan.piece_at(entry).get("local_only", false),
+			"the airlock leads into a station piece: %s" % [entry])
+	var open_doors: Array = []
+	open_doors.resize(view.plan.doors.size())
+	open_doors.fill(1.0)
+	expect(view.plan.is_free(entry, open_doors), "the arrival point in the station is walkable")
+	for point: Vector2 in view.drop_zone_points():
+		expect(point.distance_to(gate.rect.get_center()) > 3.0,
+				"a waiting container stands %s from the airlock" % point.distance_to(gate.rect.get_center()))
+	view.outside = true
+	view.position_m = gate.rect.get_center() + Vector2(0.0, 0.7)
+	expect(view.interaction_near().get("action", "") == "return",
+			"airlock from the apron: %s" % [view.interaction_near()])
+	view.free()
+	interior.free()
+	return true
+
+
+## A refused delivery gives the crate back: in the hands, in the hold, not on the apron.
+func test_delivery_refused() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	message["cargo"] = [{"id": 4, "quantity_kg": 5000, "capacity_kg": 10000, "slot": 1}]
+	view.receive(message)
+	var id := 4
+	view.carrying_container = id
+	view.outside = true
+	view._presume_delivery(id)
+	view.delivery_result({"type": "refusal", "reason": "client.feed_failed"})
+	expect(view.carrying_container == id, "refused: the crate is in the hands again")
+	expect(not view._cargo_by_id(id).is_empty(), "refused: the crate is back in the hold")
+	expect(not view.drop_zone.any(func(e: Dictionary) -> bool: return int(e.id) == id),
+			"refused: no ghost on the apron")
+	expect(view.outside, "refused: still on the apron")
+	view.free()
+	return true
 
 ## Walks the character of `view` from the centre of `from` through the door into `to`.
 func _cross(view: AboardView, from: String, to: String) -> void:

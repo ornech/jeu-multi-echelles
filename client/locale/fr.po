@@ -42,6 +42,9 @@ msgstr "Le commis : « Contrat conclu. Vos conteneurs sont en préparation ; ils
 msgid "client.aboard.containers_available"
 msgstr "{count} conteneur(s) prêt(s) sur la zone de dépôt, au pied de la rampe cargo."
 
+msgid "client.aboard.container_received"
+msgstr "Conteneur réceptionné à destination."
+
 msgid "client.delivery.no_container"
 msgstr "Aucun caisson vide disponible."
 

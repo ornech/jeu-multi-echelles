@@ -145,6 +145,10 @@ var _gangway_light_time := 0.0
 var _crossing_to := Vector2(INF, INF)
 ## The placement shown before the server has answered: container, slot and the item drawn.
 var _presumed := {}
+## The crate just set down on the apron, shown there at once; the server answer confirms or reverts.
+var _presumed_delivery := {}
+## Containers this view delivered to their destination: received, no longer "ready" for loading.
+var _received_ids: Array[int] = []
 var _airlock_indicator_time := 0.0
 var doors: Array = []
 var camera: Camera2D
@@ -273,6 +277,7 @@ func receive(message: Dictionary) -> void:
 	cargo = message.get("cargo", [])
 	_keep_presumed_placement()
 	var staged: Array = message.get("drop_zone", [])
+	staged = _with_presumed_delivery(staged)
 	# R18: the containers made available are announced on the status line until the Datapad (B8).
 	# The announcement stays until the zone is emptied, whatever result clears the line.
 	var announced := _standing_notice()
@@ -309,9 +314,22 @@ func end() -> void:
 
 ## The R18 announcement of the containers waiting on the drop zone, or "" when it is empty.
 func _standing_notice() -> String:
-	if drop_zone.is_empty() or texts == null:
+	var ready := 0
+	for item: Dictionary in drop_zone:
+		if not _is_received(item):
+			ready += 1
+	if ready == 0 or texts == null:
 		return ""
-	return texts.text("client.aboard.containers_available", {"count": drop_zone.size()})
+	return texts.text("client.aboard.containers_available", {"count": ready})
+
+
+## A container on the drop zone that was unloaded at its destination is received, not prepared for
+## loading: it is not announced as ready.
+func _is_received(item: Dictionary) -> bool:
+	if int(item.get("id", -1)) in _received_ids:
+		return true
+	var destination := str(item.get("destination", ""))
+	return not destination.is_empty() and destination == dock_name
 
 
 ## B8 R8: a Datapad notification takes the status line; `clear_notification` hands it back to the
@@ -501,14 +519,78 @@ func move_result(answer: Dictionary) -> void:
 	_show_state()
 
 
-## The server answer to the automatic delivery of one caisson.
+## What is shown is the near-truth: the crate leaves the hold and stands on the apron, the hands
+## are free, as soon as the character sets it down; the server answer confirms or reverts it.
+func _presume_delivery(id: int) -> void:
+	var item := _cargo_by_id(id).duplicate()
+	if item.is_empty():
+		return
+	item["slot"] = 0
+	item["locked"] = false
+	_presumed_delivery = {"id": id, "item": item, "confirmed": false}
+	carrying_container = -1
+	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
+	drop_zone = _with_presumed_delivery(drop_zone)
+	_redraw_cargo()
+
+
+## The drop zone as shown: a crate set down but not yet seen by the server stays on the apron, and
+## it is no longer in the hold. The presumption ends once the server shows the crate on the zone, or
+## shows it nowhere after having accepted the delivery.
+func _with_presumed_delivery(staged: Array) -> Array:
+	if _presumed_delivery.is_empty():
+		return staged
+	var id := int(_presumed_delivery.id)
+	for entry: Dictionary in staged:
+		if int(entry.get("id", 0)) == id:
+			_presumed_delivery = {}
+			return staged
+	var still_in_hold := not _cargo_by_id(id).is_empty()
+	if not still_in_hold and bool(_presumed_delivery.confirmed):
+		_presumed_delivery = {}
+		return staged
+	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
+	var shown := staged.duplicate()
+	shown.append(_presumed_delivery.item)
+	return shown
+
+
+func _revert_presumed_delivery() -> void:
+	if _presumed_delivery.is_empty():
+		return
+	var id := int(_presumed_delivery.id)
+	var item: Dictionary = _presumed_delivery.item
+	_presumed_delivery = {}
+	drop_zone = drop_zone.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
+	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
+	item["slot"] = int(_cargo_by_id(id).get("slot", item.get("slot", 0)))
+	cargo.append(item)
+	carrying_container = id
+	_redraw_cargo()
+
+
+func _redraw_cargo() -> void:
+	if _cargo_layer != null:
+		_cargo_layer.queue_redraw()
+	if _slot_layer != null:
+		_slot_layer.queue_redraw()
+
+
+## The server answer to the automatic delivery of one caisson: accepted, it is received at its
+## destination; refused, the crate is back in the character's hands.
 func delivery_result(answer: Dictionary) -> void:
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
+		if not _presumed_delivery.is_empty():
+			_presumed_delivery.confirmed = true
+			_received_ids.append(int(_presumed_delivery.id))
 		carrying_container = -1
-		outside = false
-		_place_in(cargo_piece)
-		notice = _standing_notice()
+		var hold := cargo_piece_name()
+		if not hold.is_empty():
+			outside = false
+			_place_in(hold)
+		notice = texts.text("client.aboard.container_received", {}) if texts != null else ""
 	else:
+		_revert_presumed_delivery()
 		notice = texts.text(str(answer.get("reason", "client.feed_failed")),
 				answer.get("params", {}))
 	_show_state()
@@ -762,7 +844,7 @@ func _station_hatch() -> Dictionary:
 		return {}
 	var found := {}
 	for hatch: Dictionary in plan.hatches:
-		if hatch.piece != cargo_piece:
+		if hatch.piece != cargo_piece_name():
 			if found.is_empty() or hatch.rect.get_center().y > found.rect.get_center().y:
 				found = hatch
 	return found
@@ -793,7 +875,7 @@ func exterior_near() -> bool:
 	if plan == null:
 		return false
 	for hatch: Dictionary in plan.hatches:
-		if hatch.piece != cargo_piece and hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
+		if hatch.piece != cargo_piece_name() and hatch.rect.get_center().distance_to(position_m) < CONSOLE_REACH:
 			return true
 	return false
 
@@ -1043,8 +1125,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "delivery":
-		var item := _cargo_by_id(carrying_container)
-		cargo_delivery_requested.emit(carrying_container, int(item.get("quantity_kg", 0)))
+		var id := carrying_container
+		var quantity := int(_cargo_by_id(id).get("quantity_kg", 0))
+		_presume_delivery(id)
+		cargo_delivery_requested.emit(id, quantity)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and event.pressed:
 		var factor := 0.0
@@ -2511,8 +2595,8 @@ func _update_hatch_state() -> void:
 	for index in plan.hatches.size():
 		var hatch: Dictionary = plan.hatches[index]
 		var near: bool = hatch.rect.get_center().distance_to(position_m) < DOOR_REACH
-		var allowed: bool = hatch.piece != cargo_piece or carrying_container >= 0 or near
-		open[index] = allowed and (near or station_connected or (outside and hatch.piece != cargo_piece))
+		var allowed: bool = hatch.piece != cargo_piece_name() or carrying_container >= 0 or near
+		open[index] = allowed and (near or station_connected or (outside and hatch.piece != cargo_piece_name()))
 	_drawing.set_hatches_open(open)
 
 
