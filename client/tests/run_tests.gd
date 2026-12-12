@@ -1511,6 +1511,9 @@ func test_tarmac_marks() -> bool:
 		for zone: Rect2 in [marks.handling, marks.gangway, marks.exclusion]:
 			expect(zone.size != Vector2.ZERO and not zone.intersects(hull, false), "a service zone overlaps the hull")
 		expect(not marks.handling.intersects(marks.gangway, false) and not marks.handling.intersects(marks.exclusion, false) and not marks.gangway.intersects(marks.exclusion, false), "service zones overlap")
+	var beaked := TarmacMarks.compute(hulls[0], west, {}, {}, cfg, PackedVector2Array([Vector2(-1.5, 6), Vector2(1, 5)]))
+	var plain := TarmacMarks.compute(hulls[0], west, {}, {}, cfg)
+	expect(is_equal_approx(plain.number_at.x - beaked.number_at.x, 3.5), "the number does not clear the tip of the nose: %s" % [beaked.number_at])
 	var moved := TarmacMarks.compute(hulls[0].grow(0.0), west, {}, {}, cfg)
 	var shifted := TarmacMarks.compute(Rect2(hulls[0].position + Vector2(25, 7), hulls[0].size), west, {}, {}, cfg)
 	expect(is_equal_approx(shifted.frame.position.x - moved.frame.position.x, 25.0), "frame does not follow the hull")

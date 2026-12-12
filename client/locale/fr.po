@@ -788,6 +788,9 @@ msgstr "Croiseur"
 msgid "vessel_preset.copernic.standard"
 msgstr "Copernic standard"
 
+msgid "client.aboard.datapad_hint"
+msgstr "Tab : Datapad (missions, messages, journal de bord)"
+
 msgid "client.aboard.waiting"
 msgstr "Connexion au vaisseau…"
 

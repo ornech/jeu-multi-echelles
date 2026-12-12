@@ -2035,7 +2035,7 @@ func tarmac_marks() -> Dictionary:
 	if not airlock.is_empty() and _vessel_pieces.has(str(airlock.piece)):
 		gangway = {"rect": airlock.rect, "outward": _hatch_outward(airlock)}
 	var nose := TarmacMarks.nose_direction(hull, plan.nose)
-	var marks := TarmacMarks.compute(hull, nose, cargo, gangway, TarmacMarks.config())
+	var marks := TarmacMarks.compute(hull, nose, cargo, gangway, TarmacMarks.config(), plan.nose)
 	marks["nose"] = nose
 	return marks
 
@@ -2072,12 +2072,17 @@ func _paint_tarmac_marks(c: CanvasItem) -> void:
 	_paint_hatched(c, marks.exclusion, Color("#d94b3d"), Color("#e8eef0"), cfg)
 	var number_at: Vector2 = marks.number_at
 	var mark := _dock_mark()
-	var anchor := number_at * PX
+	var font := ThemeDB.fallback_font
+	var number_size := font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.number_px))
+	var name_size := font.get_string_size(dock_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.designation_px))
+	# The text starts beyond the nose and runs away from the vessel, whatever way the bow points.
+	var run := Vector2(absf(nose.x), absf(nose.y))
+	var anchor := number_at * PX + nose * maxf(number_size.dot(run), name_size.dot(run)) * 0.5
 	if not mark.is_empty():
-		c.draw_string(ThemeDB.fallback_font, anchor + Vector2(-150.0, 0.0), mark,
-				HORIZONTAL_ALIGNMENT_CENTER, 300.0, int(cfg.number_px), Color("#d2b64f", 0.85))
-	c.draw_string(ThemeDB.fallback_font, anchor + Vector2(-300.0, 44.0), dock_name,
-			HORIZONTAL_ALIGNMENT_CENTER, 600.0, int(cfg.designation_px), Color("#3d4032", 0.85))
+		c.draw_string(font, anchor + Vector2(-number_size.x * 0.5, 0.0), mark,
+				HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.number_px), Color("#d2b64f", 0.85))
+	c.draw_string(font, anchor + Vector2(-name_size.x * 0.5, 44.0), dock_name,
+			HORIZONTAL_ALIGNMENT_LEFT, -1.0, int(cfg.designation_px), Color("#3d4032", 0.85))
 
 
 func _paint_hatched(c: CanvasItem, area: Rect2, one: Color, two: Color, cfg: Dictionary) -> void:
@@ -2620,6 +2625,7 @@ func _show_state() -> void:
 	var lines := PackedStringArray([texts.text("interior.where", {"piece": room_name(shown_room)})])
 	if not notice.is_empty():
 		lines.append(notice)
+	lines.append(texts.text("client.aboard.datapad_hint", {}))
 	_place.text = "\n".join(lines)
 	_prompt.position.y = 20 + _place.get_line_count() * 26
 	# One line per key: what E does here on the first, what F does on the second. An open order

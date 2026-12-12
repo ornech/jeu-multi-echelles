@@ -655,16 +655,19 @@ func _process(delta: float) -> void:
 			or (mfd_view != null and mfd_view.visible)
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## Tab opens the Datapad even when a button holds the focus (the GUI would otherwise take Tab to move
+## the focus and the key would never reach `_unhandled_input`).
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and aboard != null:
 		if event.keycode == KEY_TAB:
 			_toggle_datapad()
 			get_viewport().set_input_as_handled()
-			return
-		if event.keycode == KEY_ESCAPE and datapad_view != null:
+		elif event.keycode == KEY_ESCAPE and datapad_view != null:
 			_toggle_datapad()
 			get_viewport().set_input_as_handled()
-			return
+
+
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
 			and event.keycode == KEY_ESCAPE and (delivery_view != null or counter_desk != null):
 		if counter_desk != null:
