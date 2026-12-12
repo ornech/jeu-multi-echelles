@@ -67,27 +67,28 @@ func _draw() -> void:
 		_limb(shoulder, hand, 6.5, outline, suit.darkened(0.12))
 		draw_circle(hand, 6.0, outline)
 		draw_circle(hand, 4.4, accent)
-	if carrying:
-		var tray := Rect2(-19, -42, 38, 22)
+	if carrying or (pose == "meal" and not moving):
+		var tray := Rect2(-19, -44, 38, 24)
 		draw_rect(tray, Color("aab4bc"))
 		draw_rect(tray, outline, false, 2.0)
-		draw_circle(Vector2(-5, -31), 7.5, Color("e8ecef"))
-		draw_circle(Vector2(-5, -31), 5.5, Color("c9702f"))
-		draw_circle(Vector2(10, -31), 4.5, Color("d6dde2"))
+		draw_circle(Vector2(-7, -32), 8.0, Color("e8ecef"))
+		draw_circle(Vector2(-7, -32), 5.8, Color("c9702f"))
+		draw_circle(Vector2(9, -37), 4.5, Color("d6dde2"))
+		draw_circle(Vector2(9, -27), 4.5, Color("8fb76a"))
 	if not moving and pose == "tablet":
 		var pad := Rect2(-10, -40, 20, 13)
 		draw_rect(pad, Color("1c2630"))
 		draw_rect(pad, outline, false, 2.0)
 		draw_rect(pad.grow(-3), Color("4fb8c8").darkened(0.2 - 0.1 * sin(_time * 2.0)))
 	if not moving and pose == "coffee":
-		draw_circle(Vector2(0, -34), 7.0, Color("e8ecef"))
-		draw_arc(Vector2(0, -34), 6.0, -PI * 0.8, PI * 0.8, 12, outline, 2.0)
-		for i in 3:
-			var steam := sin(_time * 1.8 + i) * 2.0
-			draw_arc(Vector2(-4 + i * 4, -45), 3.0, -PI, 0.0, 8,
-					Color(0.9, 0.95, 1.0, 0.7), 2.0)
-			draw_circle(Vector2(-4 + i * 4 + steam, -48 - i * 2), 1.5,
-					Color(0.9, 0.95, 1.0, 0.55))
+		draw_circle(Vector2(0, -34), 8.0, outline)
+		draw_circle(Vector2(0, -34), 6.4, Color("e8ecef"))
+		draw_circle(Vector2(0, -34), 4.2, Color("4a2c1a"))
+		draw_arc(Vector2(8, -34), 3.5, -PI * 0.5, PI * 0.5, 8, outline, 2.0)
+		for i in 4:
+			var rise := fposmod(_time * 0.6 + i * 0.25, 1.0)
+			var puff := Vector2(sin(_time * 2.0 + i * 1.7) * 3.0 + (i - 1.5) * 2.5, -42.0 - rise * 18.0)
+			draw_circle(puff, 2.0 + rise * 2.5, Color(0.95, 0.97, 1.0, 0.8 * (1.0 - rise)))
 	if not moving and pose == "newspaper":
 		draw_rect(Rect2(-20, -40, 40, 17), Color("eee7d2"))
 		for line in 3:
