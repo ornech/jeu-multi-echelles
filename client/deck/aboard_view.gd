@@ -2385,8 +2385,18 @@ func _on_apron(point: Vector2) -> bool:
 
 
 ## Sends the ramp command and starts the movement on screen without waiting for the server.
+## True while the character stands on the gangway of a cargo hatch: the ramp is never closed under them.
+func _in_gangway() -> bool:
+	for hatch: Dictionary in _cargo_hatches():
+		if _gangway_rect(hatch).has_point(position_m):
+			return true
+	return false
+
+
 func _request_ramp() -> void:
 	var open := ramp == 0 or ramp == 3
+	if not open and _in_gangway():
+		return
 	ramp_requested.emit(open)
 	ramp = 1 if open else 3
 	if _cargo_layer != null:

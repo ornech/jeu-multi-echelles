@@ -3418,7 +3418,10 @@ func test_carry_staged_container() -> bool:
 	expect(view.outside, "walking out of the open hatch leaves the ship")
 	var jump: float = view.position_m.distance_to(step_before)
 	expect(jump < 3.0, "walking out moves by the keyboard only: %s" % jump)
-	view.ramp = 0
+	view.position_m = view._gangway_rect(hatch).get_center()
+	view._request_ramp()
+	expect(view.ramp == 2, "the ramp is never closed under the character")
+	view.position_m = Vector2(-50.0, -50.0)
 	view.ramp = 3
 	view._ramp_fraction = 0.0
 	view._process(0.016)
