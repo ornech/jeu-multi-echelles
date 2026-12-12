@@ -232,6 +232,8 @@ func _enter_aboard() -> void:
 		connection_background = null
 	aboard = AboardView.new()
 	aboard.texts = texts
+	if not _last_sky.is_empty():
+		aboard.take_sky(_last_sky)
 	if not _last_systems.is_empty():
 		aboard.take_systems(_last_systems)
 	if not _last_pilot.is_empty():
@@ -790,6 +792,8 @@ func _radar_image(message: Dictionary) -> void:
 
 func _sky_message(message: Dictionary) -> void:
 	_last_sky = message.duplicate(true)
+	if aboard != null:
+		aboard.take_sky(_last_sky)
 	if pilot != null:
 		pilot.take_sky(message)
 		var lines := []

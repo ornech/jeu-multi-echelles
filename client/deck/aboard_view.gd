@@ -26,6 +26,8 @@ signal intercom_order_requested(member: int, kind: String, room: String)
 const TraceLog := preload("res://scripts/trace_log.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
+const SkyState := preload("res://pilot/sky_state.gd")
+const Flight := preload("res://pilot/mfd/flight.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
 const Door := preload("res://deck/door.gd")
 const WalkGrid := preload("res://deck/walk_grid.gd")
@@ -111,6 +113,8 @@ var _cargo_layer: Layer
 var _label_layer: Layer
 var _slot_layer: Layer
 var _drawing: DeckDrawing
+## The flight and the world clock, to show the jets of the engines.
+var _sky := SkyState.new()
 var _interaction_layer: Layer
 var _interaction_time := 0.0
 ## Cargo ramp state sent by the world (0 closed, 1 opening, 2 open, 3 closing) and the opening
@@ -360,6 +364,7 @@ func _release_vanished_container() -> void:
 ## The feed of the server has ended.
 func end() -> void:
 	state = "ended"
+	_sky.stopped = true
 	_show_state()
 
 
@@ -1049,6 +1054,8 @@ func exterior_near() -> bool:
 
 func _process(delta: float) -> void:
 	_tick_holding(delta)
+	if _drawing != null:
+		_drawing.set_thrust(thrust_share(Time.get_ticks_msec()))
 	_airlock_indicator_time += delta
 	if _airlock_indicator_layer != null:
 		_airlock_indicator_layer.queue_redraw()
@@ -2071,6 +2078,18 @@ func _lock_station_access() -> void:
 	_update_hatch_state()
 
 
+## Only the pace of the world clock is kept from the `sky` message.
+func take_sky(message: Dictionary) -> void:
+	_sky.time_rate = float(message.get("time_rate", 1))
+
+
+## The part of the highest thrust the engines give at `now_ms`, for the jets drawn at the nozzles.
+func thrust_share(now_ms: int) -> float:
+	var vessel: Dictionary = _sky.pilot.get("vessel", {})
+	return Flight.thrust_share(_sky.pilot.get("flight", {}), _sky.world_ms(now_ms),
+			float(vessel.get("max_acceleration_mm_s2", 0)))
+
+
 ## The berth of the vessel comes with the `systems` message as with the pilot one, whoever is at
 ## the controls: the character may stand in the airlock with no pilot message at all.
 func take_systems(message: Dictionary) -> void:
@@ -2086,6 +2105,7 @@ func take_pilot(message: Dictionary) -> void:
 		return
 	var vessel: Dictionary = message.get("vessel", {})
 	var flight: Dictionary = message.get("flight", {})
+	_sky.take_pilot(message.duplicate(true), Time.get_ticks_msec())
 	dock_name = str(vessel.get("berth", ""))
 	# The access regime comes from `aboard.access`; a flight is the one case the pilot message
 	# settles by itself. The berth alone never proves a docking: it is also sent while holding.

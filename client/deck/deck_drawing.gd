@@ -25,6 +25,9 @@ var plan: DeckPlan
 var materials: Materials
 var _glow: Node2D
 var _wall_layer: Layer
+## The part of the highest thrust the engines give, from 0 (no jet) to 1.
+var thrust := 0.0
+var _plumes: Node2D
 var open_hatches := {}
 ## The images of the furniture already loaded, by path: each a CanvasTexture with its normal map if
 ## a `_n.png` stands beside it (3.4).
@@ -36,6 +39,11 @@ func build(model: DeckPlan) -> void:
 	plan = model
 	materials = Materials.new(plan.settings.get("materials", {}))
 	_layer(_paint_hull, -10)
+	_plumes = _layer(_paint_plumes, -9)
+	var burning := CanvasItemMaterial.new()
+	burning.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	burning.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_plumes.material = burning
 	_layer(_paint_floors, -8)
 	_layer(_paint_pod_pipes, -6)
 	_layer(_paint_props, 0)
@@ -55,8 +63,16 @@ func set_hatches_open(open: Dictionary) -> void:
 		_wall_layer.queue_redraw()
 
 
+func set_thrust(share: float) -> void:
+	if thrust > 0.0 and share <= 0.0 and _plumes != null:
+		_plumes.queue_redraw()
+	thrust = share
+
+
 func _process(delta: float) -> void:
 	_time += delta
+	if _plumes != null and thrust > 0.0:
+		_plumes.queue_redraw()
 	if _glow != null:
 		_glow.queue_redraw()
 
@@ -222,6 +238,15 @@ func _facing_pods() -> Array:
 			if a.position.x == b.position.x and gap > 0.0 and gap <= PX * 1.5:
 				pairs.append([a, b])
 	return pairs
+
+
+func _paint_plumes(c: CanvasItem) -> void:
+	if thrust <= 0.0:
+		return
+	for piece: Dictionary in _pods():
+		var half := EnginePod.begin(c, plan, piece)
+		EnginePod.plume(c, half, float(piece.look.pod.margin), thrust, _time)
+		EnginePod.end(c)
 
 
 func _paint_pod_pipes(c: CanvasItem) -> void:

@@ -44,6 +44,15 @@ static func state(flight: Dictionary, time_ms: float) -> Dictionary:
 			"thrust": thrust if time_ms < float(flight.arrival_ms) else Vector2.ZERO}
 
 
+## The part of its highest acceleration the vessel pushes with at `time_ms`, from 0 to 1; 0 with no
+## flight, once the thrust has ended, or when the vessel declares no highest acceleration.
+static func thrust_share(flight: Dictionary, time_ms: float, ceiling_mm_s2: float) -> float:
+	if flight.is_empty() or ceiling_mm_s2 <= 0.0 or time_ms < float(flight.departure_ms):
+		return 0.0
+	var thrust: Vector2 = state(flight, time_ms).thrust
+	return clampf(thrust.length() * 1000.0 / ceiling_mm_s2, 0.0, 1.0)
+
+
 ## A body around the central body: position and velocity at `time_ms`; zero for the centre.
 static func body_state(sky: SkyState, key: String, time_ms: float) -> Dictionary:
 	var body: Dictionary = sky.bodies.get(key, {})

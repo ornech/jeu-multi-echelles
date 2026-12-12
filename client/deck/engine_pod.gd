@@ -84,6 +84,37 @@ static func nozzle_glow(c: CanvasItem, half: Vector2, margin: float, pulse: floa
 			band.size.x * 0.4, band.size.y - width * 0.40), Color(1.0, 0.92, 0.70, 0.8 * pulse))
 
 
+## The jet leaving the nozzle in flight, on an additive layer: longer and brighter as `share`, the
+## part of the highest thrust, rises; `time` in seconds makes it flicker.
+static func plume(c: CanvasItem, half: Vector2, margin: float, share: float, time: float) -> void:
+	var width := (half.y + margin * PX) * 2.0
+	var mouth := half.x + margin * PX - 4.0 + width * 0.65
+	var power := sqrt(share)
+	var flicker := 1.0 + 0.035 * sin(time * 31.0) + 0.025 * sin(time * 53.0 + 1.7)
+	var length := width * (0.8 + 2.4 * power) * flicker
+	# Outer halo, hot sheath, white core: each fades to nothing towards its tip.
+	for jet: Array in [[0.36, 1.0, Color(BLUE, 0.45)], [0.24, 0.78, Color(0.55, 0.82, 1.0, 0.7)],
+			[0.11, 0.5, Color(0.95, 0.98, 1.0, 0.9)]]:
+		var root: float = width * float(jet[0])
+		var reach: float = length * float(jet[1])
+		var colour: Color = jet[2]
+		colour.a *= 0.45 + 0.55 * power
+		var faded := Color(colour, 0.0)
+		var middle := Color(colour, colour.a * 0.55)
+		c.draw_polygon(PackedVector2Array([Vector2(mouth, -root),
+				Vector2(mouth + reach * 0.35, -root * 0.82), Vector2(mouth + reach, 0.0),
+				Vector2(mouth + reach * 0.35, root * 0.82), Vector2(mouth, root)]),
+				PackedColorArray([colour, middle, faded, middle, colour]))
+	for i in 3:
+		var at := mouth + length * (0.13 + 0.14 * i)
+		var size := width * (0.085 - 0.018 * i) * flicker
+		c.draw_colored_polygon(PackedVector2Array([Vector2(at - size * 1.4, 0.0),
+				Vector2(at, -size), Vector2(at + size * 1.4, 0.0), Vector2(at, size)]),
+				Color(0.9, 0.97, 1.0, (0.5 - 0.12 * i) * power))
+	c.draw_rect(Rect2(mouth - 8.0, -width * 0.29, 16.0, width * 0.58),
+			Color(0.80, 0.92, 1.0, 0.35 + 0.45 * power))
+
+
 ## The dark structure joining two pods that face each other across a narrow gap.
 static func web(c: CanvasItem, a: Rect2, b: Rect2) -> void:
 	var top: Rect2 = a if a.position.y < b.position.y else b
