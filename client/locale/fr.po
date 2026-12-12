@@ -298,7 +298,7 @@ msgid "character.unknown"
 msgstr "Ce personnage n'existe pas."
 
 msgid "logbook.reader_not_rights_holder"
-msgstr "Vous n'avez pas le droit de lire ce journal."
+msgstr "Aucun journal de bord n'est tenu à votre nom."
 
 msgid "entity.unnamed"
 msgstr "Une entité citée par le journal n'a pas de nom."

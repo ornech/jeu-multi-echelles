@@ -278,8 +278,10 @@ func describe(row: Dictionary) -> String:
 
 func _logbook() -> void:
 	if not model.logbook_refusal.is_empty():
-		_line(texts.text(model.logbook_refusal), BAD)
-	if model.logbook_lines.is_empty():
+		# No Logbook held by the character is a state of the world, not a forbidden reading.
+		var held_none := model.logbook_refusal == "logbook.reader_not_rights_holder"
+		_line(texts.text(model.logbook_refusal), DIM if held_none else BAD)
+	elif model.logbook_lines.is_empty():
 		_line(texts.text("client.datapad.logbook.empty"), DIM)
 	for text: String in model.logbook_lines:
 		_line(text)
