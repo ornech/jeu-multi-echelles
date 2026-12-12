@@ -2601,7 +2601,9 @@ func _update_hatch_state() -> void:
 		var hatch: Dictionary = plan.hatches[index]
 		var near: bool = hatch.rect.get_center().distance_to(position_m) < DOOR_REACH
 		var allowed: bool = hatch.piece != cargo_piece_name() or carrying_container >= 0 or near
-		open[index] = allowed and (near or station_connected or (outside and hatch.piece != cargo_piece_name()))
+		open[index] = docked and allowed \
+				and (near or station_connected or (outside and hatch.piece != cargo_piece_name()))
+	plan.hatch_open = open
 	_drawing.set_hatches_open(open)
 
 

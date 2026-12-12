@@ -2038,6 +2038,27 @@ func test_airlock_docked_flow() -> bool:
 	for point: Vector2 in view.drop_zone_points():
 		expect(point.distance_to(gate.rect.get_center()) > 3.0,
 				"a waiting container stands %s from the airlock" % point.distance_to(gate.rect.get_center()))
+	# The exterior door stands in an opening cut in the hull wall, not over a continuous wall.
+	var along: Vector2 = gate.rect.get_center()
+	for wall: Rect2 in view.plan.walls:
+		expect(not wall.intersects(gate.rect.grow(-0.01)),
+				"a hull wall runs behind the airlock door: %s" % wall)
+	# Docked, the character walks out through the opening without leaving the plan.
+	view._update_hatch_state()
+	view.position_m = along + Vector2(0.0, -0.8)
+	for frame in 90:
+		view.advance(1.0 / 30.0, Vector2.DOWN)
+	expect(view.position_m.y > along.y + 0.3,
+			"walked through the airlock opening: %s past %s" % [view.position_m, along])
+	# Shut (not docked), the same opening stops him like the wall it replaces.
+	view._set_docked(false)
+	view._update_hatch_state()
+	view.position_m = along + Vector2(0.0, -0.8)
+	for frame in 90:
+		view.advance(1.0 / 30.0, Vector2.DOWN)
+	expect(view.position_m.y < along.y + 0.05,
+			"stopped at the closed airlock door: %s" % view.position_m)
+	view._set_docked(true)
 	view.outside = true
 	view.position_m = gate.rect.get_center() + Vector2(0.0, 0.7)
 	expect(view.interaction_near().get("action", "") == "return",
@@ -3390,6 +3411,16 @@ func test_datapad_pages() -> bool:
 	expect(text.contains("Contrat 8") and text.contains("Contrat 9"), "one line per contract: %s" % text)
 	expect(view.find_child("tab_credits", true, false) != null
 			and view.find_child("tab_finances", true, false) == null, "page renamed Credits")
+	# The pages are chosen by keys on the sides of the screen, the key of the page shown lit.
+	view.show_page("contracts")
+	var key := view.find_child("tab_history", true, false) as Button
+	expect(key != null and key.focus_mode == Control.FOCUS_NONE, "a physical key for the History page")
+	if key != null:
+		key.pressed.emit()
+		expect(view.page == "history", "the key shows its page: %s" % view.page)
+		expect(key.get_theme_color("font_color") == Color("9dffd9"), "the key of the page shown is lit")
+		expect((view.find_child("tab_contracts", true, false) as Button).get_theme_color("font_color")
+				== Color("55626d"), "the other keys are dark")
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true

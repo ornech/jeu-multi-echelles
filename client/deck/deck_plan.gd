@@ -21,9 +21,12 @@ var pieces: Array = []
 ## x = line and spans y from lo to hi; h, the other way round.
 var doors: Array = []
 var walls: Array[Rect2] = []
-## Exterior doors, closed in the hull wall of their room, as rectangles over that wall
-## (specs/noyau/porte-exterieure.md, PE2): `{piece, rect, axis}`. The wall stays: nobody passes.
+## Exterior doors, set in an opening cut into the hull wall of their room
+## (specs/noyau/porte-exterieure.md, PE2): `{piece, rect, axis, line, lo, hi}`.
 var hatches: Array = []
+## Which exterior doors stand open, by index in `hatches`; a closed one stops the character like a
+## wall, as the opening it fills would otherwise let him through.
+var hatch_open := {}
 ## Outlines of the hull, in metres.
 var hull: Array[PackedVector2Array] = []
 ## The glazed nose before the room whose genre has one (3.4): its outline from one end of the opening
@@ -188,6 +191,9 @@ func is_free(point: Vector2, openness: Array) -> bool:
 	for i in doors.size():
 		if openness[i] < DOOR_PASSABLE and _touches(door_rect(i), point):
 			return false
+	for i in hatches.size():
+		if not bool(hatch_open.get(i, false)) and _touches(hatches[i].rect, point):
+			return false
 	return true
 
 
@@ -285,7 +291,7 @@ func _hatch(door: Dictionary) -> Dictionary:
 	var depth := WALL * 1.6
 	var rect := Rect2(line - depth * 0.5, lo, depth, hi - lo) if axis == "v" \
 			else Rect2(lo, line - depth * 0.5, hi - lo, depth)
-	return {"piece": piece.piece, "rect": rect, "axis": axis}
+	return {"piece": piece.piece, "rect": rect, "axis": axis, "line": line, "lo": lo, "hi": hi}
 
 
 ## Walls are the union of the room edges, minus the doorways.
@@ -309,7 +315,7 @@ func _build_walls() -> void:
 				merged[-1] = Vector2(merged[-1].x, maxf(merged[-1].y, span.y))
 			else:
 				merged.append(span)
-		for door: Dictionary in doors + openings:
+		for door: Dictionary in doors + openings + hatches:
 			if door.axis != entry.axis or not is_equal_approx(door.line, entry.line):
 				continue
 			var cut: Array = []

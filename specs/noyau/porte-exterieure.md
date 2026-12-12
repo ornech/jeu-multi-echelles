@@ -46,7 +46,7 @@ Au chargement, `world.vessel_class_plan_invalid`, au chemin `plan/portes_exterie
 ## 3. Règles
 
 - **PE1.** Un trajet à bord ne passe jamais par une porte extérieure : le chemin de `presence-a-bord.md` (3.3) ne suit que les portes entre deux pièces.
-- **PE2.** Le client dessine la porte extérieure fermée, sur la cloison de la pièce, d'une apparence distincte d'une porte intérieure ; elle ne s'ouvre pas à l'approche et arrête le personnage comme une cloison.
+- **PE2.** Le client dessine la porte extérieure dans une **ouverture découpée dans la cloison** de la pièce (jamais posée par-dessus un mur continu), d'une apparence distincte d'une porte intérieure. Fermée, elle arrête le personnage comme une cloison. Elle ne s'ouvre qu'à quai (accès à la station), quand le personnage est à portée ; ouverte, le personnage la franchit à pied vers la station. Hors quai, l'ouverture reste fermée et le personnage ne passe pas.
 - **PE3.** Le client ne place aucune porte extérieure que la vue ne donne pas.
 
 ## 4. Critères d'acceptation
@@ -57,7 +57,7 @@ Au chargement, `world.vessel_class_plan_invalid`, au chemin `plan/portes_exterie
 | PE-T02 | 2.1, 2.2 | Le fait de la classe du Polo porte la porte cargo de sa fiche ; celui d'une classe sans porte extérieure n'a pas le champ. | exemple |
 | PE-T03 | PE1 | Sur un plan de test où une porte extérieure semblerait raccourcir un trajet, le chemin et la durée sont ceux du plan sans elle. | métamorphique |
 | PE-T04 | 2.2, PE3 | La vue `vessel` et le message `aboard` portent les portes extérieures du plan, et aucune pour une pièce non montrée. | exemple |
-| PE-T05 | PE2 | Le client dessine une porte extérieure par porte de la vue, sur la cloison de sa pièce, et le personnage ne la franchit pas. | exemple |
+| PE-T05 | PE2 | Le client dessine une porte extérieure par porte de la vue, dans une ouverture de la cloison de sa pièce, et le personnage ne la franchit pas tant qu'elle est fermée. | exemple |
 
 ## 5. Choix techniques (tranchés par Claude, signalés)
 

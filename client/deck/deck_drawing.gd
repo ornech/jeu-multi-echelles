@@ -234,6 +234,7 @@ func _paint_walls(c: CanvasItem) -> void:
 	_paint_own_walls(c)
 	for index in plan.hatches.size():
 		var hatch: Dictionary = plan.hatches[index]
+		_hatch_frame(c, _px(hatch.rect), hatch.axis)
 		if not bool(open_hatches.get(index, false)):
 			_hatch(c, _px(hatch.rect), hatch.axis)
 
@@ -249,6 +250,20 @@ func _paint_own_walls(c: CanvasItem) -> void:
 			var part := wall.intersection(room)
 			if part.has_area():
 				c.draw_texture_rect(texture, _px(part), true)
+
+
+## The frame of the opening cut in the hull wall for an exterior door: a post at each end, and a
+## sill plate across, so that an open door reads as a way through and not as a missing wall.
+func _hatch_frame(c: CanvasItem, r: Rect2, axis: String) -> void:
+	var post := 7.0
+	var posts := [Rect2(r.position, Vector2(post, r.size.y)),
+			Rect2(Vector2(r.end.x - post, r.position.y), Vector2(post, r.size.y))] if axis == "h" \
+			else [Rect2(r.position, Vector2(r.size.x, post)),
+			Rect2(Vector2(r.position.x, r.end.y - post), Vector2(r.size.x, post))]
+	c.draw_rect(r, Color("1b1e22"))
+	for part: Rect2 in posts:
+		c.draw_rect(part.grow(2.0), OUTLINE)
+		c.draw_rect(part, Color("5a636d"))
 
 
 ## An exterior door, closed: a heavy shutter with amber and dark bands across it, unlike the

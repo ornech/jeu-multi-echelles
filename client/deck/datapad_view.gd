@@ -1,12 +1,13 @@
 extends PanelContainer
 ## The Datapad screen (specs/noyau/datapad.md): the portable terminal the character always carries.
-## A bezel around a dark screen, a status bar (network, throughput), a row of page tabs and the
-## page body, in the colours of the other terminals. Display only: the model (scripts/datapad.gd)
+## A bezel around a dark screen, a status bar (network, throughput), a column of page keys on each side
+## and the page body, in the colours of the other terminals. Display only: the model (scripts/datapad.gd)
 ## holds the data; the order and labels of the pages come from the model's settings. It asks,
 ## through signals, for the one command of the Contracts page.
 
 const Datapad := preload("res://scripts/datapad.gd")
 const Amounts := preload("res://scripts/amounts.gd")
+const PanelButton := preload("res://pilot/mfd/panel_button.gd")
 
 const BACK := Color("#120d07")
 const BEZEL := Color("#2b2319")
@@ -27,7 +28,7 @@ var page := ""
 var logbook_lines: Array = []
 var seconds := 0.0
 var where := {}
-var _tabs: HBoxContainer
+var _keys: Array[Button] = []
 var _body: VBoxContainer
 var _status: Label
 
@@ -42,22 +43,28 @@ func setup(new_model: Datapad, new_texts) -> void:
 	add_child(column)
 	_status = _label(texts.text("client.datapad.title"), AMBER)
 	column.add_child(_status)
+	# The page keys stand on both sides of the screen, as on the other terminals; the key of the
+	# page shown is lit.
+	var middle := HBoxContainer.new()
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 8)
+	column.add_child(middle)
+	var ids: Array = model.pages()
+	var left := _key_column(middle)
 	var screen := PanelContainer.new()
-	screen.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	screen.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	screen.add_theme_stylebox_override("panel", _box(BACK, 8, 8, DIM, 1))
-	column.add_child(screen)
+	middle.add_child(screen)
+	var right := _key_column(middle)
+	for index in ids.size():
+		var key := PanelButton.make(left if index < (ids.size() + 1) / 2 else right,
+				texts.text("client.datapad.page." + ids[index]), show_page.bind(ids[index]))
+		key.name = "tab_" + ids[index]
+		key.custom_minimum_size = Vector2(72, 34)
+		key.add_theme_font_size_override("font_size", 11)
+		_keys.append(key)
 	var inside := VBoxContainer.new()
 	screen.add_child(inside)
-	_tabs = HBoxContainer.new()
-	inside.add_child(_tabs)
-	for id: String in model.pages():
-		var tab := Button.new()
-		tab.name = "tab_" + id
-		tab.text = texts.text("client.datapad.page." + id)
-		tab.flat = true
-		tab.focus_mode = Control.FOCUS_NONE
-		tab.pressed.connect(show_page.bind(id))
-		_tabs.add_child(tab)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -91,11 +98,8 @@ func show_page(id: String) -> void:
 
 ## Redraws the page from the model.
 func refresh() -> void:
-	for tab: Button in _tabs.get_children():
-		var current: bool = tab.name == "tab_" + page
-		tab.add_theme_color_override("font_color", AMBER if current else DIM)
-		tab.add_theme_color_override("font_hover_color", INK)
-		tab.add_theme_color_override("font_pressed_color", AMBER)
+	for key: Button in _keys:
+		PanelButton.style(key, key.name == "tab_" + page)
 	for child in _body.get_children():
 		child.queue_free()
 		_body.remove_child(child)
@@ -112,6 +116,14 @@ func refresh() -> void:
 			_credits()
 		"channel":
 			_channel()
+
+
+func _key_column(parent: Node) -> VBoxContainer:
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 12)
+	parent.add_child(column)
+	return column
 
 
 func _box(color: Color, radius: int, margin: int, edge: Color, width: int) -> StyleBoxFlat:
