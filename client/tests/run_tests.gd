@@ -45,7 +45,7 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -3414,6 +3414,43 @@ func test_carry_staged_container() -> bool:
 		view.advance(0.05, Vector2.LEFT)
 	expect(view.position_m.x - size.x - 0.35 >= piece.rect.position.x - 0.2,
 			"the container stops against the wall: %s" % view.position_m)
+	view.free()
+	return true
+
+
+func test_crate_not_moved_between_slots() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var piece: Dictionary = view.plan.pieces[0]
+	view.cargo_piece = str(piece.piece)
+	var far := Rect2(piece.rect.get_center() - Vector2(1.0, 0.7), Vector2(1.6, 1.0))
+	var near := Rect2(far.position + Vector2(0.0, 2.0), far.size)
+	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container", "piece": piece.piece, "rect": far})
+	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container", "piece": piece.piece, "rect": near})
+	var size: Vector2 = view._crate_size_m()
+	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	view.carrying_container = 41
+	view.position_m = near.get_center() - Vector2(size.x * 0.5 + 0.35, 0.0)
+	view.facing_m = Vector2.RIGHT
+	expect(view.interaction_near().get("action", "") == "place", "the crate is set down on the near slot")
+	view._presume_placement(41, 2)
+	view.placement_result({"outcome": "accepted", "container": 41})
+	# The server's next view holds it in the hold and no longer on the apron.
+	message["drop_zone"] = []
+	message["cargo"] = [{"id": 41, "slot": 2, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	expect(view._cargo_by_id(41).get("slot", 0) == 2, "the crate rests on slot 2")
+	# Taken again from its slot, it is not set down elsewhere: the server only places from the apron.
+	view.carrying_container = 41
+	view.position_m = far.get_center() - Vector2(size.x * 0.5 + 0.35, 0.0)
+	expect(view.interaction_near().get("action", "") != "place", "no placement is offered for a crate taken from the hold")
+	# An older view that still lists it on the apron changes nothing for the crate in the hold.
+	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	expect(view.interaction_near().get("action", "") != "place", "a stale apron entry does not offer a placement")
+	expect(view._cargo_by_id(41).get("slot", 0) == 2, "the crate stays on its slot")
 	view.free()
 	return true
 

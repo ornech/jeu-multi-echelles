@@ -2634,6 +2634,7 @@ func _staged_by_id(id: int) -> Dictionary:
 ## cannot be placed a second time (the second placement would be refused and the crate would jump).
 func _carrying_staged() -> bool:
 	return carrying_container >= 0 and not _presumed.has(carrying_container) \
+			and _cargo_by_id(carrying_container).is_empty() \
 			and not _staged_by_id(carrying_container).is_empty()
 
 
@@ -2645,8 +2646,11 @@ func _staged_near() -> int:
 	var best_distance := reach
 	for index in points.size():
 		# A crate set on a slot, not yet confirmed, is no longer on the apron.
-		if index < drop_zone.size() and _presumed.has(int(drop_zone[index].get("id", 0))):
-			continue
+		# Nor is a crate the hold already holds, whatever an older view still says of the apron.
+		if index < drop_zone.size():
+			var staged_id := int(drop_zone[index].get("id", 0))
+			if _presumed.has(staged_id) or not _cargo_by_id(staged_id).is_empty():
+				continue
 		var apart := points[index].distance_to(position_m)
 		if apart < best_distance:
 			best_distance = apart
