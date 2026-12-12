@@ -102,8 +102,8 @@ Le monde est simulé à l'échelle macroscopique : état T0 et boucles de rétro
 Ajoutée par JF (`docs/decisions/2026-12-10-jalon-commerce.md`, A1). La phase 3 (cohortes, départ pour privation) est suspendue dans l'état décrit ci-dessous.
 
 - **Objectif** : le parcours commercial du référentiel « Jalon Commerce » : comptoir, terminal, contrats fractionnables, conteneurs, manutention, livraison, Datapad.
-- **Ordre** : socle monétaire (paiement conservatif, compte unique), puis B3, B1 et B2, B4, B5, B7, B6 et B8 ; une spécification validée par bloc avant son code.
-- **Porte** : les scénarios hors `@wip` des huit blocs passent, avec la loi de conservation de la monnaie et les tests de reproductibilité.
+- **Ordre** : socle monétaire (paiement conservatif, compte unique), puis B3, B1 et B2, B4, B5, B7, B6 et B8, puis B9 (état local du client, `docs/decisions/2026-12-12-bloc-b9-etat-local-du-client.md`, proposée) ; une spécification validée par bloc avant son code.
+- **Porte** : les scénarios hors `@wip` des neuf blocs passent, avec la loi de conservation de la monnaie et les tests de reproductibilité.
 
 ## Étape en cours
 

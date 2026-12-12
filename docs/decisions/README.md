@@ -187,5 +187,6 @@ Statuts possibles : proposée · acceptée · acceptée, provisoire · acceptée
 | 2026-12-09-paradigme-macroscopique.md | Moteur macroscopique : état T0 et boucles de rétroaction, observatoire comme instrument principal, pénuries laissées visibles | acceptée |
 | 2026-12-06-fonctions-et-objets-installes.md | Fonctions portées par des objets installés, non par des pièces | acceptée |
 | 2026-12-10-jalon-commerce.md | Jalon Commerce : phase 3 bis, une spécification par bloc, arbitrages A1 à A12 | acceptée |
+| 2026-12-12-bloc-b9-etat-local-du-client.md | Bloc B9 du jalon Commerce : état local du client (complète 2026-12-10-jalon-commerce.md) | proposée |
 | 2026-12-10-masse-cargo-sans-effet.md | Masse de la cargaison affichée, sans effet sur le vol (exception provisoire) | remplacée par 2026-12-11-masse-sans-effet.md |
 | 2026-12-11-masse-sans-effet.md | Aucune masse dans le jeu ; débit de carburant proportionnel à l'accélération choisie, plafonnée par classe | proposée |

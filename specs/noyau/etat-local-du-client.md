@@ -3,7 +3,7 @@
 - Statut : proposée par Claude le 2026-12-12 sur demande de JF ; non validée
 - Date : 2026-12-12
 - Code : client seulement ; aucun changement du noyau ni du serveur
-- Porte visée : après le jalon Commerce ; aucun code avant validation
+- Porte visée : jalon Commerce, bloc B9 (`docs/decisions/2026-12-12-bloc-b9-etat-local-du-client.md`, proposée, complète A2 et A9) ; aucun code avant validation
 - Suppose : `specs/noyau/bord-du-vaisseau.md` (vue du bord, déplacements, BV-T06) ; `specs/noyau/client-connexion.md` ; `docs/decisions/2026-11-20-frontiere-client.md` (acceptée : le client n'envoie que des intentions, A15)
 - Source des règles : réponses de JF du 2026-12-12 (le serveur tranche sur les faits du monde, pas sur ce que fait le client ; étude de spécification demandée) ; le reste est de la conception de Claude, à valider
 
