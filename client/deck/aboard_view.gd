@@ -275,6 +275,7 @@ func receive(message: Dictionary) -> void:
 		_plan_key = key
 	state = "aboard"
 	var me: Dictionary = message.get("me", {})
+	var previous_server_room := server_room
 	server_room = str(me.get("room", ""))
 	if first:
 		pending = ""
@@ -287,8 +288,16 @@ func receive(message: Dictionary) -> void:
 			if shown_room != server_room:
 				_ask(shown_room, server_room)
 		elif pending.is_empty() and server_room != shown_room:
-			_trace_connection("view.receive sync_place from=%s to=%s" % [shown_room, server_room])
-			_place_in(server_room)
+			if server_room != previous_server_room:
+				# The server itself moved the character: it is drawn there.
+				_trace_connection("view.receive sync_place from=%s to=%s" % [shown_room, server_room])
+				_place_in(server_room)
+			else:
+				# The server has not moved: the walk is ahead of it. Never snap the character
+				# back; ask the move again, the answer decides.
+				_trace_connection("view.receive ahead_of_server shown=%s server=%s" % [
+						shown_room, server_room])
+				_ask(shown_room, server_room)
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
 	_keep_presumed_placement()
@@ -552,8 +561,22 @@ func move_result(answer: Dictionary) -> void:
 		notice = _standing_notice()
 		return
 	notice = _refusal_text(answer)
+	var asked := pending
 	pending = ""
-	_place_in(left_room)
+	# The server already holds the character in the room it asked for: nothing to undo.
+	if str(answer.get("reason", "")) == "presence.same_room":
+		_trace_connection("move_result same_room ignored shown=%s server=%s" % [shown_room, server_room])
+		_show_state()
+		return
+	# A refusal that answers no move in progress is stale: it never moves the character.
+	if asked.is_empty():
+		_trace_connection("move_result stale refusal ignored shown=%s" % shown_room)
+		_show_state()
+		return
+	# Back to the room the server holds the character in (the room it left).
+	var back := server_room if not server_room.is_empty() else left_room
+	_trace_connection("move_result refused room=%s back_to=%s shown=%s" % [asked, back, shown_room])
+	_place_in(back)
 	_show_state()
 
 
@@ -695,6 +718,8 @@ func placement_result(answer: Dictionary) -> void:
 		if carrying_container == id:
 			carrying_container = -1
 		_presumed.erase(id)
+		# The crate rests on its slot: it is no longer on the apron, whatever an older view says.
+		drop_zone = drop_zone.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
 		notice = _standing_notice()
@@ -744,7 +769,15 @@ func _sync_cargo_positions() -> void:
 func _cargo_id_near() -> int:
 	if outside or carrying_container >= 0:
 		return -1
-	return int(_cargo_in_slot(cargo_index_near()).get("id", -1))
+	var index := cargo_index_near()
+	return int(_cargo_in_slot(index).get("id", -1)) if _can_take_from_slot(index) else -1
+
+
+## A crate set on a slot can be taken again once the server has confirmed it; before, it is only
+## presumed there and the placement request is still in flight.
+func _can_take_from_slot(index: int) -> bool:
+	var item := _cargo_in_slot(index)
+	return not item.is_empty() and not _presumed.has(int(item.get("id", 0)))
 
 
 ## The container set on the slot of prop `index` (slots are numbered from 1, as drawn), whatever
@@ -839,7 +872,7 @@ func interaction_near() -> Dictionary:
 						"point": plan.console.point})
 			# In flight a crate is only read (its label); it is taken in the hands only when docked.
 			var cargo_index := cargo_index_near()
-			if station_accessible() and not _cargo_in_slot(cargo_index).is_empty():
+			if station_accessible() and _can_take_from_slot(cargo_index):
 				var holds: Array = plan.props.filter(
 						func(prop: Dictionary) -> bool:
 							return prop.get("interaction_id", "") == "cargo_container")
@@ -2596,8 +2629,12 @@ func _staged_by_id(id: int) -> Dictionary:
 	return {}
 
 
+## Whether the carried container still waits on the drop zone for the server to take it. A crate
+## just set on a slot is only presumed there: until the server answers it is in no one's hands and
+## cannot be placed a second time (the second placement would be refused and the crate would jump).
 func _carrying_staged() -> bool:
-	return carrying_container >= 0 and not _staged_by_id(carrying_container).is_empty()
+	return carrying_container >= 0 and not _presumed.has(carrying_container) \
+			and not _staged_by_id(carrying_container).is_empty()
 
 
 ## Index in the drop zone of the container the character can take, or -1.
@@ -2607,6 +2644,9 @@ func _staged_near() -> int:
 	var best := -1
 	var best_distance := reach
 	for index in points.size():
+		# A crate set on a slot, not yet confirmed, is no longer on the apron.
+		if index < drop_zone.size() and _presumed.has(int(drop_zone[index].get("id", 0))):
+			continue
 		var apart := points[index].distance_to(position_m)
 		if apart < best_distance:
 			best_distance = apart

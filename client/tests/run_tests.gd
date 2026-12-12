@@ -1309,6 +1309,27 @@ func test_aboard_move() -> bool:
 	# The server puts the character elsewhere: it is drawn there.
 	view.receive(message)
 	expect(view.shown_room == start and moves == [next], "the server's room is not followed")
+	# A view that repeats the server's room while the walk is ahead never snaps the character back:
+	# the move is asked again and the answer decides.
+	_cross(view, start, next)
+	moves.clear()
+	view.pending = ""
+	view.receive(message)
+	expect(view.shown_room == next and moves == [next] and view.pending == next,
+			"a repeated old view asks again, room %s moves %s" % [view.shown_room, moves])
+	# A refusal says the server already holds the character there: nothing is undone.
+	view.move_result({"type": "intent.result", "request": 3, "outcome": "rejected",
+			"reason": "presence.same_room"})
+	expect(view.shown_room == next and view.pending.is_empty(), "same_room does not teleport")
+	# A refusal that answers no move in progress is stale: it does not move the character.
+	view.move_result({"type": "intent.result", "request": 4, "outcome": "rejected",
+			"reason": "presence.crew_only"})
+	expect(view.shown_room == next, "a stale refusal does not teleport: %s" % view.shown_room)
+	# A real refusal puts the character back in the room the server holds it in.
+	view.pending = next
+	view.move_result({"type": "intent.result", "request": 5, "outcome": "rejected",
+			"reason": "presence.crew_only"})
+	expect(view.shown_room == start, "a refusal puts it in the server's room: %s" % view.shown_room)
 	expect(view.texts.missing.is_empty(), "missing: %s" % [view.texts.missing])
 	view.free()
 	return true
@@ -3349,6 +3370,13 @@ func test_carry_staged_container() -> bool:
 			"the crate is shown locked on its slot")
 	view.receive(message)
 	expect(not view._cargo_by_id(41).is_empty(), "a view older than the answer keeps it shown")
+	# Still on the apron for the server: the crate shown on its slot is neither taken again nor
+	# set down a second time before the answer.
+	view.carrying_container = 41
+	expect(not view._carrying_staged(), "a presumed crate is not carried from the apron again")
+	expect(view.interaction_near().get("action", "") != "place", "no second placement is offered")
+	view.carrying_container = -1
+	expect(view.interaction_near().get("action", "") != "cargo", "the presumed crate cannot be taken")
 	view.placement_result({"type": "refusal", "reason": "client.feed_failed"})
 	expect(view.carrying_container == 41 and view._cargo_by_id(41).is_empty(), "a refusal reverts it")
 	# Away from any slot, nothing offers a slot; the container can be put back.

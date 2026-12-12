@@ -104,7 +104,7 @@ Le mobilier du genre de consultation du radar porte un poste (`console` dans `bo
 | BV-T03 | 3.3 | `client move` vers une pièce voisine écrit un résultat accepté ; vers la pièce où il se tient, le refus `presence.same_room`. | exemple |
 | BV-T04 | 3.3, SP | `client follow` écrit les lignes `radar`, `aboard` et `pilot` à chaque tick ; quand le personnage est à bord, il reçoit aussi `systems` ; `sky` est reçu une fois, et rien d'autre. | exemple |
 | BV-T05 | 3.4, BV-I1 | Pour le plan d'une classe du catalogue, la vue dessine une salle par pièce, une porte par porte, et l'équipage dans ses pièces. | exemple |
-| BV-T06 | 3.4, BV-I2 | Faire passer le personnage par une porte lance un seul `move` vers la pièce d'arrivée ; un refus le ramène dans la pièce quittée. | exemple |
+| BV-T06 | 3.4, BV-I2 | Faire passer le personnage par une porte lance un seul `move` vers la pièce d'arrivée ; un refus le ramène dans la pièce que le serveur lui donne (la pièce quittée), sauf `presence.same_room` (le serveur l'y tient déjà : rien à défaire) et un refus qui ne répond à aucun déplacement en cours (périmé : rien à défaire). Une vue du serveur qui répète l'ancienne pièce ne ramène jamais le personnage : le déplacement est redemandé et la réponse tranche ; seul un changement de pièce décidé par le serveur le place ailleurs. | exemple |
 | BV-T07 | 3.4 | Le personnage ne traverse ni cloison ni mobilier bloquant. | propriété |
 | BV-T08 | 3.5 | Près du poste, E ouvre la vue pilote (`vue-pilote.md`, VP-T07) ; loin du poste, E n'ouvre rien ; Échap la referme. | exemple |
 | BV-T09 | BV-I3, A12 | Les scripts du bord ne contiennent aucun genre ni classe du catalogue ; chaque texte affiché vient de `client/locale/fr.po`. | propriété |
