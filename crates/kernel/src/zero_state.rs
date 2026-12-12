@@ -128,6 +128,8 @@ pub(crate) fn check(
         | FactPayload::CharacterCreationCompleted { .. }
         | FactPayload::VesselCrewMemberAssigned { .. }
         | FactPayload::CharacterInitialAffiliationAssigned { .. }
+        // The Logbook of a played character (specs/noyau/genese-du-monde-de-depart.md).
+        | FactPayload::LogbookCreationCompleted { .. }
         // The account that controls a character (specs/noyau/serveur-sur-le-monde-de-depart.md).
         | FactPayload::CharacterControlAssigned { .. } => {
             creation::validate(&state.entities, &state.population, &state.catalog, object)

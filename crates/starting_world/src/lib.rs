@@ -1832,6 +1832,8 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
     )?
     .into_iter()
     .collect();
+    let mut logbook_vessels = BTreeSet::new();
+    let mut logbook_holders = Vec::new();
     for (n, m) in members.iter().enumerate() {
         let mut row = json!({
             "id": new_id(),
@@ -1853,6 +1855,10 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
                 "statut": "CHOIX FICTIF",
                 "source": "aucune",
             }));
+            // The Logbook of a vessel has one rights holder: the first played character aboard.
+            if logbook_vessels.insert(m.vessel) {
+                logbook_holders.push((id, vessel_ids[m.vessel]));
+            }
         }
         rows.entry("personnage").or_default().push(row);
     }
@@ -1957,6 +1963,15 @@ pub fn load(src: &Sources, root: u64) -> Result<Rows, LoadError> {
             "effectif": e.population,
             "statut": template.status.status,
             "source": template.status.source,
+        }));
+    }
+    // The played characters hold the originals of Logbooks kept aboard their own vessels. The
+    // rows come last so that no other identifier moves.
+    for (holder, vessel) in logbook_holders {
+        rows.entry("journal").or_default().push(json!({
+            "id": new_id(),
+            "detenir_droits": holder,
+            "placer_original": vessel,
         }));
     }
     Ok(rows)

@@ -585,3 +585,22 @@ fn the_written_rows_read_back_table_by_table() {
     }
     std::fs::remove_dir_all(&directory).expect("removed");
 }
+
+/// GE-T10: the played character holds the Logbook whose original lies on its own vessel; no
+/// other character holds one.
+#[test]
+fn the_played_character_alone_holds_a_logbook_on_its_vessel() {
+    let rows = rows();
+    let character = rows["personnage"]
+        .iter()
+        .find(|row| row.get("controler").and_then(Value::as_str) == Some("compte-test"))
+        .expect("the game account character");
+    let crew = rows["equipage"]
+        .iter()
+        .find(|row| row["id"] == character["appartenir_equipage"])
+        .expect("the character crew");
+    let logbooks = &rows["journal"];
+    assert_eq!(logbooks.len(), 1, "{logbooks:?}");
+    assert_eq!(logbooks[0]["detenir_droits"], character["id"]);
+    assert_eq!(logbooks[0]["placer_original"], crew["exploiter"]);
+}

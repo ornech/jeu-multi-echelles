@@ -958,6 +958,7 @@ fn is_object(fact: &FactPayload) -> bool {
             | FactPayload::VesselCrewMemberAssigned { .. }
             | FactPayload::CharacterInitialAffiliationAssigned { .. }
             | FactPayload::CharacterControlAssigned { .. }
+            | FactPayload::LogbookCreationCompleted { .. }
     ) || kernel::is_zero_state_declaration(fact)
 }
 

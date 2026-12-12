@@ -56,6 +56,8 @@ Le noyau ne lit aucun fichier. `starting_world` ne dépend pas du noyau.
 
 **Personnages.** Un personnage est tiré parmi les membres de l'organisation propriétaire du vaisseau ; son métier vient du profil de l'organisation (contrôlé par le chargeur) ; son nom combine un prénom et un nom des listes de `noms-pnj.toml`, tirés par le hasard à compteur ; les homonymes sont permis ; les identifiants sont distincts. Le personnage est retiré de l'effectif agrégé de son lieu (validé le 2026-12-02).
 
+**Journal de bord du personnage joué.** Le personnage que contrôle un compte détient les droits d'un Logbook dont l'exemplaire original est posé sur son propre vaisseau ; aucun robot n'est créé. Un vaisseau n'ayant qu'un Logbook, si deux comptes contrôlent des membres du même vaisseau, seul le premier en détient un. Les autres personnages n'en ont pas. Les identifiants des Logbooks sont attribués en dernier, pour ne déplacer aucun autre identifiant. Choix de conception décidé par JF le 2026-12-12 : sans lui, la lecture du Logbook par le joueur est refusée (`logbook.reader_not_rights_holder`).
+
 **Effectifs agrégés.** Par lieu : habitants du lieu moins les personnages qui y sont ; les personnages étant à bord des vaisseaux, c'est l'effectif de l'établissement. Leur somme plus le nombre de personnages vaut 300 000. Chaque organisation au pouvoir a une catégorie de population, aux paramètres provisoires de `etats.toml` (`2026-12-03-cohortes-du-depart.md`).
 
 ## 4. Rejeu, redémarrage et audit
@@ -95,6 +97,7 @@ Le chemin actuel du monde de référence (tables → faits de création → `Ker
 | GE-T07 | Après la genèse, un fait ordinaire (par exemple un départ de vaisseau) s'applique à un objet de l'état zéro comme à un objet créé par un fait. |
 | GE-T08 | L'audit réimporte l'état zéro et retrouve l'empreinte ; des fichiers modifiés donnent un refus explicite. |
 | GE-T09 | `starting_world` ne produit que des lignes de tables ; tout fait que `world` remet au noyau a son schéma dans `schemas/facts/` (garde du 2026-12-03). |
+| GE-T10 | Chaque personnage contrôlé par un compte détient un Logbook dont l'original est sur son vaisseau ; aucun autre personnage n'en détient ; sans robot, le Logbook se lit par son titulaire. |
 
 Les scénarios, validés par JF le 2026-12-03, sont dans `crates/kernel/tests/features/genese_du_monde.feature` ; ils remplacent `monde_de_depart.feature` (non validé) et `affectation_initiale_pnj.feature` (validé par JF le 2026-12-02, retiré avec son accord le 2026-12-03). `creation_sans_amarrage.feature` est retiré avec l'accord de JF (`2026-12-03-attente-et-docks.md`). Le noyau seul ne développe pas le monde de départ : ces scénarios sont exécutés par le harnais du paquet `world` (`cargo test -p world --test acceptance`, mêmes conventions pour `@wip`), et le harnais du noyau les écarte.
 
