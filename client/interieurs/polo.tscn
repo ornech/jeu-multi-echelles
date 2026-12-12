@@ -324,6 +324,17 @@ solid = false
 interaction_id = "intercom"
 action = "intercom"
 
+[node name="cargo_station" type="Node2D" parent="cargo_hold"]
+position = Vector2(372, 300)
+script = ExtResource("3")
+kind = "post"
+size = Vector2(0.2, 0.2)
+quarter_turns = 1
+solid = false
+interaction_id = "cargo_station"
+screen = "mfd"
+page = "cargo"
+
 [node name="engine_room" type="Control" parent="."]
 offset_left = 1344.0
 offset_top = 96.0

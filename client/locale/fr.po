@@ -809,6 +809,9 @@ msgstr "E : poste machine"
 msgid "client.interaction.data_station"
 msgstr "E : poste de données"
 
+msgid "client.interaction.cargo_station"
+msgstr "E : afficheur de soute"
+
 msgid "client.interaction.seat"
 msgstr "E : s'asseoir"
 

@@ -73,7 +73,10 @@
       ]
     },
     "cargo_hold": {
-      "floor": "hold", "light": "#e9f0ff", "furniture": []
+      "floor": "hold", "light": "#e9f0ff",
+      "furniture": [
+        {"prop": "post", "at": [0.92, 0.1], "size": [0.18, 0.55], "solid": false, "interaction_id": "cargo_station", "screen": "mfd", "page": "cargo"}
+      ]
     },
     "engine_room": {
       "floor": "engine", "light": "#ffe3bd", "furniture": []
