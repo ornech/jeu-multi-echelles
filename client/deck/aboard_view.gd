@@ -124,10 +124,9 @@ const RAMP_DOOR_SHARE := 0.3
 const RAMP_LENGTH_M := 1.8
 ## Hazard marking colour: a worn ochre, not a bright yellow (JF, 2026-12-11).
 const HAZARD_OCHRE := Color("#9c8248")
-const RAMP_REQUEST_HOLD := 6.0
 var ramp := 0
 ## When the last ramp command left, in seconds; negative when none is awaiting confirmation.
-var _ramp_request_time := -1.0
+var _ramp_known := false
 var _ramp_fraction := 0.0
 var _ramp_sound: Node
 var _vessel_plan: DeckPlan
@@ -143,7 +142,6 @@ var dock_name := ""
 var _star_offset := Vector2.ZERO
 var _gangway_light_time := 0.0
 ## Where the character is walking to through the cargo hatch; infinite when it is not crossing.
-var _crossing_to := Vector2(INF, INF)
 ## The placements shown before the server has answered, by container: slot and the item drawn.
 ## Several can wait at once, the next crate being set down while the answer to the last comes.
 var _presumed := {}
@@ -317,14 +315,11 @@ func receive(message: Dictionary) -> void:
 	_release_vanished_container()
 	if notice.is_empty() or notice == announced:
 		notice = _standing_notice()
-	var server_ramp := int(message.get("ramp", 0))
-	# A ramp command shows at once; the server state takes over when it confirms the movement
-	# or after RAMP_REQUEST_HOLD seconds without confirmation.
-	var held := _ramp_request_time >= 0.0 \
-			and Time.get_ticks_msec() / 1000.0 - _ramp_request_time < RAMP_REQUEST_HOLD
-	if not held or server_ramp in ([1, 2] if ramp == 1 else [3, 0]):
-		_ramp_request_time = -1.0
-		ramp = server_ramp
+	# The ramp belongs to the client: the first view only tells the state found on boarding.
+	if not _ramp_known:
+		_ramp_known = true
+		ramp = int(message.get("ramp", 0))
+		_ramp_fraction = 1.0 if ramp == 2 else 0.0
 	market = message.get("market", [])
 	_sync_cargo_positions()
 	if _cargo_layer != null:
@@ -862,7 +857,7 @@ func interaction_near() -> Dictionary:
 			elif carrying_container < 0 and _staged_near() >= 0:
 				candidates.append({"action": "pickup", "distance": 0.0, "priority": 85})
 			elif _cargo_door_near():
-				candidates.append({"action": "enter_ship", "distance":
+				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
 			elif exterior_near():
 				candidates.append({"action": "return", "distance":
@@ -1008,6 +1003,11 @@ func _process(delta: float) -> void:
 	_interaction_time += delta
 	var ramp_target := 1.0 if ramp == 1 or ramp == 2 else 0.0
 	var ramp_moving := not is_equal_approx(_ramp_fraction, ramp_target)
+	if not ramp_moving:
+		if ramp == 1:
+			ramp = 2
+		elif ramp == 3:
+			ramp = 0
 	if ramp_moving:
 		_ramp_fraction = move_toward(_ramp_fraction, ramp_target, delta / RAMP_OPEN_SECONDS)
 		if _cargo_layer != null:
@@ -1033,7 +1033,7 @@ func _process(delta: float) -> void:
 
 
 ## Walking into the open cargo hatch crosses it, in either direction, with or without a crate:
-## no key is needed.
+## no key is needed, and the character never moves but by the keyboard.
 func _cross_cargo_hatch(heading: Vector2) -> void:
 	if heading == Vector2.ZERO or ramp != 2 or not station_accessible() or state != "aboard":
 		return
@@ -1041,13 +1041,22 @@ func _cross_cargo_hatch(heading: Vector2) -> void:
 		var outward := _hatch_outward(hatch)
 		var centre: Vector2 = hatch.rect.get_center()
 		if outside:
-			if heading.dot(outward) < -0.5 and position_m.distance_to(centre) < 1.6:
+			if heading.dot(outward) < -0.5 and _gangway_rect(hatch).has_point(position_m) \
+					and (position_m - centre).dot(outward) < 0.3:
 				outside = false
-				_crossing_to = centre - outward * 1.1
 		elif heading.dot(outward) > 0.5 and _cargo_door_near():
 			outside = true
-			_crossing_to = centre + outward * 1.1
 		return
+
+
+## The strip of ground in front of a cargo hatch, from inside the hatch frame to the apron: the
+## character crosses the hatch on it without any jump.
+func _gangway_rect(hatch: Dictionary) -> Rect2:
+	var outward := _hatch_outward(hatch)
+	var centre: Vector2 = hatch.rect.get_center()
+	var a := centre - outward * 2.5 - outward.orthogonal() * 0.9
+	var b := centre + outward * 1.5 + outward.orthogonal() * 0.9
+	return Rect2(a, Vector2.ZERO).expand(b)
 
 
 func has_focus_in_tree() -> bool:
@@ -1060,23 +1069,7 @@ func has_focus_in_tree() -> bool:
 func advance(delta: float, heading: Vector2) -> void:
 	if plan == null:
 		return
-	if not _crossing_to.is_finite():
-		_cross_cargo_hatch(heading)
-	if _crossing_to.is_finite():
-		# Through the hatch the character walks on at its own pace; no step is taken at once.
-		var walk := (_crossing_to - position_m)
-		heading = walk.normalized()
-		position_m = position_m.move_toward(_crossing_to, SPEED * delta)
-		if position_m.is_equal_approx(_crossing_to):
-			_crossing_to = Vector2(INF, INF)
-		facing_m = heading if heading != Vector2.ZERO else facing_m
-		avatar.position = position_m * PX
-		avatar.advance(delta, heading)
-		camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
-		if _cargo_layer != null:
-			_cargo_layer.queue_redraw()
-		_show_state()
-		return
+	_cross_cargo_hatch(heading)
 	var carried_inside := carrying_container >= 0 and not outside and _carrying_staged()
 	if heading != Vector2.ZERO and not (carried_inside and not _crate_fits(
 			position_m, heading.normalized(), plan, _openness())):
@@ -1085,9 +1078,7 @@ func advance(delta: float, heading: Vector2) -> void:
 		_cargo_layer.queue_redraw()
 	if outside:
 		if heading != Vector2.ZERO:
-			position_m += heading * SPEED * delta
-			position_m.x = clampf(position_m.x, dock_area.position.x, dock_area.end.x)
-			position_m.y = clampf(position_m.y, dock_area.position.y, dock_area.end.y)
+			_walk_outside(heading * SPEED * delta)
 		avatar.position = position_m * PX
 		avatar.advance(delta, heading)
 		camera.position = camera.position.lerp(position_m * PX, 1.0 - exp(-5.0 * delta))
@@ -1209,7 +1200,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_slot_layer.queue_redraw()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and _event_key(event) == KEY_R and not outside and station_accessible() \
+			and _event_key(event) == KEY_R and station_accessible() \
 			and _cargo_door_near():
 		# Opens when closed or closing, closes when open or opening.
 		_request_ramp()
@@ -1220,23 +1211,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "cargo_door":
-		outside = true
-		for hatch: Dictionary in _cargo_hatches():
-			position_m = hatch.rect.get_center() + Vector2(0.0, 1.1)
-			break
+		_request_ramp()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "pickup":
 		var staged := _staged_near()
 		if staged >= 0 and staged < drop_zone.size():
 			carrying_container = int(drop_zone[staged].get("id", -1))
-		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo \
-			and _event_key(event) == KEY_E and interaction.get("action", "") == "enter_ship":
-		outside = false
-		for hatch: Dictionary in _cargo_hatches():
-			position_m = hatch.rect.get_center() - _hatch_outward(hatch) * 1.1
-			break
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "release":
@@ -2382,12 +2363,32 @@ func _signed_area(points: PackedVector2Array) -> float:
 	return area * 0.5
 
 
+## One step on the apron: the apron itself or the strip in front of a cargo hatch, never beyond.
+func _walk_outside(step: Vector2) -> void:
+	for attempt: Vector2 in [step, Vector2(step.x, 0.0), Vector2(0.0, step.y)]:
+		var target := position_m + attempt
+		if _on_apron(target):
+			position_m = target
+			return
+	if not _on_apron(position_m):
+		position_m.x = clampf(position_m.x, dock_area.position.x, dock_area.end.x)
+		position_m.y = clampf(position_m.y, dock_area.position.y, dock_area.end.y)
+
+
+func _on_apron(point: Vector2) -> bool:
+	if dock_area.has_point(point):
+		return true
+	for hatch: Dictionary in _cargo_hatches():
+		if _gangway_rect(hatch).has_point(point):
+			return true
+	return false
+
+
 ## Sends the ramp command and starts the movement on screen without waiting for the server.
 func _request_ramp() -> void:
 	var open := ramp == 0 or ramp == 3
 	ramp_requested.emit(open)
 	ramp = 1 if open else 3
-	_ramp_request_time = Time.get_ticks_msec() / 1000.0
 	if _cargo_layer != null:
 		_cargo_layer.queue_redraw()
 
@@ -2764,7 +2765,8 @@ func _update_hatch_state() -> void:
 		var hatch: Dictionary = plan.hatches[index]
 		var near: bool = hatch.rect.get_center().distance_to(position_m) < DOOR_REACH
 		var allowed: bool = hatch.piece != cargo_piece_name() or carrying_container >= 0 or near
-		open[index] = docked and allowed \
+		var ramp_ready: bool = hatch.piece != cargo_piece_name() or ramp == 2
+		open[index] = docked and allowed and ramp_ready \
 				and (near or station_connected or (outside and hatch.piece != cargo_piece_name()))
 	plan.hatch_open = open
 	_drawing.set_hatches_open(open)
@@ -2826,8 +2828,6 @@ func _interaction_line(interaction: Dictionary) -> String:
 			return texts.text("client.cargo.deliver")
 		"pickup":
 			return texts.text("client.cargo.pickup")
-		"enter_ship":
-			return texts.text("client.cargo.enter_ship")
 		"release":
 			return texts.text("client.cargo.release")
 		"place":

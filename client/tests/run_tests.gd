@@ -3390,23 +3390,39 @@ func test_carry_staged_container() -> bool:
 	view.outside = true
 	view.dock_area = Rect2(hatch.rect.get_center() - Vector2(10.0, 3.0), Vector2(20.0, 6.0))
 	view.position_m = hatch.rect.get_center() + Vector2(0.0, 1.5)
-	expect(view.interaction_near().get("action", "") == "enter_ship", "carrying, the hatch offers entry")
-	# Walking into the open hatch enters, and walking out of it leaves, crate in hand, no key.
-	view.ramp = 2
+	expect(view.interaction_near().get("action", "") == "cargo_door", "carrying, the hatch offers the door")
+	# The ramp is the client's: its opening ends on its own, whatever the server says.
+	view._request_ramp()
+	expect(view.ramp == 1, "the ramp opens at once")
+	for k in 400:
+		view._process(0.016)
+	expect(view.ramp == 2, "the ramp is open when its movement ends: %d" % view.ramp)
+	message["ramp"] = 0
+	view.receive(message)
+	expect(view.ramp == 2, "a later view never dictates the ramp")
+	# Walking along the gangway into the open hatch enters, and out of it leaves, crate in hand.
+	var before: Vector2 = view.position_m
 	view.advance(0.016, Vector2.UP)
+	expect(view.position_m.distance_to(before) < 0.1, "no jump at the first step")
+	for k in 200:
+		view.advance(0.016, Vector2.UP)
+		if not view.outside:
+			break
 	expect(not view.outside, "walking into the open hatch enters the ship")
 	expect(view.carrying_container == 41, "the crate is still carried")
-	for k in 200:
-		view.advance(0.016, Vector2.ZERO)
-	expect(view.position_m.distance_to(hatch.rect.get_center()) < 1.3, "the walk ends past the hatch")
 	var step_before: Vector2 = view.position_m
-	view.advance(0.016, Vector2.DOWN)
-	expect(view.outside, "walking out of the open hatch leaves the ship")
-	view.advance(0.016, Vector2.DOWN)
-	expect(view.position_m.distance_to(step_before) < 0.1, "crossing never jumps: %s" % view.position_m.distance_to(step_before))
 	for k in 200:
-		view.advance(0.016, Vector2.ZERO)
+		view.advance(0.016, Vector2.DOWN)
+		if view.outside:
+			break
+	expect(view.outside, "walking out of the open hatch leaves the ship")
+	var jump: float = view.position_m.distance_to(step_before)
+	expect(jump < 3.0, "walking out moves by the keyboard only: %s" % jump)
 	view.ramp = 0
+	view.ramp = 3
+	view._ramp_fraction = 0.0
+	view._process(0.016)
+	expect(view.ramp == 0, "a closing ramp ends closed")
 	view.outside = false
 	# The carried container is solid: walking it into the wall stops the character.
 	view.position_m = piece.rect.get_center()
@@ -3510,17 +3526,22 @@ func test_cargo_ramp() -> bool:
 	var message := _aboard_message()
 	view.receive(message)
 	expect(view.ramp == 0, "the ramp starts %d" % view.ramp)
-	message["ramp"] = 1
-	view.receive(message)
+	# The ramp is the client's: it moves on its own request and the server never dictates it.
+	view._request_ramp()
+	expect(view.ramp == 1, "the ramp opens at once")
 	for k in 30:
 		view._process(0.1)
-	expect(view.ramp == 1 and is_equal_approx(view._ramp_fraction, 1.0),
-			"the opening ramp is drawn at %f" % view._ramp_fraction)
-	message["ramp"] = 3
+	expect(view.ramp == 2 and is_equal_approx(view._ramp_fraction, 1.0),
+			"the open ramp is drawn at %f" % view._ramp_fraction)
+	message["ramp"] = 0
 	view.receive(message)
+	expect(view.ramp == 2, "a later view leaves the ramp alone")
+	view._request_ramp()
+	expect(view.ramp == 3, "the ramp closes at once")
 	for k in 30:
 		view._process(0.1)
-	expect(is_zero_approx(view._ramp_fraction), "the closed ramp is drawn at %f" % view._ramp_fraction)
+	expect(view.ramp == 0 and is_zero_approx(view._ramp_fraction),
+			"the closed ramp is drawn at %f" % view._ramp_fraction)
 	view.free()
 	return true
 

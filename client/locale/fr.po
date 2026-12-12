@@ -2347,9 +2347,6 @@ msgstr "E : livrer le caisson"
 msgid "client.cargo.pickup"
 msgstr "E : saisir le conteneur"
 
-msgid "client.cargo.enter_ship"
-msgstr "E : rentrer dans le vaisseau"
-
 msgid "client.cargo.release"
 msgstr "E : reposer le conteneur"
 
