@@ -40,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_unload_then_airlock", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -1541,8 +1541,9 @@ func test_container_label() -> bool:
 	view.carrying_container = 7
 	var target := view.label_target()
 	expect(not target.is_empty() and int(target.item.id) == 7, "the carried container is not targeted")
-	var lines := CargoPage.lines_of(view.texts, view.market, item)
-	expect(lines.size() == 4, "label lines %s" % [lines])
+	var lines := CargoPage.lines_of(view.texts, view.market, item, true)
+	expect(lines.size() == 3, "the card holds the contract, the destination and the contents: %s" % [lines])
+	expect(CargoPage.lines_of(view.texts, view.market, item).size() == 4, "the MFD label keeps the id")
 	expect(lines.has(view.texts.text("client.mfd.cargo.destination", {"name": "Kourou"})),
 			"the destination is missing: %s" % [lines])
 	expect(not lines[0].contains("EXP."), "an unknown sender must be left out")
@@ -1607,6 +1608,34 @@ func test_unload_then_airlock() -> bool:
 	return true
 
 
+func test_hold_crate_read_only_in_flight() -> bool:
+	var view := _new_aboard()
+	view.receive(_aboard_message())
+	var at: Vector2 = view.plan.console.point + Vector2(-5.0, -5.0)
+	view.plan.props.append({"kind": "crate", "rect": Rect2(at - Vector2(0.3, 0.3),
+			Vector2(0.6, 0.6)), "solid": true, "piece": view.shown_room,
+			"interaction_id": "cargo_container"})
+	var slot: int = view.plan.props.filter(
+			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container").size()
+	view.cargo = [{"id": 5, "slot": slot, "quantity_kg": 10, "capacity_kg": 100, "contract": 3}]
+	view.position_m = at
+	view._set_access("flight")
+	view._show_state()
+	expect(view.interaction_near().get("action", "") != "cargo", "in flight a crate is not taken")
+	expect(int(view.label_target().get("item", {}).get("id", -1)) == 5, "its label is read by proximity")
+	_press(view, KEY_E)
+	expect(view.carrying_container == -1, "E in flight leaves the hands free")
+	# Docked, the crate taken in the hands leaves its slot empty.
+	view._set_access("docked")
+	view._show_state()
+	expect(view._crates_on_slot(slot).size() == 1, "the crate is on its slot")
+	_press(view, KEY_E)
+	expect(view.carrying_container == 5, "docked, E takes the crate")
+	expect(view._crates_on_slot(slot).is_empty(), "the slot of a carried crate shows empty")
+	view.free()
+	return true
+
+
 func test_hold_pickup_by_slot() -> bool:
 	var view := _new_aboard()
 	view.receive(_aboard_message())
@@ -1621,6 +1650,7 @@ func test_hold_pickup_by_slot() -> bool:
 	# One loaded container on the second slot only, listed first in the view.
 	view.cargo = [{"id": 41, "slot": first + 2, "quantity_kg": 80, "capacity_kg": 100, "locked": true}]
 	view.position_m = slots[first + 1].rect.get_center()
+	view._set_access("docked")
 	view._show_state()
 	expect(view.interaction_near().get("action", "") == "cargo",
 			"the occupied slot offers %s" % [view.interaction_near()])
@@ -1708,6 +1738,7 @@ func test_interaction_resolver() -> bool:
 	var crate_slot: int = view.plan.props.filter(
 			func(prop: Dictionary) -> bool: return prop.get("interaction_id", "") == "cargo_container").size()
 	view.cargo = [{"id": 5, "slot": crate_slot, "quantity_kg": 10, "capacity_kg": 100}]
+	view._set_access("docked")
 	view._show_state()
 	expect(view.interaction_near().get("action", "") == "cargo",
 			"the container is not offered: %s" % [view.interaction_near()])

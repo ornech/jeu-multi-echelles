@@ -29,7 +29,9 @@ static func label_lines(screen: Control, item: Dictionary) -> PackedStringArray:
 
 ## The same label lines from a text source and the market lines of an aboard view (also used to
 ## label the containers themselves in the aboard view).
-static func lines_of(texts: Object, market: Array, item: Dictionary) -> PackedStringArray:
+## `short` keeps only what the card above a container in the hold shows: contract, sender,
+## destination and contents.
+static func lines_of(texts: Object, market: Array, item: Dictionary, short := false) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if item.has("contract"):
 		lines.append(texts.text("client.mfd.cargo.contract", {"id": item.contract}))
@@ -39,6 +41,8 @@ static func lines_of(texts: Object, market: Array, item: Dictionary) -> PackedSt
 		lines.append(texts.text("client.mfd.cargo.destination", {"name": item.destination}))
 	lines.append(texts.text("client.mfd.cargo.goods", {"good": _designation(texts, market, item),
 			"kg": int(item.get("quantity_kg", 0))}))
+	if short:
+		return lines
 	if item.has("due_tick"):
 		lines.append(texts.text("client.mfd.cargo.due", {"tick": item.due_tick}))
 	lines.append(texts.text("client.mfd.cargo.id", {"id": item.get("id", 0)}))

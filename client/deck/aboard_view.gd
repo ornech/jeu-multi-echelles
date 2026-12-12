@@ -837,8 +837,9 @@ func interaction_near() -> Dictionary:
 						position_m.distance_to(plan.console.point), "priority": 50,
 						"interaction_id": "", "screen": "pilot", "index": -1, "page": "",
 						"point": plan.console.point})
+			# In flight a crate is only read (its label); it is taken in the hands only when docked.
 			var cargo_index := cargo_index_near()
-			if not _cargo_in_slot(cargo_index).is_empty():
+			if station_accessible() and not _cargo_in_slot(cargo_index).is_empty():
 				var holds: Array = plan.props.filter(
 						func(prop: Dictionary) -> bool:
 							return prop.get("interaction_id", "") == "cargo_container")
@@ -1141,6 +1142,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var item := _cargo_by_id(id)
 		if int(item.get("quantity_kg", 0)) > 0:
 			carrying_container = id
+			if _slot_layer != null:
+				_slot_layer.queue_redraw()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_R and not outside and station_accessible() \
@@ -1177,6 +1180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		carrying_container = -1
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
+		if _slot_layer != null:
+			_slot_layer.queue_redraw()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "place":
@@ -2201,6 +2206,12 @@ func _cargo_hatches() -> Array[Dictionary]:
 
 ## Numbered floor slots of the hold: an inset floor plate, yellow corner brackets, a large
 ## faded slot number and the HM-T12 lock light (provisional primitives).
+## The crates drawn on slot `number`: a crate in the hands is no longer on its slot.
+func _crates_on_slot(number: int) -> Array:
+	return cargo.filter(func(item: Dictionary) -> bool:
+			return int(item.get("slot", 0)) == number and int(item.get("id", 0)) != carrying_container)
+
+
 func _paint_cargo_slots(c: CanvasItem) -> void:
 	if plan == null:
 		return
@@ -2230,14 +2241,13 @@ func _paint_cargo_slots(c: CanvasItem) -> void:
 			c.draw_line(corner, corner + Vector2(0.0, arm * sy), amber, 4.0)
 		# HM-T12: a container on the slot shows a lock light on itself, green when locked, red
 		# when not.
-		for item: Dictionary in cargo:
-			if int(item.get("slot", 0)) == number:
-				_paint_crate(c, rect.grow(-4.0), float(item.get("quantity_kg", 0))
-						/ maxf(1.0, float(item.get("capacity_kg", 1))))
-				var light := Color("#38d66b") if bool(item.get("locked", false)) else Color("#e5483b")
-				var spot := rect.get_center()
-				c.draw_circle(spot, 15.0, Color(light, 0.25))
-				c.draw_circle(spot, 9.0, light)
+		for item: Dictionary in _crates_on_slot(number):
+			_paint_crate(c, rect.grow(-4.0), float(item.get("quantity_kg", 0))
+					/ maxf(1.0, float(item.get("capacity_kg", 1))))
+			var light := Color("#38d66b") if bool(item.get("locked", false)) else Color("#e5483b")
+			var spot := rect.get_center()
+			c.draw_circle(spot, 15.0, Color(light, 0.25))
+			c.draw_circle(spot, 9.0, light)
 		var label := str(number)
 		var font := ThemeDB.fallback_font
 		var size := int(rect.size.y * 0.62)
@@ -2477,7 +2487,7 @@ func _paint_container_label(c: CanvasItem) -> void:
 	var target := label_target()
 	if target.is_empty() or texts == null:
 		return
-	var lines := CargoPage.lines_of(texts, market, target.item)
+	var lines := CargoPage.lines_of(texts, market, target.item, true)
 	var font := ThemeDB.fallback_font
 	var size := 15
 	var width := 0.0
