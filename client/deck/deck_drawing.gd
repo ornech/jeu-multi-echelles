@@ -18,7 +18,7 @@ const OUTLINE := Color("0b0f13")
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "thruster", "post", "intercom", "desk",
-		"cup", "delivery_counter"]
+		"cup", "delivery_counter", "banquette", "cushion", "dining_table"]
 
 var plan: DeckPlan
 var materials: Materials
@@ -336,6 +336,12 @@ func _paint_props(c: CanvasItem) -> void:
 				_berth(c, r, prop.variant, 0.0)
 			"table":
 				_table(c, r, 1.0, [-1.0, -1.0])
+			"banquette":
+				_banquette(c, r)
+			"cushion":
+				_cushion(c, r)
+			"dining_table":
+				_dining_table(c, r)
 			"desk":
 				_desk(c, r)
 			"cup":
@@ -484,6 +490,57 @@ func _table(c: CanvasItem, r: Rect2, open: float, meals: Array) -> void:
 		c.draw_circle(mug, 9.0, OUTLINE)
 		c.draw_circle(mug, 7.0, Color("c9ced4"))
 		c.draw_circle(mug, 4.0, Color("3b2a1e"))
+
+
+## The L-shaped bench of the common room: its backrest runs along the bottom and right edges of
+## `r`, against the walls. The cushions that are sat on are items of their own.
+func _banquette(c: CanvasItem, r: Rect2) -> void:
+	var depth := 0.55 * PX
+	var back := 12.0
+	_shadow(c, Rect2(r.position.x, r.end.y - depth, r.size.x, depth), 8.0, 10.0)
+	_shadow(c, Rect2(r.end.x - depth, r.position.y, depth, r.size.y), 8.0, 10.0)
+	_bench_shape(c, r, depth, Color("424c58"), OUTLINE)
+	var seat := Rect2(r.position + Vector2(5, 5), r.size - Vector2(back + 5, back + 5))
+	_bench_shape(c, seat, depth - back - 5.0, Color("2a313a"), Color("171c22"))
+	# Stitched backrest, one panel per half metre.
+	var x := r.position.x + 12.0
+	while x < r.end.x - back - 24.0:
+		_box(c, Rect2(x, r.end.y - back + 1.0, 40, back - 5.0), Color("5a4a3a"), 3.0)
+		x += 48.0
+	var y := r.position.y + 12.0
+	while y < r.end.y - back - 24.0:
+		_box(c, Rect2(r.end.x - back + 1.0, y, back - 5.0, 40), Color("5a4a3a"), 3.0)
+		y += 48.0
+
+
+func _bench_shape(c: CanvasItem, r: Rect2, depth: float, colour: Color, border: Color) -> void:
+	var inner := r.end - Vector2(depth, depth)
+	var points := PackedVector2Array([Vector2(r.position.x, inner.y), Vector2(inner.x, inner.y),
+			Vector2(inner.x, r.position.y), Vector2(r.end.x, r.position.y), r.end,
+			Vector2(r.position.x, r.end.y)])
+	c.draw_colored_polygon(points, colour)
+	points.append(points[0])
+	c.draw_polyline(points, border, 2.0, true)
+
+
+func _cushion(c: CanvasItem, r: Rect2) -> void:
+	_box(c, r, Color("5a4a3a"), 12.0)
+	_box(c, r.grow(-6.0), Color("685644"), 9.0, Color("46392d"), 1)
+
+
+## The dining table: a wooden top in a metal rim, with what the crew left on it.
+func _dining_table(c: CanvasItem, r: Rect2) -> void:
+	_shadow(c, r, 9.0, 12.0)
+	_box(c, r, Color("59626d"), 10.0, OUTLINE, 3)
+	var top := r.grow(-5.0)
+	_box(c, top, Color("6b5646"), 6.0, Color("3f3229"), 1)
+	for k in range(1, 3):
+		var y := top.position.y + top.size.y * k / 3.0
+		c.draw_line(Vector2(top.position.x + 6, y), Vector2(top.end.x - 6, y),
+				Color(0, 0, 0, 0.16), 2.0)
+	_box(c, Rect2(top.position + Vector2(18, 14), Vector2(26, 34)), Color("d8d2c0"), 2.0,
+			Color("8a846f"), 1)
+	_cup(c, Rect2(top.end - Vector2(44, 40), Vector2(26, 26)))
 
 
 ## A compact cabin desk with a raised tablet and a recessed writing surface.
@@ -766,7 +823,8 @@ func _paint_glow(c: CanvasItem) -> void:
 				_screen(c, Rect2(r.position + Vector2(r.size.x * 0.62, 28),
 						Vector2(r.size.x * 0.32 - 4, 20)), AMBER, 17)
 				for i in 5:
-					_led(c, r.position + Vector2(18 + i * 22, 11), GREEN if i != 3 else AMBER, i)
+					if 18 + i * 22 < r.size.x:
+						_led(c, r.position + Vector2(18 + i * 22, 11), GREEN if i != 3 else AMBER, i)
 			"container":
 				_led(c, r.position + Vector2(r.size.x - 38, r.size.y - 16), AMBER, r.position.x)
 			"intercom":

@@ -41,7 +41,7 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
-	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
+	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -1996,6 +1996,28 @@ func test_crew_seated() -> bool:
 	view.receive(message)
 	view._move_crew(0.0)
 	expect(not view.crew_avatars["Alma"].seated, "Alma still sits on watch")
+	view.free()
+	return true
+
+
+## The common room of the Polo: an L-shaped banquette with four places around the dining table,
+## each of them reachable on foot.
+func test_polo_banquette() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var view := _new_aboard()
+	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(),
+		"me": {"room": "common"}, "crew": []})
+	expect(view.plan.reports.is_empty(), "polo plan: %s" % [view.plan.reports])
+	var seats := 0
+	var open: Array = view.plan.doors.map(func(_door: Variant) -> float: return 1.0)
+	for prop: Dictionary in view.plan.props:
+		if prop.piece == "common" and prop.kind == "cushion" and prop.action == "sit":
+			seats += 1
+			expect(view.plan.is_free(prop.rect.get_center(), open),
+					"seat out of reach at %s" % prop.rect.get_center())
+	expect(seats == 4, "banquette seats: %d" % seats)
+	interior.free()
 	view.free()
 	return true
 

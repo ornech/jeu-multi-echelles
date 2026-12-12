@@ -178,34 +178,57 @@ size = Vector2(1.6, 0.5)
 interaction_id = "galley"
 action = "galley"
 
-[node name="bank_left" type="Node2D" parent="common"]
-position = Vector2(34, 150)
+[node name="banquette" type="Node2D" parent="common"]
+position = Vector2(383, 193)
 script = ExtResource("3")
-kind = "bank"
-size = Vector2(1.4, 0.45)
-quarter_turns = 1
+kind = "banquette"
+size = Vector2(1.78, 1.73)
+solid = false
+
+[node name="cushion_1" type="Node2D" parent="common"]
+position = Vector2(331, 250)
+script = ExtResource("3")
+kind = "cushion"
+size = Vector2(0.48, 0.48)
 solid = false
 interaction_id = "seat"
 action = "sit"
 
-[node name="bank_back" type="Node2D" parent="common"]
-position = Vector2(140, 34)
+[node name="cushion_2" type="Node2D" parent="common"]
+position = Vector2(384, 250)
 script = ExtResource("3")
-kind = "bank"
-size = Vector2(1.4, 0.45)
+kind = "cushion"
+size = Vector2(0.48, 0.48)
+solid = false
+interaction_id = "seat"
+action = "sit"
+
+[node name="cushion_3" type="Node2D" parent="common"]
+position = Vector2(442, 197)
+script = ExtResource("3")
+kind = "cushion"
+size = Vector2(0.48, 0.48)
+solid = false
+interaction_id = "seat"
+action = "sit"
+
+[node name="cushion_4" type="Node2D" parent="common"]
+position = Vector2(442, 144)
+script = ExtResource("3")
+kind = "cushion"
+size = Vector2(0.48, 0.48)
 solid = false
 interaction_id = "seat"
 action = "sit"
 
 [node name="table" type="Node2D" parent="common"]
-position = Vector2(140, 150)
+position = Vector2(346, 166)
 script = ExtResource("3")
-kind = "table"
-size = Vector2(0.9, 0.9)
-solid = false
+kind = "dining_table"
+size = Vector2(1.05, 0.75)
 
 [node name="data_station" type="Node2D" parent="common"]
-position = Vector2(420, 240)
+position = Vector2(26, 100)
 script = ExtResource("3")
 kind = "post"
 size = Vector2(0.2, 0.2)
@@ -215,7 +238,7 @@ screen = "mfd"
 page = "data"
 
 [node name="intercom" type="Node2D" parent="common"]
-position = Vector2(470, 150)
+position = Vector2(18, 200)
 script = ExtResource("3")
 kind = "intercom"
 size = Vector2(0.25, 0.12)
