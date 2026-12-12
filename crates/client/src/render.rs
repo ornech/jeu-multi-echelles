@@ -382,6 +382,7 @@ mod tests {
                     vessel: None,
                     container: None,
                     origin: 5,
+                    origin_name: String::new(),
                     destination_counter: None,
                     terms: None,
                     acceptance_deadline: None,

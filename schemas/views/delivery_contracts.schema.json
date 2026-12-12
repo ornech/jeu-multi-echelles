@@ -27,6 +27,8 @@
           "contract": {"type": "integer", "minimum": 0},
           "destination": {"type": "integer", "minimum": 0},
           "destination_name": {"type": "string"},
+          "origin": {"type": "integer", "minimum": 0},
+          "origin_name": {"type": "string", "description": "Proper noun of the station where the offer was published."},
           "good": {"type": "integer"},
           "good_designation": {"type": "string"},
           "unit": {"type": "string"},

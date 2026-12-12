@@ -3731,7 +3731,8 @@ const DatapadPanel := preload("res://deck/datapad_view.gd")
 
 func _datapad_view_of(tick: int, received: int, status: String, due_at := 0) -> Dictionary:
 	var item := {"contract": 7, "status": status, "quantity": 10, "good_designation": "good.sugar",
-			"destination_name": "Luna", "payment": 500, "unit": "unit.kilogram"}
+			"destination_name": "Luna", "origin_name": "Kourou", "payment": 500,
+			"unit": "unit.kilogram"}
 	if received > 0:
 		item["received"] = received
 	if due_at > 0:
@@ -3785,6 +3786,9 @@ func test_datapad_view() -> bool:
 	view.show_page("contracts")
 	var closed := []
 	view.close_requested.connect(func(id: int) -> void: closed.append(id))
+	var route := view.find_child("contract_7", true, false)
+	expect(route != null and _datapad_text(view).contains("Kourou"), "the card names the origin")
+	expect(_datapad_text(view).contains("Luna"), "the card names the destination")
 	var button := view.find_child("close", true, false) as Button
 	expect(button != null, "close button for a partial delivery")
 	if button != null:

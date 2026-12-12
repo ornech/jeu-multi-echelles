@@ -2243,7 +2243,7 @@ msgid "client.datapad.contracts.empty"
 msgstr "Aucun contrat accepté."
 
 msgid "client.datapad.contracts.line"
-msgstr "{good} vers {destination} : reçu {received} sur {quantity} {unit}"
+msgstr "{good} de {origin} vers {destination} : reçu {received} sur {quantity} {unit}"
 
 msgid "client.datapad.contracts.due"
 msgstr "échéance {tick}"
@@ -2316,6 +2316,9 @@ msgstr "aucune liaison avec le serveur"
 
 msgid "client.datapad.contracts.title"
 msgstr "Contrat {contract} · {good} vers {destination}"
+
+msgid "client.datapad.contracts.route"
+msgstr "De {origin} vers {destination}"
 
 msgid "client.datapad.contracts.cargo"
 msgstr "{received} sur {quantity} {unit} prévus"

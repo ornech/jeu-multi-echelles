@@ -240,6 +240,9 @@ func _card(row: Dictionary) -> void:
 	card.add_child(_label(texts.text("client.datapad.contracts.title", {
 			"contract": row.contract, "good": texts.text(str(row.good)),
 			"destination": row.destination}), AMBER))
+	if not str(row.origin).is_empty():
+		card.add_child(_label(texts.text("client.datapad.contracts.route", {
+			"origin": row.origin, "destination": row.destination}), INK))
 	card.add_child(_label(texts.text("client.datapad.contracts.cargo", {
 			"received": row.received, "quantity": row.quantity,
 			"unit": texts.text(str(row.unit))}), INK))
@@ -266,8 +269,8 @@ func _card(row: Dictionary) -> void:
 ## One line of the Contracts page, as plain text (tests and notices).
 func describe(row: Dictionary) -> String:
 	var parts := [texts.text("client.datapad.contracts.line", {
-			"good": texts.text(str(row.good)), "destination": row.destination,
-			"received": row.received, "quantity": row.quantity,
+			"good": texts.text(str(row.good)), "origin": row.origin,
+			"destination": row.destination, "received": row.received, "quantity": row.quantity,
 			"unit": texts.text(str(row.unit))}),
 			texts.text("client.datapad.state." + str(row.state))]
 	if int(row.due_at) > 0:

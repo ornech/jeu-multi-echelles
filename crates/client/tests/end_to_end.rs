@@ -1453,6 +1453,11 @@ async fn a_delivery_situation_is_perceived_through_the_server() {
         destination_name.as_str(),
         "{json}"
     );
+    let origin_name = json["contracts"][0]["origin_name"].as_str().unwrap_or("");
+    assert!(
+        !origin_name.is_empty() && origin_name != destination_name,
+        "the view names the origin station: {json}"
+    );
     assert_eq!(
         json["contracts"][0]["good_designation"], "good.sugar",
         "{json}"

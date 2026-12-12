@@ -468,6 +468,9 @@ pub struct DeliveryContract {
     pub container: Option<u64>,
     /// Station where the offer was published.
     pub origin: u64,
+    /// Proper noun of the origin station (world data, not translated).
+    #[serde(default)]
+    pub origin_name: String,
     /// Counter of the destination station, where the goods are handed over.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub destination_counter: Option<u64>,

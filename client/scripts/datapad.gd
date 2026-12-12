@@ -130,6 +130,7 @@ func rows() -> Array:
 		var item: Dictionary = contracts[id].item
 		out.append({
 			"contract": id, "good": item.good_designation, "unit": item.unit,
+			"origin": str(item.get("origin_name", "")),
 			"destination": item.destination_name, "quantity": int(item.quantity),
 			"received": int(item.get("received", 0)), "due_at": int(item.get("due_at", 0)),
 			"payment": int(item.payment), "state": state_of(id, item),

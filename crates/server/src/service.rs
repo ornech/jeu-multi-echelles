@@ -573,6 +573,7 @@ fn delivery_contract(
         received: (received > 0).then_some(received),
         due_at,
         origin: contract.offer_station.0,
+        origin_name: port.place_name(contract.offer_station).unwrap_or_default(),
         destination_counter: port.station_counter(contract.destination).map(|id| id.0),
         terms: open
             .then(|| port.offer_quote(contract.contract, tick))
