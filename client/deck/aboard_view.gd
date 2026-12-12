@@ -979,8 +979,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		var item := _cargo_by_id(id)
 		if int(item.get("quantity_kg", 0)) > 0:
 			carrying_container = id
-		else:
-			interaction_used.emit("cargo_container", "cargo", cargo_index_near(), "", "")
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_R and not outside and _cargo_door_near():

@@ -1812,45 +1812,6 @@ msgstr "Opération refusée : le conteneur n'est pas verrouillé."
 msgid "client.aboard.use_cargo"
 msgstr "E : ouvrir le caisson cargo"
 
-msgid "client.cargo.title"
-msgstr "CAISSON {number}"
-
-msgid "client.cargo.container"
-msgstr "Caisson"
-
-msgid "client.cargo.container_number"
-msgstr "Caisson {number}"
-
-msgid "client.cargo.state"
-msgstr "Contenu : {good} · {quantity} / {capacity} kg"
-
-msgid "client.cargo.good"
-msgstr "Bien"
-
-msgid "client.cargo.executor"
-msgstr "Exécutant"
-
-msgid "client.cargo.direct"
-msgstr "Action directe"
-
-msgid "client.cargo.load"
-msgstr "CHARGER"
-
-msgid "client.cargo.unload"
-msgstr "DÉCHARGER"
-
-msgid "client.cargo.close"
-msgstr "FERMER"
-
-msgid "client.cargo.accepted"
-msgstr "Ordre accepté."
-
-msgid "client.cargo.no_market"
-msgstr "Aucune ligne de marché disponible."
-
-msgid "client.cargo.empty"
-msgstr "Caisson vide."
-
 msgid "client.station.title"
 msgstr "STATION · ZONE DES QUAIS"
 
@@ -1871,36 +1832,6 @@ msgstr "Échap : revenir au vaisseau"
 
 msgid "client.aboard.leave_ship"
 msgstr "E : rejoindre la station"
-
-msgid "client.cargo.take_to_dock"
-msgstr "Portez le caisson jusqu'à la porte cargo"
-
-msgid "client.cargo.return_to_ship"
-msgstr "E : sas · revenir au vaisseau"
-
-msgid "client.cargo.deliver"
-msgstr "E : livrer le caisson"
-
-msgid "client.cargo.pickup"
-msgstr "E : saisir le conteneur"
-
-msgid "client.cargo.enter_ship"
-msgstr "E : rentrer dans le vaisseau"
-
-msgid "client.cargo.release"
-msgstr "E : reposer le conteneur"
-
-msgid "client.cargo.place"
-msgstr "E : poser le conteneur sur l'emplacement {slot}"
-
-msgid "client.cargo.open_door"
-msgstr "Porte cargo : chargement / déchargement"
-
-msgid "client.cargo.ramp_open"
-msgstr "R : ouvrir la rampe"
-
-msgid "client.cargo.ramp_close"
-msgstr "R : fermer la rampe"
 
 msgid "cargo_not_owner"
 msgstr "Opération refusée : ce contenu appartient à une autre station."
@@ -2295,3 +2226,31 @@ msgstr "{good} : la clôture n'a pas abouti."
 
 msgid "client.datapad.notice.close_refused"
 msgstr "Clôture refusée."
+
+msgid "client.cargo.return_to_ship"
+msgstr "E : sas · revenir au vaisseau"
+
+msgid "client.cargo.deliver"
+msgstr "E : livrer le caisson"
+
+msgid "client.cargo.pickup"
+msgstr "E : saisir le conteneur"
+
+msgid "client.cargo.enter_ship"
+msgstr "E : rentrer dans le vaisseau"
+
+msgid "client.cargo.release"
+msgstr "E : reposer le conteneur"
+
+msgid "client.cargo.place"
+msgstr "E : poser le conteneur sur l'emplacement {slot}"
+
+msgid "client.cargo.open_door"
+msgstr "Porte cargo : chargement / déchargement"
+
+msgid "client.cargo.ramp_open"
+msgstr "R : ouvrir la rampe"
+
+msgid "client.cargo.ramp_close"
+msgstr "R : fermer la rampe"
+

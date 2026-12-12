@@ -126,24 +126,6 @@ func handling_end(task: int, cancel := false) -> Dictionary:
 	return _intent(command)
 
 
-## Loads a good into an empty container, optionally delegating to a crew member.
-func load_cargo(container: int, good: int, quantity: int, executor := 0) -> Dictionary:
-	var command := PackedStringArray(["cargo-load", "--container", str(container),
-			"--good", str(good), "--quantity", str(quantity)])
-	if executor > 0:
-		command.append_array(["--executor", str(executor)])
-	return _intent(command)
-
-
-## Unloads part or all of a container, optionally delegating to a crew member.
-func unload_cargo(container: int, quantity: int, executor := 0) -> Dictionary:
-	var command := PackedStringArray(["cargo-unload", "--container", str(container),
-			"--quantity", str(quantity)])
-	if executor > 0:
-		command.append_array(["--executor", str(executor)])
-	return _intent(command)
-
-
 func delivery_accept(contract: int, vessel: int, container: int) -> Dictionary:
 	return _intent(PackedStringArray(["delivery-accept", "--contract", str(contract),
 			"--vessel", str(vessel), "--container", str(container)]))

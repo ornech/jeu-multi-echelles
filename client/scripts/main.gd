@@ -11,7 +11,6 @@ const CounterDesk := preload("res://scripts/counter_desk.gd")
 const Texts := preload("res://scripts/texts.gd")
 const PositionPanel := preload("res://panels/position_panel.gd")
 const AboardView := preload("res://deck/aboard_view.gd")
-const CargoView := preload("res://deck/cargo_view.gd")
 const MfdView := preload("res://deck/mfd_view.gd")
 const PilotView := preload("res://pilot/pilot_view.gd")
 const RadarPanel := preload("res://panels/radar_panel.gd")
@@ -20,7 +19,6 @@ var texts := Texts.new()
 var feed := Feed.new()
 var follow_feed := FollowFeed.new()
 var aboard: AboardView
-var cargo_view: Control
 var delivery_view: PanelHost
 ## The counter of the station: its clerk and its commercial terminal.
 var counter_desk: CounterDesk
@@ -240,11 +238,6 @@ func _enter_aboard() -> void:
 	aboard.ramp_requested.connect(_command_ramp)
 	aboard.container_placement_requested.connect(_place_container)
 	aboard.interaction_used.connect(_use_interaction)
-	cargo_view = CargoView.new(texts)
-	add_child(cargo_view)
-	cargo_view.action_requested.connect(_cargo_action)
-	cargo_view.closed.connect(_close_cargo)
-	cargo_view.hide()
 	aboard.hide()
 	aboard.frozen = true
 	pilot = PilotView.new(texts)
@@ -411,8 +404,6 @@ func _use_interaction(_interaction_id: String, screen: String, index: int, page:
 	match screen:
 		"pilot":
 			open_pilot()
-		"cargo":
-			_open_cargo(index)
 		"mfd":
 			_open_mfd(page, subject)
 		"delivery_contracts":
@@ -560,32 +551,37 @@ func _open_mfd(page: String, subject := "") -> void:
 
 
 func _close_mfd() -> void:
-	if aboard != null and (pilot == null or not pilot.visible) \
-			and (cargo_view == null or not cargo_view.visible):
+	if aboard != null and (pilot == null or not pilot.visible):
 		aboard.frozen = false
 
 
-func _open_cargo(index: int) -> void:
-	if cargo_view == null or pilot.visible or (mfd_view != null and mfd_view.visible) \
-			or aboard == null:
-		return
-	cargo_view.open(aboard.cargo, aboard.market, aboard._crew_entries.values(), index)
-	aboard.frozen = true
-
-
-func _deliver_cargo(container: int, quantity: int) -> void:
+## Unloads the carried container from its slot to the drop zone: a handling task of direction 1,
+## begun then completed (specs/noyau/manutention-et-chargement.md, R18).
+func _deliver_cargo(container: int, _quantity: int) -> void:
 	if _cargo_thread != null:
 		return
 	_cargo_thread = Thread.new()
 	_cargo_thread.start(func() -> void:
-		_cargo_done.call_deferred(feed.unload_cargo(container, quantity)))
+		var answer := feed.handling_begin(container, 1)
+		if answer.get("outcome") != "accepted":
+			_cargo_done.call_deferred(answer)
+			return
+		var task := _task_of(container)
+		if task < 0:
+			_cargo_done.call_deferred({"type": "refusal", "reason": "client.feed_failed"})
+			return
+		var closing := feed.handling_end(task)
+		_cargo_done.call_deferred(closing))
 
 
-func _close_cargo() -> void:
-	if cargo_view == null:
-		return
-	cargo_view.hide()
-	aboard.frozen = false
+## The handling task of `container` in the latest vessel view, waited for a few seconds.
+func _task_of(container: int) -> int:
+	for attempt in 50:
+		for entry: Dictionary in aboard.handling:
+			if int(entry.get("container", -1)) == container:
+				return int(entry.get("task", -1))
+		OS.delay_msec(100)
+	return -1
 
 
 func _command_ramp(open: bool) -> void:
@@ -609,14 +605,7 @@ func _place_container(container: int, slot: int) -> void:
 		if answer.get("outcome") != "accepted":
 			_cargo_done.call_deferred(answer)
 			return
-		var task := -1
-		for attempt in 50:
-			for entry: Dictionary in aboard.handling:
-				if int(entry.get("container", -1)) == container:
-					task = int(entry.get("task", -1))
-			if task >= 0:
-				break
-			OS.delay_msec(100)
+		var task := _task_of(container)
 		if task < 0:
 			_cargo_done.call_deferred({"type": "refusal", "reason": "client.feed_failed"})
 			return
@@ -631,22 +620,10 @@ func _place_container(container: int, slot: int) -> void:
 		_cargo_done.call_deferred(answer if closing.get("outcome") != "accepted" else closing))
 
 
-func _cargo_action(kind: String, container: int, good: int, quantity: int, executor: int) -> void:
-	if _cargo_thread != null:
-		return
-	_cargo_thread = Thread.new()
-	_cargo_thread.start(func() -> void:
-		var answer := feed.load_cargo(container, good, quantity, executor) if kind == "load" \
-				else feed.unload_cargo(container, quantity, executor)
-		_cargo_done.call_deferred(answer))
-
-
 func _cargo_done(answer: Dictionary) -> void:
 	if _cargo_thread != null:
 		_cargo_thread.wait_to_finish()
 		_cargo_thread = null
-	if cargo_view != null:
-		cargo_view.result(answer)
 	if _placing:
 		_placing = false
 		if aboard != null:
@@ -670,8 +647,7 @@ func _process(delta: float) -> void:
 		datapad_view.where = _datapad_where()
 	aboard.frozen = loading != null \
 			or (pilot != null and pilot.visible) \
-			or (mfd_view != null and mfd_view.visible) \
-			or (cargo_view != null and cargo_view.visible)
+			or (mfd_view != null and mfd_view.visible)
 
 
 func _unhandled_input(event: InputEvent) -> void:

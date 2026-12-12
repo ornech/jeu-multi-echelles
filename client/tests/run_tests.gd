@@ -1565,12 +1565,11 @@ func test_interaction_resolver() -> bool:
 			"the container is not offered: %s" % [view.interaction_near()])
 	expect(view._prompt.text == view.texts.text("client.aboard.use_cargo"),
 			"the prompt reads %s" % view._prompt.text)
-	# An empty container opens its own screen through the same signal as any other object.
-	var container_index := view.cargo_index_near()
+	# An empty container opens no screen: the hold has no full-screen view.
+	var used_before := used.size()
 	view.cargo = []
 	_press(view, KEY_E)
-	expect(used.back() == ["cargo_container", "cargo", container_index, "", ""],
-			"E used %s" % [used])
+	expect(used.size() == used_before, "E used %s" % [used])
 	# A specialized post declares its screen and the page it shows alone.
 	var post_at: Vector2 = view.plan.centre_of(view.shown_room) + Vector2(1.2, 0.0)
 	view.plan.props.append({"kind": "post", "rect": Rect2(post_at - Vector2(0.3, 0.3),
