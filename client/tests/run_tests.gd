@@ -1610,8 +1610,11 @@ func test_unload_then_airlock() -> bool:
 	view.receive(message)
 	expect(view._cargo_by_id(1).is_empty() and view.drop_zone.any(func(e: Dictionary) -> bool: return int(e.id) == 1),
 			"a stale view does not bring the ghost back to the hold")
+	var delivery_position := view.position_m
 	view.delivery_result({"type": "intent.result", "outcome": "accepted"})
-	expect(view.carrying_container == -1 and not view.outside, "delivered: hands free")
+	expect(view.carrying_container == -1 and view.outside, "delivered: hands free on the apron")
+	expect(view.position_m == delivery_position,
+			"delivery does not move the character: %s instead of %s" % [view.position_m, delivery_position])
 	expect(view.notice == view.texts.text("client.aboard.container_received", {}), "received notice: %s" % view.notice)
 	var after: Dictionary = message.duplicate(true)
 	after.cargo = []
@@ -1620,11 +1623,11 @@ func test_unload_then_airlock() -> bool:
 	expect(view.notice == view.texts.text("client.aboard.container_received", {}), "received notice kept: %s" % view.notice)
 	expect(view._standing_notice() == "", "a received container is not announced as ready: %s" % view._standing_notice())
 	expect(view._presumed_delivery.is_empty(), "presumption ends once the server shows the crate")
-	view.position_m = airlock.rect.get_center() + Vector2(0.0, -0.6)
-	expect(view.interaction_near().get("action", "") == "exterior", "airlock after delivery: %s" % [view.interaction_near()])
-	view.outside = true
 	view.position_m = airlock.rect.get_center() + Vector2(0.0, 0.7)
 	expect(view.interaction_near().get("action", "") == "return", "airlock from the apron: %s" % [view.interaction_near()])
+	view.outside = false
+	view.position_m = airlock.rect.get_center() + Vector2(0.0, -0.6)
+	expect(view.interaction_near().get("action", "") == "exterior", "airlock from the hold: %s" % [view.interaction_near()])
 	view.free()
 	interior.free()
 	return true

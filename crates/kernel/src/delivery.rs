@@ -259,6 +259,9 @@ pub struct DeliveryContracts {
     /// Deposit rate in thousandths of the payment, by organization.
     deposit_rates: BTreeMap<EntityId, i64>,
     parts: BTreeMap<EntityId, Part>,
+    /// Contract part carried by each container packed for an acceptance without a pre-existing
+    /// container (v2). One part may span several containers.
+    packed_for: BTreeMap<EntityId, EntityId>,
     commerce: Commerce,
     /// Goods unloaded at the destination from the container of an accepted contract, by
     /// contract (specs/noyau/reception-et-paiement.md, R4).
@@ -308,7 +311,7 @@ pub struct AutonomousDraftInput<'a> {
 
 impl Serialize for DeliveryContracts {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("DeliveryContracts", 14)?;
+        let mut state = serializer.serialize_struct("DeliveryContracts", 15)?;
         state.serialize_field("contracts", &self.contracts.iter().collect::<Vec<_>>())?;
         state.serialize_field("schedules", &self.schedules.iter().collect::<Vec<_>>())?;
         state.serialize_field("manifests", &self.manifests.iter().collect::<Vec<_>>())?;
@@ -334,6 +337,9 @@ impl Serialize for DeliveryContracts {
         }
         if !self.parts.is_empty() {
             state.serialize_field("parts", &self.parts.iter().collect::<Vec<_>>())?;
+        }
+        if !self.packed_for.is_empty() {
+            state.serialize_field("packed_for", &self.packed_for.iter().collect::<Vec<_>>())?;
         }
         if !self.received.is_empty() {
             state.serialize_field("received", &self.received.iter().collect::<Vec<_>>())?;
@@ -375,6 +381,7 @@ impl DeliveryContracts {
             && self.terms.is_none()
             && self.deposit_rates.is_empty()
             && self.parts.is_empty()
+            && self.packed_for.is_empty()
             && self.received.is_empty()
             && self.commerce.is_unused()
     }
@@ -657,13 +664,8 @@ impl DeliveryContracts {
                     (field("container"), field("station"), field("quantity"))
                 {
                     let found = self
-                        .contracts
-                        .values()
-                        .find(|item| {
-                            item.status == ContractStatus::Accepted
-                                && item.container == Some(EntityId(container as u64))
-                                && item.destination == EntityId(station as u64)
-                        })
+                        .accepted_for_container(EntityId(container as u64))
+                        .filter(|item| item.destination == EntityId(station as u64))
                         .map(|item| item.contract);
                     if let Some(contract) = found {
                         *self.received.entry(contract).or_insert(0) += quantity;
@@ -783,6 +785,12 @@ impl DeliveryContracts {
                             item.status = ContractStatus::Allotted;
                         }
                     }
+                }
+            }
+            crate::cargo::CONTAINER_PACKED => {
+                if let (Some(container), Some(part)) = (field("container"), field("part")) {
+                    self.packed_for
+                        .insert(EntityId(container as u64), EntityId(part as u64));
                 }
             }
             PART_LATE => {
@@ -1161,9 +1169,7 @@ impl DeliveryContracts {
     /// The label of a container carried for an accepted contract: the contract, the station
     /// that offered it, its destination and the tick it is due (`specs/noyau/mfd-cargo.md`, R2).
     pub(crate) fn label_of(&self, container: EntityId) -> Option<ContainerLabel> {
-        let contract = self.contracts.values().find(|contract| {
-            contract.status == ContractStatus::Accepted && contract.container == Some(container)
-        })?;
+        let contract = self.accepted_for_container(container)?;
         Some(ContainerLabel {
             contract: contract.contract,
             sender: contract.offer_station,
@@ -1225,11 +1231,12 @@ impl DeliveryContracts {
         Ok(())
     }
 
-    fn document_matches(contract: &DeliveryContract, manifest: Manifest) -> bool {
+    fn document_matches(&self, contract: &DeliveryContract, manifest: Manifest) -> bool {
         contract.destination == manifest.destination
             && contract.good == manifest.good
             && contract.quantity == manifest.quantity
-            && contract.container == Some(manifest.container)
+            && (contract.container == Some(manifest.container)
+                || self.packed_for.get(&manifest.container) == Some(&contract.contract))
     }
 
     /// Records the presented papers. False means that the police must require a physical
@@ -1242,7 +1249,7 @@ impl DeliveryContracts {
         if contract.status != ContractStatus::Accepted {
             return Err(DeliveryError::ContractNotAccepted);
         }
-        let regular = Self::document_matches(contract, manifest);
+        let regular = self.document_matches(contract, manifest);
         if self.manifests.insert(manifest.contract, manifest).is_some() {
             return Err(DeliveryError::ManifestExists);
         }
@@ -1374,7 +1381,9 @@ impl DeliveryContracts {
     /// The accepted contract whose container is `container`.
     pub(crate) fn accepted_for_container(&self, container: EntityId) -> Option<&DeliveryContract> {
         self.contracts.values().find(|item| {
-            item.status == ContractStatus::Accepted && item.container == Some(container)
+            item.status == ContractStatus::Accepted
+                && (item.container == Some(container)
+                    || self.packed_for.get(&container) == Some(&item.contract))
         })
     }
 
@@ -1511,6 +1520,69 @@ mod tests {
         assert_eq!(label.destination, DESTINATION);
         assert_eq!(label.due_at, None);
         assert!(world.label_of(EntityId(99)).is_none());
+    }
+
+    #[test]
+    fn containers_packed_for_a_v2_part_are_recognized_and_received_together() {
+        let mut world = world();
+        world.contracts.get_mut(&CONTRACT).unwrap().container = None;
+        let packed = [EntityId(7), EntityId(8)];
+        for container in packed {
+            world.follow(
+                &FactPayload::Declared(DeclaredFact {
+                    fact: TypeRef {
+                        name: crate::cargo::CONTAINER_PACKED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("container".into(), container.0 as i64),
+                        ("part".into(), CONTRACT.0 as i64),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+                true,
+            );
+            assert_eq!(
+                world
+                    .accepted_for_container(container)
+                    .map(|item| item.contract),
+                Some(CONTRACT)
+            );
+            assert_eq!(
+                world.label_of(container).map(|label| label.contract),
+                Some(CONTRACT)
+            );
+        }
+        for (container, quantity) in [(packed[0], 40), (packed[1], 60)] {
+            world.follow(
+                &FactPayload::Declared(DeclaredFact {
+                    fact: TypeRef {
+                        name: crate::cargo::CONTAINER_UNLOADED.into(),
+                        version: 1,
+                    },
+                    fields: [
+                        ("container".into(), container.0 as i64),
+                        ("station".into(), DESTINATION.0 as i64),
+                        ("quantity".into(), quantity),
+                    ]
+                    .into_iter()
+                    .collect(),
+                }),
+                true,
+            );
+        }
+        assert_eq!(world.received(CONTRACT), 100);
+        assert_eq!(
+            world.record_manifest(Manifest {
+                contract: CONTRACT,
+                destination: DESTINATION,
+                good: 10,
+                quantity: 100,
+                container: packed[1],
+            }),
+            Ok(true)
+        );
     }
 
     #[test]

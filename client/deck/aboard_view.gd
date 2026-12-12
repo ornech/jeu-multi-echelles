@@ -705,10 +705,6 @@ func delivery_result(answer: Dictionary) -> void:
 		# Only the hands of this crate are freed: the next one may already be carried.
 		if carrying_container == id or id < 0:
 			carrying_container = -1
-		var hold := cargo_piece_name()
-		if not hold.is_empty():
-			outside = false
-			_place_in(hold)
 		notice = texts.text("client.aboard.container_received", {}) if texts != null else ""
 	else:
 		_revert_presumed_delivery()
