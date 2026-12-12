@@ -283,6 +283,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 
 | Français | Anglais |
 | --- | --- |
+| Datapad (appareil personnel du personnage, client) | `Datapad` |
 | fiche de lieu | `PlaceProfile` |
 | générateur de fiches de lieux | `PlaceGenerator` |
 | matérialisation d'un lieu | `PlaceMaterialization` |
