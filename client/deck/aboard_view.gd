@@ -794,7 +794,8 @@ func interaction_near() -> Dictionary:
 						"priority": 60, "index": cargo_index,
 						"point": holds[cargo_index].rect.get_center()})
 			var ramp_button := _ramp_button_point()
-			if ramp_button.x > -1.0e8 and position_m.distance_to(ramp_button) < CONSOLE_REACH:
+			if station_accessible() and ramp_button.x > -1.0e8 \
+					and position_m.distance_to(ramp_button) < CONSOLE_REACH:
 				candidates.append({"action": "ramp_button", "distance":
 						position_m.distance_to(ramp_button), "priority": 65, "point": ramp_button})
 			var slot := _free_slot_near()
@@ -803,7 +804,10 @@ func interaction_near() -> Dictionary:
 						"slot": slot})
 			if carrying_container >= 0 and _carrying_staged():
 				candidates.append({"action": "release", "distance": 1.0e6, "priority": 20})
-			if _cargo_door_near():
+			# Hatches and the ramp lead outside only while docked; in flight they stay shut.
+			if not station_accessible():
+				pass
+			elif _cargo_door_near():
 				candidates.append({"action": "cargo_door", "distance":
 						_cargo_hatch_distance(), "priority": 75})
 			elif exterior_near():
@@ -1078,7 +1082,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			carrying_container = id
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
-			and _event_key(event) == KEY_R and not outside and _cargo_door_near():
+			and _event_key(event) == KEY_R and not outside and station_accessible() \
+			and _cargo_door_near():
 		# Opens when closed or closing, closes when open or opening.
 		_request_ramp()
 		get_viewport().set_input_as_handled()

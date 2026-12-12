@@ -2089,6 +2089,21 @@ func test_airlock_docked_flow() -> bool:
 	view.position_m = gate.rect.get_center() + Vector2(0.0, 0.7)
 	expect(view.interaction_near().get("action", "") == "return",
 			"airlock from the apron: %s" % [view.interaction_near()])
+	# In flight the airlock and the cargo door lead nowhere: E does not put the character outside.
+	view.outside = false
+	view._set_access("flight")
+	var spots: Array[Vector2] = [inside]
+	for hatch: Dictionary in view._cargo_hatches():
+		spots.append(hatch.rect.get_center() + Vector2(0.0, -0.6))
+	for spot: Vector2 in spots:
+		view.position_m = spot
+		var action: String = view.interaction_near().get("action", "")
+		expect(not ["exterior", "cargo_door", "ramp_button", "return"].has(action),
+				"no way out in flight at %s: %s" % [spot, action])
+		_press(view, KEY_E)
+		_press(view, KEY_R)
+		expect(not view.outside and view.position_m == spot,
+				"E and R in flight leave the character inside at %s: %s" % [spot, view.position_m])
 	view.free()
 	interior.free()
 	return true
