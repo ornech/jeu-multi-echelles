@@ -374,22 +374,16 @@ genre = "engine_room"
 furnished = true
 
 [node name="reactor" type="Node2D" parent="engine_room"]
-position = Vector2(190, 144)
+position = Vector2(212, 144)
 script = ExtResource("3")
 kind = "reactor"
-size = Vector2(0.6, 0.6)
-
-[node name="thruster_1" type="Node2D" parent="engine_room"]
-position = Vector2(320, 144)
-script = ExtResource("3")
-kind = "thruster"
-size = Vector2(0.6, 0.6)
+size = Vector2(1.9, 1.9)
 
 [node name="engineering_station" type="Node2D" parent="engine_room"]
-position = Vector2(110, 240)
+position = Vector2(104, 252)
 script = ExtResource("3")
 kind = "post"
-size = Vector2(0.6, 0.6)
+size = Vector2(0.5, 0.5)
 interaction_id = "engineering_station"
 screen = "mfd"
 page = "prop"
@@ -405,17 +399,10 @@ genre = "engine_room"
 furnished = true
 
 [node name="reactor" type="Node2D" parent="engine_room_2"]
-position = Vector2(190, 144)
+position = Vector2(212, 144)
 script = ExtResource("3")
 kind = "reactor"
-size = Vector2(0.6, 0.6)
-variant = 1
-
-[node name="thruster_2" type="Node2D" parent="engine_room_2"]
-position = Vector2(320, 144)
-script = ExtResource("3")
-kind = "thruster"
-size = Vector2(0.6, 0.6)
+size = Vector2(1.9, 1.9)
 variant = 1
 
 [node name="bridge_corridor" type="Control" parent="."]

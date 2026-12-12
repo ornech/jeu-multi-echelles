@@ -41,7 +41,7 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
-	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_crew_common_room",
+	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -2017,6 +2017,44 @@ func test_polo_banquette() -> bool:
 			expect(view.plan.is_free(prop.rect.get_center(), open),
 					"seat out of reach at %s" % prop.rect.get_center())
 	expect(seats == 4, "banquette seats: %d" % seats)
+	interior.free()
+	view.free()
+	return true
+
+
+## The engine rooms of the Polo: a turbine in each, the engineering station within reach of the
+## door, and a chamfered hull on the aft side.
+func test_polo_engine_rooms() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var view := _new_aboard()
+	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(),
+		"me": {"room": "common"}, "crew": []})
+	expect(view.plan.reports.is_empty(), "polo plan: %s" % [view.plan.reports])
+	var turbines := {}
+	var station := Vector2.ZERO
+	for prop: Dictionary in view.plan.props:
+		if prop.kind == "reactor":
+			turbines[prop.piece] = prop.rect
+		elif prop.interaction_id == "engineering_station":
+			station = prop.rect.get_center()
+	expect(turbines.size() == 2, "turbines: %s" % [turbines.keys()])
+	var grid := WalkGrid.new(view.plan, float(_walk_settings().cell))
+	var front := station + Vector2(-0.15, -0.6)
+	var path := grid.path(view.plan.centre_of("cargo_hold"), front)
+	expect(not path.is_empty() and path[path.size() - 1].distance_to(front) < 0.01,
+			"engineering station out of reach: %s" % [path])
+	var chamfered := 0
+	for piece: Dictionary in view.plan.pieces:
+		if not piece.look.has("pod"):
+			continue
+		var outer: Rect2 = (piece.rect as Rect2).grow(float(piece.look.pod.margin))
+		var corner := Vector2(outer.end.x - 0.05, outer.position.y + 0.05)
+		expect(not view.plan.hull.any(func(outline: PackedVector2Array) -> bool:
+				return Geometry2D.is_point_in_polygon(corner, outline)),
+				"square corner on %s" % piece.piece)
+		chamfered += 1
+	expect(chamfered == 2, "engine pods: %d" % chamfered)
 	interior.free()
 	view.free()
 	return true

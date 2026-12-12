@@ -8,6 +8,7 @@ extends Node2D
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const Materials := preload("res://deck/materials.gd")
 const Layer := preload("res://deck/layer.gd")
+const EnginePod := preload("res://deck/engine_pod.gd")
 
 const PX := 96.0
 const CYAN := Color("5fe0f0")
@@ -17,7 +18,7 @@ const OUTLINE := Color("0b0f13")
 ## The kinds of furniture this script knows how to draw (specs/noyau/amenagement-des-classes.md,
 ## 3.2: an unknown kind without an image is a warning of the editor).
 const KINDS := ["console", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
-		"container", "crate", "galley", "tank", "reactor", "thruster", "post", "intercom", "desk",
+		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
 		"cup", "delivery_counter", "banquette", "cushion", "dining_table"]
 
 var plan: DeckPlan
@@ -36,10 +37,13 @@ func build(model: DeckPlan) -> void:
 	materials = Materials.new(plan.settings.get("materials", {}))
 	_layer(_paint_hull, -10)
 	_layer(_paint_floors, -8)
+	_layer(_paint_pod_pipes, -6)
 	_layer(_paint_props, 0)
 	_wall_layer = _layer(_paint_walls, 8)
+	_layer(_paint_pod_frames, 8)
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_layer(_paint_pod_lamps, 8).material = unshaded
 	_glow = _layer(_paint_glow, 2)
 	_glow.material = unshaded
 	_add_occluders()
@@ -177,6 +181,9 @@ func _gradient_quad(c: CanvasItem, a: Vector2, b: Vector2, inward: Vector2, alph
 
 func _paint_hull(c: CanvasItem) -> void:
 	var texture := materials.texture("hull")
+	var pods := _pods()
+	for pair: Array in _facing_pods():
+		EnginePod.web(c, pair[0], pair[1])
 	for outline in plan.hull:
 		var points := PackedVector2Array()
 		var uvs := PackedVector2Array()
@@ -191,6 +198,64 @@ func _paint_hull(c: CanvasItem) -> void:
 		closed.append(points[0])
 		c.draw_polyline(closed, Color("8d99a6"), 7.0, true)
 		c.draw_polyline(closed, OUTLINE, 2.0, true)
+	for piece: Dictionary in pods:
+		var half := EnginePod.begin(c, plan, piece)
+		EnginePod.nozzle(c, half, float(piece.look.pod.margin))
+		EnginePod.end(c)
+
+
+# ---------------------------------------------------------------- engine pods
+
+func _pods() -> Array:
+	return plan.pieces.filter(func(piece: Dictionary) -> bool: return piece.look.has("pod"))
+
+
+## The rooms, in pixels, of the pods stacked close enough to be joined.
+func _facing_pods() -> Array:
+	var pairs := []
+	var pods := _pods()
+	for i in pods.size():
+		for j in range(i + 1, pods.size()):
+			var a := _px(pods[i].rect)
+			var b := _px(pods[j].rect)
+			var gap := maxf(a.position.y - b.end.y, b.position.y - a.end.y)
+			if a.position.x == b.position.x and gap > 0.0 and gap <= PX * 1.5:
+				pairs.append([a, b])
+	return pairs
+
+
+func _paint_pod_pipes(c: CanvasItem) -> void:
+	for piece: Dictionary in _pods():
+		var half := EnginePod.begin(c, plan, piece)
+		var aft := plan.outward(piece.rect)
+		var edge := 0.0
+		for prop: Dictionary in plan.props:
+			if prop.piece == piece.piece and prop.kind == "reactor":
+				var from_centre: Vector2 = (prop.rect.get_center() - piece.rect.get_center()) * PX
+				edge = from_centre.dot(aft) + prop.rect.size.x * PX * 0.5
+		EnginePod.pipes(c, half, edge)
+		EnginePod.end(c)
+
+
+func _paint_pod_frames(c: CanvasItem) -> void:
+	for piece: Dictionary in _pods():
+		var half := EnginePod.begin(c, plan, piece)
+		EnginePod.frame(c, half, float(piece.look.pod.margin), float(piece.look.pod.chamfer))
+		EnginePod.end(c)
+
+
+func _paint_pod_lamps(c: CanvasItem) -> void:
+	for piece: Dictionary in _pods():
+		var half := EnginePod.begin(c, plan, piece)
+		var margin := float(piece.look.pod.margin)
+		EnginePod.lamps(c, half, margin, 1.0)
+		EnginePod.nozzle_glow(c, half, margin, 1.0)
+		EnginePod.end(c)
+	for pair: Array in _facing_pods():
+		EnginePod.web_lamps(c, pair[0], pair[1])
+	for prop: Dictionary in plan.props:
+		if prop.kind == "reactor":
+			EnginePod.hub_light(c, _px(prop.rect).get_center())
 
 
 func _paint_floors(c: CanvasItem) -> void:
@@ -361,9 +426,7 @@ func _paint_props(c: CanvasItem) -> void:
 			"tank":
 				_tank(c, r)
 			"reactor":
-				_reactor(c, r)
-			"thruster":
-				_thruster(c, r, prop.variant)
+				EnginePod.turbine(c, r)
 			"post":
 				_post(c, r)
 			"intercom":
@@ -663,39 +726,6 @@ func _tank(c: CanvasItem, r: Rect2) -> void:
 	for k in 3:
 		var spoke := Vector2.from_angle(TAU * k / 3.0) * 12.0
 		c.draw_line(valve, valve + spoke, Color("c94f3d"), 3.0)
-
-
-## Fusion reactor seen from above: shield ring, coils and the feeds of the thrusters.
-func _reactor(c: CanvasItem, r: Rect2) -> void:
-	var at := r.get_center()
-	var radius := minf(r.size.x, r.size.y) * 0.5
-	for side: float in [-1.0, 1.0]:
-		var pipe := PackedVector2Array([at, at + Vector2(radius * 0.9, side * radius * 0.55),
-				at + Vector2(radius + 40, side * (radius + 55))])
-		c.draw_polyline(pipe, OUTLINE, 22.0, true)
-		c.draw_polyline(pipe, Color("56717f"), 16.0, true)
-	c.draw_circle(at + Vector2(7, 11), radius + 4.0, Color(0, 0, 0, 0.45))
-	c.draw_circle(at, radius, OUTLINE)
-	c.draw_circle(at, radius - 3.0, Color("66707b"))
-	c.draw_circle(at, radius * 0.72, Color("2c343d"))
-	for k in 12:
-		var towards := Vector2.from_angle(TAU * k / 12.0)
-		c.draw_line(at + towards * radius * 0.42, at + towards * radius * 0.9, OUTLINE, 15.0)
-		c.draw_line(at + towards * radius * 0.44, at + towards * radius * 0.88, Color("9a7447"),
-				10.0)
-	c.draw_circle(at, radius * 0.42, OUTLINE)
-	c.draw_circle(at, radius * 0.36, Color("1a2140"))
-
-
-func _thruster(c: CanvasItem, r: Rect2, variant: int) -> void:
-	_shadow(c, r)
-	_box(c, r, Color("4c555f"), 10.0, OUTLINE, 3)
-	var y := r.position.y + 12
-	while y < r.end.y - 14:
-		_box(c, Rect2(r.position.x + 8, y, r.size.x - 16, 10), Color("2a3138"), 3.0)
-		y += 18
-	c.draw_rect(Rect2(r.position.x, r.position.y + 6 if variant == 1 else r.end.y - 14,
-			r.size.x, 8), Color("c9a236"))
 
 
 ## The post of the engine room.

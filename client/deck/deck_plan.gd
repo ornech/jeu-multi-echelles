@@ -382,19 +382,39 @@ func _add_edge(lines: Dictionary, axis: String, line: float, lo: float, hi: floa
 	lines[key].spans.append(Vector2(lo, hi))
 
 
-## The hull: the union of the rooms, each grown by a fixed margin; holes are dropped.
-## The nose stands on the wall of the room that looks away from the middle of the ship; its points
-## are given across the opening (along it, outwards), in lengths of the opening.
-func _build_nose(piece: Dictionary) -> void:
-	var r: Rect2 = piece.rect
-	var ship := r
+## The direction, among the four, in which `room` looks away from the middle of the ship.
+func outward(room: Rect2) -> Vector2:
+	var ship := room
 	for other: Dictionary in pieces:
 		ship = ship.merge(other.rect)
-	var away := r.get_center() - ship.get_center()
+	var away := room.get_center() - ship.get_center()
 	var normal := Vector2.LEFT
 	for side: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		if side.dot(away) > normal.dot(away):
 			normal = side
+	return normal
+
+
+## The outline of the hull around one room; an engine pod hugs its room and is chamfered.
+func _room_outline(piece: Dictionary) -> PackedVector2Array:
+	var pod: Dictionary = piece.look.get("pod", {})
+	var margin := float(pod.get("margin", HULL_MARGIN))
+	var r: Rect2 = (piece.rect as Rect2).grow(margin)
+	var cut := float(pod.get("chamfer", 0.0))
+	if cut <= 0.0:
+		return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
+				Vector2(r.position.x, r.end.y)])
+	return PackedVector2Array([r.position + Vector2(cut, 0), Vector2(r.end.x - cut, r.position.y),
+			Vector2(r.end.x, r.position.y + cut), r.end - Vector2(0, cut), r.end - Vector2(cut, 0),
+			Vector2(r.position.x + cut, r.end.y), Vector2(r.position.x, r.end.y - cut),
+			r.position + Vector2(0, cut)])
+
+
+## The nose stands on the wall of the room that looks away from the middle of the ship; its points
+## are given across the opening (along it, outwards), in lengths of the opening.
+func _build_nose(piece: Dictionary) -> void:
+	var r: Rect2 = piece.rect
+	var normal := outward(r)
 	var shape: Dictionary = piece.look.nose
 	var vertical := normal.y == 0.0
 	var line := (r.position.x if normal.x < 0.0 else r.end.x) if vertical \
@@ -412,14 +432,13 @@ func _build_nose(piece: Dictionary) -> void:
 	openings.append({"axis": "v" if vertical else "h", "line": line, "lo": lo, "hi": lo + span})
 
 
+## The hull: the union of the rooms, each grown by its margin; holes are dropped.
 func _build_hull() -> void:
 	var shapes: Array[PackedVector2Array] = []
 	for piece: Dictionary in pieces:
 		if bool(piece.get("open_deck", false)):
 			continue
-		var r: Rect2 = (piece.rect as Rect2).grow(HULL_MARGIN)
-		shapes.append(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end,
-				Vector2(r.position.x, r.end.y)]))
+		shapes.append(_room_outline(piece))
 	if not nose.is_empty():
 		shapes.append_array(Geometry2D.offset_polygon(nose, HULL_MARGIN))
 	for each in shapes:
