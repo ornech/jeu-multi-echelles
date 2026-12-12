@@ -1,7 +1,7 @@
-# Décision proposée : manutention, le geste est local, le serveur ne reçoit qu'un fait par transfert
+# Décision : manutention, le geste est local, le serveur ne reçoit qu'un fait par transfert
 
 - **Date** : 2026-12-12
-- **Statut** : proposée (Claude) ; à accepter par JF
+- **Statut** : acceptée (JF, 2026-12-12 : option C ; tâche conservée pour les PNJ seulement)
 - **Origine** : retours de JF du 2026-12-12 (caisse qui revient aux mains, caisse téléportée, troisième conteneur déchargé sur le tarmac à l'ouverture de la porte, porte cargo bloquée) et demande d'une alternative solide aux correctifs successifs.
 - **Concerne** : `specs/noyau/manutention-et-chargement.md` (B5, validée), `docs/decisions/2026-11-20-frontiere-client.md`, décision « tâches au serveur » (2026-12-05), `specs/noyau/etat-local-du-client.md` (B9).
 
