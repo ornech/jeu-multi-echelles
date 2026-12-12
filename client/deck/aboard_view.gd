@@ -147,6 +147,11 @@ var _crossing_to := Vector2(INF, INF)
 ## The placements shown before the server has answered, by container: slot and the item drawn.
 ## Several can wait at once, the next crate being set down while the answer to the last comes.
 var _presumed := {}
+## Refusals that only say the server is busy with the crate or its equipment.
+const BUSY_REASONS := ["handling_container_busy", "handling_equipment_busy", "handling_task_unknown"]
+## Crates the server accepted onto a slot while it still moves them: shown on the slot, locked,
+## and no longer on the apron, until a view holds them in the hold.
+var _placed := {}
 ## The crate just set down on the apron, shown there at once; the server answer confirms or reverts.
 var _presumed_delivery := {}
 ## Containers this view delivered to their destination: received, no longer "ready" for loading.
@@ -300,7 +305,9 @@ func receive(message: Dictionary) -> void:
 				_ask(shown_room, server_room)
 	_crew_entries.clear()
 	cargo = message.get("cargo", [])
+	handling = message.get("handling", [])
 	_keep_presumed_placement()
+	_keep_placed()
 	var staged: Array = message.get("drop_zone", [])
 	staged = _with_presumed_delivery(staged)
 	# R18: the containers made available are announced on the status line until the Datapad (B8).
@@ -318,7 +325,6 @@ func receive(message: Dictionary) -> void:
 	if not held or server_ramp in ([1, 2] if ramp == 1 else [3, 0]):
 		_ramp_request_time = -1.0
 		ramp = server_ramp
-	handling = message.get("handling", [])
 	market = message.get("market", [])
 	_sync_cargo_positions()
 	if _cargo_layer != null:
@@ -690,6 +696,21 @@ func _keep_presumed_placement() -> void:
 			cargo.append(_presumed[id].item)
 
 
+## A crate whose placement was accepted stays on its slot while the server's handling still moves
+## it: an older view lists it on the apron, but it cannot be taken again (that would be refused as
+## busy and the crate would jump back to where it was set down).
+func _keep_placed() -> void:
+	var moving := {}
+	for task: Dictionary in handling:
+		moving[int(task.get("container", -1))] = true
+	for id: int in _placed.keys():
+		if not _cargo_by_id(id).is_empty() or not moving.has(id):
+			_placed.erase(id)
+		else:
+			cargo = cargo.duplicate()
+			cargo.append(_placed[id])
+
+
 ## The crate comes back to the hands only when they are free; otherwise it stays on the drop zone,
 ## where the next view shows it, and the character keeps the one it holds.
 func _revert_presumed_placement(id: int) -> void:
@@ -717,12 +738,21 @@ func placement_result(answer: Dictionary) -> void:
 		# Only the hands of this crate are freed: the next one may already be carried.
 		if carrying_container == id:
 			carrying_container = -1
+		if _presumed.has(id):
+			_placed[id] = _presumed[id].item
 		_presumed.erase(id)
 		# The crate rests on its slot: it is no longer on the apron, whatever an older view says.
 		drop_zone = drop_zone.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
 		notice = _standing_notice()
+	elif _presumed.has(id) and str(answer.get("reason", "")) in BUSY_REASONS:
+		# The server is still moving this crate (or its equipment is busy): that is its own pace, not
+		# a refusal of what the character did. The crate stays on its slot, never back in the hands.
+		_placed[id] = _presumed[id].item
+		_presumed.erase(id)
+		drop_zone = drop_zone.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
+		_redraw_cargo()
 	else:
 		_revert_presumed_placement(id)
 		notice = _refusal_text(answer)
@@ -2481,7 +2511,8 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 	var points := drop_zone_points()
 	for index in points.size():
 		var staged_id := int(drop_zone[index].get("id", 0))
-		if staged_id != carrying_container and not _presumed.has(staged_id):
+		if staged_id != carrying_container and not _presumed.has(staged_id) \
+				and _cargo_by_id(staged_id).is_empty():
 			_paint_crate(c, _crate_rect(points[index]), float(drop_zone[index].get("quantity_kg", 0))
 					/ maxf(1.0, float(drop_zone[index].get("capacity_kg", 1))))
 	if carrying_container < 0:

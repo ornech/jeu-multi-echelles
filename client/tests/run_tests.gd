@@ -45,7 +45,8 @@ const TESTS := [
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
-	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
+	"test_walk_out_of_reach", "test_walk_door", "test_aboard_orders", "test_agent_calls_do_not_block", "test_cargo_calls_queue", "test_cargo_ramp", "test_drop_zone_shown", "test_carry_staged_container", "test_crate_not_moved_between_slots", "test_crate_in_handling_not_taken_again",
+		"test_busy_refusal_keeps_crate_on_slot", "test_carry_two_containers", "test_refusal_texts", "test_cargo_slot_lights", "test_pilot_orbits", "test_pilot_windshield", "test_pilot_outside",
 	"test_mfd_trajectory", "test_mfd_nav", "test_mfd_prop", "test_mfd_prop_without_mass", "test_mfd_data", "test_mfd_cargo",
 	"test_mfd_radar_keys", "test_mfd_lamp", "test_pilot_loading", "test_pilot_loading_details",
 	"test_pilot_loading_silent", "test_pilot_texts", "test_plan_page", "test_plan_visual_flight",
@@ -3451,6 +3452,55 @@ func test_crate_not_moved_between_slots() -> bool:
 	view.receive(message)
 	expect(view.interaction_near().get("action", "") != "place", "a stale apron entry does not offer a placement")
 	expect(view._cargo_by_id(41).get("slot", 0) == 2, "the crate stays on its slot")
+	view.free()
+	return true
+
+
+func test_busy_refusal_keeps_crate_on_slot() -> bool:
+	var view := _new_aboard()
+	view.carrying_container = 41
+	view._presume_placement(41, 2)
+	view.placement_result({"type": "intent.result", "outcome": "rejected",
+			"reason": "handling_container_busy", "container": 41})
+	expect(view.carrying_container == -1, "a busy refusal never returns the crate to the hands")
+	expect(view._placed.has(41), "the crate stays on its slot")
+	view.carrying_container = 42
+	view._presume_placement(42, 1)
+	view.placement_result({"type": "intent.result", "outcome": "rejected",
+			"reason": "slot_occupied", "container": 42})
+	expect(view.carrying_container == 42, "another refusal still returns the crate")
+	return true
+
+
+func test_crate_in_handling_not_taken_again() -> bool:
+	var view := _new_aboard()
+	var message := _aboard_message()
+	view.receive(message)
+	var piece: Dictionary = view.plan.pieces[0]
+	view.cargo_piece = str(piece.piece)
+	view.plan.hatches.append({"piece": piece.piece, "axis": "h",
+		"rect": Rect2(piece.rect.get_center() + Vector2(-1.0, piece.rect.size.y * 0.5), Vector2(2.0, 0.2))})
+	var slot := Rect2(piece.rect.get_center() - Vector2(1.0, 0.7), Vector2(1.6, 1.0))
+	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container", "piece": piece.piece, "rect": slot})
+	var size: Vector2 = view._crate_size_m()
+	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	view.carrying_container = 41
+	view._presume_placement(41, 1)
+	view.placement_result({"type": "intent.result", "outcome": "accepted", "container": 41})
+	# The server accepted the placement and still moves the crate: its view lists it on the apron
+	# and not yet in the hold.
+	message["handling"] = [{"task": 1, "actor": 7, "container": 41, "direction": 0, "slot": 1}]
+	view.receive(message)
+	expect(view._cargo_by_id(41).get("slot", 0) == 1, "the crate stays shown on its slot while it is moved")
+	view.position_m = view.drop_zone_points()[0]
+	expect(view._staged_near() == -1, "a crate being moved is not taken again from the apron")
+	# Once the hold holds it, the entry of the hold is the one shown.
+	message["drop_zone"] = []
+	message["handling"] = []
+	message["cargo"] = [{"id": 41, "slot": 1, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	expect(view._placed.is_empty(), "nothing is kept once the hold shows the crate")
 	view.free()
 	return true
 
