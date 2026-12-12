@@ -10,9 +10,11 @@ var missing: Array[String] = []
 
 
 ## The sentence `id`, each `{name}` replaced by its parameter in a single pass: an inserted value
-## is never read as a placeholder. Without translation: the identifier followed by the
+## is never read as a placeholder. An empty identifier gives an empty text. Without translation: the identifier followed by the
 ## parameters, and a warning on the error output.
 func text(id: String, params: Dictionary = {}) -> String:
+	if id.is_empty():
+		return ""
 	var template := String(translation.get_message(id))
 	if template.is_empty():
 		_report(id)
@@ -33,7 +35,11 @@ func text(id: String, params: Dictionary = {}) -> String:
 	return out + template.substr(from)
 
 
+## Each missing identifier is reported once: a screen redrawn every frame must not flood the
+## error output.
 func _report(id: String) -> void:
+	if missing.has(id):
+		return
 	missing.append(id)
 	var warning := String(translation.get_message(MISSING_WARNING))
 	printerr(id if warning.is_empty() else warning.replace("{id}", id))

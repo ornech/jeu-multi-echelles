@@ -24,6 +24,7 @@ signal ramp_requested(open: bool)
 signal order_requested(member: int, kind: String, room: String)
 signal intercom_order_requested(member: int, kind: String, room: String)
 
+const TraceLog := preload("res://scripts/trace_log.gd")
 const DeckPlan := preload("res://deck/deck_plan.gd")
 const DeckDrawing := preload("res://deck/deck_drawing.gd")
 const DeckLights := preload("res://deck/deck_lights.gd")
@@ -143,7 +144,8 @@ var _star_offset := Vector2.ZERO
 var _gangway_light_time := 0.0
 ## Where the character is walking to through the cargo hatch; infinite when it is not crossing.
 var _crossing_to := Vector2(INF, INF)
-## The placement shown before the server has answered: container, slot and the item drawn.
+## The placements shown before the server has answered, by container: slot and the item drawn.
+## Several can wait at once, the next crate being set down while the answer to the last comes.
 var _presumed := {}
 ## The crate just set down on the apron, shown there at once; the server answer confirms or reverts.
 var _presumed_delivery := {}
@@ -196,6 +198,19 @@ func _trace_connection(text: String) -> void:
 		print("[polo.trace] " + text)
 
 
+## The hands and the surroundings of the character, for the traces.
+func _hands_state() -> String:
+	var slots := []
+	for item: Dictionary in cargo:
+		slots.append("%s@%s" % [item.get("id", "?"), item.get("slot", "?")])
+	var staged := []
+	for item: Dictionary in drop_zone:
+		staged.append(int(item.get("id", -1)))
+	return "carrying=%d staged_in_hands=%s free_slot=%d outside=%s pos=(%.2f,%.2f) facing=(%.1f,%.1f) drop_zone=%s hold=%s presumed=%s handling=%d" % [
+			carrying_container, _carrying_staged(), _free_slot_near(), outside, position_m.x,
+			position_m.y, facing_m.x, facing_m.y, staged, slots, _presumed.keys(), handling.size()]
+
+
 func _ready() -> void:
 	stretch = true
 	_settings = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS))
@@ -229,6 +244,7 @@ func _label(at: Vector2, size_px: int) -> Label:
 
 ## Takes one `aboard` message of the server.
 func receive(message: Dictionary) -> void:
+	TraceLog.tick = int(message.get("tick", TraceLog.tick))
 	_trace_connection("view.receive tick=%s state=%s room=%s shown=%s pending=%s" % [
 		message.get("tick", "?"), message.get("state", "?"),
 		message.get("me", {}).get("room", "?"), shown_room, pending])
@@ -282,6 +298,7 @@ func receive(message: Dictionary) -> void:
 	# The announcement stays until the zone is emptied, whatever result clears the line.
 	var announced := _standing_notice()
 	drop_zone = staged
+	_release_vanished_container()
 	if notice.is_empty() or notice == announced:
 		notice = _standing_notice()
 	var server_ramp := int(message.get("ramp", 0))
@@ -304,6 +321,19 @@ func receive(message: Dictionary) -> void:
 	_show_crew(message.get("crew", []))
 	_show_speech(message.get("speech", []), message.get("crew", []))
 	_show_state()
+
+
+## A carried container that no view shows any more (set down by an answer that came late, taken
+## by a task of the server) is not in the hands: no key could set it down or put it back.
+func _release_vanished_container() -> void:
+	if carrying_container < 0 or _presumed.has(carrying_container) \
+			or int(_presumed_delivery.get("id", -1)) == carrying_container:
+		return
+	if not _staged_by_id(carrying_container).is_empty() \
+			or not _cargo_by_id(carrying_container).is_empty():
+		return
+	TraceLog.write("action", "view shows no container %d: hands freed (%s)" % [carrying_container, _hands_state()])
+	carrying_container = -1
 
 
 ## The feed of the server has ended.
@@ -351,8 +381,17 @@ func order_result(answer: Dictionary) -> void:
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
 		notice = _standing_notice()
 	else:
-		notice = texts.text(str(answer.get("reason", "client.feed_failed")), answer.get("params", {}))
+		notice = _refusal_text(answer)
 	_show_state()
+
+
+## The text of a refusal. A refusal with no reason, or with a reason the locale does not know, is
+## never shown as an empty identifier: it reads as the failure of the feed.
+func _refusal_text(answer: Dictionary) -> String:
+	var reason := str(answer.get("reason", ""))
+	if reason.is_empty():
+		reason = "client.feed_failed"
+	return texts.text(reason, answer.get("params", {}))
 
 
 ## The crew member within reach of an order (3.7): in the character's room as the world gives it,
@@ -512,8 +551,7 @@ func move_result(answer: Dictionary) -> void:
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
 		notice = _standing_notice()
 		return
-	var reason := str(answer.get("reason", "client.feed_failed"))
-	notice = texts.text(reason, answer.get("params", {}))
+	notice = _refusal_text(answer)
 	pending = ""
 	_place_in(left_room)
 	_show_state()
@@ -565,7 +603,8 @@ func _revert_presumed_delivery() -> void:
 	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 	item["slot"] = int(_cargo_by_id(id).get("slot", item.get("slot", 0)))
 	cargo.append(item)
-	carrying_container = id
+	if carrying_container < 0:
+		carrying_container = id
 	_redraw_cargo()
 
 
@@ -579,11 +618,17 @@ func _redraw_cargo() -> void:
 ## The server answer to the automatic delivery of one caisson: accepted, it is received at its
 ## destination; refused, the crate is back in the character's hands.
 func delivery_result(answer: Dictionary) -> void:
+	var id := int(answer.get("container", -1))
+	TraceLog.write("action", "delivery answer container=%d outcome=%s reason=%s (%s)" % [
+			id, answer.get("outcome", answer.get("type", "?")), answer.get("reason", ""),
+			_hands_state()])
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
 		if not _presumed_delivery.is_empty():
 			_presumed_delivery.confirmed = true
 			_received_ids.append(int(_presumed_delivery.id))
-		carrying_container = -1
+		# Only the hands of this crate are freed: the next one may already be carried.
+		if carrying_container == id or id < 0:
+			carrying_container = -1
 		var hold := cargo_piece_name()
 		if not hold.is_empty():
 			outside = false
@@ -591,8 +636,7 @@ func delivery_result(answer: Dictionary) -> void:
 		notice = texts.text("client.aboard.container_received", {}) if texts != null else ""
 	else:
 		_revert_presumed_delivery()
-		notice = texts.text(str(answer.get("reason", "client.feed_failed")),
-				answer.get("params", {}))
+		notice = _refusal_text(answer)
 	_show_state()
 
 
@@ -605,7 +649,7 @@ func _presume_placement(id: int, slot: int) -> void:
 	item["id"] = id
 	item["slot"] = slot
 	item["locked"] = true
-	_presumed = {"id": id, "slot": slot, "item": item}
+	_presumed[id] = {"id": id, "slot": slot, "item": item}
 	carrying_container = -1
 	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
 	cargo.append(item)
@@ -617,19 +661,21 @@ func _presume_placement(id: int, slot: int) -> void:
 
 ## A view received before the server's answer does not yet hold the crate: it stays shown.
 func _keep_presumed_placement() -> void:
-	if _presumed.is_empty() or not _cargo_by_id(int(_presumed.id)).is_empty():
-		return
-	cargo = cargo.duplicate()
-	cargo.append(_presumed.item)
+	for id: int in _presumed:
+		if _cargo_by_id(id).is_empty():
+			cargo = cargo.duplicate()
+			cargo.append(_presumed[id].item)
 
 
-func _revert_presumed_placement() -> void:
-	if _presumed.is_empty():
+## The crate comes back to the hands only when they are free; otherwise it stays on the drop zone,
+## where the next view shows it, and the character keeps the one it holds.
+func _revert_presumed_placement(id: int) -> void:
+	if not _presumed.has(id):
 		return
-	var id := int(_presumed.id)
 	cargo = cargo.filter(func(entry: Dictionary) -> bool: return int(entry.get("id", 0)) != id)
-	carrying_container = id
-	_presumed = {}
+	if carrying_container < 0:
+		carrying_container = id
+	_presumed.erase(id)
 	if _cargo_layer != null:
 		_cargo_layer.queue_redraw()
 	if _slot_layer != null:
@@ -638,16 +684,23 @@ func _revert_presumed_placement() -> void:
 
 ## Outcome of a container placement: the character lets go of it once the server accepts.
 func placement_result(answer: Dictionary) -> void:
+	var id := int(answer.get("container", -1))
+	if id < 0 and not _presumed.is_empty():
+		id = int(_presumed.keys()[0])
+	TraceLog.write("action", "placement answer container=%d outcome=%s reason=%s (%s)" % [
+			id, answer.get("outcome", answer.get("type", "?")), answer.get("reason", ""),
+			_hands_state()])
 	if answer.get("type") == "intent.result" and answer.get("outcome") == "accepted":
-		carrying_container = -1
-		_presumed = {}
+		# Only the hands of this crate are freed: the next one may already be carried.
+		if carrying_container == id:
+			carrying_container = -1
+		_presumed.erase(id)
 		if _cargo_layer != null:
 			_cargo_layer.queue_redraw()
 		notice = _standing_notice()
 	else:
-		_revert_presumed_placement()
-		notice = texts.text(str(answer.get("reason", "client.feed_failed")),
-				answer.get("params", {}))
+		_revert_presumed_placement(id)
+		notice = _refusal_text(answer)
 	_show_state()
 
 
@@ -802,7 +855,7 @@ func interaction_near() -> Dictionary:
 			if carrying_container >= 0 and _carrying_staged() and slot > 0:
 				candidates.append({"action": "place", "distance": 0.0, "priority": 90,
 						"slot": slot})
-			if carrying_container >= 0 and _carrying_staged():
+			if carrying_container >= 0:
 				candidates.append({"action": "release", "distance": 1.0e6, "priority": 20})
 			# Hatches and the ramp lead outside only while docked; in flight they stay shut.
 			if not station_accessible():
@@ -1048,6 +1101,14 @@ func _ask(room: String, from: String) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_E:
+		if plan == null or frozen:
+			TraceLog.write("action", "E ignored: plan=%s frozen=%s" % [plan != null, frozen])
+		else:
+			var candidate := interaction_near()
+			TraceLog.write("action", "E → %s (%s)" % [
+					str(candidate.get("action", "nothing in reach")), _hands_state()])
 	if plan == null or frozen:
 		return
 	# Only a key press needs the interaction: mouse motion would otherwise rebuild it every event.
@@ -1119,8 +1180,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "place":
-		_presume_placement(carrying_container, int(interaction.get("slot", 0)))
-		container_placement_requested.emit(_presumed.id, _presumed.slot)
+		var placed := carrying_container
+		var slot_number := int(interaction.get("slot", 0))
+		_presume_placement(placed, slot_number)
+		container_placement_requested.emit(placed, slot_number)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E and interaction.get("action", "") == "return":
@@ -2375,7 +2438,7 @@ func _paint_external_cargo(c: CanvasItem) -> void:
 	var points := drop_zone_points()
 	for index in points.size():
 		var staged_id := int(drop_zone[index].get("id", 0))
-		if staged_id != carrying_container and staged_id != int(_presumed.get("id", -1)):
+		if staged_id != carrying_container and not _presumed.has(staged_id):
 			_paint_crate(c, _crate_rect(points[index]), float(drop_zone[index].get("quantity_kg", 0))
 					/ maxf(1.0, float(drop_zone[index].get("capacity_kg", 1))))
 	if carrying_container < 0:

@@ -1809,6 +1809,78 @@ msgstr "Opération refusée : le conteneur est déjà occupé ou verrouillé."
 msgid "handling_slot_busy"
 msgstr "Opération refusée : l'emplacement de soute est déjà réservé."
 
+msgid "cargo_bad_format"
+msgstr "Opération refusée : le format du conteneur n'est pas valide."
+
+msgid "cargo_container_exists"
+msgstr "Opération refusée : ce conteneur existe déjà."
+
+msgid "cargo_container_full"
+msgstr "Opération refusée : le conteneur est plein."
+
+msgid "cargo_convention_exists"
+msgstr "Opération refusée : cette convention de manutention existe déjà."
+
+msgid "cargo_format_exists"
+msgstr "Opération refusée : ce format de conteneur existe déjà."
+
+msgid "cargo_hold_full"
+msgstr "Opération refusée : la soute est pleine."
+
+msgid "cargo_mixed_destination"
+msgstr "Opération refusée : le conteneur mélangerait plusieurs destinations."
+
+msgid "cargo_not_a_hold"
+msgstr "Opération refusée : ce lieu n'est pas une soute."
+
+msgid "cargo_nothing_stored"
+msgstr "Opération refusée : rien n'est rangé à cet emplacement."
+
+msgid "cargo_not_in_storage"
+msgstr "Opération refusée : le conteneur n'est pas rangé en soute."
+
+msgid "cargo_not_on_drop_zone"
+msgstr "Opération refusée : le conteneur n'est pas sur la zone de dépose."
+
+msgid "cargo_unit_mismatch"
+msgstr "Opération refusée : l'unité de la marchandise ne correspond pas à celle du conteneur."
+
+msgid "cargo_unknown_hold"
+msgstr "Opération refusée : cette soute est inconnue."
+
+msgid "champs_non_conformes"
+msgstr "Opération refusée : des champs de la demande sont non conformes."
+
+msgid "handling_bad_convention"
+msgstr "Opération refusée : la convention de manutention n'est pas valide."
+
+msgid "handling_exists"
+msgstr "Opération refusée : cette manutention existe déjà."
+
+msgid "property_bad_value"
+msgstr "Opération refusée : la valeur de la propriété n'est pas valide."
+
+msgid "property_exists"
+msgstr "Opération refusée : cette propriété existe déjà."
+
+msgid "property_unknown"
+msgstr "Opération refusée : cette propriété est inconnue."
+
+msgid "property_unknown_model"
+msgstr "Opération refusée : le modèle de cette propriété est inconnu."
+
+msgid "property_unknown_vessel"
+msgstr "Opération refusée : le vaisseau de cette propriété est inconnu."
+
+msgid "property_value_exists"
+msgstr "Opération refusée : cette valeur de propriété existe déjà."
+
+msgid "vessel_property_absent"
+msgstr "Opération refusée : le vaisseau n'a pas cette propriété."
+
+msgid "vessel_property_incomplete"
+msgstr "Opération refusée : la propriété du vaisseau est incomplète."
+
 msgid "handling_no_exoskeleton"
 msgstr "Opération refusée : aucun exosquelette n'est disponible à bord."
 

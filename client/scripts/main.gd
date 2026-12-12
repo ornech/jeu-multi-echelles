@@ -3,6 +3,7 @@ extends Control
 ## the aboard view and nothing else (specs/noyau/bord-du-vaisseau.md, 3.4). At the console of the
 ## bridge, E opens the pilot view (vue-pilote.md, 3.5): the other views are its MFD pages.
 
+const TraceLog := preload("res://scripts/trace_log.gd")
 const Feed := preload("res://scripts/feed.gd")
 const FollowFeed := preload("res://scripts/follow_feed.gd")
 const PanelHost := preload("res://scripts/panel_host.gd")
@@ -79,8 +80,7 @@ var _datapad_poll := 0.0
 
 
 func _trace_connection(text: String) -> void:
-	if OS.get_environment("POLO_TRACE") == "1":
-		print("[polo.trace] " + text)
+	TraceLog.write("network", text)
 
 
 func _ready() -> void:
@@ -567,10 +567,13 @@ func _close_mfd() -> void:
 func _cargo_run(kind: String, work: Callable) -> void:
 	if _cargo_thread != null:
 		_cargo_queue.append([kind, work])
+		TraceLog.write("action", "cargo %s queued behind %s (%d waiting)" % [
+				kind, _cargo_kind, _cargo_queue.size()])
 		return
 	_cargo_kind = kind
 	_cargo_thread = Thread.new()
 	_cargo_thread.start(func() -> void:
+		TraceLog.write("action", "cargo %s started" % kind)
 		_cargo_done.call_deferred(work.call()))
 
 
@@ -578,15 +581,27 @@ func _cargo_run(kind: String, work: Callable) -> void:
 ## begun then completed (specs/noyau/manutention-et-chargement.md, R18).
 func _deliver_cargo(container: int, _quantity: int) -> void:
 	_cargo_run("delivery", func() -> Dictionary:
-		_cancel_orphans()
-		var answer := feed.handling_begin(container, 1)
-		if answer.get("outcome") != "accepted":
-			return answer
-		var task := _task_of(container)
-		if task < 0:
-			_orphans.append(container)
-			return {"type": "refusal", "reason": "client.feed_failed"}
-		return feed.handling_end(task))
+		return _about(container, _unload(container)))
+
+
+func _unload(container: int) -> Dictionary:
+	_cancel_orphans()
+	var answer := feed.handling_begin(container, 1)
+	if answer.get("outcome") != "accepted":
+		return answer
+	var task := _task_of(container)
+	if task < 0:
+		_orphans.append(container)
+		return {"type": "refusal", "reason": "client.feed_failed"}
+	return feed.handling_end(task)
+
+
+## `answer` marked with the container it is about: several cargo operations can follow one
+## another, and the view must give each answer to the right crate.
+func _about(container: int, answer: Dictionary) -> Dictionary:
+	var marked := answer.duplicate()
+	marked["container"] = container
+	return marked
 
 
 ## The handling task of `container` in the latest vessel view, waited for a few seconds.
@@ -594,8 +609,12 @@ func _task_of(container: int, attempts := 50) -> int:
 	for attempt in attempts:
 		for entry: Dictionary in aboard.handling:
 			if int(entry.get("container", -1)) == container:
+				TraceLog.write("action", "handling task of container %d found after %d tries: %d" % [
+						container, attempt + 1, int(entry.get("task", -1))])
 				return int(entry.get("task", -1))
 		OS.delay_msec(100)
+	TraceLog.write("action", "handling task of container %d not in the vessel view after %d tries (%d tasks shown)" % [
+			container, attempts, aboard.handling.size()])
 	return -1
 
 
@@ -618,22 +637,26 @@ func _command_ramp(open: bool) -> void:
 ## identifier comes back in the next vessel view.
 func _place_container(container: int, slot: int) -> void:
 	_cargo_run("placement", func() -> Dictionary:
-		_cancel_orphans()
-		var answer := feed.handling_begin(container, 0)
-		if answer.get("outcome") != "accepted":
-			return answer
-		var task := _task_of(container)
-		if task < 0:
-			_orphans.append(container)
-			return {"type": "refusal", "reason": "client.feed_failed"}
-		answer = feed.handling_place(task, slot)
-		if answer.get("outcome") != "accepted":
-			feed.handling_end(task, true)
-			return answer
-		# The crate rests on its slot once the placement is accepted; closing the task is
-		# bookkeeping and must not keep the crate in the character's hands.
-		var closing := feed.handling_end(task)
-		return answer if closing.get("outcome") != "accepted" else closing)
+		return _about(container, _store(container, slot)))
+
+
+func _store(container: int, slot: int) -> Dictionary:
+	_cancel_orphans()
+	var answer := feed.handling_begin(container, 0)
+	if answer.get("outcome") != "accepted":
+		return answer
+	var task := _task_of(container)
+	if task < 0:
+		_orphans.append(container)
+		return {"type": "refusal", "reason": "client.feed_failed"}
+	answer = feed.handling_place(task, slot)
+	if answer.get("outcome") != "accepted":
+		feed.handling_end(task, true)
+		return answer
+	# The crate rests on its slot once the placement is accepted; closing the task is
+	# bookkeeping and must not keep the crate in the character's hands.
+	var closing := feed.handling_end(task)
+	return answer if closing.get("outcome") != "accepted" else closing
 
 
 func _cargo_done(answer: Dictionary) -> void:
@@ -642,6 +665,9 @@ func _cargo_done(answer: Dictionary) -> void:
 		_cargo_thread = null
 	var kind := _cargo_kind
 	_cargo_kind = ""
+	TraceLog.write("action", "cargo %s done: container=%s %s %s" % [kind,
+			answer.get("container", "?"), answer.get("outcome", answer.get("type", "?")),
+			answer.get("reason", answer.get("code", ""))])
 	if aboard != null:
 		if kind == "placement":
 			aboard.placement_result(answer)

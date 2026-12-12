@@ -3,6 +3,8 @@ extends RefCounted
 ## (specs/noyau/client-connexion.md, sections 3.1 to 3.3). No key, no signature, no protocol
 ## message is built here: the answer is the server's own message.
 
+const TraceLog := preload("res://scripts/trace_log.gd")
+
 const CONFIGURE := "client.feed_configure"
 const FAILED := "client.feed_failed"
 const UNREADABLE := "client.feed_unreadable"
@@ -178,15 +180,26 @@ func _intent(command: PackedStringArray) -> Dictionary:
 		return _refusal(FAILED)
 	var arguments := _identity() + command + _link()
 	var output := []
+	TraceLog.write("intent-sent", " ".join(command))
 	var code := OS.execute(agent, arguments, output, true)
 	_trace(arguments, output, code)
 	if code < 0 or output.size() != 1:
+		TraceLog.write("intent-sent", "%s → no answer (code %d)" % [" ".join(command), code])
 		return _refusal(FAILED)
 	var json := JSON.new()
 	if json.parse(str(output[0]).strip_edges()) != OK or not json.data is Dictionary \
 			or not (json.data.get("type") in ["intent.result", "refusal", "basket.revised"]):
+		TraceLog.write("intent-sent", "%s → unreadable answer" % " ".join(command))
 		return _refusal(UNREADABLE)
+	TraceLog.write("intent-sent", "%s → %s" % [" ".join(command), _outcome(json.data)])
 	return json.data
+
+
+## The outcome of an answer in one word for the log: the refusal's reason, or the result.
+func _outcome(answer: Dictionary) -> String:
+	if answer.get("type") == "refusal":
+		return "refused %s" % answer.get("reason", "?")
+	return "%s %s" % [answer.get("type", "?"), answer.get("outcome", answer.get("code", ""))]
 
 
 ## The answer to `view`: a view, or a refusal with its reason and parameters. Never a partial
@@ -200,9 +213,11 @@ func request(view: String) -> Dictionary:
 	if not logbook.is_empty():
 		arguments.append_array(["--logbook", logbook])
 	var output := []
+	TraceLog.write("query", "view %s" % view)
 	var code := OS.execute(agent, arguments, output, true)
 	_trace(arguments, output, code)
 	if code < 0 or output.size() != 1:
+		TraceLog.write("query", "view %s → no answer (code %d)" % [view, code])
 		return _refusal(FAILED)
 	var text: String = str(output[0]).strip_edges()
 	if text.is_empty() or text.contains("\n"):
@@ -213,6 +228,7 @@ func request(view: String) -> Dictionary:
 	var answer: Dictionary = json.data
 	if not (answer.get("type") in ["view", "refusal"]):
 		return _refusal(UNREADABLE)
+	TraceLog.write("query", "view %s → %s" % [view, _outcome(answer)])
 	return answer
 
 

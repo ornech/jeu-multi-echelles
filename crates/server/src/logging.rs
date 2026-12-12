@@ -122,9 +122,25 @@ impl Logs {
 
     pub fn write(self, category: Category, level: Level, message: std::fmt::Arguments<'_>) {
         if self.enabled(category, level) {
-            eprintln!("[{}] {message}", category.name());
+            eprintln!("[{}] {} {message}", category.name(), clock_utc());
         }
     }
+}
+
+/// Wall-clock time of day in UTC to the millisecond (`HH:MM:SS.mmm`), so that a server line can
+/// be compared with the client's player traces. Logging only: never read by the simulation.
+fn clock_utc() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let seconds = now.as_secs() % 86_400;
+    format!(
+        "{:02}:{:02}:{:02}.{:03}",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60,
+        now.subsec_millis()
+    )
 }
 
 #[cfg(test)]
@@ -151,6 +167,17 @@ mod tests {
         assert!(logs.enabled(Category::Query, Level::Debug));
         assert!("type=auth,level=loud".parse::<LogSetting>().is_err());
         assert!("type=unknown".parse::<LogSetting>().is_err());
+    }
+
+    #[test]
+    fn the_clock_reads_hours_minutes_seconds_and_milliseconds() {
+        let clock = clock_utc();
+        let bytes = clock.as_bytes();
+        assert_eq!(bytes.len(), 12, "{clock}");
+        assert!(
+            [2, 5].iter().all(|&i| bytes[i] == b':') && bytes[8] == b'.',
+            "{clock}"
+        );
     }
 
     #[test]
