@@ -1699,6 +1699,7 @@ func _add_station_clerk() -> void:
 			continue
 		station_clerk = _add_avatar(Color("395b72"))
 		station_clerk.name = "DeliveryClerk"
+		station_clerk.greyscale = true
 		station_clerk.z_index = 2
 		station_clerk.position = (prop.rect.get_center() + Vector2(0.0, -0.75)) * PX
 		station_clerk.facing = Vector2.DOWN
@@ -2770,10 +2771,10 @@ func _carrying_staged() -> bool:
 
 ## Index in the drop zone of the container the character can take, or -1.
 func _staged_near() -> int:
-	var reach := _crate_size_m().length() * 0.5 + 0.6
 	var points := drop_zone_points()
 	var best := -1
-	var best_distance := reach
+	var best_distance := CONSOLE_REACH
+	var size := _crate_size_m()
 	for index in points.size():
 		# A crate set on a slot, not yet confirmed, is no longer on the apron.
 		# Nor is a crate the hold already holds, whatever an older view still says of the apron.
@@ -2781,7 +2782,10 @@ func _staged_near() -> int:
 			var staged_id := int(drop_zone[index].get("id", 0))
 			if _presumed.has(staged_id) or not _cargo_by_id(staged_id).is_empty():
 				continue
-		var apart := points[index].distance_to(position_m)
+		# Reach is measured from the visible edge of the crate, not from its centre. Otherwise the
+		# long side can be under one metre from the character while E still offers nothing.
+		var rect := Rect2(points[index] - size * 0.5, size)
+		var apart := position_m.clamp(rect.position, rect.end).distance_to(position_m)
 		if apart < best_distance:
 			best_distance = apart
 			best = index

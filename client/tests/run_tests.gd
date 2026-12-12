@@ -1838,6 +1838,10 @@ func test_delivery_shop_interaction() -> bool:
 	expect(shops.size() == 1, "the station has no unique delivery shop")
 	expect(view.station_clerk != null and view.station_clerk.visible,
 			"the delivery clerk is not visible behind the counter")
+	expect(view.station_clerk != null and view.station_clerk.greyscale,
+			"the delivery clerk is not greyed as a non-crew character")
+	for crew_avatar in view.crew_avatars.values():
+		expect(not crew_avatar.greyscale, "a crew member is greyed as a non-crew character")
 	if shops.is_empty():
 		view.free()
 		return true
@@ -3413,21 +3417,40 @@ func test_carry_two_containers() -> bool:
 	view.receive(message)
 	var piece: Dictionary = view.plan.pieces[0]
 	view.cargo_piece = str(piece.piece)
+	view.plan.hatches.append({"piece": piece.piece, "axis": "h",
+		"rect": Rect2(piece.rect.get_center() + Vector2(-1.0, piece.rect.size.y * 0.5),
+				Vector2(2.0, 0.2))})
 	var slot := Rect2(piece.rect.get_center() - Vector2(1.0, 0.7), Vector2(1.6, 1.0))
 	view.plan.props.append({"kind": "slot", "solid": false, "interaction_id": "cargo_container", "piece": piece.piece, "rect": slot})
 	message["drop_zone"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000},
 			{"id": 42, "quantity_kg": 9000, "capacity_kg": 10000}]
 	view.receive(message)
+	# Fetch the first crate with the same E interaction as in play, then set it on the slot.
+	view.outside = true
+	view.position_m = view.drop_zone_points()[0]
+	expect(view.interaction_near().get("action", "") == "pickup", "E offers the first crate")
+	_press(view, KEY_E)
+	expect(view.carrying_container == 41, "E takes the first crate")
 	view.outside = false
-	view.carrying_container = 41
-	view._presume_placement(41, 1)
-	view.carrying_container = 42
-	view.placement_result({"type": "refusal", "reason": "client.feed_failed", "container": 41})
-	expect(view.carrying_container == 42, "the late refusal of 41 leaves 42 in hand: %d" % view.carrying_container)
-	expect(view._cargo_by_id(41).is_empty(), "41 is no longer shown in the hold")
-	view.position_m = piece.rect.position + Vector2(0.4, 0.4)
-	view.facing_m = Vector2.LEFT
-	expect(view.interaction_near().get("action", "") == "release", "E puts down what is carried")
+	view.position_m = slot.get_center() - Vector2(view._crate_size_m().x * 0.5 + 0.35, 0.0)
+	view.facing_m = Vector2.RIGHT
+	expect(view.interaction_near().get("action", "") == "place", "E offers the first slot")
+	_press(view, KEY_E)
+	expect(view.carrying_container == -1, "E leaves the first crate on the slot")
+	view.placement_result({"type": "intent.result", "outcome": "accepted", "container": 41})
+
+	# The following server view confirms the first crate in the hold and leaves the second outside.
+	message["cargo"] = [{"id": 41, "quantity_kg": 9000, "capacity_kg": 10000,
+			"slot": 1, "locked": true}]
+	message["drop_zone"] = [{"id": 42, "quantity_kg": 9000, "capacity_kg": 10000}]
+	view.receive(message)
+	view.outside = true
+	# It is within one metre of the long edge, even though its centre is farther away.
+	view.position_m = view.drop_zone_points()[0] \
+			+ Vector2(view._crate_size_m().x * 0.5 + 0.9, 0.0)
+	expect(view.interaction_near().get("action", "") == "pickup", "E offers the second crate")
+	_press(view, KEY_E)
+	expect(view.carrying_container == 42, "E takes the second crate: %d" % view.carrying_container)
 	view.free()
 	return true
 

@@ -9,6 +9,14 @@ var carrying := false
 var suit := Color("a7b1bb")
 var accent := Color("c8893b")
 var lamp := Color("5fe0f0")
+## Whether every colour of this avatar is shown in greyscale. This distinguishes characters who
+## do not belong to the player's crew without changing their pose or animation.
+var greyscale := false:
+	set(value):
+		if greyscale == value:
+			return
+		greyscale = value
+		material = _greyscale_material() if value else null
 ## The pose of its hands when it stands (specs/noyau/marche-de-l-equipage.md, 3.10, 3.11), one of
 ## the poses of `stroll.gd`, and the way it then faces; zero keeps its heading.
 var pose := ""
@@ -20,6 +28,25 @@ var _time := 0.0
 var _drawn := []
 ## The rounded boxes of the body, by corner radius and colour: one per look, shared by everybody.
 static var _pills := {}
+static var _grey_material: ShaderMaterial
+
+
+## One shared canvas shader is enough for all non-crew avatars. It desaturates the completed
+## drawing, including the suit, lamp and any object held by the character.
+static func _greyscale_material() -> ShaderMaterial:
+	if _grey_material == null:
+		var shader := Shader.new()
+		shader.code = """shader_type canvas_item;
+
+void fragment() {
+	vec4 source = texture(TEXTURE, UV) * COLOR;
+	float grey = dot(source.rgb, vec3(0.299, 0.587, 0.114));
+	COLOR = vec4(vec3(grey), source.a);
+}
+"""
+		_grey_material = ShaderMaterial.new()
+		_grey_material.shader = shader
+	return _grey_material
 
 
 func advance(delta: float, heading: Vector2) -> void:
