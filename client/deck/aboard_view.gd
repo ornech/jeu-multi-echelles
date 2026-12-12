@@ -138,6 +138,9 @@ var _background_fill: ColorRect
 var docked := true
 var access_state: AccessState = AccessState.DOCKED
 var dock_name := ""
+## The berth whose station rooms are joined to the plan being shown; empty when the plan is the
+## vessel alone (in flight, or holding before the docking).
+var _joined_berth := ""
 var _star_offset := Vector2.ZERO
 var _gangway_light_time := 0.0
 ## Where the character is walking to through the cargo hatch; infinite when it is not crossing.
@@ -261,6 +264,7 @@ func receive(message: Dictionary) -> void:
 		cargo.clear()
 		market.clear()
 		_aboard_source = {}
+		_joined_berth = ""
 		_clear_world()
 		_show_state()
 		return
@@ -279,6 +283,8 @@ func receive(message: Dictionary) -> void:
 		# through the airlock.
 		if access_state == AccessState.DOCKED and not dock_name.is_empty():
 			received_plan = _combined_plan(received_plan)
+		else:
+			_joined_berth = ""
 		_build(received_plan, class_key)
 		_plan_key = key
 	state = "aboard"
@@ -1909,6 +1915,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 
 
 func _combined_plan(vessel: Dictionary) -> Dictionary:
+	_joined_berth = dock_name
 	var combined := vessel.duplicate(true)
 	var station := _station_source_for(dock_name, vessel)
 	_vessel_pieces.clear()
@@ -2080,14 +2087,15 @@ func take_pilot(message: Dictionary) -> void:
 		return
 	var vessel: Dictionary = message.get("vessel", {})
 	var flight: Dictionary = message.get("flight", {})
-	var previous_dock := dock_name
 	dock_name = str(vessel.get("berth", ""))
 	# The access regime comes from `aboard.access`; a flight is the one case the pilot message
 	# settles by itself. The berth alone never proves a docking: it is also sent while holding.
 	if not flight.is_empty():
 		_set_access("in_flight")
 	var at_dock: bool = access_state == AccessState.DOCKED and not dock_name.is_empty()
-	if at_dock and dock_name != previous_dock and not _vessel_source.is_empty():
+	# The berth can be learnt while holding, before the docking: the station rooms join the plan
+	# when the vessel is docked and the plan shown does not hold them yet.
+	if at_dock and dock_name != _joined_berth and not _vessel_source.is_empty():
 		var saved_room := shown_room
 		var saved_position := position_m
 		var saved_server_room := server_room

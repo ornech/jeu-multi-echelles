@@ -40,7 +40,7 @@ const TESTS := [
 	"test_missing_translations", "test_area_sizes", "test_feed", "test_single_connection_crew",
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
-	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_delivery_refused", "test_tarmac_marks",
+	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
 	"test_mfd_view", "test_crew_seated", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
@@ -2251,6 +2251,33 @@ func test_contract_crate_taken_beside_it() -> bool:
 			expect(view._cargo_id_near() == 800000000050 + index, "crate of slot %d" % [index + 1])
 	view.position_m = holds[0].rect.get_center() + Vector2(0.0, -holds[0].rect.size.y / 2.0 - 1.6)
 	expect(view.cargo_index_near() != 0, "out of reach: no crate")
+	view.free()
+	interior.free()
+	return true
+
+
+## The berth is sent while holding, before the docking: docking afterwards still joins the station
+## rooms to the plan, so the airlock leads out and the station counters are reachable.
+func test_berth_learnt_while_holding() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var view := _new_aboard()
+	var message := {"type": "aboard", "tick": 1, "state": "aboard", "access": "in_flight",
+		"vessel_class": "vessel_class.polo", "plan": interior.aboard_plan(),
+		"me": {"room": "cargo_hold"}, "crew": [], "cargo": []}
+	view.receive(message)
+	var vessel_pieces: int = view.plan.pieces.size()
+	message.access = "holding"
+	view.receive(message)
+	view.take_pilot({"type": "pilot", "tick": 2, "state": "on",
+			"vessel": {"berth": "Station capitale de Kourou"}})
+	expect(view.plan.pieces.size() == vessel_pieces, "holding: the vessel alone")
+	message.access = "docked"
+	view.receive(message)
+	view.take_pilot({"type": "pilot", "tick": 3, "state": "on",
+			"vessel": {"berth": "Station capitale de Kourou"}})
+	expect(view.plan.pieces.size() > vessel_pieces,
+			"docked after holding: the station rooms join the plan")
+	expect(not view._airlock_hatch().is_empty(), "the airlock leads to the station")
 	view.free()
 	interior.free()
 	return true
