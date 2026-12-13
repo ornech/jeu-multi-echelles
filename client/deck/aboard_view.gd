@@ -43,6 +43,7 @@ const Places := preload("res://deck/places.gd")
 const Stroll := preload("res://deck/stroll.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const RampSound := preload("res://deck/ramp_sound.gd")
+const ShotSound := preload("res://deck/shot_sound.gd")
 
 const SETTINGS := "res://data/bord.json"
 ## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
@@ -57,6 +58,14 @@ const CONSOLE_REACH := 1.0
 const ZOOM_MIN := 0.3
 const ZOOM_MAX := 1.8
 const ZOOM_START := 1.0
+const SHOT_RANGE := 8.0
+const SHOT_STEP := 0.05
+const SHOT_FLASH := 0.16
+const SHOT_SPEED := 20.0
+const IMPACT_FLASH := 0.40
+const IMPACT_MARK := 1.0
+const SHOT_COOLDOWN := 0.25
+const SHOT_TARGET_RADIUS := 0.25
 const AMBIENT := Color(0.44, 0.49, 0.60)
 const CREW_SUITS: Array[Color] = [Color("4a7f9c"), Color("8a6d4a"), Color("5f7d55"),
 		Color("7a5a7f"), Color("9c5a4a")]
@@ -102,6 +111,22 @@ var outside := false
 var carrying_container := -1
 ## Where the character looks: the carried container is held in front of it.
 var facing_m := Vector2.DOWN
+## Local presentation state; the server does not yet know about the pistol.
+var pistol_drawn := false
+## A brief local shot trace. Damage needs a world intent and is not decided by this view.
+var _shot_from := Vector2.ZERO
+var _shot_to := Vector2.ZERO
+var _shot_flash_left := 0.0
+var _shot_travel_duration := SHOT_FLASH
+var _shot_impact_left := 0.0
+var _shot_mark_left := 0.0
+## 0: nothing reached; 1: the deck; 2: a visible character.
+var _shot_impact_kind := 0
+var _shot_direction := Vector2.ZERO
+var _shot_visual_seed := 0
+var _shot_cooldown_left := 0.0
+var _shot_layer: Layer
+var _shot_sound: ShotSound
 var cargo_positions := {}
 var cargo_piece := ""
 var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
@@ -233,6 +258,8 @@ func _ready() -> void:
 	_viewport = SubViewport.new()
 	_viewport.handle_input_locally = false
 	add_child(_viewport)
+	_shot_sound = ShotSound.new()
+	add_child(_shot_sound)
 	_status = _label(Vector2(24, 20), 18)
 	_place = _label(Vector2(24, 20), 18)
 	_prompt = _label(Vector2(24, 52), 15)
@@ -421,17 +448,16 @@ func _refusal_text(answer: Dictionary) -> String:
 	return texts.text(reason, answer.get("params", {}))
 
 
-## The crew member within reach of an order (3.7): in the character's room as the world gives it,
-## the nearest within the reach of the settings; empty when none is. The drawn room never counts:
-## a crew member moved to another room for the display (`display_fallback`) stays in its own room,
-## which is the one the world checks, so it takes no order from here.
+## The nearest visible crew member in the room the character is walking through. If the server
+## still places either character in another room, F sends the order by intercom instead.
 func listener() -> String:
 	if plan == null or crowd == null:
 		return ""
 	var reach := float(_settings.orders.reach)
 	var found := ""
 	for name: String in crowd.walkers:
-		if str(server_rooms.get(name, "")) != server_room:
+		var shown: Avatar = crew_avatars.get(name)
+		if shown == null or not shown.visible or str(rooms.get(name, "")) != shown_room:
 			continue
 		var apart: float = crowd.walkers[name].position_m.distance_to(position_m)
 		if apart < reach:
@@ -466,6 +492,7 @@ func _order_key(code: Key) -> bool:
 			order_menu = ""
 		elif not listener().is_empty():
 			order_to = listener()
+			order_by_intercom = str(server_rooms.get(order_to, "")) != server_room
 			order_menu = "kinds"
 		else:
 			return false
@@ -1054,6 +1081,20 @@ func exterior_near() -> bool:
 
 
 func _process(delta: float) -> void:
+	_sync_pistol()
+	var travelling := _shot_flash_left > 0.0
+	var had_shot := travelling or _shot_impact_left > 0.0 \
+			or _shot_mark_left > 0.0
+	_shot_flash_left = maxf(0.0, _shot_flash_left - delta)
+	if travelling and _shot_flash_left <= 0.0 and _shot_impact_kind != 0:
+		_shot_impact_left = IMPACT_FLASH
+		_shot_mark_left = IMPACT_MARK if _shot_impact_kind == 1 else 0.0
+		_shot_sound.play_impact(_shot_impact_kind, _shot_from.distance_to(_shot_to))
+	_shot_impact_left = maxf(0.0, _shot_impact_left - delta)
+	_shot_mark_left = maxf(0.0, _shot_mark_left - delta)
+	_shot_cooldown_left = maxf(0.0, _shot_cooldown_left - delta)
+	if _shot_layer != null and had_shot:
+		_shot_layer.queue_redraw()
 	_tick_holding(delta)
 	if _drawing != null:
 		_drawing.set_thrust(thrust_share(Time.get_ticks_msec()))
@@ -1242,6 +1283,20 @@ func _ask(room: String, from: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_G and state == "aboard" and plan != null \
+			and not frozen and order_menu.is_empty():
+		_toggle_pistol()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_SPACE and state == "aboard" \
+			and plan != null and not frozen and pistol_drawn and _hands_free_for_pistol():
+		var aim: Vector2 = _viewport.get_canvas_transform().affine_inverse() \
+				* get_local_mouse_position() / PX
+		_fire_at(aim)
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_E:
 		if plan == null or frozen:
 			TraceLog.write("action", "E ignored: plan=%s frozen=%s" % [plan != null, frozen])
@@ -1349,6 +1404,152 @@ func _unhandled_input(event: InputEvent) -> void:
 			factor = 1.0 / 1.1
 		if factor > 0.0:
 			camera.zoom = Vector2.ONE * clampf(camera.zoom.x * factor, ZOOM_MIN, ZOOM_MAX)
+
+
+## The deck uses its own geometry rather than physics collision shapes. Sample it at the same
+## resolution as the walking line checks, stopping at the first closed door or solid obstacle.
+func _fire_at(aim: Vector2) -> void:
+	if not pistol_drawn or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
+			or _world == null or camera == null:
+		return
+	var direction := (aim - position_m).normalized()
+	if direction == Vector2.ZERO:
+		return
+	facing_m = direction
+	avatar.facing = direction
+	avatar.rotation = direction.angle() + PI * 0.5
+	# Use the same local point as the drawn barrel tip, after turning the avatar toward the aim.
+	_shot_from = _world.to_local(avatar.to_global(Avatar.PISTOL_MUZZLE)) / PX
+	_shot_direction = direction
+	_shot_visual_seed += 1
+	_shot_to = position_m + direction * SHOT_RANGE
+	_shot_impact_kind = 0
+	var muzzle_distance := position_m.distance_to(_shot_from)
+	var openness := _openness()
+	for i in range(1, ceili(SHOT_RANGE / SHOT_STEP) + 1):
+		var distance := float(i) * SHOT_STEP
+		var at := position_m + direction * distance
+		if not plan.is_free(at, openness):
+			# The walk clearance includes the character's radius. Move the visual spark toward
+			# the actual surface and keep it ahead of the barrel when standing against a wall.
+			var visual_distance := distance if plan.piece_at(at).is_empty() \
+					else distance + DeckPlan.RADIUS
+			_shot_to = position_m + direction * maxf(visual_distance, muzzle_distance)
+			_shot_impact_kind = 1
+			break
+		if distance >= muzzle_distance and _shot_hits_character(at):
+			_shot_to = at
+			_shot_impact_kind = 2
+			break
+	_shot_travel_duration = clampf(_shot_from.distance_to(_shot_to) / SHOT_SPEED, 0.12, 0.38)
+	_shot_flash_left = _shot_travel_duration
+	_shot_impact_left = 0.0
+	_shot_mark_left = 0.0
+	_shot_cooldown_left = maxf(SHOT_COOLDOWN, _shot_travel_duration + 0.05)
+	_shot_sound.play_shot()
+	if _shot_layer != null:
+		_shot_layer.queue_redraw()
+
+
+func _hands_free_for_pistol() -> bool:
+	return not sitting and carrying_container < 0 and holding.is_empty()
+
+
+func _toggle_pistol() -> void:
+	if not pistol_drawn and not _hands_free_for_pistol():
+		return
+	pistol_drawn = not pistol_drawn
+	_sync_pistol()
+	_show_state()
+
+
+## The pistol is put away as soon as the character sits or takes something in hand.
+func _sync_pistol() -> void:
+	if pistol_drawn and not _hands_free_for_pistol():
+		pistol_drawn = false
+	if avatar != null:
+		avatar.pistol_drawn = pistol_drawn
+
+
+func _shot_hits_character(at: Vector2) -> bool:
+	for other: Avatar in crew_avatars.values():
+		if other.visible and at.distance_to(other.position / PX) < SHOT_TARGET_RADIUS:
+			return true
+	return station_clerk != null and station_clerk.visible \
+			and at.distance_to(station_clerk.position / PX) < SHOT_TARGET_RADIUS
+
+
+func _paint_shot(canvas: CanvasItem) -> void:
+	var end := _shot_to * PX
+	if _shot_mark_left > 0.0 and _shot_impact_kind == 1:
+		var heat := _shot_mark_left / IMPACT_MARK
+		var mark_alpha := minf(1.0, _shot_mark_left / 0.2)
+		canvas.draw_circle(end, 17.0, Color(0.85, 0.12, 0.01, 0.12 * heat))
+		canvas.draw_colored_polygon(_molten_outline(end, 11.0),
+				Color(0.10, 0.06, 0.05, 0.85 * mark_alpha))
+		canvas.draw_colored_polygon(_molten_outline(end, 7.0),
+				Color(0.78, 0.16 + 0.24 * heat, 0.02, 0.8 * heat * mark_alpha))
+		canvas.draw_circle(end + Vector2(-2.0, -1.0), 2.5 * heat + 0.5,
+				Color(1.0, 0.69, 0.19, heat * mark_alpha))
+	if _shot_flash_left > 0.0:
+		var progress := 1.0 - _shot_flash_left / _shot_travel_duration
+		var muzzle := _shot_from * PX
+		var head := muzzle.lerp(end, progress)
+		var tail := head - _shot_direction * minf(24.0, head.distance_to(muzzle))
+		# A compact moving drop with a short incandescent wake, never a full beam.
+		canvas.draw_circle(head, 13.0, Color(1.0, 0.35, 0.04, 0.19))
+		canvas.draw_line(tail, head, Color(0.66, 0.11, 0.01, 0.58), 8.0)
+		canvas.draw_line(tail + _shot_direction * 4.0, head,
+				Color(1.0, 0.48, 0.06, 0.94), 4.0)
+		canvas.draw_circle(head, 7.0, Color(1.0, 0.32, 0.02, 0.72))
+		canvas.draw_circle(head, 4.5, Color(1.0, 0.84, 0.43))
+		canvas.draw_circle(head + _shot_direction * 1.8, 2.5, Color(1.0, 0.99, 0.92))
+		if progress < 0.25:
+			var muzzle_alpha := 1.0 - progress * 4.0
+			canvas.draw_circle(muzzle, 7.0 * muzzle_alpha + 1.0,
+					Color(1.0, 0.42, 0.04, 0.55 * muzzle_alpha))
+	if _shot_impact_left <= 0.0:
+		return
+	var progress := 1.0 - _shot_impact_left / IMPACT_FLASH
+	var opacity := 1.0 - progress
+	canvas.draw_circle(end, 16.0 * opacity + 5.0,
+			Color(1.0, 0.16, 0.01, 0.24 * opacity))
+	canvas.draw_circle(end, 11.0 * opacity + 3.0,
+			Color(1.0, 0.42, 0.02, 0.34 * opacity))
+	canvas.draw_colored_polygon(_molten_outline(end, 12.0 + 2.0 * progress),
+			Color(0.62, 0.07, 0.01, opacity))
+	canvas.draw_colored_polygon(_molten_outline(end, 8.0 + 2.0 * progress),
+			Color(1.0, 0.42, 0.03, opacity))
+	canvas.draw_circle(end, 4.0 * opacity + 1.0,
+			Color(1.0, 0.95, 0.65, opacity))
+	for i in 3:
+		var drip_direction := (-_shot_direction).rotated((float(i) - 1.5) * 0.52)
+		var drip := end + drip_direction * (9.0 + progress * (9.0 + i * 2.0))
+		canvas.draw_circle(drip, 1.5 * opacity + 0.3,
+				Color(1.0, 0.37, 0.02, 0.85 * opacity))
+	# Hot flecks leave the molten centre in a fan and fade as they cool.
+	for i in 10:
+		var side := (float(i) - 4.5) / 4.5
+		var angle := side * 1.35 + sin(float(i * 7 + _shot_visual_seed * 11)) * 0.12
+		var spray := (-_shot_direction).rotated(angle)
+		var travel := 12.0 + progress * (23.0 + float((i * 7) % 5) * 4.0)
+		var head := end + spray * travel
+		var tail := head - spray * (3.0 + progress * 4.0)
+		canvas.draw_line(tail, head,
+				Color(1.0, 0.32 + 0.38 * opacity, 0.04, opacity), 1.1 * opacity + 0.25)
+		canvas.draw_circle(head, 0.9 * opacity + 0.2,
+				Color(1.0, 0.89, 0.42, opacity))
+
+
+## Uneven outline of the material that splashes and then cools at the impact point.
+func _molten_outline(centre: Vector2, radius: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in 12:
+		var angle := TAU * float(i) / 12.0
+		var irregular := 0.85 + 0.12 * sin(float(i * 5 + _shot_visual_seed * 7)) \
+				+ 0.08 * cos(float(i * 9 + _shot_visual_seed * 3))
+		points.append(centre + Vector2.from_angle(angle) * radius * irregular)
+	return points
 
 
 ## Sits the character on the furniture of `interaction`, at its centre or at a free point beside a
@@ -1715,6 +1916,14 @@ func _add_station_clerk() -> void:
 # ---------------------------------------------------------------- the scene
 
 func _clear_world() -> void:
+	pistol_drawn = false
+	_shot_layer = null
+	_shot_flash_left = 0.0
+	_shot_travel_duration = SHOT_FLASH
+	_shot_impact_left = 0.0
+	_shot_mark_left = 0.0
+	_shot_impact_kind = 0
+	_shot_cooldown_left = 0.0
 	if _world != null:
 		_world.queue_free()
 		_world = null
@@ -1900,6 +2109,13 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	var carried := DeckLights.lamp(Vector2.ZERO, 1.5, Color("dfeaff"), 0.35, false)
 	carried.range_item_cull_mask = 1
 	avatar.add_child(carried)
+	_shot_layer = Layer.new()
+	_shot_layer.z_index = 10
+	_shot_layer.painter = _paint_shot
+	var shot_material := CanvasItemMaterial.new()
+	shot_material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	_shot_layer.material = shot_material
+	_world.add_child(_shot_layer)
 	camera = Camera2D.new()
 	camera.zoom = Vector2.ONE * ZOOM_START
 	_world.add_child(camera)
@@ -2953,6 +3169,9 @@ func _show_state() -> void:
 	if not notice.is_empty():
 		lines.append(notice)
 	lines.append(texts.text("client.aboard.datapad_hint", {}))
+	if order_menu.is_empty() and _hands_free_for_pistol():
+		lines.append(texts.text("client.aboard.pistol_hide" if pistol_drawn \
+				else "client.aboard.pistol_draw"))
 	_place.text = "\n".join(lines)
 	_prompt.position.y = 20 + _place.get_line_count() * 26
 	# One line per key: what E does here on the first, what F does on the second. An open order

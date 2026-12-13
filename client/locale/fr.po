@@ -794,6 +794,12 @@ msgstr "Copernic standard"
 msgid "client.aboard.datapad_hint"
 msgstr "Tab : Datapad (missions, messages, journal de bord)"
 
+msgid "client.aboard.pistol_draw"
+msgstr "G : sortir le pistolet"
+
+msgid "client.aboard.pistol_hide"
+msgstr "Espace : tirer · G : ranger le pistolet"
+
 msgid "client.aboard.waiting"
 msgstr "Connexion au vaisseau…"
 

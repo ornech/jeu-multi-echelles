@@ -1,10 +1,20 @@
 extends Node2D
 ## A character seen from above, walking or seated, taken from `tools/deck`. It faces its local -y.
 
+## The tip of the drawn barrel, in the avatar's local pixels.
+const PISTOL_MUZZLE := Vector2(0.0, -53.0)
+
 var moving := false
 var seated := false
 ## Whether a meal tray is held.
 var carrying := false
+## Drawn only for a character holding the local shooting prototype's pistol.
+var pistol_drawn := false:
+	set(value):
+		if pistol_drawn == value:
+			return
+		pistol_drawn = value
+		queue_redraw()
 ## Colours of the suit, of its fittings and of the lamp on the back.
 var suit := Color("a7b1bb")
 var accent := Color("c8893b")
@@ -66,7 +76,7 @@ func advance(delta: float, heading: Vector2) -> void:
 ## Everything `_draw` depends on, the swing and the breath rounded to a tenth of a pixel and the
 ## animated poses to twenty images a second: while it is unchanged the drawing is too.
 func _look() -> Array:
-	return [moving, seated, carrying, pose, suit, accent, lamp,
+	return [moving, seated, carrying, pistol_drawn, pose, suit, accent, lamp,
 			roundi(sin(_phase) * 110.0) if moving else 0, roundi(sin(_time * 1.7) * 6.0),
 			floori(_time * 20.0) if not pose.is_empty() else 0]
 
@@ -89,11 +99,17 @@ func _draw() -> void:
 		var shoulder := Vector2(side * 17.0, 0)
 		var hand := _seated_hand(side) if seated \
 				else Vector2(side * 19.0, -24.0) if carrying \
+				else Vector2(side * 8.0, -29.0) if pistol_drawn \
 				else _posed_hand(side) if not moving and not pose.is_empty() \
 				else Vector2(side * 23.0, stride * side * 0.9 - 2.0)
 		_limb(shoulder, hand, 6.5, outline, suit.darkened(0.12))
 		draw_circle(hand, 6.0, outline)
 		draw_circle(hand, 4.4, accent)
+	if pistol_drawn and not seated and not carrying:
+		# The barrel points along the avatar's local -y, between both hands.
+		draw_rect(Rect2(-5.0, PISTOL_MUZZLE.y + 1.0, 10.0, 27.0), outline)
+		draw_rect(Rect2(-3.0, PISTOL_MUZZLE.y + 4.0, 6.0, 20.0), Color("59646d"))
+		draw_rect(Rect2(-4.0, PISTOL_MUZZLE.y, 8.0, 5.0), Color("9daab2"))
 	if carrying or (pose == "meal" and not moving):
 		var tray := Rect2(-19, -44, 38, 24)
 		draw_rect(tray, Color("aab4bc"))
