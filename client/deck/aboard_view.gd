@@ -61,7 +61,7 @@ const ZOOM_START := 1.0
 const SHOT_RANGE := 8.0
 const SHOT_STEP := 0.05
 const SHOT_FLASH := 0.16
-const SHOT_SPEED := 20.0
+const SHOT_SPEED := 9.0
 const IMPACT_FLASH := 0.40
 const IMPACT_MARK := 1.0
 const SHOT_COOLDOWN := 0.25
@@ -1441,7 +1441,7 @@ func _fire_at(aim: Vector2) -> void:
 			_shot_to = at
 			_shot_impact_kind = 2
 			break
-	_shot_travel_duration = clampf(_shot_from.distance_to(_shot_to) / SHOT_SPEED, 0.12, 0.38)
+	_shot_travel_duration = clampf(_shot_from.distance_to(_shot_to) / SHOT_SPEED, 0.35, 0.8)
 	_shot_flash_left = _shot_travel_duration
 	_shot_impact_left = 0.0
 	_shot_mark_left = 0.0
