@@ -2185,19 +2185,21 @@ impl Kernel {
             )
             .map_err(IntentRejection::Log)?;
         }
+        // A contract part is one logistics batch: all of its new containers are delivered
+        // together after one preparation delay, instead of being queued one after another.
+        let queue_end = self
+            .log
+            .state()
+            .cargo
+            .last_ready_at(item.offer_station)
+            .unwrap_or(0);
+        let ready_at = tick
+            .max(queue_end)
+            .saturating_add(u64::try_from(preparation).unwrap_or(0));
         for (container, _) in &plan {
             if already_prepared.contains(container) {
                 continue;
             }
-            let queue_end = self
-                .log
-                .state()
-                .cargo
-                .last_ready_at(item.offer_station)
-                .unwrap_or(0);
-            let ready_at = tick
-                .max(queue_end)
-                .saturating_add(u64::try_from(preparation).unwrap_or(0));
             let fact = DeclaredFact {
                 fact: crate::rule::TypeRef {
                     name: crate::cargo::PREPARATION_STARTED.into(),

@@ -9,6 +9,8 @@ const DeckPlan := preload("res://deck/deck_plan.gd")
 const Materials := preload("res://deck/materials.gd")
 const Layer := preload("res://deck/layer.gd")
 const EnginePod := preload("res://deck/engine_pod.gd")
+const DeckLights := preload("res://deck/deck_lights.gd")
+const CockpitArt := preload("res://deck/cockpit_art.gd")
 
 const PX := 96.0
 const CYAN := Color("5fe0f0")
@@ -17,7 +19,7 @@ const GREEN := Color("63e6a0")
 const OUTLINE := Color("0b0f13")
 ## The kinds of furniture this script knows how to draw (specs/noyau/amenagement-des-classes.md,
 ## 3.2: an unknown kind without an image is a warning of the editor).
-const KINDS := ["console", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
+const KINDS := ["console", "cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet", "seat", "bank", "berth", "table", "lockers", "wetcell", "marking",
 		"container", "crate", "galley", "tank", "reactor", "post", "intercom", "desk",
 		"cup", "delivery_counter", "banquette", "cushion", "dining_table"]
 
@@ -51,7 +53,10 @@ func build(model: DeckPlan) -> void:
 	_layer(_paint_pod_frames, 8)
 	var unshaded := CanvasItemMaterial.new()
 	unshaded.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	if _has_painted_cockpit():
+		_layer(_paint_cockpit_texture, -7).material = unshaded
 	_layer(_paint_pod_lamps, 8).material = unshaded
+	_build_wall_guide_lights(unshaded)
 	_glow = _layer(_paint_glow, 2)
 	_glow.material = unshaded
 	_add_occluders()
@@ -135,7 +140,7 @@ func _paint_nose_floor(c: CanvasItem, neutral: String) -> void:
 
 ## The walls of the nose; its glazed segments show the dark of space through a pane.
 func _paint_nose_walls(c: CanvasItem) -> void:
-	if plan.nose.is_empty():
+	if plan.nose.is_empty() or _has_painted_cockpit():
 		return
 	var width := float(plan.nose_piece.look.nose.get("wall", 0.2)) * PX
 	var line := PackedVector2Array()
@@ -144,18 +149,39 @@ func _paint_nose_walls(c: CanvasItem) -> void:
 		line.append(p * PX)
 		shadow.append(p * PX + Vector2(5, 8))
 	c.draw_polyline(shadow, Color(0, 0, 0, 0.4), width + 6.0, true)
+	var middle := Vector2.ZERO
+	for point: Vector2 in line:
+		middle += point / float(line.size())
 	for i in line.size() - 1:
 		var a := line[i]
 		var b := line[i + 1]
-		c.draw_line(a, b, OUTLINE, width + 4.0, true)
 		if i in plan.glazed:
-			c.draw_line(a, b, Color("33586b"), width - 2.0, true)
-			c.draw_line(a.lerp(b, 0.12), a.lerp(b, 0.55), Color(0.75, 0.92, 1.0, 0.55), 4.0, true)
+			# The windscreen is a deep pane, not a blue line painted on the hull.  Its inner
+			# edge remains visible behind the command desk and the mullions split every panel.
+			var inward := (b - a).orthogonal().normalized()
+			if inward.dot(middle - a) < 0.0:
+				inward = -inward
+			var outer := -inward * 38.0
+			var inner := inward * 14.0
+			var pane := PackedVector2Array([a + outer, b + outer, b + inner, a + inner])
+			c.draw_colored_polygon(pane, Color("0b1822"))
+			c.draw_polygon(pane, PackedColorArray([Color("173044"), Color("173044"),
+					Color("245a73"), Color("245a73")]))
+			c.draw_line(a + inward * 12.0, b + inward * 12.0, Color("397f9a"), 3.0, true)
+			c.draw_line(a.lerp(b, 0.10) - inward * 20.0,
+					a.lerp(b, 0.57) - inward * 20.0, Color(0.66, 0.88, 1.0, 0.62), 4.0, true)
+			c.draw_line(a - inward * 38.0, b - inward * 38.0, OUTLINE, 7.0, true)
+			c.draw_line(a + inward * 14.0, b + inward * 14.0, Color("6f7d88"), 5.0, true)
+			for end: Vector2 in [a, b]:
+				c.draw_line(end - inward * 38.0, end + inward * 14.0, OUTLINE, 9.0, true)
+				c.draw_line(end - inward * 38.0, end + inward * 14.0, Color("788691"), 4.0, true)
 		else:
+			c.draw_line(a, b, OUTLINE, width + 4.0, true)
 			c.draw_line(a, b, Color("8f9cab"), width - 2.0, true)
 	for p in line:
-		c.draw_circle(p, width * 0.62, OUTLINE)
-		c.draw_circle(p, width * 0.46, Color("a5b1be"))
+		c.draw_circle(p, 9.0, OUTLINE)
+		c.draw_circle(p, 6.0, Color("7e8995"))
+		c.draw_circle(p - Vector2(1.5, 1.5), 2.0, Color("c4cbd2"))
 
 
 # ---------------------------------------------------------------- helpers
@@ -285,9 +311,15 @@ func _paint_pod_lamps(c: CanvasItem) -> void:
 
 func _paint_floors(c: CanvasItem) -> void:
 	var neutral: String = plan.settings.get("default", {}).get("floor", "")
-	_paint_nose_floor(c, neutral)
+	if not _has_painted_cockpit():
+		_paint_nose_floor(c, neutral)
 	for piece: Dictionary in plan.pieces:
+		if piece.look.has("cockpit_texture"):
+			continue
 		var r := _px(piece.rect)
+		if piece.look.has("floor_texture"):
+			_draw_plated_strip(c, piece.look.floor_texture, r, 2.0 * PX)
+			continue
 		c.draw_texture_rect(materials.texture(str(piece.look.get("floor", neutral))), r, true)
 		if bool(piece.get("open_deck", false)):
 			continue
@@ -306,11 +338,12 @@ func _paint_floors(c: CanvasItem) -> void:
 func _paint_walls(c: CanvasItem) -> void:
 	_paint_nose_walls(c)
 	var texture := materials.texture("wall")
-	for wall in plan.walls:
+	var walls := _visible_walls()
+	for wall in walls:
 		_shadow(c, _px(wall), 4.0, 12.0)
-	for wall in plan.walls:
+	for wall in walls:
 		c.draw_rect(_px(wall).grow(2.0), OUTLINE)
-	for wall in plan.walls:
+	for wall in walls:
 		var r := _px(wall)
 		c.draw_texture_rect(texture, r, true)
 		if r.size.x > r.size.y:
@@ -321,7 +354,7 @@ func _paint_walls(c: CanvasItem) -> void:
 			c.draw_rect(Rect2(r.position, Vector2(4, r.size.y)), Color(1, 1, 1, 0.12))
 			c.draw_rect(Rect2(Vector2(r.end.x - 5, r.position.y), Vector2(5, r.size.y)),
 					Color(0, 0, 0, 0.30))
-	_paint_own_walls(c)
+	_paint_own_walls(c, walls)
 	for index in plan.hatches.size():
 		var hatch: Dictionary = plan.hatches[index]
 		_hatch_frame(c, _px(hatch.rect), hatch.axis)
@@ -329,17 +362,131 @@ func _paint_walls(c: CanvasItem) -> void:
 			_hatch(c, _px(hatch.rect), hatch.axis)
 
 
+func _has_painted_cockpit() -> bool:
+	return plan.nose_piece.get("look", {}).has("cockpit_texture")
+
+
+func _paint_cockpit_texture(c: CanvasItem) -> void:
+	var r: Rect2 = plan.nose_piece.look.cockpit_rect
+	var room: Rect2 = plan.nose_piece.rect
+	r.position += room.position
+	c.draw_texture_rect(plan.nose_piece.look.cockpit_texture, _px(r), false)
+
+
+## The cockpit texture already includes its walls. Keep the adjoining rooms' wall sections.
+func _visible_walls() -> Array[Rect2]:
+	if not _has_painted_cockpit():
+		return plan.walls
+	var room: Rect2 = plan.nose_piece.rect
+	var walls: Array[Rect2] = []
+	for wall in plan.walls:
+		if wall.size.x > wall.size.y and (is_equal_approx(wall.get_center().y, room.position.y)
+				or is_equal_approx(wall.get_center().y, room.end.y)) \
+				and wall.position.x < room.end.x and wall.end.x > room.position.x:
+			if wall.end.x > room.end.x + DeckPlan.WALL * 0.5:
+				walls.append(Rect2(room.end.x, wall.position.y,
+						wall.end.x - room.end.x, wall.size.y))
+		else:
+			walls.append(wall)
+	return walls
+
+
 ## The walls of a room whose interior names its own wall material, over their half on its side.
-func _paint_own_walls(c: CanvasItem) -> void:
+func _paint_own_walls(c: CanvasItem, walls: Array[Rect2]) -> void:
 	for piece: Dictionary in plan.pieces:
-		if not piece.look.has("wall"):
+		var cap: Texture2D = piece.look.get("wall_cap_texture")
+		if cap == null and not piece.look.has("wall"):
 			continue
-		var texture := materials.texture(str(piece.look.wall))
 		var room: Rect2 = (piece.rect as Rect2).grow(DeckPlan.WALL * 0.5)
-		for wall in plan.walls:
+		for wall in walls:
 			var part := wall.intersection(room)
-			if part.has_area():
-				c.draw_texture_rect(texture, _px(part), true)
+			if not part.has_area():
+				continue
+			if cap == null:
+				c.draw_texture_rect(materials.texture(str(piece.look.wall)), _px(part), true)
+			elif wall.size.x > wall.size.y:
+				_draw_plated_strip(c, cap, _px(part), 1.65 * PX)
+			else:
+				c.draw_set_transform(Vector2(part.end.x, part.position.y) * PX, PI / 2.0)
+				_draw_plated_strip(c, cap, Rect2(Vector2.ZERO, Vector2(part.size.y, part.size.x) * PX),
+						1.65 * PX)
+				c.draw_set_transform(Vector2.ZERO)
+
+
+## Repeat at the given scale and clip the last plate at the end of the run.
+func _draw_plated_strip(c: CanvasItem, texture: Texture2D, r: Rect2, repeat_width: float) -> void:
+	var source_size := texture.get_size()
+	for i in ceili(r.size.x / repeat_width):
+		var x := i * repeat_width
+		var width := minf(repeat_width, r.size.x - x)
+		c.draw_texture_rect_region(texture,
+				Rect2(r.position + Vector2(x, 0), Vector2(width, r.size.y)),
+				Rect2(Vector2.ZERO, Vector2(source_size.x * width / repeat_width, source_size.y)))
+
+
+## A recessed light on each solid run. Door openings never receive fixtures.
+func _build_wall_guide_lights(material: CanvasItemMaterial) -> void:
+	var fixtures: Array[Dictionary] = []
+	for piece: Dictionary in plan.pieces:
+		if not piece.look.has("wall_cap_texture") or not piece.look.get("guide", false):
+			continue
+		var room: Rect2 = piece.rect
+		var colour := Color(str(piece.look.get("light", "#ffb347")))
+		var markers: PackedVector2Array = piece.look.get("flickering_wall_lamps", PackedVector2Array())
+		for wall in _visible_walls():
+			var on_edge := is_equal_approx(wall.get_center().y, room.position.y) \
+					or is_equal_approx(wall.get_center().y, room.end.y)
+			if not on_edge or wall.size.x <= wall.size.y:
+				continue
+			var left := maxf(room.position.x, wall.position.x)
+			var right := minf(room.end.x, wall.end.x)
+			if right - left < 0.58:
+				continue
+			var edge := wall.get_center().y
+			var inward := signf(room.get_center().y - edge)
+			var at := Vector2((left + right) * 0.5, edge + inward * 0.13) * PX
+			var flicker := -1
+			for index in markers.size():
+				var point := room.position + markers[index]
+				if is_equal_approx(point.y, edge) and point.x >= left and point.x < right:
+					flicker = index
+					break
+			fixtures.append({"at": at, "inward": inward, "colour": colour, "flicker": flicker})
+	if fixtures.is_empty():
+		return
+	_layer(_paint_wall_guide_lights.bind(fixtures), 8).material = material
+	for fixture in fixtures:
+		if fixture.flicker < 0:
+			continue
+		var emission := _layer(_paint_wall_guide_emission.bind(fixture), 8)
+		emission.material = material
+		if not Engine.is_editor_hint():
+			_start_wall_lamp_flicker(emission, 7.5 + float(fixture.flicker) * 4.7)
+
+
+func _paint_wall_guide_lights(c: CanvasItem, fixtures: Array[Dictionary]) -> void:
+	for fixture in fixtures:
+		_box(c, Rect2(fixture.at - Vector2(18, 4), Vector2(36, 8)), Color("36271d"), 3)
+		if fixture.flicker < 0:
+			_paint_wall_guide_emission(c, fixture)
+
+
+func _paint_wall_guide_emission(c: CanvasItem, fixture: Dictionary) -> void:
+	var at: Vector2 = fixture.at
+	var colour: Color = fixture.colour
+	var glow := Rect2(at - Vector2(44, 24) + Vector2(0, fixture.inward * 12), Vector2(88, 48))
+	c.draw_texture_rect(DeckLights.texture(), glow, false, Color(colour, 0.36))
+	_box(c, Rect2(at - Vector2(14, 2), Vector2(28, 4)), colour.lightened(0.35), 2, colour, 1)
+
+
+func _start_wall_lamp_flicker(emission: Node2D, interval: float) -> void:
+	var flicker := emission.create_tween().set_loops()
+	flicker.tween_interval(interval)
+	flicker.tween_property(emission, "self_modulate:a", 0.40, 0.06)
+	flicker.tween_property(emission, "self_modulate:a", 1.0, 0.12)
+	flicker.tween_interval(0.16)
+	flicker.tween_property(emission, "self_modulate:a", 0.58, 0.07)
+	flicker.tween_property(emission, "self_modulate:a", 1.0, 0.16)
 
 
 ## The frame of the opening cut in the hull wall for an exterior door: a post at each end, and a
@@ -410,6 +557,9 @@ func _load_image(path: String) -> Texture2D:
 
 func _paint_props(c: CanvasItem) -> void:
 	for prop: Dictionary in plan.props:
+		if _has_painted_cockpit() and prop.piece == plan.nose_piece.piece \
+				and prop.kind in ["cockpit_console", "cockpit_pedestal", "pilot_seat", "cockpit_cabinet"]:
+			continue
 		var r := _turned(c, prop)
 		if str(prop.get("image", "")) != "":
 			c.draw_texture_rect(image(prop.image), r, false)
@@ -418,6 +568,14 @@ func _paint_props(c: CanvasItem) -> void:
 		match prop.kind:
 			"console":
 				_console(c, r)
+			"cockpit_console":
+				CockpitArt.console(c, plan.nose, PX)
+			"cockpit_pedestal":
+				_cockpit_pedestal(c, r)
+			"pilot_seat":
+				_pilot_seat(c, r)
+			"cockpit_cabinet":
+				_cockpit_cabinet(c, r, prop.variant)
 			"seat":
 				_seat(c, r.get_center())
 			"bank":
@@ -475,6 +633,84 @@ func _console(c: CanvasItem, r: Rect2) -> void:
 	_shadow(c, r, 10.0, 16.0)
 	_box(c, r, Color("4a5460"), 10.0, OUTLINE, 3)
 	_box(c, r.grow(-8.0), Color("2b333c"), 6.0)
+
+
+## The central flight pedestal is ordinary solid furniture, so its drawing and collision agree.
+func _cockpit_pedestal(c: CanvasItem, pedestal: Rect2) -> void:
+	# A tapered bridge console projects from the nose between the pilots.  It deliberately avoids
+	# the rounded rectangular silhouette that made the previous version look like an appliance.
+	var y0 := pedestal.position.y
+	var y1 := pedestal.end.y
+	var points := PackedVector2Array([pedestal.position + Vector2(0.0, 5.0),
+			Vector2(pedestal.end.x - 12.0, y0),
+			pedestal.end - Vector2(0.0, pedestal.size.y - 7.0),
+			pedestal.end - Vector2(0.0, 7.0),
+			Vector2(pedestal.end.x - 12.0, y1), pedestal.position + Vector2(0.0, pedestal.size.y - 5.0)])
+	var shadow := PackedVector2Array()
+	for point: Vector2 in points:
+		shadow.append(point + Vector2(7.0, 10.0))
+	c.draw_colored_polygon(shadow, Color(0, 0, 0, 0.42))
+	c.draw_colored_polygon(points, Color("3b4650"))
+	var closed := points.duplicate()
+	closed.append(points[0])
+	c.draw_polyline(closed, OUTLINE, 4.0, true)
+	var spine_y := pedestal.get_center().y
+	c.draw_line(Vector2(pedestal.position.x + 8.0, spine_y),
+			Vector2(pedestal.end.x - 12.0, spine_y), Color("7c8995"), 3.0, true)
+	# Throttle quadrant, navigation pad and guarded switches, read as controls at this scale.
+	var nav := Rect2(pedestal.position + Vector2(17.0, 8.0), Vector2(27.0, 14.0))
+	c.draw_rect(nav.grow(3.0), OUTLINE)
+	c.draw_rect(nav, Color("15536a"))
+	c.draw_line(nav.position + Vector2(4.0, nav.size.y * 0.5),
+			Vector2(nav.end.x - 4.0, nav.get_center().y), CYAN, 2.0)
+	for lamp_index in 3:
+		c.draw_circle(Vector2(pedestal.position.x + 54.0 + lamp_index * 8.0,
+				y0 + 13.0), 3.0, AMBER if lamp_index == 0 else GREEN)
+	for lever_y: float in [spine_y - 9.0, spine_y + 9.0]:
+		c.draw_line(Vector2(pedestal.end.x - 21.0, lever_y),
+				Vector2(pedestal.end.x - 12.0, lever_y), Color("b9c3cc"), 4.0, true)
+		c.draw_circle(Vector2(pedestal.end.x - 10.0, lever_y), 4.0, OUTLINE)
+
+
+## A broad padded flight chair, facing the console on its left, with back, arms and pedestal.
+func _pilot_seat(c: CanvasItem, r: Rect2) -> void:
+	_shadow(c, r, 10.0, 13.0)
+	var base := Rect2(r.position + Vector2(10.0, 8.0), r.size - Vector2(20.0, 16.0))
+	_box(c, base, Color("303943"), 16.0, OUTLINE, 3)
+	var cushion := Rect2(base.position + Vector2(10.0, 8.0), base.size - Vector2(24.0, 16.0))
+	_box(c, cushion, Color("4b4a47"), 13.0, Color("1a2026"), 3)
+	var split := cushion.position.x + cushion.size.x * 0.48
+	c.draw_line(Vector2(split, cushion.position.y + 5.0),
+			Vector2(split, cushion.end.y - 5.0), Color("74716b"), 2.0)
+	# High back on the right, two armrests and a small rotating floor mount.
+	_box(c, Rect2(base.end - Vector2(17.0, base.size.y - 5.0),
+			Vector2(17.0, base.size.y - 10.0)), Color("414b56"), 8.0)
+	for y: float in [base.position.y + 2.0, base.end.y - 13.0]:
+		_box(c, Rect2(base.position + Vector2(7.0, y - base.position.y),
+				Vector2(base.size.x - 18.0, 11.0)), Color("252d35"), 5.0)
+	c.draw_circle(Vector2(base.end.x + 5.0, base.get_center().y), 8.0, Color("171c22"))
+	# Warm restraint straps keep the chair legible against the blue-grey deck.
+	for y: float in [cushion.position.y + 8.0, cushion.end.y - 8.0]:
+		c.draw_line(Vector2(cushion.position.x + 5.0, y),
+				Vector2(cushion.end.x - 5.0, y), Color("b58a45"), 2.0)
+
+
+## A rear technical cabinet with recessed access panels, status lights and reinforced casing.
+func _cockpit_cabinet(c: CanvasItem, r: Rect2, variant: int) -> void:
+	_shadow(c, r, 8.0, 11.0)
+	_box(c, r, Color("4b5661"), 7.0, OUTLINE, 3)
+	var panel := r.grow(-7.0)
+	_box(c, panel, Color("222a31"), 4.0)
+	var split := panel.position.x + panel.size.x * 0.62
+	c.draw_line(Vector2(split, panel.position.y + 4.0), Vector2(split, panel.end.y - 4.0),
+			Color("65727d"), 2.0)
+	for line_index in 3:
+		c.draw_rect(Rect2(panel.position + Vector2(7.0, 7.0 + line_index * 8.0),
+				Vector2(maxf(panel.size.x * 0.45, 5.0), 3.0)), Color("3c8998"))
+	for lamp_index in 2:
+		c.draw_circle(panel.position + Vector2(panel.size.x * 0.78,
+				10.0 + lamp_index * 12.0), 3.0,
+				Color("ffb347") if (lamp_index + variant) % 2 == 0 else Color("63e6a0"))
 
 
 func _seat(c: CanvasItem, at: Vector2) -> void:
@@ -885,9 +1121,19 @@ func _paint_glow(c: CanvasItem) -> void:
 			"intercom":
 				_led(c, r.get_center() + Vector2(0, -r.size.y * 0.22), CYAN, r.position.x)
 		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Warm recessed strips frame the flight deck without turning the whole room orange.
+	if not plan.nose.is_empty() and not _has_painted_cockpit():
+		var room: Rect2 = plan.nose_piece.rect
+		for y: float in [room.position.y + 0.16, room.end.y - 0.16]:
+			var lamp := Rect2(Vector2(room.position.x + 0.72, y) * PX - Vector2(23.0, 4.0),
+					Vector2(46.0, 8.0))
+			c.draw_rect(lamp.grow(6.0), Color(AMBER, 0.09))
+			c.draw_rect(lamp, Color(AMBER, 0.88))
+			c.draw_rect(lamp.grow(-2.0), Color(1.0, 0.86, 0.55, 0.75))
 	# Floor guide lights along the rooms whose genre asks for them.
 	for piece: Dictionary in plan.pieces:
-		if bool(piece.get("open_deck", false)) or not piece.look.get("guide", false):
+		if bool(piece.get("open_deck", false)) or not piece.look.get("guide", false) \
+				or piece.look.has("wall_cap_texture"):
 			continue
 		var r: Rect2 = piece.rect
 		var along := r.size.x >= r.size.y

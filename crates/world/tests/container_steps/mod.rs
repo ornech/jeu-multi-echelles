@@ -533,13 +533,27 @@ fn on_drop_zone(world: &mut GenesisWorld) {
     assert_eq!(shown, vec![containers[0].0]);
 }
 
-#[then(regex = r"^le joueur reçoit la notification de 1 conteneur disponible$")]
-fn notified(world: &mut GenesisWorld) {
+#[then(regex = r"^le joueur reçoit la notification de (\d+) conteneurs? disponibles?$")]
+fn notified(world: &mut GenesisWorld, expected: i64) {
     let facts = state(world).facts("logistics.containers.available");
     assert_eq!(facts.len(), 1);
     assert_eq!(facts[0]["character"], base().character.0 as i64);
     assert_eq!(facts[0]["station"], ORIGIN.0 as i64);
-    assert_eq!(facts[0]["count"], 1);
+    assert_eq!(facts[0]["count"], expected);
+}
+
+#[then(regex = r"^(\d+) conteneurs du joueur sont ensemble sur la zone de dépôt$")]
+fn containers_together_on_drop_zone(world: &mut GenesisWorld, expected: usize) {
+    let c = state(world);
+    let containers = c.containers();
+    assert_eq!(containers.len(), expected, "{containers:?}");
+    assert!(
+        containers
+            .iter()
+            .all(|(_, container)| { matches!(container.place, ContainerPlace::DropZone(ORIGIN)) })
+    );
+    let staged = c.facts("cargo.container.staged");
+    assert_eq!(staged.len(), expected, "{staged:?}");
 }
 
 #[then("le conteneur est au stockage avec le même identifiant")]

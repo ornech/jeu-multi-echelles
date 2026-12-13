@@ -49,7 +49,7 @@
   },
   "plan": {
     "pieces": [
-      { "id": "bridge", "genre": "bridge", "rect": [0, 2, 3, 5] },
+      { "id": "bridge", "genre": "bridge", "rect": [0, 3, 3, 3] },
       { "id": "cabin_1", "genre": "quarters", "rect": [3, 2, 2, 2] },
       { "id": "cabin_2", "genre": "quarters", "rect": [3, 5, 2, 2] },
       { "id": "corridor", "genre": "corridor", "rect": [3, 4, 7, 1] },

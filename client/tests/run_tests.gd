@@ -41,7 +41,7 @@ const TESTS := [
 	"test_radar_feed", "test_radar_scales", "test_radar_states", "test_radar_vectors",
 	"test_radar_interpolation", "test_radar_cost", "test_radar_texts",
 	"test_aboard_drawing", "test_aboard_flight_locks_station", "test_aboard_engine_jets", "test_aboard_station_rebuild_keeps_position", "test_aboard_nose", "test_aboard_move", "test_aboard_walls", "test_aboard_hatch", "test_aboard_console", "test_delivery_shop_interaction", "test_counter_desk", "test_interaction_resolver", "test_container_label", "test_hold_pickup_by_slot", "test_hold_crate_read_only_in_flight", "test_unload_then_airlock", "test_cargo_hatch_return", "test_contract_crate_taken_beside_it", "test_airlock_docked_flow", "test_berth_from_systems", "test_berth_learnt_while_holding", "test_delivery_refused", "test_tarmac_marks",
-	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_engine_rooms", "test_crew_common_room",
+	"test_mfd_view", "test_crew_seated", "test_polo_banquette", "test_polo_cockpit", "test_polo_engine_rooms", "test_crew_common_room",
 	"test_order_listener_room", "test_aboard_rebuild_keeps_crew",
 	"test_aboard_texts", "test_aboard_speech", "test_crew_places", "test_crew_stroll", "test_crew_gestures", "test_crew_talk", "test_walk_yield_ahead", "test_walk_smoothed_path", "test_walk_crossing",
 	"test_walk_narrow_passage", "test_walk_corner_assist",
@@ -2048,6 +2048,74 @@ func test_polo_banquette() -> bool:
 	return true
 
 
+## The Polo's painted cockpit keeps the visible controls solid and reachable from the corridor.
+func test_polo_cockpit() -> bool:
+	var interior := (load("res://interieurs/polo.tscn") as PackedScene).instantiate()
+	var view := _new_aboard()
+	var old_plan: Dictionary = interior.aboard_plan()
+	for piece: Dictionary in old_plan.pieces:
+		if piece.piece == "bridge":
+			piece.rect = [0, 2, 3, 5]
+	view.receive({"type": "aboard", "tick": 1, "state": "aboard", "access": "docked",
+		"vessel_class": "vessel_class.polo", "plan": old_plan,
+		"me": {"room": "bridge"}, "crew": []})
+	expect(view.plan.reports.is_empty(), "polo cockpit plan: %s" % [view.plan.reports])
+	var bridge: Dictionary = view.plan.piece_named("bridge")
+	expect(not bridge.is_empty() and view.plan.nose.size() == 6,
+			"polo cockpit nose: %s" % [view.plan.nose])
+	var bridge_rect: Rect2 = bridge.rect
+	expect(bridge.look.get("cockpit_texture") is Texture2D, "missing Polo cockpit texture")
+	expect(bridge_rect.size == Vector2(3.0, 3.0), "polo bridge rectangle: %s" % bridge_rect)
+	var bridge_left: float = bridge_rect.position.x
+	var nose_left := bridge_left
+	for point: Vector2 in view.plan.nose:
+		nose_left = minf(nose_left, point.x)
+	var total_length := bridge_rect.size.x + bridge_left - nose_left
+	expect(total_length >= 3.95 and total_length <= 4.1,
+			"polo cockpit length is %.2f m, expected about 4 m" % total_length)
+	var seats := view.plan.props.filter(func(prop: Dictionary) -> bool:
+		return prop.piece == "bridge" and prop.kind == "pilot_seat" and prop.action == "sit")
+	var consoles := view.plan.props.filter(func(prop: Dictionary) -> bool:
+		return prop.piece == "bridge" and prop.kind == "cockpit_console")
+	expect(seats.size() == 2, "polo cockpit seats: %d" % seats.size())
+	expect(consoles.size() == 1 and not view.plan.console.is_empty(),
+			"polo cockpit console: %s" % [consoles])
+	var open: Array = view.plan.doors.map(func(_door: Variant) -> float: return 1.0)
+	var nose_middle := Vector2.ZERO
+	for point: Vector2 in view.plan.nose:
+		nose_middle += point / float(view.plan.nose.size())
+	for index: int in [0, 1, 3, 4]:
+		var a: Vector2 = view.plan.nose[index]
+		var b: Vector2 = view.plan.nose[index + 1]
+		var inward := (b - a).orthogonal().normalized()
+		if inward.dot(nose_middle - a) < 0.0:
+			inward = -inward
+		expect(not view.plan.is_free(a.lerp(b, 0.5) + inward * 0.35, open),
+				"cockpit console can be crossed on segment %d" % index)
+	expect(not view.plan.is_free(view.plan.nose[2].lerp(view.plan.nose[3], 0.5)
+			+ (nose_middle - view.plan.nose[2]).normalized() * 0.1, open),
+			"the character can stand through the windshield")
+	var pedestals := view.plan.props.filter(func(prop: Dictionary) -> bool:
+		return prop.piece == "bridge" and prop.kind == "cockpit_pedestal")
+	expect(pedestals.size() == 1 and not view.plan.is_free(pedestals[0].rect.get_center(), open),
+			"cockpit pedestal is not solid")
+	var grid := WalkGrid.new(view.plan, float(_walk_settings().cell))
+	var door: Dictionary = view.plan.door_between("bridge", "corridor")
+	for seat: Dictionary in seats:
+		expect(view.plan.is_free(seat.rect.get_center(), open), "blocked pilot seat")
+		var path := grid.path(seat.rect.get_center(), door.centre)
+		expect(not path.is_empty(), "cockpit seat cut off from the corridor: %s" % seat.rect)
+	var at_console := bridge_rect.position + Vector2(1.20, 1.44)
+	expect(view.plan.is_free(at_console, open), "blocked approach to the flight controls")
+	expect(not grid.path(at_console, door.centre).is_empty(), "flight controls cut off from the corridor")
+	view.position_m = at_console
+	expect(view.interaction_near().get("interaction_id") == "pilot_console",
+			"the painted flight controls cannot be used from the aisle")
+	interior.free()
+	view.free()
+	return true
+
+
 ## The engine rooms of the Polo: a turbine in each, the engineering station within reach of the
 ## door, and a chamfered hull on the aft side.
 func test_polo_engine_rooms() -> bool:
@@ -3495,6 +3563,16 @@ func test_drop_zone_shown() -> bool:
 	view.receive(message)
 	expect(view.drop_zone_points().size() == 2, "shown: %d" % view.drop_zone_points().size())
 	expect(not view.notice.is_empty(), "the containers made available are announced")
+	# A container is an obstacle on the apron: walking into it stops at the character's radius.
+	view.outside = true
+	view.dock_area = Rect2(-100.0, -100.0, 200.0, 200.0)
+	var crate := view.drop_zone_points()[0]
+	var half_width := view._crate_size_m().x * 0.5
+	view.position_m = crate - Vector2(half_width + DeckPlan.RADIUS + 0.2, 0.0)
+	for frame in 30:
+		view.advance(1.0 / 30.0, Vector2.RIGHT)
+	expect(view.position_m.x < crate.x - half_width,
+			"the character crossed a container: %s past %s" % [view.position_m, crate])
 	view.move_result({"type": "intent.result", "outcome": "accepted"})
 	expect(not view.notice.is_empty(), "an accepted move erases the announcement")
 	message.erase("drop_zone")

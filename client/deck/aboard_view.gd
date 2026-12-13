@@ -273,16 +273,17 @@ func receive(message: Dictionary) -> void:
 		_show_state()
 		return
 	_set_access(str(message.get("access", "docked")))
-	var key := JSON.stringify([message.get("vessel_class"), message.get("plan")])
+	var class_key := str(message.get("vessel_class", ""))
+	var vessel_received := _interior_plan(message.plan, class_key)
+	var key := JSON.stringify([class_key, vessel_received])
 	var first := key != _plan_key
 	if first:
 		_trace_connection("view.receive rebuild_plan")
 		_vessel_source = {
-			"vessel_class": str(message.get("vessel_class", "")),
-			"plan": message.plan.duplicate(true),
+			"vessel_class": class_key,
+			"plan": vessel_received.duplicate(true),
 		}
-		var class_key := str(message.get("vessel_class", ""))
-		var received_plan: Dictionary = message.plan
+		var received_plan: Dictionary = vessel_received
 		# Docked at a known berth: the station rooms join the vessel plan so the walk can leave
 		# through the airlock.
 		if access_state == AccessState.DOCKED and not dock_name.is_empty():
@@ -1778,6 +1779,24 @@ func _find_interiors(folder: String) -> void:
 		interiors[designation] = interior
 
 
+## The edited class scene owns its visible geometry as well as its furniture. This keeps an
+## existing local world's old class fact from stretching a redesigned room back to its former
+## rectangle. Server-only piece metadata is retained by identifier.
+func _interior_plan(source: Dictionary, vessel_class: String) -> Dictionary:
+	if not interiors.has(vessel_class):
+		return source
+	var visible: Dictionary = interiors[vessel_class].aboard_plan()
+	var server_pieces := {}
+	for piece: Dictionary in source.get("pieces", []):
+		server_pieces[str(piece.get("piece", piece.get("id", "")))] = piece
+	for piece: Dictionary in visible.get("pieces", []):
+		var server: Dictionary = server_pieces.get(str(piece.get("piece", "")), {})
+		for key: Variant in server:
+			if not ["piece", "id", "kind", "rect"].has(str(key)):
+				piece[key] = server[key]
+	return visible
+
+
 func _report(problem: String) -> void:
 	if not _reported.has(problem):
 		_reported[problem] = true
@@ -1855,11 +1874,17 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 	for data: Dictionary in plan.doors:
 		var door := Door.new()
 		_world.add_child(door)
-		door.setup(data)
+		var trim: Texture2D
+		for side: String in data.between:
+			trim = plan.piece_named(side).get("look", {}).get("wall_cap_texture")
+			if trim != null:
+				break
+		door.setup(data, trim)
 		door.set_meta("between_first", str(data.between[0]))
 		door.set_meta("between_second", str(data.between[1]))
 		doors.append(door)
-	if not plan.console.is_empty():
+	if not plan.console.is_empty() and not plan.piece_named(str(plan.console.piece)) \
+			.get("look", {}).has("cockpit_texture"):
 		var halo := Layer.new()
 		halo.z_index = 3
 		var point: Vector2 = plan.console.point * PX
@@ -2475,7 +2500,7 @@ func _signed_area(points: PackedVector2Array) -> float:
 func _walk_outside(step: Vector2) -> void:
 	for attempt: Vector2 in [step, Vector2(step.x, 0.0), Vector2(0.0, step.y)]:
 		var target := position_m + attempt
-		if _on_apron(target):
+		if _on_apron(target) and _outside_free(target):
 			position_m = target
 			return
 	if not _on_apron(position_m):
@@ -2490,6 +2515,21 @@ func _on_apron(point: Vector2) -> bool:
 		if _gangway_rect(hatch).has_point(point):
 			return true
 	return false
+
+
+## Whether the character can stand at `point` on the apron. Containers waiting on the drop zone
+## are solid, except for one already carried or already being moved into the hold.
+func _outside_free(point: Vector2) -> bool:
+	var points := drop_zone_points()
+	var size := _crate_size_m()
+	for index in mini(points.size(), drop_zone.size()):
+		var id := int(drop_zone[index].get("id", -1))
+		if id == carrying_container or _presumed.has(id) or not _cargo_by_id(id).is_empty():
+			continue
+		var rect := Rect2(points[index] - size * 0.5, size)
+		if rect.grow(DeckPlan.RADIUS).has_point(point):
+			return false
+	return true
 
 
 ## Sends the ramp command and starts the movement on screen without waiting for the server.

@@ -38,6 +38,7 @@ var hull: Array[PackedVector2Array] = []
 var nose := PackedVector2Array()
 var glazed: Array = []
 var nose_piece := {}
+var _cockpit_collision: Array[PackedVector2Array] = []
 var openings: Array = []
 ## `{kind, rect, solid, variant, piece, turns, image}`; `turns` in quarter turns, `image` a path or "".
 var props: Array = []
@@ -94,6 +95,17 @@ func _own_look(genre: Dictionary, own: Dictionary) -> Dictionary:
 	for key: String in ["floor", "wall", "light"]:
 		if str(own.get(key, "")) != "":
 			look[key] = str(own[key])
+	for key: String in ["floor_texture", "wall_cap_texture"]:
+		if own.get(key) is Texture2D:
+			look[key] = own[key]
+	if own.has("flickering_wall_lamps"):
+		look["flickering_wall_lamps"] = own.flickering_wall_lamps
+	if own.get("nose", {}) is Dictionary and not own.get("nose", {}).is_empty():
+		look["nose"] = own.nose.duplicate(true)
+		if own.get("cockpit_texture") is Texture2D:
+			look["cockpit_texture"] = own.cockpit_texture
+			look["cockpit_rect"] = own.cockpit_rect
+			look["cockpit_obstacles"] = own.cockpit_obstacles
 	return look
 
 
@@ -186,6 +198,8 @@ func door_between(a: String, b: String) -> Dictionary:
 func is_free(point: Vector2, openness: Array) -> bool:
 	if piece_at(point).is_empty():
 		return false
+	if (in_bridge_nose(point) and _touches_nose_wall(point)) or _touches_cockpit_console(point):
+		return false
 	for wall in walls:
 		if _touches(wall, point):
 			return false
@@ -199,6 +213,45 @@ func is_free(point: Vector2, openness: Array) -> bool:
 		if not bool(hatch_open.get(i, false)) and _touches(hatches[i].rect, point):
 			return false
 	return true
+
+
+## The glazed outline is a physical wall, not walkable floor up to the centre of its stroke.
+func _touches_nose_wall(point: Vector2) -> bool:
+	var width := float(nose_piece.look.get("nose", {}).get("wall", 0.2)) * 0.5 + RADIUS
+	for index in maxi(nose.size() - 1, 0):
+		var nearest := Geometry2D.get_closest_point_to_segment(point, nose[index], nose[index + 1])
+		if point.distance_to(nearest) < width:
+			return true
+	return false
+
+
+## The two angled wings of a class-specific cockpit console are solid even though their visual
+## footprint follows the nose rather than one axis-aligned furniture rectangle.
+func _touches_cockpit_console(point: Vector2) -> bool:
+	if not _cockpit_collision.is_empty():
+		for outline in _cockpit_collision:
+			if Geometry2D.is_point_in_polygon(point, outline):
+				return true
+		return false
+	if not props.any(func(prop: Dictionary) -> bool: return prop.kind == "cockpit_console"):
+		return false
+	var middle := Vector2.ZERO
+	for nose_point: Vector2 in nose:
+		middle += nose_point / float(nose.size())
+	for index: int in [0, 1, 3, 4]:
+		if index >= nose.size() - 1:
+			continue
+		var a := nose[index]
+		var b := nose[index + 1]
+		var inward := (b - a).orthogonal().normalized()
+		if inward.dot(middle - a) < 0.0:
+			inward = -inward
+		var wing := PackedVector2Array([a + inward * 0.12, b + inward * 0.12,
+				b + inward * 0.76, a + inward * 0.76])
+		for grown: PackedVector2Array in Geometry2D.offset_polygon(wing, RADIUS):
+			if Geometry2D.is_point_in_polygon(point, grown):
+				return true
+	return false
 
 
 ## One step, axis by axis, so the character slides along what it hits. When a move along one
@@ -429,6 +482,11 @@ func _build_nose(piece: Dictionary) -> void:
 		nose.append(start + along * span * float(point[1]) + normal * span * float(point[0]))
 	glazed = shape.get("glazed", [])
 	nose_piece = piece
+	for footprint: PackedVector2Array in piece.look.get("cockpit_obstacles", []):
+		var obstacle := footprint.duplicate()
+		for index in obstacle.size():
+			obstacle[index] += r.position
+		_cockpit_collision.append_array(Geometry2D.offset_polygon(obstacle, RADIUS))
 	openings.append({"axis": "v" if vertical else "h", "line": line, "lo": lo, "hi": lo + span})
 
 
@@ -436,10 +494,10 @@ func _build_nose(piece: Dictionary) -> void:
 func _build_hull() -> void:
 	var shapes: Array[PackedVector2Array] = []
 	for piece: Dictionary in pieces:
-		if bool(piece.get("open_deck", false)):
+		if bool(piece.get("open_deck", false)) or piece.look.has("cockpit_texture"):
 			continue
 		shapes.append(_room_outline(piece))
-	if not nose.is_empty():
+	if not nose.is_empty() and not nose_piece.look.has("cockpit_texture"):
 		shapes.append_array(Geometry2D.offset_polygon(nose, HULL_MARGIN))
 	for each in shapes:
 		var shape := each

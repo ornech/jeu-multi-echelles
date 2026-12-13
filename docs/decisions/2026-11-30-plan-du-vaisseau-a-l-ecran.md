@@ -1,7 +1,7 @@
 # Décision : le plan du vaisseau remplace la fiche à l'écran
 
 - **Date** : 2026-11-30
-- **Statut** : acceptée (JF, 2026-11-30, questions fermées : le plan remplace la fiche ; marche locale au client ; agencement dans la fiche de classe ; modules par ordre d'identifiant), modifiée par `2026-12-06-fonctions-et-objets-installes.md` ; rédaction par Claude
+- **Statut** : acceptée (JF, 2026-11-30, questions fermées : le plan remplace la fiche ; marche locale au client ; agencement dans la fiche de classe ; modules par ordre d'identifiant), modifiée par `2026-12-06-fonctions-et-objets-installes.md` et, pour IJ4, par `2026-12-13-plan-de-pont-source-unique-client.md` ; rédaction par Claude
 - **Modifie** : `2026-11-29-vue-du-vaisseau.md` (VV1 et VV2 : la vue `vessel` devient l'écran du vaisseau, un plan de dessus ; la fiche devenue l'écran DATA du plan), `2026-11-29-vue-de-dessus.md` (déclencheur de la vue de dessus fixé)
 - **Concerne** : `2026-11-29-mfd-de-base.md` (MB5 conservée, provisoire), `2026-11-29-mfd-et-installations-de-bord.md` (IB1, IB4, IB5), `2026-11-20-interface-visualisation.md` (§2 et §4 restent entiers), `2026-11-26-client-godot.md` (C3 : dérogation, la vue existe déjà)
 - **Origine** : message de JF du 2026-11-30 (« Reprend le travail sur la vue vaisseau intérieur ») et réponses aux questions fermées du même jour ; la maquette jetable `tools/panel_test/` a servi de référence visuelle

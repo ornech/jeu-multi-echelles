@@ -13,8 +13,20 @@ const OUTLINE := Color(0.37, 0.88, 0.94, 0.55)
 ## Name of a material of `bord.json`; empty: the genre's.
 @export var floor_material := ""
 @export var wall_material := ""
+## Optional painted surfaces for the floor and existing wall spans.
+@export var floor_texture: Texture2D
+@export var wall_cap_texture: Texture2D
+## Points on the wall spans whose guide lights flicker, relative to the room in metres.
+@export var flickering_wall_lamps := PackedVector2Array()
 ## Tint of the automatic light; fully transparent: the genre's.
 @export var light := Color(0, 0, 0, 0)
+## Optional class-specific glazed nose, replacing the default shape of the room genre.
+@export var nose: Dictionary = {}
+## Painted cockpit, positioned in metres relative to the room's upper-left corner.
+@export var cockpit_texture: Texture2D
+@export var cockpit_rect := Rect2()
+## Footprints of the built-in furniture and the glazed prow, relative to the room.
+@export var cockpit_obstacles: Array[PackedVector2Array] = []
 ## True: the genre's furniture is not placed, only the children count.
 @export var furnished := false
 
@@ -65,7 +77,11 @@ func layout() -> Dictionary:
 			lights.append(child)
 		elif child.has_method("entry"):
 			props.append(child.entry())
-	return {"floor": floor_material, "wall": wall_material,
+	return {"floor": floor_material, "wall": wall_material, "nose": nose,
+			"floor_texture": floor_texture, "wall_cap_texture": wall_cap_texture,
+			"flickering_wall_lamps": flickering_wall_lamps,
+			"cockpit_texture": cockpit_texture, "cockpit_rect": cockpit_rect,
+			"cockpit_obstacles": cockpit_obstacles,
 			"light": "" if light.a == 0.0 else light.to_html(false),
 			"furnished": furnished, "props": props, "lights": lights}
 

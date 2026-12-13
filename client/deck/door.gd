@@ -11,9 +11,11 @@ var length := 1.4
 var centre := Vector2.ZERO
 var _occluders: Array[LightOccluder2D] = []
 var _lamp: Node2D
+var _trim: Texture2D
 
 
-func setup(door: Dictionary) -> void:
+func setup(door: Dictionary, trim: Texture2D = null) -> void:
+	_trim = trim
 	length = door.hi - door.lo
 	var mid: float = (door.lo + door.hi) * 0.5
 	centre = Vector2(door.line, mid) if door.axis == "v" else Vector2(mid, door.line)
@@ -55,7 +57,8 @@ func advance(delta: float, wanted: bool) -> void:
 func _draw() -> void:
 	var half := length * PX * 0.5
 	# Sill and jambs.
-	draw_rect(Rect2(-half, -10, half * 2.0, 20), Color("171c21"))
+	draw_rect(Rect2(-half, -10, half * 2.0, 20), Color("171c21") if _trim == null
+			else Color("2a2621"))
 	for x: float in [-half + 8.0, half - 14.0]:
 		draw_rect(Rect2(x, -10, 6, 20), Color("c9a236"))
 	var visible_width := half * (1.0 - openness * 0.94)
@@ -63,15 +66,26 @@ func _draw() -> void:
 		var leaf := Rect2(-half if side < 0.0 else half - visible_width, -9, visible_width, 18)
 		if leaf.size.x < 2.0:
 			continue
-		draw_rect(leaf, Color("8794a2"))
+		if _trim == null:
+			draw_rect(leaf, Color("8794a2"))
+		else:
+			var source_size := _trim.get_size()
+			var visible := source_size.x * visible_width / half
+			var left := source_size.x - visible if side < 0.0 else 0.0
+			draw_texture_rect_region(_trim, leaf, Rect2(left, 0, visible, source_size.y))
 		draw_rect(leaf, Color("0b0f13"), false, 2.0)
 		draw_rect(Rect2(leaf.position + Vector2(3, 3), Vector2(maxf(leaf.size.x - 6, 0), 3)),
 				Color(1, 1, 1, 0.22))
 		var edge := leaf.end.x - 6.0 if side < 0.0 else leaf.position.x + 2.0
 		draw_rect(Rect2(edge, -7, 4, 14), Color("2a323a"))
 	for x: float in [-half - 12.0, half - 6.0]:
-		draw_rect(Rect2(x, -17, 18, 34), Color("414b55"))
-		draw_rect(Rect2(x, -17, 18, 34), Color("0b0f13"), false, 2.0)
+		var jamb := Rect2(x, -17, 18, 34)
+		if _trim == null:
+			draw_rect(jamb, Color("414b55"))
+		else:
+			var source_size := _trim.get_size()
+			draw_texture_rect_region(_trim, jamb, Rect2(0, 0, source_size.x / 12.0, source_size.y))
+		draw_rect(jamb, Color("0b0f13"), false, 2.0)
 
 
 func _paint_lamps(c: CanvasItem) -> void:

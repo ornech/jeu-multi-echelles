@@ -94,7 +94,7 @@ Hors périmètre :
 
 ### 3.5 Préparation, dépôt et notification
 
-- R15. La logistique de chaque station prépare ses conteneurs un par un, dans l'ordre de demande. Un conteneur demandé au tick t est prêt à max(t, prêt du précédent à cette station) + durée de préparation. Exemple : trois conteneurs demandés au même tick sont prêts à t+30, t+60 et t+90.
+- R15. La logistique de chaque station prépare ensemble les conteneurs d'une même part de contrat. Tous les conteneurs demandés par une acceptation au tick t sont prêts à max(t, prêt du lot précédent à cette station) + durée de préparation. Exemple : trois conteneurs demandés par la même acceptation sont tous prêts à t+30.
 - R16. Un conteneur ouvert ou complété par une acceptation alors qu'il est au stockage sans préparation entre en préparation. Un conteneur complété pendant sa préparation garde son tick de fin de préparation.
 - R17. Quand sa préparation se termine, le conteneur passe du stockage à la zone de dépôt (fait `cargo.container.staged`). Le client montre le conteneur sur la zone de dépôt dès ce fait, et seulement d'après ce fait (B4.5). Il n'y a ni animation propre, ni représentation des porteurs dans ce bloc (section 7).
 - R18. La notification `logistics.containers.available` est émise pour le transporteur quand le dernier de ses conteneurs en préparation à cette station arrive sur la zone de dépôt. Elle porte le nombre de ses conteneurs présents sur cette zone. Elle est destinée au Datapad. Son affichage attend B8 ; d'ici là, le client l'affiche dans sa ligne d'état.
@@ -181,8 +181,8 @@ Les tests de cargaison existants (CG-T05, CG-T11, CG-T12) sont adaptés à R2, R
 
 | Simplification | Phénomène qui la remplacera |
 | --- | --- |
-| une seule équipe de logistique par station, qui travaille un conteneur à la fois | des équipes, des véhicules et des PNJ en nombre fini, en parallèle |
-| durée fixe de 30 ticks par conteneur | durée qui dépend de la distance du stockage, de l'équipe et du véhicule |
+| une seule équipe abstraite par station, qui traite un lot de contrat à la fois | des équipes, des véhicules et des PNJ en nombre fini, en parallèle |
+| durée fixe de 30 ticks par lot de conteneurs d'une même part | durée qui dépend de la distance du stockage, de l'équipe et du véhicule |
 | porteurs et véhicule non représentés : le conteneur apparaît sur la zone de dépôt | PNJ de manutention visibles et suivant l'état réel (B4.5, avec B5) |
 | zone de dépôt sans limite de place | surface du tarmac et emplacements numérotés |
 | stockage de la station sans capacité ni position | entrepôt de la station modélisé |

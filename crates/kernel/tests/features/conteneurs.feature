@@ -45,6 +45,12 @@ Fonctionnalité: Conteneurs et mise à disposition
       Alors le conteneur est sur la zone de dépôt de la station d'offre
       Et le joueur reçoit la notification de 1 conteneur disponible
 
+    Scénario: Tous les conteneurs d'une acceptation arrivent ensemble
+      Quand le joueur accepte 30000 kg de l'offre
+      Et 30 ticks passent
+      Alors 3 conteneurs du joueur sont ensemble sur la zone de dépôt
+      Et le joueur reçoit la notification de 3 conteneurs disponibles
+
   Règle: Un départ sans les conteneurs les ramène au stockage
 
     Scénario: Départ du joueur avant le chargement
