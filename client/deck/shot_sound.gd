@@ -23,7 +23,7 @@ func play_shot() -> void:
 
 ## The sound follows the travelling projectile, at the same time as the visible impact.
 func play_impact(kind: int, distance_m: float) -> void:
-	var impact := _wall if kind == 1 else _person
+	var impact := _person if kind == 2 else _wall
 	impact.volume_db = -8.0 - minf(distance_m * 1.2, 10.0)
 	impact.play()
 

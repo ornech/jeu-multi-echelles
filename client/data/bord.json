@@ -1,6 +1,7 @@
 {
   "_comment": "Display settings of the aboard view (specs/noyau/bord-du-vaisseau.md, 3.4): look and furniture of each genre of room. Not a value of the world. Furniture: 'at' places the item inside the room, from [0, 0] (top left) to [1, 1] (bottom right); a size of zero or less is the room's inner size plus it, in metres. A genre absent from 'genres' gets the default floor and no furniture. An item before a door is not placed: a cabin or a system room lists its berth or post both against the far wall and against the near one, and only the one away from its door stays. 'label' is the text key of a room's name, '{field}' replaced by that field of the room; 'label_empty' when the field is empty.",
   "default": {"floor": "neutral", "light": "#c4dcf2", "label": "interior.piece.{kind}"},
+  "training": {"_comment": "Local practice plate: the room genre where it is mounted.", "room_kind": "cargo_hold"},
   "orders": {
     "_comment": "Menu of the orders (specs/noyau/marche-de-l-equipage.md, 3.7): display only. reach: distance in metres to a crew member under which F opens the menu, the world asking only the same room; kinds: the kinds of crew.order.give v1 offered, in the order of the keys 1 to 4; with_room: the kind that names a room, chosen in a second list; following: the activity of a member who follows, for whom release replaces it.",
     "reach": 1.6, "kinds": ["work", "watch", "pause", "follow"], "with_room": "work",

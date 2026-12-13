@@ -800,6 +800,15 @@ msgstr "G : sortir le pistolet"
 msgid "client.aboard.pistol_hide"
 msgstr "Espace : tirer · G : ranger le pistolet"
 
+msgid "client.aboard.pistol_ammo"
+msgstr "Munitions : {loaded}/12 · réserve : {reserve} · T : recharger"
+
+msgid "client.aboard.pistol_reloading"
+msgstr "Rechargement du pistolet…"
+
+msgid "client.aboard.pistol_empty"
+msgstr "Plus de munitions"
+
 msgid "client.aboard.waiting"
 msgstr "Connexion au vaisseau…"
 

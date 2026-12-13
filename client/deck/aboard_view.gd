@@ -44,6 +44,7 @@ const Stroll := preload("res://deck/stroll.gd")
 const Bubble := preload("res://deck/bubble.gd")
 const RampSound := preload("res://deck/ramp_sound.gd")
 const ShotSound := preload("res://deck/shot_sound.gd")
+const TrainingTarget := preload("res://deck/training_target.gd")
 
 const SETTINGS := "res://data/bord.json"
 ## The interior scenes of the classes (specs/noyau/amenagement-des-classes.md, 3.3).
@@ -66,6 +67,9 @@ const IMPACT_FLASH := 0.40
 const IMPACT_MARK := 1.0
 const SHOT_COOLDOWN := 0.25
 const SHOT_TARGET_RADIUS := 0.25
+const PISTOL_MAGAZINE := 12
+const PISTOL_RESERVE := 48
+const PISTOL_RELOAD_SECONDS := 1.0
 const AMBIENT := Color(0.44, 0.49, 0.60)
 const CREW_SUITS: Array[Color] = [Color("4a7f9c"), Color("8a6d4a"), Color("5f7d55"),
 		Color("7a5a7f"), Color("9c5a4a")]
@@ -113,6 +117,9 @@ var carrying_container := -1
 var facing_m := Vector2.DOWN
 ## Local presentation state; the server does not yet know about the pistol.
 var pistol_drawn := false
+var pistol_loaded := PISTOL_MAGAZINE
+var pistol_reserve := PISTOL_RESERVE
+var pistol_reload_left := 0.0
 ## A brief local shot trace. Damage needs a world intent and is not decided by this view.
 var _shot_from := Vector2.ZERO
 var _shot_to := Vector2.ZERO
@@ -131,6 +138,9 @@ var _shot_layer: Layer
 var _shot_sound: ShotSound
 var _shot_hit_avatar: Avatar
 var _shot_hit_left := 0.0
+var _training_target: TrainingTarget
+var _training_target_room := ""
+var _training_target_hits := 0
 var cargo_positions := {}
 var cargo_piece := ""
 var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
@@ -1086,6 +1096,12 @@ func exterior_near() -> bool:
 
 func _process(delta: float) -> void:
 	_sync_pistol()
+	if pistol_reload_left > 0.0:
+		pistol_reload_left = maxf(0.0, pistol_reload_left - delta)
+		if pistol_reload_left <= 0.0:
+			var loaded := mini(PISTOL_MAGAZINE - pistol_loaded, pistol_reserve)
+			pistol_loaded += loaded
+			pistol_reserve -= loaded
 	var had_shot := _shot_flash_left > 0.0 or _shot_impact_left > 0.0 \
 			or _shot_mark_left > 0.0
 	_shot_impact_left = maxf(0.0, _shot_impact_left - delta)
@@ -1283,6 +1299,12 @@ func _ask(room: String, from: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo \
+			and _event_key(event) == KEY_T and state == "aboard" and plan != null \
+			and not frozen and pistol_drawn:
+		_reload_pistol()
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo \
 			and _event_key(event) == KEY_G and state == "aboard" and plan != null \
 			and not frozen and order_menu.is_empty():
 		_toggle_pistol()
@@ -1410,11 +1432,13 @@ func _unhandled_input(event: InputEvent) -> void:
 ## character is hit only if it is still in the projectile's way.
 func _fire_at(aim: Vector2) -> void:
 	if not pistol_drawn or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
+			or pistol_reload_left > 0.0 or pistol_loaded <= 0 \
 			or _world == null or camera == null:
 		return
 	var direction := (aim - position_m).normalized()
 	if direction == Vector2.ZERO:
 		return
+	pistol_loaded -= 1
 	facing_m = direction
 	avatar.facing = direction
 	avatar.rotation = direction.angle() + PI * 0.5
@@ -1446,6 +1470,13 @@ func _advance_shot(delta: float) -> void:
 	for i in range(1, steps + 1):
 		var distance := minf(next_distance, _shot_distance + float(i) * SHOT_STEP)
 		var at := _shot_from + _shot_direction * distance
+		if _training_target != null and _training_target.active() \
+				and str(plan.piece_at(at).get("piece", "")) == _training_target_room \
+				and at.distance_to(_training_target.position / PX) < 0.55:
+			_finish_shot(3, at)
+			_training_target.hit()
+			_training_target_hits = _training_target.hits
+			return
 		if not plan.is_free(at, openness):
 			# Walking clearance stops at a character radius from a solid. Put the molten
 			# splash near the visible surface, while keeping it in front of the muzzle.
@@ -1502,6 +1533,13 @@ func _hit_reaction_color() -> void:
 
 func _hands_free_for_pistol() -> bool:
 	return not sitting and carrying_container < 0 and holding.is_empty()
+
+
+func _reload_pistol() -> void:
+	if pistol_reload_left > 0.0 or pistol_loaded >= PISTOL_MAGAZINE or pistol_reserve <= 0:
+		return
+	pistol_reload_left = PISTOL_RELOAD_SECONDS
+	_show_state()
 
 
 func _toggle_pistol() -> void:
@@ -1974,6 +2012,58 @@ func _add_station_clerk() -> void:
 		return
 
 
+## Mounts one practice plate on a clear wall of the largest cargo room of this vessel.
+func _add_training_target() -> void:
+	if _vessel_plan == null:
+		return
+	var target_kind := str(_settings.get("training", {}).get("room_kind", ""))
+	if target_kind.is_empty():
+		return
+	var selected: Dictionary = {}
+	var largest := 0.0
+	for piece: Dictionary in _vessel_plan.pieces:
+		if str(piece.get("kind", "")) != target_kind:
+			continue
+		var rect: Rect2 = piece.rect
+		var area := rect.size.x * rect.size.y
+		if area > largest:
+			largest = area
+			selected = piece
+	if selected.is_empty():
+		return
+	var room := str(selected.piece)
+	var rect: Rect2 = selected.rect
+	var centre := rect.get_center()
+	var options := [
+		[Vector2(rect.end.x - 0.3, centre.y), Vector2.RIGHT],
+		[Vector2(centre.x, rect.position.y + 0.3), Vector2.UP],
+		[Vector2(centre.x, rect.end.y - 0.3), Vector2.DOWN],
+		[Vector2(rect.position.x + 0.3, centre.y), Vector2.LEFT],
+	]
+	for option: Array in options:
+		var at: Vector2 = option[0]
+		var normal: Vector2 = option[1]
+		if not plan.is_free(at - normal * 0.8, _openness()):
+			continue
+		var near_door := false
+		for door: Dictionary in plan.doors:
+			if door.centre.distance_to(at) < 1.2:
+				near_door = true
+				break
+		if near_door:
+			continue
+		_training_target = TrainingTarget.new()
+		_training_target.hits = _training_target_hits
+		_training_target.position = at * PX
+		_training_target.z_index = 5
+		var material := CanvasItemMaterial.new()
+		material.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		_training_target.material = material
+		_world.add_child(_training_target)
+		_training_target_room = room
+		return
+
+
 # ---------------------------------------------------------------- the scene
 
 func _clear_world() -> void:
@@ -1981,6 +2071,8 @@ func _clear_world() -> void:
 		_shot_hit_avatar.modulate = Color.WHITE
 	_shot_hit_avatar = null
 	_shot_hit_left = 0.0
+	_training_target = null
+	_training_target_room = ""
 	pistol_drawn = false
 	_shot_layer = null
 	_shot_flash_left = 0.0
@@ -2159,6 +2251,7 @@ func _build(received: Dictionary, vessel_class := "") -> void:
 		door.set_meta("between_first", str(data.between[0]))
 		door.set_meta("between_second", str(data.between[1]))
 		doors.append(door)
+	_add_training_target()
 	if not plan.console.is_empty() and not plan.piece_named(str(plan.console.piece)) \
 			.get("look", {}).has("cockpit_texture"):
 		var halo := Layer.new()
@@ -3239,6 +3332,14 @@ func _show_state() -> void:
 	if order_menu.is_empty() and _hands_free_for_pistol():
 		lines.append(texts.text("client.aboard.pistol_hide" if pistol_drawn \
 				else "client.aboard.pistol_draw"))
+		if pistol_drawn:
+			if pistol_reload_left > 0.0:
+				lines.append(texts.text("client.aboard.pistol_reloading"))
+			elif pistol_loaded == 0 and pistol_reserve == 0:
+				lines.append(texts.text("client.aboard.pistol_empty"))
+			else:
+				lines.append(texts.text("client.aboard.pistol_ammo", {
+						"loaded": pistol_loaded, "reserve": pistol_reserve}))
 	_place.text = "\n".join(lines)
 	_prompt.position.y = 20 + _place.get_line_count() * 26
 	# One line per key: what E does here on the first, what F does on the second. An open order
