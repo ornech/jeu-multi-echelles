@@ -118,6 +118,8 @@ var _shot_from := Vector2.ZERO
 var _shot_to := Vector2.ZERO
 var _shot_flash_left := 0.0
 var _shot_travel_duration := SHOT_FLASH
+var _shot_distance := 0.0
+var _shot_max_distance := 0.0
 var _shot_impact_left := 0.0
 var _shot_mark_left := 0.0
 ## 0: nothing reached; 1: the deck; 2: a visible character.
@@ -127,6 +129,8 @@ var _shot_visual_seed := 0
 var _shot_cooldown_left := 0.0
 var _shot_layer: Layer
 var _shot_sound: ShotSound
+var _shot_hit_avatar: Avatar
+var _shot_hit_left := 0.0
 var cargo_positions := {}
 var cargo_piece := ""
 var dock_area := Rect2(-1.0, 9.5, 20.0, 2.5)
@@ -1082,17 +1086,12 @@ func exterior_near() -> bool:
 
 func _process(delta: float) -> void:
 	_sync_pistol()
-	var travelling := _shot_flash_left > 0.0
-	var had_shot := travelling or _shot_impact_left > 0.0 \
+	var had_shot := _shot_flash_left > 0.0 or _shot_impact_left > 0.0 \
 			or _shot_mark_left > 0.0
-	_shot_flash_left = maxf(0.0, _shot_flash_left - delta)
-	if travelling and _shot_flash_left <= 0.0 and _shot_impact_kind != 0:
-		_shot_impact_left = IMPACT_FLASH
-		_shot_mark_left = IMPACT_MARK if _shot_impact_kind == 1 else 0.0
-		_shot_sound.play_impact(_shot_impact_kind, _shot_from.distance_to(_shot_to))
 	_shot_impact_left = maxf(0.0, _shot_impact_left - delta)
 	_shot_mark_left = maxf(0.0, _shot_mark_left - delta)
 	_shot_cooldown_left = maxf(0.0, _shot_cooldown_left - delta)
+	_tick_shot_reaction(delta)
 	if _shot_layer != null and had_shot:
 		_shot_layer.queue_redraw()
 	_tick_holding(delta)
@@ -1130,6 +1129,7 @@ func _process(delta: float) -> void:
 	if not frozen and has_focus_in_tree():
 		heading = _input_heading()
 	advance(delta, heading)
+	_advance_shot(delta)
 	_age_bubbles(delta)
 
 
@@ -1406,8 +1406,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera.zoom = Vector2.ONE * clampf(camera.zoom.x * factor, ZOOM_MIN, ZOOM_MAX)
 
 
-## The deck uses its own geometry rather than physics collision shapes. Sample it at the same
-## resolution as the walking line checks, stopping at the first closed door or solid obstacle.
+## Starts a projectile at the visible muzzle. Its path is tested as it travels, so a moving
+## character is hit only if it is still in the projectile's way.
 func _fire_at(aim: Vector2) -> void:
 	if not pistol_drawn or not _hands_free_for_pistol() or _shot_cooldown_left > 0.0 \
 			or _world == null or camera == null:
@@ -1422,33 +1422,82 @@ func _fire_at(aim: Vector2) -> void:
 	_shot_from = _world.to_local(avatar.to_global(Avatar.PISTOL_MUZZLE)) / PX
 	_shot_direction = direction
 	_shot_visual_seed += 1
-	_shot_to = position_m + direction * SHOT_RANGE
+	_shot_distance = 0.0
+	_shot_max_distance = maxf(0.0, SHOT_RANGE - position_m.distance_to(_shot_from))
+	_shot_to = _shot_from + direction * _shot_max_distance
 	_shot_impact_kind = 0
-	var muzzle_distance := position_m.distance_to(_shot_from)
-	var openness := _openness()
-	for i in range(1, ceili(SHOT_RANGE / SHOT_STEP) + 1):
-		var distance := float(i) * SHOT_STEP
-		var at := position_m + direction * distance
-		if not plan.is_free(at, openness):
-			# The walk clearance includes the character's radius. Move the visual spark toward
-			# the actual surface and keep it ahead of the barrel when standing against a wall.
-			var visual_distance := distance if plan.piece_at(at).is_empty() \
-					else distance + DeckPlan.RADIUS
-			_shot_to = position_m + direction * maxf(visual_distance, muzzle_distance)
-			_shot_impact_kind = 1
-			break
-		if distance >= muzzle_distance and _shot_hits_character(at):
-			_shot_to = at
-			_shot_impact_kind = 2
-			break
-	_shot_travel_duration = clampf(_shot_from.distance_to(_shot_to) / SHOT_SPEED, 0.35, 0.8)
+	_shot_travel_duration = _shot_max_distance / SHOT_SPEED
 	_shot_flash_left = _shot_travel_duration
 	_shot_impact_left = 0.0
 	_shot_mark_left = 0.0
-	_shot_cooldown_left = maxf(SHOT_COOLDOWN, _shot_travel_duration + 0.05)
+	_shot_cooldown_left = _shot_travel_duration + 0.05
 	_shot_sound.play_shot()
 	if _shot_layer != null:
 		_shot_layer.queue_redraw()
+
+
+## Checks every short segment traversed this frame against current walls, doors and avatars.
+func _advance_shot(delta: float) -> void:
+	if _shot_flash_left <= 0.0 or plan == null:
+		return
+	var next_distance := minf(_shot_max_distance, _shot_distance + SHOT_SPEED * delta)
+	var openness := _openness()
+	var steps := ceili((next_distance - _shot_distance) / SHOT_STEP)
+	for i in range(1, steps + 1):
+		var distance := minf(next_distance, _shot_distance + float(i) * SHOT_STEP)
+		var at := _shot_from + _shot_direction * distance
+		if not plan.is_free(at, openness):
+			# Walking clearance stops at a character radius from a solid. Put the molten
+			# splash near the visible surface, while keeping it in front of the muzzle.
+			var surface_distance := distance if plan.piece_at(at).is_empty() \
+					else distance + DeckPlan.RADIUS
+			_finish_shot(1, _shot_from + _shot_direction * surface_distance)
+			return
+		var hit := _shot_character_at(at)
+		if hit != null:
+			_finish_shot(2, at, hit)
+			return
+	_shot_distance = next_distance
+	_shot_flash_left = maxf(0.0, _shot_travel_duration - _shot_distance / SHOT_SPEED)
+	if _shot_distance >= _shot_max_distance:
+		_finish_shot(0, _shot_to)
+	if _shot_layer != null:
+		_shot_layer.queue_redraw()
+
+
+func _finish_shot(kind: int, at: Vector2, hit: Avatar = null) -> void:
+	_shot_flash_left = 0.0
+	_shot_to = at
+	_shot_impact_kind = kind
+	_shot_cooldown_left = SHOT_COOLDOWN
+	if kind != 0:
+		_shot_impact_left = IMPACT_FLASH
+		_shot_mark_left = IMPACT_MARK if kind == 1 else 0.0
+		_shot_sound.play_impact(kind, _shot_from.distance_to(at))
+	if hit != null:
+		_shot_hit_avatar = hit
+		_shot_hit_left = 0.18
+		_hit_reaction_color()
+	if _shot_layer != null:
+		_shot_layer.queue_redraw()
+
+
+func _tick_shot_reaction(delta: float) -> void:
+	if _shot_hit_left <= 0.0:
+		return
+	_shot_hit_left = maxf(0.0, _shot_hit_left - delta)
+	_hit_reaction_color()
+
+
+func _hit_reaction_color() -> void:
+	if not is_instance_valid(_shot_hit_avatar):
+		_shot_hit_avatar = null
+		_shot_hit_left = 0.0
+		return
+	_shot_hit_avatar.modulate = Color(1.0, 0.68, 0.45).lerp(Color.WHITE,
+			1.0 - _shot_hit_left / 0.18)
+	if _shot_hit_left <= 0.0:
+		_shot_hit_avatar = null
 
 
 func _hands_free_for_pistol() -> bool:
@@ -1471,12 +1520,14 @@ func _sync_pistol() -> void:
 		avatar.pistol_drawn = pistol_drawn
 
 
-func _shot_hits_character(at: Vector2) -> bool:
+func _shot_character_at(at: Vector2) -> Avatar:
 	for other: Avatar in crew_avatars.values():
 		if other.visible and at.distance_to(other.position / PX) < SHOT_TARGET_RADIUS:
-			return true
-	return station_clerk != null and station_clerk.visible \
-			and at.distance_to(station_clerk.position / PX) < SHOT_TARGET_RADIUS
+			return other
+	if station_clerk != null and station_clerk.visible \
+			and at.distance_to(station_clerk.position / PX) < SHOT_TARGET_RADIUS:
+		return station_clerk
+	return null
 
 
 func _paint_shot(canvas: CanvasItem) -> void:
@@ -1503,9 +1554,8 @@ func _paint_shot(canvas: CanvasItem) -> void:
 			canvas.draw_circle(puff, radius,
 					Color(0.56, 0.55, 0.53, 0.09 * smoke_alpha))
 	if _shot_flash_left > 0.0:
-		var progress := 1.0 - _shot_flash_left / _shot_travel_duration
 		var muzzle := _shot_from * PX
-		var head := muzzle.lerp(end, progress)
+		var head := muzzle + _shot_direction * _shot_distance * PX
 		var tail := head - _shot_direction * minf(24.0, head.distance_to(muzzle))
 		# A compact moving drop with a short incandescent wake, never a full beam.
 		canvas.draw_circle(head, 13.0, Color(1.0, 0.35, 0.04, 0.19))
@@ -1515,8 +1565,8 @@ func _paint_shot(canvas: CanvasItem) -> void:
 		canvas.draw_circle(head, 7.0, Color(1.0, 0.32, 0.02, 0.72))
 		canvas.draw_circle(head, 4.5, Color(1.0, 0.84, 0.43))
 		canvas.draw_circle(head + _shot_direction * 1.8, 2.5, Color(1.0, 0.99, 0.92))
-		if progress < 0.25:
-			var muzzle_alpha := 1.0 - progress * 4.0
+		if _shot_distance < 0.5:
+			var muzzle_alpha := 1.0 - _shot_distance / 0.5
 			canvas.draw_circle(muzzle, 7.0 * muzzle_alpha + 1.0,
 					Color(1.0, 0.42, 0.04, 0.55 * muzzle_alpha))
 	if _shot_impact_left <= 0.0:
@@ -1927,10 +1977,16 @@ func _add_station_clerk() -> void:
 # ---------------------------------------------------------------- the scene
 
 func _clear_world() -> void:
+	if is_instance_valid(_shot_hit_avatar):
+		_shot_hit_avatar.modulate = Color.WHITE
+	_shot_hit_avatar = null
+	_shot_hit_left = 0.0
 	pistol_drawn = false
 	_shot_layer = null
 	_shot_flash_left = 0.0
 	_shot_travel_duration = SHOT_FLASH
+	_shot_distance = 0.0
+	_shot_max_distance = 0.0
 	_shot_impact_left = 0.0
 	_shot_mark_left = 0.0
 	_shot_impact_kind = 0
