@@ -1491,6 +1491,17 @@ func _paint_shot(canvas: CanvasItem) -> void:
 				Color(0.78, 0.16 + 0.24 * heat, 0.02, 0.8 * heat * mark_alpha))
 		canvas.draw_circle(end + Vector2(-2.0, -1.0), 2.5 * heat + 0.5,
 				Color(1.0, 0.69, 0.19, heat * mark_alpha))
+		# A few thin wisps rise from the cooling metal after the first flash.
+		var smoke_age := clampf((1.0 - heat - 0.08) / 0.82, 0.0, 1.0)
+		var smoke_alpha := sin(PI * smoke_age)
+		for i in 3:
+			var side := sin(float(i * 5 + _shot_visual_seed * 3)) * (2.0 + 2.0 * smoke_age)
+			var puff := end + Vector2(side, -4.0 - (8.0 + i * 5.0) * smoke_age)
+			var radius := 3.0 + float(i) + 3.0 * smoke_age
+			canvas.draw_circle(puff, radius + 3.0,
+					Color(0.49, 0.48, 0.46, 0.045 * smoke_alpha))
+			canvas.draw_circle(puff, radius,
+					Color(0.56, 0.55, 0.53, 0.09 * smoke_alpha))
 	if _shot_flash_left > 0.0:
 		var progress := 1.0 - _shot_flash_left / _shot_travel_duration
 		var muzzle := _shot_from * PX
