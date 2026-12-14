@@ -53,9 +53,8 @@ cargo test -p places
 
 | Manque | État des données | À décider par JF |
 | --- | --- | --- |
-| 4 habitats sans quai (Cérès, Vesta, Pallas, Hygie) | établissements présents | comment on y entre, leur recette |
 | Les autres quartiers des 46 établissements | aucun quartier n'est décrit dans les données | liste des quartiers et de leurs archétypes |
-| Les mines | ni lieu ni position ; seules les équipes minières existent | combien, où, rattachées à quoi |
+| La position des mines | chaque mine a ses plans (un quai), mais ni lieu ni position dans le monde | où, rattachées à quoi |
 | Un repère fait main par quartier | absent | lesquels |
 
 Les archétypes cités par la décision des établissements (section 8) : quai ou sas, capitainerie, marché, entrepôt, chantier, taverne, casino, dortoir, clinique, poste de police, tribunal, banque, coursive de service, ruelle. À comparer aux 35 modules du port.
