@@ -1,7 +1,7 @@
 # Décision : dérogation de phase pour la visite d'un port dans le client
 
 - **Date** : 2026-12-14
-- **Statut** : proposée
+- **Statut** : acceptée (JF, 2026-12-14)
 - **Origine** : demande de JF du 2026-12-14 (« Je valide par dérogation une “visite d'un port” dans Godot, en vue de dessus ») ; rédaction de Claude
 - **Gel** : dérogation accordée par JF le 2026-12-14, consignée dans `docs/feuille-de-route.md`
 - **Raison** : juger les ports de l'intérieur, en les parcourant, avant de spécifier la génération des lieux de la phase 3
