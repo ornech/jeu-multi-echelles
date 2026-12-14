@@ -21,6 +21,7 @@ use tokio::sync::watch;
 use crate::clock::Clock;
 use crate::enrollment::Enrollments;
 use crate::entropy::Entropy;
+use crate::persistence::Store;
 use crate::service::{self, World};
 use crate::world_port::{WorldPort, WorldTime};
 
@@ -407,6 +408,19 @@ impl Server {
         world: Box<dyn WorldPort>,
         time: WorldTime,
     ) -> Arc<Server> {
+        Self::with_restored_world(enrolments, clock, entropy, world, time, None, 0)
+    }
+
+    /// Starts a previously saved run at its reached tick.
+    pub fn with_restored_world(
+        enrolments: Enrollments,
+        clock: Arc<dyn Clock>,
+        entropy: Box<dyn Entropy>,
+        world: Box<dyn WorldPort>,
+        time: WorldTime,
+        persistence: Option<Store>,
+        reached: u64,
+    ) -> Arc<Server> {
         Arc::new(Server {
             enrolments,
             clock,
@@ -418,9 +432,11 @@ impl Server {
                 port: Mutex::new(world),
                 speech: crate::speech::Memories::default(),
                 time,
-                reached: AtomicU64::new(0),
+                reached: AtomicU64::new(reached),
+                persistence,
+                persistence_failure: Mutex::new(None),
             }),
-            ticks: watch::Sender::new(0),
+            ticks: watch::Sender::new(reached),
             paused: AtomicBool::new(false),
         })
     }
@@ -484,9 +500,23 @@ impl Server {
         }
         let mut port = world.port.lock().map_err(|_| "world.locked".to_owned())?;
         port.advance_to(target)?;
+        world.persist(&**port, None)?;
         world.reached.store(target, Ordering::SeqCst);
         self.reached_tick(target);
         Ok(target)
+    }
+
+    pub fn save_clean_tick(&self) -> Result<(), String> {
+        let Some(world) = &self.world else {
+            return Ok(());
+        };
+        let port = world.port.lock().map_err(|_| "world.locked".to_owned())?;
+        let last_fact = port
+            .fact_log()
+            .and_then(|log| log.facts().last())
+            .map_or(0, |fact| fact.tick());
+        let reached = world.reached.load(Ordering::SeqCst).max(last_fact);
+        world.persist(&**port, Some(reached))
     }
 
     /// JSON-ready read-only projection for the local web observatory.

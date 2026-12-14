@@ -5,10 +5,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
-use server::clock::MonotonicClock;
+use server::clock::ResumedClock;
 use server::connection::Server;
 use server::entropy::SystemEntropy;
 use server::logging::{Category, Level, LogSetting, Logs};
+use server::persistence::Store;
 use server::starting::StartingWorld;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
@@ -21,8 +22,9 @@ use tokio_rustls::TlsAcceptor;
     about = "Game server: serves the starting world to enrolled devices over TLS and WebSocket.",
     long_about = "Game server: serves the starting world to enrolled devices over TLS and WebSocket.
 
-Two steps: `server enroll` records the public key of a device for an account, then
-`server run` loads the world and serves it. Every refusal is written on the error output as a
+`server enroll` records the public key of a device for an account, then
+`server run` loads or resumes the world and serves it. `server reset` archives the current run
+and starts a new one at T0 while the server is stopped. Every refusal is written on the error output as a
 stable reason, and the command exits with status 1.
 
 Local play on this machine, nothing to set up (the client makes its key in ~/.sillage/):
@@ -77,8 +79,10 @@ Start-up, in order; any refusal stops the command before it listens:
   4. writes the self-signed certificate to --cert-out, then listens on --listen.
 
 The time of the world (k and the duration of a region tick) is read from
-data/monde-reference/parametres/temps.json (provisional). The world starts at tick 0 on every
-start: the time of the world stops with the server. While the server runs, the world advances by
+data/monde-reference/parametres/temps.json (provisional). A first run starts at tick 0;
+later starts resume the saved run. The world clock stops with the server. The FactLog is saved
+under ~/.sillage/world for --local, otherwise DATA/.sillage-world, or under --state when given.
+While the server runs, the world advances by
 itself at each region tick, without any intent; an error of that advance stops the server.
 
 Exit status: 0 when the server stops normally, 1 on a refusal (reason on the error output).",
@@ -89,6 +93,9 @@ Exit status: 0 when the server stops normally, 1 on a refusal (reason on the err
         /// Repository root holding data/catalogue/, data/monde-depart/, schemas/ and regles/.
         #[arg(long, value_name = "DIR", default_value = ".")]
         data: PathBuf,
+        /// Durable run folder (defaults to ~/.sillage/world for --local, otherwise DATA/.sillage-world).
+        #[arg(long, value_name = "DIR")]
+        state: Option<PathBuf>,
         /// Local play on this machine: recognizes the device key the client keeps in
         /// ~/.sillage/, for the first account of the game file, and writes the certificate there.
         /// Listens on a loopback address only.
@@ -124,6 +131,15 @@ Exit status: 0 when the server stops normally, 1 on a refusal (reason on the err
               value_name = "type=NAME[,NAME...][,level=LEVEL]", verbatim_doc_comment)]
         log: Vec<LogSetting>,
     },
+    /// Archives the current run and starts a fresh one at T0. The server must be stopped.
+    Reset {
+        #[arg(long, value_name = "DIR", default_value = ".")]
+        data: PathBuf,
+        #[arg(long)]
+        local: bool,
+        #[arg(long, value_name = "DIR")]
+        state: Option<PathBuf>,
+    },
 }
 
 fn main() -> ExitCode {
@@ -136,6 +152,7 @@ fn main() -> ExitCode {
             .map_err(|e| e.to_string()),
         Command::Run {
             data,
+            state,
             local,
             pg_config,
             listen,
@@ -144,6 +161,7 @@ fn main() -> ExitCode {
             log,
         } => run(
             data,
+            state,
             pg_config,
             listen,
             Access {
@@ -153,6 +171,7 @@ fn main() -> ExitCode {
             },
             Logs::from_settings(log),
         ),
+        Command::Reset { data, local, state } => reset(data, local, state),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -185,8 +204,33 @@ fn is_loopback(listen: &str) -> bool {
         || listen.starts_with("localhost:")
 }
 
+fn state_folder(
+    data: &std::path::Path,
+    state: Option<PathBuf>,
+    local: bool,
+    folder: Option<&PathBuf>,
+) -> PathBuf {
+    state.unwrap_or_else(|| {
+        if local {
+            folder.expect("local folder").join("world")
+        } else {
+            data.join(".sillage-world")
+        }
+    })
+}
+
+fn reset(data: PathBuf, local: bool, state: Option<PathBuf>) -> Result<(), String> {
+    let folder = if local { Some(local_folder()?) } else { None };
+    let state = state_folder(&data, state, local, folder.as_ref());
+    let starting = server::starting::load(&data)?;
+    let run = Store::reset(&state, starting.kernel, &starting.zero_snapshot)?;
+    eprintln!("world.reset_complete run={run} tick=0");
+    Ok(())
+}
+
 fn run(
     data: PathBuf,
+    state: Option<PathBuf>,
     pg_config: Option<PathBuf>,
     listen: String,
     access: Access,
@@ -216,10 +260,13 @@ fn run(
     // k and the region tick duration are world data, not options.
     let StartingWorld {
         kernel,
+        zero_snapshot,
         time,
         notices,
         accounts,
     } = server::starting::load(&data)?;
+    let state = state_folder(&data, state, access.local, folder.as_ref());
+    let (store, kernel, reached) = Store::open(&state, kernel, &zero_snapshot)?;
     for notice in notices {
         logs.write(Category::World, Level::Info, format_args!("{notice}"));
     }
@@ -237,12 +284,15 @@ fn run(
             .ok_or_else(|| "server.local_no_account".to_owned())?;
         enrolments = enrolments.with_local_device(folder.join("device.pub"), account);
     }
-    let server = Server::with_world_and_observer(
+    let clock = ResumedClock::new(reached, time.k, time.region_tick_ms)?;
+    let server = Server::with_restored_world(
         enrolments,
-        Arc::new(MonotonicClock::new()),
+        Arc::new(clock),
         Box::new(SystemEntropy),
         Box::new(kernel),
         time,
+        Some(store),
+        reached,
     );
     let cert =
         rcgen::generate_simple_self_signed(["localhost".to_owned()]).map_err(|e| e.to_string())?;
@@ -278,7 +328,7 @@ fn run(
         } else {
             None
         };
-        tokio::select! {
+        let result = tokio::select! {
             served = server::net::serve_with_logs(listener, acceptor, Arc::clone(&server), logs) => served,
             advanced = advance => advanced,
             observed = async {
@@ -287,6 +337,14 @@ fn run(
                     None => std::future::pending::<Result<(), String>>().await,
                 }
             } => observed,
+            stopped = tokio::signal::ctrl_c() => {
+                stopped.map_err(|e| e.to_string())?;
+                Ok(())
+            },
+        };
+        if result.is_ok() {
+            server.save_clean_tick()?;
         }
+        result
     })
 }

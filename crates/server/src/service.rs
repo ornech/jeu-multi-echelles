@@ -19,6 +19,7 @@ use serde::Deserialize;
 
 use crate::clock::Clock;
 use crate::logging::{Category, Level, Logs};
+use crate::persistence::Store;
 use crate::world_port::{PortStatus, WorldPort, WorldTime};
 
 /// The world and the conversion of server time into world time.
@@ -37,6 +38,31 @@ pub(crate) struct World {
     /// The tick the advance task has advanced the world to (`specs/noyau/avance-du-monde.md`),
     /// written under the world lock.
     pub(crate) reached: AtomicU64,
+    pub(crate) persistence: Option<Store>,
+    pub(crate) persistence_failure: Mutex<Option<String>>,
+}
+
+impl World {
+    pub(crate) fn persist(
+        &self,
+        port: &dyn WorldPort,
+        clean_tick: Option<u64>,
+    ) -> Result<(), String> {
+        if let Some(store) = &self.persistence {
+            let log = port.fact_log().ok_or("world.persistence_no_factlog")?;
+            store.save(log, clean_tick).inspect_err(|error| {
+                *self.persistence_failure.lock().expect("persistence lock") = Some(error.clone());
+            })?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn persistence_error(&self) -> Option<String> {
+        self.persistence_failure
+            .lock()
+            .expect("persistence lock")
+            .clone()
+    }
 }
 
 /// Payload of `character.room.move` v1 (`specs/noyau/presence-a-bord.md`, section 3.7). No
@@ -348,6 +374,9 @@ pub(crate) fn handle(
                 body,
                 logs,
             );
+            if world.persist(&**port, None).is_err() {
+                return refusal(request, "world.persistence_io");
+            }
             if let Some((previous, log)) = previous.zip(port.fact_log()) {
                 for fact in log.iter().skip(previous) {
                     logs.write(

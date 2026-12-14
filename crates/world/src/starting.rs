@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use kernel::{FactPayload, Kernel};
+use kernel::{FactPayload, Kernel, KernelSnapshot};
 
 use crate::{
     Layout, LoadError, Sources, build_zero_state, load_zero_state, read_sources, sources::read_json,
@@ -17,6 +17,7 @@ const REGION: &str = "r1";
 /// and the sources it was loaded from.
 pub struct StartingWorld {
     pub kernel: Kernel,
+    pub zero_snapshot: KernelSnapshot,
     pub objects: Vec<FactPayload>,
     pub sources: Sources,
     /// The accounts of the game file, in its order.
@@ -52,11 +53,13 @@ pub fn load(data: &Path) -> Result<StartingWorld, StartingError> {
     let sources = read_sources(&Layout::under(data))
         .map_err(StartingError::World)?
         .with_world_rows(rows);
-    let (kernel, _) = load_zero_state(REGION, &sources).map_err(StartingError::World)?;
+    let (kernel, zero_snapshot) =
+        load_zero_state(REGION, &sources).map_err(StartingError::World)?;
     // The import succeeded: the same sources give the same objects.
     let (_, objects) = build_zero_state(&sources).map_err(StartingError::World)?;
     Ok(StartingWorld {
         kernel,
+        zero_snapshot,
         objects,
         sources,
         accounts,

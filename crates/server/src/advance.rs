@@ -36,6 +36,9 @@ impl Server {
     /// tick, at most one catch-up slice past the reached tick. A clock that has not changed
     /// tick writes nothing. A server without a world has nothing to advance.
     pub fn advance_step(&self) -> Result<Step, String> {
+        if let Some(error) = self.world().and_then(|world| world.persistence_error()) {
+            return Err(error);
+        }
         if self.observatory_paused() {
             let reached = self.current_tick().unwrap_or(0);
             return Ok(Step {
@@ -66,6 +69,7 @@ impl Server {
         }
         let target = now.min(reached.saturating_add(CATCH_UP_SLICE));
         let failures = port.advance_to(target)?;
+        world.persist(&**port, None)?;
         world.reached.store(target, Ordering::SeqCst);
         drop(port);
         if target == now {

@@ -14,9 +14,25 @@ Ces commandes conservent les diagnostics dans `logs/` (ignoré par Git, fichiers
 privés, 10 Mio par fichier et au plus 20 fichiers par composant), tout en les
 affichant dans le terminal. Elles activent `--log` pour le serveur local et
 `--verbose` ainsi que `POLO_TRACE=1` pour Godot. Le serveur déjà lancé ne change
-pas de niveau de traces : ne le redémarrer qu'après avoir préservé la partie.
+pas de niveau de traces : il faut le redémarrer pour appliquer un nouveau réglage.
 Les commandes directes `target/debug/server run --local` et `godot --path client`
 ne passent pas par la collecte.
+
+## Reprise et retour à T0
+
+`server run --local` reprend automatiquement la partie conservée dans
+`~/.sillage/world`. Pour recommencer le monde à T0, arrêter le serveur avec
+`Ctrl+C`, puis lancer :
+
+```bash
+target/debug/server reset --local
+target/debug/server run --local
+```
+
+Le reset archive la partie précédente dans `~/.sillage/world/archives/`.
+Avec un serveur non local, utiliser le même `--data` et, s'il est précisé,
+le même `--state` pour `run` et `reset`. Le reset refuse de s'exécuter tant
+que le serveur détient le verrou de la partie.
 
 ## Observatoire web
 

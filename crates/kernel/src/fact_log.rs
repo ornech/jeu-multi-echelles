@@ -176,6 +176,29 @@ impl<P: Payload> FactLog<P> {
         )
     }
 
+    /// Rebuilds one recorded fact from its envelope. The caller must compare the returned
+    /// canonical bytes with the persisted envelope; this method checks the log ordering and
+    /// links the fact to the current chain head.
+    pub fn append_recorded(
+        &mut self,
+        tick: u64,
+        executor: Option<EntityId>,
+        causation: Option<String>,
+        intent_id: Option<String>,
+        rule: Option<(String, u64)>,
+        payload: P,
+    ) -> Result<&Fact<P>, FactLogError> {
+        if intent_id.is_some() && rule.is_some() {
+            return Err(FactLogError::NotCanonical);
+        }
+        let producer = match (intent_id, rule) {
+            (Some(id), None) => Some(Producer::Intent(id)),
+            (None, Some((key, version))) => Some(Producer::Rule { key, version }),
+            _ => None,
+        };
+        self.append_full(tick, executor, causation, producer, payload)
+    }
+
     /// Appends at `tick` the facts of one operation, in order, and returns their identifiers:
     /// all of them, or none. They share their cause and their producer, and have no executor.
     pub(crate) fn append_all(

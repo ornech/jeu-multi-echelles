@@ -12,6 +12,7 @@ __pycache__/
 *.pyc
 /target
 /logs/
+/.sillage-world/
 
 # Mocodo outputs (generated)
 specs/noyau/mcd/*.svg

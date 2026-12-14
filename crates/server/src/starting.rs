@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use kernel::Kernel;
+use kernel::{Kernel, KernelSnapshot};
 use world::starting::StartingError;
 
 use crate::world_port::WorldTime;
@@ -13,6 +13,7 @@ use crate::world_port::WorldTime;
 /// data that was not loaded (`specs/noyau/controles-des-donnees-du-monde.md`, section 3.4).
 pub struct StartingWorld {
     pub kernel: Kernel,
+    pub zero_snapshot: KernelSnapshot,
     pub time: WorldTime,
     pub notices: Vec<String>,
     /// The accounts of the game file, in its order.
@@ -37,6 +38,7 @@ pub fn load(data: &Path) -> Result<StartingWorld, String> {
         .collect();
     Ok(StartingWorld {
         kernel: loaded.kernel,
+        zero_snapshot: loaded.zero_snapshot,
         time,
         notices,
         accounts: loaded.accounts,

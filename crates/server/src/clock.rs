@@ -32,6 +32,33 @@ impl Clock for MonotonicClock {
     }
 }
 
+/// A fresh monotonic clock whose world-time origin is placed at a saved tick.
+pub struct ResumedClock {
+    inner: MonotonicClock,
+    offset_ms: u64,
+}
+
+impl ResumedClock {
+    pub fn new(tick: u64, k: u64, region_tick_ms: u64) -> Result<Self, String> {
+        if k == 0 {
+            return Err("world.time_invalid".to_owned());
+        }
+        let numerator = u128::from(tick) * u128::from(region_tick_ms);
+        let offset = numerator.div_ceil(u128::from(k));
+        let offset_ms = u64::try_from(offset).map_err(|_| "world.time_overflow")?;
+        Ok(Self {
+            inner: MonotonicClock::new(),
+            offset_ms,
+        })
+    }
+}
+
+impl Clock for ResumedClock {
+    fn now_ms(&self) -> u64 {
+        self.inner.now_ms().saturating_add(self.offset_ms)
+    }
+}
+
 /// Wall-clock time of day in UTC to the millisecond (`HH:MM:SS.mmm`), so that a server line can
 /// be compared with the client's player traces. Logging only: never read by the simulation.
 pub fn utc_time_of_day() -> String {
