@@ -1,16 +1,16 @@
-# Visite d'un port : parcourir à pied le plan d'une base au sol
+# Visite d'un port : parcourir à pied le plan d'un établissement
 
-- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte)
+- Statut : demandée et validée par JF le 2026-12-14 (« je valide », sans relecture de ce texte) ; étendue le même jour aux stations et relais après le choix « anneau tournant » de JF (texte non relu)
 - Date : 2026-12-14
 - Porte visée : aucune (autorisée par anticipation : `docs/decisions/2026-12-14-derogation-visite-d-un-port.md`)
 
 ## 1. Objet
 
-JF choisit une base au sol, son plan s'affiche vu de dessus, et il s'y déplace au clavier : les murs arrêtent, les portes laissent passer. Ni personnages, ni actions, ni serveur.
+JF choisit une base, une station ou un relais à quais, son plan s'affiche vu de dessus, et il s'y déplace au clavier : les murs arrêtent, les portes laissent passer. Ni personnages, ni actions, ni serveur.
 
 ## 2. Entrées
 
-Le plan est assemblé par l'outil de `specs/noyau/plans-des-lieux.md`, qui l'écrit dans un fichier de données : `places layout <racine> <fichier.json>`. Pour chaque base au sol à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est le centre du port.
+Le plan est assemblé par l'outil de `specs/noyau/plans-des-lieux.md`, qui l'écrit dans un fichier de données : `places layout <racine> <fichier.json>`. Pour chaque établissement à quais, et pour chaque module posé : nom de la scène, quarts de tour, fonction, rôle, rectangle en millimètres, raccords joints. Le premier module est le centre du port. Pour une station ou un relais, le fichier donne en plus les deux bords de l'anneau et les deux pièces de l'ascenseur.
 
 Le client lit les pièces et les portes dans les scènes `client/lieux/*.tscn` : une seule source pour le dessin et pour la marche.
 
@@ -18,6 +18,7 @@ Le client lit les pièces et les portes dans les scènes `client/lieux/*.tscn` :
 
 - Les murs sont les côtés des pièces. Une porte intérieure les ouvre ; une porte extérieure ne les ouvre que si son raccord est joint à un autre module.
 - On part du centre du port. Déplacement : flèches ou ZQSD ; Maj pour aller quatre fois plus vite ; molette pour le zoom ; Échap pour revenir à la liste.
+- Station ou relais : l'anneau boucle, un bord ramène à l'autre ; dans la pièce de l'ascenseur ou dans le moyeu, Entrée ou Espace mène à l'autre bout. Seule la zone où l'on est, anneau ou moyeu, est dessinée.
 - Vitesse de marche, rayon du marcheur et épaisseur des murs sont des réglages d'affichage, pas des valeurs du monde.
 
 ## 4. Critères d'acceptation
@@ -25,9 +26,11 @@ Le client lit les pièces et les portes dans les scènes `client/lieux/*.tscn` :
 | Critère | Attendu | Vérification |
 | --- | --- | --- |
 | `VP-T01` | Le plan écrit nomme la scène et les quarts de tour de chaque module. | `crates/places/tests/ports.rs` |
-| `VP-T02` | Dans chacune des bases, aucun chemin parti du centre ne sort des pièces. | `client/tests/port_visit_test.gd` |
-| `VP-T03` | Dans chacune des bases, tous les modules sont atteints depuis le centre. | `client/tests/port_visit_test.gd` |
-| `VP-T04` | La base choisie s'ouvre, une touche fait marcher, Échap ramène à la liste. | `client/tests/port_visit_test.gd` |
+| `VP-T02` | Dans chacun des établissements, aucun chemin parti du centre ne sort des pièces. | `client/tests/port_visit_test.gd` |
+| `VP-T03` | Dans chacun des établissements, tous les modules sont atteints depuis le centre, ascenseur compris. | `client/tests/port_visit_test.gd` |
+| `VP-T04` | L'établissement choisi s'ouvre, une touche fait marcher, Échap ramène à la liste. | `client/tests/port_visit_test.gd` |
+| `VP-T05` | Dans chaque station et relais, on marche par-delà les bords de l'anneau. | `client/tests/port_visit_test.gd` |
+| `VP-T06` | Dans une pièce de l'ascenseur, Entrée mène à l'autre bout, et inversement. | `client/tests/port_visit_test.gd` |
 
 ## 5. Lancer
 

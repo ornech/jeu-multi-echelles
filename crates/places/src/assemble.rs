@@ -1,7 +1,9 @@
-//! The assembly of one port (sections 3.3 and 4): a centre, galleries with the docks leaving two
-//! opposite sides of it, short concourses leaving the other two, and every place on the centre or
-//! on a concourse, the nearest to the centre first. Every draw is a counter-based draw keyed by
-//! the base alone, so another base never changes a plan.
+//! The assembly of one port (sections 3.3 and 4). On the ground: a centre, galleries with the
+//! docks leaving two opposite sides of it, short concourses leaving the other two, and every place
+//! on the centre or on a concourse, the nearest to the centre first. In orbit: a ring, drawn
+//! unrolled, with the places on the centre and on two concourses that join at a seam, and a hub
+//! holding the docks, reached by a lift. Every draw is a counter-based draw keyed by the
+//! establishment alone, so another one never changes a plan.
 
 use crate::{Connector, Error, Module, Recipe, Rect, Side, fingerprint, refuse};
 use kernel::{Context, ContextKind, DrawKey, DrawType, EntityId, bounded};
@@ -47,17 +49,47 @@ pub struct Placed {
 pub struct Port {
     pub skeleton: Skeleton,
     pub modules: Vec<Placed>,
+    /// For a station: how its ring closes and reaches its hub.
+    pub ring: Option<Ring>,
 }
+
+/// The ring of a station, drawn unrolled: leaving it at one end of the seam enters it at the
+/// other. Its modules come before those of the hub.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Ring {
+    /// The abscissae of the two ends, in millimetres.
+    pub from: i64,
+    pub to: i64,
+    /// The lift of the ring and the room of the hub it leads to.
+    pub lift: usize,
+    pub hub: usize,
+    /// The two connectors joined across the seam.
+    seam: [Free; 2],
+}
+
+/// The room between the ring and the hub on the drawing, in millimetres; nobody walks it.
+const HUB_GAP: i64 = 8_000;
 
 impl Port {
     /// The skeleton and the sequence of joined functions, whatever the orientation of the plan:
     /// two ports of the same shape have the same text.
     pub fn shape(&self) -> String {
-        let centre = (0..4)
-            .map(|turn| self.branch(0, None, turn))
-            .min()
-            .unwrap_or_default();
-        format!("{}:{centre}", self.skeleton.key())
+        let tree = |root: usize| {
+            (0..4)
+                .map(|turn| self.branch(root, None, turn))
+                .min()
+                .unwrap_or_default()
+        };
+        let hub = self
+            .ring
+            .as_ref()
+            .map(|ring| format!("+{}", tree(ring.hub)));
+        format!(
+            "{}:{}{}",
+            self.skeleton.key(),
+            tree(0),
+            hub.unwrap_or_default()
+        )
     }
 
     /// The text of the tree hanging from `at`; `turn` orients the centre.
@@ -71,7 +103,13 @@ impl Port {
         let mut children: Vec<(Side, i64, i64, usize)> = module
             .joints
             .iter()
-            .filter_map(|(joint, peer)| {
+            .enumerate()
+            .filter_map(|(index, (joint, peer))| {
+                // The seam closes the ring: following it would go round for ever.
+                let seam = self.ring.as_ref().map(|ring| ring.seam);
+                if seam.is_some_and(|seam| seam.contains(&(at, index))) {
+                    return None;
+                }
                 let peer = (*peer).filter(|peer| Some(*peer) != from)?;
                 let (mut x, mut y) = (joint.x - module.rect.x, joint.y - module.rect.y);
                 for _ in 0..turn {
@@ -141,6 +179,160 @@ impl Builder<'_> {
             .map(|joint| (module, joint))
             .filter(|at| self.joint(*at).1.is_none())
             .collect()
+    }
+
+    /// Starts the plan with a drawn module of `function`, turned as drawn.
+    fn centre(&mut self, function: &str) -> Option<()> {
+        let centres: Vec<&Module> = self
+            .modules
+            .iter()
+            .filter(|m| m.function == function)
+            .collect();
+        let chosen = self.draws.below(centres.len());
+        let turns = self.draws.below(4) as u64;
+        let centre = centres.get(chosen)?.turned(turns);
+        self.plan.push(Placed {
+            function: centre.function.clone(),
+            module: centre.name.clone(),
+            turns,
+            rect: Rect {
+                x: 0,
+                y: 0,
+                w: centre.width,
+                h: centre.height,
+            },
+            joints: centre.connectors.iter().map(|c| (*c, None)).collect(),
+        });
+        Some(())
+    }
+
+    /// Galleries from the connectors `tips` of the centre, one on each side before a second one,
+    /// each with its first segment, which reserves the way out.
+    fn galleries(
+        &mut self,
+        tips: Vec<Free>,
+        skeleton: Skeleton,
+        docks: u64,
+        recipe: &Recipe,
+    ) -> Option<Vec<Arm>> {
+        let count = match skeleton {
+            Skeleton::Star => tips.len().min(docks as usize),
+            Skeleton::Comb | Skeleton::DoubleComb => {
+                docks.div_ceil(recipe.berths_per_wing) as usize
+            }
+        };
+        if count == 0 || count > tips.len() {
+            return None;
+        }
+        let starts = self.draws.shuffled(tips);
+        let mut ranked: Vec<(usize, Free)> = starts
+            .iter()
+            .enumerate()
+            .map(|(i, at)| {
+                let side = self.joint(*at).0.side;
+                let before = starts[..i].iter();
+                let rank = before.filter(|b| self.joint(**b).0.side == side).count();
+                (rank, *at)
+            })
+            .collect();
+        ranked.sort_by_key(|(rank, _)| *rank);
+        let mut arms = Vec::new();
+        for (_, tip) in ranked.into_iter().take(count) {
+            let mut arm = self.arm(tip);
+            self.extend(&mut arm, &recipe.gallery)?;
+            arms.push(arm);
+        }
+        Some(arms)
+    }
+
+    /// One dock after the other, each gallery in turn, lengthened when it is full.
+    fn docks(
+        &mut self,
+        mut arms: Vec<Arm>,
+        skeleton: Skeleton,
+        berth: &[String],
+        docks: u64,
+        gallery: &str,
+    ) -> Option<()> {
+        // The side of the docks of a comb, relative to the heading of each arm.
+        let quarter = if self.draws.below(2) == 0 { 1 } else { 3 };
+        let longest = docks as usize + 4;
+        let count = arms.len();
+        for dock in 0..docks as usize {
+            let arm = &mut arms[dock % count];
+            loop {
+                let open: Vec<Free> = arm
+                    .sides
+                    .iter()
+                    .copied()
+                    .filter(|at| self.joint(*at).1.is_none())
+                    .filter(|at| {
+                        skeleton != Skeleton::Comb
+                            || self.joint(*at).0.side == arm.heading.turned(quarter)
+                    })
+                    .collect();
+                let placed = self
+                    .draws
+                    .shuffled(open)
+                    .into_iter()
+                    .any(|at| self.berth(at, berth).is_some());
+                if placed {
+                    break;
+                }
+                if arm.segments >= longest {
+                    return None;
+                }
+                self.extend(arm, gallery)?;
+            }
+        }
+        Some(())
+    }
+
+    /// The places, in this order, on the centre or along the concourses, lengthened as needed.
+    fn places(&mut self, places: Vec<&str>, lanes: &mut [Arm], concourse: &str) -> Option<()> {
+        let longest = places.len() + lanes.len();
+        for function in places {
+            loop {
+                if self.place(function, lanes) {
+                    break;
+                }
+                let mut growable: Vec<usize> = self.draws.shuffled((0..lanes.len()).collect());
+                growable.retain(|i| lanes[*i].segments < longest);
+                growable.sort_by_key(|i| lanes[*i].segments);
+                growable
+                    .into_iter()
+                    .find_map(|i| self.extend(&mut lanes[i], concourse))?;
+            }
+        }
+        Some(())
+    }
+
+    /// The connector of one side of the centre nearest to its middle.
+    fn middle(&self, side: Side) -> Option<Free> {
+        let rect = self.plan[0].rect;
+        self.free(0)
+            .into_iter()
+            .filter(|at| self.joint(*at).0.side == side)
+            .min_by_key(|at| (2 * self.joint(*at).0.y - 2 * rect.y - rect.h).abs())
+    }
+
+    /// Lengthens the two concourses to the ends of what is drawn, then joins them: the ring.
+    fn close(&mut self, west: &mut Arm, east: &mut Arm, concourse: &str) -> Option<(i64, i64)> {
+        let from = self.plan.iter().map(|m| m.rect.x).min()?;
+        let to = self.plan.iter().map(|m| m.rect.x + m.rect.w).max()?;
+        while self.joint(west.tip).0.x > from {
+            self.extend(west, concourse)?;
+        }
+        while self.joint(east.tip).0.x < to {
+            self.extend(east, concourse)?;
+        }
+        let (start, end) = (self.joint(west.tip).0, self.joint(east.tip).0);
+        if start.y != end.y {
+            return None;
+        }
+        self.plan[west.tip.0].joints[west.tip.1].1 = Some(east.tip.0);
+        self.plan[east.tip.0].joints[east.tip.1].1 = Some(west.tip.0);
+        Some((start.x, end.x))
     }
 
     /// A gallery not yet started from a free connector.
@@ -325,39 +517,10 @@ fn wanted<'a>(base: &Settlement, recipe: &'a Recipe, mut draws: Draws, wings: u6
     Wanted { public, others }
 }
 
-/// One attempt; `None` when the drawn shape does not fit.
-fn attempt(
-    recipe: &Recipe,
-    modules: &[Module],
-    wanted: &Wanted,
-    draws: Draws,
-    docks: u64,
-) -> Option<Port> {
-    let mut builder = Builder {
-        modules,
-        plan: Vec::new(),
-        draws,
-    };
+/// One attempt on the ground; `None` when the drawn shape does not fit.
+fn ground(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) -> Option<Port> {
     let skeleton = Skeleton::ALL[builder.draws.below(Skeleton::ALL.len())];
-    let centres: Vec<&Module> = modules
-        .iter()
-        .filter(|m| m.function == recipe.centre)
-        .collect();
-    let chosen = builder.draws.below(centres.len());
-    let turns = builder.draws.below(4) as u64;
-    let centre = centres.get(chosen)?.turned(turns);
-    builder.plan.push(Placed {
-        function: centre.function.clone(),
-        module: centre.name.clone(),
-        turns,
-        rect: Rect {
-            x: 0,
-            y: 0,
-            w: centre.width,
-            h: centre.height,
-        },
-        joints: centre.connectors.iter().map(|c| (*c, None)).collect(),
-    });
+    builder.centre(&recipe.centre)?;
 
     // Two opposite sides of the centre are for the docks, the other two for the places.
     let docking = builder.draws.below(2);
@@ -365,38 +528,7 @@ fn attempt(
         .outer()
         .into_iter()
         .partition(|at| builder.joint(*at).0.side as usize % 2 == docking);
-    let wings = docks.div_ceil(recipe.berths_per_wing);
-    let count = match skeleton {
-        Skeleton::Star => dock_side.len().min(docks as usize),
-        Skeleton::Comb | Skeleton::DoubleComb => wings as usize,
-    };
-    if count == 0 || count > dock_side.len() {
-        return None;
-    }
-    let mut starts = builder.draws.shuffled(dock_side);
-    // One start on each side before a second one on the same side.
-    let ranked: Vec<(usize, Free)> = starts
-        .iter()
-        .enumerate()
-        .map(|(i, at)| {
-            let side = builder.joint(*at).0.side;
-            let before = starts[..i].iter();
-            let rank = before.filter(|b| builder.joint(**b).0.side == side).count();
-            (rank, *at)
-        })
-        .collect();
-    starts = {
-        let mut ranked = ranked;
-        ranked.sort_by_key(|(rank, _)| *rank);
-        ranked.into_iter().map(|(_, at)| at).take(count).collect()
-    };
-    // The first segments reserve the way out before the places take room.
-    let mut arms = Vec::new();
-    for tip in starts {
-        let mut arm = builder.arm(tip);
-        builder.extend(&mut arm, &recipe.gallery)?;
-        arms.push(arm);
-    }
+    let arms = builder.galleries(dock_side, skeleton, docks, recipe)?;
     let mut lanes = Vec::new();
     for tip in place_side {
         let mut lane = builder.arm(tip);
@@ -405,61 +537,87 @@ fn attempt(
     }
 
     let others = builder.draws.shuffled(wanted.others.clone());
-    let places: Vec<&str> = wanted.public.iter().copied().chain(others).collect();
-    let longest_lane = places.len() + lanes.len();
-    for function in places {
-        loop {
-            if builder.place(function, &lanes) {
-                break;
-            }
-            let mut growable: Vec<usize> = builder.draws.shuffled((0..lanes.len()).collect());
-            growable.retain(|i| lanes[*i].segments < longest_lane);
-            growable.sort_by_key(|i| lanes[*i].segments);
-            growable
-                .into_iter()
-                .find_map(|i| builder.extend(&mut lanes[i], &recipe.concourse))?;
-        }
-    }
-
-    // The side of the docks of a comb, relative to the heading of each arm.
-    let quarter = if builder.draws.below(2) == 0 { 1 } else { 3 };
-    let longest = docks as usize + 4;
-    for dock in 0..docks as usize {
-        let arm = &mut arms[dock % count];
-        loop {
-            let open: Vec<Free> = arm
-                .sides
-                .iter()
-                .copied()
-                .filter(|at| builder.joint(*at).1.is_none())
-                .filter(|at| {
-                    skeleton != Skeleton::Comb
-                        || builder.joint(*at).0.side == arm.heading.turned(quarter)
-                })
-                .collect();
-            let placed = builder
-                .draws
-                .shuffled(open)
-                .into_iter()
-                .any(|at| builder.berth(at, &recipe.berth).is_some());
-            if placed {
-                break;
-            }
-            if arm.segments >= longest {
-                return None;
-            }
-            builder.extend(arm, &recipe.gallery)?;
-        }
-    }
+    let places = wanted.public.iter().copied().chain(others).collect();
+    builder.places(places, &mut lanes, &recipe.concourse)?;
+    builder.docks(arms, skeleton, &recipe.berth, docks, &recipe.gallery)?;
     Some(Port {
         skeleton,
         modules: builder.plan,
+        ring: None,
     })
 }
 
-/// The validators: one landing pad per dock, no overlap, every module reachable.
+/// One attempt for a station: its ring, then its hub drawn above it.
+fn orbit(mut builder: Builder, recipe: &Recipe, wanted: &Wanted, docks: u64) -> Option<Port> {
+    let skeleton = Skeleton::ALL[builder.draws.below(Skeleton::ALL.len())];
+    builder.centre(&recipe.centre)?;
+    let tips = [builder.middle(Side::West)?, builder.middle(Side::East)?];
+    let mut lanes = Vec::new();
+    for tip in tips {
+        let mut lane = builder.arm(tip);
+        builder.extend(&mut lane, &recipe.concourse)?;
+        lanes.push(lane);
+    }
+    let others = builder.draws.shuffled(wanted.others.clone());
+    // The lift first, as near the centre as any place can be.
+    let places = std::iter::once(recipe.lift.as_str())
+        .chain(wanted.public.iter().copied())
+        .chain(others)
+        .collect();
+    builder.places(places, &mut lanes, &recipe.concourse)?;
+    let [west, east] = &mut lanes[..] else {
+        return None;
+    };
+    let (from, to) = builder.close(west, east, &recipe.concourse)?;
+    let seam = [west.tip, east.tip];
+    let lift = builder
+        .plan
+        .iter()
+        .position(|m| m.function == recipe.lift)?;
+    let mut modules = std::mem::take(&mut builder.plan);
+
+    builder.centre(&recipe.hub)?;
+    let tips = builder.free(0);
+    let arms = builder.galleries(tips, skeleton, docks, recipe)?;
+    builder.docks(arms, skeleton, &recipe.orbit_berth, docks, &recipe.gallery)?;
+
+    // The hub goes above the ring, in its middle, on the metre grid.
+    let hub = modules.len();
+    let left = builder.plan.iter().map(|m| m.rect.x).min()?;
+    let right = builder.plan.iter().map(|m| m.rect.x + m.rect.w).max()?;
+    let bottom = builder.plan.iter().map(|m| m.rect.y + m.rect.h).max()?;
+    let top = modules.iter().map(|m| m.rect.y).min()?;
+    let dx = (from + (to - from - (right - left)) / 2 - left).div_euclid(1_000) * 1_000;
+    let dy = top - HUB_GAP - bottom;
+    modules.extend(builder.plan.into_iter().map(|mut module| {
+        module.rect.x += dx;
+        module.rect.y += dy;
+        for (connector, peer) in &mut module.joints {
+            connector.x += dx;
+            connector.y += dy;
+            *peer = peer.map(|peer| peer + hub);
+        }
+        module
+    }));
+    Some(Port {
+        skeleton,
+        modules,
+        ring: Some(Ring {
+            from,
+            to,
+            lift,
+            hub,
+            seam,
+        }),
+    })
+}
+
+/// The validators: one berth per dock, no overlap, every module reachable, the lift included.
 fn valid(port: &Port, recipe: &Recipe, docks: u64) -> bool {
-    let pad = recipe.berth.last();
+    let pad = match port.ring {
+        Some(_) => recipe.orbit_berth.last(),
+        None => recipe.berth.last(),
+    };
     let pads = port
         .modules
         .iter()
@@ -475,12 +633,17 @@ fn valid(port: &Port, recipe: &Recipe, docks: u64) -> bool {
     while let Some(at) = next.pop() {
         if !std::mem::replace(&mut reached[at], true) {
             next.extend(port.modules[at].joints.iter().filter_map(|(_, peer)| *peer));
+            if let Some(ring) = &port.ring
+                && at == ring.lift
+            {
+                next.push(ring.hub);
+            }
         }
     }
     pads as u64 == docks && apart && reached.into_iter().all(|r| r)
 }
 
-/// The plan of the port of a base under `root`, after at most the attempts of the recipe.
+/// The plan of the port of an establishment under `root`, after at most the attempts of the recipe.
 pub fn assemble(
     base: &Settlement,
     recipe: &Recipe,
@@ -505,7 +668,13 @@ pub fn assemble(
     let wings = docks.div_ceil(recipe.berths_per_wing);
     let wanted = wanted(base, recipe, draws(recipe.attempts), wings);
     for number in 0..recipe.attempts {
-        if let Some(port) = attempt(recipe, modules, &wanted, draws(number), docks)
+        let builder = Builder {
+            modules,
+            plan: Vec::new(),
+            draws: draws(number),
+        };
+        let attempt = if base.on_ground { ground } else { orbit };
+        if let Some(port) = attempt(builder, recipe, &wanted, docks)
             && valid(&port, recipe, docks)
         {
             return Ok(port);

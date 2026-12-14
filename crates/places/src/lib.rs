@@ -1,4 +1,4 @@
-//! Port plans of the ground bases (`specs/noyau/plans-des-lieux.md`): place modules drawn by
+//! Port plans of the establishments with docks (`specs/noyau/plans-des-lieux.md`): place modules drawn by
 //! hand, assembled from a recipe into one page. The tool writes nothing into the world.
 
 mod assemble;
@@ -6,7 +6,7 @@ mod module;
 mod page;
 mod recipe;
 
-pub use assemble::{Placed, Port, Skeleton, assemble};
+pub use assemble::{Placed, Port, Ring, Skeleton, assemble};
 pub use module::{
     Connector, Module, Rect, Side, read_scene, read_sheets, sheet_text, stale_sheets, write_sheets,
 };

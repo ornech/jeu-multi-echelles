@@ -45,7 +45,7 @@ const svg = (parent, tag, attributes) => {
 };
 
 const head = document.getElementById("head");
-add(head, "p", `Racine de hasard ${DATA.root} : ${DATA.shapes} formes distinctes pour ${DATA.bases.length} bases. Cliquer sur un plan pour l'agrandir.`);
+add(head, "p", `Racine de hasard ${DATA.root} : ${DATA.shapes} formes distinctes pour ${DATA.bases.length} établissements. Cliquer sur un plan pour l'agrandir.`);
 for (const names of DATA.identical) add(head, "p", `Forme identique : ${names.join(", ")}.`);
 if (DATA.without_dock.length) add(head, "p", `Sans quai, non dessinées : ${DATA.without_dock.join(", ")}.`);
 for (const [name, shade] of Object.values(ROLES)) add(document.getElementById("legend"), "span", name).style.setProperty("--c", shade);
@@ -66,6 +66,7 @@ for (const base of DATA.bases) {
   const section = add(document.getElementById("bases"), "section");
   add(section, "h2", base.name);
   add(section, "p", `${base.docks} quais, ${base.population.toLocaleString("fr-FR")} habitants, ${SKELETONS[base.skeleton]}.`);
+  if (base.ring) add(section, "p", `Station : en haut le moyeu immobile avec les quais ; en bas l'anneau tournant déroulé (${(base.ring[1] - base.ring[0]) / 1000} m), dont les deux bords pointillés se rejoignent.`);
   if (base.authority) add(section, "p", `Guichet tenu par : ${base.authority}.`);
   const rects = base.modules.map((m) => m.rect);
   const left = Math.min(...rects.map((r) => r[0])), top = Math.min(...rects.map((r) => r[1]));
@@ -93,6 +94,16 @@ for (const base of DATA.bases) {
   for (const module of base.modules) {
     for (const [x, y] of module.doors) {
       svg(drawing, "circle", { cx: (x - left) * SCALE + 1, cy: (y - top) * SCALE + 1, r: 2, fill: "#fff" });
+    }
+  }
+  if (base.ring) {
+    // The modules of the ring come before those of the hub.
+    const ring = base.modules.slice(0, base.hub).map((m) => m.rect);
+    const from = (Math.min(...ring.map((r) => r[1])) - top) * SCALE + 1;
+    const to = (Math.max(...ring.map((r) => r[1] + r[3])) - top) * SCALE + 1;
+    for (const end of base.ring) {
+      const x = (end - left) * SCALE + 1;
+      svg(drawing, "line", { x1: x, x2: x, y1: from, y2: to, stroke: "#fff", "stroke-dasharray": "4 4" });
     }
   }
 }

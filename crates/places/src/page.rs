@@ -12,7 +12,7 @@ const MARK: &str = "<!-- places:page -->\n";
 const TEMPLATE: &str = include_str!("page.html");
 const SLOT: &str = "/*DATA*/null";
 
-/// The page of the ports of the ground bases among `bases`.
+/// The page of the ports of the establishments with docks among `bases`.
 pub fn page(
     bases: &[Settlement],
     recipe: &Recipe,
@@ -21,7 +21,7 @@ pub fn page(
 ) -> Result<String, Error> {
     let (mut drawn, mut without_dock) = (Vec::new(), Vec::new());
     let mut shapes: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-    for base in bases.iter().filter(|base| base.on_ground) {
+    for base in bases {
         if base.docks.is_none_or(|docks| docks <= 0) {
             without_dock.push(base.name.as_str());
             continue;
@@ -42,14 +42,19 @@ pub fn page(
                 json!({"function": m.function, "rect": [r.x, r.y, r.w, r.h], "doors": doors})
             })
             .collect();
-        drawn.push(json!({
+        let mut entry = json!({
             "name": base.name,
             "docks": base.docks,
             "authority": base.authority,
             "population": base.population,
             "skeleton": port.skeleton.key(),
             "modules": placed,
-        }));
+        });
+        if let Some(ring) = &port.ring {
+            entry["ring"] = json!([ring.from, ring.to]);
+            entry["hub"] = json!(ring.hub);
+        }
+        drawn.push(entry);
     }
     let roles: BTreeMap<&str, &str> = modules
         .iter()
@@ -81,7 +86,7 @@ pub fn layout(
     root: u64,
 ) -> Result<String, Error> {
     let mut ports = Vec::new();
-    let drawable = |base: &&Settlement| base.on_ground && base.docks.is_some_and(|docks| docks > 0);
+    let drawable = |base: &&Settlement| base.docks.is_some_and(|docks| docks > 0);
     for base in bases.iter().filter(drawable) {
         let port = assemble(base, recipe, modules, root)?;
         let placed: Vec<Value> = port
@@ -105,12 +110,18 @@ pub fn layout(
                 })
             })
             .collect();
-        ports.push(json!({
+        let mut entry = json!({
             "name": base.name,
             "docks": base.docks,
             "population": base.population,
             "modules": placed,
-        }));
+        });
+        if let Some(ring) = &port.ring {
+            // The ends of the ring, then the lift and the hub room it leads to.
+            entry["ring"] = json!([ring.from, ring.to]);
+            entry["lift"] = json!([ring.lift, ring.hub]);
+        }
+        ports.push(entry);
     }
     let ports = Value::Array(ports);
     Ok(format!(

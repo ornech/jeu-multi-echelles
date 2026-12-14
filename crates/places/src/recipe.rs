@@ -14,6 +14,12 @@ pub struct Recipe {
     /// The functions of one dock, from the gallery outwards; the last one is the landing pad.
     pub(crate) berth: Vec<String>,
     pub(crate) berths_per_wing: u64,
+    /// The functions of one dock in orbit, from the gallery outwards.
+    pub(crate) orbit_berth: Vec<String>,
+    /// The centre of the hub of a station, where its docks are.
+    pub(crate) hub: String,
+    /// The place of the ring that leads to the hub.
+    pub(crate) lift: String,
     pub(crate) per_port: Vec<String>,
     /// One where an organisation controls the place.
     pub(crate) counter: String,
@@ -62,7 +68,14 @@ impl Recipe {
         if berth.is_empty() {
             return Err(invalid("poste"));
         }
+        let orbit_berth = list(&file["orbite"]["poste"], "orbite")?;
+        if orbit_berth.is_empty() {
+            return Err(invalid("orbite"));
+        }
         Ok(Recipe {
+            orbit_berth,
+            hub: function(&file["orbite"]["moyeu"], "orbite")?,
+            lift: function(&file["orbite"]["liaison"], "orbite")?,
             centre: function(&file["centre"], "centre")?,
             gallery: function(&file["galerie"], "galerie")?,
             berth,
@@ -106,11 +119,17 @@ impl Recipe {
     /// What a function is for, as the page colours it.
     pub(crate) fn role(&self, function: &str) -> &'static str {
         let is = |name: &String| name == function;
-        if self.berth.iter().any(is) {
+        if self.berth.iter().chain(&self.orbit_berth).any(is) {
             "berth"
-        } else if [&self.centre, &self.gallery, &self.concourse]
-            .into_iter()
-            .any(is)
+        } else if [
+            &self.centre,
+            &self.gallery,
+            &self.concourse,
+            &self.hub,
+            &self.lift,
+        ]
+        .into_iter()
+        .any(is)
         {
             "circulation"
         } else if is(&self.counter)

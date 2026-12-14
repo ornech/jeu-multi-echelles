@@ -2392,3 +2392,5 @@ msgstr "R : ouvrir la rampe"
 msgid "client.cargo.ramp_close"
 msgstr "R : fermer la rampe"
 
+msgid "client.port_visit.lift"
+msgstr "Entrée : prendre l'ascenseur"

@@ -12,12 +12,17 @@ const EPSILON := 0.001
 
 ## `{rect: Rect2, role: String}` of each room.
 var rooms: Array = []
-## `{function: String, centre: Vector2}` of each module, the first being the centre of the port.
+## `{function: String, centre: Vector2, rect: Rect2}` of each module, the first being the centre of the port.
 var modules: Array = []
 var walls: Array[Rect2] = []
 ## `{axis: "v" | "h", line: float, lo: float, hi: float}` of each open doorway.
 var doorways: Array = []
 var bounds := Rect2()
+## The unrolled ring of a station, empty on the ground: going past one of its ends along x comes
+## back by the other.
+var ring := Rect2()
+## The room of the lift in the ring and the one in the hub, empty on the ground.
+var lift: Array[Rect2] = []
 var _buckets := {}
 
 
@@ -26,9 +31,39 @@ func _init(port: Dictionary) -> void:
 	for placed: Dictionary in port.modules:
 		_add_module(placed)
 	_build_walls()
+	if port.has("ring"):
+		_close_ring(port)
 
 
 func is_free(point: Vector2) -> bool:
+	var at := wrapped(point)
+	if not on_ring(at):
+		return _clear(at)
+	# The walls at one end of the ring also stop who stands at the other.
+	return _clear(at) and _clear(at - Vector2(ring.size.x, 0.0)) \
+			and _clear(at + Vector2(ring.size.x, 0.0))
+
+
+func on_ring(point: Vector2) -> bool:
+	return ring.has_area() and point.y >= ring.position.y and point.y <= ring.end.y
+
+
+## `point` brought back between the two ends of the ring.
+func wrapped(point: Vector2) -> Vector2:
+	if on_ring(point):
+		point.x = ring.position.x + fposmod(point.x - ring.position.x, ring.size.x)
+	return point
+
+
+## The other end of the lift when `point` is in one of its rooms, `point` otherwise.
+func across_lift(point: Vector2) -> Vector2:
+	for end in lift.size():
+		if lift[end].has_point(point):
+			return lift[1 - end].get_center()
+	return point
+
+
+func _clear(point: Vector2) -> bool:
 	for wall: Rect2 in _buckets.get(Vector2i((point / BUCKET).floor()), []):
 		var nearest := point.clamp(wall.position, wall.end)
 		if point.distance_squared_to(nearest) < RADIUS * RADIUS:
@@ -37,7 +72,8 @@ func is_free(point: Vector2) -> bool:
 
 
 func in_a_room(point: Vector2) -> bool:
-	return rooms.any(func(room: Dictionary) -> bool: return (room.rect as Rect2).has_point(point))
+	var at := wrapped(point)
+	return rooms.any(func(room: Dictionary) -> bool: return (room.rect as Rect2).has_point(at))
 
 
 ## Where a person at `from` ends after moving by `delta`: it slides along the walls.
@@ -48,7 +84,7 @@ func step(from: Vector2, delta: Vector2) -> Vector2:
 	for i in count:
 		for move: Vector2 in [part, Vector2(part.x, 0.0), Vector2(0.0, part.y)]:
 			if is_free(at + move):
-				at += move
+				at = wrapped(at + move)
 				break
 	return at
 
@@ -74,7 +110,7 @@ func _add_module(placed: Dictionary) -> void:
 		elif "between" in child:
 			doors.append({"rect": local, "between": child.between})
 	root.free()
-	modules.append({"function": str(placed.function), "centre": rect.get_center()})
+	modules.append({"function": str(placed.function), "centre": rect.get_center(), "rect": rect})
 	bounds = rect if modules.size() == 1 else bounds.merge(rect)
 	var joined: Array = placed.doors.map(func(at: Array) -> Vector2:
 		return Vector2(float(at[0]), float(at[1])) / 1000.0)
@@ -84,6 +120,17 @@ func _add_module(placed: Dictionary) -> void:
 			_open_between(pieces[names[0]], pieces[names[1]], door.rect)
 		else:
 			_open_outside(rect, door.rect, joined)
+
+
+## The modules of the ring come before those of the hub.
+func _close_ring(port: Dictionary) -> void:
+	var hub := int(port.lift[1])
+	var around: Rect2 = modules[0].rect
+	for i in range(1, hub):
+		around = around.merge(modules[i].rect)
+	var from := float(port.ring[0]) / 1000.0
+	ring = Rect2(from, around.position.y, float(port.ring[1]) / 1000.0 - from, around.size.y)
+	lift = [modules[int(port.lift[0])].rect, modules[hub].rect]
 
 
 ## An exterior door is open when its side of the module carries a joined connector.

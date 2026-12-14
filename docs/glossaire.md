@@ -296,7 +296,7 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | raccord (point d'un module où un autre se branche) | `Connector` |
 | recette du port | `PortRecipe` |
 | squelette (forme d'ensemble d'un plan de port) | `Skeleton` |
-| aile (les aires de pose d'une même galerie) | `Wing` |
+| aile (les postes de quai d'une même galerie) | `Wing` |
 | aire de pose | `LandingPad` |
 | manchon d'accès | `AccessSleeve` |
 | repère | `Landmark` |
@@ -304,6 +304,9 @@ Statut : provisoire, introduits avec `docs/decisions/2026-11-29-mfd-et-installat
 | guichet (accès aux services de l'organisation qui contrôle le lieu) | `ControlCounter` |
 | socle (commerces et services présents dans toute base) | `CoreServices` |
 | tirage de boutiques (commerces propres à une base) | `DrawnServices` |
+| moyeu (partie immobile et sans pesanteur d'une station, qui tient les quais) | `Hub` |
+| anneau (partie tournante d'une station, dessinée déroulée) | `Ring` |
+| ascenseur (passage entre l'anneau et le moyeu) | `Lift` |
 | signature d'établissement | `SettlementStyle` |
 | trace | `Trace` |
 | étendue des sorties d'un générateur | `ExpressiveRange` |

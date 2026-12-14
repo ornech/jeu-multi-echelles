@@ -1,8 +1,9 @@
 extends Node2D
-## The visit of a port seen from above (specs/noyau/visite-d-un-port.md): pick a ground base of a
-## layout, walk in its plan. Run with the layout file as argument, after `--`.
+## The visit of a port seen from above (specs/noyau/visite-d-un-port.md): pick an establishment of
+## a layout, walk in its plan. Run with the layout file as argument, after `--`.
 
 const PortPlan := preload("res://visit/port_plan.gd")
+const Texts := preload("res://scripts/texts.gd")
 
 ## Pixels per metre of the drawing.
 const PPM := 32.0
@@ -15,6 +16,7 @@ const ZOOM_MAX := 4.0
 const ROLE_COLOURS := {"circulation": Color("8c99a6"), "authority": Color("e8a35c"),
 		"service": Color("7fc8a9"), "berth": Color("7e9fd6")}
 
+var _texts := Texts.new()
 var _bases: Array = []
 var _plan: PortPlan
 var _at := Vector2.ZERO
@@ -23,6 +25,7 @@ var _heading := Vector2.UP
 @onready var _camera: Camera2D = $Camera
 @onready var _list: ItemList = $Screen/Bases
 @onready var _title: Label = $Screen/Title
+@onready var _hint: Label = $Screen/Hint
 
 
 func _ready() -> void:
@@ -52,14 +55,14 @@ func _process(delta: float) -> void:
 		return
 	_heading = way.normalized()
 	var speed := WALKING * (HASTE if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)
-	_at = _plan.step(_at, _heading * speed * delta)
-	_camera.position = _at * PPM
-	queue_redraw()
+	_move_to(_plan.step(_at, _heading * speed * delta))
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 		_leave()
+	elif _plan != null and event.is_action_pressed("ui_accept"):
+		_move_to(_plan.across_lift(_at))
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(ZOOM_STEP)
@@ -69,18 +72,24 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _enter(index: int) -> void:
 	_plan = PortPlan.new(_bases[index])
-	_at = _plan.modules[0].centre
-	_camera.position = _at * PPM
+	_move_to(_plan.modules[0].centre)
 	_camera.zoom = Vector2.ONE
 	_list.hide()
 	_list.release_focus()
 	_title.text = str(_bases[index].name)
+
+
+func _move_to(at: Vector2) -> void:
+	_at = at
+	_camera.position = at * PPM
+	_hint.text = _texts.text("client.port_visit.lift") if _plan.across_lift(at) != at else ""
 	queue_redraw()
 
 
 func _leave() -> void:
 	_plan = null
 	_title.text = ""
+	_hint.text = ""
 	_camera.position = Vector2.ZERO
 	_camera.zoom = Vector2.ONE
 	_list.show()
@@ -101,27 +110,43 @@ func _zoom(factor: float) -> void:
 	_camera.zoom = (_camera.zoom * factor).clampf(ZOOM_MIN, ZOOM_MAX)
 
 
+## In a station only the zone of the walker is drawn, the ring three times so that its ends meet.
 func _draw() -> void:
 	if _plan == null:
 		return
+	var ringed := _plan.on_ring(_at)
+	for turn: float in [-1.0, 0.0, 1.0] if ringed else [0.0]:
+		draw_set_transform(Vector2(turn * _plan.ring.size.x * PPM, 0.0))
+		_draw_zone(ringed)
+	draw_set_transform(Vector2.ZERO)
+	var centre := _at * PPM
+	draw_circle(centre, PortPlan.RADIUS * PPM, Color("5fe0f0"))
+	draw_line(centre, centre + _heading * PortPlan.RADIUS * PPM * 1.8, Color("5fe0f0"), 3.0)
+
+
+## The ring when `ringed`, else what is not the ring: the hub, or the whole port on the ground.
+func _draw_zone(ringed: bool) -> void:
 	for room: Dictionary in _plan.rooms:
+		if _plan.on_ring((room.rect as Rect2).get_center()) != ringed:
+			continue
 		var colour: Color = ROLE_COLOURS.get(room.role, Color.GRAY)
 		draw_rect(_pixels(room.rect), colour.darkened(0.65))
 	for door: Dictionary in _plan.doorways:
 		var vertical: bool = door.axis == "v"
 		var from := Vector2(door.line, door.lo) if vertical else Vector2(door.lo, door.line)
 		var to := Vector2(door.line, door.hi) if vertical else Vector2(door.hi, door.line)
-		draw_line(from * PPM, to * PPM, Color("e2a04b"), 2.0)
+		if _plan.on_ring((from + to) * 0.5) == ringed:
+			draw_line(from * PPM, to * PPM, Color("e2a04b"), 2.0)
 	for wall: Rect2 in _plan.walls:
-		draw_rect(_pixels(wall), Color("d8dee4"))
+		if _plan.on_ring(wall.get_center()) == ringed:
+			draw_rect(_pixels(wall), Color("d8dee4"))
 	var font := ThemeDB.fallback_font
 	for module: Dictionary in _plan.modules:
+		if _plan.on_ring(module.centre) != ringed:
+			continue
 		var width := font.get_string_size(module.function, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		draw_string(font, module.centre * PPM - Vector2(width * 0.5, 0.0), module.function,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.55))
-	var centre := _at * PPM
-	draw_circle(centre, PortPlan.RADIUS * PPM, Color("5fe0f0"))
-	draw_line(centre, centre + _heading * PortPlan.RADIUS * PPM * 1.8, Color("5fe0f0"), 3.0)
 
 
 func _pixels(rect: Rect2) -> Rect2:

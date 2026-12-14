@@ -23,7 +23,7 @@ fn bases() -> Vec<Settlement> {
     )
     .unwrap();
     let mut all = settlements(&sources).unwrap();
-    all.retain(|base| base.on_ground);
+    all.retain(|base| base.docks.is_some_and(|docks| docks > 0));
     all
 }
 
@@ -58,6 +58,37 @@ fn base(id: &str, docks: i64, population: i64) -> Settlement {
         authority: Some("power".to_string()),
         under_state: true,
     }
+}
+
+/// The same establishment as a station.
+fn station(id: &str, docks: i64, population: i64) -> Settlement {
+    Settlement {
+        on_ground: false,
+        ..base(id, docks, population)
+    }
+}
+
+/// The function a berth ends with, on the ground or in orbit.
+fn pad(file: &Value, base: &Settlement) -> Value {
+    let berth = if base.on_ground {
+        &file["poste"]
+    } else {
+        &file["orbite"]["poste"]
+    };
+    entries(berth).last().unwrap().clone()
+}
+
+/// The modules reached from the centre, through the doors and the lift.
+fn all_reached(port: &Port) -> bool {
+    let mut reached = vec![false; port.modules.len()];
+    let mut next = vec![0];
+    while let Some(at) = next.pop() {
+        if !std::mem::replace(&mut reached[at], true) {
+            next.extend(port.modules[at].joints.iter().filter_map(|(_, peer)| *peer));
+            next.extend(port.ring.iter().filter(|r| r.lift == at).map(|r| r.hub));
+        }
+    }
+    reached.into_iter().all(|r| r)
 }
 
 fn entries(value: &Value) -> &Vec<Value> {
@@ -118,6 +149,7 @@ fn another_establishment_does_not_change_a_plan() {
         base("first", 6, 5_000),
         base("second", 12, 25_000),
         base("third", 6, 900),
+        station("fourth", 40, 30_000),
     ];
     let plans = |bases: &[Settlement]| -> Vec<Port> {
         bases
@@ -126,16 +158,18 @@ fn another_establishment_does_not_change_a_plan() {
             .collect()
     };
     let full = plans(&all);
-    let kept = [all[0].clone(), all[2].clone()];
-    assert_eq!(plans(&kept), [full[0].clone(), full[2].clone()]);
+    let kept = [all[0].clone(), all[2].clone(), all[3].clone()];
+    assert_eq!(
+        plans(&kept),
+        [full[0].clone(), full[2].clone(), full[3].clone()]
+    );
 }
 
 /// LX-T03: every base under a hundred roots passes the validators.
 #[test]
-fn every_base_has_one_pad_per_dock_and_no_overlap() {
+fn every_establishment_has_one_berth_per_dock_and_no_overlap() {
     let (bases, modules, file) = (bases(), modules(), recipe_file());
     let recipe = recipe(&file, &modules);
-    let pad = entries(&file["poste"]).last().unwrap();
     let ways = [&file["centre"], &file["allee"]];
     let gallery = &file["galerie"];
     assert!(!bases.is_empty());
@@ -143,25 +177,19 @@ fn every_base_has_one_pad_per_dock_and_no_overlap() {
         for base in &bases {
             let port = assemble(base, &recipe, &modules, root)
                 .unwrap_or_else(|e| panic!("root {root}: {e:?}"));
-            assert_eq!(count(&port, pad) as i64, base.docks.unwrap());
+            assert_eq!(count(&port, &pad(&file, base)) as i64, base.docks.unwrap());
             for (i, one) in port.modules.iter().enumerate() {
                 for other in &port.modules[..i] {
                     assert!(!one.rect.overlaps(&other.rect), "root {root}, {}", base.id);
                 }
             }
-            let mut reached = vec![false; port.modules.len()];
-            let mut next = vec![0];
-            while let Some(at) = next.pop() {
-                if !std::mem::replace(&mut reached[at], true) {
-                    next.extend(port.modules[at].joints.iter().filter_map(|(_, peer)| *peer));
-                }
-            }
-            assert!(reached.into_iter().all(|r| r), "root {root}, {}", base.id);
+            assert!(all_reached(&port), "root {root}, {}", base.id);
             // LX-T08: every place opens on the centre or on a concourse.
             for module in &port.modules {
                 let function = json!(module.function);
                 if ways.contains(&&function)
                     || function == *gallery
+                    || function == file["orbite"]["moyeu"]
                     || entries(&file["poste"]).contains(&function)
                 {
                     continue;
@@ -175,6 +203,59 @@ fn every_base_has_one_pad_per_dock_and_no_overlap() {
             }
         }
     }
+}
+
+/// LX-T11: the ring closes on itself, holds no dock, and touches the hub by the lift alone.
+#[test]
+fn a_ring_closes_and_meets_its_hub_by_the_lift_alone() {
+    let (bases, modules, file) = (bases(), modules(), recipe_file());
+    let recipe = recipe(&file, &modules);
+    let orbit = &file["orbite"];
+    let of_hub = [&orbit["moyeu"], &file["galerie"]];
+    let stations: Vec<_> = bases.iter().filter(|base| !base.on_ground).collect();
+    assert!(!stations.is_empty());
+    for root in 0..100 {
+        for base in &stations {
+            let port = assemble(base, &recipe, &modules, root)
+                .unwrap_or_else(|e| panic!("root {root}: {e:?}"));
+            let ring = port.ring.as_ref().unwrap();
+            let at = format!("root {root}, {}", base.id);
+            assert_eq!(count(&port, &orbit["liaison"]), 1, "{at}");
+            assert_eq!(count(&port, &orbit["moyeu"]), 1, "{at}");
+            assert!(ring.lift < ring.hub, "{at}");
+            assert_eq!(json!(port.modules[ring.lift].function), orbit["liaison"]);
+            assert_eq!(json!(port.modules[ring.hub].function), orbit["moyeu"]);
+            // The door of each end, with the module on the other end.
+            let mut ends = Vec::new();
+            for (index, module) in port.modules.iter().enumerate() {
+                let in_ring = index < ring.hub;
+                let function = json!(module.function);
+                let berth = entries(&orbit["poste"]).contains(&function);
+                if in_ring {
+                    assert!(!berth, "{at}: {}", module.function);
+                    assert!(module.rect.x >= ring.from, "{at}");
+                    assert!(module.rect.x + module.rect.w <= ring.to, "{at}");
+                } else {
+                    assert!(berth || of_hub.contains(&&function), "{at}: {function}");
+                }
+                for (door, peer) in &module.joints {
+                    let Some(peer) = *peer else { continue };
+                    assert_eq!(peer < ring.hub, in_ring, "{at}");
+                    if in_ring && (door.x == ring.from || door.x == ring.to) {
+                        ends.push((door.x, door.y, index, peer));
+                    }
+                }
+            }
+            ends.sort();
+            let [west, east] = ends[..] else {
+                panic!("{at}: {ends:?}");
+            };
+            assert_eq!((west.0, east.0), (ring.from, ring.to), "{at}");
+            assert_eq!((west.1, west.2, west.3), (east.1, east.3, east.2), "{at}");
+        }
+    }
+    let ground = assemble(&base("ground", 6, 100), &recipe, &modules, 1).unwrap();
+    assert!(ground.ring.is_none());
 }
 
 /// LX-T04: what the recipe gives a base of 12 docks and 25 000 inhabitants.
@@ -216,8 +297,9 @@ fn police_and_counter_follow_the_control_of_the_base() {
     let (modules, file) = (modules(), recipe_file());
     let recipe = recipe(&file, &modules);
     let by_kind = file["par_genre"].as_object().unwrap();
-    for (kind, police) in by_kind {
+    for ((kind, police), on_ground) in by_kind.iter().flat_map(|k| [(k, true), (k, false)]) {
         let mut held = base("held", 6, 2_000);
+        held.on_ground = on_ground;
         held.kind = kind.clone();
         let port = assemble(&held, &recipe, &modules, 2).unwrap();
         for function in entries(police) {
@@ -270,7 +352,7 @@ fn every_ground_base_has_an_authority_and_police() {
     let (bases, modules, file) = (bases(), modules(), recipe_file());
     let recipe = recipe(&file, &modules);
     let drawn = page(&bases, &recipe, &modules, 1).unwrap();
-    for base in &bases {
+    for base in bases.iter().filter(|base| base.on_ground) {
         let authority = base.authority.as_ref().unwrap();
         assert!(drawn.contains(authority.as_str()), "{authority}");
         assert!(base.under_state, "{}", base.id);

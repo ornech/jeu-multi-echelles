@@ -26,6 +26,13 @@ offset_right = 616.0
 offset_bottom = 44.0
 theme_override_font_sizes/font_size = 22
 
+[node name="Hint" type="Label" parent="Screen"]
+offset_left = 16.0
+offset_top = 48.0
+offset_right = 616.0
+offset_bottom = 76.0
+theme_override_font_sizes/font_size = 18
+
 [node name="Bases" type="ItemList" parent="Screen"]
 anchors_preset = 8
 anchor_left = 0.5

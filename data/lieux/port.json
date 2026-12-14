@@ -7,11 +7,18 @@
   "allee": "allée marchande",
   "poste": ["sas", "manchon d'accès", "aire de pose"],
   "postes_par_aile": 6,
+  "orbite": {
+    "poste": ["sas", "manchon d'accès"],
+    "moyeu": "moyeu",
+    "liaison": "ascenseur"
+  },
   "par_port": ["capitainerie"],
   "guichet": "guichet",
   "par_genre": {
     "capitale": ["commissariat", "tribunal"],
-    "secondaire": ["poste de police"]
+    "secondaire": ["poste de police"],
+    "station": ["poste de police"],
+    "relais": ["poste de police"]
   },
   "socle": ["marché", "cantine", "clinique", "dortoir", "fournitures de bord"],
   "tirage": {
